@@ -1,0 +1,61 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 15
+VisualStudioVersion = 15.0.28010.2016
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "basisu", "..\..\..\Utilities\ThirdParty\OpenSource\basis_universal\basisu.vcxproj", "{59586A07-8E7E-411D-BC3D-387E039AA423}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AssetPipelineCmd", "AssetPipelineCmd.vcxproj", "{9BB45EC2-8F3A-4D98-A235-40EBBB559F64}"
+	ProjectSection(ProjectDependencies) = postProject
+		{59586A07-8E7E-411D-BC3D-387E039AA423} = {59586A07-8E7E-411D-BC3D-387E039AA423}
+		{AC91B515-5B5E-399D-BF31-B6272AF9D139} = {AC91B515-5B5E-399D-BF31-B6272AF9D139}
+		{E0CB3186-0614-4DF0-891B-848743572AB2} = {E0CB3186-0614-4DF0-891B-848743572AB2}
+		{9B44F7B9-A9AF-45A4-8695-96792A18B052} = {9B44F7B9-A9AF-45A4-8695-96792A18B052}
+		{EE1F0FC8-40F5-476A-8553-C8175B343BEE} = {EE1F0FC8-40F5-476A-8553-C8175B343BEE}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ozz_base", "..\..\..\Resources\AnimationSystem\ThirdParty\OpenSource\ozz-animation\Win64\src\base\ozz_base.vcxproj", "{EE1F0FC8-40F5-476A-8553-C8175B343BEE}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ozz_animation_offline", "..\..\..\Resources\AnimationSystem\ThirdParty\OpenSource\ozz-animation\Win64\src\animation\offline\ozz_animation_offline.vcxproj", "{AC91B515-5B5E-399D-BF31-B6272AF9D139}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ozz_animation", "..\..\..\Resources\AnimationSystem\ThirdParty\OpenSource\ozz-animation\Win64\src\animation\runtime\ozz_animation.vcxproj", "{E0CB3186-0614-4DF0-891B-848743572AB2}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ispc_texcomp", "..\..\ThirdParty\OpenSource\ISPCTextureCompressor\ispc_texcomp\ispc_texcomp.vcxproj", "{9B44F7B9-A9AF-45A4-8695-96792A18B052}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{59586A07-8E7E-411D-BC3D-387E039AA423}.Debug|x64.ActiveCfg = Debug|x64
+		{59586A07-8E7E-411D-BC3D-387E039AA423}.Debug|x64.Build.0 = Debug|x64
+		{59586A07-8E7E-411D-BC3D-387E039AA423}.Release|x64.ActiveCfg = Release|x64
+		{59586A07-8E7E-411D-BC3D-387E039AA423}.Release|x64.Build.0 = Release|x64
+		{9BB45EC2-8F3A-4D98-A235-40EBBB559F64}.Debug|x64.ActiveCfg = Debug|x64
+		{9BB45EC2-8F3A-4D98-A235-40EBBB559F64}.Debug|x64.Build.0 = Debug|x64
+		{9BB45EC2-8F3A-4D98-A235-40EBBB559F64}.Release|x64.ActiveCfg = Release|x64
+		{9BB45EC2-8F3A-4D98-A235-40EBBB559F64}.Release|x64.Build.0 = Release|x64
+		{EE1F0FC8-40F5-476A-8553-C8175B343BEE}.Debug|x64.ActiveCfg = Debug|x64
+		{EE1F0FC8-40F5-476A-8553-C8175B343BEE}.Debug|x64.Build.0 = Debug|x64
+		{EE1F0FC8-40F5-476A-8553-C8175B343BEE}.Release|x64.ActiveCfg = Release|x64
+		{EE1F0FC8-40F5-476A-8553-C8175B343BEE}.Release|x64.Build.0 = Release|x64
+		{AC91B515-5B5E-399D-BF31-B6272AF9D139}.Debug|x64.ActiveCfg = Debug|x64
+		{AC91B515-5B5E-399D-BF31-B6272AF9D139}.Debug|x64.Build.0 = Debug|x64
+		{AC91B515-5B5E-399D-BF31-B6272AF9D139}.Release|x64.ActiveCfg = Release|x64
+		{AC91B515-5B5E-399D-BF31-B6272AF9D139}.Release|x64.Build.0 = Release|x64
+		{E0CB3186-0614-4DF0-891B-848743572AB2}.Debug|x64.ActiveCfg = Debug|x64
+		{E0CB3186-0614-4DF0-891B-848743572AB2}.Debug|x64.Build.0 = Debug|x64
+		{E0CB3186-0614-4DF0-891B-848743572AB2}.Release|x64.ActiveCfg = Release|x64
+		{E0CB3186-0614-4DF0-891B-848743572AB2}.Release|x64.Build.0 = Release|x64
+		{9B44F7B9-A9AF-45A4-8695-96792A18B052}.Debug|x64.ActiveCfg = Debug|x64
+		{9B44F7B9-A9AF-45A4-8695-96792A18B052}.Debug|x64.Build.0 = Debug|x64
+		{9B44F7B9-A9AF-45A4-8695-96792A18B052}.Release|x64.ActiveCfg = Release|x64
+		{9B44F7B9-A9AF-45A4-8695-96792A18B052}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {31C3D3F3-9E3E-4107-9ED7-2191DCE6EA82}
+	EndGlobalSection
+EndGlobal

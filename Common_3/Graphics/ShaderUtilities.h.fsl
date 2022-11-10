@@ -1,0 +1,33 @@
+
+#if SHADER_LIB_CPP
+#define SHADER_LIB_INLINE inline
+#define float3x3 mat3
+#define to_f3x3(M) mat3(M)
+#endif
+
+// Source: Inigo Quilez - https://www.shadertoy.com/view/Wsc3z2
+SHADER_LIB_INLINE float3x3 adjoint(float3x3 m)
+{
+	// Computes the lower 3x3 part of the adjoint.
+	// Use to transform normals with arbitrary 
+	// matrices.The code assumes the last column of m is 
+	// [0,0,0,1]. More info here:
+	// https://github.com/graphitemaster/normals_revisited
+
+	return float3x3(cross(m[1].xyz, m[2].xyz),
+		cross(m[2].xyz, m[0].xyz),
+		cross(m[0].xyz, m[1].xyz));
+}
+
+// Utility to transform normals from model to world.
+// Adjoint matrix is the same as transpose(inverse(m)) as long as the model matrix doesn't have shears.
+SHADER_LIB_INLINE float3x3 adjoint(float4x4 m)
+{
+	return adjoint(to_f3x3(m));
+}
+
+#if SHADER_LIB_CPP
+#undef SHADER_LIB_INLINE
+#undef float3x3
+#undef to_f3x3
+#endif

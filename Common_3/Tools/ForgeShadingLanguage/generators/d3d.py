@@ -1,0 +1,293 @@
+""" GLSL shader generation """
+
+from utils import Stages, getHeader, getShader, getMacro, genFnCall, Platforms, platform_langs, get_whitespace
+from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, DescriptorSets, is_groupshared_decl, ShaderBinary
+import os, re
+
+def direct3d11(*args):
+    return hlsl(Platforms.DIRECT3D11, *args)
+
+def direct3d12(*args):
+    return hlsl(Platforms.DIRECT3D12, *args)
+
+def xbox(*args):
+    return hlsl(Platforms.XBOX, *args)
+
+def scarlett(*args):
+    return hlsl(Platforms.SCARLETT, *args)
+
+def orbis(*args):
+    return hlsl(Platforms.ORBIS, *args)
+
+def prospero(*args):
+    return hlsl(Platforms.PROSPERO, *args)
+
+def hlsl(platform, debug, binary: ShaderBinary, dst):
+
+    fsl = binary.preprocessed_srcs[platform]
+
+    shader = getShader(platform, binary.fsl_filepath, fsl, dst)
+
+    shader_src = getHeader(fsl)
+
+    pssl = None
+
+    is_xbox = False
+
+    dependencies = []
+
+    if Platforms.PROSPERO == platform:
+        import prospero as prospero_utils
+        pssl = prospero_utils
+        shader_src += prospero_utils.preamble()
+
+    elif Platforms.ORBIS == platform:
+        import orbis as orbis_utils
+        pssl = orbis_utils
+        shader_src += orbis_utils.preamble()
+
+    if Platforms.XBOX == platform or Platforms.SCARLETT == platform:
+        is_xbox = True
+        import xbox as xbox_utils
+        shader_src += xbox_utils.preamble()
+
+    shader_src += [f'#define {platform.name}\n']
+    shader_src += [f'#define {platform_langs[platform]}\n']
+        
+    shader_src += ['#define STAGE_' + shader.stage.name + '\n']
+    if shader.enable_waveops:
+        shader_src += ['#define ENABLE_WAVEOPS()\n']
+
+    # directly embed d3d header in shader
+    header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'd3d.h')
+    header_lines = open(header_path).readlines()
+    shader_src += header_lines + ['\n']
+
+    nonuniformresourceindex = None
+
+    # tesselation
+    pcf_returnType = None
+
+    # for SV_PrimitiveID usage in pixel shaders, generate a pass-through gs
+    passthrough_gs = False
+    if pssl and shader.stage == Stages.FRAG:
+        for dtype, dvar in shader.flat_args:
+            if getMacroName(dtype).upper() == 'SV_PRIMITIVEID':
+                passthrough_gs = True
+                fn = dst.replace('frag', 'geom')
+                pssl.gen_passthrough_gs(shader, fn)
+                dependencies += [(Stages.GEOM, fn, os.path.basename(fn))]
+
+    srt_loc = len(shader_src)+1
+    srt_resources = { descriptor_set.name: [] for descriptor_set in DescriptorSets }
+    srt_free_resources = []
+
+    line_index = 0
+
+    parsing_struct = None
+    skip_semantics = False
+    for line in shader.lines:
+
+        line_index += 1
+        shader_src_len = len(shader_src)
+        if line.startswith('#line'):
+            line_index = int(line.split()[1]) - 1
+
+        def get_uid(name):
+            return name + '_' + str(len(shader_src))
+
+        # dont process commented lines
+        if line.strip().startswith('//'):
+            shader_src += [line]
+            continue
+
+        if is_groupshared_decl(line):
+            dtype, dname = getMacro(line)
+            basename = getArrayBaseName(dname)
+            shader_src += ['#define srt_'+basename+' '+basename+'\n']
+            if not pssl:
+                line = 'groupshared '+dtype+' '+dname+';\n'
+            else:
+                line = 'thread_group_memory '+dtype+' '+dname+';\n'
+
+        if line.strip().startswith('STRUCT(') or line.strip().startswith('CBUFFER(') or line.strip().startswith('PUSH_CONSTANT('):
+            parsing_struct = getMacro(line)
+
+            struct_name = parsing_struct[0]
+
+            if pssl and 'PUSH_CONSTANT' in line:
+                skip_semantics = True
+                srt_free_resources += [pssl.declare_rootconstant(struct_name)]
+
+            if pssl and 'CBUFFER' in line:
+                skip_semantics = True
+                res_freq = parsing_struct[1]
+                if 'rootcbv' in struct_name:
+                    srt_free_resources += [pssl.declare_cbuffer(struct_name)]
+                else:
+                    srt_resources[res_freq] += [pssl.declare_cbuffer(struct_name)]
+
+        if parsing_struct and line.strip().startswith('DATA('):
+            data_decl = getMacro(line)
+            if skip_semantics or data_decl[-1] == 'None':
+                line = get_whitespace(line) + data_decl[0] + ' ' + data_decl[1] + ';\n'
+
+            if pssl and type(parsing_struct) is not str:
+                basename = getArrayBaseName(data_decl[1])
+                init, ref = pssl.declare_element_reference(shader, parsing_struct, data_decl)
+                shader_src += [*init, '\n']
+                if len(parsing_struct) > 2: # only pad cbuffers
+                     line = pssl.apply_cpad(data_decl)
+                shader_src += ['#line {}\n'.format(line_index), line]
+                continue
+
+        if parsing_struct and '};' in line:
+
+            # if this shader is the receiving end of a passthrough_gs, insert the necessary inputs
+            if passthrough_gs and shader.struct_args[0][0] == parsing_struct:
+                shader_src += ['\tDATA(FLAT(uint), PrimitiveID, TEXCOORD8);\n']
+
+            shader_src += ['#line {}\n'.format(line_index), line]
+            if list == type(parsing_struct) and 2 == len(parsing_struct):
+                srt_loc = len(shader_src)
+
+            skip_semantics = False
+            parsing_struct = None
+            continue
+
+        resource_decl = None
+        if line.strip().startswith('RES('):
+            resource_decl = getMacro(line)
+
+        if pssl and resource_decl:
+            _, res_name, res_freq, _, _ = resource_decl
+
+            srt_resources[res_freq] += [pssl.declare_resource(resource_decl)]
+
+            init, ref = pssl.declare_reference(shader, resource_decl)
+            shader_src += [*init, '\n']
+
+        if '_MAIN(' in line and shader.stage == Stages.TESC and Platforms.PROSPERO == platform:
+            shader_src += pssl.insert_tesc('vs_main')
+
+        if '_MAIN(' in line and shader.returnType:
+            if shader.returnType not in shader.structs:
+                if shader.stage == Stages.FRAG:
+                    if not 'SV_DEPTH' in shader.returnType.upper():
+                        line = line[:-1] + ': SV_TARGET\n'
+                    else:
+                        line = line[:-1] + ': SV_DEPTH\n'
+                if shader.stage == Stages.VERT:
+                    line = line[:-1] + ': SV_POSITION\n'
+
+        # manually transform Type(var) to Type var (necessary for DX11/fxc)
+        if '_MAIN(' in line:
+
+            for dtype, var in shader.struct_args:
+                line = line.replace(dtype+'('+var+')', dtype + ' ' + var)
+
+            for dtype, dvar in shader.flat_args:
+                sem = getMacroName(dtype).upper()
+                innertype = getMacro(dtype)
+                ldtype = line.find(dtype)
+                line = line[:ldtype]+innertype+line[ldtype+len(dtype):]
+                l0 = line.find(' '+dvar, ldtype) + len(dvar)+1
+                line = line[:l0]+' : '+sem+line[l0:]
+
+            # if this shader is the receiving end of a passthrough_gs, get rid of the PrimitiveID input
+            if passthrough_gs:
+                for dtype, dvar in shader.flat_args:
+                    if 'SV_PRIMITIVEID' in dtype.upper():
+                        upper_line = line.upper()
+                        l0 = upper_line.find('SV_PRIMITIVEID')
+                        l1 = upper_line.rfind(',', 0, l0)
+                        line = line.replace(line[l1: l0+len('SV_PRIMITIVEID')], '')
+
+            if pssl:
+                for dtype, darg in shader.flat_args:
+                    if 'SV_INSTANCEID' in dtype.upper():
+                        shader_src += pssl.set_indirect_draw()
+
+        if 'INIT_MAIN' in line:
+            ws = get_whitespace(line)
+            if shader.returnType:
+                line = ws+'//'+line.strip()+'\n'
+
+
+            # if this shader is the receiving end of a passthrough_gs, copy the PrimitiveID from GS output
+            if passthrough_gs:
+                for dtype, dvar in shader.flat_args:
+                    if 'SV_PRIMITIVEID' in dtype.upper():
+                        shader_src += [ws + 'uint ' + dvar + ' = ' + shader.struct_args[0][1] + '.PrimitiveID;\n']
+
+        if 'BeginNonUniformResourceIndex(' in line:
+            index, max_index = getMacro(line), None
+            assert index != [], 'No index provided for {}'.format(line)
+            if type(index) == list:
+                max_index = index[1]
+                index = index[0]
+            nonuniformresourceindex = index
+            if pssl:
+                shader_src += pssl.begin_nonuniformresourceindex(nonuniformresourceindex, max_index)
+                continue
+            else:
+                line = '#define {0} NonUniformResourceIndex({0})\n'.format(nonuniformresourceindex)
+        if 'EndNonUniformResourceIndex()' in line:
+            assert nonuniformresourceindex, 'EndNonUniformResourceIndex: BeginNonUniformResourceIndex not called/found'
+            if pssl:
+                shader_src += pssl.end_nonuniformresourceindex(nonuniformresourceindex)
+                continue
+            else:
+                line = '#undef {}\n'.format(nonuniformresourceindex)
+            nonuniformresourceindex = None
+
+        elif re.match('\s*RETURN', line):
+            if shader.returnType:
+                line = line.replace('RETURN', 'return ')
+            else:
+                line = line.replace('RETURN()', 'return')
+
+        # tesselation
+        if shader.pcf and shader.pcf in line and not pcf_returnType:
+            loc = line.find(shader.pcf)
+            pcf_returnType = line[:loc].strip()
+            for dtype, dvar in shader.pcf_arguments:
+                if not 'INPUT_PATCH' in dtype and not 'OUTPUT_PATCH' in dtype:
+                    line = line.replace(dtype, getMacro(dtype))
+                    line = line.replace(dvar, dvar+': '+getMacroName(dtype))
+
+        if pcf_returnType and re.match('\s*PCF_INIT', line):
+            line = line.replace('PCF_INIT', '')
+
+        if pcf_returnType and 'PCF_RETURN' in line:
+            line = line.replace('PCF_RETURN', 'return ')
+
+        if 'INDIRECT_DRAW(' in line:
+            if pssl:
+                shader_src += pssl.set_indirect_draw()
+            line = '//' + line
+
+        if 'SET_OUTPUT_FORMAT(' in line:
+            if pssl:
+                shader_src += pssl.set_output_format(getMacro(line))
+            line = '//' + line
+
+        if 'PS_ZORDER_EARLYZ(' in line:
+            if is_xbox:
+                shader_src += xbox_utils.set_ps_zorder_earlyz()
+            line = '//' + line
+
+        if shader_src_len != len(shader_src):
+            shader_src += ['#line {}\n'.format(line_index)]
+
+        shader_src += [line]
+
+    if pssl:
+        if srt_loc > 0: # skip srt altogether if no declared resourced or not requested
+            srt = pssl.gen_srt(srt_resources, srt_free_resources)
+            open(dst + '.srt.h', 'w').write(srt)
+            shader_src.insert(srt_loc, '\n#include \"' + os.path.basename(dst) + '.srt.h\"\n')
+
+    open(dst, 'w').writelines(shader_src)
+
+    return 0, dependencies
