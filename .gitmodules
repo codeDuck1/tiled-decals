@@ -1,0 +1,36 @@
+[submodule "Art"]
+	path = Art
+	url = ../Art.git
+	branch = master
+[submodule "Documents"]
+	path = Documents
+	url = ../../Private/Documents.git
+	branch = master
+[submodule "Jenkins"]
+	path = Jenkins
+	url = ../../Private/Jenkins.git
+	branch = master
+[submodule "Switch"]
+	path = Switch
+	url = ../../Private/Switch.git
+	branch = master
+[submodule "PS4"]
+	path = PS4
+	url = ../../Private/PS4.git
+	branch = master
+[submodule "Prospero"]
+	path = Prospero
+	url = ../../Private/Prospero.git
+	branch = master
+[submodule "Xbox"]
+	path = Xbox
+	url = ../../Private/Xbox.git
+	branch = master
+[submodule "Middleware_3/PixelPuzzle"]
+	path = Middleware_3/PixelPuzzle
+	url = ../PixelPuzzle.git
+	branch = master
+[submodule "Common_3/Graphics/ThirdParty/PrivateNvidia"]
+	path = Common_3/Graphics/ThirdParty/PrivateNvidia
+	url = ../../Private/PrivateNvidia.git
+	branch = master
