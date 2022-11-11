@@ -208,9 +208,6 @@ Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
 #Python
 *.pyc
 
-#Libraries we cannot distribute
-Common_3/OS/ThirdParty/OpenSource/ovr_sdk_mobile/
-
 #Noesis
 Common_3/Application/ThirdParty/noesisgui/Lib
 Common_3/Application/ThirdParty/noesisgui/SDK/_build/**/build
