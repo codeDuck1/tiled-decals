@@ -845,9 +845,52 @@ typedef enum SampleLocation
 } SampleLocation;
 #endif
 
+typedef struct ResourcePlacement
+{
+	union
+	{
+#if defined(DIRECT3D12)
+		struct
+		{
+#if defined(XBOX)
+			D3D12_GPU_VIRTUAL_ADDRESS mPtr;
+#else
+			ID3D12Heap*               pHeap;
+			uint64_t                  mOffset;
+#endif
+		} mD3D12;
+#endif
+#if defined(VULKAN)
+		struct
+		{
+			VkDeviceMemory          pMemory;
+			// Optional: Specify if buffer needs to have CPU mapped access
+			// Buffer::pCpuMappedAddress = placement->pCpuMappedAddress + placement->mOffset
+			void*                   pCpuMappedAddress;
+			uint64_t                mOffset;
+		} mVulkan;
+#endif
+#if defined(METAL)
+		struct
+		{
+			NOREFS id<MTLHeap>      pHeap API_AVAILABLE(macos(10.13), ios(10.0));
+			uint64_t                mOffset;
+		};
+#endif
+#if defined(ORBIS)
+		OrbisResourcePlacement mStruct;
+#endif
+#if defined(PROSPERO)
+		ProsperoResourcePlacement mStruct;
+#endif
+	};
+} ResourcePlacement;
+
 /// Data structure holding necessary info to create a Buffer
 typedef struct BufferDesc
 {
+	/// Optional placement (addBuffer will place/bind buffer in this memory instead of allocating space)
+	ResourcePlacement* pPlacement;
 	/// Size of the buffer (in bytes)
 	uint64_t mSize;
 	/// Set this to specify a counter buffer for this buffer (applicable to BUFFER_USAGE_STORAGE_SRV, BUFFER_USAGE_STORAGE_UAV)
@@ -873,7 +916,7 @@ typedef struct BufferDesc
 	ResourceState mStartState;
 	/// ICB draw type
 	IndirectArgumentType mICBDrawType;
-	/// ICB max vertex buffers slots count
+	/// ICB max commands in indirect command buffer
 	uint32_t mICBMaxCommandCount;
 	/// Format of the buffer (applicable to typed storage buffers (Buffer<T>)
 	TinyImageFormat mFormat;
@@ -966,6 +1009,8 @@ COMPILE_ASSERT(sizeof(Buffer) == 8 * sizeof(uint64_t));
 /// Data structure holding necessary info to create a Texture
 typedef struct TextureDesc
 {
+	/// Optional placement (addTexture will place/bind buffer in this memory instead of allocating space)
+	ResourcePlacement* pPlacement;
 	/// Optimized clear value (recommended to use this same value when clearing the rendertarget)
 	ClearValue mClearValue;
 	/// Pointer to native texture handle if the texture does not own underlying resource
@@ -1033,12 +1078,8 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
 			VkImageView pVkSRVStencilDescriptor;
 			/// Native handle of the underlying resource
 			VkImage pVkImage;
-			union
-			{
-				/// Contains resource allocation info such as parent heap, offset in heap
-				struct VmaAllocation_T* pVkAllocation;
-				VkDeviceMemory          pVkDeviceMemory;
-			};
+			/// Contains resource allocation info such as parent heap, offset in heap
+			struct VmaAllocation_T* pVkAllocation;
 		} mVulkan;
 #endif
 #if defined(METAL)
@@ -1108,6 +1149,8 @@ COMPILE_ASSERT(sizeof(Texture) == 8 * sizeof(uint64_t));
 
 typedef struct RenderTargetDesc
 {
+	/// Optional placement (addRenderTarget will place/bind buffer in this memory instead of allocating space)
+	ResourcePlacement* pPlacement;
 	/// Texture creation flags (decides memory allocation strategy, sharing access,...)
 	TextureCreationFlags mFlags;
 	/// Width

@@ -27,6 +27,7 @@
 
 #include "../Interfaces/IGraphics.h"
 #include "Direct3D12Hooks.h"
+#include "../ThirdParty/OpenSource/D3D12MemoryAllocator/Direct3D12MemoryAllocator.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
@@ -100,6 +101,19 @@ HRESULT hook_create_special_resource(
 	ID3D12Resource**)
 {
 	return E_NOINTERFACE;
+}
+
+HRESULT hook_create_placed_resource(
+	Renderer* pRenderer,
+	const ResourcePlacement* pPlacement,
+	const D3D12_RESOURCE_DESC* pDesc,
+	const D3D12_CLEAR_VALUE* pClearValue,
+	D3D12_RESOURCE_STATES startState,
+	ID3D12Resource** ppOutResource)
+{
+	const decltype(pPlacement->mD3D12)* placement = &pPlacement->mD3D12;
+	return pRenderer->mD3D12.pDxDevice->CreatePlacedResource(placement->pHeap, placement->mOffset,
+		pDesc, startState, pClearValue, IID_PPV_ARGS(ppOutResource));
 }
 
 TinyImageFormat hook_get_recommended_swapchain_format(bool hintHDR, bool hintSRGB)
