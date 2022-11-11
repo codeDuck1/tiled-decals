@@ -65,13 +65,6 @@ extern HRESULT hook_create_special_resource(
 	D3D12_RESOURCE_STATES startState,
 	uint32_t flags,
 	ID3D12Resource** ppOutResource);
-extern HRESULT hook_create_placed_resource(
-	Renderer* pRenderer,
-	const ResourcePlacement* pPlacement,
-	const D3D12_RESOURCE_DESC* pDesc,
-	const D3D12_CLEAR_VALUE* pClearValue,
-	D3D12_RESOURCE_STATES startState,
-	ID3D12Resource** ppOutResource);
 //HRESULT create_swap_chain(struct Renderer* pRenderer, struct SwapChain* pSwapChain, DXGI_SWAP_CHAIN_DESC1* desc, IDXGISwapChain1** swapchain);
 
 extern TinyImageFormat hook_get_recommended_swapchain_format(bool hintHDR, bool hintSRGB);

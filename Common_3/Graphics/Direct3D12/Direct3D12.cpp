@@ -2845,22 +2845,28 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	{
 		LOGF(LogLevel::eINFO, "Allocated memory in special platform-specific RAM");
 	}
+	// #TODO: This is not at all good but seems like virtual textures are using this
+	// Remove as soon as possible
+	else if (D3D12_HEAP_TYPE_DEFAULT != alloc_desc.HeapType && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
+	{
+		D3D12_HEAP_PROPERTIES heapProps = {};
+		heapProps.Type = D3D12_HEAP_TYPE_CUSTOM;
+		heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_WRITE_COMBINE;
+		heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
+		heapProps.VisibleNodeMask = alloc_desc.VisibleNodeMask;
+		heapProps.CreationNodeMask = alloc_desc.CreationNodeMask;
+		CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateCommittedResource(
+			&heapProps, alloc_desc.ExtraHeapFlags, &desc, res_states, NULL, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
+	}
 	else
 	{
-		if (pDesc->pPlacement)
-		{
-			CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, NULL, res_states, &pBuffer->mD3D12.pDxResource));
-		}
-		else
-		{
-			CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-				&alloc_desc, &desc, res_states, NULL, &pBuffer->mD3D12.pDxAllocation, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
+		CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
+			&alloc_desc, &desc, res_states, NULL, &pBuffer->mD3D12.pDxAllocation, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
 
-			// Set name
+		// Set name
 #if defined(ENABLE_GRAPHICS_DEBUG)
-			pBuffer->mD3D12.pDxAllocation->SetName(debugName);
+		pBuffer->mD3D12.pDxAllocation->SetName(debugName);
 #endif
-		}
 	}
 
 	if (pDesc->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && pDesc->mFlags & BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT)
@@ -3222,19 +3228,12 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		}
 		else
 		{
-			if (pDesc->pPlacement)
-			{
-				CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, pClearValue, res_states, &pTexture->mD3D12.pDxResource));
-			}
-			else
-			{
-				CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-					&alloc_desc, &desc, res_states, pClearValue, &pTexture->mD3D12.pDxAllocation, IID_ARGS(&pTexture->mD3D12.pDxResource)));
+			CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
+				&alloc_desc, &desc, res_states, pClearValue, &pTexture->mD3D12.pDxAllocation, IID_ARGS(&pTexture->mD3D12.pDxResource)));
 #if defined(ENABLE_GRAPHICS_DEBUG)
-				// Set name
-				pTexture->mD3D12.pDxAllocation->SetName(debugName);
+			// Set name
+			pTexture->mD3D12.pDxAllocation->SetName(debugName);
 #endif
-			}
 		}
 	}
 	else
@@ -3496,8 +3495,6 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 		// Create SRV by default for a render target
 		textureDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE;
 	}
-
-	textureDesc.pPlacement = pDesc->pPlacement;
 
 	addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
