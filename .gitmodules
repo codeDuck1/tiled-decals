@@ -34,3 +34,10 @@
 	path = Common_3/Graphics/ThirdParty/PrivateNvidia
 	url = ../../Private/PrivateNvidia.git
 	branch = master
+[submodule "Common_3/OS/ThirdParty/OpenSource/ovr_sdk_mobile"]
+	path = Common_3/OS/ThirdParty/OpenSource/ovr_sdk_mobile
+	url = ../../Private/OculusMobileSDK.git
+	branch = master
+
+#Custom-Middleware/Ephemeris : master
+## Custom-Middleware Repo next to Forge. Used by Jenkins.
