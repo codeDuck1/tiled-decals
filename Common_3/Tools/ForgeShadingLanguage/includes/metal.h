@@ -528,7 +528,11 @@ bool any(float3 x) { return any(x!= 0.0f); }
         // 128 lanes in an SIMD-group.
         return uint4(
             (uint)(((simd_vote::vote_t)activeLaneMask)       & 0xFFFFFFFF),
+    #if defined(TARGET_IOS)
+            0, // ios simd_vote is 32 bits
+    #else
             (uint)(((simd_vote::vote_t)activeLaneMask >> 32) & 0xFFFFFFFF),
+    #endif
             uint2(0));
     }
     #define WaveReadLaneFirst simd_broadcast_first

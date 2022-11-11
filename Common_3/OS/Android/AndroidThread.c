@@ -35,6 +35,13 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#include <sys/time.h>
+
+#define NSEC_PER_USEC 1000ull
+#define USEC_PER_SEC  1000000ull
+#define NSEC_PER_SEC  1000000000ull
+#define NSEC_PER_MSEC 1000000ull
+
 void callOnce(CallOnceGuard* pGuard, CallOnceFn pFn)
 {
 	pthread_once(pGuard, pFn);
@@ -91,10 +98,18 @@ void waitConditionVariable(ConditionVariable* pCv, const Mutex* mutex, uint32_t 
 	}
 	else
 	{
-		struct timespec ts;
-		ts.tv_sec = ms / 1000;
-		ts.tv_nsec = (ms % 1000) * 1000;
-		pthread_cond_timedwait(&pCv->pHandle, mutexHandle, &ts);
+		struct timeval now;
+		struct timespec timeout;
+		gettimeofday(&now,NULL);
+		timeout.tv_sec = now.tv_sec + ms / 1000; // seconds
+		timeout.tv_nsec = now.tv_usec * NSEC_PER_USEC; // current us to ns
+		timeout.tv_nsec += (ms % 1000) * NSEC_PER_MSEC; // remainder to ns
+
+		// distribute and wrap
+		timeout.tv_sec += timeout.tv_nsec / (NSEC_PER_SEC);
+		timeout.tv_nsec %= (NSEC_PER_SEC);
+
+		pthread_cond_timedwait(&pCv->pHandle, mutexHandle, &timeout);
 	}
 }
 
