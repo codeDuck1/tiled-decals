@@ -130,7 +130,9 @@ typedef enum TextureContainer
 {
 	CONTAINER_DDS,
 	CONTAINER_KTX,
+#ifdef PROSPERO_GNF
 	CONTAINER_GNF
+#endif
 } TextureContainer;
 
 typedef struct ProcessTexturesParams
