@@ -632,6 +632,23 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		// Load raw image data
 		////////////////////////////////
 		
+		uint8_t* pInFileData = nullptr;
+		ssize_t inFileReadBytes = 0;
+
+#ifdef PROSPERO_GNF
+		if (texturesParams->mContainer == CONTAINER_GNF)
+		{
+			pInFileData = (uint8_t*)tf_malloc(inFileSize);
+			inFileReadBytes = fsReadFromStream(&inFile, pInFileData, inFileSize);
+
+			if (inFileSize != inFileReadBytes)
+			{
+				LOGF(eERROR, "Could not read all bytes from file '%s' %ul/%ul", inFileName, inFileReadBytes, inFileSize);
+				error = true;
+			}
+		}
+#endif
+
 		if (STRCMP(inExtension, gExtensions[CONTAINER_KTX]))
 		{
 			TinyKtx_ContextHandle tinyKTXCtx = TinyKtx_CreateContext(&ktxReadCallbacks, (void*)&inFile);
@@ -667,12 +684,19 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 			isCompressedInput = TinyImageFormat_IsCompressed(textureDesc.mFormat);
 
-			for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+#ifdef PROSPERO_GNF
+			if (texturesParams->mContainer != CONTAINER_GNF)
 			{
-				imageDataSize[mip] = TinyKtx_ImageSize(tinyKTXCtx, mip);
-				pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
-				memcpy(pImageData[mip], (uint8_t*)TinyKtx_ImageRawData(tinyKTXCtx, mip), imageDataSize[mip]);
+#endif
+				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+				{
+					imageDataSize[mip] = TinyKtx_ImageSize(tinyKTXCtx, mip);
+					pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
+					memcpy(pImageData[mip], (uint8_t*)TinyKtx_ImageRawData(tinyKTXCtx, mip), imageDataSize[mip]);
+				}
+#ifdef PROSPERO_GNF
 			}
+#endif
 
 			TinyKtx_DestroyContext(tinyKTXCtx);
 		}
@@ -712,25 +736,39 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 			isCompressedInput = TinyImageFormat_IsCompressed(textureDesc.mFormat);
 
-			for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+#ifdef PROSPERO_GNF
+			if (texturesParams->mContainer != CONTAINER_GNF)
 			{
-				imageDataSize[mip] = TinyDDS_ImageSize(tinyDDSCtx, mip);
-				pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
-				memcpy(pImageData[mip], (uint8_t*)TinyDDS_ImageRawData(tinyDDSCtx, mip), imageDataSize[mip]);
+#endif
+				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+				{
+					imageDataSize[mip] = TinyDDS_ImageSize(tinyDDSCtx, mip);
+					pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
+					memcpy(pImageData[mip], (uint8_t*)TinyDDS_ImageRawData(tinyDDSCtx, mip), imageDataSize[mip]);
+				}
+#ifdef PROSPERO_GNF
 			}
+#endif
+
 			TinyDDS_DestroyContext(tinyDDSCtx);
 		}
 		else
 		{
-			uint8_t* pInFileData = (uint8_t*)tf_malloc(inFileSize);
-			ssize_t inFileReadBytes = fsReadFromStream(&inFile, pInFileData, inFileSize);
-
-
-			if (inFileSize != inFileReadBytes)
+#ifdef PROSPERO_GNF
+			if (!pInFileData)
 			{
-				LOGF(eERROR, "Could not read all bytes from file '%s' %ul/%ul", inFileName, inFileReadBytes, inFileSize);
-				error = true;
+#endif
+				pInFileData = (uint8_t*)tf_malloc(inFileSize);
+				inFileReadBytes = fsReadFromStream(&inFile, pInFileData, inFileSize);
+
+				if (inFileSize != inFileReadBytes)
+				{
+					LOGF(eERROR, "Could not read all bytes from file '%s' %ul/%ul", inFileName, inFileReadBytes, inFileSize);
+					error = true;
+				}
+#ifdef PROSPERO_GNF
 			}
+#endif
 			
 			// TODO: Adjust output format based on HDR image or not
 			// Check if input texture is a HDR image
@@ -744,11 +782,11 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			int32_t imageWidth = 0;
 			int32_t imageHeight = 0;
 			int32_t imageDepth = 1; //TODO: support loading 3D images stbi_image seems not to support this?
+			stbi_info_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount);
 
 			// TODO: Check which combinations needs forced channels
 			if (texturesParams->mCompression != TextureCompression::COMPRESSION_NONE )
 			{
-				stbi_info_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount);
 				if (componentCount == 2 || componentCount == 3)
 					forceComponents = 4;
 			}
@@ -758,12 +796,22 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 				// KTX container with srgb doesn't support 3 components (at least gives some issues on Android)
 				if (texturesParams->mConvertToSrgb)
 				{
-					forceComponents = 4;
+#ifdef PROSPERO_GNF
+					if (texturesParams->mContainer != CONTAINER_GNF)
+#endif
+						forceComponents = 4;
 				}
 			}
 			
-			pImageData[0] = stbi_load_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-			imageDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
+#ifdef PROSPERO_GNF
+			if (texturesParams->mContainer != CONTAINER_GNF)
+			{
+#endif
+				pImageData[0] = stbi_load_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+				imageDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
+#ifdef PROSPERO_GNF
+			}
+#endif
 
 			textureDesc.mWidth = imageWidth;
 			textureDesc.mHeight = imageHeight;
@@ -788,17 +836,28 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			// Release loaded input file data
 			if (pInFileData)
 			{
-				tf_free(pInFileData);
+#ifdef PROSPERO_GNF
+				if (texturesParams->mContainer != CONTAINER_GNF)
+#endif
+					tf_free(pInFileData);
 			}
 		}
-		fsCloseStream(&inFile);
+
+#ifdef PROSPERO_GNF
+		if (texturesParams->mContainer != CONTAINER_GNF)
+#endif
+			fsCloseStream(&inFile);
 
 		/////////////////////////////////
 		// Convert to srgb
 		/////////////////////////////////
 		if (texturesParams->mConvertToSrgb && !TinyImageFormat_IsSRGB(textureDesc.mFormat) && !isCompressedInput)
 		{
-			ConvertToSrgb(pImageData, imageDataSize, &textureDesc);
+			if (pImageData[0])
+			{
+				ConvertToSrgb(pImageData, imageDataSize, &textureDesc);
+			}
+			
 			textureDesc.mFormat = TinyImageFormat_ToSRGB(textureDesc.mFormat);
 		}
 
@@ -807,7 +866,10 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		/////////////////////////////////
 		if (texturesParams->mGenerateMipmaps && textureDesc.mMipLevels <= 1 && !isCompressedInput)
 		{
-			GenerateMipmaps(pImageData, imageDataSize, &textureDesc);
+			if (pImageData[0])
+			{
+				GenerateMipmaps(pImageData, imageDataSize, &textureDesc);
+			}
 		}
 
 		/////////////////////////////////
@@ -827,36 +889,44 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 		uint8_t* pCompressedData[MAX_MIPLEVELS] = { NULL };
 		uint32_t compressedDataSize[MAX_MIPLEVELS] = { 0 };
-		if (!isCompressedInput && texturesParams->mCompression != TextureCompression::COMPRESSION_NONE)
-		{
-			// Process raw image data
-			compressDesc.mCompression = texturesParams->mCompression;
-			if (!CompressImageData(pImageData, pCompressedData, compressedDataSize, &compressDesc, &textureDesc))
-			{
-				LOGF(eERROR, "Failed to compress texture %s", inFileName);
-				error = true;
-			}
 
-			// Free raw image data, can be released once image is compressed
-			if (pImageData[0])
+#ifdef PROSPERO_GNF
+		if (texturesParams->mContainer != CONTAINER_GNF)
+		{
+#endif
+			if (!isCompressedInput && texturesParams->mCompression != TextureCompression::COMPRESSION_NONE)
 			{
-				//Release image data
-				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+				// Process raw image data
+				compressDesc.mCompression = texturesParams->mCompression;
+				if (!CompressImageData(pImageData, pCompressedData, compressedDataSize, &compressDesc, &textureDesc))
 				{
-					stbi_image_free(pImageData[mip]);
-					pImageData[mip] = NULL;
+					LOGF(eERROR, "Failed to compress texture %s", inFileName);
+					error = true;
+				}
+
+				// Free raw image data, can be released once image is compressed
+				if (pImageData[0])
+				{
+					//Release image data
+					for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+					{
+						stbi_image_free(pImageData[mip]);
+						pImageData[mip] = NULL;
+					}
 				}
 			}
-		}
-		else
-		{
-			//Set raw pImageData as out data
-			for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+			else
 			{
-				pCompressedData[mip] = pImageData[mip];
-				compressedDataSize[mip] = imageDataSize[mip];
+				//Set raw pImageData as out data
+				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+				{
+					pCompressedData[mip] = pImageData[mip];
+					compressedDataSize[mip] = imageDataSize[mip];
+				}
 			}
+#ifdef PROSPERO_GNF
 		}
+#endif
 
 		/////////////////////////////////
 		// Write output
@@ -905,10 +975,21 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 				error = true;
 			}
 		}
+#ifdef PROSPERO_GNF
 		else if (texturesParams->mContainer == CONTAINER_GNF)
 		{
-			// todo
+			extern bool writeGnfTexture(FileStream * outFile, uint8_t* pInFileData, uint32_t inFileSize, const char* inExt, TinyImageFormat outFormat, bool generateMips, uint32_t tilingQuality);
+
+			if (!writeGnfTexture(&outFile, pInFileData, (uint32_t)inFileSize, texturesParams->mInExt, outFormat, texturesParams->mGenerateMipmaps, 1))
+			{
+				LOGF(eERROR, "Couldn't create gnf file '%s' with format '%s'", outFileName, outFormat);
+				error = true;
+			}
+
+			tf_free(pInFileData);
+			fsCloseStream(&inFile);
 		}
+#endif
 		else
 		{
 			ASSERT(false && "No supported output extension");
