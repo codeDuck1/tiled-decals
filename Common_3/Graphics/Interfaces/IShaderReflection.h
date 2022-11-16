@@ -101,9 +101,6 @@ struct ShaderResource
 
 #if defined(METAL)
     uint32_t            alignment;
-
-    uint32_t            mtlTextureType;           // Needed to bind different types of textures as default resources on Metal.
-//    uint32_t            mtlArgumentBufferType;    // Needed to bind multiple resources under a same descriptor on Metal.
     bool                mIsArgumentBufferField;
     ArgumentDescriptor  mtlArgumentDescriptors;
 #endif

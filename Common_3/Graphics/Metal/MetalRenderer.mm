@@ -274,15 +274,9 @@ DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTe
 /************************************************************************/
 // Globals
 /************************************************************************/
-static Texture* pDefault1DTexture = {};
-static Texture* pDefault1DTextureArray = {};
-static Texture* pDefault2DTexture = {};
-static Texture* pDefault2DTextureArray = {};
-static Texture* pDefault3DTexture = {};
-static Texture* pDefaultCubeTexture = {};
-static Texture* pDefaultCubeTextureArray = {};
-
+static Texture* pDefaultTextures[TEXTURE_DIM_COUNT] = {};
 static Buffer*  pDefaultBuffer = {};
+static Buffer*  pDefaultICB = {};
 static Sampler* pDefaultSampler = {};
 
 static id<MTLDepthStencilState> pDefaultDepthState = nil;
@@ -511,6 +505,10 @@ void mtl_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorS
 
 		const DescriptorInfo* pDesc =
 			(paramIndex != UINT32_MAX) ? (pRootSignature->pDescriptors + paramIndex) : get_descriptor(pRootSignature, pParam->pName);
+		if (!pDesc)
+		{
+			continue;
+		}
 		if (paramIndex != UINT32_MAX)
 		{
 			VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param index (%u)", paramIndex);
@@ -613,16 +611,8 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 			ShaderStage shaderStages =
 				(pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
 
-			NSArray* sortedArray;
-			sortedArray = [descriptors sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-				MTLArgumentDescriptor* first = a;
-				MTLArgumentDescriptor* second = b;
-				return (NSComparisonResult)(first.index > second.index);
-			}];
-			ASSERT(sortedArray.count);
-
 			// create encoder
-			pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:sortedArray];
+			pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:descriptors];
 			ASSERT(pDescriptorSet->mArgumentEncoder);
 
 			// Create argument buffer
@@ -645,25 +635,27 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 	// bind static samplers
 	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
 	{
-		const DescriptorInfo& descriptorInfo(pRootSignature->pDescriptors[i]);
+		const DescriptorInfo* desc = &pRootSignature->pDescriptors[i];
 
-		if (descriptorInfo.mType == DESCRIPTOR_TYPE_SAMPLER && descriptorInfo.mtlStaticSampler)
+		if (desc->mType == DESCRIPTOR_TYPE_SAMPLER && desc->mtlStaticSampler)
 		{
-			if (descriptorInfo.mIsArgumentBufferField)
+			if (desc->mIsArgumentBufferField)
 			{
 #if defined(ENABLE_ARGUMENT_BUFFERS)
 				if (@available(macOS 10.13, iOS 11.0, *))
 				{
-					if (descriptorInfo.mReg == updateFreq)
+					if (desc->mReg != updateFreq)
 					{
-						for (uint32_t j = 0; j < pDescriptorSet->mMaxSets; ++j)
-						{
-							[pDescriptorSet->mArgumentEncoder
-								setArgumentBuffer:pDescriptorSet->mArgumentBuffer->mtlBuffer
-										   offset:pDescriptorSet->mArgumentBuffer->mOffset + j * pDescriptorSet->mStride];
-							[pDescriptorSet->mArgumentEncoder setSamplerState:descriptorInfo.mtlStaticSampler
-																	  atIndex:descriptorInfo.mHandleIndex];
-						}
+						continue;
+					}
+
+					for (uint32_t j = 0; j < pDescriptorSet->mMaxSets; ++j)
+					{
+						[pDescriptorSet->mArgumentEncoder
+							setArgumentBuffer:pDescriptorSet->mArgumentBuffer->mtlBuffer
+									   offset:pDescriptorSet->mArgumentBuffer->mOffset + j * pDescriptorSet->mStride];
+						[pDescriptorSet->mArgumentEncoder setSamplerState:desc->mtlStaticSampler
+																  atIndex:desc->mHandleIndex];
 					}
 				}
 #endif
@@ -672,12 +664,102 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 			{
 				for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
 				{
-					RootDescriptorHandle* handle = &pDescriptorSet->pRootDescriptorData[i].pSamplers[descriptorInfo.mHandleIndex];
-					handle->mBinding = descriptorInfo.mReg;
-					handle->mStage = descriptorInfo.mUsedStages;
-					handle->pResource = descriptorInfo.mtlStaticSampler;
+					RootDescriptorHandle* handle = &pDescriptorSet->pRootDescriptorData[i].pSamplers[desc->mHandleIndex];
+					handle->mBinding = desc->mReg;
+					handle->mStage = desc->mUsedStages;
+					handle->pResource = desc->mtlStaticSampler;
 				}
 			}
+		}
+		else if (desc->mIsArgumentBufferField)
+		{
+#if defined(ENABLE_ARGUMENT_BUFFERS)
+			if (@available(macOS 10.13, iOS 11.0, *))
+			{
+				if (desc->mUpdateFrequency != updateFreq)
+				{
+					continue;
+				}
+
+				for (uint32_t index = 0; index < pDescriptorSet->mMaxSets; ++index)
+				{
+					[pDescriptorSet->mArgumentEncoder
+						setArgumentBuffer:pDescriptorSet->mArgumentBuffer->mtlBuffer
+								   offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
+					
+					const DescriptorType type((DescriptorType)desc->mType);
+					const uint32_t       arrayStart = 0;
+					const uint32_t       arrayCount = desc->mSize;
+
+					switch (type)
+					{
+						case DESCRIPTOR_TYPE_SAMPLER:
+						{
+							for (uint32_t j = 0; j < arrayCount; ++j)
+							{
+								[pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->mtlSamplerState
+																		  atIndex:desc->mHandleIndex + arrayStart + j];
+							}
+							break;
+						}
+						case DESCRIPTOR_TYPE_TEXTURE:
+						case DESCRIPTOR_TYPE_RW_TEXTURE:
+						{
+							for (uint32_t j = 0; j < arrayCount; ++j)
+							{
+								const Texture* texture = pDefaultTextures[desc->mDim];
+								[pDescriptorSet->mArgumentEncoder setTexture:texture->mtlTexture
+																	 atIndex:desc->mHandleIndex + arrayStart + j];
+							}
+							break;
+						}
+						case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
+						case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+						case DESCRIPTOR_TYPE_BUFFER:
+						case DESCRIPTOR_TYPE_BUFFER_RAW:
+						case DESCRIPTOR_TYPE_RW_BUFFER:
+						case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+						{
+							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
+							{
+								if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+								{
+#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
+									if (@available(macOS 10.14, iOS 12.0, *))
+									{
+										for (uint32_t j = 0; j < arrayCount; ++j)
+										{
+											[pDescriptorSet->mArgumentEncoder
+												setIndirectCommandBuffer:pDefaultICB->mtlIndirectCommandBuffer
+																 atIndex:desc->mHandleIndex + arrayStart + j];
+										}
+									}
+#endif
+								}
+							}
+							else
+							{
+								for (uint32_t j = 0; j < arrayCount; ++j)
+								{
+									Buffer* buffer = pDefaultBuffer;
+
+									[pDescriptorSet->mArgumentEncoder
+										setBuffer:buffer->mtlBuffer
+										   offset:0 atIndex:desc->mHandleIndex + arrayStart + j];
+								}
+							}
+
+							break;
+						}
+						default:
+						{
+							ASSERT(false);    // unsupported descriptor type
+							break;
+						}
+					}
+				}
+			}
+#endif
 		}
 	}
 
@@ -1180,41 +1262,41 @@ void add_default_resources(Renderer* pRenderer)
 	texture1DDesc.mSampleCount = SAMPLE_COUNT_1;
 	texture1DDesc.mStartState = RESOURCE_STATE_COMMON;
 	texture1DDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-	texture1DDesc.mWidth = 2;
+	texture1DDesc.mWidth = 4;
 	texture1DDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
-	addTexture(pRenderer, &texture1DDesc, &pDefault1DTexture);
+	addTexture(pRenderer, &texture1DDesc, &pDefaultTextures[TEXTURE_DIM_1D]);
 
 	TextureDesc texture1DArrayDesc = texture1DDesc;
 	texture1DArrayDesc.mArraySize = 2;
-	addTexture(pRenderer, &texture1DArrayDesc, &pDefault1DTextureArray);
+	addTexture(pRenderer, &texture1DArrayDesc, &pDefaultTextures[TEXTURE_DIM_1D_ARRAY]);
 
 	TextureDesc texture2DDesc = texture1DDesc;
-	texture2DDesc.mHeight = 2;
-	addTexture(pRenderer, &texture2DDesc, &pDefault2DTexture);
+	texture2DDesc.mHeight = 4;
+	addTexture(pRenderer, &texture2DDesc, &pDefaultTextures[TEXTURE_DIM_2D]);
 
 	TextureDesc texture2DArrayDesc = texture2DDesc;
 	texture2DArrayDesc.mArraySize = 2;
-	addTexture(pRenderer, &texture2DArrayDesc, &pDefault2DTextureArray);
+	addTexture(pRenderer, &texture2DArrayDesc, &pDefaultTextures[TEXTURE_DIM_2D_ARRAY]);
 
 	TextureDesc texture3DDesc = texture2DDesc;
-	texture3DDesc.mDepth = 2;
-	addTexture(pRenderer, &texture3DDesc, &pDefault3DTexture);
+	texture3DDesc.mDepth = 4;
+	addTexture(pRenderer, &texture3DDesc, &pDefaultTextures[TEXTURE_DIM_3D]);
 
 	TextureDesc textureCubeDesc = texture2DDesc;
 	textureCubeDesc.mArraySize = 6;
 	textureCubeDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
-	addTexture(pRenderer, &textureCubeDesc, &pDefaultCubeTexture);
+	addTexture(pRenderer, &textureCubeDesc, &pDefaultTextures[TEXTURE_DIM_CUBE]);
 
 	TextureDesc textureCubeArrayDesc = textureCubeDesc;
 	textureCubeArrayDesc.mArraySize *= 2;
 #ifndef TARGET_IOS
-	addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultCubeTextureArray);
+	addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
 #elif defined(ENABLE_TEXTURE_CUBE_ARRAYS)
 	if (@available(iOS 11.0, *))
 	{
 		if ([pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v1])
 		{
-			addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultCubeTextureArray);
+			addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
 		}
 	}
 #endif
@@ -1228,7 +1310,12 @@ void add_default_resources(Renderer* pRenderer)
 	bufferDesc.mElementCount = 1;
 	bufferDesc.mStructStride = sizeof(uint32_t);
 	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+	bufferDesc.pName = "Default buffer";
 	addBuffer(pRenderer, &bufferDesc, &pDefaultBuffer);
+	
+	bufferDesc.mICBMaxCommandCount = 1;
+	bufferDesc.pName = "Default ICB";
+	addBuffer(pRenderer, &bufferDesc, &pDefaultICB);
 
 	SamplerDesc samplerDesc = {};
 	samplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_BORDER;
@@ -1252,19 +1339,16 @@ void add_default_resources(Renderer* pRenderer)
 
 void remove_default_resources(Renderer* pRenderer)
 {
-	removeTexture(pRenderer, pDefault1DTexture);
-	removeTexture(pRenderer, pDefault1DTextureArray);
-	removeTexture(pRenderer, pDefault2DTexture);
-	removeTexture(pRenderer, pDefault2DTextureArray);
-	removeTexture(pRenderer, pDefault3DTexture);
-	removeTexture(pRenderer, pDefaultCubeTexture);
-
-	if (pDefaultCubeTextureArray)
+	for (uint32_t i = 0; i < TEXTURE_DIM_COUNT; ++i)
 	{
-		removeTexture(pRenderer, pDefaultCubeTextureArray);
+		if (pDefaultTextures[i])
+		{
+			removeTexture(pRenderer, pDefaultTextures[i]);
+		}
 	}
 
 	removeBuffer(pRenderer, pDefaultBuffer);
+	removeBuffer(pRenderer, pDefaultICB);
 	removeSampler(pRenderer, pDefaultSampler);
 
 	pDefaultDepthState = nil;
@@ -3303,7 +3387,7 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 			//
 			DescriptorInfo* pDesc = &pRootSignature->pDescriptors[i];
 
-			uint32_t                        setIndex = pRes->set;
+			uint32_t                        setIndex = pRes->reg;
 			const DescriptorUpdateFrequency updateFreq((DescriptorUpdateFrequency)setIndex);
 
 			shgetp_null(pRootSignature->pDescriptorNameToIndexMap, pRes->name)->value = (uint32_t)i;
@@ -3317,13 +3401,16 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 			pDesc->mIsArgumentBufferField = pRes->mIsArgumentBufferField;
 			pDesc->pName = pRes->name;
 			pDesc->mUpdateFrequency = updateFreq;
+			pDesc->mDim = pRes->dim;
 			if (pDesc->mIsArgumentBufferField)
 			{
 				pDesc->mHandleIndex = pRes->mtlArgumentDescriptors.mArgumentIndex;
+				pDesc->mSize = max(1u, pRes->mtlArgumentDescriptors.mArrayLength);
 			}
 			else if (pDesc->mType != DESCRIPTOR_TYPE_ROOT_CONSTANT)
 			{
 				pDesc->mRootDescriptor = 1;
+				pDesc->mSize = 1;
 				
 				if (isDescriptorRootCbv(pDesc->pName))
 				{
@@ -3383,9 +3470,10 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 #if defined(ENABLE_ARGUMENT_BUFFERS)
 	if (@available(macOS 10.13, iOS 11.0, *))
 	{
+		NSMutableArray<MTLArgumentDescriptor*>* argumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] = {};
 		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 		{
-			pRootSignature->mArgumentDescriptors[i] = [[NSMutableArray alloc] init];
+			argumentDescriptors[i] = [[NSMutableArray alloc] init];
 		}
 
 		// Create argument buffer descriptors (update template)
@@ -3412,18 +3500,18 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 
 					ASSERT(argDescriptor.dataType != MTLDataTypeNone);
 
-					[pRootSignature->mArgumentDescriptors[updateFreq] addObject:argDescriptor];
+					[argumentDescriptors[updateFreq] addObject:argDescriptor];
 				}
 			}
 		}
 
 		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 		{
-			[pRootSignature->mArgumentDescriptors[i] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+			pRootSignature->mArgumentDescriptors[i] = [[argumentDescriptors[i] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
 				MTLArgumentDescriptor* first = a;
 				MTLArgumentDescriptor* second = b;
 				return (NSComparisonResult)(first.index > second.index);
-			}];
+			}] mutableCopy];
 		}
 	}
 #endif

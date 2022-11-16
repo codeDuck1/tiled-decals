@@ -52,7 +52,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     shader_src = getHeader(fsl)
     shader_src += ['#define METAL\n']
-    shader_src += [f'#define TARGET_{platform.name}\n']    
+    shader_src += [f'#define TARGET_{platform.name}\n']
 
     if shader.enable_waveops:
         shader_src += ['#define ENABLE_WAVEOPS()\n']
@@ -521,7 +521,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 postfix = ' '
 
                 if 'Buffer' in resType:
-                    prefix = 'device ' if 'RW' in resType else 'constant ' 
+                    prefix = 'device ' if 'RW' in resType else 'constant '
                     postfix = '* '
 
                 if 'Sampler' in resType:
@@ -563,7 +563,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 basename = getArrayBaseName(resName)
 
                 if 'Buffer' in resType:
-                    space = ' device ' if resType.startswith('RW') else ' constant '
+                    space = ' device '
                     ab_element = [space, resType, '* ', resName]
                 else:
                     ab_element = [resType, ' ', resName]
