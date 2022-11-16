@@ -172,6 +172,38 @@ int getSizeFromDataType(MTLDataType dataType)
 	return -1;
 }
 
+inline FORGE_CONSTEXPR TextureDimension getTextureDimFromType(MTLTextureType type)
+{
+	switch(type)
+	{
+		case MTLTextureType1D: return TEXTURE_DIM_1D;
+		case MTLTextureType1DArray: return TEXTURE_DIM_1D_ARRAY;
+		case MTLTextureType2D: return TEXTURE_DIM_2D;
+		case MTLTextureType2DArray: return TEXTURE_DIM_2D_ARRAY;
+		case MTLTextureType2DMultisample: return TEXTURE_DIM_2DMS;
+		case MTLTextureTypeCube: return TEXTURE_DIM_CUBE;
+		case MTLTextureType3D: return TEXTURE_DIM_3D;
+		default: break;
+	}
+	
+	if (@available(macOS 10.11, iOS 11.0, *))
+	{
+		if (MTLTextureTypeCubeArray == type)
+		{
+			return TEXTURE_DIM_CUBE_ARRAY;
+		}
+		if (@available(macOS 10.14, iOS 14.0, *))
+		{
+			if (MTLTextureType2DMultisampleArray == type)
+			{
+				return TEXTURE_DIM_2DMS_ARRAY;
+			}
+		}
+	}
+	
+	return TEXTURE_DIM_UNDEFINED;
+}
+
 bool startsWith(const char* str, const char* prefix) { return strncmp(prefix, str, strlen(prefix)) == 0; }
 
 bool isInputVertexBuffer(const BufferInfo& bufferInfo, ShaderStage shaderStage)
@@ -711,6 +743,7 @@ void mtl_createShaderReflection(
 
 							pResources[resourceIdx].mIsArgumentBufferField = true;
 							pResources[resourceIdx].mtlArgumentDescriptors = bufferMember.descriptor;
+							pResources[resourceIdx].dim = getTextureDimFromType(bufferMember.descriptor.mTextureType);
 
 							resourceIdx++;
 						}
@@ -742,7 +775,7 @@ void mtl_createShaderReflection(
 				pResources, resourceIdx, texInfo.isUAV ? DESCRIPTOR_TYPE_RW_TEXTURE : DESCRIPTOR_TYPE_TEXTURE, texInfo.slotIndex,
 				0 /*size*/, 0, shaderStage, &pCurrentName, (char*)texInfo.name);
 
-			pResources[resourceIdx].mtlTextureType = static_cast<uint32_t>(texInfo.type);
+			pResources[resourceIdx].dim = getTextureDimFromType(texInfo.type);
 			pResources[resourceIdx].mIsArgumentBufferField = false;
 			//pResources[resourceIdx].mtlArgumentBufferType = RESOURCE_STATE_UNDEFINED;
 		}
