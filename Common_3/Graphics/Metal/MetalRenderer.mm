@@ -2636,13 +2636,21 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 		}
 #endif
 	}
+	
+	if (pDesc->pPlacement && pRenderer->pActiveGpuSettings->mPlacementHeaps)
+	{
+		if (@available(macOS 10.15, iOS 13.0, *))
+		{
+			pBuffer->mtlBuffer = [pDesc->pPlacement->pHeap newBufferWithLength:allocationSize options:resourceOptions offset:pDesc->pPlacement->mOffset];
+		}
+	}
 
-	if (!pRenderer->pActiveGpuSettings->mHeaps || (RESOURCE_MEMORY_USAGE_GPU_ONLY != pDesc->mMemoryUsage && RESOURCE_MEMORY_USAGE_CPU_TO_GPU != pDesc->mMemoryUsage))
+	if (!pBuffer->mtlBuffer && (!pRenderer->pActiveGpuSettings->mHeaps || (RESOURCE_MEMORY_USAGE_GPU_ONLY != pDesc->mMemoryUsage && RESOURCE_MEMORY_USAGE_CPU_TO_GPU != pDesc->mMemoryUsage)))
 	{
 		pBuffer->mtlBuffer = [pRenderer->pDevice newBufferWithLength:allocationSize options:resourceOptions];
 	}
 #if defined(ENABLE_HEAPS)
-	else
+	else if (!pBuffer->mtlBuffer)
 	{
 		if (@available(macOS 10.13, iOS 10.0, *))
 		{
@@ -2821,6 +2829,7 @@ void mtl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Ren
 	rtDesc.pNativeHandle = pDesc->pNativeHandle;
 	rtDesc.mDescriptors |= pDesc->mDescriptors;
 	rtDesc.pName = pDesc->pName;
+	rtDesc.pPlacement = pDesc->pPlacement;
 
 	add_texture(pRenderer, &rtDesc, &pRenderTarget->pTexture, true);
 
@@ -5684,6 +5693,15 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 			}
 		}
 #endif
+		
+		if (pDesc->pPlacement && pRenderer->pActiveGpuSettings->mPlacementHeaps)
+		{
+			if (@available(macOS 10.15, iOS 13.0, *))
+			{
+				pTexture->mtlTexture = [pDesc->pPlacement->pHeap newTextureWithDescriptor:textureDesc offset:pDesc->pPlacement->mOffset];
+			}
+		}
+		
 		if (!pTexture->mtlTexture)
 		{
 #if defined(ENABLE_HEAPS)

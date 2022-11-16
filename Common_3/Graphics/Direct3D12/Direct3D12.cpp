@@ -2803,17 +2803,24 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	D3D12MA::ALLOCATION_DESC alloc_desc = {};
 
 	if (RESOURCE_MEMORY_USAGE_CPU_ONLY == pDesc->mMemoryUsage || RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pDesc->mMemoryUsage)
+	{
 		alloc_desc.HeapType = D3D12_HEAP_TYPE_UPLOAD;
+		ASSERT(!(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS));
+	}
 	else if (RESOURCE_MEMORY_USAGE_GPU_TO_CPU == pDesc->mMemoryUsage)
 	{
 		alloc_desc.HeapType = D3D12_HEAP_TYPE_READBACK;
 		desc.Flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
 	}
 	else
+	{
 		alloc_desc.HeapType = D3D12_HEAP_TYPE_DEFAULT;
+	}
 
 	if (pDesc->mFlags & BUFFER_CREATION_FLAG_OWN_MEMORY_BIT)
+	{
 		alloc_desc.Flags |= D3D12MA::ALLOCATION_FLAG_COMMITTED;
+	}
 
 	// Multi GPU
 	if (pRenderer->mGpuMode == GPU_MODE_LINKED)
@@ -2849,6 +2856,8 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	// Remove as soon as possible
 	else if (D3D12_HEAP_TYPE_DEFAULT != alloc_desc.HeapType && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
 	{
+		ASSERT(!pDesc->pPlacement);
+		LOGF(eWARNING, "Creating RWBuffer in Upload heap. GPU access might be slower than default");
 		D3D12_HEAP_PROPERTIES heapProps = {};
 		heapProps.Type = D3D12_HEAP_TYPE_CUSTOM;
 		heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_WRITE_COMBINE;
@@ -2860,17 +2869,26 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	}
 	else
 	{
-		CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-			&alloc_desc, &desc, res_states, NULL, &pBuffer->mD3D12.pDxAllocation, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
+		if (pDesc->pPlacement)
+		{
+			CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, NULL, res_states, &pBuffer->mD3D12.pDxResource));
+		}
+		else
+		{
+			CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
+				&alloc_desc, &desc, res_states, NULL, &pBuffer->mD3D12.pDxAllocation, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
 
-		// Set name
+			// Set name
 #if defined(ENABLE_GRAPHICS_DEBUG)
-		pBuffer->mD3D12.pDxAllocation->SetName(debugName);
+			pBuffer->mD3D12.pDxAllocation->SetName(debugName);
 #endif
+		}
 	}
 
 	if (pDesc->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && pDesc->mFlags & BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT)
+	{
 		pBuffer->mD3D12.pDxResource->Map(0, NULL, &pBuffer->pCpuMappedAddress);
+	}
 
 	pBuffer->mD3D12.mDxGpuAddress = pBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
 #if defined(XBOX)
@@ -3228,12 +3246,19 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		}
 		else
 		{
-			CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-				&alloc_desc, &desc, res_states, pClearValue, &pTexture->mD3D12.pDxAllocation, IID_ARGS(&pTexture->mD3D12.pDxResource)));
+			if (pDesc->pPlacement)
+			{
+				CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, pClearValue, res_states, &pTexture->mD3D12.pDxResource));
+			}
+			else
+			{
+				CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
+					&alloc_desc, &desc, res_states, pClearValue, &pTexture->mD3D12.pDxAllocation, IID_ARGS(&pTexture->mD3D12.pDxResource)));
 #if defined(ENABLE_GRAPHICS_DEBUG)
-			// Set name
-			pTexture->mD3D12.pDxAllocation->SetName(debugName);
+				// Set name
+				pTexture->mD3D12.pDxAllocation->SetName(debugName);
 #endif
+			}
 		}
 	}
 	else
@@ -3495,6 +3520,8 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 		// Create SRV by default for a render target
 		textureDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE;
 	}
+
+	textureDesc.pPlacement = pDesc->pPlacement;
 
 	addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
