@@ -997,6 +997,7 @@ static void internal_log(LogLevel level, const char* msg, const char* component)
 #endif
 }
 
+#if defined(ENABLE_GRAPHICS_DEBUG)
 #ifdef ENABLE_DEBUG_UTILS_EXTENSION
 // Debug callback for Vulkan layers
 static VkBool32 VKAPI_PTR internal_debug_report_callback(
@@ -1054,6 +1055,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL internal_debug_report_callback(
 
 	return VK_FALSE;
 }
+#endif
 #endif
 /************************************************************************/
 /************************************************************************/
@@ -4181,9 +4183,20 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 #endif
 
 	VmaAllocationInfo alloc_info = {};
-	CHECK_VKRESULT(vmaCreateBuffer(
-		pRenderer->mVulkan.pVmaAllocator, &add_info, &vma_mem_reqs, &pBuffer->mVulkan.pVkBuffer, &pBuffer->mVulkan.pVkAllocation,
-		&alloc_info));
+	if (pDesc->pPlacement)
+	{
+		decltype(pDesc->pPlacement->mVulkan)* placement = &pDesc->pPlacement->mVulkan;
+		CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVulkan.pVkBuffer));
+		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkBuffer, placement->pMemory, placement->mOffset));
+		alloc_info.deviceMemory = placement->pMemory;
+		alloc_info.pMappedData = placement->pCpuMappedAddress ? ((uint8_t*)placement->pCpuMappedAddress + placement->mOffset) : NULL;
+	}
+	else
+	{
+		CHECK_VKRESULT(vmaCreateBuffer(
+			pRenderer->mVulkan.pVmaAllocator, &add_info, &vma_mem_reqs, &pBuffer->mVulkan.pVkBuffer, &pBuffer->mVulkan.pVkAllocation,
+			&alloc_info));
+	}
 
 	pBuffer->pCpuMappedAddress = alloc_info.pMappedData;
 	/************************************************************************/
@@ -4301,7 +4314,15 @@ void vk_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 		pBuffer->mVulkan.pVkStorageTexelView = VK_NULL_HANDLE;
 	}
 
-	vmaDestroyBuffer(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkBuffer, pBuffer->mVulkan.pVkAllocation);
+	if (pBuffer->mVulkan.pVkAllocation)
+	{
+		vmaDestroyBuffer(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkBuffer, pBuffer->mVulkan.pVkAllocation);
+	}
+	else
+	{
+		vkDestroyBuffer(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkBuffer, &gVkAllocationCallbacks);
+		pBuffer->mVulkan.pVkBuffer = VK_NULL_HANDLE;
+	}
 
 	SAFE_FREE(pBuffer);
 }
@@ -4505,15 +4526,25 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			}
 		}
 
-		VmaAllocationInfo alloc_info = {};
 		if (isSinglePlane)
 		{
-			CHECK_VKRESULT(vmaCreateImage(
-				pRenderer->mVulkan.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVulkan.pVkImage, &pTexture->mVulkan.pVkAllocation,
-				&alloc_info));
+			if (pDesc->pPlacement)
+			{
+				decltype(pDesc->pPlacement->mVulkan)* placement = &pDesc->pPlacement->mVulkan;
+				CHECK_VKRESULT(vkCreateImage(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkImage));
+				CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, placement->pMemory, placement->mOffset));
+			}
+			else
+			{
+				CHECK_VKRESULT(vmaCreateImage(
+					pRenderer->mVulkan.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVulkan.pVkImage, &pTexture->mVulkan.pVkAllocation, NULL));
+			}
 		}
 		else    // Multi-planar formats
 		{
+			// #TODO: Add if needed
+			ASSERT(!pDesc->pPlacement);
+
 			// Create info requires the mutable format flag set for multi planar images
 			// Also pass the format list for mutable formats as per recommendation from the spec
 			// Might help to keep DCC enabled if we ever use this as a output format
@@ -4709,7 +4740,14 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
 		const bool            isSinglePlane = TinyImageFormat_IsSinglePlane(fmt);
 		if (isSinglePlane)
 		{
-			vmaDestroyImage(pRenderer->mVulkan.pVmaAllocator, pTexture->mVulkan.pVkImage, pTexture->mVulkan.pVkAllocation);
+			if (pTexture->mVulkan.pVkAllocation)
+			{
+				vmaDestroyImage(pRenderer->mVulkan.pVmaAllocator, pTexture->mVulkan.pVkImage, pTexture->mVulkan.pVkAllocation);
+			}
+			else
+			{
+				vkDestroyImage(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, &gVkAllocationCallbacks);
+			}
 		}
 		else
 		{
@@ -4719,10 +4757,14 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
 	}
 
 	if (VK_NULL_HANDLE != pTexture->mVulkan.pVkSRVDescriptor)
+	{
 		vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkSRVDescriptor, &gVkAllocationCallbacks);
+	}
 
 	if (VK_NULL_HANDLE != pTexture->mVulkan.pVkSRVStencilDescriptor)
+	{
 		vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkSRVStencilDescriptor, &gVkAllocationCallbacks);
+	}
 
 	if (pTexture->mVulkan.pVkUAVDescriptors)
 	{
@@ -4831,14 +4873,19 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	}
 
 	textureDesc.pName = pDesc->pName;
+	textureDesc.pPlacement = pDesc->pPlacement;
 
 	addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
 	VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_MAX_ENUM;
 	if (pDesc->mHeight > 1)
+	{
 		viewType = depthOrArraySize > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+	}
 	else
+	{
 		viewType = depthOrArraySize > 1 ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D;
+	}
 
 	VkImageViewCreateInfo rtvDesc = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL };
 	rtvDesc.flags = 0;
