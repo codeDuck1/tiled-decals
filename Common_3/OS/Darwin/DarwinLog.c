@@ -49,13 +49,12 @@ void _OutputDebugString(const char* str, ...)
 #endif
 }
 
-void _FailedAssert(const char* file, int line, const char* statement)
+void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
 	static bool debug = true;
 
 	if (debug)
 	{
-		printf("Failed: (%s)\n\nFile: %s\nLine: %d\n\n", statement, file, line);
 		__builtin_debugtrap();
 	}
 }

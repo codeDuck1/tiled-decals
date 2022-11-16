@@ -79,6 +79,8 @@ extern "C"
 	FORGE_API void writeLogVaList(uint32_t level, const char* filename, int line_number, const char* message, va_list args);
 	FORGE_API void writeLog(uint32_t level, const char* filename, int line_number, const char* message, ...);
 	FORGE_API void writeRawLog(uint32_t level, bool error, const char* message, ...);
+
+	FORGE_API void _FailedAssert(const char* file, int line, const char* statement);
 #ifdef __cplusplus
 }    // extern "C"
 #endif

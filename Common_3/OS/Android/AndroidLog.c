@@ -51,10 +51,9 @@ void _OutputDebugString(const char* str, ...)
 #endif
 }
 
-void _FailedAssert(const char* file, int line, const char* statement)
+void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
 #ifdef FORGE_DEBUG
-	__android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Assertion failed: (%s)\n\nFile: %s\nLine: %d\n\n", statement, file, line);
 	 raise(SIGTRAP);
 #endif
 }

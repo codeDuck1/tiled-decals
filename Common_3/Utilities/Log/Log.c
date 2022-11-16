@@ -319,6 +319,12 @@ void writeRawLog(uint32_t level, bool error, const char* message, ...)
 	releaseMutex(&gLogger.mLogMutex);
 }
 
+void _FailedAssert(const char* file, int line, const char* statement)
+{
+	_OutputDebugString("Assert failed: (%s)\n\nFile: %s\nLine: %d\n\n", statement, file, line);
+	_FailedAssertImpl(file, line, statement);
+}
+
 static void addInitialLogFile(const char* appName)
 {
 	// Add new file with executable name
@@ -405,4 +411,6 @@ void addLogCallback(const char* id, uint32_t log_level, void* user_data, LogCall
 void writeLog(uint32_t level, const char* filename, int line_number, const char* message, va_list args) {}
 void writeLog(uint32_t level, const char* filename, int line_number, const char* message, ...) {}
 void writeRawLog(uint32_t level, bool error, const char* message, ...) {}
+
+void _FailedAssert(const char* file, int line, const char* statement) {}
 #endif
