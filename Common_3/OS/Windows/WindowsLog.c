@@ -54,7 +54,7 @@ void _OutputDebugString(const char* str, ...)
 	va_end(arglist);
 }
 
-void _FailedAssert(const char* file, int line, const char* statement)
+void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
 	static bool debug = true;
 
@@ -75,11 +75,7 @@ void _FailedAssert(const char* file, int line, const char* statement)
 			int res = MessageBoxW(hwnd, str, L"Assert failed", MB_YESNOCANCEL | MB_ICONERROR | MB_SETFOREGROUND);
 			if (res == IDYES)
 			{
-#if _MSC_VER >= 1400
 				__debugbreak();
-#else
-				_asm int 0x03;
-#endif
 			}
 			else if (res == IDCANCEL)
 			{
