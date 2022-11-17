@@ -1,0 +1,73 @@
+/*
+ * Copyright (c) 2017-2022 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#ifndef _VB_STRUCTS_H
+#define _VB_STRUCTS_H
+
+#ifdef NO_FSL_DEFINITIONS
+	#define STATIC static
+	#define STRUCT(NAME) struct NAME
+	#define DATA(TYPE, NAME, SEM) TYPE NAME
+	#define CBUFFER(NAME, REG, FREQ, BINDING) struct NAME
+	#define float4x4 mat4
+	#define uint uint32_t
+#endif
+
+STRUCT(FilterBatchData)
+{
+	DATA(uint, meshIndex, None);	  // Index into meshConstants
+	DATA(uint, indexOffset, None);	  // Index relative to the meshConstants[meshIndex].indexOffset
+	DATA(uint, faceCount, None);	  // Number of faces in this small batch
+	DATA(uint, outputIndexOffset, None); // Offset into the output index buffer
+	DATA(uint, drawBatchStart, None);	// First slot for the current draw call
+	DATA(uint, accumDrawIndex, None);
+	DATA(uint, instanceDataIndex, None);   // Index in instanceData buffer
+	DATA(uint, geometrySet, None);
+};
+
+STRUCT(CullingViewPort)
+{
+	DATA(float2, windowSize,  None);
+	DATA(uint,   sampleCount, None);
+	DATA(uint,   _pad0,       None);
+};
+
+STRUCT(UncompactedDrawArguments)
+{
+	DATA(uint, numIndices, None);
+	DATA(uint, startIndex, None);
+	DATA(uint, geometrySet, None);
+	DATA(uint, instanceDataIndex, None);
+};
+
+STRUCT(Transform)
+{
+	DATA(float4x4, mvp, None);
+	DATA(float4x4, invVP, None);
+	DATA(float4x4, vp, None);
+	DATA(float4x4, view, None);
+	DATA(float4x4, projection, None);
+};
+
+#endif //!_VB_STRUCTS_H

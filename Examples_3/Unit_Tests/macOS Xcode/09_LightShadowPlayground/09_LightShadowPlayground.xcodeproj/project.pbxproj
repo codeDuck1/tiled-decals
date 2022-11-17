@@ -81,7 +81,6 @@
 		97E941DD25BF456C009F2F2B /* skybox.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = skybox.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/skybox.frag.fsl; sourceTree = "<group>"; };
 		97E941DE25BF456C009F2F2B /* visibilityBufferPass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBufferPass.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/visibilityBufferPass.frag.fsl; sourceTree = "<group>"; };
 		97E941DF25BF456D009F2F2B /* Shader_Defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Shader_Defs.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/Shader_Defs.h.fsl; sourceTree = "<group>"; };
-		97E941E025BF456D009F2F2B /* cull_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = cull_resources.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/cull_resources.h.fsl; sourceTree = "<group>"; };
 		97E941E125BF456D009F2F2B /* copyDEMQuads.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = copyDEMQuads.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/copyDEMQuads.frag.fsl; sourceTree = "<group>"; };
 		97E941E225BF456D009F2F2B /* upsampleSDFShadow.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = upsampleSDFShadow.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/upsampleSDFShadow.frag.fsl; sourceTree = "<group>"; };
 		97E941E325BF456D009F2F2B /* Packing.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Packing.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/Packing.h.fsl; sourceTree = "<group>"; };
@@ -162,7 +161,6 @@
 				97E941E425BF456D009F2F2B /* copyDEMQuads.vert.fsl */,
 				97E941C725BF456C009F2F2B /* copyDepthQuads.frag.fsl */,
 				97E941E725BF456D009F2F2B /* copyDepthQuads.vert.fsl */,
-				97E941E025BF456D009F2F2B /* cull_resources.h.fsl */,
 				97E941CA25BF456C009F2F2B /* display.frag.fsl */,
 				97E941CE25BF456C009F2F2B /* display.vert.fsl */,
 				97E941DB25BF456C009F2F2B /* fill_Indirection.frag.fsl */,

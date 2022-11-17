@@ -34,16 +34,10 @@ STRUCT(PsInOpaque)
 #endif
 };
 
-uint calculateOutputVBID(uint drawID, uint primitiveID)
-{
-    return  ((drawID << DRAW_ID_LOW_BIT) & DRAW_ID_MASK) | 
-			((primitiveID << PRIM_ID_LOW_BIT) & PRIM_ID_MASK);
-}
-
 float4 PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveId )
 {
     INIT_MAIN;
     float4 Out;
-    Out = unpackUnorm4x8(calculateOutputVBID(getDrawID(), primitiveId));
+    Out = unpackUnorm4x8(GET_OUTPUT_VB_ID(getDrawID(), primitiveId));
     RETURN(Out);
 }

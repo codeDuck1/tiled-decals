@@ -161,9 +161,6 @@
     <ClInclude Include="..\src\Shaders\FSL\wind.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\cull_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>

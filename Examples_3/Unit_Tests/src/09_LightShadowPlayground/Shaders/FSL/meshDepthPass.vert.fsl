@@ -22,6 +22,7 @@
 * under the License.
 */
 
+#include "Shader_Defs.h.fsl"
 #define MESH_PASS
 #include "vb_resources.h.fsl"
 

@@ -14,7 +14,6 @@
 		B2660C8B27B3435C00D6F447 /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C19CA627B340E4002A446D /* libThe-Forge.a */; };
 		B273DE1F280F2A83008E05BB /* deferred_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B273DE16280F2A83008E05BB /* deferred_resources.h.fsl */; };
 		B2C19CD727B3418C002A446D /* light_cull_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CAF27B3418B002A446D /* light_cull_resources.h.fsl */; };
-		B2C19CDE27B3418C002A446D /* cull_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CB627B3418B002A446D /* cull_resources.h.fsl */; };
 		B2C19CE127B3418C002A446D /* vb_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CB927B3418B002A446D /* vb_resources.h.fsl */; };
 		B2C19CEE27B3418C002A446D /* packing.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CC627B3418B002A446D /* packing.h.fsl */; };
 		B2C19CF727B3418C002A446D /* shader_defs.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CCF27B3418C002A446D /* shader_defs.h.fsl */; };
@@ -82,7 +81,6 @@
 		B2C19CB327B3418B002A446D /* shadow_pass_transparent.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_transparent.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass_transparent.frag.fsl; sourceTree = "<group>"; };
 		B2C19CB427B3418B002A446D /* visibilityBuffer_pass_transparent_void.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass_transparent_void.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_pass_transparent_void.frag.fsl; sourceTree = "<group>"; };
 		B2C19CB527B3418B002A446D /* shadow_pass_alpha.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_alpha.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass_alpha.vert.fsl; sourceTree = "<group>"; };
-		B2C19CB627B3418B002A446D /* cull_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = cull_resources.h.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/cull_resources.h.fsl; sourceTree = "<group>"; };
 		B2C19CB727B3418B002A446D /* HDAO.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = HDAO.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/HDAO.vert.fsl; sourceTree = "<group>"; };
 		B2C19CB927B3418B002A446D /* vb_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = vb_resources.h.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/vb_resources.h.fsl; sourceTree = "<group>"; };
 		B2C19CBA27B3418B002A446D /* visibilityBuffer_shade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_shade.vert.fsl; sourceTree = "<group>"; };
@@ -194,7 +192,6 @@
 				B2C19CB227B3418B002A446D /* clear_buffers.comp.fsl */,
 				B2C19CC227B3418B002A446D /* clear_light_clusters.comp.fsl */,
 				B2C19CBF27B3418B002A446D /* cluster_lights.comp.fsl */,
-				B2C19CB627B3418B002A446D /* cull_resources.h.fsl */,
 				B2C19CAA27B3418B002A446D /* CurveConversion.frag.fsl */,
 				B2C19CD027B3418C002A446D /* display.frag.fsl */,
 				B2C19CBE27B3418B002A446D /* display.vert.fsl */,
@@ -389,7 +386,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				EA463C961EF81E8F005AC8C7 /* Assets.xcassets in Resources */,
-				B2C19CDE27B3418C002A446D /* cull_resources.h.fsl in Resources */,
 				B2C19CE127B3418C002A446D /* vb_resources.h.fsl in Resources */,
 				B2C19CD727B3418C002A446D /* light_cull_resources.h.fsl in Resources */,
 				EA463CA81EF81E8F005AC8C7 /* MainMenu.xib in Resources */,

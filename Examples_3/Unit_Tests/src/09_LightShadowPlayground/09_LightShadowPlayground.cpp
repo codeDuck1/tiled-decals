@@ -48,6 +48,8 @@
 
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
+#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
+
 #if defined(XBOX)
 #include "../../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
 #include "../../../../Xbox/Common_3/Graphics/IESRAMManager.h"
@@ -430,9 +432,7 @@ uint32_t alphaTestedMeshIndices[] = {
 
 
 // Define different geometry sets (opaque and alpha tested geometry)
-const uint32_t gNumGeomSets = 2;
-const uint32_t GEOMSET_OPAQUE = 0;
-const uint32_t GEOMSET_ALPHATESTED = 1;
+const uint32_t gNumGeomSets = NUM_GEOMETRY_SETS;
 
 enum ShadowType
 {
@@ -574,13 +574,6 @@ struct MeshASMInfoUniformBlock
         mWorldViewProjMat = mat4::identity();
         mWorldMat = mat4::identity();
     }
-};
-
-
-struct VisibilityBufferConstants
-{
-	mat4 mWorldViewProjMat[2];
-	CullingViewPort mCullingViewports[2];
 };
 
 
@@ -729,7 +722,8 @@ DescriptorSet*    pDescriptorSetSkybox[2] = { NULL };
 /************************************************************************/
 Shader*           pShaderClearBuffers = NULL;
 Pipeline*         pPipelineClearBuffers = NULL;
-//RootSignature*    pRootSignatureClearBuffers = NULL;
+RootSignature*    pRootSignatureClearBuffers = NULL;
+DescriptorSet*    pDescriptorSetClearBuffers = NULL;
 /************************************************************************/
 // Triangle filtering pipeline
 /************************************************************************/
@@ -740,13 +734,10 @@ DescriptorSet*    pDescriptorSetTriangleFiltering[2] = { NULL };
 /************************************************************************/
 // Batch compaction pipeline
 /************************************************************************/
-
 Shader*           pShaderBatchCompaction = NULL;
 Pipeline*         pPipelineBatchCompaction = NULL;
-//RootSignature*    pRootSignatureBatchCompaction = NULL;
-
-
-
+RootSignature*    pRootSignatureBatchCompaction = NULL;
+DescriptorSet*    pDescriptorSetBatchCompaction = NULL;
 
 /************************************************************************/
 // indirect vib buffer depth pass Shader Pack
@@ -904,16 +895,10 @@ Buffer* pBufferASMDataUniform[gImageCount] = { NULL };
 
 Buffer* pBufferMeshConstants = NULL;
 
-Buffer* pBufferFilteredIndirectDrawArguments[gImageCount][gNumGeomSets][NUM_CULLING_VIEWPORTS] = { {{NULL}} };
-Buffer* pBufferUncompactedDrawArguments[gImageCount][NUM_CULLING_VIEWPORTS] = { {NULL} };
-Buffer* pBufferFilterIndirectMaterial[gImageCount] = { NULL };
-
 Buffer* pBufferMaterialProperty = NULL;
 
-Buffer* pBufferFilteredIndex[gImageCount][NUM_CULLING_VIEWPORTS] = {};
-
 Buffer* pBufferQuadUniform[gImageCount] = { NULL };
-Buffer* pBufferVisibilityBufferConstants[gImageCount] = { NULL };
+Buffer* pBufferVBConstants[gImageCount] = { NULL };
 
 
 /************************************************************************/
@@ -984,13 +969,6 @@ MeshInfoUniformBlock   gMeshInfoUniformData[MESH_COUNT][gImageCount];
 
 PerFrameData gPerFrameData[gImageCount] = {};
 
-/************************************************************************/
-// Triangle filtering data
-/************************************************************************/
-
-const uint32_t gSmallBatchChunkCount = max(1U, 512U / CLUSTER_SIZE) * 16U;
-FilterBatchChunk* pFilterBatchChunk[gImageCount][gSmallBatchChunkCount] = { {NULL} };
-GPURingBuffer* pBufferFilterBatchData = NULL;
 ///
 MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gImageCount];
 
@@ -1003,7 +981,8 @@ ESMInputConstants      gESMUniformData;
 //TODO remove this
 QuadDataUniform gQuadUniformData;
 MeshInfoStruct gMeshInfoData[MESH_COUNT] = {};
-VisibilityBufferConstants gVisibilityBufferConstants[gImageCount] = {};
+
+PerFrameVBConstants gVBConstants[gImageCount] = {};
 
 vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 
@@ -1025,6 +1004,7 @@ ProfileToken gCurrentGpuProfileTokens[SHADOW_TYPE_COUNT];
 ProfileToken gCurrentGpuProfileToken;
 
 Renderer* pRenderer = NULL;
+VisibilityBuffer* pVisibilityBuffer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
 CmdPool* pCmdPools[gImageCount];
@@ -3133,7 +3113,7 @@ public:
 	{
 		Cmd* pCurCmd = renderContext.m_pRendererContext->m_pCmd;
 
-		cmdBindIndexBuffer(pCurCmd, pBufferFilteredIndex[gFrameIndex][VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
+		cmdBindIndexBuffer(pCurCmd, pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdSetViewport(pCurCmd,
 			static_cast<float>(viewPortLoc.getX()),
@@ -3159,12 +3139,13 @@ public:
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
 
+		uint32_t indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_OPAQUE) * NUM_CULLING_VIEWPORTS + VIEW_SHADOW;
 		cmdExecuteIndirect(
 			pCurCmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			0,
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 
 		cmdBindPipeline(pCurCmd, pPipelineIndirectAlphaDepthPass);
@@ -3176,12 +3157,14 @@ public:
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
 
+		indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_ALPHA_CUTOUT) * NUM_CULLING_VIEWPORTS + VIEW_SHADOW;
+
 		cmdExecuteIndirect(
 			pCurCmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHATESTED],
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][VIEW_SHADOW],
+			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			0,
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 	}
 
@@ -5262,14 +5245,14 @@ class LightShadowPlayground: public IApp
 		BufferLoadDesc vbConstantUBDesc = {};
 		vbConstantUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 		vbConstantUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		vbConstantUBDesc.mDesc.mSize = sizeof(VisibilityBufferConstants);
+		vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
 		vbConstantUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		vbConstantUBDesc.mDesc.pName = "Visibility constant Buffer Desc";
+		vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
 		vbConstantUBDesc.pData = NULL;
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
-			vbConstantUBDesc.ppBuffer = &pBufferVisibilityBufferConstants[i];
+			vbConstantUBDesc.ppBuffer = &pBufferVBConstants[i];
 			addResource(&vbConstantUBDesc, NULL);
 		}
 
@@ -5445,12 +5428,6 @@ class LightShadowPlayground: public IApp
 			addResource(&updateSDFVolumeTextureAtlasUniformDesc, NULL);
 		}
 
-		char sampleCountMacroBuffer[MSAA_LEVELS_COUNT][64] = {};
-		for (uint32_t sampleIndex = 0; sampleIndex < MSAA_LEVELS_COUNT; ++sampleIndex)
-		{
-			sprintf(sampleCountMacroBuffer[sampleIndex], "%u", 1 << sampleIndex);
-		}
-
 		/************************************************************************/
 		// Add GPU profiler
 		/************************************************************************/
@@ -5549,7 +5526,7 @@ class LightShadowPlayground: public IApp
 
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
-		pMeshes = (ClusterContainer*)tf_malloc(gMeshCount * sizeof(ClusterContainer));
+		pMeshes = (ClusterContainer*)tf_calloc(gMeshCount, sizeof(ClusterContainer));
 		pGeom = pScene->geom;
 		
 		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
@@ -5581,10 +5558,17 @@ class LightShadowPlayground: public IApp
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			//MeshInstance*   subMesh = &pMeshes[i];
 			ClusterContainer*   subMesh = &pMeshes[i];
+			subMesh->mGeometrySet = GEOMSET_OPAQUE;
 			MaterialFlags materialFlag = pScene->materialFlags[i];
-			createClusters(materialFlag & MATERIAL_FLAG_TWO_SIDED, pScene, pScene->geom->pDrawArgs + i, subMesh);
+			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) subMesh->mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+			CreateClusterDescriptor createClusterDesc = {};
+			createClusterDesc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
+			createClusterDesc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
+			createClusterDesc.pDraw = pScene->geom->pDrawArgs + i;
+			createClusterDesc.mClusterSize = CLUSTER_SIZE;
+			createClusterDesc.isTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
+			createClusters(subMesh, &createClusterDesc);
 		}
 
 		removeGeometryShadowData(pScene->geom);
@@ -5676,117 +5660,22 @@ class LightShadowPlayground: public IApp
 		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
 		{
 			gPerFrameData[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
-			gPerFrameData[frameIdx].gDrawCount[GEOMSET_ALPHATESTED] = iAlpha;
-		}
-		/************************************************************************/
-		// Indirect buffers for culling
-		/************************************************************************/
-		BufferLoadDesc filterIbDesc = {};
-		filterIbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
-		filterIbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		filterIbDesc.mDesc.mElementCount = pGeom->mIndexCount;
-		filterIbDesc.mDesc.mStructStride = sizeof(uint32_t);
-		filterIbDesc.mDesc.mSize = filterIbDesc.mDesc.mElementCount * filterIbDesc.mDesc.mStructStride;
-		filterIbDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-		filterIbDesc.mDesc.pName = "Filtered IB Desc";
-		filterIbDesc.pData = NULL;
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			for (uint32_t j = 0; j < NUM_CULLING_VIEWPORTS; ++j)
-			{
-				filterIbDesc.ppBuffer = &pBufferFilteredIndex[i][j];
-				addResource(&filterIbDesc, NULL);
-			}
+			gPerFrameData[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
 		}
 
-		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
-		uint32_t indirectDrawArguments[MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = {};
+		VisibilityBufferDesc vbDesc = {};
+		vbDesc.mBatchCount = BATCH_COUNT;
+		vbDesc.mNumBuffers = gImageCount;
+		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
+		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
+		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
+		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
+		vbDesc.mDrawArgCount = gMeshCount;
+		vbDesc.mIndexCount = pGeom->mIndexCount;
+		vbDesc.mClusterSize = CLUSTER_SIZE;
 
-		for (uint32_t i = 0; i < MAX_DRAWS_INDIRECT; ++i)
-		{
-			uint32_t* arg = &indirectDrawArguments[i * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS];
-			if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
-			{
-				arg[0] = i;
-			}
-			else
-			{
-				arg[argOffset + INDIRECT_DRAW_INDEX_ELEM_INDEX(mStartInstance)] = i;
-			}
-			arg[argOffset + INDIRECT_DRAW_INDEX_ELEM_INDEX(mInstanceCount)] = (i < gMeshCount) ? 1 : 0;
-		}
+		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-		BufferLoadDesc filterIndirectDesc = {};
-		filterIndirectDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDIRECT_BUFFER | DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER;
-		filterIndirectDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		filterIndirectDesc.mDesc.mElementCount = MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
-		filterIndirectDesc.mDesc.mStructStride = sizeof(uint32_t);
-		filterIndirectDesc.mDesc.mSize = filterIndirectDesc.mDesc.mElementCount * filterIndirectDesc.mDesc.mStructStride;
-		filterIndirectDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-		filterIndirectDesc.mDesc.mICBDrawType = INDIRECT_DRAW_INDEX;
-		filterIndirectDesc.mDesc.mICBMaxCommandCount = MAX_DRAWS_INDIRECT;
-		filterIndirectDesc.mDesc.pName = "Filtered Indirect Desc";
-		filterIndirectDesc.pData = indirectDrawArguments;
-
-		BufferLoadDesc uncompactedDesc = {};
-		uncompactedDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-		uncompactedDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		uncompactedDesc.mDesc.mElementCount = MAX_DRAWS_INDIRECT;
-		uncompactedDesc.mDesc.mStructStride = sizeof(UncompactedDrawArguments);
-		uncompactedDesc.mDesc.mSize = uncompactedDesc.mDesc.mElementCount * uncompactedDesc.mDesc.mStructStride;
-		uncompactedDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-		uncompactedDesc.mDesc.pName = "Uncompacted Draw Arguments Desc";
-		uncompactedDesc.pData = NULL;
-
-		BufferLoadDesc filterMaterialDesc = {};
-		filterMaterialDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
-		filterMaterialDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		filterMaterialDesc.mDesc.mElementCount = MATERIAL_BUFFER_SIZE;
-		filterMaterialDesc.mDesc.mStructStride = sizeof(uint32_t);
-		filterMaterialDesc.mDesc.mSize = filterMaterialDesc.mDesc.mElementCount
-			* filterMaterialDesc.mDesc.mStructStride;
-		filterMaterialDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-		filterMaterialDesc.mDesc.pName = "Filtered Indirect Material Desc";
-		filterMaterialDesc.pData = NULL;
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			filterMaterialDesc.ppBuffer = &pBufferFilterIndirectMaterial[i];
-			addResource(&filterMaterialDesc, NULL);
-
-			for (uint32_t view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
-			{
-				uncompactedDesc.ppBuffer = &pBufferUncompactedDrawArguments[i][view];
-				addResource(&uncompactedDesc, NULL);
-
-				for (uint32_t geom = 0; geom < gNumGeomSets; ++geom)
-				{
-					filterIndirectDesc.ppBuffer = &pBufferFilteredIndirectDrawArguments[i][geom][view];
-					addResource(&filterIndirectDesc, NULL);
-				}
-			}
-		}
-
-		/************************************************************************/
-		// Triangle filtering buffers
-		/************************************************************************/
-		// Create buffers to store the list of filtered triangles. These buffers
-		// contain the triangle IDs of the triangles that passed the culling tests.
-		// One buffer per back buffer image is created for triple buffering.
-		uint32_t bufferSizeTotal = 0;
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			for (uint32_t j = 0; j < gSmallBatchChunkCount; ++j)
-			{
-				const uint32_t bufferSize = BATCH_COUNT * sizeof(FilterBatchData);
-				bufferSizeTotal += bufferSize;
-				pFilterBatchChunk[i][j] = (FilterBatchChunk*)tf_malloc(sizeof(FilterBatchChunk));
-				pFilterBatchChunk[i][j]->currentBatchCount = 0;
-				pFilterBatchChunk[i][j]->currentDrawCallCount = 0;
-			}
-		}
-		addUniformGPURingBuffer(pRenderer, bufferSizeTotal, &pBufferFilterBatchData);
 		/************************************************************************/
 		////////////////////////////////////////////////
 
@@ -6078,7 +5967,8 @@ class LightShadowPlayground: public IApp
 			removeResource(pBufferRenderSettings[i]);
 			removeResource(pBufferCameraUniform[i]);
 
-			removeResource(pBufferVisibilityBufferConstants[i]);
+
+			removeResource(pBufferVBConstants[i]);
 
 
 			removeResource(pBufferASMAtlasQuadsUniform[i]);
@@ -6116,37 +6006,6 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gImageCount; ++i)
 			removeResource(pBufferSkyboxUniform[i]);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			for (uint32_t j = 0; j < NUM_CULLING_VIEWPORTS; ++j)
-			{
-				removeResource(pBufferFilteredIndex[i][j]);
-			}
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeResource(pBufferFilterIndirectMaterial[i]);
-			for (uint32_t view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
-			{
-				removeResource(pBufferUncompactedDrawArguments[i][view]);
-				for (uint32_t geom = 0; geom < gNumGeomSets; ++geom)
-				{
-					removeResource(pBufferFilteredIndirectDrawArguments[i][geom][view]);
-				}
-			}
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			for (uint32_t j = 0; j < gSmallBatchChunkCount; ++j)
-			{
-				tf_free(pFilterBatchChunk[i][j]);
-			}
-		}
-
-		removeGPURingBuffer(pBufferFilterBatchData);
-
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
 			destroyClusters(&pMeshes[i]);
@@ -6183,8 +6042,11 @@ class LightShadowPlayground: public IApp
 			removeCmdPool(pRenderer, pCmdPools[i]);
 		}
 
+		exitVisibilityBuffer(pVisibilityBuffer);
+
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
+
 		exitRenderer(pRenderer);
 		pRenderer = NULL; 
 	}
@@ -6517,7 +6379,7 @@ class LightShadowPlayground: public IApp
 		// Start render pass and apply load actions
 		setRenderTarget(cmd, 0, NULL, pRenderTargetShadowMap, &loadActions);
 		
-		cmdBindIndexBuffer(cmd, pBufferFilteredIndex[gFrameIndex][VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
+		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdBindPipeline(cmd, pPipelineESMIndirectDepthPass);
 		cmdBindVertexBuffer(cmd, 1, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
@@ -6526,12 +6388,14 @@ class LightShadowPlayground: public IApp
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 1, pDescriptorSetVBPass[2]);
 
+		uint32_t indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_OPAQUE) * NUM_CULLING_VIEWPORTS + VIEW_SHADOW;
+
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			0,
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 
 		cmdBindPipeline(cmd, pPipelineESMIndirectAlphaDepthPass);
@@ -6542,13 +6406,14 @@ class LightShadowPlayground: public IApp
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 1, pDescriptorSetVBPass[2]);
-		
+
+		indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_ALPHA_CUTOUT) * NUM_CULLING_VIEWPORTS + VIEW_SHADOW;
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHATESTED],
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][VIEW_SHADOW],
+			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			0,
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][VIEW_SHADOW],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex],
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 
 		setRenderTarget(cmd, 0, NULL, NULL, NULL);
@@ -6657,191 +6522,6 @@ class LightShadowPlayground: public IApp
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
 
-	void triangleFilteringPass(Cmd* cmd, uint32_t frameIdx)
-	{
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Triangle Filtering Pass");
-
-		if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
-		{
-			CommandSignature resetCmd = {};
-			resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
-			for (uint32_t g = 0; g < gNumGeomSets; ++g)
-			{
-				for (uint32_t v = 0; v < NUM_CULLING_VIEWPORTS; ++v)
-				{
-					cmdExecuteIndirect(cmd, &resetCmd, MAX_DRAWS_INDIRECT, pBufferFilteredIndirectDrawArguments[frameIdx][g][v], 0, NULL, 0);
-				}
-			}
-		}
-		/************************************************************************/
-		// Barriers to transition uncompacted draw buffer to uav
-		/************************************************************************/
-		BufferBarrier uavBarriers[NUM_CULLING_VIEWPORTS] = {};
-		for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
-			uavBarriers[i] = { pBufferUncompactedDrawArguments[frameIdx][i], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(cmd, NUM_CULLING_VIEWPORTS, uavBarriers, 0, NULL, 0, NULL);
-		/************************************************************************/
-		// Clear previous indirect arguments
-		/************************************************************************/
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Clear Buffers");
-		cmdBindPipeline(cmd, pPipelineClearBuffers);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetTriangleFiltering[0]);
-		cmdBindDescriptorSet(cmd, frameIdx * 3 + 0, pDescriptorSetTriangleFiltering[1]);
-		uint32_t numGroups = (MAX_DRAWS_INDIRECT / CLEAR_THREAD_COUNT) + 1;
-		cmdDispatch(cmd, numGroups, 1, 1);
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		/************************************************************************/
-		// Synchronization
-		/************************************************************************/
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Clear Buffers Synchronization");
-		BufferBarrier clearBarriers[(NUM_CULLING_VIEWPORTS * gNumGeomSets) + NUM_CULLING_VIEWPORTS] = {};
-		uint32_t index = 0;
-		for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
-		{
-			clearBarriers[index++] = { pBufferUncompactedDrawArguments[frameIdx][i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-			clearBarriers[index++] = { pBufferFilteredIndirectDrawArguments[frameIdx][GEOMSET_ALPHATESTED][i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-			clearBarriers[index++] = { pBufferFilteredIndirectDrawArguments[frameIdx][GEOMSET_OPAQUE][i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-		cmdResourceBarrier(cmd, TF_ARRAY_COUNT(clearBarriers), clearBarriers, 0, NULL, 0, NULL);
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		/************************************************************************/
-		// Run triangle filtering shader
-		/************************************************************************/
-		uint32_t currentSmallBatchChunk = 0;
-		uint accumDrawCount = 0;
-		uint accumNumTriangles = 0;
-		uint accumNumTrianglesAtStartOfBatch = 0;
-		uint batchStart = 0;
-
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Filter Triangles");
-		cmdBindPipeline(cmd, pPipelineTriangleFiltering);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetTriangleFiltering[0]);
-		cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetTriangleFiltering[1]);
-
-		uint64_t size = BATCH_COUNT * sizeof(SmallBatchData) * gSmallBatchChunkCount;
-		GPURingBufferOffset offset = getGPURingBufferOffset(pBufferFilterBatchData, (uint32_t)size, (uint32_t)size);
-		BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
-		beginUpdateResource(&updateDesc);
-
-		FilterBatchData* batches = (FilterBatchData*)updateDesc.pMappedData;
-		FilterBatchData* origin = batches;
-
-		for (uint32_t i = 0; i < gMeshCount; ++i)
-		{
-			ClusterContainer*           drawBatch = &pMeshes[i];
-			FilterBatchChunk* batchChunk = pFilterBatchChunk[frameIdx][currentSmallBatchChunk];
-			for (uint32_t j = 0; j < drawBatch->clusterCount; ++j)
-			{
-				const ClusterCompact* clusterCompactInfo = &drawBatch->clusterCompacts[j];
-				{
-					// cluster culling passed or is turned off
-					// We will now add the cluster to the batch to be triangle filtered
-					addClusterToBatchChunk(clusterCompactInfo, batchStart, accumDrawCount, accumNumTrianglesAtStartOfBatch, i, batchChunk, batches);
-					accumNumTriangles += clusterCompactInfo->triangleCount;
-				}
-
-				// check to see if we filled the batch
-				if (batchChunk->currentBatchCount >= BATCH_COUNT)
-				{
-					uint32_t batchCount = batchChunk->currentBatchCount;
-					++accumDrawCount;
-
-					// run the triangle filtering and switch to the next small batch chunk
-					filterTriangles(cmd, frameIdx, batchChunk, offset.pBuffer, (batches - origin) * sizeof(FilterBatchData));
-					batches += batchCount;
-					currentSmallBatchChunk = (currentSmallBatchChunk + 1) % gSmallBatchChunkCount;
-					batchChunk = pFilterBatchChunk[frameIdx][currentSmallBatchChunk];
-
-					batchStart = 0;
-					accumNumTrianglesAtStartOfBatch = accumNumTriangles;
-				}
-			}
-
-			// end of that mash, set it up so we can add the next mesh to this culling batch
-			if (batchChunk->currentBatchCount > 0)
-			{
-				FilterBatchChunk* batchChunk2 = pFilterBatchChunk[frameIdx][currentSmallBatchChunk];
-				++accumDrawCount;
-
-				batchStart = batchChunk2->currentBatchCount;
-				accumNumTrianglesAtStartOfBatch = accumNumTriangles;
-			}
-		}
-
-		gPerFrameData[frameIdx].gDrawCount[GEOMSET_OPAQUE] = accumDrawCount;
-		gPerFrameData[frameIdx].gDrawCount[GEOMSET_ALPHATESTED] = accumDrawCount;
-
-		filterTriangles(cmd, frameIdx, pFilterBatchChunk[frameIdx][currentSmallBatchChunk],
-			offset.pBuffer, (batches - origin) * sizeof(FilterBatchData));
-		endUpdateResource(&updateDesc, NULL);
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		/************************************************************************/
-		// Synchronization
-		/************************************************************************/
-		for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
-			uavBarriers[i] = { pBufferUncompactedDrawArguments[frameIdx][i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
-		cmdResourceBarrier(cmd, NUM_CULLING_VIEWPORTS, uavBarriers, 0, NULL, 0, NULL);
-		/************************************************************************/
-		// Batch compaction
-		/************************************************************************/
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Batch Compaction");
-		cmdBindPipeline(cmd, pPipelineBatchCompaction);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetTriangleFiltering[0]);
-		cmdBindDescriptorSet(cmd, frameIdx * 3 + 2, pDescriptorSetTriangleFiltering[1]);
-		numGroups = (MAX_DRAWS_INDIRECT / CLEAR_THREAD_COUNT) + 1;
-		cmdDispatch(cmd, numGroups, 1, 1);
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		/************************************************************************/
-		/************************************************************************/
-
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-	}
-
-	void filterTriangles(Cmd* cmd, uint32_t frameIdx, FilterBatchChunk* batchChunk, Buffer* pBuffer, uint64_t offset)
-	{
-		UNREF_PARAM(frameIdx);
-		// Check if there are batches to filter
-		if (batchChunk->currentBatchCount == 0)
-			return;
-
-		DescriptorDataRange range = { (uint32_t)offset, BATCH_COUNT * sizeof(SmallBatchData) };
-		DescriptorData params[1] = {};
-		params[0].pName = "batchData_rootcbv";
-		params[0].pRanges = &range;
-		params[0].ppBuffers = &pBuffer;
-		cmdBindDescriptorSetWithRootCbvs(cmd, 0, pDescriptorSetTriangleFiltering[0], 1, params);
-		cmdDispatch(cmd, batchChunk->currentBatchCount, 1, 1);
-
-		// Reset batch chunk to start adding triangles to it
-		batchChunk->currentBatchCount = 0;
-		batchChunk->currentDrawCallCount = 0;
-	}
-
-	// Determines if the cluster can be safely culled performing quick cone-based test on the CPU.
-	// Since the triangle filtering kernel operates with 2 views in the same pass, this method must
-	// only cull those clusters that are not visible from ANY of the views (camera and shadow views).
-	bool cullCluster(const Cluster* cluster, vec3 eyes[NUM_CULLING_VIEWPORTS], uint32_t validNum)
-	{
-		// Invalid clusters can't be safely culled using the cone based test
-		if (cluster->valid)
-		{
-			uint visibility = 0;
-			for (uint32_t i = 0; i < validNum; i++)
-			{
-				// We move camera position into object space
-				vec3 testVec = normalize(eyes[i] - f3Tov3(cluster->coneCenter));
-
-				// Check if we are inside the cone
-				if (dot(testVec, f3Tov3(cluster->coneAxis)) < cluster->coneAngleCosine)
-				{
-					visibility |= (1 << i);
-				}
-			}
-			return (visibility == 0);
-		}
-		return false;
-	}
-
 	void drawVisibilityBufferPass(Cmd* cmd)
 	{
 		RenderTargetBarrier barriers[] = { { pRenderTargetVBPass, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET } };
@@ -6856,8 +6536,8 @@ class LightShadowPlayground: public IApp
 
 		setRenderTarget(cmd, 1, &pRenderTargetVBPass, pRenderTargetDepth, &loadActions);
 
-		Buffer* pIndexBuffer = pBufferFilteredIndex[gFrameIndex][VIEW_CAMERA];
-		//Buffer* pIndirectMaterialBuffer = pBufferFilterIndirectMaterial[gFrameIndex];
+		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
+		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[gFrameIndex];
 
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 		
@@ -6873,26 +6553,30 @@ class LightShadowPlayground: public IApp
 		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[0]);
-		
-		Buffer* pIndirectBufferPositionOnly = pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][VIEW_CAMERA];
+
+		uint32_t indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_OPAQUE) * NUM_CULLING_VIEWPORTS + VIEW_CAMERA;
+
+		Buffer* pIndirectBufferPositionOnly = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex];
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE], pIndirectBufferPositionOnly, 0, pIndirectBufferPositionOnly,
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[1]);
-		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_ALPHATESTED]);
+		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 		
 		// #TODO: Automate this inside the Metal renderer
 		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
-		
+
+		indirectBufferIndex = (gFrameIndex * NUM_GEOMETRY_SETS + GEOMSET_ALPHA_CUTOUT) * NUM_CULLING_VIEWPORTS + VIEW_CAMERA;
+
 		Buffer* pIndirectBufferPositionAndTex = 
-			pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][VIEW_CAMERA];
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[indirectBufferIndex];
 		cmdExecuteIndirect(
-			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHATESTED],
+			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
 			pIndirectBufferPositionAndTex, 0, pIndirectBufferPositionAndTex,
 			DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
 
@@ -6999,12 +6683,11 @@ class LightShadowPlayground: public IApp
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
 				(firstRenderBatchProjection->mInvViewProjMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-			gVisibilityBufferConstants[gFrameIndex].mWorldViewProjMat[VIEW_SHADOW] =
-				firstRenderBatchProjection->mViewProjMat * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
-			gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_SHADOW].mSampleCount = 1;
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = firstRenderBatchProjection->mViewProjMat * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
 			vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
-			gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_SHADOW].mWindowSize = v2ToF2(windowSize);
+			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
 		}
 	}
 
@@ -7167,9 +6850,9 @@ class LightShadowPlayground: public IApp
 		gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView
 			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 		
-		gVisibilityBufferConstants[gFrameIndex].mWorldViewProjMat[VIEW_CAMERA] = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
-		gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_CAMERA].mWindowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
-		gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_CAMERA].mSampleCount = gAppSettings.mMsaaLevel;
+		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
 	}
 
 	void Draw() override
@@ -7205,20 +6888,18 @@ class LightShadowPlayground: public IApp
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
 				(inverse(gLightUniformData.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-			gVisibilityBufferConstants[gFrameIndex].mWorldViewProjMat[VIEW_SHADOW] =
-				gLightUniformData.mLightViewProj * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
-			gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_SHADOW].mSampleCount = 1;
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
 			vec2 windowSize(ESM_SHADOWMAP_RES, ESM_SHADOWMAP_RES);
-			gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_SHADOW].mWindowSize = v2ToF2(windowSize);
+			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
 		}
 		else if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
 		{
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA];
 
-			gVisibilityBufferConstants[gFrameIndex].mWorldViewProjMat[VIEW_SHADOW] =
-				gVisibilityBufferConstants[gFrameIndex].mWorldViewProjMat[VIEW_CAMERA];
-			gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_SHADOW] = gVisibilityBufferConstants[gFrameIndex].mCullingViewports[VIEW_CAMERA];
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[VIEW_CAMERA].transform[VIEW_SHADOW].mvp;
+			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
 		}
 
 		/************************************************************************/
@@ -7262,10 +6943,10 @@ class LightShadowPlayground: public IApp
 		*(QuadDataUniform*)quadUniformCbv.pMappedData = gQuadUniformData;
 		endUpdateResource(&quadUniformCbv, NULL);
 
-		BufferUpdateDesc updateVisibilityBufferConstantDesc = { pBufferVisibilityBufferConstants[gFrameIndex] };
+		BufferUpdateDesc updateVisibilityBufferConstantDesc = { pBufferVBConstants[gFrameIndex] };
 		beginUpdateResource(&updateVisibilityBufferConstantDesc);
-		*(VisibilityBufferConstants*)updateVisibilityBufferConstantDesc.pMappedData = gVisibilityBufferConstants[gFrameIndex];
-        endUpdateResource(&updateVisibilityBufferConstantDesc, NULL);
+		*(PerFrameVBConstants*)updateVisibilityBufferConstantDesc.pMappedData = gVBConstants[gFrameIndex];
+		endUpdateResource(&updateVisibilityBufferConstantDesc, NULL);
 		/************************************************************************/
 		// Rendering
 		/************************************************************************/
@@ -7281,23 +6962,45 @@ class LightShadowPlayground: public IApp
 
 			if (!gAppSettings.mHoldFilteredTriangles)
 			{
-				triangleFilteringPass(cmd, gFrameIndex);
+				TriangleFilteringPassDesc triangleFilteringDesc = {};
+				triangleFilteringDesc.pClusterGroups = pMeshes;
+				triangleFilteringDesc.mNumClusterGroups = gMeshCount;
+				triangleFilteringDesc.mCullClusters = false;
+
+				triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
+				triangleFilteringDesc.pViewportObjectSpace = gPerFrameData[gFrameIndex].gEyeObjectSpace;
+
+				triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+				triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+				triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
+
+				triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+				triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+				triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+				triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
+
+				triangleFilteringDesc.mFrameIndex = gFrameIndex;
+				triangleFilteringDesc.mGpuProfileToken = gCurrentGpuProfileToken;
+				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
+				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
+
+				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
+				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
 			}
 			{
-				const uint32_t numBarriers = (gNumGeomSets * NUM_CULLING_VIEWPORTS) +
-					NUM_CULLING_VIEWPORTS + 1 + 2;
+				const uint32_t numBarriers = (NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS) + NUM_CULLING_VIEWPORTS + 4;
 				uint32_t       index = 0;
 				BufferBarrier  barriers2[numBarriers] = {};
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][i],
-						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-					barriers2[index++] = { pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][i],
-						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-					barriers2[index++] = { pBufferFilteredIndex[gFrameIndex][i],
+					for (uint32_t j = 0; j < NUM_GEOMETRY_SETS; ++j)
+					{
+						barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(gFrameIndex * NUM_GEOMETRY_SETS + j)*NUM_CULLING_VIEWPORTS + i],
+							RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+					}
+					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + i],
 						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
-				barriers2[index++] = { pBufferFilterIndirectMaterial[gFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
 			}
 			RenderTargetBarrier barriers[17] = {};
@@ -7451,20 +7154,21 @@ class LightShadowPlayground: public IApp
 
 			drawGUI(cmd, swapchainImageIndex);
 			{
-				const uint32_t numBarriers = (gNumGeomSets * NUM_CULLING_VIEWPORTS) + NUM_CULLING_VIEWPORTS + 1;
+				const uint32_t numBarriers = (NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS) + NUM_CULLING_VIEWPORTS;
 				uint32_t index = 0;
 				RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 				BufferBarrier barriers2[numBarriers] = {};
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_ALPHATESTED][i],
-						RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-					barriers2[index++] = { pBufferFilteredIndirectDrawArguments[gFrameIndex][GEOMSET_OPAQUE][i],
-						RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-					barriers2[index++] = { pBufferFilteredIndex[gFrameIndex][i],
+					for (uint32_t j = 0; j < NUM_GEOMETRY_SETS; ++j)
+					{
+						barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(gFrameIndex * NUM_GEOMETRY_SETS + j)*NUM_CULLING_VIEWPORTS + i],
+							RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+					}
+
+					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + i],
 						RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				}
-				barriers2[index++] = { pBufferFilterIndirectMaterial[gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
 			}
 			cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
@@ -7843,11 +7547,17 @@ class LightShadowPlayground: public IApp
 
 	bool addDescriptorSets()
 	{
+		// Clear buffers
+		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
 		// Triangle filtering
-		DescriptorSetDesc setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
-		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 3 };
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[1]);
+		// Batch compaction
+		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
 		// VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
@@ -7932,8 +7642,10 @@ class LightShadowPlayground: public IApp
 
 	void removeDescriptorSets()
 	{
+		removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
 		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetQuad[0]);
@@ -7970,10 +7682,24 @@ class LightShadowPlayground: public IApp
 
 	void prepareDescriptorSets()
 	{
+		// Clear Buffers
+		{
+			for (uint32_t i = 0; i < gImageCount; ++i)
+			{
+				DescriptorData clearParams[2] = {};
+				clearParams[0].pName = "indirectDrawArgsBuffer";
+				clearParams[0].mCount = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS;
+				clearParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS];
+				clearParams[1].pName = "uncompactedDrawArgsRW";
+				clearParams[1].mCount = NUM_CULLING_VIEWPORTS;
+				clearParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, 2, clearParams);
+			}
+		}
 		// Triangle Filtering
 		{
 			DescriptorData filterParams[4] = {};
-			filterParams[0].pName = "vertexDataBuffer";
+			filterParams[0].pName = "vertexPositionBuffer";
 			filterParams[0].ppBuffers = &pGeom->pVertexBuffers[0];
 			filterParams[1].pName = "indexDataBuffer";
 			filterParams[1].ppBuffers = &pGeom->pIndexBuffer;
@@ -7985,50 +7711,43 @@ class LightShadowPlayground: public IApp
 
 			for (uint32_t i = 0; i < gImageCount; ++i)
 			{
-				DescriptorData clearParams[3] = {};
-				clearParams[0].pName = "indirectDrawArgsBufferAlpha";
-				clearParams[0].mCount = NUM_CULLING_VIEWPORTS;
-				clearParams[0].ppBuffers = pBufferFilteredIndirectDrawArguments[i][GEOMSET_ALPHATESTED];
-				clearParams[1].pName = "indirectDrawArgsBufferNoAlpha";
-				clearParams[1].mCount = NUM_CULLING_VIEWPORTS;
-				clearParams[1].ppBuffers = pBufferFilteredIndirectDrawArguments[i][GEOMSET_OPAQUE];
-				clearParams[2].pName = "uncompactedDrawArgsRW";
-				clearParams[2].mCount = NUM_CULLING_VIEWPORTS;
-				clearParams[2].ppBuffers = pBufferUncompactedDrawArguments[i];
-				updateDescriptorSet(pRenderer, i * 3 + 0, pDescriptorSetTriangleFiltering[1], 3, clearParams);
-
 				DescriptorData filterParams[3] = {};
 				filterParams[0].pName = "filteredIndicesBuffer";
 				filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
-				filterParams[0].ppBuffers = pBufferFilteredIndex[i];
+				filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
 				filterParams[1].pName = "uncompactedDrawArgsRW";
 				filterParams[1].mCount = NUM_CULLING_VIEWPORTS;
-				filterParams[1].ppBuffers = pBufferUncompactedDrawArguments[i];
-				filterParams[2].pName = "visibilityBufferConstants";
-				filterParams[2].ppBuffers = &pBufferVisibilityBufferConstants[i];
-				updateDescriptorSet(pRenderer, i * 3 + 1, pDescriptorSetTriangleFiltering[1], 3, filterParams);
-
-				DescriptorData compactParams[5] = {};
+				filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
+				filterParams[2].pName = "PerFrameVBConstants";
+				filterParams[2].ppBuffers = &pBufferVBConstants[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
+			}
+		}
+		// Batch Compaction
+		{
+			for (uint32_t i = 0; i < gImageCount; ++i)
+			{
+                uint32_t compactionParamsCount = 3;
+				DescriptorData compactParams[4] = {};
 				compactParams[0].pName = "indirectMaterialBuffer";
-				compactParams[0].ppBuffers = &pBufferFilterIndirectMaterial[i];
-				compactParams[1].pName = "indirectDrawArgsBufferAlpha";
-				compactParams[1].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
+				compactParams[1].pName = "indirectDrawArgsBuffer";
+				compactParams[1].mCount = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS;
 				compactParams[1].mBindICB = true;
-				compactParams[1].pICBName = "icbAlpha";
-				compactParams[1].ppBuffers = pBufferFilteredIndirectDrawArguments[i][GEOMSET_ALPHATESTED];
-				compactParams[2].pName = "indirectDrawArgsBufferNoAlpha";
+				compactParams[1].pICBName = "icb";
+				compactParams[1].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS];
+				compactParams[2].pName = "uncompactedDrawArgs";
 				compactParams[2].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[2].mBindICB = true;
-				compactParams[2].pICBName = "icbNoAlpha";
-				compactParams[2].ppBuffers = pBufferFilteredIndirectDrawArguments[i][GEOMSET_OPAQUE];
-				compactParams[3].pName = "uncompactedDrawArgs";
-				compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[3].ppBuffers = pBufferUncompactedDrawArguments[i];
-				// Required to generate ICB (to bind index buffer)
-				compactParams[4].pName = "filteredIndicesBuffer";
-				compactParams[4].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[4].ppBuffers = pBufferFilteredIndex[i];
-				updateDescriptorSet(pRenderer, i * 3 + 2, pDescriptorSetTriangleFiltering[1], 5, compactParams);
+				compactParams[2].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
+                if(pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+                {
+                    ++compactionParamsCount;
+                    // Required to generate ICB (to bind index buffer)
+                    compactParams[3].pName = "filteredIndicesBuffer";
+                    compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
+                    compactParams[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
+                }
+				updateDescriptorSet(pRenderer, i, pDescriptorSetBatchCompaction, compactionParamsCount, compactParams);
 			}
 		}
 		// VB Shade
@@ -8098,17 +7817,17 @@ class LightShadowPlayground: public IApp
 
 			for (uint32_t i = 0; i < gImageCount; ++i)
 			{
-				Buffer* pIndirectBuffers[gNumGeomSets] = { NULL };
-				for (uint32_t j = 0; j < gNumGeomSets; ++j)
-					pIndirectBuffers[j] = pBufferFilteredIndirectDrawArguments[i][j][VIEW_CAMERA];
+				Buffer* pIndirectBuffers[NUM_GEOMETRY_SETS] = { NULL };
+				for (uint32_t j = 0; j < NUM_GEOMETRY_SETS; ++j)
+					pIndirectBuffers[j] = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * NUM_GEOMETRY_SETS + j) * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
 
 				DescriptorData vbShadeParams[15] = {};
 				vbShadeParams[0].pName = "objectUniformBlock";
 				vbShadeParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
 				vbShadeParams[1].pName = "indirectMaterialBuffer";
-				vbShadeParams[1].ppBuffers = &pBufferFilterIndirectMaterial[i];
+				vbShadeParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
 				vbShadeParams[2].pName = "filteredIndexBuffer";
-				vbShadeParams[2].ppBuffers = &pBufferFilteredIndex[i][VIEW_CAMERA];
+				vbShadeParams[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
 				vbShadeParams[3].pName = "cameraUniformBlock";
 				vbShadeParams[3].ppBuffers = &pBufferCameraUniform[i];
 				vbShadeParams[4].pName = "lightUniformBlock";
@@ -8120,7 +7839,7 @@ class LightShadowPlayground: public IApp
 				vbShadeParams[7].pName = "ESMInputConstants";
 				vbShadeParams[7].ppBuffers = &pBufferESMUniform[i];
 				vbShadeParams[8].pName = "indirectDrawArgs";
-				vbShadeParams[8].mCount = gNumGeomSets;
+				vbShadeParams[8].mCount = NUM_GEOMETRY_SETS;
 				vbShadeParams[8].ppBuffers = pIndirectBuffers;
 				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 9, vbShadeParams);
 			}
@@ -8191,7 +7910,7 @@ class LightShadowPlayground: public IApp
 			{
 				DescriptorData objectParams[1] = {};
 				objectParams[0].pName = "indirectMaterialBuffer";
-				objectParams[0].ppBuffers = &pBufferFilterIndirectMaterial[i];
+				objectParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 1, objectParams);
 
 				objectParams[0].pName = "objectUniformBlock";
@@ -8467,13 +8186,17 @@ class LightShadowPlayground: public IApp
 
 		//const char* indirectSamplerNames[] = { "trillinearSampler" };
 
-		//RootSignatureDesc clearBuffersRootDesc = {&pShaderClearBuffers, 1};
-
 		RootSignatureDesc resolveRootDesc = { pShaderResolve, MSAA_LEVELS_COUNT };
 		addRootSignature(pRenderer, &resolveRootDesc, &pRootSignatureResolve);
 
-		Shader* pCullingShaders[] = { pShaderClearBuffers, pShaderTriangleFiltering, pShaderBatchCompaction };
-		RootSignatureDesc triangleFilteringRootDesc = { pCullingShaders, MSAA_LEVELS_COUNT };
+		RootSignatureDesc clearBuffersRootDesc = { &pShaderClearBuffers, 1 };
+		addRootSignature(pRenderer, &clearBuffersRootDesc, &pRootSignatureClearBuffers);
+
+		RootSignatureDesc triangleFilteringRootDesc = { &pShaderTriangleFiltering, 1 };
+		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
+
+		RootSignatureDesc batchCompactionRootDesc = { &pShaderBatchCompaction, 1 };
+		addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
 
 		RootSignatureDesc updateSDFVolumeTextureAtlasRootDesc = { &pShaderUpdateSDFVolumeTextureAtlas, 1 };
 
@@ -8518,9 +8241,6 @@ class LightShadowPlayground: public IApp
 
 		addRootSignature(pRenderer, &vbPassRootDesc, &pRootSignatureVBPass);
 
-		//addRootSignature(pRenderer, &clearBuffersRootDesc, &pRootSignatureClearBuffers);
-		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
-		//addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
 		addRootSignature(pRenderer, &vbShadeRootDesc, &pRootSignatureVBShade);
 
 
@@ -8565,7 +8285,9 @@ class LightShadowPlayground: public IApp
 
 		removeRootSignature(pRenderer, pRootSignatureVBPass);
 
+		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
 		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
+		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
 
 
 		removeRootSignature(pRenderer, pRootSignatureUpdateSDFVolumeTextureAtlas);
@@ -8643,7 +8365,7 @@ class LightShadowPlayground: public IApp
 		// a passthrough gs
 		visibilityBufferPassAlphaShaderDesc.mStages[2] = { "visibilityBufferPassAlpha.geom", NULL, 0 };
 #endif
-		addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHATESTED]);
+		addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
 		ShaderLoadDesc clearBuffersShaderDesc = {};
 		clearBuffersShaderDesc.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp", NULL, 0 };
@@ -8908,13 +8630,13 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
-			vbPassPipelineSettings.pVertexLayout = (i == GEOMSET_ALPHATESTED) ?
+			vbPassPipelineSettings.pVertexLayout = (i == GEOMSET_ALPHA_CUTOUT) ?
 				&vertexLayoutPosAndTex : &vertexLayoutPositionOnly;
 
 			if (gAppSettings.mMsaaLevel > 1)
-				vbPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHATESTED ? &rasterStateCullNoneMsDesc : &rasterStateMsDesc;
+				vbPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHA_CUTOUT ? &rasterStateCullNoneMsDesc : &rasterStateMsDesc;
 			else
-				vbPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHATESTED ? &rasterStateCullNoneDesc : &rasterStateDesc;
+				vbPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHA_CUTOUT ? &rasterStateCullNoneDesc : &rasterStateDesc;
 
 			vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
 
@@ -8977,7 +8699,7 @@ class LightShadowPlayground: public IApp
 
 		ComputePipelineDesc& clearBufferPipelineSettings = desc.mComputeDesc;
 		clearBufferPipelineSettings.pShaderProgram = pShaderClearBuffers;
-		clearBufferPipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
+		clearBufferPipelineSettings.pRootSignature = pRootSignatureClearBuffers;
 		addPipeline(pRenderer, &desc, &pPipelineClearBuffers);
 
 		desc.mComputeDesc = {};
@@ -8989,7 +8711,7 @@ class LightShadowPlayground: public IApp
 		desc.mComputeDesc = {};
 		ComputePipelineDesc& batchCompactionPipelineSettings = desc.mComputeDesc;
 		batchCompactionPipelineSettings.pShaderProgram = pShaderBatchCompaction;
-		batchCompactionPipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
+		batchCompactionPipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
 		addPipeline(pRenderer, &desc, &pPipelineBatchCompaction);
 
 

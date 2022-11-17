@@ -112,11 +112,11 @@ RES(ByteBuffer, vertexTexCoord,                 UPDATE_FREQ_NONE, t1, binding = 
 RES(ByteBuffer, vertexNormal,                   UPDATE_FREQ_NONE, t2, binding = 2);
 RES(ByteBuffer, vertexTangent,                  UPDATE_FREQ_NONE, t3, binding = 3);
 RES(ByteBuffer, filteredIndexBuffer,            UPDATE_FREQ_PER_FRAME, t4, binding = 4);
-RES(ByteBuffer, indirectMaterialBuffer,         UPDATE_FREQ_PER_FRAME, t5, binding = 5);
+RES(Buffer(uint), indirectMaterialBuffer,         UPDATE_FREQ_PER_FRAME, t5, binding = 5);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t6, binding = 6);
 
 // Per frame descriptors
-RES(Buffer(uint), indirectDrawArgs[2], UPDATE_FREQ_PER_FRAME, t12, binding = 12);
+RES(Buffer(uint), indirectDrawArgs[NUM_GEOMETRY_SETS], UPDATE_FREQ_PER_FRAME, t12, binding = 12);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t25, binding = 25);
@@ -630,16 +630,16 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	}
 
 	//extract packed data
-	uint drawID = (alphaBitDrawIDTriID >> 23) & 0x000000FF;
-	uint triangleID = (alphaBitDrawIDTriID & 0x007FFFFF);
-	uint alpha1_opaque0 = (alphaBitDrawIDTriID >> 31);
+	uint drawID = (alphaBitDrawIDTriID >> DRAW_ID_LOW_BIT) & 0x000000FF;
+	uint triangleID = (alphaBitDrawIDTriID & PRIM_ID_MASK);
+	uint alpha1_opaque0 = (alphaBitDrawIDTriID >> ALPH_IS_LOW_BIT);
 
 	//this is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-
-	uint startIndex = (alpha1_opaque0 == 0) ?
-		Get(indirectDrawArgs)[0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset] :
-		Get(indirectDrawArgs)[1][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	uint startIndex = 0;
+	BeginNonUniformResourceIndex(alpha1_opaque0, NUM_GEOMETRY_SETS);
+		startIndex = Get(indirectDrawArgs)[alpha1_opaque0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	EndNonUniformResourceIndex();
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
@@ -749,7 +749,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));;
 
-	// BaseMaterialBuffer returns constant offset values
+	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
 	// in the scene. Changing a scene will require to change this value accordingly.
@@ -762,13 +762,13 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
 	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
 
-	uint materialBaseSlot = BaseMaterialBuffer(alpha1_opaque0 == 1, VIEW_CAMERA);
+	uint materialBaseSlot = BaseInstanceBuffer(alpha1_opaque0, VIEW_CAMERA);
 
 	// potential results for materialBaseSlot + drawID are
 	// 0 - 299 - shadow alpha
 	// 300 - 599 - shadow no alpha
 	// 600 - 899 - camera alpha
-	uint materialID = LoadByte(Get(indirectMaterialBuffer), (materialBaseSlot + drawID) << 2);
+	uint materialID = Get(indirectMaterialBuffer)[materialBaseSlot + drawID];
 
 	//Calculate pixel color using interpolated attributes
 	//reconstruct normal map Z from X and Y

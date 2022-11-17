@@ -35,18 +35,12 @@ STRUCT(PsIn)
 #endif
 };
 
-uint calculateOutputVBID(bool opaque, uint drawID, uint primitiveID)
-{
-    uint drawID_primID = ((drawID << 23) & 0x7F800000) | (primitiveID & 0x007FFFFF);
-    return (opaque) ? drawID_primID : (1 << 31) | drawID_primID;
-}
-
 float4 PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
 {
 	INIT_MAIN;
 	float4 Out;
-	uint matBaseSlot = BaseMaterialBuffer(true, VIEW_CAMERA); //1 is camera view, 0 is shadow map view
-    uint materialID = LoadByte(Get(indirectMaterialBuffer), (matBaseSlot + getDrawID()) << 2);
+	uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, VIEW_CAMERA); //1 is camera view, 0 is shadow map view
+    uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
 	float4 texColor = f4(0);
 	BeginNonUniformResourceIndex(materialID);
@@ -54,6 +48,6 @@ float4 PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
 	EndNonUniformResourceIndex();
 
 	clip(texColor.a < 0.5f ? -1 : 1);
-	Out = unpackUnorm4x8(calculateOutputVBID(false, getDrawID(), primitiveID));
+	Out = unpackUnorm4x8(GET_ALPHA_OUTPUT_VB_ID(getDrawID(), primitiveID));
 	RETURN(Out);
 }

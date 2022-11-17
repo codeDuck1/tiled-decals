@@ -1,0 +1,787 @@
+/*
+ * Copyright (c) 2017-2022 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+
+#include "../Interfaces/IVisibilityBuffer.h"
+
+#include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../Common_3/Application/Interfaces/IProfiler.h"
+#include "../../../Common_3/Utilities/RingBuffer.h"
+#include "../../../Common_3/Utilities/Interfaces/ILog.h"
+#include "../../../Common_3/Utilities/Interfaces/ITime.h"
+
+#define NO_FSL_DEFINITIONS
+#include "../VisibilityBuffer/Shaders/FSL/vb_structs.h.fsl"
+
+#include "../../../Common_3/Utilities/Interfaces/IMemory.h"
+
+ /************************************************************************/
+ // Settings
+ /************************************************************************/
+typedef struct VisibilityBufferSettings
+{
+	Renderer* pRenderer;
+	// This defines the amount of viewports that are going to be culled in parallel.
+	uint32_t mNumViews;
+
+	// Define different geometry sets (opaque and alpha tested geometry)
+	uint32_t mNumGeomSets;
+
+	uint32_t mBatchCount;
+	uint32_t mMaxDrawsIndirect;
+	uint32_t mMaxDrawsIndirectElements;
+	uint32_t mNumBuffers;
+	uint32_t mNumFilterBatchChunks;
+} VisibilityBufferSettings;
+
+/************************************************************************/
+// Globals
+/************************************************************************/
+VisibilityBufferSettings gVBSettings;
+BufferBarrier* pVBBarrier;
+
+/************************************************************************/
+// Triangle filtering data
+/************************************************************************/
+FilterBatchChunk** ppFilterBatchChunk = NULL;
+GPURingBuffer* pFilterBatchDataBuffer = NULL;
+
+typedef struct ClusterCompact
+{
+	uint32_t triangleCount;
+	uint32_t clusterStart;
+} ClusterCompact;
+
+typedef struct Cluster
+{
+	float3 aabbMin, aabbMax;
+	float3 coneCenter, coneAxis;
+	float  coneAngleCosine;
+	float  distanceFromCamera;
+	bool   valid;
+} Cluster;
+
+// Executes the compute shader that performs triangle filtering on the GPU.
+// This step performs different visibility tests per triangle to determine whether they
+// potentially affect to the final image or not.
+// The results of executing this shader are stored in:
+// - pFilteredTriangles: list of triangle IDs that passed the culling tests
+// - pIndirectDrawArguments: the vertexCount member of this structure is calculated in order to
+// indicate the renderer the amount of vertices per batch to render.
+FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, TriangleFilteringPassDesc* pDesc)
+{
+	ASSERT(pVisibilityBuffer);
+
+	if(gVBSettings.pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+	{
+		for (uint32_t geomSet = 0; geomSet < gVBSettings.mNumGeomSets; ++geomSet)
+		{
+			for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+			{
+				CommandSignature resetCmd = {};
+				resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
+				cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(pDesc->mFrameIndex * gVBSettings.mNumGeomSets + geomSet) * gVBSettings.mNumViews + view], 0, NULL, 0);
+			}
+		}
+	}
+
+	FilterPassStats stats = {};
+	stats.mTotalClusters = 0;
+	stats.mCulledClusters = 0;
+	stats.mDrawCount = 0;
+
+	/************************************************************************/
+	// Barriers to transition uncompacted draw buffer to uav
+	/************************************************************************/
+	uint32_t bufferIndex = 0;
+	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+	{
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	}
+	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	/************************************************************************/
+	// Clear previous indirect arguments
+	/************************************************************************/
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers");
+	cmdBindPipeline(pCmd, pDesc->pPipelineClearBuffers);
+	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetClearBuffers);
+	uint32_t numGroups = (gVBSettings.mMaxDrawsIndirect / pDesc->mClearThreadCount) + 1;
+	cmdDispatch(pCmd, numGroups, 1, 1);
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	/************************************************************************/
+	// Synchronization
+	/************************************************************************/
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers Synchronization");
+	bufferIndex = 0;
+	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+	{
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
+		{
+			pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(pDesc->mFrameIndex * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		}
+	}
+	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	/************************************************************************/
+	// Run triangle filtering shader
+	/************************************************************************/
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Filter Triangles");
+	cmdBindPipeline(pCmd, pDesc->pPipelineTriangleFiltering);
+	cmdBindDescriptorSet(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering);
+	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetTriangleFilteringPerFrame);
+
+	uint64_t size = gVBSettings.mBatchCount * sizeof(FilterBatchData) * gVBSettings.mNumFilterBatchChunks;
+	GPURingBufferOffset offset = getGPURingBufferOffset(pFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
+	BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
+	beginUpdateResource(&updateDesc);
+
+
+	FilterBatchData* batches = (FilterBatchData*)updateDesc.pMappedData;
+	FilterBatchData* origin = batches;
+
+	uint32_t currentFilterBatchChunk = 0;
+	uint32_t accumNumTriangles = 0;
+	uint32_t accumNumTrianglesAtStartOfBatch = 0;
+	uint32_t batchStart = 0;
+
+	for (uint32_t i = 0; i < pDesc->mNumClusterGroups; ++i)
+	{
+		FilterBatchChunk* pBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
+		ClusterContainer* pClusterGroup = &pDesc->pClusterGroups[i];
+
+		for (uint32_t cluster = 0; cluster < pClusterGroup->mClusterCount; ++cluster)
+		{
+			++stats.mTotalClusters;
+			const ClusterCompact* clusterCompactInfo = &pClusterGroup->clusterCompacts[cluster];
+
+			if (pDesc->mCullClusters && cullCluster(&pClusterGroup->clusters[cluster], pDesc->pViewportObjectSpace, pDesc->mNumCullingViewports))
+			{
+				++stats.mCulledClusters;
+				continue;
+			}
+			else
+			{
+				addClusterToBatchChunk(clusterCompactInfo, batchStart, stats.mDrawCount, accumNumTrianglesAtStartOfBatch, i, pBatchChunk, batches, pClusterGroup->mGeometrySet);
+				accumNumTriangles += clusterCompactInfo->triangleCount;
+			}
+
+			// check to see if we filled the batch
+			if (pBatchChunk->mCurrentBatchCount >= gVBSettings.mBatchCount)
+			{
+				uint32_t batchCount = pBatchChunk->mCurrentBatchCount;
+				++stats.mDrawCount;
+
+				// run the triangle filtering and switch to the next small batch chunk
+				if (pBatchChunk->mCurrentBatchCount > 0)
+				{
+					DescriptorDataRange range = { (uint32_t)((batches - origin) * sizeof(FilterBatchData)), gVBSettings.mBatchCount * (uint32_t)sizeof(FilterBatchData) };
+					DescriptorData params[1] = {};
+					params[0].pName = "batchData_rootcbv";
+					params[0].pRanges = &range;
+					params[0].ppBuffers = &offset.pBuffer;
+					cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering, 1, params);
+					cmdDispatch(pCmd, pBatchChunk->mCurrentBatchCount, 1, 1);
+
+					// Reset batch chunk to start adding triangles to it
+					pBatchChunk->mCurrentBatchCount = 0;
+					pBatchChunk->mCurrentDrawCallCount = 0;
+				}
+
+				batches += batchCount;
+				currentFilterBatchChunk = (currentFilterBatchChunk + 1) % gVBSettings.mNumFilterBatchChunks;
+				pBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
+
+				batchStart = 0;
+				accumNumTrianglesAtStartOfBatch = accumNumTriangles;
+			}
+		}
+
+		// end of that mesh, set it up so we can add the next mesh to this culling batch
+		if (pBatchChunk->mCurrentBatchCount > 0)
+		{
+			FilterBatchChunk* pBatchChunk2 = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
+			++stats.mDrawCount;
+
+			batchStart = pBatchChunk2->mCurrentBatchCount;
+			accumNumTrianglesAtStartOfBatch = accumNumTriangles;
+		}
+	}
+
+	if (ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount > 0)
+	{
+		DescriptorDataRange range = { (uint32_t)((batches - origin) * sizeof(FilterBatchData)), gVBSettings.mBatchCount * (uint32_t)sizeof(FilterBatchData) };
+		DescriptorData params[1] = {};
+		params[0].pName = "batchData_rootcbv";
+		params[0].pRanges = &range;
+		params[0].ppBuffers = &offset.pBuffer;
+		cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering, 1, params);
+		cmdDispatch(pCmd, ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount, 1, 1);
+
+		// Reset batch chunk to start adding triangles to it
+		ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount = 0;
+		ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentDrawCallCount = 0;
+	}
+
+	endUpdateResource(&updateDesc, nullptr);
+
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	/************************************************************************/
+	// Synchronization
+	/************************************************************************/
+	bufferIndex = 0;
+	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
+	{
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	}
+	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+	{
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+	}
+	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+
+	/************************************************************************/
+	// Batch compaction
+	/************************************************************************/
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Batch Compaction");
+	cmdBindPipeline(pCmd, pDesc->pPipelineBatchCompaction);
+	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetBatchCompaction);
+	numGroups = (gVBSettings.mMaxDrawsIndirect / pDesc->mClearThreadCount) + 1;
+	cmdDispatch(pCmd, numGroups, 1, 1);
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+	/************************************************************************/
+	/************************************************************************/
+	// Synchronization
+	/************************************************************************/
+	bufferIndex = 0;
+	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
+	{
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+		cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	}
+	/************************************************************************/
+	/************************************************************************/
+	return stats;
+}
+
+/************************************************************************/
+// Cluster batch addition
+/************************************************************************/
+void addClusterToBatchChunk(
+	const ClusterCompact* cluster, uint32_t batchStart, uint32_t accumDrawCount, uint32_t accumNumTriangles, uint32_t meshIndex,
+	FilterBatchChunk* batchChunk, FilterBatchData* batches, uint32_t geometrySet)
+{
+	const int filteredIndexBufferStartOffset = accumNumTriangles * 3;
+
+	FilterBatchData* filterBatchData = &batches[batchChunk->mCurrentBatchCount++];
+
+	filterBatchData->accumDrawIndex = accumDrawCount;
+	filterBatchData->faceCount = cluster->triangleCount;
+	filterBatchData->meshIndex = meshIndex;
+	filterBatchData->geometrySet = geometrySet;
+	filterBatchData->instanceDataIndex = uint32_t(-1);
+
+	// Offset relative to the start of the mesh
+	filterBatchData->indexOffset = cluster->clusterStart * 3;
+	filterBatchData->outputIndexOffset = filteredIndexBufferStartOffset;
+	filterBatchData->drawBatchStart = batchStart;
+}
+
+
+// Determines if the cluster can be safely culled performing quick cone-based test on the CPU.
+// Since the triangle filtering kernel operates with 2 views in the same pass, this method must
+// only cull those clusters that are not visible from ANY of the views (camera and shadow views).
+bool cullCluster(const Cluster* cluster, vec3* pViewPositions, uint32_t numViews)
+{
+	// Invalid clusters can't be safely culled using the cone based test
+	if (cluster->valid)
+	{
+		uint32_t visibility = 0;
+		for (uint32_t i = 0; i < numViews; i++)
+		{
+			// We move camera position into object space
+			vec3 testVec = normalize(pViewPositions[i] - f3Tov3(cluster->coneCenter));
+
+			// Check if we are inside the cone
+			if (dot(testVec, f3Tov3(cluster->coneAxis)) < cluster->coneAngleCosine)
+				visibility |= (1 << i);
+		}
+		return (visibility == 0);
+	}
+	return false;
+}
+
+// UNUSED
+/************************************************************************/
+// Culling intrinsic data
+/************************************************************************/
+//const uint32_t pdep_lut[8] = { 0x0, 0x1, 0x4, 0x5, 0x10, 0x11, 0x14, 0x15 };
+
+//static inline int genClipMask(__m128 v)
+//{
+//	//this checks a vertex against the 6 planes, and stores if they are inside
+//	// or outside of the plane
+//
+//	//w contains the w component of the vector in all 4 slots
+//	const __m128 w0 = _mm_shuffle_ps(v, v, _MM_SHUFFLE(3, 3, 3, 3));
+//	const __m128 w1 = _mm_shuffle_ps(v, _mm_setzero_ps(), _MM_SHUFFLE(3, 3, 3, 3));
+//
+//	//subtract the vector from w, and store in a
+//	const __m128 a = _mm_sub_ps(w0, v);
+//	//add the vector to w, and store in b
+//	const __m128 b = _mm_add_ps(w1, v);
+//
+//	//compare if a and b are less than zero,
+//	// and store the result in fmaska, and fmaskk
+//	const __m128 fmaska = _mm_cmplt_ps(a, _mm_setzero_ps());
+//	const __m128 fmaskb = _mm_cmplt_ps(b, _mm_setzero_ps());
+//
+//	//convert those masks to integers, and spread the bits using pdep
+//	//const int maska = _pdep_u32(_mm_movemask_ps(fmaska), 0x55);
+//	//const int maskb = _pdep_u32(_mm_movemask_ps(fmaskb), 0xAA);
+//	const int maska = pdep_lut[(_mm_movemask_ps(fmaska) & 0x7)];
+//	const int maskb = pdep_lut[(_mm_movemask_ps(fmaskb) & 0x7)] << 1;
+//
+//	//or the masks together and and the together with all bits set to 1
+//	// NOTE only the bits 0x3f are actually used
+//	return (maska | maskb) & 0x3f;
+//}
+
+//static inline uint32_t genClipMask(float4 f)
+//{
+//  uint32_t result = 0;
+//
+//  //X
+//  if (f.x <= f.w)  result |=  0x1;
+//  if (f.x >= -f.w) result |=  0x2;
+//
+//  //Y
+//  if (f.y <= f.w)  result |=  0x4;
+//  if (f.y >= -f.w) result |=  0x8;
+//
+//  //Z
+//  if (f.z <= f.w)  result |= 0x10;
+//  if (f.z >= 0)   result |= 0x20;
+//  return result;
+//}
+
+//UNUSED
+//void sortClusters(Cluster** clusters, uint32_t len)
+//{
+//	struct StackItem
+//	{
+//		Cluster** a;
+//		uint32_t  l;
+//	};
+//	StackItem stack[512];
+//	int32_t   stackidx = 0;
+//
+//	Cluster** current_a = clusters;
+//	uint32_t  current_l = len;
+//
+//	for (;;)
+//	{
+//		Cluster* pivot = current_a[current_l / 2];
+//
+//		int32_t i, j;
+//		for (i = 0, j = current_l - 1;; ++i, --j)
+//		{
+//			while (current_a[i]->distanceFromCamera < pivot->distanceFromCamera)
+//				i++;
+//			while (current_a[j]->distanceFromCamera > pivot->distanceFromCamera)
+//				j--;
+//
+//			if (i >= j)
+//				break;
+//
+//			Cluster* temp = current_a[i];
+//			current_a[i] = current_a[j];
+//			current_a[j] = temp;
+//		}
+//
+//		if (i > 1)
+//		{
+//			stack[stackidx].a = current_a;
+//			stack[stackidx++].l = i;
+//		}
+//		if (current_l - i > 1)
+//		{
+//			stack[stackidx].a = current_a + i;
+//			stack[stackidx++].l = current_l - i;
+//		}
+//
+//		if (stackidx == 0)
+//			break;
+//
+//		--stackidx;
+//		current_a = stack[stackidx].a;
+//		current_l = stack[stackidx].l;
+//	}
+//}
+
+// Compute an array of clusters from the mesh vertices. Clusters are sub batches of the original mesh limited in number
+// for more efficient CPU / GPU culling. CPU culling operates per cluster, while GPU culling operates per triangle for
+// all the clusters that passed the CPU test.
+void createClusters(ClusterContainer* pMesh, CreateClusterDescriptor* pDesc)
+{
+	ASSERT(pMesh);
+	ASSERT(!pMesh->clusterCompacts);
+	ASSERT(!pMesh->clusters);
+
+	#define makeVec3(v) (vec3((v).x, (v).y, (v).z))
+
+	// 12 KiB stack space
+	struct Triangle
+	{
+		vec3 vtx[3];
+	};
+
+	Triangle* triangleCache = (Triangle*)tf_calloc(pDesc->mClusterSize * 3, sizeof(Triangle));
+
+	const uint32_t triangleCount = pDesc->pDraw->mIndexCount / 3;
+	const uint32_t clusterCount = (triangleCount + pDesc->mClusterSize - 1) / pDesc->mClusterSize;
+
+	pMesh->mClusterCount = clusterCount;
+	pMesh->clusterCompacts = (ClusterCompact*)tf_calloc(pMesh->mClusterCount, sizeof(ClusterCompact));
+	pMesh->clusters = (Cluster*)tf_calloc(pMesh->mClusterCount, sizeof(Cluster));
+
+	for (uint32_t i = 0; i < clusterCount; ++i)
+	{
+		const uint32_t clusterStart = i * pDesc->mClusterSize;
+		const uint32_t clusterEnd = min(clusterStart + pDesc->mClusterSize, triangleCount);
+
+		const uint32_t clusterTriangleCount = clusterEnd - clusterStart;
+
+		// Load all triangles into our local cache
+		if (pDesc->pPositions)
+		{
+			for (uint32_t triangleIndex = clusterStart; triangleIndex < clusterEnd; ++triangleIndex)
+			{
+				triangleCache[triangleIndex - clusterStart].vtx[0] =
+					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->pDraw->mStartIndex + triangleIndex * 3]]);
+				triangleCache[triangleIndex - clusterStart].vtx[1] =
+					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->pDraw->mStartIndex + triangleIndex * 3 + 1]]);
+				triangleCache[triangleIndex - clusterStart].vtx[2] =
+					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->pDraw->mStartIndex + triangleIndex * 3 + 2]]);
+			}
+		}
+
+		vec3 aabbMin = vec3(INFINITY, INFINITY, INFINITY);
+		vec3 aabbMax = -aabbMin;
+
+		vec3 coneAxis = vec3(0, 0, 0);
+
+		for (uint32_t triangleIndex = 0; triangleIndex < clusterTriangleCount; ++triangleIndex)
+		{
+			const auto& triangle = triangleCache[triangleIndex];
+			for (uint32_t j = 0; j < 3; ++j)
+			{
+				aabbMin = minPerElem(aabbMin, triangle.vtx[j]);
+				aabbMax = maxPerElem(aabbMax, triangle.vtx[j]);
+			}
+
+			vec3 triangleNormal = cross(triangle.vtx[1] - triangle.vtx[0], triangle.vtx[2] - triangle.vtx[0]);
+
+			if (!(triangleNormal == vec3(0, 0, 0)))
+				triangleNormal = normalize(triangleNormal);
+
+			//coneAxis = DirectX::XMVectorAdd(coneAxis, DirectX::XMVectorNegate(triangleNormal));
+			coneAxis = coneAxis - triangleNormal;
+		}
+
+		// This is the cosine of the cone opening angle - 1 means it's 0?,
+		// we're minimizing this value (at 0, it would mean the cone is 90?
+		// open)
+		float coneOpening = 1;
+		// dont cull two sided meshes
+		bool validCluster = !pDesc->isTwoSided;
+
+		const vec3 center = (aabbMin + aabbMax) / 2;
+		// if the axis is 0 then we have a invalid cluster
+		if (coneAxis == vec3(0, 0, 0))
+			validCluster = false;
+
+		coneAxis = normalize(coneAxis);
+
+		float t = -INFINITY;
+
+		// cant find a cluster for 2 sided objects
+		if (validCluster)
+		{
+			// We nee a second pass to find the intersection of the line center + t * coneAxis with the plane defined by each triangle
+			for (uint32_t triangleIndex = 0; triangleIndex < clusterTriangleCount; ++triangleIndex)
+			{
+				const Triangle& triangle = triangleCache[triangleIndex];
+				// Compute the triangle plane from the three vertices
+
+				const vec3 triangleNormal = normalize(cross(triangle.vtx[1] - triangle.vtx[0], triangle.vtx[2] - triangle.vtx[0]));
+
+				const float directionalPart = dot(coneAxis, -triangleNormal);
+
+				if (directionalPart <= 0)    //AMD BUG?: changed to <= 0 because directionalPart is used to divide a quantity
+				{
+					// No solution for this cluster - at least two triangles are facing each other
+					validCluster = false;
+					break;
+				}
+
+				// We need to intersect the plane with our cone ray which is center + t * coneAxis, and find the max
+				// t along the cone ray (which points into the empty space) See: https://en.wikipedia.org/wiki/Line%E2%80%93plane_intersection
+				const float td = dot(center - triangle.vtx[0], triangleNormal) / -directionalPart;
+
+				t = max(t, td);
+
+				coneOpening = min(coneOpening, directionalPart);
+			}
+		}
+
+		pMesh->clusters[i].aabbMax = v3ToF3(aabbMax);
+		pMesh->clusters[i].aabbMin = v3ToF3(aabbMin);
+
+		pMesh->clusters[i].coneAngleCosine = sqrtf(1 - coneOpening * coneOpening);
+		pMesh->clusters[i].coneCenter = v3ToF3(center + coneAxis * t);
+		pMesh->clusters[i].coneAxis = v3ToF3(coneAxis);
+
+		pMesh->clusterCompacts[i].triangleCount = clusterTriangleCount;
+		pMesh->clusterCompacts[i].clusterStart = clusterStart;
+
+		//#if AMD_GEOMETRY_FX_ENABLE_CLUSTER_CENTER_SAFETY_CHECK
+		// If distance of coneCenter to the bounding box center is more than 16x the bounding box extent, the cluster is also invalid
+		// This is mostly a safety measure - if triangles are nearly parallel to coneAxis, t may become very large and unstable
+		const float aabbSize = length(aabbMax - aabbMin);
+		const float coneCenterToCenterDistance = length(f3Tov3(pMesh->clusters[i].coneCenter) - center);
+
+		if (coneCenterToCenterDistance > (16 * aabbSize))
+			validCluster = false;
+
+		pMesh->clusters[i].valid = validCluster;
+	}
+
+	tf_free(triangleCache);
+}
+
+void destroyClusters(ClusterContainer* pMesh)
+{
+	// Destroy clusters
+	tf_free(pMesh->clusters);
+	pMesh->clusters = NULL;
+	tf_free(pMesh->clusterCompacts);
+	pMesh->clusterCompacts = NULL;
+}
+
+//************************************************************************/
+// 
+//************************************************************************/
+bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc, VisibilityBuffer** ppVisibilityBuffer)
+{
+	ASSERT(ppVisibilityBuffer);
+	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
+
+	gVBSettings.pRenderer = pRenderer;
+	gVBSettings.mNumGeomSets = pDesc->mNumGeometrySets;
+	gVBSettings.mNumViews = pDesc->mNumViews;
+	gVBSettings.mBatchCount = pDesc->mBatchCount;
+	gVBSettings.mMaxDrawsIndirect = pDesc->mMaxDrawsIndirect;
+	gVBSettings.mMaxDrawsIndirectElements = pDesc->mIndirectElementCount;
+	gVBSettings.mNumBuffers = pDesc->mNumBuffers;
+	gVBSettings.mNumFilterBatchChunks = max(1U, 512U / pDesc->mClusterSize) * 16U; // number of batch chunks for triangle filtering
+	pVBBarrier = (BufferBarrier*)tf_calloc(pDesc->mNumViews *  pDesc->mNumGeometrySets + pDesc->mNumViews, sizeof(BufferBarrier));
+
+	// Create uncompacted draw argument buffers
+	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * gVBSettings.mNumViews);
+	BufferLoadDesc uncompactedDesc = {};
+	uncompactedDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+	uncompactedDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	uncompactedDesc.mDesc.mElementCount = gVBSettings.mMaxDrawsIndirect;
+	uncompactedDesc.mDesc.mStructStride = sizeof(UncompactedDrawArguments);
+	uncompactedDesc.mDesc.mSize = uncompactedDesc.mDesc.mElementCount * uncompactedDesc.mDesc.mStructStride;
+	uncompactedDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+	uncompactedDesc.mDesc.pName = "Uncompacted Draw Arguments Desc";
+	uncompactedDesc.pData = NULL;
+
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+		{
+			uncompactedDesc.ppBuffer = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * gVBSettings.mNumViews + view];
+			addResource(&uncompactedDesc, NULL);
+		}
+	}
+
+	// Create indirect argument buffers
+	pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * gVBSettings.mNumGeomSets * gVBSettings.mNumViews);
+	const uint32_t indirectArgumentsBufferElementCount = gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount;
+	const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+	uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(indirectArgumentsBufferElementCount * sizeof(uint32_t));
+	memset(indirectArgsDwords, 0, indirectArgumentsBufferElementCount * sizeof(uint32_t));
+	for (uint32_t draw = 0; draw < gVBSettings.mMaxDrawsIndirect; ++draw)
+	{
+		uint32_t indirectArgsDwordsIndex = draw * pDesc->mIndirectElementCount + argOffset;
+		IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
+		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		{
+			indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
+		}
+		else
+		{
+			// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
+			arg->mStartInstance = draw;
+		}
+		arg->mInstanceCount = (draw < pDesc->mDrawArgCount) ? 1 : 0;
+	}
+
+	BufferLoadDesc filterIndirectDesc = {};
+	filterIndirectDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDIRECT_BUFFER | DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER;
+	filterIndirectDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	filterIndirectDesc.mDesc.mElementCount = indirectArgumentsBufferElementCount;
+	filterIndirectDesc.mDesc.mStructStride = sizeof(uint32_t);
+	filterIndirectDesc.mDesc.mSize = filterIndirectDesc.mDesc.mElementCount * filterIndirectDesc.mDesc.mStructStride;
+	filterIndirectDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+	filterIndirectDesc.mDesc.mICBDrawType = INDIRECT_DRAW_INDEX;
+	filterIndirectDesc.mDesc.mICBMaxCommandCount = gVBSettings.mMaxDrawsIndirect;
+	filterIndirectDesc.mDesc.pName = "Filtered Indirect Desc";
+	filterIndirectDesc.pData = indirectArgsDwords;
+
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
+		{
+			for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
+			{
+				filterIndirectDesc.ppBuffer = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + view];
+				addResource(&filterIndirectDesc, nullptr);
+			}
+		}
+	}
+	tf_free(indirectArgsDwords);
+
+	// Create filteredIndexBuffers
+	pVisibilityBuffer->ppFilteredIndexBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * pDesc->mNumViews);
+
+	BufferLoadDesc filterIbDesc = {};
+	filterIbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
+	filterIbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	filterIbDesc.mDesc.mElementCount = pDesc->mIndexCount;
+	filterIbDesc.mDesc.mStructStride = sizeof(uint32_t);
+	filterIbDesc.mDesc.mSize = filterIbDesc.mDesc.mElementCount * filterIbDesc.mDesc.mStructStride;
+	filterIbDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+	filterIbDesc.mDesc.pName = "Filtered IB Desc";
+	filterIbDesc.pData = NULL;
+
+	for (uint32_t i = 0; i < pDesc->mNumBuffers * pDesc->mNumViews; ++i)
+	{
+		filterIbDesc.ppBuffer = &pVisibilityBuffer->ppFilteredIndexBuffer[i];
+		addResource(&filterIbDesc, NULL);
+	}
+	
+	// Create filteredDataIndexBuffers
+	pVisibilityBuffer->ppIndirectDataIndexBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers );
+
+	BufferLoadDesc indirectDataDesc = {};
+	indirectDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+	indirectDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	indirectDataDesc.mDesc.mElementCount = pDesc->mMaxDrawsIndirect * pDesc->mNumGeometrySets * pDesc->mNumViews;
+	indirectDataDesc.mDesc.mStructStride = sizeof(uint32_t);
+	indirectDataDesc.mDesc.mSize = indirectDataDesc.mDesc.mElementCount * indirectDataDesc.mDesc.mStructStride;
+	indirectDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+	indirectDataDesc.mDesc.pName = "Indirect Data Index Buffer";
+	indirectDataDesc.pData = nullptr;
+
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		indirectDataDesc.ppBuffer = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
+		addResource(&indirectDataDesc, NULL);
+	}
+
+	/************************************************************************/
+	// Triangle filtering buffers
+	/************************************************************************/
+	// Create buffers to store the list of filtered triangles. These buffers
+	// contain the triangle IDs of the triangles that passed the culling tests.
+	// One buffer per back buffer image is created for triple buffering.
+	ppFilterBatchChunk = (FilterBatchChunk**)tf_malloc(sizeof(FilterBatchChunk*) * pDesc->mNumBuffers);
+	const uint32_t ringBufferSizeTotal = pDesc->mNumBuffers * gVBSettings.mNumFilterBatchChunks * pDesc->mBatchCount * sizeof(FilterBatchData);
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		ppFilterBatchChunk[i] = (FilterBatchChunk*)tf_calloc(gVBSettings.mNumFilterBatchChunks, sizeof(FilterBatchChunk));
+	}
+
+	addUniformGPURingBuffer(pRenderer, ringBufferSizeTotal, &pFilterBatchDataBuffer);
+
+	*ppVisibilityBuffer = pVisibilityBuffer;
+	return true;
+}
+
+void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
+{
+	ASSERT(pVisibilityBuffer);
+
+	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
+	{
+		removeResource(pVisibilityBuffer->ppIndirectDataIndexBuffer[i]);
+
+		for (uint32_t v = 0; v < gVBSettings.mNumViews; ++v)
+		{
+			removeResource(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * gVBSettings.mNumViews + v]);
+			removeResource(pVisibilityBuffer->ppFilteredIndexBuffer[i * gVBSettings.mNumViews + v]);
+			for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
+			{
+				removeResource(pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + v]);
+			}
+		}
+	}
+
+	/************************************************************************/
+	// Triangle filtering buffers
+	/************************************************************************/
+	// Create buffers to store the list of filtered triangles. These buffers
+	// contain the triangle IDs of the triangles that passed the culling tests.
+	// One buffer per back buffer image is created for triple buffering.
+	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
+	{
+			tf_free(ppFilterBatchChunk[i]);
+	}
+	removeGPURingBuffer(pFilterBatchDataBuffer);
+	tf_free(ppFilterBatchChunk);
+
+	tf_free(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer);
+	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = NULL;
+	tf_free(pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers);
+	pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers = NULL;
+	tf_free(pVisibilityBuffer->ppFilteredIndexBuffer);
+	pVisibilityBuffer->ppFilteredIndexBuffer = NULL;
+	tf_free(pVisibilityBuffer->ppIndirectDataIndexBuffer);
+	pVisibilityBuffer->ppIndirectDataIndexBuffer = NULL;
+
+	tf_free(pVBBarrier);
+
+	tf_free(pVisibilityBuffer);
+	pVisibilityBuffer = NULL;
+
+	gVBSettings.pRenderer = NULL;
+}

@@ -39,7 +39,7 @@ PSOut PS_MAIN( PsInDeferred In )
     INIT_MAIN;
     PSOut Out;
 
-    uint matBaseSlot = BaseMaterialBuffer(false, 1); //1 is camera view, 0 is shadow map view
+    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_OPAQUE, 1); //1 is camera view, 0 is shadow map view
     uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
     float4 albedo = f4(0);

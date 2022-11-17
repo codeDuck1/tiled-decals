@@ -39,17 +39,17 @@ RES(RWBuffer(DeferredNodeOIT),  defDepthLinkedListUAV, UPDATE_FREQ_NONE, u3, bin
 RES(RWBuffer(GeometryCountOIT), geometryCountBuffer, UPDATE_FREQ_NONE, u50, binding = 11);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-    RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 3);
-    RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 3 + MAX_TEXTURE_UNITS);
-    RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 3 + MAX_TEXTURE_UNITS * 2);
+    RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 4);
+    RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 4 + MAX_TEXTURE_UNITS);
+    RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 4 + MAX_TEXTURE_UNITS * 2);
 #else
-    RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  space4, t0, binding = 3);
-    RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   space5, t0, binding = 3 + MAX_TEXTURE_UNITS);
-    RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], space6, t0, binding = 3 + MAX_TEXTURE_UNITS * 2);
+    RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t0, binding = 4);
+    RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   space5, t0, binding = 4 + MAX_TEXTURE_UNITS);
+    RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], space6, t0, binding = 4 + MAX_TEXTURE_UNITS * 2);
 #endif
 
-RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t1, binding = 3 + MAX_TEXTURE_UNITS * 3);
-RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding = 1);
+RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t1, binding = 4 + MAX_TEXTURE_UNITS * 3);
+RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding = 3);
 
 #if defined(DIRECT3D12)
 	PUSH_CONSTANT(indirectRootConstant, b1)

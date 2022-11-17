@@ -38,7 +38,7 @@ VsOut VS_MAIN(VsIn In, SV_InstanceID(uint) InstanceID)
 
 	VsOut Out;
 
-	uint matBaseSlot = BaseMaterialBuffer(true, VIEW_CAMERA); 
+	uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, VIEW_CAMERA); 
 	uint materialID  = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
 	if (materialID == CLOTH_ID)

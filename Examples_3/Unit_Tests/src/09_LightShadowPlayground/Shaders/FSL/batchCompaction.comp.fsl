@@ -23,7 +23,9 @@
 */
 
 #include "Shader_Defs.h.fsl"
-#include "cull_resources.h.fsl"
+
+RES(RWBuffer(uint), indirectMaterialBuffer, UPDATE_FREQ_NONE, u40, binding = 40);
+#include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/batch_compaction.h.fsl"
 
 NUM_THREADS(CLEAR_THREAD_COUNT, 1, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) threadID) 
@@ -40,7 +42,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID)
 	UNROLL_N(NUM_CULLING_VIEWPORTS)
 	for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 	{
-		numIndices[i] = Get(uncompactedDrawArgs)[i][threadID.x].mNumIndices;
+		numIndices[i] = Get(uncompactedDrawArgs)[i][threadID.x].numIndices;
 		sum += numIndices[i];
 	}
 
@@ -56,40 +58,9 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID)
 	{
 		if (numIndices[j] > 0)
 		{
-			uint matID = Get(uncompactedDrawArgs)[j][threadID.x].mMaterialID;
-			bool hasAlpha = (Get(materialProps)[matID] == 1);
-			uint baseMatSlot = BaseMaterialBuffer(hasAlpha, j);
+			uint instanceSlot = BatchCompaction(threadID.x, j, numIndices[j], slot);
 
-			uint indexCountOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 0;
-			uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-			uint startInstanceOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 4;
-			uint startIndex = Get(uncompactedDrawArgs)[j][threadID.x].mStartIndex;
-
-			if (hasAlpha)
-			{
-				AtomicAdd(Get(indirectDrawArgsBufferAlpha)[j][DRAW_COUNTER_SLOT_POS], 1, slot);
-				AtomicStore(Get(indirectDrawArgsBufferAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + indexCountOffset], numIndices[j]);
-				AtomicStore(Get(indirectDrawArgsBufferAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset], startIndex);
-				
-				#if defined(INDIRECT_COMMAND_BUFFER)
-					// Encode draw commands in ICB
-					uint startInstance = AtomicLoad(Get(indirectDrawArgsBufferAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startInstanceOffset]);
-					cmdDrawIndexedInstanced(Get(icbAlpha)[j], slot, PRIMITIVE_TYPE_TRIANGLE, Get(filteredIndicesBuffer)[j], numIndices[j], startIndex, 0, 1, startInstance);
-				#endif
-			}
-			else
-			{
-				AtomicAdd(Get(indirectDrawArgsBufferNoAlpha)[j][DRAW_COUNTER_SLOT_POS], 1, slot);
-				AtomicStore(Get(indirectDrawArgsBufferNoAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + indexCountOffset], numIndices[j]);
-				AtomicStore(Get(indirectDrawArgsBufferNoAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset], startIndex);
-				
-				#if defined(INDIRECT_COMMAND_BUFFER)
-					// Encode draw commands in ICB
-					uint startInstance = AtomicLoad(Get(indirectDrawArgsBufferNoAlpha)[j][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startInstanceOffset]);
-					cmdDrawIndexedInstanced(Get(icbNoAlpha)[j], slot, PRIMITIVE_TYPE_TRIANGLE, Get(filteredIndicesBuffer)[j], numIndices[j], startIndex, 0, 1, startInstance);
-				#endif
-			}
-			StoreByte(Get(indirectMaterialBuffer), (baseMatSlot + slot) << 2, matID);
+			Get(indirectMaterialBuffer)[instanceSlot] = Get(uncompactedDrawArgs)[j][threadID.x].instanceDataIndex;
 		}
 	}
 	RETURN();
