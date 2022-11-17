@@ -2193,10 +2193,9 @@ bool platformInitUserInterface()
 	ImGuiIO& io = ImGui::GetIO();
 
 	// TODO: Might be a good idea to considder adding these flags in some platforms:
-	//         - ImGuiConfigFlags_IsTouchScreen
 	//         - ImGuiConfigFlags_NavEnableKeyboard
-	io.ConfigFlags = ImGuiConfigFlags_NavEnableGamepad; 
-		
+	io.ConfigFlags = ImGuiConfigFlags_NavEnableGamepad;
+
 	io.KeyMap[ImGuiKey_Tab]			= UISystemInputActions::UI_ACTION_KEY_TAB;
 	io.KeyMap[ImGuiKey_LeftArrow]	= UISystemInputActions::UI_ACTION_KEY_LEFT_ARROW;
 	io.KeyMap[ImGuiKey_RightArrow]	= UISystemInputActions::UI_ACTION_KEY_RIGHT_ARROW;

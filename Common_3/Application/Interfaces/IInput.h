@@ -359,6 +359,14 @@ typedef enum MouseButton
 	MOUSE_BUTTON_AXIS_COUNT = MOUSE_BUTTON_COUNT_ - MOUSE_BUTTON_AXIS_X
 } MouseButton;
 
+// Touch axises, used together with the touch finger index to derive gainput::TouchButton
+typedef enum TouchButton
+{
+	TOUCH_BUTTON_NONE,
+	TOUCH_AXIS_X,
+	TOUCH_AXIS_Y,
+} TouchButton;
+
 // Touch (gainput::GestureType)
 typedef enum TouchGesture
 {
@@ -367,10 +375,11 @@ typedef enum TouchGesture
 } TouchGesture;
 
 // Area of the screen that will trigger a virtual joystick
-enum TouchVirtualJoystickScreenArea
+enum TouchScreenArea
 {
 	AREA_LEFT = 0,
 	AREA_RIGHT,
+	AREA_FULL,
 };
 
 // The type of action mapping
@@ -423,6 +432,7 @@ typedef struct ActionMappingDesc
 	// then mDeviceButtons[0] should be the start axis (GAMEPAD_BUTTON_LEFT_STICK_X), and mNumAxis should be 2.
 	// mNumAxis should be either 1 or 2 when targetting an axis button.
 	uint8_t mNumAxis = 1;
+	uint8_t mDelta = 1; // always use delta by default for axis (absolute pos is always provided in the ctx anyway)
 
 	// User id associated with the action (relevant for controller and touch inputs to track fingers)
 	uint8_t mUserId = 0;
@@ -431,7 +441,9 @@ typedef struct ActionMappingDesc
 	float mDeadzone = 20.f;
 	float mOutsideRadius = 200.f;
 	float mScale = 1.f;  // Scales the values from this action mapping for virtual joysticks and mice.
-	TouchVirtualJoystickScreenArea mVirtualJoystickScreenArea = AREA_LEFT;
+
+	// Used with INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK and TOUC_AXIS mappings
+	TouchScreenArea mTouchScreenArea = AREA_LEFT; 
 
 	bool mScaleByDT = false;
 } ActionMappingDesc;
