@@ -2805,7 +2805,6 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	if (RESOURCE_MEMORY_USAGE_CPU_ONLY == pDesc->mMemoryUsage || RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pDesc->mMemoryUsage)
 	{
 		alloc_desc.HeapType = D3D12_HEAP_TYPE_UPLOAD;
-		ASSERT(!(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS));
 	}
 	else if (RESOURCE_MEMORY_USAGE_GPU_TO_CPU == pDesc->mMemoryUsage)
 	{
