@@ -35,18 +35,11 @@ STRUCT(PsInAlphaTested)
 #endif
 };
 
-uint calculateOutputVBID(uint drawID, uint primitiveID)
-{
-    return  (1 << ALPH_IS_LOW_BIT) | 
-			((drawID << DRAW_ID_LOW_BIT) & DRAW_ID_MASK) | 
-			((primitiveID << PRIM_ID_LOW_BIT) & PRIM_ID_MASK);
-}
-
 void PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
 {
 	INIT_MAIN;
 
-	uint2 screenSize = uint2(Get(cullingViewports[0]).windowSize);
+	uint2 screenSize = uint2(Get(cullingViewports[VIEW_CAMERA]).windowSize);
 
 	uint nodeIdx = 0; 
 	uint2 screenPos = uint2(In.position.xy);
@@ -62,7 +55,7 @@ void PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
 			uint bufferIdx = screenPos.y * screenSize.x + screenPos.x; 
 			AtomicExchange(Get(headIndexBufferUAV)[bufferIdx], nodeIdx, prevHeadIdx);
 
-			Get(vbDepthLinkedListUAV)[nodeIdx].triangleData = calculateOutputVBID(getDrawID(), primitiveId);
+			Get(vbDepthLinkedListUAV)[nodeIdx].triangleData = GET_ALPHA_OUTPUT_VB_ID(getDrawID(), primitiveId);
 			Get(vbDepthLinkedListUAV)[nodeIdx].next = prevHeadIdx;
 		}
 	}

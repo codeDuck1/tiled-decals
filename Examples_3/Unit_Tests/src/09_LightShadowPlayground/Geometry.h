@@ -48,46 +48,6 @@ namespace eastl
 	struct has_equality<vec3> : eastl::false_type {};
 }
 
-typedef struct ClusterCompact
-{
-	uint32_t triangleCount;
-	uint32_t clusterStart;
-} ClusterCompact;
-
-typedef struct Cluster
-{
-	float3 aabbMin, aabbMax;
-	float3 coneCenter, coneAxis;
-	float  coneAngleCosine;
-	float  distanceFromCamera;
-	bool   valid;
-} Cluster;
-
-typedef struct ClusterContainer
-{
-	uint32_t        clusterCount;
-	ClusterCompact* clusterCompacts;
-	Cluster*        clusters;
-} ClusterContainer;
-
-struct FilterBatchData
-{
-	uint meshIndex; // Index into meshConstants
-	uint indexOffset; // Index relative to meshConstants[meshIndex].indexOffset
-	uint faceCount; // Number of faces in this small batch
-	uint outputIndexOffset; // Offset into the output index buffer
-	uint drawBatchStart; // First slot for the current draw call
-	uint accumDrawIndex;
-	uint _pad0;
-	uint _pad1;
-};
-
-struct FilterBatchChunk
-{
-	uint32_t			currentBatchCount;
-	uint32_t			currentDrawCallCount;
-};
-
 /************************************************************************/
 // Meshes
 /************************************************************************/
@@ -150,11 +110,6 @@ void alignAABB(AABB* ownerAABB, float alignment);
 vec3 calculateAABBSize(const AABB* ownerAABB);
 vec3 calculateAABBExtent(const AABB* ownerAABB);
 vec3 calculateAABBCenter(const AABB* ownerAABB);
-
-void createClusters(bool twoSided, const Scene* scene, IndirectDrawIndexArguments* draw, ClusterContainer* subMesh);
-void destroyClusters(ClusterContainer* pMesh);
-void addClusterToBatchChunk(const ClusterCompact* cluster, uint batchStart, uint accumDrawCount, uint accumNumTriangles, int meshIndex, 
-	FilterBatchChunk* batchChunk, FilterBatchData* batches);
 
 Scene* loadScene(const char* fileName, SyncToken* token, float scale, float offsetX, float offsetY, float offsetZ);
 void removeScene(Scene* scene);

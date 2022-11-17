@@ -78,7 +78,6 @@
       <File Name="../../src/Shaders/FSL/clear_buffers.comp.fsl"/>
       <File Name="../../src/Shaders/FSL/clear_light_clusters.comp.fsl"/>
       <File Name="../../src/Shaders/FSL/cluster_lights.comp.fsl"/>
-      <File Name="../../src/Shaders/FSL/cull_resources.h"/>
       <File Name="../../src/Shaders/FSL/fill_rsm.frag.fsl"/>
       <File Name="../../src/Shaders/FSL/fill_rsm.vert.fsl"/>
       <File Name="../../src/Shaders/FSL/fill_rsm_alpha.frag.fsl"/>
@@ -201,8 +200,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_MID)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_EXM)/*.fsl), $(fsl) $(file);)
-</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC_EXM)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

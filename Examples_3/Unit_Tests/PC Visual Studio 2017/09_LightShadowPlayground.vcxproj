@@ -23,7 +23,6 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDEMQuads.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDepthQuads.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDepthQuads.vert.fsl" />
-    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\cull_resources.h.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\display.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\display.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\fill_Indirection.frag.fsl" />

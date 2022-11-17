@@ -223,13 +223,13 @@ RES(Tex2D(float), aoTex, UPDATE_FREQ_NONE, t100, binding = 15);
 RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 16);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-	RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 17);
-	RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 17 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 17 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 17);
+	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 17 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 17 + MAX_TEXTURE_UNITS * 2);
 #else
-	RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  space4, t0, binding = 17);
-	RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   space5, t0, binding = 17 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], space6, t0, binding = 17 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t0, binding = 17);
+	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   space5, t0, binding = 17 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], space6, t0, binding = 17 + MAX_TEXTURE_UNITS * 2);
 #endif
 
 RES(ByteBuffer, vertexPos,           UPDATE_FREQ_NONE, t10, binding=0);
@@ -239,7 +239,7 @@ RES(ByteBuffer, vertexTangent,       UPDATE_FREQ_NONE, t13, binding=3);
 RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t14, binding=4);
 
 RES(Buffer(uint), indirectMaterialBuffer,       UPDATE_FREQ_PER_FRAME, t15, binding=5);
-RES(Buffer(uint), indirectDrawArgs[2],          UPDATE_FREQ_PER_FRAME, t17, binding=9);
+RES(Buffer(uint), indirectDrawArgs[NUM_GEOMETRY_SETS], UPDATE_FREQ_PER_FRAME, t17, binding=9);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t16, binding=6);
 RES(Buffer(LightData), lights,                  UPDATE_FREQ_NONE, t19, binding=11);
 
@@ -268,15 +268,16 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	}
 
 	// Extract packed data
-	uint drawID = (alphaBit_drawID_triID >> 23) & 0x000000FF;
-	uint triangleID = (alphaBit_drawID_triID & 0x007FFFFF);
-	uint alpha1_opaque0 = (alphaBit_drawID_triID >> 31);
+	uint drawID = (alphaBit_drawID_triID >> DRAW_ID_LOW_BIT) & 0x000000FF;
+	uint triangleID = (alphaBit_drawID_triID & PRIM_ID_MASK);
+	uint alpha1_opaque0 = (alphaBit_drawID_triID >> ALPH_IS_LOW_BIT);
 
 	// This is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint startIndex = alpha1_opaque0 == 0 ?
-		Get(indirectDrawArgs)[0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset] :
-		Get(indirectDrawArgs)[1][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	uint startIndex = 0;
+	BeginNonUniformResourceIndex(alpha1_opaque0, NUM_GEOMETRY_SETS);
+		startIndex = Get(indirectDrawArgs)[alpha1_opaque0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	EndNonUniformResourceIndex();
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
@@ -384,7 +385,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));;
 
 	//float3 tangent = normalize(interpolateAttribute(tangents, derivativesOut.m_ddx, derivativesOut.m_ddy, d));;
-	// BaseMaterialBuffer returns constant offset values
+	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
 	// in the scene. Changing a scene will require to change this value accordingly.
@@ -396,7 +397,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// #define MATERIAL_BASE_NOALPHA0 MAX_DRAWS_INDIRECT
 	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
 	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
-	uint materialBaseSlot = BaseMaterialBuffer(alpha1_opaque0 == 1, VIEW_CAMERA);
+	uint materialBaseSlot = BaseInstanceBuffer(alpha1_opaque0, VIEW_CAMERA);
 
 	// potential results for materialBaseSlot + drawID are
 	// 0 - 299 - shadow alpha

@@ -41,7 +41,7 @@ VsOut VS_MAIN(VsIn In, SV_InstanceID(uint) InstanceID)
 
 	VsOut Out;
 
-	uint matBaseSlot = BaseMaterialBuffer(false, Get(viewID));
+	uint matBaseSlot = BaseInstanceBuffer(GEOMSET_OPAQUE, Get(viewID));
 	Out.materialID   = float(Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()]); //In.meshID //IndirectMaterialBuffer[In.drawID]
 
 	float4 pos   = float4(In.position.xyz, 1.0f);

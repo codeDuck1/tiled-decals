@@ -77,7 +77,6 @@
 		5C24D99528A2EE9A00CEBD10 /* packing.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = packing.h.fsl; path = ../src/Shaders/FSL/packing.h.fsl; sourceTree = "<group>"; };
 		5C24D99628A2EE9A00CEBD10 /* shadow_pass.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shadow_pass.vert.fsl; path = ../src/Shaders/FSL/shadow_pass.vert.fsl; sourceTree = "<group>"; };
 		5C24D99728A2EE9A00CEBD10 /* lightPropagation_example.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = lightPropagation_example.h.fsl; path = ../src/Shaders/FSL/lightPropagation_example.h.fsl; sourceTree = "<group>"; };
-		5C24D99828A2EE9A00CEBD10 /* cull_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = cull_resources.h.fsl; path = ../src/Shaders/FSL/cull_resources.h.fsl; sourceTree = "<group>"; };
 		5C24D99928A2EE9A00CEBD10 /* light_cull_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = light_cull_resources.h.fsl; path = ../src/Shaders/FSL/light_cull_resources.h.fsl; sourceTree = "<group>"; };
 		5C24D99A28A2EE9A00CEBD10 /* ShaderList.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = ShaderList.fsl; path = ../src/Shaders/FSL/ShaderList.fsl; sourceTree = "<group>"; };
 		5C24D99B28A2EE9A00CEBD10 /* fill_rsm.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = fill_rsm.frag.fsl; path = ../src/Shaders/FSL/fill_rsm.frag.fsl; sourceTree = "<group>"; };
@@ -353,7 +352,6 @@
 				5C24D9A628A2EE9B00CEBD10 /* clear_buffers.comp.fsl */,
 				5C24D99228A2EE9A00CEBD10 /* clear_light_clusters.comp.fsl */,
 				5C24D9AB28A2EE9B00CEBD10 /* cluster_lights.comp.fsl */,
-				5C24D99828A2EE9A00CEBD10 /* cull_resources.h.fsl */,
 				5C24D99428A2EE9A00CEBD10 /* fill_rsm_alpha.frag.fsl */,
 				5C24D9AF28A2EE9B00CEBD10 /* fill_rsm_alpha.vert.fsl */,
 				5C24D99B28A2EE9A00CEBD10 /* fill_rsm.frag.fsl */,

@@ -44,8 +44,8 @@ void PS_MAIN( PsIn In )
 	
 	Get(geometryCountBuffer)[0].count = 0;
 
-	uint windowWidth = uint(Get(cullingViewports)[0].windowSize.x);
-	uint windowHeight = uint(Get(cullingViewports)[0].windowSize.y);
+	uint windowWidth = uint(Get(cullingViewports)[VIEW_CAMERA].windowSize.x);
+	uint windowHeight = uint(Get(cullingViewports)[VIEW_CAMERA].windowSize.y);
 
 	uint data = OIT_HEAD_INVALID;
 	uint2 pixelAddr = uint2(In.position.xy);

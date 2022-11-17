@@ -340,6 +340,9 @@
 		ED609565286F36D500331537 /* ThreadSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED609560286F36D500331537 /* ThreadSystem.cpp */; };
 		ED609566286F36D500331537 /* ThreadSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = ED609561286F36D500331537 /* ThreadSystem.h */; };
 		ED609567286F36D500331537 /* UnixThreadID.h in Headers */ = {isa = PBXBuildFile; fileRef = ED609562286F36D500331537 /* UnixThreadID.h */; };
+		EDA02B85291D01440067A459 /* VisibilityBuffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */; };
+		EDA02B86291D01440067A459 /* VisibilityBuffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */; };
+		EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = EDA02B87291D01570067A459 /* IVisibilityBuffer.h */; };
 		FA7B2FA0249C15B4007B9D2F /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FA7B2F9F249C15B4007B9D2F /* IOKit.framework */; };
 /* End PBXBuildFile section */
 
@@ -615,10 +618,18 @@
 		EA463CE71EF81FC5005AC8C7 /* Log.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Log.h; path = ../../../../Common_3/Utilities/Log/Log.h; sourceTree = SOURCE_ROOT; };
 		EA463CEA1EF81FC5005AC8C7 /* Timer.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Timer.c; path = Utilities/Timer.c; sourceTree = "<group>"; };
 		ED099E37286F2F6B002BD997 /* InputSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = InputSystem.cpp; path = ../Application/InputSystem.cpp; sourceTree = "<group>"; };
+		ED2B11A12912F99800688D30 /* clear_buffers.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = clear_buffers.h.fsl; sourceTree = "<group>"; };
+		ED2B11A22912F99800688D30 /* vb_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_resources.h.fsl; sourceTree = "<group>"; };
+		ED2B11A32912F99800688D30 /* batch_compaction.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = batch_compaction.h.fsl; sourceTree = "<group>"; };
+		ED2B11A42912F99800688D30 /* triangle_filtering.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = triangle_filtering.h.fsl; sourceTree = "<group>"; };
+		ED2B11A52912F99800688D30 /* vb_structs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_structs.h.fsl; sourceTree = "<group>"; };
+		ED2B11A62912F99800688D30 /* vb_shader_defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_shader_defs.h.fsl; sourceTree = "<group>"; };
 		ED60955F286F36D500331537 /* Atomics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Atomics.h; path = Utilities/Threading/Atomics.h; sourceTree = "<group>"; };
 		ED609560286F36D500331537 /* ThreadSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = ThreadSystem.cpp; path = Utilities/Threading/ThreadSystem.cpp; sourceTree = "<group>"; };
 		ED609561286F36D500331537 /* ThreadSystem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ThreadSystem.h; path = Utilities/Threading/ThreadSystem.h; sourceTree = "<group>"; };
 		ED609562286F36D500331537 /* UnixThreadID.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = UnixThreadID.h; path = Utilities/Threading/UnixThreadID.h; sourceTree = "<group>"; };
+		EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = VisibilityBuffer.cpp; sourceTree = "<group>"; };
+		EDA02B87291D01570067A459 /* IVisibilityBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IVisibilityBuffer.h; path = ../Renderer/Interfaces/IVisibilityBuffer.h; sourceTree = "<group>"; };
 		FA7B2F9F249C15B4007B9D2F /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -1203,6 +1214,8 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
+				EDA02B87291D01570067A459 /* IVisibilityBuffer.h */,
+				ED2B119E2912F96500688D30 /* VibilityBuffer */,
 				95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */,
 				B243250F287480BC00B1A081 /* GPUConfig.cpp */,
 				B243250928747FE900B1A081 /* GPUConfig.h */,
@@ -1262,6 +1275,37 @@
 				ED099E1A286F289C002BD997 /* libgainputstatic_iOS.a */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		ED2B119E2912F96500688D30 /* VibilityBuffer */ = {
+			isa = PBXGroup;
+			children = (
+				EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */,
+				ED2B119F2912F99800688D30 /* Shaders */,
+			);
+			name = VibilityBuffer;
+			path = ../Renderer/VisibilityBuffer;
+			sourceTree = "<group>";
+		};
+		ED2B119F2912F99800688D30 /* Shaders */ = {
+			isa = PBXGroup;
+			children = (
+				ED2B11A02912F99800688D30 /* FSL */,
+			);
+			path = Shaders;
+			sourceTree = "<group>";
+		};
+		ED2B11A02912F99800688D30 /* FSL */ = {
+			isa = PBXGroup;
+			children = (
+				ED2B11A12912F99800688D30 /* clear_buffers.h.fsl */,
+				ED2B11A22912F99800688D30 /* vb_resources.h.fsl */,
+				ED2B11A32912F99800688D30 /* batch_compaction.h.fsl */,
+				ED2B11A42912F99800688D30 /* triangle_filtering.h.fsl */,
+				ED2B11A52912F99800688D30 /* vb_structs.h.fsl */,
+				ED2B11A62912F99800688D30 /* vb_shader_defs.h.fsl */,
+			);
+			path = FSL;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1325,6 +1369,7 @@
 				5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
 				5557BC41268CBFFA00B7ACF4 /* aes.h in Headers */,
+				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
 				55E0CEFD27FEF2F300A60EF1 /* bstrlib.h in Headers */,
 				5557BC16268CBFEC00B7ACF4 /* mz_strm.h in Headers */,
 				5557BC21268CBFEC00B7ACF4 /* zip.h in Headers */,
@@ -1481,6 +1526,7 @@
 				B245106F24CF0AE700FCDD20 /* FileSystem.cpp in Sources */,
 				B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */,
 				B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */,
+				EDA02B86291D01440067A459 /* VisibilityBuffer.cpp in Sources */,
 				95E45DD32899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
 				E98584E72334397C00692529 /* SystemRun.cpp in Sources */,
 				E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */,
@@ -1635,6 +1681,7 @@
 				5557BC4B268CBFFA00B7ACF4 /* sha2.c in Sources */,
 				ED099E38286F2F6B002BD997 /* InputSystem.cpp in Sources */,
 				B234988E2693B83600504010 /* lundump.c in Sources */,
+				EDA02B85291D01440067A459 /* VisibilityBuffer.cpp in Sources */,
 				B23498C42693B83600504010 /* ldebug.c in Sources */,
 				B23498A82693B83600504010 /* lgc.c in Sources */,
 				B23498B02693B83600504010 /* lstate.c in Sources */,

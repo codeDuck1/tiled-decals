@@ -218,22 +218,22 @@ RES(SamplerState,          depthSampler,        UPDATE_FREQ_NONE, s1, binding = 
 RES(SamplerState,          linearBorderSampler, UPDATE_FREQ_NONE, s2, binding = 10);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-	RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 10);
-	RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 10);
-	RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 10);
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 10);
+	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 10);
+	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 10);
 #else
-	RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE],  space4, t0, binding = 11);
-	RES(Tex2D(float4), normalMaps[MATERIAL_BUFFER_SIZE],   space5, t0, binding = 11 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[MATERIAL_BUFFER_SIZE], space6, t0, binding = 11 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t0, binding = 11);
+	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   space5, t0, binding = 11 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], space6, t0, binding = 11 + MAX_TEXTURE_UNITS * 2);
 #endif
 
-RES(ByteBuffer,   filteredIndexBuffer,    UPDATE_FREQ_PER_FRAME, t0, binding = 1);
 RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t1, binding = 2);
-RES(Buffer(uint), indirectDrawArgs[2],    UPDATE_FREQ_PER_FRAME, t2, binding = 3);
+RES(Buffer(uint), indirectDrawArgs[NUM_GEOMETRY_SETS], UPDATE_FREQ_PER_FRAME, t2, binding=3);
 RES(ByteBuffer,   lightClustersCount,     UPDATE_FREQ_PER_FRAME, t4, binding = 5);
 RES(ByteBuffer,   lightClusters,          UPDATE_FREQ_PER_FRAME, t5, binding = 6);
+RES(ByteBuffer,   filteredIndexBuffer,    UPDATE_FREQ_PER_FRAME, t6, binding = 7);
 
-CBUFFER(auraApplyLightData, UPDATE_FREQ_PER_FRAME, b1, binding = 7)
+CBUFFER(auraApplyLightData, UPDATE_FREQ_PER_FRAME, b2, binding = 8)
 {
 	DATA(LightApplyData, lightApplyData, None);
 };
@@ -261,11 +261,12 @@ float4 PS_MAIN(PsIn In)
 
 	// This is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint startIndex = alpha1_opaque0 == 0 ?
-		Get(indirectDrawArgs)[0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset] :
-		Get(indirectDrawArgs)[1][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	uint startIndex = 0;
+	BeginNonUniformResourceIndex(alpha1_opaque0, NUM_GEOMETRY_SETS);
+		startIndex = Get(indirectDrawArgs)[alpha1_opaque0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	EndNonUniformResourceIndex();
 
-	// BaseMaterialBuffer returns constant offset values
+	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
 	// in the scene. Changing a scene will require to change this value accordingly.
@@ -277,7 +278,7 @@ float4 PS_MAIN(PsIn In)
 	// #define MATERIAL_BASE_NOALPHA0 MAX_DRAWS_INDIRECT
 	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
 	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
-	uint materialBaseSlot = BaseMaterialBuffer(alpha1_opaque0 == 1, VIEW_CAMERA);
+	uint materialBaseSlot = BaseInstanceBuffer(alpha1_opaque0, VIEW_CAMERA);
 
 	// potential results for materialBaseSlot + drawID are
 	// 0 - 299 - shadow alpha
@@ -294,9 +295,9 @@ float4 PS_MAIN(PsIn In)
 	uint index2 = LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
 
 	// Load vertex data of the 3 vertices
-	float3 v0pos = LoadVertex(Get(vertexPos), index0).xyz;
-	float3 v1pos = LoadVertex(Get(vertexPos), index1).xyz;
-	float3 v2pos = LoadVertex(Get(vertexPos), index2).xyz;
+	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), index0 * 12)).xyz;
+	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), index1 * 12)).xyz;
+	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), index2 * 12)).xyz;
 
 	// Apply wind tranform iuf mateiral ID matches cloth
 	if (materialID == CLOTH_ID)

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Project Name="Renderer" InternalType="Library" Version="10.0.0">
+  <VirtualDirectory Name="Interfaces">
+    <File Name="../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"/>
+  </VirtualDirectory>
+  <VirtualDirectory Name="VisibilityBuffer">
+    <File Name="../../../../Common_3/Renderer/VisibilityBuffer/VisibilityBuffer.cpp"/>
+  </VirtualDirectory>
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00010001N0005Debug000000000000]]>

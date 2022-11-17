@@ -69,7 +69,6 @@
 /* Begin PBXFileReference section */
 		5C57F57A287024D90015FBB4 /* vb_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = vb_resources.h.fsl; path = ../src/Shaders/FSL/vb_resources.h.fsl; sourceTree = "<group>"; };
 		5C592E1528703F770088AE68 /* shading.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shading.h.fsl; path = ../src/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
-		5C592E1728703F770088AE68 /* cull_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = cull_resources.h.fsl; path = ../src/Shaders/FSL/cull_resources.h.fsl; sourceTree = "<group>"; };
 		5C592E1828703F770088AE68 /* light_cull_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = light_cull_resources.h.fsl; path = ../src/Shaders/FSL/light_cull_resources.h.fsl; sourceTree = "<group>"; };
 		5C592E1928703F770088AE68 /* packing.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = packing.h.fsl; path = ../src/Shaders/FSL/packing.h.fsl; sourceTree = "<group>"; };
 		5C592E1A28703F770088AE68 /* shader_defs.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shader_defs.h.fsl; path = ../src/Shaders/FSL/shader_defs.h.fsl; sourceTree = "<group>"; };
@@ -194,7 +193,6 @@
 			isa = PBXGroup;
 			children = (
 				5C592E1B2870427C0088AE68 /* deferred_resources.h.fsl */,
-				5C592E1728703F770088AE68 /* cull_resources.h.fsl */,
 				5C592E1828703F770088AE68 /* light_cull_resources.h.fsl */,
 				5C592E1928703F770088AE68 /* packing.h.fsl */,
 				5C592E1A28703F770088AE68 /* shader_defs.h.fsl */,
