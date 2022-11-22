@@ -529,15 +529,10 @@ RootSignature* pRootSignatureHairDepthPeeling = NULL;
 RootSignature* pRootSignatureHairDepthResolve = NULL;
 RootSignature* pRootSignatureHairFillColors = NULL;
 RootSignature* pRootSignatureHairColorResolve = NULL;
-RootSignature* pRootSignatureHairIntegrate = NULL;
-RootSignature* pRootSignatureHairShockPropagation = NULL;
-RootSignature* pRootSignatureHairLocalConstraints = NULL;
-RootSignature* pRootSignatureHairLengthConstraints = NULL;
-RootSignature* pRootSignatureHairUpdateFollowHairs = NULL;
-RootSignature* pRootSignatureHairPreWarm = NULL;
 RootSignature* pRootSignatureShowCapsules = NULL;
 RootSignature* pRootSignatureSkeleton = NULL;
 RootSignature* pRootSignatureHairShadow = NULL;
+RootSignature* pRootSignatureHairSimulation = NULL;
 
 //--------------------------------------------------------------------------------------------
 // DESCRIPTOR SET
@@ -2648,35 +2643,18 @@ class MaterialPlayground: public IApp
 		hairColorResolveRootSignatureDesc.mShaderCount = 1;
 		addRootSignature(pRenderer, &hairColorResolveRootSignatureDesc, &pRootSignatureHairColorResolve);
 
-		RootSignatureDesc hairIntegrateRootSignatureDesc = {};
-		hairIntegrateRootSignatureDesc.ppShaders = &pShaderHairIntegrate;
-		hairIntegrateRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairIntegrateRootSignatureDesc, &pRootSignatureHairIntegrate);
-
-		RootSignatureDesc hairShockPropagationRootSignatureDesc = {};
-		hairShockPropagationRootSignatureDesc.ppShaders = &pShaderHairShockPropagation;
-		hairShockPropagationRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairShockPropagationRootSignatureDesc, &pRootSignatureHairShockPropagation);
-
-		RootSignatureDesc hairLocalConstraintsRootSignatureDesc = {};
-		hairLocalConstraintsRootSignatureDesc.ppShaders = &pShaderHairLocalConstraints;
-		hairLocalConstraintsRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairLocalConstraintsRootSignatureDesc, &pRootSignatureHairLocalConstraints);
-
-		RootSignatureDesc hairLengthConstraintsRootSignatureDesc = {};
-		hairLengthConstraintsRootSignatureDesc.ppShaders = &pShaderHairLengthConstraints;
-		hairLengthConstraintsRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairLengthConstraintsRootSignatureDesc, &pRootSignatureHairLengthConstraints);
-
-		RootSignatureDesc hairUpdateFollowHairsRootSignatureDesc = {};
-		hairUpdateFollowHairsRootSignatureDesc.ppShaders = &pShaderHairUpdateFollowHairs;
-		hairUpdateFollowHairsRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairUpdateFollowHairsRootSignatureDesc, &pRootSignatureHairUpdateFollowHairs);
-
-		RootSignatureDesc hairPreWarmRootSignatureDesc = {};
-		hairPreWarmRootSignatureDesc.ppShaders = &pShaderHairPreWarm;
-		hairPreWarmRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &hairPreWarmRootSignatureDesc, &pRootSignatureHairPreWarm);
+		Shader* hairSimulationShaders[] = {
+			pShaderHairPreWarm,
+			pShaderHairIntegrate,
+			pShaderHairShockPropagation,
+			pShaderHairLocalConstraints,
+			pShaderHairLengthConstraints,
+			pShaderHairUpdateFollowHairs
+		};
+		RootSignatureDesc hairSimulationRootSignatureDesc = {};
+		hairSimulationRootSignatureDesc.ppShaders = hairSimulationShaders;
+		hairSimulationRootSignatureDesc.mShaderCount = (uint32_t)TF_ARRAY_COUNT(hairSimulationShaders);
+		addRootSignature(pRenderer, &hairSimulationRootSignatureDesc, &pRootSignatureHairSimulation);
 
 		RootSignatureDesc showCapsulesRootSignatureDesc = {};
 		showCapsulesRootSignatureDesc.ppShaders = &pShaderShowCapsules;
@@ -2705,12 +2683,7 @@ class MaterialPlayground: public IApp
 		removeRootSignature(pRenderer, pRootSignatureHairDepthResolve);
 		removeRootSignature(pRenderer, pRootSignatureHairFillColors);
 		removeRootSignature(pRenderer, pRootSignatureHairColorResolve);
-		removeRootSignature(pRenderer, pRootSignatureHairIntegrate);
-		removeRootSignature(pRenderer, pRootSignatureHairShockPropagation);
-		removeRootSignature(pRenderer, pRootSignatureHairLocalConstraints);
-		removeRootSignature(pRenderer, pRootSignatureHairLengthConstraints);
-		removeRootSignature(pRenderer, pRootSignatureHairUpdateFollowHairs);
-		removeRootSignature(pRenderer, pRootSignatureHairPreWarm);
+		removeRootSignature(pRenderer, pRootSignatureHairSimulation);
 		removeRootSignature(pRenderer, pRootSignatureShowCapsules);
 		removeRootSignature(pRenderer, pRootSignatureSkeleton);
 		removeRootSignature(pRenderer, pRootSignatureHairShadow);
@@ -2736,18 +2709,20 @@ class MaterialPlayground: public IApp
 		// Hair Simulation
 		setDesc = { pRootSignatureHairClear, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairClear);
-		setDesc = { pRootSignatureHairPreWarm, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairPreWarm);
-		setDesc = { pRootSignatureHairIntegrate, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairIntegrate);
-		setDesc = { pRootSignatureHairShockPropagation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairShockPropagate);
-		setDesc = { pRootSignatureHairLocalConstraints, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairLocalConstraints);
-		setDesc = { pRootSignatureHairLengthConstraints, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairLengthConstraints);
-		setDesc = { pRootSignatureHairUpdateFollowHairs, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFollowHairs);
+
 		// Hair Shadow
 		setDesc = { pRootSignatureHairShadow, DESCRIPTOR_UPDATE_FREQ_PER_BATCH,
 					HAIR_TYPE_COUNT * MAX_NUM_DIRECTIONAL_LIGHTS * gImageCount };
@@ -4354,32 +4329,32 @@ class MaterialPlayground: public IApp
 		PipelineDesc computeDesc = {};
 		computeDesc.mType = PIPELINE_TYPE_COMPUTE;
 		ComputePipelineDesc& computePipelineDesc = computeDesc.mComputeDesc;
-		computePipelineDesc.pRootSignature = pRootSignatureHairIntegrate;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairIntegrate;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairIntegrate);
 
 		computePipelineDesc = {};
-		computePipelineDesc.pRootSignature = pRootSignatureHairShockPropagation;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairShockPropagation;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairShockPropagation);
 
 		computePipelineDesc = {};
-		computePipelineDesc.pRootSignature = pRootSignatureHairLocalConstraints;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairLocalConstraints;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairLocalConstraints);
 
 		computePipelineDesc = {};
-		computePipelineDesc.pRootSignature = pRootSignatureHairLengthConstraints;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairLengthConstraints;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairLengthConstraints);
 
 		computePipelineDesc = {};
-		computePipelineDesc.pRootSignature = pRootSignatureHairUpdateFollowHairs;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairUpdateFollowHairs;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairUpdateFollowHairs);
 
 		computePipelineDesc = {};
-		computePipelineDesc.pRootSignature = pRootSignatureHairPreWarm;
+		computePipelineDesc.pRootSignature = pRootSignatureHairSimulation;
 		computePipelineDesc.pShaderProgram = pShaderHairPreWarm;
 		addPipeline(pRenderer, &computeDesc, &pPipelineHairPreWarm);
 
