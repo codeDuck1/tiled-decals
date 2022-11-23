@@ -1273,10 +1273,18 @@ void add_default_resources(Renderer* pRenderer)
 	TextureDesc texture2DDesc = texture1DDesc;
 	texture2DDesc.mHeight = 4;
 	addTexture(pRenderer, &texture2DDesc, &pDefaultTextures[TEXTURE_DIM_2D]);
+	
+	TextureDesc texture2DMSDesc = texture2DDesc;
+	texture2DMSDesc.mSampleCount = SAMPLE_COUNT_2;
+	addTexture(pRenderer, &texture2DMSDesc, &pDefaultTextures[TEXTURE_DIM_2DMS]);
 
 	TextureDesc texture2DArrayDesc = texture2DDesc;
 	texture2DArrayDesc.mArraySize = 2;
 	addTexture(pRenderer, &texture2DArrayDesc, &pDefaultTextures[TEXTURE_DIM_2D_ARRAY]);
+	
+	TextureDesc texture2DMSArrayDesc = texture2DMSDesc;
+	texture2DMSArrayDesc.mSampleCount = SAMPLE_COUNT_2;
+	addTexture(pRenderer, &texture2DMSArrayDesc, &pDefaultTextures[TEXTURE_DIM_2DMS_ARRAY]);
 
 	TextureDesc texture3DDesc = texture2DDesc;
 	texture3DDesc.mDepth = 4;
