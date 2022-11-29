@@ -128,10 +128,13 @@ typedef enum TextureCompression
 
 typedef enum TextureContainer
 {
-	CONTAINER_DDS,
-	CONTAINER_KTX,
+	CONTAINER_DDS
+	,CONTAINER_KTX
 #ifdef PROSPERO_GNF
-	CONTAINER_GNF
+	,CONTAINER_GNF
+#endif
+#ifdef XBOX_SCARLETT_DDS
+	,CONTAINER_SCARLETT_DDS
 #endif
 } TextureContainer;
 
