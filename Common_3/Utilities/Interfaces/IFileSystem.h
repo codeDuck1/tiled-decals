@@ -243,6 +243,11 @@ FORGE_API bool fsFetchZipEntryIndex(IFileSystem* pIO, ResourceDirectory resource
 /// the last byte of pBuffer is filled with null terminator
 FORGE_API bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuffer, size_t* pSize, size_t bufferSize);
 
+/// Writes a manifest file that contains file name to file offset mappings in the zip file.
+/// The manifest file is used to improve the performance of zip operations dramatically.
+/// Zip file must be opened for writing only.
+/// All changes to the zip file will require to rebuild or delete the manifest.
+FORGE_API bool fsWriteZipManifest(IFileSystem* pIO);
 
 /************************************************************************/
 // MARK: - File IO

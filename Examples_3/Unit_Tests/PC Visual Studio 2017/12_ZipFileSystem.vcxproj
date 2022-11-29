@@ -93,6 +93,7 @@
     </Manifest>
     <PostBuildEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip" "$(OutDir)ZipFiles\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip.manifest" "$(OutDir)ZipFiles\"
 
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
@@ -152,6 +153,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
     </Manifest>
     <PostBuildEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip" "$(OutDir)ZipFiles\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip.manifest" "$(OutDir)ZipFiles\"
 
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
