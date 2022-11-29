@@ -715,6 +715,9 @@ static bool runWriteZipTests()
 		if (!testWriteFile(testName, rd, pFileName, pFilePassword, pContent, contentSize, isWriteOnly))
 			return false;
 	}
+
+	fsWriteZipManifest(&gZipWriteFileSystem);
+
 	return true;
 }
 

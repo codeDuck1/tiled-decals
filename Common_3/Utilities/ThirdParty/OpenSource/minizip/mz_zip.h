@@ -166,8 +166,15 @@ extern "C"
 	uint64_t mz_zip_get_entry(void* handle);
 	/* Return index of the current entry in the zip file */
 
+	uint64_t mz_zip_get_current_pos(void* handle);
+	/* Return current offset in the zip file */
+
 	bool mz_zip_goto_entry(void* handle, uint64_t id);
 	/* Go to specified entry in the zip file */
+
+	bool mz_zip_seek_entry_exact(void* handle, uint64_t id, uint64_t offset);
+	/* Go to specified entry in the zip file directly without seek calls.
+		This assumes that the caller knows the exact file offset as well as the entry id. */
 
 	bool mz_zip_goto_first_entry(void* handle);
 	/* Go to the first entry in the zip file */

@@ -35,6 +35,7 @@
 //#include "../../ThirdParty/OpenSource/minizip/mz_strm_os.h"
 //#include "../../ThirdParty/OpenSource/minizip/mz_strm_wzaes.h"
 
+#include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IMemory.h"
@@ -48,6 +49,13 @@
 	Implementation details
 ***************************************************************/
 
+typedef struct ZipManifestEntry
+{
+	char mFileName[FILENAME_MAX];
+	uint64_t mZipEntry;
+	uint64_t mZipOffset;
+} ZipManifestEntry;
+
 typedef struct ZipFile
 {
 	void* pHandle;
@@ -58,6 +66,8 @@ typedef struct ZipFile
 	FileMode mMode;
 	char mFileName[FILENAME_MAX];
 	char mFilePassword[MAX_PASSWORD_LENGTH];
+
+	ZipManifestEntry* pZipManifest;
 }ZipFile;
 
 typedef struct ZipEntryStream
@@ -77,6 +87,13 @@ static ssize_t tellZipEntry(const FileStream* pFile);
 static ssize_t sizeofZipEntry(const FileStream* pFile);
 static bool flushZipEntry(FileStream* pStream);
 static bool isEndOfZipEntry(const FileStream* pFile);
+
+static int ZipManifestEntryCompare(const void* ptrA, const void* ptrB)
+{
+	const ZipManifestEntry* a = (const ZipManifestEntry*)ptrA;
+	const ZipManifestEntry* b = (const ZipManifestEntry*)ptrB;
+	return strcmp(a->mFileName, b->mFileName);
+}
 
 static const IFileSystem gZipFileIO =
 {
@@ -150,6 +167,7 @@ static bool forceCloseZipFile(ZipFile* pZipFile)
 static bool cleanupZipFile(ZipFile* pZipFile, bool result)
 {
 	mz_zip_delete(&pZipFile->pHandle);
+	arrfree(pZipFile->pZipManifest);
 	tf_free(pZipFile);
 	return result;
 }
@@ -245,7 +263,22 @@ static bool openZipEntry(IFileSystem* pIO, const ResourceDirectory resourceDir, 
 
 	if ((mode & FM_READ) || (mode & FM_APPEND))
 	{
-		noerr = mz_zip_locate_entry(zip, pEntryStream->mEntryPath, 0);
+		if (pZipFile->pZipManifest != NULL)
+		{
+			ZipManifestEntry key = { { 0 } };
+			strcpy(key.mFileName, pEntryStream->mEntryPath);
+
+			ZipManifestEntry* entry = bsearch(&key, pZipFile->pZipManifest,
+				arrlen(pZipFile->pZipManifest),
+				sizeof(ZipManifestEntry),
+				ZipManifestEntryCompare);
+
+			noerr = entry && mz_zip_seek_entry_exact(zip, entry->mZipEntry, entry->mZipOffset);
+		}
+		else
+		{
+			noerr = mz_zip_locate_entry(zip, pEntryStream->mEntryPath, 0);
+		}
 
 		// Ignore error if write mode is enabled
 		if (noerr || !(mode & FM_WRITE))
@@ -506,12 +539,45 @@ bool initZipFileSystem(const ResourceDirectory resourceDir, const char* fileName
 	pZipFile->mResourceDir = resourceDir;
 	pZipFile->mMode = mode;
 	memcpy(pZipFile->mFileName, fileName, fileNameSize);
+	pZipFile->pZipManifest = NULL;
 	if (password)
 		memcpy(pZipFile->mFilePassword, password, passwordSize);
 	if (!forceOpenZipFile(pZipFile, true))
 	{
 		LOGF(eERROR, "Failed to open zip file '%s'", fileName);
 		return cleanupZipFile(pZipFile, false);
+	}
+
+	const bool canUseManifest = !(mode & FM_WRITE) && !(mode & FM_APPEND);
+	if (canUseManifest)
+	{
+		// Try to open the manifest file if it exists
+		char manifestPath[FILENAME_MAX] = { 0 };
+		fsAppendPathExtension(fileName, "manifest", manifestPath);
+
+		FileStream manifestStream = { 0 };
+		if (fsOpenStreamFromPath(resourceDir, manifestPath, FM_READ_BINARY, NULL, &manifestStream))
+		{
+			uint64_t entryCount = 0;
+			fsReadFromStream(&manifestStream, &entryCount, sizeof(uint64_t));
+
+			arrsetcap(pZipFile->pZipManifest, entryCount);
+
+			for (uint64_t entryIndex = 0; entryIndex < entryCount; ++entryIndex)
+			{
+				ZipManifestEntry entry = { { 0 } };
+				uint64_t entryFilenameSize = 0;
+
+				fsReadFromStream(&manifestStream, &entryFilenameSize, sizeof(uint64_t));
+				fsReadFromStream(&manifestStream, &entry.mFileName, entryFilenameSize);
+				fsReadFromStream(&manifestStream, &entry.mZipEntry, sizeof(uint64_t));
+				fsReadFromStream(&manifestStream, &entry.mZipOffset, sizeof(uint64_t));
+
+				arrpush(pZipFile->pZipManifest, entry);
+			}
+
+			fsCloseStream(&manifestStream);
+		}
 	}
 
 	// Close everything and reopen when the entries are opened
@@ -733,7 +799,23 @@ bool fsFetchZipEntryIndex(IFileSystem* pIO, ResourceDirectory resourceDir, const
 	fsAppendPathComponent(fsGetResourceDirectory(resourceDir), pFileName, filePath);
 
 
-	bool noerr = mz_zip_locate_entry(zip, filePath, 0);
+	bool noerr = 0;
+	if (pZipFile->pZipManifest != NULL)
+	{
+		ZipManifestEntry key = { { 0 } };
+		strcpy(key.mFileName, pFileName);
+
+		ZipManifestEntry* entry = bsearch(&key, pZipFile->pZipManifest,
+			arrlen(pZipFile->pZipManifest),
+			sizeof(ZipManifestEntry),
+			ZipManifestEntryCompare);
+
+		noerr = entry && mz_zip_seek_entry_exact(zip, entry->mZipEntry, entry->mZipOffset);
+	}
+	else
+	{
+		noerr = mz_zip_locate_entry(zip, filePath, 0);
+	}
 	
 	if (noerr)
 		*pOut = (size_t)mz_zip_get_entry(zip);
@@ -791,6 +873,86 @@ bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuffer, size_t
 	return noerr;
 }
 
+bool fsWriteZipManifest(IFileSystem* pIO)
+{
+	ASSERT(pIO && pIO->pUser);
+
+	// make sure that zip file is opened
+	if (!fsOpenZipFile(pIO))
+	{
+		LOGF(eERROR, "Failed to open zip file, while trying to fetch zip entry filename.");
+		return false;
+	}
+
+	ZipFile* pZipFile = (ZipFile*)pIO->pUser;
+	void* zip = pZipFile->pHandle;
+
+	char manifestPath[FILENAME_MAX] = { 0 };
+	fsAppendPathExtension(pZipFile->mFileName, "manifest", manifestPath);
+
+	uint64_t entryCount = 0;
+	bool noerr = mz_zip_get_number_entry(zip, &entryCount);
+	if (noerr)
+	{
+		FileStream manifestStream = { 0 };
+		noerr = fsOpenStreamFromPath(pZipFile->mResourceDir, manifestPath, FM_WRITE_BINARY, NULL, &manifestStream);
+		if (noerr)
+		{
+			ZipManifestEntry* manifestEntries = NULL;
+			arrsetcap(manifestEntries, entryCount);
+
+			noerr = mz_zip_goto_first_entry(zip);
+			while (noerr)
+			{
+				mz_zip_file* info = NULL;
+				uint64_t entryID = mz_zip_get_entry(zip);
+				uint64_t entryOffset = mz_zip_get_current_pos(zip);
+
+				noerr = mz_zip_entry_get_info(zip, &info);
+				if (noerr)
+				{
+					uint64_t filenameSize = info->filename_size > FILENAME_MAX ? FILENAME_MAX : info->filename_size;
+
+					ZipManifestEntry entry = { { 0 } };
+					strncpy(entry.mFileName, info->filename, filenameSize);
+					entry.mZipEntry = entryID;
+					entry.mZipOffset = entryOffset;
+
+					arrpush(manifestEntries, entry);
+				}
+
+				noerr = mz_zip_goto_next_entry(zip);
+			}
+
+			if (manifestEntries != NULL)
+			{
+				qsort(manifestEntries, entryCount, sizeof(ZipManifestEntry), ZipManifestEntryCompare);
+
+				fsWriteToStream(&manifestStream, &entryCount, sizeof(uint64_t));
+				for (size_t entryIndex = 0; entryIndex < entryCount; ++entryIndex)
+				{
+					uint64_t filenameSize = strlen(manifestEntries[entryIndex].mFileName);
+
+					fsWriteToStream(&manifestStream, &filenameSize, sizeof(uint64_t));
+					fsWriteToStream(&manifestStream, manifestEntries[entryIndex].mFileName, filenameSize);
+					fsWriteToStream(&manifestStream, &manifestEntries[entryIndex].mZipEntry, sizeof(uint64_t));
+					fsWriteToStream(&manifestStream, &manifestEntries[entryIndex].mZipOffset, sizeof(uint64_t));
+				}
+
+				arrfree(manifestEntries);
+			}
+			fsCloseStream(&manifestStream);
+		}
+	}
+
+	if (!fsCloseZipFile(pIO))
+	{
+		LOGF(eERROR, "Failed to close zip file, while trying to fetch zip entry filename.");
+		return false;
+	}
+	return true;
+}
+
 #else
 
 #include "../Utilities/Interfaces/IFileSystem.h"
@@ -831,6 +993,11 @@ bool fsFetchZipEntryIndex(IFileSystem* pIO, ResourceDirectory resourceDir, const
 }
 
 bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuffer, size_t* pSize, size_t bufferSize)
+{
+	return false;
+}
+
+bool fsWriteZipManifest(IFileSystem* pIO)
 {
 	return false;
 }

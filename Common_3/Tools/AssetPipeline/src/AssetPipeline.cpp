@@ -1693,7 +1693,7 @@ bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 	fsAppendPathComponent(outPath, zipFileName, fPath);
 	remove(fPath);
 	
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE, NULL, &zipWriteFileSystem))
+	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE_BINARY, NULL, &zipWriteFileSystem))
 	{
 		LOGF(eERROR, "Failed to open zip file for write.");
 		
@@ -1737,7 +1737,7 @@ bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 				LOGF(eERROR, "Couldn't write %ul bytes into file '%s'. Wrote %ul bytes instead.", (unsigned long)fileSize, zipFileName, (unsigned long)writtenBytes);
 				error = true;
 			}
-			
+
 			if (!fsCloseStream(&zipFile))
 			{
 				LOGF(eERROR, "Failed to close write stream for file '%s'.", zipFileName);
@@ -1756,8 +1756,28 @@ bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 		if (filteredFiles)
 			tf_free(filteredFiles);
 	}
-	
+
 	exitZipFileSystem(&zipWriteFileSystem);
+
+	// Reopen as read-only to write the manifest
+	IFileSystem zipReadFileSystem = { 0 };
+
+	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_READ_BINARY, NULL, &zipReadFileSystem))
+	{
+		LOGF(eERROR, "Failed to open zip file for read.");
+
+		bool error = true;
+		return error;
+	}
+
+	// Write manifest
+	if (!fsWriteZipManifest(&zipReadFileSystem))
+	{
+		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
+		error = true;
+	}
+
+	exitZipFileSystem(&zipReadFileSystem);
 	
 	return error;
 }
@@ -1841,7 +1861,7 @@ void RecurseWriteZipSubDir(const AssetPipelineParams* assetParams, IFileSystem* 
 				LOGF(eERROR, "Couldn't write %ul bytes into file '%s'. Wrote %ul bytes instead.", (unsigned long)fileSize, zipFileName, (unsigned long)writtenBytes);
 				error = true;
 			}
-			
+
 			if (!fsCloseStream(&zipFile))
 			{
 				LOGF(eERROR, "Failed to close write stream for file '%s'.", zipFileName);
@@ -1896,7 +1916,7 @@ bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
     fsAppendPathComponent(outPath, zipFileName, fPath);
     remove(fPath);
 
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE, NULL, &zipWriteFileSystem))
+	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE_BINARY, NULL, &zipWriteFileSystem))
 	{
 		LOGF(eERROR, "Failed to open zip file for write.");
 
@@ -1934,8 +1954,28 @@ bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Scripts", error, pOutWrittenFiles);
 		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Other", error, pOutWrittenFiles);
 	}
-	
+
 	exitZipFileSystem(&zipWriteFileSystem);
+
+	// Reopen as read-only to write the manifest
+	IFileSystem zipReadFileSystem = { 0 };
+
+	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_READ_BINARY, NULL, &zipReadFileSystem))
+	{
+		LOGF(eERROR, "Failed to open zip file for read.");
+
+		bool error = true;
+		return error;
+	}
+
+	// Write manifest
+	if (!fsWriteZipManifest(&zipReadFileSystem))
+	{
+		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
+		error = true;
+	}
+
+	exitZipFileSystem(&zipReadFileSystem);
 	
 	return error;
 }

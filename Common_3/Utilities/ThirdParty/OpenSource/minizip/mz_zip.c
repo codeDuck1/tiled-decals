@@ -2696,6 +2696,16 @@ uint64_t mz_zip_get_entry(void* handle)
 	return zip->cd_current_entry;
 }
 
+uint64_t mz_zip_get_current_pos(void* handle)
+{
+	mz_zip* zip = (mz_zip*)handle;
+
+	if (zip == NULL)
+		return false;
+
+	return zip->cd_current_pos;
+}
+
 bool mz_zip_goto_entry(void* handle, uint64_t id)
 {
 	mz_zip* zip = (mz_zip*)handle;
@@ -2721,6 +2731,18 @@ bool mz_zip_goto_entry(void* handle, uint64_t id)
 	ASSERT(!noerr || zip->cd_current_entry == id);
 
 	return noerr;
+}
+
+bool mz_zip_seek_entry_exact(void* handle, uint64_t id, uint64_t offset)
+{
+	mz_zip* zip = (mz_zip*)handle;
+
+	if (zip == NULL)
+		return false;
+
+	zip->cd_current_pos = offset;
+	zip->cd_current_entry = id;
+	return mz_zip_goto_next_entry_int(handle);
 }
 
 bool mz_zip_goto_first_entry(void* handle)
