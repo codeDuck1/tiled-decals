@@ -25,18 +25,32 @@
 #ifndef _VB_RESOURCES_H
 #define _VB_RESOURCES_H
 
+// TODO: Generate indirect buffers through define when FSL supports multiple resource declarations per line
+//#define VB_GEN_INDIRECT_ARGS_RESOURCES(VAL, REG) RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer ## VAL[NUM_CULLING_VIEWPORTS], u ## REG, binding = REG);
+//VB_REPEAT(NUM_GEOMETRY_SETS, VB_GEN_INDIRECT_ARGS_RESOURCES)
+
+
 #ifdef _VB_CLEAR_BUFFERS_H
-RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer[NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u0, binding = 0);
-RES(RWBuffer(UncompactedDrawArguments), uncompactedDrawArgsRW[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u20, binding = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer0[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u0, binding = 0);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer1[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u10, binding = NUM_CULLING_VIEWPORTS);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer2[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u20, binding = NUM_CULLING_VIEWPORTS * 2);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer3[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u30, binding = NUM_CULLING_VIEWPORTS * 3);
+RES(RWBuffer(UncompactedDrawArguments), uncompactedDrawArgsRW[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u40, binding = NUM_CULLING_VIEWPORTS * 4);
 #endif
 
 #ifdef _VB_BATCH_COMPACION_H
-RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer[NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u0, binding = 0);
-RES(Buffer(UncompactedDrawArguments), uncompactedDrawArgs[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, t0, binding = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer0[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u0, binding = 0);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer1[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u10, binding = NUM_CULLING_VIEWPORTS);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer2[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u20, binding = NUM_CULLING_VIEWPORTS * 2);
+RES(RWBuffer(atomic_uint), indirectDrawArgsBuffer3[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u30, binding = NUM_CULLING_VIEWPORTS * 3);
+RES(Buffer(UncompactedDrawArguments), uncompactedDrawArgs[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, t0, binding = NUM_CULLING_VIEWPORTS * 4);
 
 #ifdef INDIRECT_COMMAND_BUFFER
-RES(COMMAND_BUFFER, icb[NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u1, binding = 2 * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS);
-RES(RWByteBuffer, filteredIndicesBuffer[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u2, binding = 3 * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS);
+RES(COMMAND_BUFFER, icb0[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u40, binding = NUM_CULLING_VIEWPORTS * 5);
+RES(COMMAND_BUFFER, icb1[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u50, binding = NUM_CULLING_VIEWPORTS * 6);
+RES(COMMAND_BUFFER, icb2[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u60, binding = NUM_CULLING_VIEWPORTS * 7);
+RES(COMMAND_BUFFER, icb3[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u70, binding = NUM_CULLING_VIEWPORTS * 8);
+RES(RWByteBuffer, filteredIndicesBuffer[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_NONE, u80, binding = NUM_CULLING_VIEWPORTS * 9);
 #endif
 
 #endif

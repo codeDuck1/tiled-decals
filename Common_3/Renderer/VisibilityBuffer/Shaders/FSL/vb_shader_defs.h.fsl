@@ -72,6 +72,25 @@
 #define GEOMSET_ALPHA_BLEND 2
 #endif
 
+
+#define VB_REPEAT_1(FUNC) FUNC(0, 0)
+#define VB_REPEAT_2(FUNC) VB_REPEAT_1(FUNC) FUNC(1, 10)
+#define VB_REPEAT_3(FUNC) VB_REPEAT_2(FUNC) FUNC(2, 20)
+#define VB_REPEAT_4(FUNC) VB_REPEAT_3(FUNC) FUNC(3, 30)
+
+#define VB_EXPAND(...) __VA_ARGS__
+
+#define VB_REPEAT__(N, FUNC) VB_EXPAND(VB_REPEAT_ ## N)(FUNC)
+#define VB_REPEAT_(N, FUNC) VB_REPEAT__(N, FUNC)
+#define VB_REPEAT(N, FUNC) VB_REPEAT_(VB_EXPAND(N), FUNC)
+
+#define VB_GET_NAME__(VAL) #VAL
+#define VB_GET_INDIRECT_ARGS_NAME_(VAL) VB_GET_NAME__(indirectDrawArgsBuffer ## VAL)
+#define VB_GET_INDIRECT_ARGS_NAME(VAL, _) VB_GET_INDIRECT_ARGS_NAME_(VAL),
+
+#define VB_GET_ICB_NAME_(VAL) VB_GET_NAME__(icb ## VAL)
+#define VB_GET_ICB_NAME(VAL, _) VB_GET_ICB_NAME_(VAL),
+
 #define NUM_SHADOW_GEOMETRY_SETS 2   // only opaque and alpha cutout, alpha blended geo does not cast shadows
 
 #if !defined(ALPH_IS_LOW_BIT) && !defined(DRAW_ID_LOW_BIT) && !defined(PRIM_ID_LOW_BIT)
