@@ -28,6 +28,9 @@
 
 #include "vb_resources.h.fsl"
 
+#define CLEAR_BUFFERS_(NAME) AtomicStore(Get(NAME)[view][DRAW_COUNTER_SLOT_POS], 0);
+#define CLEAR_BUFFERS(SET, _) CLEAR_BUFFERS_(indirectDrawArgsBuffer ## SET)
+
 void ClearUncompactedDrawArgsBuffer(const uint threadIDx)
 {
 	UNROLL_N(NUM_CULLING_VIEWPORTS)
@@ -39,14 +42,10 @@ void ClearUncompactedDrawArgsBuffer(const uint threadIDx)
 
 void ClearIndirectDrawArgsBuffer()
 {
-	UNROLL_N(NUM_GEOMETRY_SETS)
-	for(uint geom = 0; geom < NUM_GEOMETRY_SETS; ++geom)
+	UNROLL_N(NUM_CULLING_VIEWPORTS)
+	for (uint view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
 	{
-		UNROLL_N(NUM_CULLING_VIEWPORTS)
-		for (uint view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
-		{
-			AtomicStore(Get(indirectDrawArgsBuffer)[geom * NUM_CULLING_VIEWPORTS + view][DRAW_COUNTER_SLOT_POS], 0);
-		}
+		VB_REPEAT(NUM_GEOMETRY_SETS, CLEAR_BUFFERS)
 	}
 }
 

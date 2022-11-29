@@ -63,21 +63,34 @@ def get_format_qualifier(name):
 # helper to insert a level of indirection into buffer array expressions
 # replacing: buffer_array[i][j] by buffer_array[i]._data[j]
 def insert_buffer_array_indirections( line, buffer_name ):
-    id_beg = line.find(buffer_name+'[')
+    id_beg = line.find(buffer_name)        
     while id_beg > -1:
         # either the line starts with the identifier, or it is preceded
         # by a symbol that cannot be contained in an indentifier
         if id_beg == 0 or line[id_beg-1] in '(){}[]|&^, +-/*%:;,<>~!?=\t\n':
+            id_beg += len(buffer_name)
+            valid = True
+            while id_beg < len(line):
+                if line[id_beg] == '[': 
+                    id_beg += 1
+                    break
+                if line[id_beg] not in ') \t\n':
+                    valid = False
+                    break
+                id_beg += 1
+
+            if not valid: continue
+
             # walk the string and count angle bracket occurences to handle
             # nested expressions: buffer_array[buffer_array[0][0]][0]
-            num_br, id_end = 1, id_beg+len(buffer_name)+1 # offset by +4 due to 'Get'
+            num_br, id_end = 1, id_beg
             while id_end < len(line):
                 num_br += 1 if line[id_end] == '[' else  -1 if line[id_end] == ']' else 0
                 id_end += 1
                 if num_br == 0: 
                     line = line[:id_end] + '._data' + line[id_end:]
                     break
-        id_beg = line.find(buffer_name+'[', id_beg + len(buffer_name) + 1)
+        id_beg = line.find(buffer_name, id_beg + 1)
     return line
 
 def is_buffer(fsl_declaration):
@@ -204,7 +217,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     out_location = 0
 
-    arrBuffs = ['Get('+getArrayBaseName(res[1])+')' for res in shader.resources if 'Buffer' in res[0] and (isArray(res[1]))]
+    arrBuffs = [getArrayBaseName(res[1]) for res in shader.resources if 'Buffer' in res[0] and (isArray(res[1]))]
     returnType = None if not shader.returnType else (getMacroName(shader.returnType), getMacro(shader.returnType))
 
     push_constant = None

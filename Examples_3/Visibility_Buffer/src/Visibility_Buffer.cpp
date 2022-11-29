@@ -2184,18 +2184,32 @@ public:
 		if(gGpuSettings.mInsufficientBindlessEntries)
 			return;
 
+		const char* indirectDrawArgsBufferNames[] =
+		{
+			VB_REPEAT(NUM_GEOMETRY_SETS, VB_GET_INDIRECT_ARGS_NAME)
+		};
+
+		const char* icbBufferNames[] =
+		{
+			VB_REPEAT(NUM_GEOMETRY_SETS, VB_GET_ICB_NAME)
+		};
+
 		// Clear Buffers
 		{
 			for (uint32_t i = 0; i < gImageCount; ++i)
 			{
-				DescriptorData clearParams[2] = {};
-				clearParams[0].pName = "indirectDrawArgsBuffer";
-				clearParams[0].mCount = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS;
-				clearParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS];
-				clearParams[1].pName = "uncompactedDrawArgsRW";
-				clearParams[1].mCount = NUM_CULLING_VIEWPORTS;
-				clearParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, 2, clearParams);
+				uint32_t clearParamsCount = 0;
+				DescriptorData clearParams[NUM_GEOMETRY_SETS + 1] = {};
+				for (uint32_t g = 0; g < NUM_GEOMETRY_SETS; ++g)
+				{
+					clearParams[clearParamsCount].pName = indirectDrawArgsBufferNames[g];
+					clearParams[clearParamsCount].mCount = NUM_CULLING_VIEWPORTS;
+					clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * NUM_GEOMETRY_SETS + g) * NUM_CULLING_VIEWPORTS];
+				}
+				clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
+				clearParams[clearParamsCount].mCount = NUM_CULLING_VIEWPORTS;
+				clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
 			}
 		}
 		// Triangle Filtering
@@ -2230,28 +2244,30 @@ public:
 		{
 			for (uint32_t i = 0; i < gImageCount; ++i)
 			{
-                uint32_t compactionParamsCount = 3;
-				DescriptorData compactParams[4] = {};
-				compactParams[0].pName = "indirectMaterialBuffer";
-				compactParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
-				compactParams[1].pName = "indirectDrawArgsBuffer";
-				compactParams[1].mCount = NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS;
-				compactParams[1].mBindICB = true;
-				compactParams[1].pICBName = "icb";
-				compactParams[1].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS];
-				compactParams[2].pName = "uncompactedDrawArgs";
-				compactParams[2].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[2].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
-				// Required to generate ICB (to bind index buffer)
-                if(pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
-                {
-                    ++compactionParamsCount;
-                    compactParams[3].pName = "filteredIndicesBuffer";
-                    compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
-                    compactParams[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
-                }
+				uint32_t batchCompactionParams = 0;
+				DescriptorData compactParams[NUM_GEOMETRY_SETS + 3] = {};
+				for (uint32_t g = 0; g < NUM_GEOMETRY_SETS; ++g)
+				{
+					compactParams[batchCompactionParams].pName = indirectDrawArgsBufferNames[g];
+					compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
+					compactParams[batchCompactionParams].mBindICB = true;
+					compactParams[batchCompactionParams].pICBName = icbBufferNames[g];
+					compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * NUM_GEOMETRY_SETS + g) * NUM_CULLING_VIEWPORTS];
+				}
+				compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
+				compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * NUM_CULLING_VIEWPORTS];
+				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
+				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
+				if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+				{
+					// Required to generate ICB (to bind index buffer)
+					compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
+					compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
+					compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
+				}
 
-				updateDescriptorSet(pRenderer, i, pDescriptorSetBatchCompaction, compactionParamsCount, compactParams);
+				updateDescriptorSet(pRenderer, i, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
 			}
 		}
 		// Light Clustering
