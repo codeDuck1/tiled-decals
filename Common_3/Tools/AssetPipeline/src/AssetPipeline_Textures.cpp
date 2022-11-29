@@ -62,7 +62,16 @@
 #define MAX_MIPLEVELS TINYDDS_MAX_MIPMAPLEVELS
 #define IS_POWER_OF_TWO(x) ((x) != 0 && ((x) & ((x) - 1)) == 0)
 
-const char* gExtensions[3] = { "dds", "ktx", "gnf" };
+const char* gExtensions[] = { 
+	"dds", 
+	"ktx" 
+#ifdef PROSPERO_GNF
+	,"gnf"
+#endif
+#ifdef XBOX_SCARLETT_DDS
+	,"dds"
+#endif
+};
 
 TinyDDS_WriteCallbacks ddsWriteCallbacks
 {
@@ -975,6 +984,30 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 				error = true;
 			}
 		}
+#ifdef XBOX_SCARLETT_DDS
+		else if (texturesParams->mContainer == CONTAINER_SCARLETT_DDS)
+		{
+			extern bool swizzleAndWriteDds(TinyDDS_WriteCallbacks const *callbacks,
+											void *user,
+											uint32_t width,
+											uint32_t height,
+											uint32_t depth,
+											uint32_t slices,
+											uint32_t mipmaplevels,
+											TinyDDS_Format format,
+											bool cubemap,
+											uint32_t const *mipmapsizes,
+											void const **mipmaps);
+
+			TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
+			if (!swizzleAndWriteDds(&ddsWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, textureDesc.mArraySize,
+				textureDesc.mMipLevels, outDDSFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
+			{
+				LOGF(eERROR, "Couldn't create Scarlett dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyDDSFormat(outDDSFormat)));
+				error = true;
+			}
+		}
+#endif
 #ifdef PROSPERO_GNF
 		else if (texturesParams->mContainer == CONTAINER_GNF)
 		{
