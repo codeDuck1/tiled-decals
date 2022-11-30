@@ -197,7 +197,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' and exists('$(GXDKLatest)') and exists('$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln')">
      <PreBuildEvent>
 	    <Message>Building DirectXTex Lib For XBox DDS Support</Message>
-	    <Command>"$(DevEnvDir)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Debug_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
+	    <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Debug_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
      </PreBuildEvent>
 	 <ClCompile>
 	    <PreprocessorDefinitions>%(PreprocessorDefinitions);XBOX_SCARLETT_DDS;_GAMING_XBOX_SCARLETT;</PreprocessorDefinitions>
@@ -258,7 +258,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64' and exists('$(GXDKLatest)') and exists('$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln')">
      <PreBuildEvent>
 	    <Message>Building DirectXTex Lib For XBox DDS Support</Message>
-	    <Command>"$(DevEnvDir)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Release_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
+	    <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Release_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
      </PreBuildEvent>
 	 <ClCompile>
 	    <PreprocessorDefinitions>%(PreprocessorDefinitions);XBOX_SCARLETT_DDS;_GAMING_XBOX_SCARLETT;</PreprocessorDefinitions>
