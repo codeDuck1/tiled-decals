@@ -9,7 +9,7 @@
 [submodule "Jenkins"]
 	path = Jenkins
 	url = ../../Private/Jenkins.git
-	branch = master
+	branch = assetpipeline_extra_submodules
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
