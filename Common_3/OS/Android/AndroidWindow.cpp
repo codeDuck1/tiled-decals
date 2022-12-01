@@ -169,7 +169,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	// No-op
 }
 
-void closeWindow(const WindowDesc* winDesc)
+void closeWindow(WindowDesc* winDesc)
 {
 	// No-op
 }

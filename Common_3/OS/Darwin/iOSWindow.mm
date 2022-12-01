@@ -197,7 +197,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device)
 	[Window setRootViewController:ViewController];
 }
 
-void closeWindow(const WindowDesc* winDesc)
+void closeWindow(WindowDesc* winDesc)
 {
 	// No-op
 }

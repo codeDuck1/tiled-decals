@@ -629,9 +629,10 @@ bool handleMessages()
 	return quit;
 }
 
-void closeWindow(const WindowDesc* winDesc)
+void closeWindow(WindowDesc* winDesc)
 {
 	DestroyWindow((HWND)winDesc->handle.window);
+	winDesc->handle = {};
 	handleMessages();
 }
 
