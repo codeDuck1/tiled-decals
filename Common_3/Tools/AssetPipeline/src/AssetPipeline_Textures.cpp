@@ -962,11 +962,13 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		}
 
 		// Write .ktx file
-		bool isCubemap = (textureDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		const bool isCubemap = (textureDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		// Array size in the disk image needs to be 1 since we'll already multiply it by 6 when loading the texture in runtime
+		const uint32_t arraySize = isCubemap ? textureDesc.mArraySize / 6 : textureDesc.mArraySize;
 		if (texturesParams->mContainer == CONTAINER_KTX)
 		{
 			TinyKtx_Format outKtxFormat = TinyImageFormat_ToTinyKtxFormat(outFormat);
-			if (!TinyKtx_WriteImage(&ktxWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, textureDesc.mArraySize,
+			if (!TinyKtx_WriteImage(&ktxWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, arraySize,
 				textureDesc.mMipLevels, outKtxFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
 			{
 				LOGF(eERROR, "Couldn't create ktx file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyKtxFormat(outKtxFormat)));
@@ -977,7 +979,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		else if (texturesParams->mContainer == CONTAINER_DDS)
 		{
 			TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
-			if (!TinyDDS_WriteImage(&ddsWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, textureDesc.mArraySize, 
+			if (!TinyDDS_WriteImage(&ddsWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, arraySize,
 				textureDesc.mMipLevels, outDDSFormat, isCubemap, false, compressedDataSize, (const void**)pCompressedData))
 			{
 				LOGF(eERROR, "Couldn't create dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyDDSFormat(outDDSFormat)));

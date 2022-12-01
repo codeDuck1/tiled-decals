@@ -35,7 +35,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     is_xbox = False
 
     dependencies = []
-
+    
     if Platforms.PROSPERO == platform:
         import prospero as prospero_utils
         pssl = prospero_utils
@@ -55,8 +55,8 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     shader_src += [f'#define {platform_langs[platform]}\n']
         
     shader_src += ['#define STAGE_' + shader.stage.name + '\n']
-    if shader.enable_waveops:
-        shader_src += ['#define ENABLE_WAVEOPS()\n']
+    if len(shader.waveops_flags) > 0:
+        shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
 
     # directly embed d3d header in shader
     header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'd3d.h')

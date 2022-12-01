@@ -732,7 +732,10 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 
 #define CountBallot(X) (bitCount(X.x) + bitCount(X.y) + bitCount(X.z) + bitCount(X.w))
 
+#ifdef WAVE_OPS_BASIC_BIT
     #extension GL_KHR_shader_subgroup_basic: enable
+#endif
+
 #ifdef TARGET_SWITCH
     #extension GL_ARB_shader_ballot: enable
     #extension GL_ARB_gpu_shader_int64: enable
@@ -741,36 +744,69 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
     #define WaveGetMaxActiveIndex() (gl_SubGroupSizeARB - 1)
     #define WaveReadLaneFirst readFirstInvocationARB
 #else
-    #extension GL_KHR_shader_subgroup_arithmetic: enable
-    #extension GL_KHR_shader_subgroup_ballot: enable
-    #extension GL_KHR_shader_subgroup_quad: enable
-    #extension GL_KHR_shader_subgroup_shuffle: enable
-    #extension GL_KHR_shader_subgroup_vote: enable
-    #define WaveIsFirstLane        subgroupElect
-    #define WaveGetLaneIndex() gl_SubgroupInvocationID
-    #define WaveGetMaxActiveIndex() subgroupMax(gl_SubgroupInvocationID)
-    #define WaveReadLaneFirst subgroupBroadcastFirst
+    #ifdef WAVE_OPS_VOTE_BIT
+        #extension GL_KHR_shader_subgroup_vote: enable
+    #endif
+    #ifdef WAVE_OPS_ARITHMETIC_BIT
+        #extension GL_KHR_shader_subgroup_arithmetic: enable
+    #endif
+    #ifdef WAVE_OPS_BALLOT_BIT
+        #extension GL_KHR_shader_subgroup_ballot: enable
+    #endif
+    #ifdef WAVE_OPS_QUAD_BIT
+        #extension GL_KHR_shader_subgroup_quad: enable
+    #endif
+    #ifdef WAVE_OPS_SHUFFLE_BIT
+        #extension GL_KHR_shader_subgroup_shuffle: enable
+    #endif
+    
+    #ifdef WAVE_OPS_BASIC_BIT
+        #define WaveIsFirstLane        subgroupElect
+        #define WaveGetLaneIndex() gl_SubgroupInvocationID
+    #endif
+    
+    #ifdef WAVE_OPS_ARITHMETIC_BIT
+        #define WaveGetMaxActiveIndex() subgroupMax(gl_SubgroupInvocationID)
+    #endif
+
+    #ifdef WAVE_OPS_BALLOT_BIT
+        #define WaveReadLaneFirst subgroupBroadcastFirst
+    #endif
 #endif
 
-    #define WaveReadLaneAt(X, Y) subgroupShuffle(X, Y)
-    #define WaveActiveAnyTrue      subgroupAny
-    #define WavePrefixCountBits(X) subgroupBallotInclusiveBitCount(subgroupBallot(X))
-    #define WaveActiveCountBits(X) subgroupBallotBitCount(subgroupBallot(X))
+    #ifdef WAVE_OPS_VOTE_BIT
+        #define WaveActiveAnyTrue      subgroupAny
+        #define WaveActiveAllTrue      subgroupAll
+    #endif
 
-    #define WaveActiveMax subgroupMax
-    #ifdef TARGET_ANDROID
-    #define WaveActiveBallot(X) subgroupBallot(false)
-    #else
-    #define WaveActiveBallot subgroupBallot
+    #ifdef WAVE_OPS_ARITHMETIC_BIT
+        #define WaveActiveMax subgroupMax
+        #define WaveActiveSum subgroupAdd
+        #define WavePrefixSum subgroupExclusiveAdd
+    #endif
+
+    #ifdef WAVE_OPS_BALLOT_BIT
+        #define WavePrefixCountBits(X) subgroupBallotInclusiveBitCount(subgroupBallot(X))
+        #define WaveActiveCountBits(X) subgroupBallotBitCount(subgroupBallot(X))
+        
+        #ifdef TARGET_ANDROID
+            #define WaveActiveBallot(X) subgroupBallot(false)
+        #else
+            #define WaveActiveBallot subgroupBallot
+        #endif
+    #endif
+
+    #ifdef WAVE_OPS_QUAD_BIT
+        #define QuadReadAcrossX subgroupQuadSwapHorizontal
+        #define QuadReadAcrossY subgroupQuadSwapVertical
+    #endif
+
+    #ifdef WAVE_OPS_SHUFFLE_BIT
+        #define WaveReadLaneAt(X, Y) subgroupShuffle(X, Y)
     #endif
 
     #define countbits bitCount
-    #define WaveActiveSum subgroupAdd
-    #define WavePrefixSum subgroupExclusiveAdd
-
-    #define QuadReadAcrossX subgroupQuadSwapHorizontal
-    #define QuadReadAcrossY subgroupQuadSwapVertical
-
+    
 #endif
 
 #ifdef GL_ARB_fragment_shader_interlock

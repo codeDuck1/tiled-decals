@@ -54,8 +54,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
     shader_src += ['#define METAL\n']
     shader_src += [f'#define TARGET_{platform.name}\n']
 
-    if shader.enable_waveops:
-        shader_src += ['#define ENABLE_WAVEOPS()\n']
+    if len(shader.waveops_flags) > 0:
+        shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
         
     # directly embed metal header in shader
     shader_src += ['#include "includes/metal.h"\n']
@@ -255,7 +255,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         if '_MAIN(' in line:
             parsing_main = True
 
-    if shader.enable_waveops:
+    if len(shader.waveops_flags) > 0:
         global_reference_paths['simd_lane_id'] = 'simd_lane_id'
         global_reference_args['simd_lane_id'] = 'const uint simd_lane_id'
 
@@ -642,7 +642,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 shader_src += [prefix+innertype+' '+dvar+' '+semtype.upper()+'\n']
                 prefix = '\t,'
                 
-            if shader.enable_waveops:
+            if len(shader.waveops_flags) > 0:
                 shader_src += [prefix, 'uint simd_lane_id [[thread_index_in_simdgroup]]\n']
                 prefix = '\t,'
 

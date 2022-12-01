@@ -2819,6 +2819,8 @@ typedef struct GPUSettings
 	ShadingRateCaps     mShadingRateCaps;
 	uint32_t            mShadingRateTexelWidth;
 	uint32_t            mShadingRateTexelHeight;
+	uint32_t            mMaxTotalComputeThreads;
+	uint32_t            mMaxComputeThreads[3];
 
 	uint32_t            mMultiDrawIndirect : 1;
 	uint32_t            mIndirectRootConstant : 1;
@@ -2831,6 +2833,7 @@ typedef struct GPUSettings
 	uint32_t            mHDRSupported : 1;
 #ifdef VULKAN
 	uint32_t            mSamplerAnisotropySupported : 1;
+	uint32_t            mMaxPerStageDescriptorSampledImages;
 #endif
 #ifdef METAL
 	uint32_t            mArgumentBufferMaxTextures;
