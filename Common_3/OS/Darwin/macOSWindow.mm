@@ -157,6 +157,8 @@ extern CustomMessageProcessor sCustomProc;
 	winDesc->clientRect = [self setRectFromNSRect:viewSize];
 }
 
+NSRect getCenteredWindowRect(WindowDesc* winDesc);
+
 - (void)updateWindowRect:(WindowDesc*)winDesc
 {
 	NSRect windowSize = [self frame];
@@ -338,6 +340,23 @@ extern CustomMessageProcessor sCustomProc;
 	[self.delegate didDeminiaturize];
 }
 
+void windowMovedOrResized(RectDesc* centeredRect)
+{
+	if (!gCurrentWindow.fullScreen)
+	{
+		const int windowDecorationMaxSize = 60;
+		gCurrentWindow.centered = gCurrentWindow.windowedRect.left == centeredRect->left &&
+			gCurrentWindow.windowedRect.right == centeredRect->right &&
+			abs(gCurrentWindow.windowedRect.top - centeredRect->top) < windowDecorationMaxSize &&
+			abs(gCurrentWindow.windowedRect.bottom - centeredRect->bottom) < windowDecorationMaxSize;
+	}
+
+	gCurrentWindow.mWndX = gCurrentWindow.windowedRect.left;
+	gCurrentWindow.mWndY = gCurrentWindow.windowedRect.top;
+	gCurrentWindow.mWndW = getRectWidth(&gCurrentWindow.windowedRect);
+	gCurrentWindow.mWndH = getRectHeight(&gCurrentWindow.windowedRect);
+}
+
 - (void)windowDidResize:(NSNotification*)notification
 {
 	ForgeNSWindow* window = [notification object];
@@ -358,7 +377,14 @@ extern CustomMessageProcessor sCustomProc;
 	{
 		[window updateClientRect:&gCurrentWindow];
 		[window updateWindowRect:&gCurrentWindow];
+		
+		NSRect centeredWindowRectNS = getCenteredWindowRect(&gCurrentWindow);
+		RectDesc centeredWindowRect = [window setRectFromNSRect:centeredWindowRectNS];
+		windowMovedOrResized(&centeredWindowRect);
 	}
+	
+	gCurrentWindow.maximized = [window isZoomed];
+	gCurrentWindow.minimized = false;
 }
 
 - (void)windowDidEndLiveResize:(NSNotification*)notification
@@ -390,6 +416,10 @@ extern CustomMessageProcessor sCustomProc;
 
 	[window updateClientRect:&gCurrentWindow];
 	[window updateWindowRect:&gCurrentWindow];
+	
+	NSRect centeredWindowRectNS = getCenteredWindowRect(&gCurrentWindow);
+   RectDesc centeredWindowRect = [window setRectFromNSRect:centeredWindowRectNS];
+   windowMovedOrResized(&centeredWindowRect);
 }
 
 - (void)windowDidChangeScreen:(NSNotification*)notification
@@ -532,7 +562,7 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
 {
     NSWindowStyleMask styleMask = 0u;
 
-    ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+    ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
     if (view != nil)
     {
         ForgeNSWindow* window = (ForgeNSWindow*)view.window;
@@ -542,7 +572,7 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
 	// Enforce resizable mask for fullscreen
 	// requirement for direct-to-display presentation
 	// otherwise display is not able to acquire direct mode in fullscreen.
-    if(winDesc->noresizeFrame && !winDesc->fullScreen)
+    if(gCurrentWindow.noresizeFrame && !gCurrentWindow.fullScreen)
     {
         styleMask &= ~NSWindowStyleMaskResizable;
     }
@@ -555,13 +585,13 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
     NSWindowStyleMask borderlessStyleMask = NSWindowStyleMaskBorderless;
     NSWindowStyleMask windowedStyleMask   = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
     
-    if (winDesc->fullScreen)
+    if (gCurrentWindow.fullScreen)
     {
         styleMask &= ~windowedStyleMask;
         styleMask &= ~borderlessStyleMask;
         styleMask |= fullScreenStyleMask;
     }
-    else if(winDesc->borderlessWindow)
+    else if(gCurrentWindow.borderlessWindow)
     {
         styleMask &= ~windowedStyleMask;
         styleMask &= ~fullScreenStyleMask;
@@ -751,7 +781,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 {
 	NSWindowStyleMask styleMask = PrepareStyleMask(winDesc);
 
-	NSRect viewRect{ { 0, 0 }, { (float)getRectWidth(&winDesc->clientRect), (float)getRectHeight(&winDesc->clientRect) } };
+	NSRect viewRect{ { 0, 0 }, { (float)getRectWidth(&gCurrentWindow.clientRect), (float)getRectHeight(&gCurrentWindow.clientRect) } };
 
 	NSRect styleAdjustedRect = [NSWindow frameRectForContentRect:viewRect styleMask:styleMask];
 
@@ -776,7 +806,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 	[window setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary];
 
 	view.delegate = delegateRenderProvider;
-	winDesc->handle.window = (void*)CFBridgingRetain(view);
+	gCurrentWindow.handle.window = (void*)CFBridgingRetain(view);
 
 	float dpiScale[2];
 	getDpiScale(dpiScale);
@@ -807,21 +837,24 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 	[view.window setLevel:NSPopUpMenuWindowLevel];
 
 	styleAdjustedRect.origin = [window convetToTopLeft:styleAdjustedRect.origin];
-	if (winDesc->centered)
+	if (gCurrentWindow.centered)
 	{
 		centerWindow(winDesc);
 	}
 	else
 	{
 		[window setFrameOrigin:styleAdjustedRect.origin];
+		
+		RectDesc newRect = [window setRectFromNSRect:styleAdjustedRect];
+		windowMovedOrResized(&newRect);
 	}
 
 	[window updateWindowRect:winDesc];
 
-	if (winDesc->fullScreen)
+	if (gCurrentWindow.fullScreen)
 	{
-		winDesc->fullScreen = false;
-		toggleFullscreen(winDesc);
+		gCurrentWindow.fullScreen = false;
+		setFullscreen(winDesc);
 	}
 
 	setMousePositionRelative(winDesc, styleAdjustedRect.size.width / 2.0 / dpiScale[0], styleAdjustedRect.size.height / 2.0 / dpiScale[1]);
@@ -834,18 +867,18 @@ void closeWindow(const WindowDesc* winDesc)
 
 void setWindowRect(WindowDesc* winDesc, const RectDesc* pRect)
 {
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
 	}
 
-	int clientWidthStart = (getRectWidth(&winDesc->windowedRect) - getRectWidth(&winDesc->clientRect)) >> 1;
-	int clientHeightStart = getRectHeight(&winDesc->windowedRect) - getRectHeight(&winDesc->clientRect) - clientWidthStart;
+	int clientWidthStart = (getRectWidth(&gCurrentWindow.windowedRect) - getRectWidth(&gCurrentWindow.clientRect)) >> 1;
+	int clientHeightStart = getRectHeight(&gCurrentWindow.windowedRect) - getRectHeight(&gCurrentWindow.clientRect) - clientWidthStart;
 
-	winDesc->clientRect = *pRect;
+	gCurrentWindow.clientRect = *pRect;
 
-	if (winDesc->centered)
+	if (gCurrentWindow.centered)
 	{
 		centerWindow(winDesc);
 	}
@@ -865,6 +898,9 @@ void setWindowRect(WindowDesc* winDesc, const RectDesc* pRect)
 		NSRect styleAdjustedRect = [NSWindow frameRectForContentRect:contentRect styleMask:window.styleMask];
 
 		[window setFrame:styleAdjustedRect display:true];
+		
+		RectDesc newRect = [window setRectFromNSRect:styleAdjustedRect];
+		windowMovedOrResized(&newRect);
 	}
 }
 
@@ -876,15 +912,15 @@ void setWindowSize(WindowDesc* winDesc, unsigned width, unsigned height)
 
 void toggleBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
 {
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
 	}
 
 	ForgeNSWindow* window = (ForgeNSWindow*)view.window;
-	winDesc->borderlessWindow = !winDesc->borderlessWindow;
-	if (winDesc->fullScreen)
+	gCurrentWindow.borderlessWindow = !gCurrentWindow.borderlessWindow;
+	if (gCurrentWindow.fullScreen)
 	{
 		return;
 	}
@@ -903,7 +939,7 @@ void toggleBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
 
 void toggleFullscreen(WindowDesc* winDesc)
 {
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
@@ -917,7 +953,7 @@ void toggleFullscreen(WindowDesc* winDesc)
 	getDpiScale(dpiScale);
 	if (isFullscreen)
 	{
-		winDesc->fullScreen = isFullscreen;
+		gCurrentWindow.fullScreen = isFullscreen;
 		window.styleMask = PrepareStyleMask(winDesc);
 
 		NSSize size = { (CGFloat)getRectWidth(&gCurrentWindow.fullscreenRect) / dpiScale[0],
@@ -925,6 +961,12 @@ void toggleFullscreen(WindowDesc* winDesc)
 		[window setContentSize:size];
 
 		[view.window setLevel:NSNormalWindowLevel];
+		
+		gCurrentWindow.mWndX = 0;
+        gCurrentWindow.mWndY = 0;
+		gCurrentWindow.mWndW = getRectWidth(&gCurrentWindow.fullscreenRect);
+		gCurrentWindow.mWndH = getRectHeight(&gCurrentWindow.fullscreenRect);
+        gCurrentWindow.mWindowMode = WM_FULLSCREEN;
 	}
 
 	[window toggleFullScreen:window];
@@ -935,17 +977,65 @@ void toggleFullscreen(WindowDesc* winDesc)
 						(CGFloat)getRectHeight(&gCurrentWindow.clientRect) / dpiScale[1] };
 		[window setContentSize:size];
 
-		winDesc->fullScreen = isFullscreen;
+		gCurrentWindow.fullScreen = isFullscreen;
 		window.styleMask = PrepareStyleMask(winDesc);
 		
 		[view.window setLevel:NSPopUpMenuWindowLevel];
+		
+		gCurrentWindow.mWndX = gCurrentWindow.windowedRect.left;
+        gCurrentWindow.mWndY = gCurrentWindow.windowedRect.top;
+        gCurrentWindow.mWndW = getRectWidth(&gCurrentWindow.clientRect);
+        gCurrentWindow.mWndH = getRectHeight(&gCurrentWindow.clientRect);
+        gCurrentWindow.mWindowMode = gCurrentWindow.borderlessWindow ? WM_BORDERLESS : WM_WINDOWED;
 	}
+}
+
+void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
+{
+    winDesc->maximized = false;
+
+    if (winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+    }
+    if (winDesc->borderlessWindow)
+    {
+        toggleBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
+    }
+    winDesc->mWindowMode = WindowMode::WM_WINDOWED;
+}
+
+void setBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
+{
+    if (winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+        if (!winDesc->borderlessWindow)
+            toggleBorderless(winDesc, width, height);
+        winDesc->mWindowMode = WindowMode::WM_BORDERLESS;
+    }
+    else if (!winDesc->borderlessWindow)
+    {
+        winDesc->mWindowMode = WindowMode::WM_BORDERLESS;
+        toggleBorderless(winDesc, width, height);
+        if (!winDesc->borderlessWindow)
+            winDesc->mWindowMode = WindowMode::WM_WINDOWED;
+    }
+}
+
+void setFullscreen(WindowDesc* winDesc)
+{
+    if (!winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+        winDesc->mWindowMode = WindowMode::WM_FULLSCREEN;
+    }
 }
 
 void showWindow(WindowDesc* winDesc)
 {
-	winDesc->hide = false;
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	gCurrentWindow.hide = false;
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
@@ -956,8 +1046,8 @@ void showWindow(WindowDesc* winDesc)
 
 void hideWindow(WindowDesc* winDesc)
 {
-	winDesc->hide = true;
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	gCurrentWindow.hide = true;
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
@@ -968,8 +1058,8 @@ void hideWindow(WindowDesc* winDesc)
 
 void maximizeWindow(WindowDesc* winDesc)
 {
-	winDesc->hide = false;
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	gCurrentWindow.hide = false;
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
@@ -980,12 +1070,14 @@ void maximizeWindow(WindowDesc* winDesc)
 	// zoomed == maximized
 	if(![window isZoomed])
 		[window zoom:nil];
+	
+	gCurrentWindow.maximized = [window isZoomed];
 }
 
 void minimizeWindow(WindowDesc* winDesc)
 {
-	winDesc->hide = true;
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	gCurrentWindow.hide = true;
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		return;
@@ -993,22 +1085,21 @@ void minimizeWindow(WindowDesc* winDesc)
 
 	ForgeNSWindow* window = (ForgeNSWindow*)view.window;
 	[window miniaturize:nil];
+	gCurrentWindow.minimized = true;
 }
 
-void centerWindow(WindowDesc* winDesc)
+NSRect getCenteredWindowRect(WindowDesc* winDesc)
 {
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
-		return;
+		return NSRect();
 	}
 
-	winDesc->centered = true;
-
-	uint32_t fsHalfWidth = getRectWidth(&winDesc->fullscreenRect) >> 1;
-	uint32_t fsHalfHeight = getRectHeight(&winDesc->fullscreenRect) >> 1;
-	uint32_t windowWidth = getRectWidth(&winDesc->clientRect);
-	uint32_t windowHeight = getRectHeight(&winDesc->clientRect);
+	uint32_t fsHalfWidth = getRectWidth(&gCurrentWindow.fullscreenRect) >> 1;
+	uint32_t fsHalfHeight = getRectHeight(&gCurrentWindow.fullscreenRect) >> 1;
+	uint32_t windowWidth = getRectWidth(&gCurrentWindow.clientRect);
+	uint32_t windowHeight = getRectHeight(&gCurrentWindow.clientRect);
 	uint32_t windowHalfWidth = windowWidth >> 1;
 	uint32_t windowHalfHeight = windowHeight >> 1;
 
@@ -1025,10 +1116,28 @@ void centerWindow(WindowDesc* winDesc)
 
 	ForgeNSWindow* window = (ForgeNSWindow*)view.window;
 	window.styleMask = PrepareStyleMask(winDesc);
-
 	NSRect styleAdjustedRect = [NSWindow frameRectForContentRect:contentRect styleMask:window.styleMask];
 
+	return styleAdjustedRect;
+}
+
+void centerWindow(WindowDesc* winDesc)
+{
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
+	if (view == nil)
+	{
+		return;
+	}
+
+	gCurrentWindow.centered = true;
+
+	NSRect styleAdjustedRect = getCenteredWindowRect(winDesc);
+	
+	ForgeNSWindow* window = (ForgeNSWindow*)view.window;
 	[window setFrame:styleAdjustedRect display:true];
+	
+	RectDesc newRect = [window setRectFromNSRect:styleAdjustedRect];
+	windowMovedOrResized(&newRect);
 }
 
 //------------------------------------------------------------------------
@@ -1081,7 +1190,7 @@ void captureCursor(WindowDesc* winDesc, bool bEnable)
 {
 	ASSERT(winDesc);
 
-	if (winDesc->cursorCaptured != bEnable)
+	if (gCurrentWindow.cursorCaptured != bEnable)
 	{
 		if (bEnable)
 		{
@@ -1094,7 +1203,7 @@ void captureCursor(WindowDesc* winDesc, bool bEnable)
 			CGAssociateMouseAndMouseCursorPosition(true);
 		}
 
-		winDesc->cursorCaptured = bEnable;
+		gCurrentWindow.cursorCaptured = bEnable;
 	}
 }
 
@@ -1106,7 +1215,7 @@ bool isCursorInsideTrackingArea()
 
 void setMousePositionRelative(const WindowDesc* winDesc, int32_t x, int32_t y)
 {
-	ForgeMTLView* view = (__bridge ForgeMTLView*)(winDesc->handle.window);
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
 	if (view == nil)
 	{
 		CGWarpMouseCursorPosition(CGPointZero);
@@ -1123,14 +1232,14 @@ void setMousePositionRelative(const WindowDesc* winDesc, int32_t x, int32_t y)
 
 	CGFloat         titleBarHeight = 0.0;
 	const RectDesc* windowRect = nil;
-	if (winDesc->fullScreen)
+	if (gCurrentWindow.fullScreen)
 	{
-		windowRect = &winDesc->fullscreenRect;
+		windowRect = &gCurrentWindow.fullscreenRect;
 	}
 	else
 	{
 		titleBarHeight = [forgeWindow titleBarHeight];
-		windowRect = &winDesc->windowedRect;
+		windowRect = &gCurrentWindow.windowedRect;
 	}
 
 	CGPoint location;

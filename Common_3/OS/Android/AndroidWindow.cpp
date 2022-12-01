@@ -184,12 +184,17 @@ void setWindowSize(WindowDesc* winDesc, unsigned width, unsigned height)
 	// No-op
 }
 
-void toggleBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
+void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
 {
 	// No-op
 }
 
-void toggleFullscreen(WindowDesc* window)
+void setBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
+{
+	// No-op
+}
+
+void setFullscreen(WindowDesc* pWindow)
 {
 	// No-op
 }
