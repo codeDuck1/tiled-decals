@@ -944,6 +944,11 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	pRenderer->pActiveGpuSettings->mROVsSupported = 0;
 	pRenderer->pActiveGpuSettings->mTessellationSupported = 0;
 	pRenderer->pActiveGpuSettings->mGeometryShaderSupported = 0;
+	
+	pRenderer->pActiveGpuSettings->mMaxTotalComputeThreads = 0;
+	pRenderer->pActiveGpuSettings->mMaxComputeThreads[0] = 0;
+	pRenderer->pActiveGpuSettings->mMaxComputeThreads[1] = 0;
+	pRenderer->pActiveGpuSettings->mMaxComputeThreads[2] = 0;
 
 	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);

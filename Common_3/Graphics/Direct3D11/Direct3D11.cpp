@@ -963,6 +963,15 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		gpuSettings[i].mGeometryShaderSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0;
 		gpuSettings[i].mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
 
+		if (gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0)
+		{
+			// https://learn.microsoft.com/en-us/windows/win32/direct3d11/direct3d-11-advanced-stages-compute-shader
+			gpuSettings[i].mMaxTotalComputeThreads = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP : D3D11_CS_4_X_THREAD_GROUP_MAX_THREADS_PER_GROUP;
+			gpuSettings[i].mMaxComputeThreads[0] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_X : D3D11_CS_4_X_THREAD_GROUP_MAX_X;
+			gpuSettings[i].mMaxComputeThreads[1] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Y : D3D11_CS_4_X_THREAD_GROUP_MAX_Y;
+			gpuSettings[i].mMaxComputeThreads[2] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Z : D3D11_CS_4_X_DISPATCH_MAX_THREAD_GROUPS_IN_Z_DIMENSION;
+		}
+
 		// Determine root signature size for this gpu driver
 		DXGI_ADAPTER_DESC adapterDesc;
 		gpuDesc[i].pGpu->GetDesc(&adapterDesc);

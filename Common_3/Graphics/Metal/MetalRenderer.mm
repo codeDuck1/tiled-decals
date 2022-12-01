@@ -1824,6 +1824,13 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mMultiDrawIndirect = false;    // multi draw indirect is not supported on Metal: only single draw indirect
 	pOutSettings->mIndirectRootConstant = false;
 	pOutSettings->mBuiltinDrawID = false;
+
+	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
+	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
+	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
+	pOutSettings->mMaxComputeThreads[1] = (uint32_t)maxThreadsPerThreadgroup.height;
+	pOutSettings->mMaxComputeThreads[2] = (uint32_t)maxThreadsPerThreadgroup.depth;
+
 	if (@available(macOS 10.14, iOS 12.0, *))
 	{
 #if defined(TARGET_IOS)

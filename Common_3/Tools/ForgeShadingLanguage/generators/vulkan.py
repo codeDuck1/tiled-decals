@@ -184,8 +184,10 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
         if StageFlags.VR_MULTIVIEW in binary.flags:
             shader_src += ['#define VR_MULTIVIEW_ENABLED 1\n']
 
-    if shader.enable_waveops:
-        shader_src += ['#define ENABLE_WAVEOPS()\n']
+    if len(shader.waveops_flags) > 0:
+        shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
+        for flag in shader.waveops_flags:
+            shader_src += [ '#define {0}\n'.format(flag.name) ]
 
     in_location = 0
     

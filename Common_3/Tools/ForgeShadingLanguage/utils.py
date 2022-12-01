@@ -66,7 +66,21 @@ class StageFlags(Enum):
     NONE = 0,
     VR_MULTIVIEW = 1,
     ORBIS_TESC = 2,
-    ORBIS_GEOM = 4
+    ORBIS_GEOM = 3
+
+# Same enum WaveopsFlags in C++, make sure values match in case we want to store these flags in the compiled shader file to read in runtime
+class WaveopsFlags(Enum):
+	WAVE_OPS_NONE = 0x0,
+	WAVE_OPS_BASIC_BIT = 0x00000001,
+	WAVE_OPS_VOTE_BIT = 0x00000002,
+	WAVE_OPS_ARITHMETIC_BIT = 0x00000004,
+	WAVE_OPS_BALLOT_BIT = 0x00000008,
+	WAVE_OPS_SHUFFLE_BIT = 0x00000010,
+	WAVE_OPS_SHUFFLE_RELATIVE_BIT = 0x00000020,
+	WAVE_OPS_CLUSTERED_BIT = 0x00000040,
+	WAVE_OPS_QUAD_BIT = 0x00000080,
+	WAVE_OPS_PARTITIONED_BIT_NV = 0x00000100,
+	WAVE_OPS_ALL = 0x7FFFFFFF
 
 class DescriptorSets(Enum):
     UPDATE_FREQ_NONE = 0
@@ -204,7 +218,7 @@ def get_entry_signature(filename, src):
     entry = '_MAIN('
     pcf = None
     vs_reference = None
-    enable_waveops = False
+    waveops_flags = []
     for line_no, line in enumerate(src):
         if line.isspace() or line.strip().startswith('//'):
             continue
@@ -216,7 +230,20 @@ def get_entry_signature(filename, src):
             vs_reference = getMacro(line.strip()).strip('"')
 
         if 'ENABLE_WAVEOPS' in line:
-            enable_waveops = True
+            waveops_flag_strings = getMacro(line.strip()).split("|")
+            for flagStr in waveops_flag_strings:
+                flagStr = flagStr.strip()
+                if flagStr not in WaveopsFlags._member_names_:
+                    fsl_assert(target, filename, line_no, message='Invalid WaveopsFlag \''+flag+'\'')
+                    continue
+
+                flag = WaveopsFlags[flagStr]
+                if flag == WaveopsFlags.WAVE_OPS_ALL:
+                    for str, val in enumerate(WaveopsFlags._member_map_):
+                        if val != WaveopsFlags.WAVE_OPS_NONE and val != WaveopsFlags.WAVE_OPS_ALL and val not in waveops_flags:
+                            waveops_flags += [ WaveopsFlags[val] ]
+                elif flag != WaveopsFlags.WAVE_OPS_NONE and flag not in waveops_flags:
+                    waveops_flags += [ flag ]
 
         loc = line.find(entry)
         if loc > -1:
@@ -233,7 +260,7 @@ def get_entry_signature(filename, src):
             else:
                 inputs = [param.strip() for param in arguments]
             fsl_assert(ret, message='Could not determine entry point return type: ' + line)
-            return target, ret, inputs, pcf, vs_reference, enable_waveops
+            return target, ret, inputs, pcf, vs_reference, waveops_flags
     
     fsl_assert(False, filename, message='Could not determine shader entry point')
 
@@ -332,7 +359,7 @@ class Shader:
     output_patch_arg = None
     vs_reference = None
 
-    enable_waveops = False
+    waveops_flags = []
 
     def getArrayLen(self, name):
         return getArrayLen(self.defines, name)
@@ -403,7 +430,7 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     
     # lines = open(fsl).readlines()
 
-    stage, entry_ret, entry_args, pcf, vs_reference, enable_waveops = get_entry_signature(fsl_path, lines)
+    stage, entry_ret, entry_args, pcf, vs_reference, waveops_flags = get_entry_signature(fsl_path, lines)
     # assert len(pushConstant) < 2, 'Only single PUSH_CONSTANT decl per shader'
 
     if stage != Stages.COMP:
@@ -508,7 +535,7 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     shader.pushConstant = pushConstant
     shader.resources = resources
 
-    shader.enable_waveops = enable_waveops
+    shader.waveops_flags = waveops_flags
 
     # tesselation
     if pcf:

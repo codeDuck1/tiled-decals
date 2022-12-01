@@ -2103,6 +2103,10 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuSettings->mUploadBufferTextureRowAlignment = (uint32_t)gpuProperties->properties.limits.optimalBufferCopyRowPitchAlignment;
 	gpuSettings->mMaxVertexInputBindings = gpuProperties->properties.limits.maxVertexInputBindings;
 	gpuSettings->mMultiDrawIndirect = gpuFeatures->features.multiDrawIndirect;
+	gpuSettings->mMaxPerStageDescriptorSampledImages = gpuProperties->properties.limits.maxPerStageDescriptorSampledImages;
+	gpuSettings->mMaxTotalComputeThreads = gpuProperties->properties.limits.maxComputeWorkGroupInvocations;
+	COMPILE_ASSERT(sizeof(gpuSettings->mMaxComputeThreads) == sizeof(gpuProperties->properties.limits.maxComputeWorkGroupSize));
+	memcpy(gpuSettings->mMaxComputeThreads, gpuProperties->properties.limits.maxComputeWorkGroupSize, sizeof(gpuProperties->properties.limits.maxComputeWorkGroupSize));
 	gpuSettings->mIndirectRootConstant = false;
 	gpuSettings->mBuiltinDrawID = true;
 
@@ -6199,6 +6203,8 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 	pRootSignature->mPipelineType = pipelineType;
 
+	uint32_t perStageDescriptorSampledImages = 0;
+
 	// Fill the descriptor array to be stored in the root signature
 	for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
 	{
@@ -6221,6 +6227,14 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			binding.binding = pRes->reg;
 			binding.descriptorCount = pDesc->mSize;
 			binding.descriptorType = util_to_vk_descriptor_type((DescriptorType)pDesc->mType);
+
+			if (binding.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
+				binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE ||
+				binding.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
+			{
+				perStageDescriptorSampledImages += binding.descriptorCount;
+				ASSERT(perStageDescriptorSampledImages <= pRenderer->pActiveGpuSettings->mMaxPerStageDescriptorSampledImages);
+			}
 
 			// If a user specified a uniform buffer to be used as a dynamic uniform buffer change its type to VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC
 			// Also log a message for debugging purpose

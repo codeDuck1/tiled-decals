@@ -542,6 +542,7 @@ bool any(float3 x) { return any(x!= 0.0f); }
     #define QuadReadAcrossY(X) quad_shuffle(X, (WaveGetLaneIndex() % 4u + 2) % 4)
     #define WaveReadLaneAt(X, Y) simd_shuffle(X, Y)
     #define WaveActiveAnyTrue simd_any
+    #define WaveActiveAllTrue simd_all
 
     inline uint _popcount_u4(uint4 values)
     {
