@@ -512,7 +512,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	setCursor(&gCursor);
 }
 
-void closeWindow(const WindowDesc* winDesc)
+void closeWindow(WindowDesc* winDesc)
 {
 	// NOTE: WM_DELETE_WINDOW atom forbids XDestroyWindow
 

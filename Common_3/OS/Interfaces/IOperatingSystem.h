@@ -242,7 +242,7 @@ inline int getRectHeight(const RectDesc* rect) { return rect->bottom - rect->top
 
 // Window handling
 FORGE_API void openWindow(const char* app_name, WindowDesc* winDesc);
-FORGE_API void closeWindow(const WindowDesc* winDesc);
+FORGE_API void closeWindow(WindowDesc* winDesc);
 FORGE_API void setWindowRect(WindowDesc* winDesc, const RectDesc* rect);
 FORGE_API void setWindowSize(WindowDesc* winDesc, unsigned width, unsigned height);
 FORGE_API void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height);

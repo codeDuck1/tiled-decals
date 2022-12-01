@@ -860,7 +860,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 	setMousePositionRelative(winDesc, styleAdjustedRect.size.width / 2.0 / dpiScale[0], styleAdjustedRect.size.height / 2.0 / dpiScale[1]);
 }
 
-void closeWindow(const WindowDesc* winDesc)
+void closeWindow(WindowDesc* winDesc)
 {
 	// No-op
 }
