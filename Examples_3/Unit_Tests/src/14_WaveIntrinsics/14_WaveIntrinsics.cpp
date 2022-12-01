@@ -307,7 +307,14 @@ class WaveIntrinsics: public IApp
 			return false;
 
 		// App Actions
-		InputActionDesc actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) { toggleFullscreen(((IApp*)ctx->pUserData)->pWindow); return true; }, this};
+		InputActionDesc actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
+			if(winDesc->fullScreen)
+				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
+			else
+				setFullscreen(winDesc);
+			return true;
+		}, this};
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
 		addInputAction(&actionDesc);

@@ -933,7 +933,14 @@ void OnDeviceSwitch(void* pUserData)
 
 		InputActionDesc actionDesc = {ControllerInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
 		addInputAction(&actionDesc);
-		actionDesc = {ControllerInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) { toggleFullscreen(((IApp*)ctx->pUserData)->pWindow); return true; }, gUnitTestApp};
+		actionDesc = {ControllerInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
+			if(winDesc->fullScreen)
+				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
+			else
+				setFullscreen(winDesc);
+			return true;
+		}, gUnitTestApp};
 		addInputAction(&actionDesc);
 
 		actionDesc = {ControllerInputActions::LEFT_STICK, StickChecker};
@@ -965,7 +972,14 @@ void OnDeviceSwitch(void* pUserData)
 
 		InputActionDesc actionDesc = {KeyboardMouseInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
 		addInputAction(&actionDesc);
-		actionDesc = {KeyboardMouseInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) { toggleFullscreen(((IApp*)ctx->pUserData)->pWindow); return true; }, gUnitTestApp};
+		actionDesc = {KeyboardMouseInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
+			if(winDesc->fullScreen)
+				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
+			else
+				setFullscreen(winDesc);
+			return true;
+		}, gUnitTestApp};
 		addInputAction(&actionDesc);
 
 		for (uint32_t i = 0u; i < KeyboardMouseInputActions::DUMP_PROFILE_DATA; ++i)

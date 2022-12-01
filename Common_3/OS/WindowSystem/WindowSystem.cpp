@@ -79,75 +79,17 @@ static bool wndValidateWindowSize(int32_t width, int32_t height)
 
 void wndSetWindowed(void* pUserData)
 {
-	WindowDesc* pWindow = pWindowRef;
-
-	pWindow->maximized = false;
-
-	int clientWidthStart = (getRectWidth(&pWindow->windowedRect) - getRectWidth(&pWindow->clientRect)) >> 1,
-		clientHeightStart = getRectHeight(&pWindow->windowedRect) - getRectHeight(&pWindow->clientRect) - clientWidthStart;
-	int32_t x = pWindow->windowedRect.left + clientWidthStart, y = pWindow->windowedRect.top + clientHeightStart,
-		w = getRectWidth(&pWindow->clientRect), h = getRectHeight(&pWindow->clientRect);
-
-	if (pWindow->fullScreen)
-	{
-		toggleFullscreen(pWindow);
-		LOGF(LogLevel::eINFO, "SetWindowed() Position check: %s", wndValidateWindowPos(x, y) ? "SUCCESS" : "FAIL");
-		LOGF(LogLevel::eINFO, "SetWindowed() Size check: %s", wndValidateWindowSize(w, h) ? "SUCCESS" : "FAIL");
-	}
-	if (pWindow->borderlessWindow)
-	{
-		toggleBorderless(pWindow, getRectWidth(&pWindow->clientRect), getRectHeight(&pWindow->clientRect));
-
-		bool centered = pWindow->centered;
-		pWindow->centered = false;
-		LOGF(LogLevel::eINFO, "SetWindowed() Position check: %s", wndValidateWindowPos(x, y) ? "SUCCESS" : "FAIL");
-		LOGF(LogLevel::eINFO, "SetWindowed() Size check: %s", wndValidateWindowSize(w, h) ? "SUCCESS" : "FAIL");
-		pWindow->centered = centered;
-	}
-	pWindowRef->mWindowMode = WindowMode::WM_WINDOWED;
+    setWindowed(pWindowRef, getRectWidth(&pWindowRef->clientRect), getRectHeight(&pWindowRef->clientRect));
 }
 
 void wndSetFullscreen(void* pUserData)
 {
-	WindowDesc* pWindow = pWindowRef;
-
-	if (!pWindow->fullScreen)
-	{
-		toggleFullscreen(pWindow);
-		pWindowRef->mWindowMode = WindowMode::WM_FULLSCREEN;
-	}
+    setFullscreen(pWindowRef);
 }
 
 void wndSetBorderless(void* pUserData)
 {
-	WindowDesc* pWindow = pWindowRef;
-
-	int clientWidthStart = (getRectWidth(&pWindow->windowedRect) - getRectWidth(&pWindow->clientRect)) >> 1,
-		clientHeightStart = getRectHeight(&pWindow->windowedRect) - getRectHeight(&pWindow->clientRect) - clientWidthStart;
-	int32_t x = pWindow->windowedRect.left + clientWidthStart, y = pWindow->windowedRect.top + clientHeightStart,
-		w = getRectWidth(&pWindow->clientRect), h = getRectHeight(&pWindow->clientRect);
-
-	if (pWindow->fullScreen)
-	{
-		toggleFullscreen(pWindow);
-		toggleBorderless(pWindow, getRectWidth(&pWindow->clientRect), getRectHeight(&pWindow->clientRect));
-		pWindowRef->mWindowMode = WindowMode::WM_BORDERLESS;
-		LOGF(LogLevel::eINFO, "SetBorderless() Position check: %s", wndValidateWindowPos(x, y) ? "SUCCESS" : "FAIL");
-		LOGF(LogLevel::eINFO, "SetBorderless() Size check: %s", wndValidateWindowSize(w, h) ? "SUCCESS" : "FAIL");
-	}
-	else
-	{
-		pWindowRef->mWindowMode = WindowMode::WM_BORDERLESS;
-		toggleBorderless(pWindow, getRectWidth(&pWindow->clientRect), getRectHeight(&pWindow->clientRect));
-		if (!pWindow->borderlessWindow)
-			pWindowRef->mWindowMode = WindowMode::WM_WINDOWED;
-
-		bool centered = pWindow->centered;
-		pWindow->centered = false;
-		LOGF(LogLevel::eINFO, "SetBorderless() Position check: %s", wndValidateWindowPos(x, y) ? "SUCCESS" : "FAIL");
-		LOGF(LogLevel::eINFO, "SetBorderless() Size check: %s", wndValidateWindowSize(w, h) ? "SUCCESS" : "FAIL");
-		pWindow->centered = centered;
-	}
+    setBorderless(pWindowRef, getRectWidth(&pWindowRef->clientRect), getRectHeight(&pWindowRef->clientRect));
 }
 
 void wndMaximizeWindow(void* pUserData)
@@ -206,11 +148,6 @@ void wndMoveWindow(void* pUserData)
 		LogLevel::eINFO, "MoveWindow() Position check: %s",
 		wndValidateWindowPos(pWindowRef->mWndX + clientWidthStart, pWindowRef->mWndY + clientHeightStart) ? "SUCCESS" : "FAIL");
 	LOGF(LogLevel::eINFO, "MoveWindow() Size check: %s", wndValidateWindowSize(pWindowRef->mWndW, pWindowRef->mWndH) ? "SUCCESS" : "FAIL");
-
-	pWindowRef->mWndX = rectDesc.left;
-	pWindowRef->mWndY = rectDesc.top;
-	pWindowRef->mWndW = rectDesc.right - rectDesc.left;
-	pWindowRef->mWndH = rectDesc.bottom - rectDesc.top;
 }
 
 void wndSetRecommendedWindowSize(void* pUserData)
@@ -267,7 +204,7 @@ void platformInitWindowSystem(WindowDesc* pData)
 {
 	ASSERT(pWindowRef == NULL);
 
-	RectDesc currentRes = pData->fullScreen ? pData->fullscreenRect : pData->clientRect;
+	RectDesc currentRes = pData->fullScreen ? pData->fullscreenRect : pData->windowedRect;
 	pData->mWndX = currentRes.left;
 	pData->mWndY = currentRes.top;
 	pData->mWndW = currentRes.right - currentRes.left;
@@ -275,10 +212,47 @@ void platformInitWindowSystem(WindowDesc* pData)
 
 	initTimer(&gHideTimer);
 	pWindowRef = pData;
+
+#if WINDOW_DETAILS
+    pWindowRef->pWindowedRectLabel = bempty();
+    pWindowRef->pFullscreenRectLabel = bempty();
+    pWindowRef->pClientRectLabel = bempty();
+    pWindowRef->pWndLabel = bempty();
+    pWindowRef->pFullscreenLabel = bempty();
+    pWindowRef->pCursorCapturedLabel = bempty();
+    pWindowRef->pIconifiedLabel = bempty();
+    pWindowRef->pMaximizedLabel = bempty();
+    pWindowRef->pMinimizedLabel = bempty();
+    pWindowRef->pHideLabel = bempty();
+    pWindowRef->pNoResizeFrameLabel = bempty();
+    pWindowRef->pBorderlessWindowLabel = bempty();
+    pWindowRef->pOverrideDefaultPositionLabel = bempty();
+    pWindowRef->pCenteredLabel = bempty();
+    pWindowRef->pForceLowDPILabel = bempty();
+    pWindowRef->pWindowModeLabel = bempty();
+#endif
 }
 
 void platformExitWindowSystem()
 {
+#if WINDOW_DETAILS
+    bdestroy(&pWindowRef->pWindowedRectLabel);
+    bdestroy(&pWindowRef->pFullscreenRectLabel);
+    bdestroy(&pWindowRef->pClientRectLabel);
+    bdestroy(&pWindowRef->pWndLabel);
+    bdestroy(&pWindowRef->pFullscreenLabel);
+    bdestroy(&pWindowRef->pCursorCapturedLabel);
+    bdestroy(&pWindowRef->pIconifiedLabel);
+    bdestroy(&pWindowRef->pMaximizedLabel);
+    bdestroy(&pWindowRef->pMinimizedLabel);
+    bdestroy(&pWindowRef->pHideLabel);
+    bdestroy(&pWindowRef->pNoResizeFrameLabel);
+    bdestroy(&pWindowRef->pBorderlessWindowLabel);
+    bdestroy(&pWindowRef->pOverrideDefaultPositionLabel);
+    bdestroy(&pWindowRef->pCenteredLabel);
+    bdestroy(&pWindowRef->pForceLowDPILabel);
+    bdestroy(&pWindowRef->pWindowModeLabel);
+#endif
 	pWindowRef = NULL;
 }
 
@@ -302,6 +276,25 @@ void platformUpdateWindowSystem()
 		minimizeWindow(pWindowRef);
 		pWindowRef->mMinimizeRequested = false;
 	}
+
+#if WINDOW_DETAILS
+    bdestroy(&pWindowRef->pWindowedRectLabel); bformat(&pWindowRef->pWindowedRectLabel, "WindowedRect L: %u, T: %u, R: %u, B: %u", pWindowRef->windowedRect.left, pWindowRef->windowedRect.top, pWindowRef->windowedRect.right, pWindowRef->windowedRect.bottom);
+    bdestroy(&pWindowRef->pFullscreenRectLabel); bformat(&pWindowRef->pFullscreenRectLabel, "FullscreenRect L: %u, T: %u, R: %u, B: %u", pWindowRef->fullscreenRect.left, pWindowRef->fullscreenRect.top, pWindowRef->fullscreenRect.right, pWindowRef->fullscreenRect.bottom);
+    bdestroy(&pWindowRef->pClientRectLabel); bformat(&pWindowRef->pClientRectLabel, "ClientRect L: %u, T: %u, R: %u, B: %u", pWindowRef->clientRect.left, pWindowRef->clientRect.top, pWindowRef->clientRect.right, pWindowRef->clientRect.bottom);
+    bdestroy(&pWindowRef->pWndLabel); bformat(&pWindowRef->pWndLabel, "Wnd X: %u, Y: %u, W: %u, H: %u", pWindowRef->mWndX, pWindowRef->mWndY, pWindowRef->mWndW, pWindowRef->mWndH);
+    bdestroy(&pWindowRef->pFullscreenLabel); bformat(&pWindowRef->pFullscreenLabel, "Fullscreen: %s", pWindowRef->fullScreen ? "True" : "False");
+    bdestroy(&pWindowRef->pCursorCapturedLabel); bformat(&pWindowRef->pCursorCapturedLabel, "CursorCaptured: %s", pWindowRef->cursorCaptured ? "True" : "False");
+    bdestroy(&pWindowRef->pIconifiedLabel); bformat(&pWindowRef->pIconifiedLabel, "Iconified: %s", pWindowRef->iconified ? "True" : "False");
+    bdestroy(&pWindowRef->pMaximizedLabel); bformat(&pWindowRef->pMaximizedLabel, "Maximized: %s", pWindowRef->maximized ? "True" : "False");
+    bdestroy(&pWindowRef->pMinimizedLabel); bformat(&pWindowRef->pMinimizedLabel, "Minimized: %s", pWindowRef->minimized ? "True" : "False");
+    bdestroy(&pWindowRef->pHideLabel); bformat(&pWindowRef->pHideLabel, "Hide: %s", pWindowRef->hide ? "True" : "False");
+    bdestroy(&pWindowRef->pNoResizeFrameLabel); bformat(&pWindowRef->pNoResizeFrameLabel, "NoResizeFrame: %s", pWindowRef->noresizeFrame ? "True" : "False");
+    bdestroy(&pWindowRef->pBorderlessWindowLabel); bformat(&pWindowRef->pBorderlessWindowLabel, "BorderlessWindow: %s", pWindowRef->borderlessWindow ? "True" : "False");
+    bdestroy(&pWindowRef->pOverrideDefaultPositionLabel); bformat(&pWindowRef->pOverrideDefaultPositionLabel, "OverrideDefaultPosition: %s", pWindowRef->overrideDefaultPosition ? "True" : "False");
+    bdestroy(&pWindowRef->pCenteredLabel); bformat(&pWindowRef->pCenteredLabel, "Centered: %s", pWindowRef->centered ? "True" : "False");
+    bdestroy(&pWindowRef->pForceLowDPILabel); bformat(&pWindowRef->pForceLowDPILabel, "ForceLowDPI: %s", pWindowRef->forceLowDPI ? "True" : "False");
+    bdestroy(&pWindowRef->pWindowModeLabel); bformat(&pWindowRef->pWindowModeLabel, "WindowMode: %s", pWindowRef->mWindowMode == WM_BORDERLESS ? "Borderless" : (pWindowRef->mWindowMode == WM_FULLSCREEN ? "Fullscreen" : "Windowed"));
+#endif
 }
 
 void platformSetupWindowSystemUI(IApp* pApp)
@@ -426,6 +419,145 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	uiSetWidgetOnEditedCallback(pRecWndSize, nullptr, wndSetRecommendedWindowSize);
 	uiSetWidgetDeferred(pRecWndSize, true);
 	REGISTER_LUA_WIDGET(pRecWndSize);
+
+#if WINDOW_DETAILS
+    uint windowDetailsWidgetCount = 0;
+    UIWidget windowDetailsWidgets[32];
+    UIWidget* windowDetailsWidgetGroup[32] = { 0 };
+
+    TextboxWidget WindowedRectWidget = {};
+    WindowedRectWidget.pText = &pWindowRef->pWindowedRectLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "WindowedRect");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WindowedRectWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget FullscreenRectWidget = {};
+    FullscreenRectWidget.pText = &pWindowRef->pFullscreenRectLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "FullscreenRect");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &FullscreenRectWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget ClientRectWidget = {};
+    ClientRectWidget.pText = &pWindowRef->pClientRectLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "ClientRect");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &ClientRectWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget WndWidget = {};
+    WndWidget.pText = &pWindowRef->pWndLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Wnd");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WndWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget FullscreenWidget = {};
+    FullscreenWidget.pText = &pWindowRef->pFullscreenLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Fullscreen");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &FullscreenWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget CursorCapturedWidget = {};
+    CursorCapturedWidget.pText = &pWindowRef->pCursorCapturedLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "CursorCaptured");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &CursorCapturedWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget IconifiedWidget = {};
+    IconifiedWidget.pText = &pWindowRef->pIconifiedLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Iconified");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &IconifiedWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget MaximizedWidget = {};
+    MaximizedWidget.pText = &pWindowRef->pMaximizedLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Maximized");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MaximizedWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget MinimizedWidget = {};
+    MinimizedWidget.pText = &pWindowRef->pMinimizedLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Minimized");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MinimizedWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget HideWidget = {};
+    HideWidget.pText = &pWindowRef->pHideLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Hide");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &HideWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget NoResizeFrameWidget = {};
+    NoResizeFrameWidget.pText = &pWindowRef->pNoResizeFrameLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "NoResizeFrame");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &NoResizeFrameWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget BorderlessWindowWidget = {};
+    BorderlessWindowWidget.pText = &pWindowRef->pBorderlessWindowLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "BorderlessWindow");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &BorderlessWindowWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget OverrideDefaultPositionWidget = {};
+    OverrideDefaultPositionWidget.pText = &pWindowRef->pOverrideDefaultPositionLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "OverrideDefaultPosition");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &OverrideDefaultPositionWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget CenteredWidget = {};
+    CenteredWidget.pText = &pWindowRef->pCenteredLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Centered");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &CenteredWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget ForceLowDPIWidget = {};
+    ForceLowDPIWidget.pText = &pWindowRef->pForceLowDPILabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "ForceLowDPI");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &ForceLowDPIWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    TextboxWidget WindowModeWidget = {};
+    WindowModeWidget.pText = &pWindowRef->pWindowModeLabel;
+    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
+    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "WindowMode");
+    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WindowModeWidget;
+    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
+    ++windowDetailsWidgetCount;
+
+    CollapsingHeaderWidget windowDetailsHeader;
+    windowDetailsHeader.mWidgetsCount = windowDetailsWidgetCount;
+    windowDetailsHeader.pGroupedWidgets = windowDetailsWidgetGroup;
+    uiCreateComponentWidget(pWindowControlsComponent, "Window Details", &windowDetailsHeader, WIDGET_TYPE_COLLAPSING_HEADER);
+#endif
 
 	uint32_t numMonitors = getMonitorCount();
 

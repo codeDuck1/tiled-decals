@@ -110,6 +110,7 @@ uint32_t      gMonitorCount;
 Atom wmState;
 Atom wmStateHidden;
 Atom wmStateFocused;
+Atom wmStateMaximized;
 
 // LinuxMain.cpp
 extern CustomMessageProcessor sCustomProc;
@@ -471,15 +472,22 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	{
 		centerWindow(winDesc);
 	}
+
+	winDesc->mWndX = winDesc->windowedRect.left;
+	winDesc->mWndY = winDesc->windowedRect.top;
+	winDesc->mWndW = getRectWidth(&winDesc->windowedRect);
+	winDesc->mWndH = getRectHeight(&winDesc->windowedRect);
+
 	winDesc->handle.xlib_wm_delete_window = XInternAtom(winDesc->handle.display, "WM_DELETE_WINDOW", False);
 	XSetWMProtocols(winDesc->handle.display, winDesc->handle.window, &winDesc->handle.xlib_wm_delete_window, 1);
 	
 	wmState = XInternAtom(winDesc->handle.display, "_NET_WM_STATE", False);
 	wmStateHidden = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_HIDDEN", False);
 	wmStateFocused = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_FOCUSED", False);
+	wmStateMaximized = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
 	
-	Atom atoms[4] = {wmState, wmStateHidden, wmStateFocused, winDesc->handle.xlib_wm_delete_window};
-	XSetWMProtocols(winDesc->handle.display, winDesc->handle.window, atoms, 4);
+	Atom atoms[] = {wmState, wmStateHidden, wmStateFocused, wmStateMaximized, winDesc->handle.xlib_wm_delete_window};
+	XSetWMProtocols(winDesc->handle.display, winDesc->handle.window, atoms, 5);
 
 	// Restrict window min size
 	XSizeHints* size_hints = XAllocSizeHints();
@@ -573,6 +581,9 @@ void toggleBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
 
 	setWindowSize(winDesc, width, height);
 	winDesc->borderlessWindow = !winDesc->borderlessWindow;
+	winDesc->mWndW = width;
+	winDesc->mWndH = height;
+	winDesc->mWindowMode = winDesc->borderlessWindow ? WM_BORDERLESS : WM_WINDOWED;
 }
 
 void toggleFullscreen(WindowDesc* winDesc)
@@ -586,12 +597,66 @@ void toggleFullscreen(WindowDesc* winDesc)
 		toggleBorderless(winDesc, screen->width, screen->height);
 		XMoveWindow(winDesc->handle.display, winDesc->handle.window, 0, 0);
 		XFlush(winDesc->handle.display);
+		
+		winDesc->mWndX = 0;
+        winDesc->mWndY = 0;
+		winDesc->mWndW = getRectWidth(&winDesc->fullscreenRect);
+		winDesc->mWndH = getRectHeight(&winDesc->fullscreenRect);
+        winDesc->mWindowMode = WM_FULLSCREEN;
 	}
 	else
 	{
 		toggleBorderless(winDesc, getRectWidth(&winDesc->windowedRect), getRectHeight(&winDesc->windowedRect));
 		setWindowRect(winDesc, &winDesc->windowedRect);
+		
+		winDesc->mWndX = winDesc->windowedRect.left;
+        winDesc->mWndY = winDesc->windowedRect.top;
+        winDesc->mWndW = getRectWidth(&winDesc->clientRect);
+        winDesc->mWndH = getRectHeight(&winDesc->clientRect);
+        winDesc->mWindowMode = winDesc->borderlessWindow ? WM_BORDERLESS : WM_WINDOWED;
 	}
+}
+
+void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
+{
+    winDesc->maximized = false;
+
+    if (winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+    }
+    if (winDesc->borderlessWindow)
+    {
+        toggleBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
+    }
+    winDesc->mWindowMode = WindowMode::WM_WINDOWED;
+}
+
+void setBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
+{
+    if (winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+        if (!winDesc->borderlessWindow)
+            toggleBorderless(winDesc, width, height);
+        winDesc->mWindowMode = WindowMode::WM_BORDERLESS;
+    }
+    else if (!winDesc->borderlessWindow)
+    {
+        winDesc->mWindowMode = WindowMode::WM_BORDERLESS;
+        toggleBorderless(winDesc, width, height);
+        if (!winDesc->borderlessWindow)
+            winDesc->mWindowMode = WindowMode::WM_WINDOWED;
+    }
+}
+
+void setFullscreen(WindowDesc* winDesc)
+{
+    if (!winDesc->fullScreen)
+    {
+        toggleFullscreen(winDesc);
+        winDesc->mWindowMode = WindowMode::WM_FULLSCREEN;
+    }
 }
 
 void showWindow(WindowDesc* winDesc)
@@ -642,7 +707,7 @@ void minimizeWindow(WindowDesc* winDesc)
     winDesc->minimized = true;
 }
 
-void centerWindow(WindowDesc* winDesc)
+RectDesc getCenteredWindowRect(WindowDesc* winDesc)
 {
 	uint32_t fsHalfWidth = getRectWidth(&winDesc->fullscreenRect) >> 1;
 	uint32_t fsHalfHeight = getRectHeight(&winDesc->fullscreenRect) >> 1;
@@ -651,13 +716,18 @@ void centerWindow(WindowDesc* winDesc)
 	uint32_t X = fsHalfWidth - windowHalfWidth;
 	uint32_t Y = fsHalfHeight - windowHalfHeight;
 
-	RectDesc newRect = { (int32_t)X, (int32_t)Y, (int32_t)(X + getRectWidth(&winDesc->windowedRect)),
+	return { (int32_t)X, (int32_t)Y, (int32_t)(X + getRectWidth(&winDesc->windowedRect)),
 						 (int32_t)(Y + getRectHeight(&winDesc->windowedRect)) };
+}
+
+void centerWindow(WindowDesc* winDesc)
+{
+	RectDesc newRect = getCenteredWindowRect(winDesc);
 
 	winDesc->windowedRect = newRect;
 	winDesc->clientRect = newRect;
 
-	XMoveWindow(winDesc->handle.display, winDesc->handle.window, X, Y);
+	XMoveWindow(winDesc->handle.display, winDesc->handle.window, newRect.left, newRect.top);
 	XFlush(winDesc->handle.display);
 }
 
@@ -902,6 +972,11 @@ bool handleMessages(WindowDesc* winDesc)
 							onFocusChanged(true);
 							break;
 						}
+						else if(atoms[i] == wmStateMaximized)
+						{
+							winDesc->maximized = true;
+							winDesc->minimized = false;
+						}
 					}
 
 					XFree(atoms);
@@ -940,11 +1015,23 @@ bool handleMessages(WindowDesc* winDesc)
 				{
 					winDesc->clientRect = rect;
 					winDesc->windowedRect = rect;
+					
+					const int windowDecorationMaxSize = 60;
+					RectDesc centeredRect = getCenteredWindowRect(winDesc);
+					winDesc->centered = winDesc->windowedRect.left == centeredRect.left &&
+						winDesc->windowedRect.right == centeredRect.right &&
+						abs(winDesc->windowedRect.top - centeredRect.top) < windowDecorationMaxSize &&
+						abs(winDesc->windowedRect.bottom - centeredRect.bottom) < windowDecorationMaxSize;
 				}
 				else
 				{
 					winDesc->fullscreenRect = rect;
 				}
+				
+				winDesc->mWndX = winDesc->windowedRect.left;
+				winDesc->mWndY = winDesc->windowedRect.top;
+				winDesc->mWndW = getRectWidth(&winDesc->windowedRect);
+				winDesc->mWndH = getRectHeight(&winDesc->windowedRect);
 
 				// Handle Resize event
 				if (event.xconfigure.width != (int)pWindowAppRef->mSettings.mWidth || event.xconfigure.height != (int)pWindowAppRef->mSettings.mHeight)
