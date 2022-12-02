@@ -699,9 +699,6 @@ typedef struct BufferBarrier
 	ResourceState mNewState;
 	uint8_t       mBeginOnly : 1;
 	uint8_t       mEndOnly : 1;
-	uint8_t       mAcquire : 1;
-	uint8_t       mRelease : 1;
-	uint8_t       mQueueType : 5;
 } BufferBarrier;
 
 typedef struct TextureBarrier

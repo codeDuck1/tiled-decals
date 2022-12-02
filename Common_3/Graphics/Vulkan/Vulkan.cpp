@@ -7304,9 +7304,7 @@ void vk_cmdResourceBarrier(
 			: NULL;
 	uint32_t imageBarrierCount = 0;
 
-	VkBufferMemoryBarrier* bufferBarriers =
-		numBufferBarriers ? (VkBufferMemoryBarrier*)alloca(numBufferBarriers * sizeof(VkBufferMemoryBarrier)) : NULL;
-	uint32_t bufferBarrierCount = 0;
+	VkMemoryBarrier memoryBarrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 
 	VkAccessFlags srcAccessFlags = 0;
 	VkAccessFlags dstAccessFlags = 0;
@@ -7314,53 +7312,20 @@ void vk_cmdResourceBarrier(
 	for (uint32_t i = 0; i < numBufferBarriers; ++i)
 	{
 		BufferBarrier*         pTrans = &pBufferBarriers[i];
-		Buffer*                pBuffer = pTrans->pBuffer;
-		VkBufferMemoryBarrier* pBufferBarrier = NULL;
 
 		if (RESOURCE_STATE_UNORDERED_ACCESS == pTrans->mCurrentState && RESOURCE_STATE_UNORDERED_ACCESS == pTrans->mNewState)
 		{
-			pBufferBarrier = &bufferBarriers[bufferBarrierCount++];             //-V522
-			pBufferBarrier->sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;    //-V522
-			pBufferBarrier->pNext = NULL;
-
-			pBufferBarrier->srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-			pBufferBarrier->dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+			memoryBarrier.srcAccessMask |= VK_ACCESS_SHADER_WRITE_BIT;
+			memoryBarrier.dstAccessMask |= VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
 		}
 		else
 		{
-			pBufferBarrier = &bufferBarriers[bufferBarrierCount++];
-			pBufferBarrier->sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-			pBufferBarrier->pNext = NULL;
-
-			pBufferBarrier->srcAccessMask = util_to_vk_access_flags(pTrans->mCurrentState);
-			pBufferBarrier->dstAccessMask = util_to_vk_access_flags(pTrans->mNewState);
+			memoryBarrier.srcAccessMask |= util_to_vk_access_flags(pTrans->mCurrentState);
+			memoryBarrier.dstAccessMask |= util_to_vk_access_flags(pTrans->mNewState);
 		}
 
-		if (pBufferBarrier)
-		{
-			pBufferBarrier->buffer = pBuffer->mVulkan.pVkBuffer;
-			pBufferBarrier->size = VK_WHOLE_SIZE;
-			pBufferBarrier->offset = 0;
-
-			if (pTrans->mAcquire)
-			{
-				pBufferBarrier->srcQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
-				pBufferBarrier->dstQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
-			}
-			else if (pTrans->mRelease)
-			{
-				pBufferBarrier->srcQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
-				pBufferBarrier->dstQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
-			}
-			else
-			{
-				pBufferBarrier->srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-				pBufferBarrier->dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			}
-
-			srcAccessFlags |= pBufferBarrier->srcAccessMask;
-			dstAccessFlags |= pBufferBarrier->dstAccessMask;
-		}
+		srcAccessFlags |= memoryBarrier.srcAccessMask;
+		dstAccessFlags |= memoryBarrier.dstAccessMask;
 	}
 
 	for (uint32_t i = 0; i < numTextureBarriers; ++i)
@@ -7488,11 +7453,13 @@ void vk_cmdResourceBarrier(
 	VkPipelineStageFlags dstStageMask =
 		util_determine_pipeline_stage_flags(pCmd->pRenderer, dstAccessFlags, (QueueType)pCmd->mVulkan.mType);
 
-	if (bufferBarrierCount || imageBarrierCount)
+	if (srcAccessFlags || dstAccessFlags)
 	{
 		vkCmdPipelineBarrier(
-			pCmd->mVulkan.pVkCmdBuf, srcStageMask, dstStageMask, 0, 0, NULL, bufferBarrierCount, bufferBarriers, imageBarrierCount,
-			imageBarriers);
+			pCmd->mVulkan.pVkCmdBuf, srcStageMask, dstStageMask, 0,
+			memoryBarrier.srcAccessMask ? 1 : 0, memoryBarrier.srcAccessMask ? &memoryBarrier : NULL,
+			0, NULL,
+			imageBarrierCount, imageBarriers);
 	}
 }
 
