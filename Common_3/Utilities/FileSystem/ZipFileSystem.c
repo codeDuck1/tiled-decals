@@ -873,9 +873,16 @@ bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuffer, size_t
 	return noerr;
 }
 
-bool fsWriteZipManifest(IFileSystem* pIO)
+bool fsWriteZipManifest(IFileSystem* pIO, const char targetOSDirectorySeparator)
 {
 	ASSERT(pIO && pIO->pUser);
+	ASSERT(targetOSDirectorySeparator != 0);
+
+	if (targetOSDirectorySeparator == 0)
+	{
+		LOGF(eERROR, "fsWriteZipManifest: targetOSDirectorySeparator is required");
+		return true;
+	}
 
 	// make sure that zip file is opened
 	if (!fsOpenZipFile(pIO))
@@ -915,6 +922,13 @@ bool fsWriteZipManifest(IFileSystem* pIO)
 
 					ZipManifestEntry entry = { { 0 } };
 					strncpy(entry.mFileName, info->filename, filenameSize);
+					
+					for (uint32_t i = 0; i < TF_ARRAY_COUNT(entry.mFileName) && entry.mFileName[i] != '\0'; ++i)
+					{
+						if (entry.mFileName[i] == '/' || entry.mFileName[i] == '\\')
+							entry.mFileName[i] = targetOSDirectorySeparator;
+					}
+
 					entry.mZipEntry = entryID;
 					entry.mZipOffset = entryOffset;
 
@@ -997,7 +1011,7 @@ bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuffer, size_t
 	return false;
 }
 
-bool fsWriteZipManifest(IFileSystem* pIO)
+bool fsWriteZipManifest(IFileSystem* pIO, const char targetOSDirectorySeparator)
 {
 	return false;
 }
