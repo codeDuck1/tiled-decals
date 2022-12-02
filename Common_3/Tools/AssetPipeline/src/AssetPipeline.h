@@ -158,6 +158,7 @@ struct WriteZipParams
 	const char* mFilters[MAX_FILTERS];
 	int mFiltersCount;
 	const char* mZipFileName;
+	char mTargetOSDirectorySeparator; // required to write the zip manifest with the correct paths
 	bstring** pOutWrittenFiles;
 };
 

@@ -716,7 +716,7 @@ static bool runWriteZipTests()
 			return false;
 	}
 
-	fsWriteZipManifest(&gZipWriteFileSystem);
+	fsWriteZipManifest(&gZipWriteFileSystem, fsGetDirectorySeparator());
 
 	return true;
 }

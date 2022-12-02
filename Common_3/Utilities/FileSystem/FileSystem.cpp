@@ -680,7 +680,7 @@ bool fsGetMemoryStreamBufferAt(FileStream* pStream, ssize_t offset, const void**
 /************************************************************************/
 // Platform independent filename, extension functions
 /************************************************************************/
-static inline FORGE_CONSTEXPR const char fsGetDirectorySeparator()
+const char fsGetDirectorySeparator()
 {
 #if defined(_WINDOWS) || defined(XBOX)
 	return '\\';

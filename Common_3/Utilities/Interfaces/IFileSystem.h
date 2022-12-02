@@ -247,7 +247,7 @@ FORGE_API bool fsFetchZipEntryName(IFileSystem* pIO, uint64_t index, char* pBuff
 /// The manifest file is used to improve the performance of zip operations dramatically.
 /// Zip file must be opened for writing only.
 /// All changes to the zip file will require to rebuild or delete the manifest.
-FORGE_API bool fsWriteZipManifest(IFileSystem* pIO);
+FORGE_API bool fsWriteZipManifest(IFileSystem* pIO, const char targetOSDirectorySeparator);
 
 /************************************************************************/
 // MARK: - File IO
@@ -316,6 +316,8 @@ FORGE_API bool fsGetMemoryStreamBufferAt(FileStream* pStream, ssize_t offset, co
 /************************************************************************/
 // MARK: - Minor filename manipulation
 /************************************************************************/
+FORGE_API const char fsGetDirectorySeparator(void);
+
 /// Appends `pathComponent` to `basePath`, where `basePath` is assumed to be a directory.
 FORGE_API void fsAppendPathComponent(const char* basePath, const char* pathComponent, char* output);
 

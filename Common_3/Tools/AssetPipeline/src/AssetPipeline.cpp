@@ -1771,7 +1771,7 @@ bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 	}
 
 	// Write manifest
-	if (!fsWriteZipManifest(&zipReadFileSystem))
+	if (!fsWriteZipManifest(&zipReadFileSystem, zipParams->mTargetOSDirectorySeparator))
 	{
 		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
 		error = true;
@@ -1969,7 +1969,7 @@ bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 	}
 
 	// Write manifest
-	if (!fsWriteZipManifest(&zipReadFileSystem))
+	if (!fsWriteZipManifest(&zipReadFileSystem, zipParams->mTargetOSDirectorySeparator))
 	{
 		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
 		error = true;
@@ -2225,6 +2225,9 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		
 		zipParams.mZipFileName = assetParams->mProcessType == PROCESS_WRITE_ZIP ? "Output.zip" : "Assets.zip";
 		zipParams.mFiltersCount = 0;
+
+		// TODO: we should determine this with some input flag to the asset pipeline. We might be on Windows creating a zip for Android
+		zipParams.mTargetOSDirectorySeparator = fsGetDirectorySeparator();
 		
 		for(int i = 0; i < assetParams->mFlagsCount; i++)
 		{
