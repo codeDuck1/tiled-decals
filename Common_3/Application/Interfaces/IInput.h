@@ -367,11 +367,17 @@ typedef enum TouchButton
 	TOUCH_AXIS_Y,
 } TouchButton;
 
-// Touch (gainput::GestureType)
+// Touch (gainput::GestureType), tap and pan must be set to 0 and 1
 typedef enum TouchGesture
 {
+	//
 	TOUCH_GESTURE_TAP,
 	TOUCH_GESTURE_PAN,
+	TOUCH_GESTURE_DOUBLE_TAP,
+	TOUCH_GESTURE_SWIPE,
+	TOUCH_GESTURE_PINCH,
+	TOUCH_GESTURE_ROTATE,
+	TOUCH_GESTURE_LONG_PRESS
 } TouchGesture;
 
 // Area of the screen that will trigger a virtual joystick

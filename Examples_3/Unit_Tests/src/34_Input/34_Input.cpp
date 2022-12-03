@@ -121,7 +121,7 @@ Vertex gQuadVerts[4];
 
 
 /////// ACTION MAPPINGS IDS FOR EACH INPUT DEVICE WE TEST /////////////////
-// Note: for this unit-test we create action mappings that are 1 to 1 with 
+// Note: for this unit-test we create action mappings that are 1 to 1 with
 //       the hardware device inputs.  This allows us to test the gainput
 //       backend to ensure all devices' input controls/buttons are handled.
 
@@ -131,7 +131,7 @@ typedef struct KeyboardMouseInputActions
 	typedef enum KeyboardMouseInputAction
 	{
 		// Keyboard
-		ESCAPE, 
+		ESCAPE,
 		F1,
 		F2,
 		F3,
@@ -157,7 +157,7 @@ typedef struct KeyboardMouseInputActions
 		NUM_4,
 		NUM_5,
 		NUM_6,
-		NUM_7, 
+		NUM_7,
 		NUM_8,
 		NUM_9,
 		NUM_0,
@@ -194,12 +194,12 @@ typedef struct KeyboardMouseInputActions
 		H,
 		J,
 		K,
-		L, 
+		L,
 		SEMICOLON,
 		APOSTROPHE,
 		ENTER,
-		KP_4_LEFT, 
-		KP_5_BEGIN, 
+		KP_4_LEFT,
+		KP_5_BEGIN,
 		KP_6_RIGHT,
 
 		SHIFT_L,
@@ -214,9 +214,9 @@ typedef struct KeyboardMouseInputActions
 		PERIOD,
 		FWRD_SLASH,
 		SHIFT_R,
-		KP_1_END, 
-		KP_2_DOWN, 
-		KP_3_PAGE_DOWN, 
+		KP_1_END,
+		KP_2_DOWN,
+		KP_3_PAGE_DOWN,
 
 		CTRL_L,
 		ALT_L,
@@ -263,8 +263,8 @@ typedef struct KeyboardMouseInputActions
 	} KeyboardMouseInputAction;
 } KeyboardMouseInputActions;
 
-ActionMappingDesc gKeyboardMouseActionMappings[] = 
-{	
+ActionMappingDesc gKeyboardMouseActionMappings[] =
+{
 	// Keyboard
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::ESCAPE, {KeyboardButton::KEYBOARD_BUTTON_ESCAPE}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::F1, {KeyboardButton::KEYBOARD_BUTTON_F1}},
@@ -376,7 +376,7 @@ ActionMappingDesc gKeyboardMouseActionMappings[] =
 	{INPUT_ACTION_MAPPING_COMBO, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, KeyboardMouseInputActions::DUMP_PROFILE_DATA, {GamepadButton::GAMEPAD_BUTTON_START, GamepadButton::GAMEPAD_BUTTON_B}},
 	{INPUT_ACTION_MAPPING_COMBO, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::TOGGLE_FULLSCREEN, {KeyboardButton::KEYBOARD_BUTTON_ALT_L, KeyboardButton::KEYBOARD_BUTTON_RETURN}},
 
-	// UI specific actions	
+	// UI specific actions
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, KeyboardMouseInputActions::UI_MOUSE_LEFT, {MouseButton::MOUSE_BUTTON_LEFT}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_TOUCH, KeyboardMouseInputActions::UI_MOUSE_LEFT},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, KeyboardMouseInputActions::UI_MOUSE_RIGHT, {MouseButton::MOUSE_BUTTON_RIGHT}},
@@ -481,7 +481,7 @@ ActionMappingDesc gControllerActionMappings[] =
 	{INPUT_ACTION_MAPPING_COMBO, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, ControllerInputActions::DUMP_PROFILE_DATA, {GamepadButton::GAMEPAD_BUTTON_START, GamepadButton::GAMEPAD_BUTTON_B}},
 	{INPUT_ACTION_MAPPING_COMBO, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, ControllerInputActions::TOGGLE_FULLSCREEN, {KeyboardButton::KEYBOARD_BUTTON_ALT_L, KeyboardButton::KEYBOARD_BUTTON_RETURN}},
 
-	// UI specific actions	
+	// UI specific actions
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, ControllerInputActions::UI_MOUSE_LEFT, {MouseButton::MOUSE_BUTTON_LEFT}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_TOUCH, ControllerInputActions::UI_MOUSE_LEFT},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, ControllerInputActions::UI_MOUSE_RIGHT, {MouseButton::MOUSE_BUTTON_RIGHT}},
@@ -504,6 +504,55 @@ ActionMappingDesc gControllerActionMappings[] =
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, ControllerInputActions::UI_NAV_TWEAK_SLOW, {GamepadButton::GAMEPAD_BUTTON_L2}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, ControllerInputActions::UI_NAV_TWEAK_FAST, {GamepadButton::GAMEPAD_BUTTON_R2}},
 };
+
+#ifdef TOUCH_INPUT
+
+// Touch
+typedef struct TouchInputActions
+{
+	typedef enum TouchInputAction
+	{
+		TAP = 0,
+		PAN,
+		DOUBLE_TAP,
+		SWIPE,
+		PINCH,
+		ROTATE,
+		LONG_PRESS,
+		
+		// Default action for UI (we always need this to be able to interact with the UI)
+		UI_MOUSE_LEFT = UISystemInputActions::UI_ACTION_MOUSE_LEFT,
+		COUNT
+		
+	} TouchInputAction;
+} TouchInputActions;
+
+ActionMappingDesc gTouchActionMappings[] =
+{
+	// Touch
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::TAP, {TouchGesture::TOUCH_GESTURE_TAP}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::PAN, {TouchGesture::TOUCH_GESTURE_PAN}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::DOUBLE_TAP, {TouchGesture::TOUCH_GESTURE_DOUBLE_TAP}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::SWIPE, {TouchGesture::TOUCH_GESTURE_SWIPE}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::PINCH, {TouchGesture::TOUCH_GESTURE_PINCH}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::ROTATE, {TouchGesture::TOUCH_GESTURE_ROTATE}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_TOUCH_GESTURE, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::LONG_PRESS, {TouchGesture::TOUCH_GESTURE_LONG_PRESS}, 1, 0, 0, 20.f, 200.f, 1.f, AREA_FULL},
+	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_TOUCH, TouchInputActions::UI_MOUSE_LEFT},
+};
+
+struct GestureContext
+{
+	InputActionContext mCtx;
+	float mTime;
+	bool mPrinted;
+};
+
+float gGestureTextTimeout = 3.0f;
+
+GestureContext gGestureContexts[TF_ARRAY_COUNT(gTouchActionMappings)] = {};
+
+#endif
+
 ///////////////////////////////////////////////////////////////////////////
 
 #define SET_BUTTON_BIT(set, state, button_bit) \
@@ -911,10 +960,24 @@ bool KeyChecker(InputActionContext* ctx)
 		}
 		break;
 	}
-	}	
+	}
 
 	return true;
 };
+
+bool TouchChecker(InputActionContext* ctx)
+{
+#ifdef TOUCH_INPUT
+	if (gConstantData.deviceType == InputDeviceType::INPUT_DEVICE_TOUCH)
+	{
+		gGestureContexts[ctx->mActionId].mCtx = *ctx;
+		gGestureContexts[ctx->mActionId].mTime = 0.0f;
+		gGestureContexts[ctx->mActionId].mPrinted = true;
+	}
+#endif
+	
+	return true;
+}
 
 IApp* gUnitTestApp = NULL;
 
@@ -962,7 +1025,18 @@ void OnDeviceSwitch(void* pUserData)
 		break;
 	}
 	case InputDeviceType::INPUT_DEVICE_TOUCH:
+	{
+#ifdef TOUCH_INPUT
+		addActionMappings(gTouchActionMappings, TF_ARRAY_COUNT(gTouchActionMappings), INPUT_ACTION_MAPPING_TARGET_ALL);
+		InputActionDesc actionDesc;
+		for (uint32_t i = 0; i < TouchInputActions::COUNT; ++i)
+		{
+			actionDesc = {i, TouchChecker};
+			addInputAction(&actionDesc);
+		}
+#endif
 		break;
+	}
 	case InputDeviceType::INPUT_DEVICE_KEYBOARD:
 	case InputDeviceType::INPUT_DEVICE_MOUSE:
 	{
@@ -1214,7 +1288,7 @@ public:
 
 		waitForAllResourceLoads();
 		
-		// UI input		
+		// UI input
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
 			if (ctx->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
@@ -1340,6 +1414,20 @@ public:
 	void Update(float deltaTime)
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
+#ifdef TOUCH_INPUT
+		if (gChosenDeviceType + 1 == INPUT_DEVICE_TOUCH)
+		{
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(gGestureContexts) - 1; ++i)
+			{
+				gGestureContexts[i].mTime += deltaTime;
+				
+				if (gGestureContexts[i].mTime > gGestureTextTimeout)
+				{
+					gGestureContexts[i].mPrinted = false;
+				}
+			}
+		}
+#endif
 
 		if (pInputDeviceTexture != pPrevInputDeviceTexture)
 		{
@@ -1419,9 +1507,70 @@ public:
 		cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 		
-		const float txtIndent = 8.f;
-		float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(txtIndent, 15.f), &gFrameTimeDraw);
-		cmdDrawGpuProfile(cmd, float2(txtIndent, txtSizePx.y + 30.f), gGpuProfileToken, &gFrameTimeDraw);
+		float yTxtOffset = 12.f;
+		float xTxtOffset = 8.f;
+		float       yTxtOrig = yTxtOffset;
+
+		gFrameTimeDraw.mFontColor = 0xff00ffff;
+		gFrameTimeDraw.mFontID = gFontID;
+
+		float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
+		yTxtOrig += txtSizePx.y + 7 * yTxtOffset;
+
+		txtSizePx = cmdDrawGpuProfile(cmd, float2(xTxtOffset, yTxtOrig), gGpuProfileToken, &gFrameTimeDraw);
+		yTxtOrig += txtSizePx.y + yTxtOffset;
+#ifdef TOUCH_INPUT
+		yTxtOffset = 32.f;
+		txtSizePx.y = 15.0f;
+		if (gChosenDeviceType + 1 == INPUT_DEVICE_TOUCH)
+		{
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(gGestureContexts) - 1; ++i)
+			{
+				if (gGestureContexts[i].mPrinted)
+				{
+					InputActionContext& ctx = gGestureContexts[i].mCtx;
+					const int textSize = 256;
+					char gestureText[textSize] = { 0 };
+					switch (gGestureContexts[i].mCtx.mActionId)
+					{
+						case TouchInputActions::TAP:
+							snprintf(gestureText, textSize, "TAP: Position: { %f : %f }", ctx.pPosition->getX(), ctx.pPosition->getY());
+							break;
+						case TouchInputActions::PAN:
+							snprintf(gestureText, textSize, "PAN");
+							break;
+						case TouchInputActions::DOUBLE_TAP:
+							snprintf(gestureText, textSize, "DOUBLE TAP: Position: { %f : %f }", ctx.pPosition->getX(), ctx.pPosition->getY());
+							break;
+						case TouchInputActions::SWIPE:
+							snprintf(gestureText, textSize, "SWIPE: Distance Traveled: { %f : %f } | Direction: { %f | %f }",
+									 ctx.mFloat4.x, ctx.mFloat4.y, ctx.mFloat4.z, ctx.mFloat4.w);
+							break;
+						case TouchInputActions::PINCH:
+							snprintf(gestureText, textSize, "PINCH: Velocity: %f | Scale: %f | Distance: { %f | %f }",
+									 ctx.mFloat4.x, ctx.mFloat4.y, ctx.mFloat4.z, ctx.mFloat4.w);
+							break;
+						case TouchInputActions::ROTATE:
+							snprintf(gestureText, textSize, "ROTATE: Velocity: %f | Rotation: %f | Distance: { %f | %f }",
+									 ctx.mFloat4.x, ctx.mFloat4.y, ctx.mFloat4.z, ctx.mFloat4.w);
+							break;
+						case TouchInputActions::LONG_PRESS:
+							if (ctx.mBool)
+								snprintf(gestureText, textSize, "LONG PRESS DETECTED: Position: { %f : %f }", ctx.pPosition->getX(), ctx.pPosition->getY());
+							else
+								snprintf(gestureText, textSize, "LONG PRESS CANCELED: Position: { %f : %f }", ctx.pPosition->getX(), ctx.pPosition->getY());
+							break;
+						default:
+							break;
+					}
+					
+					gFrameTimeDraw.pText = gestureText;
+					cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
+					yTxtOrig += txtSizePx.y + yTxtOffset;
+				}
+			}
+		}
+#endif
 		
 		cmdDrawUserInterface(cmd);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
