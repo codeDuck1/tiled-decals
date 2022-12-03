@@ -74,6 +74,8 @@ extern void SetWindow(void* pData);
 }
 #endif
 
+#define MAX_DEVICES 16U
+
 #if (defined(TARGET_IOS) || defined(__ANDROID__) || defined(NX64)) && !defined(QUEST_VR)
 #define TOUCH_INPUT 1
 #endif
@@ -90,8 +92,6 @@ extern void SetWindow(void* pData);
 // by dividing by four we get the finger id
 FORGE_CONSTEXPR const uint32_t GAINPUT_TOUCH_BUTTONS_PER_FINGER = 4;
 #endif
-
-#define MAX_DEVICES 16U
 
 /**********************************************/
 // VirtualJoystick
@@ -542,6 +542,20 @@ struct InputSystemImpl: public gainput::InputListener
 		uint8_t mInitialized;
 		uint8_t mActive;
 	};
+	
+	struct ComboControl : public IControl
+	{
+		uint16_t mPressButton;
+		uint16_t mTriggerButton;
+		uint8_t  mPressed;
+	};
+	
+	struct GestureControl : public IControl
+	{
+		TouchGesture mGestureType;
+		uint32_t mPerformed; // how many fingers were processed
+		uint32_t mTarget; // Number of fingers required
+	};
 
 	struct FloatControlSet
 	{
@@ -552,13 +566,6 @@ struct InputSystemImpl: public gainput::InputListener
 	{
 		IControl* key;
 	};
-	
-	struct ComboControl : public IControl
-	{
-		uint16_t mPressButton;
-		uint16_t mTriggerButton;
-		uint8_t  mPressed;
-	};
 
 	/// Maps the action mapping ID to the ActionMappingDesc
 	/// C Array of stb_ds arrays	
@@ -568,7 +575,7 @@ struct InputSystemImpl: public gainput::InputListener
 	IControl***								 mControls[MAX_DEVICES] = {};
 	/// List of gestures
 	/// stb_ds array of InputAction*
-	InputActionDesc*						 mGestureControls = NULL;
+	GestureControl*						 	 mGestureControls = NULL;
 	/// This global action will be invoked everytime there is a text character typed on a physical / virtual keyboard
 	GlobalInputActionDesc					 mGlobalTextInputControl = {GlobalInputActionDesc::TEXT, NULL, NULL};
 	/// This global action will be invoked everytime there is a button action mapping triggered
@@ -579,7 +586,98 @@ struct InputSystemImpl: public gainput::InputListener
 	IControlSet*							 mButtonControlPerformQueue = NULL;
 		
 	IControl**								 mControlPool[MAX_DEVICES] = {NULL};
+	
 #if TOUCH_INPUT
+	struct GestureRecognizer
+	{
+		struct Touch
+		{
+			enum State
+			{
+				STARTED,
+				HOLDING,
+				ENDED
+			};
+			
+			// Since we're tracking touches ourselves, we must know when to update touch data
+			bool mUpdated;
+			bool mMoved;
+			
+			State mState;
+			float mTime;
+			vec2 mDistTraveled;
+			vec2 mPos0;
+			
+			uint32_t mID;
+			vec2 mPos;
+		};
+		
+		Touch mTouches[MAX_INPUT_MULTI_TOUCHES];
+		uint32_t mActiveTouches;
+		
+		// Double tap and long press data
+		vec2 mLastTapPos;
+		float mLastTapTime;
+		Touch* mLongPressTouch;
+		
+		// Thresholds
+		float mDoubleTapTimeThreshold;
+		float mSwipeDistThreshold;
+		float mSwipeVelocityThreshold;
+		float mLongPressTimeThreshold;
+		float mMovedDistThreshold;
+		
+		Touch* FindTouch(uint32_t id)
+		{
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(mTouches); ++i)
+			{
+				if (mTouches[i].mID == id)
+				{
+					return &mTouches[i];
+				}
+			}
+
+			return nullptr;
+		}
+
+		Touch* AddTouch(uint32_t id)
+		{
+			Touch* touch = FindTouch(id);
+			if (touch != nullptr) { return touch; }
+
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(mTouches); ++i)
+			{
+				if (mTouches[i].mID == -1)
+				{
+					mTouches[i].mID = id;
+					mActiveTouches++;
+					return &mTouches[i];
+				}
+			}
+
+			return nullptr;
+		}
+
+		void ReleaseTouch(uint32_t id)
+		{
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(mTouches); i++)
+			{
+				if (mTouches[i].mID == id)
+				{
+					mTouches[i].mID = -1;
+					mTouches[i].mTime = 0.0f;
+					mTouches[i].mDistTraveled = vec2(0.0f);
+					mTouches[i].mUpdated = false;
+					mTouches[i].mMoved = false;
+					mActiveTouches--;
+					return;
+				}
+			}
+		}
+	};
+	
+	GestureRecognizer mGestureRecognizer;
+	
 	float2                                   mTouchPositions[gainput::TouchCount_ >> 2];
 #else
 	float2                                   mMousePosition;
@@ -640,6 +738,28 @@ struct InputSystemImpl: public gainput::InputListener
 		pInputManager->SetWindowsInstance(window->handle.window);
 #elif defined(ANDROID) && !defined(QUEST_VR)
         pInputManager->SetWindowsInstance(window->handle.configuration);
+#endif
+		
+#ifdef TOUCH_INPUT
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(mGestureRecognizer.mTouches); ++i)
+		{
+			mGestureRecognizer.mTouches[i].mID = -1;
+			mGestureRecognizer.mTouches[i].mTime = 0.0f;
+			mGestureRecognizer.mTouches[i].mDistTraveled = vec2(0.0f);
+			mGestureRecognizer.mTouches[i].mUpdated = false;
+			mGestureRecognizer.mTouches[i].mMoved = false;
+		}
+		
+		mGestureRecognizer.mLastTapPos = vec2(FLT_MAX);
+		mGestureRecognizer.mLastTapTime = FLT_MAX;
+		mGestureRecognizer.mLongPressTouch = nullptr;
+		
+		mGestureRecognizer.mActiveTouches = 0;
+		mGestureRecognizer.mDoubleTapTimeThreshold = 0.5f;
+		mGestureRecognizer.mSwipeDistThreshold = 500.0f;
+		mGestureRecognizer.mSwipeVelocityThreshold = 1000.0f;
+		mGestureRecognizer.mLongPressTimeThreshold = 1.5f;
+		mGestureRecognizer.mMovedDistThreshold = 100.0f;
 #endif
 
 		// create all necessary devices
@@ -728,6 +848,70 @@ struct InputSystemImpl: public gainput::InputListener
 	{
 		ASSERT(pInputManager);
 
+#ifdef TOUCH_INPUT
+		// Long press gesture can only be triggered in Update()
+		for (uint32_t i = 0; i < arrlen(mGestureControls); ++i)
+		{
+			GestureControl* pDesc = &mGestureControls[i];
+			
+			if (pDesc->mGestureType != TOUCH_GESTURE_LONG_PRESS)
+				continue;
+			
+			if (mGestureRecognizer.mLongPressTouch && !mGestureRecognizer.mLongPressTouch->mMoved && mGestureRecognizer.mLongPressTouch->mTime > mGestureRecognizer.mLongPressTimeThreshold && mGestureRecognizer.mLongPressTouch->mState == GestureRecognizer::Touch::STARTED)
+			{
+				if (pDesc->mAction.pFunction)
+				{
+					InputActionContext ctx = {};
+					ctx.mActionId = pDesc->mAction.mActionId;
+					ctx.pUserData = pDesc->mAction.pUserData;
+					ctx.mDeviceType = pDeviceTypes[mTouchDeviceID];
+					ctx.pPosition = (float2*)&mGestureRecognizer.mLongPressTouch->mPos;
+					
+					for ( uint32_t i = 0; i < MAX_INPUT_MULTI_TOUCHES; ++i )
+						ctx.mFingerIndices[i] = mGestureRecognizer.mTouches[i].mID;
+					
+					ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
+					ctx.mBool = true;
+					ctx.pCaptured = &mDefaultCapture;
+					
+					pDesc->mAction.pFunction(&ctx);
+				}
+				
+			}
+		}
+		
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(mGestureRecognizer.mTouches); ++i)
+		{
+			mGestureRecognizer.mTouches[i].mUpdated = false;
+			
+			if (mGestureRecognizer.mTouches[i].mID == -1)
+				continue;
+			
+			if (mGestureRecognizer.mTouches[i].mState == GestureRecognizer::Touch::ENDED)
+			{
+				mGestureRecognizer.mLastTapPos = mGestureRecognizer.mTouches[i].mPos;
+				mGestureRecognizer.mLastTapTime = mGestureRecognizer.mTouches[i].mTime;
+				
+				mGestureRecognizer.ReleaseTouch(mGestureRecognizer.mTouches[i].mID);
+				continue;
+			}
+			
+			if (mGestureRecognizer.mTouches[i].mTime > mGestureRecognizer.mLongPressTimeThreshold)
+			{
+				mGestureRecognizer.mTouches[i].mState = GestureRecognizer::Touch::HOLDING;
+			}
+			
+			if (!mGestureRecognizer.mTouches[i].mMoved && length(mGestureRecognizer.mTouches[i].mDistTraveled) > mGestureRecognizer.mMovedDistThreshold)
+			{
+				mGestureRecognizer.mTouches[i].mMoved = true;
+			}
+			
+			mGestureRecognizer.mTouches[i].mTime += deltaTime;
+		}
+		
+		mGestureRecognizer.mLastTapTime += deltaTime;
+#endif
+		
 		for (ptrdiff_t i = 0; i < hmlen(mFloatDeltaControlCancelQueue); ++i)
 		{
 			FloatControl* pControl = mFloatDeltaControlCancelQueue[i].key;
@@ -1077,10 +1261,23 @@ struct InputSystemImpl: public gainput::InputListener
 					pControl->mScaleByDT = pActionMappingDesc->mScaleByDT;
 					pControl->mArea = pActionMappingDesc->mTouchScreenArea;
 
+					arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
+					arrpush(mControls[mTouchDeviceID][gainput::Touch1Down], pControl);
+					arrpush(mControls[mTouchDeviceID][gainput::Touch2Down], pControl);
+					
 					if(pActionMappingDesc->mDeviceButtons[0] == TOUCH_AXIS_X)
-						arrpush(mControls[mTouchDeviceID][TOUCH_X(pActionMappingDesc->mUserId)], pControl);
+					{
+						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch1X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch2X], pControl);
+					}
+						
 					if(pActionMappingDesc->mDeviceButtons[0] == TOUCH_AXIS_Y || pActionMappingDesc->mNumAxis > 1)
-						arrpush(mControls[mTouchDeviceID][TOUCH_Y(pActionMappingDesc->mUserId)], pControl);
+					{
+						arrpush(mControls[mTouchDeviceID][gainput::Touch0Y], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch1Y], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch2Y], pControl);
+					}
 				}
 
 				break;
@@ -1088,9 +1285,49 @@ struct InputSystemImpl: public gainput::InputListener
 			case INPUT_ACTION_MAPPING_TOUCH_GESTURE:
 			{
 #ifndef NX64
+				GestureControl control;
+				control.mType = CONTROL_FLOAT;
+				control.mAction = action;
+				control.mPerformed = 0;
+				
+				control.mGestureType = (TouchGesture)pActionMappingDesc->mDeviceButtons[0];
+				
 				uint32_t               gestureId = (uint32_t)arrlen(mGestureControls);
 				gainput::GestureConfig gestureConfig = {};
-				gestureConfig.mType = (gainput::GestureType)(pActionMappingDesc->mDeviceButtons[0]);
+				// Since we have custom gestures, gainput must treat all touch gestures as tap or pan
+				switch (control.mGestureType)
+				{
+					case TOUCH_GESTURE_TAP:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_TAP);
+						control.mTarget = 1;
+						break;
+					case TOUCH_GESTURE_DOUBLE_TAP:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_TAP);
+						control.mTarget = 1;
+						break;
+					case TOUCH_GESTURE_PAN:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_PAN);
+						control.mTarget = 1;
+						break;
+					case TOUCH_GESTURE_SWIPE:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_PAN);
+						control.mTarget = 1;
+						break;
+					case TOUCH_GESTURE_PINCH:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_PAN);
+						control.mTarget = 2;
+						break;
+					case TOUCH_GESTURE_ROTATE:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_PAN);
+						control.mTarget = 2;
+						break;
+					case TOUCH_GESTURE_LONG_PRESS:
+						gestureConfig.mType = (gainput::GestureType)(TOUCH_GESTURE_PAN);
+						control.mTarget = 1;
+						break;
+					default:
+						ASSERT(0);
+				}
 				gestureConfig.mMaxNumberOfTouches = 1u;
 				gestureConfig.mMinNumberOfTouches = 1u;
 				gestureConfig.mMinimumPressDuration = 1.f;
@@ -1102,8 +1339,8 @@ struct InputSystemImpl: public gainput::InputListener
 				gainput::InputDeviceTouch* pTouch = (gainput::InputDeviceTouch*)pInputManager->GetDevice(mTouchDeviceID);
 				pTouch->AddGestureMapping(gestureId, gestureConfig);
 #endif
+				arrpush(mGestureControls, control);
 #endif
-				arrpush(mGestureControls, action);
 
 				break;
 			}
@@ -1229,7 +1466,7 @@ struct InputSystemImpl: public gainput::InputListener
 			{
 				for (ptrdiff_t i = arrlen(mGestureControls) - 1; i >= 0; --i)
 				{
-					if (mGestureControls[i] == *pDesc)
+					if (mGestureControls[i].mAction == *pDesc)
 					{
 						arrdel(mGestureControls, i);
 					}
@@ -1728,20 +1965,75 @@ struct InputSystemImpl: public gainput::InputListener
 				// Mouse scroll is using OnDeviceButtonBool
 				case CONTROL_FLOAT:
 				{
-					if (!oldValue && newValue)
+					FloatControl* pControl = (FloatControl*)control;
+#if TOUCH_INPUT
+					const uint32_t fingerIdx = deviceButton / GAINPUT_TOUCH_BUTTONS_PER_FINGER;
+					if (mTouchDeviceID == device)
 					{
-						ASSERT(deviceButton == gainput::MouseButtonWheelUp || deviceButton == gainput::MouseButtonWheelDown);
-
-						FloatControl* pControl = (FloatControl*)control;
-						ctx.mFloat2[1] = deviceButton == gainput::MouseButtonWheelUp ? 1.0f : -1.0f;
-						if (pDesc->pFunction)
+						if (!oldValue && newValue)
 						{
-							ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
-							executeNext = pDesc->pFunction(&ctx) && executeNext;
+							ASSERT(ctx.pPosition);
+							
+							const float2 displaySize{ pInputManager->GetDisplayWidth(), pInputManager->GetDisplayHeight() };
+							if (!isPositionInsideScreenArea(*ctx.pPosition, (TouchScreenArea)pControl->mArea, displaySize))
+								break;
+							
+							ctx.mFingerIndices[0] = touchIndex;
+							
+							if (pDesc->pFunction)
+							{
+								ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
+								executeNext = pDesc->pFunction(&ctx) && executeNext;
+								
+								if (mGlobalAnyButtonAction.pFunction)
+								{
+									ctx.pUserData = mGlobalAnyButtonAction.pUserData;
+									mGlobalAnyButtonAction.pFunction(&ctx);
+								}
+							}
 						}
+						else if (oldValue && !newValue)
+						{
+							if (fingerIdx == touchIndex)
+							{
+								ctx.mFingerIndices[0] = touchIndex;
+								
+								pControl->mStarted = 0;
+								pControl->mPerformed = 0;
 
-						FloatControlSet val = {pControl};
-						hmputs(mFloatDeltaControlCancelQueue, val);
+								ctx.mFloat2 = float2(0.0f);
+								ctx.mPhase = INPUT_ACTION_PHASE_CANCELED;
+								ctx.mActionId = pControl->mAction.mActionId;
+
+								if (pDesc->pFunction)
+									executeNext = pDesc->pFunction(&ctx) && executeNext;
+
+								if (mGlobalAnyButtonAction.pFunction)
+								{
+									ctx.pUserData = mGlobalAnyButtonAction.pUserData;
+									mGlobalAnyButtonAction.pFunction(&ctx);
+								}
+							}
+						}
+					}
+#endif
+					if (mMouseDeviceID == device)
+					{
+						if (!oldValue && newValue)
+						{
+							ASSERT(deviceButton == gainput::MouseButtonWheelUp || deviceButton == gainput::MouseButtonWheelDown);
+							
+							ctx.mFloat2[1] = deviceButton == gainput::MouseButtonWheelUp ? 1.0f : -1.0f;
+							
+							if (pDesc->pFunction)
+							{
+								ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
+								executeNext = pDesc->pFunction(&ctx) && executeNext;
+							}
+							
+							FloatControlSet val = {pControl};
+							hmputs(mFloatDeltaControlCancelQueue, val);
+						}
 					}
 					break;
 				}
@@ -1881,21 +2173,27 @@ struct InputSystemImpl: public gainput::InputListener
 					if (mTouchDeviceID == device)
 					{
 						const uint32_t fingerIdx = deviceButton / GAINPUT_TOUCH_BUTTONS_PER_FINGER;
-						if (pControl->mAction.mUserId != fingerIdx)
-							break; // This control does not care about this finger
+//						if (pControl->mAction.mUserId != fingerIdx)
+//							break; // This control does not care about this finger
 
 						ASSERT(pPosition);
 
 						const float2 displaySize{ pInputManager->GetDisplayWidth(), pInputManager->GetDisplayHeight() };
 						if (!isPositionInsideScreenArea(*pPosition, (TouchScreenArea)pControl->mArea, displaySize))
 							break;
-
-						const uint32_t deviceAxis = deviceButton - fingerIdx;
+						
+						ctx.mFingerIndices[0] = fingerIdx;
+						
+						const uint32_t deviceAxis = deviceButton - fingerIdx * GAINPUT_TOUCH_BUTTONS_PER_FINGER;
 						ASSERT(deviceAxis == TOUCH_AXIS_X || deviceAxis == TOUCH_AXIS_Y && "CONTROL_FLOAT expects an X or Y value");
 						if (deviceAxis == TOUCH_AXIS_X)
+						{
 							axis = 0;
+						}
 						else
+						{
 							axis = 1;
+						}
 					}
 #endif
 
@@ -1947,8 +2245,8 @@ struct InputSystemImpl: public gainput::InputListener
 						pControl->mValue[axis] = newValue;
 						if (pControl->mPerformed == pControl->mTarget)
 						{
-							ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
 							pControl->mPerformed = 0;
+							ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
 							ctx.mFloat3 = pControl->mValue;
 							executeNext = pDesc->pFunction(&ctx) && executeNext;
 
@@ -2044,60 +2342,241 @@ struct InputSystemImpl: public gainput::InputListener
 		return true;
 	}
 
-	bool OnDeviceButtonGesture(gainput::DeviceId device, gainput::DeviceButtonId deviceButton, const struct gainput::GestureChange& gesture)
+	bool OnDeviceButtonGesture(float deltaTime, gainput::DeviceId device, gainput::DeviceButtonId deviceButton, const struct gainput::GestureChange& gesture)
 	{
 #if defined(TOUCH_INPUT)
-		const InputActionDesc* pDesc = &mGestureControls[deviceButton];
-		if (pDesc->pFunction)
+		if (arrlen(mGestureControls) == 0)
+			return true;
+		GestureControl* pDesc = &mGestureControls[deviceButton];
+		if (pDesc->mAction.pFunction)
 		{
 			InputActionContext ctx = {};
-			ctx.mActionId = pDesc->mActionId;
-			ctx.pUserData = pDesc->pUserData;
+			ctx.mActionId = pDesc->mAction.mActionId;
+			ctx.pUserData = pDesc->mAction.pUserData;
 			ctx.mDeviceType = pDeviceTypes[device];
 			ctx.pPosition = (float2*)gesture.position;
-			for ( uint32_t i = 0; i < MAX_INPUT_MULTI_TOUCHES; ++i )
-				ctx.mFingerIndices[i] = -1;
-						
-			if ( gesture.type == gainput::GestureTap )
+			
+			GestureRecognizer::Touch* touch = mGestureRecognizer.AddTouch(gesture.fingerIndex);
+			if (!touch) // probably using a fifth finger
+				return true;
+			// save touch positions only while processing the first gesture
+			if (!touch->mUpdated)
 			{
-				ctx.mFingerIndices[0] = gesture.fingerIndex;
-			}
-			else if (gesture.type == gainput::GestureLongPress)
-			{
-				ctx.mFingerIndices[0] = gesture.fingerIndex;
-			}
-			else if (gesture.type == gainput::GesturePan)
-			{
-				ctx.mFingerIndices[0] = gesture.fingerIndex;
-				ctx.mFloat2 = { gesture.translation[0], gesture.translation[1] };
-				ctx.mFingerIndices[0] = gesture.fingerIndex;
-			}
-			else if (gesture.type == gainput::GesturePinch)
-			{
-				ctx.mFloat4 =
+				touch->mUpdated = true;
+				if (gesture.phase == gainput::GesturePhase::GesturePhaseStarted)
 				{
-					gesture.velocity,
-					gesture.scale,
-					gesture.distance[0],
-					gesture.distance[1]
-				};
+					touch->mPos0 = vec2(gesture.position[0], gesture.position[1]);
+					touch->mPos = touch->mPos0;
+				}
+				
+				touch->mPos0 = touch->mPos;
+				touch->mPos = vec2(gesture.position[0], gesture.position[1]);
+				touch->mDistTraveled += touch->mPos - touch->mPos0;
 			}
+						
+			for ( uint32_t i = 0; i < MAX_INPUT_MULTI_TOUCHES; ++i )
+				ctx.mFingerIndices[i] = mGestureRecognizer.mTouches[i].mID;
+			
 			switch (gesture.phase) {
 				case gainput::GesturePhase::GesturePhaseStarted:
 					ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
+					touch->mState = GestureRecognizer::Touch::STARTED;
 					break;
 				case gainput::GesturePhase::GesturePhaseUpdated:
 					ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
 					break;
 				case gainput::GesturePhase::GesturePhaseEnded:
 					ctx.mPhase = INPUT_ACTION_PHASE_ENDED;
+					touch->mState = GestureRecognizer::Touch::ENDED;
 					break;
 				case gainput::GesturePhase::GesturePhaseCanceled:
 				default:
 					ctx.mPhase = INPUT_ACTION_PHASE_CANCELED;
+					touch->mState = GestureRecognizer::Touch::ENDED;
 					break;
 			}
-			pDesc->pFunction(&ctx);
+			
+			if ( gesture.type == gainput::GestureTap )
+			{
+				switch (pDesc->mGestureType)
+				{
+					case TOUCH_GESTURE_TAP:
+					{
+						if (touch->mState != GestureRecognizer::Touch::ENDED)
+							break;
+						
+						ctx.mBool = true;
+						ctx.pCaptured = &mDefaultCapture;
+						
+						pDesc->mAction.pFunction(&ctx);
+						
+						break;
+					}
+					case TOUCH_GESTURE_DOUBLE_TAP:
+					{
+						if (mGestureRecognizer.mActiveTouches != 1 || touch->mState != GestureRecognizer::Touch::ENDED)
+							break;
+						
+						if (length(touch->mPos - mGestureRecognizer.mLastTapPos) > mGestureRecognizer.mMovedDistThreshold ||
+							mGestureRecognizer.mLastTapTime > mGestureRecognizer.mDoubleTapTimeThreshold)
+							break;
+						
+						ctx.mBool = true;
+						ctx.pCaptured = &mDefaultCapture;
+						
+						pDesc->mAction.pFunction(&ctx);
+						
+						break;
+					}
+					default:
+						break;
+				}
+			}
+			else if (gesture.type == gainput::GesturePan)
+			{
+				switch (pDesc->mGestureType)
+				{
+					case TOUCH_GESTURE_SWIPE:
+					{
+						if (mGestureRecognizer.mActiveTouches != 1)
+							break;
+						
+						// We don't care about other touch indices
+
+						if (!touch)
+							break;
+						
+						float velocity = length(touch->mPos - touch->mPos0) / deltaTime;
+						vec2 dir = normalize(touch->mDistTraveled);
+						
+						if (isnan(dir.getX()) || isnan(dir.getY()))
+							break;
+						
+						if (abs(dir.getX()) > abs(dir.getY()))
+						{
+							dir.setX(sign(dir.getX()));
+							dir.setY(0.0f);
+						}
+						else
+						{
+							dir.setX(0.0f);
+							dir.setY(sign(dir.getY()));
+						}
+						
+						ctx.mFloat4 =
+						{
+							touch->mDistTraveled.getX(),
+							touch->mDistTraveled.getY(),
+							dir.getX(),
+							dir.getY()
+						};
+						
+						ctx.pCaptured = &mDefaultCapture;
+						
+						if (ctx.mPhase == INPUT_ACTION_PHASE_ENDED &&
+							(velocity > mGestureRecognizer.mSwipeVelocityThreshold ||
+							abs(touch->mDistTraveled.getX()) > mGestureRecognizer.mSwipeDistThreshold ||
+							abs(touch->mDistTraveled.getY()) > mGestureRecognizer.mSwipeDistThreshold))
+						{
+							pDesc->mAction.pFunction(&ctx);
+						}
+						
+						break;
+					}
+					case TOUCH_GESTURE_PINCH:
+					{
+						pDesc->mPerformed++;
+						if (pDesc->mPerformed != pDesc->mTarget)
+							break;
+						pDesc->mPerformed = 0;
+						
+						if (mGestureRecognizer.mActiveTouches != 2)
+							break;
+						
+						GestureRecognizer::Touch* touch[2];
+						touch[0] = mGestureRecognizer.FindTouch(0);
+						touch[1] = mGestureRecognizer.FindTouch(1);
+						
+						if (!touch[0] || !touch[1])
+							break;
+						
+						float dist1 = length(touch[1]->mPos - touch[0]->mPos);
+						float dist0 = length(touch[1]->mPos0 - touch[0]->mPos0);
+						
+						float velocity = abs(dist1 - dist0) / deltaTime;
+						float scale = dist1 / dist0;
+						
+						ctx.mFloat4 =
+						{
+							velocity,
+							scale,
+							touch[1]->mPos.getX() - touch[0]->mPos.getX(),
+							touch[1]->mPos.getY() - touch[0]->mPos.getY()
+						};
+						
+						ctx.pCaptured = &mDefaultCapture;
+						
+						pDesc->mAction.pFunction(&ctx);
+						
+						break;
+					}
+					case TOUCH_GESTURE_ROTATE:
+					{
+						pDesc->mPerformed++;
+						if (pDesc->mPerformed != pDesc->mTarget)
+							break;
+						pDesc->mPerformed = 0;
+						
+						if (mGestureRecognizer.mActiveTouches != 2)
+							break;
+						
+						GestureRecognizer::Touch* touch[2];
+						touch[0] = mGestureRecognizer.FindTouch(0);
+						touch[1] = mGestureRecognizer.FindTouch(1);
+						
+						if (!touch[0] || !touch[1])
+							break;
+						
+						vec2 v1 = touch[1]->mPos - touch[0]->mPos;
+						vec2 v0 = touch[1]->mPos0 - touch[0]->mPos0;
+						
+						float velocity = abs(length(v1) - length(v0)) / deltaTime;
+						float rotation = atan2f(v0.getX() * v1.getY() - v0.getY() * v1.getX(), dot(v0, v1));
+						
+						ctx.mFloat4 =
+						{
+							velocity,
+							rotation,
+							touch[1]->mPos.getX() - touch[0]->mPos.getX(),
+							touch[1]->mPos.getY() - touch[0]->mPos.getY()
+						};
+						
+						ctx.pCaptured = &mDefaultCapture;
+						
+						pDesc->mAction.pFunction(&ctx);
+						
+						break;
+					}
+					case TOUCH_GESTURE_LONG_PRESS:
+					{
+						if (mGestureRecognizer.mLongPressTouch && mGestureRecognizer.mLongPressTouch->mTime > mGestureRecognizer.mLongPressTimeThreshold && (ctx.mPhase == INPUT_ACTION_PHASE_ENDED || ctx.mPhase == INPUT_ACTION_PHASE_CANCELED))
+						{
+							ctx.mBool = false;
+							ctx.pCaptured = &mDefaultCapture;
+							
+							pDesc->mAction.pFunction(&ctx);
+							mGestureRecognizer.mLongPressTouch = nullptr;
+						}
+						else
+						{
+							mGestureRecognizer.mLongPressTouch = touch;
+						}
+						break;
+					}
+					default:
+						break;
+				}
+			}
 		}
 #endif
 
