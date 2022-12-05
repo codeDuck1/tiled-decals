@@ -6601,29 +6601,38 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		{
 			// Ignore everything that's beyond max_vertex_attribs
 			uint32_t attrib_count = pVertexLayout->mAttribCount > MAX_VERTEX_ATTRIBS ? MAX_VERTEX_ATTRIBS : pVertexLayout->mAttribCount;
-			uint32_t binding_value = UINT32_MAX;
 
 			// Initial values
 			for (uint32_t i = 0; i < attrib_count; ++i)
 			{
-				const VertexAttrib* attrib = &(pVertexLayout->mAttribs[i]);
+				const VertexAttrib* attrib = &pVertexLayout->mAttribs[i];
+				const uint32_t binding = attrib->mBinding;
+				VkVertexInputBindingDescription* inputBinding = &input_bindings[binding];
 
-				if (binding_value != attrib->mBinding)
+				// init binding
+				if (!inputBinding->stride)
 				{
-					binding_value = attrib->mBinding;
 					++input_binding_count;
+
+					inputBinding->binding = binding;
+					if (attrib->mRate == VERTEX_ATTRIB_RATE_INSTANCE)
+					{
+						inputBinding->inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+					}
+					else
+					{
+						inputBinding->inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+					}
+
+					inputBinding->stride = pVertexLayout->mStrides[binding];
 				}
 
-				input_bindings[input_binding_count - 1].binding = binding_value;
-				if (attrib->mRate == VERTEX_ATTRIB_RATE_INSTANCE)
+				// update binding stride if necessary
+				if (!pVertexLayout->mStrides[binding])
 				{
-					input_bindings[input_binding_count - 1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+					// guessing stride using attribute offset in case there are several attributes at the same binding
+					inputBinding->stride = max(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, inputBinding->stride);
 				}
-				else
-				{
-					input_bindings[input_binding_count - 1].inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-				}
-				input_bindings[input_binding_count - 1].stride += TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8;
 
 				input_attributes[input_attribute_count].location = attrib->mLocation;
 				input_attributes[input_attribute_count].binding = attrib->mBinding;
