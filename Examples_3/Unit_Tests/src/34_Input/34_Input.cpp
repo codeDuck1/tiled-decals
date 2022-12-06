@@ -44,6 +44,10 @@
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+#if (defined(TARGET_IOS) || defined(__ANDROID__) || defined(NX64)) && !defined(QUEST_VR)
+#define TOUCH_INPUT 1
+#endif
+
 // Button bit definitions
 #include "ButtonDefs.h"
 
