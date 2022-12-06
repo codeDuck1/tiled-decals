@@ -72,16 +72,28 @@
 // Returns index within an array of (NUM_CULLING_VIEWS * NUM_GEOMETRY_SETS * MAX_DRAWS_INDIRECT)
 uint BatchCompaction(const uint threadIDx, const uint view, const uint numIndices, inout(uint) slot )
 {
-	uint geometrySet = Get(uncompactedDrawArgs)[view][threadIDx].geometrySet;
+	uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(view, threadIDx);
+	uint geometrySet = Get(uncompactedDrawArgs)[uncompactIndex].geometrySet;
 	uint baseInstanceSlot = BaseInstanceBuffer(geometrySet, view);
 	
 	uint indexCountOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 0;
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
 	uint startInstanceOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 4;
-	uint startIndex = Get(uncompactedDrawArgs)[view][threadIDx].startIndex;
 
-	VB_REPEAT(NUM_GEOMETRY_SETS, BATCH_GEOM_SET)
+	uint startIndex = Get(uncompactedDrawArgs)[uncompactIndex].startIndex;
 
+	uint baseIndex = GET_INDIRECT_DRAW_ELEM_INDEX(view, geometrySet, 0);
+
+	AtomicAdd(Get(indirectDrawArgsBuffer)[baseIndex + DRAW_COUNTER_SLOT_POS], 1, slot);
+	AtomicStore(Get(indirectDrawArgsBuffer)[baseIndex + slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + indexCountOffset], numIndices);
+	AtomicStore(Get(indirectDrawArgsBuffer)[baseIndex + slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset], startIndex);
+#if defined(INDIRECT_COMMAND_BUFFER)
+	uint startInstance = AtomicLoad(Get(indirectDrawArgsBuffer)[baseIndex + slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startInstanceOffset]);
+	uint icbIndex = ((view * NUM_GEOMETRY_SETS) + geometrySet) * MAX_DRAWS_INDIRECT + slot;
+	cmdDrawIndexedInstanced(Get(icb), icbIndex , PRIMITIVE_TYPE_TRIANGLE, Get(filteredIndicesBuffer)[view], numIndices, startIndex, 0, 1, startInstance);
+#endif
+
+	//VB_REPEAT(NUM_GEOMETRY_SETS, BATCH_GEOM_SET)
 	return baseInstanceSlot + slot;
 }
 #endif //!_VB_BATCH_COMPACION_H

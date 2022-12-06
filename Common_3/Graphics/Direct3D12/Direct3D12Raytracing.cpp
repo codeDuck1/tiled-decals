@@ -244,7 +244,7 @@ HRESULT createBottomAS(
 	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
 	bufferDesc.mStructStride = 0;
 	bufferDesc.mFirstElement = 0;
-	bufferDesc.mElementCount = info.ResultDataMaxSizeInBytes / sizeof(UINT32);
+	bufferDesc.mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32));
 	bufferDesc.mSize = info.ResultDataMaxSizeInBytes;    //Rustam: isn't this should be sizeof(UINT32) ?
 	bufferDesc.mStartState = RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
 	addBuffer(pRaytracing->pRenderer, &bufferDesc, &blas.pASBuffer);
@@ -317,13 +317,13 @@ HRESULT createTopAS(
 	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 	bufferDesc.mStructStride = 0;
 	bufferDesc.mFirstElement = 0;
-	bufferDesc.mElementCount = info.ResultDataMaxSizeInBytes / sizeof(UINT32);
+	bufferDesc.mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32));
 	bufferDesc.mSize = info.ResultDataMaxSizeInBytes;
 	bufferDesc.mStartState = RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
 	Buffer* pTopASBuffer = {};
 	addBuffer(pRaytracing->pRenderer, &bufferDesc, &pTopASBuffer);
 
-	extern void add_srv(Renderer*, ID3D12Resource*, const D3D12_SHADER_RESOURCE_VIEW_DESC*, DxDescriptorID*);
+	extern void AddSrv(Renderer*, DescriptorHeap*, ID3D12Resource*, const D3D12_SHADER_RESOURCE_VIEW_DESC*, DxDescriptorID*);
 
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE;
@@ -331,7 +331,7 @@ HRESULT createTopAS(
 	srvDesc.Format = DXGI_FORMAT_UNKNOWN;
 	srvDesc.RaytracingAccelerationStructure.Location = pTopASBuffer->mD3D12.mDxGpuAddress;
 	DxDescriptorID srv = pTopASBuffer->mD3D12.mDescriptors + pTopASBuffer->mD3D12.mSrvDescriptorOffset;
-	add_srv(pRaytracing->pRenderer, NULL, &srvDesc, &srv);
+	AddSrv(pRaytracing->pRenderer, NULL, NULL, &srvDesc, &srv);
 
 	*pScratchBufferSize = (UINT)info.ScratchDataSizeInBytes;
 	*ppInstanceDescBuffer = pInstanceDescBuffer;

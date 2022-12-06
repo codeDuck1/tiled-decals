@@ -1824,13 +1824,7 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mMultiDrawIndirect = false;    // multi draw indirect is not supported on Metal: only single draw indirect
 	pOutSettings->mIndirectRootConstant = false;
 	pOutSettings->mBuiltinDrawID = false;
-
-	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
-	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
-	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
-	pOutSettings->mMaxComputeThreads[1] = (uint32_t)maxThreadsPerThreadgroup.height;
-	pOutSettings->mMaxComputeThreads[2] = (uint32_t)maxThreadsPerThreadgroup.depth;
-
+#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 	if (@available(macOS 10.14, iOS 12.0, *))
 	{
 #if defined(TARGET_IOS)
@@ -1839,7 +1833,16 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		pOutSettings->mIndirectCommandBuffer = [gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1];
 #endif
 	}
+#else
+	pOutSettings->mIndirectCommandBuffer = false;
+#endif
 
+	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
+	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
+	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
+	pOutSettings->mMaxComputeThreads[1] = (uint32_t)maxThreadsPerThreadgroup.height;
+	pOutSettings->mMaxComputeThreads[2] = (uint32_t)maxThreadsPerThreadgroup.depth;
+	
 	// Features
 	// https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf
 
@@ -4559,6 +4562,8 @@ void mtl_cmdExecuteIndirect(
 	{
 		if (@available(macOS 10.14, iOS 12.0, *))
 		{
+			uint64_t rangeOffset = bufferOffset / pCommandSignature->mStride;
+
 			if (drawType == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
 			{
 				if (!pCmd->mtlBlitEncoder)
@@ -4567,8 +4572,9 @@ void mtl_cmdExecuteIndirect(
 					pCmd->mtlBlitEncoder = [pCmd->mtlCommandBuffer blitCommandEncoder];
 					util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
 				}
+
 				[pCmd->mtlBlitEncoder optimizeIndirectCommandBuffer:pIndirectBuffer->mtlIndirectCommandBuffer
-														  withRange:NSMakeRange(0, maxCommandCount)];
+														  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
 				return;
 			}
 			else if (drawType == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
@@ -4580,13 +4586,13 @@ void mtl_cmdExecuteIndirect(
 					util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
 				}
 				[pCmd->mtlBlitEncoder resetCommandsInBuffer:pIndirectBuffer->mtlIndirectCommandBuffer
-												  withRange:NSMakeRange(0, maxCommandCount)];
+												  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
 				return;
 			}
 			else if ((pIndirectBuffer->mtlIndirectCommandBuffer || drawType == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
 			{
 				[pCmd->mtlRenderEncoder executeCommandsInBuffer:pIndirectBuffer->mtlIndirectCommandBuffer
-													  withRange:NSMakeRange(0, maxCommandCount)];
+													  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
 				return;
 			}
 		}

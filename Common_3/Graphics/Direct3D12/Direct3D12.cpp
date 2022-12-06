@@ -629,10 +629,10 @@ static void internal_log(LogLevel level, const char* msg, const char* component)
 	LOGF(level, "%s ( %s )", component, msg);
 }
 
-void add_srv(
-	Renderer* pRenderer, ID3D12Resource* pResource, const D3D12_SHADER_RESOURCE_VIEW_DESC* pSrvDesc, DxDescriptorID* pInOutId)
+void AddSrv(
+	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, const D3D12_SHADER_RESOURCE_VIEW_DESC* pSrvDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -640,11 +640,46 @@ void add_srv(
 	pRenderer->mD3D12.pDxDevice->CreateShaderResourceView(pResource, pSrvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
-static void add_uav(
-	Renderer* pRenderer, ID3D12Resource* pResource, ID3D12Resource* pCounterResource,
+static void AddBufferSrv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, bool raw, uint32_t firstElement, uint32_t elementCount, uint32_t stride, DxDescriptorID* pOutSrv)
+{
+	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	srvDesc.Buffer.FirstElement = firstElement;
+	srvDesc.Buffer.NumElements = elementCount;
+	srvDesc.Buffer.StructureByteStride = stride;
+	srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
+	srvDesc.Format = DXGI_FORMAT_UNKNOWN;
+	if (raw)
+	{
+		srvDesc.Format = DXGI_FORMAT_R32_TYPELESS;
+		srvDesc.Buffer.StructureByteStride = 0;
+		srvDesc.Buffer.Flags |= D3D12_BUFFER_SRV_FLAG_RAW;
+	}
+
+	AddSrv(pRenderer, pOptionalHeap, pBuffer, &srvDesc, pOutSrv);
+}
+
+static void AddTypedBufferSrv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, uint32_t firstElement, uint32_t elementCount, TinyImageFormat format, DxDescriptorID* pOutSrv)
+{
+	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	srvDesc.Buffer.FirstElement = firstElement;
+	srvDesc.Buffer.NumElements = elementCount;
+	srvDesc.Buffer.StructureByteStride = 0;
+	srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
+	srvDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(format);
+	srvDesc.Buffer.StructureByteStride = 0;
+
+	AddSrv(pRenderer, pOptionalHeap, pBuffer, &srvDesc, pOutSrv);
+}
+
+static void AddUav(
+	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, ID3D12Resource* pCounterResource,
 	const D3D12_UNORDERED_ACCESS_VIEW_DESC* pUavDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -652,9 +687,54 @@ static void add_uav(
 	pRenderer->mD3D12.pDxDevice->CreateUnorderedAccessView(pResource, pCounterResource, pUavDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
-static void add_cbv(Renderer* pRenderer, const D3D12_CONSTANT_BUFFER_VIEW_DESC* pCbvDesc, DxDescriptorID* pInOutId)
+static void AddBufferUav(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, ID3D12Resource* pCounterBuffer, uint32_t counterOffset, bool raw, uint32_t firstElement, uint32_t elementCount, uint32_t stride, DxDescriptorID* pOutUav)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
+	uavDesc.Format = DXGI_FORMAT_UNKNOWN;
+	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+	uavDesc.Buffer.FirstElement = firstElement;
+	uavDesc.Buffer.NumElements = elementCount;
+	uavDesc.Buffer.StructureByteStride = stride;
+	uavDesc.Buffer.CounterOffsetInBytes = counterOffset;
+	uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
+	if (raw)
+	{
+		uavDesc.Format = DXGI_FORMAT_R32_TYPELESS;
+		uavDesc.Buffer.StructureByteStride = 0;
+		uavDesc.Buffer.Flags |= D3D12_BUFFER_UAV_FLAG_RAW;
+	}
+
+	AddUav(pRenderer, pOptionalHeap, pBuffer, pCounterBuffer, &uavDesc, pOutUav);
+}
+
+static void AddTypedBufferUav(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, uint32_t firstElement, uint32_t elementCount, TinyImageFormat format, DxDescriptorID* pOutUav)
+{
+	D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
+	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+	uavDesc.Buffer.FirstElement = firstElement;
+	uavDesc.Buffer.NumElements = elementCount;
+	uavDesc.Buffer.StructureByteStride = 0;
+	uavDesc.Buffer.CounterOffsetInBytes = 0;
+	uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
+	uavDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(format);
+	D3D12_FEATURE_DATA_FORMAT_SUPPORT FormatSupport = { uavDesc.Format, D3D12_FORMAT_SUPPORT1_NONE,
+														D3D12_FORMAT_SUPPORT2_NONE };
+	HRESULT                           hr =
+		pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &FormatSupport, sizeof(FormatSupport));
+	if (!SUCCEEDED(hr) || !(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_LOAD) ||
+		!(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE))
+	{
+		// Format does not support UAV Typed Load
+		LOGF(LogLevel::eWARNING, "Cannot use Typed UAV for buffer format %u", (uint32_t)format);
+		uavDesc.Format = DXGI_FORMAT_UNKNOWN;
+	}
+
+	AddUav(pRenderer, pOptionalHeap, pBuffer, NULL, &uavDesc, pOutUav);
+}
+
+static void AddCbv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, const D3D12_CONSTANT_BUFFER_VIEW_DESC* pCbvDesc, DxDescriptorID* pInOutId)
+{
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -662,11 +742,11 @@ static void add_cbv(Renderer* pRenderer, const D3D12_CONSTANT_BUFFER_VIEW_DESC* 
 	pRenderer->mD3D12.pDxDevice->CreateConstantBufferView(pCbvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
-static void add_rtv(
-	Renderer* pRenderer, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
+static void AddRtv(
+	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
 	DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -764,11 +844,11 @@ static void add_rtv(
 	pRenderer->mD3D12.pDxDevice->CreateRenderTargetView(pResource, &rtvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
-static void add_dsv(
-	Renderer* pRenderer, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
+static void AddDsv(
+	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
 	DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -855,9 +935,9 @@ static void add_dsv(
 	pRenderer->mD3D12.pDxDevice->CreateDepthStencilView(pResource, &dsvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
-static void add_sampler(Renderer* pRenderer, const D3D12_SAMPLER_DESC* pSamplerDesc, DxDescriptorID* pInOutId)
+static void AddSampler(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, const D3D12_SAMPLER_DESC* pSamplerDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -885,7 +965,7 @@ static void add_default_resources(Renderer* pRenderer)
 	// Create NULL descriptors in case user does not specify some descriptors we can bind null descriptor handles at those points
 	D3D12_SAMPLER_DESC samplerDesc = {};
 	samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-	add_sampler(pRenderer, &samplerDesc, &pRenderer->pNullDescriptors->mNullSampler);
+	AddSampler(pRenderer, NULL, &samplerDesc, &pRenderer->pNullDescriptors->mNullSampler);
 
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
 	srvDesc.Format = DXGI_FORMAT_R8_UINT;
@@ -896,37 +976,37 @@ static void add_default_resources(Renderer* pRenderer)
 
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1D;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_1D]);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_1D]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_1D]);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_1D]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2D]);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_2D]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2D]);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_2D]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2DMS]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2DMS]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_3D]);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_3D]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_3D]);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_3D]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1DARRAY;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1DARRAY;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_1D_ARRAY]);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_1D_ARRAY]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_1D_ARRAY]);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_1D_ARRAY]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2D_ARRAY]);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_2D_ARRAY]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2D_ARRAY]);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullTextureUAV[TEXTURE_DIM_2D_ARRAY]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2DMS_ARRAY]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_2DMS_ARRAY]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_CUBE]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_CUBE]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_CUBE_ARRAY]);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullTextureSRV[TEXTURE_DIM_CUBE_ARRAY]);
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-	add_srv(pRenderer, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullBufferSRV);
-	add_uav(pRenderer, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullBufferUAV);
-	add_cbv(pRenderer, NULL, &pRenderer->pNullDescriptors->mNullBufferCBV);
+	AddSrv(pRenderer, NULL, NULL, &srvDesc, &pRenderer->pNullDescriptors->mNullBufferSRV);
+	AddUav(pRenderer, NULL, NULL, NULL, &uavDesc, &pRenderer->pNullDescriptors->mNullBufferUAV);
+	AddCbv(pRenderer, NULL, NULL, &pRenderer->pNullDescriptors->mNullBufferCBV);
 
 	BlendStateDesc blendStateDesc = {};
 	blendStateDesc.mDstAlphaFactors[0] = BC_ZERO;
@@ -2914,80 +2994,37 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 			D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc = {};
 			cbvDesc.BufferLocation = pBuffer->mD3D12.mDxGpuAddress;
 			cbvDesc.SizeInBytes = (UINT)allocationSize;
-			add_cbv(pRenderer, &cbvDesc, &pBuffer->mD3D12.mDescriptors);
+			AddCbv(pRenderer, NULL, &cbvDesc, &pBuffer->mD3D12.mDescriptors);
 		}
 
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER)
 		{
 			DxDescriptorID srv = pBuffer->mD3D12.mDescriptors + pBuffer->mD3D12.mSrvDescriptorOffset;
 			pBuffer->mD3D12.mUavDescriptorOffset = pBuffer->mD3D12.mSrvDescriptorOffset + 1;
-
-			D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-			srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-			srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-			srvDesc.Buffer.FirstElement = pDesc->mFirstElement;
-			srvDesc.Buffer.NumElements = (UINT)(pDesc->mElementCount);
-			srvDesc.Buffer.StructureByteStride = (UINT)(pDesc->mStructStride);
-			srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-			srvDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
-			if (DESCRIPTOR_TYPE_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER_RAW))
+			if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
 			{
-				if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
-					LOGF(LogLevel::eWARNING, "Raw buffers use R32 typeless format. Format will be ignored");
-				srvDesc.Format = DXGI_FORMAT_R32_TYPELESS;
-				srvDesc.Buffer.Flags |= D3D12_BUFFER_SRV_FLAG_RAW;
+				AddTypedBufferSrv(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &srv);
 			}
-			// Cannot create a typed StructuredBuffer
-			if (srvDesc.Format != DXGI_FORMAT_UNKNOWN)
+			else
 			{
-				srvDesc.Buffer.StructureByteStride = 0;
+				const bool raw = DESCRIPTOR_TYPE_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER_RAW);
+				AddBufferSrv(pRenderer, NULL, pBuffer->mD3D12.pDxResource, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &srv);
 			}
-
-			add_srv(pRenderer, pBuffer->mD3D12.pDxResource, &srvDesc, &srv);
 		}
 
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER)
 		{
 			DxDescriptorID uav = pBuffer->mD3D12.mDescriptors + pBuffer->mD3D12.mUavDescriptorOffset;
-
-			D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
-			uavDesc.Format = DXGI_FORMAT_UNKNOWN;
-			uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-			uavDesc.Buffer.FirstElement = pDesc->mFirstElement;
-			uavDesc.Buffer.NumElements = (UINT)(pDesc->mElementCount);
-			uavDesc.Buffer.StructureByteStride = (UINT)(pDesc->mStructStride);
-			uavDesc.Buffer.CounterOffsetInBytes = 0;
-			uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
-			if (DESCRIPTOR_TYPE_RW_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER_RAW))
+			if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
 			{
-				if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
-					LOGF(LogLevel::eWARNING, "Raw buffers use R32 typeless format. Format will be ignored");
-				uavDesc.Format = DXGI_FORMAT_R32_TYPELESS;
-				uavDesc.Buffer.Flags |= D3D12_BUFFER_UAV_FLAG_RAW;
+				AddTypedBufferUav(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &uav);
 			}
-			else if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
+			else
 			{
-				uavDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
-				D3D12_FEATURE_DATA_FORMAT_SUPPORT FormatSupport = { uavDesc.Format, D3D12_FORMAT_SUPPORT1_NONE,
-																	D3D12_FORMAT_SUPPORT2_NONE };
-				HRESULT                           hr =
-					pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &FormatSupport, sizeof(FormatSupport));
-				if (!SUCCEEDED(hr) || !(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_LOAD) ||
-					!(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE))
-				{
-					// Format does not support UAV Typed Load
-					LOGF(LogLevel::eWARNING, "Cannot use Typed UAV for buffer format %u", (uint32_t)pDesc->mFormat);
-					uavDesc.Format = DXGI_FORMAT_UNKNOWN;
-				}
+				const bool raw = DESCRIPTOR_TYPE_RW_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER_RAW);
+				ID3D12Resource* pCounterBuffer = pDesc->pCounterBuffer ? pDesc->pCounterBuffer->mD3D12.pDxResource : NULL;
+				AddBufferUav(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pCounterBuffer, 0, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &uav);
 			}
-			// Cannot create a typed RWStructuredBuffer
-			if (uavDesc.Format != DXGI_FORMAT_UNKNOWN)
-			{
-				uavDesc.Buffer.StructureByteStride = 0;
-			}
-
-			ID3D12Resource* pCounterResource = pDesc->pCounterBuffer ? pDesc->pCounterBuffer->mD3D12.pDxResource : NULL;
-			add_uav(pRenderer, pBuffer->mD3D12.pDxResource, pCounterResource, &uavDesc, &uav);
 		}
 	}
 
@@ -3414,7 +3451,7 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.Format = util_to_dx12_srv_format(dxFormat);
-		add_srv(pRenderer, pTexture->mD3D12.pDxResource, &srvDesc, &pTexture->mD3D12.mDescriptors);
+		AddSrv(pRenderer, NULL, pTexture->mD3D12.pDxResource, &srvDesc, &pTexture->mD3D12.mDescriptors);
 		++pTexture->mD3D12.mUavStartIndex;
 	}
 
@@ -3428,7 +3465,7 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 			uavDesc.Texture1DArray.MipSlice = i;
 			if (desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D)
 				uavDesc.Texture3D.WSize = desc.DepthOrArraySize / (UINT)pow(2.0, int(i));
-			add_uav(pRenderer, pTexture->mD3D12.pDxResource, NULL, &uavDesc, &handle);
+			AddUav(pRenderer, NULL, pTexture->mD3D12.pDxResource, NULL, &uavDesc, &handle);
 		}
 	}
 
@@ -3542,9 +3579,9 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 	pRenderTarget->mD3D12.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
 
 	if (isDepth)
-		add_dsv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
+		AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
 	else
-		add_rtv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
+		AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
 
 	for (uint32_t i = 0; i < desc.MipLevels; ++i)
 	{
@@ -3556,9 +3593,9 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 				DxDescriptorID handle = pRenderTarget->mD3D12.mDescriptors + (1 + i * desc.DepthOrArraySize + j);
 
 				if (isDepth)
-					add_dsv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
+					AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
 				else
-					add_rtv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
+					AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
 			}
 		}
 		else
@@ -3566,9 +3603,9 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 			DxDescriptorID handle = pRenderTarget->mD3D12.mDescriptors + 1 + i;
 
 			if (isDepth)
-				add_dsv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
+				AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
 			else
-				add_rtv(pRenderer, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
+				AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
 		}
 	}
 
@@ -3650,7 +3687,7 @@ void d3d12_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p
 	desc.MaxLOD = maxSamplerLod;
 
 	pSampler->mD3D12.mDesc = desc;
-	add_sampler(pRenderer, &pSampler->mD3D12.mDesc, &pSampler->mD3D12.mDescriptor);
+	AddSampler(pRenderer, NULL, &pSampler->mD3D12.mDesc, &pSampler->mD3D12.mDescriptor);
 
 	*ppSampler = pSampler;
 }
@@ -4766,17 +4803,40 @@ void d3d12_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppBuffers, "NULL Buffer (%s)", pDesc->pName);
 
-					for (uint32_t arr = 0; arr < arrayCount; ++arr)
+					if (pParam->pRanges)
 					{
-						VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
+						const bool raw = DESCRIPTOR_TYPE_BUFFER_RAW == type;
+						for (uint32_t arr = 0; arr < arrayCount; ++arr)
+						{
+							DescriptorDataRange range = pParam->pRanges[arr];
+							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
+							VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRanges[%u].mSize is zero", pDesc->pName, arr);
+							if (!raw)
+							{
+								VALIDATE_DESCRIPTOR(range.mStructStride > 0, "Descriptor (%s) - pRanges[%u].mStructStride is zero", pDesc->pName, arr);
+							}
+							const uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
+							const uint32_t stride = raw ? sizeof(uint32_t) : range.mStructStride;
+							DxDescriptorID srv = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
+							AddBufferSrv(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
+								pParam->ppBuffers[arr]->mD3D12.pDxResource, raw,
+								range.mOffset / stride, range.mSize / stride, stride, &srv);
+						}
+					}
+					else
+					{
+						for (uint32_t arr = 0; arr < arrayCount; ++arr)
+						{
+							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
 
-						DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mSrvDescriptorOffset;
+							DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mSrvDescriptorOffset;
 
-						copy_descriptor_handle(
-							pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-							pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-							pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
-							pDesc->mHandleIndex + arrayStart + arr);
+							copy_descriptor_handle(
+								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pDesc->mHandleIndex + arrayStart + arr);
+						}
 					}
 					break;
 				}
@@ -4785,17 +4845,40 @@ void d3d12_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppBuffers, "NULL RW Buffer (%s)", pDesc->pName);
 
-					for (uint32_t arr = 0; arr < arrayCount; ++arr)
+					if (pParam->pRanges)
 					{
-						VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL RW Buffer (%s [%u] )", pDesc->pName, arr);
+						const bool raw = DESCRIPTOR_TYPE_RW_BUFFER_RAW == type;
+						for (uint32_t arr = 0; arr < arrayCount; ++arr)
+						{
+							DescriptorDataRange range = pParam->pRanges[arr];
+							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL RW Buffer (%s [%u] )", pDesc->pName, arr);
+							VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRanges[%u].mSize is zero", pDesc->pName, arr);
+							if (!raw)
+							{
+								VALIDATE_DESCRIPTOR(range.mStructStride > 0, "Descriptor (%s) - pRanges[%u].mStructStride is zero", pDesc->pName, arr);
+							}
+							const uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
+							const uint32_t stride = raw ? sizeof(uint32_t) : range.mStructStride;
+							DxDescriptorID uav = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
+							AddBufferUav(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
+								pParam->ppBuffers[arr]->mD3D12.pDxResource, NULL, 0, raw,
+								range.mOffset / stride, range.mSize / stride, stride, &uav);
+						}
+					}
+					else
+					{
+						for (uint32_t arr = 0; arr < arrayCount; ++arr)
+						{
+							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL RW Buffer (%s [%u] )", pDesc->pName, arr);
 
-						DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mUavDescriptorOffset;
+							DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mUavDescriptorOffset;
 
-						copy_descriptor_handle(
-							pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-							pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-							pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
-							pDesc->mHandleIndex + arrayStart + arr);
+							copy_descriptor_handle(
+								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pDesc->mHandleIndex + arrayStart + arr);
+						}
 					}
 					break;
 				}
@@ -4819,8 +4902,7 @@ void d3d12_updateDescriptorSet(
 							cbvDesc.SizeInBytes = range.mSize;
 							uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
 							DxDescriptorID cbv = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
-							pRenderer->mD3D12.pDxDevice->CreateConstantBufferView(
-								&cbvDesc, descriptor_id_to_cpu_handle(pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex], cbv));
+							AddCbv(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex], &cbvDesc, &cbv);
 						}
 					}
 					else

@@ -228,7 +228,7 @@ RES(SamplerState,          linearBorderSampler, UPDATE_FREQ_NONE, s2, binding = 
 #endif
 
 RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t1, binding = 2);
-RES(Buffer(uint), indirectDrawArgs[NUM_GEOMETRY_SETS], UPDATE_FREQ_PER_FRAME, t2, binding=3);
+RES(Buffer(uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, t2, binding=3);
 RES(ByteBuffer,   lightClustersCount,     UPDATE_FREQ_PER_FRAME, t4, binding = 5);
 RES(ByteBuffer,   lightClusters,          UPDATE_FREQ_PER_FRAME, t5, binding = 6);
 RES(ByteBuffer,   filteredIndexBuffer,    UPDATE_FREQ_PER_FRAME, t6, binding = 7);
@@ -261,10 +261,8 @@ float4 PS_MAIN(PsIn In)
 
 	// This is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint startIndex = 0;
-	BeginNonUniformResourceIndex(alpha1_opaque0, NUM_GEOMETRY_SETS);
-		startIndex = Get(indirectDrawArgs)[alpha1_opaque0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
-	EndNonUniformResourceIndex();
+    uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, alpha1_opaque0, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
+	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
 
 	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 

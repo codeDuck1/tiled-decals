@@ -933,7 +933,7 @@ class ScreenSpaceReflections: public IApp
 		sobolDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		sobolDesc.mDesc.mStructStride = sizeof(sobol_256spp_256d[0]);
 		sobolDesc.mDesc.mSize = sizeof(sobol_256spp_256d);
-		sobolDesc.mDesc.mElementCount = sobolDesc.mDesc.mSize / sobolDesc.mDesc.mStructStride;
+		sobolDesc.mDesc.mElementCount = (uint32_t)(sobolDesc.mDesc.mSize / sobolDesc.mDesc.mStructStride);
 		sobolDesc.mDesc.pName = "SSSR_SobolBuffer";
 		sobolDesc.pData = sobol_256spp_256d;
 		sobolDesc.ppBuffer = &pSSSR_SobolBuffer;
@@ -944,7 +944,7 @@ class ScreenSpaceReflections: public IApp
 		rankingTileDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		rankingTileDesc.mDesc.mStructStride = sizeof(rankingTile[0]);
 		rankingTileDesc.mDesc.mSize = sizeof(rankingTile);
-		rankingTileDesc.mDesc.mElementCount = rankingTileDesc.mDesc.mSize / rankingTileDesc.mDesc.mStructStride;
+		rankingTileDesc.mDesc.mElementCount = (uint32_t)(rankingTileDesc.mDesc.mSize / rankingTileDesc.mDesc.mStructStride);
 		rankingTileDesc.mDesc.pName = "SSSR_RankingTileBuffer";
 		rankingTileDesc.pData = rankingTile;
 		rankingTileDesc.ppBuffer = &pSSSR_RankingTileBuffer;
@@ -955,7 +955,7 @@ class ScreenSpaceReflections: public IApp
 		scramblingTileDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		scramblingTileDesc.mDesc.mStructStride = sizeof(scramblingTile[0]);
 		scramblingTileDesc.mDesc.mSize = sizeof(scramblingTile);
-		scramblingTileDesc.mDesc.mElementCount = scramblingTileDesc.mDesc.mSize / scramblingTileDesc.mDesc.mStructStride;
+		scramblingTileDesc.mDesc.mElementCount = (uint32_t)(scramblingTileDesc.mDesc.mSize / scramblingTileDesc.mDesc.mStructStride);
 		scramblingTileDesc.mDesc.pName = "SSSR_ScramblingTileBuffer";
 		scramblingTileDesc.pData = scramblingTile;
 		scramblingTileDesc.ppBuffer = &pSSSR_ScramblingTileBuffer;

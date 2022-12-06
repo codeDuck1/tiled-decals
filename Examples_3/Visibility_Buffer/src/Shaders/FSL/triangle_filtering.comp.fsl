@@ -124,7 +124,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
         UNROLL_N(NUM_CULLING_VIEWPORTS)
 		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 		{
-			AtomicAdd(Get(uncompactedDrawArgsRW)[i][accumBatchDrawIndex].numIndices, workGroupIndexCount[i], workGroupOutputSlot[i]);
+			AtomicAdd(Get(uncompactedDrawArgsRW)[GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex)].numIndices, workGroupIndexCount[i], workGroupOutputSlot[i]);
 		}
 	}
 
@@ -151,9 +151,10 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
         UNROLL_N(NUM_CULLING_VIEWPORTS)
 		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 		{
-			Get(uncompactedDrawArgsRW)[i][accumBatchDrawIndex].startIndex = outIndexOffset;
-			Get(uncompactedDrawArgsRW)[i][accumBatchDrawIndex].geometrySet = geomSet;
-			Get(uncompactedDrawArgsRW)[i][accumBatchDrawIndex].instanceDataIndex = matID;
+			uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex);
+			Get(uncompactedDrawArgsRW)[uncompactIndex].startIndex = outIndexOffset;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].geometrySet = geomSet;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].instanceDataIndex = matID;
 		}
 	}
     RETURN();

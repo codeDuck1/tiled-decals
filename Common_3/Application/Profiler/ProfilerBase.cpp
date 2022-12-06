@@ -1309,7 +1309,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 
 	//print cpu time
 	screenCoordsInPx.y += fntMeasureFontText(gGpuProfileTitleText, pDrawDesc).y + gDefaultGpuProfileDrawDesc.mHeightOffset;
-	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%f ms", getCpuAvgFrameTime());
+	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%f ms (%f ms)", getCpuFrameTime(), getCpuAvgFrameTime());
 	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
 
 	float2 totalTextSizePx = fntMeasureFontText(gCpuProfileText, pDrawDesc);
