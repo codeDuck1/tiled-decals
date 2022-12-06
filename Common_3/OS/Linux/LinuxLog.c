@@ -37,6 +37,18 @@
 #include <assert.h>
 #include "../../Utilities/Interfaces/IMemory.h"
 
+static bool gIsInteractiveMode = true;
+
+void _EnableInteractiveMode(bool isInteractiveMode)
+{
+	gIsInteractiveMode = isInteractiveMode;
+}
+
+bool _IsInteractiveMode(void)
+{
+	return gIsInteractiveMode;
+}
+
 void _OutputDebugStringV(const char* str, va_list args)
 {
 #if defined(FORGE_DEBUG)
@@ -56,6 +68,12 @@ void _OutputDebugString(const char* str, ...)
 
 void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
+	if (!gIsInteractiveMode)
+	{
+		writeLog(eERROR, file, line, statement);
+		return;
+	}
+
 	static bool debug = true;
 
 	if (debug)

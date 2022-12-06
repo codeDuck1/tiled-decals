@@ -34,6 +34,9 @@ extern "C"
 {
 #endif
 
+	FORGE_API void _EnableInteractiveMode(bool isInteractivenMode);
+	FORGE_API bool _IsInteractiveMode(void);
+
 	FORGE_API void _FailedAssertImpl(const char* file, int line, const char* statement);
 	FORGE_API void _OutputDebugString(const char* str, ...);
 	FORGE_API void _OutputDebugStringV(const char* str, va_list args);
