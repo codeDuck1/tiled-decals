@@ -367,10 +367,8 @@ typedef enum TouchButton
 	TOUCH_AXIS_Y,
 } TouchButton;
 
-// Touch (gainput::GestureType), tap and pan must be set to 0 and 1
 typedef enum TouchGesture
 {
-	//
 	TOUCH_GESTURE_TAP,
 	TOUCH_GESTURE_PAN,
 	TOUCH_GESTURE_DOUBLE_TAP,
