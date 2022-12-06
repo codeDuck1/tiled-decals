@@ -34,6 +34,18 @@
 #include "../../Utilities/Interfaces/IMemory.h"
 #include <android/log.h>
 
+static bool gIsInteractiveMode = true;
+
+void _EnableInteractiveMode(bool isInteractiveMode)
+{
+	gIsInteractiveMode = isInteractiveMode;
+}
+
+bool _IsInteractiveMode(void)
+{
+	return gIsInteractiveMode;
+}
+
 void _OutputDebugStringV(const char* str, va_list args)
 {
 #if defined(FORGE_DEBUG)
@@ -54,6 +66,12 @@ void _OutputDebugString(const char* str, ...)
 void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
 #ifdef FORGE_DEBUG
+	if (!gIsInteractiveMode)
+	{
+		writeLog(eERROR, file, line, statement);
+		return;
+	}
+
 	 raise(SIGTRAP);
 #endif
 }
