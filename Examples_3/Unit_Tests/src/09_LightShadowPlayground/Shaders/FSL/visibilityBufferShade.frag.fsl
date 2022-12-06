@@ -116,7 +116,7 @@ RES(Buffer(uint), indirectMaterialBuffer,         UPDATE_FREQ_PER_FRAME, t5, bin
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t6, binding = 6);
 
 // Per frame descriptors
-RES(Buffer(uint), indirectDrawArgs[NUM_GEOMETRY_SETS], UPDATE_FREQ_PER_FRAME, t12, binding = 12);
+RES(Buffer(uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, t12, binding = 12);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t25, binding = 25);
@@ -636,10 +636,9 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	//this is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint startIndex = 0;
-	BeginNonUniformResourceIndex(alpha1_opaque0, NUM_GEOMETRY_SETS);
-		startIndex = Get(indirectDrawArgs)[alpha1_opaque0][drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
-	EndNonUniformResourceIndex();
+	// View is always 0, since only CAMERA_VIEW sets are stored
+    uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, alpha1_opaque0, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
+	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;

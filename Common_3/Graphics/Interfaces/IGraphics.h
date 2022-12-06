@@ -893,16 +893,16 @@ typedef struct BufferDesc
 	/// Set this to specify a counter buffer for this buffer (applicable to BUFFER_USAGE_STORAGE_SRV, BUFFER_USAGE_STORAGE_UAV)
 	struct Buffer* pCounterBuffer;
 	/// Index of the first element accessible by the SRV/UAV (applicable to BUFFER_USAGE_STORAGE_SRV, BUFFER_USAGE_STORAGE_UAV)
-	uint64_t mFirstElement;
+	uint32_t mFirstElement;
 	/// Number of elements in the buffer (applicable to BUFFER_USAGE_STORAGE_SRV, BUFFER_USAGE_STORAGE_UAV)
-	uint64_t mElementCount;
+	uint32_t mElementCount;
 	/// Size of each element (in bytes) in the buffer (applicable to BUFFER_USAGE_STORAGE_SRV, BUFFER_USAGE_STORAGE_UAV)
-	uint64_t mStructStride;
+	uint32_t mStructStride;
+	/// Alignment
+	uint32_t mAlignment;
 	/// Debug name used in gpu profile
 	const char* pName;
 	uint32_t*   pSharedNodeIndices;
-	/// Alignment
-	uint32_t mAlignment;
 	/// Decides which memory heap buffer will use (default, upload, readback)
 	ResourceMemoryUsage mMemoryUsage;
 	/// Creation flags of the buffer
@@ -1582,6 +1582,8 @@ typedef struct DescriptorDataRange
 {
 	uint32_t mOffset;
 	uint32_t mSize;
+	// Specify different structured buffer stride (ignored for raw buffer - ByteAddressBuffer)
+	uint32_t mStructStride;
 } DescriptorDataRange;
 
 typedef struct DescriptorData

@@ -140,7 +140,7 @@ Buffer* ParallelPrimitives::temporaryBuffer(size_t length) {
 		bufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		bufferLoadDesc.mDesc.mSize = length;
 		bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-		bufferLoadDesc.mDesc.mElementCount = length / sizeof(int32_t);
+		bufferLoadDesc.mDesc.mElementCount = (uint32_t)(length / sizeof(int32_t));
 		addResource(&bufferLoadDesc, NULL);
 	} else {
 		mTemporaryBuffers.erase_unsorted(bestBufferIt);

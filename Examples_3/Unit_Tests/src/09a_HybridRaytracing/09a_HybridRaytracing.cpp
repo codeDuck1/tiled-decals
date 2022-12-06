@@ -1411,7 +1411,7 @@ public:
 		desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		desc.mDesc.mSize = dataOffset;
 		desc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
-		desc.mDesc.mElementCount = desc.mDesc.mSize / sizeof(float4);
+		desc.mDesc.mElementCount = (uint32_t)(desc.mDesc.mSize / sizeof(float4));
 		desc.mDesc.mStructStride = sizeof(float4);
 		desc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		desc.pData = bvhTreeNodes;

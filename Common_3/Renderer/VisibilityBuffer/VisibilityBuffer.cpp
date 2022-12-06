@@ -93,7 +93,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 {
 	ASSERT(pVisibilityBuffer);
 
-	if(gVBSettings.pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+	if (gVBSettings.pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
 	{
 		for (uint32_t geomSet = 0; geomSet < gVBSettings.mNumGeomSets; ++geomSet)
 		{
@@ -101,7 +101,9 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 			{
 				CommandSignature resetCmd = {};
 				resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
-				cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(pDesc->mFrameIndex * gVBSettings.mNumGeomSets + geomSet) * gVBSettings.mNumViews + view], 0, NULL, 0);
+				resetCmd.mStride = gVBSettings.mMaxDrawsIndirectElements * sizeof(uint32_t);
+				uint64_t indirectBufferByteOffset = ((view* gVBSettings.mNumGeomSets) + geomSet) * gVBSettings.mMaxDrawsIndirect * gVBSettings.mMaxDrawsIndirectElements * sizeof(uint32_t);
+				cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], indirectBufferByteOffset, NULL, 0);
 			}
 		}
 	}
@@ -115,10 +117,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Barriers to transition uncompacted draw buffer to uav
 	/************************************************************************/
 	uint32_t bufferIndex = 0;
-	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-	}
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 	/************************************************************************/
 	// Clear previous indirect arguments
@@ -135,14 +134,8 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	/************************************************************************/
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers Synchronization");
 	bufferIndex = 0;
-	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-		for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
-		{
-			pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(pDesc->mFrameIndex * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-	}
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 
 	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
@@ -259,10 +252,8 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	{
 		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 	}
-	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex * gVBSettings.mNumViews + view], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
-	}
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 
 	/************************************************************************/
@@ -610,14 +601,14 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	gVBSettings.mMaxDrawsIndirectElements = pDesc->mIndirectElementCount;
 	gVBSettings.mNumBuffers = pDesc->mNumBuffers;
 	gVBSettings.mNumFilterBatchChunks = max(1U, 512U / pDesc->mClusterSize) * 16U; // number of batch chunks for triangle filtering
-	pVBBarrier = (BufferBarrier*)tf_calloc(pDesc->mNumViews *  pDesc->mNumGeometrySets + pDesc->mNumViews, sizeof(BufferBarrier));
+	pVBBarrier = (BufferBarrier*)tf_calloc(2, sizeof(BufferBarrier));
 
 	// Create uncompacted draw argument buffers
-	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * gVBSettings.mNumViews);
+	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers);
 	BufferLoadDesc uncompactedDesc = {};
 	uncompactedDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	uncompactedDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	uncompactedDesc.mDesc.mElementCount = gVBSettings.mMaxDrawsIndirect;
+	uncompactedDesc.mDesc.mElementCount = gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumViews;
 	uncompactedDesc.mDesc.mStructStride = sizeof(UncompactedDrawArguments);
 	uncompactedDesc.mDesc.mSize = uncompactedDesc.mDesc.mElementCount * uncompactedDesc.mDesc.mStructStride;
 	uncompactedDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -626,33 +617,36 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
 	{
-		for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-		{
-			uncompactedDesc.ppBuffer = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * gVBSettings.mNumViews + view];
-			addResource(&uncompactedDesc, NULL);
-		}
+		uncompactedDesc.ppBuffer = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
+		addResource(&uncompactedDesc, NULL);
 	}
 
 	// Create indirect argument buffers
-	pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * gVBSettings.mNumGeomSets * gVBSettings.mNumViews);
-	const uint32_t indirectArgumentsBufferElementCount = gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount;
+	pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers);
+	const uint32_t indirectArgumentsBufferElementCount = gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount * gVBSettings.mNumGeomSets * gVBSettings.mNumViews;
 	const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
 	uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(indirectArgumentsBufferElementCount * sizeof(uint32_t));
 	memset(indirectArgsDwords, 0, indirectArgumentsBufferElementCount * sizeof(uint32_t));
-	for (uint32_t draw = 0; draw < gVBSettings.mMaxDrawsIndirect; ++draw)
+	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
 	{
-		uint32_t indirectArgsDwordsIndex = draw * pDesc->mIndirectElementCount + argOffset;
-		IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
 		{
-			indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
+			for (uint32_t draw = 0; draw < gVBSettings.mMaxDrawsIndirect; ++draw)
+			{
+				uint32_t indirectArgsDwordsIndex = ((view * gVBSettings.mNumGeomSets) + geomset) * gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount + draw * pDesc->mIndirectElementCount + argOffset;
+				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
+				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				{
+					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
+				}
+				else
+				{
+					// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
+					arg->mStartInstance = draw;
+				}
+				arg->mInstanceCount = (draw < pDesc->mDrawArgCount) ? 1 : 0;
+			}
 		}
-		else
-		{
-			// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-			arg->mStartInstance = draw;
-		}
-		arg->mInstanceCount = (draw < pDesc->mDrawArgCount) ? 1 : 0;
 	}
 
 	BufferLoadDesc filterIndirectDesc = {};
@@ -663,20 +657,14 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	filterIndirectDesc.mDesc.mSize = filterIndirectDesc.mDesc.mElementCount * filterIndirectDesc.mDesc.mStructStride;
 	filterIndirectDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 	filterIndirectDesc.mDesc.mICBDrawType = INDIRECT_DRAW_INDEX;
-	filterIndirectDesc.mDesc.mICBMaxCommandCount = gVBSettings.mMaxDrawsIndirect;
+	filterIndirectDesc.mDesc.mICBMaxCommandCount = gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumViews * gVBSettings.mNumGeomSets;
 	filterIndirectDesc.mDesc.pName = "Filtered Indirect Desc";
 	filterIndirectDesc.pData = indirectArgsDwords;
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
 	{
-		for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
-		{
-			for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-			{
-				filterIndirectDesc.ppBuffer = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + view];
-				addResource(&filterIndirectDesc, nullptr);
-			}
-		}
+		filterIndirectDesc.ppBuffer = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i];
+		addResource(&filterIndirectDesc, nullptr);
 	}
 	tf_free(indirectArgsDwords);
 
@@ -744,15 +732,12 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
 	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
 	{
 		removeResource(pVisibilityBuffer->ppIndirectDataIndexBuffer[i]);
+		removeResource(pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i]);
+		removeResource(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i]);
 
 		for (uint32_t v = 0; v < gVBSettings.mNumViews; ++v)
 		{
-			removeResource(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i * gVBSettings.mNumViews + v]);
 			removeResource(pVisibilityBuffer->ppFilteredIndexBuffer[i * gVBSettings.mNumViews + v]);
-			for (uint32_t geomset = 0; geomset < gVBSettings.mNumGeomSets; ++geomset)
-			{
-				removeResource(pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[(i * gVBSettings.mNumGeomSets + geomset) * gVBSettings.mNumViews + v]);
-			}
 		}
 	}
 
