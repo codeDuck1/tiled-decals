@@ -95,17 +95,10 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 
 	if (gVBSettings.pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
 	{
-		for (uint32_t geomSet = 0; geomSet < gVBSettings.mNumGeomSets; ++geomSet)
-		{
-			for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
-			{
-				CommandSignature resetCmd = {};
-				resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
-				resetCmd.mStride = gVBSettings.mMaxDrawsIndirectElements * sizeof(uint32_t);
-				uint64_t indirectBufferByteOffset = ((view* gVBSettings.mNumGeomSets) + geomSet) * gVBSettings.mMaxDrawsIndirect * gVBSettings.mMaxDrawsIndirectElements * sizeof(uint32_t);
-				cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], indirectBufferByteOffset, NULL, 0);
-			}
-		}
+		CommandSignature resetCmd = {};
+		resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
+		resetCmd.mStride = 1;
+		cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], 0, NULL, 0);
 	}
 
 	FilterPassStats stats = {};
