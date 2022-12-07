@@ -181,6 +181,15 @@ void fsGetFilesWithExtension(ResourceDirectory resourceDir, const char* subDirec
 				continue;
 			}
 		}
+		
+		// Ensure it's an actual file and not a dir
+		NSNumber *isDirectory = nil;
+		[url getResourceValue:&isDirectory forKey:NSURLIsDirectoryKey error:nil];
+		
+		if ([isDirectory boolValue])
+		{
+			continue;
+		}
 
 		[unsortedArray addObject:url];
 	}
