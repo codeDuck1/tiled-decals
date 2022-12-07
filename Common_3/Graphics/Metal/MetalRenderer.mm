@@ -3879,7 +3879,9 @@ void mtl_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignature
 			break;
 		case INDIRECT_COMMAND_BUFFER:
 		case INDIRECT_COMMAND_BUFFER_RESET:
-		case INDIRECT_COMMAND_BUFFER_OPTIMIZE: break;
+		case INDIRECT_COMMAND_BUFFER_OPTIMIZE:
+			pCommandSignature->mStride = 1;
+			break;
 		default:
 			ASSERT(false);
 			break;
@@ -4562,6 +4564,7 @@ void mtl_cmdExecuteIndirect(
 	{
 		if (@available(macOS 10.14, iOS 12.0, *))
 		{
+			ASSERT(pCommandSignature->mStride);
 			uint64_t rangeOffset = bufferOffset / pCommandSignature->mStride;
 
 			if (drawType == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
