@@ -98,7 +98,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 		CommandSignature resetCmd = {};
 		resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
 		resetCmd.mStride = 1;
-		cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], 0, NULL, 0);
+		cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumGeomSets * gVBSettings.mNumViews, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], 0, NULL, 0);
 	}
 
 	FilterPassStats stats = {};
