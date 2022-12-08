@@ -226,8 +226,6 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 
 #elif defined(__ANDROID__)
 	#define ANDROID
-	#define API_EXPORT
-
 #elif defined(__ORBIS__)
 	#define ORBIS
 #elif defined(__PROSPERO__)
@@ -246,6 +244,14 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #else
 #define MIN_MALLOC_ALIGNMENT (PTR_SIZE * 2)
 #endif
+#endif
+
+#ifdef ANDROID
+// Allows to declare native functions that are called through Java base activity
+// These events need to be declared as extern "C"
+// Example usage:
+//      extern "C" JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(<JavaClassName>, <functionName>) (JNIEnv* env, jobject obj <, functionPrameters>);
+#define TF_ANDROID_JAVA_NATIVE_EVENT(javaClass, javaFnName) Java_com_forge_unittest_##javaClass##_##javaFnName
 #endif
 
 //////////////////////////////////////////////

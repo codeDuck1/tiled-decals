@@ -103,6 +103,11 @@ static inline float CounterToSecondsElapsed(int64_t start, int64_t end)
 	return (float)(end - start) / (float)1e6; 
 }
 
+ThermalStatus getThermalStatus()
+{
+	return THERMAL_STATUS_NOT_SUPPORTED;
+}
+
 //------------------------------------------------------------------------
 // OPERATING SYSTEM INTERFACE FUNCTIONS
 //------------------------------------------------------------------------

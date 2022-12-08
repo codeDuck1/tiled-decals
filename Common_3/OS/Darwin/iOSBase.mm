@@ -71,11 +71,18 @@ extern int     gDeviceHeight;
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
 static bool    gShowPlatformUI = true;
 
+static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
+
 /// CPU
 static CpuInfo gCpu;
 
 static IApp* pApp = NULL;
 extern IApp* pWindowAppRef;
+
+ThermalStatus getThermalStatus(void)
+{
+	return gThermalStatus;
+}
 
 @protocol ForgeViewDelegate<NSObject>
 @required
@@ -155,6 +162,12 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 #ifdef __IPHONE_10_0
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_10_0
 #define ENABLE_CLOCK_GETTIME
+#endif
+#endif
+
+#ifdef __IPHONE_11_0
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_11_0
+#define ENABLE_THERMAL_STATUS
 #endif
 #endif
 
@@ -363,6 +376,8 @@ int iOSMain(int argc, char** argv, IApp* app)
 // Interface that controls the main updating/rendering loop on Metal appplications.
 @interface MetalKitApplication: NSObject<ForgeViewDelegate>
 
+-(void)setThermalStatus:(NSProcessInfoThermalState)state API_AVAILABLE(ios(11), macos(10.10.3));
+
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider>)renderDestinationProvider;
 
@@ -391,6 +406,31 @@ char benchmarkOutput[1024] = { "\0" };
 
 // Metal application implementation.
 @implementation MetalKitApplication
+
+#ifdef ENABLE_THERMAL_STATUS
+-(void)setThermalStatus:(NSProcessInfoThermalState)state API_AVAILABLE(ios(11), macos(10.10.3))
+{
+	ThermalStatus newStatus = THERMAL_STATUS_NOT_SUPPORTED;
+	switch(state)
+	{
+		case NSProcessInfoThermalStateNominal:  newStatus = THERMAL_STATUS_LIGHT; break;
+		case NSProcessInfoThermalStateFair:     newStatus = THERMAL_STATUS_MODERATE; break;
+		case NSProcessInfoThermalStateSerious:  newStatus = THERMAL_STATUS_SEVERE; break;
+		case NSProcessInfoThermalStateCritical: newStatus = THERMAL_STATUS_CRITICAL; break;
+		default:
+			ASSERT(false);
+	}
+
+	LOGF(eINFO, "Thermal status event: %s (%d)", getThermalStatusString(newStatus), newStatus);
+	gThermalStatus = newStatus;
+}
+
+-(void)thermalStateDidChange
+{
+	if (@available(iOS 11.0, *))
+		[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
+}
+#endif
 
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider, ForgeViewDelegate>)renderDestinationProvider
@@ -471,6 +511,20 @@ char benchmarkOutput[1024] = { "\0" };
 		{
 			if (!initBaseSubsystems())
 				exit(1);
+			
+#ifdef ENABLE_THERMAL_STATUS
+			if (@available(iOS 11.0, *))
+			{
+				// Apple Developer documentation: To receive NSProcessInfoThermalStateDidChangeNotification, you must access the thermalState prior to registering for the notification.
+				// https://developer.apple.com/documentation/foundation/processinfo/1410656-thermalstatedidchangenotificatio
+				[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
+
+				[[NSNotificationCenter defaultCenter] addObserver:self
+														selector:@selector(thermalStateDidChange)
+														name:NSProcessInfoThermalStateDidChangeNotification
+														object:nil];
+			}
+#endif
 			
 			if (!pApp->Init())
 				exit(1);

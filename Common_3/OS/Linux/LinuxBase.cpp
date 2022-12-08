@@ -93,6 +93,11 @@ CpuInfo* getCpuInfo() {
 	return &gCpu;
 }
 
+ThermalStatus getThermalStatus()
+{
+	return THERMAL_STATUS_NOT_SUPPORTED;
+}
+
 void requestReload(const ReloadDesc* pReloadDesc)
 {
 	gReloadDescriptor = *pReloadDesc;
