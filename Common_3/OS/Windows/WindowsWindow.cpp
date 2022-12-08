@@ -1009,6 +1009,23 @@ uint32_t getMonitorCount()
 	return gMonitorCount;
 }
 
+uint32_t getActiveMonitorIdx()
+{
+	HMONITOR currentMonitor = MonitorFromWindow((HWND)gWindow->handle.window, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFOEXW info = {};
+	info.cbSize = sizeof(info);
+	GetMonitorInfoW(currentMonitor, &info);
+
+	for (uint32_t i = 0; i < gMonitorCount; ++i)
+	{		
+		if (wcscmp(info.szDevice, gMonitors[i].adapterName) == 0)
+			return i;
+	}
+
+	return 0;
+}
+
+
 //------------------------------------------------------------------------
 // MONITOR AND RESOLUTION HANDLING INTERFACE FUNCTIONS
 //------------------------------------------------------------------------

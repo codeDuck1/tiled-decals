@@ -137,7 +137,7 @@ static double PlatformGetMonitorDPI(Display* display)
 	db = XrmGetStringDatabase(resourceString);
 
 	if (resourceString)
-	{
+	{        
 		if (XrmGetResource(db, "Xft.dpi", "String", &type, &value) == True)
 		{
 			if (value.addr)
@@ -149,6 +149,11 @@ static double PlatformGetMonitorDPI(Display* display)
 	}
 
 	return dpi;
+}
+
+static bool IsPointInsideRect(int x, int y, const RectDesc& rect)
+{
+	return x > rect.left && x < rect.right && y > rect.top && y < rect.bottom;
 }
 
 void collectXRandrInfo()
@@ -163,7 +168,7 @@ void collectXRandrInfo()
 
 static bool checkXRandrVersion(int major, int minor)
 { 
-    return gXRandrMajor < major || (gXRandrMajor == major && gXRandrMinor < minor);
+	return gXRandrMajor < major || (gXRandrMajor == major && gXRandrMinor < minor);
 }
 
 static bool requireXRandr()
@@ -362,9 +367,9 @@ static void onResize(WindowDesc* wnd, int32_t newSizeX, int32_t newSizeY)
 	pWindowAppRef->mSettings.mHeight = newSizeY;
 	pWindowAppRef->mSettings.mFullScreen = wnd->fullScreen;
 
-    ReloadDesc reloadDesc;
-    reloadDesc.mType = RELOAD_TYPE_RESIZE;
-    requestReload(&reloadDesc);
+	ReloadDesc reloadDesc;
+	reloadDesc.mType = RELOAD_TYPE_RESIZE;
+	requestReload(&reloadDesc);
 }
 
 static void onFocusChanged(bool focused)
@@ -379,7 +384,7 @@ static void onFocusChanged(bool focused)
 
 void linuxUnmaximizeWindow(WindowDesc* winDesc)
 {
-    Atom wmState = XInternAtom(winDesc->handle.display, "_NET_WM_STATE", False);
+	Atom wmState = XInternAtom(winDesc->handle.display, "_NET_WM_STATE", False);
 	Atom maxHorz = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
 	Atom maxVert = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
 
@@ -688,23 +693,23 @@ void maximizeWindow(WindowDesc* winDesc)
 
 	XSendEvent(winDesc->handle.display, DefaultRootWindow(winDesc->handle.display), False, SubstructureNotifyMask, &xev);
 
-    winDesc->minimized = false; 
+	winDesc->minimized = false; 
 	winDesc->maximized = true;
 }
 
 void minimizeWindow(WindowDesc* winDesc)
 {
 	linuxUnmaximizeWindow(winDesc); 
-    
-    /* Get screen number */
-    XWindowAttributes attr;
-    XGetWindowAttributes(winDesc->handle.display, winDesc->handle.window, &attr);
-    int screen = XScreenNumberOfScreen(attr.screen);
+	
+	/* Get screen number */
+	XWindowAttributes attr;
+	XGetWindowAttributes(winDesc->handle.display, winDesc->handle.window, &attr);
+	int screen = XScreenNumberOfScreen(attr.screen);
 
-    /* Minimize it */
-    XIconifyWindow(winDesc->handle.display, winDesc->handle.window, screen);
-    
-    winDesc->minimized = true;
+	/* Minimize it */
+	XIconifyWindow(winDesc->handle.display, winDesc->handle.window, screen);
+	
+	winDesc->minimized = true;
 }
 
 RectDesc getCenteredWindowRect(WindowDesc* winDesc)
@@ -764,7 +769,7 @@ void showCursor()
 
 void hideCursor()
 {
-    XDefineCursor(gWindow.handle.display, gWindow.handle.window, gInvisibleCursor);
+	XDefineCursor(gWindow.handle.display, gWindow.handle.window, gInvisibleCursor);
 }
 
 
@@ -804,7 +809,7 @@ void captureCursor(WindowDesc* winDesc, bool bEnable)
 
 bool isCursorInsideTrackingArea()
 {
-    return gCursorInsideRectangle; 
+	return gCursorInsideRectangle; 
 }
 
 void setMousePositionRelative(const WindowDesc* winDesc, int32_t x, int32_t y)
@@ -910,7 +915,32 @@ MonitorDesc* getMonitor(uint32_t index)
 
 uint32_t getMonitorCount() 
 {
-    return gMonitorCount;
+	return gMonitorCount;
+}
+
+uint32_t getActiveMonitorIdx()
+{
+	int32_t monitorCount;
+	XRRMonitorInfo *info = XRRGetMonitors(gDefaultDisplay, gWindow.handle.window, true, &monitorCount);
+	
+	for(int32_t i = 0; i < monitorCount; ++i)
+	{
+		RectDesc rect = {};
+		rect.left = info[i].x;
+		rect.right = info[i].width;
+		rect.top = info[i].y;
+		rect.bottom = info[i].height;
+		
+		const int wndCenterX = gWindow.mWndX + (gWindow.mWndW / 2);      
+		const int wndCenterY = gWindow.mWndY + (gWindow.mWndH / 2);
+		if (IsPointInsideRect(wndCenterX, wndCenterY, rect))
+		{
+			XFree(info);
+			return i;
+		}
+	}
+
+	return 0;
 }
 
 void getDpiScale(float array[2])

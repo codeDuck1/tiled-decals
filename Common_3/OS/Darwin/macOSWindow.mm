@@ -1273,6 +1273,33 @@ uint32_t getMonitorCount()
 	return gMonitorCount;
 }
 
+uint32_t getActiveMonitorIdx(void)
+{
+	NSScreen*      screen = nil;
+	ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
+	if (view != nil) 
+	{
+		ForgeNSWindow* forgeWindow = (ForgeNSWindow * __nullable) view.window;
+		screen = [forgeWindow screen];
+	}
+
+	if (screen == nil)
+	{
+		screen = [NSScreen mainScreen];
+	}
+
+	for (uint32_t i = 0; i < gMonitorCount; ++i)
+	{
+		NSString* screenName = screenNameForDisplay(gMonitors[i].displayID, screen);
+		if (strcmp(screenName.UTF8String, gMonitors[i].publicDisplayName) == 0)
+		{
+			return i;
+		}
+	}
+
+	return 0;
+}
+
 void getDpiScale(float array[2])
 {
 	if (gCurrentWindow.forceLowDPI)
@@ -1287,7 +1314,7 @@ void getDpiScale(float array[2])
 
 void getRecommendedResolution(RectDesc* rect)
 {
-	float dpiScale[2];
+	float dpiScale[2]{};
 	getDpiScale(dpiScale);
 	//use screen 0 instead of main screen as this can get called without an active window.
 	//mainscreen refers to the key window where the mouse currently is.
