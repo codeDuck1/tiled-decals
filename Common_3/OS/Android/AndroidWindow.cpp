@@ -287,6 +287,11 @@ uint32_t getMonitorCount(void)
 	return 1; 
 }
 
+uint32_t getActiveMonitorIdx()
+{
+	return 0;
+}
+
 void getDpiScale(float array[2])
 {
 	array[0] = metrics.scaledDensity;

@@ -270,6 +270,7 @@ FORGE_API void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes
 
 FORGE_API MonitorDesc* getMonitor(uint32_t index);
 FORGE_API uint32_t     getMonitorCount(void);
+FORGE_API uint32_t     getActiveMonitorIdx(void);
 // pArray pointer to array with at least 2 elements(x,y)
 FORGE_API void getDpiScale(float array[2]);
 
