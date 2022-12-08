@@ -58,8 +58,6 @@ void setEntityComponentSystemProfileCallbacks(ecs_tf_profiler_enter_fn_t enter, 
 #define ecs_os_realloc      tf_realloc
 #define ecs_os_calloc(size) tf_calloc(1, size)
 
-#define FLECS_NO_CPP
-
 // ====================END TF Specific=========================
 
 /**
@@ -141,6 +139,7 @@ void setEntityComponentSystemProfileCallbacks(ecs_tf_profiler_enter_fn_t enter, 
 // #define FLECS_CUSTOM_BUILD
 
 #ifndef FLECS_CUSTOM_BUILD
+#define FLECS_NO_CPP
 #define FLECS_NO_OS_API_IMPL
 #define FLECS_NO_PLECS
 #define FLECS_NO_HTTP
