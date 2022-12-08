@@ -2,18 +2,28 @@ package com.forge.unittest;
 
 import android.app.NativeActivity;
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.view.View;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.view.View;
+import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 
 import java.util.concurrent.Semaphore;
+import java.util.HashMap;
+
+import android.util.Log;
 
 public class ForgeBaseActivity extends NativeActivity
 {
   private Activity activity;
+  
+  private HashMap<Integer,Integer> mMobileThermalMap;
+  private static final int MOBILE_THERMAL_NOT_SUPPORTED = -2;
+  private static final int MOBILE_THERMAL_ERROR = -1;
 
   // Library name to be loaded is defined thorugh configuration
   public static final String META_DATA_LIB_NAME = "android.app.lib_name";
@@ -21,7 +31,6 @@ public class ForgeBaseActivity extends NativeActivity
   @Override
   protected void onCreate(Bundle savedInstanceState)
   {
-
     String libname = "ForgeGame";
 
     // https://android.googlesource.com/platform/frameworks/base/+/master/core/java/android/app/NativeActivity.java
@@ -42,6 +51,7 @@ public class ForgeBaseActivity extends NativeActivity
     System.loadLibrary(libname);
 
     super.onCreate(savedInstanceState);
+
     activity = this;
     View decorView = getWindow().getDecorView();
     setImmersiveSticky();
@@ -54,6 +64,46 @@ public class ForgeBaseActivity extends NativeActivity
         setImmersiveSticky();
       }
     });
+    
+    mMobileThermalMap = new HashMap<>();
+    try
+    {
+      if (Build.VERSION.SDK_INT >= 29)
+      {
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_NONE, 0 );      // ThermalStatus::THERMAL_STATUS_NONE
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_LIGHT, 1 );     // ThermalStatus::THERMAL_STATUS_LIGHT
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_MODERATE, 2 );  // ThermalStatus::THERMAL_STATUS_MODERATE
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_SEVERE, 3 );    // ThermalStatus::THERMAL_STATUS_SEVERE
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_CRITICAL, 4 );  // ThermalStatus::THERMAL_STATUS_CRITICAL
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_EMERGENCY, 5 ); // ThermalStatus::THERMAL_STATUS_EMERGENCY
+          mMobileThermalMap.put( PowerManager.THERMAL_STATUS_SHUTDOWN, 6 );  // ThermalStatus::THERMAL_STATUS_SHUTDOWN
+      }
+    }
+    catch (Exception e)
+    {
+      Log.i("TheForge", "Failed to populate mMobileThermalMap: " + e.getMessage());
+    }
+
+    try
+    {
+        if (Build.VERSION.SDK_INT >= 29)
+        {
+            PowerManager pManager=(PowerManager)getApplicationContext().getSystemService(Context.POWER_SERVICE);
+            pManager.addThermalStatusListener((int status) ->
+            {
+                Integer nativeStatus = mMobileThermalMap.get(status);
+                nativeThermalEvent( (nativeStatus != null) ? nativeStatus : MOBILE_THERMAL_ERROR);
+            });
+        }
+        else
+        {
+          nativeThermalEvent(MOBILE_THERMAL_NOT_SUPPORTED);
+        }
+    }
+    catch (Exception e)
+    {
+        Log.i("TheForge", "Failed to setup thermal status listener: " + e.getMessage());
+    }
   }
 
   protected void onResume()
@@ -106,4 +156,7 @@ public class ForgeBaseActivity extends NativeActivity
     }
     catch (InterruptedException e) {}
   }
+  
+  // Native thermal event entry point defined in AndroidBase.cpp
+  private static native void nativeThermalEvent(int nativeStatus);
 }

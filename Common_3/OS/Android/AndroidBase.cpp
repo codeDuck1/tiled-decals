@@ -58,7 +58,6 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
-
 static IApp* pApp = NULL;
 static WindowDesc* gWindowDesc = nullptr;
 extern WindowDesc gWindow;
@@ -66,6 +65,8 @@ extern WindowDesc gWindow;
 static ResetDesc gResetDescriptor = { RESET_TYPE_NONE };
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
 static bool    gShowPlatformUI = true;
+
+static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 
 /// CPU
 static CpuInfo gCpu;
@@ -93,6 +94,20 @@ extern bool isLoaded;
 //------------------------------------------------------------------------
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+extern "C"
+{
+	JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent) (JNIEnv* env, jobject obj, jint status);
+}
+
+void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent) (JNIEnv* env, jobject obj, jint status)
+{
+	const ThermalStatus thermalStatus = (ThermalStatus)status;
+	ASSERT(thermalStatus >= THERMAL_STATUS_MIN && thermalStatus < THERMAL_STATUS_MAX);
+
+	LOGF(eINFO, "Thermal status event: %s (%d)", getThermalStatusString(thermalStatus), thermalStatus);
+	gThermalStatus = thermalStatus;
 }
 
 bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, char * benchmarkOutput)
@@ -197,6 +212,15 @@ CustomMessageProcessor sCustomProc = nullptr;
 void setCustomMessageProcessor(CustomMessageProcessor proc)
 {
 	sCustomProc = proc;
+}
+
+//------------------------------------------------------------------------
+// DEVICE STATUS
+//------------------------------------------------------------------------
+
+ThermalStatus getThermalStatus(void)
+{
+	return gThermalStatus;
 }
 
 //------------------------------------------------------------------------

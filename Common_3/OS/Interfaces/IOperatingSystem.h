@@ -237,6 +237,25 @@ typedef struct
 	bool        modeChanged;
 } MonitorDesc;
 
+typedef enum ThermalStatus
+{
+	THERMAL_STATUS_MIN = -2,
+
+	THERMAL_STATUS_NOT_SUPPORTED = -2, // Current platform/device/build doesn't support ThermalStatus queries
+	THERMAL_STATUS_ERROR = -1,    // There was an error retrieving thermal status
+
+	// Note: These enum names are taken from Android, we might want to rename them or create our own
+	THERMAL_STATUS_NONE = 0,      // Means we didn't get any thermal status data yet (maybe device doesn't support it)
+	THERMAL_STATUS_LIGHT = 1,     // iOS Nominal
+	THERMAL_STATUS_MODERATE = 2,  // iOS Fair
+	THERMAL_STATUS_SEVERE = 3,    // iOS Serious
+	THERMAL_STATUS_CRITICAL = 4,  // iOS Critical
+	THERMAL_STATUS_EMERGENCY = 5, 
+	THERMAL_STATUS_SHUTDOWN = 6,
+
+	THERMAL_STATUS_MAX,
+} ThermalStatus;
+
 inline int getRectWidth(const RectDesc* rect) { return rect->right - rect->left; }
 inline int getRectHeight(const RectDesc* rect) { return rect->bottom - rect->top; }
 
@@ -275,6 +294,25 @@ FORGE_API uint32_t     getActiveMonitorIdx(void);
 FORGE_API void getDpiScale(float array[2]);
 
 FORGE_API bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes);
+
+FORGE_API ThermalStatus getThermalStatus(void);
+
+inline const char* getThermalStatusString(ThermalStatus thermalStatus)
+{
+	switch (thermalStatus)
+	{
+	case THERMAL_STATUS_NOT_SUPPORTED: return "NotSupported";
+	case THERMAL_STATUS_ERROR:         return "Error";
+	case THERMAL_STATUS_NONE:          return "None";
+	case THERMAL_STATUS_LIGHT:         return "Light";
+	case THERMAL_STATUS_MODERATE:      return "Moderate";
+	case THERMAL_STATUS_SEVERE:        return "Severe";
+	case THERMAL_STATUS_CRITICAL:      return "Critical";
+	case THERMAL_STATUS_EMERGENCY:     return "Emergency";
+	case THERMAL_STATUS_SHUTDOWN:      return "Shutdown";
+	default: return "Invalid";
+	}
+}
 
 // Reset
 #if defined(_WINDOWS) || defined(__ANDROID__)

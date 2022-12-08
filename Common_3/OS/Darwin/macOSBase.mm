@@ -85,6 +85,11 @@ static UIComponent* pReloadShaderComponent = NULL;
 @interface ForgeApplication: NSApplication
 @end
 
+ThermalStatus getThermalStatus(void)
+{
+	return THERMAL_STATUS_NOT_SUPPORTED;
+}
+
 @implementation ForgeApplication
 - (void)sendEvent:(NSEvent*)event
 {
@@ -531,6 +536,7 @@ char benchmarkOutput[1024] = { "\0" };
 @implementation MetalKitApplication
 {
 }
+
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider>)renderDestinationProvider
 {
@@ -644,7 +650,7 @@ char benchmarkOutput[1024] = { "\0" };
 
 				exit(1);
 			}
-
+			
 			//if app init fails then exit the app
 			if (!pApp->Init())
 			{
