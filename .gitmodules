@@ -13,19 +13,19 @@
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = master
+	branch = vb_gradient_fix
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = master
+	branch = vb_gradient_fix
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = master
+	branch = vb_gradient_fix
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = master
+	branch = vb_gradient_fix
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git

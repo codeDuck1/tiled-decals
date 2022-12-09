@@ -630,6 +630,7 @@
 		ED609562286F36D500331537 /* UnixThreadID.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = UnixThreadID.h; path = Utilities/Threading/UnixThreadID.h; sourceTree = "<group>"; };
 		EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = VisibilityBuffer.cpp; sourceTree = "<group>"; };
 		EDA02B87291D01570067A459 /* IVisibilityBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IVisibilityBuffer.h; path = ../Renderer/Interfaces/IVisibilityBuffer.h; sourceTree = "<group>"; };
+		EDB830712940CC970036C51E /* vb_shading_utilities.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_shading_utilities.h.fsl; sourceTree = "<group>"; };
 		FA7B2F9F249C15B4007B9D2F /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -1298,6 +1299,7 @@
 		ED2B11A02912F99800688D30 /* FSL */ = {
 			isa = PBXGroup;
 			children = (
+				EDB830712940CC970036C51E /* vb_shading_utilities.h.fsl */,
 				ED2B11A12912F99800688D30 /* clear_buffers.h.fsl */,
 				ED2B11A22912F99800688D30 /* vb_resources.h.fsl */,
 				ED2B11A32912F99800688D30 /* batch_compaction.h.fsl */,
