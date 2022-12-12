@@ -944,6 +944,14 @@ uint32_t getActiveMonitorIdx()
 	return 0;
 }
 
+void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
+{
+	ASSERT(monitorIndex < gMonitorCount);	
+
+	dpiScale[0] = (float)gMonitors[monitorIndex].dpi[0] / 96.0f;
+	dpiScale[1] = (float)gMonitors[monitorIndex].dpi[1] / 96.0f;
+}
+
 void getDpiScale(float array[2])
 {
 	array[0] = gRetinaScale;

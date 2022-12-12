@@ -298,6 +298,12 @@ void getDpiScale(float array[2])
 	array[1] = metrics.scaledDensity;
 }
 
+void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
+{
+	UNREF_PARAM(monitorIndex);
+	getDpiScale(dpiScale);
+}
+
 void getRecommendedResolution(RectDesc* rect)
 {
 	*rect = { 0, 0, (int32_t)metrics.widthPixels, (int32_t)metrics.heightPixels };

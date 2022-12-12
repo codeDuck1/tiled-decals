@@ -225,7 +225,8 @@ bool platformInitFontSystem()
 {
 #ifdef ENABLE_FORGE_FONTS
 	float dpiScale[2] = {};
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	gFontstash.mDpiScale.x = dpiScale[0];
 	gFontstash.mDpiScale.y = dpiScale[1];
 
