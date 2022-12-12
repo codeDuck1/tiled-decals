@@ -263,7 +263,8 @@ static void SetDefaultStyle()
 	colors[ImGuiCol_DockingPreview] = colors[ImGuiCol_HeaderActive] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
 
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	style.ScaleAllSizes(min(dpiScale[0], dpiScale[1]));
 }
 
@@ -2181,7 +2182,8 @@ bool platformInitUserInterface()
 	pAppUI->mActive = true;
 	memset(pAppUI->mPostUpdateKeyDownStates, 0, sizeof(pAppUI->mPostUpdateKeyDownStates));
 
-	getDpiScale(pAppUI->dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, pAppUI->dpiScale);
 
 	//// init UI (input)
 	ImGui::SetAllocatorFunctions(alloc_func, dealloc_func);

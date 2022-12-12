@@ -1890,7 +1890,8 @@ void initProfiler(ProfilerDesc* pDesc)
 	float   dpiScale;
 	{
 		float dpiScaleArr[2];
-		getDpiScale(dpiScaleArr);
+		const uint32_t monitorIdx = getActiveMonitorIdx();
+		getMonitorDpiScale(monitorIdx, dpiScaleArr);
 		dpiScale = dpiScaleArr[0];
 	}
 

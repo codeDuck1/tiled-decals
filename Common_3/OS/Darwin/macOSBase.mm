@@ -690,7 +690,8 @@ char benchmarkOutput[1024] = { "\0" };
 - (void)drawRectResized:(CGSize)size
 {
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	int32_t newWidth = (int32_t)(size.width * dpiScale[0] + 1e-6);
 	int32_t newHeight = (int32_t)(size.height * dpiScale[1] + 1e-6);
 

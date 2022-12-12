@@ -408,8 +408,8 @@ void collectMonitorInfo()
 		pMonitor->dpi[0] = (uint32_t)((pMonitor->defaultResolution.mWidth * 25.4) / pMonitor->physicalSize[0]);
 		pMonitor->dpi[1] = (uint32_t)((pMonitor->defaultResolution.mHeight * 25.4) / pMonitor->physicalSize[1]);
 
-		Resolution*  resolutions = NULL;
-		DWORD        current     = 0;
+		Resolution* resolutions = NULL;
+		DWORD        current = 0;
 
 		arrsetcap(resolutions, 8);
 
@@ -440,7 +440,7 @@ void collectMonitorInfo()
 				return pLhs->mWidth < pRhs->mWidth;
 
 			return pLhs->mHeight < pRhs->mHeight;
-		}, NULL);
+			}, NULL);
 
 		pMonitor->resolutions = resolutions;
 	}
@@ -927,10 +927,9 @@ void setMousePositionAbsolute(int32_t x, int32_t y)
 
 void getRecommendedResolution(RectDesc* rect)
 {
-	// We just assume that we're talking about the primary monitor. This is not ideal.
-	// See https://www.bytesmiths.dev/Confetti_internal/The-Forge/-/issues/675
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 
 	int desiredWidth = (int)(1920 * dpiScale[0]);
 	int desiredHeight = (int)(1080 * dpiScale[1]);
@@ -987,6 +986,37 @@ void getDpiScale(float array[2])
 	}
 }
 
+void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
+{
+	MonitorDesc* monitor = getMonitor(monitorIndex);
+	RECT rect = { monitor->monitorRect.left,
+		monitor->monitorRect.top,
+		monitor->monitorRect.right,
+		monitor->monitorRect.bottom };
+
+	HMONITOR currentMonitor = MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST);
+
+	typedef HRESULT(*GetDpiForMonitorFn)(HMONITOR hmonitor, int32_t dpiType, uint32_t* dpiX, uint32_t* dpiY);
+	static const GetDpiForMonitorFn getDpiForMonitor =
+		(GetDpiForMonitorFn)GetProcAddress(GetModuleHandle(TEXT("shcore.dll")), "GetDpiForMonitor");
+
+	if (currentMonitor && getDpiForMonitor)
+	{
+		uint32_t dpiX = 0;
+		uint32_t dpiY = 0;
+		if (SUCCEEDED(getDpiForMonitor(currentMonitor, 0, &dpiX, &dpiY)))
+		{
+			dpiScale[0] = (float)dpiX / 96.0f;
+			dpiScale[1] = (float)dpiY / 96.0f;
+		}
+	}
+	else {
+		getDpiScale(dpiScale);
+	}
+			
+	LOGF(LogLevel::eDEBUG, "Monitor index [%d] DPI scale = (%.2f, %.2f)", monitorIndex, dpiScale[0], dpiScale[1]);
+}
+
 bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes)
 {
 	for (ptrdiff_t i = 0; i < arrlen(pMonitor->resolutions); ++i)
@@ -1041,170 +1071,170 @@ LRESULT CALLBACK WinProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 	{
 		switch (message)
 		{
-			case WM_NCHITTEST:
-			{
-				auto lr = HitTestNCA(hwnd, wParam, lParam);
-				if (lr == HTNOWHERE)
-					return DefWindowProcW(hwnd, message, wParam, lParam);
+		case WM_NCHITTEST:
+		{
+			auto lr = HitTestNCA(hwnd, wParam, lParam);
+			if (lr == HTNOWHERE)
+				return DefWindowProcW(hwnd, message, wParam, lParam);
 
-				return lr;
-			}
-			case WM_NCCALCSIZE:
-			{
-				return 0;
-			}
+			return lr;
+		}
+		case WM_NCCALCSIZE:
+		{
+			return 0;
+		}
 		}
 	} // if (gWindow->borderlessWindow)
 
-    bool maximized = false;
+	bool maximized = false;
 	switch (message)
 	{
-		case WM_NCPAINT:
-		case WM_WINDOWPOSCHANGED:
-		case WM_STYLECHANGED:
-		{
-			return DefWindowProcW(hwnd, message, wParam, lParam);
-		}
-		case WM_DISPLAYCHANGE:
-		{
-			adjustWindow(gWindow);
-			break;
-		}
-		case WM_GETMINMAXINFO:
-		{
-			LPMINMAXINFO lpMMI = (LPMINMAXINFO)lParam;
+	case WM_NCPAINT:
+	case WM_WINDOWPOSCHANGED:
+	case WM_STYLECHANGED:
+	{
+		return DefWindowProcW(hwnd, message, wParam, lParam);
+	}
+	case WM_DISPLAYCHANGE:
+	{
+		adjustWindow(gWindow);
+		break;
+	}
+	case WM_GETMINMAXINFO:
+	{
+		LPMINMAXINFO lpMMI = (LPMINMAXINFO)lParam;
 
-			// Prevent window from collapsing
-			if (!gWindow->fullScreen)
-			{
-				LONG zoomOffset = 128;
-				lpMMI->ptMinTrackSize.x = zoomOffset;
-				lpMMI->ptMinTrackSize.y = zoomOffset;
-			}
-			break;
-		}
-		case WM_ERASEBKGND:
+		// Prevent window from collapsing
+		if (!gWindow->fullScreen)
 		{
-			// Make sure to keep consistent background color when resizing.
-			HDC    hdc = (HDC)wParam;
-			RECT   rc;
-			HBRUSH hbrWhite = CreateSolidBrush(0x00000000);
-			GetClientRect(hwnd, &rc);
-			FillRect(hdc, &rc, hbrWhite);
-			break;
+			LONG zoomOffset = 128;
+			lpMMI->ptMinTrackSize.x = zoomOffset;
+			lpMMI->ptMinTrackSize.y = zoomOffset;
 		}
-		case WM_WINDOWPOSCHANGING:
-		case WM_MOVE:
+		break;
+	}
+	case WM_ERASEBKGND:
+	{
+		// Make sure to keep consistent background color when resizing.
+		HDC    hdc = (HDC)wParam;
+		RECT   rc;
+		HBRUSH hbrWhite = CreateSolidBrush(0x00000000);
+		GetClientRect(hwnd, &rc);
+		FillRect(hdc, &rc, hbrWhite);
+		break;
+	}
+	case WM_WINDOWPOSCHANGING:
+	case WM_MOVE:
+	{
+		UpdateWindowDescFullScreenRect(gWindow);
+		if (!gWindow->fullScreen)
+			UpdateWindowDescWindowedRect(gWindow);
+		break;
+	}
+	case WM_STYLECHANGING:
+	{
+		break;
+	}
+	case WM_SIZE:
+	{
+		switch (wParam)
 		{
-			UpdateWindowDescFullScreenRect(gWindow);
-			if (!gWindow->fullScreen)
-				UpdateWindowDescWindowedRect(gWindow);
-			break;
-		}
-		case WM_STYLECHANGING:
-		{
-			break;
-		}
-		case WM_SIZE:
-		{
-			switch (wParam)
-			{
-            case SIZE_MAXIMIZED:
-                maximized = true;
-                onFocusChanged(true);
-                gWindow->minimized = false;
-                if (!gWindow->fullScreen && !gWindowIsResizing)
-                {
-                    UpdateWindowDescClientRect(gWindow);
-                    onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
-                }
-                break;
-			case SIZE_RESTORED:
-                onFocusChanged(true);
-                gWindow->minimized = false;
-                if (!gWindow->fullScreen && !gWindowIsResizing)
-                {
-                    UpdateWindowDescClientRect(gWindow);
-                    onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
-                }
-				break;
-			case SIZE_MINIMIZED:
-				onFocusChanged(false);
-				gWindow->minimized = true;
-				break;
-			}
-			break;
-		}
-		case WM_SETFOCUS:
-		{
+		case SIZE_MAXIMIZED:
+			maximized = true;
 			onFocusChanged(true);
-			break;
-		}
-		case WM_KILLFOCUS:
-		{
-			onFocusChanged(false);
-			break;
-		}
-		case WM_ENTERSIZEMOVE:
-		{
-			gWindowIsResizing = true;
-			break;
-		}
-		case WM_EXITSIZEMOVE:
-		{
-			onFocusChanged(true);
-			gWindowIsResizing = false;
-			if (!gWindow->fullScreen)
+			gWindow->minimized = false;
+			if (!gWindow->fullScreen && !gWindowIsResizing)
 			{
 				UpdateWindowDescClientRect(gWindow);
-				onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), false);
+				onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
 			}
 			break;
-		}
-		case WM_SETCURSOR:
-		{
-			if (LOWORD(lParam) == HTCLIENT)
+		case SIZE_RESTORED:
+			onFocusChanged(true);
+			gWindow->minimized = false;
+			if (!gWindow->fullScreen && !gWindowIsResizing)
 			{
-				if (!gCursorInsideRectangle)
-				{
-					HCURSOR cursor = LoadCursor(NULL, IDC_ARROW);
-					SetCursor(cursor);
-
-					gCursorInsideRectangle = true;
-				}
+				UpdateWindowDescClientRect(gWindow);
+				onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
 			}
-			else
+			break;
+		case SIZE_MINIMIZED:
+			onFocusChanged(false);
+			gWindow->minimized = true;
+			break;
+		}
+		break;
+	}
+	case WM_SETFOCUS:
+	{
+		onFocusChanged(true);
+		break;
+	}
+	case WM_KILLFOCUS:
+	{
+		onFocusChanged(false);
+		break;
+	}
+	case WM_ENTERSIZEMOVE:
+	{
+		gWindowIsResizing = true;
+		break;
+	}
+	case WM_EXITSIZEMOVE:
+	{
+		onFocusChanged(true);
+		gWindowIsResizing = false;
+		if (!gWindow->fullScreen)
+		{
+			UpdateWindowDescClientRect(gWindow);
+			onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), false);
+		}
+		break;
+	}
+	case WM_SETCURSOR:
+	{
+		if (LOWORD(lParam) == HTCLIENT)
+		{
+			if (!gCursorInsideRectangle)
 			{
-				gCursorInsideRectangle = false;
-				return DefWindowProcW(hwnd, message, wParam, lParam);
-			}
-			break;
-		}
-		case WM_DESTROY:
-		case WM_CLOSE:
-		{
-			PostQuitMessage(0);
-			break;
-		}
-		case WM_GETTEXT:
-		{
-			break;
-		}
-		default:
-		{
-			if (sCustomProc != nullptr)
-			{
-				MSG msg = {};
-				msg.hwnd = hwnd;
-				msg.lParam = lParam;
-				msg.message = message;
-				msg.wParam = wParam;
+				HCURSOR cursor = LoadCursor(NULL, IDC_ARROW);
+				SetCursor(cursor);
 
-				sCustomProc(gWindow, &msg);
+				gCursorInsideRectangle = true;
 			}
-
+		}
+		else
+		{
+			gCursorInsideRectangle = false;
 			return DefWindowProcW(hwnd, message, wParam, lParam);
 		}
+		break;
+	}
+	case WM_DESTROY:
+	case WM_CLOSE:
+	{
+		PostQuitMessage(0);
+		break;
+	}
+	case WM_GETTEXT:
+	{
+		break;
+	}
+	default:
+	{
+		if (sCustomProc != nullptr)
+		{
+			MSG msg = {};
+			msg.hwnd = hwnd;
+			msg.lParam = lParam;
+			msg.message = message;
+			msg.wParam = wParam;
+
+			sCustomProc(gWindow, &msg);
+		}
+
+		return DefWindowProcW(hwnd, message, wParam, lParam);
+	}
 	}
 	return 0;
 }

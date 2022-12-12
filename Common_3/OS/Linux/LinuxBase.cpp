@@ -73,7 +73,8 @@ extern void linuxUnmaximizeWindow(WindowDesc* winDesc);
 
 // LinuxWindow.cpp
 extern WindowDesc gWindow;
-extern Display*      gDefaultDisplay;
+extern Display*   gDefaultDisplay;
+extern uint32_t   gMonitorCount;
 
 static bool         gQuit;
 
@@ -268,6 +269,11 @@ int LinuxMain(int argc, char** argv, IApp* app)
 #endif
 
 	IApp::Settings* pSettings = &pApp->mSettings;
+
+	if (pSettings->mMonitorIndex < 0 || pSettings->mMonitorIndex >= (int)gMonitorCount)
+	{
+		pSettings->mMonitorIndex = 0;
+	}
 
 	gDefaultDisplay = XOpenDisplay(NULL);
 	ASSERT(gDefaultDisplay);

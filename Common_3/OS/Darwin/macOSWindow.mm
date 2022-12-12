@@ -145,7 +145,8 @@ extern CustomMessageProcessor sCustomProc;
 - (RectDesc)setRectFromNSRect:(NSRect)nsrect
 {
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	return { (int32_t)(nsrect.origin.x * dpiScale[0]), (int32_t)(nsrect.origin.y * dpiScale[1]),
 			 (int32_t)((nsrect.origin.x + nsrect.size.width) * dpiScale[0]),
 			 (int32_t)((nsrect.origin.y + nsrect.size.height) * dpiScale[1]) };
@@ -370,7 +371,8 @@ void windowMovedOrResized(RectDesc* centeredRect)
 	[self.delegate didResize:viewSize.size];
 
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	metalLayer.drawableSize = CGSizeMake(self.frame.size.width * dpiScale[0], self.frame.size.height * dpiScale[1]);
 
 	if (!gCurrentWindow.fullScreen)
@@ -398,7 +400,8 @@ void windowMovedOrResized(RectDesc* centeredRect)
 	[self.delegate didResize:viewSize.size];
 
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	metalLayer.drawableSize = CGSizeMake(self.frame.size.width * dpiScale[0], self.frame.size.height * dpiScale[1]);
 
 	[window updateClientRect:&gCurrentWindow];
@@ -809,7 +812,8 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 	gCurrentWindow.handle.window = (void*)CFBridgingRetain(view);
 
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	NSSize windowSize = CGSizeMake(viewRect.size.width / dpiScale[0], viewRect.size.height / dpiScale[1]);
 	[window setContentSize:windowSize];
 
@@ -886,7 +890,8 @@ void setWindowRect(WindowDesc* winDesc, const RectDesc* pRect)
 	{
 		NSRect contentRect;
 		float  dpiScale[2];
-		getDpiScale(dpiScale);
+		const uint32_t monitorIdx = getActiveMonitorIdx();
+		getMonitorDpiScale(monitorIdx, dpiScale);
 		contentRect.origin.x = pRect->left / dpiScale[0];
 		contentRect.origin.y = (getRectHeight(&gCurrentWindow.fullscreenRect) - pRect->bottom - clientHeightStart) / dpiScale[1];
 		contentRect.size.width = (float)getRectWidth(pRect) / dpiScale[0];
@@ -928,7 +933,8 @@ void toggleBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
 	window.styleMask = PrepareStyleMask(winDesc);
 	NSRect contentBounds = view.bounds;
 	float  dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	uint32_t currentWidth = (uint32_t)(contentBounds.size.width * dpiScale[0] + 1e-6);
 	uint32_t currentHeight = (uint32_t)(contentBounds.size.height * dpiScale[1] + 1e-6);
 	if (currentWidth != width || currentHeight != height)
@@ -950,7 +956,8 @@ void toggleFullscreen(WindowDesc* winDesc)
 	bool isFullscreen = !(window.styleMask & NSWindowStyleMaskFullScreen);
 
 	float dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	if (isFullscreen)
 	{
 		gCurrentWindow.fullScreen = isFullscreen;
@@ -1108,7 +1115,8 @@ NSRect getCenteredWindowRect(WindowDesc* winDesc)
 
 	NSRect contentRect;
 	float  dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	contentRect.origin.x = X / dpiScale[0];
 	contentRect.origin.y = (getRectHeight(&gCurrentWindow.fullscreenRect) - (Y + windowHeight)) / dpiScale[1];
 	contentRect.size.width = (float)(windowWidth) / dpiScale[0];
@@ -1244,7 +1252,8 @@ void setMousePositionRelative(const WindowDesc* winDesc, int32_t x, int32_t y)
 
 	CGPoint location;
 	float   dpiScale[2];
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	location.x = windowRect->left / dpiScale[0] + x;
 	location.y = windowRect->top / dpiScale[1] + titleBarHeight + y;
 	CGWarpMouseCursorPosition(location);
@@ -1312,10 +1321,19 @@ void getDpiScale(float array[2])
 	array[1] = gDPIScales[0].y;
 }
 
+void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
+{
+	ASSERT(monitorIndex < gMonitorCount);	
+
+	dpiScale[0] = (float)gMonitors[monitorIndex].dpi[0] / 96.0f;
+	dpiScale[1] = (float)gMonitors[monitorIndex].dpi[1] / 96.0f;
+}
+
 void getRecommendedResolution(RectDesc* rect)
 {
 	float dpiScale[2]{};
-	getDpiScale(dpiScale);
+	const uint32_t monitorIdx = getActiveMonitorIdx();
+	getMonitorDpiScale(monitorIdx, dpiScale);
 	//use screen 0 instead of main screen as this can get called without an active window.
 	//mainscreen refers to the key window where the mouse currently is.
 	//use 75% of full screen rect

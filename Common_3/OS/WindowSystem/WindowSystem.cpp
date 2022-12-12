@@ -303,7 +303,7 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	float dpiScale;
 	{
 		float dpiScaleArray[2];
-		getDpiScale(dpiScaleArray);
+		getMonitorDpiScale(pApp->mSettings.mMonitorIndex, dpiScaleArray);
 		dpiScale = dpiScaleArray[0];
 	}
 

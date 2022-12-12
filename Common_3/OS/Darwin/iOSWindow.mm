@@ -327,6 +327,12 @@ void getDpiScale(float array[2])
 	array[1] = gRetinaScale.y;
 }
 
+void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
+{
+	UNREF_PARAM(monitorIndex);
+	getDpiScale(dpiScale);
+}
+
 void getRecommendedResolution(RectDesc* rect)
 {
 	*rect = RectDesc{ 0, 0, gDeviceWidth, gDeviceHeight };
