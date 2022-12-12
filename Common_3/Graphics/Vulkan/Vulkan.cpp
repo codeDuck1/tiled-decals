@@ -6591,65 +6591,67 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		// Make sure there's a shader
 		ASSERT(0 != stage_count);
 
-		uint32_t                          input_binding_count = 0;
-		VkVertexInputBindingDescription   input_bindings[MAX_VERTEX_BINDINGS] = { { 0 } };
-		uint32_t                          input_attribute_count = 0;
-		VkVertexInputAttributeDescription input_attributes[MAX_VERTEX_ATTRIBS] = { { 0 } };
-
-		// Make sure there's attributes
-		if (pVertexLayout != NULL)
-		{
-			// Ignore everything that's beyond max_vertex_attribs
-			uint32_t attrib_count = pVertexLayout->mAttribCount > MAX_VERTEX_ATTRIBS ? MAX_VERTEX_ATTRIBS : pVertexLayout->mAttribCount;
-
-			// Initial values
-			for (uint32_t i = 0; i < attrib_count; ++i)
-			{
-				const VertexAttrib* attrib = &pVertexLayout->mAttribs[i];
-				const uint32_t binding = attrib->mBinding;
-				VkVertexInputBindingDescription* inputBinding = &input_bindings[binding];
-
-				// init binding
-				if (!inputBinding->stride)
-				{
-					++input_binding_count;
-
-					inputBinding->binding = binding;
-					if (attrib->mRate == VERTEX_ATTRIB_RATE_INSTANCE)
-					{
-						inputBinding->inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-					}
-					else
-					{
-						inputBinding->inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-					}
-
-					inputBinding->stride = pVertexLayout->mStrides[binding];
-				}
-
-				// update binding stride if necessary
-				if (!pVertexLayout->mStrides[binding])
-				{
-					// guessing stride using attribute offset in case there are several attributes at the same binding
-					inputBinding->stride = max(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, inputBinding->stride);
-				}
-
-				input_attributes[input_attribute_count].location = attrib->mLocation;
-				input_attributes[input_attribute_count].binding = attrib->mBinding;
-				input_attributes[input_attribute_count].format = (VkFormat)TinyImageFormat_ToVkFormat(attrib->mFormat);
-				input_attributes[input_attribute_count].offset = attrib->mOffset;
-				++input_attribute_count;
-			}
-		}
+		VkVertexInputBindingDescription   inputBindings[MAX_VERTEX_BINDINGS] = { { 0 } };
+		VkVertexInputAttributeDescription inputAttributes[MAX_VERTEX_ATTRIBS] = { { 0 } };
 
 		DECLARE_ZERO(VkPipelineVertexInputStateCreateInfo, vi);
 		vi.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
 		vi.pNext = NULL;
 		vi.flags = 0;
-		vi.vertexBindingDescriptionCount = input_binding_count;
-		vi.pVertexBindingDescriptions = input_bindings;
-		vi.vertexAttributeDescriptionCount = input_attribute_count;
-		vi.pVertexAttributeDescriptions = input_attributes;
+		vi.pVertexBindingDescriptions = inputBindings;
+		vi.pVertexAttributeDescriptions = inputAttributes;
+
+		// Make sure there's attributes
+		if (pVertexLayout != NULL)
+		{
+			// Ignore everything that's beyond max_vertex_attribs
+			uint32_t attribCount = pVertexLayout->mAttribCount > MAX_VERTEX_ATTRIBS ? MAX_VERTEX_ATTRIBS : pVertexLayout->mAttribCount;
+			uint32_t bindingCount = pVertexLayout->mBindingCount > MAX_VERTEX_BINDINGS ? MAX_VERTEX_BINDINGS : pVertexLayout->mBindingCount;
+
+			ASSERT(attribCount && bindingCount);
+
+			// Bindings
+			for (uint32_t b = 0; b < bindingCount; ++b)
+			{
+				const VertexBinding* vertexBinding = &pVertexLayout->mBindings[b];
+				VkVertexInputBindingDescription* inputBinding = &inputBindings[b];
+
+				// init binding
+				inputBinding->binding = b;
+				if (vertexBinding->mRate == VERTEX_BINDING_RATE_INSTANCE)
+				{
+					inputBinding->inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+				}
+				else
+				{
+					inputBinding->inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+				}
+
+				inputBinding->stride = vertexBinding->mStride;
+			}
+
+			// Attributes
+			for (uint32_t i = 0; i < attribCount; ++i)
+			{
+				const VertexAttrib* attrib = &pVertexLayout->mAttribs[i];
+				const VertexBinding* vertexBinding = &pVertexLayout->mBindings[attrib->mBinding];
+				inputAttributes[i].location = attrib->mLocation;
+				inputAttributes[i].binding = attrib->mBinding;
+				inputAttributes[i].format = (VkFormat)TinyImageFormat_ToVkFormat(attrib->mFormat);
+				inputAttributes[i].offset = attrib->mOffset;
+
+				// update binding stride if necessary
+				if (!vertexBinding->mStride)
+				{
+					// guessing stride using attribute offset in case there are several attributes at the same binding
+					VkVertexInputBindingDescription* inputBinding = &inputBindings[attrib->mBinding];
+					inputBinding->stride = max(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, inputBinding->stride);
+				}
+			}
+
+			vi.vertexBindingDescriptionCount = pVertexLayout->mBindingCount;
+			vi.vertexAttributeDescriptionCount = pVertexLayout->mAttribCount;
+		}
 
 		VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 		switch (pDesc->mPrimitiveTopo)

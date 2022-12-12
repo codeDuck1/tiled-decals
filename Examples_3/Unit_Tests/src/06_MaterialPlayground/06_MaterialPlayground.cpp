@@ -3060,6 +3060,7 @@ class MaterialPlayground: public IApp
 
 	void LoadModels()
 	{
+		gVertexLayoutDefault.mBindingCount = 1;
 		gVertexLayoutDefault.mAttribCount = 3;
 		gVertexLayoutDefault.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		gVertexLayoutDefault.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -4124,6 +4125,7 @@ class MaterialPlayground: public IApp
 	{
 		// Create vertex layouts
 		VertexLayout skyboxVertexLayout = {};
+		skyboxVertexLayout.mBindingCount = 1;
 		skyboxVertexLayout.mAttribCount = 1;
 		skyboxVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		skyboxVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -4132,6 +4134,7 @@ class MaterialPlayground: public IApp
 		skyboxVertexLayout.mAttribs[0].mOffset = 0;
 
 		VertexLayout skeletonVertexLayout = {};
+		skeletonVertexLayout.mBindingCount = 1;
 		skeletonVertexLayout.mAttribCount = 2;
 		skeletonVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		skeletonVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;

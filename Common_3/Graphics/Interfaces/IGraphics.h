@@ -2256,12 +2256,18 @@ typedef struct RasterizerStateDesc
 	bool      mDepthClampEnable;
 } RasterizerStateDesc;
 
-typedef enum VertexAttribRate
+typedef enum VertexBindingRate
 {
-	VERTEX_ATTRIB_RATE_VERTEX = 0,
-	VERTEX_ATTRIB_RATE_INSTANCE = 1,
-	VERTEX_ATTRIB_RATE_COUNT,
-} VertexAttribRate;
+	VERTEX_BINDING_RATE_VERTEX = 0,
+	VERTEX_BINDING_RATE_INSTANCE = 1,
+	VERTEX_BINDING_RATE_COUNT,
+} VertexBindingRate;
+
+typedef struct VertexBinding
+{
+	uint32_t         mStride;
+	VertexBindingRate mRate;
+} VertexBinding;
 
 typedef struct VertexAttrib
 {
@@ -2272,14 +2278,14 @@ typedef struct VertexAttrib
 	uint32_t         mBinding;
 	uint32_t         mLocation;
 	uint32_t         mOffset;
-	VertexAttribRate mRate;
 } VertexAttrib;
 
 typedef struct VertexLayout
 {
-	uint32_t     mAttribCount;
-	VertexAttrib mAttribs[MAX_VERTEX_ATTRIBS];
-	uint32_t     mStrides[MAX_VERTEX_BINDINGS];
+	VertexBinding mBindings[MAX_VERTEX_BINDINGS];
+	VertexAttrib  mAttribs[MAX_VERTEX_ATTRIBS];
+	uint32_t      mBindingCount;
+	uint32_t      mAttribCount;
 } VertexLayout;
 
 /************************************************************************/

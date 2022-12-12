@@ -2515,23 +2515,25 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 		addResource(&ubDesc, NULL);
 	}
 
-	pUserInterface->mVertexLayoutTextured.mAttribCount = 3;
-	pUserInterface->mVertexLayoutTextured.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-	pUserInterface->mVertexLayoutTextured.mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
-	pUserInterface->mVertexLayoutTextured.mAttribs[0].mBinding = 0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[0].mLocation = 0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[0].mOffset = 0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mBinding = 0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mLocation = 1;
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(pUserInterface->mVertexLayoutTextured.mAttribs[0].mFormat) / 8;
-	pUserInterface->mVertexLayoutTextured.mAttribs[2].mSemantic = SEMANTIC_COLOR;
-	pUserInterface->mVertexLayoutTextured.mAttribs[2].mFormat = TinyImageFormat_R8G8B8A8_UNORM;
-	pUserInterface->mVertexLayoutTextured.mAttribs[2].mBinding = 0;
-	pUserInterface->mVertexLayoutTextured.mAttribs[2].mLocation = 2;
-	pUserInterface->mVertexLayoutTextured.mAttribs[2].mOffset =
-	pUserInterface->mVertexLayoutTextured.mAttribs[1].mOffset + TinyImageFormat_BitSizeOfBlock(pUserInterface->mVertexLayoutTextured.mAttribs[1].mFormat) / 8;
+	VertexLayout* vertexLayout = &pUserInterface->mVertexLayoutTextured;
+	vertexLayout->mBindingCount = 1;
+	vertexLayout->mAttribCount = 3;
+	vertexLayout->mAttribs[0].mSemantic = SEMANTIC_POSITION;
+	vertexLayout->mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
+	vertexLayout->mAttribs[0].mBinding = 0;
+	vertexLayout->mAttribs[0].mLocation = 0;
+	vertexLayout->mAttribs[0].mOffset = 0;
+	vertexLayout->mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+	vertexLayout->mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
+	vertexLayout->mAttribs[1].mBinding = 0;
+	vertexLayout->mAttribs[1].mLocation = 1;
+	vertexLayout->mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(pUserInterface->mVertexLayoutTextured.mAttribs[0].mFormat) / 8;
+	vertexLayout->mAttribs[2].mSemantic = SEMANTIC_COLOR;
+	vertexLayout->mAttribs[2].mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+	vertexLayout->mAttribs[2].mBinding = 0;
+	vertexLayout->mAttribs[2].mLocation = 2;
+	vertexLayout->mAttribs[2].mOffset =
+	vertexLayout->mAttribs[1].mOffset + TinyImageFormat_BitSizeOfBlock(pUserInterface->mVertexLayoutTextured.mAttribs[1].mFormat) / 8;
 
 	ImGuiIO& io = ImGui::GetIO();
 	io.IniFilename = pDesc->mSettingsFilename;

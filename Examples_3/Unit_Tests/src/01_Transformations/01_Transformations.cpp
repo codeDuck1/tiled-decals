@@ -60,6 +60,7 @@ struct PlanetInfoStruct
 	float mYOrbitSpeed;    // Rotation speed around parent
 	float mZOrbitSpeed;
 	float mRotationSpeed;    // Rotation speed around self
+	float mMorphingSpeed; // Speed of morphing betwee cube and sphere
 };
 
 struct UniformBlock
@@ -67,6 +68,7 @@ struct UniformBlock
 	CameraMatrix mProjectView;
 	mat4 mToWorldMat[MAX_PLANETS];
 	vec4 mColor[MAX_PLANETS];
+	float mGeometryWeight[MAX_PLANETS][4];
 
 	// Point Light Information
 	vec3 mLightPosition;
@@ -74,8 +76,6 @@ struct UniformBlock
 };
 
 const uint32_t gImageCount = 3;
-const int      gSphereResolution = 30;    // Increase for higher resolution spheres
-const float    gSphereDiameter = 0.5f;
 const uint     gNumPlanets = 11;        // Sun, Mercury -> Neptune, Pluto, Moon
 const uint     gTimeOffset = 600000;    // For visually better starting locations
 const float    gRotSelfScale = 0.0004f;
@@ -96,7 +96,11 @@ Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Shader*   pSphereShader = NULL;
 Buffer*   pSphereVertexBuffer = NULL;
+uint64_t  gSphereIndexOffset = 0;
+uint32_t  gSphereIndexCount = 0;
 Pipeline* pSpherePipeline = NULL;
+VertexLayout gSphereVertexLayout = {};
+uint32_t gSphereLayoutType = 0;
 
 Shader*        pSkyBoxDrawShader = NULL;
 Buffer*        pSkyBoxVertexBuffer = NULL;
@@ -122,7 +126,7 @@ ICameraController* pCameraController = NULL;
 
 UIComponent*    pGuiWindow = NULL;
 
-uint32_t gFontID = 0; 
+uint32_t gFontID = 0;
 
 /// Breadcrumb
 /* Markers to be used to pinpoint which command has caused GPU hang.
@@ -149,11 +153,9 @@ DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffe
 const char* pSkyBoxImageFileNames[] = { "Skybox_right1",  "Skybox_left2",  "Skybox_top3",
 										"Skybox_bottom4", "Skybox_front5", "Skybox_back6" };
 
-FontDrawDesc gFrameTimeDraw; 
+FontDrawDesc gFrameTimeDraw;
 
-float* pSpherePoints = 0;
-
-		//Generate sky box vertex buffer
+//Generate sky box vertex buffer
 const float gSkyBoxPoints[] = {
 	10.0f,  -10.0f, -10.0f, 6.0f,    // -z
 	-10.0f, -10.0f, -10.0f, 6.0f,   -10.0f, 10.0f,  -10.0f, 6.0f,   -10.0f, 10.0f,
@@ -181,20 +183,274 @@ const float gSkyBoxPoints[] = {
 };
 
 bool gTakeScreenshot = false;
-void takeScreenshot(void* pUserData) 
+void takeScreenshot(void* pUserData)
 {
 	if (!gTakeScreenshot)
 		gTakeScreenshot = true;
 }
 
-const char* gWindowTestScripts[] = 
-{ 
-	"TestFullScreen.lua", 
+void reloadRequest(void*)
+{
+	ReloadDesc reload {RELOAD_TYPE_SHADER};
+	requestReload(&reload);
+}
+
+const char* gWindowTestScripts[] =
+{
+	"TestFullScreen.lua",
 	"TestCenteredWindow.lua",
-	"TestNonCenteredWindow.lua", 
+	"TestNonCenteredWindow.lua",
 	"TestBorderless.lua",
-	"TestHideWindow.lua" 
+	"TestHideWindow.lua"
 };
+
+
+static void add_attribute(ShaderSemantic semantic, TinyImageFormat format, uint32_t offset)
+{
+	uint32_t n_attr = gSphereVertexLayout.mAttribCount++;
+
+	VertexAttrib *attr = gSphereVertexLayout.mAttribs + n_attr;
+
+	attr->mSemantic = semantic;
+	attr->mFormat = format;
+	attr->mBinding = 0;
+	attr->mLocation = n_attr;
+	attr->mOffset = offset;
+}
+
+static void copy_attribute(void *buffer_data, uint32_t offset, uint32_t size, uint32_t vcount, void *data)
+{
+	uint8_t *dst_data = static_cast<uint8_t*>(buffer_data);
+	uint8_t *src_data = static_cast<uint8_t*>(data);
+	for (uint32_t i = 0; i < vcount; ++i)
+	{
+		memcpy(dst_data + offset, src_data, size);
+
+		dst_data += gSphereVertexLayout.mBindings[0].mStride;
+		src_data += size;
+	}
+}
+
+static void compute_normal(const float* src, float* dst)
+{
+	float len = sqrtf(src[0] * src[0] + src[1] * src[1] + src[2] * src[2]);
+	if (len == 0)
+	{
+		dst[0] = 0;
+		dst[1] = 0;
+		dst[2] = 0;
+	}
+	else
+	{
+		dst[0] = src[0] / len;
+		dst[1] = src[1] / len;
+		dst[2] = src[2] / len;
+	}
+}
+
+static void generate_complex_mesh()
+{
+	gSphereVertexLayout = {};
+
+// number of vertices on a quad side, must be >= 2
+#define DETAIL_LEVEL 64
+
+	// static here to prevent stack overflow
+	static float verts[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static float sq_normals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static float sph_normals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+
+	for (int i = 0; i < 6; ++i)
+	{
+		for (int x = 0; x < DETAIL_LEVEL; ++x)
+		{
+			for (int y = 0; y < DETAIL_LEVEL; ++y)
+			{
+				float* vert = verts[i][x][y];
+				float *sq_norm = sq_normals[i][x][y];
+
+				sq_norm[0] = 0;
+				sq_norm[1] = 0;
+				sq_norm[2] = 0;
+
+				float fx = 2 * (float(x) / float(DETAIL_LEVEL - 1)) - 1;
+				float fy = 2 * (float(y) / float(DETAIL_LEVEL - 1)) - 1;
+
+				switch (i)
+				{
+				case 0:
+					vert[0] = -1, vert[1] = fx, vert[2] = fy;
+					sq_norm[0] = -1;
+					break;
+				case 1:
+					vert[0] = 1, vert[1] = -fx, vert[2] = fy;
+					sq_norm[0] = 1;
+					break;
+				case 2:
+					vert[0] = -fx, vert[1] = fy, vert[2] = 1;
+					sq_norm[2] = 1;
+					break;
+				case 3:
+					vert[0] = fx, vert[1] = fy, vert[2] = -1;
+					sq_norm[2] = -1;
+					break;
+				case 4:
+					vert[0] = fx, vert[1] = 1, vert[2] = fy;
+					sq_norm[1] = 1;
+					break;
+				case 5:
+					vert[0] = -fx, vert[1] = -1, vert[2] = fy;
+					sq_norm[1] = -1;
+					break;
+				}
+
+				compute_normal(vert, sph_normals[i][x][y]);
+			}
+		}
+	}
+
+	static uint8_t sq_colors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static uint8_t sp_colors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	for (int i = 0; i < 6; ++i)
+	{
+		for (int x = 0; x < DETAIL_LEVEL; ++x)
+		{
+			uint8_t sp_color_template[3] = {
+			    uint8_t(randomInt(0, 256)),
+			    uint8_t(randomInt(0, 256)),
+			    uint8_t(randomInt(0, 256)),
+			};
+
+			float rx = 1 - abs((float(x) / DETAIL_LEVEL) * 2 - 1);
+
+			for (int y = 0; y < DETAIL_LEVEL; ++y)
+			{
+				float ry = 1 - abs((float(y) / DETAIL_LEVEL) * 2 - 1);
+				uint32_t close_ratio = uint32_t(rx * ry * 255);
+
+				uint8_t* sq_color = sq_colors[i][x][y];
+				uint8_t* sp_color = sp_colors[i][x][y];
+
+				sq_color[0] = (randomInt(0, 256) * close_ratio) / 255;
+				sq_color[1] = (randomInt(0, 256) * close_ratio) / 255;
+				sq_color[2] = (randomInt(0, 256) * close_ratio) / 255;
+
+				sp_color[0] = (sp_color_template[0] * close_ratio) / 255;
+				sp_color[1] = (sp_color_template[1] * close_ratio) / 255;
+				sp_color[2] = (sp_color_template[2] * close_ratio) / 255;
+			}
+		}
+	}
+
+	static uint16_t indices[6][DETAIL_LEVEL-1][DETAIL_LEVEL-1][6];
+	for (int i = 0; i < 6; ++i)
+	{
+		uint32_t o = DETAIL_LEVEL * DETAIL_LEVEL * i;
+		for (int x = 0; x < DETAIL_LEVEL - 1; ++x)
+		{
+			for (int y = 0; y < DETAIL_LEVEL - 1; ++y)
+			{
+				uint16_t* quad_indices = indices[i][x][y];
+
+#define vid(vx, vy) (o + (vx) * DETAIL_LEVEL + (vy))
+				quad_indices[0] = vid(x,y);
+				quad_indices[1] = vid(x,y+1);
+				quad_indices[2] = vid(x+1,y+1);
+				quad_indices[3] = vid(x+1,y+1);
+				quad_indices[4] = vid(x+1,y);
+				quad_indices[5] = vid(x,y);
+#undef vid
+			}
+		}
+	}
+
+#undef DETAIL_LEVEL
+
+	void *buffer_data = nullptr;
+
+	uint32_t n_vertices = sizeof(verts) / 12;
+
+	size_t buffer_size;
+
+	gSphereVertexLayout.mBindingCount = 1;
+
+	switch (gSphereLayoutType)
+	{
+	default:
+	case 0:
+	{
+		//  0-12 sq positions,
+		// 12-16 sq colors
+		// 16-28 sq normals
+		// 28-32 sp colors
+		// 32-44 sp positions + sp normals
+
+		gSphereVertexLayout.mBindings[0].mStride = 44;
+		size_t vsize = n_vertices * gSphereVertexLayout.mBindings[0].mStride;
+		buffer_size = sizeof(indices) + vsize;
+		buffer_data = tf_calloc(1, buffer_size);
+		gSphereIndexOffset = vsize;
+
+		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
+		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
+		add_attribute(SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 32);
+		add_attribute(SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 32);
+		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 12);
+		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 28);
+
+		copy_attribute(buffer_data, 0, 12, n_vertices, verts);
+		copy_attribute(buffer_data, 12, 3, n_vertices, sq_colors);
+		copy_attribute(buffer_data, 16, 12, n_vertices, sq_normals);
+		copy_attribute(buffer_data, 28, 3, n_vertices, sp_colors);
+		copy_attribute(buffer_data, 32, 12, n_vertices, sph_normals);
+	}
+	break;
+	case 1:
+	{
+		//  0-12 sq positions,
+		// 16-28 sq normals
+		// 32-34 sq colors
+		// 36-40 sp colors
+		// 48-62 sp positions
+		// 64-76 sp normals
+
+		gSphereVertexLayout.mBindings[0].mStride = 80;
+		size_t vsize = n_vertices * gSphereVertexLayout.mBindings[0].mStride;
+		buffer_size = sizeof(indices) + vsize;
+		buffer_data = tf_calloc(1, buffer_size);
+		gSphereIndexOffset = vsize;
+
+		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
+		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
+		add_attribute(SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 48);
+		add_attribute(SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 64);
+		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 32);
+		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 36);
+
+		copy_attribute(buffer_data, 0, 12, n_vertices, verts);
+		copy_attribute(buffer_data, 16, 12, n_vertices, sq_normals);
+		copy_attribute(buffer_data, 36, 3, n_vertices, sp_colors);
+		copy_attribute(buffer_data, 32, 3, n_vertices, sq_colors);
+		copy_attribute(buffer_data, 48, 12, n_vertices, sph_normals);
+		copy_attribute(buffer_data, 64, 12, n_vertices, sph_normals);
+	}
+	break;
+	}
+
+	gSphereIndexCount = sizeof(indices) / sizeof(uint16_t);
+	memcpy(static_cast<uint8_t*>(buffer_data) + gSphereIndexOffset, indices, sizeof(indices));
+
+	BufferLoadDesc sphereVbDesc = {};
+	sphereVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER |  DESCRIPTOR_TYPE_INDEX_BUFFER;
+	sphereVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	sphereVbDesc.mDesc.mSize = buffer_size;
+	sphereVbDesc.pData = buffer_data;
+	sphereVbDesc.ppBuffer = &pSphereVertexBuffer;
+	addResource(&sphereVbDesc, nullptr);
+
+	tf_free(buffer_data);
+}
+
 
 class Transformations: public IApp
 {
@@ -210,9 +466,6 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
-
-		// Generate sphere vertex buffer
-		generateSpherePoints(&pSpherePoints, &gNumberOfSpherePoints, gSphereResolution, gSphereDiameter);
 
 		// window and renderer setup
 		RendererDesc settings;
@@ -266,18 +519,6 @@ public:
 									ADDRESS_MODE_CLAMP_TO_EDGE,
 									ADDRESS_MODE_CLAMP_TO_EDGE};
 		addSampler(pRenderer, &samplerDesc, &pSamplerSkyBox);
-
-		uint64_t       sphereDataSize = gNumberOfSpherePoints * sizeof(float);
-		BufferLoadDesc sphereVbDesc = {};
-		sphereVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
-		sphereVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		sphereVbDesc.mDesc.mSize = sphereDataSize;
-		sphereVbDesc.pData = pSpherePoints;
-		sphereVbDesc.ppBuffer = &pSphereVertexBuffer;
-		addResource(&sphereVbDesc, NULL);
-
-		// Need to free memory associated w/ sphere points.
-		tf_free(pSpherePoints);
 
 		uint64_t       skyBoxDataSize = 4 * 6 * 6 * sizeof(float);
 		BufferLoadDesc skyboxVbDesc = {};
@@ -346,6 +587,14 @@ public:
 		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
 		REGISTER_LUA_WIDGET(pScreenshot);
 
+		SliderUintWidget vertexLayoutWidget;
+		vertexLayoutWidget.mMin = 0;
+		vertexLayoutWidget.mMax = 1;
+		vertexLayoutWidget.mStep = 1;
+		vertexLayoutWidget.pData = &gSphereLayoutType;
+		UIWidget* pVLw = uiCreateComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
+		uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
+
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
 			ButtonWidget crashButton;
@@ -372,6 +621,7 @@ public:
 		gPlanetInfoData[0].mTranslationMat = mat4::identity();
 		gPlanetInfoData[0].mScaleMat = mat4::scale(vec3(10.0f));
 		gPlanetInfoData[0].mColor = vec4(0.97f, 0.38f, 0.09f, 0.0f);
+		gPlanetInfoData[0].mMorphingSpeed = 0.2f;
 
 		// Mercury
 		gPlanetInfoData[1].mParentIndex = 0;
@@ -381,6 +631,7 @@ public:
 		gPlanetInfoData[1].mTranslationMat = mat4::translation(vec3(10.0f, 0, 0));
 		gPlanetInfoData[1].mScaleMat = mat4::scale(vec3(1.0f));
 		gPlanetInfoData[1].mColor = vec4(0.45f, 0.07f, 0.006f, 1.0f);
+		gPlanetInfoData[1].mMorphingSpeed = 5;
 
 		// Venus
 		gPlanetInfoData[2].mParentIndex = 0;
@@ -390,6 +641,7 @@ public:
 		gPlanetInfoData[2].mTranslationMat = mat4::translation(vec3(20.0f, 0, 5));
 		gPlanetInfoData[2].mScaleMat = mat4::scale(vec3(2));
 		gPlanetInfoData[2].mColor = vec4(0.6f, 0.32f, 0.006f, 1.0f);
+		gPlanetInfoData[2].mMorphingSpeed = 1;
 
 		// Earth
 		gPlanetInfoData[3].mParentIndex = 0;
@@ -399,6 +651,7 @@ public:
 		gPlanetInfoData[3].mTranslationMat = mat4::translation(vec3(30.0f, 0, 0));
 		gPlanetInfoData[3].mScaleMat = mat4::scale(vec3(4));
 		gPlanetInfoData[3].mColor = vec4(0.07f, 0.028f, 0.61f, 1.0f);
+		gPlanetInfoData[3].mMorphingSpeed = 1;
 
 		// Mars
 		gPlanetInfoData[4].mParentIndex = 0;
@@ -408,6 +661,7 @@ public:
 		gPlanetInfoData[4].mTranslationMat = mat4::translation(vec3(40.0f, 0, 0));
 		gPlanetInfoData[4].mScaleMat = mat4::scale(vec3(3));
 		gPlanetInfoData[4].mColor = vec4(0.79f, 0.07f, 0.006f, 1.0f);
+		gPlanetInfoData[4].mMorphingSpeed = 1;
 
 		// Jupiter
 		gPlanetInfoData[5].mParentIndex = 0;
@@ -417,6 +671,7 @@ public:
 		gPlanetInfoData[5].mTranslationMat = mat4::translation(vec3(50.0f, 0, 0));
 		gPlanetInfoData[5].mScaleMat = mat4::scale(vec3(8));
 		gPlanetInfoData[5].mColor = vec4(0.32f, 0.13f, 0.13f, 1);
+		gPlanetInfoData[5].mMorphingSpeed = 6;
 
 		// Saturn
 		gPlanetInfoData[6].mParentIndex = 0;
@@ -426,6 +681,7 @@ public:
 		gPlanetInfoData[6].mTranslationMat = mat4::translation(vec3(60.0f, 0, 0));
 		gPlanetInfoData[6].mScaleMat = mat4::scale(vec3(6));
 		gPlanetInfoData[6].mColor = vec4(0.45f, 0.45f, 0.21f, 1.0f);
+		gPlanetInfoData[6].mMorphingSpeed = 1;
 
 		// Uranus
 		gPlanetInfoData[7].mParentIndex = 0;
@@ -435,6 +691,7 @@ public:
 		gPlanetInfoData[7].mTranslationMat = mat4::translation(vec3(70.0f, 0, 0));
 		gPlanetInfoData[7].mScaleMat = mat4::scale(vec3(7));
 		gPlanetInfoData[7].mColor = vec4(0.13f, 0.13f, 0.32f, 1.0f);
+		gPlanetInfoData[7].mMorphingSpeed = 1;
 
 		// Neptune
 		gPlanetInfoData[8].mParentIndex = 0;
@@ -444,6 +701,7 @@ public:
 		gPlanetInfoData[8].mTranslationMat = mat4::translation(vec3(80.0f, 0, 0));
 		gPlanetInfoData[8].mScaleMat = mat4::scale(vec3(8));
 		gPlanetInfoData[8].mColor = vec4(0.21f, 0.028f, 0.79f, 1.0f);
+		gPlanetInfoData[8].mMorphingSpeed = 1;
 
 		// Pluto - Not a planet XDD
 		gPlanetInfoData[9].mParentIndex = 0;
@@ -453,6 +711,7 @@ public:
 		gPlanetInfoData[9].mTranslationMat = mat4::translation(vec3(90.0f, 0, 0));
 		gPlanetInfoData[9].mScaleMat = mat4::scale(vec3(1.0f));
 		gPlanetInfoData[9].mColor = vec4(0.45f, 0.21f, 0.21f, 1.0f);
+		gPlanetInfoData[9].mMorphingSpeed = 1;
 
 		// Moon
 		gPlanetInfoData[10].mParentIndex = 3;
@@ -462,6 +721,7 @@ public:
 		gPlanetInfoData[10].mTranslationMat = mat4::translation(vec3(5.0f, 0, 0));
 		gPlanetInfoData[10].mScaleMat = mat4::scale(vec3(1));
 		gPlanetInfoData[10].mColor = vec4(0.07f, 0.07f, 0.13f, 1.0f);
+		gPlanetInfoData[10].mMorphingSpeed = 1;
 
 		CameraMotionParameters cmp{160.0f, 600.0f, 200.0f};
 		vec3                   camPos{48.0f, 48.0f, 20.0f};
@@ -518,11 +778,11 @@ public:
 		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL};
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
-		addInputAction(&actionDesc);		
+		addInputAction(&actionDesc);
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onAnyInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -550,8 +810,7 @@ public:
 			removeResource(pProjViewUniformBuffer[i]);
 			removeResource(pSkyboxUniformBuffer[i]);
 		}
-		
-		removeResource(pSphereVertexBuffer);
+
 		removeResource(pSkyBoxVertexBuffer);
 
 		for (uint i = 0; i < 6; ++i)
@@ -575,7 +834,7 @@ public:
 		removeQueue(pRenderer, pGraphicsQueue);
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -598,6 +857,7 @@ public:
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
+			generate_complex_mesh();
 			addPipelines();
 		}
 
@@ -630,6 +890,7 @@ public:
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
 			removePipelines();
+			removeResource(pSphereVertexBuffer);
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
@@ -686,9 +947,22 @@ public:
 			trans = gPlanetInfoData[i].mTranslationMat;
 			scale = gPlanetInfoData[i].mScaleMat;
 
+			scale[0][0] /= 2;
+			scale[1][1] /= 2;
+			scale[2][2] /= 2;
+
 			gPlanetInfoData[i].mSharedMat = parentMat * rotOrbitY * trans;
 			gUniformData.mToWorldMat[i] = parentMat * rotOrbitY * rotOrbitZ * trans * rotSelf * scale;
 			gUniformData.mColor[i] = gPlanetInfoData[i].mColor;
+
+			float step;
+			float phase = modf(currentTime * gPlanetInfoData[i].mMorphingSpeed / 2000.f, &step);
+			if (phase > 0.5f)
+				phase = 2 - phase * 2;
+			else
+				phase = phase * 2;
+
+			gUniformData.mGeometryWeight[i][0] = phase;
 		}
 
 		viewMat.setTranslation(vec3(0));
@@ -762,7 +1036,6 @@ public:
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
-		const uint32_t sphereVbStride = sizeof(float) * 6;
 		const uint32_t skyboxVbStride = sizeof(float) * 4;
 
 		// draw skybox
@@ -793,7 +1066,8 @@ public:
 
 		cmdBindPipeline(cmd, pipeline);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 1, pDescriptorSetUniforms);
-		cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereVbStride, NULL);
+		cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &gSphereVertexLayout.mBindings[0].mStride, nullptr);
+		cmdBindIndexBuffer(cmd, pSphereVertexBuffer, INDEX_TYPE_UINT16, gSphereIndexOffset);
 
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
@@ -801,7 +1075,7 @@ public:
 			cmdWriteMarker(cmd, MARKER_TYPE_IN, gValidMarkerValue, pMarkerBuffer[gFrameIndex], 0, false);
 		}
 
-		cmdDrawInstanced(cmd, gNumberOfSpherePoints / 6, 0, gNumPlanets, 0);
+		cmdDrawIndexedInstanced(cmd, gSphereIndexCount, 0, gNumPlanets, 0, 0);
 
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
@@ -859,7 +1133,7 @@ public:
 				gTakeScreenshot = false;
 			}
 		}
-		
+
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
@@ -979,20 +1253,6 @@ public:
 
 	void addPipelines()
 	{
-		//layout and pipeline for sphere draw
-		VertexLayout vertexLayout = {};
-		vertexLayout.mAttribCount = 2;
-		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[0].mBinding = 0;
-		vertexLayout.mAttribs[0].mLocation = 0;
-		vertexLayout.mAttribs[0].mOffset = 0;
-		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[1].mBinding = 0;
-		vertexLayout.mAttribs[1].mLocation = 1;
-		vertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
-
 		RasterizerStateDesc rasterizerStateDesc = {};
 		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
 
@@ -1016,7 +1276,7 @@ public:
 		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
 		pipelineSettings.pRootSignature = pRootSignature;
 		pipelineSettings.pShaderProgram = pSphereShader;
-		pipelineSettings.pVertexLayout = &vertexLayout;
+		pipelineSettings.pVertexLayout = &gSphereVertexLayout;
 		pipelineSettings.pRasterizerState = &sphereRasterizerStateDesc;
 		pipelineSettings.mVRFoveatedRendering = true;
 		addPipeline(pRenderer, &desc, &pSpherePipeline);
@@ -1028,13 +1288,16 @@ public:
 		}
 
 		//layout and pipeline for skybox draw
-		vertexLayout = {};
+		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
+		vertexLayout.mBindings[0].mStride = sizeof(float4);
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
 		vertexLayout.mAttribs[0].mBinding = 0;
 		vertexLayout.mAttribs[0].mLocation = 0;
 		vertexLayout.mAttribs[0].mOffset = 0;
+		pipelineSettings.pVertexLayout = &vertexLayout;
 
 		pipelineSettings.pDepthState = NULL;
 		pipelineSettings.pRasterizerState = &rasterizerStateDesc;

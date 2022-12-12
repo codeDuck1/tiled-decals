@@ -8527,6 +8527,7 @@ class LightShadowPlayground: public IApp
 		// Setup vertex layout for all shaders
 		/************************************************************************/
 		VertexLayout vertexLayoutPositionOnly = {};
+		vertexLayoutPositionOnly.mBindingCount = 1;
 		vertexLayoutPositionOnly.mAttribCount = 1;
 		vertexLayoutPositionOnly.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPositionOnly.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -8535,6 +8536,7 @@ class LightShadowPlayground: public IApp
 		vertexLayoutPositionOnly.mAttribs[0].mOffset = 0;
 
 		VertexLayout vertexLayoutPosAndTex = {};
+		vertexLayoutPosAndTex.mBindingCount = 2;
 		vertexLayoutPosAndTex.mAttribCount = 2;
 		vertexLayoutPosAndTex.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPosAndTex.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -8546,6 +8548,7 @@ class LightShadowPlayground: public IApp
 		vertexLayoutPosAndTex.mAttribs[1].mLocation = 1;
 
 		VertexLayout vertexLayoutQuad = {};
+		vertexLayoutQuad.mBindingCount = 1;
 		vertexLayoutQuad.mAttribCount = 2;
 		vertexLayoutQuad.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutQuad.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -8745,6 +8748,7 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		//layout and pipeline for skybox draw
 		VertexLayout vertexLayoutSkybox = {};
+		vertexLayoutSkybox.mBindingCount = 1;
 		vertexLayoutSkybox.mAttribCount = 1;
 		vertexLayoutSkybox.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutSkybox.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

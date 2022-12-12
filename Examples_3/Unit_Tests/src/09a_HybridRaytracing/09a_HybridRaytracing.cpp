@@ -1323,6 +1323,7 @@ public:
 		}
 
 		{
+			gVertexLayoutGPrepass.mBindingCount = 3;
 			gVertexLayoutGPrepass.mAttribCount = 3;
 
 			gVertexLayoutGPrepass.mAttribs[0].mSemantic = SEMANTIC_POSITION;

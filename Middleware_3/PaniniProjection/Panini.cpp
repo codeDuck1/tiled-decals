@@ -184,6 +184,7 @@ bool Panini::Load(RenderTarget** rts, uint32_t count)
 {
 	// Vertexlayout
 	VertexLayout vertexLayoutPanini = {};
+	vertexLayoutPanini.mBindingCount = 1;
 	vertexLayoutPanini.mAttribCount = 1;
 	vertexLayoutPanini.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 	vertexLayoutPanini.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

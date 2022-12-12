@@ -905,6 +905,7 @@ class EntityComponentSystem: public IApp
 		blendStateDesc.mIndependentBlend = false;
 
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32_SFLOAT;

@@ -5182,7 +5182,8 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	// Make sure there's attributes
 	if (pVertexLayout != NULL)
 	{
-		//uint32_t attrib_count = min(pVertexLayout->mAttribCount, MAX_VERTEX_ATTRIBS);  //Not used
+		ASSERT(pVertexLayout->mAttribCount && pVertexLayout->mBindingCount);
+
 		for (uint32_t attrib_index = 0; attrib_index < pVertexLayout->mAttribCount; ++attrib_index)
 		{
 			const VertexAttrib* attrib = &(pVertexLayout->mAttribs[attrib_index]);
@@ -5242,7 +5243,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 			input_elements[input_elementCount].Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(attrib->mFormat);
 			input_elements[input_elementCount].InputSlot = attrib->mBinding;
 			input_elements[input_elementCount].AlignedByteOffset = attrib->mOffset;
-			if (attrib->mRate == VERTEX_ATTRIB_RATE_INSTANCE)
+			if (pVertexLayout->mBindings[attrib->mBinding].mRate == VERTEX_BINDING_RATE_INSTANCE)
 			{
 				input_elements[input_elementCount].InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA;
 				input_elements[input_elementCount].InstanceDataStepRate = 1;
@@ -5261,7 +5262,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 				psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&attrib->mBinding, sizeof(uint32_t), psoRenderHash);
 				psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&attrib->mLocation, sizeof(uint32_t), psoRenderHash);
 				psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&attrib->mOffset, sizeof(uint32_t), psoRenderHash);
-				psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&attrib->mRate, sizeof(VertexAttribRate), psoRenderHash);
+				psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&pVertexLayout->mBindings[attrib->mBinding].mRate, sizeof(VertexBindingRate), psoRenderHash);
 			}
 #endif
 

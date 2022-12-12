@@ -2871,6 +2871,7 @@ public:
 
 	void addModels()
 	{
+		vertexLayoutDefault.mBindingCount = 1;
 		vertexLayoutDefault.mAttribCount = 3;
 		vertexLayoutDefault.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutDefault.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -3253,6 +3254,7 @@ public:
 	{
 		// Define vertex layouts
 		VertexLayout vertexLayoutSkybox = {};
+		vertexLayoutSkybox.mBindingCount = 1;
 		vertexLayoutSkybox.mAttribCount = 1;
 		vertexLayoutSkybox.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutSkybox.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

@@ -47,6 +47,7 @@ CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #endif
     DATA(float4x4, toWorld[MAX_PLANETS], None);
     DATA(float4, color[MAX_PLANETS], None);
+    DATA(float4, geometry_weight[MAX_PLANETS], None);
 
     // Point Light Information
     DATA(float3, lightPosition, None);

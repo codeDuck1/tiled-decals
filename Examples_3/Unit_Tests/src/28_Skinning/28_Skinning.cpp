@@ -413,6 +413,7 @@ class Skinning: public IApp
 		/************************************************************************/
 		// LOAD SKINNED MESH
 		/************************************************************************/
+		gVertexLayoutSkinned.mBindingCount = 1;
 		gVertexLayoutSkinned.mAttribCount = 5;
 		gVertexLayoutSkinned.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		gVertexLayoutSkinned.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1188,6 +1189,7 @@ class Skinning: public IApp
 	{
 		//layout and pipeline for skeleton draw
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 2;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1232,6 +1234,7 @@ class Skinning: public IApp
 
 		//layout and pipeline for plane draw
 		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 2;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

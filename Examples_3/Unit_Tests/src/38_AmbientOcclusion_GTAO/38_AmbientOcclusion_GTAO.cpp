@@ -1301,6 +1301,7 @@ public:
 	void addPipelines()
 	{
 		VertexLayout vertexLayoutPosAndTex = {};
+		vertexLayoutPosAndTex.mBindingCount = 2;
 		vertexLayoutPosAndTex.mAttribCount = 2;
 		vertexLayoutPosAndTex.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPosAndTex.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1312,6 +1313,7 @@ public:
 		vertexLayoutPosAndTex.mAttribs[1].mLocation = 1;
 
 		VertexLayout vertexLayoutPositionOnly = {};
+		vertexLayoutPositionOnly.mBindingCount = 1;
 		vertexLayoutPositionOnly.mAttribCount = 1;
 		vertexLayoutPositionOnly.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPositionOnly.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;

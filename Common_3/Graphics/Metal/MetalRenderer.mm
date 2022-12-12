@@ -3607,34 +3607,19 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 #endif
 
 	// add vertex layout to descriptor
-	if (pDesc->pVertexLayout != nil)
+	if (pDesc->pVertexLayout)
 	{
-		// setup vertex descriptors
-		for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
+		// setup vertex bindings
+		for (uint32_t b = 0; b < pDesc->pVertexLayout->mBindingCount; ++b)
 		{
-			const VertexAttrib* attrib = pDesc->pVertexLayout->mAttribs + i;
+			const VertexBinding* binding = pDesc->pVertexLayout->mBindings + b;
 			// #NOTE: Buffer index starts at 30 and decrements based on binding
 			// Example: If attrib->mBinding is 3, bufferIndex will be 27
-			const uint32_t bufferIndex = VERTEX_BINDING_OFFSET - attrib->mBinding;
+			const uint32_t bufferIndex = VERTEX_BINDING_OFFSET - b;
 
-			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].offset = attrib->mOffset;
-			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].bufferIndex = bufferIndex;
-			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].format = util_to_mtl_vertex_format(attrib->mFormat);
-
-			//setup layout for all bindings instead of just 0.
-			if (!pDesc->pVertexLayout->mStrides[attrib->mBinding])
-			{
-				const uint32_t attribExtent = TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8 + attrib->mOffset;
-				const uint32_t stride = (uint32_t)max( renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride, (NSUInteger)attribExtent );
-				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride = stride;
-			}
-			else
-			{
-				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride = pDesc->pVertexLayout->mStrides[attrib->mBinding];
-			}
+			renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride = binding->mStride;
 			renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepRate = 1;
 
-#if defined(ENABLE_TESSELLATION)
 			if (pDesc->pShaderProgram->mTessellation)
 			{
 				if (@available(macOS 10.12, iOS 10.0, *))
@@ -3642,15 +3627,33 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 					renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerPatchControlPoint;
 				}
 			}
-			else
-#endif
-				if (attrib->mRate == VERTEX_ATTRIB_RATE_INSTANCE)
+			else if (VERTEX_BINDING_RATE_INSTANCE == binding->mRate)
 			{
 				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerInstance;
 			}
 			else
 			{
 				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerVertex;
+			}
+		}
+		
+		// setup vertex attributes
+		for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
+		{
+			const VertexAttrib* attrib = pDesc->pVertexLayout->mAttribs + i;
+			const VertexBinding* binding = &pDesc->pVertexLayout->mBindings[attrib->mBinding];
+			const uint32_t bufferIndex = VERTEX_BINDING_OFFSET - attrib->mBinding;
+
+			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].offset = attrib->mOffset;
+			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].bufferIndex = bufferIndex;
+			renderPipelineDesc.vertexDescriptor.attributes[attrib->mLocation].format = util_to_mtl_vertex_format(attrib->mFormat);
+
+			// update binding stride if necessary
+			if (!binding->mStride)
+			{
+				// guessing stride using attribute offset in case there are several attributes at the same binding
+				const uint32_t currentStride = (uint32_t)renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride;
+				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stride = max(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, currentStride);
 			}
 		}
 	}

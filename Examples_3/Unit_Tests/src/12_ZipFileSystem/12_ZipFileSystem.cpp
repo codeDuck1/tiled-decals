@@ -870,6 +870,7 @@ class FileSystemUnitTest : public IApp
 		fsSetPathForResourceDir(&gZipWriteOnlyEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED_COMPLEX_PATH, "Very/Complex/Path");
 
 
+		gVertexLayoutDefault.mBindingCount = 1;
 		gVertexLayoutDefault.mAttribCount = 3;
 		gVertexLayoutDefault.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		gVertexLayoutDefault.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1634,6 +1635,7 @@ class FileSystemUnitTest : public IApp
 
 		//layout and pipeline for skybox draw
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -1650,6 +1652,7 @@ class FileSystemUnitTest : public IApp
 		//layout and pipeline for the zip test texture
 
 		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 3;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
