@@ -1060,6 +1060,7 @@ public:
 		skyboxVbDesc.ppBuffer = &pSkyboxVertexBuffer;
 		addResource(&skyboxVbDesc, NULL);
 
+		gVertexLayoutSun.mBindingCount = 1;
 		gVertexLayoutSun.mAttribCount = 3;
 		gVertexLayoutSun.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		gVertexLayoutSun.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -3233,6 +3234,7 @@ public:
 		blendStateSkyBoxDesc.mIndependentBlend = false;
 
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 4;
 		vertexLayout.mAttribCount = 4;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -3252,6 +3254,7 @@ public:
 		vertexLayout.mAttribs[3].mLocation = 3;
 
 		VertexLayout vertexLayoutPosAndTex = {};
+		vertexLayoutPosAndTex.mBindingCount = 2;
 		vertexLayoutPosAndTex.mAttribCount = 2;
 		vertexLayoutPosAndTex.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPosAndTex.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -3264,6 +3267,7 @@ public:
 
 		// Position only vertex stream that is used in shadow opaque pass
 		VertexLayout vertexLayoutPositionOnly = {};
+		vertexLayoutPositionOnly.mBindingCount = 1;
 		vertexLayoutPositionOnly.mAttribCount = 1;
 		vertexLayoutPositionOnly.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPositionOnly.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -3472,6 +3476,7 @@ public:
 		/************************************************************************/
 		// Create vertex layout
 		VertexLayout vertexLayoutPointLightShade = {};
+		vertexLayoutPointLightShade.mBindingCount = 1;
 		vertexLayoutPointLightShade.mAttribCount = 1;
 		vertexLayoutPointLightShade.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutPointLightShade.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -3520,6 +3525,7 @@ public:
 
 		//layout and pipeline for skybox draw
 		VertexLayout vertexLayoutSkybox = {};
+		vertexLayoutSkybox.mBindingCount = 1;
 		vertexLayoutSkybox.mAttribCount = 1;
 		vertexLayoutSkybox.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutSkybox.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

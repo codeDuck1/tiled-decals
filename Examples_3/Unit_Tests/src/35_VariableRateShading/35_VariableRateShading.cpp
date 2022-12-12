@@ -1001,6 +1001,7 @@ public:
 		addPipeline(pRenderer, &pipelineDesc, &pResolvePipeline);
 
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 3;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;

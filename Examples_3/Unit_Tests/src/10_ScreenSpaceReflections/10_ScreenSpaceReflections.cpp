@@ -1226,6 +1226,7 @@ class ScreenSpaceReflections: public IApp
 		}
 		// fill Gbuffers
 		// Create vertex layout
+		gVertexLayoutModel.mBindingCount = 1;
 		gVertexLayoutModel.mAttribCount = 3;
 
 		gVertexLayoutModel.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -3300,6 +3301,7 @@ class ScreenSpaceReflections: public IApp
 
 		//layout and pipeline for skybox draw
 		VertexLayout vertexLayoutSkybox = {};
+		vertexLayoutSkybox.mBindingCount = 1;
 		vertexLayoutSkybox.mAttribCount = 1;
 		vertexLayoutSkybox.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayoutSkybox.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -3336,6 +3338,7 @@ class ScreenSpaceReflections: public IApp
 		// BRDF
 		//Position
 		VertexLayout vertexLayoutScreenQuad = {};
+		vertexLayoutScreenQuad.mBindingCount = 1;
 		vertexLayoutScreenQuad.mAttribCount = 2;
 
 		vertexLayoutScreenQuad.mAttribs[0].mSemantic = SEMANTIC_POSITION;

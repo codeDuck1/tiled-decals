@@ -1384,6 +1384,7 @@ public:
 			}
 			//layout and pipeline for sphere draw
 			VertexLayout vertexLayout = {};
+			vertexLayout.mBindingCount = 1;
 			vertexLayout.mAttribCount = 2;
 			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 			vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1424,6 +1425,7 @@ public:
 
 			//layout and pipeline for skybox draw
 			vertexLayout = {};
+			vertexLayout.mBindingCount = 1;
 			vertexLayout.mAttribCount = 1;
 			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 			vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;

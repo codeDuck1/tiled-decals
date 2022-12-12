@@ -462,6 +462,7 @@ bool initSponza()
 	}
 
 	VertexLayout vertexLayout = {};
+	vertexLayout.mBindingCount = 1;
 	vertexLayout.mAttribCount = 3;
 
 	vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -1583,6 +1584,7 @@ public:
 			TinyImageFormat rtFormats[] = { pDepthNormalRenderTarget[0]->mFormat, pMotionVectorRenderTarget->mFormat };
 
 			VertexLayout vertexLayout = {};
+			vertexLayout.mBindingCount = 2;
 			vertexLayout.mAttribCount = 2;
 			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 			vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
@@ -1613,8 +1615,6 @@ public:
 		RasterizerStateDesc rasterizerStateDesc = {};
 		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
 
-		VertexLayout vertexLayout = {};
-		vertexLayout.mAttribCount = 0;
 		PipelineDesc graphicsPipelineDesc = {};
 		graphicsPipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
 		GraphicsPipelineDesc& pipelineSettings = graphicsPipelineDesc.mGraphicsDesc;
@@ -1624,7 +1624,7 @@ public:
 		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
 		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		pipelineSettings.pVertexLayout = &vertexLayout;
+		pipelineSettings.pVertexLayout = NULL;
 		pipelineSettings.pRootSignature = pDisplayTextureSignature;
 		pipelineSettings.pShaderProgram = pDisplayTextureShader;
 		addPipeline(pRenderer, &graphicsPipelineDesc, &pDisplayTexturePipeline);

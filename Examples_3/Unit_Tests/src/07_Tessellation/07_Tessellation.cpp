@@ -1025,6 +1025,7 @@ class Tessellation: public IApp
 		if (gTessellationSupported)
 		{
 			VertexLayout vertexLayout = {};
+			vertexLayout.mBindingCount = 1;
 #ifndef METAL
 			vertexLayout.mAttribCount = 4;
 #else

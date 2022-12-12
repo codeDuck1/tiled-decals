@@ -1098,6 +1098,7 @@ class MultiThread: public IApp
 	{
 		//vertexlayout and pipeline for particles
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32_UINT;
@@ -1134,6 +1135,7 @@ class MultiThread: public IApp
 
 		//layout and pipeline for skybox draw
 		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -1155,6 +1157,7 @@ class MultiThread: public IApp
 
 		/********** layout and pipeline for graph draw*****************/
 		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 2;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat =

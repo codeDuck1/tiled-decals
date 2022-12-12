@@ -1375,6 +1375,7 @@ class ExecuteIndirect: public IApp
 		addPipeline(pRenderer, &descCompute, &pComputePipeline);
 
 		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 2;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
@@ -1418,6 +1419,7 @@ class ExecuteIndirect: public IApp
 		addPipeline(pRenderer, &desc, &pIndirectPipeline);
 
 		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 1;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
