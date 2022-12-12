@@ -134,18 +134,19 @@ static double PlatformGetMonitorDPI(Display* display)
 	char*       type = NULL;
 	double      dpi = 96.0;
 
-	db = XrmGetStringDatabase(resourceString);
-
 	if (resourceString)
-	{        
+	{
+		db = XrmGetStringDatabase(resourceString);
+		
 		if (XrmGetResource(db, "Xft.dpi", "String", &type, &value) == True)
 		{
 			if (value.addr)
 			{
 				dpi = atof(value.addr);
 			}
-			XrmDestroyDatabase(db);
 		}
+		
+		XrmDestroyDatabase(db);
 	}
 
 	return dpi;
