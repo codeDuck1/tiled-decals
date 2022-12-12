@@ -1309,16 +1309,52 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 
 	//print cpu time
 	screenCoordsInPx.y += fntMeasureFontText(gGpuProfileTitleText, pDrawDesc).y + gDefaultGpuProfileDrawDesc.mHeightOffset;
-	const int writtenChars = snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%f ms", getCpuAvgFrameTime());
+	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%f ms", getCpuAvgFrameTime());
+	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
 
 	const ThermalStatus thermalStatus = getThermalStatus();
 	if (thermalStatus != THERMAL_STATUS_NOT_SUPPORTED)
 	{
-		const char* thermalStr = getThermalStatusString(thermalStatus);
-		snprintf(gCpuProfileText + writtenChars, sizeof(gCpuProfileText) - writtenChars, "     Thermal: %s (%d)", thermalStr, thermalStatus);
-	}
+		FontDrawDesc thermalStatusFontDrawDesc = *pDrawDesc;
 
-	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
+		const uint32_t lightBlue = 0xFFFFFF00;
+		const uint32_t green = 0xFF00FF00;
+		const uint32_t yellow = 0xFF00FFFF;
+		const uint32_t orange = 0xFF0080FF;
+		const uint32_t red = 0xFF0000FF;
+		const uint32_t pink = 0xFFFF00FF;
+
+		switch (thermalStatus)
+		{
+			default:
+			case THERMAL_STATUS_NONE:
+				thermalStatusFontDrawDesc.mFontColor = lightBlue;
+				break;
+			case THERMAL_STATUS_LIGHT:
+				thermalStatusFontDrawDesc.mFontColor = green;
+				break;
+			case THERMAL_STATUS_MODERATE:
+				thermalStatusFontDrawDesc.mFontColor = yellow;
+				break;
+			case THERMAL_STATUS_SEVERE:
+				thermalStatusFontDrawDesc.mFontColor = orange;
+				break;
+			case THERMAL_STATUS_CRITICAL:
+			case THERMAL_STATUS_EMERGENCY:
+				thermalStatusFontDrawDesc.mFontColor = red;
+				break;
+			case THERMAL_STATUS_SHUTDOWN:
+				thermalStatusFontDrawDesc.mFontColor = pink;
+				break;
+		}
+
+		float2 thermalScreenCoordsInPx = screenCoordsInPx;
+		const float padding = 150.f;
+		thermalScreenCoordsInPx.x += fntMeasureFontText(gCpuProfileText, pDrawDesc).x + padding;
+		const char* thermalStr = getThermalStatusString(thermalStatus);
+		snprintf(gCpuProfileText, sizeof(gCpuProfileText), "Thermal: %s (%d)", thermalStr, thermalStatus);
+		cmdDrawTextWithFont(pCmd, thermalScreenCoordsInPx, &thermalStatusFontDrawDesc);
+	}
 
 	float2 totalTextSizePx = fntMeasureFontText(gCpuProfileText, pDrawDesc);
 	return totalTextSizePx;
