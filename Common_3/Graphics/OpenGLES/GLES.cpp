@@ -878,7 +878,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 #endif
 	LOGF(LogLevel::eINFO, "GPU detected. Vendor: %s, GPU Name: %s, GL Version: %s, GLSL Version: %s", glVendor, glRenderer, glVersion, glslVersion);
 
-	pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+	pRenderer->pActiveGpuSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
 	ASSERT(pRenderer->pActiveGpuSettings);
 
 	// Shader caps

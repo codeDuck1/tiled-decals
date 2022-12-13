@@ -96,7 +96,7 @@ Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Shader*   pSphereShader = NULL;
 Buffer*   pSphereVertexBuffer = NULL;
-uint64_t  gSphereIndexOffset = 0;
+Buffer*   pSphereIndexBuffer = NULL;
 uint32_t  gSphereIndexCount = 0;
 Pipeline* pSpherePipeline = NULL;
 VertexLayout gSphereVertexLayout = {};
@@ -257,8 +257,8 @@ static void generate_complex_mesh()
 
 	// static here to prevent stack overflow
 	static float verts[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
-	static float sq_normals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
-	static float sph_normals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static float sqNormals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static float sphNormals[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
 
 	for (int i = 0; i < 6; ++i)
 	{
@@ -267,11 +267,11 @@ static void generate_complex_mesh()
 			for (int y = 0; y < DETAIL_LEVEL; ++y)
 			{
 				float* vert = verts[i][x][y];
-				float *sq_norm = sq_normals[i][x][y];
+				float *sqNorm = sqNormals[i][x][y];
 
-				sq_norm[0] = 0;
-				sq_norm[1] = 0;
-				sq_norm[2] = 0;
+				sqNorm[0] = 0;
+				sqNorm[1] = 0;
+				sqNorm[2] = 0;
 
 				float fx = 2 * (float(x) / float(DETAIL_LEVEL - 1)) - 1;
 				float fy = 2 * (float(y) / float(DETAIL_LEVEL - 1)) - 1;
@@ -280,42 +280,42 @@ static void generate_complex_mesh()
 				{
 				case 0:
 					vert[0] = -1, vert[1] = fx, vert[2] = fy;
-					sq_norm[0] = -1;
+					sqNorm[0] = -1;
 					break;
 				case 1:
 					vert[0] = 1, vert[1] = -fx, vert[2] = fy;
-					sq_norm[0] = 1;
+					sqNorm[0] = 1;
 					break;
 				case 2:
 					vert[0] = -fx, vert[1] = fy, vert[2] = 1;
-					sq_norm[2] = 1;
+					sqNorm[2] = 1;
 					break;
 				case 3:
 					vert[0] = fx, vert[1] = fy, vert[2] = -1;
-					sq_norm[2] = -1;
+					sqNorm[2] = -1;
 					break;
 				case 4:
 					vert[0] = fx, vert[1] = 1, vert[2] = fy;
-					sq_norm[1] = 1;
+					sqNorm[1] = 1;
 					break;
 				case 5:
 					vert[0] = -fx, vert[1] = -1, vert[2] = fy;
-					sq_norm[1] = -1;
+					sqNorm[1] = -1;
 					break;
 				}
 
-				compute_normal(vert, sph_normals[i][x][y]);
+				compute_normal(vert, sphNormals[i][x][y]);
 			}
 		}
 	}
 
-	static uint8_t sq_colors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
-	static uint8_t sp_colors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static uint8_t sqColors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
+	static uint8_t spColors[6][DETAIL_LEVEL][DETAIL_LEVEL][3];
 	for (int i = 0; i < 6; ++i)
 	{
 		for (int x = 0; x < DETAIL_LEVEL; ++x)
 		{
-			uint8_t sp_color_template[3] = {
+			uint8_t spColorTemplate[3] = {
 			    uint8_t(randomInt(0, 256)),
 			    uint8_t(randomInt(0, 256)),
 			    uint8_t(randomInt(0, 256)),
@@ -328,16 +328,16 @@ static void generate_complex_mesh()
 				float ry = 1 - abs((float(y) / DETAIL_LEVEL) * 2 - 1);
 				uint32_t close_ratio = uint32_t(rx * ry * 255);
 
-				uint8_t* sq_color = sq_colors[i][x][y];
-				uint8_t* sp_color = sp_colors[i][x][y];
+				uint8_t* sq_color = sqColors[i][x][y];
+				uint8_t* sp_color = spColors[i][x][y];
 
 				sq_color[0] = (randomInt(0, 256) * close_ratio) / 255;
 				sq_color[1] = (randomInt(0, 256) * close_ratio) / 255;
 				sq_color[2] = (randomInt(0, 256) * close_ratio) / 255;
 
-				sp_color[0] = (sp_color_template[0] * close_ratio) / 255;
-				sp_color[1] = (sp_color_template[1] * close_ratio) / 255;
-				sp_color[2] = (sp_color_template[2] * close_ratio) / 255;
+				sp_color[0] = (spColorTemplate[0] * close_ratio) / 255;
+				sp_color[1] = (spColorTemplate[1] * close_ratio) / 255;
+				sp_color[2] = (spColorTemplate[2] * close_ratio) / 255;
 			}
 		}
 	}
@@ -350,15 +350,15 @@ static void generate_complex_mesh()
 		{
 			for (int y = 0; y < DETAIL_LEVEL - 1; ++y)
 			{
-				uint16_t* quad_indices = indices[i][x][y];
+				uint16_t* quadIndices = indices[i][x][y];
 
 #define vid(vx, vy) (o + (vx) * DETAIL_LEVEL + (vy))
-				quad_indices[0] = vid(x,y);
-				quad_indices[1] = vid(x,y+1);
-				quad_indices[2] = vid(x+1,y+1);
-				quad_indices[3] = vid(x+1,y+1);
-				quad_indices[4] = vid(x+1,y);
-				quad_indices[5] = vid(x,y);
+				quadIndices[0] = vid(x,y);
+				quadIndices[1] = vid(x,y+1);
+				quadIndices[2] = vid(x+1,y+1);
+				quadIndices[3] = vid(x+1,y+1);
+				quadIndices[4] = vid(x+1,y);
+				quadIndices[5] = vid(x,y);
 #undef vid
 			}
 		}
@@ -366,11 +366,9 @@ static void generate_complex_mesh()
 
 #undef DETAIL_LEVEL
 
-	void *buffer_data = nullptr;
-
-	uint32_t n_vertices = sizeof(verts) / 12;
-
-	size_t buffer_size;
+	void *bufferData = nullptr;
+	uint32_t vertexCount = sizeof(verts) / 12;
+	size_t bufferSize;
 
 	gSphereVertexLayout.mBindingCount = 1;
 
@@ -386,10 +384,9 @@ static void generate_complex_mesh()
 		// 32-44 sp positions + sp normals
 
 		gSphereVertexLayout.mBindings[0].mStride = 44;
-		size_t vsize = n_vertices * gSphereVertexLayout.mBindings[0].mStride;
-		buffer_size = sizeof(indices) + vsize;
-		buffer_data = tf_calloc(1, buffer_size);
-		gSphereIndexOffset = vsize;
+		size_t vsize = vertexCount * gSphereVertexLayout.mBindings[0].mStride;
+		bufferSize = vsize;
+		bufferData = tf_calloc(1, bufferSize);
 
 		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
 		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
@@ -398,11 +395,11 @@ static void generate_complex_mesh()
 		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 12);
 		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 28);
 
-		copy_attribute(buffer_data, 0, 12, n_vertices, verts);
-		copy_attribute(buffer_data, 12, 3, n_vertices, sq_colors);
-		copy_attribute(buffer_data, 16, 12, n_vertices, sq_normals);
-		copy_attribute(buffer_data, 28, 3, n_vertices, sp_colors);
-		copy_attribute(buffer_data, 32, 12, n_vertices, sph_normals);
+		copy_attribute(bufferData, 0, 12, vertexCount, verts);
+		copy_attribute(bufferData, 12, 3, vertexCount, sqColors);
+		copy_attribute(bufferData, 16, 12, vertexCount, sqNormals);
+		copy_attribute(bufferData, 28, 3, vertexCount, spColors);
+		copy_attribute(bufferData, 32, 12, vertexCount, sphNormals);
 	}
 	break;
 	case 1:
@@ -415,10 +412,9 @@ static void generate_complex_mesh()
 		// 64-76 sp normals
 
 		gSphereVertexLayout.mBindings[0].mStride = 80;
-		size_t vsize = n_vertices * gSphereVertexLayout.mBindings[0].mStride;
-		buffer_size = sizeof(indices) + vsize;
-		buffer_data = tf_calloc(1, buffer_size);
-		gSphereIndexOffset = vsize;
+		size_t vsize = vertexCount * gSphereVertexLayout.mBindings[0].mStride;
+		bufferSize = vsize;
+		bufferData = tf_calloc(1, bufferSize);
 
 		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
 		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
@@ -427,28 +423,35 @@ static void generate_complex_mesh()
 		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 32);
 		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 36);
 
-		copy_attribute(buffer_data, 0, 12, n_vertices, verts);
-		copy_attribute(buffer_data, 16, 12, n_vertices, sq_normals);
-		copy_attribute(buffer_data, 36, 3, n_vertices, sp_colors);
-		copy_attribute(buffer_data, 32, 3, n_vertices, sq_colors);
-		copy_attribute(buffer_data, 48, 12, n_vertices, sph_normals);
-		copy_attribute(buffer_data, 64, 12, n_vertices, sph_normals);
+		copy_attribute(bufferData, 0, 12, vertexCount, verts);
+		copy_attribute(bufferData, 16, 12, vertexCount, sqNormals);
+		copy_attribute(bufferData, 36, 3, vertexCount, spColors);
+		copy_attribute(bufferData, 32, 3, vertexCount, sqColors);
+		copy_attribute(bufferData, 48, 12, vertexCount, sphNormals);
+		copy_attribute(bufferData, 64, 12, vertexCount, sphNormals);
 	}
 	break;
 	}
 
 	gSphereIndexCount = sizeof(indices) / sizeof(uint16_t);
-	memcpy(static_cast<uint8_t*>(buffer_data) + gSphereIndexOffset, indices, sizeof(indices));
 
 	BufferLoadDesc sphereVbDesc = {};
-	sphereVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER |  DESCRIPTOR_TYPE_INDEX_BUFFER;
+	sphereVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 	sphereVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	sphereVbDesc.mDesc.mSize = buffer_size;
-	sphereVbDesc.pData = buffer_data;
+	sphereVbDesc.mDesc.mSize = bufferSize;
+	sphereVbDesc.pData = bufferData;
 	sphereVbDesc.ppBuffer = &pSphereVertexBuffer;
 	addResource(&sphereVbDesc, nullptr);
 
-	tf_free(buffer_data);
+	BufferLoadDesc sphereIbDesc = {};
+	sphereIbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
+	sphereIbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	sphereIbDesc.mDesc.mSize = sizeof(indices);
+	sphereIbDesc.pData = indices;
+	sphereIbDesc.ppBuffer = &pSphereIndexBuffer;
+	addResource(&sphereIbDesc, nullptr);
+
+	tf_free(bufferData);
 }
 
 
@@ -471,7 +474,7 @@ public:
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
 		settings.mD3D11Supported = true;
-		settings.mGLESSupported = false;
+		settings.mGLESSupported = true;
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
 		if (!pRenderer)
@@ -891,6 +894,7 @@ public:
 		{
 			removePipelines();
 			removeResource(pSphereVertexBuffer);
+			removeResource(pSphereIndexBuffer);
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
@@ -1067,7 +1071,7 @@ public:
 		cmdBindPipeline(cmd, pipeline);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 1, pDescriptorSetUniforms);
 		cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &gSphereVertexLayout.mBindings[0].mStride, nullptr);
-		cmdBindIndexBuffer(cmd, pSphereVertexBuffer, INDEX_TYPE_UINT16, gSphereIndexOffset);
+		cmdBindIndexBuffer(cmd, pSphereIndexBuffer, INDEX_TYPE_UINT16, 0);
 
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
