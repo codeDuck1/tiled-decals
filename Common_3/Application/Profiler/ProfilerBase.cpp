@@ -1309,7 +1309,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 
 	//print cpu time
 	screenCoordsInPx.y += fntMeasureFontText(gGpuProfileTitleText, pDrawDesc).y + gDefaultGpuProfileDrawDesc.mHeightOffset;
-	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%f ms (avg %f ms)", getCpuFrameTime(), getCpuAvgFrameTime());
+	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%0.6f ms (avg %0.6f ms)", getCpuFrameTime(), getCpuAvgFrameTime());
 	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
 
 	const ThermalStatus thermalStatus = getThermalStatus();
