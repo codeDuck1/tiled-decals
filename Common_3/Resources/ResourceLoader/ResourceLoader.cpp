@@ -122,7 +122,7 @@ struct ShaderByteCodeBuffer
 	uint32_t mStackUsed;
 };
 
-static const char* getRendererAPIName();
+static const char* getShaderPlatformName();
 
 struct FSLDerivative
 {
@@ -388,7 +388,7 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 	const char* defaultShaderEntryName = "main";
 #endif
 
-	const char* rendererAPI = getRendererAPIName();
+	const char* rendererAPI = getShaderPlatformName();
 	FSLMetadata metadata = {};
 
 	for (uint32_t i = 0; i < MATERIAL_MAX_SHADER_STAGES; ++i)
@@ -4339,7 +4339,7 @@ bool save_byte_code(const char* binaryShaderPath, char* byteCode, uint32_t byteC
 	return true;
 }
 
-static const char* getRendererAPIName()
+static const char* getShaderPlatformName()
 {
 	switch (gSelectedRendererApi)
 	{
@@ -4358,12 +4358,16 @@ static const char* getRendererAPIName()
 #if defined(VULKAN)
 #if defined(QUEST_VR)
 	case RENDERER_API_VULKAN: return "QUEST"; break;
+#elif defined(__ANDROID__)
+	case RENDERER_API_VULKAN: return "ANDROID_VULKAN"; break;
+#elif defined(NX64)
+	case RENDERER_API_VULKAN: return "SWITCH"; break;
 #else
 	case RENDERER_API_VULKAN: return "VULKAN"; break;
 #endif
 #endif
 #if defined(GLES)
-	case RENDERER_API_GLES: return "GLES"; break;
+	case RENDERER_API_GLES: return "ANDROID_GLES"; break;
 #endif
 #if defined(METAL)
 #if defined(TARGET_IOS)
@@ -4389,7 +4393,7 @@ bool load_shader_stage_byte_code(
 	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, ShaderStage allStages, const ShaderStageLoadDesc& loadDesc,
 	uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, FSLMetadata* pOutMetadata)
 {
-	const char* rendererApi = getRendererAPIName();
+	const char* rendererApi = getShaderPlatformName();
 
 	bstring* cleanupBstrings[4] = {NULL};
 	int cleanupBstringsCount = 0;
@@ -4427,7 +4431,7 @@ bool load_shader_stage_byte_code(
 		}
 	}
 
-	LOGF(eINFO, "Compiling shader in runtime: %s -> '%s' macroCount=%u", getRendererAPIName(), loadDesc.pFileName, macroCount);
+	LOGF(eINFO, "Compiling shader in runtime: %s -> '%s' macroCount=%u", getShaderPlatformName(), loadDesc.pFileName, macroCount);
 	
 #if defined (NX64)
 	return false;

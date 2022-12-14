@@ -167,8 +167,8 @@ def vulkan(*args):
 def switch(*args):
     return glsl(Platforms.SWITCH, *args)
 
-def android(*args):
-    return glsl(Platforms.ANDROID, *args)
+def android_vulkan(*args):
+    return glsl(Platforms.ANDROID_VULKAN, *args)
 
 def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 

@@ -243,11 +243,11 @@ def setUBOConversion(elem_dtype, ubo_name, float_offset, float_stride, is_array,
     out += ')'
     return out
 
-def gles(debug, binary: ShaderBinary, dst):
+def android_gles(debug, binary: ShaderBinary, dst):
 
-    fsl = binary.preprocessed_srcs[Platforms.GLES]
+    fsl = binary.preprocessed_srcs[Platforms.ANDROID_GLES]
 
-    shader = getShader(Platforms.GLES, binary.fsl_filepath, fsl, dst, line_directives=False)
+    shader = getShader(Platforms.ANDROID_GLES, binary.fsl_filepath, fsl, dst, line_directives=False)
 
     #Only vertex and fragment shaders are valid for OpenGL ES 2.0
     if shader.stage != Stages.VERT and shader.stage != Stages.FRAG:

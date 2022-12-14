@@ -264,7 +264,7 @@
     <FSLShader>
       <OutDir>$(OutDir)/../Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/../CompiledShaders</BinaryOutDir>
-      <Language>VULKAN GLES</Language>
+      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
     </FSLShader>
     <PreBuildEvent>
       <Command>$(SolutionDir)..\..\..\Tools\vulkan\android_shaderc.bat $(VS_NdkRoot)</Command>
@@ -292,7 +292,7 @@
     <FSLShader>
       <OutDir>$(OutDir)/../Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/../CompiledShaders</BinaryOutDir>
-      <Language>VULKAN GLES</Language>
+      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
     </FSLShader>
     <PreBuildEvent>
       <Command>$(SolutionDir)..\..\..\Tools\vulkan\android_shaderc.bat $(VS_NdkRoot)</Command>

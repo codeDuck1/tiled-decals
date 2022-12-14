@@ -8,35 +8,40 @@ from os.path import dirname, join
 import tempfile
 
 class Platforms(Enum):
-    DIRECT3D11 = 0
-    DIRECT3D12 = 1
-    VULKAN =     2
-    MACOS =      3
-    IOS   =      4
-    ORBIS =      5
-    PROSPERO =   6
-    XBOX =       7
-    SCARLETT =   8
-    GLES =       9
-    SWITCH =    10
-    ANDROID =   11
-    QUEST =     12
+    DIRECT3D11 =      0
+    DIRECT3D12 =      1
+    VULKAN =          2
+    MACOS =           3
+    IOS   =           4
+    ORBIS =           5
+    PROSPERO =        6
+    XBOX =            7
+    SCARLETT =        8
+    ANDROID_GLES =    9
+    SWITCH =         10
+    ANDROID_VULKAN = 11
+    QUEST =          12
 
 platform_langs = {
-    Platforms.DIRECT3D11:  'DIRECT3D11',
-    Platforms.DIRECT3D12:  'DIRECT3D12',
-    Platforms.VULKAN:      'VULKAN',
-    Platforms.MACOS:       'METAL',
-    Platforms.IOS:         'METAL',
-    Platforms.ORBIS:       'ORBIS',
-    Platforms.PROSPERO:    'PROSPERO',
-    Platforms.XBOX :       'DIRECT3D12',
-    Platforms.SCARLETT :   'DIRECT3D12',
-    Platforms.GLES :       'GLES',
-    Platforms.SWITCH :     'VULKAN',
-    Platforms.ANDROID :    'VULKAN',
-    Platforms.QUEST :      'VULKAN',
+    Platforms.DIRECT3D11:      'DIRECT3D11',
+    Platforms.DIRECT3D12:      'DIRECT3D12',
+    Platforms.VULKAN:          'VULKAN',
+    Platforms.MACOS:           'METAL',
+    Platforms.IOS:             'METAL',
+    Platforms.ORBIS:           'ORBIS',
+    Platforms.PROSPERO:        'PROSPERO',
+    Platforms.XBOX :           'DIRECT3D12',
+    Platforms.SCARLETT :       'DIRECT3D12',
+    Platforms.SWITCH :         'VULKAN',
+    Platforms.ANDROID_VULKAN : 'VULKAN',
+    Platforms.ANDROID_GLES :   'GLES',
+    Platforms.QUEST :          'VULKAN',
 }
+
+def get_target(platform: Platforms):
+    if platform in [Platforms.ANDROID_VULKAN, Platforms.ANDROID_GLES]:
+        return 'ANDROID'
+    return platform.name
 
 class Stages(Enum):
     VERT = 0
@@ -108,7 +113,7 @@ class ShaderBinary:
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return
 
-    if platform in [Platforms.ANDROID, Platforms.VULKAN]:
+    if platform in [Platforms.ANDROID_VULKAN, Platforms.VULKAN]:
         for error in message.split('ERROR: '):
             fne = error.find(':', 2)
             if fne > 0:
@@ -117,7 +122,7 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
                 message = '{}({}): ERROR : {}\n'.format(src, line, msg )
                 break
 
-    if Platforms.GLES == platform:
+    if Platforms.ANDROID_GLES == platform:
         errors = message.strip().splitlines()[:-1]
         src = errors.pop(0)
         for error in errors:
@@ -748,7 +753,7 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                 *include_dirs,
                 f'-DD_{abs(hash(binary))}',
                 f'-D{platform_langs[platform]}',
-                f'-DTARGET_{platform.name}',
+                f'-DTARGET_{get_target(platform)}',
                 f'-D{ "_DEBUG" if args.debug else "NDEBUG" }'
             ]
 

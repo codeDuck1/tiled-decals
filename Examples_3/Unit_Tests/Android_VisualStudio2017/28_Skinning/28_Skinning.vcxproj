@@ -61,9 +61,6 @@
     <ManifestResourceCompile>
       <ResourceOutputFileName>$(IntDir)$(TargetName)$(TargetExt).embed.manifest.res</ResourceOutputFileName>
     </ManifestResourceCompile>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>xcopy "$(ProjectDir)..\..\UnitTestResources\Animation\*.ozz" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Animation\*.gltf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y  /d
@@ -102,9 +99,6 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>xcopy "$(ProjectDir)..\..\UnitTestResources\Animation\*.ozz" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Animation\*.gltf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y  /d

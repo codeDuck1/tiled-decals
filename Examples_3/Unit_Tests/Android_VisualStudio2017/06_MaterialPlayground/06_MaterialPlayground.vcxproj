@@ -130,9 +130,6 @@
       <Command>
       </Command>
     </PostBuildEvent>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>:: Copy Art files
 
@@ -207,9 +204,6 @@ xcopy "$(ProjectDir)..\..\..\..\Art\PBR\*.ktx" "$(SolutionDir)$(Platform)\$(Conf
       <Command>
       </Command>
     </PostBuildEvent>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>:: Copy Art files
 

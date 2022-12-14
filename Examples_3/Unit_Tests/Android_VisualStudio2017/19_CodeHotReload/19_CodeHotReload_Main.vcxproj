@@ -187,6 +187,11 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
     </PreLinkEvent>
     <PreBuildEvent />
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <FSLShader>
+      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
+    </FSLShader>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\..\..\Common_3\Tools\ForgeShadingLanguage\VS\fsl.targets" />
