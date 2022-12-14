@@ -97,9 +97,6 @@
       <Outputs>
       </Outputs>
     </CustomBuildStep>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Skybox_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Palette_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
@@ -159,9 +156,6 @@ xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Scripts\*.lua" "$(SolutionD
       <Outputs>
       </Outputs>
     </CustomBuildStep>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Skybox_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Palette_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"

@@ -36,10 +36,11 @@
     -->
   </PropertyGroup>
   <ItemDefinitionGroup>
+
     <FSLShader>
       <OutDir>$(OutDir)/../../assets/Shaders/</OutDir>
       <BinaryOutDir>$(OutDir)/../../assets/CompiledShaders/</BinaryOutDir>
-      <Language>GLES VULKAN</Language>
+      <Language>ANDROID_VULKAN</Language>
     </FSLShader>
 
     <ClCompile>

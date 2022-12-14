@@ -7,19 +7,19 @@ import tempfile, struct
 fsl_basepath = os.path.dirname(__file__)
 
 _config = {
-    Platforms.DIRECT3D11: ('FSL_COMPILER_FXC', 'fxc.exe'),
-    Platforms.DIRECT3D12: ('FSL_COMPILER_DXC', 'dxc.exe'),
-    Platforms.VULKAN:     ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.ANDROID:    ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.SWITCH:     ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.QUEST:      ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.MACOS:      ('FSL_COMPILER_MACOS', 'metal.exe'),
-    Platforms.IOS:        ('FSL_COMPILER_IOS', 'metal.exe'),
-    Platforms.ORBIS:      ('SCE_ORBIS_SDK_DIR', 'host_tools/bin/orbis-wave-psslc.exe'),
-    Platforms.PROSPERO:   ('SCE_PROSPERO_SDK_DIR', 'host_tools/bin/prospero-wave-psslc.exe'),
-    Platforms.XBOX:       ('GXDKLATEST', 'bin/XboxOne/dxc.exe'),
-    Platforms.SCARLETT:   ('GXDKLATEST', 'bin/Scarlett/dxc.exe'),
-    Platforms.GLES:       ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.DIRECT3D11:     ('FSL_COMPILER_FXC', 'fxc.exe'),
+    Platforms.DIRECT3D12:     ('FSL_COMPILER_DXC', 'dxc.exe'),
+    Platforms.VULKAN:         ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.ANDROID_VULKAN: ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.SWITCH:         ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.QUEST:          ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.MACOS:          ('FSL_COMPILER_MACOS', 'metal.exe'),
+    Platforms.IOS:            ('FSL_COMPILER_IOS', 'metal.exe'),
+    Platforms.ORBIS:          ('SCE_ORBIS_SDK_DIR', 'host_tools/bin/orbis-wave-psslc.exe'),
+    Platforms.PROSPERO:       ('SCE_PROSPERO_SDK_DIR', 'host_tools/bin/prospero-wave-psslc.exe'),
+    Platforms.XBOX:           ('GXDKLATEST', 'bin/XboxOne/dxc.exe'),
+    Platforms.SCARLETT:       ('GXDKLATEST', 'bin/Scarlett/dxc.exe'),
+    Platforms.ANDROID_GLES:   ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
 }
 
 def get_available_compilers():
@@ -97,7 +97,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         compiled_filepath = os.path.join(tempfile.gettempdir(), next(tempfile._get_candidate_names()))
         params = []
 
-        if platform in [Platforms.VULKAN, Platforms.QUEST, Platforms.SWITCH, Platforms.ANDROID]:
+        if platform in [Platforms.VULKAN, Platforms.QUEST, Platforms.SWITCH, Platforms.ANDROID_VULKAN]:
             if debug: params += ['-g']
             params += ['-V', src, '-o', compiled_filepath, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
@@ -162,7 +162,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['/T', util_shadertarget_dx(binary.stage, binary.target)]
             params += ['/I', fsl_basepath, '/D__XBOX_DISABLE_PRECOMPILE', '/Fo', compiled_filepath, src]
 
-        elif platform == Platforms.GLES:
+        elif platform == Platforms.ANDROID_GLES:
             params = [src, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
             with open(compiled_filepath, "wb") as dummy:
