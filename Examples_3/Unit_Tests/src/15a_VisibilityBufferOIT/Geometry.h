@@ -25,7 +25,6 @@
 #ifndef Geometry_h
 #define Geometry_h
 
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 

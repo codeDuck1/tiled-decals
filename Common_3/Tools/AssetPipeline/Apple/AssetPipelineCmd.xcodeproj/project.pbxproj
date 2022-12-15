@@ -41,7 +41,6 @@
 		B231A15723F2DD07006D7450 /* MemoryTracking.c in Sources */ = {isa = PBXBuildFile; fileRef = B231A15623F2DD07006D7450 /* MemoryTracking.c */; };
 		B231A15B23F2DF86006D7450 /* Log.c in Sources */ = {isa = PBXBuildFile; fileRef = B231A15A23F2DF86006D7450 /* Log.c */; };
 		B231A16323F2E0F9006D7450 /* basisu_transcoder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B231A16123F2E0F9006D7450 /* basisu_transcoder.cpp */; };
-		B231A16623F2E124006D7450 /* eastl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B231A16523F2E124006D7450 /* eastl.cpp */; };
 		B2B2F1F92472F85900B483FF /* rmem_get_module_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1F82472F85900B483FF /* rmem_get_module_info.cpp */; };
 		B2B2F1FB2472F86E00B483FF /* rmem_hook.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1FA2472F86E00B483FF /* rmem_hook.cpp */; };
 		B2B2F1FD2472F87F00B483FF /* rmem_lib.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1FC2472F87F00B483FF /* rmem_lib.cpp */; };
@@ -189,7 +188,6 @@
 		B231A15A23F2DF86006D7450 /* Log.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Log.c; path = ../../../Utilities/Log/Log.c; sourceTree = "<group>"; };
 		B231A16123F2E0F9006D7450 /* basisu_transcoder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_transcoder.cpp; path = ../../../Utilities/ThirdParty/OpenSource/basis_universal/transcoder/basisu_transcoder.cpp; sourceTree = "<group>"; };
 		B231A16223F2E0F9006D7450 /* basisu_transcoder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_transcoder.h; path = ../../../Utilities/ThirdParty/OpenSource/basis_universal/transcoder/basisu_transcoder.h; sourceTree = "<group>"; };
-		B231A16523F2E124006D7450 /* eastl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = eastl.cpp; path = ../../../Utilities/ThirdParty/OpenSource/EASTL/eastl.cpp; sourceTree = "<group>"; };
 		B231A16923F2E174006D7450 /* macOSBase.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = macOSBase.mm; path = ../../../OS/Darwin/macOSBase.mm; sourceTree = "<group>"; };
 		B231A16B23F2E1A8006D7450 /* EventKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = EventKit.framework; path = System/Library/Frameworks/EventKit.framework; sourceTree = SDKROOT; };
 		B231A19823F2E1F8006D7450 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
@@ -427,7 +425,6 @@
 				555F39B227FF373D00BE4B17 /* bstrlib */,
 				5557BBCB268CBEAF00B7ACF4 /* minizip */,
 				B2B2F1F12472F83D00B483FF /* rmem */,
-				B231A16423F2E10E006D7450 /* eastl */,
 				B231A16023F2E0CE006D7450 /* basis */,
 			);
 			name = Dependencies;
@@ -440,14 +437,6 @@
 				B231A16223F2E0F9006D7450 /* basisu_transcoder.h */,
 			);
 			name = basis;
-			sourceTree = "<group>";
-		};
-		B231A16423F2E10E006D7450 /* eastl */ = {
-			isa = PBXGroup;
-			children = (
-				B231A16523F2E124006D7450 /* eastl.cpp */,
-			);
-			name = eastl;
 			sourceTree = "<group>";
 		};
 		B2B2F1F12472F83D00B483FF /* rmem */ = {
@@ -600,7 +589,6 @@
 				B231A13723F2DCA4006D7450 /* SystemRun.cpp in Sources */,
 				B231A14F23F2DCF0006D7450 /* DarwinThread.c in Sources */,
 				5C61B5C124D3722000EF5D20 /* CocoaToolsFileSystem.mm in Sources */,
-				B231A16623F2E124006D7450 /* eastl.cpp in Sources */,
 				B231A14623F2DCC1006D7450 /* ThreadSystem.cpp in Sources */,
 				5557BBF5268CBEF000B7ACF4 /* mz_strm_zlib.c in Sources */,
 				B231A11923F2DBD5006D7450 /* AssetPipeline.cpp in Sources */,

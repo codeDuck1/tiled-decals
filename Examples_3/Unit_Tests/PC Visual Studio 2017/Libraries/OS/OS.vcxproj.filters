@@ -4,12 +4,6 @@
     <Filter Include="Dependencies">
       <UniqueIdentifier>{f279652a-57c2-4291-932a-ee9f98aba841}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies\EASTL">
-      <UniqueIdentifier>{4d35b274-f888-4766-aed3-701214301ff7}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Dependencies\EASTL\EAStdC">
-      <UniqueIdentifier>{399ceffb-3792-4696-9a7c-dfb5d3121c25}</UniqueIdentifier>
-    </Filter>
     <Filter Include="OS">
       <UniqueIdentifier>{522d7531-b739-46d1-8107-6830d4cd4ec6}</UniqueIdentifier>
     </Filter>
@@ -575,39 +569,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_tables.cpp">
       <Filter>Dependencies\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\fixed_pool.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\hashtable.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\intrusive_list.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\numeric_limits.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\red_black_tree.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\string.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\thread_support.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\assert.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\allocator_forge.cpp">
-      <Filter>Dependencies\EASTL</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EAStdC\EAMemory.cpp">
-      <Filter>Dependencies\EASTL\EAStdC</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EAStdC\EASprintf.cpp">
-      <Filter>Dependencies\EASTL\EAStdC</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\ThirdParty\OpenSource\cpu_features\src\impl_x86_windows.c">
       <Filter>Dependencies\cpu_features</Filter>
     </ClCompile>
@@ -623,11 +584,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\OS\CPUConfig.cpp">
       <Filter>OS\Core</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <Natvis Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EASTL.natvis">
-      <Filter>Utils</Filter>
-    </Natvis>
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\..\..\..\Middleware_3\PaniniProjection\Shaders\FSL\panini_projection.frag.fsl">

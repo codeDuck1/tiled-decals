@@ -15,10 +15,6 @@
 
 #include "../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationVolume.h"
 
-#include "../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/string.h"
-#include "../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
-
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Game/Interfaces/IScripting.h"
@@ -74,7 +70,6 @@ struct UniformShadingData
 
 //Camera Walking
 static float          gCameraWalkingTime = 0.0f;
-eastl::vector<float3> gPositionsDirections;
 float3                gCameraPathData[29084];
 
 uint  gCameraPoints;
@@ -1057,7 +1052,6 @@ public:
 		tf_free(gSpecularMapsStorage);
 		tf_free(pMeshes);
 
-		gPositionsDirections.set_capacity(0);
 #if defined(_WINDOWS)
 		arrfree(gGuiResolution.mResNameContainer);
 		arrfree(gGuiResolution.mResNamePointers);

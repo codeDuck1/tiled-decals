@@ -56,9 +56,6 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/ClipController.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/Rig.h"
 
-// tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 // Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -230,7 +227,6 @@ UIData gUIData;
 
 // Hard set the controller's time ratio via callback when it is set in the UI
 void ClipTimeChangeCallback(void* pUserData) { gClipController.SetTimeRatioHard(gUIData.mClip.mAnimationTime); }
-eastl::vector<mat4> inverseBindMatrices;
 
 //--------------------------------------------------------------------------------------------
 // APP CODE

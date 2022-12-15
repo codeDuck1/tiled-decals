@@ -157,10 +157,6 @@ Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
 /**/ThirdParty/OpenSource/assimp/4.1.0/**/assimp.txt/
 /**/ThirdParty/OpenSource/assimp/4.1.0/**/Assimp.txt/
 
-#EASTL Linux artifacts
-/**/ThirdParty/OpenSource/EASTL/Linux/*.mk
-/**/ThirdParty/OpenSource/EASTL/Linux/*.txt
-
 #Memleak files
 *.memleaks
 
@@ -175,7 +171,6 @@ Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
 
 # Compiled libraries
 /Common_3/Utilities/ThirdParty/OpenSource/basis_universal/**/x64-Debug
-/Common_3/Utilities/ThirdParty/OpenSource/EASTL/Linux/*
 # Build artifacts
 /Examples_3/Visibility_Buffer/UbuntuCodelite/**/*.mk
 /Examples_3/Visibility_Buffer/UbuntuCodelite/**/*.mk

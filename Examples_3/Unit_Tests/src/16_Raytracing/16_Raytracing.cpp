@@ -44,9 +44,6 @@
 // Raytracing
 #include "../../../../Common_3/Graphics/Interfaces/IRay.h"
 
-//tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
@@ -247,9 +244,9 @@ PropData SponzaProp;
 #define TOTAL_IMGS 84
 Texture* pMaterialTextures[TOTAL_IMGS];
 
-eastl::vector<int> gSponzaTextureIndexForMaterial;
+int gSponzaTextureIndexForMaterial[26][5] = {};
 
-uint32_t gFontID = 0; 
+uint32_t gFontID = 0;
 
 struct PathTracingData {
 	mat4 mHistoryProjView;
@@ -265,186 +262,186 @@ void AssignSponzaTextures()
 	int NoMetallic = 6;
 
 	//00 : leaf
-	gSponzaTextureIndexForMaterial.push_back(66);
-	gSponzaTextureIndexForMaterial.push_back(67);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(68);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[0][0] = 66;
+	gSponzaTextureIndexForMaterial[0][1] = 67;
+	gSponzaTextureIndexForMaterial[0][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[0][3] = 68;
+	gSponzaTextureIndexForMaterial[0][4] = AO;
 
 	//01 : vase_round
-	gSponzaTextureIndexForMaterial.push_back(78);
-	gSponzaTextureIndexForMaterial.push_back(79);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(80);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[1][0] = 78;
+	gSponzaTextureIndexForMaterial[1][1] = 79;
+	gSponzaTextureIndexForMaterial[1][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[1][3] = 80;
+	gSponzaTextureIndexForMaterial[1][4] = AO;
 
 	// 02 : 16___Default (gi_flag)
-	gSponzaTextureIndexForMaterial.push_back(8);
-	gSponzaTextureIndexForMaterial.push_back(8);    // !!!!!!
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(8);    // !!!!!
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[2][0] = 8;
+	gSponzaTextureIndexForMaterial[2][1] = 8;    // !!!!!!
+	gSponzaTextureIndexForMaterial[2][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[2][3] = 8;    // !!!!!
+	gSponzaTextureIndexForMaterial[2][4] = AO;
 
 	//03 : Material__57 (Plant)
-	gSponzaTextureIndexForMaterial.push_back(75);
-	gSponzaTextureIndexForMaterial.push_back(76);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(77);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[3][0] = 75;
+	gSponzaTextureIndexForMaterial[3][1] = 76;
+	gSponzaTextureIndexForMaterial[3][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[3][3] = 77;
+	gSponzaTextureIndexForMaterial[3][4] = AO;
 
 	// 04 : Material__298
-	gSponzaTextureIndexForMaterial.push_back(9);
-	gSponzaTextureIndexForMaterial.push_back(10);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(11);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[4][0] = 9;
+	gSponzaTextureIndexForMaterial[4][1] = 10;
+	gSponzaTextureIndexForMaterial[4][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[4][3] = 11;
+	gSponzaTextureIndexForMaterial[4][4] = AO;
 
 	// 05 : bricks
-	gSponzaTextureIndexForMaterial.push_back(22);
-	gSponzaTextureIndexForMaterial.push_back(23);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(24);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[5][0] = 22;
+	gSponzaTextureIndexForMaterial[5][1] = 23;
+	gSponzaTextureIndexForMaterial[5][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[5][3] = 24;
+	gSponzaTextureIndexForMaterial[5][4] = AO;
 
 	// 06 :  arch
-	gSponzaTextureIndexForMaterial.push_back(19);
-	gSponzaTextureIndexForMaterial.push_back(20);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(21);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[6][0] = 19;
+	gSponzaTextureIndexForMaterial[6][1] = 20;
+	gSponzaTextureIndexForMaterial[6][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[6][3] = 21;
+	gSponzaTextureIndexForMaterial[6][4] = AO;
 
 	// 07 : ceiling
-	gSponzaTextureIndexForMaterial.push_back(25);
-	gSponzaTextureIndexForMaterial.push_back(26);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(27);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[7][0] = 25;
+	gSponzaTextureIndexForMaterial[7][1] = 26;
+	gSponzaTextureIndexForMaterial[7][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[7][3] = 27;
+	gSponzaTextureIndexForMaterial[7][4] = AO;
 
 	// 08 : column_a
-	gSponzaTextureIndexForMaterial.push_back(28);
-	gSponzaTextureIndexForMaterial.push_back(29);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(30);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[8][0] = 28;
+	gSponzaTextureIndexForMaterial[8][1] = 29;
+	gSponzaTextureIndexForMaterial[8][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[8][3] = 30;
+	gSponzaTextureIndexForMaterial[8][4] = AO;
 
 	// 09 : Floor
-	gSponzaTextureIndexForMaterial.push_back(60);
-	gSponzaTextureIndexForMaterial.push_back(61);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(62);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[9][0] = 60;
+	gSponzaTextureIndexForMaterial[9][1] = 61;
+	gSponzaTextureIndexForMaterial[9][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[9][3] = 6;
+	gSponzaTextureIndexForMaterial[9][4] = AO;
 
 	// 10 : column_c
-	gSponzaTextureIndexForMaterial.push_back(34);
-	gSponzaTextureIndexForMaterial.push_back(35);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(36);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[10][0] = 34;
+	gSponzaTextureIndexForMaterial[10][1] = 35;
+	gSponzaTextureIndexForMaterial[10][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[10][3] = 36;
+	gSponzaTextureIndexForMaterial[10][4] = AO;
 
 	// 11 : details
-	gSponzaTextureIndexForMaterial.push_back(45);
-	gSponzaTextureIndexForMaterial.push_back(47);
-	gSponzaTextureIndexForMaterial.push_back(46);
-	gSponzaTextureIndexForMaterial.push_back(48);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[11][0] = 45;
+	gSponzaTextureIndexForMaterial[11][1] = 47;
+	gSponzaTextureIndexForMaterial[11][2] = 46;
+	gSponzaTextureIndexForMaterial[11][3] = 48;
+	gSponzaTextureIndexForMaterial[11][4] = AO;
 
 	// 12 : column_b
-	gSponzaTextureIndexForMaterial.push_back(31);
-	gSponzaTextureIndexForMaterial.push_back(32);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(33);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[12][0] = 31;
+	gSponzaTextureIndexForMaterial[12][1] = 32;
+	gSponzaTextureIndexForMaterial[12][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[12][3] = 33;
+	gSponzaTextureIndexForMaterial[12][4] = AO;
 
 	// 13 : flagpole
-	gSponzaTextureIndexForMaterial.push_back(57);
-	gSponzaTextureIndexForMaterial.push_back(58);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(59);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[13][0] = 57;
+	gSponzaTextureIndexForMaterial[13][1] = 58;
+	gSponzaTextureIndexForMaterial[13][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[13][3] = 59;
+	gSponzaTextureIndexForMaterial[13][4] = AO;
 
 	// 14 : fabric_e (green)
-	gSponzaTextureIndexForMaterial.push_back(51);
-	gSponzaTextureIndexForMaterial.push_back(52);
-	gSponzaTextureIndexForMaterial.push_back(53);
-	gSponzaTextureIndexForMaterial.push_back(54);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[14][0] = 51;
+	gSponzaTextureIndexForMaterial[14][1] = 52;
+	gSponzaTextureIndexForMaterial[14][2] = 53;
+	gSponzaTextureIndexForMaterial[14][3] = 54;
+	gSponzaTextureIndexForMaterial[14][4] = AO;
 
 	// 15 : fabric_d (blue)
-	gSponzaTextureIndexForMaterial.push_back(49);
-	gSponzaTextureIndexForMaterial.push_back(50);
-	gSponzaTextureIndexForMaterial.push_back(53);
-	gSponzaTextureIndexForMaterial.push_back(54);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[15][0] = 49;
+	gSponzaTextureIndexForMaterial[15][1] = 50;
+	gSponzaTextureIndexForMaterial[15][2] = 53;
+	gSponzaTextureIndexForMaterial[15][3] = 54;
+	gSponzaTextureIndexForMaterial[15][4] = AO;
 
 	// 16 : fabric_a (red)
-	gSponzaTextureIndexForMaterial.push_back(55);
-	gSponzaTextureIndexForMaterial.push_back(56);
-	gSponzaTextureIndexForMaterial.push_back(53);
-	gSponzaTextureIndexForMaterial.push_back(54);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[16][0] = 55;
+	gSponzaTextureIndexForMaterial[16][1] = 56;
+	gSponzaTextureIndexForMaterial[16][2] = 53;
+	gSponzaTextureIndexForMaterial[16][3] = 54;
+	gSponzaTextureIndexForMaterial[16][4] = AO;
 
 	// 17 : fabric_g (curtain_blue)
-	gSponzaTextureIndexForMaterial.push_back(37);
-	gSponzaTextureIndexForMaterial.push_back(38);
-	gSponzaTextureIndexForMaterial.push_back(43);
-	gSponzaTextureIndexForMaterial.push_back(44);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[17][0] = 37;
+	gSponzaTextureIndexForMaterial[17][1] = 38;
+	gSponzaTextureIndexForMaterial[17][2] = 43;
+	gSponzaTextureIndexForMaterial[17][3] = 44;
+	gSponzaTextureIndexForMaterial[17][4] = AO;
 
 	// 18 : fabric_c (curtain_red)
-	gSponzaTextureIndexForMaterial.push_back(41);
-	gSponzaTextureIndexForMaterial.push_back(42);
-	gSponzaTextureIndexForMaterial.push_back(43);
-	gSponzaTextureIndexForMaterial.push_back(44);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[18][0] = 41;
+	gSponzaTextureIndexForMaterial[18][1] = 42;
+	gSponzaTextureIndexForMaterial[18][2] = 43;
+	gSponzaTextureIndexForMaterial[18][3] = 44;
+	gSponzaTextureIndexForMaterial[18][4] = AO;
 
 	// 19 : fabric_f (curtain_green)
-	gSponzaTextureIndexForMaterial.push_back(39);
-	gSponzaTextureIndexForMaterial.push_back(40);
-	gSponzaTextureIndexForMaterial.push_back(43);
-	gSponzaTextureIndexForMaterial.push_back(44);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[19][0] = 39;
+	gSponzaTextureIndexForMaterial[19][1] = 40;
+	gSponzaTextureIndexForMaterial[19][2] = 43;
+	gSponzaTextureIndexForMaterial[19][3] = 44;
+	gSponzaTextureIndexForMaterial[19][4] = AO;
 
 	// 20 : chain
-	gSponzaTextureIndexForMaterial.push_back(12);
-	gSponzaTextureIndexForMaterial.push_back(14);
-	gSponzaTextureIndexForMaterial.push_back(13);
-	gSponzaTextureIndexForMaterial.push_back(15);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[20][0] = 12;
+	gSponzaTextureIndexForMaterial[20][1] = 14;
+	gSponzaTextureIndexForMaterial[20][2] = 13;
+	gSponzaTextureIndexForMaterial[20][3] = 15;
+	gSponzaTextureIndexForMaterial[20][4] = AO;
 
 	// 21 : vase_hanging
-	gSponzaTextureIndexForMaterial.push_back(72);
-	gSponzaTextureIndexForMaterial.push_back(73);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(74);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[21][0] = 72;
+	gSponzaTextureIndexForMaterial[21][1] = 73;
+	gSponzaTextureIndexForMaterial[21][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[21][3] = 74;
+	gSponzaTextureIndexForMaterial[21][4] = AO;
 
 	// 22 : vase
-	gSponzaTextureIndexForMaterial.push_back(69);
-	gSponzaTextureIndexForMaterial.push_back(70);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(71);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[22][0] = 69;
+	gSponzaTextureIndexForMaterial[22][1] = 70;
+	gSponzaTextureIndexForMaterial[22][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[22][3] = 71;
+	gSponzaTextureIndexForMaterial[22][4] = AO;
 
 	// 23 : Material__25 (lion)
-	gSponzaTextureIndexForMaterial.push_back(16);
-	gSponzaTextureIndexForMaterial.push_back(17);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(18);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[23][0] = 16;
+	gSponzaTextureIndexForMaterial[23][1] = 17;
+	gSponzaTextureIndexForMaterial[23][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[23][3] = 18;
+	gSponzaTextureIndexForMaterial[23][4] = AO;
 
 	// 24 : roof
-	gSponzaTextureIndexForMaterial.push_back(63);
-	gSponzaTextureIndexForMaterial.push_back(64);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(65);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[24][0] = 63;
+	gSponzaTextureIndexForMaterial[24][1] = 64;
+	gSponzaTextureIndexForMaterial[24][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[24][3] = 65;
+	gSponzaTextureIndexForMaterial[24][4] = AO;
 
 	// 25 : Material__47 - it seems missing
-	gSponzaTextureIndexForMaterial.push_back(19);
-	gSponzaTextureIndexForMaterial.push_back(20);
-	gSponzaTextureIndexForMaterial.push_back(NoMetallic);
-	gSponzaTextureIndexForMaterial.push_back(21);
-	gSponzaTextureIndexForMaterial.push_back(AO);
+	gSponzaTextureIndexForMaterial[25][0] = 19;
+	gSponzaTextureIndexForMaterial[25][1] = 20;
+	gSponzaTextureIndexForMaterial[25][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[25][3] = 21;
+	gSponzaTextureIndexForMaterial[25][4] = AO;
 }
 
 bool initSponza()
@@ -544,15 +541,15 @@ bool initSponza()
         desc.ppBuffer = &SponzaProp.pConstantBuffer;
         addResource(&desc, NULL);
     }
-	
+
 	AssignSponzaTextures();
-	
-	desc.mDesc.mSize = gSponzaTextureIndexForMaterial.size() * sizeof(uint32_t);
-	desc.mDesc.mElementCount = (uint32_t)gSponzaTextureIndexForMaterial.size();
+
+	desc.mDesc.mSize = sizeof(gSponzaTextureIndexForMaterial);
+	desc.mDesc.mElementCount = (uint32_t)(desc.mDesc.mSize / 4);
 	desc.ppBuffer = &SponzaProp.pMaterialTexturesStream;
-	desc.pData = gSponzaTextureIndexForMaterial.data();
+	desc.pData = gSponzaTextureIndexForMaterial;
 	addResource(&desc, NULL);
-	
+
 	return true;
 }
 
@@ -560,12 +557,10 @@ void exitSponza()
 {
 	if (!SponzaProp.pGeom)
 		return;
-	
+
     for (int i = 0; i < TOTAL_IMGS; ++i)
 		removeResource(pMaterialTextures[i]);
 
-	gSponzaTextureIndexForMaterial.set_capacity(0);
-	
 	removeResource(SponzaProp.pGeom);
 	removeResource(SponzaProp.pMaterialIdStream);
 	removeResource(SponzaProp.pMaterialTexturesStream);

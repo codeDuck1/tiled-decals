@@ -24,9 +24,6 @@
 
 #include "Geometry.h"
 
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/string.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_set.h"
-
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
@@ -37,131 +34,6 @@
 #define DEFAULT_NORMAL "Default_NRM"
 #define DEFAULT_SPEC "Default_SPEC"
 #define DEFAULT_SPEC_TRANSPARENT "Default_SPEC_TRANS"
-
-static void SetAlphaTestMaterials(eastl::unordered_set<eastl::string>& mats)
-{
-	// San Miguel
-	mats.insert("lambert3");
-	mats.insert("aglaonema_Leaf");
-	mats.insert("brevipedunculata_Leaf1");
-	mats.insert("Azalea_1_blattg1");
-	mats.insert("Azalea_1_Blutenb");
-	mats.insert("Azalea_1_leafcal");
-	mats.insert("Azalea_2_blattg1");
-	mats.insert("Azalea_2_Blutenb");
-	mats.insert("Chusan_Palm_1_Leaf");
-	mats.insert("Fern_1_Fan");
-	mats.insert("Fern_3_Leaf");
-	mats.insert("Ficus_1_Leaf1");
-	mats.insert("Geranium_1_Leaf");
-	mats.insert("Geranium_1_blbl1");
-	mats.insert("Geranium_1_blbl2");
-	mats.insert("Geranium_1_Kelchbl");
-	mats.insert("Hoja_Seca_2A");
-	mats.insert("Hoja_Seca_2B");
-	mats.insert("Hoja_Seca_2C");
-	mats.insert("Hoja_Verde_A");
-	mats.insert("Hoja_Verde_B");
-	mats.insert("Hojas_Rojas_top");
-	mats.insert("hybrids_blossom");
-	mats.insert("hybrids_Leaf");
-	mats.insert("Ivy_1_Leaf");
-	mats.insert("Leave_A_a");
-	mats.insert("Leave_A_b");
-	mats.insert("Leave_A_c");
-	mats.insert("Mona_Lisa_1_Leaf1");
-	mats.insert("Mona_Lisa_1_Leaf2");
-	mats.insert("Mona_Lisa_2_Leaf1");
-	mats.insert("Mona_Lisa_1_petal11");
-	mats.insert("Mona_Lisa_1_petal12");
-	mats.insert("paniceum_Leaf");
-	mats.insert("Pansy_1_blblbac");
-	mats.insert("Pansy_1_Leaf");
-	mats.insert("Pansy_1_Leafcop");
-	mats.insert("Pansy_1_Leafsma");
-	mats.insert("Poinsettia_1_Leaf");
-	mats.insert("Poinsettia_1_redleaf");
-	mats.insert("Poinsettia_1_smallre");
-	mats.insert("Rose_1_Blatt2");
-	mats.insert("Rose_1_Blutenb");
-	mats.insert("Rose_1_Blatt1_");
-	mats.insert("Rose_1_Kelchbl");
-	mats.insert("Rose_2__Blutenb");
-	mats.insert("Rose_2__Kelchbl");
-	mats.insert("Rose_2_Blatt1_");
-	mats.insert("Rose_3_Blutenb");
-	mats.insert("Rose_3_Blatt2");
-	mats.insert("zebrina_Leaf");
-}
-
-static void SetTwoSidedMaterials(eastl::unordered_set<eastl::string>& mats)
-{
-	// San Miguel
-	mats.insert("aglaonema_Leaf");
-	mats.insert("brevipedunculata_Leaf1");
-	mats.insert("Azalea_1_blattg1");
-	mats.insert("Azalea_1_Blutenb");
-	mats.insert("Azalea_1_leafcal");
-	mats.insert("Azalea_2_blattg1");
-	mats.insert("Azalea_2_Blutenb");
-	mats.insert("Chusan_Palm_1_Leaf");
-	mats.insert("Fern_1_Fan");
-	mats.insert("Fern_3_Leaf");
-	mats.insert("Ficus_1_Leaf1");
-	mats.insert("Geranium_1_Leaf");
-	mats.insert("Geranium_1_blbl1");
-	mats.insert("Geranium_1_blbl2");
-	mats.insert("Geranium_1_Kelchbl");
-	mats.insert("Hoja_Seca_2A");
-	mats.insert("Hoja_Seca_2B");
-	mats.insert("Hoja_Seca_2C");
-	mats.insert("Hoja_Verde_A");
-	mats.insert("Hoja_Verde_B");
-	mats.insert("Hojas_Rojas_top");
-	mats.insert("hybrids_blossom");
-	mats.insert("hybrids_Leaf");
-	mats.insert("Ivy_1_Leaf");
-	mats.insert("Leave_A_a");
-	mats.insert("Leave_A_b");
-	mats.insert("Leave_A_c");
-	mats.insert("Mona_Lisa_1_Leaf1");
-	mats.insert("Mona_Lisa_1_Leaf2");
-	mats.insert("Mona_Lisa_2_Leaf1");
-	mats.insert("Mona_Lisa_1_petal11");
-	mats.insert("Mona_Lisa_1_petal12");
-	mats.insert("paniceum_Leaf");
-	mats.insert("Pansy_1_blblbac");
-	mats.insert("Pansy_1_Leaf");
-	mats.insert("Pansy_1_Leafcop");
-	mats.insert("Pansy_1_Leafsma");
-	mats.insert("Poinsettia_1_Leaf");
-	mats.insert("Poinsettia_1_redleaf");
-	mats.insert("Poinsettia_1_smallre");
-	mats.insert("Rose_1_Blatt2");
-	mats.insert("Rose_1_Blutenb");
-	mats.insert("Rose_1_Blatt1_");
-	mats.insert("Rose_1_Kelchbl");
-	mats.insert("Rose_2__Blutenb");
-	mats.insert("Rose_2__Kelchbl");
-	mats.insert("Rose_2_Blatt1_");
-	mats.insert("Rose_3_Blutenb");
-	mats.insert("Rose_3_Blatt2");
-	mats.insert("zebrina_Leaf");
-	mats.insert("Tronco");
-	mats.insert("Muros");
-	mats.insert("techos");
-	mats.insert("Azotea");
-	mats.insert("Pared_SanMiguel_N");
-	mats.insert("Pared_SanMiguel_H");
-	mats.insert("Pared_SanMiguel_B");
-	mats.insert("Pared_SanMiguel_G");
-	mats.insert("Barandal_Detalle_Extremos");
-	mats.insert("Madera_Silla");
-	mats.insert("Forja_Macetas");
-	mats.insert("Muro_Naranja_Escalera");
-	mats.insert("Tela_Mesa_D_2");
-	mats.insert("Tela_Mesa_D");
-}
 
 void setDefaultTextures(Scene* pScene, int index)
 {
@@ -924,12 +796,6 @@ Scene* loadScene(const char* pFileName, float scale, float offsetX, float offset
 
 	SyncToken token = {};
 	addResource(&loadDesc, &token);
-
-	eastl::unordered_set<eastl::string> twoSidedMaterials;
-	SetTwoSidedMaterials(twoSidedMaterials);
-
-	eastl::unordered_set<eastl::string> alphaTestMaterials;
-	SetAlphaTestMaterials(alphaTestMaterials);
 
 	waitForToken(&token);
 

@@ -44,9 +44,7 @@
 #include "NoiseOctaves.h"
 #include "Random.h"
 
-//TinySTL
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
+#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
@@ -136,6 +134,11 @@ struct Vertex
 	vec4 mNormal;
 };
 
+struct CVertex
+{
+	float data[8];
+};
+
 enum
 {
 	RenderingMode_Instanced = 0,
@@ -162,9 +165,13 @@ const uint32_t gNumSubsets = 1;           // 4 is optimal. Also equivalent to th
 const uint32_t gNumAsteroidsPerSubset = (gNumAsteroids + gNumSubsets - 1) / gNumSubsets;
 const uint32_t gTextureCount = 10;
 
+// hint
+#define STB_DS_ARRAY(x) x*
+#define STB_HASH_ARRAY(x) x*
+
 ProfileToken   gGpuProfileToken;
 AsteroidSimulation      gAsteroidSim;
-eastl::vector<Subset>   gAsteroidSubsets;
+STB_DS_ARRAY(Subset)    gAsteroidSubsets = NULL;
 ThreadData              gThreadData[gNumSubsets];
 Texture*                pAsteroidTex = NULL;
 bool                    gUseThreads = true;
@@ -267,6 +274,23 @@ float skyBoxPoints[] = {
 	-10.0f, 4.0f,   -10.0f, -10.0f, 10.0f,  4.0f,   10.0f,  -10.0f, 10.0f,  4.0f,
 };
 
+static const float icosahedronA = 0.85065080835204f; // sqrt(2.0f / (5.0f - sqrt(5.0f)))
+static const float icosahedronB = 0.5257311121191336f; // sqrt(2.0f / (5.0f + sqrt(5.0f)))
+
+static const uint32_t icosahedronVertexCount = 12;
+static const Vertex   icosahedronVertices[icosahedronVertexCount] = // x, y, z
+{
+	{ { -icosahedronB, icosahedronA, 0, 1 } }, { { icosahedronB, icosahedronA, 0, 1 } }, { { -icosahedronB, -icosahedronA, 0, 1 } }, { { icosahedronB, -icosahedronA, 0, 1 } },
+	{ { 0, -icosahedronB, icosahedronA, 1 } }, { { 0, icosahedronB, icosahedronA, 1 } }, { { 0, -icosahedronB, -icosahedronA, 1 } }, { { 0, icosahedronB, -icosahedronA, 1 } },
+	{ { icosahedronA, 0, -icosahedronB, 1 } }, { { icosahedronA, 0, icosahedronB, 1 } }, { { -icosahedronA, 0, -icosahedronB, 1 } }, { { -icosahedronA, 0, icosahedronB, 1 } },
+};
+
+static const uint32_t icosahedronTriangleCount = 20;
+static const uint16_t icosahedronIndices[icosahedronTriangleCount * 3] = {
+	0, 5, 11, 0, 1, 5, 0, 7, 1, 0, 10, 7, 0, 11, 10, 1, 9, 5, 5, 4,  11, 11, 2,  10, 10, 6, 7, 7, 8, 1,
+	3, 4, 9,  3, 2, 4, 3, 6, 2, 3, 8,  6, 3, 9,  8,  4, 5, 9, 2, 11, 4,  6,  10, 2,  8,  7, 6, 9, 1, 8,
+};
+
 // Panini Projection state and parameter variables
 #if !defined(TARGET_IOS)
 Panini           gPanini;
@@ -282,8 +306,8 @@ const char* gTestScripts[] = { "Test_Instanced.lua", "Test_ExecuteIndirect.lua",
 uint32_t gCurrentScriptIndex = 0;
 
 // Asteroid simulation
-eastl::vector<Vertex>   gVertices;
-eastl::vector<uint16_t> gIndices;
+STB_DS_ARRAY(Vertex)   gVertices = NULL;
+STB_DS_ARRAY(uint16_t) gIndices = NULL;
 uint32_t                  numVerticesPerMesh;
 
 void RunScript(void* pUserData)
@@ -292,6 +316,43 @@ void RunScript(void* pUserData)
 	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
 	luaQueueScriptToRun(&runDesc);
 }
+
+struct EdgeNode
+{
+	uint32_t key;
+	uint16_t value;
+};
+
+static uint16_t
+insertOrGetMidpoint(STB_HASH_ARRAY(EdgeNode) * midPointMap, STB_DS_ARRAY(Vertex) * vertices, uint16_t lIndex, uint16_t rIndex)
+{
+	uint32_t li = lIndex;
+	uint32_t ri = rIndex;
+
+	if (lIndex > rIndex)
+		ri <<= 16;
+	else
+		li <<= 16;
+
+	uint32_t key = ri | li;
+
+	EdgeNode* point = hmgetp_null(*midPointMap, key);
+	if (point)
+		return point->value;
+
+	Vertex a = (*vertices)[lIndex]; //-V595
+	Vertex b = (*vertices)[rIndex];
+
+	Vertex m {};
+	m.mPosition = vec4((a.mPosition.getXYZ() + b.mPosition.getXYZ()) * 0.5f, 1.0f);
+	// default constructor does not initialize values
+	m.mNormal = {0,0,0,0};
+
+	uint16_t index = (uint16_t)arrlen(*vertices);
+	hmput(*midPointMap, key, index);
+	arrpush(*vertices, m);
+	return index;
+};
 
 class ExecuteIndirect: public IApp
 {
@@ -302,7 +363,7 @@ class ExecuteIndirect: public IApp
 		mSettings.mContentScaleFactor = 1.f;
 #endif
 	}
-	
+
 	bool Init()
 	{
         // FILE PATHS
@@ -312,14 +373,14 @@ class ExecuteIndirect: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,			"Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,			"Scripts");
-		
+
 		initThreadSystem(&pThreadSystem);
 
 		/* Initialize Asteroid Simulation */
 		gAsteroidSim.numLODs = 3;
 		gAsteroidSim.indexOffsets = (int*)tf_calloc(gAsteroidSim.numLODs + 2, sizeof(int));
 
-		CreateAsteroids(gVertices, gIndices, gAsteroidSim.numLODs, 1000, 123, numVerticesPerMesh, gAsteroidSim.indexOffsets);
+		CreateAsteroids(&gVertices, &gIndices, gAsteroidSim.numLODs, 1000, 123, numVerticesPerMesh, gAsteroidSim.indexOffsets);
 		gAsteroidSim.Init(123, gNumAsteroids, 1000, numVerticesPerMesh, gTextureCount);
 
 		RendererDesc settings;
@@ -493,8 +554,8 @@ class ExecuteIndirect: public IApp
 		bufDesc = {};
 		bufDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 		bufDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		bufDesc.mDesc.mSize = sizeof(Vertex) * (uint32_t)gVertices.size();
-		bufDesc.pData = gVertices.data();
+		bufDesc.mDesc.mSize = sizeof(Vertex) * arrlen(gVertices);
+		bufDesc.pData = gVertices;
 		bufDesc.ppBuffer = &pAsteroidVertexBuffer;
 		addResource(&bufDesc, NULL);
 
@@ -502,8 +563,8 @@ class ExecuteIndirect: public IApp
 		bufDesc = {};
 		bufDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
 		bufDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		bufDesc.mDesc.mSize = sizeof(uint16_t) * (uint32_t)gIndices.size();
-		bufDesc.pData = gIndices.data();
+		bufDesc.mDesc.mSize = sizeof(uint16_t) * arrlen(gIndices);
+		bufDesc.pData = gIndices;
 		bufDesc.ppBuffer = &pAsteroidIndexBuffer;
 		addResource(&bufDesc, NULL);
 
@@ -516,7 +577,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mElementCount = gNumAsteroids;
 		bufDesc.mDesc.mStructStride = sizeof(AsteroidStatic);
 		bufDesc.mDesc.pCounterBuffer = NULL;
-		bufDesc.pData = gAsteroidSim.asteroidsStatic.data();
+		bufDesc.pData = gAsteroidSim.asteroidsStatic;
 		bufDesc.ppBuffer = &pStaticAsteroidBuffer;
 		addResource(&bufDesc, NULL);
 
@@ -529,7 +590,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mElementCount = gNumAsteroids;
 		bufDesc.mDesc.mStructStride = sizeof(AsteroidDynamic);
 		bufDesc.mDesc.pCounterBuffer = NULL;
-		bufDesc.pData = gAsteroidSim.asteroidsDynamic.data();
+		bufDesc.pData = gAsteroidSim.asteroidsDynamic;
 		for (uint32_t i = 0; i < gImageCount; i++)
 		{
 			bufDesc.ppBuffer = &pDynamicAsteroidBuffer[i];
@@ -721,10 +782,12 @@ class ExecuteIndirect: public IApp
 	
 		tf_free(gAsteroidSim.indexOffsets);
 		gAsteroidSim.Exit();
-		
+
 		// Erase vertex/index buffer memory.
-		gVertices.set_capacity(0);
-		gIndices.set_capacity(0);
+		arrfree(gVertices);
+		gVertices = NULL;
+		arrfree(gIndices);
+		gIndices = NULL;
 
 #if !defined(TARGET_IOS)
 		uiDestroyDynamicWidgets(&gPaniniControls);
@@ -768,15 +831,6 @@ class ExecuteIndirect: public IApp
 		for (uint32_t i = 0; i < 6; ++i)
 			removeResource(pSkyBoxTextures[i]);
 
-
-		for (uint32_t i = 0; i < gNumSubsets; i++)
-		{
-			for (uint32_t j = 0; j < gImageCount; ++j)
-				removeResource(gAsteroidSubsets[i].pAsteroidInstanceBuffer[j]);
-			for (uint32_t j = 0; j < gImageCount; ++j)
-				removeResource(gAsteroidSubsets[i].pSubsetIndirect[j]);
-		}
-
 		removeSampler(pRenderer, pSkyBoxSampler);
 		removeSampler(pRenderer, pBasicSampler);
 
@@ -791,13 +845,23 @@ class ExecuteIndirect: public IApp
 			removeCmdPool(pRenderer, pComputeCmdPools[i]);
 		}
 
-		for (uint32_t i = 0; i < gNumSubsets; ++i)
+		if (gAsteroidSubsets)
 		{
-			for (uint32_t j = 0; j < gImageCount; ++j)
+			for (uint32_t i = 0; i < gNumSubsets; ++i)
 			{
-				removeCmd(pRenderer, gAsteroidSubsets[i].pCmds[j]);
-				removeCmdPool(pRenderer, gAsteroidSubsets[i].pCmdPools[j]);
+				for (uint32_t j = 0; j < gImageCount; ++j)
+					removeResource(gAsteroidSubsets[i].pAsteroidInstanceBuffer[j]);
+				for (uint32_t j = 0; j < gImageCount; ++j)
+					removeResource(gAsteroidSubsets[i].pSubsetIndirect[j]);
+
+				for (uint32_t j = 0; j < gImageCount; ++j)
+				{
+					removeCmd(pRenderer, gAsteroidSubsets[i].pCmds[j]);
+					removeCmdPool(pRenderer, gAsteroidSubsets[i].pCmdPools[j]); //-V595
+				}
 			}
+			arrfree(gAsteroidSubsets);
+			gAsteroidSubsets = NULL;
 		}
 
 		removeQueue(pRenderer, pGraphicsQueue);
@@ -805,7 +869,6 @@ class ExecuteIndirect: public IApp
 		exitResourceLoaderInterface(pRenderer);
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
-		gAsteroidSubsets.set_capacity(0);
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -927,6 +990,9 @@ class ExecuteIndirect: public IApp
 
 	void Draw()
 	{
+		uint32_t queuedCmdCount = 0;
+		Cmd* queuedCmds[2 + gNumSubsets];
+
 		if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
 		{
 			waitQueueIdle(pGraphicsQueue);
@@ -987,8 +1053,6 @@ class ExecuteIndirect: public IApp
 		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
 		loadActions.mClearDepth = pDepthBuffer->mClearValue;
 
-		eastl::vector<Cmd*> allCmds;
-
 		/************************************************************************/
 		// Draw Skybox
 		/************************************************************************/
@@ -1028,7 +1092,7 @@ class ExecuteIndirect: public IApp
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pSceneRenderTarget->mWidth, (float)pSceneRenderTarget->mHeight, 0.0f, 1.0f);
 		endCmd(cmd);
 
-		allCmds.push_back(cmd);
+		queuedCmds[queuedCmdCount++] = cmd;
 
 		/************************************************************************/
 		// Draw all asteroids using corresponding settings
@@ -1053,7 +1117,7 @@ class ExecuteIndirect: public IApp
 				waitThreadSystemIdle(pThreadSystem);
 
 				for (uint32_t i = 0; i < gNumSubsets; i++)
-					allCmds.push_back(gAsteroidSubsets[i].pCmds[gFrameIndex]);    // Asteroid Cmds
+					queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmds[gFrameIndex]; // Asteroid Cmds
 			}
 			else
 			{
@@ -1061,7 +1125,7 @@ class ExecuteIndirect: public IApp
 				for (uint32_t i = 0; i < gNumSubsets; i++)
 				{
 					RenderSubset(i, viewProjMat, gFrameIndex, pSceneRenderTarget, pDepthBuffer, frameTime);
-					allCmds.push_back(gAsteroidSubsets[i].pCmds[gFrameIndex]);    // Asteroid Cmds
+					queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmds[gFrameIndex]; // Asteroid Cmds
 				}
 			}
 		}
@@ -1128,7 +1192,7 @@ class ExecuteIndirect: public IApp
 			cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 			endCmd(cmd);
-			allCmds.push_back(cmd);
+			queuedCmds[queuedCmdCount++] = cmd;
 		}
 
 		/************************************************************************/
@@ -1184,7 +1248,7 @@ class ExecuteIndirect: public IApp
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		float2 txtSize = cmdDrawCpuProfile(cmd, screenCoords, &gFrameTimeDraw);
-		
+
 		screenCoords.y += txtSize.y + 5 * txtOffset;
 		cmdDrawGpuProfile(cmd, screenCoords, gGpuProfileToken, &gFrameTimeDraw);
 
@@ -1195,7 +1259,7 @@ class ExecuteIndirect: public IApp
 		barrier = { pSwapchainRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
 		endCmd(cmd);
-		allCmds.push_back(cmd);
+		queuedCmds[queuedCmdCount++] = cmd;
 
 		/************************************************************************/
 		// Submit commands to graphics queue
@@ -1211,10 +1275,10 @@ class ExecuteIndirect: public IApp
 		}
 
 		QueueSubmitDesc submitDesc = {};
-		submitDesc.mCmdCount = (uint32_t)allCmds.size();
+		submitDesc.mCmdCount = queuedCmdCount;
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = waitSemaphoresCount;
-		submitDesc.ppCmds = allCmds.data();
+		submitDesc.ppCmds = queuedCmds;
 		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
 		submitDesc.ppWaitSemaphores = pWaitSemaphores;
 		submitDesc.pSignalFence = pRenderCompleteFence;
@@ -1548,15 +1612,15 @@ class ExecuteIndirect: public IApp
 	/************************************************************************/
 	// Asteroid Mesh Creation
 	/************************************************************************/
-	void ComputeAverageNormals(eastl::vector<Vertex>& vertices, eastl::vector<uint16_t>& indices)
+	void ComputeAverageNormals(size_t vertexCount, size_t indexCount, Vertex* vertices, const uint16_t* indices)
 	{
-		for (Vertex& vert : vertices)
+		for (size_t i = 0; i < vertexCount; ++i)
 		{
-			vert.mNormal = vec4(0, 0, 0, 0);
+			vertices[i].mNormal = vec4(0, 0, 0, 0);
 		}
 
-		uint32_t numTriangles = (uint32_t)indices.size() / 3;
-		for (uint32_t i = 0; i < numTriangles; ++i)
+		size_t numTriangles = indexCount / 3;
+		for (size_t i = 0; i < numTriangles; ++i)
 		{
 			Vertex& v1 = vertices[indices[i * 3 + 0]];
 			Vertex& v2 = vertices[indices[i * 3 + 1]];
@@ -1572,193 +1636,163 @@ class ExecuteIndirect: public IApp
 			v3.mNormal += n;
 		}
 
-		for (Vertex& vert : vertices)
+		for (size_t i = 0; i < vertexCount; ++i)
 		{
-			float length = 1.0f / sqrt(dot(vert.mNormal.getXYZ(), vert.mNormal.getXYZ()));
+			Vertex* vert = vertices + i;
+			float length = 1.0f / sqrt(dot(vert->mNormal.getXYZ(), vert->mNormal.getXYZ()));
 
-			vert.mNormal *= length;
+			vert->mNormal *= length;
 		}
 	}
 
-	void CreateIcosahedron(eastl::vector<Vertex>& outVertices, eastl::vector<uint16_t>& outIndices)
+	void Subdivide(STB_DS_ARRAY(Vertex) * outVertices, STB_DS_ARRAY(uint16_t) * outIndices)
 	{
-		static const float a = sqrt(2.0f / (5.0f - sqrt(5.0f)));
-		static const float b = sqrt(2.0f / (5.0f + sqrt(5.0f)));
+		EdgeNode* midPointMap = NULL;
 
-		static const uint32_t numVertices = 12;
-		static const Vertex   vertices[numVertices] =    // x, y, z
-			{
-				{ { -b, a, 0, 1 } }, { { b, a, 0, 1 } }, { { -b, -a, 0, 1 } }, { { b, -a, 0, 1 } },
-				{ { 0, -b, a, 1 } }, { { 0, b, a, 1 } }, { { 0, -b, -a, 1 } }, { { 0, b, -a, 1 } },
-				{ { a, 0, -b, 1 } }, { { a, 0, b, 1 } }, { { -a, 0, -b, 1 } }, { { -a, 0, b, 1 } },
-			};
+		uint16_t* oldIndices = *outIndices;
 
-		static const uint32_t numTriangles = 20;
-		static const uint16_t indices[numTriangles * 3] = {
-			0, 5, 11, 0, 1, 5, 0, 7, 1, 0, 10, 7, 0, 11, 10, 1, 9, 5, 5, 4,  11, 11, 2,  10, 10, 6, 7, 7, 8, 1,
-			3, 4, 9,  3, 2, 4, 3, 6, 2, 3, 8,  6, 3, 9,  8,  4, 5, 9, 2, 11, 4,  6,  10, 2,  8,  7, 6, 9, 1, 8,
-		};
+		uint32_t numTriangles             = (uint32_t)arrlen(*outIndices) / 3;
+		STB_DS_ARRAY(uint16_t) newIndices = NULL;
+		arrsetlen(newIndices, numTriangles * 12);
+		ASSERT(newIndices);
 
-		outVertices.clear();
-		outVertices.insert(outVertices.end(), vertices, vertices + numVertices);
-		outIndices.clear();
-		outIndices.insert(outIndices.end(), indices, indices + numTriangles * 3);
-	}
-
-	void Subdivide(eastl::vector<Vertex>& outVertices, eastl::vector<uint16_t>& outIndices)
-	{
-		struct Edge
-		{
-			Edge(uint16_t _i0, uint16_t _i1): i0(_i0), i1(_i1)
-			{
-				if (i0 > i1)
-				{
-					uint16_t temp = i0;
-					i0 = i1;
-					i1 = temp;
-				}
-			}
-
-			uint16_t i0, i1;
-
-			bool operator==(const Edge& c) const { return i0 == c.i0 && i1 == c.i1; }
-
-			operator uint32_t() const { return (uint32_t(i0) << 16) | i1; }
-		};
-
-		struct GetMidpointIndex
-		{
-			eastl::unordered_map<Edge, uint16_t>* midPointMap;
-			eastl::vector<Vertex>*                outVertices;
-
-			GetMidpointIndex(eastl::unordered_map<Edge, uint16_t>* v1, eastl::vector<Vertex>* v2): midPointMap(v1), outVertices(v2){};
-
-			uint16_t operator()(Edge e)
-			{
-				eastl::hash_map<Edge, uint16_t>::iterator it = midPointMap->find(e);
-
-				if (it == midPointMap->end())
-				{
-					Vertex a = (*outVertices)[e.i0];
-					Vertex b = (*outVertices)[e.i1];
-
-					Vertex m;
-					m.mPosition = vec4((a.mPosition.getXYZ() + b.mPosition.getXYZ()) * 0.5f, 1.0f);
-
-					it = midPointMap->insert(eastl::make_pair(e, uint16_t(outVertices->size()))).first;
-					outVertices->push_back(m);
-				}
-
-				return it->second;
-			}
-		};
-
-		eastl::unordered_map<Edge, uint16_t> midPointMap;
-		eastl::vector<uint16_t>              newIndices;
-		newIndices.reserve((uint32_t)outIndices.size() * 4);
-		outVertices.reserve((uint32_t)outVertices.size() * 2);
-
-		GetMidpointIndex getMidpointIndex(&midPointMap, &outVertices);
-
-		uint32_t numTriangles = (uint32_t)outIndices.size() / 3;
 		for (uint32_t i = 0; i < numTriangles; ++i)
 		{
-			uint16_t t0 = outIndices[i * 3 + 0];
-			uint16_t t1 = outIndices[i * 3 + 1];
-			uint16_t t2 = outIndices[i * 3 + 2];
+			uint16_t t0 = oldIndices[i * 3 + 0];
+			uint16_t t1 = oldIndices[i * 3 + 1];
+			uint16_t t2 = oldIndices[i * 3 + 2];
 
-			uint16_t m0 = getMidpointIndex(Edge(t0, t1));
-			uint16_t m1 = getMidpointIndex(Edge(t1, t2));
-			uint16_t m2 = getMidpointIndex(Edge(t2, t0));
+			uint16_t m0 = insertOrGetMidpoint(&midPointMap, outVertices, t0, t1);
+			uint16_t m1 = insertOrGetMidpoint(&midPointMap, outVertices, t1, t2);
+			uint16_t m2 = insertOrGetMidpoint(&midPointMap, outVertices, t2, t0);
 
-			uint16_t indices[] = { t0, m0, m2, m0, t1, m1, m0, m1, m2, m2, m1, t2 };
+			uint16_t* ind = newIndices + i * 12;
 
-			newIndices.insert(newIndices.end(), indices, indices + 12);
+			*(ind++) = t0;//-V769
+			*(ind++) = m0;
+			*(ind++) = m2;
+			*(ind++) = m0;
+			*(ind++) = t1;
+			*(ind++) = m1;
+			*(ind++) = m0;
+			*(ind++) = m1;
+			*(ind++) = m2;
+			*(ind++) = m2;
+			*(ind++) = m1;
+			*(ind++) = t2;
 		}
 
-		outIndices = newIndices;
+		hmfree(midPointMap);
+		arrfree(*outIndices);
+		*outIndices = newIndices;
 	}
 
-	void Spherify(eastl::vector<Vertex>& out_vertices)
+	void Spherify(size_t vertexCount, Vertex* vertices)
 	{
-		for (Vertex& vert : out_vertices)
+		for (size_t i = 0; i < vertexCount; ++i)
 		{
-			float l = 1.f / sqrt(dot(vert.mPosition.getXYZ(), vert.mPosition.getXYZ()));
-			vert.mPosition = vec4(vert.mPosition.getXYZ() * l, 1.0);
+			Vertex* vert = vertices + i;
+			float l = 1.f / sqrt(dot(vert->mPosition.getXYZ(), vert->mPosition.getXYZ()));
+			vert->mPosition = vec4(vert->mPosition.getXYZ() * l, 1.0);
 		}
 	}
 
 	void CreateGeosphere(
-		eastl::vector<Vertex>& outVertices, eastl::vector<uint16_t>& outIndices, unsigned subdivisions, int* indexOffsets)
+		STB_DS_ARRAY(Vertex)* outVertices, STB_DS_ARRAY(uint16_t)* outIndices, unsigned subdivisions, int* indexOffsets)
 	{
-		CreateIcosahedron(outVertices, outIndices);
+		arrsetlen(*outVertices, icosahedronVertexCount);
+		memcpy((void*)*outVertices, icosahedronVertices, icosahedronVertexCount * sizeof(*icosahedronVertices));
+		arrsetlen(*outIndices, icosahedronTriangleCount * 3);
+		memcpy(*outIndices, icosahedronIndices, icosahedronTriangleCount * 3 * sizeof(*icosahedronIndices));
 		indexOffsets[0] = 0;
 
-		eastl::vector<Vertex>   vertices(outVertices);
-		eastl::vector<uint16_t> indices(outIndices);
-
-		unsigned offset = 0;
+		STB_DS_ARRAY(Vertex) vertices = NULL;
+		STB_DS_ARRAY(uint16_t) indices = NULL;
+		arrsetlen(vertices, icosahedronVertexCount);
+		arrsetlen(indices, icosahedronTriangleCount * 3);
+		memcpy((CVertex*)vertices, *outVertices, icosahedronVertexCount * sizeof(*vertices));
+		memcpy(indices, *outIndices, icosahedronTriangleCount * 3 * sizeof(*indices));
 
 		for (unsigned i = 0; i < subdivisions; ++i)
 		{
-			indexOffsets[i + 1] = unsigned((uint32_t)outIndices.size());
-			Subdivide(vertices, indices);
+			indexOffsets[i + 1] = (int32_t)arrlen(*outIndices);
+			Subdivide(&vertices, &indices);
 
-			offset = unsigned((uint32_t)outVertices.size());
-			outVertices.insert(outVertices.end(), vertices.begin(), vertices.end());
+			uint32_t vertexOffset = (uint32_t)arrlen(*outVertices);
+			uint32_t vertexExtra = (uint32_t)arrlen(vertices);
 
-			for (uint16_t idx : indices)
+			arrsetlen(*outVertices, vertexOffset + vertexExtra);
+			memcpy((CVertex*)*outVertices + vertexOffset, vertices, vertexExtra * sizeof(*vertices));
+
+			uint32_t indexOffset = (uint32_t)arrlen(*outIndices);
+			uint32_t indexExtra = (uint32_t)arrlen(indices);
+			arrsetlen(*outIndices, indexOffset + indexExtra);
+			for (uint32_t j = 0; j < indexExtra; ++j)
 			{
-				outIndices.push_back(idx + offset);
+				(*outIndices)[indexOffset + j] = indices[j] + vertexOffset;
 			}
 		}
 
-		indexOffsets[subdivisions + 1] = unsigned((uint32_t)outIndices.size());
+		arrfree(vertices);
+		arrfree(indices);
 
-		Spherify(outVertices);
+		indexOffsets[subdivisions + 1] = (uint32_t)arrlen(*outIndices);
+
+		Spherify(arrlen(*outVertices), *outVertices);
 	}
 
 	void CreateAsteroids(
-		eastl::vector<Vertex>& vertices, eastl::vector<uint16_t>& indices, unsigned subdivisions, unsigned numMeshes, unsigned rngSeed,
+		STB_DS_ARRAY(Vertex)* outTotalVertices, STB_DS_ARRAY(uint16_t)* outIndices, unsigned subdivisions, unsigned numMeshes, unsigned rngSeed,
 		unsigned& outVerticesPerMesh, int* indexOffsets)
 	{
 		srand(rngSeed);
 
 		MyRandom rng(rngSeed);
 
-		eastl::vector<Vertex> origVerts;
+		STB_DS_ARRAY(Vertex) geoVertices = NULL;
 
-		CreateGeosphere(origVerts, indices, subdivisions, indexOffsets);
+		CreateGeosphere(&geoVertices, outIndices, subdivisions, indexOffsets);
+		ASSERT(geoVertices);
 
-		outVerticesPerMesh = unsigned((uint32_t)origVerts.size());
+		outVerticesPerMesh = (uint32_t)arrlen(geoVertices);
 
 		float noiseScale = 1.5f;
 		float radiusScale = 0.9f;
 		float radiusBias = 0.3f;
 
+		size_t vertexCount = arrlen(geoVertices);
+
+		STB_DS_ARRAY(Vertex) vertices = NULL;
+		arrsetlen(vertices, vertexCount); //-V595
+		ASSERT(vertices);
+		memcpy((CVertex*)vertices, geoVertices, vertexCount * sizeof(*vertices)); //-V595
+
 		// perturb vertices here to create more interesting shapes
 		for (unsigned i = 0; i < numMeshes; ++i)
 		{
-			float randomNoise = rng.GetUniformDistribution(0.f, 10000.f);
 			float randomPersistence = rng.GetNormalDistribution(0.95f, 0.04f);
+			float noise             = rng.GetUniformDistribution(0.f, 10000.f);
+			NoiseOctaves<4> textureNoise(randomPersistence);
 
-			eastl::vector<Vertex> newVertices(origVerts);
-			NoiseOctaves<4>         textureNoise(randomPersistence);
-			float                   noise = randomNoise;
-
-			for (Vertex& v : newVertices)
+			for (size_t vi = 0; vi < vertexCount; ++vi)
 			{
-				vec3  posScaled = v.mPosition.getXYZ() * noiseScale;
+				Vertex *dst_v = vertices + vi;
+				Vertex *src_v = geoVertices + vi;
+				vec3  posScaled = src_v->mPosition.getXYZ() * noiseScale;
 				float radius = textureNoise(posScaled.getX(), posScaled.getY(), posScaled.getZ(), noise);
 				radius = radius * radiusScale + radiusBias;
-
-				v.mPosition = vec4(v.mPosition.getXYZ() * radius, 1.0f);
+				dst_v->mPosition = vec4(src_v->mPosition.getXYZ() * radius, 1.0f);//-V522
 			}
 
-			ComputeAverageNormals(newVertices, indices);
+			ComputeAverageNormals(vertexCount, arrlen(*outIndices), vertices, *outIndices);
 
-			vertices.insert(vertices.end(), newVertices.begin(), newVertices.end());
+			size_t vertexOffset = arrlen(*outTotalVertices);
+			arrsetlen(*outTotalVertices, vertexOffset + vertexCount);
+			memcpy((CVertex*)*outTotalVertices + vertexOffset, vertices, vertexCount * sizeof(*vertices)); //-V595
 		}
+
+		arrfree(vertices);
+		arrfree(geoVertices);
 	}
 
 	void CreateTextures(uint32_t texture_count)
@@ -1782,7 +1816,7 @@ class ExecuteIndirect: public IApp
 				addCmd(pRenderer, &cmdDesc, &subset.pCmds[j]);
 			}
 
-			gAsteroidSubsets.push_back(subset);
+			arrpush(gAsteroidSubsets, subset);
 		}
 	}
 	/************************************************************************/
@@ -1926,7 +1960,7 @@ class ExecuteIndirect: public IApp
 
 			BufferUpdateDesc dynamicBufferUpdate = { pDynamicAsteroidBuffer[frameIdx], sizeof(AsteroidDynamic) * startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx) };
 			beginUpdateResource(&dynamicBufferUpdate);
-			memcpy(dynamicBufferUpdate.pMappedData, gAsteroidSim.asteroidsDynamic.data() + startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx));
+			memcpy(dynamicBufferUpdate.pMappedData, gAsteroidSim.asteroidsDynamic + startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx));
 			endUpdateResource(&dynamicBufferUpdate, NULL);
 
 			//// Execute Indirect Draw

@@ -25,9 +25,11 @@
 #define ESM_SHADOWMAP_RES 2048u
 #define NUM_SDF_MESHES 3
 
-//ea stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/queue.h"
+#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
+
+// hint
+#define STB_DS_ARRAY(x) x*
+#define STB_HASH_ARRAY(x) x*
 
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
@@ -1243,19 +1245,10 @@ struct BVHNode
 
 struct BVHTree
 {
-
-	BVHTree() :mRootNode(NULL), mBVHNodeCount(0), mTransitionNodeCount(0)
-	{
-		mBBOXDataList.reserve(1000000);
-	}
-
-
-	eastl::vector<BVHAABBox> mBBOXDataList;
-	BVHNode* mRootNode;
-
-	uint32_t mBVHNodeCount;
-	uint32_t mTransitionNodeCount;
-
+	STB_DS_ARRAY(BVHAABBox) mBBOXDataList = NULL;
+	BVHNode* mRootNode                    = NULL;
+	uint32_t mBVHNodeCount                = 0;
+	uint32_t mTransitionNodeCount         = 0;
 };
 
 
@@ -1335,14 +1328,13 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
 			adjustAABB(pAABBFirstMeshInGroup, pos1);
 			adjustAABB(pAABBFirstMeshInGroup, pos2);
 
-			pBvhTree->mBBOXDataList.push_back(BVHAABBox());
-			BVHAABBox& bvhAABBOX = pBvhTree->mBBOXDataList.back();
-
+			BVHAABBox bvhAABBOX = {};
 			bvhAABBOX.mTriangle.Init(pos0, pos1, pos2, n0, n1, n2);
 			bvhAABBOX.Expand(pos0);
 			bvhAABBOX.Expand(pos1);
 			bvhAABBOX.Expand(pos2);
 			bvhAABBOX.InstanceID = 0;
+			arrpush(pBvhTree->mBBOXDataList, bvhAABBOX);
 		}
 	}
 }
@@ -1381,21 +1373,20 @@ void AddMeshInstanceToBBOX32(BVHTree* pBvhTree, SDFMesh* pMesh, uint32_t* pMeshI
 			adjustAABB(pAABBFirstMeshInGroup, pos1);
 			adjustAABB(pAABBFirstMeshInGroup, pos2);
 
-			pBvhTree->mBBOXDataList.push_back(BVHAABBox());
-			BVHAABBox& bvhAABBOX = pBvhTree->mBBOXDataList.back();
-
+			BVHAABBox bvhAABBOX = {};
 			bvhAABBOX.mTriangle.Init(pos0, pos1, pos2, n0, n1, n2);
 			bvhAABBOX.Expand(pos0);
 			bvhAABBOX.Expand(pos1);
 			bvhAABBOX.Expand(pos2);
 			bvhAABBOX.InstanceID = 0;
+			arrpush(pBvhTree->mBBOXDataList, bvhAABBOX);
 		}
 	}
 }
 
 void SortAlongAxis(BVHTree* bvhTree, int32_t begin, int32_t end, int32_t axis)
 {
-	BVHAABBox* data = bvhTree->mBBOXDataList.data() + begin;
+	BVHAABBox* data = bvhTree->mBBOXDataList + begin;
 	int32_t     count = end - begin + 1;
 
 	if (axis == 0)
@@ -1622,12 +1613,6 @@ void DeleteBVHTree(BVHNode* node)
 
 struct SDFTextureLayoutNode
 {
-	SDFTextureLayoutNode(const ivec3& nodeCoord, const ivec3& nodeSize)
-		:mNodeCoord(nodeCoord),
-		mNodeSize(nodeSize),
-		mUsed(false)
-	{
-	}
 	//node coord not in texel space but in raw volume dimension space
 	ivec3 mNodeCoord;
 	ivec3 mNodeSize;
@@ -1636,6 +1621,11 @@ struct SDFTextureLayoutNode
 
 struct SDFVolumeTextureAtlasLayout
 {
+	~SDFVolumeTextureAtlasLayout()
+	{
+		arrfree(mNodes);
+	}
+
 	SDFVolumeTextureAtlasLayout(const ivec3& atlasLayoutSize)
 		:mAtlasLayoutSize(atlasLayoutSize)
 	{
@@ -1660,32 +1650,26 @@ struct SDFVolumeTextureAtlasLayout
 		if ((mAllocationCoord.getX() + (SDF_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.getX())
 		{
 			mAllocationCoord.setX(mAllocationCoord.getX() + SDF_MAX_VOXEL_ONE_DIMENSION_X);
-			mNodes.push_back(SDFTextureLayoutNode(
-				mAllocationCoord, volumeDimension));
-
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mAllocationCoord, volumeDimension, false }));
 		}
 		else if ((mAllocationCoord.getY() + (SDF_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.getY())
 		{
 			mAllocationCoord.setX(0);
 			mAllocationCoord.setY(mAllocationCoord.getY() + SDF_MAX_VOXEL_ONE_DIMENSION_Y);
-
-			mNodes.push_back(SDFTextureLayoutNode(
-				mAllocationCoord, volumeDimension));
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mAllocationCoord, volumeDimension, false }));
 		}
 		else if ((mAllocationCoord.getZ() + (SDF_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.getZ())
 		{
 			mAllocationCoord.setX(0);
 			mAllocationCoord.setY(0);
 			mAllocationCoord.setZ(mAllocationCoord.getZ() + SDF_MAX_VOXEL_ONE_DIMENSION_Z);
-
-			mNodes.push_back(SDFTextureLayoutNode(
-				mAllocationCoord, volumeDimension));
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mAllocationCoord, volumeDimension, false }));
 		}
 		else
 		{
 			return false;
 		}
-		outCoord = mNodes.back().mNodeCoord;
+		outCoord = mAllocationCoord;
 		return true;
 	}
 	bool AddDoubleNode(const ivec3& volumeDimension, ivec3& outCoord)
@@ -1693,44 +1677,34 @@ struct SDFVolumeTextureAtlasLayout
 		if ((mDoubleAllocationCoord.getX() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.getX())
 		{
 			mDoubleAllocationCoord.setX(mDoubleAllocationCoord.getX() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X);
-			mNodes.push_back(SDFTextureLayoutNode(
-				mDoubleAllocationCoord, volumeDimension));
-
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mDoubleAllocationCoord, volumeDimension}));
 		}
 		else if ((mDoubleAllocationCoord.getY() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.getY())
 		{
 			mDoubleAllocationCoord.setX(0);
 			mDoubleAllocationCoord.setY(mDoubleAllocationCoord.getY() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y);
-
-			mNodes.push_back(SDFTextureLayoutNode(
-				mDoubleAllocationCoord, volumeDimension));
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mDoubleAllocationCoord, volumeDimension}));
 		}
 		else if ((mDoubleAllocationCoord.getZ() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.getZ())
 		{
 			mDoubleAllocationCoord.setX(0);
 			mDoubleAllocationCoord.setY(0);
 			mDoubleAllocationCoord.setZ(mDoubleAllocationCoord.getZ() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z);
-
-			mNodes.push_back(SDFTextureLayoutNode(
-				mDoubleAllocationCoord, volumeDimension));
+			arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode { mDoubleAllocationCoord, volumeDimension}));
 		}
-
 		else
 		{
 			return false;
 		}
-		outCoord = mNodes.back().mNodeCoord;
+		outCoord = mDoubleAllocationCoord;
 		return true;
 	}
 
-
+	STB_DS_ARRAY(SDFTextureLayoutNode) mNodes = NULL;
 
 	ivec3 mAtlasLayoutSize;
-	eastl::vector<SDFTextureLayoutNode> mNodes;
-
 	ivec3 mAllocationCoord;
 	ivec3 mDoubleAllocationCoord;
-
 };
 
 
@@ -1759,33 +1733,32 @@ struct SDFVolumeTextureNode
 
 struct SDFVolumeData
 {
-	typedef eastl::vector<vec3> SampleDirectionsList;
-	typedef eastl::vector<float> SDFVolumeList;
-	typedef eastl::vector<Triangle> TriangeList;
-
 	SDFVolumeData(SDFMesh* mainMesh)
-		:mSDFVolumeSize(0),
-		mLocalBoundingBox(),
-		mDistMinMax(FLT_MAX, FLT_MIN),
-		mIsTwoSided(false),
-		mTwoSidedWorldSpaceBias(0.f),
-		mSDFVolumeTextureNode(this)
-	{
+	    : mSDFVolumeSize(0)
+	    , mLocalBoundingBox()
+	    , mDistMinMax(FLT_MAX, FLT_MIN)
+	    , mIsTwoSided(false)
+	    , mTwoSidedWorldSpaceBias(0.f)
+	    , mSDFVolumeTextureNode(this)
+	{}
 
-	}
 	SDFVolumeData()
-		:mSDFVolumeSize(0),
-		mLocalBoundingBox(),
-		mDistMinMax(FLT_MAX, FLT_MIN),
-		mIsTwoSided(false),
-		mTwoSidedWorldSpaceBias(0.f),
-		mSDFVolumeTextureNode(this)
-	{
+	    : mSDFVolumeSize(0)
+	    , mLocalBoundingBox()
+	    , mDistMinMax(FLT_MAX, FLT_MIN)
+	    , mIsTwoSided(false)
+	    , mTwoSidedWorldSpaceBias(0.f)
+	    , mSDFVolumeTextureNode(this)
+	{}
 
+	~SDFVolumeData()
+	{
+		arrfree(mSDFVolumeList);
+		mSDFVolumeList = NULL;
 	}
 
 	//
-	SDFVolumeList mSDFVolumeList;
+	STB_DS_ARRAY(float) mSDFVolumeList = NULL;
 	//
 	//Size of the distance volume
 	ivec3 mSDFVolumeSize;
@@ -1812,6 +1785,13 @@ struct SDFVolumeTextureAtlas
 	{
 	}
 
+	~SDFVolumeTextureAtlas()
+	{
+		mNextNodeIndex = 0;
+		arrfree(mPendingNodeQueue);
+		mPendingNodeQueue = NULL;
+	}
+
 	void AddVolumeTextureNode(SDFVolumeTextureNode* volumeTextureNode)
 	{
 		//ivec3 atlasCoord = volumeTextureNode->mAtlasAllocationCoord;
@@ -1823,33 +1803,36 @@ struct SDFVolumeTextureAtlas
 
 		mSDFVolumeAtlasLayout.AddNewNode(volumeTextureNode->mSDFVolumeData->mSDFVolumeSize,
 			volumeTextureNode->mAtlasAllocationCoord);
-		mPendingNodeQueue.push(volumeTextureNode);
+
+		if (mNextNodeIndex > 0)
+		{
+			ASSERT(mPendingNodeQueue);
+			memmove(mPendingNodeQueue, mPendingNodeQueue + mNextNodeIndex, mNextNodeIndex * sizeof(*mPendingNodeQueue)); //-V595
+			arrsetlen(mPendingNodeQueue, arrlenu(mPendingNodeQueue) - mNextNodeIndex);
+			mNextNodeIndex = 0;
+		}
+
+		arrpush(mPendingNodeQueue, volumeTextureNode);
 		volumeTextureNode->mHasBeenAdded = true;
 	}
 
 	SDFVolumeTextureNode* ProcessQueuedNode()
 	{
-		if (mPendingNodeQueue.empty())
+		if (mNextNodeIndex >= arrlenu(mPendingNodeQueue))
 		{
 			return NULL;
 		}
-
-		SDFVolumeTextureNode* node = mPendingNodeQueue.front();
-		mCurrentNodeList.push_back(node);
-		mPendingNodeQueue.pop();
-		return node;
+		return mPendingNodeQueue[mNextNodeIndex++];
 	}
 
 	SDFVolumeTextureAtlasLayout mSDFVolumeAtlasLayout;
 
-	eastl::queue<SDFVolumeTextureNode*> mPendingNodeQueue;
-	eastl::vector<SDFVolumeTextureNode*> mCurrentNodeList;
+	size_t mNextNodeIndex = 0;
+	STB_DS_ARRAY(SDFVolumeTextureNode*) mPendingNodeQueue = NULL;
 };
 
-void GenerateSampleDirections(int32_t thetaSteps, int32_t phiSteps, 
-	SDFVolumeData::SampleDirectionsList& outDirectionsList, int32_t finalThetaModifier = 1)
+void GenerateSampleDirections(int32_t thetaSteps, int32_t phiSteps, STB_DS_ARRAY(vec3)& outDirectionsList, int32_t finalThetaModifier)
 {
-
 	for (int32_t theta = 0; theta < thetaSteps; ++theta)
 	{
 		for (int32_t phi = 0; phi < phiSteps; ++phi)
@@ -1864,8 +1847,7 @@ void GenerateSampleDirections(int32_t thetaSteps, int32_t phiSteps,
 
 			const float finalPhi = 2.0f * (float)PI * phiFrac;
 
-			outDirectionsList.push_back(vec3(cos(finalPhi) * rVal,
-				sin(finalPhi) * rVal, thetaFrac * finalThetaModifier));
+			arrpush(outDirectionsList, vec3(cos(finalPhi) * rVal, sin(finalPhi) * rVal, thetaFrac * finalThetaModifier));
 		}
 	}
 }
@@ -1873,14 +1855,14 @@ void GenerateSampleDirections(int32_t thetaSteps, int32_t phiSteps,
 
 struct CalculateMeshSDFTask
 {
-	const SDFVolumeData::SampleDirectionsList* mDirectionsList;
-	const SDFVolumeData::TriangeList* mMeshTrianglesList;
+	STB_DS_ARRAY(vec3)* mDirectionsList;
+	STB_DS_ARRAY(Triangle)* mMeshTrianglesList;
 	const AABB* mSDFVolumeBounds;
 	const ivec3*  mSDFVolumeDimension;
 	int32_t mZIndex;
 	float mSDFVolumeMaxDist;
 	BVHTree* mBVHTree;
-	SDFVolumeData::SDFVolumeList* mSDFVolumeList;
+	STB_DS_ARRAY(float)* mSDFVolumeList;
 	bool mIsTwoSided;
 };
 
@@ -1894,22 +1876,22 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 	int32_t zIndex = task->mZIndex;
 	float sdfVolumeMaxDist = task->mSDFVolumeMaxDist;
 
-	const SDFVolumeData::SampleDirectionsList& directionsList = *task->mDirectionsList;
+	STB_DS_ARRAY(vec3)& directionsList = *task->mDirectionsList;
 	//const SDFVolumeData::TriangeList& meshTrianglesList = *task->mMeshTrianglesList;
 
-	SDFVolumeData::SDFVolumeList& sdfVolumeList = *task->mSDFVolumeList;
+	STB_DS_ARRAY(float)& sdfVolumeList = *task->mSDFVolumeList;
 
 	BVHTree* bvhTree = task->mBVHTree;
 
 
 	//vec3 floatSDFVolumeDimension = vec3((float)sdfVolumeDimension.getX(), (float)sdfVolumeDimension.getY(), (float)sdfVolumeDimension.getZ());
-	
+
 	vec3 sdfVolumeBoundsSize = calculateAABBSize(&sdfVolumeBounds);
-	
+
 	vec3 sdfVoxelSize
 	(
 		sdfVolumeBoundsSize.getX() / sdfVolumeDimension.getX(),
-		sdfVolumeBoundsSize.getY() / sdfVolumeDimension.getY(), 
+		sdfVolumeBoundsSize.getY() / sdfVolumeDimension.getY(),
 		sdfVolumeBoundsSize.getZ() / sdfVolumeDimension.getZ()
 	);
 
@@ -1932,7 +1914,7 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 			int32_t hit = 0;
 			int32_t hitBack = 0;
 
-			for (uint32_t sampleIndex = 0; sampleIndex < directionsList.size(); ++sampleIndex)
+			for (uint32_t sampleIndex = 0; sampleIndex < arrlen(directionsList); ++sampleIndex)
 			{
 				vec3 rayDir = directionsList[sampleIndex];
 				//vec3 endPos = voxelPos + rayDir * sdfVolumeMaxDist;
@@ -1979,7 +1961,7 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 			float unsignedDist = minDistance;
 
 			//if 50% hit backface, we consider the voxel sdf value to be inside the mesh
-			minDistance *= (hit == 0 || hitBack < (directionsList.size() * 0.5f)) ? 1 : -1;
+			minDistance *= (hit == 0 || hitBack < ((float)arrlen(directionsList) * 0.5f)) ? 1 : -1;
 
 			//if we are very close to the surface and 95% of our rays hit backfaces, the sdf value
 			//is inside the mesh
@@ -2026,9 +2008,9 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
 	uint32_t finalSDFVolumeDataCount = outVolumeData.mSDFVolumeSize.getX() * outVolumeData.mSDFVolumeSize.getY()
 		* outVolumeData.mSDFVolumeSize.getZ();
 
-	outVolumeData.mSDFVolumeList.resize(finalSDFVolumeDataCount);
+	arrsetlen(outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount);
 
-    fsReadFromStream(&newBakedFile, &outVolumeData.mSDFVolumeList[0], finalSDFVolumeDataCount * sizeof(float));
+	fsReadFromStream(&newBakedFile, outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount * sizeof(float));
 	float3 minBounds;
 	float3 maxBounds;
 	fsReadFromStream(&newBakedFile, &minBounds, sizeof(float3));
@@ -2052,12 +2034,12 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
 	return true;
 }
 
-void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainMesh, MeshInfo* pMeshGroupInfo, uint32_t groupNum, 
+void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainMesh, MeshInfo* pMeshGroupInfo, uint32_t groupNum,
 	uint32_t meshGroupSize, uint32_t idxFirstMeshInGroup, float sdfResolutionScale)
 {
-	if (shouldExitSDFGeneration) 
+	if (shouldExitSDFGeneration)
 		return;
-	
+
 	if (GenerateVolumeDataFromFile(ppOutVolumeData, pMeshGroupInfo))
 		return;
 
@@ -2114,7 +2096,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 			groupNum, meshGroupSize, idxFirstMeshInGroup, &subMeshBBox, mat4::identity());
 	}
 
-	bvhTree.mRootNode = CreateBVHNodeSHA(&bvhTree, 0, (int32_t)bvhTree.mBBOXDataList.size() - 1, FLT_MAX);
+	bvhTree.mRootNode = CreateBVHNodeSHA(&bvhTree, 0, (int32_t)arrlen(bvhTree.mBBOXDataList) - 1, FLT_MAX);
 
 	vec3 subMeshExtent = 0.5f * (subMeshBBox.maxBounds - subMeshBBox.minBounds);
 
@@ -2154,21 +2136,19 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 		finalSDFVolumeDimension.getY() *
 		finalSDFVolumeDimension.getZ();
 
-	outVolumeData.mSDFVolumeList.resize(finalSDFVolumeDataCount);
+	arrsetlen(outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount);
 
 	// here we begin our stratified sampling calculation
 	const uint32_t numVoxelDistanceSample = SDF_STRATIFIED_DIRECTIONS_NUM;
 
-	SDFVolumeData::SampleDirectionsList sampleDirectionsList;
+	STB_DS_ARRAY(vec3) sampleDirectionsList;
 
 	int32_t thetaStep = (int32_t)floor((sqrt((float)numVoxelDistanceSample / (PI * 2.f))));
 	int32_t phiStep = (int32_t)floor((float)thetaStep * PI);
 
-	sampleDirectionsList.reserve(thetaStep * phiStep * 2);
+	//sampleDirectionsList.reserve(thetaStep * phiStep * 2);
 
-	GenerateSampleDirections(thetaStep, phiStep, sampleDirectionsList);
-
-	SDFVolumeData::SampleDirectionsList otherHemisphereSampleDirectionList;
+	GenerateSampleDirections(thetaStep, phiStep, sampleDirectionsList, 1);
 	GenerateSampleDirections(thetaStep, phiStep, sampleDirectionsList, -1);
 
 	bool twoSided = pMeshGroupInfo->materialFlags & MATERIAL_FLAG_TWO_SIDED;
@@ -2191,6 +2171,8 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	}
 
 	DeleteBVHTree(bvhTree.mRootNode);
+	arrfree(bvhTree.mBBOXDataList);
+	bvhTree.mBBOXDataList = NULL;
 
 	if (shouldExitSDFGeneration) return;
 
@@ -2202,7 +2184,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	fsWriteToStream(&portDataFile, &x, sizeof(int32_t));
 	fsWriteToStream(&portDataFile, &y, sizeof(int32_t));
 	fsWriteToStream(&portDataFile, &z, sizeof(int32_t));
-    fsWriteToStream(&portDataFile, &outVolumeData.mSDFVolumeList[0], finalSDFVolumeDataCount * sizeof(float));
+	fsWriteToStream(&portDataFile, outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount * sizeof(float));
 	float3 minBounds = v3ToF3(newSDFVolumeBound.minBounds);
 	float3 maxBounds = v3ToF3(newSDFVolumeBound.maxBounds);
 	fsWriteToStream(&portDataFile, &minBounds, sizeof(float3));
@@ -2216,7 +2198,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 
 	//we can probably move the calculation of the minimum & maximum distance of the SDF value
 	//into the CalculateMeshSDFValue function
-	for (uint32_t index = 0; index < outVolumeData.mSDFVolumeList.size(); ++index)
+	for (size_t index = 0; index < arrlenu(outVolumeData.mSDFVolumeList); ++index)
 	{
 		const float volumeSpaceDist = outVolumeData.mSDFVolumeList[index];
 		minVolumeDist = fmin(volumeSpaceDist, minVolumeDist);
@@ -2232,11 +2214,19 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	outVolumeData.mTwoSidedWorldSpaceBias = pMeshGroupInfo->twoSidedWorldSpaceBias;
 }
 
+SDFMesh SDFMeshes[NUM_SDF_MESHES] = {};
+STB_DS_ARRAY(SDFVolumeData*) gSDFVolumeInstances = NULL;
 
-void generateMissingSDF(SDFMesh* sdfMesh, BakedSDFVolumeInstances& sdfVolumeInstances)
+SDFVolumeTextureAtlas* pSDFVolumeTextureAtlas = NULL;
+
+UpdateSDFVolumeTextureAtlasConstants gUpdateSDFVolumeTextureAtlasConstants = {};
+MeshSDFConstants gMeshSDFConstants = {};
+
+static void generateMissingSDFTask(void*, uintptr_t)
 {
 	uint32_t idxFirstMeshInGroup = 0;
 
+	SDFMesh *sdfMesh = SDFMeshes;
 	for (uint32_t groupNum = 0; groupNum < sdfMesh->numSubMeshesGroups; ++groupNum)
 	{
 		MeshInfo& meshInfo = sdfMesh->pSubMeshesInfo[idxFirstMeshInGroup];
@@ -2251,7 +2241,7 @@ void generateMissingSDF(SDFMesh* sdfMesh, BakedSDFVolumeInstances& sdfVolumeInst
 
 			if (volumeData)
 			{
-				sdfVolumeInstances.push_back(volumeData);
+				arrpush(gSDFVolumeInstances, volumeData);
 				meshInfo.sdfGenerated = true;
 				++sdfMesh->numGeneratedSDFMeshes;
 			}
@@ -2261,38 +2251,7 @@ void generateMissingSDF(SDFMesh* sdfMesh, BakedSDFVolumeInstances& sdfVolumeInst
 	}
 }
 
-
-SDFVolumeTextureAtlas* pSDFVolumeTextureAtlas = NULL;
-
-UpdateSDFVolumeTextureAtlasConstants gUpdateSDFVolumeTextureAtlasConstants = {};
-MeshSDFConstants gMeshSDFConstants = {};
-
-BakedSDFVolumeInstances gSDFVolumeInstances;
-
-struct MissingSDFTaskData
-{
-	SDFMesh* pSDFMesh = NULL;
-	BakedSDFVolumeInstances* sdfVolumeInstances = NULL;
-
-    MissingSDFTaskData() {}
-    MissingSDFTaskData(SDFMesh* pSDFMesh, BakedSDFVolumeInstances* sdfVolumeInstances) :
-        pSDFMesh(pSDFMesh),
-        sdfVolumeInstances(sdfVolumeInstances)
-    {}
-};
-
-
-void generateMissingSDFTask(void* dataPtr, uintptr_t i)
-{
-	MissingSDFTaskData* taskData = (MissingSDFTaskData*)(dataPtr);
-	generateMissingSDF(&taskData->pSDFMesh[i], *taskData->sdfVolumeInstances);
-}
-
-SDFMesh SDFMeshes[NUM_SDF_MESHES] = {};
-MissingSDFTaskData gMissingSDFTaskData = {};
 size_t gSDFProgressValue = 0;
-
-
 
 /*--------------------ASM main logic-------------*/
 
@@ -2543,9 +2502,8 @@ struct ASMRenderTargets
 {
 	RenderTarget* m_pRenderTargetASMLodClamp;
 	RenderTarget* m_pRenderTargetASMPrerenderLodClamp;
-
-	eastl::vector<RenderTarget*> m_pASMPrerenderIndirectionMips;
-	eastl::vector<RenderTarget*> m_pASMIndirectionMips;
+	RenderTarget** m_pASMPrerenderIndirectionMips;
+	RenderTarget** m_pASMIndirectionMips;
 };
 
 struct ASMSShadowMapPrepareRenderContext
@@ -2587,7 +2545,7 @@ protected:
 	int32_t mIndex;
 };
 
-template< class CContainer, class CItem, CIntrusiveUnorderedSetItemHandle& (CItem::*GetHandle)() >
+template<class CItem, CIntrusiveUnorderedSetItemHandle& (CItem::*GetHandle)() >
 class CIntrusiveUnorderedPtrSet
 {
 	struct SHandleSetter : public CIntrusiveUnorderedSetItemHandle
@@ -2598,43 +2556,61 @@ class CIntrusiveUnorderedPtrSet
 	};
 
 public:
+
+	~CIntrusiveUnorderedPtrSet()
+	{
+		arrfree(container);
+		container = NULL;
+	}
+
 	void Add(CItem* pItem, bool mayBeAlreadyInserted = false)
 	{
 		SHandleSetter& handle = static_cast<SHandleSetter&>((pItem->*GetHandle)());
-		CContainer& container = *static_cast<CContainer*>(this);
-		if (handle.IsInserted())
+		if (!handle.IsInserted())
 		{
-
-		}
-		else
-		{
-			handle.Set_Size_t(container.size());
-			container.push_back(pItem);
+			handle.Set_Size_t(arrlenu(container));
+			arrpush(container, pItem);
 		}
 	}
 	void Remove(CItem* pItem, bool mayBeNotInserted = false)
 	{
 		SHandleSetter& handle = static_cast<SHandleSetter&>((pItem->*GetHandle)());
-		CContainer& container = *static_cast<CContainer*>(this);
 		if (handle.IsInserted())
 		{
-			CItem* pLastItem = container.back();
+			CItem* pLastItem = container[arrlen(container)-1];
 			(pLastItem->*GetHandle)() = handle;
 			container[handle.Get()] = pLastItem;
-			container.pop_back();
+			(void)arrpop(container);
 			handle.Set(-1);
 		}
-		else
-		{
-
-		}
 	}
+
+	size_t size() const
+	{
+		return arrlenu(container);
+	}
+
+	CItem*& operator[](size_t i)
+	{
+		return container[i];
+	}
+
+	CItem* operator[](size_t i) const
+	{
+		return container[i];
+	}
+
+	bool empty() const
+	{
+		return size() == 0;
+	}
+
+	STB_DS_ARRAY(CItem*) container = NULL;
 };
 
 template< class CItem, CIntrusiveUnorderedSetItemHandle& (CItem::*GetHandle)() >
 class CVectorBasedIntrusiveUnorderedPtrSet :
-	public eastl::vector< CItem* >,
-	public CIntrusiveUnorderedPtrSet< CVectorBasedIntrusiveUnorderedPtrSet< CItem, GetHandle >, CItem, GetHandle >
+	public CIntrusiveUnorderedPtrSet< CItem, GetHandle >
 {
 };
 
@@ -3280,29 +3256,22 @@ ASMTileCacheEntry::~ASMTileCacheEntry()
 class ASMQuadTree
 {
 public:
-	ASMQuadTree()
-	{
-		mRoots.reserve(32);
-	}
 	~ASMQuadTree()
 	{
 		Reset();
+		arrfree(mRoots);
+		mRoots = NULL;
 	}
 
 	void Reset()
 	{
-		while (!mRoots.empty())
-		{
-			tf_delete(mRoots.back());
-		}
+		while (arrlenu(mRoots) > 0)
+			tf_delete(mRoots[arrlenu(mRoots)-1]);
 	}
 
 	QuadTreeNode* FindRoot(const AABB& bbox);
 
-	const eastl::vector<QuadTreeNode*>& GetRoots() const { return mRoots; }
-
-	eastl::vector<QuadTreeNode*> mRoots;
-
+	STB_DS_ARRAY(QuadTreeNode*) mRoots = NULL;
 };
 
 class QuadTreeNode
@@ -3342,8 +3311,8 @@ public:
 		else
 		{
 			mRefinement = 0;
-			mRootNodesIndex = static_cast<int32_t>(m_pQuadTree->mRoots.size());
-			m_pQuadTree->mRoots.push_back(this);
+			mRootNodesIndex = (int32_t)arrlen(m_pQuadTree->mRoots);
+			arrpush(m_pQuadTree->mRoots, this);
 		}
 	}
 	~QuadTreeNode()
@@ -3380,10 +3349,10 @@ public:
 		}
 		else
 		{
-			QuadTreeNode* pLast = m_pQuadTree->mRoots.back();
+			QuadTreeNode* pLast = m_pQuadTree->mRoots[arrlen(m_pQuadTree->mRoots) - 1];
 			pLast->mRootNodesIndex = mRootNodesIndex;
 			m_pQuadTree->mRoots[mRootNodesIndex] = pLast;
-			m_pQuadTree->mRoots.pop_back();
+			(void)arrpop(m_pQuadTree->mRoots);
 		}
 	}
 
@@ -3422,9 +3391,9 @@ public:
 
 QuadTreeNode* ASMQuadTree::FindRoot(const AABB& bbox)
 {
-	for (uint32_t i = 0; i < mRoots.size(); ++i)
+	for (size_t i = 0; i < arrlenu(mRoots); ++i)
 	{
-		if (!(mRoots[i]->mBBox.minBounds != bbox.minBounds 
+		if (!(mRoots[i]->mBBox.minBounds != bbox.minBounds
 			|| mRoots[i]->mBBox.maxBounds != bbox.maxBounds))
 		{
 			return mRoots[i];
@@ -3498,7 +3467,17 @@ public:
 		Reset();
 	}
 
+	~ASMFrustum()
+	{
+		arrfree(m_indexedNodes);
+		m_indexedNodes = NULL;
 
+		arrfree(m_quads);
+		m_quads = NULL;
+
+		arrfree(m_lodClampQuads);
+		m_lodClampQuads = NULL;
+	}
 
 	bool mIsPrerender;
 	uint32_t m_ID;
@@ -3521,7 +3500,7 @@ public:
 	int32_t m_indirectionTextureSize;
 	int32_t m_demMinRefinement[2];
 
-	eastl::vector<RenderTarget*> m_indirectionTexturesMips;
+	RenderTarget** m_indirectionTexturesMips = NULL;
 	RenderTarget* m_lodClampTexture;
 
 	mat4 m_indexTexMat;
@@ -3531,7 +3510,6 @@ public:
 
 	void Load(const ASMRenderTargets& renderTargets, bool isPreRender)
 	{
-		m_indirectionTexturesMips.clear();
 		if (!isPreRender)
 		{
 			m_indirectionTexturesMips = renderTargets.m_pASMIndirectionMips;
@@ -3602,9 +3580,9 @@ public:
 		m_largerHull.FindFrustumConvexHull(mainProjection,
 			1.01f * m_cfg.m_shadowDistance, m_lightRotMat);
 
-		for (size_t i = m_quadTree.GetRoots().size(); i > 0; --i)
+		for (size_t i = arrlenu(m_quadTree.mRoots); i > 0; --i)
 		{
-			RemoveNonIntersectingNodes(m_quadTree.GetRoots()[i - 1]);
+			RemoveNonIntersectingNodes(m_quadTree.mRoots[i - 1]);
 		}
 
 		AABB hullBBox(vec3(FLT_MAX), vec3(-FLT_MAX));
@@ -3644,7 +3622,7 @@ public:
 			}
 		}
 
-		for (auto it = m_quadTree.GetRoots().begin(); it != m_quadTree.GetRoots().end(); ++it)
+		for (QuadTreeNode** it = m_quadTree.mRoots; it != m_quadTree.mRoots + arrlen(m_quadTree.mRoots); ++it)
 		{
 			AllocateTiles(pCache, *it);
 		}
@@ -3861,12 +3839,12 @@ public:
 private:
 	RenderTarget* m_layerIndirectionTexture;
 
-	eastl::vector< SFillQuad > m_quads;
+	STB_DS_ARRAY(SFillQuad) m_quads = NULL;
 	uint32_t m_quadsCnt[gs_ASMMaxRefinement + 1];
 
-	eastl::vector< SFillQuad > m_lodClampQuads;
+	STB_DS_ARRAY(SFillQuad) m_lodClampQuads = NULL;
 
-	eastl::vector< QuadTreeNode* > m_indexedNodes;
+	STB_DS_ARRAY(QuadTreeNode*) m_indexedNodes = NULL;
 	AABB m_indexBBox;
 	vec3 m_indexCameraPos;
 
@@ -3947,13 +3925,13 @@ private:
 		}
 	}
 
-	static void SortNodes(
-		const vec2& refinementPoint,
-		const vec2& sortRegionMaxSize,
-		float tileSize,
-		const eastl::vector<QuadTreeNode*>& nodes,
-		eastl::vector<QuadTreeNode*>& sortedNodes,
-		AABB& sortedBBox)
+	static STB_DS_ARRAY(QuadTreeNode*) SortNodes(
+	  const vec2&    refinementPoint,
+	  const vec2&    sortRegionMaxSize,
+	  float          tileSize,
+	  uint32_t       nodeCount,
+	  QuadTreeNode** nodes,
+	  AABB&          sortedBBox)
 	{
 		struct SortStruct
 		{
@@ -3961,23 +3939,19 @@ private:
 			float mKey;
 		};
 
-		eastl::vector<SortStruct> nodesToSort;
-		nodesToSort.reserve(nodes.size());
-
-		//SortStruct* nodesToSort = (SortStruct*)tf_malloc(
-			//sizeof(SortStruct) * nodes.size());
+		SortStruct* nodesToSort = (SortStruct*)tf_malloc(sizeof(*nodesToSort) * nodeCount);
 
 		vec2 distMax = sortRegionMaxSize + vec2(tileSize, tileSize);
 		float distMaxSq = dot(distMax, distMax);
 
 		uint32_t numNodesToSort = 0;
 
-		for (uint32_t i = 0; i < nodes.size(); ++i)
+		for (uint32_t i = 0; i < nodeCount; ++i)
 		{
 			QuadTreeNode* pNode = nodes[i];
 			if (IsNodeAcceptableForIndexing(pNode))
 			{
-				AABB& bbox = pNode->mBBox;
+				const AABB& bbox = pNode->mBBox;
 				vec3 bboxCenter = calculateAABBCenter(&bbox);
 				vec3 bboxSize = calculateAABBSize(&bbox);
 				float dx = fmax(fabsf(refinementPoint.getX() - bboxCenter.getX()) - bboxSize.getX() * 0.5f, 0.0f);
@@ -3986,7 +3960,6 @@ private:
 				float distSq = dx * dx + dy * dy;
 				if (distSq < distMaxSq)
 				{
-					nodesToSort.push_back(SortStruct());
 					SortStruct& ss = nodesToSort[numNodesToSort++];
 					ss.mKey = fabsf(bbox.minBounds.getX() - refinementPoint.getX());
 					ss.mKey = fmax(fabsf(bbox.minBounds.getY() - refinementPoint.getY()), ss.mKey);
@@ -3997,11 +3970,7 @@ private:
 			}
 		}
 
-
-		SortStruct* data = nodesToSort.data();
-		int32_t    count = (int32_t)nodesToSort.size();
-
-		std::qsort(data, count, sizeof(SortStruct), [](const void* a, const void* b) {
+		std::qsort(nodesToSort, numNodesToSort, sizeof(SortStruct), [](const void* a, const void* b) {
 			const SortStruct* left = (SortStruct*)(a);
 			const SortStruct* right = (SortStruct*)(b);
 
@@ -4021,7 +3990,7 @@ private:
 			vec3(refinementPoint.getX(), refinementPoint.getY(), 0.f));
 		alignAABB(&sortedBBox, tileSize);
 
-		sortedNodes.resize(0);
+		STB_DS_ARRAY(QuadTreeNode*) sortedNodes = NULL;
 
 		for (uint32_t i = 0; i < numNodesToSort; ++i)
 		{
@@ -4044,9 +4013,14 @@ private:
 			else
 			{
 				sortedBBox = AABB(testMin, testMax);
-				sortedNodes.push_back(ss.m_pNode);
+				arrpush(sortedNodes, ss.m_pNode);
 			}
 		}
+
+		tf_free(nodesToSort);
+		nodesToSort = NULL;
+
+		return sortedNodes;
 	}
 
 	void FindIndexedNodes()
@@ -4059,23 +4033,25 @@ private:
 		float sortRegionSizeMax = static_cast<float>(m_cfg.m_indexSize)
 			* m_cfg.m_largestTileWorldSize;
 
-		SortNodes(
+		arrfree(m_indexedNodes);
+		m_indexedNodes = SortNodes(
 			m_refinementPoint,
 			vec2(sortRegionSizeMax),
 			m_cfg.m_largestTileWorldSize,
-			m_quadTree.GetRoots(),
-			m_indexedNodes,
+		    (uint32_t)arrlen(m_quadTree.mRoots),
+			m_quadTree.mRoots,
 			m_indexBBox
 		);
 
 		m_indexBBox = AABB(m_indexBBox.minBounds, m_indexBBox.minBounds +
 			vec3(sortRegionSizeMax, sortRegionSizeMax, 0.f));
 
-		if (!m_indexedNodes.empty())
+		size_t nodeCount = arrlenu(m_indexedNodes);
+		if (nodeCount)
 		{
 			float offset = -FLT_MAX;
 
-			for (uint32_t i = 0; i < m_indexedNodes.size(); ++i)
+			for (uint32_t i = 0; i < nodeCount; ++i)
 			{
 				QuadTreeNode* indexedNode = m_indexedNodes[i];
 				offset = fmax(offset, dot(m_lightDir,
@@ -4084,7 +4060,7 @@ private:
 			m_indexCameraPos = (m_invLightRotMat * vec4(
 				calculateAABBCenter(&m_indexBBox), 1.f)).getXYZ() + offset * m_lightDir;
 
-			
+
 			ASMProjectionData renderProjection = CalcCamera(m_indexCameraPos, m_indexBBox, vec2(1.0f), true);
 			m_indexViewMat = renderProjection.mViewMat;
 
@@ -4100,17 +4076,18 @@ private:
 			return;
 		}
 
-		if (m_indexedNodes.empty())
+		size_t nodeCount = arrlenu(m_indexedNodes);
+		if (nodeCount == 0)
 		{
 			return;
 		}
 
-		size_t numIndexedNodes = m_indexedNodes.size();
+		size_t numIndexedNodes = nodeCount;
 		uint32_t i = 0;
 
 		for (int32_t z = m_cfg.m_maxRefinement; z >= 0; --z)
 		{
-			size_t numNodes = m_indexedNodes.size();
+			size_t numNodes = arrlenu(m_indexedNodes);
 			for (; i < numNodes; ++i)
 			{
 				QuadTreeNode* pNode = m_indexedNodes[i];
@@ -4133,7 +4110,7 @@ private:
 
 				packedData.setW(packedData.getW() + pTile->m_fadeInFactor);
 
-				m_quads.push_back(SFillQuad::Get(
+				arrpush(m_quads, SFillQuad::Get(
 					packedData,
 					destCoord.getZ() - destCoord.getX() + 1,
 					destCoord.getW() - destCoord.getY() + 1,
@@ -4149,21 +4126,21 @@ private:
 					QuadTreeNode* pChild = pNode->mChildren[j];
 					if (pChild && IsNodeAcceptableForIndexing(pChild))
 					{
-						m_indexedNodes.push_back(pChild);
+						arrpush(m_indexedNodes, pChild);
 					}
 				}
 
 			}
 		}
-		m_indexedNodes.resize(numIndexedNodes);
+		arrsetlen(m_indexedNodes, numIndexedNodes);
 	}
 	void ResetIndirectionTextureData()
 	{
 		memset(m_quadsCnt, 0, sizeof(m_quadsCnt));
-		m_quads.resize(0);
-		m_quads.reserve(PACKED_QUADS_ARRAY_REGS);
+		arrfree(m_quads);
+		m_quads = NULL;
 
-		m_lodClampQuads.resize(1);
+		arrsetlen(m_lodClampQuads, 1);
 		m_lodClampQuads[0] = SFillQuad::Get(vec4(1.f), m_indirectionTextureSize,
 			m_indirectionTextureSize, 0, 0, m_indirectionTextureSize, m_indirectionTextureSize);
 	}
@@ -4185,12 +4162,13 @@ private:
 
 	void FillLODClampTextureData()
 	{
-		if (!IsValid() || m_indexedNodes.empty())
+		size_t nodeCount = arrlenu(m_indexedNodes);
+		if (!IsValid() || nodeCount == 0)
 		{
 			return;
 		}
 
-		size_t numIndexedNodes = m_indexedNodes.size();
+		size_t numIndexedNodes = nodeCount;
 		uint32_t i = 0;
 
 		for (int32_t z = m_cfg.m_maxRefinement; z >= 0; --z)
@@ -4198,7 +4176,7 @@ private:
 			float clampValue = static_cast<float>(z) /
 				static_cast<float>(gs_ASMMaxRefinement);
 
-			size_t numNodes = m_indexedNodes.size();
+			size_t numNodes = arrlenu(m_indexedNodes);
 
 			for (; i < numNodes; ++i)
 			{
@@ -4211,7 +4189,7 @@ private:
 					ivec4 destCoord;
 					GetIndirectionTextureData(pTile, packedData, destCoord);
 
-					m_lodClampQuads.push_back(SFillQuad::Get(
+					arrpush(m_lodClampQuads, SFillQuad::Get(
 						vec4(clampValue),
 						destCoord.getZ() - destCoord.getX() + 1,
 						destCoord.getW() - destCoord.getY() + 1,
@@ -4226,13 +4204,13 @@ private:
 					QuadTreeNode* pChild = pNode->mChildren[j];
 					if (pChild && pChild->m_pTile)
 					{
-						m_indexedNodes.push_back(pChild);
+						arrpush(m_indexedNodes, pChild);
 					}
 				}
 
 			}
 		}
-		m_indexedNodes.resize(numIndexedNodes);
+		arrsetlen(m_indexedNodes, numIndexedNodes);
 	}
 	void UpdateIndirectionTexture(RenderTarget* indirectionTexture,
 		const ASMSShadowMapRenderContext& context, bool disableHierarchy, bool isPreRender)
@@ -4335,12 +4313,12 @@ private:
 
 		BufferUpdateDesc updateBufferDesc = { pBufferASMLodClampPackedQuadsUniform[gFrameIndex] };
 		beginUpdateResource(&updateBufferDesc);
-		memcpy(updateBufferDesc.pMappedData, &m_lodClampQuads[0], sizeof(SFillQuad) * m_lodClampQuads.size());
+		memcpy(updateBufferDesc.pMappedData, &m_lodClampQuads[0], sizeof(SFillQuad) * arrlenu(m_lodClampQuads));
 		endUpdateResource(&updateBufferDesc, NULL);
 
 		cmdBindPipeline(pCurCmd, pPipelineASMFillLodClamp);
 		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetASMFillLodClamp);
-		cmdDraw(pCurCmd, static_cast<uint32_t>(m_lodClampQuads.size()) * 6u, 0);
+		cmdDraw(pCurCmd, (uint32_t)arrlen(m_lodClampQuads) * 6, 0);
 
 		cmdBindRenderTargets(pCurCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
@@ -4729,8 +4707,11 @@ public:
 
 		if (m_longRangePreRender->IsValid() && m_preRenderDone && m_cache->IsFadeInFinished(m_longRangePreRender))
 		{
-			eastl::swap(m_longRangeShadows, m_longRangePreRender);
-			preRenderSwap = !preRenderSwap; 
+			ASMFrustum* asmf     = m_longRangeShadows;
+			m_longRangeShadows   = m_longRangePreRender;
+			m_longRangePreRender = asmf;
+
+			preRenderSwap = !preRenderSwap;
 
 			m_longRangePreRender->Reset();
 			m_preRenderDone = false;
@@ -5057,23 +5038,23 @@ class LightShadowPlayground: public IApp
 
 	void loadSDFMeshes(SyncToken* pToken)
 	{
-		const char* sdfModels[3] = { 
-			"SanMiguel_Opaque.gltf", 
-			"SanMiguel_AlphaTested.gltf", 
-			"SanMiguel_Flags.gltf" 
+		const char* sdfModels[3] = {
+			"SanMiguel_Opaque.gltf",
+			"SanMiguel_AlphaTested.gltf",
+			"SanMiguel_Flags.gltf"
 		};
 
 		SDFMeshes[0].pSubMeshesInfo = opaqueMeshInfos;
 		SDFMeshes[0].numSubMeshesGroups = sizeof(opaqueMeshInfos) / sizeof(MeshInfo);
-					
+
 		SDFMeshes[1].pSubMeshesInfo = alphaTestedMeshInfos;
 		SDFMeshes[1].pSubMeshesGroupsSizes = alphaTestedGroupSizes;
 		SDFMeshes[1].pSubMeshesIndices = alphaTestedMeshIndices;
 		SDFMeshes[1].numSubMeshesGroups = sizeof(alphaTestedGroupSizes) / sizeof(uint32_t);
-					
+
 		SDFMeshes[2].pSubMeshesInfo = flagsMeshInfos;
 		SDFMeshes[2].numSubMeshesGroups = sizeof(flagsMeshInfos) / sizeof(MeshInfo);
-		
+
 		VertexLayout vertexLayout = {};
 		vertexLayout.mAttribCount = 3;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -5113,7 +5094,7 @@ class LightShadowPlayground: public IApp
 			sdfLoadData[i].startIdx = start;
 			start += SDFMeshes[i].numSubMeshesGroups;
 		}
-		gSDFVolumeInstances.resize(start);
+		arrsetlen(gSDFVolumeInstances, start);
 		addThreadSystemRangeTask(pThreadSystem, loadSDFDataTask, sdfLoadData, NUM_SDF_MESHES);
 	}
 
@@ -5124,8 +5105,7 @@ class LightShadowPlayground: public IApp
 			LOGF(LogLevel::eINFO, "Generating missing SDF has been executed...");
 			return;
 		}
-		gMissingSDFTaskData = { SDFMeshes, &gSDFVolumeInstances };
-		addThreadSystemRangeTask(pThreadSystem, generateMissingSDFTask, &gMissingSDFTaskData, 3);
+		addThreadSystemRangeTask(pThreadSystem, generateMissingSDFTask, nullptr, 3);
 	}
 
 	static void calculateCurSDFMeshesProgress()
@@ -5146,10 +5126,10 @@ class LightShadowPlayground: public IApp
 		}
 		return max;
 	}
-	
+
 	static void initSDFVolumeTextureAtlasData()
 	{
-		for (uint32_t i = 0; i < gSDFVolumeInstances.size(); ++i)
+		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
 			if (!gSDFVolumeInstances[i])
 			{
@@ -6020,7 +6000,7 @@ class LightShadowPlayground: public IApp
 		}
 		tf_free(pMeshes);
 
-		for (uint32_t i = 0; i < (uint32_t)gSDFVolumeInstances.size(); ++i)
+		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
 			if (gSDFVolumeInstances[i])
 			{
@@ -6028,7 +6008,8 @@ class LightShadowPlayground: public IApp
 			}
 		}
 
-		gSDFVolumeInstances.set_capacity(0);
+		arrfree(gSDFVolumeInstances);
+		gSDFVolumeInstances = NULL;
 
 		removeSampler(pRenderer, pSamplerTrilinearAniso);
 		removeSampler(pRenderer, pSamplerMiplessSampler);
@@ -6062,11 +6043,8 @@ class LightShadowPlayground: public IApp
 	void Load_ASM_RenderTargets()
 	{
 		ASMRenderTargets asmRenderTargets = {};
-		for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
-		{
-			asmRenderTargets.m_pASMIndirectionMips.push_back(pRenderTargetASMIndirection[i]);
-			asmRenderTargets.m_pASMPrerenderIndirectionMips.push_back(pRenderTargetASMPrerenderIndirection[i]);
-		}
+		asmRenderTargets.m_pASMIndirectionMips = pRenderTargetASMIndirection;
+		asmRenderTargets.m_pASMPrerenderIndirectionMips = pRenderTargetASMPrerenderIndirection;
 		asmRenderTargets.m_pRenderTargetASMLodClamp = pRenderTargetASMLodClamp;
 		asmRenderTargets.m_pRenderTargetASMPrerenderLodClamp = pRenderTargetASMPrerenderLodClamp;
 		pASM->Load(asmRenderTargets);
@@ -6168,7 +6146,6 @@ class LightShadowPlayground: public IApp
 		if (pReloadDesc->mType == RELOAD_TYPE_ALL)
 		{
 			shouldExitSDFGeneration = true;
-			gMissingSDFTaskData = { NULL, NULL };
 		}
 	}
 
@@ -6176,7 +6153,7 @@ class LightShadowPlayground: public IApp
 	{
 		gQuadUniformData.mModelMat = mat4::translation(vec3(-0.5, -0.5, 0.0)) * mat4::scale(vec3(0.25f));
 	}
-	
+
 	void UpdateMeshSDFConstants()
 	{
 		const vec3 inverseSDFTextureAtlasSize
@@ -6186,17 +6163,16 @@ class LightShadowPlayground: public IApp
 			1.f / (float) SDF_VOLUME_TEXTURE_ATLAS_DEPTH
 		);
 
-		const BakedSDFVolumeInstances& sdfVolumeInstances = gSDFVolumeInstances;
-		gMeshSDFConstants.mNumObjects = (uint32_t)sdfVolumeInstances.size() - (uint32_t)pSDFVolumeTextureAtlas->mPendingNodeQueue.size();
-		for (uint32_t i = 0; i < sdfVolumeInstances.size(); ++i)
+		gMeshSDFConstants.mNumObjects = (uint32_t)arrlen(gSDFVolumeInstances) - (uint32_t)(arrlenu(pSDFVolumeTextureAtlas->mPendingNodeQueue) - pSDFVolumeTextureAtlas->mNextNodeIndex);
+		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
 			//const mat4& meshModelMat = gMeshInfoUniformData[0].mWorldMat;
 			const mat4 meshModelMat = mat4::identity();
-			if (!sdfVolumeInstances[i])
+			if (!gSDFVolumeInstances[i])
 			{
 				continue;
 			}
-			const SDFVolumeData& sdfVolumeData = *sdfVolumeInstances[i];
+			const SDFVolumeData& sdfVolumeData = *gSDFVolumeInstances[i];
 
 
 			const AABB& sdfVolumeBBox = sdfVolumeData.mLocalBoundingBox;
@@ -6437,9 +6413,9 @@ class LightShadowPlayground: public IApp
 
 		BufferUpdateDesc updateDesc = { pBufferSDFVolumeData[gFrameIndex] };
 		beginUpdateResource(&updateDesc);
-		memcpy(updateDesc.pMappedData, &node->mSDFVolumeData->mSDFVolumeList[0], node->mSDFVolumeData->mSDFVolumeList.size() * sizeof(float));
+		memcpy(updateDesc.pMappedData, node->mSDFVolumeData->mSDFVolumeList, arrlen(node->mSDFVolumeData->mSDFVolumeList) * sizeof(float));
 		endUpdateResource(&updateDesc, &bufferUpdateToken);
-			
+
 		gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMinCoord =
 			node->mAtlasAllocationCoord;
 		gUpdateSDFVolumeTextureAtlasConstants.mSourceDimensionSize = node->mSDFVolumeData->mSDFVolumeSize;
@@ -7757,10 +7733,10 @@ class LightShadowPlayground: public IApp
 #endif
 			Texture* esmShadowMap = pRenderTargetShadowMap->pTexture;
 
-			eastl::vector<RenderTarget*>& indirectionTexMips =
+			RenderTarget*const* indirectionTexMips =
 				pASM->m_longRangeShadows->m_indirectionTexturesMips;
 
-			eastl::vector<RenderTarget*>& prerenderIndirectionTexMips =
+			RenderTarget*const* prerenderIndirectionTexMips =
 				pASM->m_longRangePreRender->m_indirectionTexturesMips;
 
 			Texture* entireTextureList[] = {

@@ -966,7 +966,7 @@ def BuildLinuxProjects(args):
 		#change dir to workspace location
 		os.chdir(rootPath)
 		configurations = ["Debug", "Release"]
-		listOfDependenciesToSkip = [ "OSBase", "OS", "EASTL", "Renderer","SpirVTools","PaniniProjection",
+		listOfDependenciesToSkip = [ "OSBase", "OS", "Renderer","SpirVTools","PaniniProjection",
 									 "gainput","LuaManager","AssetPipeline", "astc-encoder", "ozz_base",
 									 "ozz_animation","ozz_animation_offline" ]
 
@@ -1178,7 +1178,7 @@ def TestLinuxProjects(benchmarkFrames):
 			xmlTree = ET.parse("./"+filename + ".workspace")
 			xmlRoot = xmlTree.getroot()
 
-			projsToIgnore = [ "OSBase", "EASTL", "OS", "Renderer", "SpirVTools", "PaniniProjection", "gainput", "ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", "AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game" ]
+			projsToIgnore = [ "OSBase", "OS", "Renderer", "SpirVTools", "PaniniProjection", "gainput", "ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", "AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game" ]
 
 			ubuntuProjects = []
 			ubuntuProjectDirs = []

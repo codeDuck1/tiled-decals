@@ -39,8 +39,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include <cstdint>
 
@@ -69,14 +67,12 @@ struct AsteroidDynamic
 
 struct AsteroidSimulation
 {
-	public:
 	void Init(uint32_t rngSeed, uint32_t numAsteroids, uint32_t numMeshes, uint32_t vertexCountPerMesh, uint32_t textureCount);
 	void Exit();
 	void Update(float deltaTime, unsigned startIdx, unsigned endIdx, const vec3& cameraPosition);
 
-	eastl::vector<AsteroidStatic>  asteroidsStatic;
-	eastl::vector<AsteroidDynamic> asteroidsDynamic;
-	//eastl::vector<Asteroid> asteroids;
+	AsteroidStatic*  asteroidsStatic;
+	AsteroidDynamic* asteroidsDynamic;
 	int*     indexOffsets;
 	unsigned numLODs;
 };

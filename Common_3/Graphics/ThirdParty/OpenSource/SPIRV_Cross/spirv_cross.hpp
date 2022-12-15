@@ -21,15 +21,6 @@
 #include "spirv_cfg.hpp"
 #include "spirv_cross_parsed_ir.hpp"
 
-
-
- //EASTL related Includes
-#include "../../../../Utilities/ThirdParty/OpenSource/EASTL/string.h"
-#include "../../../../Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
-#include "../../../../Utilities/ThirdParty/OpenSource/EASTL/unordered_set.h"
-
-
-
 namespace SPIRV_CROSS_NAMESPACE
 {
 struct Resource

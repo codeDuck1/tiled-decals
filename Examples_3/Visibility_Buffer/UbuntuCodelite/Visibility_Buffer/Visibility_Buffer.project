@@ -60,14 +60,12 @@
     <Project Name="OS"/>
     <Project Name="SpirVTools"/>
     <Project Name="Renderer"/>
-    <Project Name="EASTL"/>
     <Project Name="gainput"/>
   </Dependencies>
   <Dependencies Name="Debug">
     <Project Name="OS"/>
     <Project Name="SpirVTools"/>
     <Project Name="Renderer"/>
-    <Project Name="EASTL"/>
     <Project Name="gainput"/>
   </Dependencies>
   <Settings Type="Executable">
@@ -89,14 +87,12 @@
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/OSBase/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/Renderer/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/SpirVTools/Debug/"/>
-        <LibraryPath Value="$(ProjectPath)/../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/Linux/Debug/"/>
         <Library Value="libRenderer.a"/>
         <Library Value="libOS.a"/>
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
         <Library Value="libgainput.a"/>
-        <Library Value="libEASTL.a"/>
       </Linker>
       <ResourceCompiler Options="" Required="no"/>
       <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Debug" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>
@@ -166,14 +162,12 @@ shaders:&#xD;
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/OSBase/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/Renderer/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/SpirVTools/Release/"/>
-        <LibraryPath Value="$(ProjectPath)/../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/Linux/Release/"/>
         <Library Value="libRenderer.a"/>
         <Library Value="libOS.a"/>
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
         <Library Value="libgainput.a"/>
-        <Library Value="libEASTL.a"/>
       </Linker>
       <ResourceCompiler Options="" Required="no"/>
       <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Release" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>
