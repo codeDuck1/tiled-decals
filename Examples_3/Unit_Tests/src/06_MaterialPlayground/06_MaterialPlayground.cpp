@@ -32,10 +32,6 @@
 *
 *********************************************************************************************************/
 
-//tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
-
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -52,7 +48,7 @@
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 
 //Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"	
+#include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
 //input
 // Animations
@@ -594,12 +590,13 @@ Buffer* pBufferHairDepth = NULL;
 //--------------------------------------------------------------------------------------------
 // VERTEX BUFFERS
 //--------------------------------------------------------------------------------------------
-Buffer*                   pVertexBufferSkybox = NULL;
-eastl::vector<HairBuffer> gHair;
-Buffer*                   pVertexBufferSkeletonJoint = NULL;
-int                       gVertexCountSkeletonJoint = 0;
-Buffer*                   pVertexBufferSkeletonBone = NULL;
-int                       gVertexCountSkeletonBone = 0;
+Buffer*     pVertexBufferSkybox = NULL;
+uint32_t    gHairCount = 0;
+HairBuffer* gHair = NULL;
+Buffer*     pVertexBufferSkeletonJoint = NULL;
+int         gVertexCountSkeletonJoint = 0;
+Buffer*     pVertexBufferSkeletonBone = NULL;
+int         gVertexCountSkeletonBone = 0;
 
 //--------------------------------------------------------------------------------------------
 // INDEX BUFFERS
@@ -608,7 +605,8 @@ int                       gVertexCountSkeletonBone = 0;
 //--------------------------------------------------------------------------------------------
 // MESHES
 //--------------------------------------------------------------------------------------------
-eastl::vector<Geometry*> gMeshes;
+uint32_t   gMeshCount = 0;
+Geometry** gMeshes = NULL;
 
 //--------------------------------------------------------------------------------------------
 // UNIFORM BUFFERS
@@ -629,8 +627,6 @@ Buffer* pUniformBufferHairGlobal = NULL;
 //--------------------------------------------------------------------------------------------
 Texture*                pTextureSkybox = NULL;
 Texture*                pTextureBRDFIntegrationMap = NULL;
-eastl::vector<Texture*> gTextureMaterialMaps;          // objects
-eastl::vector<Texture*> gTextureMaterialMapsGround;    // ground
 
 Texture* pTextureIrradianceMap = NULL;
 Texture* pTextureSpecularMap = NULL;
@@ -659,25 +655,29 @@ Rig             gAnimationRig;
 AnimatedObject  gAnimatedObject[HAIR_TYPE_COUNT];
 SkeletonBatcher gSkeletonBatcher;
 
-eastl::vector<NamedCapsule>   gCapsules;
-eastl::vector<NamedTransform> gTransforms;
-eastl::vector<Capsule>        gFinalCapsules[HAIR_TYPE_COUNT];    // Stores the capsule transformed by the bone matrix
+#define gCapsuleCount (HAIR_MAX_CAPSULE_COUNT < 3 ? 1 : 3)
+NamedCapsule gCapsules[gCapsuleCount] = {};
+#define gTransformCount 1
+NamedTransform gTransforms[1];
+// Stores the capsule transformed by the bone matrix
+Capsule gFinalCapsules[HAIR_TYPE_COUNT][gCapsuleCount] = {};
 
 //--------------------------------------------------------------------------------------------
 // UI & OTHER
 //--------------------------------------------------------------------------------------------
-bool                gShowCapsules = false;
-uint                gHairType = 0;
-eastl::vector<uint> gHairTypeIndices[HAIR_TYPE_COUNT];
-HairTypeInfo        gHairTypeInfo[HAIR_TYPE_COUNT];
-bool                gEnvironmentLighting = true;
-bool                gDrawSkybox = true;
-uint32_t            gMaterialType = MATERIAL_METAL;
-uint32_t            gDiffuseReflectionModel = LAMBERT_REFLECTION;
-bool                gbLuaScriptingSystemLoadedSuccessfully = false;
-bool                gbAnimateCamera = false;
+bool         gShowCapsules = false;
+uint         gHairType = 0;
+uint32_t     gHairTypeIndicesCount[HAIR_TYPE_COUNT] = { 0 };
+uint*        gHairTypeIndices[HAIR_TYPE_COUNT] = { 0 };
+HairTypeInfo gHairTypeInfo[HAIR_TYPE_COUNT];
+bool         gEnvironmentLighting = true;
+bool         gDrawSkybox = true;
+uint32_t     gMaterialType = MATERIAL_METAL;
+uint32_t     gDiffuseReflectionModel = LAMBERT_REFLECTION;
+bool         gbLuaScriptingSystemLoadedSuccessfully = false;
+bool         gbAnimateCamera = false;
 
-eastl::unordered_map<EMaterialTypes, EDiffuseReflectionModels> gMaterialLightingModelMap;
+EDiffuseReflectionModels gMaterialLightingModelMap[MATERIAL_COUNT] = {};
 
 FontDrawDesc gMaterialPropDraw; // = TextDrawDesc(0, 0xffaaaaaa, 32);
 
@@ -704,7 +704,7 @@ bool           gFirstHairSimulationFrame = true;
 GPUPresetLevel gGPUPresetLevel;
 
 CameraMatrix                gTextProjView;
-eastl::vector<mat4> gTextWorldMats;
+mat4 gTextWorldMats[MATERIAL_INSTANCE_COUNT] = {};
 
 void ReloadScriptButtonCallback(void* pUserData) { gLuaManager.ReloadUpdatableScript(); }
 
@@ -750,7 +750,7 @@ struct GuiController
 		DynamicUIWidgets hairShading;
 		DynamicUIWidgets hairSimulation;
 	};
-	static eastl::vector<HairDynamicWidgets> hairDynamicWidgets;
+	static HairDynamicWidgets hairDynamicWidgets[HAIR_TYPE_COUNT];
 
 	static DynamicUIWidgets hairShadingDynamicWidgets;
 	static DynamicUIWidgets hairSimulationDynamicWidgets;
@@ -760,7 +760,7 @@ struct GuiController
 	static MaterialType currentMaterialType;
 	static uint         currentHairType;
 };
-eastl::vector<GuiController::HairDynamicWidgets> GuiController::hairDynamicWidgets;
+GuiController::HairDynamicWidgets GuiController::hairDynamicWidgets[HAIR_TYPE_COUNT] = {};
 DynamicUIWidgets                                 GuiController::hairShadingDynamicWidgets;
 DynamicUIWidgets                                 GuiController::hairSimulationDynamicWidgets;
 DynamicUIWidgets                                 GuiController::materialDynamicWidgets;
@@ -801,13 +801,18 @@ class MaterialPlayground: public IApp
 			const char* pFileName;
 			bool        mIsSrgb;
 		};
-		eastl::vector<char*>       mModelList;
-		float*                     pJointPoints;
-		float*                     pBonePoints;
+
+		uint32_t mModelCount;
+		char**   mModelList;
+		float*   pJointPoints;
+		float*   pBonePoints;
 		~StagingData()
 		{
-			for (char* model : mModelList)
-				tf_free(model);
+			for (uint32_t i = 0; i < mModelCount; ++i)
+				tf_free(mModelList[i]);
+			mModelCount = 0;
+			tf_free(mModelList);
+			mModelList = NULL;
 
 			tf_free(pJointPoints);
 			tf_free(pBonePoints);
@@ -1090,17 +1095,11 @@ class MaterialPlayground: public IApp
 		exitCameraController(pCameraController);
 		exitCameraController(pLightView);
 
-		gTextWorldMats.set_capacity(0);
-
-		gCapsules.set_capacity(0);
-		gTransforms.set_capacity(0);
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; ++i)
 		{
-			gFinalCapsules[i].set_capacity(0);
-			gHairTypeIndices[i].set_capacity(0);
+			tf_free(gHairTypeIndices[i]);
+			gHairTypeIndices[i] = NULL;
 		}
-
-		gMaterialLightingModelMap.clear(true);
 
 		gFirstHairSimulationFrame = true;
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; ++i)
@@ -1125,7 +1124,6 @@ class MaterialPlayground: public IApp
 		gSkeletonBatcher.Exit();
 
 		removeResources();
-		removeTextures();
 		removeModels();
 		removePBRMaps();
 
@@ -1134,7 +1132,7 @@ class MaterialPlayground: public IApp
 		GuiController::Exit();
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		// Remove commands and command pool&
 		for (uint32_t i = 0; i < gImageCount; ++i)
@@ -1327,7 +1325,7 @@ class MaterialPlayground: public IApp
 		{
 			if (gHairColor != gLastHairColor)
 			{
-				for (size_t i = 0; i < gHair.size(); ++i)
+				for (size_t i = 0; i < gHairCount; ++i)
 					SetHairColor(&gHair[i], (HairColor)gHairColor);
 				gLastHairColor = gHairColor;
 			}
@@ -1374,8 +1372,7 @@ class MaterialPlayground: public IApp
 				if (!gHairTypeInfo[hairType].mInView)
 					continue;
 
-				gFinalCapsules[hairType].resize(gCapsules.size());
-				for (size_t i = 0; i < gCapsules.size(); ++i)
+				for (size_t i = 0; i < gCapsuleCount; ++i)
 				{
 					Capsule capsule = gCapsules[i].mCapsule;
 					if (gCapsules[i].mAttachedBone != -1)
@@ -1389,7 +1386,7 @@ class MaterialPlayground: public IApp
 					gFinalCapsules[hairType][i] = capsule;
 				}
 
-				for (size_t i = 0; i < gHairTypeIndices[hairType].size(); ++i)
+				for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 				{
 					uint           k = gHairTypeIndices[hairType][i];
 					HairBuffer&    hair = gHair[k];
@@ -1418,7 +1415,7 @@ class MaterialPlayground: public IApp
 
 				// Find head transform
 				boneMatrix = mat4::identity();
-				for (uint i = 0; i < (uint)gTransforms.size(); ++i)
+				for (uint i = 0; i < gTransformCount; ++i)
 				{
 					if (strcmp(gTransforms[i].mName, "Head") == 0)
 					{
@@ -1525,7 +1522,7 @@ class MaterialPlayground: public IApp
 		*(UniformDataHairGlobal*)hairGlobalBufferUpdateDesc.pMappedData = gUniformDataHairGlobal;
 		endUpdateResource(&hairGlobalBufferUpdateDesc, NULL);
 
-		for (size_t i = 0; i < gHair.size(); ++i)
+		for (size_t i = 0; i < gHairCount; ++i)
 		{
 			BufferUpdateDesc hairShadingBufferUpdateDesc = { gHair[i].pUniformBufferHairShading[gFrameIndex] };
 			beginUpdateResource(&hairShadingBufferUpdateDesc);
@@ -1542,8 +1539,9 @@ class MaterialPlayground: public IApp
 			gSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 
 		// Draw
-		eastl::vector<Cmd*> allCmds;
-		Cmd*                cmd = pCmds[gFrameIndex];
+		Cmd* allCmds[2];
+
+		Cmd* cmd = pCmds[gFrameIndex];
 		beginCmd(cmd);
 
 		gCurrentGpuProfileToken = gMaterialType == MATERIAL_HAIR ? gHairGpuProfileToken : gMetalWoodGpuProfileToken;
@@ -1737,11 +1735,11 @@ class MaterialPlayground: public IApp
 			{
 				if (!gHairTypeInfo[hairType].mInView)
 				{
-					descriptorSetIndex += (uint32_t)gHairTypeIndices[hairType].size();
+					descriptorSetIndex += gHairTypeIndicesCount[hairType];
 					continue;
 				}
 
-				for (size_t i = 0; i < gHairTypeIndices[hairType].size(); ++i)
+				for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 				{
 					uint        k = gHairTypeIndices[hairType][i];
 					HairBuffer& hair = gHair[k];
@@ -1881,7 +1879,7 @@ class MaterialPlayground: public IApp
 				if (!gHairTypeInfo[hairType].mInView)
 				{
 					shadowDescriptorSetIndex[0] += MAX_NUM_DIRECTIONAL_LIGHTS;
-					shadowDescriptorSetIndex[1] += MAX_NUM_DIRECTIONAL_LIGHTS * (uint32_t)gHairTypeIndices[hairType].size();
+					shadowDescriptorSetIndex[1] += MAX_NUM_DIRECTIONAL_LIGHTS * gHairTypeIndicesCount[hairType];
 					continue;
 				}
 
@@ -1906,7 +1904,7 @@ class MaterialPlayground: public IApp
 					cmdBindPipeline(cmd, pPipelineHairShadow);
 					cmdBindDescriptorSet(cmd, shadowDescriptorSetIndex[0], pDescriptorSetHairShadow[0]);
 
-					for (size_t j = 0; j < gHairTypeIndices[hairType].size(); ++j)
+					for (size_t j = 0; j < gHairTypeIndicesCount[hairType]; ++j)
 					{
 						uint k = gHairTypeIndices[hairType][j];
 
@@ -1981,11 +1979,11 @@ class MaterialPlayground: public IApp
 			{
 				if (!gHairTypeInfo[hairType].mInView)
 				{
-					descriptorSetIndex += (uint32_t)gHairTypeIndices[hairType].size();
+					descriptorSetIndex += gHairTypeIndicesCount[hairType];
 					continue;
 				}
 
-				for (size_t i = 0; i < gHairTypeIndices[hairType].size(); ++i)
+				for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 				{
 					uint32_t k = gHairTypeIndices[hairType][i];
 					cmdBindDescriptorSet(cmd, descriptorSetIndex, pDescriptorSetHairDepthPeeling[2]);
@@ -2062,13 +2060,13 @@ class MaterialPlayground: public IApp
 			{
 				if (!gHairTypeInfo[hairType].mInView)
 				{
-					descriptorSetIndex += (uint32_t)gHairTypeIndices[hairType].size();
+					descriptorSetIndex += gHairTypeIndicesCount[hairType];
 					continue;
 				}
 
 				cmdBindDescriptorSet(cmd, gFrameIndex * HAIR_TYPE_COUNT + hairType, pDescriptorSetHairFillColors[2]);
 
-				for (size_t i = 0; i < gHairTypeIndices[hairType].size(); ++i)
+				for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 				{
 					uint32_t k = gHairTypeIndices[hairType][i];
 
@@ -2124,7 +2122,7 @@ class MaterialPlayground: public IApp
 				uint32_t capsuleRootConstantIndex = getDescriptorIndexFromName(pRootSignatureShowCapsules, "CapsuleRootConstant");
 				for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
 				{
-					for (size_t i = 0; i < gCapsules.size(); ++i)
+					for (size_t i = 0; i < gCapsuleCount; ++i)
 					{
 						cmdBindPushConstants(cmd, pRootSignatureShowCapsules, capsuleRootConstantIndex, &gFinalCapsules[hairType][i]);
 						cmdDrawIndexed(cmd, gMeshes[MESH_CAPSULE]->mIndexCount, 0, 0);
@@ -2138,7 +2136,7 @@ class MaterialPlayground: public IApp
 		}
 
 		endCmd(cmd);
-		allCmds.push_back(cmd);
+		allCmds[0] = cmd;
 
 		// SET UP DRAW COMMANDS (UI)
 		//
@@ -2218,13 +2216,13 @@ class MaterialPlayground: public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 		cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
 		endCmd(cmd);
-		allCmds.push_back(cmd);
+		allCmds[1] = cmd;
 
 		QueueSubmitDesc submitDesc = {};
-		submitDesc.mCmdCount = (uint32_t)allCmds.size();
+		submitDesc.mCmdCount = 2;
+		submitDesc.ppCmds = allCmds;
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
-		submitDesc.ppCmds = allCmds.data();
 		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
 		submitDesc.pSignalFence = pRenderCompleteFence;
@@ -2701,7 +2699,7 @@ class MaterialPlayground: public IApp
 		gSkeletonBatcher.AddDescriptorSets(pRootSignatureSkeleton);
 
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; i++)
-			gHairDynamicDescriptorSetCount += (uint32_t)gHairTypeIndices[i].size();
+			gHairDynamicDescriptorSetCount += gHairTypeIndicesCount[i];
 
 		DescriptorSetDesc setDesc = { pRootSignatureShadowPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetShadow[0]);
@@ -2859,7 +2857,7 @@ class MaterialPlayground: public IApp
 			{
 				for (uint32_t hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
 				{
-					for (size_t i = 0; i < gHairTypeIndices[hairType].size(); ++i)
+					for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 					{
 						uint32_t k = gHairTypeIndices[hairType][i];
 
@@ -2966,7 +2964,7 @@ class MaterialPlayground: public IApp
 						hairParams[0].ppBuffers = &pUniformBufferCameraHairShadows[f][hairType][i];
 						updateDescriptorSet(pRenderer, shadowDescriptorSetIndex[0], pDescriptorSetHairShadow[0], 1, hairParams);
 
-						for (size_t j = 0; j < gHairTypeIndices[hairType].size(); ++j)
+						for (size_t j = 0; j < gHairTypeIndicesCount[hairType]; ++j)
 						{
 							uint32_t k = gHairTypeIndices[hairType][j];
 
@@ -3085,7 +3083,10 @@ class MaterialPlayground: public IApp
 			size_t len = strlen(filename) + 1;
 			char* copy = (char*)tf_malloc(len);
 			memcpy(copy, filename, len);
-			pStagingData->mModelList.push_back(copy);
+
+			++pStagingData->mModelCount;
+			pStagingData->mModelList = (char**)tf_realloc(pStagingData->mModelList, pStagingData->mModelCount * sizeof(*pStagingData->mModelList));
+			pStagingData->mModelList[pStagingData->mModelCount-1] = copy;
 			//this->LoadModel(filename);
 			return 0;    //return amount of arguments that we want to send back to script
 		});
@@ -3095,16 +3096,16 @@ class MaterialPlayground: public IApp
 		while (!modelsAreLoaded)    //-V776 //-V712
 			threadSleep(0);
 
-		uintptr_t meshCount = pStagingData->mModelList.size();
-		gMeshes.resize(meshCount);
+		gMeshCount = pStagingData->mModelCount;
+		gMeshes = (Geometry**)tf_realloc(gMeshes, gMeshCount * sizeof(*gMeshes));
 
 		if (!isResourceLoaderSingleThreaded())
 		{
-			addThreadSystemRangeTask(pIOThreads, &memberTaskFunc<MaterialPlayground, &MaterialPlayground::addModel>, this, meshCount);
+			addThreadSystemRangeTask(pIOThreads, &memberTaskFunc<MaterialPlayground, &MaterialPlayground::addModel>, this, gMeshCount);
 		}
 		else
 		{
-			for (uint32_t i = 0; i < meshCount; ++i)
+			for (uint32_t i = 0; i < gMeshCount; ++i)
 			{
 				addModel(i);
 			}
@@ -3393,21 +3394,11 @@ class MaterialPlayground: public IApp
 
 	void removeModels()
 	{
-		for (size_t i = 0; i < gMeshes.size(); ++i)
+		for (size_t i = 0; i < gMeshCount; ++i)
 			removeResource(gMeshes[i]);
-
-		gMeshes.set_capacity(0);
-	}
-
-	void removeTextures()
-	{
-		for (size_t i = 0; i < gTextureMaterialMaps.size(); ++i)
-			removeResource(gTextureMaterialMaps[i]);
-		gTextureMaterialMaps.set_capacity(0);
-
-		for (size_t i = 0; i < gTextureMaterialMapsGround.size(); ++i)
-			removeResource(gTextureMaterialMapsGround[i]);
-		gTextureMaterialMapsGround.set_capacity(0);
+		gMeshCount = 0;
+		tf_free(gMeshes);
+		gMeshes = NULL;
 	}
 
 	void addResources()
@@ -3453,8 +3444,6 @@ class MaterialPlayground: public IApp
 		gUniformDataHairGlobal.mGravity = float4(0.0f, -9.81f, 0.0f, 0.0f);
 		gUniformDataHairGlobal.mWind = float4(0.0f);
 
-		gCapsules.clear();
-
 		NamedCapsule headCapsule = {};
 		headCapsule.mName = "Head";
 		headCapsule.mCapsule.mCenter0 = float3(-0.41f, 0.0f, 0.0f);
@@ -3462,7 +3451,7 @@ class MaterialPlayground: public IApp
 		headCapsule.mCapsule.mCenter1 = float3(-0.83f, 0.0f, 0.0f);
 		headCapsule.mCapsule.mRadius1 = 0.5f;
 		headCapsule.mAttachedBone = gAnimationRig.FindJoint(gHeadAttachmentJointName);
-		gCapsules.push_back(headCapsule);
+		gCapsules[0] = headCapsule;
 
 #if HAIR_MAX_CAPSULE_COUNT >= 3
 		NamedCapsule leftShoulderCapsule = {};
@@ -3472,7 +3461,7 @@ class MaterialPlayground: public IApp
 		leftShoulderCapsule.mCapsule.mCenter1 = float3(0.74f, 0.0f, 0.0f);
 		leftShoulderCapsule.mCapsule.mRadius1 = 0.21f;
 		leftShoulderCapsule.mAttachedBone = gAnimationRig.FindJoint(gLeftShoulderJointName);
-		gCapsules.push_back(leftShoulderCapsule);
+		gCapsules[1] = leftShoulderCapsule;
 
 		NamedCapsule rightShoulderCapsule = {};
 		rightShoulderCapsule.mName = "RightShoulder";
@@ -3481,10 +3470,8 @@ class MaterialPlayground: public IApp
 		rightShoulderCapsule.mCapsule.mCenter1 = float3(0.74f, 0.0f, 0.0f);
 		rightShoulderCapsule.mCapsule.mRadius1 = 0.21f;
 		rightShoulderCapsule.mAttachedBone = gAnimationRig.FindJoint(gRightShoulderJointName);
-		gCapsules.push_back(rightShoulderCapsule);
+		gCapsules[2] = rightShoulderCapsule;
 #endif
-
-		gTransforms.clear();
 
 		NamedTransform headTransform = {};
 		headTransform.mName = "Head";
@@ -3492,7 +3479,7 @@ class MaterialPlayground: public IApp
 		headTransform.mTransform.mOrientation = vec3(0.0f, PI * 0.5f, -PI * 0.5f);
 		headTransform.mTransform.mScale = 0.02f;
 		headTransform.mAttachedBone = gAnimationRig.FindJoint(gHeadAttachmentJointName);
-		gTransforms.push_back(headTransform);
+		gTransforms[0] = headTransform;
 
 		float gpuPresetScore = (float)((uint)gGPUPresetLevel - GPU_PRESET_LOW) / (float)(GPU_PRESET_ULTRA - GPU_PRESET_LOW);
 
@@ -3554,7 +3541,11 @@ class MaterialPlayground: public IApp
 		staticHairSimulationParameters.mGlobalConstraintStiffness = 1.0f;
 
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; ++i)
-			gHairTypeIndices[i].clear();
+		{
+			gHairTypeIndicesCount[i] = 0;
+			tf_free(gHairTypeIndices[i]);
+			gHairTypeIndices[i] = NULL;
+		}
 
 		addHairMesh(
 			HAIR_TYPE_PONYTAIL, "ponytail", "Hair/tail.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &ponytailHairShadingParameters,
@@ -3762,8 +3753,6 @@ class MaterialPlayground: public IApp
 		float roughDelta = 1.0f;
 		float materialPlateOffset = 4.0f;
 
-		gTextWorldMats.clear();
-
 		for (uint32_t i = 0; i < MATERIAL_INSTANCE_COUNT; ++i)
 		{
 			mat4 modelmat =
@@ -3799,9 +3788,9 @@ class MaterialPlayground: public IApp
 
 				//text
 				const float ANGLE_OFFSET = 0.6f;    // angle offset to tilt the text shown on the plates for materials
-				gTextWorldMats.push_back(
+				gTextWorldMats[0] =
 					mat4::translation(vec3(baseX - i - offsetX * i, -6.2f, baseZ + materialPlateOffset - 0.65f)) *
-					mat4::rotationX(-PI * 0.5f + ANGLE_OFFSET) * mat4::scale(vec3(16.0f, 10.0f, 1.0f)));
+					mat4::rotationX(-PI * 0.5f + ANGLE_OFFSET) * mat4::scale(vec3(16.0f, 10.0f, 1.0f));
 			}
 		}
 
@@ -3967,13 +3956,18 @@ class MaterialPlayground: public IApp
 
 		SetHairColor(&hairBuffer, (HairColor)gHairColor);
 
-		gHair.push_back(hairBuffer);
-		gHairTypeIndices[type].push_back((uint)gHair.size() - 1);
+		++gHairCount;
+		gHair = (HairBuffer*)tf_realloc(gHair, gHairCount * sizeof(*gHair));
+		gHair[gHairCount-1] = hairBuffer;
+
+		++gHairTypeIndicesCount[type];
+		gHairTypeIndices[type] = (uint32_t*)tf_realloc(gHairTypeIndices[type], gHairTypeIndicesCount[type] * sizeof(*gHairTypeIndices[type]));
+		gHairTypeIndices[type][gHairTypeIndicesCount[type]-1] = gHairCount - 1;
 	}
 
 	static void removeHairMeshes()
 	{
-		for (size_t i = 0; i < gHair.size(); ++i)
+		for (size_t i = 0; i < gHairCount; ++i)
 		{
 			removeResource(gHair[i].pGeom);
 			for (int j = 0; j < 3; ++j)
@@ -3984,7 +3978,9 @@ class MaterialPlayground: public IApp
 				removeResource(gHair[i].pUniformBufferHairSimulation[j]);
 			}
 		}
-		gHair.set_capacity(0);
+		gHairCount = 0;
+		tf_free(gHair);
+		gHair = nullptr;
 	}
 
 	static void SetHairColor(HairBuffer* hairBuffer, HairColor hairColor)
@@ -4603,7 +4599,7 @@ void GuiController::UpdateDynamicUI()
 {
 	if (gMaterialType != GuiController::currentMaterialType)
 	{
-		gDiffuseReflectionModel = gMaterialLightingModelMap[(MaterialType)gMaterialType];
+		gDiffuseReflectionModel = gMaterialLightingModelMap[gMaterialType];
 
 		if (gMaterialType != MATERIAL_HAIR)
 		{
@@ -4811,8 +4807,6 @@ void GuiController::AddGui()
 
 	// HAIR GUI
 	{
-		GuiController::hairDynamicWidgets.resize(HAIR_TYPE_COUNT);
-
 		static const char* hairColorNames[HAIR_COLOR_COUNT] = { "Brown", "Blonde", "Black", "Red" };
 
 		// Hair shading widgets
@@ -5004,7 +4998,7 @@ void GuiController::AddGui()
 
 			static const uint32_t maxTransforms = 32;
 
-			ASSERT(gTransforms.size() <= maxTransforms);
+			ASSERT(gTransformCount <= maxTransforms);
 
 			UIWidget subHeaderBases[maxTransforms];
 			typedef UIWidget* SubWidgets[HAIR_TRANSFORM_MAX];
@@ -5018,7 +5012,7 @@ void GuiController::AddGui()
 			SliderFloatWidget		scales[maxTransforms];
 			SliderIntWidget			attachments[maxTransforms];
 
-			for (size_t i = 0; i < gTransforms.size(); ++i)
+			for (size_t i = 0; i < gTransformCount; ++i)
 			{
 				Transform*	transform = &gTransforms[i].mTransform;
 				UIWidget*	pBase = &subWidgetBases[i][0];
@@ -5093,12 +5087,12 @@ void GuiController::AddGui()
 			}
 
 			UIWidget* headerWidgets[maxTransforms];
-			for (uint32_t i = 0; i < (uint32_t)gTransforms.size(); ++i)
+			for (uint32_t i = 0; i < gTransformCount; ++i)
 				headerWidgets[i] = &subHeaderBases[i];
 
 			CollapsingHeaderWidget transformHeader = {};
 			transformHeader.pGroupedWidgets = headerWidgets;
-			transformHeader.mWidgetsCount = (uint32_t)gTransforms.size();
+			transformHeader.mWidgetsCount = gTransformCount;
 
 			uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Transforms", &transformHeader, WIDGET_TYPE_COLLAPSING_HEADER);
 		}
@@ -5106,7 +5100,7 @@ void GuiController::AddGui()
 #if HAIR_MAX_CAPSULE_COUNT > 0
 
 		{
-			ASSERT(gCapsules.size() <= HAIR_MAX_CAPSULE_COUNT);
+			ASSERT(gCapsuleCount <= HAIR_MAX_CAPSULE_COUNT);
 
 			enum
 			{
@@ -5129,7 +5123,7 @@ void GuiController::AddGui()
 			SliderFloatWidget radii1[HAIR_MAX_CAPSULE_COUNT] = {};
 			SliderIntWidget   attachments[HAIR_MAX_CAPSULE_COUNT] = {};
 
-			for (size_t i = 0; i < gCapsules.size(); ++i)
+			for (size_t i = 0; i < gCapsulegCapsuleCount; ++i)
 			{
 				Capsule*	capsule = &gCapsules[i].mCapsule;
 				UIWidget*	pBase = &widgetBases[i][0];
@@ -5196,12 +5190,12 @@ void GuiController::AddGui()
 			}
 
 			UIWidget* capsuleWidgets[HAIR_MAX_CAPSULE_COUNT];
-			for (size_t i = 0; i < gCapsules.size(); ++i)
+			for (size_t i = 0; i < gCapsulegCapsuleCount; ++i)
 				capsuleWidgets[i] = &subHeaderBases[i];
 
 			CollapsingHeaderWidget capsuleHeader = {};
 			capsuleHeader.pGroupedWidgets = capsuleWidgets;
-			capsuleHeader.mWidgetsCount = (uint32_t)gCapsules.size();
+			capsuleHeader.mWidgetsCount = gCapsulegCapsuleCount;
 
 			uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Capsules", &capsuleHeader, WIDGET_TYPE_COLLAPSING_HEADER);
 		}
@@ -5361,7 +5355,6 @@ void GuiController::Exit()
 		uiDestroyDynamicWidgets(&w.hairShading);
 		uiDestroyDynamicWidgets(&w.hairSimulation);
 	}
-	hairDynamicWidgets.set_capacity(0);
 }
 
 DEFINE_APPLICATION_MAIN(MaterialPlayground)

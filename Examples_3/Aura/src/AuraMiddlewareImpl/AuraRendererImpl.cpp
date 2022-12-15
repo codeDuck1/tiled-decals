@@ -14,9 +14,6 @@
 */
 
 #include "../../../../../Custom-Middleware/Aura/Interfaces/IAuraRenderer.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/string_hash_map.h"
 #include "../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
@@ -53,13 +50,9 @@ void cmdCopyTexture(Cmd* p_cmd, Texture* pSrc, Texture* pDst)
 #endif
 }
 
-typedef struct DescriptorIndexMap
-{
-	eastl::string_hash_map<uint32_t> mMap;
-} DescriptorIndexMap;
-
 namespace aura {
-eastl::vector<Buffer*> gAsyncBufferPointers;
+uint32_t gAsyncBufferPointerCount = 0;
+Buffer** gAsyncBufferPointers = nullptr;
 
 void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** pp_texture)
 {
@@ -121,10 +114,6 @@ void getTextureFromRenderTarget(RenderTarget* pRenderTarget, Texture** ppTexture
 
 void getCpuMappedAddress(Buffer* pBuffer, void** pData) { *pData = pBuffer->pCpuMappedAddress; }
 
-bool hasShaderResource(RootSignature* pRootSignature, const char* pResName)
-{
-	return pRootSignature->pDescriptorNameToIndexMap->mMap.find(pResName) != pRootSignature->pDescriptorNameToIndexMap->mMap.end();
-}
 // shader functions
 void addShader(Renderer* pRenderer, const ShaderLoadDesc* p_desc, Shader** p_shader_program)
 {
@@ -243,7 +232,9 @@ void cmdCopyResource(Cmd* p_cmd, const TextureDesc* pDesc, Texture* pSrc, Buffer
 	cmdCopyResourceOrbis(p_cmd, pDesc, pSrc, pDst);
 #endif
 
-	gAsyncBufferPointers.push_back(pDst);
+	++gAsyncBufferPointerCount;
+	gAsyncBufferPointers = (Buffer**)tf_realloc(gAsyncBufferPointers, sizeof(*gAsyncBufferPointers) * gAsyncBufferPointerCount);
+	gAsyncBufferPointers[gAsyncBufferPointerCount - 1] = pDst;
 }
 
 void cmdCopyResource(Cmd* p_cmd, Buffer* pSrc, Texture* pDst)
@@ -274,8 +265,9 @@ void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer) { ::unmapBuffer(pRenderer
 
 void mapAsynchronousResources(Renderer* pRenderer)
 {
-	for (Buffer* buffer : gAsyncBufferPointers)
+	for (uint32_t i = 0; i < gAsyncBufferPointerCount; ++i)
 	{
+		Buffer* buffer = gAsyncBufferPointers[i];
 		if (buffer->pCpuMappedAddress == nullptr)
 		{
 			ReadRange range = { 0, 0 };
@@ -283,10 +275,14 @@ void mapAsynchronousResources(Renderer* pRenderer)
 		}
 	}
 
-	gAsyncBufferPointers.clear();
+	tf_free(gAsyncBufferPointers);
+	gAsyncBufferPointers = nullptr;
 }
 
-void removeAsynchronousResources() { gAsyncBufferPointers.set_capacity(0); }
+void removeAsynchronousResources() {
+	tf_free(gAsyncBufferPointers);
+	gAsyncBufferPointers = nullptr;
+}
 
 //
 ////Debug markers

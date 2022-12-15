@@ -27,10 +27,6 @@
 // Unit Test for testing Hybrid Raytracing
 // based on https://interplayoflight.wordpress.com/2018/07/04/hybrid-raytraced-shadows-and-reflections/
 
-//EASTL includes
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
-
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -205,22 +201,6 @@ struct UniformObjData
 	float mMetallic = 0.0f;
 	int   pbrMaterials = -1;
 	int32_t : 32; // padding
-};
-
-//Structure of Array for vertex/index data
-struct MeshBatch
-{
-	eastl::vector<float3> PositionsData;
-	eastl::vector<uint>   IndicesData;
-
-	Buffer* pPositionStream;
-	Buffer* pNormalStream;
-	Buffer* pUVStream;
-	Buffer* pIndicesStream;
-	int     NoofVertices;
-	int     NoofIndices;
-	int     NoofInstances;
-	int     MaterialID;
 };
 
 struct PropData
@@ -422,7 +402,7 @@ PropData SponzaProp;
 #include "Shaders/Shared.h"
 Texture* pMaterialTextures[TOTAL_IMGS];
 
-eastl::vector<int> gSponzaTextureIndexforMaterial;
+int gSponzaTextureIndexForMaterial[26][5] = {};
 
 AABBox gWholeSceneBBox;
 
@@ -432,149 +412,125 @@ ProfileToken gGpuProfileToken;
 
 uint gFrameNumber = 0;
 
-void addPropToPrimitivesAABBList(eastl::vector<AABBox>& bboxData, PropData& prop)
+void AABBListCreate(const PropData& prop, uint32_t *outAabbCount, AABBox** outAabb)
 {
-	mat4& world = prop.WorldMatrix;
+	//number of indices
+	uint noofIndices = prop.Geom->mIndexCount;
+	uint32_t* indices = (uint32_t*)prop.Geom->pShadow->pIndices;
+	float3* positions = (float3*)prop.Geom->pShadow->pAttributes[SEMANTIC_POSITION];
+
+	*outAabbCount = noofIndices / 3;
+	AABBox* bboxData = (AABBox*)tf_malloc(sizeof(AABBox) * *outAabbCount);
+
+	for (uint j = 0; j < noofIndices; j += 3)
 	{
-		//number of indices
-		uint noofIndices = prop.Geom->mIndexCount;
-		uint32_t* indices = (uint32_t*)prop.Geom->pShadow->pIndices;
-		float3* positions = (float3*)prop.Geom->pShadow->pAttributes[SEMANTIC_POSITION];
+		AABBox bbox;
 
-		for (uint j = 0; j < noofIndices; j += 3)
-		{
-			AABBox bbox;
+		int index0 = indices[j + 0];
+		int index1 = indices[j + 1];
+		int index2 = indices[j + 2];
 
-			int index0 = indices[j + 0];
-			int index1 = indices[j + 1];
-			int index2 = indices[j + 2];
+		bbox.Vertex0 = (prop.WorldMatrix * vec4(f3Tov3(positions[index0]), 1)).getXYZ();
+		bbox.Vertex1 = (prop.WorldMatrix * vec4(f3Tov3(positions[index1]), 1)).getXYZ();
+		bbox.Vertex2 = (prop.WorldMatrix * vec4(f3Tov3(positions[index2]), 1)).getXYZ();
 
-			bbox.Vertex0 = (world * vec4(f3Tov3(positions[index0]), 1)).getXYZ();
-			bbox.Vertex1 = (world * vec4(f3Tov3(positions[index1]), 1)).getXYZ();
-			bbox.Vertex2 = (world * vec4(f3Tov3(positions[index2]), 1)).getXYZ();
+		bbox.Expand(bbox.Vertex0);
+		bbox.Expand(bbox.Vertex1);
+		bbox.Expand(bbox.Vertex2);
 
-			bbox.Expand(bbox.Vertex0);
-			bbox.Expand(bbox.Vertex1);
-			bbox.Expand(bbox.Vertex2);
+		bbox.InstanceID = 0;
 
-			bbox.InstanceID = 0;
-
-			bboxData.push_back(bbox);
-		}
+		bboxData[j / 3] = bbox;
 	}
+
+	*outAabb = bboxData;
 }
 
-void calculateBounds(eastl::vector<AABBox>& bboxData, int begin, int end, vec3& minBounds, vec3& maxBounds)
+void AABBListClear(AABBox* aabb)
+{
+	tf_free(aabb);
+}
+
+void calculateBounds(const AABBox *begin, const AABBox* end, vec3& minBounds, vec3& maxBounds)
 {
 	minBounds = vec3(FLT_MAX);
 	maxBounds = vec3(-FLT_MAX);
 
-	for (int i = begin; i <= end; i++)
+	for (const AABBox* cur = begin; cur < end; ++cur)
 	{
-		//find bounding box
-		minBounds = min(bboxData[i].MinBounds, minBounds);
-		maxBounds = max(bboxData[i].MaxBounds, maxBounds);
+		minBounds = min(cur->MinBounds, minBounds);
+		maxBounds = max(cur->MaxBounds, maxBounds);
 	}
 }
 
-void sortAlongAxis(eastl::vector<AABBox>& bboxData, int begin, int end, int axis)
+void sortAlongAxis(AABBox* begin, AABBox* end, int axis)
 {
-#if 0    // This path is using eastl::sort which seems much slower than std::qsort.
 	if (axis == 0)
 	{
-		bboxData.sort(begin, end, [](const AABBox& a, const AABBox& b)
-			{
-				const float midPointA = a.Centre[0];
-				const float midPointB = b.Centre[0];
+		std::qsort(
+		  begin,
+		  end - begin,
+		  sizeof(AABBox),
+		  [](const void* a, const void* b)
+		  {
+			  const AABBox* arg1 = static_cast<const AABBox*>(a);
+			  const AABBox* arg2 = static_cast<const AABBox*>(b);
 
-				if (midPointA < midPointB)
-					return -1;
-				else if (midPointA > midPointB)
-					return 1;
+			  float midPointA = arg1->Centre[0];
+			  float midPointB = arg2->Centre[0];
 
-				return 0;
-			});
+			  if (midPointA < midPointB)
+				  return -1;
+			  else if (midPointA > midPointB)
+				  return 1;
+
+			  return 0;
+		  });
 	}
 	else if (axis == 1)
 	{
-		bboxData.sort(begin, end, [](const AABBox& a, const AABBox& b)
-			{
-				const float midPointA = a.Centre[1];
-				const float midPointB = b.Centre[1];
+		std::qsort(
+		  begin,
+		  end - begin,
+		  sizeof(AABBox),
+		  [](const void* a, const void* b)
+		  {
+			  const AABBox* arg1 = static_cast<const AABBox*>(a);
+			  const AABBox* arg2 = static_cast<const AABBox*>(b);
 
-				if (midPointA < midPointB)
-					return -1;
-				else if (midPointA > midPointB)
-					return 1;
+			  float midPointA = arg1->Centre[1];
+			  float midPointB = arg2->Centre[1];
 
-				return 0;
-			});
+			  if (midPointA < midPointB)
+				  return -1;
+			  else if (midPointA > midPointB)
+				  return 1;
+
+			  return 0;
+		  });
 	}
 	else
 	{
-		bboxData.sort(begin, end, [](const AABBox& a, const AABBox& b)
-			{
-				const float midPointA = a.Centre[2];
-				const float midPointB = b.Centre[2];
+		std::qsort(
+		  begin,
+		  end - begin,
+		  sizeof(AABBox),
+		  [](const void* a, const void* b)
+		  {
+			  const AABBox* arg1 = static_cast<const AABBox*>(a);
+			  const AABBox* arg2 = static_cast<const AABBox*>(b);
 
-				if (midPointA < midPointB)
-					return -1;
-				else if (midPointA > midPointB)
-					return 1;
+			  float midPointA = arg1->Centre[2];
+			  float midPointB = arg2->Centre[2];
 
-				return 0;
-			});
+			  if (midPointA < midPointB)
+				  return -1;
+			  else if (midPointA > midPointB)
+				  return 1;
+
+			  return 0;
+		  });
 	}
-#else
-	AABBox* data = bboxData.data() + begin;
-	int     count = end - begin + 1;
-
-	if (axis == 0)
-		std::qsort(data, count, sizeof(AABBox), [](const void* a, const void* b) {
-		const AABBox* arg1 = static_cast<const AABBox*>(a);
-		const AABBox* arg2 = static_cast<const AABBox*>(b);
-
-		float midPointA = arg1->Centre[0];
-		float midPointB = arg2->Centre[0];
-
-		if (midPointA < midPointB)
-			return -1;
-		else if (midPointA > midPointB)
-			return 1;
-
-		return 0;
-			});
-	else if (axis == 1)
-		std::qsort(data, count, sizeof(AABBox), [](const void* a, const void* b) {
-		const AABBox* arg1 = static_cast<const AABBox*>(a);
-		const AABBox* arg2 = static_cast<const AABBox*>(b);
-
-		float midPointA = arg1->Centre[1];
-		float midPointB = arg2->Centre[1];
-
-		if (midPointA < midPointB)
-			return -1;
-		else if (midPointA > midPointB)
-			return 1;
-
-		return 0;
-			});
-	else
-		std::qsort(data, count, sizeof(AABBox), [](const void* a, const void* b) {
-		const AABBox* arg1 = static_cast<const AABBox*>(a);
-		const AABBox* arg2 = static_cast<const AABBox*>(b);
-
-		float midPointA = arg1->Centre[2];
-		float midPointB = arg2->Centre[2];
-
-		if (midPointA < midPointB)
-			return -1;
-		else if (midPointA > midPointB)
-			return 1;
-
-		return 0;
-			});
-#endif
 }
 
 //BVHNode* createBVHNodeMedianSplit(eastl::vector<AABBox>& bboxData, int begin, int end)
@@ -640,48 +596,48 @@ inline float calculateSurfaceArea(const AABBox& bbox)
 }
 
 //based on https://github.com/kayru/RayTracedShadows/blob/master/Source/BVHBuilder.cpp
-void findBestSplit(eastl::vector<AABBox>& bboxData, int begin, int end, int& split, int& axis, float& splitCost)
+void findBestSplit(AABBox* begin, AABBox* end, AABBox** outSplit, int& axis, float& splitCost)
 {
-	int count = end - begin + 1;
-	int bestSplit = begin;
+	int64_t count = end - begin;
+	AABBox* bestSplit = begin;
 	//int globalBestSplit = begin;
 	splitCost = FLT_MAX;
 
-	split = begin;
+	AABBox* split = begin;
 	axis = 0;
 
 	for (int i = 0; i < 3; i++)
 	{
-		sortAlongAxis(bboxData, begin, end, i);
+		sortAlongAxis(begin, end, i);
 
 		AABBox boundsLeft;
 		AABBox boundsRight;
 
 		for (int indexLeft = 0; indexLeft < count; ++indexLeft)
 		{
-			int indexRight = count - indexLeft - 1;
+			int64_t indexRight = count - indexLeft - 1;
 
-			boundsLeft.Expand(bboxData[begin + indexLeft].MinBounds);
-			boundsLeft.Expand(bboxData[begin + indexLeft].MaxBounds);
+			boundsLeft.Expand(begin[indexLeft].MinBounds);
+			boundsLeft.Expand(begin[indexLeft].MaxBounds);
 
-			boundsRight.Expand(bboxData[begin + indexRight].MinBounds);
-			boundsRight.Expand(bboxData[begin + indexRight].MaxBounds);
+			boundsRight.Expand(begin[indexRight].MinBounds);
+			boundsRight.Expand(begin[indexRight].MaxBounds);
 
 			float surfaceAreaLeft = calculateSurfaceArea(boundsLeft);
 			float surfaceAreaRight = calculateSurfaceArea(boundsRight);
 
-			bboxData[begin + indexLeft].SurfaceAreaLeft = surfaceAreaLeft;
-			bboxData[begin + indexRight].SurfaceAreaRight = surfaceAreaRight;
+			begin[indexLeft].SurfaceAreaLeft = surfaceAreaLeft;
+			begin[indexRight].SurfaceAreaRight = surfaceAreaRight;
 		}
 
 		float bestCost = FLT_MAX;
-		for (int mid = begin + 1; mid <= end; ++mid)
+		for (AABBox* mid = begin + 1; mid <= end; ++mid)
 		{
-			float surfaceAreaLeft = bboxData[mid - 1].SurfaceAreaLeft;
-			float surfaceAreaRight = bboxData[mid].SurfaceAreaRight;
+			float surfaceAreaLeft = mid[-1].SurfaceAreaLeft;
+			float surfaceAreaRight = mid->SurfaceAreaRight;
 
-			int countLeft = mid - begin;
-			int countRight = end - mid;
+			int64_t countLeft = mid - begin;
+			int64_t countRight = end - mid;
 
 			float costLeft = surfaceAreaLeft * (float)countLeft;
 			float costRight = surfaceAreaRight * (float)countRight;
@@ -701,49 +657,49 @@ void findBestSplit(eastl::vector<AABBox>& bboxData, int begin, int end, int& spl
 			axis = i;
 		}
 	}
+
+	*outSplit = split;
 }
 
-BVHNode* createBVHNodeSHA(eastl::vector<AABBox>& bboxData, int begin, int end, float parentSplitCost)
+BVHNode* createBVHNodeSHA(AABBox* begin, AABBox* end, float parentSplitCost)
 {
-	int count = end - begin + 1;
-
 	vec3 minBounds;
 	vec3 maxBounds;
 
-	calculateBounds(bboxData, begin, end, minBounds, maxBounds);
+	calculateBounds(begin, end, minBounds, maxBounds);
 
 	BVHNode* node = (BVHNode*)tf_placement_new<BVHNode>(tf_calloc(1, sizeof(BVHNode)));
 
 	node->BoundingBox.Expand(minBounds);
 	node->BoundingBox.Expand(maxBounds);
 
-	if (count == 1)
+	if (end - begin == 1)
 	{
 		//this is a leaf node
 		node->Left = NULL;
 		node->Right = NULL;
 
-		node->BoundingBox.InstanceID = bboxData[begin].InstanceID;
+		node->BoundingBox.InstanceID = begin->InstanceID;
 
-		node->BoundingBox.Vertex0 = bboxData[begin].Vertex0;
-		node->BoundingBox.Vertex1 = bboxData[begin].Vertex1;
-		node->BoundingBox.Vertex2 = bboxData[begin].Vertex2;
+		node->BoundingBox.Vertex0 = begin->Vertex0;
+		node->BoundingBox.Vertex1 = begin->Vertex1;
+		node->BoundingBox.Vertex2 = begin->Vertex2;
 	}
 	else
 	{
-		int   split;
-		int   axis;
-		float splitCost;
+		AABBox* split;
+		int     axis;
+		float   splitCost;
 
 		//find the best axis to sort along and where the split should be according to SAH
-		findBestSplit(bboxData, begin, end, split, axis, splitCost);
+		findBestSplit(begin, end, &split, axis, splitCost);
 
 		//sort along that axis
-		sortAlongAxis(bboxData, begin, end, axis);
+		sortAlongAxis(begin, end, axis);
 
 		//create the two branches
-		node->Left = createBVHNodeSHA(bboxData, begin, split - 1, splitCost);
-		node->Right = createBVHNodeSHA(bboxData, split, end, splitCost);
+		node->Left = createBVHNodeSHA(begin, split, splitCost);
+		node->Right = createBVHNodeSHA(split, end, splitCost);
 
 		//Access the child with the largest probability of collision first.
 		float surfaceAreaLeft = calculateSurfaceArea(node->Left->BoundingBox);
@@ -829,6 +785,194 @@ void deleteBVHTree(BVHNode* node)
 		node->~BVHNode();
 		tf_free(node);
 	}
+}
+
+void AssignSponzaTextures()
+{
+	int AO = 5;
+	int NoMetallic = 6;
+
+	//00 : leaf
+	gSponzaTextureIndexForMaterial[0][0] = 66;
+	gSponzaTextureIndexForMaterial[0][1] = 67;
+	gSponzaTextureIndexForMaterial[0][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[0][3] = 68;
+	gSponzaTextureIndexForMaterial[0][4] = AO;
+
+	//01 : vase_round
+	gSponzaTextureIndexForMaterial[1][0] = 78;
+	gSponzaTextureIndexForMaterial[1][1] = 79;
+	gSponzaTextureIndexForMaterial[1][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[1][3] = 80;
+	gSponzaTextureIndexForMaterial[1][4] = AO;
+
+	// 02 : 16___Default (gi_flag)
+	gSponzaTextureIndexForMaterial[2][0] = 8;
+	gSponzaTextureIndexForMaterial[2][1] = 8;    // !!!!!!
+	gSponzaTextureIndexForMaterial[2][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[2][3] = 8;    // !!!!!
+	gSponzaTextureIndexForMaterial[2][4] = AO;
+
+	//03 : Material__57 (Plant)
+	gSponzaTextureIndexForMaterial[3][0] = 75;
+	gSponzaTextureIndexForMaterial[3][1] = 76;
+	gSponzaTextureIndexForMaterial[3][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[3][3] = 77;
+	gSponzaTextureIndexForMaterial[3][4] = AO;
+
+	// 04 : Material__298
+	gSponzaTextureIndexForMaterial[4][0] = 9;
+	gSponzaTextureIndexForMaterial[4][1] = 10;
+	gSponzaTextureIndexForMaterial[4][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[4][3] = 11;
+	gSponzaTextureIndexForMaterial[4][4] = AO;
+
+	// 05 : bricks
+	gSponzaTextureIndexForMaterial[5][0] = 22;
+	gSponzaTextureIndexForMaterial[5][1] = 23;
+	gSponzaTextureIndexForMaterial[5][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[5][3] = 24;
+	gSponzaTextureIndexForMaterial[5][4] = AO;
+
+	// 06 :  arch
+	gSponzaTextureIndexForMaterial[6][0] = 19;
+	gSponzaTextureIndexForMaterial[6][1] = 20;
+	gSponzaTextureIndexForMaterial[6][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[6][3] = 21;
+	gSponzaTextureIndexForMaterial[6][4] = AO;
+
+	// 07 : ceiling
+	gSponzaTextureIndexForMaterial[7][0] = 25;
+	gSponzaTextureIndexForMaterial[7][1] = 26;
+	gSponzaTextureIndexForMaterial[7][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[7][3] = 27;
+	gSponzaTextureIndexForMaterial[7][4] = AO;
+
+	// 08 : column_a
+	gSponzaTextureIndexForMaterial[8][0] = 28;
+	gSponzaTextureIndexForMaterial[8][1] = 29;
+	gSponzaTextureIndexForMaterial[8][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[8][3] = 30;
+	gSponzaTextureIndexForMaterial[8][4] = AO;
+
+	// 09 : Floor
+	gSponzaTextureIndexForMaterial[9][0] = 60;
+	gSponzaTextureIndexForMaterial[9][1] = 61;
+	gSponzaTextureIndexForMaterial[9][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[9][3] = 6;
+	gSponzaTextureIndexForMaterial[9][4] = AO;
+
+	// 10 : column_c
+	gSponzaTextureIndexForMaterial[10][0] = 34;
+	gSponzaTextureIndexForMaterial[10][1] = 35;
+	gSponzaTextureIndexForMaterial[10][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[10][3] = 36;
+	gSponzaTextureIndexForMaterial[10][4] = AO;
+
+	// 11 : details
+	gSponzaTextureIndexForMaterial[11][0] = 45;
+	gSponzaTextureIndexForMaterial[11][1] = 47;
+	gSponzaTextureIndexForMaterial[11][2] = 46;
+	gSponzaTextureIndexForMaterial[11][3] = 48;
+	gSponzaTextureIndexForMaterial[11][4] = AO;
+
+	// 12 : column_b
+	gSponzaTextureIndexForMaterial[12][0] = 31;
+	gSponzaTextureIndexForMaterial[12][1] = 32;
+	gSponzaTextureIndexForMaterial[12][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[12][3] = 33;
+	gSponzaTextureIndexForMaterial[12][4] = AO;
+
+	// 13 : flagpole
+	gSponzaTextureIndexForMaterial[13][0] = 57;
+	gSponzaTextureIndexForMaterial[13][1] = 58;
+	gSponzaTextureIndexForMaterial[13][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[13][3] = 59;
+	gSponzaTextureIndexForMaterial[13][4] = AO;
+
+	// 14 : fabric_e (green)
+	gSponzaTextureIndexForMaterial[14][0] = 51;
+	gSponzaTextureIndexForMaterial[14][1] = 52;
+	gSponzaTextureIndexForMaterial[14][2] = 53;
+	gSponzaTextureIndexForMaterial[14][3] = 54;
+	gSponzaTextureIndexForMaterial[14][4] = AO;
+
+	// 15 : fabric_d (blue)
+	gSponzaTextureIndexForMaterial[15][0] = 49;
+	gSponzaTextureIndexForMaterial[15][1] = 50;
+	gSponzaTextureIndexForMaterial[15][2] = 53;
+	gSponzaTextureIndexForMaterial[15][3] = 54;
+	gSponzaTextureIndexForMaterial[15][4] = AO;
+
+	// 16 : fabric_a (red)
+	gSponzaTextureIndexForMaterial[16][0] = 55;
+	gSponzaTextureIndexForMaterial[16][1] = 56;
+	gSponzaTextureIndexForMaterial[16][2] = 53;
+	gSponzaTextureIndexForMaterial[16][3] = 54;
+	gSponzaTextureIndexForMaterial[16][4] = AO;
+
+	// 17 : fabric_g (curtain_blue)
+	gSponzaTextureIndexForMaterial[17][0] = 37;
+	gSponzaTextureIndexForMaterial[17][1] = 38;
+	gSponzaTextureIndexForMaterial[17][2] = 43;
+	gSponzaTextureIndexForMaterial[17][3] = 44;
+	gSponzaTextureIndexForMaterial[17][4] = AO;
+
+	// 18 : fabric_c (curtain_red)
+	gSponzaTextureIndexForMaterial[18][0] = 41;
+	gSponzaTextureIndexForMaterial[18][1] = 42;
+	gSponzaTextureIndexForMaterial[18][2] = 43;
+	gSponzaTextureIndexForMaterial[18][3] = 44;
+	gSponzaTextureIndexForMaterial[18][4] = AO;
+
+	// 19 : fabric_f (curtain_green)
+	gSponzaTextureIndexForMaterial[19][0] = 39;
+	gSponzaTextureIndexForMaterial[19][1] = 40;
+	gSponzaTextureIndexForMaterial[19][2] = 43;
+	gSponzaTextureIndexForMaterial[19][3] = 44;
+	gSponzaTextureIndexForMaterial[19][4] = AO;
+
+	// 20 : chain
+	gSponzaTextureIndexForMaterial[20][0] = 12;
+	gSponzaTextureIndexForMaterial[20][1] = 14;
+	gSponzaTextureIndexForMaterial[20][2] = 13;
+	gSponzaTextureIndexForMaterial[20][3] = 15;
+	gSponzaTextureIndexForMaterial[20][4] = AO;
+
+	// 21 : vase_hanging
+	gSponzaTextureIndexForMaterial[21][0] = 72;
+	gSponzaTextureIndexForMaterial[21][1] = 73;
+	gSponzaTextureIndexForMaterial[21][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[21][3] = 74;
+	gSponzaTextureIndexForMaterial[21][4] = AO;
+
+	// 22 : vase
+	gSponzaTextureIndexForMaterial[22][0] = 69;
+	gSponzaTextureIndexForMaterial[22][1] = 70;
+	gSponzaTextureIndexForMaterial[22][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[22][3] = 71;
+	gSponzaTextureIndexForMaterial[22][4] = AO;
+
+	// 23 : Material__25 (lion)
+	gSponzaTextureIndexForMaterial[23][0] = 16;
+	gSponzaTextureIndexForMaterial[23][1] = 17;
+	gSponzaTextureIndexForMaterial[23][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[23][3] = 18;
+	gSponzaTextureIndexForMaterial[23][4] = AO;
+
+	// 24 : roof
+	gSponzaTextureIndexForMaterial[24][0] = 63;
+	gSponzaTextureIndexForMaterial[24][1] = 64;
+	gSponzaTextureIndexForMaterial[24][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[24][3] = 65;
+	gSponzaTextureIndexForMaterial[24][4] = AO;
+
+	// 25 : Material__47 - it seems missing
+	gSponzaTextureIndexForMaterial[25][0] = 19;
+	gSponzaTextureIndexForMaterial[25][1] = 20;
+	gSponzaTextureIndexForMaterial[25][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[25][3] = 21;
+	gSponzaTextureIndexForMaterial[25][4] = AO;
 }
 
 class HybridRaytracing : public IApp
@@ -1098,8 +1242,6 @@ public:
 			removeCmdPool(pRenderer, pCmdPools[i]);
 		}
 
-		gSponzaTextureIndexforMaterial.set_capacity(0);
-
 		//Delete Sponza resources
 		removeResource(SponzaProp.Geom);
 		removeResource(SponzaProp.pConstantBuffer);
@@ -1112,202 +1254,14 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
-	}
-
-	void AssignSponzaTextures()
-	{
-		int AO = 5;
-		int NoMetallic = 6;
-
-		//00 : leaf
-		gSponzaTextureIndexforMaterial.push_back(66);
-		gSponzaTextureIndexforMaterial.push_back(67);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(68);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		//01 : vase_round
-		gSponzaTextureIndexforMaterial.push_back(78);
-		gSponzaTextureIndexforMaterial.push_back(79);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(80);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 02 : 16___Default (gi_flag)
-		gSponzaTextureIndexforMaterial.push_back(8);
-		gSponzaTextureIndexforMaterial.push_back(8);    // !!!!!!
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(8);    // !!!!!
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		//03 : Material__57 (Plant)
-		gSponzaTextureIndexforMaterial.push_back(75);
-		gSponzaTextureIndexforMaterial.push_back(76);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(77);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 04 : Material__298
-		gSponzaTextureIndexforMaterial.push_back(9);
-		gSponzaTextureIndexforMaterial.push_back(10);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(11);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 05 : bricks
-		gSponzaTextureIndexforMaterial.push_back(22);
-		gSponzaTextureIndexforMaterial.push_back(23);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(24);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 06 :  arch
-		gSponzaTextureIndexforMaterial.push_back(19);
-		gSponzaTextureIndexforMaterial.push_back(20);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(21);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 07 : ceiling
-		gSponzaTextureIndexforMaterial.push_back(25);
-		gSponzaTextureIndexforMaterial.push_back(26);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(27);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 08 : column_a
-		gSponzaTextureIndexforMaterial.push_back(28);
-		gSponzaTextureIndexforMaterial.push_back(29);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(30);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 09 : Floor
-		gSponzaTextureIndexforMaterial.push_back(60);
-		gSponzaTextureIndexforMaterial.push_back(61);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(62);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 10 : column_c
-		gSponzaTextureIndexforMaterial.push_back(34);
-		gSponzaTextureIndexforMaterial.push_back(35);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(36);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 11 : details
-		gSponzaTextureIndexforMaterial.push_back(45);
-		gSponzaTextureIndexforMaterial.push_back(47);
-		gSponzaTextureIndexforMaterial.push_back(46);
-		gSponzaTextureIndexforMaterial.push_back(48);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 12 : column_b
-		gSponzaTextureIndexforMaterial.push_back(31);
-		gSponzaTextureIndexforMaterial.push_back(32);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(33);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 13 : flagpole
-		gSponzaTextureIndexforMaterial.push_back(57);
-		gSponzaTextureIndexforMaterial.push_back(58);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(59);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 14 : fabric_e (green)
-		gSponzaTextureIndexforMaterial.push_back(51);
-		gSponzaTextureIndexforMaterial.push_back(52);
-		gSponzaTextureIndexforMaterial.push_back(53);
-		gSponzaTextureIndexforMaterial.push_back(54);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 15 : fabric_d (blue)
-		gSponzaTextureIndexforMaterial.push_back(49);
-		gSponzaTextureIndexforMaterial.push_back(50);
-		gSponzaTextureIndexforMaterial.push_back(53);
-		gSponzaTextureIndexforMaterial.push_back(54);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 16 : fabric_a (red)
-		gSponzaTextureIndexforMaterial.push_back(55);
-		gSponzaTextureIndexforMaterial.push_back(56);
-		gSponzaTextureIndexforMaterial.push_back(53);
-		gSponzaTextureIndexforMaterial.push_back(54);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 17 : fabric_g (curtain_blue)
-		gSponzaTextureIndexforMaterial.push_back(37);
-		gSponzaTextureIndexforMaterial.push_back(38);
-		gSponzaTextureIndexforMaterial.push_back(43);
-		gSponzaTextureIndexforMaterial.push_back(44);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 18 : fabric_c (curtain_red)
-		gSponzaTextureIndexforMaterial.push_back(41);
-		gSponzaTextureIndexforMaterial.push_back(42);
-		gSponzaTextureIndexforMaterial.push_back(43);
-		gSponzaTextureIndexforMaterial.push_back(44);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 19 : fabric_f (curtain_green)
-		gSponzaTextureIndexforMaterial.push_back(39);
-		gSponzaTextureIndexforMaterial.push_back(40);
-		gSponzaTextureIndexforMaterial.push_back(43);
-		gSponzaTextureIndexforMaterial.push_back(44);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 20 : chain
-		gSponzaTextureIndexforMaterial.push_back(12);
-		gSponzaTextureIndexforMaterial.push_back(14);
-		gSponzaTextureIndexforMaterial.push_back(13);
-		gSponzaTextureIndexforMaterial.push_back(15);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 21 : vase_hanging
-		gSponzaTextureIndexforMaterial.push_back(72);
-		gSponzaTextureIndexforMaterial.push_back(73);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(74);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 22 : vase
-		gSponzaTextureIndexforMaterial.push_back(69);
-		gSponzaTextureIndexforMaterial.push_back(70);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(71);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 23 : Material__25 (lion)
-		gSponzaTextureIndexforMaterial.push_back(16);
-		gSponzaTextureIndexforMaterial.push_back(17);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(18);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 24 : roof
-		gSponzaTextureIndexforMaterial.push_back(63);
-		gSponzaTextureIndexforMaterial.push_back(64);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(65);
-		gSponzaTextureIndexforMaterial.push_back(AO);
-
-		// 25 : Material__47 - it seems missing
-		gSponzaTextureIndexforMaterial.push_back(19);
-		gSponzaTextureIndexforMaterial.push_back(20);
-		gSponzaTextureIndexforMaterial.push_back(NoMetallic);
-		gSponzaTextureIndexforMaterial.push_back(21);
-		gSponzaTextureIndexforMaterial.push_back(AO);
+		pRenderer = NULL;
 	}
 
 	//Loads sponza textures and Sponza mesh
 	bool LoadSponza(SyncToken* token)
 	{
 		//load Sponza
-		//eastl::vector<Image> toLoad(TOTAL_IMGS);
+
 		//adding material textures
 		for (int i = 0; i < TOTAL_IMGS; ++i)
 		{
@@ -1378,18 +1332,18 @@ public:
 
 	void CreateBVHBuffers()
 	{
-		eastl::vector<AABBox> triBBoxes;
-		triBBoxes.reserve(1000000);
-
 		//create buffers for BVH
 
-		addPropToPrimitivesAABBList(triBBoxes, SponzaProp);
+		BVHNode* bvhRoot;
+		{
+			uint32_t count;
+			AABBox *triBBoxes;
+			AABBListCreate(SponzaProp, &count, &triBBoxes);
+			bvhRoot = createBVHNodeSHA(triBBoxes, triBBoxes + count, FLT_MAX);
+			AABBListClear(triBBoxes);
+		}
 
 		removeGeometryShadowData(SponzaProp.Geom);
-
-		int count = (int)triBBoxes.size();
-		//BVHNode* bvhRoot = createBVHNode(triBBoxes, 0, count-1);
-		BVHNode* bvhRoot = createBVHNodeSHA(triBBoxes, 0, count - 1, FLT_MAX);
 
 		gWholeSceneBBox = bvhRoot->BoundingBox;
 
@@ -1684,8 +1638,6 @@ public:
 
 	void Draw()
 	{
-		eastl::vector<Cmd*> allCmds;
-
 		if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
 		{
 			waitQueueIdle(pGraphicsQueue);
@@ -1782,11 +1734,10 @@ public:
 					} data;
 
 					int materialID = gMaterialIds[i];
-					materialID *= 5;    //because it uses 5 basic textures for rendering BRDF
 
 					for (int j = 0; j < 5; ++j)
 					{
-						data.mapIDs[j] = gSponzaTextureIndexforMaterial[materialID + j];
+						data.mapIDs[j] = gSponzaTextureIndexForMaterial[materialID][j];
 					}
 					//TODO: If we use more than albedo on iOS we need to bind every texture manually and update
 					//descriptor param count.
@@ -1966,14 +1917,13 @@ public:
 			for (uint32_t i = 0; i < (uint32_t)SponzaProp.Geom->mDrawArgCount; ++i)
 			{
 				int materialID = gMaterialIds[i];
-				materialID *= 5;    //because it uses 5 basic textures for rendering BRDF
 
 				//bind textures explicitely for iOS
 				//we only use Albedo for the time being so just bind the albedo texture.
 				//for (int j = 0; j < 5; ++j)
 				{
 					params[0].pName = pTextureName[0];    //Albedo texture name
-					uint textureId = gSponzaTextureIndexforMaterial[materialID];
+					uint textureId = gSponzaTextureIndexForMaterial[materialID][0];
 					params[0].ppTextures = &pMaterialTextures[textureId];
 				}
 				//TODO: If we use more than albedo on iOS we need to bind every texture manually and update

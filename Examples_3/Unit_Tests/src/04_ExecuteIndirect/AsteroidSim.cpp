@@ -94,6 +94,9 @@ void AsteroidSimulation::Init(
 
 	uint32_t instancesPerMesh = MAX(1, numAsteroids / numMeshes);
 
+	asteroidsStatic = (AsteroidStatic*)tf_realloc(asteroidsStatic, numAsteroids * sizeof(*asteroidsStatic));
+	asteroidsDynamic = (AsteroidDynamic*)tf_realloc(asteroidsDynamic, numAsteroids * sizeof(*asteroidsDynamic));
+
 	for (unsigned i = 0; i < numAsteroids; ++i)
 	{
 		float orbitRadiusDist = rng.GetNormalDistribution(orbitRadius, 0.6f * discRadius);
@@ -127,16 +130,19 @@ void AsteroidSimulation::Init(
 		float* c = linearColorSchemes + 6 * colorScheme;
 		staticAsteroid.surfaceColor = float4(c[0], c[1], c[2], 1.0f);
 		staticAsteroid.deepColor = float4(c[3], c[4], c[5], 1.0f);
-		asteroidsStatic.push_back(staticAsteroid);
+		asteroidsStatic[i] = staticAsteroid;
 
-		AsteroidDynamic dynamicAsteroid;
-		mat4            scaleMat = mat4::scale(vec3(staticAsteroid.scale));
-		mat4            translate = mat4::translation(vec3(orbitRadius, height, 0));
-		mat4            orbit = mat4::rotation(orbitAngle, vec3(0, 1, 0));
-		dynamicAsteroid.transform = orbit * translate * scaleMat;
-        dynamicAsteroid.indexCount = 0;
-        dynamicAsteroid.indexStart = 0;
-		asteroidsDynamic.push_back(dynamicAsteroid);
+
+		mat4 scaleMat  = mat4::scale(vec3(staticAsteroid.scale));
+		mat4 translate = mat4::translation(vec3(orbitRadius, height, 0));
+		mat4 orbit     = mat4::rotation(orbitAngle, vec3(0, 1, 0));
+
+		AsteroidDynamic dynamicAsteroid {};
+		dynamicAsteroid.transform  = orbit * translate * scaleMat;
+		dynamicAsteroid.indexCount = 0;
+		dynamicAsteroid.indexStart = 0;
+
+		asteroidsDynamic[i] = dynamicAsteroid;
 	}
 }
 
@@ -154,8 +160,10 @@ static inline float VeryApproxLog2f(float x)
 
 void AsteroidSimulation::Exit()
 {
-	asteroidsStatic.set_capacity(0);
-	asteroidsDynamic.set_capacity(0);
+	tf_free(asteroidsStatic);
+	asteroidsStatic = NULL;
+	tf_free(asteroidsDynamic);
+	asteroidsDynamic = NULL;
 }
 
 void AsteroidSimulation::Update(float deltaTime, unsigned startIdx, unsigned endIdx, const vec3& cameraPosition)

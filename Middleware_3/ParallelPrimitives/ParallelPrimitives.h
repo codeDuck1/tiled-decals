@@ -42,7 +42,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ********************************************************************/
 
-#include "../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
 #include "../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../Common_3/Utilities/Interfaces/ILog.h"
 
@@ -101,9 +100,9 @@ private:
 	PipelineComponents mClearOffsetBuffer;
 	PipelineComponents mGenerateOffsetBuffer;
 	PipelineComponents mIndirectArgsFromOffsetBuffer;
-	
-	eastl::vector<Buffer*> mTemporaryBuffers;
-	
+
+	Buffer** mTemporaryBuffers = NULL;
+
 	CommandSignature* pCommandSignature;
 	
 	Buffer* temporaryBuffer(size_t length);

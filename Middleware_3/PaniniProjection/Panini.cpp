@@ -24,20 +24,11 @@
 
 #include "Panini.h"
 
-#include "../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 #include "../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
 #include "../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../Common_3/Utilities/Interfaces/IMemory.h"
-
-namespace eastl {
-template <>
-struct has_equality<vec4>: eastl::false_type
-{
-};
-}    // namespace eastl
 
 ResourceDirectory RD_MIDDLEWARE_PANINI = RD_MIDDLEWARE_2;
 /************************************************************************/
@@ -52,21 +43,23 @@ void createTessellatedQuadBuffers(
 	// full screen quad coordinates [-1, -1] to [1, 1] -> width & height = 2
 	const float width = 2.0f;
 	const float height = 2.0f;
-	const float dx = width / tessellationX;
-	const float dy = height / tessellationY;
+	const float dx = width / (float)tessellationX;
+	const float dy = height / (float)tessellationY;
 
-	const int numQuads = tessellationX * tessellationY;
-	const int numVertices = (tessellationX + 1) * (tessellationY + 1);
+	const uint32_t numQuads = tessellationX * tessellationY;
+	const uint32_t numVertices = (tessellationX + 1) * (tessellationY + 1);
 
-	eastl::vector<vec4> vertices(numVertices);
+	size_t verticesSize = sizeof(vec4) * numVertices;
+	vec4*  vertices     = (vec4*)tf_malloc(verticesSize);
+
 	const unsigned      m = tessellationX + 1;
 	const unsigned      n = tessellationY + 1;
 	for (unsigned i = 0; i < n; ++i)
 	{
-		const float y = i * dy - 1.0f;    // offset w/ -1.0f :  [0,2]->[-1,1]
+		const float y = (float)i * dy - 1.0f;    // offset w/ -1.0f :  [0,2]->[-1,1]
 		for (unsigned j = 0; j < m; ++j)
 		{
-			const float x = j * dx - 1.0f;    // offset w/ -1.0f :  [0,2]->[-1,1]
+			const float x = (float)j * dx - 1.0f;    // offset w/ -1.0f :  [0,2]->[-1,1]
 			vertices[i * m + j] = vec4(x, y, 0, 1);
 		}
 	}
@@ -75,14 +68,18 @@ void createTessellatedQuadBuffers(
 	vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 	vbDesc.mDesc.mMemoryUsage = pRenderer->mGpuMode == GPU_MODE_SINGLE ? RESOURCE_MEMORY_USAGE_GPU_ONLY : RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	vbDesc.mDesc.mFlags = pRenderer->mGpuMode == GPU_MODE_SINGLE ? BUFFER_CREATION_FLAG_NONE : BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-	vbDesc.mDesc.mSize = vertices.size() * sizeof(vec4);
+	vbDesc.mDesc.mSize = verticesSize;
 	vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-	vbDesc.pData = vertices.data();
+	vbDesc.pData = vertices;
 	vbDesc.ppBuffer = ppVertexBuffer;
 	addResource(&vbDesc, NULL);
 
+	tf_free(vertices);
+
 	// Tessellate the quad
-	eastl::vector<uint16_t> indices(numQuads * 6);
+	uint32_t  indexCount  = numQuads * 6;
+	size_t    indicesSize = sizeof(uint16_t) * indexCount;
+	uint16_t* indices     = (uint16_t*)tf_malloc(indicesSize);
 	//	A +------+ B
 	//	  |    / |
 	//	  |   /  |
@@ -117,11 +114,13 @@ void createTessellatedQuadBuffers(
 	ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
 	ibDesc.mDesc.mMemoryUsage = pRenderer->mGpuMode == GPU_MODE_SINGLE ? RESOURCE_MEMORY_USAGE_GPU_ONLY : RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	ibDesc.mDesc.mFlags = pRenderer->mGpuMode == GPU_MODE_SINGLE ? BUFFER_CREATION_FLAG_NONE : BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-	ibDesc.mDesc.mSize = indices.size() * sizeof(uint16_t);
+	ibDesc.mDesc.mSize = indicesSize;
 	ibDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-	ibDesc.pData = indices.data();
+	ibDesc.pData = indices;
 	ibDesc.ppBuffer = ppIndexBuffer;
 	addResource(&ibDesc, NULL);
+
+	tf_free(indices);
 }
 /************************************************************************/
 /* INTERFACE FUNCTIONS

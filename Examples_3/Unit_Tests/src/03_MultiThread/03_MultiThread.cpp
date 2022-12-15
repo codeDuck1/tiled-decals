@@ -24,9 +24,6 @@
 
 #define _USE_MATH_DEFINES
 
-//tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 #include "../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 
 //Interfaces
@@ -1307,43 +1304,37 @@ class MultiThread: public IApp
 
 		pEnumerator->Release();
 #elif defined(__linux__) && !(__ANDROID__)
-		eastl::vector<CPUData> entries;
-		entries.reserve(gCoresCount);
-		// Open cpu stat file
 
+		// Open cpu stat file
 		FILE* fh = fopen("/proc/stat", "rb");
 
-		if (fh)
+		if (!fh)
+			return;
+
+		for (uint32_t i = 0; i < gCoresCount; i++)
 		{
 			// While eof not detected, keep parsing the stat file
-			while (!feof(fh))
+			CPUData entry {};
+			if (!feof(fh))
 			{
-				entries.emplace_back(CPUData());
-				CPUData& entry = entries.back();
 				char     dummyCpuName[256];    // dummy cpu name, not used.
 				int _ret = fscanf(
 					fh, "%s %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu", &dummyCpuName[0], &entry.times[0], &entry.times[1], &entry.times[2],
 					&entry.times[3], &entry.times[4], &entry.times[5], &entry.times[6], &entry.times[7], &entry.times[8], &entry.times[9]);
-                (void)_ret;
+				(void)_ret;
 			}
-			// Close the cpu stat file
-			fclose(fh);
-		}
-		else
-		{
-			return;
-		}
-
-		for (uint32_t i = 0; i < gCoresCount; i++)
-		{
-			float ACTIVE_TIME = static_cast<float>(GetActiveTime(entries[i]));
-			float IDLE_TIME = static_cast<float>(GetIdleTime(entries[i]));
+			float ACTIVE_TIME = static_cast<float>(GetActiveTime(entry));
+			float IDLE_TIME = static_cast<float>(GetIdleTime(entry));
 
 			pCoresLoadData[i] = (ACTIVE_TIME - pOldPprocUsage[i]) / ((float)(IDLE_TIME + ACTIVE_TIME) - pOldTimeStamp[i]) * 100.0f;
 
 			pOldPprocUsage[i] = ACTIVE_TIME;
 			pOldTimeStamp[i] = IDLE_TIME + ACTIVE_TIME;
 		}
+
+		// Close the cpu stat file
+		fclose(fh);
+
 #elif defined(NX64)
 		//
 #elif defined(__APPLE__)

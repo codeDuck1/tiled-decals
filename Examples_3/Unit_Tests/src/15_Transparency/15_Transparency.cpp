@@ -22,10 +22,6 @@
 * under the License.
 */
 
-//tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/sort.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 //Interfaces
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
@@ -49,12 +45,6 @@
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #include "Shaders/Shared.h"
-
-namespace eastl
-{
-	template <>
-	struct has_equality<vec3> : eastl::false_type {};
-}
 
 const uint32_t gImageCount = 3;
 
@@ -105,16 +95,18 @@ typedef struct ParticleSystem
 	Buffer* pParticleBuffer;
 	Object  mObject;
 
-	eastl::vector<vec3>  mParticlePositions;
-	eastl::vector<vec3>  mParticleVelocities;
-	eastl::vector<float> mParticleLifetimes;
+	vec3  mParticlePositions[MAX_NUM_PARTICLES];
+	vec3  mParticleVelocities[MAX_NUM_PARTICLES];
+	float mParticleLifetimes[MAX_NUM_PARTICLES];
 	size_t               mLifeParticleCount;
 } ParticleSystem;
 
 typedef struct Scene
 {
-	eastl::vector<Object>         mObjects;
-	eastl::vector<ParticleSystem> mParticleSystems;
+	uint32_t mObjectCount;
+	Object   mObjects[128];
+	uint32_t mParticleSystemCount;
+	ParticleSystem mParticleSystems[2];
 } Scene;
 
 typedef struct DrawCall
@@ -443,10 +435,12 @@ AlphaBlendSettings     gAlphaBlendSettings;
 WBOITSettings          gWBOITSettingsData;
 WBOITVolitionSettings  gWBOITVolitionSettingsData;
 
-Scene                     gScene;
-eastl::vector<DrawCall> gOpaqueDrawCalls;
-eastl::vector<DrawCall> gTransparentDrawCalls;
-vec3                      gObjectsCenter = { 0, 0, 0 };
+Scene    gScene = { 0 };
+uint32_t gOpaqueDrawCallCount = 0;
+DrawCall gOpaqueDrawCalls[MAX_NUM_OBJECTS * 2 + 1] = {};
+uint32_t gTransparentDrawCallCount = 0;
+DrawCall gTransparentDrawCalls[MAX_NUM_OBJECTS * 2 + 1] = {};
+vec3     gObjectsCenter = { 0, 0, 0 };
 
 ICameraController* pCameraController = NULL;
 ICameraController* pLightView = NULL;
@@ -476,14 +470,26 @@ void AddObject(
 	MeshResource mesh, const vec3& position, const vec4& color, const vec3& translucency = vec3(0.0f), float eta = 1.0f, float collimation = 0.0f,
 	const vec3& scale = vec3(1.0f), const vec3& orientation = vec3(0.0f))
 {
-	gScene.mObjects.push_back(
-		{ position, scale, orientation, mesh, { v4ToF4(color), float4(v3ToF3(translucency), 0.0f), eta, collimation } });
+	ASSERT(gScene.mObjectCount < sizeof(gScene.mObjects) / sizeof(*gScene.mObjects));
+	gScene.mObjects[gScene.mObjectCount++] = {
+		position,
+		scale,
+		orientation,
+		mesh,
+		{ v4ToF4(color), float4(v3ToF3(translucency), 0.0f), eta, collimation }
+	};
 }
 
 void AddObject(MeshResource mesh, const vec3& position, TextureResource texture, const vec3& scale = vec3(1.0f), const vec3& orientation = vec3(0.0f))
 {
-	gScene.mObjects.push_back(
-		{ position, scale, orientation, mesh, { float4(1.0f), float4(0.0f), 1.0f, 0.0f, float2(0.0f), 1, (uint)texture, 0, 0 } });
+	ASSERT(gScene.mObjectCount < sizeof(gScene.mObjects) / sizeof(*gScene.mObjects));
+	gScene.mObjects[gScene.mObjectCount++] = {
+		position,
+		scale,
+		orientation,
+		mesh,
+		{ float4(1.0f), float4(0.0f), 1.0f, 0.0f, float2(0.0f), 1, (uint)texture, 0, 0 }
+	};
 }
 
 void AddParticleSystem(const vec3& position, const vec4& color, const vec3& translucency = vec3(0.0f), const vec3& scale = vec3(1.0f), const vec3& orientation = vec3(0.0f))
@@ -497,10 +503,11 @@ void AddParticleSystem(const vec3& position, const vec4& color, const vec3& tran
 	particleBufferDesc.ppBuffer = &pParticleBuffer;
 	addResource(&particleBufferDesc, NULL);
 
-	gScene.mParticleSystems.push_back(ParticleSystem{
+	ASSERT(gScene.mParticleSystemCount < sizeof(gScene.mParticleSystems) / sizeof(*gScene.mParticleSystems));
+	gScene.mParticleSystems[gScene.mParticleSystemCount++] = ParticleSystem{
 		pParticleBuffer,
 		Object{ position, scale, orientation, MESH_PARTICLE_SYSTEM, { v4ToF4(color), float4(v3ToF3(translucency), 0.0f), 1.0f, 1.0f } },
-		eastl::vector<vec3>(MAX_NUM_PARTICLES), eastl::vector<vec3>(MAX_NUM_PARTICLES), eastl::vector<float>(MAX_NUM_PARTICLES), 0 });
+		{}, {}, {}, 0 };
 }
 
 static void CreateScene()
@@ -564,23 +571,56 @@ static void CreateScene()
 	AddObject(MESH_SPHERE, vec3(-12.5f - 5.0f, 5.0f, -20.0f), vec4(0.3f, 0.3f, 1.0f, 0.9f), vec3(0.3f, 0.3f, 1.0f), 1.5f, 1.0f, vec3(1.0f));
 }
 
-bool DistanceCompare(const float3& a, const float3& b)
+int DistanceCompare(const float3& a, const float3& b)
 {
-	if (a.getX() < b.getX())
-		return false;
-	else if (a.getX() > b.getX())
-		return true;
-	if (a.getY() < b.getY())
-		return false;
-	else if (a.getY() > b.getY())
-		return true;
+	float dx = a.x - b.x;
+	if (dx == 0)
+	{
+		float dy = a.y - b.y;
+		if (dy == 0)
+		{
+			float dz = a.z - b.z;
+			if (dz == 0)
+				return 0;
+			dx = dz;
+		}
+		else
+		{
+			dx = dy;
+		}
+	}
 
-	return false;
+	if (dx < 0)
+		return -1;
+	else
+		return 1;
 }
 
-bool MeshCompare(const float2& a, const float2& b)
+int MeshCompare(float2 a, float2 b)
 {
-	return a.getX() > b.getX();
+	float dx = a.x - b.x;
+	if (dx == 0)
+	{
+		float dy = a.y - b.y;
+		if (dy == 0)
+			return 0;
+		dx = dy;
+	}
+
+	if (dx < 0)
+		return -1;
+	else
+		return 1;
+}
+
+int DistanceCompare_float3(const void* a, const void* b)
+{
+	return DistanceCompare(*(const float3*)a, *(const float3*)b);
+}
+
+int MeshCompare_float2(const void* a, const void* b)
+{
+	return MeshCompare(*(const float2*)a, *(const float2*)b);
 }
 
 void SwapParticles(ParticleSystem* pParticleSystem, size_t a, size_t b)
@@ -802,9 +842,9 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
-		for (size_t i = 0; i < gScene.mParticleSystems.size(); ++i)
+		for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
 			removeResource(gScene.mParticleSystems[i].pParticleBuffer);
 
 		removeSamplers();
@@ -827,12 +867,12 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 
-		gScene.mParticleSystems.set_capacity(0);
-		gScene.mObjects.set_capacity(0);
-		gOpaqueDrawCalls.set_capacity(0);
-		gTransparentDrawCalls.set_capacity(0);
+		gScene.mParticleSystemCount = 0;
+		gScene.mObjectCount = 0;
+		gOpaqueDrawCallCount = 0;
+		gTransparentDrawCallCount = 0;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc) override
@@ -973,7 +1013,7 @@ public:
 		const vec3              camRight = vec3((float)viewMat[0][0], viewMat[1][0], viewMat[2][0]) * particleSize;
 		const vec3              camUp = vec3((float)viewMat[0][1], viewMat[1][1], viewMat[2][1]) * particleSize;
 
-		for (size_t i = 0; i < gScene.mParticleSystems.size(); ++i)
+		for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
 		{
 			ParticleSystem* pParticleSystem = &gScene.mParticleSystems[i];
 
@@ -1020,16 +1060,16 @@ public:
 			// Update vertex buffers
 			if (gTransparencyType == TRANSPARENCY_TYPE_ALPHA_BLEND && gAlphaBlendSettings.mSortParticles)
 			{
-				eastl::vector<float2> sortedArray;
+				float2* sortedArray = (float2*)tf_malloc(pParticleSystem->mLifeParticleCount * sizeof(float2));
 
 				for (size_t j = 0; j < pParticleSystem->mLifeParticleCount; ++j)
-					sortedArray.push_back({ (float)distSqr(Point3(camPos), Point3(pParticleSystem->mParticlePositions[j])), (float)j });
+					sortedArray[j] = { (float)distSqr(Point3(camPos), Point3(pParticleSystem->mParticlePositions[j])), (float)j };
 
-				eastl::quick_sort(sortedArray.begin(), sortedArray.end(), MeshCompare);
+				qsort(sortedArray, pParticleSystem->mLifeParticleCount, sizeof(float2), MeshCompare_float2);
 
-				for (uint j = 0; j < sortedArray.size(); ++j)
+				for (uint j = 0; j < pParticleSystem->mLifeParticleCount; ++j)
 				{
-					vec3 pos = pParticleSystem->mParticlePositions[(int)sortedArray[sortedArray.size() - j - 1][1]];
+					vec3 pos = pParticleSystem->mParticlePositions[(int)sortedArray[pParticleSystem->mLifeParticleCount - j - 1][1]];
 					particleVertexData[j * 6 + 0] = { v3ToF3(pos - camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 0.0f) };
 					particleVertexData[j * 6 + 1] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
 					particleVertexData[j * 6 + 2] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
@@ -1037,6 +1077,8 @@ public:
 					particleVertexData[j * 6 + 4] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
 					particleVertexData[j * 6 + 5] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
 				}
+
+				tf_free(sortedArray);
 			}
 			else
 			{
@@ -1058,7 +1100,7 @@ public:
 
 	void CreateDrawCalls(
 		float* pSortedObjects, uint objectCount, uint sizeOfObject, ObjectInfoUniformBlock* pObjectUniformBlock,
-		MaterialUniformBlock* pMaterialUniformBlock, uint* pMaterialCount, eastl::vector<DrawCall>* pDrawCalls)
+		MaterialUniformBlock* pMaterialUniformBlock, uint* pMaterialCount, DrawCall* pDrawCalls, uint32_t *drawCallCount)
 	{
 		const uint meshIndexOffset = sizeOfObject - 2;
 		const uint objectIndexOffset = sizeOfObject - 1;
@@ -1089,18 +1131,18 @@ public:
 			{
 				if (instanceCount > 1)
 				{
-					pDrawCalls->push_back({ 0, instanceCount - 1, instanceOffset, prevMesh });
+					pDrawCalls[(*drawCallCount)++] = { 0, instanceCount - 1, instanceOffset, prevMesh };
 					instanceOffset += instanceCount - 1;
 					instanceCount = 1;
 				}
 
-				pDrawCalls->push_back({ (uint)index, instanceCount, instanceOffset, MESH_PARTICLE_SYSTEM });
+				pDrawCalls[(*drawCallCount)++] = { (uint)index, instanceCount, instanceOffset, MESH_PARTICLE_SYSTEM };
 				instanceOffset += instanceCount;
 				instanceCount = 0;
 			}
 			else if (mesh != prevMesh && instanceCount > 1)
 			{
-				pDrawCalls->push_back({ 0, instanceCount - 1, instanceOffset, prevMesh });
+				pDrawCalls[(*drawCallCount)++] = { 0, instanceCount - 1, instanceOffset, prevMesh };
 				instanceOffset += instanceCount - 1;
 				instanceCount = 1;
 			}
@@ -1109,7 +1151,7 @@ public:
 		}
 
 		if (instanceCount > 0)
-			pDrawCalls->push_back({ 0, instanceCount, instanceOffset, prevMesh });
+			pDrawCalls[(*drawCallCount)++] = { 0, instanceCount, instanceOffset, prevMesh };
 	}
 
 	void UpdateScene(float deltaTime, const mat4& viewMat, const vec3& camPos)
@@ -1119,87 +1161,101 @@ public:
 		UpdateParticleSystems(deltaTime, viewMat, camPos);
 
 		// Create list of opaque objects
-		gOpaqueDrawCalls.clear();
-		uint opaqueObjectCount = 0;
+		gOpaqueDrawCallCount = 0;
 		{
-			eastl::vector<float2> sortedArray = {};
+			uint32_t sortedCount = 0;
+			float2 sortedArray[MAX_NUM_OBJECTS];
 
-			for (size_t i = 0; i < gScene.mObjects.size(); ++i)
+			for (size_t i = 0; i < gScene.mObjectCount; ++i)
 			{
 				const Object* pObj = &gScene.mObjects[i];
 				if (pObj->mMaterial.mColor.getW() == 1.0f)
-					sortedArray.push_back({ (float)pObj->mMesh, (float)i });
+				{
+					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+				}
 			}
-			for (size_t i = 0; i < gScene.mParticleSystems.size(); ++i)
+			for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
 			{
 				const Object* pObj = &gScene.mParticleSystems[i].mObject;
 				if (pObj->mMaterial.mColor.getW() == 1.0f)
-					sortedArray.push_back({ (float)pObj->mMesh, (float)i });
+				{
+					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+				}
 			}
 
-			opaqueObjectCount = (int)sortedArray.size();
-			ASSERT(opaqueObjectCount < MAX_NUM_OBJECTS);
-			eastl::quick_sort(sortedArray.begin(), sortedArray.end(), MeshCompare);    // Sorts by mesh
+			qsort(sortedArray, sortedCount, sizeof(float2), MeshCompare_float2);    // Sorts by mesh
 
 			CreateDrawCalls(
-				(float*)sortedArray.data(), opaqueObjectCount, sizeof(sortedArray[0]) / sizeof(float), &gObjectInfoUniformData,
-				&gMaterialUniformData, &materialCount, &gOpaqueDrawCalls);
+				&sortedArray[0].x, sortedCount, sizeof(sortedArray[0]) / sizeof(float),
+				&gObjectInfoUniformData, &gMaterialUniformData, &materialCount,
+				gOpaqueDrawCalls, &gOpaqueDrawCallCount);
 		}
 
 		// Create list of transparent objects
-		gTransparentDrawCalls.clear();
-		uint transparentObjectCount = 0;
+		gTransparentDrawCallCount = 0;
 		if (gTransparencyType == TRANSPARENCY_TYPE_ALPHA_BLEND && gAlphaBlendSettings.mSortObjects)
 		{
-			eastl::vector<float3> sortedArray = {};
+			uint32_t sortedCount = 0;
+			float3 sortedArray[MAX_NUM_OBJECTS];
 
-			for (size_t i = 0; i < gScene.mObjects.size(); ++i)
+			for (size_t i = 0; i < gScene.mObjectCount; ++i)
 			{
 				const Object* pObj = &gScene.mObjects[i];
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
-					sortedArray.push_back({ (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2),
-											(float)pObj->mMesh, (float)i });
+				{
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+					sortedArray[++sortedCount] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
+				}
 			}
-			for (size_t i = 0; i < gScene.mParticleSystems.size(); ++i)
+			for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
 			{
 				const Object* pObj = &gScene.mParticleSystems[i].mObject;
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
-					sortedArray.push_back({ (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2),
-											(float)pObj->mMesh, (float)i });
+				{
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+					sortedArray[++sortedCount] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
+				}
 			}
 
-			transparentObjectCount = (int)sortedArray.size();
-			ASSERT(transparentObjectCount < MAX_NUM_OBJECTS);
-			eastl::quick_sort(sortedArray.begin(), sortedArray.end(), DistanceCompare);     // Sorts by distance first, then by mesh
+			qsort(sortedArray, sortedCount, sizeof(float3), DistanceCompare_float3);     // Sorts by distance first, then by mesh
 
 			CreateDrawCalls(
-				(float*)sortedArray.data(), transparentObjectCount, sizeof(sortedArray[0]) / sizeof(float),
-				&gTransparentObjectInfoUniformData, &gMaterialUniformData, &materialCount, &gTransparentDrawCalls);
+				&sortedArray[0].x, sortedCount, sizeof(sortedArray[0]) / sizeof(float),
+				&gTransparentObjectInfoUniformData, &gMaterialUniformData, &materialCount,
+				gTransparentDrawCalls, &gTransparentDrawCallCount);
 		}
 		else
 		{
-			eastl::vector<float2> sortedArray = {};
+			uint32_t sortedCount = 0;
+			float2 sortedArray[MAX_NUM_OBJECTS];
 
-			for (size_t i = 0; i < gScene.mObjects.size(); ++i)
+			for (size_t i = 0; i < gScene.mObjectCount; ++i)
 			{
 				const Object* pObj = &gScene.mObjects[i];
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
-					sortedArray.push_back({ (float)pObj->mMesh, (float)i });
+				{
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+				}
 			}
-			for (size_t i = 0; i < gScene.mParticleSystems.size(); ++i)
+			for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
 			{
 				const Object* pObj = &gScene.mParticleSystems[i].mObject;
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
-					sortedArray.push_back({ (float)pObj->mMesh, (float)i });
+				{
+					ASSERT(sortedCount < MAX_NUM_OBJECTS);
+					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+				}
 			}
 
-			transparentObjectCount = (int)sortedArray.size();
-			ASSERT(transparentObjectCount < MAX_NUM_OBJECTS);
-			eastl::quick_sort(sortedArray.begin(), sortedArray.end(), MeshCompare);    // Sorts by mesh
+			qsort(sortedArray, sortedCount, sizeof(float2), MeshCompare_float2);    // Sorts by mesh
 
 			CreateDrawCalls(
-				(float*)sortedArray.data(), transparentObjectCount, sizeof(sortedArray[0]) / sizeof(float),
-				&gTransparentObjectInfoUniformData, &gMaterialUniformData, &materialCount, &gTransparentDrawCalls);
+				&sortedArray[0].x, sortedCount, sizeof(sortedArray[0]) / sizeof(float),
+				&gTransparentObjectInfoUniformData, &gMaterialUniformData, &materialCount,
+				gTransparentDrawCalls, &gTransparentDrawCallCount);
 		}
 	}
 
@@ -1266,7 +1322,7 @@ public:
 
 		cmdBindPipeline(pCmd, pPipelineShadow);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_SHADOW, GEOM_OPAQUE), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gOpaqueDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gOpaqueDrawCallCount, gOpaqueDrawCalls, pRootSignature);
 		cmdEndDebugMarker(pCmd);
 
 		// Blur shadow map
@@ -1379,7 +1435,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelinePTShadow);
 		cmdBindDescriptorSet(pCmd, SHADE_PT_SHADOW, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_SHADOW, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gTransparentDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCalls.size(), gTransparentDrawCalls.data(), pRootSignature);
 		cmdEndDebugMarker(pCmd);
 
 		// Downsample shadow map
@@ -1473,7 +1529,7 @@ public:
 #endif
 	}
 
-	void DrawObjects(Cmd* pCmd, eastl::vector<DrawCall>* pDrawCalls, RootSignature* pRootSignature)
+	void DrawObjects(Cmd* pCmd, uint32_t drawCallCount, const DrawCall* pDrawCalls, RootSignature* pRootSignature)
 	{
 		static MeshResource boundMesh = (MeshResource)-1;
 		static uint         vertexCount = 0;
@@ -1481,9 +1537,9 @@ public:
 
 		uint32_t rootConstantIndex = getDescriptorIndexFromName(pRootSignature, "DrawInfoRootConstant");
 
-		for (size_t i = 0; i < pDrawCalls->size(); ++i)
+		for (size_t i = 0; i < drawCallCount; ++i)
 		{
-			DrawCall* dc = &(*pDrawCalls)[i];
+			const DrawCall* dc = &pDrawCalls[i];
 			cmdBindPushConstants(pCmd, pRootSignature, rootConstantIndex, &dc->mInstanceOffset);
 
 			if (dc->mMesh != boundMesh || dc->mMesh > MESH_COUNT)
@@ -1536,7 +1592,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelineForward);
 		cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_OPAQUE), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gOpaqueDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gOpaqueDrawCallCount, gOpaqueDrawCalls, pRootSignature);
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 #if PT_USE_DIFFUSION != 0
@@ -1593,7 +1649,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelineTransparentForward);
 		cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gTransparentDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
@@ -1634,7 +1690,7 @@ public:
 		cmdBindPipeline(pCmd, pShadePipeline);
 		cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gTransparentDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
@@ -1741,7 +1797,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelinePTShade);
 		cmdBindDescriptorSet(pCmd, SHADE_PT, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, &gTransparentDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
@@ -1825,7 +1881,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelineAOITShade);
 		cmdBindDescriptorSet(pCmd, 0, pDescriptorSetAOITShade[0]);
 		cmdBindDescriptorSet(pCmd, gFrameIndex, pDescriptorSetAOITShade[1]);
-		DrawObjects(pCmd, &gTransparentDrawCalls, pRootSignatureAOITShade);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);

@@ -27,8 +27,6 @@
 
 #include <stdio.h>
 
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/utility.h"
-
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz.h"
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm.h"
 

@@ -835,7 +835,7 @@ size_t stbds_rehash_items;
 void *stbds_arrgrowf(void *a, size_t elemsize, size_t elemalign, size_t addlen, size_t min_cap STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -896,7 +896,7 @@ void *stbds_arrgrowf(void *a, size_t elemsize, size_t elemalign, size_t addlen, 
 void  stbds_arrfree_func(const void* a STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));

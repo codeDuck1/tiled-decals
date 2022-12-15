@@ -27,9 +27,6 @@
 // Unit Test for testing Compute Shaders and Tessellation
 // using Responsive Real-Time Grass Rendering for General 3D Scenes
 
-//tiny stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -137,7 +134,7 @@ struct HullOut
 };
 #endif
 
-eastl::vector<Blade> gBlades;
+Blade gBlades[NUM_BLADES];
 
 UIComponent* pGui;
 
@@ -326,7 +323,7 @@ class Tessellation: public IApp
 		sbBladeDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		sbBladeDesc.mDesc.mSize = NUM_BLADES * sizeof(Blade);
 
-		sbBladeDesc.pData = gBlades.data();
+		sbBladeDesc.pData = gBlades;
 		sbBladeDesc.ppBuffer = &pBladeStorageBuffer;
 		addResource(&sbBladeDesc, NULL);
 
@@ -339,7 +336,7 @@ class Tessellation: public IApp
 		sbCulledBladeDesc.mDesc.mSize = NUM_BLADES * sizeof(Blade);
 		sbCulledBladeDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 
-		sbCulledBladeDesc.pData = gBlades.data();
+		sbCulledBladeDesc.pData = gBlades;
 		sbCulledBladeDesc.ppBuffer = &pCulledBladeStorageBuffer;
 		addResource(&sbCulledBladeDesc, NULL);
 
@@ -554,8 +551,7 @@ class Tessellation: public IApp
 	{
 		exitInputSystem();
 		exitCameraController(pCameraController);
-		gBlades.set_capacity(0); 
-		
+
 		exitProfiler();
 
 		exitUserInterface();
@@ -735,7 +731,7 @@ class Tessellation: public IApp
 		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
 		loadActions.mClearDepth = { {0.0f, 0} };    // Clear depth to the far plane and stencil to 0
 
-		eastl::vector<Cmd*> allCmds;
+		Cmd* allCmds[2];
 
 		//update grass uniform buffer
 		//this need to be done after acquireNextImage because we are using gFrameIndex which
@@ -822,7 +818,7 @@ class Tessellation: public IApp
 
 		endCmd(cmd);
 
-		allCmds.push_back(cmd);
+		allCmds[0] = cmd;
 
 		// Draw UI
 		cmd = pUICmds[gFrameIndex];
@@ -851,13 +847,13 @@ class Tessellation: public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
 		endCmd(cmd);
-		allCmds.push_back(cmd);
+		allCmds[1] = cmd;
 
 		QueueSubmitDesc submitDesc = {};
-		submitDesc.mCmdCount = (uint32_t)allCmds.size();
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
-		submitDesc.ppCmds = allCmds.data();
+		submitDesc.mCmdCount = 2;
+		submitDesc.ppCmds = allCmds;
 		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
 		submitDesc.pSignalFence = pRenderCompleteFence;
@@ -1185,8 +1181,6 @@ class Tessellation: public IApp
 
 	void initBlades()
 	{
-		gBlades.reserve(NUM_BLADES);
-
 		for (unsigned int i = 0; i < NUM_BLADES; i++)
 		{
 			Blade currentBlade;    // = Blade();
@@ -1213,7 +1207,7 @@ class Tessellation: public IApp
 			float stiffness = MIN_BEND + (randomFloat01() * (MAX_BEND - MIN_BEND));
 			currentBlade.mUp = vec4(bladeUp, stiffness);
 
-			gBlades.push_back(currentBlade);
+			gBlades[i] = currentBlade;
 		}
 	}
 };

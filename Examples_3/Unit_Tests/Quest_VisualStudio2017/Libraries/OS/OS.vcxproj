@@ -44,17 +44,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\ThirdParty\OpenSource\cpu_features\src\hwcaps.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\ThirdParty\OpenSource\cpu_features\src\impl_aarch64_linux_or_android.c" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\allocator_forge.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\assert.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EAStdC\EAMemory.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EAStdC\EASprintf.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\fixed_pool.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\hashtable.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\intrusive_list.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\numeric_limits.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\red_black_tree.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\string.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\thread_support.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_demo.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_draw.cpp" />
@@ -175,9 +164,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Rig.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Quest\VrApi.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <Natvis Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\EASTL\EASTL.natvis" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Quest\fontstash.frag.fsl" />

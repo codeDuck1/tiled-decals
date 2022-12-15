@@ -24,8 +24,6 @@
 
 // Unit Test for testing wave intrinsic operations
 
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Application/Interfaces/IApp.h"

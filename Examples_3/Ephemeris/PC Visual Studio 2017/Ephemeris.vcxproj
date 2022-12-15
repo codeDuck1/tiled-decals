@@ -12,10 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Aurora.cpp" />
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\B_Spline.cpp" />
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CloudImpostor.cpp" />
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CloudsManager.cpp" />
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CumulusCloud.cpp" />
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\DistantCloud.cpp" />
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Ephemeris.cpp" />
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Icosahedron.cpp" />
@@ -32,10 +28,6 @@
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Shaders\FSL\RenderSky.h" />
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Shaders\FSL\SkyCommon.h" />
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Aurora.h" />
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\B_Spline.h" />
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CloudImpostor.h" />
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CloudsManager.h" />
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\CumulusCloud.h" />
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\DistantCloud.h" />
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Ephemeris.h" />
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Sky\src\Icosahedron.h" />

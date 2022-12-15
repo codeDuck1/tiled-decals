@@ -28,11 +28,6 @@
 #define MAX_MESH_NAME_LEN 128
 
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
-//EA stl
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/string.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/vector.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_set.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/EASTL/unordered_map.h"
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
@@ -42,12 +37,6 @@
 #include "Shaders/FSL/ASMShader_Defs.h.fsl"
 #include "Shaders/FSL/SDF_Constant.h.fsl"
 
-namespace eastl
-{
-	template <>
-	struct has_equality<vec3> : eastl::false_type {};
-}
-
 /************************************************************************/
 // Meshes
 /************************************************************************/
@@ -55,7 +44,6 @@ struct SDFVolumeData;
 struct MeshInfo;
 
 typedef uint32_t MaterialFlags;
-typedef eastl::vector<SDFVolumeData*> BakedSDFVolumeInstances;
 typedef bool(*GenerateVolumeDataFromFileFunc) (SDFVolumeData**, MeshInfo*);
 
 enum MaterialFlagBits
@@ -113,8 +101,8 @@ vec3 calculateAABBCenter(const AABB* ownerAABB);
 
 Scene* loadScene(const char* fileName, SyncToken* token, float scale, float offsetX, float offsetY, float offsetZ);
 void removeScene(Scene* scene);
-	
-void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, BakedSDFVolumeInstances& sdfVolumeInstances,
+
+void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, SDFVolumeData** sdfVolumeInstances,
 	GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc);
 
 #endif

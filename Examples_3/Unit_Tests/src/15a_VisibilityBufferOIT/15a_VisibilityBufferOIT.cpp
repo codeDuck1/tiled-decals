@@ -171,7 +171,6 @@ struct DisplayChromacities
 
 //Camera Walking
 static float          gCameraWalkingTime = 0.0f;
-eastl::vector<float3> gPositionsDirections;
 float3                gCameraPathData[29084];
 
 uint  gCameraPoints;
@@ -1359,7 +1358,6 @@ public:
 		tf_free(gSpecularMapsStorage);
 		tf_free(pMeshes);
 
-		gPositionsDirections.set_capacity(0);
 		/************************************************************************/
 		/************************************************************************/
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
