@@ -68,6 +68,8 @@ STRUCT(Transform)
 	DATA(float4x4, vp, None);
 	DATA(float4x4, view, None);
 	DATA(float4x4, projection, None);
+	DATA(float2, cameraPlane, None); //x : near, y : far
+    DATA(float2, _pad0, None);
 };
 
 #endif //!_VB_STRUCTS_H

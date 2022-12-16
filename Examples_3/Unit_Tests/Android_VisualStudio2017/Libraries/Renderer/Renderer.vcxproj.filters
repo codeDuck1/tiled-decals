@@ -19,6 +19,15 @@
     <Filter Include="Dependencies\meshoptimizer">
       <UniqueIdentifier>{58ba6587-4ad9-431a-b4ea-2cd16af8cb46}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Renderer\VisibilityBuffer">
+      <UniqueIdentifier>{347d0091-a97b-4a38-b070-8b71debe4a4f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renderer\VisibilityBuffer\Shaders">
+      <UniqueIdentifier>{eee74111-1cdb-4828-9562-6d6c674375cb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renderer\VisibilityBuffer\Shaders\FSL">
+      <UniqueIdentifier>{f0c51db5-3051-4b98-8429-c8c2329e5f0b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
@@ -48,9 +57,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
       <Filter>Renderer</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Graphics.cpp">
       <Filter>Renderer</Filter>
     </ClCompile>
@@ -68,6 +74,10 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp">
       <Filter>Renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
+      <Filter>Renderer\VisibilityBuffer</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -101,5 +111,28 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.h">
       <Filter>Renderer</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_resources.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
   </ItemGroup>
 </Project>

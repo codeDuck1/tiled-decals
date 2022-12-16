@@ -49,8 +49,10 @@ typedef struct VisibilityBufferSettings
 	uint32_t mNumGeomSets;
 
 	uint32_t mBatchCount;
+	uint32_t mClusterSize;
 	uint32_t mMaxDrawsIndirect;
 	uint32_t mMaxDrawsIndirectElements;
+	uint32_t mMaxPrimitivesPerDrawIndirect;
 	uint32_t mNumBuffers;
 	uint32_t mNumFilterBatchChunks;
 } VisibilityBufferSettings;
@@ -81,6 +83,23 @@ typedef struct Cluster
 	float  distanceFromCamera;
 	bool   valid;
 } Cluster;
+
+static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetTriangleFiltering, Buffer* pBuffer, uint32_t batchDataOffset)
+{
+	ASSERT(pBatchChunk->mCurrentBatchCount > 0);
+
+	DescriptorDataRange range = { batchDataOffset, gVBSettings.mBatchCount * (uint32_t)sizeof(FilterBatchData) };
+	DescriptorData params[1] = {};
+	params[0].pName = "batchData_rootcbv";
+	params[0].pRanges = &range;
+	params[0].ppBuffers = &pBuffer;
+	cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDescriptorSetTriangleFiltering, 1, params);
+	cmdDispatch(pCmd, pBatchChunk->mCurrentBatchCount, 1, 1);
+
+	// Reset batch chunk to start adding triangles to it
+	pBatchChunk->mCurrentBatchCount = 0;
+	pBatchChunk->mCurrentDrawCallCount = 0;
+}
 
 // Executes the compute shader that performs triangle filtering on the GPU.
 // This step performs different visibility tests per triangle to determine whether they
@@ -153,6 +172,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	uint32_t currentFilterBatchChunk = 0;
 	uint32_t accumNumTriangles = 0;
 	uint32_t accumNumTrianglesAtStartOfBatch = 0;
+	uint32_t accumNumTrianglesOnBatch = 0;
 	uint32_t batchStart = 0;
 
 	for (uint32_t i = 0; i < pDesc->mNumClusterGroups; ++i)
@@ -176,8 +196,14 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 				accumNumTriangles += clusterCompactInfo->triangleCount;
 			}
 
-			// check to see if we filled the batch
-			if (pBatchChunk->mCurrentBatchCount >= gVBSettings.mBatchCount)
+			accumNumTrianglesOnBatch += clusterCompactInfo->triangleCount;
+
+			// Check to see if we filled the batch, two options for filled batch:
+			//    - We filled all FilterBatchData structs we can process in on one triangle filtering compute shader dispatch
+			//    - We filled enough triangles that if we put more into this dispatch we won't be able to store their PrimitiveID in the 
+			//      Visibility Buffer because we don't have enough bits to represent them. PrimitiveID would be clamped and geometry would flicker
+			//      because we would access incorrect primitive data during the shading stage.
+			if (pBatchChunk->mCurrentBatchCount >= gVBSettings.mBatchCount || accumNumTrianglesOnBatch + gVBSettings.mClusterSize > gVBSettings.mMaxPrimitivesPerDrawIndirect)
 			{
 				uint32_t batchCount = pBatchChunk->mCurrentBatchCount;
 				++stats.mDrawCount;
@@ -185,20 +211,20 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 				// run the triangle filtering and switch to the next small batch chunk
 				if (pBatchChunk->mCurrentBatchCount > 0)
 				{
-					DescriptorDataRange range = { (uint32_t)((batches - origin) * sizeof(FilterBatchData)), gVBSettings.mBatchCount * (uint32_t)sizeof(FilterBatchData) };
-					DescriptorData params[1] = {};
-					params[0].pName = "batchData_rootcbv";
-					params[0].pRanges = &range;
-					params[0].ppBuffers = &offset.pBuffer;
-					cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering, 1, params);
-					cmdDispatch(pCmd, pBatchChunk->mCurrentBatchCount, 1, 1);
+					const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
+					DispatchFilterTriangles(pCmd, pBatchChunk, pDesc->pDescriptorSetTriangleFiltering, offset.pBuffer, batchDataOffset);
 
-					// Reset batch chunk to start adding triangles to it
-					pBatchChunk->mCurrentBatchCount = 0;
-					pBatchChunk->mCurrentDrawCallCount = 0;
+					accumNumTrianglesOnBatch = 0;
 				}
 
-				batches += batchCount;
+				// Some platforms (e.g. D3D12) expect the offset of the buffer to be aligned to 256, if batchCount is less than 
+				// gVBSettings.mBatchCount we have to advance the pointer by a size that will leave it aligned to 256.
+				// (this can happen if we reached gVBSettings.mMaxPrimitivesPerDrawIndirect before gVBSettings.mBatchCount)
+				FORGE_CONSTEXPR const uint32_t rootConstantAlignment = 256;
+				FORGE_CONSTEXPR const uint32_t countAlignment = rootConstantAlignment / sizeof(FilterBatchData);
+				const uint32_t alignedBatchCount = (batchCount % countAlignment == 0) ? batchCount : batchCount + countAlignment - (batchCount % countAlignment);
+				batches += alignedBatchCount;
+
 				currentFilterBatchChunk = (currentFilterBatchChunk + 1) % gVBSettings.mNumFilterBatchChunks;
 				pBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
 
@@ -218,19 +244,11 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 		}
 	}
 
-	if (ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount > 0)
+	FilterBatchChunk* pLastBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
+	if (pLastBatchChunk->mCurrentBatchCount > 0)
 	{
-		DescriptorDataRange range = { (uint32_t)((batches - origin) * sizeof(FilterBatchData)), gVBSettings.mBatchCount * (uint32_t)sizeof(FilterBatchData) };
-		DescriptorData params[1] = {};
-		params[0].pName = "batchData_rootcbv";
-		params[0].pRanges = &range;
-		params[0].ppBuffers = &offset.pBuffer;
-		cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering, 1, params);
-		cmdDispatch(pCmd, ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount, 1, 1);
-
-		// Reset batch chunk to start adding triangles to it
-		ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentBatchCount = 0;
-		ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk].mCurrentDrawCallCount = 0;
+		const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
+		DispatchFilterTriangles(pCmd, pLastBatchChunk, pDesc->pDescriptorSetTriangleFiltering, offset.pBuffer, batchDataOffset);
 	}
 
 	endUpdateResource(&updateDesc, nullptr);
@@ -584,12 +602,17 @@ void destroyClusters(ClusterContainer* pMesh)
 bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc, VisibilityBuffer** ppVisibilityBuffer)
 {
 	ASSERT(ppVisibilityBuffer);
+	ASSERT(pDesc);
+	ASSERT(pDesc->mMaxPrimitivesPerDrawIndirect > 0);
+
 	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
 
 	gVBSettings.pRenderer = pRenderer;
 	gVBSettings.mNumGeomSets = pDesc->mNumGeometrySets;
 	gVBSettings.mNumViews = pDesc->mNumViews;
 	gVBSettings.mBatchCount = pDesc->mBatchCount;
+	gVBSettings.mClusterSize = pDesc->mClusterSize;
+	gVBSettings.mMaxPrimitivesPerDrawIndirect = pDesc->mMaxPrimitivesPerDrawIndirect;
 	gVBSettings.mMaxDrawsIndirect = pDesc->mMaxDrawsIndirect;
 	gVBSettings.mMaxDrawsIndirectElements = pDesc->mIndirectElementCount;
 	gVBSettings.mNumBuffers = pDesc->mNumBuffers;

@@ -46,29 +46,6 @@
 
 #include "vb_resources.h.fsl"
 
-#if defined(INDIRECT_COMMAND_BUFFER)
-// Encode draw commands in ICB
-#define BATCH_GEOM_SET_(NAME, ICB, SET) \
-	if(geometrySet == SET) \
-	{ \
-		AtomicAdd(Get(NAME)[view][DRAW_COUNTER_SLOT_POS], 1, slot); \
-		AtomicStore(Get(NAME)[view][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + indexCountOffset], numIndices); \
-		AtomicStore(Get(NAME)[view][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset], startIndex); \
-		uint startInstance = AtomicLoad(Get(NAME)[view][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startInstanceOffset]); \
-		cmdDrawIndexedInstanced(Get(ICB)[view], slot, PRIMITIVE_TYPE_TRIANGLE, Get(filteredIndicesBuffer)[view], numIndices, startIndex, 0, 1, startInstance); \
-	}
-#else
-#define BATCH_GEOM_SET_(NAME, _, SET) \
-	if(geometrySet == SET) \
-	{ \
-		AtomicAdd(Get(NAME)[view][DRAW_COUNTER_SLOT_POS], 1, slot); \
-		AtomicStore(Get(NAME)[view][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + indexCountOffset], numIndices); \
-		AtomicStore(Get(NAME)[view][slot * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset], startIndex); \
-	}
-#endif
-
-#define BATCH_GEOM_SET(SET, _) BATCH_GEOM_SET_(indirectDrawArgsBuffer ## SET, icb ## SET, SET) \
-
 // Returns index within an array of (NUM_CULLING_VIEWS * NUM_GEOMETRY_SETS * MAX_DRAWS_INDIRECT)
 uint BatchCompaction(const uint threadIDx, const uint view, const uint numIndices, inout(uint) slot )
 {

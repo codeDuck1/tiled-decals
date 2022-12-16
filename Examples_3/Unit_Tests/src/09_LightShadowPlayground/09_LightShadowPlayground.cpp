@@ -76,6 +76,32 @@
 
 #define ASM_SUN_SPEED 0.001f
 
+
+#define FOREACH_SETTING(X) \
+	X(BindlessSupported , 1) \
+	X(MSAASampleCount, 2)
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 // kinda: 0.09f // thin: 0.15f // superthin: 0.5f // triplethin: 0.8f
 MeshInfo opaqueMeshInfos[] = {
 	{ "twosided_superthin_innerfloor_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
@@ -468,8 +494,6 @@ struct
 	uint32_t mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
 	uint32_t mMsaaIndexRequested = mMsaaIndex;
 } gAppSettings;
-
-
 
 
 typedef struct ObjectInfoStruct
@@ -5154,9 +5178,19 @@ class LightShadowPlayground: public IApp
 
 		initThreadSystem(&pThreadSystem);
 
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
+
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
+		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
+
+		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
+		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
+		gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -5178,6 +5212,12 @@ class LightShadowPlayground: public IApp
 		addFence(pRenderer, &pTransitionFences);
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
+		for (uint32_t i = 0; i < gImageCount; ++i)
+		{
+			addFence(pRenderer, &pRenderCompleteFences[i]);
+			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
+		}
+
 		initResourceLoaderInterface(pRenderer);
 
 		// Load fonts
@@ -5195,11 +5235,27 @@ class LightShadowPlayground: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
+		UIComponentDesc guiDesc = {};
+		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.4f);
+		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
+
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
 			scriptDescs[i].pScriptFileName = gTestScripts[i];
 		luaDefineScripts(scriptDescs, numScripts);
+
+		InputSystemDesc inputDesc = {};
+		inputDesc.pRenderer = pRenderer;
+		inputDesc.pWindow = pWindow;
+		if (!initInputSystem(&inputDesc))
+			return false;
+
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
+			requestShutdown();
+		}
 
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
@@ -5579,12 +5635,6 @@ class LightShadowPlayground: public IApp
 
 		tf_free(meshConstants);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
-
 		/************************************************************************/
 		/************************************************************************/
 		waitThreadSystemIdle(pThreadSystem);
@@ -5654,7 +5704,7 @@ class LightShadowPlayground: public IApp
 		vbDesc.mDrawArgCount = gMeshCount;
 		vbDesc.mIndexCount = pGeom->mIndexCount;
 		vbDesc.mClusterSize = CLUSTER_SIZE;
-
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
 		/************************************************************************/
@@ -5742,10 +5792,6 @@ class LightShadowPlayground: public IApp
 		ProgressBar.mMaxProgress = LightShadowPlayground::getMaxSDFMeshesProgress();
 		luaRegisterWidget(uiCreateComponentWidget(pLoadingGui, "               [ProgressBar]               ", &ProgressBar, WIDGET_TYPE_PROGRESS_BAR));
 
-		UIComponentDesc guiDesc = {};
-
-		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.4f);
-		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
 
 		GuiController::addGui();
 
@@ -5759,11 +5805,6 @@ class LightShadowPlayground: public IApp
 		pCameraController = initFpsCameraController(camPos, lookAt);
 		pCameraController->setMotionParameters(cmp);
 
-		InputSystemDesc inputDesc = {};
-		inputDesc.pRenderer = pRenderer;
-		inputDesc.pWindow = pWindow;
-		if (!initInputSystem(&inputDesc))
-			return false;
 
 		// App Actions
 		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
@@ -5906,6 +5947,7 @@ class LightShadowPlayground: public IApp
 
 		exitInputSystem();
 		exitThreadSystem(pThreadSystem);
+
 		exitCameraController(pCameraController);
 		exitCameraController(pLightView);
 
@@ -5936,28 +5978,29 @@ class LightShadowPlayground: public IApp
 			removeResource(gNormalMapsStorage[i]);
 			removeResource(gSpecularMapsStorage[i]);
 		}
-		
+
 		tf_free(gDiffuseMapsStorage);
 		tf_free(gNormalMapsStorage);
 		tf_free(gSpecularMapsStorage);
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
 			removeFence(pRenderer, pRenderCompleteFences[i]);
 			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
+		}
 
+		for (uint32_t i = 0; i < gImageCount; ++i)
+		{
 			removeResource(pBufferLightUniform[i]);
 			removeResource(pBufferESMUniform[i]);
 			removeResource(pBufferRenderSettings[i]);
 			removeResource(pBufferCameraUniform[i]);
 
-
 			removeResource(pBufferVBConstants[i]);
-
 
 			removeResource(pBufferASMAtlasQuadsUniform[i]);
 			removeResource(pBufferASMAtlasToColorPackedQuadsUniform[i]);
@@ -6021,7 +6064,8 @@ class LightShadowPlayground: public IApp
 		removeSampler(pRenderer, pSamplerMiplessClampToBorderNear);
 		removeSampler(pRenderer, pSamplerLinearRepeat);
 
-		removeResource(pTextureSkybox);
+		removeResource(pTextureSkybox);	
+
 		removeFence(pRenderer, pTransitionFences);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
@@ -6081,7 +6125,7 @@ class LightShadowPlayground: public IApp
 			gASMCpuSettings.mShowDebugTextures = true;
 			SetupASMDebugTextures(nullptr);
 			gASMCpuSettings.mShowDebugTextures = prev;
-			uiSetComponentActive(pUIASMDebugTexturesWindow, prev);
+			uiSetComponentActive(pUIASMDebugTexturesWindow, prev);	
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -7200,7 +7244,9 @@ class LightShadowPlayground: public IApp
 
 		pRenderTargetScreen = pSwapChain->ppRenderTargets[frameIdx];
 #if !defined(TARGET_IOS)
-		cmdBindRenderTargets(cmd, 1, &pRenderTargetScreen, NULL, NULL, NULL, NULL, -1, -1);
+		LoadActionsDesc loadActions = {};
+		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
+		cmdBindRenderTargets(cmd, 1, &pRenderTargetScreen, NULL, &loadActions, NULL, NULL, -1, -1);
 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
@@ -7311,6 +7357,8 @@ class LightShadowPlayground: public IApp
 		shadowRTDesc.mDepth = 1;
 		shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
+		if(pRenderer->pCapBits && !pRenderer->pCapBits->canShaderSampleLinear[TinyImageFormat_D32_SFLOAT])
+			shadowRTDesc.mFormat = TinyImageFormat_D24_UNORM_S8_UINT;
 		shadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		shadowRTDesc.mWidth = ESM_SHADOWMAP_RES;
 		shadowRTDesc.mHeight = ESM_SHADOWMAP_RES;
@@ -7655,7 +7703,6 @@ class LightShadowPlayground: public IApp
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[2]);
-
 	}
 
 	void prepareDescriptorSets()

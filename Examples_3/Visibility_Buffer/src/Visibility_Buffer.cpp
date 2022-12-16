@@ -55,7 +55,7 @@
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define FOREACH_SETTING(X) \
-	X(InsufficientBindlessEntries, 0) \
+	X(BindlessSupported, 1) \
 	X(DisableHDAO, 0) \
 	X(DisableGodRays, 0) \
 	X(MSAASampleCount, 2)
@@ -231,7 +231,7 @@ typedef struct AppSettings
 	// Turns off cluster culling by default
 	// Cluster culling increases CPU time and does not provide enough benefit in terms of culling results to keep it enabled by default
 	bool mClusterCulling = false;
-	bool mAsyncCompute = true;
+	bool mAsyncCompute = false;
 	// toggle rendering of local point lights
 	bool mRenderLocalLights = false;
 
@@ -875,17 +875,11 @@ public:
 			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
 			addSemaphore(pRenderer, &pComputeCompleteSemaphores[i]);
 		}
-		if(gGpuSettings.mInsufficientBindlessEntries)
+
+		if(!gGpuSettings.mBindlessSupported)
 		{
-			LabelWidget notSupportedLabel;
-			pGuiWindow->mInitialWindowRect.x = mSettings.mWidth * 0.5f - pGuiWindow->mInitialWindowRect.z * 0.5f;
-			pGuiWindow->mInitialWindowRect.y = mSettings.mHeight * 0.5f - pGuiWindow->mInitialWindowRect.w * 0.5f;
-			uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE);
-			
-			uiCreateComponentWidget(pGuiWindow, "Visibility Buffer does not run on this device\n Doesn't support enough bindless texture entries", &notSupportedLabel, WIDGET_TYPE_LABEL);
-			
 			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
-			return true;
+			requestShutdown();
 		}
 
 		// Initialize micro profiler and its UI.
@@ -987,6 +981,7 @@ public:
 		vbDesc.mDrawArgCount = gMeshCount;
 		vbDesc.mIndexCount = pScene->geom->mIndexCount;
 		vbDesc.mClusterSize = CLUSTER_SIZE;
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
 		/************************************************************************/
@@ -1447,67 +1442,60 @@ public:
 		exitInputSystem();
 		exitThreadSystem(pThreadSystem);
         
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			exitCameraController(pCameraController);
-			
-			removeResource(pSkybox);
-			removeTriangleFilteringBuffers();
-			uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
-			uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO);
-			uiDestroyDynamicWidgets(&gAppSettings.mLinearScale);
-			uiDestroyDynamicWidgets(&gAppSettings.mSCurve);
-			uiDestroyDynamicWidgets(&gAppSettings.mDisplaySetting);
-			
-			exitProfiler();
-		}
+		exitCameraController(pCameraController);
 		
+		removeResource(pSkybox);
+		removeTriangleFilteringBuffers();
+		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
+		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO);
+		uiDestroyDynamicWidgets(&gAppSettings.mLinearScale);
+		uiDestroyDynamicWidgets(&gAppSettings.mSCurve);
+		uiDestroyDynamicWidgets(&gAppSettings.mDisplaySetting);
+		
+		exitProfiler();		
 
 		exitUserInterface();
 
 		exitFontSystem(); 
         
-		if(!gGpuSettings.mInsufficientBindlessEntries)
+		// Destroy geometry for light rendering
+		removeResource(pVertexBufferCube);
+		removeResource(pIndexBufferCube);
+
+		/************************************************************************/
+		// Remove loaded scene
+		/************************************************************************/
+		// Destroy scene buffers
+		removeResource(pGeom);
+
+		removeResource(pSun);
+		removeResource(pSkyboxVertexBuffer);
+
+		// Destroy clusters
+		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			// Destroy geometry for light rendering
-			removeResource(pVertexBufferCube);
-			removeResource(pIndexBufferCube);
+			destroyClusters(&pMeshes[i]);
+		}
+		// Remove Textures
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
+		{
+			removeResource(gDiffuseMapsStorage[i]);
+			removeResource(gNormalMapsStorage[i]);
+			removeResource(gSpecularMapsStorage[i]);
+		}
 
-			/************************************************************************/
-			// Remove loaded scene
-			/************************************************************************/
-			// Destroy scene buffers
-			removeResource(pGeom);
+		tf_free(gDiffuseMapsStorage);
+		tf_free(gNormalMapsStorage);
+		tf_free(gSpecularMapsStorage);
+		tf_free(pMeshes);
 
-			removeResource(pSun);
-			removeResource(pSkyboxVertexBuffer);
-
-			// Destroy clusters
-			for (uint32_t i = 0; i < gMeshCount; ++i)
-			{
-				destroyClusters(&pMeshes[i]);
-			}
-			// Remove Textures
-			for (uint32_t i = 0; i < gMaterialCount; ++i)
-			{
-				removeResource(gDiffuseMapsStorage[i]);
-				removeResource(gNormalMapsStorage[i]);
-				removeResource(gSpecularMapsStorage[i]);
-			}
-
-			tf_free(gDiffuseMapsStorage);
-			tf_free(gNormalMapsStorage);
-			tf_free(gSpecularMapsStorage);
-			tf_free(pMeshes);
-
-	#if defined(_WINDOWS)
-			arrfree(gGuiResolution.mResNameContainer);
-			arrfree(gGuiResolution.mResNamePointers);
+#if defined(_WINDOWS)
+		arrfree(gGuiResolution.mResNameContainer);
+		arrfree(gGuiResolution.mResNamePointers);
 #endif
 /************************************************************************/
 /************************************************************************/
 				
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		removeFence(pRenderer, pTransitionFences);
@@ -1524,23 +1512,17 @@ public:
 
 		removeQueue(pRenderer, pComputeQueue);
         
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			removeSampler(pRenderer, pSamplerTrilinearAniso);
-			removeSampler(pRenderer, pSamplerBilinear);
-			removeSampler(pRenderer, pSamplerPointClamp);
-			removeSampler(pRenderer, pSamplerBilinearClamp);
-		}
+		removeSampler(pRenderer, pSamplerTrilinearAniso);
+		removeSampler(pRenderer, pSamplerBilinear);
+		removeSampler(pRenderer, pSamplerPointClamp);
+		removeSampler(pRenderer, pSamplerBilinearClamp);
 
 		PipelineCacheSaveDesc saveDesc = {};
 		saveDesc.pFileName = pPipelineCacheName;
 		savePipelineCache(pRenderer, pPipelineCache, &saveDesc);
 		removePipelineCache(pRenderer, pPipelineCache);
 
-		if (!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			exitVisibilityBuffer(pVisibilityBuffer);
-		}
+		exitVisibilityBuffer(pVisibilityBuffer);
 
 		exitResourceLoaderInterface(pRenderer);
 
@@ -1566,7 +1548,7 @@ public:
 	{
 		gFrameCount = 0;
 
-		if (pReloadDesc->mType & RELOAD_TYPE_SHADER && !gGpuSettings.mInsufficientBindlessEntries)
+		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
 			addShaders();
 			addRootSignatures();
@@ -1605,18 +1587,17 @@ public:
 			addPipelines();
 		}
 
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-			prepareDescriptorSets();
+		prepareDescriptorSets();
 
 		UserInterfaceLoadDesc uiLoad = {};
-		uiLoad.mColorFormat = gAppSettings.mEnableGodray || gGpuSettings.mInsufficientBindlessEntries ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
+		uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
 		uiLoad.mHeight = mSettings.mHeight;
 		uiLoad.mWidth = mSettings.mWidth;
 		uiLoad.mLoadType = pReloadDesc->mType;
 		loadUserInterface(&uiLoad);
 
 		FontSystemLoadDesc fontLoad = {};
-		fontLoad.mColorFormat = gAppSettings.mEnableGodray || gGpuSettings.mInsufficientBindlessEntries ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
+		fontLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
 		fontLoad.mHeight = mSettings.mHeight;
 		fontLoad.mWidth = mSettings.mWidth;
 		fontLoad.mLoadType = pReloadDesc->mType;
@@ -1665,9 +1646,6 @@ public:
 	void Update(float deltaTime)
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
-
-		if(gGpuSettings.mInsufficientBindlessEntries)
-			return;
         
 		if (gWasColorSpace != gAppSettings.mCurrentSwapChainColorSpace || gWasDisplayColorRange != gAppSettings.mDisplayColorRange ||
 			gWasDisplaySignalRange != gAppSettings.mDisplaySignalRange)
@@ -1735,7 +1713,7 @@ public:
 		uint32_t presentIndex = 0;
 		uint32_t frameIdx = gFrameCount % gImageCount;
 
-		if (!gAppSettings.mAsyncCompute || gGpuSettings.mInsufficientBindlessEntries)
+		if (!gAppSettings.mAsyncCompute)
 		{
 			// check to see if we can use the cmd buffer
 			Fence*      pRenderFence = pRenderCompleteFences[frameIdx];
@@ -1761,53 +1739,6 @@ public:
 				waitForFences(pRenderer, 1, &pRenderFence);
 		}
 
-		//Draw user interface for unsupported device.
-		if(gGpuSettings.mInsufficientBindlessEntries)
-		{
-			Cmd* graphicsCmd = NULL;
-
-			if (gAppSettings.mAsyncCompute)
-				frameIdx = ((gFrameCount - 1) % gImageCount);
-			
-			// Get the current render target for this frame
-			acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
-			pScreenRenderTarget = pSwapChain->ppRenderTargets[presentIndex];
-
-			// Get command list to store rendering commands for this frame
-			graphicsCmd = ppCmds[frameIdx];
-			// Submit all render commands for this frame
-			resetCmdPool(pRenderer, pCmdPool[frameIdx]);
-			beginCmd(graphicsCmd);
-			
-			LoadActionsDesc loadActions = {};
-			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-			loadActions.mClearColorValues[0] = {{0.15f,0.15f,0.15f,1.0f}};
-			cmdBindRenderTargets(graphicsCmd, 1, &pSwapChain->ppRenderTargets[presentIndex], NULL, &loadActions, NULL, NULL, -1, -1);
-			
-			cmdDrawUserInterface(graphicsCmd);
-			endCmd(graphicsCmd);
-
-			// Submit all the work to the GPU and present
-			QueueSubmitDesc submitDesc = {};
-			submitDesc.mCmdCount = 1;
-			submitDesc.mSignalSemaphoreCount = 1;
-			submitDesc.ppCmds = &graphicsCmd;
-			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphores[frameIdx];
-			submitDesc.pSignalFence = pRenderCompleteFences[frameIdx];
-			submitDesc.mWaitSemaphoreCount = 1;
-			submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-			
-			queueSubmit(pGraphicsQueue, &submitDesc);
-			QueuePresentDesc presentDesc = {};
-			presentDesc.mIndex = presentIndex;
-			presentDesc.mWaitSemaphoreCount = 1;
-			presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphores[frameIdx];
-			presentDesc.pSwapChain = pSwapChain;
-			presentDesc.mSubmitDone = true;
-			queuePresent(pGraphicsQueue, &presentDesc);
-			++gFrameCount;
-			return;
-		}
 		/************************************************************************/
 		// Update uniform buffer to gpu
 		/************************************************************************/
@@ -2146,40 +2077,34 @@ public:
 
 	void removeDescriptorSets()
 	{
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			removeDescriptorSet(pRenderer, pDescriptorSetPresentPass);
-			removeDescriptorSet(pRenderer, pDescriptorSetSkybox[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetSkybox[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetResolve);
-			removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
-			removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
-			removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
-			removeDescriptorSet(pRenderer, pDescriptorSetAO);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetVBPass[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
-			removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
-			removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
-		}
+		removeDescriptorSet(pRenderer, pDescriptorSetPresentPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetSkybox[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetSkybox[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
+		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetAO);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
 	}
 
 	void prepareDescriptorSets()
 	{
-		if(gGpuSettings.mInsufficientBindlessEntries)
-			return;
-
 		// Clear Buffers
 		{
 			for (uint32_t i = 0; i < gImageCount; ++i)
@@ -2874,34 +2799,31 @@ public:
 	}
 
 	void removeRootSignatures()
-	{        
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			removeRootSignature(pRenderer, pRootSignatureResolve);
-			removeRootSignature(pRenderer, pRootSignatureAO);
-			
-			removeRootSignature(pRenderer, pRootSingatureSkybox);
-			
-			removeRootSignature(pRenderer, pRootSigSunPass);
-			removeRootSignature(pRenderer, pRootSigGodRayPass);
-			removeRootSignature(pRenderer, pRootSigCurveConversionPass);
-			
-			removeRootSignature(pRenderer, pRootSigPresentPass);
-			
-			removeRootSignature(pRenderer, pRootSignatureLightClusters);
-			removeRootSignature(pRenderer, pRootSignatureClearBuffers);
-			removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
-			removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
-			removeRootSignature(pRenderer, pRootSignatureDeferredShadePointLight);
-			removeRootSignature(pRenderer, pRootSignatureDeferredShade);
-			removeRootSignature(pRenderer, pRootSignatureDeferredPass);
-			removeRootSignature(pRenderer, pRootSignatureVBShade);
-			removeRootSignature(pRenderer, pRootSignatureVBPass);
-			
-			// Remove indirect command signatures
-			removeIndirectCommandSignature(pRenderer, pCmdSignatureDeferredPass);
-			removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
-		}
+	{
+		removeRootSignature(pRenderer, pRootSignatureResolve);
+		removeRootSignature(pRenderer, pRootSignatureAO);
+
+		removeRootSignature(pRenderer, pRootSingatureSkybox);
+
+		removeRootSignature(pRenderer, pRootSigSunPass);
+		removeRootSignature(pRenderer, pRootSigGodRayPass);
+		removeRootSignature(pRenderer, pRootSigCurveConversionPass);
+
+		removeRootSignature(pRenderer, pRootSigPresentPass);
+
+		removeRootSignature(pRenderer, pRootSignatureLightClusters);
+		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
+		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
+		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
+		removeRootSignature(pRenderer, pRootSignatureDeferredShadePointLight);
+		removeRootSignature(pRenderer, pRootSignatureDeferredShade);
+		removeRootSignature(pRenderer, pRootSignatureDeferredPass);
+		removeRootSignature(pRenderer, pRootSignatureVBShade);
+		removeRootSignature(pRenderer, pRootSignatureVBPass);
+
+		// Remove indirect command signatures
+		removeIndirectCommandSignature(pRenderer, pCmdSignatureDeferredPass);
+		removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
 	}
 
 	void addShaders()
@@ -3108,8 +3030,6 @@ public:
 
 	void removeShaders()
 	{
-		if(gGpuSettings.mInsufficientBindlessEntries)
-				return;
 		removeShader(pRenderer, pShaderShadowPass[GEOMSET_OPAQUE]);
 		removeShader(pRenderer, pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
 		removeShader(pRenderer, pShaderVisibilityBufferPass[GEOMSET_OPAQUE]);
@@ -3145,46 +3065,41 @@ public:
 
 	void addPipelines()
 	{
-		if(!gGpuSettings.mInsufficientBindlessEntries)
-		{
-			/************************************************************************/
-			// Setup compute pipelines for triangle filtering
-			/************************************************************************/
-			PipelineDesc pipelineDesc = {};
-			pipelineDesc.pCache = pPipelineCache;
-			pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
-			ComputePipelineDesc& pipelineSettings = pipelineDesc.mComputeDesc;
-			pipelineSettings.pShaderProgram = pShaderClearBuffers;
-			pipelineSettings.pRootSignature = pRootSignatureClearBuffers;
-			pipelineDesc.pName = "Clear Filtering Buffers";
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
+		/************************************************************************/
+		// Setup compute pipelines for triangle filtering
+		/************************************************************************/
+		PipelineDesc pipelineDesc = {};
+		pipelineDesc.pCache = pPipelineCache;
+		pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+		ComputePipelineDesc& compPipelineSettings = pipelineDesc.mComputeDesc;
+		compPipelineSettings.pShaderProgram = pShaderClearBuffers;
+		compPipelineSettings.pRootSignature = pRootSignatureClearBuffers;
+		pipelineDesc.pName = "Clear Filtering Buffers";
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
 
-			// Create the compute pipeline for GPU triangle filtering
-			pipelineDesc.pName = "Triangle Filtering";
-			pipelineSettings.pShaderProgram = pShaderTriangleFiltering;
-			pipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineTriangleFiltering);
+		// Create the compute pipeline for GPU triangle filtering
+		pipelineDesc.pName = "Triangle Filtering";
+		compPipelineSettings.pShaderProgram = pShaderTriangleFiltering;
+		compPipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineTriangleFiltering);
 
-			pipelineDesc.pName = "Batch Compaction";
-			pipelineSettings.pShaderProgram = pShaderBatchCompaction;
-			pipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineBatchCompaction);
+		pipelineDesc.pName = "Batch Compaction";
+		compPipelineSettings.pShaderProgram = pShaderBatchCompaction;
+		compPipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineBatchCompaction);
 
-			// Setup the clearing light clusters pipeline
-			pipelineDesc.pName = "Clear Light Clusters";
-			pipelineSettings.pShaderProgram = pShaderClearLightClusters;
-			pipelineSettings.pRootSignature = pRootSignatureLightClusters;
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineClearLightClusters);
+		// Setup the clearing light clusters pipeline
+		pipelineDesc.pName = "Clear Light Clusters";
+		compPipelineSettings.pShaderProgram = pShaderClearLightClusters;
+		compPipelineSettings.pRootSignature = pRootSignatureLightClusters;
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineClearLightClusters);
 
-			// Setup the compute the light clusters pipeline
-			pipelineDesc.pName = "Cluster Lights";
-			pipelineSettings.pShaderProgram = pShaderClusterLights;
-			pipelineSettings.pRootSignature = pRootSignatureLightClusters;
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineClusterLights);
-		}
+		// Setup the compute the light clusters pipeline
+		pipelineDesc.pName = "Cluster Lights";
+		compPipelineSettings.pShaderProgram = pShaderClusterLights;
+		compPipelineSettings.pRootSignature = pRootSignatureLightClusters;
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineClusterLights);
 
-		if(gGpuSettings.mInsufficientBindlessEntries)
-			return;
 
 		/************************************************************************/
 		// Vertex layout used by all geometry passes (shadow, visibility, deferred)
@@ -3272,7 +3187,7 @@ public:
 		// Setup the Shadow Pass Pipeline
 		/************************************************************************/
 		// Setup pipeline settings
-		PipelineDesc pipelineDesc = {};
+		pipelineDesc = {};
 		pipelineDesc.pCache = pPipelineCache;
 		pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
 		GraphicsPipelineDesc& shadowPipelineSettings = pipelineDesc.mGraphicsDesc;
@@ -3662,54 +3577,51 @@ public:
 	}
 
 	void removePipelines()
-	{        
-		if(!gGpuSettings.mInsufficientBindlessEntries)
+	{
+		for (uint32_t i = 0; i < 4; ++i)
+			removePipeline(pRenderer, pPipelineAO[i]);
+
+		removePipeline(pRenderer, pPipelineResolve);
+		removePipeline(pRenderer, pPipelineResolvePost);
+
+		removePipeline(pRenderer, pPipelineSunPass);
+		removePipeline(pRenderer, pPipelineGodRayPass);
+
+		removePipeline(pRenderer, pPipelineGodrayResolve);
+		removePipeline(pRenderer, pPipelineGodrayResolvePost);
+
+		removePipeline(pRenderer, pPipelineCurveConversionPass);
+		removePipeline(pRenderer, pPipelinePresentPass);
+
+		// Destroy graphics pipelines
+		removePipeline(pRenderer, pPipelineDeferredShadePointLightSrgb);
+		for (uint32_t i = 0; i < 2; ++i)
 		{
-			for (uint32_t i = 0; i < 4; ++i)
-				removePipeline(pRenderer, pPipelineAO[i]);
-			
-			removePipeline(pRenderer, pPipelineResolve);
-			removePipeline(pRenderer, pPipelineResolvePost);
-			
-			removePipeline(pRenderer, pPipelineSunPass);
-			removePipeline(pRenderer, pPipelineGodRayPass);
-			
-			removePipeline(pRenderer, pPipelineGodrayResolve);
-			removePipeline(pRenderer, pPipelineGodrayResolvePost);
-			
-			removePipeline(pRenderer, pPipelineCurveConversionPass);
-			removePipeline(pRenderer, pPipelinePresentPass);
-			
-			// Destroy graphics pipelines
-			removePipeline(pRenderer, pPipelineDeferredShadePointLightSrgb);
-			for (uint32_t i = 0; i < 2; ++i)
-			{
-				removePipeline(pRenderer, pPipelineDeferredShadeSrgb[i]);
-			}
-			
-			for (uint32_t i = 0; i < gNumGeomSets; ++i)
-				removePipeline(pRenderer, pPipelineDeferredPass[i]);
-			
-			for (uint32_t i = 0; i < 2; ++i)
-			{
-				removePipeline(pRenderer, pPipelineVisibilityBufferShadeSrgb[i]);
-			}
-			
-			for (uint32_t i = 0; i < gNumGeomSets; ++i)
-				removePipeline(pRenderer, pPipelineVisibilityBufferPass[i]);
-			
-			for (uint32_t i = 0; i < gNumGeomSets; ++i)
-				removePipeline(pRenderer, pPipelineShadowPass[i]);
-			
-			removePipeline(pRenderer, pSkyboxPipeline);
-			
-			// Destroy triangle filtering pipelines
-			removePipeline(pRenderer, pPipelineClusterLights);
-			removePipeline(pRenderer, pPipelineClearLightClusters);
-			removePipeline(pRenderer, pPipelineTriangleFiltering);
-			removePipeline(pRenderer, pPipelineBatchCompaction);
-			removePipeline(pRenderer, pPipelineClearBuffers);				
+			removePipeline(pRenderer, pPipelineDeferredShadeSrgb[i]);
 		}
+
+		for (uint32_t i = 0; i < gNumGeomSets; ++i)
+			removePipeline(pRenderer, pPipelineDeferredPass[i]);
+
+		for (uint32_t i = 0; i < 2; ++i)
+		{
+			removePipeline(pRenderer, pPipelineVisibilityBufferShadeSrgb[i]);
+		}
+
+		for (uint32_t i = 0; i < gNumGeomSets; ++i)
+			removePipeline(pRenderer, pPipelineVisibilityBufferPass[i]);
+
+		for (uint32_t i = 0; i < gNumGeomSets; ++i)
+			removePipeline(pRenderer, pPipelineShadowPass[i]);
+
+		removePipeline(pRenderer, pSkyboxPipeline);
+
+		// Destroy triangle filtering pipelines
+		removePipeline(pRenderer, pPipelineClusterLights);
+		removePipeline(pRenderer, pPipelineClearLightClusters);
+		removePipeline(pRenderer, pPipelineTriangleFiltering);
+		removePipeline(pRenderer, pPipelineBatchCompaction);
+		removePipeline(pRenderer, pPipelineClearBuffers);
 	}
 
 	// This method sets the contents of the buffers to indicate the rendering pass that

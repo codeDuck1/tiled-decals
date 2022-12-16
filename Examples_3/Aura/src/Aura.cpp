@@ -761,7 +761,7 @@ public:
 		vbDesc.mDrawArgCount = gMeshCount;
 		vbDesc.mIndexCount = pScene->geom->mIndexCount;
 		vbDesc.mClusterSize = CLUSTER_SIZE;
-
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
 		/************************************************************************/

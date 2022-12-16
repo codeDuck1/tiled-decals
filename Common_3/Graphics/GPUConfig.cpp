@@ -37,7 +37,10 @@ typedef enum Field
 	TessellationSupport,
 	ArgBufferMaxTextures,
 	Metal,
-	iOS, XBox
+	iOS,
+	XBox,
+	Android,
+	MaxPerStageDescriptorSampledImages,
 } Field;
 
 // ------ Interpreting Helpers ------ //
@@ -166,14 +169,16 @@ GPUPresetLevel stringToPresetLevel(const char* presetLevel)
 // --- Interpreting Helpers --- // 
 Field stringToField(const char* str)
 {
-	if (strcmp(str, "vram") == 0)                 return Field::VRAM;
-	if (strcmp(str, "vendorid") == 0)             return Field::VendorID;
-	if (strcmp(str, "deviceid") == 0)             return Field::DeviceID;
-	if (strcmp(str, "tessellationsupport") == 0)  return Field::TessellationSupport;
-	if (strcmp(str, "argbuffermaxtextures") == 0) return Field::ArgBufferMaxTextures;
-	if (strcmp(str, "metal") == 0)                return Field::Metal;
-	if (strcmp(str, "ios") == 0)                  return Field::iOS;
-	if (strcmp(str, "xbox") == 0)                 return Field::XBox;
+	if (strcmp(str, "vram") == 0)								return Field::VRAM;
+	if (strcmp(str, "vendorid") == 0)							return Field::VendorID;
+	if (strcmp(str, "deviceid") == 0)							return Field::DeviceID;
+	if (strcmp(str, "tessellationsupport") == 0)				return Field::TessellationSupport;
+	if (strcmp(str, "argbuffermaxtextures") == 0)				return Field::ArgBufferMaxTextures;
+	if (strcmp(str, "metal") == 0)								return Field::Metal;
+	if (strcmp(str, "ios") == 0)								return Field::iOS;
+	if (strcmp(str, "xbox") == 0)								return Field::XBox;
+	if (strcmp(str, "android") == 0)							return Field::Android;
+	if (strcmp(str, "maxperstagedescriptorsampledimages") == 0)	return Field::MaxPerStageDescriptorSampledImages;
 
 	return Field::Invalid;
 }
@@ -210,6 +215,13 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 #ifdef XBOX
 	case Field::XBox:
 		return 1;
+#endif
+
+#ifdef ANDROID
+	case Field::Android:
+		return 1;
+	case Field::MaxPerStageDescriptorSampledImages:
+		return pSettings->mMaxPerStageDescriptorSampledImages;
 #endif
 
 	default:

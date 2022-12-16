@@ -43,6 +43,7 @@ inline void d3d11_utils_caps_builder(Renderer* pRenderer)
 		UINT formatSupport = 0;
 
 		pRenderer->mD3D11.pDxDevice->CheckFormatSupport(fmt, &formatSupport);
+		pRenderer->pCapBits->canShaderSampleLinear[i] = (formatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
 		pRenderer->pCapBits->canShaderReadFrom[i] = (formatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
 		pRenderer->pCapBits->canShaderWriteTo[i] = (formatSupport & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW) != 0;
 		pRenderer->pCapBits->canRenderTargetWriteTo[i] = (formatSupport & D3D11_FORMAT_SUPPORT_RENDER_TARGET) != 0;

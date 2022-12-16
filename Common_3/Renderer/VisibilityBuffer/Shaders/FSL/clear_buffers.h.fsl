@@ -28,9 +28,6 @@
 
 #include "vb_resources.h.fsl"
 
-#define CLEAR_BUFFERS_(NAME) 
-#define CLEAR_BUFFERS(SET, _) AtomicStore(Get(indirectDrawArgsBuffer)[GET_INDIRECT_DRAW_ELEM_INDEX(view, SET, DRAW_COUNTER_SLOT_POS)], 0);
-
 void ClearUncompactedDrawArgsBuffer(const uint threadIDx)
 {
 	UNROLL_N(NUM_CULLING_VIEWPORTS)

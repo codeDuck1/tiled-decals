@@ -58,6 +58,32 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+#define FOREACH_SETTING(X) \
+	X(BindlessSupported, 1) \
+	X(DisableGodRays, 0) \
+	X(MSAASampleCount, 2)
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 ThreadSystem* pThreadSystem;
 
 #define SCENE_SCALE 50.0f
@@ -99,9 +125,8 @@ typedef enum LightingMode
 struct UniformShadingData
 {
 	float4 lightColor;
-	uint   lightingMode;
-	uint   outputMode;
-	float4 CameraPlane;    //x : near, y : far
+	uint32_t lightingMode;
+	uint32_t outputMode;
 };
 
 struct SCurveInfo
@@ -661,19 +686,19 @@ void RunScript(void* pUserData)
 }
 
 // LIMIT RESOLUTION FOR THIS EXAMPLE
-// 
+//
+#if defined(ANDROID)
+// #TODO: Solve this properly with correct upscaling, ...
 #define RES_LIMIT_WIDTH  1920
 #define RES_LIMIT_HEIGHT 1080
+#else
+#define RES_LIMIT_WIDTH  16384
+#define RES_LIMIT_HEIGHT 16384
+#endif
 
 class VisibilityBufferOIT : public IApp
 {
 public:
-
-	VisibilityBufferOIT()
-	{
-		mSettings.mWidth = RES_LIMIT_WIDTH;
-		mSettings.mHeight = RES_LIMIT_HEIGHT;
-	}
 
 	void SetHDRMetaData(float MaxOutputNits, float MinOutputNits, float MaxCLL, float MaxFALL)
 	{
@@ -731,13 +756,24 @@ public:
 		/************************************************************************/
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
+		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
 		if (!pRenderer)
 			return false;
+
+		//turn off by default depending on gpu config rules
+		gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
+		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
+		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
+		gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -798,6 +834,12 @@ public:
 		if (!initFontSystem(&fontRenderDesc))
 			return false; // report?
 
+		InputSystemDesc inputDesc = {};
+		inputDesc.pRenderer = pRenderer;
+		inputDesc.pWindow = pWindow;
+		if (!initInputSystem(&inputDesc))
+			return false;
+
 		/************************************************************************/
 		// Setup the UI components for text rendering, UI controls...
 		/************************************************************************/
@@ -807,11 +849,22 @@ public:
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
+		UIComponentDesc UIComponentDesc = {};
+		UIComponentDesc.mStartPosition = vec2(225.0f, 100.0f);
+		uiCreateComponent(GetName(), &UIComponentDesc, &pGuiWindow);
+		uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
+
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
+			requestShutdown();
+		}
+
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
-		profiler.mWidthUI = mSettings.mWidth;
-		profiler.mHeightUI = mSettings.mHeight;
+		profiler.mWidthUI = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		profiler.mHeightUI = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
 		initProfiler(&profiler);
 
 		gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
@@ -948,12 +1001,6 @@ public:
 		loadDesc.ppGeometry = &pSun;
 		loadDesc.pVertexLayout = &gVertexLayoutSun;
 		addResource(&loadDesc, NULL);
-
-
-		UIComponentDesc UIComponentDesc = {};
-		UIComponentDesc.mStartPosition = vec2(225.0f, 100.0f);
-		uiCreateComponent(GetName(), &UIComponentDesc, &pGuiWindow);
-		uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
 
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 		LuaScriptDesc scriptDescs[numScripts] = {};
@@ -1226,6 +1273,7 @@ public:
 		vbDesc.mDrawArgCount = gMainSceneMeshCount;
 		vbDesc.mIndexCount = pScene->geom->mIndexCount;
 		vbDesc.mClusterSize = CLUSTER_SIZE;
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
 		/************************************************************************/
@@ -1255,12 +1303,6 @@ public:
 		camParams.maxSpeed = 200 * 2.5f;
 		pCameraController = initFpsCameraController(startPosition, startLookAt);
 		pCameraController->setMotionParameters(camParams);
-
-		InputSystemDesc inputDesc = {};
-		inputDesc.pRenderer = pRenderer;
-		inputDesc.pWindow = pWindow;
-		if (!initInputSystem(&inputDesc))
-			return false;
 
 		// App Actions
 		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
@@ -1313,6 +1355,7 @@ public:
     {
 		exitInputSystem();
 		exitThreadSystem(pThreadSystem);
+
 		exitCameraController(pCameraController);
 
 		removeResource(pSkyboxTri);
@@ -1321,7 +1364,7 @@ public:
 		uiDestroyDynamicWidgets(&gAppSettings.mLinearScale);
 		uiDestroyDynamicWidgets(&gAppSettings.mSCurve);
 		uiDestroyDynamicWidgets(&gAppSettings.mDisplaySetting);
-		
+
 		exitProfiler();
 
 		exitUserInterface();
@@ -1357,7 +1400,6 @@ public:
 		tf_free(gNormalMapsStorage);
 		tf_free(gSpecularMapsStorage);
 		tf_free(pMeshes);
-
 		/************************************************************************/
 		/************************************************************************/
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
@@ -1395,6 +1437,7 @@ public:
 		removePipelineCache(pRenderer, pPipelineCache);
 
 		exitVisibilityBuffer(pVisibilityBuffer);
+
 
 		exitResourceLoaderInterface(pRenderer);
 
@@ -2367,12 +2410,15 @@ public:
 
 	void addOrderIndependentTransparencyResources()
 	{
-		gMaxNodeCountOIT = OIT_MAX_FRAG_COUNT * mSettings.mWidth * mSettings.mHeight;
+		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+
+		gMaxNodeCountOIT = OIT_MAX_FRAG_COUNT * width * height;
 
 		BufferLoadDesc oitHeadIndexBufferDesc = {};
 		oitHeadIndexBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
 		oitHeadIndexBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		oitHeadIndexBufferDesc.mDesc.mElementCount = mSettings.mWidth * mSettings.mHeight;
+		oitHeadIndexBufferDesc.mDesc.mElementCount = width * height;
 		oitHeadIndexBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
 		oitHeadIndexBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		oitHeadIndexBufferDesc.mDesc.mSize = oitHeadIndexBufferDesc.mDesc.mElementCount * oitHeadIndexBufferDesc.mDesc.mStructStride;
@@ -2427,8 +2473,8 @@ public:
 		swapChainDesc.mWindowHandle = pWindow->handle;
 		swapChainDesc.mPresentQueueCount = 1;
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
-		swapChainDesc.mWidth = mSettings.mWidth;
-		swapChainDesc.mHeight = mSettings.mHeight;
+		swapChainDesc.mWidth = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		swapChainDesc.mHeight = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
 		swapChainDesc.mImageCount = gImageCount;
 		if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
 			swapChainDesc.mColorFormat = TinyImageFormat_R10G10B10A2_UNORM;
@@ -2444,8 +2490,8 @@ public:
 
 	void addRenderTargets()
 	{
-		const uint32_t width = mSettings.mWidth;
-		const uint32_t height = mSettings.mHeight;
+		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
 
 		/************************************************************************/
 		/************************************************************************/
@@ -2581,8 +2627,8 @@ public:
 		postProcRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		postProcRTDesc.mFormat = gAppSettings.mOutputMode == OutputMode::OUTPUT_MODE_SDR ? getRecommendedSwapchainFormat(false, true) : TinyImageFormat_R10G10B10A2_UNORM;
 		postProcRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		postProcRTDesc.mHeight = mSettings.mHeight;
-		postProcRTDesc.mWidth = mSettings.mWidth;
+		postProcRTDesc.mHeight = height;
+		postProcRTDesc.mWidth = width;
 		postProcRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
@@ -2599,8 +2645,8 @@ public:
 		GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		GRRTDesc.mFormat = gAppSettings.mOutputMode == OutputMode::OUTPUT_MODE_SDR ? getRecommendedSwapchainFormat(false, true) : TinyImageFormat_R10G10B10A2_UNORM;
 		GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		GRRTDesc.mHeight = mSettings.mHeight;
-		GRRTDesc.mWidth = mSettings.mWidth;
+		GRRTDesc.mHeight = height;
+		GRRTDesc.mWidth = width;
 		GRRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
 		GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		GRRTDesc.pName = "Sun RT";
@@ -2610,8 +2656,8 @@ public:
 		GRRTDesc.pName = "Sun Resolve RT";
 		addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetSunResolved);
 
-		GRRTDesc.mHeight = mSettings.mHeight / gGodrayScale;
-		GRRTDesc.mWidth = mSettings.mWidth / gGodrayScale;
+		GRRTDesc.mHeight = height / gGodrayScale;
+		GRRTDesc.mWidth = width / gGodrayScale;
 		GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		GRRTDesc.mFormat = pSwapChain->ppRenderTargets[0]->mFormat;
 		GRRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
@@ -2632,8 +2678,8 @@ public:
 		postCurveConversionRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		postCurveConversionRTDesc.mFormat = pSwapChain->ppRenderTargets[0]->mFormat;
 		postCurveConversionRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		postCurveConversionRTDesc.mHeight = mSettings.mHeight;
-		postCurveConversionRTDesc.mWidth = mSettings.mWidth;
+		postCurveConversionRTDesc.mHeight = height;
+		postCurveConversionRTDesc.mWidth = width;
 		postCurveConversionRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		postCurveConversionRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		postCurveConversionRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
@@ -2813,7 +2859,6 @@ public:
 
 	void addShaders()
 	{
-
 		ShaderLoadDesc shadowPass = {};
 		ShaderLoadDesc shadowPassAlpha = {};
 		ShaderLoadDesc shadowPassTrans = {};
@@ -3923,8 +3968,8 @@ public:
 	// This includes transform matrices, render target resolution and global information about the scene.
 	void updateUniformData(uint currentFrameIdx)
 	{
-		const uint32_t width = mSettings.mWidth;
-		const uint32_t height = mSettings.mHeight;
+		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
 		const float    aspectRatioInv = (float)height / width;
 		const uint32_t frameIdx = currentFrameIdx;
 		PerFrameData*  currentFrame = &gPerFrame[frameIdx];
@@ -3990,15 +4035,13 @@ public:
 
 		// Cache eye position in object space for cluster culling on the CPU
 		currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
-		currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
-			(inverse(cameraView * cameraModel) * vec4(0, 0, 0, 1)).getXYZ();    // vec4(0,0,0,1) is the camera position in eye space
-			/************************************************************************/
-			// Shading data
-			/************************************************************************/
+		currentFrame->gEyeObjectSpace[VIEW_CAMERA] = (inverse(cameraView * cameraModel) * vec4(0, 0, 0, 1)).getXYZ();    // vec4(0,0,0,1) is the camera position in eye space
+		/************************************************************************/
+		// Shading data
+		/************************************************************************/
 		currentFrame->gPerFrameUniformData.lightColor = gAppSettings.mLightColor;
-		currentFrame->gPerFrameUniformData.lightingMode = (uint)gAppSettings.mLightingMode;
-		currentFrame->gPerFrameUniformData.outputMode = (uint)gAppSettings.mOutputMode;
-		currentFrame->gPerFrameUniformData.CameraPlane = { gAppSettings.nearPlane, gAppSettings.farPlane };
+		currentFrame->gPerFrameUniformData.lightingMode = (uint32_t)gAppSettings.mLightingMode;
+		currentFrame->gPerFrameUniformData.outputMode = (uint32_t)gAppSettings.mOutputMode;
 		/************************************************************************/
 		// Sun, God ray
 		/************************************************************************/
@@ -4644,8 +4687,10 @@ public:
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barrier);
 
 		RenderTarget* pDestinationRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
-
-		cmdBindRenderTargets(cmd, 1, &pDestinationRenderTarget, pDepthBuffer, NULL, NULL, NULL, -1, -1);
+		LoadActionsDesc loadActions = {};
+		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
+		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
+		cmdBindRenderTargets(cmd, 1, &pDestinationRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDestinationRenderTarget->mWidth, (float)pDestinationRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
 

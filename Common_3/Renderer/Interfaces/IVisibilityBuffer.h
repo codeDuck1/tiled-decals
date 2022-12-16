@@ -88,6 +88,7 @@ typedef struct VisibilityBufferDesc
 
 	uint32_t mMaxDrawsIndirect;
 	uint32_t mBatchCount;
+	uint32_t mMaxPrimitivesPerDrawIndirect;
 	uint32_t mClusterSize;
 
 	uint32_t mNumGeometrySets;

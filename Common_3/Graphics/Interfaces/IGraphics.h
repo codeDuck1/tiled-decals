@@ -2782,6 +2782,7 @@ typedef struct GPUVendorPreset
 
 typedef struct GPUCapBits
 {
+	bool canShaderSampleLinear[TinyImageFormat_Count];
 	bool canShaderReadFrom[TinyImageFormat_Count];
 	bool canShaderWriteTo[TinyImageFormat_Count];
 	bool canRenderTargetWriteTo[TinyImageFormat_Count];

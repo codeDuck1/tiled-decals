@@ -8043,8 +8043,6 @@ void vk_cmdExecuteIndirect(
 		else
 		{
 			// Cannot use counter buffer when MDI is not supported. We will blindly loop through maxCommandCount
-			ASSERT(!pCounterBuffer);
-
 			for (uint32_t cmd = 0; cmd < maxCommandCount; ++cmd)
 			{
 				drawIndirect(
