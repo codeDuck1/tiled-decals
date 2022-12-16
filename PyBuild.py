@@ -1935,6 +1935,11 @@ def TestAndroidProjects(benchmarkFrames, quest):
 	solutionDir = "Android_VisualStudio2017" if not quest else "Quest_VisualStudio2017"
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
+
+	if not quest:
+		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
+
 	fileList = []
 
 	for proj in projects:
@@ -2085,6 +2090,9 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	#if MSBuild tasks were not found then parse all projects
 	if len(fileList) == 0:
 		fileList = GetFilesPathByExtension(solutionPath,"sln",False)
+		if not quest:
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+			fileList += GetFilesPathByExtension(vb_solutionPath,"sln",False)
 
 	msbuildVerbosity = "/verbosity:minimal"
 	msbuildVerbosityClp = "/clp:ErrorsOnly;WarningsOnly;Summary"
@@ -2130,6 +2138,9 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		# Verify APKs
 		print("Validating APKs...")
 		apks = GetFilesPathByExtension(solutionPath,"apk",False)
+		if not quest:
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+			apks += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 		for apk in apks:
 			apkCmd = [os.environ['ANDROID_SDK_ROOT'] + "/cmdline-tools/latest/bin/apkanalyzer.bat", "apk", "summary", apk]
 			retCode = ExecuteCommand(apkCmd, sys.stdout)[0]

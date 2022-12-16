@@ -82,6 +82,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "21_Animations", "21_Animati
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "34_Input", "34_Input\34_Input.vcxproj", "{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "15a_VisibilityBufferOIT", "15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.vcxproj", "{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "09_LightShadowPlayground", "09_LightShadowPlayground\09_LightShadowPlayground.vcxproj", "{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Android-arm64-v8a = Debug|Android-arm64-v8a
@@ -188,6 +192,14 @@ Global
 		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
 		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
 		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
+		{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}.Debug|Android-arm64-v8a.ActiveCfg = Debug|Android-arm64-v8a
+		{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
+		{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
+		{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
+		{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}.Debug|Android-arm64-v8a.ActiveCfg = Debug|Android-arm64-v8a
+		{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
+		{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
+		{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -217,6 +229,8 @@ Global
 		{5565CB2E-BC6F-4038-B957-2BF1BE1B7A5D} = {7E8FF92C-A839-4B41-BEB5-3309CD38B4C2}
 		{6E2B646A-E729-4D76-94EF-05FDA972ACBE} = {28423D1E-F232-4C3F-9872-F24CFC9D8493}
 		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
+		{610C39FA-F02B-4237-BA8C-4EED56FA8D9F} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
+		{A99DA1E5-B36E-41E3-88D1-0154F0B60A29} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {948F21A0-5B36-35C9-B219-88B1DAC0D0C2}

@@ -70,6 +70,8 @@ extern int     gDeviceHeight;
 
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
 static bool    gShowPlatformUI = true;
+static bool    gShutdownRequested = false;
+static bool    gIsLoaded = false;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 
@@ -127,7 +129,7 @@ int getTouchEvent()
 
 void requestShutdown()
 {
-	// NOT SUPPORTED ON THIS PLATFORM
+	gShutdownRequested = true;
 }
 
 void requestReload(const ReloadDesc* pReloadDesc)
@@ -531,9 +533,17 @@ char benchmarkOutput[1024] = { "\0" };
 			
 			setupPlatformUI();
 			pApp->mSettings.mInitialized = true;
-
+			
+			if(gShutdownRequested)
+			{
+				[self shutdown];
+				exit(0);
+			}
+			
 			if (!pApp->Load(&gReloadDescriptor))
 				exit(1);
+			
+			gIsLoaded = true;
 		}
 	}
 	
@@ -591,7 +601,13 @@ char benchmarkOutput[1024] = { "\0" };
 	
 	// UPDATE BASE INTERFACES
 	updateBaseSubsystems(deltaTime);
-
+	
+	if(gShutdownRequested)
+	{
+		[self shutdown];
+		exit(0);
+	}
+	
 	if(gReloadDescriptor.mType != RELOAD_TYPE_ALL)
 	{
 		pApp->Unload(&gReloadDescriptor);
@@ -630,8 +646,11 @@ char benchmarkOutput[1024] = { "\0" };
 	}
 #endif
 	pApp->mSettings.mQuit = true;
-	gReloadDescriptor.mType = RELOAD_TYPE_ALL;
-	pApp->Unload(&gReloadDescriptor);
+	if(gIsLoaded)
+	{
+	    gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+	    pApp->Unload(&gReloadDescriptor);
+	}
 	pApp->Exit();
 	pApp->mSettings.mInitialized = false;
 	

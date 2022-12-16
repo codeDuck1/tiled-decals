@@ -368,8 +368,13 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	uint2 pixelAddr = uint2(In.position.xy);
 	uint scrW = Get(screenWidth); 
-	uint bufferIdx = pixelAddr.y * scrW + pixelAddr.x;
-	uint nodeIdx = Get(headIndexBufferSRV)[bufferIdx];
+	uint scrH = Get(screenHeight); 
+	uint nodeIdx = OIT_HEAD_INVALID;
+	if (pixelAddr.x < scrW && pixelAddr.y < scrH)
+	{
+		uint bufferIdx = pixelAddr.y * scrW + pixelAddr.x;
+		nodeIdx = Get(headIndexBufferSRV)[bufferIdx];
+	}
 
 	if (nodeIdx != OIT_HEAD_INVALID)
 	{

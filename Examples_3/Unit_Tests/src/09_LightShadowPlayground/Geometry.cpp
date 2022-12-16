@@ -864,9 +864,10 @@ void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolum
 
 		(*generateVolumeDataFromFileFunc)(&volumeData, &meshInfo);
 
+		sdfVolumeInstances[startIdx++] = volumeData;
+
 		if (volumeData)
 		{
-			sdfVolumeInstances[startIdx++] = volumeData;
 			meshInfo.sdfGenerated = true;
 			++outMesh->numGeneratedSDFMeshes;
 		}

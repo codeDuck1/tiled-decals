@@ -88,8 +88,10 @@ inline void utils_caps_builder(Renderer* pRenderer)
 		{
 #ifndef TARGET_IOS
 			pRenderer->pCapBits->canShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pRenderer->pCapBits->canShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
 #else
 			pRenderer->pCapBits->canShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pRenderer->pCapBits->canShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
 #endif
 		}
 		else

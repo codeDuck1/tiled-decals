@@ -38,6 +38,8 @@ inline void vk_utils_caps_builder(Renderer* pRenderer)
 		if(fmt == VK_FORMAT_UNDEFINED) continue;
 
 		vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, fmt, &formatSupport);
+		pRenderer->pCapBits->canShaderSampleLinear[i] =
+			(formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
 		pRenderer->pCapBits->canShaderReadFrom[i] =
 				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
 		pRenderer->pCapBits->canShaderWriteTo[i] =

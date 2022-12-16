@@ -64,6 +64,7 @@ extern WindowDesc gWindow;
 
 static ResetDesc gResetDescriptor = { RESET_TYPE_NONE };
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
+static bool    gShutdownRequested = false;
 static bool    gShowPlatformUI = true;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
@@ -163,7 +164,7 @@ void onStart(ANativeActivity* activity)
 
 void requestShutdown()
 {
-	LOGF(LogLevel::eERROR, "Cannot manually shutdown on Android");
+	gShutdownRequested = true;
 }
 
 void requestReset(const ResetDesc* pResetDesc)
@@ -497,7 +498,15 @@ int AndroidMain(void* param, IApp* app)
 		if (deltaTime > 0.15f)
 			deltaTime = 0.05f;
 
+
 		handleMessages(&gWindow);
+
+		if (gShutdownRequested && !android_app->destroyRequested)
+		{
+			ANativeActivity_finish(android_app->activity);
+			pApp->mSettings.mQuit = true;
+			continue;
+		}
 
 		// UPDATE BASE INTERFACES
 		updateBaseSubsystems(deltaTime);

@@ -31,7 +31,7 @@ PS_ZORDER_EARLYZ()
 void PS_MAIN( PsInShadowAlphaTested In )
 {
     INIT_MAIN;
-    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, 0); //1 is camera view, 0 is shadow map view
+    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, VIEW_SHADOW); //1 is camera view, 0 is shadow map view
     uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
     float alpha = 0.0f;

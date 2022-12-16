@@ -13,6 +13,7 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 	const bool supportHalfFloatColorBuffer = strstr(availableExtensions, "GL_EXT_color_buffer_half_float") != nullptr;
 	const bool supportPackedDepthStencil = strstr(availableExtensions, "GL_OES_packed_depth_stencil") != nullptr;
 	const bool supportDepth32 = strstr(availableExtensions, "GL_OES_depth32") != nullptr;
+	const bool supportSampleFloatLinear = strstr(availableExtensions, "GL_OES_texture_float_linear") != nullptr;
 
 	pRenderer->pCapBits = (GPUCapBits*)tf_calloc(1, sizeof(GPUCapBits));
 
@@ -61,6 +62,12 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 				renderTargetResult = supportFloatColorBuffer;
 			}
 
+			pRenderer->pCapBits->canShaderSampleLinear[i] = supportSampleFloatLinear;
+
+		}
+		else
+		{
+			pRenderer->pCapBits->canShaderSampleLinear[i] = true;
 		}
 
 		if (imgFormat == TinyImageFormat_D32_SFLOAT && !supportDepth32)

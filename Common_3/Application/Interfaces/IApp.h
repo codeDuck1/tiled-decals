@@ -117,7 +117,7 @@ public:
 		bool     mAllowedOverSizeWindows = false;
 		/// if settings is already initiazlied we don't fill when opening window
 		bool     mInitialized = false;
-		/// if requested to qui the application 
+		/// if requested to quit the application 
 		bool     mQuit = false;
 		/// if default automated testing enabled
 		bool	 mDefaultAutomatedTesting = true;

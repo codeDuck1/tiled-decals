@@ -355,7 +355,7 @@ void handle_cmd(android_app* app, int32_t cmd)
 			openWindow(pWindowAppRef->GetName(), &gWindow);
 
 			//pApp->pWindow = gWindowDesc;
-			if (!windowReady)
+			if (!windowReady && !pSettings->mQuit)
 			{
 				ReloadDesc reloadDesc;
 				reloadDesc.mType = RELOAD_TYPE_ALL;
