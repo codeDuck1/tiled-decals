@@ -418,6 +418,27 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		{
 			strcpy(benchmarkOutput, argv[i + 1]);
 		}
+		// Allow to set renderer API through command line so that we are able to test the same build with differnt APIs
+		// On the TheForge Jenkins setup we change APIs through a lua script that changes the selector variable in the UI,
+		// but for projects where we compile without our lua interface we cannot do this.
+#if defined(DIRECT3D11)
+		else if (strcmp(argv[i], "--d3d11") == 0)
+		{
+			gSelectedRendererApi = RENDERER_API_D3D11;
+		}
+#endif
+#if defined(DIRECT3D12)
+		else if (strcmp(argv[i], "--d3d12") == 0)
+		{
+			gSelectedRendererApi = RENDERER_API_D3D12;
+		}
+#endif
+#if defined(VULKAN)
+		else if (strcmp(argv[i], "--vulkan") == 0)
+		{
+			gSelectedRendererApi = RENDERER_API_VULKAN;
+		}
+#endif
 	}
 #endif
 
