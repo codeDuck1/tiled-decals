@@ -639,7 +639,7 @@ _DECL_AtomicMin3D(uint)
 // { InterlockedMin(tex[int3(p, layer)], val, original_val); }
 // _DECL_AtomicMin2DArray(uint)
 
-#if defined(DIRECT3D12)
+#if defined(DIRECT3D11) || defined(DIRECT3D12)
     #define AtomicMin InterlockedMin
     #define AtomicMax InterlockedMax
 #endif
