@@ -1015,7 +1015,7 @@ vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 ICameraController* pCameraController = NULL;
 ICameraController* pLightView = NULL;
 
-ClusterContainer*       pMeshes = NULL;
+FilterContainer** ppMeshes = NULL;
 Geometry*     pGeom = NULL;
 uint32_t      gMeshCount = 0;
 uint32_t      gMaterialCount = 0;
@@ -5563,7 +5563,7 @@ class LightShadowPlayground: public IApp
 
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
-		pMeshes = (ClusterContainer*)tf_calloc(gMeshCount, sizeof(ClusterContainer));
+		ppMeshes = (FilterContainer**)tf_calloc(gMeshCount, sizeof(FilterContainer*));
 		pGeom = pScene->geom;
 		
 		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
@@ -5592,20 +5592,40 @@ class LightShadowPlayground: public IApp
 		}
 		// Cluster creation
 		/************************************************************************/
+
+		VisibilityBufferDesc vbDesc = {};
+		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
+		vbDesc.mNumBuffers = gImageCount;
+		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
+		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
+		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
+		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
+		vbDesc.mDrawArgCount = gMeshCount;
+		vbDesc.mIndexCount = pGeom->mIndexCount;
+		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
+		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
+
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			ClusterContainer*   subMesh = &pMeshes[i];
-			subMesh->mGeometrySet = GEOMSET_OPAQUE;
 			MaterialFlags materialFlag = pScene->materialFlags[i];
-			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) subMesh->mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-			CreateClusterDescriptor createClusterDesc = {};
-			createClusterDesc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
-			createClusterDesc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
-			createClusterDesc.pDraw = pScene->geom->pDrawArgs + i;
-			createClusterDesc.mClusterSize = CLUSTER_SIZE;
-			createClusterDesc.isTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
-			createClusters(subMesh, &createClusterDesc);
+
+			FilterContainerDescriptor desc = {};
+			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
+			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
+
+			desc.mGeometrySet = GEOMSET_OPAQUE;
+			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+
+			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+			desc.mMeshIndex = i;
+
+			desc.mIsTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
+			desc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
+			addVBFilterContainer(&desc, &ppMeshes[i]);
 		}
 
 		removeGeometryShadowData(pScene->geom);
@@ -5693,19 +5713,6 @@ class LightShadowPlayground: public IApp
 			gPerFrameData[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
 			gPerFrameData[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
 		}
-
-		VisibilityBufferDesc vbDesc = {};
-		vbDesc.mBatchCount = BATCH_COUNT;
-		vbDesc.mNumBuffers = gImageCount;
-		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
-		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
-		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
-		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
-		vbDesc.mDrawArgCount = gMeshCount;
-		vbDesc.mIndexCount = pGeom->mIndexCount;
-		vbDesc.mClusterSize = CLUSTER_SIZE;
-		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
-		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
 		/************************************************************************/
 		////////////////////////////////////////////////
@@ -6039,9 +6046,9 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			destroyClusters(&pMeshes[i]);
+			removeVBFilterContainer(ppMeshes[i]);
 		}
-		tf_free(pMeshes);
+		tf_free(ppMeshes);
 
 		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
@@ -6992,8 +6999,8 @@ class LightShadowPlayground: public IApp
 			if (!gAppSettings.mHoldFilteredTriangles)
 			{
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
-				triangleFilteringDesc.pClusterGroups = pMeshes;
-				triangleFilteringDesc.mNumClusterGroups = gMeshCount;
+				triangleFilteringDesc.ppFilterContainers = ppMeshes;
+				triangleFilteringDesc.mNumContainers = gMeshCount;
 				triangleFilteringDesc.mCullClusters = false;
 
 				triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;

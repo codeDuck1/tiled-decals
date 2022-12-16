@@ -38,12 +38,12 @@
 // This defines the amount of triangles that will be processed in parallel by the
 // compute shader in the triangle filtering process.
 // Should be a multiple of the wavefront size
-#define CLUSTER_SIZE 256
+#define FILTER_BATCH_SIZE 256
 
-// BATCH_COUNT limits the amount of triangle batches we can process on the GPU.
+// FILTER_BATCH_COUNT limits the amount of triangle batches we can process on the GPU.
 // It depends on the amoutnt of data we need to store in the constant buffers, since
 // the max constant buffer size is 64KB - sizeof(FilterBatchData) * 2048 = 64KB
-#define BATCH_COUNT 2048
+#define FILTER_BATCH_COUNT 2048
 
 // This defines the amount of viewports that are going to be culled in parallel.
 #ifndef NUM_CULLING_VIEWPORTS
@@ -115,10 +115,10 @@
 
 
 // The following value defines the maximum amount of triangles we can draw on each indirect draw call. 
-// The values of BATCH_COUNT, CLUSTER_SIZE and MAX_PRIMITIVES_PER_DRAW_INDIRECT determine how many invocations to 
+// The values of FILTER_BATCH_COUNT, FILTER_BATCH_SIZE and MAX_PRIMITIVES_PER_DRAW_INDIRECT determine how many invocations to 
 // triangle_filtering are needed, one of the values will exhaust first the capacity of each filtering batch.
 // 
-// If MAX_PRIMITIVES_PER_DRAW_INDIRECT is smaller than BATCH_COUNT * CLUSTER_SIZE, then it means we'll be making more 
+// If MAX_PRIMITIVES_PER_DRAW_INDIRECT is smaller than FILTER_BATCH_COUNT * FILTER_BATCH_SIZE, then it means we'll be making more 
 // triangle_filtering dispatches and none of them will use the max capacity of the shader. This is needed when bigger
 // DrawID values are needed, DrawID needs more bits and PrimitiveID has less bits.
 #ifndef MAX_PRIMITIVES_PER_DRAW_INDIRECT

@@ -50,7 +50,7 @@ RES(ByteBuffer, vertexPositionBuffer, UPDATE_FREQ_NONE, t0, binding = 3);
 
 CBUFFER(batchData_rootcbv, UPDATE_FREQ_USER, b2, binding = 2)
 {
-    DATA(FilterBatchData, filterBatchDataBuffer[BATCH_COUNT], None);
+    DATA(FilterBatchData, filterBatchDataBuffer[FILTER_BATCH_COUNT], None);
 };
 #endif
 

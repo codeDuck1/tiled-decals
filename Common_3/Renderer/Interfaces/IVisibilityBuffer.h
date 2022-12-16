@@ -4,72 +4,54 @@
 #include "../../Utilities/Math/MathTypes.h"
 
 typedef struct Renderer Renderer;
-typedef struct PipelineCache PipelineCache;
 typedef struct Pipeline Pipeline;
 typedef struct DescriptorSet DescriptorSet;
-typedef struct Queue Queue;
 typedef struct Cmd Cmd;
-typedef struct CmdPool CmdPool;
-typedef struct CommandSignature CommandSignature;
-typedef struct RenderTarget RenderTarget;
 typedef struct IndirectDrawIndexArguments IndirectDrawIndexArguments;
 
-typedef struct Texture Texture;
 typedef struct Buffer Buffer;
-typedef struct GPURingBuffer GPURingBuffer;
 
-typedef struct FilterBatchData FilterBatchData;
+typedef enum FilterContainerType
+{
+	FILTER_CONTAINER_TYPE_CLUSTER, // Clusters will be generated for this container type, which are able to be culled before triangle filter pass
+	FILTER_CONTAINER_TYPE_LIST,
+} FilterContainerType;
 
-// Clusters
 typedef struct Cluster Cluster;
-typedef struct ClusterCompact ClusterCompact;
-typedef struct ClusterContainer
+
+typedef struct FilterContainer
 {
-	uint32_t        mClusterCount;
-	uint32_t		mGeometrySet;
-	ClusterCompact* clusterCompacts;
-	Cluster*        clusters;
-} ClusterContainer;
+	FilterContainerType mType;
+	uint32_t mGeometrySet;
+	uint32_t mMeshIndex;
+	uint32_t mInstanceIndex;
+	uint32_t mFilterBatchCount;
+	uint32_t mTriangleCount;
+	Cluster* pClusters;  // if valid points to an array of exactly mFilterBatchCount elements
 
-typedef struct FilterBatchChunk
+} FilterContainer;
+
+typedef struct FilterContainerDescriptor
 {
-	uint32_t mCurrentBatchCount;
-	uint32_t mCurrentDrawCallCount;
-} FilterBatchChunk;
+	FilterContainerType mType;
+	uint32_t mMeshIndex;
+	uint32_t mIndexCount;
+	uint32_t mGeometrySet;
 
-FORGE_API void addClusterToBatchChunk(const ClusterCompact* cluster, uint32_t batchStart, uint32_t accumDrawCount, uint32_t accumNumTriangles, uint32_t meshIndex,
-	FilterBatchChunk* batchChunk, FilterBatchData* batches, uint32_t geometrySet);
+	uint32_t mBaseIndex;
+	uint32_t mInstanceIndex;
 
-FORGE_API bool cullCluster(const Cluster* cluster, vec3* pViewPositions, uint32_t numViews);
-
-typedef struct CreateClusterDescriptor
-{
+	// Required data for FILTER_CONTAINER_TYPE_CLUSTER used for generating clusters
 	float3* pPositions;
 	uint32_t* pIndices;
-	IndirectDrawIndexArguments* pDraw;
-	uint32_t mClusterSize; // Set as CLUSTER_SIZE, this should be equal to the amount of triangles that will be processed in parallel by the triangle filter shader
-	bool isTwoSided;
-} CreateClusterDescriptor;
+	bool mIsTwoSided;
 
-FORGE_API void createClusters(ClusterContainer* pMesh, CreateClusterDescriptor* pDesc);
-FORGE_API void destroyClusters(ClusterContainer* pMesh);
+} FilterContainerDescriptor;
+
+FORGE_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer);
+FORGE_API void removeVBFilterContainer(FilterContainer* pContainer);
 
 // Visibility buffer
-
-typedef struct VisibilityBufferCullDesc
-{
-	FilterBatchChunk* pFilterBatchChunks;
-
-	Pipeline* pPipelineTriangleFiltering;
-	DescriptorSet* pDescriptorSetFilterTriangles;
-
-	Buffer* pFilterBatchDataBuffer;
-	uint32_t mNumFilterBatchChunks;
-
-	uint64_t mGpuProfileToken;
-
-} VisibilityBufferCullDesc;
-
 typedef struct VisibilityBuffer
 {
 	Buffer** ppUncompactedDrawArgumentsBuffer;
@@ -87,9 +69,9 @@ typedef struct VisibilityBufferDesc
 	uint32_t mIndexCount;
 
 	uint32_t mMaxDrawsIndirect;
-	uint32_t mBatchCount;
 	uint32_t mMaxPrimitivesPerDrawIndirect;
-	uint32_t mClusterSize;
+	uint32_t mFilterBatchCount;  // Set as FILTER_BATCH_COUNT, defines the limit to the amount of triangle batches we can process on the GPU
+	uint32_t mFilterBatchSize; // Set as FILTER_BATCH_SIZE, this should be equal to the amount of triangles that will be processed in parallel by the triangle filter shader
 
 	uint32_t mNumGeometrySets;
 	uint32_t mNumViews;
@@ -102,8 +84,8 @@ FORGE_API void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer);
 // TODO: reduce required items
 typedef struct TriangleFilteringPassDesc
 {
-	uint32_t mNumClusterGroups;
-	ClusterContainer* pClusterGroups;
+	uint32_t mNumContainers;
+	FilterContainer** ppFilterContainers;
 	bool mCullClusters;
 	uint32_t mNumCullingViewports;
 	vec3* pViewportObjectSpace;
@@ -125,8 +107,8 @@ typedef struct TriangleFilteringPassDesc
 
 typedef struct FilteringStats
 {
-	uint32_t mTotalClusters;
-	uint32_t mCulledClusters;
+	uint32_t mTotalBatches;
+	uint32_t mCulledBatches;
 	uint32_t mDrawCount;
 } FilterPassStats;
 
