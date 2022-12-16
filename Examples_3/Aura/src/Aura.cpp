@@ -393,7 +393,7 @@ Buffer*       pLightClusters[gImageCount] = { NULL };
 Buffer*       pUniformBufferSky[gImageCount] = { NULL };
 Buffer*		  pUniformBufferAuraLightApply[gImageCount] = { NULL };
 uint64_t      gFrameCount = 0;
-ClusterContainer* pMeshes = NULL;
+FilterContainer** ppMeshes = NULL;
 uint32_t      gMeshCount = 0;
 uint32_t      gMaterialCount = 0;
 FontDrawDesc  gFrameTimeDraw;
@@ -724,7 +724,7 @@ public:
 
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
-		pMeshes = (ClusterContainer*)tf_calloc(gMeshCount, sizeof(ClusterContainer));
+		ppMeshes = (FilterContainer**)tf_calloc(gMeshCount, sizeof(FilterContainer*));
 		pGeom = pScene->geom;
 		/************************************************************************/
 		// Texture loading
@@ -752,7 +752,7 @@ public:
 
 		// Init visibility buffer
 		VisibilityBufferDesc vbDesc = {};
-		vbDesc.mBatchCount = BATCH_COUNT;
+		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
 		vbDesc.mNumBuffers = gImageCount;
 		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
@@ -760,7 +760,7 @@ public:
 		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
 		vbDesc.mDrawArgCount = gMeshCount;
 		vbDesc.mIndexCount = pScene->geom->mIndexCount;
-		vbDesc.mClusterSize = CLUSTER_SIZE;
+		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
 		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
@@ -773,16 +773,23 @@ public:
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			ClusterContainer*   mesh = pMeshes + i;
 			Material* material = pScene->materials + i;
-			if (material->alphaTested) mesh->mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-			CreateClusterDescriptor createClusterDesc = {};
-			createClusterDesc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
-			createClusterDesc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
-			createClusterDesc.pDraw = pScene->geom->pDrawArgs + i;
-			createClusterDesc.mClusterSize = CLUSTER_SIZE;
-			createClusterDesc.isTwoSided = material->twoSided;
-			createClusters(mesh, &createClusterDesc);
+
+			FilterContainerDescriptor desc = {};
+			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
+			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
+			desc.mGeometrySet = GEOMSET_OPAQUE;
+			if (material->alphaTested) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+
+			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+			desc.mMeshIndex = i;
+
+			desc.mIsTwoSided = material->twoSided;
+			desc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
+
+			addVBFilterContainer(&desc, &ppMeshes[i]);
 		}
 		removeGeometryShadowData(pScene->geom);
 		LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
@@ -1037,7 +1044,7 @@ public:
 		// Destroy clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			destroyClusters(&pMeshes[i]);
+			removeVBFilterContainer(ppMeshes[i]);
 		}
 		// Remove Textures
 		for (uint32_t i = 0; i < gMaterialCount; ++i)
@@ -1050,7 +1057,7 @@ public:
 		tf_free(gDiffuseMapsStorage);
 		tf_free(gNormalMapsStorage);
 		tf_free(gSpecularMapsStorage);
-		tf_free(pMeshes);
+		tf_free(ppMeshes);
 
 #if defined(_WINDOWS)
 		arrfree(gGuiResolution.mResNameContainer);
@@ -1313,8 +1320,8 @@ public:
 			cmdBeginGpuFrameProfile(computeCmd, gGpuProfileTokens[1], true);
 
 			TriangleFilteringPassDesc triangleFilteringDesc = {};
-			triangleFilteringDesc.pClusterGroups = pMeshes;
-			triangleFilteringDesc.mNumClusterGroups = gMeshCount;
+			triangleFilteringDesc.ppFilterContainers = ppMeshes;
+			triangleFilteringDesc.mNumContainers = gMeshCount;
 			triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
 			triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
@@ -1413,8 +1420,8 @@ public:
 			if (!gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
 			{
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
-				triangleFilteringDesc.pClusterGroups = pMeshes;
-				triangleFilteringDesc.mNumClusterGroups = gMeshCount;
+				triangleFilteringDesc.ppFilterContainers = ppMeshes;
+				triangleFilteringDesc.mNumContainers = gMeshCount;
 				triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
 				triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
