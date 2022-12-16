@@ -152,15 +152,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['-profile', shader_profile[binary.stage]]
             params += ['-I'+fsl_basepath, '-o', compiled_filepath, src]
 
-        elif platform == Platforms.XBOX:
+        elif platform in [Platforms.XBOX, Platforms.SCARLETT]:
+            import xbox as xbox_utils
+            params += xbox_utils.compiler_args()
             if debug: params += ['/Zi', '-Qembed_debug']
             params += ['/T', util_shadertarget_dx(binary.stage, binary.target)]
-            params += ['/I', fsl_basepath, '/D__XBOX_DISABLE_PRECOMPILE', '/Fo', compiled_filepath, src]
-
-        elif platform == Platforms.SCARLETT:
-            if debug: params += ['/Zi', '-Qembed_debug']
-            params += ['/T', util_shadertarget_dx(binary.stage, binary.target)]
-            params += ['/I', fsl_basepath, '/D__XBOX_DISABLE_PRECOMPILE', '/Fo', compiled_filepath, src]
+            params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ANDROID_GLES:
             params = [src, '-I'+fsl_basepath]
@@ -202,6 +199,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             cd.hash = derivative_index # hash(''.join(derivative)) #TODO If we use a hash it needs to be the same as in C++
             cd.code = compiled_binary.read()
             compiled_derivatives += [ cd ]
+        os.remove(compiled_filepath)
 
     with open(dst, 'wb') as combined_binary:
 

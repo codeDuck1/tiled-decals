@@ -34,6 +34,8 @@ if __name__ == '__main__':
         '-l', lang,
         '--incremental',
     ]
+    if 'debug' in config.lower():
+        sys.argv += ['--debug']
     if verbose=='true': sys.argv += ['--verbose']
     if compile=='true': sys.argv += ['--compile']
 

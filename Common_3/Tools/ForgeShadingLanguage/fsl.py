@@ -37,7 +37,7 @@ def get_args():
     parser.add_argument('fsl_input', help='fsl file to generate from')
     parser.add_argument('--verbose', default=False, action='store_true')
     parser.add_argument('--compile', default=False, action='store_true')
-    parser.add_argument('--debug', default=True, action='store_true')
+    parser.add_argument('--debug', default=False, action='store_true')
     parser.add_argument('--rootSignature', default=None)
     parser.add_argument('--incremental', default=False, action='store_true')
     parser.add_argument('--mp', type=int, default=-1)
