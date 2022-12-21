@@ -583,8 +583,6 @@ void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** pp
 	ASSERT(pDesc->mIndexCount > 0);
 	ASSERT(gVBSettings.mFilterBatchSize > 0 && "Visibility Buffer not initialized yet!");
 
-	LOGF(eDEBUG, "Add VB container {%u}", pDesc->mMeshIndex);
-
 	FilterContainer* pContainer = (FilterContainer*)tf_malloc(sizeof(FilterContainer));
 	pContainer->mType = pDesc->mType;
 	pContainer->mGeometrySet = pDesc->mGeometrySet;
@@ -604,7 +602,6 @@ void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** pp
 
 void removeVBFilterContainer(FilterContainer* pContainer)
 {
-	LOGF(eDEBUG, "Remove VB container {%u}", pContainer->mMeshIndex);
 	if (pContainer->mType == FILTER_CONTAINER_TYPE_CLUSTER)
 	{
 		tf_free(pContainer->pClusters);
