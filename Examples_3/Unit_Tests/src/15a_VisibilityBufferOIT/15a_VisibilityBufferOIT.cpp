@@ -608,7 +608,6 @@ struct GeometryCountOIT
 	uint32_t count;
 };
 
-uint32_t gMaxNodeCountOIT;
 float    gFlagAlpha = 0.6f;
 
 Buffer*  pGeometryCountBufferOIT = NULL;
@@ -2280,14 +2279,12 @@ public:
 			{
 				for (uint32_t j = 0; j < 2; ++j)
 				{
-					DescriptorData params[3] = {};
+					DescriptorData params[2] = {};
 					params[0].pName = "indirectMaterialBuffer";
 					params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
-					params[1].pName = "PerFrameConstants";
-					params[1].ppBuffers = &pPerFrameUniformBuffers[i];
-					params[2].pName = "PerFrameVBConstants";
-					params[2].ppBuffers = &pPerFrameVBUniformBuffers[i];
-					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 3, params);
+					params[1].pName = "PerFrameVBConstants";
+					params[1].ppBuffers = &pPerFrameVBUniformBuffers[i];
+					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 2, params);
 				}
 			}
 		}
@@ -2426,7 +2423,7 @@ public:
 		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
 		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
 
-		gMaxNodeCountOIT = OIT_MAX_FRAG_COUNT * width * height;
+		const uint32_t maxNodeCountOIT = OIT_MAX_FRAG_COUNT * width * height;
 
 		BufferLoadDesc oitHeadIndexBufferDesc = {};
 		oitHeadIndexBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
@@ -2453,7 +2450,7 @@ public:
 		BufferLoadDesc linkedListBufferDesc = {};
 		linkedListBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
 		linkedListBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		linkedListBufferDesc.mDesc.mElementCount = gMaxNodeCountOIT;
+		linkedListBufferDesc.mDesc.mElementCount = maxNodeCountOIT;
 		linkedListBufferDesc.mDesc.mStructStride = sizeof(TransparentNodeOIT);
 		linkedListBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		linkedListBufferDesc.mDesc.mSize = linkedListBufferDesc.mDesc.mElementCount * linkedListBufferDesc.mDesc.mStructStride;
@@ -4010,7 +4007,6 @@ public:
 		/************************************************************************/
 		// Order independent transparency data
 		/************************************************************************/
-		currentFrame->gPerFrameUniformData.maxNodeCount = gMaxNodeCountOIT;
 		currentFrame->gPerFrameUniformData.transAlpha = gFlagAlpha;
 		currentFrame->gPerFrameUniformData.screenWidth = width;
 		currentFrame->gPerFrameUniformData.screenHeight = height;

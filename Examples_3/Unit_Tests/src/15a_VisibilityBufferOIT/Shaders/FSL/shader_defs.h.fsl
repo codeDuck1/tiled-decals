@@ -75,14 +75,10 @@ CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 	DATA(float2, twoOverRes, None);
 	//========================================
 	DATA(float, esmControl, None);
-	DATA(uint, maxNodeCount, None); 
 	DATA(float, transAlpha, None); 
-	DATA(float, _pad0, None); 
-	//========================================
 	DATA(uint, screenWidth, None); 
 	DATA(uint, screenHeight, None); 
-	DATA(uint, _pad1, None); 
-	DATA(uint, _pad2, None); 
+	//======================================== 
 };
 
 STRUCT(LightData)
