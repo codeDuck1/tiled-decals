@@ -463,6 +463,8 @@ typedef struct UserInterfaceLoadDesc
 	uint32_t        mColorFormat; // enum TinyImageFormat
 	uint32_t        mWidth;
 	uint32_t        mHeight;
+	uint32_t        mDisplayWidth;
+	uint32_t        mDisplayHeight;
 } UserInterfaceLoadDesc;
 
 /****************************************************************************/

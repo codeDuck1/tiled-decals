@@ -144,9 +144,6 @@
       <Outputs>
       </Outputs>
     </CustomBuildStep>
-    <FSLShader>
-      <Language>ANDROID_VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>set ART=$(ProjectDir)..\..\..\..\Art\SanMiguel_3\
 
@@ -216,9 +213,6 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(SolutionDir)$(
       <Outputs>
       </Outputs>
     </CustomBuildStep>
-    <FSLShader>
-      <Language>VULKAN</Language>
-    </FSLShader>
     <PreLinkEvent>
       <Command>set ART=$(ProjectDir)..\..\..\..\Art\SanMiguel_3\
 

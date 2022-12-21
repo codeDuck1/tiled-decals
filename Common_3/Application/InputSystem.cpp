@@ -117,6 +117,7 @@ typedef struct VirtualJoystick
 	Sampler*       pSampler = NULL;
 	Buffer*        pMeshBuffer = NULL;
 	float2         mRenderSize = float2(0.f, 0.f);
+	float2         mRenderScale = float2(0.f, 0.f);
 
 	//input related
 	float          mInsideRadius = 100.f;
@@ -207,7 +208,7 @@ void exitVirtualJoystick(VirtualJoystick** ppVirtualJoystick)
 	*ppVirtualJoystick = NULL;
 }
 
-bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint32_t width, uint32_t height)
+bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint32_t width, uint32_t height, uint32_t displayWidth, uint32_t displayHeight)
 {
 #if TOUCH_INPUT
 	if (!pVirtualJoystick)
@@ -302,6 +303,8 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint3
 	{
 		pVirtualJoystick->mRenderSize[0] = (float)width;
 		pVirtualJoystick->mRenderSize[1] = (float)height;
+		pVirtualJoystick->mRenderScale[0] = (float)width / (float)displayWidth;
+		pVirtualJoystick->mRenderScale[1] = (float)height / (float)displayHeight;
 	}
 #endif
 	return true;
@@ -342,7 +345,7 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 		float4 color;
 		float2 scaleBias;
 	} data = {};
-
+	
 
 	cmdSetViewport(pCmd, 0.0f, 0.0f, pVirtualJoystick->mRenderSize[0], pVirtualJoystick->mRenderSize[1], 0.0f, 1.0f);
 	cmdSetScissor(
@@ -365,8 +368,8 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 	{
 		if (pVirtualJoystick->mSticks[i].mPressed)
 		{
-			float2 joystickSize = float2(extSide);
-			float2 joystickCenter = pVirtualJoystick->mSticks[i].mStartPos - float2(0.0f, pVirtualJoystick->mRenderSize.y * 0.1f);
+			float2 joystickSize = float2(extSide) * pVirtualJoystick->mRenderScale;
+			float2 joystickCenter = pVirtualJoystick->mSticks[i].mStartPos * pVirtualJoystick->mRenderScale - float2(0.0f, pVirtualJoystick->mRenderSize.y * 0.1f);
 			float2 joystickPos = joystickCenter - joystickSize * 0.5f;
 
 			const uint32_t vertexStride = sizeof(float4);
@@ -380,8 +383,8 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 			cmdDraw(pCmd, 4, 0);
 			bufferOffset += sizeof(TexVertex) * 4;
 
-			joystickSize = float2(intSide);
-			joystickCenter = pVirtualJoystick->mSticks[i].mCurrPos - float2(0.0f, pVirtualJoystick->mRenderSize.y * 0.1f);
+			joystickSize = float2(intSide) * pVirtualJoystick->mRenderScale;
+			joystickCenter = pVirtualJoystick->mSticks[i].mCurrPos * pVirtualJoystick->mRenderScale - float2(0.0f, pVirtualJoystick->mRenderSize.y * 0.1f);
 			joystickPos = float2(joystickCenter.getX(), joystickCenter.getY()) - 0.5f * joystickSize;
 
 			updateDesc = { pVirtualJoystick->pMeshBuffer, bufferOffset };

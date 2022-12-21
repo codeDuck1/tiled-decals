@@ -1513,10 +1513,16 @@ public:
 		}
 
 		prepareDescriptorSets();
+
+		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+
 		UserInterfaceLoadDesc uiLoad = {};
 		uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
-		uiLoad.mHeight = mSettings.mHeight;
-		uiLoad.mWidth = mSettings.mWidth;
+		uiLoad.mDisplayHeight = mSettings.mHeight;
+		uiLoad.mDisplayWidth = mSettings.mWidth;
+		uiLoad.mHeight = height;
+		uiLoad.mWidth = width;
 		uiLoad.mLoadType = pReloadDesc->mType;
 		loadUserInterface(&uiLoad);
 
@@ -4190,10 +4196,15 @@ public:
 				unloadFontSystem(RELOAD_TYPE_RENDERTARGET);
 				unloadUserInterface(RELOAD_TYPE_RENDERTARGET);
 
+				const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
+				const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+
 				UserInterfaceLoadDesc uiLoad = {};
 				uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
-				uiLoad.mHeight = mSettings.mHeight;
-				uiLoad.mWidth = mSettings.mWidth;
+				uiLoad.mDisplayHeight = mSettings.mHeight;
+				uiLoad.mDisplayWidth = mSettings.mWidth;
+				uiLoad.mHeight = height;
+				uiLoad.mWidth = width;
 				uiLoad.mLoadType = RELOAD_TYPE_RENDERTARGET;
 				loadUserInterface(&uiLoad);
 
