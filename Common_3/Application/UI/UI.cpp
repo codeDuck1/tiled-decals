@@ -77,6 +77,8 @@ typedef struct UserInterface
 {
 	float						mWidth = 0.f;
 	float						mHeight = 0.f;
+	float						mDisplayWidth = 0.f;
+	float						mDisplayHeight = 0.f;
 	uint32_t					mMaxDynamicUIUpdatesPerBatch = 20;
 
 	// Following var is useful for seeing UI capabilities and tweaking style settings.
@@ -2269,18 +2271,21 @@ void platformUpdateUserInterface(float deltaTime)
 	guiUpdate.pUIComponents = activeComponents;
 	guiUpdate.componentCount = (uint32_t)arrlenu(activeComponents);
 	guiUpdate.deltaTime = deltaTime;
-	guiUpdate.width = pUserInterface->mWidth;
-	guiUpdate.height = pUserInterface->mHeight;
+	guiUpdate.width = pUserInterface->mDisplayWidth;
+	guiUpdate.height = pUserInterface->mDisplayHeight;
 	guiUpdate.showDemoWindow = pUserInterface->mShowDemoUiWindow;
 
 	ImGui::SetCurrentContext(pUserInterface->context);
 	// #TODO: Use window size as render-target size cannot be trusted to be the same as window size
 	ImGuiIO& io = ImGui::GetIO();
-	io.DisplaySize.x = guiUpdate.width;
-	io.DisplaySize.y = guiUpdate.height;
+	io.DisplaySize.x =  pUserInterface->mDisplayWidth;
+	io.DisplaySize.y = pUserInterface->mDisplayHeight;
+	io.DisplayFramebufferScale.x = pUserInterface->mWidth / pUserInterface->mDisplayWidth;
+	io.DisplayFramebufferScale.y = pUserInterface->mHeight / pUserInterface->mDisplayHeight;
+	io.FontGlobalScale = min(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
 	io.DeltaTime = guiUpdate.deltaTime;
 	if (pUserInterface->pMovePosition)
-		io.MousePos = *pUserInterface->pMovePosition;
+		io.MousePos = *pUserInterface->pMovePosition * io.DisplayFramebufferScale;
 
 	// Gamepad connected
 	{
@@ -2661,6 +2666,8 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 	{
 		pUserInterface->mWidth = (float)pDesc->mWidth;
 		pUserInterface->mHeight = (float)pDesc->mHeight;
+		pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
+		pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0  ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
 	}
 
 	for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->mFontTextures); ++tex)
@@ -2672,9 +2679,9 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 	}
 
 #if TOUCH_INPUT
-	bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint32_t width, uint32_t height);
-	loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat, pDesc->mWidth, pDesc->mHeight);
-#endif
+	bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint32_t width, uint32_t height, uint32_t displayWidth, uint32_t dispayHeight);
+	loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat, pUserInterface->mWidth, pUserInterface->mHeight, pUserInterface->mDisplayWidth, pUserInterface->mDisplayHeight);
+#endif																																		
 #endif
 }
 
@@ -2718,7 +2725,7 @@ void cmdDrawUserInterface(Cmd* cmd)
 	ImGui::SetCurrentContext(pUserInterface->context);
 	ImGui::Render();
 	pUserInterface->mDynamicUIUpdates = 0;
-
+	
 	ImDrawData* draw_data = ImGui::GetDrawData();
 
 	uint32_t vSize = 0;
