@@ -318,7 +318,38 @@ typedef struct DescriptorIndexMap
 {
 	char* key;
 	uint32_t value;
-}DescriptorIndexMap;
+} DescriptorIndexMap;
+
+static char* processErrorMessages(IDxcBlobEncoding* pEncoding)
+{
+	int32_t percentCharactersCount = 0;
+	IDxcBlobUtf8* pUtf8Blob = NULL;
+	CHECK_HRESULT(pEncoding->QueryInterface(&pUtf8Blob));
+	const char* bufferString = pUtf8Blob->GetStringPointer();
+	for (int32_t i = 0; i < pUtf8Blob->GetStringLength(); ++i)
+	{
+		if (bufferString[i] == '%')
+		{
+			percentCharactersCount++;
+		}	
+	}
+
+	const size_t newSize = pUtf8Blob->GetStringLength() + percentCharactersCount + 1;
+
+	char* errorMessages = (char*)tf_calloc(newSize, sizeof(char));
+	for (int32_t i = 0, j = 0; i < newSize; ++i, ++j)
+	{
+		if (percentCharactersCount && bufferString[i] == '%')
+		{
+			errorMessages[i++] = '%';
+			percentCharactersCount--;
+		}
+				
+		errorMessages[i] = bufferString[j];		
+	}
+
+	return errorMessages;
+}
 
 /************************************************************************/
 // Static Descriptor Heap Implementation
@@ -3882,8 +3913,10 @@ void d3d12_compileShader(
 		{
 			IDxcBlobEncoding* pError;
 			CHECK_HRESULT(pResult->GetErrorBuffer(&pError));
-			LOGF(LogLevel::eERROR, "%s", (char*)pError->GetBufferPointer());
+			char* message = processErrorMessages(pError);
 			pError->Release();
+			LOGF(LogLevel::eERROR, "%s", message);
+			tf_free(message);
 			return;
 		}
 		/************************************************************************/
