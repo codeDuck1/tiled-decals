@@ -603,7 +603,7 @@ public:
 				ddGpuSelect.pNames = gGpuNamePtrs;
 				ddGpuSelect.mCount = pContext->mGpuCount;
 
-				sprintf(renderer, "Renderer %d", i);
+				snprintf(renderer, 20, "Renderer %d", i);
 				UIWidget* pGpuSelect = uiCreateComponentWidget(pGui, renderer, &ddGpuSelect, WIDGET_TYPE_DROPDOWN);
 				uiSetWidgetOnEditedCallback(pGpuSelect, nullptr, SwitchGpuMode);
 				luaRegisterWidget(pGpuSelect);

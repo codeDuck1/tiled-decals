@@ -56,6 +56,7 @@
 #define MAX_TOOLTIP_STR_LEN 256
 #define PROFILER_WINDOW_X 0.f
 #define PROFILER_WINDOW_Y 0.f
+#define MAX_TEMP_BUFFER_SIZE 30
 
 // Must be initialized with application's ui before drawing.
 Renderer*      pRendererRef = 0;
@@ -685,24 +686,24 @@ void profileUpdateDetailedModeTooltip(Profile& S)
 			strcat(gTooltipData, timer.mThreadName);
 			strcat(gTooltipData, "\n");
 
-			char buffer[30]{};
+			char buffer[MAX_TEMP_BUFFER_SIZE]{};
 
-			sprintf(buffer, "%u", timer.mFrameNum);
+			snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%u", timer.mFrameNum);
 			strcat(gTooltipData, "Frame Number: ");
 			strcat(gTooltipData, buffer);
 			strcat(gTooltipData, "\n");
 
-			sprintf(buffer, "%f", timer.mCurrFrameTime + timer.mStartTime);
+			snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mStartTime);
 			strcat(gTooltipData, "Start Time(ms): ");
 			strcat(gTooltipData, buffer);
 			strcat(gTooltipData, "\n");
 
-			sprintf(buffer, "%f", timer.mCurrFrameTime + timer.mEndTime);
+			snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mEndTime);
 			strcat(gTooltipData, "End Time(ms)  : ");
 			strcat(gTooltipData, buffer);
 			strcat(gTooltipData, "\n");
 
-			sprintf(buffer, "%f", timer.mEndTime - timer.mStartTime);
+			snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mEndTime - timer.mStartTime);
 			strcat(gTooltipData, "Total Time(ms): ");
 			strcat(gTooltipData, buffer);
 			strcat(gTooltipData, "\n");
@@ -796,7 +797,7 @@ void profileDrawDetailedMode(Profile& S)
 	for (uint32_t i = 0; i < (uint32_t)ceilf(frameTime); ++i)
 	{
 		char indexStr[11]; // Increased buffer size to 11 to avoid buffer overflow warning (-Wformat-overflow)
-		sprintf(indexStr, "%u", i);
+		snprintf(indexStr, 11, "%u", i);
 
 		DrawTextWidget textWidget;
 		textWidget.mPos = float2(startWidthPixels + i * msToPixels, startHeightPixels - gCurrWindowSize.y * 0.03f);
@@ -926,15 +927,15 @@ void profileDrawPlotMode(Profile& S)
 		const float xEnd = gCurrWindowSize.x - baseWidthOffset;
 		float       y = timeHeightStart + percentHeight * timeHeight;
 
-		char floatStr[30];
-		sprintf(floatStr, "%f", (1.f - percentHeight) * referenceTime);
+		char floatStr[MAX_TEMP_BUFFER_SIZE];
+		snprintf(floatStr, MAX_TEMP_BUFFER_SIZE, "%f", (1.f - percentHeight) * referenceTime);
 
-		char resultStr[30]{};
+		char resultStr[MAX_TEMP_BUFFER_SIZE]{};
 		profileUtilTrimFloatString(floatStr, resultStr, 1);
 		strcat(resultStr, "ms");
 
-		char yStr[30];
-		sprintf(yStr, "%f", y);
+		char yStr[MAX_TEMP_BUFFER_SIZE];
+		snprintf(yStr, MAX_TEMP_BUFFER_SIZE, "%f", y);
 
 		lineSeparator.mPos1 = float2(xStart, y);
 		lineSeparator.mPos2 = float2(xEnd, y);
@@ -1232,11 +1233,11 @@ void drawGpuProfileRecursive(
 	strcpy(printableString, pRoot->mName);
 	strcat(printableString, " - ");
 
-	char buffer[30];
-	sprintf(buffer, "%f", fAverage);
+	char buffer[MAX_TEMP_BUFFER_SIZE];
+	snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fAverage);
 	strcat(printableString, buffer);
 
-	sprintf(buffer, " ms");
+	snprintf(buffer, MAX_TEMP_BUFFER_SIZE, " ms");
 	strcat(printableString, buffer);
 
 	FontDrawDesc drawDesc = {};
@@ -1592,23 +1593,23 @@ void profileUpdateWidgetUI(Profile& S)
 	{
 		gFrameTimeData[frameNum] = gFrameTime;
 
-		sprintf(gFrameTimerTitle, "Frame: Time[");
+		snprintf(gFrameTimerTitle, MAX_TITLE_STR_LEN, "Frame: Time[");
 
-		char buffer[30];
+		char buffer[MAX_TEMP_BUFFER_SIZE];
 
-		sprintf(buffer, "%f", gFrameTime);
+		snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", gFrameTime);
 		strcat(gFrameTimerTitle, buffer);
 		strcat(gFrameTimerTitle, "ms] Avg[");
 
-		sprintf(buffer, "%f", fToMs * (S.nFlipAggregateDisplay / nAggregateFrames));
+		snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * (S.nFlipAggregateDisplay / nAggregateFrames));
 		strcat(gFrameTimerTitle, buffer);
 		strcat(gFrameTimerTitle, "ms] Min[");
 
-		sprintf(buffer, "%f", fToMs * S.nFlipMinDisplay);
+		snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S.nFlipMinDisplay);
 		strcat(gFrameTimerTitle, buffer);
 		strcat(gFrameTimerTitle, "ms] Max[");
 
-		sprintf(buffer, "%f", fToMs * S.nFlipMaxDisplay);
+		snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S.nFlipMaxDisplay);
 		strcat(gFrameTimerTitle, buffer);
 		strcat(gFrameTimerTitle, "ms]");
 
@@ -1622,8 +1623,8 @@ void profileUpdateWidgetUI(Profile& S)
 				strcpy(gGPUTimerTitle[i], S.GroupInfo[i].pName);
 				strcat(gGPUTimerTitle[i], ": Time[");
 
-				char buffer[30];
-				sprintf(buffer, "%f", gGPUFrameTime[i]);
+				char buffer[MAX_TEMP_BUFFER_SIZE];
+				snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", gGPUFrameTime[i]);
 				strcat(gGPUTimerTitle[i], buffer);
 
 				strcat(gGPUTimerTitle[i], "ms]");
@@ -4201,7 +4202,7 @@ void dumpProfileData(const char* appName, uint32_t nMaxFrames)
 	time_t t = time(0);
 
 	char tempName[128];
-	sprintf(tempName, "%s", appName);
+	snprintf(tempName, 128, "%s", appName);
 	strcat(tempName, R"(Profile-%Y-%m-%d-%H.%M.%S.html)");
 
 	char name[128] = {};

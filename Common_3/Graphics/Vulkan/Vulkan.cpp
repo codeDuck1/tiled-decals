@@ -135,7 +135,7 @@ typedef enum GpuVendor
 
 #define VK_FORMAT_VERSION( version, outVersionString )                     \
 	ASSERT( VK_MAX_DESCRIPTION_SIZE == TF_ARRAY_COUNT( outVersionString ) ); \
-	sprintf( outVersionString, "%u.%u.%u", VK_VERSION_MAJOR( version ), VK_VERSION_MINOR( version ), VK_VERSION_PATCH( version ) );
+	snprintf( outVersionString, 256, "%u.%u.%u", VK_VERSION_MAJOR( version ), VK_VERSION_MINOR( version ), VK_VERSION_PATCH( version ) );
 
 static GpuVendor util_to_internal_gpu_vendor( uint32_t vendorId )
 {
@@ -2139,8 +2139,8 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuSettings->mSamplerAnisotropySupported = gpuFeatures->features.samplerAnisotropy;
 
 	//save vendor and model Id as string
-	sprintf(gpuSettings->mGpuVendorPreset.mModelId, "%#x", gpuProperties->properties.deviceID);
-	sprintf(gpuSettings->mGpuVendorPreset.mVendorId, "%#x", gpuProperties->properties.vendorID);
+	snprintf(gpuSettings->mGpuVendorPreset.mModelId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", gpuProperties->properties.deviceID);
+	snprintf(gpuSettings->mGpuVendorPreset.mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", gpuProperties->properties.vendorID);
 	strncpy(gpuSettings->mGpuVendorPreset.mGpuName, gpuProperties->properties.deviceName, MAX_GPU_VENDOR_STRING_LENGTH);
 
 	//TODO: Fix once vulkan adds support for revision ID
@@ -2159,7 +2159,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
         secondaryBranch = (gpuProperties->properties.driverVersion >> 6) & 0x0ff;
         tertiaryBranch = (gpuProperties->properties.driverVersion) & 0x003f;
         
-        sprintf( gpuSettings->mGpuVendorPreset.mGpuDriverVersion, "%u.%u.%u.%u", major,minor,secondaryBranch,tertiaryBranch);
+        snprintf( gpuSettings->mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u.%u.%u", major,minor,secondaryBranch,tertiaryBranch);
 		break;
 	default:
 		VK_FORMAT_VERSION(gpuProperties->properties.driverVersion, gpuSettings->mGpuVendorPreset.mGpuDriverVersion);
@@ -4090,7 +4090,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	// Populate the vk_image field and add the Vulkan texture objects
 	for (uint32_t i = 0; i < imageCount; ++i)
 	{
-		sprintf(buffer, "Swapchain RT[%u]", i);
+		snprintf(buffer, 32, "Swapchain RT[%u]", i);
 		descColor.pName = buffer;
 		descColor.pNativeHandle = (void*)images[i];
 		addRenderTarget(pRenderer, &descColor, &pSwapChain->ppRenderTargets[i]);
@@ -5298,7 +5298,7 @@ void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 	if (!(descriptor))                                             \
 	{                                                              \
 		char messageBuf[256];                                      \
-		sprintf(messageBuf, __VA_ARGS__);                          \
+		snprintf(messageBuf, 256, __VA_ARGS__);                    \
 		LOGF(LogLevel::eERROR, "%s", messageBuf);                  \
 		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);           \
 		continue;                                                  \

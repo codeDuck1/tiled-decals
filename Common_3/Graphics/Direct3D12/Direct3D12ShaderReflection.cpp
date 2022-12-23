@@ -277,11 +277,11 @@ void d3d12_createShaderReflection(ID3D12ShaderReflection* d3d12reflection, Shade
 
 			if (hasParamIndex)
 			{
-				sprintf(pCurrentName, "%s%u", paramDesc.SemanticName, paramDesc.SemanticIndex);
+				snprintf(pCurrentName, reflection.mNamePoolSize, "%s%u", paramDesc.SemanticName, paramDesc.SemanticIndex);
 			}
 			else
 			{
-				sprintf(pCurrentName, "%s", paramDesc.SemanticName);
+				snprintf(pCurrentName, reflection.mNamePoolSize, "%s", paramDesc.SemanticName);
 			}
 
 			reflection.pVertexInputs[i].name = pCurrentName;

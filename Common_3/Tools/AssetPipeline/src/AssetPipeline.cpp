@@ -696,7 +696,7 @@ bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParam
 		mesh.primitives = &prim;
 
 		char extras[128] = {};
-		sprintf(extras, "{ \"%s\" : %d, \"%s\" : %d }",
+		snprintf(extras, 128, "{ \"%s\" : %d, \"%s\" : %d }",
 			"mVertexCountPerStrand", tressFXAsset.m_numVerticesPerStrand, "mGuideCountPerStrand", tressFXAsset.m_numGuideStrands);
 
 		char generator[] = "TressFX";
@@ -1003,19 +1003,19 @@ bool CreateRuntimeSkeleton(
 
 				char jointRemaps[1024] = {};
 				uint32_t offset = 0;
-				offset += sprintf(jointRemaps + offset, "[ ");
+				offset += snprintf(jointRemaps + offset, 1024, "[ ");
 
 				for (uint32_t j = 0; j < skin->joints_count; ++j)
 				{
 					const cgltf_node* jointNode = skin->joints[j];
 					uint32_t jointIndex = FindJoint(pOutSkeleton, jointNode->name);
 					if (j == 0)
-						offset += sprintf(jointRemaps + offset, "%u", jointIndex);
+						offset += snprintf(jointRemaps + offset, 1024 - offset, "%u", jointIndex);
 					else
-						offset += sprintf(jointRemaps + offset, ", %u", jointIndex);
+						offset += snprintf(jointRemaps + offset, 1024 - offset, ", %u", jointIndex);
 				}
 
-				offset += sprintf(jointRemaps + offset, " ]");
+				offset += snprintf(jointRemaps + offset, 1024 - offset, " ]");
 				skin->extras.start_offset = size;
 				size += (uint32_t)strlen(jointRemaps) + 1;
 				skin->extras.end_offset = size - 1;

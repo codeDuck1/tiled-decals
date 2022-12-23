@@ -591,7 +591,7 @@ void platformUpdateLuaScriptingSystem()
 		char* pCurrentTestScriptPass = pTestScripts[mTestScriptIter].pFilePassword;
 		char pLogMsg[MAX_LUA_STR_LEN];
 
-		sprintf(pLogMsg, "Automated Test Script ");
+		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Automated Test Script ");
 		strcat(pLogMsg, pCurrentTestScript);
 		strcat(pLogMsg, " is running...\0");
 
@@ -614,7 +614,7 @@ void platformUpdateLuaScriptingSystem()
 		char* pCurrentRuntimeScriptPass = pRuntimeScripts[mRuntimeScriptIter].pFilePassword;
 		char pLogMsg[MAX_LUA_STR_LEN];
 
-		sprintf(pLogMsg, "Script ");
+		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Script ");
 		strcat(pLogMsg, pCurrentRuntimeScript);
 		strcat(pLogMsg, " is running...\0");
 
