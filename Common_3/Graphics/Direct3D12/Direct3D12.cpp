@@ -1725,7 +1725,7 @@ GPUSettings util_to_GpuSettings(const GpuDesc* pGpuDesc)
 	case GPU_VENDOR_NVIDIA:
 #if defined(NVAPI)
 		if ( NvAPI_Status::NVAPI_OK == gNvStatus ) {
-			sprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
+			snprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
 		}
 #endif
 		break;
@@ -1733,7 +1733,7 @@ GPUSettings util_to_GpuSettings(const GpuDesc* pGpuDesc)
 #if defined(AMDAGS)
 		//populating driver info
 		if ( AGSReturnCode::AGS_SUCCESS == gAgsStatus ) {
-			sprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, "%s", gAgsGpuInfo.driverVersion );
+			snprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", gAgsGpuInfo.driverVersion );
 		}
 #endif
 		break;

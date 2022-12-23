@@ -323,10 +323,10 @@ public:
 			else
 				addQueue(pRenderer, &queueDesc, &pGraphicsQueue[i]);
 
-			sprintf(gGpuProfilerNames[i], "Graphics");
+			snprintf(gGpuProfilerNames[i], MAX_GPU_PROFILER_NAME_LENGTH, "Graphics");
 
 			char index[10];
-			sprintf(index, "%u", i);
+			snprintf(index, 10, "%u", i);
 			strcat(gGpuProfilerNames[i], index);
 
 			pGpuProfilerNames[i] = gGpuProfilerNames[i];

@@ -869,11 +869,11 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 					//save vendor and model Id as string
 					//char hexChar[10];
 					//convert deviceId and assign it
-					sprintf(gpuDesc[gpuCount].mDeviceId, "%#x\0", desc.DeviceId);
+					snprintf(gpuDesc[gpuCount].mDeviceId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x\0", desc.DeviceId);
 					//convert modelId and assign it
-					sprintf(gpuDesc[gpuCount].mVendorId, "%#x\0", desc.VendorId);
+					snprintf(gpuDesc[gpuCount].mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x\0", desc.VendorId);
 					//convert Revision Id
-					sprintf(gpuDesc[gpuCount].mRevisionId, "%#x\0", desc.Revision);
+					snprintf(gpuDesc[gpuCount].mRevisionId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x\0", desc.Revision);
 
 					//get preset for current gpu description
 					gpuDesc[gpuCount].mPreset =
@@ -1876,12 +1876,12 @@ void d3d11_compileShader(
 	char target[32] = {};
 	switch (stage)
 	{
-		case SHADER_STAGE_VERT: sprintf(target, "vs_%d_%d", major, minor); break;
-		case SHADER_STAGE_TESC: sprintf(target, "hs_%d_%d", major, minor); break;
-		case SHADER_STAGE_TESE: sprintf(target, "ds_%d_%d", major, minor); break;
-		case SHADER_STAGE_GEOM: sprintf(target, "gs_%d_%d", major, minor); break;
-		case SHADER_STAGE_FRAG: sprintf(target, "ps_%d_%d", major, minor); break;
-		case SHADER_STAGE_COMP: sprintf(target, "cs_%d_%d", major, minor); break;
+		case SHADER_STAGE_VERT: snprintf(target, 32, "vs_%d_%d", major, minor); break;
+		case SHADER_STAGE_TESC: snprintf(target, 32, "hs_%d_%d", major, minor); break;
+		case SHADER_STAGE_TESE: snprintf(target, 32, "ds_%d_%d", major, minor); break;
+		case SHADER_STAGE_GEOM: snprintf(target, 32, "gs_%d_%d", major, minor); break;
+		case SHADER_STAGE_FRAG: snprintf(target, 32, "ps_%d_%d", major, minor); break;
+		case SHADER_STAGE_COMP: snprintf(target, 32, "cs_%d_%d", major, minor); break;
 		default: break;
 	}
 

@@ -48,10 +48,10 @@
 #define TOUCH_INPUT 1
 #endif
 
-#define LABELID(prop, buffer) sprintf(buffer, "##%llu", (unsigned long long)(prop.pData))
-#define LABELID1(prop, buffer) sprintf(buffer, "##%llu", (unsigned long long)(prop))
-
 #define MAX_LABEL_LENGTH 128
+
+#define LABELID(prop, buffer) snprintf(buffer, MAX_LABEL_LENGTH, "##%llu", (unsigned long long)(prop.pData))
+#define LABELID1(prop, buffer) snprintf(buffer, MAX_LABEL_LENGTH, "##%llu", (unsigned long long)(prop))
 
 #define MAX_LUA_STR_LEN 256
 static const uint32_t MAX_FRAMES = 3;
@@ -127,12 +127,12 @@ static UserInterface* pUserInterface = NULL;
 namespace ImGui {
 	bool SliderFloatWithSteps(const char* label, float* v, float v_min, float v_max, float v_step, const char* display_format)
 	{
-		char text_buf[30];
+		char text_buf[MAX_FORMAT_STR_LENGTH];
 		bool          value_changed = false;
 
 		if (!display_format)
 			display_format = "%.1f";
-		sprintf(text_buf, display_format, *v);
+		snprintf(text_buf, MAX_FORMAT_STR_LENGTH, display_format, *v);
 
 		if (ImGui::GetIO().WantTextInput)
 		{
@@ -162,12 +162,12 @@ namespace ImGui {
 
 	bool SliderIntWithSteps(const char* label, int32_t* v, int32_t v_min, int32_t v_max, int32_t v_step, const char* display_format)
 	{
-		char text_buf[30];
+		char text_buf[MAX_FORMAT_STR_LENGTH];
 		bool          value_changed = false;
 
 		if (!display_format)
 			display_format = "%d";
-		sprintf(text_buf, display_format, *v);
+		snprintf(text_buf, MAX_FORMAT_STR_LENGTH, display_format, *v);
 
 		if (ImGui::GetIO().WantTextInput)
 		{
@@ -2331,7 +2331,7 @@ void platformUpdateUserInterface(float deltaTime)
 			strcpy(title, pComponent->mTitle);
 
 			if (title[0] == '\0')
-				sprintf(title, "##%llu", (unsigned long long)pComponent);
+				snprintf(title, MAX_TITLE_STR_LENGTH, "##%llu", (unsigned long long)pComponent);
 			// Setup the ImGuiWindowFlags
 			ImGuiWindowFlags guiWinFlags = GUI_COMPONENT_FLAGS_NONE;
 			if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_TITLE_BAR)

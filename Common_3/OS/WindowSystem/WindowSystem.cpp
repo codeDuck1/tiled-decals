@@ -562,10 +562,10 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	uint32_t numMonitors = getMonitorCount();
 
 	char label[64];
-	sprintf(label, "Number of displays: ");
+	snprintf(label, 64, "Number of displays: ");
 
 	char monitors[10];
-	sprintf(monitors, "%u", numMonitors);
+	snprintf(monitors, 10, "%u", numMonitors);
 	strcat(label, monitors);
 
 	LabelWidget labelWidget;
@@ -583,23 +583,23 @@ void platformSetupWindowSystemUI(IApp* pApp)
 		strcpy(publicDisplayName, monitor->publicDisplayName);
 #endif
 		char monitorLabel[128];
-		sprintf(monitorLabel, "%s", publicDisplayName);
+		snprintf(monitorLabel, 128, "%s", publicDisplayName);
 		strcat(monitorLabel, " (");
 
 		char buffer[10];
-		sprintf(buffer, "%u", monitor->physicalSize[0]);
+		snprintf(buffer, 10, "%u", monitor->physicalSize[0]);
 		strcat(monitorLabel, buffer);
 		strcat(monitorLabel, "x");
 
-		sprintf(buffer, "%u", monitor->physicalSize[1]);
+		snprintf(buffer, 10, "%u", monitor->physicalSize[1]);
 		strcat(monitorLabel, buffer);
 		strcat(monitorLabel, " mm; ");
 
-		sprintf(buffer, "%u", monitor->dpi[0]);
+		snprintf(buffer, 10, "%u", monitor->dpi[0]);
 		strcat(monitorLabel, buffer);
 		strcat(monitorLabel, " dpi; ");
 
-		sprintf(buffer, "%u", (unsigned) arrlen(monitor->resolutions));
+		snprintf(buffer, 10, "%u", (unsigned) arrlen(monitor->resolutions));
 		strcat(monitorLabel, buffer);
 		strcat(monitorLabel, " resolutions)");
 
@@ -624,11 +624,11 @@ void platformSetupWindowSystemUI(IApp* pApp)
 			monitorWidgetsBases[j].pWidget = &radioWidgets[j];
 
 
-			sprintf(monitorWidgetsBases[j].mLabel, "%u", res.mWidth);
+			snprintf(monitorWidgetsBases[j].mLabel, MAX_LABEL_STR_LENGTH, "%u", res.mWidth);
 			strcat(monitorWidgetsBases[j].mLabel, "x");
 
 			char height[10];
-			sprintf(height, "%u", res.mHeight);
+			snprintf(height, 10, "%u", res.mHeight);
 			strcat(monitorWidgetsBases[j].mLabel, height);
 
 			if (monitor->defaultResolution.mWidth == res.mWidth && monitor->defaultResolution.mHeight == res.mHeight)

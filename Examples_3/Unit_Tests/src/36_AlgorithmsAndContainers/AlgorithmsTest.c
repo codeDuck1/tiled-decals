@@ -57,25 +57,25 @@ static bool intCompare(const void* pLhs, const void *pRhs, void* pUserData)
 }
 
 
-static void sprintfIntArr(char* buf, int* arr, size_t size)
+static void sprintfIntArr(char* buf, size_t bufSize, int* arr, size_t size)
 {
 	char* current = buf;
 	for (size_t i = 0; i < size; ++i)
 	{
-		current += sprintf(current, "%d, ", arr[i]);
+		current += snprintf(current, bufSize - (current - buf), "%d, ", arr[i]);
 	}
 }
 //-V:RUN_STABLE_SORT_TEST:736, 627
-#define RUN_STABLE_SORT_TEST(arr, exp, comp, strBuf)		\
-		if (TEST_STABLE_SORT(arr, exp, intCompare) != 0)	\
-		{													\
-			sprintfIntArr(strBuf, exp, ARR_SIZE(exp));		\
-			LOGF(eERROR, "Expected: %s", strBuf);			\
-			sprintfIntArr(strBuf, arr, ARR_SIZE(arr));		\
-			LOGF(eERROR, "     Got: %s", strBuf);			\
-			ASSERT(false);									\
-			return -1;										\
-		}													\
+#define RUN_STABLE_SORT_TEST(arr, exp, comp, strBuf)						\
+		if (TEST_STABLE_SORT(arr, exp, intCompare) != 0)					\
+		{																	\
+			sprintfIntArr(strBuf, ARR_SIZE(strBuf), exp, ARR_SIZE(exp));	\
+			LOGF(eERROR, "Expected: %s", strBuf);							\
+			sprintfIntArr(strBuf, ARR_SIZE(strBuf), arr, ARR_SIZE(arr));	\
+			LOGF(eERROR, "     Got: %s", strBuf);							\
+			ASSERT(false);													\
+			return -1;														\
+		}
 
 int testStableSort(void)
 {

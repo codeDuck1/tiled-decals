@@ -565,7 +565,7 @@ class WaveIntrinsics: public IApp
 		cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
 		getHiresTimerUSec(&gTimer, true);
 
-		sprintf(gCpuFrametimeText, "CPU %f ms", getHiresTimerUSecAverage(&gTimer) / 1000.0f);
+		snprintf(gCpuFrametimeText, 64, "CPU %f ms", getHiresTimerUSecAverage(&gTimer) / 1000.0f);
 
 		gFrameTimeDraw.pText = gCpuFrametimeText; 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
