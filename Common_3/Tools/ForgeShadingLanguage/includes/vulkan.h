@@ -48,6 +48,7 @@
 #define SV_SAMPLEINDEX      gl_SampleID
 #define SV_PRIMITIVEID      gl_PrimitiveID
 #define SV_SHADINGRATE      0u //ShadingRateKHR
+#define SV_COVERAGE         gl_SampleMaskIn[0]
 
 #define SV_OUTPUTCONTROLPOINTID gl_InvocationID
 #define SV_DOMAINLOCATION gl_TessCoord
