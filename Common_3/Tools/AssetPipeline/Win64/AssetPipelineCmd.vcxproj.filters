@@ -159,6 +159,7 @@
     <ClCompile Include="..\..\..\..\Prospero\Common_3\Tools\AssetPipeline\AssetPipeline_TexturesGnf.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\Xbox\Common_3\Tools\AssetPipeline\AssetPipeline_TexturesXbox.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\OS\Core\GPUConfig.h">
@@ -291,6 +292,9 @@
       <Filter>Source Files\OS\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Utilities\Math\AlgorithmsImpl.h">
+      <Filter>Source Files\OS\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\Utilities\Math\Random.h">
       <Filter>Source Files\OS\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Utilities\Math\BStringHashMap.h">
