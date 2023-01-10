@@ -12,6 +12,9 @@
 #define IMEMORY_FROM_HEADER
 #include "../../../Interfaces/IMemory.h"
 
+#include "../../../../Utilities/Math/Random.h"
+#include "../../../Interfaces/ILog.h"
+
 namespace Vectormath
 {
 
@@ -277,13 +280,16 @@ static const float piMulTwo = 6.283185307179586476925f;        //!< pi*2 constan
 static const float piDivTwo = 1.570796326794896619231f;        //!< pi/2 constant
 
 // Range [0.f, 1.f]
-inline float randomFloat01() { return rand() / (float)RAND_MAX; }
+inline float randomFloat01() { return (float)getRandomInt() / (float)TF_RAND_MAX; }
 
 // Range [mn, mx]
 inline float randomFloat(float mn, float mx) { return randomFloat01() * (mx - mn) + mn; }
 
 // Range [mn, mx)
-inline int randomInt(int mn, int mx) { return rand() % (mx - mn) + mn; }
+inline int randomInt(int mn, int mx) { 
+	ASSERT(((long long)mx - (long long)mn) <= TF_RAND_MAX);
+	return getRandomInt() % (mx - mn) + mn; 
+}
 
 //----------------------------------------------------------------------------
 // Comparison operators for Vector2/3/

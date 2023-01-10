@@ -138,6 +138,7 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Log\Log.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\NoMemoryDefines.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h" />

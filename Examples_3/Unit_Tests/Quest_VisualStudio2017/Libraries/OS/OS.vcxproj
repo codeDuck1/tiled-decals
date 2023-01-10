@@ -107,6 +107,7 @@
   <ItemGroup>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Config.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\Atomics.h" />
