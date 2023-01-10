@@ -39,6 +39,7 @@ float length(int2 x)
 #define SV_PRIMITIVEID      [[primitive_id]]
 #define SV_DOMAINLOCATION   [[position_in_patch]]
 #define SV_SHADINGRATE      [[_ERROR_NOT_IMPLEMENTED]]
+#define SV_COVERAGE         [[sample_mask]]
 
 #define UPDATE_FREQ_NONE      0
 #define UPDATE_FREQ_PER_FRAME 1

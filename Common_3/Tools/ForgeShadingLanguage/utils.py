@@ -504,6 +504,7 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
             'SV_DOMAINLOCATION',
             'SV_SHADINGRATE',
             'SV_ISFRONTFACE',
+            'SV_COVERAGE',
         ]
         is_builtin = False
         for flat_arg_dtype in flat_arg_dtypes:
