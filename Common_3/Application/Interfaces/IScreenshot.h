@@ -26,9 +26,10 @@
 
 #include "../../Graphics/Interfaces/IGraphics.h"
 
-FORGE_API void initScreenshotInterface(Renderer* pRenderer, Queue* pQueue);
+FORGE_API void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue, SwapChain* pSwapChain);
 // Use one renderpass prior to calling captureScreenshot() to prepare pSwapChain for copy.
-FORGE_API bool prepareScreenshot(SwapChain* pSwapChain);
-FORGE_API void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName);
-FORGE_API void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha);
+FORGE_API bool prepareScreenshot();
+
+FORGE_API void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha);
+
 FORGE_API void exitScreenshotInterface();

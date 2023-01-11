@@ -9,3 +9,6 @@ if newIndex ~= 0 then
 	loader.SelectAPIOnEdited()
 	loader.SetCounter(testingFrameCount / x)
 end
+
+loader.SetScreenshotName("API" .. c)
+loader.TakeScreenshotOnEdited()

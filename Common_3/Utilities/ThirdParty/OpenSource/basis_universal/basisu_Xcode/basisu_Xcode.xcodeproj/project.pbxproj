@@ -1,0 +1,438 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 50;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B2A9F03F291BB96800FBFAFF /* basisu_etc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F024291BB96800FBFAFF /* basisu_etc.cpp */; };
+		B2A9F040291BB96800FBFAFF /* basisu_comp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F025291BB96800FBFAFF /* basisu_comp.cpp */; };
+		B2A9F041291BB96800FBFAFF /* basisu_resampler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02A291BB96800FBFAFF /* basisu_resampler.cpp */; };
+		B2A9F042291BB96800FBFAFF /* basisu_resample_filters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02B291BB96800FBFAFF /* basisu_resample_filters.cpp */; };
+		B2A9F043291BB96800FBFAFF /* basisu_pvrtc1_4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02C291BB96800FBFAFF /* basisu_pvrtc1_4.cpp */; };
+		B2A9F044291BB96800FBFAFF /* basisu_astc_decomp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02D291BB96800FBFAFF /* basisu_astc_decomp.cpp */; };
+		B2A9F045291BB96800FBFAFF /* basisu_tool.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02E291BB96800FBFAFF /* basisu_tool.cpp */; };
+		B2A9F046291BB96800FBFAFF /* basisu_global_selector_palette_helpers.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F02F291BB96800FBFAFF /* basisu_global_selector_palette_helpers.cpp */; };
+		B2A9F047291BB96800FBFAFF /* basisu_ssim.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F032291BB96800FBFAFF /* basisu_ssim.cpp */; };
+		B2A9F048291BB96800FBFAFF /* basisu_backend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F033291BB96800FBFAFF /* basisu_backend.cpp */; };
+		B2A9F049291BB96800FBFAFF /* basisu_frontend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F034291BB96800FBFAFF /* basisu_frontend.cpp */; };
+		B2A9F04A291BB96800FBFAFF /* basisu_gpu_texture.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F038291BB96800FBFAFF /* basisu_gpu_texture.cpp */; };
+		B2A9F04B291BB96800FBFAFF /* basisu_basis_file.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F03B291BB96800FBFAFF /* basisu_basis_file.cpp */; };
+		B2A9F04C291BB96800FBFAFF /* basisu_enc.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F03D291BB96800FBFAFF /* basisu_enc.cpp */; };
+		B2A9F050291BB97500FBFAFF /* lodepng.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F04F291BB97500FBFAFF /* lodepng.cpp */; };
+		B2A9F065291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m5_color.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F054291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_color.inc */; };
+		B2A9F066291BB98300FBFAFF /* basisu_transcoder_tables_astc_0_255.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F055291BB98200FBFAFF /* basisu_transcoder_tables_astc_0_255.inc */; };
+		B2A9F067291BB98300FBFAFF /* basisu_transcoder_tables_pvrtc2_alpha_33.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F056291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_alpha_33.inc */; };
+		B2A9F068291BB98300FBFAFF /* basisu_transcoder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F059291BB98200FBFAFF /* basisu_transcoder.cpp */; };
+		B2A9F069291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m6.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F05A291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m6.inc */; };
+		B2A9F06A291BB98300FBFAFF /* basisu_transcoder_tables_astc.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F05C291BB98200FBFAFF /* basisu_transcoder_tables_astc.inc */; };
+		B2A9F06B291BB98300FBFAFF /* basisu_transcoder_tables_pvrtc2_45.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F05D291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_45.inc */; };
+		B2A9F06C291BB98300FBFAFF /* basisu_transcoder_tables_atc_56.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F05E291BB98200FBFAFF /* basisu_transcoder_tables_atc_56.inc */; };
+		B2A9F06D291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m5_alpha.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F05F291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_alpha.inc */; };
+		B2A9F06E291BB98300FBFAFF /* basisu_transcoder_tables_atc_55.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F060291BB98300FBFAFF /* basisu_transcoder_tables_atc_55.inc */; };
+		B2A9F06F291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_6.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F062291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_6.inc */; };
+		B2A9F070291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_5.inc in Sources */ = {isa = PBXBuildFile; fileRef = B2A9F064291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_5.inc */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B2A9F016291BB94200FBFAFF /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = /usr/share/man/man1/;
+			dstSubfolderSpec = 0;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B2A9F018291BB94200FBFAFF /* basisu_Xcode */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = basisu_Xcode; sourceTree = BUILT_PRODUCTS_DIR; };
+		B2A9F024291BB96800FBFAFF /* basisu_etc.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_etc.cpp; path = ../../basisu_etc.cpp; sourceTree = "<group>"; };
+		B2A9F025291BB96800FBFAFF /* basisu_comp.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_comp.cpp; path = ../../basisu_comp.cpp; sourceTree = "<group>"; };
+		B2A9F026291BB96800FBFAFF /* basisu_resampler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_resampler.h; path = ../../basisu_resampler.h; sourceTree = "<group>"; };
+		B2A9F027291BB96800FBFAFF /* basisu_astc_decomp.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_astc_decomp.h; path = ../../basisu_astc_decomp.h; sourceTree = "<group>"; };
+		B2A9F028291BB96800FBFAFF /* basisu_comp.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_comp.h; path = ../../basisu_comp.h; sourceTree = "<group>"; };
+		B2A9F029291BB96800FBFAFF /* basisu_ssim.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_ssim.h; path = ../../basisu_ssim.h; sourceTree = "<group>"; };
+		B2A9F02A291BB96800FBFAFF /* basisu_resampler.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_resampler.cpp; path = ../../basisu_resampler.cpp; sourceTree = "<group>"; };
+		B2A9F02B291BB96800FBFAFF /* basisu_resample_filters.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_resample_filters.cpp; path = ../../basisu_resample_filters.cpp; sourceTree = "<group>"; };
+		B2A9F02C291BB96800FBFAFF /* basisu_pvrtc1_4.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_pvrtc1_4.cpp; path = ../../basisu_pvrtc1_4.cpp; sourceTree = "<group>"; };
+		B2A9F02D291BB96800FBFAFF /* basisu_astc_decomp.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_astc_decomp.cpp; path = ../../basisu_astc_decomp.cpp; sourceTree = "<group>"; };
+		B2A9F02E291BB96800FBFAFF /* basisu_tool.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_tool.cpp; path = ../../basisu_tool.cpp; sourceTree = "<group>"; };
+		B2A9F02F291BB96800FBFAFF /* basisu_global_selector_palette_helpers.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_global_selector_palette_helpers.cpp; path = ../../basisu_global_selector_palette_helpers.cpp; sourceTree = "<group>"; };
+		B2A9F030291BB96800FBFAFF /* basisu_enc.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_enc.h; path = ../../basisu_enc.h; sourceTree = "<group>"; };
+		B2A9F031291BB96800FBFAFF /* basisu_frontend.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_frontend.h; path = ../../basisu_frontend.h; sourceTree = "<group>"; };
+		B2A9F032291BB96800FBFAFF /* basisu_ssim.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_ssim.cpp; path = ../../basisu_ssim.cpp; sourceTree = "<group>"; };
+		B2A9F033291BB96800FBFAFF /* basisu_backend.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_backend.cpp; path = ../../basisu_backend.cpp; sourceTree = "<group>"; };
+		B2A9F034291BB96800FBFAFF /* basisu_frontend.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_frontend.cpp; path = ../../basisu_frontend.cpp; sourceTree = "<group>"; };
+		B2A9F035291BB96800FBFAFF /* basisu_basis_file.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_basis_file.h; path = ../../basisu_basis_file.h; sourceTree = "<group>"; };
+		B2A9F036291BB96800FBFAFF /* basisu_global_selector_palette_helpers.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_global_selector_palette_helpers.h; path = ../../basisu_global_selector_palette_helpers.h; sourceTree = "<group>"; };
+		B2A9F037291BB96800FBFAFF /* basisu_pvrtc1_4.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_pvrtc1_4.h; path = ../../basisu_pvrtc1_4.h; sourceTree = "<group>"; };
+		B2A9F038291BB96800FBFAFF /* basisu_gpu_texture.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_gpu_texture.cpp; path = ../../basisu_gpu_texture.cpp; sourceTree = "<group>"; };
+		B2A9F039291BB96800FBFAFF /* basisu_etc.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_etc.h; path = ../../basisu_etc.h; sourceTree = "<group>"; };
+		B2A9F03A291BB96800FBFAFF /* basisu_backend.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_backend.h; path = ../../basisu_backend.h; sourceTree = "<group>"; };
+		B2A9F03B291BB96800FBFAFF /* basisu_basis_file.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_basis_file.cpp; path = ../../basisu_basis_file.cpp; sourceTree = "<group>"; };
+		B2A9F03C291BB96800FBFAFF /* basisu_resampler_filters.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_resampler_filters.h; path = ../../basisu_resampler_filters.h; sourceTree = "<group>"; };
+		B2A9F03D291BB96800FBFAFF /* basisu_enc.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = basisu_enc.cpp; path = ../../basisu_enc.cpp; sourceTree = "<group>"; };
+		B2A9F03E291BB96800FBFAFF /* basisu_gpu_texture.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = basisu_gpu_texture.h; path = ../../basisu_gpu_texture.h; sourceTree = "<group>"; };
+		B2A9F04E291BB97500FBFAFF /* lodepng.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = lodepng.h; path = ../../lodepng.h; sourceTree = "<group>"; };
+		B2A9F04F291BB97500FBFAFF /* lodepng.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = lodepng.cpp; path = ../../lodepng.cpp; sourceTree = "<group>"; };
+		B2A9F053291BB98200FBFAFF /* basisu_transcoder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu_transcoder.h; sourceTree = "<group>"; };
+		B2A9F054291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_color.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_bc7_m5_color.inc; sourceTree = "<group>"; };
+		B2A9F055291BB98200FBFAFF /* basisu_transcoder_tables_astc_0_255.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_astc_0_255.inc; sourceTree = "<group>"; };
+		B2A9F056291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_alpha_33.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_pvrtc2_alpha_33.inc; sourceTree = "<group>"; };
+		B2A9F057291BB98200FBFAFF /* basisu_transcoder_internal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu_transcoder_internal.h; sourceTree = "<group>"; };
+		B2A9F058291BB98200FBFAFF /* basisu_global_selector_cb.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu_global_selector_cb.h; sourceTree = "<group>"; };
+		B2A9F059291BB98200FBFAFF /* basisu_transcoder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = basisu_transcoder.cpp; sourceTree = "<group>"; };
+		B2A9F05A291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m6.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_bc7_m6.inc; sourceTree = "<group>"; };
+		B2A9F05B291BB98200FBFAFF /* basisu_global_selector_palette.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu_global_selector_palette.h; sourceTree = "<group>"; };
+		B2A9F05C291BB98200FBFAFF /* basisu_transcoder_tables_astc.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_astc.inc; sourceTree = "<group>"; };
+		B2A9F05D291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_45.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_pvrtc2_45.inc; sourceTree = "<group>"; };
+		B2A9F05E291BB98200FBFAFF /* basisu_transcoder_tables_atc_56.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_atc_56.inc; sourceTree = "<group>"; };
+		B2A9F05F291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_alpha.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_bc7_m5_alpha.inc; sourceTree = "<group>"; };
+		B2A9F060291BB98300FBFAFF /* basisu_transcoder_tables_atc_55.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_atc_55.inc; sourceTree = "<group>"; };
+		B2A9F061291BB98300FBFAFF /* basisu.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu.h; sourceTree = "<group>"; };
+		B2A9F062291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_6.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_dxt1_6.inc; sourceTree = "<group>"; };
+		B2A9F063291BB98300FBFAFF /* basisu_file_headers.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = basisu_file_headers.h; sourceTree = "<group>"; };
+		B2A9F064291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_5.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = basisu_transcoder_tables_dxt1_5.inc; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B2A9F015291BB94200FBFAFF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B2A9F00F291BB94200FBFAFF = {
+			isa = PBXGroup;
+			children = (
+				B2A9F01A291BB94200FBFAFF /* basisu_Xcode */,
+				B2A9F019291BB94200FBFAFF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B2A9F019291BB94200FBFAFF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B2A9F018291BB94200FBFAFF /* basisu_Xcode */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B2A9F01A291BB94200FBFAFF /* basisu_Xcode */ = {
+			isa = PBXGroup;
+			children = (
+				B2A9F052291BB98200FBFAFF /* transcoder */,
+				B2A9F04F291BB97500FBFAFF /* lodepng.cpp */,
+				B2A9F04E291BB97500FBFAFF /* lodepng.h */,
+				B2A9F02D291BB96800FBFAFF /* basisu_astc_decomp.cpp */,
+				B2A9F027291BB96800FBFAFF /* basisu_astc_decomp.h */,
+				B2A9F033291BB96800FBFAFF /* basisu_backend.cpp */,
+				B2A9F03A291BB96800FBFAFF /* basisu_backend.h */,
+				B2A9F03B291BB96800FBFAFF /* basisu_basis_file.cpp */,
+				B2A9F035291BB96800FBFAFF /* basisu_basis_file.h */,
+				B2A9F025291BB96800FBFAFF /* basisu_comp.cpp */,
+				B2A9F028291BB96800FBFAFF /* basisu_comp.h */,
+				B2A9F03D291BB96800FBFAFF /* basisu_enc.cpp */,
+				B2A9F030291BB96800FBFAFF /* basisu_enc.h */,
+				B2A9F024291BB96800FBFAFF /* basisu_etc.cpp */,
+				B2A9F039291BB96800FBFAFF /* basisu_etc.h */,
+				B2A9F034291BB96800FBFAFF /* basisu_frontend.cpp */,
+				B2A9F031291BB96800FBFAFF /* basisu_frontend.h */,
+				B2A9F02F291BB96800FBFAFF /* basisu_global_selector_palette_helpers.cpp */,
+				B2A9F036291BB96800FBFAFF /* basisu_global_selector_palette_helpers.h */,
+				B2A9F038291BB96800FBFAFF /* basisu_gpu_texture.cpp */,
+				B2A9F03E291BB96800FBFAFF /* basisu_gpu_texture.h */,
+				B2A9F02C291BB96800FBFAFF /* basisu_pvrtc1_4.cpp */,
+				B2A9F037291BB96800FBFAFF /* basisu_pvrtc1_4.h */,
+				B2A9F02B291BB96800FBFAFF /* basisu_resample_filters.cpp */,
+				B2A9F03C291BB96800FBFAFF /* basisu_resampler_filters.h */,
+				B2A9F02A291BB96800FBFAFF /* basisu_resampler.cpp */,
+				B2A9F026291BB96800FBFAFF /* basisu_resampler.h */,
+				B2A9F032291BB96800FBFAFF /* basisu_ssim.cpp */,
+				B2A9F029291BB96800FBFAFF /* basisu_ssim.h */,
+				B2A9F02E291BB96800FBFAFF /* basisu_tool.cpp */,
+			);
+			path = basisu_Xcode;
+			sourceTree = "<group>";
+		};
+		B2A9F052291BB98200FBFAFF /* transcoder */ = {
+			isa = PBXGroup;
+			children = (
+				B2A9F053291BB98200FBFAFF /* basisu_transcoder.h */,
+				B2A9F054291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_color.inc */,
+				B2A9F055291BB98200FBFAFF /* basisu_transcoder_tables_astc_0_255.inc */,
+				B2A9F056291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_alpha_33.inc */,
+				B2A9F057291BB98200FBFAFF /* basisu_transcoder_internal.h */,
+				B2A9F058291BB98200FBFAFF /* basisu_global_selector_cb.h */,
+				B2A9F059291BB98200FBFAFF /* basisu_transcoder.cpp */,
+				B2A9F05A291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m6.inc */,
+				B2A9F05B291BB98200FBFAFF /* basisu_global_selector_palette.h */,
+				B2A9F05C291BB98200FBFAFF /* basisu_transcoder_tables_astc.inc */,
+				B2A9F05D291BB98200FBFAFF /* basisu_transcoder_tables_pvrtc2_45.inc */,
+				B2A9F05E291BB98200FBFAFF /* basisu_transcoder_tables_atc_56.inc */,
+				B2A9F05F291BB98200FBFAFF /* basisu_transcoder_tables_bc7_m5_alpha.inc */,
+				B2A9F060291BB98300FBFAFF /* basisu_transcoder_tables_atc_55.inc */,
+				B2A9F061291BB98300FBFAFF /* basisu.h */,
+				B2A9F062291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_6.inc */,
+				B2A9F063291BB98300FBFAFF /* basisu_file_headers.h */,
+				B2A9F064291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_5.inc */,
+			);
+			name = transcoder;
+			path = ../../transcoder;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B2A9F017291BB94200FBFAFF /* basisu_Xcode */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B2A9F01F291BB94200FBFAFF /* Build configuration list for PBXNativeTarget "basisu_Xcode" */;
+			buildPhases = (
+				B2A9F014291BB94200FBFAFF /* Sources */,
+				B2A9F015291BB94200FBFAFF /* Frameworks */,
+				B2A9F016291BB94200FBFAFF /* CopyFiles */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = basisu_Xcode;
+			productName = basisu_Xcode;
+			productReference = B2A9F018291BB94200FBFAFF /* basisu_Xcode */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B2A9F010291BB94200FBFAFF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1210;
+				TargetAttributes = {
+					B2A9F017291BB94200FBFAFF = {
+						CreatedOnToolsVersion = 12.1;
+					};
+				};
+			};
+			buildConfigurationList = B2A9F013291BB94200FBFAFF /* Build configuration list for PBXProject "basisu_Xcode" */;
+			compatibilityVersion = "Xcode 9.3";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B2A9F00F291BB94200FBFAFF;
+			productRefGroup = B2A9F019291BB94200FBFAFF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B2A9F017291BB94200FBFAFF /* basisu_Xcode */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B2A9F014291BB94200FBFAFF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2A9F06A291BB98300FBFAFF /* basisu_transcoder_tables_astc.inc in Sources */,
+				B2A9F06E291BB98300FBFAFF /* basisu_transcoder_tables_atc_55.inc in Sources */,
+				B2A9F070291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_5.inc in Sources */,
+				B2A9F066291BB98300FBFAFF /* basisu_transcoder_tables_astc_0_255.inc in Sources */,
+				B2A9F065291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m5_color.inc in Sources */,
+				B2A9F03F291BB96800FBFAFF /* basisu_etc.cpp in Sources */,
+				B2A9F06C291BB98300FBFAFF /* basisu_transcoder_tables_atc_56.inc in Sources */,
+				B2A9F041291BB96800FBFAFF /* basisu_resampler.cpp in Sources */,
+				B2A9F046291BB96800FBFAFF /* basisu_global_selector_palette_helpers.cpp in Sources */,
+				B2A9F06D291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m5_alpha.inc in Sources */,
+				B2A9F06F291BB98300FBFAFF /* basisu_transcoder_tables_dxt1_6.inc in Sources */,
+				B2A9F040291BB96800FBFAFF /* basisu_comp.cpp in Sources */,
+				B2A9F047291BB96800FBFAFF /* basisu_ssim.cpp in Sources */,
+				B2A9F045291BB96800FBFAFF /* basisu_tool.cpp in Sources */,
+				B2A9F049291BB96800FBFAFF /* basisu_frontend.cpp in Sources */,
+				B2A9F069291BB98300FBFAFF /* basisu_transcoder_tables_bc7_m6.inc in Sources */,
+				B2A9F04C291BB96800FBFAFF /* basisu_enc.cpp in Sources */,
+				B2A9F04B291BB96800FBFAFF /* basisu_basis_file.cpp in Sources */,
+				B2A9F06B291BB98300FBFAFF /* basisu_transcoder_tables_pvrtc2_45.inc in Sources */,
+				B2A9F043291BB96800FBFAFF /* basisu_pvrtc1_4.cpp in Sources */,
+				B2A9F048291BB96800FBFAFF /* basisu_backend.cpp in Sources */,
+				B2A9F04A291BB96800FBFAFF /* basisu_gpu_texture.cpp in Sources */,
+				B2A9F050291BB97500FBFAFF /* lodepng.cpp in Sources */,
+				B2A9F042291BB96800FBFAFF /* basisu_resample_filters.cpp in Sources */,
+				B2A9F044291BB96800FBFAFF /* basisu_astc_decomp.cpp in Sources */,
+				B2A9F067291BB98300FBFAFF /* basisu_transcoder_tables_pvrtc2_alpha_33.inc in Sources */,
+				B2A9F068291BB98300FBFAFF /* basisu_transcoder.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B2A9F01D291BB94200FBFAFF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SYMROOT = "$(PROJECT_DIR)";
+			};
+			name = Debug;
+		};
+		B2A9F01E291BB94200FBFAFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SYMROOT = "$(PROJECT_DIR)";
+			};
+			name = Release;
+		};
+		B2A9F020291BB94200FBFAFF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = BT67ZY58A8;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		B2A9F021291BB94200FBFAFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = BT67ZY58A8;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B2A9F013291BB94200FBFAFF /* Build configuration list for PBXProject "basisu_Xcode" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2A9F01D291BB94200FBFAFF /* Debug */,
+				B2A9F01E291BB94200FBFAFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B2A9F01F291BB94200FBFAFF /* Build configuration list for PBXNativeTarget "basisu_Xcode" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2A9F020291BB94200FBFAFF /* Debug */,
+				B2A9F021291BB94200FBFAFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B2A9F010291BB94200FBFAFF /* Project object */;
+}

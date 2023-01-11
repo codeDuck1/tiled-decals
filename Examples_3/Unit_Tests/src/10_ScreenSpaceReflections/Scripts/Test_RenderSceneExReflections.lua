@@ -5,9 +5,16 @@ loader.SetUseHolepatching(1)
 loader.SetUseExpensiveHolepatching(1)
 loader.SetUseFadeEffect(1)
 
-math.randomseed( os.time() )
+math.randomseed( 0 )
 loader.SetIntensityofPPR(math.random())
 loader.SetNumberofPlanes(math.random(1, 4))
 loader.SetSizeofMainPlane(math.random() + math.random(5.0, 99.0))
 
 loader.SetCounter(5)
+
+local c = 0
+if loader.GetSelectAPI ~= nil then
+	c = loader.GetSelectAPI()
+end
+loader.SetScreenshotName("API" .. c .. "_" .. "RenderSceneExReflections")
+loader.TakeScreenshotOnEdited()

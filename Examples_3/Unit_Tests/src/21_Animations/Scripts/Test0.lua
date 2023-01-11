@@ -20,4 +20,11 @@ loader.SetTwoBoneIK(1)
 
 loader.SetFoottwoboneIK(0.5)
 
+local c = 0
+if loader.GetSelectAPI ~= nil then
+	c = loader.GetSelectAPI()
+end
+loader.SetScreenshotName("API" .. c .. "_" .. "Test0")
+loader.TakeScreenshotOnEdited()
+
 
