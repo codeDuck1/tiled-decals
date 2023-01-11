@@ -499,8 +499,6 @@ public:
 		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue);
-
 		initResourceLoaderInterface(pRenderer);
 
 		// Loads Skybox Textures
@@ -832,7 +830,6 @@ public:
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
-		exitScreenshotInterface();
 
 		removeQueue(pRenderer, pGraphicsQueue);
 
@@ -880,6 +877,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
+
 		return true;
 	}
 
@@ -909,6 +908,8 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -1131,9 +1132,9 @@ public:
 		if (gTakeScreenshot)
 		{
 			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if(prepareScreenshot(pSwapChain))
+			if(prepareScreenshot())
 			{
-				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, "01_Transformations_Screenshot.png");
+				captureScreenshot(RESOURCE_STATE_PRESENT, "01_Transformations_Screenshot.png", true);
 				gTakeScreenshot = false;
 			}
 		}

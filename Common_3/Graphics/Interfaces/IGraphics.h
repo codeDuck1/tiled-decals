@@ -1207,6 +1207,8 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
 		} mVulkan;
 #endif
 #if defined(METAL)
+		//A Copy of the content of RT.
+		Texture* pTextureCopy;
 		struct
 		{
 			uint64_t mPad;
@@ -2582,6 +2584,7 @@ typedef struct SwapChain
 {
 	/// Render targets created from the swapchain back buffers
 	RenderTarget** ppRenderTargets;
+	uint32_t       mIndex;
 	union
 	{
 #if defined(DIRECT3D12)
@@ -2630,7 +2633,6 @@ typedef struct SwapChain
 #endif
 			id<CAMetalDrawable>  mMTKDrawable;
 			id<MTLCommandBuffer> presentCommandBuffer;
-			uint32_t             mIndex;
 			uint64_t             mPadB[4];
 		};
 #endif

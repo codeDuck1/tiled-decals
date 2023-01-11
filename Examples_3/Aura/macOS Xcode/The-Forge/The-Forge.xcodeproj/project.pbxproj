@@ -164,6 +164,7 @@
 		B245106F24CF0AE700FCDD20 /* FileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B245106D24CEEA5300FCDD20 /* FileSystem.cpp */; };
 		B26E99AA27BC6EEA005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E99A927BC6EEA005873E3 /* stbtt.cpp */; };
 		B26E99AB27BC6EEA005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E99A927BC6EEA005873E3 /* stbtt.cpp */; };
+		B280ED67290297C100E29778 /* IScreenshot.h in Headers */ = {isa = PBXBuildFile; fileRef = B280ED66290297AD00E29778 /* IScreenshot.h */; };
 		B285F8BD276D051600D015CE /* indexcodec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F8AE276D051600D015CE /* indexcodec.cpp */; };
 		B285F8BE276D051600D015CE /* indexcodec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F8AE276D051600D015CE /* indexcodec.cpp */; };
 		B285F8BF276D051600D015CE /* spatialorder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F8AF276D051600D015CE /* spatialorder.cpp */; };
@@ -481,6 +482,14 @@
 		B231A24723F40207006D7450 /* ProfilerHTML.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProfilerHTML.h; sourceTree = "<group>"; };
 		B245106D24CEEA5300FCDD20 /* FileSystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FileSystem.cpp; sourceTree = "<group>"; };
 		B26E99A927BC6EEA005873E3 /* stbtt.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = stbtt.cpp; sourceTree = "<group>"; };
+		B280ED5F290297AD00E29778 /* IApp.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IApp.h; sourceTree = "<group>"; };
+		B280ED60290297AD00E29778 /* ICameraController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ICameraController.h; sourceTree = "<group>"; };
+		B280ED61290297AD00E29778 /* IUI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IUI.h; sourceTree = "<group>"; };
+		B280ED62290297AD00E29778 /* IMiddleware.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IMiddleware.h; sourceTree = "<group>"; };
+		B280ED63290297AD00E29778 /* IInput.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IInput.h; sourceTree = "<group>"; };
+		B280ED64290297AD00E29778 /* IFont.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IFont.h; sourceTree = "<group>"; };
+		B280ED65290297AD00E29778 /* IProfiler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IProfiler.h; sourceTree = "<group>"; };
+		B280ED66290297AD00E29778 /* IScreenshot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IScreenshot.h; sourceTree = "<group>"; };
 		B285F8AE276D051600D015CE /* indexcodec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = indexcodec.cpp; path = Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/indexcodec.cpp; sourceTree = "<group>"; };
 		B285F8AF276D051600D015CE /* spatialorder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = spatialorder.cpp; path = Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/spatialorder.cpp; sourceTree = "<group>"; };
 		B285F8B0276D051600D015CE /* vcacheoptimizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vcacheoptimizer.cpp; path = Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp; sourceTree = "<group>"; };
@@ -581,7 +590,7 @@
 		B2D8BF9826963A8F009EE13D /* FontSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = FontSystem.cpp; sourceTree = "<group>"; };
 		B2DE354827B1F54300FB8676 /* macOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = macOSWindow.mm; sourceTree = "<group>"; };
 		B2DE354927B1F54300FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
-		B2DE354B27B1F55900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
+		B2DE354B27B1F55900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
 		C91D461A1FD9974F00564C8B /* MemoryTracking.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = MemoryTracking.c; sourceTree = "<group>"; };
 		D09CF41A22968419001D13F2 /* Interfaces */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Interfaces; sourceTree = "<group>"; };
 		D205E2831F9F9EC600040CCE /* RingBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RingBuffer.h; sourceTree = "<group>"; };
@@ -819,6 +828,22 @@
 			);
 			name = Profiler;
 			path = ../Application/Profiler;
+			sourceTree = "<group>";
+		};
+		B280ED5E290297AD00E29778 /* Interfaces */ = {
+			isa = PBXGroup;
+			children = (
+				B280ED5F290297AD00E29778 /* IApp.h */,
+				B280ED60290297AD00E29778 /* ICameraController.h */,
+				B280ED61290297AD00E29778 /* IUI.h */,
+				B280ED62290297AD00E29778 /* IMiddleware.h */,
+				B280ED63290297AD00E29778 /* IInput.h */,
+				B280ED64290297AD00E29778 /* IFont.h */,
+				B280ED65290297AD00E29778 /* IProfiler.h */,
+				B280ED66290297AD00E29778 /* IScreenshot.h */,
+			);
+			name = Interfaces;
+			path = ../../../../Common_3/Application/Interfaces;
 			sourceTree = "<group>";
 		};
 		B285F8AD276D04F900D015CE /* meshoptimizer */ = {
@@ -1101,6 +1126,7 @@
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
+				B280ED5E290297AD00E29778 /* Interfaces */,
 				B2EE056023F14BA400AB25DF /* Dependencies */,
 				B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */,
 				B22D906C20E3F8BC0036B88E /* Middleware_3 */,
@@ -1252,6 +1278,7 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B280ED67290297C100E29778 /* IScreenshot.h in Headers */,
 				550F7A7128007807007F29D2 /* stb_ds.h in Headers */,
 				B2D8BF5526963988009EE13D /* lapi.h in Headers */,
 				5557BB3B268CB3AA00B7ACF4 /* brg_endian.h in Headers */,
