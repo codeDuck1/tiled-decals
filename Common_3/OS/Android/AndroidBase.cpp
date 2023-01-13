@@ -388,6 +388,9 @@ extern void getDisplayMetrics(android_app*, JNIEnv*);
 extern void handle_cmd(android_app*, int32_t);
 extern int32_t handle_input(struct android_app*, AInputEvent*);
 
+int IApp::argc;
+const char** IApp::argv;
+
 int AndroidMain(void* param, IApp* app)
 {
 	struct android_app* android_app = (struct android_app*)param;
@@ -624,12 +627,12 @@ int AndroidMain(void* param, IApp* app)
 
 #ifdef AUTOMATED_TESTING
 		//used in automated tests only.
-		testingFrameCount++;
 		if (testingFrameCount >= targetFrameCount)
 		{
 			ANativeActivity_finish(android_app->activity);
 			pApp->mSettings.mQuit = true;
 		}
+		testingFrameCount++;
 #endif
 	}
 

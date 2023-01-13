@@ -329,6 +329,9 @@ void togglePlatformUI()
 extern void initWindowClass();
 extern void exitWindowClass();
 
+int IApp::argc;
+const char** IApp::argv;
+
 int WindowsMain(int argc, char** argv, IApp* app)
 {
 	if (!initMemAlloc(app->GetName()))
@@ -411,6 +414,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 	pApp->pCommandLine = GetCommandLineA();
 
 #ifdef AUTOMATED_TESTING
+	bool paramRenderingAPIFound = false;
 	char benchmarkOutput[1024] = { "\0" };
 	//Check if benchmarking was given through command line
 	for (int i = 0; i < argc; i += 1)
@@ -420,6 +424,11 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			pSettings->mBenchmarking = true;
 			if (i + 1 < argc && isdigit(*argv[i + 1]))
 				targetFrameCount = min(max(atoi(argv[i + 1]), 32), 512);
+		}
+		// Run forever, this is useful when the app will control when the automated tests are over
+		else if (strcmp(argv[i], "--no-auto-exit") == 0)
+		{
+			targetFrameCount = UINT32_MAX;
 		}
 		else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
 		{
@@ -431,19 +440,40 @@ int WindowsMain(int argc, char** argv, IApp* app)
 #if defined(DIRECT3D11)
 		else if (strcmp(argv[i], "--d3d11") == 0)
 		{
+			if (paramRenderingAPIFound)
+			{
+				LOGF(eERROR, "Two command line parameters are requesting the rendering API, only one is allowed.");
+				ASSERT(false);
+				return -1;
+			}
 			gSelectedRendererApi = RENDERER_API_D3D11;
+			paramRenderingAPIFound = true;
 		}
 #endif
 #if defined(DIRECT3D12)
 		else if (strcmp(argv[i], "--d3d12") == 0)
 		{
+			if (paramRenderingAPIFound)
+			{
+				LOGF(eERROR, "Two command line parameters are requesting the rendering API, only one is allowed.");
+				ASSERT(false);
+				return -1;
+			}
 			gSelectedRendererApi = RENDERER_API_D3D12;
+			paramRenderingAPIFound = true;
 		}
 #endif
 #if defined(VULKAN)
 		else if (strcmp(argv[i], "--vulkan") == 0)
 		{
+			if (paramRenderingAPIFound)
+			{
+				LOGF(eERROR, "Two command line parameters are requesting the rendering API, only one is allowed.");
+				ASSERT(false);
+				return -1;
+			}
 			gSelectedRendererApi = RENDERER_API_VULKAN;
+			paramRenderingAPIFound = true;
 		}
 #endif
 	}
@@ -588,7 +618,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		}
 		
 #if defined(AUTOMATED_TESTING)
-		if ((pSettings->mDefaultAutomatedTesting) && frameCounter > targetFrameCount)
+		if (frameCounter > targetFrameCount)
 		{
 			quit = true;
 		}
