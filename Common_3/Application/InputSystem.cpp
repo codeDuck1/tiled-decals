@@ -1322,6 +1322,19 @@ struct InputSystemImpl: public gainput::InputListener
 						pControl->mTarget = 1;
 						break;
 					case TOUCH_GESTURE_PAN:
+						arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch0Y], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch1Down], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch1X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch1Y], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch2Down], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch2X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch2Y], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch3Down], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch3X], pControl);
+						arrpush(mControls[mTouchDeviceID][gainput::Touch3Y], pControl);
+						pControl->mTarget = 2;
 					case TOUCH_GESTURE_SWIPE:
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
@@ -2073,11 +2086,24 @@ struct InputSystemImpl: public gainput::InputListener
 							{
 								ctx.mBool = true;
 								ctx.pCaptured = &mDefaultCapture;
-
 								pControl->mAction.pFunction(&ctx);
 
 								break;
 							}
+							case TOUCH_GESTURE_PAN:
+							 {
+								 ctx.mBool = false;
+								 ctx.pCaptured = &mDefaultCapture;
+
+								 ctx.mFloat2 =
+								 {
+									 touch->mPos.getX(),
+									 touch->mPos.getY()
+								 };
+								 pControl->mAction.pFunction(&ctx);
+
+								 break;
+							 }
 							case TOUCH_GESTURE_DOUBLE_TAP:
 							{
 								if (mGestureRecognizer.mActiveTouches != pControl->mTarget)
@@ -2526,6 +2552,37 @@ struct InputSystemImpl: public gainput::InputListener
 								touch[1]->mPos.getY() - touch[0]->mPos.getY()
 							};
 
+							ctx.pCaptured = &mDefaultCapture;
+
+							pControl->mAction.pFunction(&ctx);
+
+							break;
+						}
+						case TOUCH_GESTURE_PAN:
+						{
+							pControl->mPerformed++;
+							if (pControl->mPerformed != pControl->mTarget)
+								break;
+
+							 pControl->mPerformed = 0;
+
+							 GestureRecognizer::Touch* touch;
+							 touch = mGestureRecognizer.FindTouch(touchIndex);
+
+							 if (!touch)
+								 continue;
+
+							touch->mPos.setX(mTouchPositions[touchIndex][0]);
+							touch->mPos.setY(mTouchPositions[touchIndex][1]);
+
+							ctx.mFingerIndices[0] = touchIndex;
+							ctx.mFloat2 =
+							{
+								touch->mPos.getX(),
+								touch->mPos.getY(),
+							};
+							ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
+							ctx.mBool = true;
 							ctx.pCaptured = &mDefaultCapture;
 
 							pControl->mAction.pFunction(&ctx);
