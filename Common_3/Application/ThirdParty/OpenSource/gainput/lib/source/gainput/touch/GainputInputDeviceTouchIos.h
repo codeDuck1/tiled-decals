@@ -133,10 +133,11 @@ public:
 		if(touches_[touchIdx] != 0)
 		{
 			touches_[touchIdx] = 0;
-			HandleBool(gainput::Touch0Down + touchIdx*4, false);
 			HandleFloat(gainput::Touch0X + touchIdx*4, x);
 			HandleFloat(gainput::Touch0Y + touchIdx*4, y);
 			HandleFloat(gainput::Touch0Pressure + touchIdx*4, z);
+			//release finger after updating positions to ensure release event is last.
+			HandleBool(gainput::Touch0Down + touchIdx*4, false);
 		}
 	}
 	

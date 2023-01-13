@@ -446,7 +446,7 @@ typedef struct ActionMappingDesc
 	float mOutsideRadius = 200.f;
 	float mScale = 1.f;  // Scales the values from this action mapping for virtual joysticks and mice.
 
-	// Used with INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK and TOUC_AXIS mappings
+	// Used with INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK and TOUCH_AXIS mappings
 	TouchScreenArea mTouchScreenArea = AREA_LEFT; 
 
 	bool mScaleByDT = false;
