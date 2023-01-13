@@ -391,6 +391,9 @@ void togglePlatformUI()
 // MARK: APP ENTRY POINT
 //------------------------------------------------------------------------
 
+int IApp::argc;
+const char** IApp::argv;
+
 int macOSMain(int argc, const char** argv, IApp* app)
 {
 	pApp = app;
@@ -636,6 +639,10 @@ char benchmarkOutput[1024] = { "\0" };
 			if (i + 1 < pApp->argc && isdigit(*(pApp->argv[i + 1])))
 				targetFrameCount = min(max(atoi(pApp->argv[i + 1]), 32), 512);
 		}
+		else if (strcmp(pApp->argv[i], "--no-auto-exit") == 0)
+		{
+			targetFrameCount = UINT32_MAX;
+		}
 		else if (strcmp(pApp->argv[i], "-o") == 0 && i + 1 < pApp->argc)
 		{
 			strcpy(benchmarkOutput, pApp->argv[i + 1]);
@@ -762,7 +769,6 @@ char benchmarkOutput[1024] = { "\0" };
 	}
 
 #ifdef AUTOMATED_TESTING
-	frameCounter++;
 	if (frameCounter >= targetFrameCount)
 	{
 		for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
@@ -772,6 +778,7 @@ char benchmarkOutput[1024] = { "\0" };
 
 		[NSApp terminate:nil];
 	}
+	frameCounter++;
 #endif
 }
 

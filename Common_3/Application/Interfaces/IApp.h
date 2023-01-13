@@ -79,7 +79,7 @@ void drawFrame(float deltaTime);
 #include "../Config.h"
 #include "../../OS/Interfaces/IOperatingSystem.h"
 
-class IApp
+class FORGE_API IApp
 {
 public:
 	virtual bool Init() = 0;
@@ -119,8 +119,6 @@ public:
 		bool     mInitialized = false;
 		/// if requested to quit the application 
 		bool     mQuit = false;
-		/// if default automated testing enabled
-		bool	 mDefaultAutomatedTesting = true;
 		/// if benchmarking mode is enabled
 		bool	 mBenchmarking = false;
 		/// if the window is positioned in the center of the screen
@@ -158,8 +156,6 @@ FORGE_API extern int DurangoMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) DurangoMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int DurangoMain(int argc, char** argv, IApp* app);     \
                                                                   \
 	int main(int argc, char** argv)                               \
@@ -174,8 +170,6 @@ FORGE_API extern int WindowsMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) WindowsMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int WindowsMain(int argc, char** argv, IApp* app);     \
 															      \
 	int main(int argc, char** argv)                               \
@@ -190,8 +184,6 @@ FORGE_API extern int iOSMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) iOSMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int iOSMain(int argc, char** argv, IApp* app);         \
 														          \
 	int main(int argc, char** argv)                               \
@@ -206,8 +198,6 @@ FORGE_API extern int macOSMain(int argc, const char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) macOSMain(argc, (const char**)argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int macOSMain(int argc, const char** argv, IApp* app); \
                                                                   \
 	int main(int argc, const char* argv[])                        \
@@ -222,8 +212,6 @@ FORGE_API extern int AndroidMain(void* param, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) AndroidMain(customPtr, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int AndroidMain(void* param, IApp* app);               \
                                                                   \
 	void android_main(struct android_app* param)                  \
@@ -239,8 +227,6 @@ FORGE_API extern int LinuxMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) LinuxMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int LinuxMain(int argc, char** argv, IApp* app);       \
                                                                   \
 	int main(int argc, char** argv)                               \
@@ -255,8 +241,6 @@ FORGE_API extern void NxMain(IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) NxMain(&(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern void NxMain(IApp* app);                                \
                                                                   \
 	extern "C" void nnMain()                                      \
@@ -269,8 +253,6 @@ FORGE_API extern int OrbisMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) OrbisMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int OrbisMain(int argc, char** argv, IApp* app);       \
                                                                   \
 	int main(int argc, char** argv)                               \
@@ -283,8 +265,6 @@ FORGE_API extern int ProsperoMain(int argc, char** argv, IApp* app);
 #define RUN_APPLICATION_MAIN(argc, argv, appInstance, customPtr) ProsperoMain(argc, argv, &(appInstance))
 
 #define DEFINE_APPLICATION_MAIN(appClass)                         \
-	int IApp::argc;                                               \
-	const char** IApp::argv;                                      \
 	extern int ProsperoMain(int argc, char** argv, IApp* app);    \
                                                                   \
 	int main(int argc, char** argv)                               \

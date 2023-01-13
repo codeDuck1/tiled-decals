@@ -68,6 +68,7 @@
 #include "Interfaces/IInput.h"
 #include "../Utilities/Interfaces/IMemory.h"
 
+
 #ifdef GAINPUT_PLATFORM_GGP
 namespace gainput {
 extern void SetWindow(void* pData);

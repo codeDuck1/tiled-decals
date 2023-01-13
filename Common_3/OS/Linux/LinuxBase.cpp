@@ -247,6 +247,9 @@ void togglePlatformUI()
 // APP ENTRY POINT
 //------------------------------------------------------------------------
 
+int IApp::argc;
+const char** IApp::argv;
+
 int LinuxMain(int argc, char** argv, IApp* app)
 {
 	FileSystemInitDesc fsDesc = {};
@@ -325,6 +328,10 @@ int LinuxMain(int argc, char** argv, IApp* app)
 			pSettings->mBenchmarking = true;
 			if (i + 1 < argc && isdigit(*argv[i + 1]))
 				targetFrameCount = min(max(atoi(argv[i + 1]), 32), 512);
+		}
+		else if (strcmp(argv[i], "--no-auto-exit") == 0)
+		{
+			targetFrameCount = UINT32_MAX;
 		}
 		else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
 		{
@@ -420,9 +427,9 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
 #ifdef AUTOMATED_TESTING
 		//used in automated tests only.
-		frameCounter++;
 		if (frameCounter >= targetFrameCount)
 			gQuit = true;
+		frameCounter++;
 #endif
 	}
 	

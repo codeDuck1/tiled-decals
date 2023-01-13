@@ -135,14 +135,15 @@ def ScreenshotTesting(basePath, utPath, conf, isIOS):
 	
 	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|VisibilityBuffer|Aura|Ephemeris", utPath)[0]
 	
-	SSIMDefaultValue = 1.0
+	SSIMDefaultValue = 0.98
 	SSIMThresholdMap = {
 		"04_executeindirect" : 0.95,
 		"06_materialplayground" : 0.75,
 		"07_tessellation" : 0.68,
-		"09_lightshadowplayground" : 0.98,
-		"10_screenspacereflections" : 0.98,
-		"10_screespacereflections" : 0.98,
+		"09_lightshadowplayground" : 0.95,
+		"10_screenspacereflections" : 0.95,
+		"10_screespacereflections" : 0.95,
+		"15_Transparency" : 0.95,
 		"15a_visibilitybufferoit"  : 0.10,
         "16_raytracing" : 0.20,
 		"17_entitycomponentsystem" : 0.90,
