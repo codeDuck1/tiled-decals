@@ -46,12 +46,31 @@
 #define TF_MB (1024 * TF_KB)
 #define TF_GB (1024 * TF_MB)
 
+#ifdef ENABLE_MEMORY_TRACKING
+typedef struct MemoryStatistics
+{
+	uint32_t totalReportedMemory;
+	uint32_t totalActualMemory;
+	uint32_t peakReportedMemory;
+	uint32_t peakActualMemory;
+	uint32_t accumulatedReportedMemory;
+	uint32_t accumulatedActualMemory;
+	uint32_t accumulatedAllocUnitCount;
+	uint32_t totalAllocUnitCount;
+	uint32_t peakAllocUnitCount;
+} MemoryStatistics;
+#endif
+
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 	FORGE_API bool initMemAlloc(const char* appName);
 	FORGE_API void exitMemAlloc(void);
+
+#ifdef ENABLE_MEMORY_TRACKING
+	FORGE_API MemoryStatistics memGetStatistics(void);
+#endif
 
 	FORGE_API void* tf_malloc_internal(size_t size, const char* f, int l, const char* sf);
 	FORGE_API void* tf_memalign_internal(size_t align, size_t size, const char* f, int l, const char* sf);
