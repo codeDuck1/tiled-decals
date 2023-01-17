@@ -760,6 +760,23 @@ bool initMemAlloc(const char* appName)
 }
 
 void exitMemAlloc(void) { dumpLeakReport(); }
+
+MemoryStatistics memGetStatistics()
+{
+	MemoryStatistics result = {
+		.totalReportedMemory = (uint32_t)stats.totalReportedMemory,
+		.totalActualMemory = (uint32_t)stats.totalActualMemory,
+		.peakReportedMemory = (uint32_t)stats.peakReportedMemory,
+		.peakActualMemory = (uint32_t)stats.peakActualMemory,
+		.accumulatedReportedMemory = (uint32_t)stats.accumulatedReportedMemory,
+		.accumulatedActualMemory = (uint32_t)stats.accumulatedActualMemory,
+		.accumulatedAllocUnitCount = (uint32_t)stats.accumulatedAllocUnitCount,
+		.totalAllocUnitCount = (uint32_t)stats.totalAllocUnitCount,
+		.peakAllocUnitCount = (uint32_t)stats.peakAllocUnitCount,
+	};
+	return result;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // -DOC- Flags & options -- Call these routines to enable/disable the following options
 // ---------------------------------------------------------------------------------------------------------------------------------
