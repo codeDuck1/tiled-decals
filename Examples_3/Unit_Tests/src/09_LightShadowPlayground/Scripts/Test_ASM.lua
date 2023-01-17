@@ -8,16 +8,9 @@ loader.DisplayASMDebugTexturesOnDeactivatedAfterEdit()
 
 loader.ResetLightDirOnEdited()
 
-math.randomseed( 0 )
+math.randomseed( os.time() )
 loader.SetPenumbraSize(math.random() + math.random(1.0, 149.0))
 loader.SetParallaxStepDistance(math.random() + math.random(1.0, 99.0))
 loader.SetParallaxStepZBias(math.random() + math.random(1.0, 199.0))
 
 loader.SetCounter(5)
-
-local c = 0
-if loader.GetSelectAPI ~= nil then
-	c = loader.GetSelectAPI()
-end
-loader.SetScreenshotName("API" .. c .. "_" .. "ASM")
-loader.TakeScreenshotOnEdited()

@@ -30,9 +30,8 @@
   <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="38_AmbientOcclusion_GTAO" Path="38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.project" Active="Yes"/>
-  <Project Name="basisu" Path="basisu/basisu.project" Active="No"/>
   <BuildMatrix>
-    <WorkspaceConfiguration Name="Debug">
+    <WorkspaceConfiguration Name="Debug" Selected="yes">
       <Environment/>
       <Project Name="SpirVTools" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
@@ -74,9 +73,8 @@
       <Project Name="36_AlgorithmsAndContainers" ConfigName="Debug"/>
       <Project Name="21_Animations" ConfigName="Debug"/>
       <Project Name="38_AmbientOcclusion_GTAO" ConfigName="Debug"/>
-      <Project Name="basisu" ConfigName="Debug"/>
     </WorkspaceConfiguration>
-    <WorkspaceConfiguration Name="Release">
+    <WorkspaceConfiguration Name="Release" Selected="no">
       <Environment/>
       <Project Name="SpirVTools" ConfigName="Release"/>
       <Project Name="Renderer" ConfigName="Release"/>
@@ -117,7 +115,6 @@
       <Project Name="36_AlgorithmsAndContainers" ConfigName="Release"/>
       <Project Name="21_Animations" ConfigName="Release"/>
       <Project Name="38_AmbientOcclusion_GTAO" ConfigName="Release"/>
-      <Project Name="basisu" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

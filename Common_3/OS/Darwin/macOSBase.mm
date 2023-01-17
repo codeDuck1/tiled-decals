@@ -49,7 +49,7 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Application/Interfaces/IProfiler.h"
 #include "../../Application/Interfaces/IApp.h"
-#include "../../Application/Interfaces/IScreenshot.h"
+
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IUI.h"
@@ -74,12 +74,6 @@ static bool    gShowPlatformUI = true;
 
 /// CPU
 static CpuInfo gCpu;
-
-#if defined(AUTOMATED_TESTING)
-// Screenshot
-extern bool gCaptureScreenshot;
-extern char gScreenShotName[256];
-#endif
 
 extern MonitorDesc* gMonitors;
 extern uint32_t      gMonitorCount;
@@ -726,11 +720,6 @@ char benchmarkOutput[1024] = { "\0" };
 	if (deltaTime > 0.15f)
 		deltaTime = 0.05f;
 	
-#if defined(AUTOMATED_TESTING)
-	//if we are doing automated testing always simulate 60fps
-	deltaTime = 0.0167f;
-#endif
-
 	// UPDATE BASE INTERFACES
 	updateBaseSubsystems(deltaTime);
 
@@ -747,21 +736,7 @@ char benchmarkOutput[1024] = { "\0" };
 
 	// UPDATE APP
 	pApp->Update(deltaTime);
-
-#if defined(AUTOMATED_TESTING)
-	if (gCaptureScreenshot)
-		prepareScreenshot();
-#endif
-
 	pApp->Draw();
-
-#if defined(AUTOMATED_TESTING)
-	if (gCaptureScreenshot)
-	{
-		captureScreenshot(RESOURCE_STATE_PRESENT, gScreenShotName, true);
-		gCaptureScreenshot = false;
-	}
-#endif
 
 	if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 	{

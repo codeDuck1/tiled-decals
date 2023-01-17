@@ -46,7 +46,6 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
@@ -929,6 +928,7 @@ class MaterialPlayground: public IApp
 		ResourceLoaderDesc resourceLoaderDesc = gDefaultResourceLoaderDesc;
 		resourceLoaderDesc.mUseMaterials = true;
 		initResourceLoaderInterface(pRenderer, &resourceLoaderDesc);
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
 
 		pStagingData = tf_new(StagingData);
 
@@ -1148,6 +1148,7 @@ class MaterialPlayground: public IApp
 
 		// Remove resource loader and renderer
 		exitResourceLoaderInterface(pRenderer);
+		exitScreenshotInterface();
 
 		exitRenderer(pRenderer);
 		pRenderer = NULL; 
@@ -1197,8 +1198,6 @@ class MaterialPlayground: public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
-
 		return true;
 	}
 
@@ -1228,8 +1227,6 @@ class MaterialPlayground: public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -2242,9 +2239,9 @@ class MaterialPlayground: public IApp
 		if (gTakeScreenshot)
 		{
 			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if (prepareScreenshot())
+			if (prepareScreenshot(pSwapChain))
 			{
-				captureScreenshot(RESOURCE_STATE_PRESENT, "06_Material_Screenshot.png", true);
+				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, "06_Material_Screenshot.png");
 				gTakeScreenshot = false;
 			}
 		}

@@ -7644,8 +7644,7 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 
 #if defined(QUEST_VR)
     ASSERT(VK_NULL_HANDLE != pSwapChain->mVR.pSwapChain);
-    hook_acquire_next_image(pSwapChain, &pSwapChain->mIndex);
-	*pImageIndex = pSwapChain->mIndex;
+    hook_acquire_next_image(pSwapChain, pImageIndex);
     return;
 #else
     ASSERT(VK_NULL_HANDLE != pSwapChain->mVulkan.pSwapChain);
@@ -7657,13 +7656,12 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 	{
 		vk_res = vkAcquireNextImageKHR(
 			pRenderer->mVulkan.pVkDevice, pSwapChain->mVulkan.pSwapChain, UINT64_MAX, VK_NULL_HANDLE, pFence->mVulkan.pVkFence,
-			&pSwapChain->mIndex);
+			pImageIndex);
 
 		// If swapchain is out of date, let caller know by setting image index to -1
 		if (vk_res == VK_ERROR_OUT_OF_DATE_KHR)
 		{
-			pSwapChain->mIndex = -1;
-			*pImageIndex = pSwapChain->mIndex;
+			*pImageIndex = -1;
 			vkResetFences(pRenderer->mVulkan.pVkDevice, 1, &pFence->mVulkan.pVkFence);
 			pFence->mVulkan.mSubmitted = false;
 			return;
@@ -7675,13 +7673,12 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 	{
 		vk_res = vkAcquireNextImageKHR(
 			pRenderer->mVulkan.pVkDevice, pSwapChain->mVulkan.pSwapChain, UINT64_MAX, pSignalSemaphore->mVulkan.pVkSemaphore,
-			VK_NULL_HANDLE, &pSwapChain->mIndex);    //-V522
+			VK_NULL_HANDLE, pImageIndex);    //-V522
 
 		// If swapchain is out of date, let caller know by setting image index to -1
 		if (vk_res == VK_ERROR_OUT_OF_DATE_KHR)
 		{
-			pSwapChain->mIndex = -1;
-			*pImageIndex = pSwapChain->mIndex;
+			*pImageIndex = -1;
 			pSignalSemaphore->mVulkan.mSignaled = false;
 			return;
 		}
@@ -7699,8 +7696,6 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 		CHECK_VKRESULT(vk_res);
 		pSignalSemaphore->mVulkan.mSignaled = true;
 	}
-
-	*pImageIndex = pSwapChain->mIndex;
 }
 
 void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)

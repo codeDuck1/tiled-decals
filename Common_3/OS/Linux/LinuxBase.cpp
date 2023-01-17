@@ -47,7 +47,6 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Application/Interfaces/IProfiler.h"
 #include "../../Application/Interfaces/IApp.h"
-#include "../../Application/Interfaces/IScreenshot.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 
 #include "../../Game/Interfaces/IScripting.h"
@@ -84,12 +83,6 @@ static bool    gShowPlatformUI = true;
 
 /// CPU
 static CpuInfo gCpu;
-
-#if defined(AUTOMATED_TESTING)
-// Screenshot
-extern bool gCaptureScreenshot;
-extern char gScreenShotName[256];
-#endif
 
 /// VSync Toggle
 static UIComponent* pToggleVSyncWindow = NULL;
@@ -369,11 +362,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
 		if (deltaTime > 0.15f)
 			deltaTime = 0.05f;
 
-#if defined(AUTOMATED_TESTING)
-               //if we are doing automated testing always simulate 60fps
-               deltaTime = 0.0167f;
-#endif
-
 		bool lastMinimized = gWindow.minimized;
 
 		gQuit = handleMessages(gWindowDesc);
@@ -411,14 +399,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
 		// UPDATE APP
 		pApp->Update(deltaTime);
 		pApp->Draw();
-
-#if defined(AUTOMATED_TESTING)
-		if (gCaptureScreenshot)
-		{
-			captureScreenshot(RESOURCE_STATE_PRESENT, gScreenShotName, true);
-			gCaptureScreenshot = false;
-		}
-#endif
 
 		if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 		{

@@ -45,10 +45,6 @@ inline int32_t getRandomInt(void)
 	};
 
 	int32_t result;
-#if defined(AUTOMATED_TESTING)
-	MurmurHash3_x86_32(&messageHash, TF_ARRAY_COUNT(messageHash) * sizeof(uint32_t), seed, &result);
-#else
 	MurmurHash3_x86_32(&messageHash, TF_ARRAY_COUNT(messageHash) * sizeof(uint32_t), seed--, &result);
-#endif
 	return abs(result);
 }

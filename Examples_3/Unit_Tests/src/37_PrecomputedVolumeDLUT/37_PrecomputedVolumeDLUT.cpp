@@ -147,6 +147,8 @@ public:
 		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		initResourceLoaderInterface(pRenderer);
 
 		SamplerDesc samplerClampDesc = {
@@ -307,6 +309,7 @@ public:
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
+		exitScreenshotInterface();
 
 		removeQueue(pRenderer, pGraphicsQueue);
 
@@ -353,8 +356,6 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
-
 		return true;
 	}
 
@@ -382,8 +383,6 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -540,9 +539,9 @@ public:
 		if (gTakeScreenshot)
 		{
 			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if (prepareScreenshot())
+			if (prepareScreenshot(pSwapChain))
 			{
-				captureScreenshot(RESOURCE_STATE_PRESENT, "37_PrecomputedVolumeDLUT.png", true);
+				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, "37_PrecomputedVolumeDLUT.png");
 				gTakeScreenshot = false;
 			}
 		}

@@ -155,8 +155,6 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,		   "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,		   "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,		   "Scripts");
-		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_SCREENSHOTS,     "Screenshots");
-
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
@@ -508,8 +506,6 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
-
 		return true;
 	}
 
@@ -538,8 +534,6 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -776,9 +770,9 @@ public:
 		if (gTakeScreenshot)
 		{
 			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if(prepareScreenshot())
+			if(prepareScreenshot(pSwapChain))
 			{
-				captureScreenshot(RESOURCE_STATE_PRESENT, GetName(), true);
+				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, GetName());
 				gTakeScreenshot = false;
 			}
 		}

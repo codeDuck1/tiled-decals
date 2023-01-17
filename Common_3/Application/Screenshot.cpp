@@ -47,17 +47,14 @@
 static Cmd*        pCmd = 0;
 static CmdPool*    pCmdPool = 0;
 static Renderer*   pRendererRef = 0;
-static SwapChain*  pSwapChainRef = 0;
 extern RendererApi gSelectedRendererApi;
 
-void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue, SwapChain* pSwapChain)
+void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
 {
 	ASSERT(pRenderer);
-	ASSERT(pSwapChain);
 	ASSERT(pGraphicsQueue);
 
 	pRendererRef = pRenderer;
-	pSwapChainRef = pSwapChain;
 
 	// Allocate a command buffer for the GPU work. We use the app's rendering queue to avoid additional sync.
 	CmdPoolDesc cmdPoolDesc = {};
@@ -288,8 +285,8 @@ void mapRenderTarget(
 
 	beginCmd(pCmd);
 
-	TextureBarrier srcBarrier = { pRenderTarget->pTextureCopy, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_COPY_SOURCE };
-	cmdResourceBarrier(pCmd, 0, 0, 1, &srcBarrier, 0, 0);
+	RenderTargetBarrier srcBarrier = { pRenderTarget, currentResourceState, RESOURCE_STATE_COPY_SOURCE };
+	cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
 
 	if (!pCmd->mtlBlitEncoder)
 	{
@@ -297,7 +294,7 @@ void mapRenderTarget(
 	}
 
 	// Copy to staging buffer.
-	[pCmd->mtlBlitEncoder copyFromTexture:pRenderTarget->pTextureCopy->mtlTexture
+	[pCmd->mtlBlitEncoder copyFromTexture:pRenderTarget->pTexture->mtlTexture
 							  sourceSlice:0
 							  sourceLevel:0
 							 sourceOrigin:MTLOriginMake(0, 0, 0)
@@ -307,8 +304,8 @@ void mapRenderTarget(
 				   destinationBytesPerRow:pRenderTarget->mWidth * formatByteWidth
 				 destinationBytesPerImage:bufferDesc.mSize];
 
-	srcBarrier = { pRenderTarget->pTextureCopy, RESOURCE_STATE_COPY_SOURCE, RESOURCE_STATE_COPY_DEST };
-	cmdResourceBarrier(pCmd, 0, 0, 1, &srcBarrier, 0, 0);
+	srcBarrier = { pRenderTarget, RESOURCE_STATE_COPY_SOURCE, currentResourceState };
+	cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
 
 	endCmd(pCmd);
 
@@ -333,13 +330,12 @@ void mapRenderTarget(
 #endif
 }
 
-bool prepareScreenshot()
+bool prepareScreenshot(SwapChain* pSwapChain)
 {
-	ASSERT(pSwapChainRef);
 #if defined(METAL)
 	if(@available(ios 13.0, *))
 	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChainRef->pForgeView.layer;
+		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
 		if (layer.framebufferOnly)
 		{
 			layer.framebufferOnly = false;
@@ -350,18 +346,19 @@ bool prepareScreenshot()
 	return true;
 }
 
-void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
+void captureScreenshot(
+	SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
 {
 	ASSERT(pRendererRef);
-	ASSERT(pSwapChainRef);
 	ASSERT(pCmdPool->pQueue);
+	ASSERT(pSwapChain);
 	// initScreenshotInterface not called.
 	ASSERT(pCmd);
 
 #if defined(METAL)
 	if(@available(ios 13.0, *))
 	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChainRef->pForgeView.layer;
+		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
 		if (layer.framebufferOnly)
 		{
 			LOGF(eERROR, "prepareScreenshot() must be used one frame before using captureScreenshot()");
@@ -370,8 +367,8 @@ void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFi
 		}
 	}
 #endif
-	uint32_t rtIndex = pSwapChainRef->mIndex;
-	RenderTarget* pRenderTarget = pSwapChainRef->ppRenderTargets[rtIndex];
+
+	RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapChainRtIndex];
 
 	// Wait for queue to finish rendering.
 	waitQueueIdle(pCmdPool->pQueue);
@@ -387,10 +384,7 @@ void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFi
 	mapRenderTarget(pRendererRef, pCmdPool->pQueue, pCmd, pRenderTarget, renderTargetCurrentState, alloc);
 
 	// Flip the BGRA to RGBA
-	const bool flipRedBlueChannel =
-		!(pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_UNORM ||
-		  pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_SRGB);
-
+	const bool flipRedBlueChannel = pRenderTarget->mFormat != TinyImageFormat_R8G8B8A8_UNORM;
 	if (flipRedBlueChannel)
 	{
 		int8_t* imageData = ((int8_t*)alloc);
@@ -413,16 +407,10 @@ void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFi
 	if (noAlpha)
 	{
 		uint8_t* imageData = ((uint8_t*)alloc);
-
-		for (uint32_t i = 0; i < pRenderTarget->mWidth * pRenderTarget->mHeight; i++)
+		for (uint32_t i = 3; i < (uint32_t)(pRenderTarget->mWidth * pRenderTarget->mHeight * byteSize); i += byteSize)
 		{
-			void* dst = &imageData[i * 3]; //RGB
-			void* src = &imageData[i * 4]; //RGBA
-			memmove(dst, src, byteSize);
+			imageData[i] = 255u;
 		}
-
-		byteSize = byteSize - 1;
-		channelCount = channelCount - 1;
 	}
 
 	// Convert image data to png.
@@ -442,10 +430,15 @@ void captureScreenshot(ResourceState renderTargetCurrentState, const char* pngFi
 #if defined(METAL)
 	if(@available(ios 13.0, *))
 	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChainRef->pForgeView.layer;
+		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
 		layer.framebufferOnly = true;
 	}
 #endif
+}
+
+void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName)
+{
+	captureScreenshot(pSwapChain, swapChainRtIndex, renderTargetCurrentState, pngFileName, true);
 }
 
 void exitScreenshotInterface()
@@ -455,10 +448,10 @@ void exitScreenshotInterface()
 }
 #else
 void initScreenshotInterface(Renderer* pRenderer, Queue* pQueue) {}
-bool prepareScreenshot() { return false; }
-void captureScreenshot(uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName) {}
+bool prepareScreenshot(SwapChain* pSwapChain) { return false; }
+void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName) {}
 void captureScreenshot(
-	uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
+	SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
 {
 }
 void exitScreenshotInterface() {}

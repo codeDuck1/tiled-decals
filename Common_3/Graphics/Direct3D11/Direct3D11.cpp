@@ -3937,8 +3937,6 @@ void d3d11_acquireNextImage(
 {
 	// We only have read/write access to the first buffer.
 	pSwapChain->mD3D11.mImageIndex = 0;
-
-	pSwapChain->mIndex = pSwapChain->mD3D11.mImageIndex;
 	*pSwapChainImageIndex = pSwapChain->mD3D11.mImageIndex;
 }
 

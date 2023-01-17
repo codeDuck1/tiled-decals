@@ -6196,13 +6196,11 @@ void d3d12_acquireNextImage(
 	if (FAILED(hr))
 	{
 		LOGF(LogLevel::eERROR, "Failed to acquire next image");
-		pSwapChain->mIndex = UINT32_MAX;
-		*pSwapChainImageIndex = pSwapChain->mIndex;
+		*pSwapChainImageIndex = UINT32_MAX;
 		return;
 	}
 
-	pSwapChain->mIndex = hook_get_swapchain_image_index(pSwapChain);
-	*pSwapChainImageIndex = pSwapChain->mIndex;
+	*pSwapChainImageIndex = hook_get_swapchain_image_index(pSwapChain);
 }
 
 void d3d12_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)

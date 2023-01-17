@@ -41,7 +41,6 @@
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
-#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 // for cpu usage query
 #if defined(_WINDOWS)
@@ -225,16 +224,6 @@ ThreadID initialThread;
 
 uint32_t gFontID = 0; 
 
-const char* gTestScripts[] = { "Test_TurnOffPlots.lua" };
-uint32_t gCurrentScriptIndex = 0;
-
-void RunScript(void* pUserData)
-{
-	LuaScriptDesc runDesc = {};
-	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
-	luaQueueScriptToRun(&runDesc);
-}
-
 class MultiThread: public IApp
 {
 	public:
@@ -259,7 +248,6 @@ class MultiThread: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
-		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 
 		InitCpuUsage();
 
@@ -518,12 +506,6 @@ class MultiThread: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
-		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-		LuaScriptDesc scriptDescs[numScripts] = {};
-		for (uint32_t i = 0; i < numScripts; ++i)
-			scriptDescs[i].pScriptFileName = gTestScripts[i];
-		luaDefineScripts(scriptDescs, numScripts);
-
 		// Initialize profiler
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
@@ -553,17 +535,6 @@ class MultiThread: public IApp
 		luaRegisterWidget(pThreadPlotsBox);
 
 #endif
-		DropdownWidget ddTestScripts;
-		ddTestScripts.pData = &gCurrentScriptIndex;
-		ddTestScripts.pNames = gTestScripts;
-		ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-		ButtonWidget bRunScript;
-		UIWidget* pRunScript = uiCreateComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-		luaRegisterWidget(pRunScript);
 
 		waitForAllResourceLoads();
 		LOGF(LogLevel::eINFO, "Load Time %lld", getHiresTimerUSec(&timer, false) / 1000);
@@ -740,8 +711,6 @@ class MultiThread: public IApp
 		fontLoad.mWidth = mSettings.mWidth;
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
-		
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
 
 		return true;
 	}
@@ -769,8 +738,6 @@ class MultiThread: public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
