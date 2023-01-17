@@ -57,7 +57,6 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 //Renderer
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
@@ -374,8 +373,7 @@ class ExecuteIndirect: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,			"Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,			"Scripts");
-		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_SCREENSHOTS,		"Screenshots");
-		
+
 		initThreadSystem(&pThreadSystem);
 
 		/* Initialize Asteroid Simulation */
@@ -926,8 +924,6 @@ class ExecuteIndirect: public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
-
 		return true;
 	}
 
@@ -956,8 +952,6 @@ class ExecuteIndirect: public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	float frameTime = 0.0f;

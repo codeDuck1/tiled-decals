@@ -36,7 +36,6 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 //Renderer
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
@@ -404,7 +403,6 @@ class CodeHotReload : public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
-		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
@@ -852,8 +850,6 @@ class CodeHotReload : public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue, pSwapChain);
-
 		return true;
 	}
 
@@ -880,8 +876,6 @@ class CodeHotReload : public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)

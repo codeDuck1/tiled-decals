@@ -282,10 +282,6 @@ static Sampler* pDefaultSampler = {};
 static id<MTLDepthStencilState> pDefaultDepthState = nil;
 static RasterizerStateDesc      gDefaultRasterizerState = {};
 
-//used to submit cmds for copying RTs
-static CmdPool* pRenderTargetCopyCmdPool = {};
-static Cmd*      pRenderTargetCopyCmd = {};
-
 /************************************************************************/
 // Descriptor Set Structure
 /************************************************************************/
@@ -2575,15 +2571,6 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
 
 	*ppSwapChain = pSwapChain;
-	
-	CmdPoolDesc cmdPoolDesc = {};
-	cmdPoolDesc.pQueue = pDesc->ppPresentQueues[0];
-	cmdPoolDesc.mTransient = true;
-	addCmdPool(pRenderer, &cmdPoolDesc, &pRenderTargetCopyCmdPool);
-
-	CmdDesc cmdDesc = {};
-	cmdDesc.pPool = pRenderTargetCopyCmdPool;
-	addCmd(pRenderer, &cmdDesc, &pRenderTargetCopyCmd);
 }
 
 void mtl_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
@@ -2596,9 +2583,6 @@ void mtl_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 	for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
 		removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
 
-	removeCmd(pRenderer, pRenderTargetCopyCmd);
-	removeCmdPool(pRenderer, pRenderTargetCopyCmdPool);
-	
 	SAFE_FREE(pSwapChain);
 }
 
@@ -2866,12 +2850,7 @@ void mtl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Ren
 	rtDesc.pPlacement = pDesc->pPlacement;
 
 	add_texture(pRenderer, &rtDesc, &pRenderTarget->pTexture, true);
-	
-	//
-	rtDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
-	rtDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
-	add_texture(pRenderer, &rtDesc, &pRenderTarget->pTextureCopy, true);
-	
+
 	pRenderTarget->mClearValue = pDesc->mClearValue;
 	pRenderTarget->mWidth = pDesc->mWidth;
 	pRenderTarget->mHeight = pDesc->mHeight;
@@ -2899,7 +2878,6 @@ void mtl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Ren
 void mtl_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
 	removeTexture(pRenderer, pRenderTarget->pTexture);
-	removeTexture(pRenderer, pRenderTarget->pTextureCopy);
 	
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 	if (pRenderTarget->pResolveAttachment)
@@ -4992,46 +4970,10 @@ void mtl_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	{
 		SwapChain* pSwapChain = pDesc->pSwapChain;
 		ASSERT(pQueue->mtlCommandQueue != nil);
-		
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-		
-		if(!layer.framebufferOnly)
-		{
-			RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[pSwapChain->mIndex];
-			Cmd* pCmd = pRenderTargetCopyCmd;
-			beginCmd(pCmd);
-			
-			RenderTargetBarrier srcBarrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_COPY_SOURCE };
-			cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
-			
-			if (!pCmd->mtlBlitEncoder)
-			{
-				pCmd->mtlBlitEncoder = [pCmd->mtlCommandBuffer blitCommandEncoder];
-			}
 
-			[pCmd->mtlBlitEncoder copyFromTexture:pRenderTarget->pTexture->mtlTexture
-						sourceSlice:0
-						sourceLevel:0
-						sourceOrigin:MTLOriginMake(0, 0, 0)
-						sourceSize:MTLSizeMake(pRenderTarget->mWidth, pRenderTarget->mHeight, pRenderTarget->mDepth)
-						toTexture:pRenderTarget->pTextureCopy->mtlTexture
-						destinationSlice:0
-						destinationLevel:0
-						destinationOrigin:MTLOriginMake(0, 0, 0)];
-			
-			srcBarrier = { pRenderTarget, RESOURCE_STATE_COPY_SOURCE, RESOURCE_STATE_PRESENT };
-			cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
-			
-			endCmd(pCmd);
-			QueueSubmitDesc submitDesc = {};
-			submitDesc.mCmdCount = 1;
-			submitDesc.mSignalSemaphoreCount = 0;
-			submitDesc.mWaitSemaphoreCount = 0;
-			submitDesc.ppCmds = &pCmd;
-			queueSubmit(pQueue, &submitDesc);
-		}
 		// after committing a command buffer no more commands can be encoded on it: create a new command buffer for future commands
 		pSwapChain->presentCommandBuffer = [pQueue->mtlCommandQueue commandBuffer];
+
 		[pSwapChain->presentCommandBuffer presentDrawable:pSwapChain->mMTKDrawable];
 
 		pSwapChain->ppRenderTargets[pSwapChain->mIndex]->pTexture->mtlTexture = nil;

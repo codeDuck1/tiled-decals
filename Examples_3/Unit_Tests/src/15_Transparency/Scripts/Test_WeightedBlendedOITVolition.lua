@@ -1,6 +1,6 @@
 loader.SetTransparencyType(2)
 
-math.randomseed( 0 )
+math.randomseed( os.time() )
 loader.SetOpacitySensitivity(math.random() + math.random(1.0, 24.0))
 loader.SetWeightBias(math.random() + math.random(0.0, 24.0))
 loader.SetPrecisionScalar(math.random() + math.random(100.0, 99999.0))
@@ -16,10 +16,3 @@ z = math.random() + math.random(-10.0, 9.0)
 loader.SetLightPosition(x, y, z)
 
 loader.SetCounter(5)
-
-local c = 0
-if loader.GetSelectAPI ~= nil then
-	c = loader.GetSelectAPI()
-end
-loader.SetScreenshotName("API" .. c .. "_" .. "WeightedBlendedOITVoilition")
-loader.TakeScreenshotOnEdited()

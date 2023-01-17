@@ -221,8 +221,6 @@ void fonsImplementationRemoveTexture(void*)
 }
 #endif
 
-static bool drawFont = true;
-
 bool platformInitFontSystem()
 {
 #ifdef ENABLE_FORGE_FONTS
@@ -319,11 +317,6 @@ bool initFontSystem(FontSystemDesc* pDesc)
 	/************************************************************************/
 	/************************************************************************/
 	gFontstash.mRenderInitialized = true;
-
-#if defined(AUTOMATED_TESTING)
-	drawFont = false;
-#endif
-
 #endif
 	return true;
 }
@@ -499,9 +492,6 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
 
 	ASSERT(pDesc);
 	ASSERT(pDesc->pText);
-
-	if (!drawFont)
-		return;
 
 	const char* message = pDesc->pText; 
 	float x = screenCoordsInPx.getX();

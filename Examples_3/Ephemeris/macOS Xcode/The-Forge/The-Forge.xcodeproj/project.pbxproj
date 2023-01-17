@@ -279,9 +279,6 @@
 		B26D70AF2696323700E24E41 /* imgui.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26D70A72696323700E24E41 /* imgui.cpp */; };
 		B26E999E27BC6EB9005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E999D27BC6EB9005873E3 /* stbtt.cpp */; };
 		B26E999F27BC6EB9005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E999D27BC6EB9005873E3 /* stbtt.cpp */; };
-		B280ED472902958C00E29778 /* IScreenshot.h in Headers */ = {isa = PBXBuildFile; fileRef = B280ED442902956A00E29778 /* IScreenshot.h */; };
-		B280ED4D2902962300E29778 /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B280ED4C2902962300E29778 /* Screenshot.cpp */; };
-		B280ED4E2902962300E29778 /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B280ED4C2902962300E29778 /* Screenshot.cpp */; };
 		B285F88D276D047800D015CE /* stripifier.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F87E276D047700D015CE /* stripifier.cpp */; };
 		B285F88E276D047800D015CE /* stripifier.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F87E276D047700D015CE /* stripifier.cpp */; };
 		B285F88F276D047800D015CE /* vfetchanalyzer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B285F87F276D047700D015CE /* vfetchanalyzer.cpp */; };
@@ -541,15 +538,6 @@
 		B26D70A62696323700E24E41 /* imgui_demo.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_demo.cpp; path = ../Application/ThirdParty/OpenSource/imgui/imgui_demo.cpp; sourceTree = "<group>"; };
 		B26D70A72696323700E24E41 /* imgui.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui.cpp; path = ../Application/ThirdParty/OpenSource/imgui/imgui.cpp; sourceTree = "<group>"; };
 		B26E999D27BC6EB9005873E3 /* stbtt.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = stbtt.cpp; sourceTree = "<group>"; };
-		B280ED3D2902956A00E29778 /* IApp.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IApp.h; sourceTree = "<group>"; };
-		B280ED3E2902956A00E29778 /* ICameraController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ICameraController.h; sourceTree = "<group>"; };
-		B280ED3F2902956A00E29778 /* IUI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IUI.h; sourceTree = "<group>"; };
-		B280ED402902956A00E29778 /* IMiddleware.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IMiddleware.h; sourceTree = "<group>"; };
-		B280ED412902956A00E29778 /* IInput.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IInput.h; sourceTree = "<group>"; };
-		B280ED422902956A00E29778 /* IFont.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IFont.h; sourceTree = "<group>"; };
-		B280ED432902956A00E29778 /* IProfiler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IProfiler.h; sourceTree = "<group>"; };
-		B280ED442902956A00E29778 /* IScreenshot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IScreenshot.h; sourceTree = "<group>"; };
-		B280ED4C2902962300E29778 /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Screenshot.cpp; path = ../Application/Screenshot.cpp; sourceTree = "<group>"; };
 		B285F87E276D047700D015CE /* stripifier.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = stripifier.cpp; path = src/stripifier.cpp; sourceTree = "<group>"; };
 		B285F87F276D047700D015CE /* vfetchanalyzer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vfetchanalyzer.cpp; path = src/vfetchanalyzer.cpp; sourceTree = "<group>"; };
 		B285F880276D047700D015CE /* vfetchoptimizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vfetchoptimizer.cpp; path = src/vfetchoptimizer.cpp; sourceTree = "<group>"; };
@@ -566,7 +554,7 @@
 		B285F88B276D047700D015CE /* clusterizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = clusterizer.cpp; path = src/clusterizer.cpp; sourceTree = "<group>"; };
 		B285F88C276D047700D015CE /* vertexcodec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vertexcodec.cpp; path = src/vertexcodec.cpp; sourceTree = "<group>"; };
 		B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = gainput.xcodeproj; path = ../../../../Common_3/Application/ThirdParty/OpenSource/gainput/Apple/lib/gainput.xcodeproj; sourceTree = "<group>"; };
-		B2DE356327B1F61C00FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
+		B2DE356327B1F61C00FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
 		B2DE356A27B1F63200FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
 		B2DE356B27B1F63200FB8676 /* macOSWindow.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = macOSWindow.mm; sourceTree = "<group>"; };
 		B2DF828828224FBD0023CDE0 /* UI_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = UI_ShaderList.fsl; path = FSL/UI_ShaderList.fsl; sourceTree = "<group>"; };
@@ -962,22 +950,6 @@
 			name = LUA;
 			sourceTree = "<group>";
 		};
-		B280ED3C2902956A00E29778 /* Interfaces */ = {
-			isa = PBXGroup;
-			children = (
-				B280ED3D2902956A00E29778 /* IApp.h */,
-				B280ED3E2902956A00E29778 /* ICameraController.h */,
-				B280ED3F2902956A00E29778 /* IUI.h */,
-				B280ED402902956A00E29778 /* IMiddleware.h */,
-				B280ED412902956A00E29778 /* IInput.h */,
-				B280ED422902956A00E29778 /* IFont.h */,
-				B280ED432902956A00E29778 /* IProfiler.h */,
-				B280ED442902956A00E29778 /* IScreenshot.h */,
-			);
-			name = Interfaces;
-			path = ../../../../Common_3/Application/Interfaces;
-			sourceTree = "<group>";
-		};
 		B285F87D276D02F500D015CE /* meshoptimizer */ = {
 			isa = PBXGroup;
 			children = (
@@ -1078,7 +1050,6 @@
 		E9F5E30B23446A500036861A /* Core */ = {
 			isa = PBXGroup;
 			children = (
-				B280ED4C2902962300E29778 /* Screenshot.cpp */,
 				EDF77C1128759414003A3168 /* CPUConfig.cpp */,
 				ED2C4D3128756EFF00D3CD40 /* GPUConfig.h */,
 				ED2C4D2F28756EF100D3CD40 /* CPUConfig.h */,
@@ -1099,7 +1070,6 @@
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
-				B280ED3C2902956A00E29778 /* Interfaces */,
 				5CEE004424A9C3A4003A183A /* Dependencies */,
 				B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */,
 				B22D906C20E3F8BC0036B88E /* Middleware_3 */,
@@ -1218,7 +1188,6 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B280ED472902958C00E29778 /* IScreenshot.h in Headers */,
 				B26D706D2696322E00E24E41 /* lua.hpp in Headers */,
 				5557BB99268CBC6000B7ACF4 /* sha1.h in Headers */,
 				5C172F52214148840074EE71 /* IShaderReflection.h in Headers */,
@@ -1520,7 +1489,6 @@
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
 				5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */,
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
-				B280ED4E2902962300E29778 /* Screenshot.cpp in Sources */,
 				B26D70482696322D00E24E41 /* lparser.c in Sources */,
 				654D97BC21E92F9100113964 /* Rig.cpp in Sources */,
 				5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */,
@@ -1657,7 +1625,6 @@
 				B26D70472696322D00E24E41 /* lparser.c in Sources */,
 				B26D70962696322E00E24E41 /* lundump.c in Sources */,
 				B285F8A2276D047800D015CE /* spatialorder.cpp in Sources */,
-				B280ED4D2902962300E29778 /* Screenshot.cpp in Sources */,
 				B26D6FFD2696320400E24E41 /* LuaSystem.cpp in Sources */,
 				B21B9D4B23F561A9003EBFAC /* ProfilerBase.cpp in Sources */,
 				B20011FC28770F7F00193A34 /* imgui_tables.cpp in Sources */,

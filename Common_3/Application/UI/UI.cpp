@@ -2547,7 +2547,6 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 
 	if (pDesc->mEnableDocking)
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-
 #endif
 }
 
