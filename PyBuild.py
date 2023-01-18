@@ -1332,13 +1332,16 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		return -1
 	return 0	
 
+def GetGdkDir():
+	return os.environ['GameDK'] + 'bin/'
+
 def TestXboxProjects(benchmarkFrames):
 	errorOccured = False
 	FNULL = open(os.devnull, 'w')
 	
 	#Get console IP
 	consoleIP = ""
-	gdkDir = os.environ['GameDK'] + 'bin/'
+	gdkDir = GetGdkDir()
 	command = [gdkDir+'xbconnect', '/QG']
 	output = subprocess.Popen(command, stdin=None, stdout=subprocess.PIPE, stderr=FNULL)
 	output = output.communicate()[0]
@@ -1383,12 +1386,6 @@ def TestXboxProjects(benchmarkFrames):
 			if os.path.exists(fullDir):
 				shutil.rmtree(fullDir)
 			os.makedirs(fullDir)
-
-	#Clean all apps
-	print ("Cleaning XBox apps and data (this will reboot the console)")
-	command = [gdkDir+'xbcleanup','/U','/D','/P','/S','/C','/L']
-	output = subprocess.check_output(command, None, stderr = subprocess.STDOUT)
-	print ("Done cleaning...")
 	
 	cleanupSharedFiles()
 
@@ -2285,6 +2282,11 @@ def BuildWindowsProjects(args):
 
 
 	if args.xbox:
+		print ("Cleaning XBox apps and data (this will reboot the console)")
+		command = [GetGdkDir()+'xbcleanup','/U','/D','/P','/S','/C','/L']
+		subprocess.check_output(command, None, stderr = subprocess.STDOUT)
+		print ("Done cleaning...")
+
 		for proj in projects:
 			if args.skipaura == True and "Aura" in proj:
 				continue
