@@ -15328,7 +15328,7 @@ bool build_pipeline(
                 }
             }
 
-            if (needs_merge) {
+            if (needs_merge && op && op->count) {
                 /* After merge all components will be merged, so reset state */
                 reset_write_state(&ws);
                 op = NULL;
