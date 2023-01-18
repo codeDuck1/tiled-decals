@@ -18,6 +18,7 @@
     <CppLanguageStandard>cpp14</CppLanguageStandard>
     <CLanguageStandard>c99</CLanguageStandard>
     <AndroidApkName>$(RootNamespace).apk</AndroidApkName>
+    <AndroidGradlePackageOutputName>$(AndroidApkName)</AndroidGradlePackageOutputName>
     <AndroidApplicationVariant>Debug</AndroidApplicationVariant>
     <AndroidEnablePackaging>true</AndroidEnablePackaging>
     <AndroidApplicationModule>app</AndroidApplicationModule>
