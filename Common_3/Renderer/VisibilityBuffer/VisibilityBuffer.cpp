@@ -50,6 +50,7 @@ typedef struct VisibilityBufferSettings
 	uint32_t mMaxDrawsIndirect;
 	uint32_t mMaxDrawsIndirectElements;
 	uint32_t mMaxPrimitivesPerDrawIndirect;
+	uint32_t mNumFrames;
 	uint32_t mNumBuffers;
 	uint32_t mFilterBatchSize;
 	uint32_t mNumFilterBatchChunks;
@@ -134,7 +135,8 @@ static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, De
 FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, TriangleFilteringPassDesc* pDesc)
 {
 	ASSERT(pVisibilityBuffer);
-	ASSERT(pDesc->mFrameIndex < gVBSettings.mNumBuffers);
+	ASSERT(pDesc->mFrameIndex < gVBSettings.mNumFrames);
+	ASSERT(pDesc->mBuffersIndex < gVBSettings.mNumBuffers);
 	ASSERT(pDesc->pViewportObjectSpace || !pDesc->mCullClusters);
 
 	if (gVBSettings.mUseIndirectCommandBuffer)
@@ -142,7 +144,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 		CommandSignature resetCmd = {};
 		resetCmd.mDrawType = INDIRECT_COMMAND_BUFFER_RESET;
 		resetCmd.mStride = 1;
-		cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumGeomSets * gVBSettings.mNumViews, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], 0, NULL, 0);
+		cmdExecuteIndirect(pCmd, &resetCmd, gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumGeomSets * gVBSettings.mNumViews, pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mBuffersIndex], 0, NULL, 0);
 	}
 
 	FilterPassStats stats = {};
@@ -154,14 +156,14 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Barriers to transition uncompacted draw buffer to uav
 	/************************************************************************/
 	uint32_t bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 	/************************************************************************/
 	// Clear previous indirect arguments
 	/************************************************************************/
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers");
 	cmdBindPipeline(pCmd, pDesc->pPipelineClearBuffers);
-	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetClearBuffers);
+	cmdBindDescriptorSet(pCmd, pDesc->mBuffersIndex, pDesc->pDescriptorSetClearBuffers);
 	uint32_t numGroups = (gVBSettings.mMaxDrawsIndirect / pDesc->mClearThreadCount) + 1;
 	cmdDispatch(pCmd, numGroups, 1, 1);
 	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
@@ -171,8 +173,8 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	/************************************************************************/
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers Synchronization");
 	bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 
 	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
@@ -303,9 +305,9 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	bufferIndex = 0;
 	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
 	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 	}
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 
@@ -314,7 +316,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	/************************************************************************/
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Batch Compaction");
 	cmdBindPipeline(pCmd, pDesc->pPipelineBatchCompaction);
-	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetBatchCompaction);
+	cmdBindDescriptorSet(pCmd, pDesc->mBuffersIndex, pDesc->pDescriptorSetBatchCompaction);
 	numGroups = (gVBSettings.mMaxDrawsIndirect / pDesc->mClearThreadCount) + 1;
 	cmdDispatch(pCmd, numGroups, 1, 1);
 	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
@@ -325,7 +327,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	bufferIndex = 0;
 	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
 	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 		cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
 	}
 	/************************************************************************/
@@ -622,6 +624,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	ASSERT(pDesc->mMaxPrimitivesPerDrawIndirect > 0);
 	ASSERT(pDesc->mFilterBatchSize > 0);
 	ASSERT(pDesc->mMaxDrawsIndirect > 0);
+	ASSERT(pDesc->mNumFrames > 0);
 	ASSERT(pDesc->mNumBuffers > 0);
 
 	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
@@ -633,6 +636,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	gVBSettings.mMaxPrimitivesPerDrawIndirect = pDesc->mMaxPrimitivesPerDrawIndirect;
 	gVBSettings.mMaxDrawsIndirect = pDesc->mMaxDrawsIndirect;
 	gVBSettings.mMaxDrawsIndirectElements = pDesc->mIndirectElementCount;
+	gVBSettings.mNumFrames = pDesc->mNumFrames;
 	gVBSettings.mNumBuffers = pDesc->mNumBuffers;
 	gVBSettings.mFilterBatchSize = pDesc->mFilterBatchSize;
 	gVBSettings.mNumFilterBatchChunks = max(1U, 512U / pDesc->mFilterBatchSize) * 16U; // number of batch chunks for triangle filtering
@@ -747,9 +751,9 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	// Create buffers to store the list of filtered triangles. These buffers
 	// contain the triangle IDs of the triangles that passed the culling tests.
 	// One buffer per back buffer image is created for triple buffering.
-	ppFilterBatchChunk = (FilterBatchChunk**)tf_malloc(sizeof(FilterBatchChunk*) * pDesc->mNumBuffers);
-	const uint32_t ringBufferSizeTotal = pDesc->mNumBuffers * gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData);
-	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	ppFilterBatchChunk = (FilterBatchChunk**)tf_malloc(sizeof(FilterBatchChunk*) * pDesc->mNumFrames);
+	const uint32_t ringBufferSizeTotal = pDesc->mNumFrames * gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData);
+	for (uint32_t i = 0; i < pDesc->mNumFrames; ++i)
 	{
 		ppFilterBatchChunk[i] = (FilterBatchChunk*)tf_calloc(gVBSettings.mNumFilterBatchChunks, sizeof(FilterBatchChunk));
 	}
@@ -782,9 +786,9 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
 	// Create buffers to store the list of filtered triangles. These buffers
 	// contain the triangle IDs of the triangles that passed the culling tests.
 	// One buffer per back buffer image is created for triple buffering.
-	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
+	for (uint32_t i = 0; i < gVBSettings.mNumFrames; ++i)
 	{
-			tf_free(ppFilterBatchChunk[i]);
+		tf_free(ppFilterBatchChunk[i]);
 	}
 	removeGPURingBuffer(pFilterBatchDataBuffer);
 	tf_free(ppFilterBatchChunk);

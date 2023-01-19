@@ -62,7 +62,14 @@ typedef struct VisibilityBuffer
 
 typedef struct VisibilityBufferDesc
 {
-	uint32_t mNumBuffers; // Number of buffers requested based on image count
+	// Number of images for double/triple buffering.
+	// This is used to allocate buffers for data comming from the CPU.
+	uint32_t mNumFrames;
+
+	// If the app uses async compute for triangle filtering this should be the same as mNumFrames.
+	// If the app doesn't use async compute, this should be 1 and TriangleFilteringPassDesc::mBufferIndex musht be always 0.
+	// This is used to allocate GPU only buffers for data we genenrate on the GPU for Triangle Filtering and Batch Compaction stages.
+	uint32_t mNumBuffers;
 
 	uint32_t mIndirectElementCount;
 	uint32_t mDrawArgCount;
@@ -100,8 +107,10 @@ typedef struct TriangleFilteringPassDesc
 	DescriptorSet* pDescriptorSetBatchCompaction;
 
 	uint64_t mGpuProfileToken;
-	uint32_t mFrameIndex;
 	uint32_t mClearThreadCount;
+
+	uint32_t mFrameIndex;
+	uint32_t mBuffersIndex; // See comment in VisibilityBufferDesc::mNumBuffers
 
 } TriangleFilteringPassDesc;
 
