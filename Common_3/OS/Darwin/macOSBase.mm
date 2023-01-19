@@ -489,14 +489,7 @@ int macOSMain(int argc, const char** argv, IApp* app)
 // Called whenever view changes orientation or layout is changed
 - (void)didResize:(CGSize)size
 {
-	// On initial resize we might not be having the application which, thus we schedule a resize later on
-	if (!_application)
-	{
-		dispatch_after(
-			dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5f * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self didResize:size]; });
-	}
-	else
-		[_application drawRectResized:size];
+    [_application drawRectResized:size];
 }
 
 // Called whenever the view needs to render
@@ -524,7 +517,7 @@ int macOSMain(int argc, const char** argv, IApp* app)
 //------------------------------------------------------------------------
 
 extern void collectMonitorInfo();
-extern void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device, id<RenderDestinationProvider> delegateRenderProvider);
+extern void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device, id<RenderDestinationProvider> delegateRenderProvider, int32_t monitorIndex);
 
 // Timer used in the update function.
 HiresTimer      deltaTimer;
@@ -601,21 +594,28 @@ char benchmarkOutput[1024] = { "\0" };
 		MonitorDesc* pMonitor = getMonitor(pSettings->mMonitorIndex);
 		ASSERT(pMonitor);
 
-		gCurrentWindow.clientRect = { 	pSettings->mWindowX + pMonitor->monitorRect.left,
-										pSettings->mWindowY + pMonitor->monitorRect.top,
-										pSettings->mWidth ,
-										pSettings->mHeight
-									};
+		// use dpi scale of selected monitor
+		float  dpiScale[2];
+		getMonitorDpiScale(pSettings->mMonitorIndex, dpiScale);
+
+		gCurrentWindow.clientRect = {
+			(int32_t)(pSettings->mWindowX + pMonitor->monitorRect.left* dpiScale[0]),
+			(int32_t)(pSettings->mWindowY + pMonitor->monitorRect.top* dpiScale[0]),
+			(int32_t)(pSettings->mWindowX + pMonitor->monitorRect.left* dpiScale[0]) + pSettings->mWidth,
+			(int32_t)(pSettings->mWindowY + pMonitor->monitorRect.top* dpiScale[0])  + pSettings->mHeight
+		};
 		gCurrentWindow.windowedRect = gCurrentWindow.clientRect;
 		
-		gCurrentWindow.fullscreenRect = { 	pMonitor->monitorRect.left,
-											pMonitor->monitorRect.top,
-											(int32_t)(pMonitor->monitorRect.right  * gDPIScales[0].x),
-											(int32_t)(pMonitor->monitorRect.bottom * gDPIScales[0].y),
+		gCurrentWindow.fullscreenRect = { 	(int32_t)(pMonitor->monitorRect.left * dpiScale[0]),
+											(int32_t)(pMonitor->monitorRect.top * dpiScale[1]),
+											(int32_t)(pMonitor->monitorRect.right  * dpiScale[0]),
+											(int32_t)(pMonitor->monitorRect.bottom * dpiScale[1]),
 										};
 
-		openWindow(pApp->GetName(), &gCurrentWindow, device, renderDestinationProvider);
-
+		openWindow(pApp->GetName(), &gCurrentWindow, device, renderDestinationProvider, pSettings->mMonitorIndex);
+		// center window if settings specify it
+		if(pSettings->mCentered)
+			centerWindow(&gCurrentWindow);
 		pSettings->mFocused = true;
 
 		pSettings->mWidth =

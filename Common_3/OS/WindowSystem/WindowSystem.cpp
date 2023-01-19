@@ -278,22 +278,38 @@ void platformUpdateWindowSystem()
 	}
 
 #if WINDOW_DETAILS
-    bdestroy(&pWindowRef->pWindowedRectLabel); bformat(&pWindowRef->pWindowedRectLabel, "WindowedRect L: %u, T: %u, R: %u, B: %u", pWindowRef->windowedRect.left, pWindowRef->windowedRect.top, pWindowRef->windowedRect.right, pWindowRef->windowedRect.bottom);
-    bdestroy(&pWindowRef->pFullscreenRectLabel); bformat(&pWindowRef->pFullscreenRectLabel, "FullscreenRect L: %u, T: %u, R: %u, B: %u", pWindowRef->fullscreenRect.left, pWindowRef->fullscreenRect.top, pWindowRef->fullscreenRect.right, pWindowRef->fullscreenRect.bottom);
-    bdestroy(&pWindowRef->pClientRectLabel); bformat(&pWindowRef->pClientRectLabel, "ClientRect L: %u, T: %u, R: %u, B: %u", pWindowRef->clientRect.left, pWindowRef->clientRect.top, pWindowRef->clientRect.right, pWindowRef->clientRect.bottom);
-    bdestroy(&pWindowRef->pWndLabel); bformat(&pWindowRef->pWndLabel, "Wnd X: %u, Y: %u, W: %u, H: %u", pWindowRef->mWndX, pWindowRef->mWndY, pWindowRef->mWndW, pWindowRef->mWndH);
-    bdestroy(&pWindowRef->pFullscreenLabel); bformat(&pWindowRef->pFullscreenLabel, "Fullscreen: %s", pWindowRef->fullScreen ? "True" : "False");
-    bdestroy(&pWindowRef->pCursorCapturedLabel); bformat(&pWindowRef->pCursorCapturedLabel, "CursorCaptured: %s", pWindowRef->cursorCaptured ? "True" : "False");
-    bdestroy(&pWindowRef->pIconifiedLabel); bformat(&pWindowRef->pIconifiedLabel, "Iconified: %s", pWindowRef->iconified ? "True" : "False");
-    bdestroy(&pWindowRef->pMaximizedLabel); bformat(&pWindowRef->pMaximizedLabel, "Maximized: %s", pWindowRef->maximized ? "True" : "False");
-    bdestroy(&pWindowRef->pMinimizedLabel); bformat(&pWindowRef->pMinimizedLabel, "Minimized: %s", pWindowRef->minimized ? "True" : "False");
-    bdestroy(&pWindowRef->pHideLabel); bformat(&pWindowRef->pHideLabel, "Hide: %s", pWindowRef->hide ? "True" : "False");
-    bdestroy(&pWindowRef->pNoResizeFrameLabel); bformat(&pWindowRef->pNoResizeFrameLabel, "NoResizeFrame: %s", pWindowRef->noresizeFrame ? "True" : "False");
-    bdestroy(&pWindowRef->pBorderlessWindowLabel); bformat(&pWindowRef->pBorderlessWindowLabel, "BorderlessWindow: %s", pWindowRef->borderlessWindow ? "True" : "False");
-    bdestroy(&pWindowRef->pOverrideDefaultPositionLabel); bformat(&pWindowRef->pOverrideDefaultPositionLabel, "OverrideDefaultPosition: %s", pWindowRef->overrideDefaultPosition ? "True" : "False");
-    bdestroy(&pWindowRef->pCenteredLabel); bformat(&pWindowRef->pCenteredLabel, "Centered: %s", pWindowRef->centered ? "True" : "False");
-    bdestroy(&pWindowRef->pForceLowDPILabel); bformat(&pWindowRef->pForceLowDPILabel, "ForceLowDPI: %s", pWindowRef->forceLowDPI ? "True" : "False");
-    bdestroy(&pWindowRef->pWindowModeLabel); bformat(&pWindowRef->pWindowModeLabel, "WindowMode: %s", pWindowRef->mWindowMode == WM_BORDERLESS ? "Borderless" : (pWindowRef->mWindowMode == WM_FULLSCREEN ? "Fullscreen" : "Windowed"));
+    bdestroy(&pWindowRef->pWindowedRectLabel);
+	bformat(&pWindowRef->pWindowedRectLabel, "WindowedRect L: %d, T: %d, R: %d, B: %d", pWindowRef->windowedRect.left, pWindowRef->windowedRect.top, pWindowRef->windowedRect.right, pWindowRef->windowedRect.bottom);
+    bdestroy(&pWindowRef->pFullscreenRectLabel);
+	bformat(&pWindowRef->pFullscreenRectLabel, "FullscreenRect L: %d, T: %d, R: %d, B: %d", pWindowRef->fullscreenRect.left, pWindowRef->fullscreenRect.top, pWindowRef->fullscreenRect.right, pWindowRef->fullscreenRect.bottom);
+    bdestroy(&pWindowRef->pClientRectLabel);
+	bformat(&pWindowRef->pClientRectLabel, "ClientRect L: %d, T: %d, R: %d, B: %d", pWindowRef->clientRect.left, pWindowRef->clientRect.top, pWindowRef->clientRect.right, pWindowRef->clientRect.bottom);
+    bdestroy(&pWindowRef->pWndLabel);
+	bformat(&pWindowRef->pWndLabel, "Wnd X: %d, Y: %d, W: %d, H: %d", pWindowRef->mWndX, pWindowRef->mWndY, pWindowRef->mWndW, pWindowRef->mWndH);
+    bdestroy(&pWindowRef->pFullscreenLabel);
+	bformat(&pWindowRef->pFullscreenLabel, "Fullscreen: %s", pWindowRef->fullScreen ? "True" : "False");
+    bdestroy(&pWindowRef->pCursorCapturedLabel);
+	bformat(&pWindowRef->pCursorCapturedLabel, "CursorCaptured: %s", pWindowRef->cursorCaptured ? "True" : "False");
+    bdestroy(&pWindowRef->pIconifiedLabel);
+	bformat(&pWindowRef->pIconifiedLabel, "Iconified: %s", pWindowRef->iconified ? "True" : "False");
+    bdestroy(&pWindowRef->pMaximizedLabel);
+	bformat(&pWindowRef->pMaximizedLabel, "Maximized: %s", pWindowRef->maximized ? "True" : "False");
+    bdestroy(&pWindowRef->pMinimizedLabel);
+	bformat(&pWindowRef->pMinimizedLabel, "Minimized: %s", pWindowRef->minimized ? "True" : "False");
+    bdestroy(&pWindowRef->pHideLabel);
+	bformat(&pWindowRef->pHideLabel, "Hide: %s", pWindowRef->hide ? "True" : "False");
+    bdestroy(&pWindowRef->pNoResizeFrameLabel);
+	bformat(&pWindowRef->pNoResizeFrameLabel, "NoResizeFrame: %s", pWindowRef->noresizeFrame ? "True" : "False");
+    bdestroy(&pWindowRef->pBorderlessWindowLabel);
+	bformat(&pWindowRef->pBorderlessWindowLabel, "BorderlessWindow: %s", pWindowRef->borderlessWindow ? "True" : "False");
+    bdestroy(&pWindowRef->pOverrideDefaultPositionLabel);
+	bformat(&pWindowRef->pOverrideDefaultPositionLabel, "OverrideDefaultPosition: %s", pWindowRef->overrideDefaultPosition ? "True" : "False");
+    bdestroy(&pWindowRef->pCenteredLabel);
+	bformat(&pWindowRef->pCenteredLabel, "Centered: %s", pWindowRef->centered ? "True" : "False");
+    bdestroy(&pWindowRef->pForceLowDPILabel);
+	bformat(&pWindowRef->pForceLowDPILabel, "ForceLowDPI: %s", pWindowRef->forceLowDPI ? "True" : "False");
+    bdestroy(&pWindowRef->pWindowModeLabel);
+	bformat(&pWindowRef->pWindowModeLabel, "WindowMode: %s", pWindowRef->mWindowMode == WM_BORDERLESS ? "Borderless" : (pWindowRef->mWindowMode == WM_FULLSCREEN ? "Fullscreen" : "Windowed"));
 #endif
 }
 
