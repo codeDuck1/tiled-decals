@@ -3113,7 +3113,7 @@ public:
 	{
 		Cmd* pCurCmd = renderContext.m_pRendererContext->m_pCmd;
 
-		cmdBindIndexBuffer(pCurCmd, pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
+		cmdBindIndexBuffer(pCurCmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdSetViewport(pCurCmd,
 			static_cast<float>(viewPortLoc.getX()),
@@ -3144,9 +3144,9 @@ public:
 		cmdExecuteIndirect(
 			pCurCmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferCounterByteOffset);
 
 		cmdBindPipeline(pCurCmd, pPipelineIndirectAlphaDepthPass);
@@ -3163,9 +3163,9 @@ public:
 		cmdExecuteIndirect(
 			pCurCmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferCounterByteOffset);
 	}
 
@@ -5595,7 +5595,8 @@ class LightShadowPlayground: public IApp
 
 		VisibilityBufferDesc vbDesc = {};
 		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
-		vbDesc.mNumBuffers = gImageCount;
+		vbDesc.mNumFrames = gImageCount;
+		vbDesc.mNumBuffers = 1; // We don't use Async Compute for triangle filtering, 1 buffer is enough
 		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
 		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
@@ -6414,7 +6415,7 @@ class LightShadowPlayground: public IApp
 		// Start render pass and apply load actions
 		setRenderTarget(cmd, 0, NULL, pRenderTargetShadowMap, &loadActions);
 		
-		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
+		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdBindPipeline(cmd, pPipelineESMIndirectDepthPass);
 		cmdBindVertexBuffer(cmd, 1, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
@@ -6428,9 +6429,9 @@ class LightShadowPlayground: public IApp
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferCounterByteOffset);
 
 		cmdBindPipeline(cmd, pPipelineESMIndirectAlphaDepthPass);
@@ -6447,9 +6448,9 @@ class LightShadowPlayground: public IApp
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass,
 			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 			indirectBufferCounterByteOffset);
 
 		setRenderTarget(cmd, 0, NULL, NULL, NULL);
@@ -6572,8 +6573,8 @@ class LightShadowPlayground: public IApp
 
 		setRenderTarget(cmd, 1, &pRenderTargetVBPass, pRenderTargetDepth, &loadActions);
 
-		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
-		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[gFrameIndex];
+		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 		
@@ -6592,7 +6593,7 @@ class LightShadowPlayground: public IApp
 
 		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_OPAQUE, 0) * sizeof(uint32_t);
 		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		Buffer* pIndirectBufferPositionOnly = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex];
+		Buffer* pIndirectBufferPositionOnly = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE], pIndirectBufferPositionOnly, indirectBufferByteOffset, pIndirectBufferPositionOnly,
 			indirectBufferCounterByteOffset);
@@ -6610,7 +6611,7 @@ class LightShadowPlayground: public IApp
 		indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_ALPHA_CUTOUT, 0) * sizeof(uint32_t);
 		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
 		Buffer* pIndirectBufferPositionAndTex = 
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex];
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
 			pIndirectBufferPositionAndTex, indirectBufferByteOffset, pIndirectBufferPositionAndTex,
@@ -7016,6 +7017,7 @@ class LightShadowPlayground: public IApp
 				triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
 
 				triangleFilteringDesc.mFrameIndex = gFrameIndex;
+				triangleFilteringDesc.mBuffersIndex = 0;  // We don't use Async Compute for triangle filtering, we just have 1 buffer
 				triangleFilteringDesc.mGpuProfileToken = gCurrentGpuProfileToken;
 				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
@@ -7027,11 +7029,11 @@ class LightShadowPlayground: public IApp
 				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 4;
 				uint32_t       index = 0;
 				BufferBarrier  barriers2[numBarriers] = {};
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 					RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + i],
+					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
 						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
 				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
@@ -7191,11 +7193,11 @@ class LightShadowPlayground: public IApp
 				uint32_t index = 0;
 				RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 				BufferBarrier barriers2[numBarriers] = {};
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[gFrameIndex],
+				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
 						RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[gFrameIndex * NUM_CULLING_VIEWPORTS + i],
+					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
 						RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				}
 				cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
@@ -7716,16 +7718,13 @@ class LightShadowPlayground: public IApp
 	{
 		// Clear Buffers
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
-			{
-				uint32_t clearParamsCount = 0;
-				DescriptorData clearParams[2] = {};
-				clearParams[clearParamsCount].pName = "indirectDrawArgsBuffer";
-				clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i];
-				clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
-				clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
-			}
+			uint32_t clearParamsCount = 0;
+			DescriptorData clearParams[2] = {};
+			clearParams[clearParamsCount].pName = "indirectDrawArgsBuffer";
+			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
+			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
 		}
 		// Triangle Filtering
 		{
@@ -7745,9 +7744,9 @@ class LightShadowPlayground: public IApp
 				DescriptorData filterParams[3] = {};
 				filterParams[0].pName = "filteredIndicesBuffer";
 				filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
-				filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
+				filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
 				filterParams[1].pName = "uncompactedDrawArgsRW";
-				filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
+				filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
 				filterParams[2].pName = "PerFrameVBConstants";
 				filterParams[2].ppBuffers = &pBufferVBConstants[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
@@ -7755,28 +7754,25 @@ class LightShadowPlayground: public IApp
 		}
 		// Batch Compaction
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			uint32_t batchCompactionParams = 0;
+			DescriptorData compactParams[4] = {};
+			compactParams[batchCompactionParams].pName = "indirectDrawArgsBuffer";
+			compactParams[batchCompactionParams].mBindICB = true;
+			compactParams[batchCompactionParams].pICBName = "icb";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+			if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
 			{
-				uint32_t batchCompactionParams = 0;
-				DescriptorData compactParams[4] = {};
-				compactParams[batchCompactionParams].pName = "indirectDrawArgsBuffer";
-				compactParams[batchCompactionParams].mBindICB = true;
-				compactParams[batchCompactionParams].pICBName = "icb";
-				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i];
-				compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
-				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
-				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
-				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
-				{
-					// Required to generate ICB (to bind index buffer)
-					compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
-					compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
-					compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
-				}
-
-				updateDescriptorSet(pRenderer, i, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
+				// Required to generate ICB (to bind index buffer)
+				compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
+				compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
 			}
+
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
 		}
 		// VB Shade
 		{
@@ -7852,9 +7848,9 @@ class LightShadowPlayground: public IApp
 				vbShadeParams[0].pName = "objectUniformBlock";
 				vbShadeParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
 				vbShadeParams[1].pName = "indirectMaterialBuffer";
-				vbShadeParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
+				vbShadeParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 				vbShadeParams[2].pName = "filteredIndexBuffer";
-				vbShadeParams[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
+				vbShadeParams[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
 				vbShadeParams[3].pName = "cameraUniformBlock";
 				vbShadeParams[3].ppBuffers = &pBufferCameraUniform[i];
 				vbShadeParams[4].pName = "lightUniformBlock";
@@ -7867,7 +7863,7 @@ class LightShadowPlayground: public IApp
 				vbShadeParams[7].ppBuffers = &pBufferESMUniform[i];
 				vbShadeParams[8].pName = "indirectDrawArgs";
 				vbShadeParams[8].pRanges = &dataRange;
-				vbShadeParams[8].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i];
+				vbShadeParams[8].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 9, vbShadeParams);
 			}
 		}
@@ -7937,7 +7933,7 @@ class LightShadowPlayground: public IApp
 			{
 				DescriptorData objectParams[1] = {};
 				objectParams[0].pName = "indirectMaterialBuffer";
-				objectParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
+				objectParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 1, objectParams);
 
 				objectParams[0].pName = "objectUniformBlock";

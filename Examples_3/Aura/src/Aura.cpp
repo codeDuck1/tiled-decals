@@ -753,6 +753,7 @@ public:
 		// Init visibility buffer
 		VisibilityBufferDesc vbDesc = {};
 		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
+		vbDesc.mNumFrames = gImageCount;
 		vbDesc.mNumBuffers = gImageCount;
 		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
@@ -1337,6 +1338,7 @@ public:
 			triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
 
 			triangleFilteringDesc.mFrameIndex = frameIdx;
+			triangleFilteringDesc.mBuffersIndex = frameIdx;
 			triangleFilteringDesc.mGpuProfileToken = gGpuProfileTokens[1];
 			triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 			FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, computeCmd, &triangleFilteringDesc);
@@ -1437,6 +1439,7 @@ public:
 				triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
 
 				triangleFilteringDesc.mFrameIndex = frameIdx;
+				triangleFilteringDesc.mBuffersIndex = frameIdx;
 				triangleFilteringDesc.mGpuProfileToken = gGpuProfileTokens[0];
 				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
