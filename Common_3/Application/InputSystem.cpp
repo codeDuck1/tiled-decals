@@ -1334,7 +1334,8 @@ struct InputSystemImpl: public gainput::InputListener
 						arrpush(mControls[mTouchDeviceID][gainput::Touch3Down], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch3X], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch3Y], pControl);
-						pControl->mTarget = 2;
+						pControl->mTarget = 1;
+						break;
 					case TOUCH_GESTURE_SWIPE:
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
@@ -2095,6 +2096,7 @@ struct InputSystemImpl: public gainput::InputListener
 								 ctx.mBool = false;
 								 ctx.pCaptured = &mDefaultCapture;
 
+								 ctx.mFingerIndices[0] = touchIndex;
 								 ctx.mFloat2 =
 								 {
 									 touch->mPos.getX(),
@@ -2449,10 +2451,10 @@ struct InputSystemImpl: public gainput::InputListener
 				{
 					const uint32_t deviceAxis = deviceButton - touchIndex * GAINPUT_TOUCH_BUTTONS_PER_FINGER;
 
+					GestureControl* pControl = (GestureControl*)control;
+
 					if (deviceAxis == TOUCH_AXIS_Y) // prevent processing two axes
 						continue;
-
-					GestureControl* pControl = (GestureControl*)control;
 
 					if (pControl->mAction.pFunction)
 					{
@@ -2572,18 +2574,22 @@ struct InputSystemImpl: public gainput::InputListener
 							 if (!touch)
 								 continue;
 
-							touch->mPos.setX(mTouchPositions[touchIndex][0]);
-							touch->mPos.setY(mTouchPositions[touchIndex][1]);
-
 							ctx.mFingerIndices[0] = touchIndex;
 							ctx.mFloat2 =
 							{
-								touch->mPos.getX(),
-								touch->mPos.getY(),
+								mTouchPositions[touchIndex][0] - touch->mPos.getX(),
+								mTouchPositions[touchIndex][1] - touch->mPos.getY(),
 							};
-							ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
+
+							touch->mPos.setX(mTouchPositions[touchIndex][0]);
+							touch->mPos.setY(mTouchPositions[touchIndex][1]);
+
+							ctx.mPhase = touch->mState == GestureRecognizer::Touch::STARTED ? INPUT_ACTION_PHASE_STARTED : INPUT_ACTION_PHASE_UPDATED;
 							ctx.mBool = true;
 							ctx.pCaptured = &mDefaultCapture;
+
+							if(touch->mState == GestureRecognizer::Touch::STARTED)
+								touch->mState = GestureRecognizer::Touch::HOLDING;
 
 							pControl->mAction.pFunction(&ctx);
 

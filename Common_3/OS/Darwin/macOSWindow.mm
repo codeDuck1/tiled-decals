@@ -40,7 +40,6 @@
 
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
-bool gCursorVisible = true;
 bool gCursorInsideTrackingArea = true;
 
 MonitorDesc*	gMonitors = nullptr;
@@ -137,7 +136,9 @@ extern CustomMessageProcessor sCustomProc;
 
 	CGPoint flipped;
 	flipped.x = coord.x;
-	flipped.y = screenFrame.size.height - coord.y - windowFrame.size.height;
+	// take into screen origin to get correct center coords
+	// otherwise we get center of resolution and end up off
+	flipped.y = screenFrame.size.height + screenFrame.origin.y - coord.y - windowFrame.size.height;
 
 	return flipped;
 }
@@ -525,6 +526,27 @@ void windowMovedOrResized(RectDesc* centeredRect)
 // STATIC HELPER FUNCTIONS
 //------------------------------------------------------------------------
 
+NSScreen* getNSScreenFromIndex(uint32_t monitorIndex)
+{
+	//use mainscreen by default
+	NSScreen* displayScreen = [NSScreen mainScreen];
+
+	for (NSScreen* screen : [NSScreen screens])
+	{
+	   NSDictionary*     screenDictionary = [screen deviceDescription];
+	   NSNumber*         idAsNumber = [screenDictionary objectForKey:@"NSScreenNumber"];
+	   CGDirectDisplayID screenID = [idAsNumber unsignedIntValue];
+
+	   if(gMonitors[monitorIndex].displayID == screenID)
+	   {
+		   displayScreen = screen;
+		   break;
+	   }
+	}
+
+	return displayScreen;
+}
+
 CGDisplayModeRef FindClosestResolution(CGDirectDisplayID display, const Resolution* pMode)
 {
 	CFArrayRef displayModes = CGDisplayCopyAllDisplayModes(display, nil);
@@ -705,9 +727,13 @@ void collectMonitorInfo()
 		id<MTLDevice> metalDevice = CGDirectDisplayCopyCurrentMetalDevice(displayID);
 		strcpy(display.publicAdapterName, metalDevice.name.UTF8String);
 
-		CGRect displayBounds = CGDisplayBounds(displayID);
-		display.workRect = { (int32_t)displayBounds.origin.x, (int32_t)displayBounds.origin.y, (int32_t)displayBounds.size.width,
-							 (int32_t)displayBounds.size.height };
+		// our rects use left / top / right / bottom so need to compute right and bottom
+		// by using left + width and top + height
+		// use frame of screen
+		display.workRect = { (int32_t)frameRect.origin.x,
+							 (int32_t)frameRect.origin.y,
+							 (int32_t)(frameRect.origin.x + frameRect.size.width),
+							 (int32_t)(frameRect.origin.y + frameRect.size.height) };
 		display.monitorRect = display.workRect;
 
 		Resolution* displayResolutions = NULL;
@@ -780,18 +806,29 @@ void collectMonitorInfo()
 // WINDOW HANDLING INTERFACE FUNCTIONS
 //------------------------------------------------------------------------
 
-void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device, id<RenderDestinationProvider> delegateRenderProvider)
+void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device, id<RenderDestinationProvider> delegateRenderProvider, int32_t monitorIndex)
 {
 	NSWindowStyleMask styleMask = PrepareStyleMask(winDesc);
 
-	NSRect viewRect{ { 0, 0 }, { (float)getRectWidth(&gCurrentWindow.clientRect), (float)getRectHeight(&gCurrentWindow.clientRect) } };
+	NSRect viewRect {
+		{ (float)gCurrentWindow.windowedRect.left, (float)gCurrentWindow.windowedRect.top },
+		{ (float)getRectWidth(&gCurrentWindow.clientRect), (float)getRectHeight(&gCurrentWindow.clientRect) }
+	};
+	NSScreen* activeScreen = getNSScreenFromIndex(monitorIndex);
 
 	NSRect styleAdjustedRect = [NSWindow frameRectForContentRect:viewRect styleMask:styleMask];
+	// divide by retina factor
+	// otherwise position is all off
+	styleAdjustedRect.origin.x /= [activeScreen backingScaleFactor];
+	styleAdjustedRect.origin.y /= [activeScreen backingScaleFactor];
 
+
+	// init window with the right size and the given Screen to ensure the correct window properties are setup from the start.
 	ForgeNSWindow* window = [[ForgeNSWindow alloc] initWithContentRect:styleAdjustedRect
-															 styleMask:styleMask
-															   backing:NSBackingStoreBuffered
-																 defer:YES];
+															styleMask:styleMask
+															backing:NSBackingStoreBuffered
+															defer:YES
+															screen:activeScreen];
 	[window hideFullScreenButton];
 
 	ForgeMTLView* view = [[ForgeMTLView alloc] initWithFrame:viewRect device:device display:0 hdr:NO vsync:NO];
@@ -1110,15 +1147,17 @@ NSRect getCenteredWindowRect(WindowDesc* winDesc)
 	uint32_t windowHalfWidth = windowWidth >> 1;
 	uint32_t windowHalfHeight = windowHeight >> 1;
 
-	uint32_t X = fsHalfWidth - windowHalfWidth;
-	uint32_t Y = fsHalfHeight - windowHalfHeight;
+	// use int32_t in case of window larger than full size.
+	int32_t X = fsHalfWidth - windowHalfWidth;
+	int32_t Y = fsHalfHeight - windowHalfHeight;
 
 	NSRect contentRect;
 	float  dpiScale[2];
 	const uint32_t monitorIdx = getActiveMonitorIdx();
 	getMonitorDpiScale(monitorIdx, dpiScale);
-	contentRect.origin.x = X / dpiScale[0];
-	contentRect.origin.y = (getRectHeight(&gCurrentWindow.fullscreenRect) - (Y + windowHeight)) / dpiScale[1];
+	// take into account left position otherwise we might end up on the wrong screen
+	contentRect.origin.x = (gCurrentWindow.fullscreenRect.left + X) / dpiScale[0];
+	contentRect.origin.y = (gCurrentWindow.fullscreenRect.top + getRectHeight(&gCurrentWindow.fullscreenRect) - (Y + windowHeight )) / dpiScale[1];
 	contentRect.size.width = (float)(windowWidth) / dpiScale[0];
 	contentRect.size.height = (float)(windowHeight) / dpiScale[1];
 
@@ -1178,18 +1217,18 @@ void setCursor(void* cursor)
 
 void showCursor()
 {
-	if (!gCursorVisible)
+	if (gCurrentWindow.mCursorHidden)
 	{
-		gCursorVisible = true;
+		gCurrentWindow.mCursorHidden = false;
 		[NSCursor unhide];
 	}
 }
 
 void hideCursor()
 {
-	if (gCursorVisible)
+	if (!gCurrentWindow.mCursorHidden)
 	{
-		gCursorVisible = false;
+		gCurrentWindow.mCursorHidden = true;
 		[NSCursor hide];
 	}
 }
@@ -1238,24 +1277,13 @@ void setMousePositionRelative(const WindowDesc* winDesc, int32_t x, int32_t y)
 		return;
 	}
 
-	CGFloat         titleBarHeight = 0.0;
-	const RectDesc* windowRect = nil;
-	if (gCurrentWindow.fullScreen)
-	{
-		windowRect = &gCurrentWindow.fullscreenRect;
-	}
-	else
-	{
-		titleBarHeight = [forgeWindow titleBarHeight];
-		windowRect = &gCurrentWindow.windowedRect;
-	}
-
 	CGPoint location;
-	float   dpiScale[2];
-	const uint32_t monitorIdx = getActiveMonitorIdx();
-	getMonitorDpiScale(monitorIdx, dpiScale);
-	location.x = windowRect->left / dpiScale[0] + x;
-	location.y = windowRect->top / dpiScale[1] + titleBarHeight + y;
+	location.x = x;
+	location.y = y;
+	// use view and window to convert point to be at right location
+	// this takes into account screen frame and positioning of multiple monitors
+	location = [view convertPoint:location toView:nil];
+	location = [forgeWindow convertRectToScreen:(NSRect){.origin=location}].origin;
 	CGWarpMouseCursorPosition(location);
 }
 
@@ -1325,8 +1353,14 @@ void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
 {
 	ASSERT(monitorIndex < gMonitorCount);	
 
-	dpiScale[0] = (float)gMonitors[monitorIndex].dpi[0] / 96.0f;
-	dpiScale[1] = (float)gMonitors[monitorIndex].dpi[1] / 96.0f;
+	// get the appropriate backing scale factor
+	// in case monitor index doesn't exist in list of NSScreen we default to mainscreen
+	NSScreen* displayScreen = getNSScreenFromIndex(monitorIndex);
+
+	// if display screen was found
+	// should always be true except if display gets disconnected but gMonitors doesn't get updated.
+	// for that case just
+	dpiScale[0] = dpiScale [1] = [displayScreen backingScaleFactor];
 }
 
 void getRecommendedResolution(RectDesc* rect)

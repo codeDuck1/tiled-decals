@@ -27,10 +27,15 @@
 #define DISPATCH_APPROACH
 
 static IOPMAssertionID systemSleepAssertionID, displaySleepAssertionID;
+@protocol RenderDestinationProvider
+- (void)draw;
+- (void)didResize:(CGSize)size;
+- (void)didMiniaturize;
+- (void)didDeminiaturize;
+- (void)didFocusChange:(bool)active;
+@end
 
-@interface GameController: NSViewController
--(void)draw;
--(void)onFocusChanged:(BOOL)focused;
+@interface GameController: NSObject<RenderDestinationProvider>
 @end
 
 @interface AppDelegate ()
@@ -45,8 +50,11 @@ static IOPMAssertionID systemSleepAssertionID, displaySleepAssertionID;
 
 -(void) drawFunc
 {
-    [myController draw];
-    drawBlock();
+    @autoreleasepool
+    {
+        [myController draw];
+        drawBlock();
+    }
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)aNotification
@@ -108,12 +116,12 @@ static IOPMAssertionID systemSleepAssertionID, displaySleepAssertionID;
 
 - (void)applicationDidEnterBackground:(NSNotification*)aNotification
 {
-	[myController onFocusChanged:FALSE];
+	[myController didFocusChange:FALSE];
 }
 
 - (void)applicationWillEnterForeground:(NSNotification*)aNotification
 {
-	[myController onFocusChanged:TRUE];
+	[myController didFocusChange:TRUE];
 }
 
 @end
