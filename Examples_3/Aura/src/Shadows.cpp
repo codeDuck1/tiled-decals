@@ -56,7 +56,7 @@ void calculateShadowCascades(const PerspectiveProjection& viewFrustum, const mat
 		for (int i = 0; i < cascadeCount; i++)
 		{
 			PerspectiveProjection subFrustum = subFrustra[i];
-			mat4 subFrustraProjection = mat4::perspective(subFrustum.mFovY, subFrustum.mAspectRatio, subFrustum.mNear, subFrustum.mFar);
+			mat4 subFrustraProjection = mat4::perspectiveLH(subFrustum.mFovY, subFrustum.mAspectRatio, subFrustum.mNear, subFrustum.mFar);
 
 			//mat4 worldToCascadeProjection = subFrustraProjection * viewMatrix;
 			//mat4 cascadeProjectionToWorld = inverse(worldToCascadeProjection);
@@ -98,12 +98,12 @@ void calculateShadowCascades(const PerspectiveProjection& viewFrustum, const mat
 			bs.centre.setY(floor(bs.centre.getY() / worldUnitsPerTexel) * worldUnitsPerTexel);
 
 			vec3 centreWorld = ((inverse(viewMatrix) * vec4(bs.centre, 1))).getXYZ();
-			cascadeProjections[i] = mat4::orthographic(bs.radius, -bs.radius, bs.radius, -bs.radius, -shadowRange, shadowRange);
+			cascadeProjections[i] = mat4::orthographicLH(bs.radius, -bs.radius, bs.radius, -bs.radius, -shadowRange, shadowRange);
 
 			vec3 lightDirection = normalize(lightView.getRow(2).getXYZ());
 
 			vec3 offset = lightDirection * shadowRange * 0.5f;
-			cascadeTransforms[i] = mat4::lookAt(Point3(centreWorld + offset), Point3(centreWorld - offset), vec3(0, 1, 0));
+			cascadeTransforms[i] = mat4::lookAtRH(Point3(centreWorld + offset), Point3(centreWorld - offset), vec3(0, 1, 0));
 			viewSize[i] = bs.radius;
 		}
 

@@ -1110,7 +1110,7 @@ public:
 			const float horizontalFOV = PI / 2.0f;
 			const float nearPlane = 0.1f;
 			const float farPlane = 6000.f;
-			mat4 projMat = mat4::perspectiveReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
+			mat4 projMat = mat4::perspectiveLH_ReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
 			mat4 projectView = projMat * viewMat;
 			
 			bool cameraMoved = memcmp(&projectView, &mPathTracingData.mHistoryProjView, sizeof(mat4)) != 0;

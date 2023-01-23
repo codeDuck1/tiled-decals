@@ -1425,13 +1425,13 @@ class MaterialPlayground: public IApp
 				}
 				vec4        headPos = boneMatrix * vec4(-1.0f, 0.0f, 0.0f, 1.0f);
 				const float shadowRange = 3.0f;
-				mat4        orto = mat4::orthographicReverseZ(-shadowRange, shadowRange, -shadowRange, shadowRange, -shadowRange, shadowRange);
+				mat4        orto = mat4::orthographicLH_ReverseZ(-shadowRange, shadowRange, -shadowRange, shadowRange, -shadowRange, shadowRange);
 
 				// Update hair shadow cameras
 				for (int i = 0; i < MAX_NUM_DIRECTIONAL_LIGHTS; ++i)
 				{
 					gUniformDataDirectionalLights.mDirectionalLights[i].mShadowMap = i;
-					mat4 lookAt = mat4::lookAt(
+					mat4 lookAt = mat4::lookAtRH(
 						Point3(headPos.getXYZ()),
 						Point3(headPos.getXYZ() + normalize(f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[i].mDirection))),
 						vec3(0.0f, 1.0f, 0.0f));

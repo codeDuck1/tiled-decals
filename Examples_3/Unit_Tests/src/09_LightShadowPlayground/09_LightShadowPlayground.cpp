@@ -3683,7 +3683,7 @@ public:
 	const ASMProjectionData CalcCamera(const vec3& cameraPos, const AABB& BBoxLS,
 		const vec2& viewportScaleFactor, bool reverseZ = true, bool customCamera = false) const
 	{
-		mat4 viewMat = mat4::lookAt(Point3(cameraPos), Point3(cameraPos + m_lightDir), vec3(0.f, 1.f, 0.f));
+		mat4 viewMat = mat4::lookAtRH(Point3(cameraPos), Point3(cameraPos + m_lightDir), vec3(0.f, 1.f, 0.f));
 		ASMProjectionData renderProjection;
 		renderProjection.mViewMat = viewMat;
 
@@ -3696,11 +3696,11 @@ public:
 
 		if (reverseZ)
 		{
-			renderProjection.mProjMat = mat4::orthographic(-hw, hw, -hh, hh, farPlane, 0);
+			renderProjection.mProjMat = mat4::orthographicLH(-hw, hw, -hh, hh, farPlane, 0);
 		}
 		else
 		{
-			renderProjection.mProjMat = mat4::orthographic(-hw, hw, -hh, hh, 0, farPlane);
+			renderProjection.mProjMat = mat4::orthographicLH(-hw, hw, -hh, hh, 0, farPlane);
 		}
 
 		renderProjection.mInvViewMat = inverse(viewMat);
@@ -6367,7 +6367,7 @@ class LightShadowPlayground: public IApp
 		//mat4 translation = mat4::translation(-vec3(lightSourcePos));
 
 
-		//mat4 lightProjMat = mat4::orthographic(-140, 140, -210, 90, -220, 100);
+		//mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
 		//mat4 lightView = rotation * translation;
 
 		//
@@ -6815,7 +6815,6 @@ class LightShadowPlayground: public IApp
 				gCameraUniformData.mDeviceZToWorldZ = vec4(0.f, 0.f, 1.f / depthAdd, subtractValue);
 			}
 			gCameraUniformData.mWindowSize = vec2((float)width, (float)height);
-			
 
 			/************************************************************************/
 			// Skybox
@@ -6837,7 +6836,7 @@ class LightShadowPlayground: public IApp
 
 
 			vec3 newLightDir = vec4((inverse(rotation) * vec4(0, 0, 1, 0))).getXYZ() * -1.f;
-			mat4 lightProjMat = mat4::orthographic(-140, 140, -210, 90, -220, 100);
+			mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
 			mat4 lightView = rotation * translation;
 
 			

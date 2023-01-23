@@ -672,7 +672,7 @@ public:
 		mat4 viewMat = pCameraController->getViewMatrix();
 		const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
 		const float horizontal_fov = PI / 2.0f;
-		mat4 projMat = mat4::perspective(horizontal_fov, aspectInverse, gUniformDataCamera.zNear, gUniformDataCamera.zFar);
+		mat4 projMat = mat4::perspectiveLH(horizontal_fov, aspectInverse, gUniformDataCamera.zNear, gUniformDataCamera.zFar);
 
 		if (bEnableTemporalAA)
 		{
