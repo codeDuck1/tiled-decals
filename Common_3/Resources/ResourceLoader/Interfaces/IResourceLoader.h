@@ -73,6 +73,10 @@ typedef struct BufferLoadDesc
 	BufferDesc  mDesc;
 	/// Force Reset buffer to NULL
 	bool        mForceReset;
+
+	// Optional (if user provides staging buffer memory)
+	Buffer*  pSrcBuffer;
+	uint64_t mSrcOffset;
 } BufferLoadDesc;
 
 typedef struct TextureLoadDesc
@@ -199,7 +203,7 @@ typedef struct BufferUpdateDesc
 	uint64_t mDstOffset;
 	uint64_t mSize;
 
-	/// To be filled by the caller
+	/// To be filled by the caller between beginUpdateResource and endUpdateResource calls
 	/// Example:
 	/// BufferUpdateDesc update = { pBuffer, bufferDstOffset };
 	/// beginUpdateResource(&update);
@@ -208,6 +212,10 @@ typedef struct BufferUpdateDesc
 	///	    vertices[i] = { rand() };
 	/// endUpdateResource(&update, &token);
 	void* pMappedData;
+
+	// Optional (if user provides staging buffer memory)
+	Buffer*  pSrcBuffer;
+	uint64_t mSrcOffset;
 
 	/// Internal
 	struct
