@@ -463,7 +463,7 @@ class WaveIntrinsics: public IApp
 		currentTime += deltaTime * 1000.0f;
 
 		float aspectRatio = (float)mSettings.mWidth / mSettings.mHeight;
-		gSceneData.orthProjMatrix = mat4::orthographic(-1.0f * aspectRatio, 1.0f * aspectRatio, -1.0f, 1.0f, 0.0f, 1.0f);
+		gSceneData.orthProjMatrix = mat4::orthographicLH(-1.0f * aspectRatio, 1.0f * aspectRatio, -1.0f, 1.0f, 0.0f, 1.0f);
 		gSceneData.laneSize = pRenderer->pActiveGpuSettings->mWaveLaneCount;
 		gSceneData.time = currentTime;
 		gSceneData.resolution.x = (float)(mSettings.mWidth);

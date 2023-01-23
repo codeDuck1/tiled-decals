@@ -548,7 +548,7 @@ public:
 
 			const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
 			const float horizontal_fov = PI / 2.0f;
-			mat4        projMat = mat4::perspectiveReverseZ(horizontal_fov, aspectInverse, 1000.0f, 0.1f);
+			mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontal_fov, aspectInverse, 1000.0f, 0.1f);
 			gUniformData.mProjectView = projMat * viewMat;
 
 			// cubes

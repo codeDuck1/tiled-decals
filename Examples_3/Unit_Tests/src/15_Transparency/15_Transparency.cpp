@@ -975,7 +975,7 @@ public:
 		pLightView->moveTo(lightDir * lightZNear);
 		pLightView->lookAt(gObjectsCenter);
 		mat4 lightViewMat = pLightView->getViewMatrix();
-		mat4 lightProjMat = mat4::orthographic(-50.0f, 50.0f, -50.0f, 50.0f, 0.0f, lightZFar - lightZNear);
+		mat4 lightProjMat = mat4::orthographicLH(-50.0f, 50.0f, -50.0f, 50.0f, 0.0f, lightZFar - lightZNear);
 		mat4 lightVPMatrix = lightProjMat * lightViewMat;
 		/************************************************************************/
 		// Scene Update

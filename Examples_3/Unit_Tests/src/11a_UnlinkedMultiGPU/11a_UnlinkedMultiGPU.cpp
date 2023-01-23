@@ -924,7 +924,7 @@ public:
 		mat4        viewMat = pCameraController->getViewMatrix();
 		const float aspectInverse = (float)mSettings.mHeight / ((float)mSettings.mWidth * 0.5f);
 		const float horizontal_fov = gPaniniParams.FoVH * PI / 180.0f;
-		mat4        projMat = mat4::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+		mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
 		gUniformData.mProjectView = projMat * viewMat;
 
 		// point light parameters

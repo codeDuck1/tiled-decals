@@ -3955,7 +3955,7 @@ public:
 		mat4 cameraModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
 		//mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
 		mat4 cameraView = pCameraController->getViewMatrix();
-		mat4 cameraProj = mat4::perspective(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+		mat4 cameraProj = mat4::perspectiveLH(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
 		// Compute light matrices
 		Point3 lightSourcePos(50.0f, 000.0f, 450.0f);
@@ -3967,7 +3967,7 @@ public:
 
 		mat4 lightModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
 		mat4 lightView = rotation * translation;
-		mat4 lightProj = mat4::orthographic(-600, 600, -950, 350, -1100, 500);
+		mat4 lightProj = mat4::orthographicLH(-600, 600, -950, 350, -1100, 500);
 
 		float2 twoOverRes;
 		twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));

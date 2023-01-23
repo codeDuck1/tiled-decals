@@ -2813,7 +2813,7 @@ public:
 
 		mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
 		mat4 cameraView = currentFrame->gCameraView = gCamera.pCameraController->getViewMatrix();
-		mat4 cameraProj = mat4::perspective(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+		mat4 cameraProj = mat4::perspectiveLH(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 		
 		currentFrame->gCameraModelView = cameraView * cameraModel;
 
@@ -2823,7 +2823,7 @@ public:
 
 		mat4 lightModel = mat4::scale(vec3(SCENE_SCALE));
 		mat4 lightView = rotation;
-		mat4 lightProj = mat4::orthographic(-600, 600, -950, 350, -1100, 500);
+		mat4 lightProj = mat4::orthographicLH(-600, 600, -950, 350, -1100, 500);
 
 		float2 twoOverRes;
 		twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
@@ -3773,7 +3773,7 @@ public:
 			mat4 worldToCascade = lightView * translation;
 
 			float halfSize = size * 0.5f;
-			cascadeProjections[i] = mat4::orthographic(-halfSize, halfSize, -halfSize, halfSize, -5000.0f, 5000.0f);
+			cascadeProjections[i] = mat4::orthographicLH(-halfSize, halfSize, -halfSize, halfSize, -5000.0f, 5000.0f);
 			cascadeTransforms[i] = worldToCascade;
 			viewSize[i] = size;
 		}

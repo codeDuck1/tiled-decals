@@ -164,12 +164,12 @@ inline const CameraMatrix CameraMatrix::perspective(float fovxRadians, float asp
 #if defined(QUEST_VR)
 	float4 fov;
     ovrMatrix4f_ExtractFov(&pQuest->mHeadsetTracking.Eye[VRAPI_EYE_LEFT].ProjectionMatrix, &fov.x, &fov.y, &fov.z, &fov.w);
-	result.mLeftEye = mat4::perspectiveAsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
+	result.mLeftEye = mat4::perspectiveLH_AsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
 
 	ovrMatrix4f_ExtractFov(&pQuest->mHeadsetTracking.Eye[VRAPI_EYE_RIGHT].ProjectionMatrix, &fov.x, &fov.y, &fov.z, &fov.w);
-	result.mRightEye = mat4::perspectiveAsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
+	result.mRightEye = mat4::perspectiveLH_AsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
 #else
-    result.mCamera = mat4::perspective(fovxRadians, aspectInverse, zNear, zFar);
+    result.mCamera = mat4::perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
 #endif
     return result;
 }
@@ -180,10 +180,10 @@ inline const CameraMatrix CameraMatrix::perspectiveReverseZ(float fovxRadians, f
 #if defined(QUEST_VR)
 	float4 fov;
 	ovrMatrix4f_ExtractFov(&pQuest->mHeadsetTracking.Eye[VRAPI_EYE_LEFT].ProjectionMatrix, &fov.x, &fov.y, &fov.z, &fov.w);
-	result.mLeftEye = mat4::perspectiveAsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
+	result.mLeftEye = mat4::perspectiveLH_AsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
 
 	ovrMatrix4f_ExtractFov(&pQuest->mHeadsetTracking.Eye[VRAPI_EYE_RIGHT].ProjectionMatrix, &fov.x, &fov.y, &fov.z, &fov.w);
-	result.mRightEye = mat4::perspectiveAsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
+	result.mRightEye = mat4::perspectiveLH_AsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
 
     Vector4 col2 = result.mLeftEye.getCol2();
     Vector4 col3 = result.mLeftEye.getCol3();
@@ -199,7 +199,7 @@ inline const CameraMatrix CameraMatrix::perspectiveReverseZ(float fovxRadians, f
     result.mRightEye.setCol2(col2);
     result.mRightEye.setCol3(col3);
 #else
-    result.mCamera = mat4::perspectiveReverseZ(fovxRadians, aspectInverse, zNear, zFar);
+    result.mCamera = mat4::perspectiveLH_ReverseZ(fovxRadians, aspectInverse, zNear, zFar);
 #endif
     return result;
 }
@@ -210,13 +210,13 @@ inline const CameraMatrix CameraMatrix::orthographic(float left, float right, fl
 #if defined(QUEST_VR)
 	float4 fov;
 	ovrMatrix4f_ExtractFov(&pQuest->mHeadsetTracking.Eye[VRAPI_EYE_LEFT].ProjectionMatrix, &fov.x, &fov.y, &fov.z, &fov.w);
-	mat4 projMat = mat4::perspectiveAsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
+	mat4 projMat = mat4::perspectiveLH_AsymmetricFov(fov.x, fov.y, fov.z, fov.w, zNear, zFar);
 
     float eyeSeperation = projMat[2][0];
-    result.mLeftEye = mat4::orthographic(left + eyeSeperation, right + eyeSeperation, bottom, top, zNear, zFar);
-    result.mRightEye = mat4::orthographic(left - eyeSeperation, right - eyeSeperation, bottom, top, zNear, zFar);
+    result.mLeftEye = mat4::orthographicLH(left + eyeSeperation, right + eyeSeperation, bottom, top, zNear, zFar);
+    result.mRightEye = mat4::orthographicLH(left - eyeSeperation, right - eyeSeperation, bottom, top, zNear, zFar);
 #else
-    result.mCamera = mat4::orthographic(left, right, bottom, top, zNear, zFar);
+    result.mCamera = mat4::orthographicLH(left, right, bottom, top, zNear, zFar);
 #endif
     return result;
 }
