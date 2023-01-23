@@ -1100,16 +1100,6 @@ static MappedMemoryRange allocateStagingMemory(uint64_t memoryRequirement, uint3
 		pCopyEngine->resourceSets[pResourceLoader->mNextSet].mAllocatedSpace = offset + memoryRequirement;
 		return { pDstData, buffer, offset, memoryRequirement };
 	}
-	else
-	{
-		if (pCopyEngine->bufferSize < memoryRequirement)
-		{
-			MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
-			//LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
-			arrpush(pResourceSet->mTempBuffers, range.pBuffer);
-			return range;
-		}
-	}
 
 	MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
 	//LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
@@ -2910,24 +2900,6 @@ static void queueTextureUpdate(ResourceLoader* pLoader, TextureUpdateDescInterna
 }
 
 #if defined(VULKAN)
-static void queueBufferBarrier(ResourceLoader* pLoader, Buffer* pBuffer, ResourceState state, SyncToken* token)
-{
-	uint32_t nodeIndex = pBuffer->mNodeIndex;
-	acquireMutex(&pLoader->mQueueMutex);
-
-	SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest( BufferBarrier{ pBuffer, RESOURCE_STATE_UNDEFINED, state } ));
-	UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-	if (pLastRequest)
-		pLastRequest->mWaitIndex = t;
-
-	releaseMutex(&pLoader->mQueueMutex);
-	wakeOneConditionVariable(&pLoader->mQueueCond);
-	if (token)
-		*token = max(t, *token);
-}
-
 static void queueTextureBarrier(ResourceLoader* pLoader, Texture* pTexture, ResourceState state, SyncToken* token)
 {
 	uint32_t nodeIndex = pTexture->mNodeIndex;
@@ -3616,60 +3588,32 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 
 	if (update)
 	{
-		if (!gUma && pBufferDesc->mDesc.mSize > stagingBufferSize && pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
+		BufferUpdateDesc updateDesc = {};
+		updateDesc.pBuffer = *pBufferDesc->ppBuffer;
+		updateDesc.pSrcBuffer = pBufferDesc->pSrcBuffer;
+		updateDesc.mSrcOffset = pBufferDesc->mSrcOffset;
+		const bool gpuBufferUpdate = !updateDesc.pSrcBuffer && (!gUma && updateDesc.pBuffer->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY);
+		if (gpuBufferUpdate)
 		{
-			// The data is too large for a single staging buffer copy, so perform it in stages.
-
-			// Save the data parameter so we can restore it later.
-			const void* data = pBufferDesc->pData;
-
-			BufferUpdateDesc updateDesc = {};
-			updateDesc.pBuffer = *pBufferDesc->ppBuffer;
-			for (uint64_t offset = 0; offset < pBufferDesc->mDesc.mSize; offset += stagingBufferSize)
-			{
-				size_t chunkSize = (size_t)min(stagingBufferSize, pBufferDesc->mDesc.mSize - offset);
-				updateDesc.mSize = chunkSize;
-				updateDesc.mDstOffset = offset;
-				beginUpdateResource(&updateDesc);
-				if (pBufferDesc->mForceReset)
-				{
-					memset(updateDesc.pMappedData, 0, chunkSize);
-				}
-				else
-				{
-					ASSERT(data);
-					memcpy(updateDesc.pMappedData, (char*)data + offset, chunkSize);    //-V769
-				}
-				endUpdateResource(&updateDesc, token);
-			}
+			MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[pBufferDesc->mDesc.mNodeIndex], updateDesc.pBuffer->mSize, RESOURCE_BUFFER_ALIGNMENT);
+			updateDesc.pSrcBuffer = range.pBuffer;
+		}
+		beginUpdateResource(&updateDesc);
+		if (pBufferDesc->mForceReset)
+		{
+			memset(updateDesc.pMappedData, 0, (size_t)pBufferDesc->mDesc.mSize);
 		}
 		else
 		{
-			BufferUpdateDesc updateDesc = {};
-			updateDesc.pBuffer = *pBufferDesc->ppBuffer;
-			beginUpdateResource(&updateDesc);
-			if (pBufferDesc->mForceReset)
-			{
-				memset(updateDesc.pMappedData, 0, (size_t)pBufferDesc->mDesc.mSize);
-			}
-			else
-			{
-				ASSERT(!pBufferDesc->mDesc.mSize || pBufferDesc->pData);
-				if (pBufferDesc->pData)
-					memcpy(updateDesc.pMappedData, pBufferDesc->pData, (size_t)pBufferDesc->mDesc.mSize);
-			}
-			endUpdateResource(&updateDesc, token);
+			ASSERT(!pBufferDesc->mDesc.mSize || pBufferDesc->pData);
+			if (pBufferDesc->pData)
+				memcpy(updateDesc.pMappedData, pBufferDesc->pData, (size_t)pBufferDesc->mDesc.mSize);
 		}
-	}
-	else
-	{
-		// Transition GPU buffer to desired state for Vulkan since all Vulkan resources are created in undefined state
-#if defined(VULKAN)
-		if (gSelectedRendererApi == RENDERER_API_VULKAN && pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY &&
-			// Check whether this is required (user specified a state other than undefined / common)
-			(pBufferDesc->mDesc.mStartState != RESOURCE_STATE_UNDEFINED && pBufferDesc->mDesc.mStartState != RESOURCE_STATE_COMMON))
-			queueBufferBarrier(pResourceLoader, *pBufferDesc->ppBuffer, pBufferDesc->mDesc.mStartState, token);
-#endif
+		if (gpuBufferUpdate)
+		{
+			updateDesc.mInternal.mMappedRange.mFlags |= MAPPED_RANGE_FLAG_TEMP_BUFFER;
+		}
+		endUpdateResource(&updateDesc, token);
 	}
 }
 
@@ -3766,6 +3710,8 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
 	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
 	if (gUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
 	{
+		// #NOTE: No point in staging buffer when we are directly writing into dst buffer
+		ASSERT(!pBufferUpdate->pSrcBuffer);
 		bool map = !pBuffer->pCpuMappedAddress;
 		if (map)
 		{
@@ -3778,6 +3724,17 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
 	}
 	else
 	{
+		// Staging buffer provided by user
+		if (pBufferUpdate->pSrcBuffer)
+		{
+			pBufferUpdate->mInternal.mMappedRange.pBuffer = pBufferUpdate->pSrcBuffer;
+			pBufferUpdate->mInternal.mMappedRange.mOffset = pBufferUpdate->mSrcOffset;
+			pBufferUpdate->mInternal.mMappedRange.mSize = size;
+			pBufferUpdate->mInternal.mMappedRange.pData = (uint8_t*)pBufferUpdate->pSrcBuffer->pCpuMappedAddress + pBufferUpdate->mSrcOffset;
+			pBufferUpdate->pMappedData = pBufferUpdate->mInternal.mMappedRange.pData;
+			return;
+		}
+
 		// We need to use a staging buffer.
 		MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], size, RESOURCE_BUFFER_ALIGNMENT);
 		pBufferUpdate->pMappedData = range.pData;
