@@ -37,6 +37,50 @@ static const int altDpadScheme[] = { 0,0,  0,1, 1,1,
 // we map a serial number to a specific gainput pad user id.
 static const char* sDeviceIdToPadSerials[kMaxPads] = { 0 };
 
+// takes into account 2d vector of an axis instead of just the single float value for improved deadzone
+inline void HandleCustomAxis(InputDevice& device, InputState& state, InputDeltaState* delta, DeviceButtonId buttonId, float value, DeviceButtonId secondaryButtonId, float secondValue)
+{
+    const float deadZone = device.GetDeadZone(buttonId);
+    if (deadZone > 0.0f)
+    {
+        //use scaled radial dead zone instead of simple axial dead zone
+        //fixes issues with precision
+        const float magnitude = sqrtf(value*value + secondValue*secondValue);
+        if (magnitude < deadZone)
+        {
+            value = 0.0f;
+        }
+        else
+        {
+            value = (value / magnitude) * ((magnitude - deadZone) / (1.0f - deadZone));
+        }
+    }
+    
+#ifdef GAINPUT_DEBUG
+    if (value != state.GetFloat(buttonId))
+    {
+        GAINPUT_LOG("Axis changed: %d, %f\n", buttonId, value);
+    }
+#endif
+    
+    //primary axis change
+    if (delta)
+    {
+        const float oldValue = state.GetFloat(buttonId);
+        delta->AddChange(device.GetDeviceId(), buttonId, oldValue, value);
+    }
+    state.Set(buttonId, value);
+    
+    
+    // Secondary axis value
+    if (delta)
+    {
+        const float oldValue = state.GetFloat(secondaryButtonId);
+        delta->AddChange(device.GetDeviceId(), secondaryButtonId, oldValue, secondValue);
+    }
+    state.Set(secondaryButtonId, secondValue);
+}
+
 static inline float FixUpAnalog(float analog, const float minAxis, const float maxAxis, bool symmetric)
 {
 	analog = analog < minAxis ? minAxis : analog > maxAxis ? maxAxis : analog; // clamp
@@ -61,6 +105,11 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
 	InputDevicePadImplMac* device = reinterpret_cast<InputDevicePadImplMac*>(inContext);
 	GAINPUT_ASSERT(device);
 
+    if (device->deviceState_ != InputDevice::DS_OK)
+    {
+        return;
+    }
+    
 	uint32_t usagePage = IOHIDElementGetUsagePage(elem);
 	uint32_t usage = IOHIDElementGetUsage(elem);
 
@@ -78,8 +127,8 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
     //InputManager& manager = device->manager_;
 	int state = (int)IOHIDValueGetIntegerValue(value);
 	float analog = IOHIDValueGetScaledValue(value, kIOHIDValueScaleTypePhysical);
-
-	if (usagePage == kHIDPage_Button && device->buttonDialect_.count(usage))
+	// select button on some Xbox variants uses KHIDPage_Consumer
+	if ((usagePage == kHIDPage_Button || usagePage == kHIDPage_Consumer) && device->buttonDialect_.count(usage))
 	{
 		const DeviceButtonId buttonId = device->buttonDialect_[usage];
         HandleButton(device->device_, device->nextState_, device->delta_, buttonId, state != 0);
@@ -126,13 +175,11 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
 				analog = -FixUpAnalog(analog, IOHIDElementGetPhysicalMin(elem), IOHIDElementGetPhysicalMax(elem), true);
                 if(buttonId == PadButtonLeftStickY)
                 {
-                    HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
-                    HandleAxis(device->device_, device->nextState_, device->delta_, PadButtonLeftStickX, leftStickX);
+                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickX, leftStickX);
                 }
                 else
                 {
-                    HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
-                    HandleAxis(device->device_, device->nextState_, device->delta_, PadButtonRightStickX, rightStickX);
+                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickX, rightStickX);
                 }
 			}
 			else if (buttonId == PadButtonLeftStickX || buttonId == PadButtonRightStickX)
@@ -141,13 +188,11 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
                 
                 if(buttonId == PadButtonLeftStickX)
                 {
-                    HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
-                    HandleAxis(device->device_, device->nextState_, device->delta_, PadButtonLeftStickY, leftStickY);
+                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickY, leftStickY);
                 }
                 else
                 {
-                    HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
-                    HandleAxis(device->device_, device->nextState_, device->delta_, PadButtonRightStickY, rightStickY);
+                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickY, rightStickY);
                 }
 			}
 		}
@@ -270,7 +315,9 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 
 		device->buttonDialect_[0x07] = PadButtonL1;
 		device->buttonDialect_[0x08] = PadButtonR1;
+		// different virtual keycodes mapped to select on different xbox controllers
 		device->buttonDialect_[0x0b] = PadButtonSelect;
+        device->buttonDialect_[0x224] = PadButtonSelect;
 		device->buttonDialect_[0x0c] = PadButtonStart;
 		device->buttonDialect_[0x0d] = PadButtonHome;
 		device->buttonDialect_[0x0e] = PadButtonL3;
