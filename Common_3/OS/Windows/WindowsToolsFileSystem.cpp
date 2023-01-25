@@ -52,12 +52,13 @@ static inline T withUTF16Path(const char* path, T (*function)(const wchar_t*))
 #if defined(_WINDOWS) || defined(__APPLE__) || defined(__linux__)
 typedef struct FileWatcher
 {
-	char                mPath[FS_MAX_PATH];
-	DWORD               mNotifyFilter;
-	FileWatcherCallback mCallback;
-	HANDLE              hExitEvt;
-	ThreadHandle        mThread;
-	volatile int        mRun;
+	char                 mPath[FS_MAX_PATH];
+	FileWatcherEventMask mEventMask;
+	DWORD                mNotifyFilter;
+	FileWatcherCallback  mCallback;
+	HANDLE               hExitEvt;
+	ThreadHandle         mThread;
+	volatile int         mRun;
 } FileWatcher;
 
 void fswThreadFunc(void* data)
@@ -102,10 +103,15 @@ void fswThreadFunc(void* data)
 		{
 			FILE_NOTIFY_INFORMATION* fni = reinterpret_cast<FILE_NOTIFY_INFORMATION*>(p);
 			uint32_t                 action = 0;
+			bool ignoreAction = FALSE;
+
 			switch (fni->Action)
 			{
 				case FILE_ACTION_ADDED:
-				case FILE_ACTION_RENAMED_NEW_NAME: action = FWE_CREATED; break;
+				case FILE_ACTION_RENAMED_NEW_NAME:
+					action = FWE_CREATED;
+					ignoreAction = !(fs->mEventMask & FWE_CREATED);
+					break;
 				case FILE_ACTION_MODIFIED:
 					if (fs->mNotifyFilter & FILE_NOTIFY_CHANGE_LAST_WRITE)
 						action = FWE_MODIFIED;
@@ -113,25 +119,31 @@ void fswThreadFunc(void* data)
 						action = FWE_ACCESSED;
 					break;
 				case FILE_ACTION_REMOVED:
-				case FILE_ACTION_RENAMED_OLD_NAME: action = FWE_DELETED; break;
+				case FILE_ACTION_RENAMED_OLD_NAME:
+					action = FWE_DELETED;
+					ignoreAction = !(fs->mEventMask & FWE_DELETED);
+					break;
 				default: break;
 			}
 
-			memset(utf8Name, 0, sizeof(utf8Name));
-			int outputLength = WideCharToMultiByte(
-				CP_UTF8, 0, fni->FileName, fni->FileNameLength / sizeof(WCHAR), utf8Name, sizeof(utf8Name) - 1, NULL, NULL);
-			if (outputLength == 0)
+			if (!ignoreAction)
 			{
-				continue;
+				memset(utf8Name, 0, sizeof(utf8Name));
+				int outputLength = WideCharToMultiByte(
+					CP_UTF8, 0, fni->FileName, fni->FileNameLength / sizeof(WCHAR), utf8Name, sizeof(utf8Name) - 1, NULL, NULL);
+				if (outputLength == 0)
+				{
+					continue;
+				}
+
+				char fullPathToFile[FS_MAX_PATH] = { 0 };
+				strcat(fullPathToFile, fs->mPath);
+				strcat(fullPathToFile, "\\");
+				strcat(fullPathToFile, utf8Name);
+
+				LOGF(LogLevel::eINFO, "Monitoring activity of file: %s -- Action: %d", fs->mPath, fni->Action);
+				fs->mCallback(fullPathToFile, action);
 			}
-
-			char fullPathToFile[FS_MAX_PATH] = { 0 };
-			strcat(fullPathToFile, fs->mPath);
-			strcat(fullPathToFile, "\\");
-			strcat(fullPathToFile, utf8Name);
-
-			LOGF(LogLevel::eINFO, "Monitoring activity of file: %s -- Action: %d", fs->mPath, fni->Action);
-			fs->mCallback(fullPathToFile, action);
 
 			if (!fni->NextEntryOffset)
 				break;
@@ -164,6 +176,7 @@ FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMas
 		notifyFilter |= FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME;
 	}
 
+	watcher->mEventMask = eventMask;
 	watcher->mNotifyFilter = notifyFilter;
 	watcher->hExitEvt = ::CreateEvent(NULL, TRUE, FALSE, NULL);
 	watcher->mCallback = callback;
