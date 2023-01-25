@@ -192,7 +192,7 @@ namespace gainput
 		return;
 	
 	NSView * forgeView = (__bridge NSView*)parentView;
-	mRetinaScale = ((CAMetalLayer*)(forgeView.layer)).drawableSize.width / forgeView.frame.size.width;
+	mRetinaScale = [forgeView.window backingScaleFactor];
 	// check also for delta being 0 in case of using remote desktop. For some reason
 	// if connected via remote, we always receive absolute positions
 	// this fixes mouse capture when through remote desk
