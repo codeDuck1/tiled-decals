@@ -55,6 +55,7 @@ typedef struct VisibilityBufferSettings
 	uint32_t mFilterBatchSize;
 	uint32_t mNumFilterBatchChunks;
 	
+	uint32_t mUniformBufferAlignment;
 	uint32_t mUseIndirectCommandBuffer : 1;
 	uint32_t mUseIndirectRootConstant : 1;
 } VisibilityBufferSettings;
@@ -108,15 +109,16 @@ bool cullCluster(const Cluster* cluster, vec3* pViewPositions, uint32_t numViews
 }
 
 
-static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetTriangleFiltering, Buffer* pBuffer, uint32_t batchDataOffset)
+static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetTriangleFiltering, GPURingBufferOffset* ringBufferOffset, uint32_t batchDataOffset)
 {
 	ASSERT(pBatchChunk->mCurrentBatchCount > 0);
+	ASSERT(ringBufferOffset);
 
-	DescriptorDataRange range = { batchDataOffset, gVBSettings.mFilterBatchCount * (uint32_t)sizeof(FilterBatchData) };
+	DescriptorDataRange range = { (uint32_t)ringBufferOffset->mOffset + batchDataOffset, gVBSettings.mFilterBatchCount * (uint32_t)sizeof(FilterBatchData) };
 	DescriptorData params[1] = {};
 	params[0].pName = "batchData_rootcbv";
 	params[0].pRanges = &range;
-	params[0].ppBuffers = &pBuffer;
+	params[0].ppBuffers = &ringBufferOffset->pBuffer;
 	cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDescriptorSetTriangleFiltering, 1, params);
 	cmdDispatch(pCmd, pBatchChunk->mCurrentBatchCount, 1, 1);
 
@@ -256,17 +258,14 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 				if (pBatchChunk->mCurrentBatchCount > 0)
 				{
 					const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
-					DispatchFilterTriangles(pCmd, pBatchChunk, pDesc->pDescriptorSetTriangleFiltering, offset.pBuffer, batchDataOffset);
+					DispatchFilterTriangles(pCmd, pBatchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset);
 
 					accumNumTrianglesOnBatch = 0;
 				}
 
-				// Some platforms (e.g. D3D12) expect the offset of the buffer to be aligned to 256, if batchCount is less than 
-				// gVBSettings.mBatchCount we have to advance the pointer by a size that will leave it aligned to 256.
+				// Make sure we advance to a proper aligned batch count so that the next dispatch call has the memory properly aligned.
 				// (this can happen if we reached gVBSettings.mMaxPrimitivesPerDrawIndirect before gVBSettings.mBatchCount)
-				FORGE_CONSTEXPR const uint32_t rootConstantAlignment = 256;
-				FORGE_CONSTEXPR const uint32_t countAlignment = rootConstantAlignment / sizeof(FilterBatchData);
-				const uint32_t alignedBatchCount = (batchCount % countAlignment == 0) ? batchCount : batchCount + countAlignment - (batchCount % countAlignment);
+				const uint32_t alignedBatchCount = round_up(batchCount, gVBSettings.mUniformBufferAlignment >= sizeof(FilterBatchData) ?gVBSettings.mUniformBufferAlignment / (uint32_t)sizeof(FilterBatchData) : 1);
 				batches += alignedBatchCount;
 
 				currentFilterBatchChunk = (currentFilterBatchChunk + 1) % gVBSettings.mNumFilterBatchChunks;
@@ -292,7 +291,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	if (pLastBatchChunk->mCurrentBatchCount > 0)
 	{
 		const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
-		DispatchFilterTriangles(pCmd, pLastBatchChunk, pDesc->pDescriptorSetTriangleFiltering, offset.pBuffer, batchDataOffset);
+		DispatchFilterTriangles(pCmd, pLastBatchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset);
 	}
 
 	endUpdateResource(&updateDesc, nullptr);
@@ -630,6 +629,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
 	gVBSettings.mUseIndirectCommandBuffer = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer;
 	gVBSettings.mUseIndirectRootConstant = pRenderer->pActiveGpuSettings->mIndirectRootConstant;
+	gVBSettings.mUniformBufferAlignment = pRenderer->pActiveGpuSettings->mUniformBufferAlignment;
 	gVBSettings.mNumGeomSets = pDesc->mNumGeometrySets;
 	gVBSettings.mNumViews = pDesc->mNumViews;
 	gVBSettings.mFilterBatchCount = pDesc->mFilterBatchCount;
@@ -752,12 +752,14 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	// contain the triangle IDs of the triangles that passed the culling tests.
 	// One buffer per back buffer image is created for triple buffering.
 	ppFilterBatchChunk = (FilterBatchChunk**)tf_malloc(sizeof(FilterBatchChunk*) * pDesc->mNumFrames);
-	const uint32_t ringBufferSizeTotal = pDesc->mNumFrames * gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData);
 	for (uint32_t i = 0; i < pDesc->mNumFrames; ++i)
 	{
 		ppFilterBatchChunk[i] = (FilterBatchChunk*)tf_calloc(gVBSettings.mNumFilterBatchChunks, sizeof(FilterBatchChunk));
 	}
 
+	// Take into account alignment because otherwise the ring buffer will wrap around if it cannot align the memory at the correct address,
+	// using just pDesc->mNumFrames-1 instead of pDesc->mNumFrames as requested.
+	const uint32_t ringBufferSizeTotal = pDesc->mNumFrames * (gVBSettings.mUniformBufferAlignment + gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData));
 	addUniformGPURingBuffer(pRenderer, ringBufferSizeTotal, &pFilterBatchDataBuffer);
 
 	*ppVisibilityBuffer = pVisibilityBuffer;
