@@ -1063,7 +1063,7 @@ def TestAssetPipeline():
 	MakeDir(os.path.join(f"{examplesAbsoluteResourcePath}/ZipFiles") , "ZipFiles")
 
 	# cook commands
-	processAnimations = [exeLoc, "-pa", "--input", os.path.join(examplesRelativeResourcePath, os.path.normpath("Animation/")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force"]
+	processAnimations = [exeLoc, "-pa", "--input", os.path.join(examplesRelativeResourcePath, os.path.normpath("Animation/")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
 	processTextures = [exeLoc, "-pt", "--input", os.path.join(examplesRelativeResourcePath,"Textures"), "--output", os.path.join(examplesRelativeProcessedPath,"Textures"), "--force"] + textureArgs
 	processGltf = [exeLoc, "-pgltf", "--input", os.path.join(examplesRelativeResourcePath,"Meshes"), "--output", os.path.join(examplesRelativeProcessedPath,"Meshes"), "--force"]
 	processWriteZipAll = [exeLoc, "-pwza", "--input", examplesRelativeProcessedPath, "--output", os.path.join(examplesRelativeResourcePath,"ZipFiles"), "--name", "28-ZipFileSystem.zip", "--force"]

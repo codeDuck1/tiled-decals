@@ -105,18 +105,14 @@ struct SkeletonAndAnimations
 {
 	struct AnimationFile
 	{
-		// Paths relative to AssetPipeline in/out directories
-		bstring mInputAnim;
-		bstring mOutputAnimPath;
+		bstring mInputAnim;			// Path relative to AssetPipeline in directory
+		bstring mOutputAnimPath;	// Path relative to ProcessAnimationsParams::mSkeletonAndAnimOutRd
 	};
+		
+	bstring mSkeletonInFile;		// Path relative to AssetPipeline in directory
+	bstring mSkeletonOutFile;		// Path relative to ProcessAnimationsParams::mSkeletonAndAnimOutRd
 
-	bstring mSkeletonName;
-
-	// Paths relative to AssetPipeline in/out directories
-	bstring mSkeletonInFile;
-	bstring mSkeletonOutFile;
-
-	AnimationFile* mAnimations; // stbds array
+	AnimationFile* mAnimations;		// stbds array
 };
 
 typedef enum TextureCompression 
@@ -164,7 +160,10 @@ struct WriteZipParams
 
 struct RuntimeAnimationSettings
 {
-	// Enablind this might introduce noise to the animation
+	// Resource dir where all animation/skeleton (.ozz assets) will be outputed to
+	ResourceDirectory mSkeletonAndAnimOutRd = RD_MIDDLEWARE_2;
+
+	// Enabling this might introduce noise to the animation
 	bool mOptimizeTracks = false;
 
 	// ozz defaults, 1mm tolerance and 10cm distance
@@ -181,23 +180,9 @@ struct ProcessAnimationsParams
 	RuntimeAnimationSettings mAnimationSettings; // Global settings applied to all animations
 };
 
-bool CreateRuntimeSkeleton(
-	ResourceDirectory resourceDirInput, const char* skeletonInfile,
-	ResourceDirectory resourceDirOutput, const char* skeletonOutputFile, 
-	ozz::animation::Skeleton* pOutSkeleton,
-	const char* skeletonName,
-	ProcessAssetsSettings* settings);
-
-bool CreateRuntimeAnimations(
-	ResourceDirectory resourceDirInput, const char* animationInput,
-	ResourceDirectory resourceDirOutput, const char* animationOutput,
-	ozz::animation::Skeleton* skeleton,
-	const char* skeletonName,
-	RuntimeAnimationSettings* animationSettings,
-	ProcessAssetsSettings* settings);
-
-void DiscoverAnimations(ResourceDirectory resourceDirInput, SkeletonAndAnimations** pOutArray);
+void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gltfFileName, uint32_t& numAnimationsOut);
 bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams* pProcessAnimationsParams);
+void ReleaseSkeletonAndAnimationParams(SkeletonAndAnimations* pStbdsArray);
 
 void CreateDirectoryForFile(ResourceDirectory resourceDir, const char* filename);
 

@@ -91,6 +91,31 @@ struct SkeletonBoneInfo
 	ozz::animation::offline::RawSkeleton::Joint* pParentJoint;
 };
 
+// Private Func forward decls
+bool CreateRuntimeSkeleton(
+	ResourceDirectory resourceDirInput,
+	const char* skeletonInputfile,
+	ResourceDirectory resourceDirGltfOutput,
+	ResourceDirectory resourceDirOzzOutput,
+	const char* skeletonOutputFile,
+	ozz::animation::Skeleton* pOutSkeleton,
+	ProcessAssetsSettings* settings);
+
+bool CreateRuntimeAnimations(
+	ResourceDirectory resourceDirInput,
+	const char* animationInputFile,
+	const char* animationOutputPath,
+	ozz::animation::Skeleton* skeleton,
+	RuntimeAnimationSettings* animationSettings,
+	ProcessAssetsSettings* settings);
+
+
+// Used when discovering animations
+struct OnDiscoverAnimationsParam
+{
+	SkeletonAndAnimations* pSkeletonAndAnimations = nullptr;
+};
+
 static void BeginAssetPipelineSection(const char* section)
 {
 	LOGF(eINFO, "========== %s ==========", section);
@@ -121,10 +146,10 @@ void DirectorySearch(ResourceDirectory resourceDir, const char* subDir, const ch
 		if (filesInDirectory[j])
 		{
 			const char* file = filesInDirectory[j]; //-V595
-		//LOGF(eDEBUG, "Found file: %s", file);
+			//LOGF(eDEBUG, "Found file: %s", file);
 
-		onFindCallback(resourceDir, file, pUserData);
-	}
+			onFindCallback(resourceDir, file, pUserData);
+		}
 	}
 
 	if (filesInDirectory != NULL) //-V595
@@ -142,8 +167,8 @@ void DirectorySearch(ResourceDirectory resourceDir, const char* subDir, const ch
 			if(subDirectories[i])
 			{
 				const char* subDir = subDirectories[i]; //-V595
-			DirectorySearch(resourceDir, subDir, ext, onFindCallback, pUserData, recursive);
-		}
+				DirectorySearch(resourceDir, subDir, ext, onFindCallback, pUserData, recursive);
+			}
 		}
 
 		if (subDirectories != NULL) //-V595
@@ -157,7 +182,6 @@ void ReleaseSkeletonAndAnimationParams(SkeletonAndAnimations* pArray, uint32_t c
 {
 	for (uint32_t i = 0; i < count; ++i)
 	{
-		bdestroy(&pArray[i].mSkeletonName);
 		bdestroy(&pArray[i].mSkeletonInFile);
 		bdestroy(&pArray[i].mSkeletonOutFile);
 
@@ -237,8 +261,8 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 				ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
 				data->buffers[i].data = tf_malloc(data->buffers[i].size);
 				fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
+				fsCloseStream(&fs);
 			}
-			fsCloseStream(&fs);
 		}
 	}
 
@@ -285,119 +309,55 @@ cgltf_result cgltf_write(ResourceDirectory resourceDir, const char* skeletonAsse
 	return cgltf_result_success;
 }
 
-void DiscoverAnimations(ResourceDirectory resourceDirInput, SkeletonAndAnimations** pOutArray)
-{
-	LOGF(eINFO, "Discovering animations assets: %s", fsGetResourceDirectory(resourceDirInput));
-
-	// Check for assets containing animations in animationDirectory
-	SkeletonAndAnimations* pSkeletonAndAnims = nullptr;
-
-	char** subDirectories = NULL;
-	int subDirectoryCount = 0;
-	fsGetSubDirectories(resourceDirInput, "", &subDirectories, &subDirectoryCount);
-	for (int i = 0; i < subDirectoryCount; ++i)
+static void DiscoverExtraAnimationsForMesh(
+	ResourceDirectory resourceDirInput, 
+	const char* searchRootDir,
+	const char* extraAnimationsSubdirName,
+	SkeletonAndAnimations* pSkeletonAndAnimations)
+{	
+	// Find sub directory called animations
+	char** assetSubDirectories = NULL;
+	int assetSubDirectoryCount = 0;
+	fsGetSubDirectories(resourceDirInput, searchRootDir, &assetSubDirectories, &assetSubDirectoryCount);
+	if (assetSubDirectories)
 	{
-		const char* subDir = subDirectories[i];
-		LOGF(eINFO, "Exploring subdir: %s", subDir);
-
-		// Get all glTF files
-		char** filesInDirectory = NULL;
-		int filesFoundInDirectory = 0;
-		fsGetFilesWithExtension(resourceDirInput, subDir, ".gltf", &filesInDirectory, &filesFoundInDirectory);
-
-		for (int j = 0; j < filesFoundInDirectory; ++j)
+		for (int k = 0; k < assetSubDirectoryCount; ++k)
 		{
-			const char* file = filesInDirectory[j];
+			const char* assetSubDir = assetSubDirectories[k];
 
-			char skeletonName[FS_MAX_PATH] = {};
-			fsGetPathFileName(file, skeletonName);
-			if (!stricmp(skeletonName, "riggedmesh"))
+			char subDir[FS_MAX_PATH] = {};
+			fsGetPathFileName(assetSubDir, subDir);
+			if (!stricmp(subDir, extraAnimationsSubdirName))
 			{
-				// Add new animation asset named after the folder it is in
-				char assetName[FS_MAX_PATH] = {};
-				fsGetPathFileName(subDir, assetName);
-				LOGF(eINFO, "Found Rigged Mesh: %s/%s.gtlf", assetName, "riggedmesh");
-
-				// Create skeleton output file name
-				char skeletonOutputDir[FS_MAX_PATH] = {};
-				fsAppendPathComponent("", assetName, skeletonOutputDir);
-				char skeletonOutput[FS_MAX_PATH] = {};
-				fsAppendPathComponent(skeletonOutputDir, "skeleton.ozz", skeletonOutput);
-
-				SkeletonAndAnimations skeletonAndAnims = {};
-				skeletonAndAnims.mSkeletonName = bdynfromcstr(assetName);
-				skeletonAndAnims.mSkeletonInFile = bdynfromcstr(file);
-				skeletonAndAnims.mSkeletonOutFile = bdynfromcstr(skeletonOutput);
-
-				// Find sub directory called animations
-				char** assetSubDirectories = NULL;
-				int assetSubDirectoryCount = 0;
-				fsGetSubDirectories(resourceDirInput, subDir, &assetSubDirectories, &assetSubDirectoryCount);
-				if (assetSubDirectories)
+				// Add all files in animations to the animation asset
+				char** animationFiles = NULL;
+				int animationFileCount = 0;
+				fsGetFilesWithExtension(resourceDirInput, assetSubDir, ".gltf", &animationFiles, &animationFileCount);
+				if (animationFiles)
 				{
-					for (int k = 0; k < assetSubDirectoryCount; ++k)
+					for (int curAnim = 0; curAnim < animationFileCount; ++curAnim)
 					{
-						const char* assetSubDir = assetSubDirectories[k];
+						// Create animation output file name
+						bstring animOutputFileString = bempty();
+						bcatcstr(&animOutputFileString, "/");
+						bcatcstr(&animOutputFileString, extraAnimationsSubdirName);
+						bcatcstr(&animOutputFileString, "/");
 
-						char subDir[FS_MAX_PATH] = {};
-						fsGetPathFileName(assetSubDir, subDir);
-						if (!stricmp(subDir, "animations"))
-						{
-							// Add all files in animations to the animation asset
-							char** animationFiles = NULL;
-							int animationFileCount = 0;
-							fsGetFilesWithExtension(resourceDirInput, assetSubDir, ".gltf", &animationFiles, &animationFileCount);
-							if (animationFiles)
-							{
-								for (int curAnim = 0; curAnim < animationFileCount; ++curAnim)
-								{
-									// Create animation output file name
-									bstring animOutputFileString = bempty();
-									bcatcstr(&animOutputFileString, assetName);
-									bcatcstr(&animOutputFileString, "/animations/");
+						SkeletonAndAnimations::AnimationFile anim = {};
+						anim.mInputAnim = bdynfromcstr(animationFiles[curAnim]);
+						anim.mOutputAnimPath = animOutputFileString;
+						arrpush(pSkeletonAndAnimations->mAnimations, anim);
 
-									SkeletonAndAnimations::AnimationFile anim = {};
-									anim.mInputAnim = bdynfromcstr(animationFiles[curAnim]);
-									anim.mOutputAnimPath = animOutputFileString;
-									arrpush(skeletonAndAnims.mAnimations, anim);
-
-									LOGF(eINFO, "Found Animation file '%s' animations will be outputted to '%s'", (const char*)anim.mInputAnim.data, (const char*)anim.mOutputAnimPath.data);
-								}
-								tf_free(animationFiles);
-							}
-							break;
-						}
+						LOGF(eINFO, "Found extra animation file '%s'", (const char*)anim.mInputAnim.data);
 					}
-
-					tf_free(assetSubDirectories);
+					tf_free(animationFiles);
 				}
-
-				arrpush(pSkeletonAndAnims, skeletonAndAnims);
 				break;
 			}
 		}
 
-		if (filesInDirectory)
-		{
-			tf_free(filesInDirectory);
-		}
-	}
-
-	if (subDirectories)
-	{
-		tf_free(subDirectories);
-	}
-
-	const uint32_t discoveredSkeletons = (uint32_t)arrlen(pSkeletonAndAnims);
-	uint32_t discoveredAnimFiles = 0;
-	for (uint32_t i = 0; i < discoveredSkeletons; ++i)
-	{
-		discoveredAnimFiles += (uint32_t)arrlen(pSkeletonAndAnims[i].mAnimations);
-	}
-
-	LOGF(eINFO, "Discovered %d skeletons and %d animation files", discoveredSkeletons, discoveredAnimFiles);
-
-	*pOutArray = pSkeletonAndAnims;
+		tf_free(assetSubDirectories);
+	}	
 }
 
 bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams* pProcessAnimationsParams)
@@ -427,14 +387,10 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 	for (uint32_t i = 0, end = (uint32_t)arrlen(pSkeletonAndAnims); i < end; ++i)
 	{
 		const SkeletonAndAnimations* skeletonAndAnims = &pSkeletonAndAnims[i];
-		const char* skeletonName = (char*)skeletonAndAnims->mSkeletonName.data;
 		const char* skeletonInputFile = (char*)skeletonAndAnims->mSkeletonInFile.data;
 
 		// Create skeleton output file name
-		char skeletonOutputDir[FS_MAX_PATH] = {};
-		fsAppendPathComponent("", skeletonName, skeletonOutputDir);
-		char skeletonOutput[FS_MAX_PATH] = {};
-		fsAppendPathComponent(skeletonOutputDir, "skeleton.ozz", skeletonOutput);
+		const char* skeletonOutput = (char*)skeletonAndAnims->mSkeletonOutFile.data;
 
 		assetsChecked++;
 
@@ -457,7 +413,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 			LOGF(eINFO, "Regenerating Skeleton: %s -> %s", skeletonInputFile, skeletonOutput);
 
 			// Process the skeleton
-			if (CreateRuntimeSkeleton(assetParams->mRDInput, skeletonInputFile, assetParams->mRDOutput, skeletonOutput, &skeleton, skeletonName, &assetParams->mSettings))
+			if (CreateRuntimeSkeleton(assetParams->mRDInput, skeletonInputFile, assetParams->mRDOutput, pProcessAnimationsParams->mAnimationSettings.mSkeletonAndAnimOutRd, skeletonOutput, &skeleton, &assetParams->mSettings))
 			{
 				LOGF(eERROR, "Couldn't create Skeleton for mesh '%s'. Skipping asset and all it's animations", skeletonInputFile, skeletonOutput);
 				success = false;
@@ -511,9 +467,10 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 
 				// Process the animation
 				if (CreateRuntimeAnimations(
-					assetParams->mRDInput, animInputFile,
-					assetParams->mRDOutput, animOutputPath,
-					&skeleton, skeletonName, 
+					assetParams->mRDInput, 
+					animInputFile,
+					animOutputPath,
+					&skeleton, 
 					&pProcessAnimationsParams->mAnimationSettings, &assetParams->mSettings))
 				{
 					LOGF(eERROR, "Failed to process animation for mesh '%s': %s -> %s", skeletonInputFile, animInputFile, animOutputPath);
@@ -750,10 +707,12 @@ static bool isTrsDecomposable(const Matrix4& matrix) {
 }
 
 bool CreateRuntimeSkeleton(
-	ResourceDirectory resourceDirInput, const char* skeletonInputfile,
-	ResourceDirectory resourceDirOutput, const char* skeletonOutputFile,
+	ResourceDirectory resourceDirInput, 
+	const char* skeletonInputfile,
+	ResourceDirectory resourceDirGltfOutput, 
+	ResourceDirectory resourceDirOzzOutput,
+	const char* skeletonOutputFile,
 	ozz::animation::Skeleton* pOutSkeleton,
-	const char* skeletonAsset,
 	ProcessAssetsSettings* settings)
 {
 	cgltf_data* data = NULL;
@@ -767,6 +726,8 @@ bool CreateRuntimeSkeleton(
 
 	if (data->skins_count == 0)
 	{
+		data->file_data = srcFileData;
+		cgltf_free(data);
 		LOGF(LogLevel::eERROR, "Rigged mesh %s has no bones. Skeleton can not be created.", skeletonInputfile);
 		return true;
 	}
@@ -970,9 +931,16 @@ bool CreateRuntimeSkeleton(
 		return true;
 	}
 
+	// Ensure output dir exists before we write the skeleton to disk
+	{
+		char directory[FS_MAX_PATH] = {};
+		fsGetParentPath(skeletonOutputFile, directory);
+		fsCreateDirectory(resourceDirOzzOutput, directory, true);
+	}
+
 	// Write skeleton to disk
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDirOutput, skeletonOutputFile, FM_WRITE_BINARY, NULL, &file))
+	if (!fsOpenStreamFromPath(resourceDirOzzOutput, skeletonOutputFile, FM_WRITE_BINARY, NULL, &file))
 		return true;
 
 	ozz::io::OArchive archive(&file);
@@ -1038,7 +1006,7 @@ bool CreateRuntimeSkeleton(
 				LOGF(eINFO, "Writing binary gltf data: %s -> %s", skeletonInputfile, bufferOut);
 
 				FileStream fs = {};
-				fsOpenStreamFromPath(resourceDirOutput, bufferOut, FM_WRITE_BINARY, NULL, &fs);
+				fsOpenStreamFromPath(resourceDirGltfOutput, bufferOut, FM_WRITE_BINARY, NULL, &fs);
 				fsWriteToStream(&fs, data->buffers[i].data, data->buffers[i].size);
 				fsCloseStream(&fs);
 			}
@@ -1047,7 +1015,7 @@ bool CreateRuntimeSkeleton(
 		LOGF(eINFO, "Writing text gltf data: %s -> %s", skeletonInputfile, skeletonInputfile);
 
 		data->file_data = buffer;
-		if (cgltf_result_success != cgltf_write(resourceDirOutput, skeletonInputfile, data))
+		if (cgltf_result_success != cgltf_write(resourceDirGltfOutput, skeletonInputfile, data))
 		{
 			LOGF(eERROR, "Couldn't write the gltf file with the remapped joint data for it's skeleton.");
 			arrfree(buffer);
@@ -1064,7 +1032,12 @@ bool CreateRuntimeSkeleton(
 	return error;
 }
 
-static bool CreateRuntimeAnimation(RuntimeAnimationSettings* animationSettings, cgltf_animation* animationData, ResourceDirectory resourceDirOutput, const char* animOutFile, ozz::animation::Skeleton* skeleton, const char* skeletonName, const char* animationSourceFile)
+static bool CreateRuntimeAnimation(
+	RuntimeAnimationSettings* animationSettings, 
+	cgltf_animation* animationData,
+	const char* animOutFile, 
+	ozz::animation::Skeleton* skeleton, 
+	const char* animationSourceFile)
 {
 	ASSERT(animationData && skeleton);
 
@@ -1147,7 +1120,7 @@ static bool CreateRuntimeAnimation(RuntimeAnimationSettings* animationSettings, 
 	// Validate raw animation
 	if (!rawAnimation.Validate())
 	{
-		LOGF(LogLevel::eERROR, "Animation %s:%s created for %s is invalid. Animation can not be created.", animationSourceFile, animationData->name, skeletonName);
+		LOGF(LogLevel::eERROR, "Animation %s:%s is invalid. Animation can not be created.", animationSourceFile, animationData->name);
 		return true;
 	}
 
@@ -1162,7 +1135,7 @@ static bool CreateRuntimeAnimation(RuntimeAnimationSettings* animationSettings, 
 		optimizer.setting.distance = animationSettings->mOptimizationDistance;
 		if (!optimizer(rawAnimation, *skeleton, &optimizedRawAnimation))
 		{
-			LOGF(LogLevel::eERROR, "Animation %s:%s could not be optimized for skeleton %s.", animationSourceFile, animationData->name, skeletonName);
+			LOGF(LogLevel::eERROR, "Animation %s:%s could not be optimized for skeleton.", animationSourceFile, animationData->name);
 			return true;
 		}
 
@@ -1173,15 +1146,22 @@ static bool CreateRuntimeAnimation(RuntimeAnimationSettings* animationSettings, 
 	ozz::animation::Animation animation = {};
 	if (!ozz::animation::offline::AnimationBuilder::Build(*rawAnimToBuild, &animation))
 	{
-		LOGF(LogLevel::eERROR, "Animation %s:%s can not be created for %s.", animationSourceFile, animationData->name, skeletonName);
+		LOGF(LogLevel::eERROR, "Animation %s:%s can not be created.", animationSourceFile, animationData->name);
 		return true;
+	}
+
+	// Ensure output dir exists before we write the animations to disk
+	{
+		char directory[FS_MAX_PATH] = {};
+		fsGetParentPath(animOutFile, directory);
+		fsCreateDirectory(animationSettings->mSkeletonAndAnimOutRd, directory, true);
 	}
 
 	// Write animation to disk
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDirOutput, animOutFile, FM_WRITE_BINARY, NULL, &file))
+	if (!fsOpenStreamFromPath(animationSettings->mSkeletonAndAnimOutRd, animOutFile, FM_WRITE_BINARY, NULL, &file))
 	{
-		LOGF(LogLevel::eERROR, "Animation %s:%s can not be saved in %s/%s", animationSourceFile, animationData->name, fsGetResourceDirectory(resourceDirOutput), animOutFile);
+		LOGF(LogLevel::eERROR, "Animation %s:%s can not be saved to %s/%s", animationSourceFile, animationData->name, fsGetResourceDirectory(animationSettings->mSkeletonAndAnimOutRd), animOutFile);
 		animation.Deallocate();
 		return true;
 	}
@@ -1196,10 +1176,10 @@ static bool CreateRuntimeAnimation(RuntimeAnimationSettings* animationSettings, 
 }
 
 bool CreateRuntimeAnimations(
-	ResourceDirectory resourceDirInput, const char* animationInputFile, 
-	ResourceDirectory resourceDirOutput, const char* animationOutputPath, 
-	ozz::animation::Skeleton* skeleton, 
-	const char* skeletonName, 
+	ResourceDirectory resourceDirInput, 
+	const char* animationInputFile,
+	const char* animationOutputPath, 
+	ozz::animation::Skeleton* skeleton,
 	RuntimeAnimationSettings* animationSettings,
 	ProcessAssetsSettings* settings)
 {
@@ -1215,7 +1195,7 @@ bool CreateRuntimeAnimations(
 	// Check if the asset contains any animations
 	if (data->animations_count == 0)
 	{
-		LOGF(LogLevel::eWARNING, "Animation asset %s of skeleton %s contains no animations.", animationInputFile, skeletonName);
+		LOGF(LogLevel::eWARNING, "Animation asset %s contains no animations.", animationInputFile);
 
 		tf_free(srcFileData);
 		cgltf_free(data);
@@ -1246,7 +1226,7 @@ bool CreateRuntimeAnimations(
 		}
 
 		const char* animOutFilePath = buffer;
-		if (CreateRuntimeAnimation(animationSettings, animationData, resourceDirOutput, animOutFilePath, skeleton, skeletonName, animationInputFile))
+		if (CreateRuntimeAnimation(animationSettings, animationData, animOutFilePath, skeleton, animationInputFile))
 			error = true;
 	}
 
@@ -1288,6 +1268,42 @@ void OnGLTFFind(ResourceDirectory resourceDir, const char* filename, void* pUser
 {
 	bstring** inputFileNames = (bstring**)pUserData;
 	arrpush(*inputFileNames, bdynfromcstr(filename));
+}
+
+void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gltfFileName, uint32_t& numAnimationsOut)
+{
+	numAnimationsOut = 0;
+
+	FileStream file = {};
+	if (!fsOpenStreamFromPath(resourceDirInput, gltfFileName, FM_READ_BINARY, nullptr, &file))
+	{
+		LOGF(eERROR, "Failed to open gltf file %s", gltfFileName);
+		return;
+	}
+
+	ssize_t fileSize = fsGetStreamFileSize(&file);
+	void* fileData = tf_malloc(fileSize);
+
+	fsReadFromStream(&file, fileData, fileSize);
+
+	cgltf_options options = {};
+	cgltf_data* data = NULL;
+	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
+	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
+	fsCloseStream(&file);
+
+	if (cgltf_result_success != result)
+	{
+		LOGF(eERROR, "Failed to parse gltf file %s with error %u", gltfFileName, (uint32_t)result);
+		tf_free(fileData);
+		return;
+	}
+
+	numAnimationsOut = (uint32_t)data->animations_count;
+
+	cgltf_free(data);
+	tf_free(fileData);
 }
 
 bool ProcessGLTF(AssetPipelineParams* assetParams)
@@ -1401,8 +1417,8 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 					ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
 					data->buffers[i].data = tf_malloc(data->buffers[i].size);
 					fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
+					fsCloseStream(&fs);
 				}
-				fsCloseStream(&fs);
 			}
 		}
 
@@ -1982,11 +1998,30 @@ bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 
 void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, void* pUserData)
 {
-	//TODO: find beter way to discover if .gltf file is an animation
+	// TODO: Find beter way to discover if a .gltf mesh has external animations in other gltf files
+	//		 For the time being, we assume that if this is the case, the animations are included in a "animations" subdirectory
+	//		 For this reason, any subdirectory named "animations" are excluded from the discovery.
+	//		 For each gltf found, we check for extra gltf animations in the "animations" subdirectory if it exists.
 
-	SkeletonAndAnimations* pSkeletonAndAnims = (SkeletonAndAnimations*)pUserData;
-	char skeletonName[FS_MAX_PATH] = {};
-	fsGetPathFileName(filename, skeletonName);
+	const char* subdirWithAnimationsName = "animations";
+
+	// Ignore if parent is named "animations"
+	{
+		char parentPath[FS_MAX_PATH] = {};
+		fsGetParentPath(filename, parentPath);
+		char* foundStrPntr = strstr(parentPath, subdirWithAnimationsName);
+		if (foundStrPntr)
+		{
+			const size_t subdirWithAnimationsNameLength = strlen(subdirWithAnimationsName);
+			if (foundStrPntr[subdirWithAnimationsNameLength] == '\0')
+			{
+				LOGF(eINFO, "Ignoring subdirectory %s.", parentPath);
+				return;
+			}
+		}
+	}
+
+	OnDiscoverAnimationsParam* discoveredAnims = (OnDiscoverAnimationsParam*)pUserData;
 
 	FileStream file = {};
 	if (!fsOpenStreamFromPath(resourceDir, filename, FM_READ_BINARY, nullptr, &file))
@@ -2014,67 +2049,64 @@ void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, vo
 		return;
 	}
 
+	SkeletonAndAnimations skeletonAndAnims = {};
+	skeletonAndAnims.mSkeletonInFile = bdynfromcstr(filename);
+	skeletonAndAnims.mSkeletonOutFile = bdynfromcstr("skeleton.ozz");
+
+	char assetPath[FS_MAX_PATH] = {};
+	fsGetParentPath(filename, assetPath);
+
 	if (data->animations_count > 0)
-	{
-		// Add new animation asset named after the folder it is in
-		char assetPath[FS_MAX_PATH] = {};
-		fsGetParentPath(filename, assetPath);
+	{ 
 		LOGF(eINFO, "Found Animation Mesh: %s", filename);
-
-		// Create skeleton output file name
-		char skeletonOutput[FS_MAX_PATH] = {};
-		fsAppendPathComponent(assetPath, "skeleton.ozz", skeletonOutput);
-
-		SkeletonAndAnimations skeletonAndAnims = {};
-		skeletonAndAnims.mSkeletonName = bdynfromcstr(skeletonName);
-		skeletonAndAnims.mSkeletonInFile = bdynfromcstr(filename);
-		skeletonAndAnims.mSkeletonOutFile = bdynfromcstr(skeletonOutput);
-
+	
 		SkeletonAndAnimations::AnimationFile anim = {};
 		anim.mInputAnim = bdynfromcstr(filename);
 		anim.mOutputAnimPath = bdynfromcstr("");
-
 		arrpush(skeletonAndAnims.mAnimations, anim);
-		arrpush(pSkeletonAndAnims, skeletonAndAnims);
 	}
-
+	   
+	tf_free(fileData);
 	cgltf_free(data);
+
+	// Need to check if there are extra standalone animation assets
+	DiscoverExtraAnimationsForMesh(resourceDir, assetPath, subdirWithAnimationsName, &skeletonAndAnims);
+
+	// If we found animations, then push them in the array
+	if (arrlen(skeletonAndAnims.mAnimations) > 0)
+		arrpush(discoveredAnims->pSkeletonAndAnimations, skeletonAndAnims);
+	else
+		ReleaseSkeletonAndAnimationParams(&skeletonAndAnims, 1);
 }
 
 int AssetPipelineRun(AssetPipelineParams* assetParams)
 {	
 	if (assetParams->mProcessType == PROCESS_ANIMATIONS)
 	{
-		SkeletonAndAnimations* skeletonAndAnims = nullptr;
+		OnDiscoverAnimationsParam discoveredAnimations = {};
+
 		if (assetParams->mPathMode == PROCESS_MODE_FILE)
 		{
 			LOGF(eINFO, "ProcessAnimations with input filepath '%s'", assetParams->mInFilePath);
 
-			char filename[FS_MAX_PATH] = {};
-			fsGetPathFileName(assetParams->mInFilePath, filename);
+			if (!fsFileExist(assetParams->mRDInput, assetParams->mInFilePath))
+			{
+				LOGF(eERROR, "%s doesn't exist.", assetParams->mInFilePath);
+				return 1;
+			}
 
-			SkeletonAndAnimations skeleton = {};
-			skeleton.mSkeletonName = bdynfromcstr(filename);
-			skeleton.mSkeletonInFile = bdynfromcstr(assetParams->mInFilePath);
-			skeleton.mSkeletonOutFile = bdynfromcstr("skeleton.ozz");
-
-			SkeletonAndAnimations::AnimationFile anim = {};
-			anim.mInputAnim = bdynfromcstr(assetParams->mInFilePath);
-			anim.mOutputAnimPath = bdynfromcstr("");
-			arrpush(skeleton.mAnimations, anim);
-			arrpush(skeletonAndAnims, skeleton);
+			OnDiscoverAnimation(assetParams->mRDInput, assetParams->mInFilePath, (void*)&discoveredAnimations);
 		}
 		else
 		{
 			BeginAssetPipelineSection("DiscoverAnimations");
-			DirectorySearch(assetParams->mRDInput, NULL, "gltf", OnDiscoverAnimation, (void*)skeletonAndAnims, assetParams->mPathMode == PROCESS_MODE_DIRECTORY_RECURSIVE);
-			DiscoverAnimations(assetParams->mRDInput, &skeletonAndAnims);
+			DirectorySearch(assetParams->mRDInput, NULL, "gltf", OnDiscoverAnimation, (void*)&discoveredAnimations, assetParams->mPathMode == PROCESS_MODE_DIRECTORY_RECURSIVE);
 			EndAssetPipelineSection("DiscoverAnimations");
-
 		}
 
 		ProcessAnimationsParams processAnimationParams = {};
-		processAnimationParams.pSkeletonAndAnims = skeletonAndAnims;
+		processAnimationParams.pSkeletonAndAnims = discoveredAnimations.pSkeletonAndAnimations;
+		processAnimationParams.mAnimationSettings.mSkeletonAndAnimOutRd = assetParams->mRDOutput;
 
 		for (int32_t i = 0; i < assetParams->mFlagsCount; ++i)
 		{
@@ -2084,7 +2116,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 
 		BeginAssetPipelineSection("ProcessAnimations");
 		const bool result = ProcessAnimations(assetParams, &processAnimationParams);
-		ReleaseSkeletonAndAnimationParams(skeletonAndAnims);
+		ReleaseSkeletonAndAnimationParams(discoveredAnimations.pSkeletonAndAnimations);
 		EndAssetPipelineSection("ProcessAnimations");
 		return result;
 	}

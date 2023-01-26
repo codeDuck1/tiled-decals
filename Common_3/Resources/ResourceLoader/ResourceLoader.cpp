@@ -1949,8 +1949,8 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 					ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
 					data->buffers[i].data = tf_malloc(data->buffers[i].size);
 					fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
+					fsCloseStream(&fs);
 				}
-				fsCloseStream(&fs);
 			}
 		}
 
