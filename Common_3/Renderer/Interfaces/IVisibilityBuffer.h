@@ -48,8 +48,8 @@ typedef struct FilterContainerDescriptor
 
 } FilterContainerDescriptor;
 
-FORGE_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer);
-FORGE_API void removeVBFilterContainer(FilterContainer* pContainer);
+FORGE_RENDERER_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer);
+FORGE_RENDERER_API void removeVBFilterContainer(FilterContainer* pContainer);
 
 // Visibility buffer
 typedef struct VisibilityBuffer
@@ -85,8 +85,8 @@ typedef struct VisibilityBufferDesc
 
 } VisibilityBufferDesc;
 
-FORGE_API bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc, VisibilityBuffer** ppVisibilityBuffer);
-FORGE_API void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer);
+FORGE_RENDERER_API  bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc, VisibilityBuffer** ppVisibilityBuffer);
+FORGE_RENDERER_API  void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer);
 
 // TODO: reduce required items
 typedef struct TriangleFilteringPassDesc
@@ -121,4 +121,4 @@ typedef struct FilteringStats
 	uint32_t mDrawCount;
 } FilterPassStats;
 
-FORGE_API FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, TriangleFilteringPassDesc* pDesc);
+FORGE_RENDERER_API  FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, TriangleFilteringPassDesc* pDesc);
