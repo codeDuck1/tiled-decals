@@ -34,6 +34,7 @@
 struct FileWatcher
 {
 	FileWatcherCallback mCallback;
+	void*               mCallbackUserData;
 	uint32_t            mEventMask;
 	FSEventStreamRef    mStream;
 };
@@ -49,28 +50,29 @@ static void fswCbFunc(
 	{
 		if ((fswData->mEventMask & FWE_MODIFIED) && ((eventFlags[i] & kFSEventStreamEventFlagItemModified) || (eventFlags[i] & kFSEventStreamEventFlagItemInodeMetaMod)))
 		{
-			fswData->mCallback(paths[i], FWE_MODIFIED);
+			fswData->mCallback(paths[i], FWE_MODIFIED, fswData->mCallbackUserData);
 		}
 		if ((fswData->mEventMask & FWE_ACCESSED) && (eventFlags[i] & kFSEventStreamEventFlagItemInodeMetaMod))
 		{
-			fswData->mCallback(paths[i], FWE_ACCESSED);
+			fswData->mCallback(paths[i], FWE_ACCESSED, fswData->mCallbackUserData);
 		}
 		if ((fswData->mEventMask & FWE_CREATED) && (eventFlags[i] & kFSEventStreamEventFlagItemCreated))
 		{
-			fswData->mCallback(paths[i], FWE_CREATED);
+			fswData->mCallback(paths[i], FWE_CREATED, fswData->mCallbackUserData);
 		}
 		if ((fswData->mEventMask & FWE_DELETED) && (eventFlags[i] & kFSEventStreamEventFlagItemRemoved))
 		{
-			fswData->mCallback(paths[i], FWE_DELETED);
+			fswData->mCallback(paths[i], FWE_DELETED, fswData->mCallbackUserData);
 		}
 	}
 };
 
-FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback)
+FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback, void* callbackUserData)
 {
 	FileWatcher* watcher = (FileWatcher*)tf_calloc(1, sizeof(FileWatcher));
 	watcher->mEventMask = eventMask;
 	watcher->mCallback = callback;
+	watcher->mCallbackUserData = callbackUserData;
 	CFStringRef          paths[] = { CFStringCreateWithCString(NULL, path, kCFStringEncodingUTF8) };
 	CFArrayRef           pathsToWatch = CFArrayCreate(NULL, (const void**)paths, 1, &kCFTypeArrayCallBacks);
 	CFAbsoluteTime       latency = 0.125;    // in seconds

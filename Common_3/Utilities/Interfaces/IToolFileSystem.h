@@ -33,7 +33,7 @@
 #if defined(_WINDOWS) || defined(__APPLE__) || defined(__linux__)
 typedef struct FileWatcher FileWatcher;
 
-typedef void (*FileWatcherCallback)(const char* fileName, uint32_t action);
+typedef void (*FileWatcherCallback)(const char* fileName, uint32_t action, void* userData);
 
 typedef enum FileWatcherEventMask
 {
@@ -45,7 +45,7 @@ typedef enum FileWatcherEventMask
 
 /// Creates a new FileWatcher that watches for changes specified by `eventMask` at `path` and calls `callback` when changes occur.
 /// The return value must have `fsFreeFileWatcher` called to free it.
-FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback);
+FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback, void* callbackUserData);
 
 /// Invalidates and frees `fileWatcher.
 void fsFreeFileWatcher(FileWatcher* fileWatcher);
