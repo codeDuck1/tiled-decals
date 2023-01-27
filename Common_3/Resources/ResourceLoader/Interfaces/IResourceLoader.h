@@ -336,7 +336,7 @@ typedef struct ResourceLoaderDesc
 #endif
 } ResourceLoaderDesc;
 
-extern ResourceLoaderDesc gDefaultResourceLoaderDesc;
+FORGE_RENDERER_API extern ResourceLoaderDesc gDefaultResourceLoaderDesc;
 
 // MARK: - Resource Loader Functions
 
