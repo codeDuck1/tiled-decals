@@ -56,6 +56,7 @@ typedef struct FileWatcher
 	FileWatcherEventMask mEventMask;
 	DWORD                mNotifyFilter;
 	FileWatcherCallback  mCallback;
+	void*                mCallbackUserData;
 	HANDLE               hExitEvt;
 	ThreadHandle         mThread;
 	volatile int         mRun;
@@ -142,7 +143,7 @@ void fswThreadFunc(void* data)
 				strcat(fullPathToFile, utf8Name);
 
 				LOGF(LogLevel::eINFO, "Monitoring activity of file: %s -- Action: %d", fs->mPath, fni->Action);
-				fs->mCallback(fullPathToFile, action);
+				fs->mCallback(fullPathToFile, action, fs->mCallbackUserData);
 			}
 
 			if (!fni->NextEntryOffset)
@@ -155,11 +156,10 @@ void fswThreadFunc(void* data)
 	CloseHandle(hEvt);
 };
 
-FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback)
+FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback, void* callbackUserData)
 {
 	FileWatcher* watcher = (FileWatcher*)tf_calloc(1, sizeof(FileWatcher));
 	//watcher->mWatchDir = fsCopyPath(path);
-	watcher->mCallback = callback;
 	strcpy(watcher->mPath, path);
 
 	uint32_t notifyFilter = 0;
@@ -180,6 +180,7 @@ FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMas
 	watcher->mNotifyFilter = notifyFilter;
 	watcher->hExitEvt = ::CreateEvent(NULL, TRUE, FALSE, NULL);
 	watcher->mCallback = callback;
+	watcher->mCallbackUserData = callbackUserData;
 	watcher->mRun = TRUE;
 
 	ThreadDesc threadDesc = {};

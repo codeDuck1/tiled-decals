@@ -44,6 +44,7 @@ struct FileWatcher
 	char                mPath[FS_MAX_PATH];
 	uint32_t            mNotifyFilter;
 	FileWatcherCallback mCallback;
+	void*               mCallbackUserData;
 	ThreadHandle        mThread;
 	volatile int        mRun;
 };
@@ -102,19 +103,19 @@ static void fswThreadFunc(void* data)
 			{
 				if (event->mask & IN_MODIFY)
 				{
-					fs->mCallback(event->name, FWE_MODIFIED);
+					fs->mCallback(event->name, FWE_MODIFIED, fs->mCallbackUserData);
 				}
 				if (event->mask & (IN_ACCESS | IN_OPEN))
 				{
-					fs->mCallback(event->name, FWE_ACCESSED);
+					fs->mCallback(event->name, FWE_ACCESSED, fs->mCallbackUserData);
 				}
 				if (event->mask & (IN_MOVED_TO | IN_CREATE))
 				{
-					fs->mCallback(event->name, FWE_CREATED);
+					fs->mCallback(event->name, FWE_CREATED, fs->mCallbackUserData);
 				}
 				if (event->mask & (IN_MOVED_FROM | IN_DELETE))
 				{
-					fs->mCallback( event->name, FWE_DELETED);
+					fs->mCallback( event->name, FWE_DELETED, fs->mCallbackUserData);
 				}
 			}
 			offset += sizeof(struct inotify_event) + event->len;
@@ -125,7 +126,7 @@ static void fswThreadFunc(void* data)
 	close(fd);
 };
 
-FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback)
+FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMask, FileWatcherCallback callback, void* callbackUserData)
 {
 	FileWatcher* watcher = (FileWatcher*)tf_calloc(1, sizeof(FileWatcher));
 	strcpy(watcher->mPath, path);
@@ -151,6 +152,7 @@ FileWatcher* fsCreateFileWatcher(const char* path, FileWatcherEventMask eventMas
 
 	watcher->mNotifyFilter = notifyFilter;
 	watcher->mCallback = callback;
+	watcher->mCallbackUserData = callbackUserData;
 	watcher->mRun = 1;
 
 	ThreadDesc threadDesc = {};
