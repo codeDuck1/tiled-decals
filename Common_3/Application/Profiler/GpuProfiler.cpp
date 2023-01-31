@@ -334,6 +334,12 @@ void exitGpuProfilers()
 
 ProfileToken addGpuProfiler(Renderer* pRenderer, Queue* pQueue, const char* pName)
 {
+	if (!pRenderer->pActiveGpuSettings->mTimestampQueries)
+	{
+		LOGF(LogLevel::eWARNING, "GPU timestamp queries not supported");
+		return PROFILE_INVALID_TOKEN;
+	}
+
 	if (gGpuProfilerContainer->mSize >= GpuProfilerContainer::MAX_GPU_PROFILERS)
 	{
 		LOGF(LogLevel::eWARNING, "Reached maximum amount of Gpu Profilers");

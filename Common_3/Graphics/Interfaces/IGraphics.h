@@ -2837,6 +2837,7 @@ typedef struct GPUSettings
 	uint32_t            mGeometryShaderSupported : 1;
 	uint32_t            mGpuBreadcrumbs : 1;
 	uint32_t            mHDRSupported : 1;
+	uint32_t            mTimestampQueries : 1;
 #ifdef VULKAN
 	uint32_t            mSamplerAnisotropySupported : 1;
 	uint32_t            mMaxPerStageDescriptorSampledImages;

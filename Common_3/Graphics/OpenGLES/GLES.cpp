@@ -944,7 +944,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	pRenderer->pActiveGpuSettings->mROVsSupported = 0;
 	pRenderer->pActiveGpuSettings->mTessellationSupported = 0;
 	pRenderer->pActiveGpuSettings->mGeometryShaderSupported = 0;
-	
+
 	pRenderer->pActiveGpuSettings->mMaxTotalComputeThreads = 0;
 	pRenderer->pActiveGpuSettings->mMaxComputeThreads[0] = 0;
 	pRenderer->pActiveGpuSettings->mMaxComputeThreads[1] = 0;
@@ -954,6 +954,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
 	
 	util_init_extension_support(&gExtensionSupport, glExtensions);
+	pRenderer->pActiveGpuSettings->mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
 
 	gl_utils_caps_builder(pRenderer, glExtensions);
 
