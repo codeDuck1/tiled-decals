@@ -940,6 +940,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		gpuSettings[i].mMaxVertexInputBindings = 32U;
 		gpuSettings[i].mIndirectRootConstant = false;
 		gpuSettings[i].mBuiltinDrawID = false;
+		gpuSettings[i].mTimestampQueries = true;
 
 		//assign device ID
 		strncpy(gpuSettings[i].mGpuVendorPreset.mModelId, gpuDesc[i].mDeviceId, MAX_GPU_VENDOR_STRING_LENGTH);

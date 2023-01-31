@@ -2109,6 +2109,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	memcpy(gpuSettings->mMaxComputeThreads, gpuProperties->properties.limits.maxComputeWorkGroupSize, sizeof(gpuProperties->properties.limits.maxComputeWorkGroupSize));
 	gpuSettings->mIndirectRootConstant = false;
 	gpuSettings->mBuiltinDrawID = true;
+	gpuSettings->mTimestampQueries = gpuProperties->properties.limits.timestampPeriod > 0 && gpuProperties->properties.limits.timestampComputeAndGraphics;
 
 	gpuSettings->mWaveLaneCount = subgroupProperties.subgroupSize;
 	gpuSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;

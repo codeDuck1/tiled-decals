@@ -1708,6 +1708,7 @@ GPUSettings util_to_GpuSettings(const GpuDesc* pGpuDesc)
 	gpuSettings.mHDRSupported = true;
 	gpuSettings.mIndirectRootConstant = true;
 	gpuSettings.mBuiltinDrawID = false;
+	gpuSettings.mTimestampQueries = true;
 	// compute shader group count
 	gpuSettings.mMaxTotalComputeThreads = D3D12_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
 	gpuSettings.mMaxComputeThreads[0] = D3D12_CS_THREAD_GROUP_MAX_X;
