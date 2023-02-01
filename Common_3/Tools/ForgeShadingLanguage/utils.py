@@ -755,7 +755,8 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                 f'-DD_{abs(hash(binary))}',
                 f'-D{platform_langs[platform]}',
                 f'-DTARGET_{get_target(platform)}',
-                f'-D{ "_DEBUG" if args.debug else "NDEBUG" }'
+                f'-D{ "_DEBUG" if args.debug else "NDEBUG" }',
+                f'-DSTAGE_{ binary.stage.name }'
             ]
 
             binary.derivatives[platform] = [[]]

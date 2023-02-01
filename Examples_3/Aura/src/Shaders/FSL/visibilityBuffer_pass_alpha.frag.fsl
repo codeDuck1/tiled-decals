@@ -12,7 +12,6 @@
  * You may not use the material for commercial purposes.
 */
 
-#define PS_DRAW_ID
 #include "shader_defs.h.fsl"
 #include "vb_rsm_resources.h.fsl"
 #include "packing.h.fsl"

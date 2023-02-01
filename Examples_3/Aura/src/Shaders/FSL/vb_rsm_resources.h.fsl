@@ -37,11 +37,11 @@ PUSH_CONSTANT(indirectRootConstant, b2)
 
 #else
 
-#ifdef PS_DRAW_ID
-#define getDrawID() In.drawID
-#else
-#define getDrawID() InstanceID
-#endif // PS_DRAW_ID
+#if defined(STAGE_VERT)
+	#define getDrawID() InstanceID
+#elif defined(STAGE_FRAG)
+	#define getDrawID() In.drawID
+#endif
 
 #endif
 
