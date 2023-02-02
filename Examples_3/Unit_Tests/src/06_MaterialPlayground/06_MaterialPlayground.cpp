@@ -948,6 +948,8 @@ class MaterialPlayground: public IApp
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pPipelineSkeleton;
+		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pVertexBufferSkeletonJoint;
 		skeletonRenderDesc.mNumJointPoints = gVertexCountSkeletonJoint;
 		skeletonRenderDesc.mDrawBones = true;
@@ -1536,7 +1538,10 @@ class MaterialPlayground: public IApp
 		}
 
 		if (gMaterialType == MATERIAL_HAIR)
+		{
+			gSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
 			gSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
+		}
 
 		// Draw
 		Cmd* allCmds[2];

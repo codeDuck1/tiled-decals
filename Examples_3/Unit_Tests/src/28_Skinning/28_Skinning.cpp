@@ -472,6 +472,8 @@ class Skinning: public IApp
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
+		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
 		skeletonRenderDesc.mNumJointPoints = gNumberOfJointPoints;
 		skeletonRenderDesc.mDrawBones = true;
@@ -968,6 +970,7 @@ class Skinning: public IApp
 		//
 
 		// Update all the instanced uniform data for each batch of joints and bones
+		gSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
 		gSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 
 		BufferUpdateDesc planeViewProjCbv = { pPlaneUniformBuffer[gFrameIndex] };
