@@ -2276,6 +2276,8 @@ public:
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
+		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
 		skeletonRenderDesc.mNumJointPoints = gNumberOfJointPoints;
 		skeletonRenderDesc.mDrawBones = true;
@@ -2294,6 +2296,8 @@ public:
 
 		SkeletonRenderDesc ozzSkeletonRenderDesc = {};
 		ozzSkeletonRenderDesc.mRenderer = pRenderer;
+		ozzSkeletonRenderDesc.mFrameCount = gImageCount;
+		ozzSkeletonRenderDesc.mMaxSkeletonBatches = 512;
 		ozzSkeletonRenderDesc.mSkeletonPipeline = pOzzLogoSkeletonPipeline;
 		ozzSkeletonRenderDesc.mJointVertexBuffer = pCubesVertexBuffer;
 		ozzSkeletonRenderDesc.mNumJointPoints = gNumberOfCubes;
@@ -2755,6 +2759,8 @@ public:
 		// UPDATE UNIFORM BUFFERS
 		//
 
+		gSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
+
 		// Update all the instanced uniform data for each batch of joints and bones
 		// Threading
 		if (gEnableThreading)
@@ -2792,6 +2798,7 @@ public:
 
 		if (gUIData.mGeneralSettings.mDrawBakedPhysics)
 		{
+			gOzzLogoSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
 			gOzzLogoSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 		}
 

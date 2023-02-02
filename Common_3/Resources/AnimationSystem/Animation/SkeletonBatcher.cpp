@@ -37,6 +37,12 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 	mJointVertexStride = skeletonRenderDesc.mJointVertexStride;
 	mBoneVertexStride = skeletonRenderDesc.mBoneVertexStride;
 
+	mFrameCount = skeletonRenderDesc.mFrameCount;
+	mMaxSkeletonBatches = skeletonRenderDesc.mMaxSkeletonBatches;
+
+	ASSERT(mFrameCount > 0);
+	ASSERT(mMaxSkeletonBatches > 0);
+
 	ASSERT(skeletonRenderDesc.mMaxAnimatedObjects > 0 && "Need to specify the maximum number of animated objects");
 	mMaxAnimatedObjects = skeletonRenderDesc.mMaxAnimatedObjects;
 	arrsetlen(mAnimatedObjects, skeletonRenderDesc.mMaxAnimatedObjects);
@@ -56,6 +62,15 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 	mNumActiveAnimatedObjects = 0;
 	mInstanceCount = 0;
 
+	mProjViewUniformBufferJoints = (Buffer**)tf_calloc_memalign(mFrameCount * mMaxSkeletonBatches * 2, alignof(Buffer*), sizeof(Buffer*));
+	mProjViewUniformBufferBones = mProjViewUniformBufferJoints + (mFrameCount * mMaxSkeletonBatches);
+
+	mUniformDataJoints = (UniformSkeletonBlock*)tf_calloc_memalign(mMaxSkeletonBatches * 2, alignof(UniformSkeletonBlock), sizeof(UniformSkeletonBlock));
+	mUniformDataBones = mUniformDataJoints + mMaxSkeletonBatches;
+
+	mBatchCounts = (tfrg_atomic32_t*)tf_calloc_memalign(mFrameCount + mFrameCount * mMaxSkeletonBatches, alignof(tfrg_atomic32_t), sizeof(tfrg_atomic32_t));
+	mBatchSize = mBatchCounts + mFrameCount;
+
 	// Initialize all the buffer that will be used for each batch per each frame index
 	BufferLoadDesc ubDesc = {};
 	ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -64,20 +79,18 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 	ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT | skeletonRenderDesc.mCreationFlag;
 	ubDesc.pData = NULL;
 
-	for (uint32_t i = 0; i < ImageCount; ++i)
+	for (uint32_t i = 0; i < mFrameCount; ++i)
 	{
-		mBatchCounts[i] = 0;
-
-		for (uint32_t j = 0; j < MAX_SKELETON_BATCHES; ++j)
+		for (uint32_t j = 0; j < mMaxSkeletonBatches; ++j)
 		{
-            mBatchSize[i][j] = 0;
+			const uint32_t bufferIndex = i * mMaxSkeletonBatches + j;
 
-			ubDesc.ppBuffer = &mProjViewUniformBufferJoints[i][j];
+			ubDesc.ppBuffer = &mProjViewUniformBufferJoints[bufferIndex];
 			addResource(&ubDesc, NULL);
 
 			if (mDrawBones)
 			{
-				ubDesc.ppBuffer = &mProjViewUniformBufferBones[i][j];
+				ubDesc.ppBuffer = &mProjViewUniformBufferBones[bufferIndex];
 				addResource(&ubDesc, NULL);
 			}
 		}
@@ -88,20 +101,25 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 void SkeletonBatcher::Exit()
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	for (uint32_t i = 0; i < ImageCount; ++i)
+	for (uint32_t i = 0; i < mFrameCount; ++i)
 	{
-		for (uint32_t j = 0; j < MAX_SKELETON_BATCHES; ++j)
+		for (uint32_t j = 0; j < mMaxSkeletonBatches; ++j)
 		{
-			removeResource(mProjViewUniformBufferJoints[i][j]);
+			const uint32_t bufferIndex = i * mMaxSkeletonBatches + j;
+			removeResource(mProjViewUniformBufferJoints[bufferIndex]);
 			if (mDrawBones)
 			{
-				removeResource(mProjViewUniformBufferBones[i][j]);
+				removeResource(mProjViewUniformBufferBones[bufferIndex]);
 			}
 		}
 	}
 
 	arrfree(mAnimatedObjects);
 	arrfree(mCumulativeAnimatedObjectInstanceCount);
+
+	tf_free((void*)mBatchCounts);
+	tf_free(mUniformDataJoints);
+	tf_free(mProjViewUniformBufferJoints);
 #endif
 }
 
@@ -116,7 +134,7 @@ void SkeletonBatcher::AddDescriptorSets(RootSignature* pRootSignature)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
 	// 2 because updates buffer twice per instanced draw call: one for joints and one for bones
-	DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, MAX_SKELETON_BATCHES * 2 * ImageCount };
+	DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, mMaxSkeletonBatches * 2 * mFrameCount };
 	addDescriptorSet(mRenderer, &setDesc, &pDescriptorSet);
 #endif
 }
@@ -134,17 +152,19 @@ void SkeletonBatcher::PrepareDescriptorSets()
 	DescriptorData params[1] = {};
 	params[0].pName = "uniformBlock";
 
-	for (uint32_t i = 0; i < ImageCount; ++i)
+	for (uint32_t i = 0; i < mFrameCount; ++i)
 	{
-		for (uint32_t j = 0; j < MAX_SKELETON_BATCHES; ++j)
+		for (uint32_t j = 0; j < mMaxSkeletonBatches; ++j)
 		{
-			params[0].ppBuffers = &mProjViewUniformBufferJoints[i][j];
-			updateDescriptorSet(mRenderer, (i * (MAX_SKELETON_BATCHES * 2)) + (j * 2 + 0), pDescriptorSet, 1, params);
+			const uint32_t bufferIndex = i * mMaxSkeletonBatches + j;
+
+			params[0].ppBuffers = &mProjViewUniformBufferJoints[bufferIndex];
+			updateDescriptorSet(mRenderer, (i * (mMaxSkeletonBatches * 2)) + (j * 2 + 0), pDescriptorSet, 1, params);
 
 			if (mDrawBones)
 			{
-				params[0].ppBuffers = &mProjViewUniformBufferBones[i][j];
-				updateDescriptorSet(mRenderer, (i * (MAX_SKELETON_BATCHES * 2)) + (j * 2 + 1), pDescriptorSet, 1, params);
+				params[0].ppBuffers = &mProjViewUniformBufferBones[bufferIndex];
+				updateDescriptorSet(mRenderer, (i * (mMaxSkeletonBatches * 2)) + (j * 2 + 1), pDescriptorSet, 1, params);
 			}
 		}
 	}
@@ -154,7 +174,7 @@ void SkeletonBatcher::PrepareDescriptorSets()
 void SkeletonBatcher::SetSharedUniforms(const CameraMatrix& projViewMat, const Vector3& lightPos, const Vector3& lightColor)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	for (uint32_t i = 0; i < MAX_SKELETON_BATCHES; ++i)
+	for (uint32_t i = 0; i < mMaxSkeletonBatches; ++i)
 	{
 		mUniformDataJoints[i].mProjectView = projViewMat;
 		mUniformDataJoints[i].mLightPosition = Vector4(lightPos);
@@ -177,20 +197,34 @@ void SkeletonBatcher::SetActiveRigs(uint32_t activeRigs)
 #endif
 }
 
-void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t numRigs, uint32_t rigsOffset)
+void SkeletonBatcher::PreSetInstanceUniforms(const uint32_t frameIndex)
+{
+	// Reset batch counts
+	tfrg_atomic32_t* pFrameBatchSize = &mBatchSize[frameIndex * mMaxSkeletonBatches];
+
+	tfrg_atomic32_store_relaxed(&mBatchCounts[frameIndex], 0);
+	for (uint32_t i = 0; i < mMaxSkeletonBatches; ++i)
+	{
+		tfrg_atomic32_store_relaxed(&pFrameBatchSize[i], 0);
+	}
+}
+
+void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t numObjects, uint32_t objectsOffset)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	// If the numRigs parameter was not initialized, used the data from all the active rigs
-	if (numRigs == -1)
+	ASSERT(frameIndex < mFrameCount);
+
+	// If the numObjects parameter was not initialized, used the data from all the active rigs
+	if (numObjects == -1)
 	{
-		numRigs = mNumActiveAnimatedObjects;
+		numObjects = mNumActiveAnimatedObjects;
 	}
 
-	const uint32_t lastBatchIndex = mCumulativeAnimatedObjectInstanceCount[mNumActiveAnimatedObjects] / MAX_SKELETON_BLOCK_INSTANCES;
-	const uint32_t lastBatchSize = mCumulativeAnimatedObjectInstanceCount[mNumActiveAnimatedObjects] % MAX_SKELETON_BLOCK_INSTANCES;
+	const uint32_t lastBatchIndex = mCumulativeAnimatedObjectInstanceCount[mNumActiveAnimatedObjects] / MAX_SKELETON_BATCHER_BLOCK_INSTANCES;
+	const uint32_t lastBatchSize = mCumulativeAnimatedObjectInstanceCount[mNumActiveAnimatedObjects] % MAX_SKELETON_BATCHER_BLOCK_INSTANCES;
 
 	// Will keep track of the number of instances that have their data added
-	const uint32_t totalInstanceCount = mCumulativeAnimatedObjectInstanceCount[rigsOffset + numRigs] - mCumulativeAnimatedObjectInstanceCount[rigsOffset];
+	const uint32_t totalInstanceCount = mCumulativeAnimatedObjectInstanceCount[objectsOffset + numObjects] - mCumulativeAnimatedObjectInstanceCount[objectsOffset];
 	uint32_t instanceCount = tfrg_atomic32_add_relaxed(&mInstanceCount, totalInstanceCount);
 
 	// Last resets mInstanceCount
@@ -198,17 +232,12 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 		mInstanceCount = 0;
 
 	uint32_t batchInstanceCount = 0;
-	uint32_t batchIndex = instanceCount / MAX_SKELETON_BLOCK_INSTANCES;
+	uint32_t batchIndex = instanceCount / MAX_SKELETON_BATCHER_BLOCK_INSTANCES;
 
-	// Reset batch counts
-	tfrg_atomic32_store_relaxed(&mBatchCounts[frameIndex], 0);
-	for (uint32_t i = 0; i < MAX_SKELETON_BATCHES; ++i)
-	{
-		tfrg_atomic32_store_relaxed(&mBatchSize[frameIndex][i], 0);
-	}
+	tfrg_atomic32_t* pFrameBatchSize = &mBatchSize[frameIndex * mMaxSkeletonBatches];
 
 	// For every rig
-	for (uint32_t objIndex = rigsOffset; objIndex < numRigs + rigsOffset; ++objIndex)
+	for (uint32_t objIndex = objectsOffset; objIndex < numObjects + objectsOffset; ++objIndex)
 	{
 		const AnimatedObject* animObj = mAnimatedObjects[objIndex];
 
@@ -218,7 +247,7 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 		// For every joint in the rig
 		for (uint32_t jointIndex = 0; jointIndex < numJoints; jointIndex++)
 		{
-			uint32_t instanceIndex = instanceCount % MAX_SKELETON_BLOCK_INSTANCES;
+			uint32_t instanceIndex = instanceCount % MAX_SKELETON_BATCHER_BLOCK_INSTANCES;
 			UniformSkeletonBlock& uniformDataJoints = mUniformDataJoints[batchIndex];
 			UniformSkeletonBlock& uniformDataBones = mUniformDataBones[batchIndex];
 
@@ -244,25 +273,27 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 			++batchInstanceCount;
 
 			// If we have reached our maximun amount of instances, or the end of our data
-			if ((instanceIndex == MAX_SKELETON_BLOCK_INSTANCES - 1) || ((objIndex - rigsOffset == (uint32_t)(numRigs - 1)) && (jointIndex == numJoints - 1)))
+			if ((instanceIndex == MAX_SKELETON_BATCHER_BLOCK_INSTANCES - 1) || ((objIndex - objectsOffset == (uint32_t)(numObjects - 1)) && (jointIndex == numJoints - 1)))
 			{
 
 				// Finalize the data for this batch by adding the batch instance to the batch total size
-				uint32_t currBatchSize = tfrg_atomic32_add_relaxed(&mBatchSize[frameIndex][batchIndex], batchInstanceCount) + batchInstanceCount;
+				uint32_t currBatchSize = tfrg_atomic32_add_relaxed(&pFrameBatchSize[batchIndex], batchInstanceCount) + batchInstanceCount;
 
-				// Only update if batch is full, or this is the last batch as it could be less than MAX_SKELETON_BLOCK_INSTANCES
-				if (currBatchSize == MAX_SKELETON_BLOCK_INSTANCES ||
+				// Only update if batch is full, or this is the last batch as it could be less than MAX_SKELETON_BATCHER_BLOCK_INSTANCES
+				if (currBatchSize == MAX_SKELETON_BATCHER_BLOCK_INSTANCES ||
 					(lastBatchIndex == batchIndex && currBatchSize == lastBatchSize))
 				{
+					const uint32_t bufferIndex = frameIndex * mMaxSkeletonBatches + batchIndex;
+
 					tfrg_atomic32_add_relaxed(&mBatchCounts[frameIndex], 1);
-					BufferUpdateDesc viewProjCbvJoints = { mProjViewUniformBufferJoints[frameIndex][batchIndex] };
+					BufferUpdateDesc viewProjCbvJoints = { mProjViewUniformBufferJoints[bufferIndex] };
 					beginUpdateResource(&viewProjCbvJoints);
 					memcpy(viewProjCbvJoints.pMappedData, &uniformDataJoints, sizeof(uniformDataJoints));
 					endUpdateResource(&viewProjCbvJoints, NULL);
 
 					if (mDrawBones)
 					{
-						BufferUpdateDesc viewProjCbvBones = { mProjViewUniformBufferBones[frameIndex][batchIndex] };
+						BufferUpdateDesc viewProjCbvBones = { mProjViewUniformBufferBones[bufferIndex] };
 						beginUpdateResource(&viewProjCbvBones);
 						memcpy(viewProjCbvBones.pMappedData, &uniformDataBones, sizeof(uniformDataBones));
 						endUpdateResource(&viewProjCbvBones, NULL);
@@ -292,7 +323,7 @@ void SkeletonBatcher::AddAnimatedObject(AnimatedObject* animatedObject)
 	ASSERT(mNumAnimatedObjects < (uint32_t)arrlen(mAnimatedObjects) && "Exceed maximum amount of rigs");
 	mAnimatedObjects[mNumAnimatedObjects] = animatedObject;
 	uint32_t joints = animatedObject->mRig->mNumJoints + mCumulativeAnimatedObjectInstanceCount[mNumAnimatedObjects];
-	ASSERT(joints < MAX_SKELETON_BLOCK_INSTANCES* MAX_SKELETON_BATCHES && "Exceed maximum amount of instances");
+	ASSERT(joints < MAX_SKELETON_BATCHER_BLOCK_INSTANCES * mMaxSkeletonBatches && "Exceed maximum amount of instances");
 	++mNumAnimatedObjects;
 	++mNumActiveAnimatedObjects;
 	mCumulativeAnimatedObjectInstanceCount[mNumAnimatedObjects] = joints;
@@ -326,7 +357,7 @@ void SkeletonBatcher::RemoveAnimatedObject(AnimatedObject* animatedObject)
 
 			const uint32_t cumulativeJoints = mAnimatedObjects[i]->mRig->mNumJoints + mCumulativeAnimatedObjectInstanceCount[i];
 			mCumulativeAnimatedObjectInstanceCount[i + 1] = cumulativeJoints;
-			ASSERT(cumulativeJoints < MAX_SKELETON_BLOCK_INSTANCES* MAX_SKELETON_BATCHES && "Exceed maximum amount of instances");
+			ASSERT(cumulativeJoints < MAX_SKELETON_BATCHER_BLOCK_INSTANCES * mMaxSkeletonBatches && "Exceed maximum amount of instances");
 		}
 
 		mNumAnimatedObjects--;
@@ -359,6 +390,8 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
 		return;
 	}
 
+	tfrg_atomic32_t* pFrameBatchSize = &mBatchSize[frameIndex * mMaxSkeletonBatches];
+
 	cmdBindPipeline(cmd, mSkeletonPipeline);
 
 	// Joints
@@ -368,9 +401,9 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
 	// for each batch of joints
 	for (uint32_t batchIndex = 0; batchIndex < numBatches; batchIndex++)
 	{
-		cmdBindDescriptorSet(cmd, (frameIndex * (MAX_SKELETON_BATCHES * 2)) + (batchIndex * 2 + 0), pDescriptorSet);
-		cmdDrawInstanced(cmd, mNumJointPoints / 6, 0, mBatchSize[frameIndex][batchIndex], 0);
-		if (!mDrawBones) mBatchSize[frameIndex][batchIndex] = 0;
+		cmdBindDescriptorSet(cmd, (frameIndex * (mMaxSkeletonBatches * 2)) + (batchIndex * 2 + 0), pDescriptorSet);
+		cmdDrawInstanced(cmd, mNumJointPoints / 6, 0, pFrameBatchSize[batchIndex], 0);
+		if (!mDrawBones) pFrameBatchSize[batchIndex] = 0;
 	}
 	cmdEndDebugMarker(cmd);
 
@@ -383,9 +416,9 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
 		// for each batch of bones
 		for (uint32_t batchIndex = 0; batchIndex < numBatches; batchIndex++)
 		{
-			cmdBindDescriptorSet(cmd, (frameIndex * (MAX_SKELETON_BATCHES * 2)) + (batchIndex * 2 + 1), pDescriptorSet);
-			cmdDrawInstanced(cmd, mNumBonePoints / 6, 0, mBatchSize[frameIndex][batchIndex], 0);
-			mBatchSize[frameIndex][batchIndex] = 0;
+			cmdBindDescriptorSet(cmd, (frameIndex * (mMaxSkeletonBatches * 2)) + (batchIndex * 2 + 1), pDescriptorSet);
+			cmdDrawInstanced(cmd, mNumBonePoints / 6, 0, pFrameBatchSize[batchIndex], 0);
+			pFrameBatchSize[batchIndex] = 0;
 		}
 		cmdEndDebugMarker(cmd);
 	}

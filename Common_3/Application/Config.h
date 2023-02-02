@@ -293,6 +293,8 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 //#define ENABLE_UI_PRECOMPILED_SHADERS
 //#define ENABLE_TEXT_PRECOMPILED_SHADERS
 
+// For allocating space in uniform block. Must match with shader and application.
+#define MAX_SKELETON_BATCHER_BLOCK_INSTANCES 815
 
 //////////////////////////////////////////////
 //// Build related options

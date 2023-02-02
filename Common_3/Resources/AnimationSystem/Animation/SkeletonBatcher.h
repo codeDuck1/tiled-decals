@@ -31,24 +31,17 @@
 #include "Rig.h"
 #include "AnimatedObject.h"
 
-#define MAX_SKELETON_BLOCK_INSTANCES 815    // For allocating space in uniform block. Must match with shader and application.
-
-#define MAX_SKELETON_BATCHES 512    // Batch count must always be less than this
-
-// #nocheckin MAke this a define, customizable in OS Config
-const uint32_t ImageCount = 3;    // must match the application
-
 // Uniform data to send
 struct UniformSkeletonBlock
 {
     CameraMatrix mProjectView;
 
-	vec4 mColor[MAX_SKELETON_BLOCK_INSTANCES];
+	vec4 mColor[MAX_SKELETON_BATCHER_BLOCK_INSTANCES];
 	// Point Light Information
 	vec4 mLightPosition;
 	vec4 mLightColor;
 
-	mat4 mToWorldMat[MAX_SKELETON_BLOCK_INSTANCES];
+	mat4 mToWorldMat[MAX_SKELETON_BATCHER_BLOCK_INSTANCES];
 };
 
 // Description needed to handle buffer updates and draw calls
@@ -57,14 +50,21 @@ struct SkeletonRenderDesc
 	Renderer*           mRenderer;
 	Pipeline*           mSkeletonPipeline;
 	Buffer*             mJointVertexBuffer;
+	Buffer*             mBoneVertexBuffer;
+
+	uint32_t            mFrameCount;
+	uint32_t            mMaxSkeletonBatches;
+
 	uint32_t            mJointVertexStride;
 	uint32_t            mNumJointPoints;
-	Buffer*             mBoneVertexBuffer;
+
 	uint32_t            mBoneVertexStride;
 	uint32_t            mNumBonePoints;
+
+	uint32_t			mMaxAnimatedObjects;
+
 	BufferCreationFlags mCreationFlag;
 	bool                mDrawBones;
-	uint32_t			mMaxAnimatedObjects;
 };
 
 // Allows for efficiently instance rendering all joints and bones of all skeletons in the scene
@@ -98,8 +98,12 @@ class FORGE_API SkeletonBatcher
 	// Update uniforms that will be shared between all skeletons
 	void SetSharedUniforms(const CameraMatrix& projViewMat, const Vector3& lightPos, const Vector3& lightColor);
 
+	// Must be called on a single thread before any call to SetPerInstanceUniforms
+	void PreSetInstanceUniforms(const uint32_t frameIndex);
+
 	// Update all the instanced uniform data for each batch of joints and bones
-	void SetPerInstanceUniforms(const uint32_t frameIndex, int32_t numRigs = -1, uint32_t rigsOffset = 0);
+	// Can be called asyncronously for different object ranges
+	void SetPerInstanceUniforms(const uint32_t frameIndex, int32_t numObjects = -1, uint32_t objectsOffset = 0);
 
 	// Instance draw all the skeletons
 	void Draw(Cmd* cmd, const uint32_t frameIndex);
@@ -113,6 +117,8 @@ class FORGE_API SkeletonBatcher
 	AnimatedObject** mAnimatedObjects = NULL;
 	uint32_t* mCumulativeAnimatedObjectInstanceCount = NULL;
 
+	uint32_t            mFrameCount = 0;
+	uint32_t            mMaxSkeletonBatches = 0;
 	uint32_t            mNumAnimatedObjects = 0;
 	uint32_t            mNumActiveAnimatedObjects = 0;
 
@@ -130,21 +136,21 @@ class FORGE_API SkeletonBatcher
 	DescriptorSet*  pDescriptorSet = NULL;
 
 	// Buffer pointers that will get updated for each batch to be rendered
-	Buffer*  mProjViewUniformBufferJoints[ImageCount][MAX_SKELETON_BATCHES] = { { {} } };
-	Buffer*  mProjViewUniformBufferBones[ImageCount][MAX_SKELETON_BATCHES] = { { {} } };
+	Buffer** mProjViewUniformBufferJoints = NULL;
+	Buffer** mProjViewUniformBufferBones = NULL;
 
 	// Uniform data for the joints and bones
-	UniformSkeletonBlock mUniformDataJoints[MAX_SKELETON_BATCHES];
-	UniformSkeletonBlock mUniformDataBones[MAX_SKELETON_BATCHES];
-
-	// Keeps track of the number of batches we will send for instanced rendering
-	// for each frame index
-	tfrg_atomic32_t mBatchCounts[ImageCount] = {};
+	UniformSkeletonBlock* mUniformDataJoints = NULL;
+	UniformSkeletonBlock* mUniformDataBones = NULL;
 
 	tfrg_atomic32_t mInstanceCount = 0;
 
+	// Keeps track of the number of batches we will send for instanced rendering
+	// for each frame index
+	tfrg_atomic32_t* mBatchCounts = NULL;
+
 	// Keeps track of the size of the last batch as it can be less than MAX_INSTANCES
-	tfrg_atomic32_t mBatchSize[ImageCount][MAX_SKELETON_BATCHES] = {};
+	tfrg_atomic32_t* mBatchSize = NULL;
 
 	// Determines if this renderer will need to draw bones between each joint
 	// Set in initialize
