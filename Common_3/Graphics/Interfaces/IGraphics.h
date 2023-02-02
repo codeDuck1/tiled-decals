@@ -2742,6 +2742,12 @@ typedef struct RendererDesc
 			uint32_t     mDeviceExtensionCount;
 		} mGLES;
 #endif
+#if defined(ORBIS)
+		OrbisExtendedDesc mExt;
+#endif
+#if defined(PROSPERO)
+		ProsperoExtendedDesc mExt;
+#endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
 #endif
