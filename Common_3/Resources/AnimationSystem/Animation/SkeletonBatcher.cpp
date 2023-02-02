@@ -199,6 +199,7 @@ void SkeletonBatcher::SetActiveRigs(uint32_t activeRigs)
 
 void SkeletonBatcher::PreSetInstanceUniforms(const uint32_t frameIndex)
 {
+#ifdef ENABLE_FORGE_ANIMATION_DEBUG
 	// Reset batch counts
 	tfrg_atomic32_t* pFrameBatchSize = &mBatchSize[frameIndex * mMaxSkeletonBatches];
 
@@ -207,6 +208,7 @@ void SkeletonBatcher::PreSetInstanceUniforms(const uint32_t frameIndex)
 	{
 		tfrg_atomic32_store_relaxed(&pFrameBatchSize[i], 0);
 	}
+#endif
 }
 
 void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t numObjects, uint32_t objectsOffset)
