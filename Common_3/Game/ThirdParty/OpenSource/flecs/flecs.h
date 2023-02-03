@@ -12765,6 +12765,17 @@ int32_t ecs_cpp_reset_count_get(void);
 FLECS_API
 int32_t ecs_cpp_reset_count_inc(void);
 
+FLECS_API
+int32_t ecs_cpp_reset_count_inc(void);
+
+typedef void (*ecs_cpp_component_reset_function_t)(void);
+
+FLECS_API
+void ecs_cpp_register_reset_function(ecs_cpp_component_reset_function_t reset_function);
+
+FLECS_API
+void ecs_cpp_reset_all_cpp_components();
+
 #ifdef __cplusplus
 }
 #endif
@@ -19629,6 +19640,8 @@ struct cpp_type_impl {
         }
 
         s_reset_count = ecs_cpp_reset_count_get();
+
+        ecs_cpp_register_reset_function(cpp_type_impl<T>::reset);
     }
 
     // Obtain a component identifier for explicit component registration.
@@ -20003,6 +20016,7 @@ flecs::entity_t type_id() {
  * new id will be generated.
  */
 inline void reset() {
+    ecs_cpp_reset_all_cpp_components();
     ecs_cpp_reset_count_inc();
 }
 
