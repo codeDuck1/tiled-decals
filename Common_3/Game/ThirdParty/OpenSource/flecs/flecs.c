@@ -16942,6 +16942,28 @@ int32_t ecs_cpp_reset_count_inc(void) {
     return ++flecs_reset_count;
 }
 
+
+static ecs_vector_t* flecs_cpp_components_reset_functions = NULL;
+
+void ecs_cpp_register_reset_function(ecs_cpp_component_reset_function_t reset_function)
+{
+    ecs_cpp_component_reset_function_t* newResetFunction = ecs_vector_add(&flecs_cpp_components_reset_functions, ecs_cpp_component_reset_function_t);
+    *newResetFunction = reset_function;
+}
+
+void ecs_cpp_reset_all_cpp_components() {
+    const int32_t vectorSize = ecs_vector_count(flecs_cpp_components_reset_functions);
+
+    for (int32_t i = 0; i < vectorSize; ++i) {
+        ecs_cpp_component_reset_function_t* resetFunction = ecs_vector_get(flecs_cpp_components_reset_functions, ecs_cpp_component_reset_function_t, i);
+        (*resetFunction)();
+        *resetFunction = NULL;
+    }
+
+    ecs_vector_free(flecs_cpp_components_reset_functions);
+    flecs_cpp_components_reset_functions = NULL;
+}
+
 #endif
 
 
