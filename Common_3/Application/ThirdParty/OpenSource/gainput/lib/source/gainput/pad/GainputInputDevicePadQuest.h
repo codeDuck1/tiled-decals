@@ -35,8 +35,10 @@ namespace gainput {
     {
     public:
         InputDevicePadImplQuest(InputManager& manager, InputDevice& device, unsigned index, InputState& state, InputState& previousState) :
+			manager_(manager),
             device_(device),
             state_(state),
+			deviceState_(InputDevice::DeviceState::DS_UNAVAILABLE),
             ovr_(NULL)
         {
 			ovr_ = pQuest->pOvr;
@@ -51,9 +53,18 @@ namespace gainput {
 
         InputDevice::DeviceVariant GetVariant() const { return InputDevice::DV_STANDARD; }
 
+		void CheckConnection()
+		{
+			if (deviceState_ == InputDevice::DeviceState::DS_OK)
+				return;
+
+			ovr_ = pQuest->pOvr;
+			EnumerateInputDevices();
+		}
+
         void Update(InputDeltaState* delta)
         {
-			ovr_ = pQuest->pOvr; 
+			ovr_ = pQuest->pOvr;
             EnumerateInputDevices();
             
             for (int i = 0; i < QUEST_REMOTE_MAX; ++i)
@@ -74,7 +85,7 @@ namespace gainput {
             }
         }
 
-        InputDevice::DeviceState GetState() const { return InputDevice::DeviceState::DS_OK; }
+        InputDevice::DeviceState GetState() const { return deviceState_; }
 
         bool IsValidButton(DeviceButtonId deviceButton) const
         {
@@ -84,8 +95,10 @@ namespace gainput {
         bool Vibrate(float leftMotor, float rightMotor) { return false; }
 
     private:
+		InputManager&            manager_;
         InputDevice&             device_;
         InputState&              state_;
+		InputDevice::DeviceState deviceState_;
         ovrMobile*               ovr_;
 
         ovrRemote inputDevices_[QUEST_REMOTE_MAX];
@@ -95,17 +108,40 @@ namespace gainput {
             if (!ovr_)
                 return;
 
-            for (int i = 0;; ++i)
+			int i = 0;
+            for (;; ++i)
             {
                 ovrInputCapabilityHeader capHeader = {};
-                if (vrapi_EnumerateInputDevices(ovr_, i, &capHeader) != ovrSuccess)
-                    break;
+				if (vrapi_EnumerateInputDevices(ovr_, i, &capHeader) != ovrSuccess)
+				{
+					if (i == 0)
+					{
+						manager_.RemoveDevice(device_.GetDeviceId());
+						device_.OverrideDeviceId(InvalidDeviceId);
+
+						deviceState_ = InputDevice::DeviceState::DS_UNAVAILABLE;
+					}
+
+					break;
+				}
 
                 if (!IsDeviceTracked(capHeader.DeviceID))
                 {
                     OnDeviceConnected(capHeader);
                 }
             }
+
+			if (i > 0)
+			{
+				if (deviceState_ != InputDevice::DeviceState::DS_OK)
+				{
+					DeviceId newId = manager_.GetNextId();
+					device_.OverrideDeviceId(newId);
+					manager_.AddDevice(newId, &device_);
+
+					deviceState_ = InputDevice::DeviceState::DS_OK;
+				}
+			}
         }
 
         bool IsDeviceTracked(ovrDeviceID deviceID)

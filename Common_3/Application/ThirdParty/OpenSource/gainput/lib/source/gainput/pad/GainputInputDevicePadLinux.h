@@ -60,6 +60,14 @@ public:
 		return InputDevice::DV_STANDARD;
 	}
 
+	void CheckConnection()
+	{
+		if (deviceState_ == InputDevice::DS_OK)
+			return;
+
+		CheckForDevice();
+	}
+
 	void Update(InputDeltaState* delta)
 	{
 		CheckForDevice();
@@ -130,6 +138,9 @@ public:
 #endif
 			deviceState_ = InputDevice::DS_UNAVAILABLE;
 			fd_ = -1;
+
+			manager_.RemoveDevice(device_.GetDeviceId());
+			device_.OverrideDeviceId(InvalidDeviceId);
 		}
 	}
 
@@ -282,6 +293,10 @@ private:
 		}
 
 		deviceState_ = InputDevice::DS_OK;
+
+		DeviceId newId = manager_.GetNextId();
+		device_.OverrideDeviceId(newId);
+		manager_.AddDevice(newId, &device_);
 	}
 };
 

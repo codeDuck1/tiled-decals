@@ -647,6 +647,8 @@ typedef struct InputActionContext
 	/// What phase is the action currently in
 	uint8_t mPhase = INPUT_ACTION_PHASE_ENDED;
 	uint8_t mDeviceType = INPUT_DEVICE_INVALID;
+	/// User management (which user does this action apply to)
+	uint8_t mUserId = 0u;
 } InputActionContext;
 
 typedef bool (*InputActionCallback)(InputActionContext* pContext);

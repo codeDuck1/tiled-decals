@@ -1,6 +1,6 @@
 
-#ifndef GAINPUTINPUTDEVICEDIRECTINPUTPADWIN_H_
-#define GAINPUTINPUTDEVICEDIRECTINPUTPADWIN_H_
+#ifndef GAINPUTINPUTDEVICEPADWINDIRECTINPUT_H_
+#define GAINPUTINPUTDEVICEPADWINDIRECTINPUT_H_
 
 #include <dinput.h>
 #include <dbt.h>
@@ -1055,7 +1055,7 @@ class DirectInputInitializer
 	DirectInputGamePads gamePads;
 	int                 gamePadsInUse;
 
-	public:
+public:
 	static DirectInputInitializer* GetInstance(void* hwnd = NULL)
 	{
 		static DirectInputInitializer* instance = NULL;
@@ -1069,6 +1069,66 @@ class DirectInputInitializer
 		}
 		return instance;
 	}
+
+
+	~DirectInputInitializer()
+	{
+		free(RawDevList);
+		RawDevList = NULL;
+	}
+
+	bool Init(void* _hwnd)
+	{
+		gamePads.handle = _hwnd;
+		gamePadsInUse = 0;
+
+		DEV_BROADCAST_DEVICEINTERFACE NotificationFilter;
+		ZeroMemory(&NotificationFilter, sizeof(NotificationFilter));
+
+		NotificationFilter.dbcc_size = sizeof(NotificationFilter);
+		NotificationFilter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+		NotificationFilter.dbcc_reserved = 0;
+		NotificationFilter.dbcc_classguid = USB_DEVICE;
+		HDEVNOTIFY hDevNotify = RegisterDeviceNotification(_hwnd, &NotificationFilter, DEVICE_NOTIFY_WINDOW_HANDLE);
+
+		HINSTANCE instance = GetModuleHandle(NULL);
+		//create instance
+		HRESULT re = CoCreateInstance(CLSID_DirectInput8, NULL, CLSCTX_INPROC_SERVER, IID_IDirectInput8, (LPVOID*)&gamePads.dinput);
+		if (FAILED(re))
+		{
+			LOGF(LogLevel::eERROR, "CoCreateInstance failed for gamePad %08x", re);
+			return false;
+		}
+		if (!gamePads.dinput)
+		{
+			LOGF(LogLevel::eERROR, "gamePads.dinput is null");
+			return false;
+		}
+		//initialize
+		IDirectInput8_Initialize(gamePads.dinput, instance, DIRECTINPUT_VERSION);
+		//enum devices
+		IDirectInput8_EnumDevices(gamePads.dinput, DI8DEVCLASS_GAMECTRL, EnumJoysticksCallback, &gamePads, DIEDFL_ATTACHEDONLY);
+		FilterHIDHandledDevices();
+
+		//Registering RawInput as well only for Effects(in future use only RawInput) : workaround
+		RAWINPUTDEVICE Rid[2] = {};
+
+		// Register gamepad:
+		Rid[0].usUsagePage = 0x01;
+		Rid[0].usUsage = 0x05;
+		Rid[0].dwFlags = 0;
+		Rid[0].hwndTarget = 0;
+
+		// Register joystick:
+		Rid[1].usUsagePage = 0x01;
+		Rid[1].usUsage = 0x04;
+		Rid[1].dwFlags = 0;
+		Rid[1].hwndTarget = 0;
+
+		RegisterRawInputDevices(Rid, ARRAYSIZE(Rid), sizeof(Rid[0]));
+		return true;
+	}
+
 
 	void XInputClean()
 	{
@@ -1133,88 +1193,32 @@ class DirectInputInitializer
         FilterHIDHandledDevices();
 	}
 
-	void OnDeviceAdd() { DInputClean(); }
-
-	bool Init(void* _hwnd)
+	int DInputCount()
 	{
-		gamePads.handle = _hwnd;
-		gamePadsInUse = 0;
-
-		DEV_BROADCAST_DEVICEINTERFACE NotificationFilter;
-		ZeroMemory(&NotificationFilter, sizeof(NotificationFilter));
-
-		NotificationFilter.dbcc_size = sizeof(NotificationFilter);
-		NotificationFilter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
-		NotificationFilter.dbcc_reserved = 0;
-		NotificationFilter.dbcc_classguid = USB_DEVICE;
-		HDEVNOTIFY hDevNotify = RegisterDeviceNotification(_hwnd, &NotificationFilter, DEVICE_NOTIFY_WINDOW_HANDLE);
-
-		HINSTANCE instance = GetModuleHandle(NULL);
-		//create instance
-		HRESULT re = CoCreateInstance(CLSID_DirectInput8, NULL, CLSCTX_INPROC_SERVER, IID_IDirectInput8, (LPVOID*)&gamePads.dinput);
-		if (FAILED(re))
-		{
-			LOGF(LogLevel::eERROR, "CoCreateInstance failed for gamePad %08x", re);
-			return false;
-		}
-		if (!gamePads.dinput)
-		{
-			LOGF(LogLevel::eERROR, "gamePads.dinput is null");
-			return false;
-		}
-		//initialize
-		IDirectInput8_Initialize(gamePads.dinput, instance, DIRECTINPUT_VERSION);
-		//enum devices
-		IDirectInput8_EnumDevices(gamePads.dinput, DI8DEVCLASS_GAMECTRL, EnumJoysticksCallback, &gamePads, DIEDFL_ATTACHEDONLY);
-        FilterHIDHandledDevices();
-
-		//Registering RawInput as well only for Effects(in future use only RawInput) : workaround
-		RAWINPUTDEVICE Rid[2] = {};
-
-		// Register gamepad:
-		Rid[0].usUsagePage = 0x01;
-		Rid[0].usUsage = 0x05;
-		Rid[0].dwFlags = 0;
-		Rid[0].hwndTarget = 0;
-
-		// Register joystick:
-		Rid[1].usUsagePage = 0x01;
-		Rid[1].usUsage = 0x04;
-		Rid[1].dwFlags = 0;
-		Rid[1].hwndTarget = 0;
-
-		RegisterRawInputDevices(Rid, ARRAYSIZE(Rid), sizeof(Rid[0]));
-		return true;
-		//
+		return gamePads.directInputCountConnected;
 	}
 
 	bool GetDirectInputGamePad(int padIndex, GamePadInfo& gamePadinfo)
 	{
-		if (padIndex < gamePads.xinputCountConnected)
-		{
-			//xinput already connected
-			//preference given to xinput on windows
+		if (padIndex >= gamePads.directInputCountConnected)
 			return false;
-		}
-		if ((gamePads.directInputCountConnected - gamePadsInUse))
-		{
-			gamePadinfo = gamePads.gamePadInfos[gamePadsInUse];
-			gamePadinfo.padIndex = gamePadsInUse++;
 
-			const char* mapping = GetMappingStringForGUID(gamePadinfo.gamepad.hwdata.guid);
-			if (mapping)
-			{
-				char* controllerMapping = GetControllerMappingFromMappingString(mapping);
-				gamePadinfo.gamepad.mapping.SetFromString(controllerMapping);
-				GetControllerNameFromMappingString(mapping, gamePadinfo.gamepad.name, sizeof(gamePadinfo.gamepad.name));
-			}
-			else
-			{
-				gamePadinfo.gamepad.mapping.SetDefaultMapping();
-			}
-			return true;
+		gamePadinfo = gamePads.gamePadInfos[padIndex];
+		gamePadinfo.padIndex = padIndex;
+		++gamePadsInUse;
+
+		const char* mapping = GetMappingStringForGUID(gamePadinfo.gamepad.hwdata.guid);
+		if (mapping)
+		{
+			char* controllerMapping = GetControllerMappingFromMappingString(mapping);
+			gamePadinfo.gamepad.mapping.SetFromString(controllerMapping);
+			GetControllerNameFromMappingString(mapping, gamePadinfo.gamepad.name, sizeof(gamePadinfo.gamepad.name));
 		}
-		return false;
+		else
+		{
+			gamePadinfo.gamepad.mapping.SetDefaultMapping();
+		}
+		return true;
 	}
 
 	static unsigned char nibble(char c)
@@ -1275,15 +1279,9 @@ class DirectInputInitializer
 		unsigned int type = gamePads.xinputPadInfo[index].found ? gamePads.xinputPadInfo[index].type : XInputType::InputTypeNone;
 		return type;
 	}
-
-	~DirectInputInitializer()
-	{
-		free(RawDevList);
-		RawDevList = NULL;
-	}
 };
 
-class GainputInputDirectInputPadWin
+class InputDevicePadWinDirectInput
 {
 	GamePadInfo        gamepadInfo;
 	GamePad            gamepad;
@@ -1293,9 +1291,10 @@ class GainputInputDirectInputPadWin
 	LinearAllocator    allocator;
 	ControllerFeedback cachedFeedBack;
 
-	public:
+public:
 	bool created;
-	GainputInputDirectInputPadWin()
+
+	InputDevicePadWinDirectInput()
 	{
 		gamepadInfo.gamepad = { 0 };
 		gamepadInfo.gamepadDevicePtr = NULL;
@@ -1308,9 +1307,22 @@ class GainputInputDirectInputPadWin
 		cachedFeedBack = {};
 	}
 
-	void Init(int index, void* handle)
+	~InputDevicePadWinDirectInput()
 	{
-		DirectInputInitializer* instance = DirectInputInitializer::GetInstance(handle);
+		if (created)
+		{
+			HRESULT re;
+			if (gamepadInfo.interfacePtr)
+			{
+				re = gamepadInfo.interfacePtr->Release();
+				gamepadInfo.interfacePtr = NULL;
+			}
+		}
+	}
+
+	void Init(int index)
+	{
+		DirectInputInitializer* instance = DirectInputInitializer::GetInstance();
 		if (instance && instance->GetDirectInputGamePad(index, gamepadInfo))
 		{
 			gamepad = gamepadInfo.gamepad;
@@ -1369,62 +1381,9 @@ class GainputInputDirectInputPadWin
 		allocator.Free(size);
 	}
 
-	void OnDeviceRemove(int index, void* handle)
-	{
-		DirectInputInitializer* instance = DirectInputInitializer::GetInstance();
-		if (index == padIndex)
-		{
-			if (instance)
-			{
-				if (created)
-				{
-					instance->DInputClean();
-				}
-				else
-				{
-					//xinput disconnected??
-					instance->XInputClean();
-				}
-				created = false;
-				//check if there are any devices connected and assign it to the current index
-				if (instance->GetDirectInputGamePad(index, gamepadInfo))
-				{
-					gamepad = gamepadInfo.gamepad;
-					created = true;
-				}
-			}
-		}
-	}
-
-	void OnDeviceAdd(int index, void* hwnd)
-	{
-		DirectInputInitializer* instance = DirectInputInitializer::GetInstance();
-		if (instance)
-		{
-			instance->OnDeviceAdd();
-			if (instance->GetDirectInputGamePad(index, gamepadInfo))
-			{
-				gamepad = gamepadInfo.gamepad;
-				created = true;
-			}
-		}
-	}
-
-	~GainputInputDirectInputPadWin()
-	{
-		if (created)
-		{
-			HRESULT re;
-			if (gamepadInfo.interfacePtr)
-			{
-				re = gamepadInfo.interfacePtr->Release();
-				gamepadInfo.interfacePtr = NULL;
-			}
-		}
-	}
 	char* GetDeviceName() { return gamepad.name; }
 
-	unsigned int GetXInputType(unsigned int padIndex)
+	static unsigned int GetXInputType(unsigned int padIndex)
 	{
 		DirectInputInitializer* instance = DirectInputInitializer::GetInstance();
 		if (instance)
@@ -1769,6 +1728,7 @@ class GainputInputDirectInputPadWin
 		HandleButton(device_, state_, delta, PadButtonLeft, (gamepad.hats[num] & gamepad.mapping.hat[CONTROLLER_HAT_LEFT]));
 		HandleButton(device_, state_, delta, PadButtonRight, (gamepad.hats[num] & gamepad.mapping.hat[CONTROLLER_HAT_RIGHT]));
 	}
+
 	static float GetAxisValue(SHORT value)
 	{
 		if (value < 0)
@@ -1793,6 +1753,7 @@ class GainputInputDirectInputPadWin
 		}
 	}
 };
+
 }    // namespace gainput
 
 #endif

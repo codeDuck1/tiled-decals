@@ -22,10 +22,16 @@ public:
 	{
 		(void)previousState;
 		GAINPUT_ASSERT(index < MaxPadCount);
+
+		DeviceId newId = manager_.GetNextId();
+		device_.OverrideDeviceId(newId);
+		manager_.AddDevice(newId, &device_);
 	}
 
 	~InputDevicePadImplAndroid()
 	{
+		manager_.RemoveDevice(device_.GetDeviceId());
+		device_.OverrideDeviceId(InvalidDeviceId);
 	}
 
 	InputDevice::DeviceVariant GetVariant() const

@@ -347,8 +347,10 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 		sDeviceIdToPadSerials[device->index_] = device->serialNumber;
 	}
 	device->deviceState_ = InputDevice::DS_OK;
-	if(device->deviceChangeCb)
-		(*(device->deviceChangeCb))(device->GetDeviceName(), true, device->index_);
+
+	DeviceId newId = device->manager_.GetNextId();
+	device->device_.OverrideDeviceId(newId);
+	device->manager_.AddDevice(newId, &device->device_);
 }
 
 static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, IOHIDDeviceRef inIOHIDDeviceRef)
@@ -383,8 +385,10 @@ static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, 
 
 
 	device->deviceState_ = InputDevice::DS_UNAVAILABLE;
-	if(device->deviceChangeCb)
-		(*(device->deviceChangeCb))(device->GetDeviceName(), false, device->index_);
+
+	device->manager_.RemoveDevice(device->device_.GetDeviceId());
+	device->device_.OverrideDeviceId(-1);
+
 	if (device->index_ < kMaxPads)
 	{
 		sDeviceIdToPadSerials[device->index_] = 0;
