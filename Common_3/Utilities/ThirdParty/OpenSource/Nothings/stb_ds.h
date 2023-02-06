@@ -318,10 +318,6 @@ CREDITS
 
 struct bstring;
 
-// There is no way to get alignment of a variable behind pointer for msvc C compiler
-// We use size to determine the alignment and clamp it to the max alignment value from this macro
-#define STBDS_MSVC_MAX_ALIGNMENT ((size_t)64)
-
 // PVS Studio error supression
 //-V:arrfree:595
 //-V:stbds_arrfree:595
@@ -414,21 +410,45 @@ struct bstring;
 
 #ifdef _MSC_VER
 #define STBDS_NOTUSED(v)  (void)(v)
-#ifndef __cplusplus
-COMPILE_ASSERT(STBDS_MSVC_MAX_ALIGNMENT <= (1 << 8));
-#define STBDS_ALIGNOF_PTR(p)												\
-	(sizeof(*(p)) > STBDS_MSVC_MAX_ALIGNMENT ? STBDS_MSVC_MAX_ALIGNMENT :	\
-		(sizeof(*(p)) & (size_t)(1 << 8) ? (size_t)(1 << 8) :				\
-		(sizeof(*(p)) & (size_t)(1 << 7) ? (size_t)(1 << 7) :				\
-		(sizeof(*(p)) & (size_t)(1 << 6) ? (size_t)(1 << 6) :				\
-		(sizeof(*(p)) & (size_t)(1 << 5) ? (size_t)(1 << 5) :				\
-		(sizeof(*(p)) & (size_t)(1 << 4) ? (size_t)(1 << 4) :				\
-		(sizeof(*(p)) & (size_t)(1 << 3) ? (size_t)(1 << 3) :				\
-		(sizeof(*(p)) & (size_t)(1 << 2) ? (size_t)(1 << 2) :				\
-		(sizeof(*(p)) & (size_t)(1 << 1) ? (size_t)(1 << 1) : 1)))))))))
-#else
-#define STBDS_ALIGNOF_PTR(p) ALIGNOF(decltype(*(p)))
+
+#ifndef STBDS_MSVC_MAX_ALIGNMENT
+// There is no way to get alignment of a variable behind pointer for msvc C compiler
+// We use size to determine the alignment and clamp it to the max alignment value from this macro
+// Note: Actual alignment is defined as 2^STBDS_MSVC_MAX_ALIGNMENT_POWER
+#define STBDS_MSVC_MAX_ALIGNMENT_POWER 6
 #endif
+
+// Checks whether the sizeof(*p) is aligned to given power of 2
+// (Should be divisible by 2^power)
+#define STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, power) \
+  ( (power) <= STBDS_MSVC_MAX_ALIGNMENT_POWER && ( ( sizeof(*(p)) ) & ( ((size_t)1 << (size_t)(power)) - 1 ) ) == 0 )
+
+#if STBDS_MSVC_MAX_ALIGNMENT_POWER > 8
+#error "Max supported alignment power is 8 which corresponds to alignment of 256. When bumping this value adjust STBDS_MSVC_ALIGNOF_PTR macro definition"
+#endif
+
+#define STBDS_MSVC_ALIGNOF_PTR(p)                           \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 8) ? ( 1 << 8 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 7) ? ( 1 << 7 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 6) ? ( 1 << 6 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 5) ? ( 1 << 5 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 4) ? ( 1 << 4 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 3) ? ( 1 << 3 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 2) ? ( 1 << 2 ) :   \
+    ( STBDS_MSVC_IS_PTR_SIZE_ALIGNED(p, 1) ? ( 1 << 1 ) :   \
+    1))))))))
+
+#ifdef __cplusplus
+template<typename T>
+constexpr void STBDS_CheckAlignment()
+{
+  static_assert(ALIGNOF(T) <= ((size_t)1 << (size_t)STBDS_MSVC_MAX_ALIGNMENT_POWER), "Increase STBDS_MSVC_MAX_ALIGNMENT_POWER to meet alignment requirements of T");
+}
+#define STBDS_ALIGNOF_PTR(p) ( STBDS_CheckAlignment<decltype(*(p))>(), STBDS_MSVC_ALIGNOF_PTR(p) )
+#else
+#define STBDS_ALIGNOF_PTR(p) STBDS_MSVC_ALIGNOF_PTR(p)
+#endif
+
 #else
 #define STBDS_NOTUSED(v)  (void)sizeof(v)
 #define STBDS_ALIGNOF_PTR(p) ALIGNOF(*(p))
@@ -705,7 +725,7 @@ void stbds_same_type(const T*, const T*) {}
 #define stbds_shgetp_null(t, k)  (stbds_shgeti_unsafe_impl(t, k, __FILE__, __LINE__, __FUNCTION__, "shgetp_null") == -1 ? NULL : &(t)[stbds_temp((t)-1)])
 #define stbds_shlen        stbds_hmlen
 
-typedef struct
+typedef struct ALIGNAS(MIN_MALLOC_ALIGNMENT)
 {
   size_t      length;
   size_t      capacity;
@@ -868,16 +888,28 @@ void *stbds_arrgrowf(void *a, size_t elemsize, size_t elemalign, size_t addlen, 
   //if (num_prev < 65536) if (a) prev_allocs[num_prev++] = (int *) ((char *) a+1);
   //if (num_prev == 2201)
   //  num_prev = num_prev;
-  size_t offset = elemalign + sizeof(stbds_array_header) - 1;
+  size_t max_offset = sizeof(stbds_array_header);
+  max_offset += elemalign <= MIN_MALLOC_ALIGNMENT ? 0 : elemalign - 1;
   ASSERT((elemalign & (elemalign - 1)) == 0 && "Alignment is not a power of 2");
+  const uint16_t old_offset = a ? stbds_header(a)->offset : UINT16_MAX;
   // orig pointer
-  b0 = tf_realloc_internal((a) ? stbds_mem_begin(a) : NULL, elemsize * min_cap + offset,
+  b0 = tf_realloc_internal((a) ? stbds_mem_begin(a) : NULL, elemsize * min_cap + max_offset,
 	  FILE_NAME, FILE_LINE, pFunction);
+  ASSERT((uintptr_t)b0 % MIN_MALLOC_ALIGNMENT == 0 && "Pointer produced by tf_realloc_internal is not aligned to MIN_MALLOC_ALIGNMENT");
   //if (num_prev < 65536) prev_allocs[num_prev++] = (int *) (char *) b;
   // Align b1
-  b1 = (void*)(((uintptr_t)b0 + offset) & ~(elemalign - 1));
+  b1 = (void*)(((uintptr_t)b0 + max_offset) & ~(elemalign - 1));
 
+  ASSERT((void*)stbds_header(b1) >= b0 && "Logical error in stb_ds code.");
   ASSERT((uintptr_t)stbds_header(b1) % ALIGNOF(stbds_array_header) == 0 && "Header is misaligned.");
+  ASSERT((uintptr_t)b1 % elemalign == 0 && "Pointer is misaligned");
+  ASSERT(((char*)b1 - (char*)b0) <= UINT16_MAX);
+
+  const uint16_t new_offset = (uint16_t)((char*)b1 - (char*)b0);
+  // When doing realloc pointer can get different alignment
+  // Move memory accordingly when this happens
+  if (a && new_offset != old_offset)
+    memmove(stbds_header(b1), stbds_header((char*)b0 + old_offset), elemsize * min_len + sizeof(stbds_array_header));
 
   if (a == NULL) {
     stbds_header(b1)->length = 0;
@@ -887,8 +919,7 @@ void *stbds_arrgrowf(void *a, size_t elemsize, size_t elemalign, size_t addlen, 
     STBDS_STATS(++stbds_array_grow);
   }
   stbds_header(b1)->capacity = min_cap;
-  ASSERT(((char*)b1 - (char*)b0) <= UINT16_MAX);
-  stbds_header(b1)->offset = (uint16_t)((char*)b1 - (char*)b0);
+  stbds_header(b1)->offset = new_offset;
 
   return b1;
 }
@@ -1979,7 +2010,13 @@ char *strkey(int n)
    return buffer;
 }
 
-typedef struct alignas(64) alignedStruct
+#ifdef _MSC_VER
+#define STBDS_TEST_ALIGNMENT ( 1 << STBDS_MSVC_MAX_ALIGNMENT_POWER)
+#else
+#define STBDS_TEST_ALIGNMENT 64
+#endif
+
+typedef struct alignas(STBDS_TEST_ALIGNMENT) alignedStruct
 {
 	int key;
 	int value;
