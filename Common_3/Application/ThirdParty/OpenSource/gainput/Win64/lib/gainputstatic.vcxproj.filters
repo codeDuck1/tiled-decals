@@ -318,6 +318,12 @@
     <ClInclude Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserPS4Controller.h">
       <Filter>Source Files\HID\HIDParsers</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadWinMsgHandler.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadHID.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">

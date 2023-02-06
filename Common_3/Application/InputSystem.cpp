@@ -455,8 +455,17 @@ void virtualJoystickOnMove(VirtualJoystick* pVirtualJoystick, uint32_t id, Input
 }
 #endif
 
+
+
+/**********************************************/
+// InputSystem
+/**********************************************/
+
 struct InputSystemImpl: public gainput::InputListener
 {
+	// **********************************************
+	// ***** Structures
+
 	enum InputControlType
 	{
 		CONTROL_BUTTON = 0,
@@ -573,23 +582,6 @@ struct InputSystemImpl: public gainput::InputListener
 		IControl* key;
 	};
 
-	/// Maps the action mapping ID to the ActionMappingDesc
-	/// C Array of stb_ds arrays	
-	ActionMappingDesc*						 mInputActionMappingIdToDesc[MAX_DEVICES] = {NULL};
-	/// List of all input controls per device
-	/// C Array of stb_ds arrays of stb_ds arrays of IControl*
-	IControl***								 mControls[MAX_DEVICES] = {};
-	/// This global action will be invoked everytime there is a text character typed on a physical / virtual keyboard
-	GlobalInputActionDesc					 mGlobalTextInputControl = {GlobalInputActionDesc::TEXT, NULL, NULL};
-	/// This global action will be invoked everytime there is a button action mapping triggered
-	GlobalInputActionDesc					 mGlobalAnyButtonAction = {GlobalInputActionDesc::ANY_BUTTON_ACTION, NULL, NULL};
-	/// List of controls which need to be canceled at the end of the frame
-	/// stb_ds array of FloatControl*
-	FloatControlSet*						 mFloatDeltaControlCancelQueue = NULL;
-	IControlSet*							 mButtonControlPerformQueue = NULL;
-		
-	IControl**								 mControlPool[MAX_DEVICES] = {NULL};
-	
 #if TOUCH_INPUT
 	struct GestureRecognizer
 	{
@@ -601,38 +593,38 @@ struct InputSystemImpl: public gainput::InputListener
 				HOLDING,
 				ENDED
 			};
-			
+
 			// Since we're tracking touches ourselves, we must know when to update touch data
 			bool mUpdated;
 			bool mMoved;
-			
+
 			State mState;
 			float mTime;
 			float mVelocity;
 			vec2 mDistTraveled;
 			vec2 mPos0;
-			
+
 			uint32_t mID;
 			vec2 mPos;
 		};
-		
+
 		Touch mTouches[MAX_INPUT_MULTI_TOUCHES];
 		uint32_t mActiveTouches;
 
 		uint32_t mPerformingGesturesCount[MAX_INPUT_MULTI_TOUCHES];
-		
+
 		// Double tap and long press data
 		vec2 mLastTapPos;
 		float mLastTapTime;
 		Touch* mLongPressTouch;
-		
+
 		// Thresholds
 		float mDoubleTapTimeThreshold;
 		float mSwipeDistThreshold;
 		float mSwipeVelocityThreshold;
 		float mLongPressTimeThreshold;
 		float mMovedDistThreshold;
-		
+
 		Touch* FindTouch(uint32_t id)
 		{
 			for (uint32_t i = 0; i < TF_ARRAY_COUNT(mTouches); ++i)
@@ -681,9 +673,31 @@ struct InputSystemImpl: public gainput::InputListener
 			}
 		}
 	};
+#endif
+
+
+	// **********************************************
+	// ***** Data
+
+	/// Maps the action mapping ID to the ActionMappingDesc
+	/// C Array of stb_ds arrays
+	ActionMappingDesc*						 mInputActionMappingIdToDesc[MAX_DEVICES] = {NULL};
+	/// List of all input controls per device
+	/// C Array of stb_ds arrays of stb_ds arrays of IControl*
+	IControl***								 mControls[MAX_DEVICES] = {};
+	/// This global action will be invoked everytime there is a text character typed on a physical / virtual keyboard
+	GlobalInputActionDesc					 mGlobalTextInputControl = {GlobalInputActionDesc::TEXT, NULL, NULL};
+	/// This global action will be invoked everytime there is a button action mapping triggered
+	GlobalInputActionDesc					 mGlobalAnyButtonAction = {GlobalInputActionDesc::ANY_BUTTON_ACTION, NULL, NULL};
+	/// List of controls which need to be canceled at the end of the frame
+	/// stb_ds array of FloatControl*
+	FloatControlSet*						 mFloatDeltaControlCancelQueue = NULL;
+	IControlSet*							 mButtonControlPerformQueue = NULL;
+
+	IControl**								 mControlPool[MAX_DEVICES] = {NULL};
 	
+#if TOUCH_INPUT
 	GestureRecognizer mGestureRecognizer;
-	
 	float2                                   mTouchPositions[gainput::TouchCount_ >> 2];
 #else
 	float2                                   mMousePosition;
@@ -699,16 +713,25 @@ struct InputSystemImpl: public gainput::InputListener
 	// keep it declared for all platforms to avoid #defines in implementation
 	void*                                    pGainputView = NULL;
 
-	InputDeviceType*                         pDeviceTypes = NULL;
-	gainput::DeviceId*                       pGamepadDeviceIDs = NULL;
+	InputDeviceType                          pDeviceTypes[4 + MAX_INPUT_GAMEPADS] = {};
+	gainput::DeviceId                        pGamepadDeviceIDs[MAX_INPUT_GAMEPADS] = {};
 	gainput::DeviceId                        mMouseDeviceID = {};
 	gainput::DeviceId                        mRawMouseDeviceID = {};
 	gainput::DeviceId                        mKeyboardDeviceID = {};
 	gainput::DeviceId                        mTouchDeviceID = {};
 
+	void                                   (*mOnDeviceChangeCallBack)(const char* name, bool added, int) = NULL;
+
 	bool                                     mVirtualKeyboardActive = false;
 	bool                                     mInputCaptured = false;
 	bool                                     mDefaultCapture = false;
+
+
+	// **********************************************
+	// ***** Functions
+
+
+	// ----- Loading
 
 	bool Init(WindowDesc* window)
 	{
@@ -723,9 +746,6 @@ struct InputSystemImpl: public gainput::InputListener
 		mDefaultCapture = true;
 		mInputCaptured = false;
 
-		pGamepadDeviceIDs = (gainput::DeviceId*)tf_calloc(MAX_INPUT_GAMEPADS, sizeof(gainput::DeviceId));
-		pDeviceTypes = (InputDeviceType*)tf_calloc(MAX_INPUT_GAMEPADS + 4, sizeof(InputDeviceType));
-
 		// Default device ids
 		mMouseDeviceID = gainput::InvalidDeviceId;
 		mRawMouseDeviceID = gainput::InvalidDeviceId;
@@ -734,16 +754,19 @@ struct InputSystemImpl: public gainput::InputListener
 			pGamepadDeviceIDs[i] = gainput::InvalidDeviceId;
 		mTouchDeviceID = gainput::InvalidDeviceId;
 
+		for (uint32_t i = 0; i < (sizeof pDeviceTypes / sizeof *pDeviceTypes); ++i)
+			pDeviceTypes[i] = INPUT_DEVICE_INVALID;
+
 		// create input manager
 		pInputManager = tf_new(gainput::InputManager);
 		ASSERT(pInputManager);
-        pInputManager->Init((void*)pWindow->handle.window);
+		pInputManager->Init((void*)pWindow->handle.window);
 		pGainputView = NULL;
 
 #if defined(_WINDOWS) || defined(XBOX)
 		pInputManager->SetWindowsInstance(window->handle.window);
 #elif defined(ANDROID) && !defined(QUEST_VR)
-        pInputManager->SetWindowsInstance(window->handle.configuration);
+		pInputManager->SetWindowsInstance(window->handle.configuration);
 #endif
 		
 #ifdef TOUCH_INPUT
@@ -770,13 +793,14 @@ struct InputSystemImpl: public gainput::InputListener
 		mGestureRecognizer.mMovedDistThreshold = 100.0f;
 #endif
 
+		// Used to intercept controllers connecting
+		pInputManager->SetDeviceListener(this, DeviceChange);
 		// create all necessary devices
 		mMouseDeviceID = pInputManager->CreateDevice<gainput::InputDeviceMouse>();
 		mRawMouseDeviceID = pInputManager->CreateDevice<gainput::InputDeviceMouse>(gainput::InputDevice::AutoIndex, gainput::InputDeviceMouse::DV_RAW);
 		mKeyboardDeviceID = pInputManager->CreateDevice<gainput::InputDeviceKeyboard>();
 		mTouchDeviceID = pInputManager->CreateDevice<gainput::InputDeviceTouch>();
-		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
-			pGamepadDeviceIDs[i] = pInputManager->CreateDevice<gainput::InputDevicePad>();
+		pInputManager->CreateControllers(MAX_INPUT_GAMEPADS);
 
 		// Assign device types
 		pDeviceTypes[mMouseDeviceID] = InputDeviceType::INPUT_DEVICE_MOUSE;
@@ -803,13 +827,13 @@ struct InputSystemImpl: public gainput::InputListener
 		
 		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
 		{
-			gainput::DeviceId deviceId = pGamepadDeviceIDs[i];
+			unsigned index = DEV_PAD_START + i;
 
-			pDeviceTypes[deviceId] = InputDeviceType::INPUT_DEVICE_GAMEPAD;
-			arrsetlen(mControls[deviceId], gainput::PadButtonMax_);
-			memset(mControls[deviceId], 0, sizeof(mControls[deviceId][0]) * gainput::PadButtonMax_);
+			pDeviceTypes[index] = InputDeviceType::INPUT_DEVICE_GAMEPAD;
+			arrsetlen(mControls[index], gainput::PadButtonMax_);
+			memset(mControls[index], 0, sizeof(mControls[index][0]) * gainput::PadButtonMax_);
 		
-			arrsetlen(mInputActionMappingIdToDesc[deviceId], MAX_INPUT_ACTIONS);
+			arrsetlen(mInputActionMappingIdToDesc[index], MAX_INPUT_ACTIONS);
 		}
 
 		// Clear all mappings
@@ -825,9 +849,6 @@ struct InputSystemImpl: public gainput::InputListener
 		ASSERT(pInputManager);
 
 		RemoveActionMappings(INPUT_ACTION_MAPPING_TARGET_ALL);
-		
-		tf_free(pGamepadDeviceIDs);
-		tf_free(pDeviceTypes);
 
 		ShutdownSubView();
         pInputManager->Exit();
@@ -849,6 +870,9 @@ struct InputSystemImpl: public gainput::InputListener
 		hmfree(mButtonControlPerformQueue);
 		hmfree(mFloatDeltaControlCancelQueue);
 	}
+
+
+	// ----- Runtime
 
 	void Update(float deltaTime, uint32_t width, uint32_t height)
 	{
@@ -1027,6 +1051,9 @@ struct InputSystemImpl: public gainput::InputListener
 #endif
 	}
 
+
+	// ----- Action & Control Creation
+
 	template <typename T>
 	T* AllocateControl(const gainput::DeviceId deviceId)
 	{
@@ -1043,7 +1070,7 @@ struct InputSystemImpl: public gainput::InputListener
 		{
 		case INPUT_ACTION_MAPPING_TARGET_CONTROLLER:
 		{
-			const gainput::DeviceId gamepadDeviceId = pGamepadDeviceIDs[pActionMappingDesc->mUserId];
+			const unsigned index = DEV_PAD_START + pActionMappingDesc->mUserId;
 
 			switch (pActionMappingDesc->mActionMappingType)
 			{
@@ -1051,19 +1078,19 @@ struct InputSystemImpl: public gainput::InputListener
 			{
 				if (pActionMappingDesc->mDeviceButtons[0] >= GAMEPAD_BUTTON_START)
 				{
-					IControl* pControl = AllocateControl<IControl>(gamepadDeviceId);
+					IControl* pControl = AllocateControl<IControl>(index);
 					ASSERT(pControl);
 
 					pControl->mType = CONTROL_BUTTON;
 					pControl->mAction = action;
-					arrpush(mControls[gamepadDeviceId][pActionMappingDesc->mDeviceButtons[0]], pControl);
+					arrpush(mControls[index][pActionMappingDesc->mDeviceButtons[0]], pControl);
 				}
 				else // it's an axis
 				{
 					// Ensure # axis is correct
 					ASSERT(pActionMappingDesc->mNumAxis == 1 || pActionMappingDesc->mNumAxis == 2);
 
-					AxisControl* pControl = AllocateControl<AxisControl>(gamepadDeviceId);
+					AxisControl* pControl = AllocateControl<AxisControl>(index);
 					ASSERT(pControl);
 
 					memset((void*)pControl, 0, sizeof(*pControl));
@@ -1073,14 +1100,14 @@ struct InputSystemImpl: public gainput::InputListener
 					pControl->mAxisCount = pActionMappingDesc->mNumAxis;
 					pControl->mTarget = (pControl->mAxisCount == 2 ? (1 << 1) | 1 : 1);
 					for (uint32_t i = 0; i < pControl->mAxisCount; ++i)
-						arrpush(mControls[gamepadDeviceId][pControl->mStartButton + i], pControl);
+						arrpush(mControls[index][pControl->mStartButton + i], pControl);
 				}
 
 				break;
 			}
 			case INPUT_ACTION_MAPPING_COMPOSITE:
 			{
-				CompositeControl* pControl = AllocateControl<CompositeControl>(gamepadDeviceId);
+				CompositeControl* pControl = AllocateControl<CompositeControl>(index);
 				ASSERT(pControl);
 
 				memset((void*)pControl, 0, sizeof(*pControl));
@@ -1092,21 +1119,21 @@ struct InputSystemImpl: public gainput::InputListener
 				pControl->mType = CONTROL_COMPOSITE;
 				pControl->mAction = action;
 				for (uint32_t i = 0; i < pControl->mComposite; ++i)
-					arrpush(mControls[gamepadDeviceId][pControl->mControls[i]], pControl);
+					arrpush(mControls[index][pControl->mControls[i]], pControl);
 
 				break;
 			}
 			case INPUT_ACTION_MAPPING_COMBO:
 			{
-				ComboControl* pControl = AllocateControl<ComboControl>(gamepadDeviceId);
+				ComboControl* pControl = AllocateControl<ComboControl>(index);
 				ASSERT(pControl);
 
 				pControl->mType = CONTROL_COMBO;
 				pControl->mAction = action;
 				pControl->mPressButton = pActionMappingDesc->mDeviceButtons[0];
 				pControl->mTriggerButton = pActionMappingDesc->mDeviceButtons[1];
-				arrpush(mControls[gamepadDeviceId][pActionMappingDesc->mDeviceButtons[0]], pControl);
-				arrpush(mControls[gamepadDeviceId][pActionMappingDesc->mDeviceButtons[1]], pControl);
+				arrpush(mControls[index][pActionMappingDesc->mDeviceButtons[0]], pControl);
+				arrpush(mControls[index][pActionMappingDesc->mDeviceButtons[1]], pControl);
 				break;
 			}
 			default:
@@ -1413,9 +1440,9 @@ struct InputSystemImpl: public gainput::InputListener
 		
 		if (INPUT_ACTION_MAPPING_TARGET_CONTROLLER == actionMappingTarget || INPUT_ACTION_MAPPING_TARGET_ALL == actionMappingTarget)
 		{
-			const gainput::DeviceId gamepadDeviceId = pGamepadDeviceIDs[pDesc->mUserId];
+			const unsigned index = DEV_PAD_START + pDesc->mUserId;
 
-			ActionMappingDesc* pActionMappingDesc = &mInputActionMappingIdToDesc[gamepadDeviceId][pDesc->mActionId];
+			ActionMappingDesc* pActionMappingDesc = &mInputActionMappingIdToDesc[index][pDesc->mActionId];
 			if (INPUT_ACTION_MAPPING_TARGET_CONTROLLER == actionMappingTarget)
 			{
 				ASSERT(pActionMappingDesc->mActionMappingDeviceTarget != INPUT_ACTION_MAPPING_TARGET_ALL);
@@ -1450,29 +1477,29 @@ struct InputSystemImpl: public gainput::InputListener
 		}
 	}
 
-	void RemoveInputActionControls(const InputActionDesc* pDesc, const gainput::DeviceId deviceId)
+	void RemoveInputActionControls(const InputActionDesc* pDesc, const unsigned index)
 	{
-		for (ptrdiff_t i = 0; i < arrlen(mControls[deviceId]); ++i)
+		for (ptrdiff_t i = 0; i < arrlen(mControls[index]); ++i)
 		{
-			if (arrlen(mControls[deviceId][i]) > 0)
+			if (arrlen(mControls[index][i]) > 0)
 			{
-				for (ptrdiff_t j = arrlen(mControls[deviceId][i]) - 1; j >= 0; --j)
+				for (ptrdiff_t j = arrlen(mControls[index][i]) - 1; j >= 0; --j)
 				{
-					if (mControls[deviceId][i][j]->mAction == *pDesc)
+					if (mControls[index][i][j]->mAction == *pDesc)
 					{
 						// Free is from the controls pool first and remove the entry
-						for (ptrdiff_t k = 0; k < arrlen(mControlPool[deviceId]); ++k)
+						for (ptrdiff_t k = 0; k < arrlen(mControlPool[index]); ++k)
 						{
-							if (mControls[deviceId][i][j] == mControlPool[deviceId][k])
+							if (mControls[index][i][j] == mControlPool[index][k])
 							{
-								tf_free(mControlPool[deviceId][k]);
-								arrdel(mControlPool[deviceId], k);
+								tf_free(mControlPool[index][k]);
+								arrdel(mControlPool[index], k);
 								break;
 							}
 						}
 
 						// Then remove the entry from mControls
-						arrdel(mControls[deviceId][i], j);
+						arrdel(mControls[index][i], j);
 					}
 				}
 			}
@@ -1485,7 +1512,7 @@ struct InputSystemImpl: public gainput::InputListener
 
 		if (INPUT_ACTION_MAPPING_TARGET_CONTROLLER == actionMappingTarget || INPUT_ACTION_MAPPING_TARGET_ALL == actionMappingTarget)
 		{
-			RemoveInputActionControls(pDesc, pGamepadDeviceIDs[pDesc->mUserId]);
+			RemoveInputActionControls(pDesc, DEV_PAD_START + pDesc->mUserId);
 		}
 		if (INPUT_ACTION_MAPPING_TARGET_KEYBOARD == actionMappingTarget || INPUT_ACTION_MAPPING_TARGET_ALL == actionMappingTarget)
 		{
@@ -1543,28 +1570,28 @@ struct InputSystemImpl: public gainput::InputListener
 				// Ensure action mapping ID is within acceptable range
 				ASSERT(pActionMappingDesc->mActionId < MAX_INPUT_ACTIONS);
 
-				gainput::DeviceId deviceId = ~0u;
+				unsigned index = ~0u;
 
 				switch (pActionMappingDesc->mActionMappingDeviceTarget)
 				{
 				case INPUT_ACTION_MAPPING_TARGET_CONTROLLER:
 				{
-					deviceId = pGamepadDeviceIDs[pActionMappingDesc->mUserId];
+					index = DEV_PAD_START + pActionMappingDesc->mUserId;
 					break;
 				}
 				case INPUT_ACTION_MAPPING_TARGET_KEYBOARD:
 				{
-					deviceId = mKeyboardDeviceID;
+					index = mKeyboardDeviceID;
 					break;
 				}
 				case INPUT_ACTION_MAPPING_TARGET_MOUSE:
 				{
-					deviceId = mMouseDeviceID;
+					index = mMouseDeviceID;
 					break;
 				}
 				case INPUT_ACTION_MAPPING_TARGET_TOUCH:
 				{
-					deviceId = mTouchDeviceID;
+					index = mTouchDeviceID;
 					// Ensure the proper action mapping type is used
 					ASSERT(INPUT_ACTION_MAPPING_NORMAL == pActionMappingDesc->mActionMappingType || INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK == pActionMappingDesc->mActionMappingType || INPUT_ACTION_MAPPING_TOUCH_GESTURE == pActionMappingDesc->mActionMappingType);
 					break;
@@ -1573,7 +1600,7 @@ struct InputSystemImpl: public gainput::InputListener
 					ASSERT(0); // should never get here
 				}
 
-				ASSERT(deviceId != ~0u);
+				ASSERT(index != ~0u);
 				
 				switch (pActionMappingDesc->mActionMappingType)
 				{
@@ -1583,8 +1610,8 @@ struct InputSystemImpl: public gainput::InputListener
 				case INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK:
 				case INPUT_ACTION_MAPPING_TOUCH_GESTURE:
 				{
-					ASSERT(mInputActionMappingIdToDesc[deviceId][pActionMappingDesc->mActionId].mActionMappingDeviceTarget == INPUT_ACTION_MAPPING_TARGET_ALL);
-					mInputActionMappingIdToDesc[deviceId][pActionMappingDesc->mActionId] = *pActionMappingDesc;
+					ASSERT(mInputActionMappingIdToDesc[index][pActionMappingDesc->mActionId].mActionMappingDeviceTarget == INPUT_ACTION_MAPPING_TARGET_ALL);
+					mInputActionMappingIdToDesc[index][pActionMappingDesc->mActionId] = *pActionMappingDesc;
 
 					// Register an action for UI action mappings so that the app can intercept them via the global action (GLOBAL_INPUT_ACTION_ANY_BUTTON_ACTION)
 					if (pActionMappingDesc->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
@@ -1622,10 +1649,10 @@ struct InputSystemImpl: public gainput::InputListener
 		{
 			for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
 			{
-				const gainput::DeviceId deviceId = pGamepadDeviceIDs[i];
-                memset((void*)mInputActionMappingIdToDesc[deviceId], 0, sizeof(mInputActionMappingIdToDesc[deviceId][0]) * MAX_INPUT_ACTIONS);
-				RemoveActionMappingsControls(deviceId);
-				memset(mControls[deviceId], 0, sizeof(mControls[deviceId][0]) * gainput::PadButtonMax_);
+				const unsigned index = DEV_PAD_START + i;
+				memset((void*)mInputActionMappingIdToDesc[index], 0, sizeof(mInputActionMappingIdToDesc[index][0]) * MAX_INPUT_ACTIONS);
+				RemoveActionMappingsControls(index);
+				memset(mControls[index], 0, sizeof(mControls[index][0]) * gainput::PadButtonMax_);
 			}
 		}
 		if (INPUT_ACTION_MAPPING_TARGET_KEYBOARD == actionMappingTarget || INPUT_ACTION_MAPPING_TARGET_ALL == actionMappingTarget)
@@ -1653,6 +1680,9 @@ struct InputSystemImpl: public gainput::InputListener
 			memset(mControls[mTouchDeviceID], 0, sizeof(mControls[mTouchDeviceID][0]) * gainput::TouchCount_);
 		}
 	}
+
+
+	// ----- OS Input Quirks
 
 	bool InitSubView()
 	{
@@ -1791,6 +1821,9 @@ struct InputSystemImpl: public gainput::InputListener
 #endif
 	}
 
+
+	// ----- Utils
+
 	inline constexpr bool IsPointerType(gainput::DeviceId device) const
 	{
 #if TOUCH_INPUT
@@ -1800,10 +1833,37 @@ struct InputSystemImpl: public gainput::InputListener
 #endif
 	}
 
-	bool OnDeviceButtonBool(gainput::DeviceId device, gainput::DeviceButtonId deviceButton, bool oldValue, bool newValue)
+	uint32_t IdToIndex(gainput::DeviceId deviceId)
+	{
+		uint32_t index = deviceId;
+
+		if (index >= DEV_PAD_START)
+		{
+			// default to first slot
+			index = DEV_PAD_START;
+
+			for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
+			{
+				if (pGamepadDeviceIDs[i] == deviceId)
+				{
+					index += i;
+					break;
+				}
+			}
+		}
+
+		return index;
+	}
+
+
+	// ----- gainput::InputListener overrides
+
+	bool OnDeviceButtonBool(gainput::DeviceId deviceId, gainput::DeviceButtonId deviceButton, bool oldValue, bool newValue)
 	{
 		if (oldValue == newValue)
 			return false;
+
+		uint32_t device = IdToIndex(deviceId);
 
 		if (arrlen(mControls[device]))
 		{
@@ -1842,6 +1902,7 @@ struct InputSystemImpl: public gainput::InputListener
 				const InputActionDesc* pDesc = &control->mAction;
 				ctx.pUserData = pDesc->pUserData;
 				ctx.mActionId = pDesc->mActionId;
+				ctx.mUserId = pDesc->mUserId;
 				ASSERT(ctx.mActionId != UINT_MAX);
 
 				switch (type)
@@ -2202,7 +2263,6 @@ struct InputSystemImpl: public gainput::InputListener
 							pControl->mTouchIndex = touchIndex;
 							pControl->mCurrPos = pControl->mStartPos;
 
-							
 							ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
 							ctx.mFloat2 = float2(0.0f);
 							ctx.pPosition = &pControl->mCurrPos;
@@ -2268,9 +2328,11 @@ struct InputSystemImpl: public gainput::InputListener
 		return true;
 	}
 
-	bool OnDeviceButtonFloat(float deltaTime, gainput::DeviceId device, gainput::DeviceButtonId deviceButton, float oldValue, float newValue)
+	bool OnDeviceButtonFloat(float deltaTime, gainput::DeviceId deviceId, gainput::DeviceButtonId deviceButton, float oldValue, float newValue)
 	{
 		float2* pPosition = NULL;
+
+		uint32_t device = IdToIndex(deviceId);
 
 #if TOUCH_INPUT
 		const uint32_t touchIndex = TOUCH_USER(deviceButton);
@@ -2309,13 +2371,14 @@ struct InputSystemImpl: public gainput::InputListener
 				ctx.pCaptured = IsPointerType(device) ? &mInputCaptured : &mDefaultCapture;
 				ctx.mActionId = pDesc->mActionId;
 				ctx.pPosition = pPosition;
+				ctx.mUserId = pDesc->mUserId;
 
 				switch (type)
 				{
 				case CONTROL_FLOAT:
 				{
-					FloatControl*          pControl = (FloatControl*)control;
-					uint32_t         axis = (deviceButton - pControl->mStartButton);
+					FloatControl* pControl = (FloatControl*)control;
+					uint32_t      axis = (deviceButton - pControl->mStartButton);
 
 #if TOUCH_INPUT
 					// We need to determine touch axis in a custom way, each finger has it's own axis value
@@ -2647,18 +2710,71 @@ struct InputSystemImpl: public gainput::InputListener
 		return true;
 	}
 
-	bool OnDeviceButtonGesture(float deltaTime, gainput::DeviceId device, gainput::DeviceButtonId deviceButton, const struct gainput::GestureChange& gesture)
+	bool OnDeviceButtonGesture(float deltaTime, gainput::DeviceId deviceId, gainput::DeviceButtonId deviceButton, const struct gainput::GestureChange& gesture)
 	{
+		//uint32_t device = IdToIndex(deviceId);
 		return true;
 	}
 
 	int GetPriority() const { return 0; }
 
-	void SetDeadZone(unsigned int controllerIndex, float deadZoneSize)
+
+	// ----- GamePad Utils
+
+	static void DeviceChange(void * metadata, gainput::DeviceId deviceId, gainput::InputDevice* device, bool doAdd)
 	{
-		if (controllerIndex >= MAX_INPUT_GAMEPADS)
+		InputSystemImpl* sys = (InputSystemImpl*)metadata;
+
+		if (doAdd)
+			sys->AddGamepad(deviceId, device);
+		else
+			sys->RemoveGamepad(deviceId, device);
+	}
+
+	void AddGamepad(gainput::DeviceId deviceId, gainput::InputDevice* device)
+	{
+		if (device->GetType() != gainput::InputDevice::DeviceType::DT_PAD)
 			return;
-		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[controllerIndex]);
+
+		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
+		{
+			if (pGamepadDeviceIDs[i] == gainput::InvalidDeviceId)
+			{
+				pGamepadDeviceIDs[i] = deviceId;
+
+				if (mOnDeviceChangeCallBack)
+					mOnDeviceChangeCallBack(((gainput::InputDevicePad*)device)->GetDeviceName(), true, i);
+
+				break;
+			}
+		}
+	}
+
+	void RemoveGamepad(gainput::DeviceId deviceId, gainput::InputDevice* device)
+	{
+		if (device->GetType() != gainput::InputDevice::DeviceType::DT_PAD)
+			return;
+
+		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
+		{
+			if (pGamepadDeviceIDs[i] == deviceId)
+			{
+				if (mOnDeviceChangeCallBack)
+					mOnDeviceChangeCallBack(((gainput::InputDevicePad*)device)->GetDeviceName(), false, i);
+
+				pGamepadDeviceIDs[i] = gainput::InvalidDeviceId;
+
+				break;
+			}
+		}
+	}
+
+	void SetDeadZone(unsigned gamePadIndex, float deadZoneSize)
+	{
+		if (gamePadIndex >= MAX_INPUT_GAMEPADS ||
+			pGamepadDeviceIDs[gamePadIndex] == gainput::InvalidDeviceId)
+			return;
+		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[gamePadIndex]);
 		pDevicePad->SetDeadZone(gainput::PadButton::PadButtonL3, deadZoneSize);
 		pDevicePad->SetDeadZone(gainput::PadButton::PadButtonR3, deadZoneSize);
 		pDevicePad->SetDeadZone(gainput::PadButton::PadButtonL2, deadZoneSize);
@@ -2675,13 +2791,16 @@ struct InputSystemImpl: public gainput::InputListener
 	{
 		if (gamePadIndex >= MAX_INPUT_GAMEPADS)
 			return "Incorrect gamePadIndex";
+		if (pGamepadDeviceIDs[gamePadIndex] == gainput::InvalidDeviceId)
+			return "GamePad Disconnected";
 		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[gamePadIndex]);
 		return pDevicePad->GetDeviceName();
 	}
 
-	bool GamePadConnected(unsigned int gamePadIndex)
+	bool GamePadConnected(unsigned gamePadIndex)
 	{
-		if (gamePadIndex >= MAX_INPUT_GAMEPADS)
+		if (gamePadIndex >= MAX_INPUT_GAMEPADS ||
+			pGamepadDeviceIDs[gamePadIndex] == gainput::InvalidDeviceId)
 			return false;
 		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[gamePadIndex]);
 		return pDevicePad->IsAvailable();
@@ -2689,7 +2808,8 @@ struct InputSystemImpl: public gainput::InputListener
 
 	bool SetRumbleEffect(unsigned gamePadIndex, float left_motor, float right_motor, uint32_t duration_ms, bool vibrateTouchDevice)
 	{
-		if (gamePadIndex >= MAX_INPUT_GAMEPADS)
+		if (gamePadIndex >= MAX_INPUT_GAMEPADS ||
+			pGamepadDeviceIDs[gamePadIndex] == gainput::InvalidDeviceId)
 			return false;
 		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[gamePadIndex]);
 		return pDevicePad->SetRumbleEffect(left_motor, right_motor, duration_ms, vibrateTouchDevice);
@@ -2697,7 +2817,8 @@ struct InputSystemImpl: public gainput::InputListener
 
 	void SetLEDColor(unsigned gamePadIndex, uint8_t r, uint8_t g, uint8_t b)
 	{
-		if (gamePadIndex >= MAX_INPUT_GAMEPADS)
+		if (gamePadIndex >= MAX_INPUT_GAMEPADS ||
+			pGamepadDeviceIDs[gamePadIndex] == gainput::InvalidDeviceId)
 			return;
 		gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[gamePadIndex]);
 		pDevicePad->SetLEDColor(r, g, b);
@@ -2705,16 +2826,28 @@ struct InputSystemImpl: public gainput::InputListener
 
 	void setOnDeviceChangeCallBack(void (*onDeviceChnageCallBack)(const char* name, bool added, int))
 	{
-		for(uint32_t i = 0 ; i < MAX_INPUT_GAMEPADS; i++)
+		mOnDeviceChangeCallBack = onDeviceChnageCallBack;
+
+		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
 		{
-			gainput::InputDevicePad* pDevicePad = (gainput::InputDevicePad*)pInputManager->GetDevice(pGamepadDeviceIDs[i]);
-			if(pDevicePad)
+			if (pGamepadDeviceIDs[i] != gainput::InvalidDeviceId)
 			{
-				pDevicePad->SetOnDeviceChangeCallBack(onDeviceChnageCallBack);
+				gainput::InputDevice* device = pInputManager->GetDevice(pGamepadDeviceIDs[i]);
+
+				if (mOnDeviceChangeCallBack)
+					mOnDeviceChangeCallBack(((gainput::InputDevicePad*)device)->GetDeviceName(), true, i);
+
+				break;
 			}
 		}
 	}
 };
+
+
+
+/**********************************************/
+// Interface
+/**********************************************/
 
 static InputSystemImpl* pInputSystem = NULL;
 
@@ -2934,11 +3067,11 @@ void setVirtualKeyboard(uint32_t type)
 	pInputSystem->SetVirtualKeyboard(type);
 }
 
-void setDeadZone(unsigned int controllerIndex, float deadZoneSize)
+void setDeadZone(unsigned gamePadIndex, float deadZoneSize)
 {
 	ASSERT(pInputSystem);
 
-	pInputSystem->SetDeadZone(controllerIndex, deadZoneSize);
+	pInputSystem->SetDeadZone(gamePadIndex, deadZoneSize);
 }
 
 const char* getGamePadName(int gamePadIndex)

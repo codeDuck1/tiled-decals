@@ -228,6 +228,8 @@
     <ClInclude Include="..\..\lib\source\gainput\hid\GainputHIDWhitelist.h" />
     <ClInclude Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserPS4Controller.h" />
     <ClInclude Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserPS5Controller.h" />
+    <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadHID.h" />
+    <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadWinMsgHandler.h" />
     <ClInclude Include="..\..\lib\source\gainput\touch\gainputinputdevicetouchwin.h" />
     <ClInclude Include="..\..\lib\source\hidapi\hidapi.h" />
   </ItemGroup>

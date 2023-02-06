@@ -7,18 +7,17 @@
 #include "../../../include/gainput/GainputHelpers.h"
 #include "../../../include/gainput/GainputLog.h"
 
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	#include "../hid/GainputHID.h"
-#endif
-
 #if defined(GAINPUT_PLATFORM_LINUX)
 	#include "GainputInputDevicePadLinux.h"
+	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_WIN)
 	#include "GainputInputDevicePadWin.h"
+	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_IOS) || defined(GAINPUT_PLATFORM_TVOS)
 	#include "GainputInputDevicePadIos.h"
 #elif defined(GAINPUT_PLATFORM_MAC)
 	#include "GainputInputDevicePadMac.h"
+	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_ANDROID)
 	#include "GainputInputDevicePadAndroid.h" 
 #elif defined(GAINPUT_PLATFORM_QUEST)
@@ -135,8 +134,8 @@ const unsigned PadAxisCount = PadButtonAxisCount_;
 
 
 InputDevicePad::InputDevicePad(InputManager& manager, DeviceId device, unsigned index, DeviceVariant /*variant*/) :
-	InputDevice(manager, device, index == InputDevice::AutoIndex ? manager.GetDeviceCountByType(DT_PAD) : 0),
-	impl_(0)
+	InputDevice(manager, device, index == InputDevice::AutoIndex ? manager.GetDeviceCountByType(DT_PAD) : index),
+	impl_(NULL)
 {
 	state_ = manager.GetAllocator().New<InputState>(manager.GetAllocator(), PadButtonCount + PadAxisCount);
 	GAINPUT_ASSERT(state_);
@@ -175,19 +174,51 @@ InputDevicePad::InputDevicePad(InputManager& manager, DeviceId device, unsigned 
 	GAINPUT_ASSERT(impl_);
 
 #if defined (GAINPUT_PLATFORM_XBOX_ONE)
-    SetDeadZone(PadButtonLeftStickX, 0.0f);
-    SetDeadZone(PadButtonLeftStickY, 0.0f);
-    SetDeadZone(PadButtonRightStickX, 0.0f);
-    SetDeadZone(PadButtonRightStickY, 0.0f);
+	SetDeadZone(PadButtonLeftStickX, 0.0f);
+	SetDeadZone(PadButtonLeftStickY, 0.0f);
+	SetDeadZone(PadButtonRightStickX, 0.0f);
+	SetDeadZone(PadButtonRightStickY, 0.0f);
 
 #else
-    SetDeadZone(PadButtonLeftStickX, 0.15f);
-    SetDeadZone(PadButtonLeftStickY, 0.15f);
-    SetDeadZone(PadButtonRightStickX, 0.15f);
-    SetDeadZone(PadButtonRightStickY, 0.15f);
+	SetDeadZone(PadButtonLeftStickX, 0.15f);
+	SetDeadZone(PadButtonLeftStickY, 0.15f);
+	SetDeadZone(PadButtonRightStickX, 0.15f);
+	SetDeadZone(PadButtonRightStickY, 0.15f);
+#endif
+}
+
+InputDevicePad::InputDevicePad(InputManager& manager, DeviceId device, unsigned hidDevId) :
+	InputDevice(manager, device, -1),
+	impl_(NULL)
+{
+	state_ = manager.GetAllocator().New<InputState>(manager.GetAllocator(), PadButtonCount + PadAxisCount);
+	GAINPUT_ASSERT(state_);
+	previousState_ = manager.GetAllocator().New<InputState>(manager.GetAllocator(), PadButtonCount + PadAxisCount);
+	GAINPUT_ASSERT(previousState_);
+
+#if defined(GAINPUT_PLATFORM_LINUX) ||  defined(GAINPUT_PLATFORM_WIN) ||  defined(GAINPUT_PLATFORM_MAC)
+	impl_ = manager.GetAllocator().New<InputDevicePadImplHID>(manager, *this, hidDevId);
 #endif
 
+	if (!impl_)
+	{
+		impl_ = manager.GetAllocator().New<InputDevicePadImplNull>(manager, *this, index_, *state_, *previousState_);
+	}
 
+	GAINPUT_ASSERT(impl_);
+
+#if defined (GAINPUT_PLATFORM_XBOX_ONE)
+	SetDeadZone(PadButtonLeftStickX, 0.0f);
+	SetDeadZone(PadButtonLeftStickY, 0.0f);
+	SetDeadZone(PadButtonRightStickX, 0.0f);
+	SetDeadZone(PadButtonRightStickY, 0.0f);
+
+#else
+	SetDeadZone(PadButtonLeftStickX, 0.15f);
+	SetDeadZone(PadButtonLeftStickY, 0.15f);
+	SetDeadZone(PadButtonRightStickX, 0.15f);
+	SetDeadZone(PadButtonRightStickY, 0.15f);
+#endif
 }
 
 InputDevicePad::~InputDevicePad()
@@ -195,6 +226,12 @@ InputDevicePad::~InputDevicePad()
 	manager_.GetAllocator().Delete(state_);
 	manager_.GetAllocator().Delete(previousState_);
 	manager_.GetAllocator().Delete(impl_);
+}
+
+void
+InputDevicePad::CheckConnection()
+{
+	impl_->CheckConnection();
 }
 
 void
@@ -241,10 +278,6 @@ InputDevicePad::InternalUpdate(InputDeltaState* delta)
 InputDevice::DeviceState
 InputDevicePad::InternalGetState() const
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	if (HIDControllerConnected(index_))
-		return DS_OK;
-#endif
 	return impl_->GetState();
 }
 
@@ -316,49 +349,31 @@ InputDevicePad::GetNextInputState()
 bool
 InputDevicePad::Vibrate(float leftMotor, float rightMotor)
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-    HIDDoRumble(1, leftMotor, rightMotor, 0);
-#endif
 	return impl_->Vibrate(leftMotor, rightMotor);
 }
 
 const char*
 InputDevicePad::GetDeviceName()
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	char const * name = HIDControllerName(index_);
-	if (name != NULL)
-		return name;
-#endif
 	return impl_->GetDeviceName();
 }
 
 void InputDevicePad::SetOnDeviceChangeCallBack(void(*onDeviceChange)(const char*, bool added, int controllerIndex))
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	HIDSetDeviceChangeCallback(onDeviceChange);
-#endif
-
 	return impl_->SetOnDeviceChangeCallBack(onDeviceChange);
 }
 
 bool
 InputDevicePad::SetRumbleEffect(float left_motor, float right_motor, uint32_t duration_ms, bool targetOwningDevice)
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	HIDDoRumble(1, left_motor, right_motor, duration_ms);
-#endif
 	return impl_->SetRumbleEffect(left_motor, right_motor, duration_ms, targetOwningDevice);
 }
 
 
 void InputDevicePad::SetLEDColor(uint8_t r, uint8_t g, uint8_t b)
 {
-#if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
-	HIDSetLights(1, r, g, b);
-#endif
 	impl_->SetLEDColor(r, g, b);
 }
 
 }
-    
+

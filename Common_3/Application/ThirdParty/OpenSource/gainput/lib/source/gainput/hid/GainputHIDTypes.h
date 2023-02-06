@@ -70,6 +70,7 @@ struct HIDController
     fnHIDDoRumble DoRumble;
 
     uint32_t rumbleEndTime = 0;
+    uint32_t manID = ~0u;
 
     uint8_t data[HID_CONTROLLER_BUFFER_SIZE];
 };

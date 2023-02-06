@@ -21,6 +21,13 @@ const float MaxMotorSpeed = 65535.0f;
 
 class InputDevicePadImplWin : public InputDevicePadImpl
 {
+	enum PadType
+	{
+		Unresolved,
+		XInput,
+		DInput
+	};
+
 public:
 	InputDevicePadImplWin(InputManager& manager, InputDevice& device, unsigned index, InputState& state, InputState& previousState) :
 		manager_(manager),
@@ -29,12 +36,11 @@ public:
 		previousState_(previousState),
 		deviceState_(InputDevice::DS_UNAVAILABLE),
 		lastPacketNumber_(-1),
-		onDeviceChangeCallBack_ (0),
-		hasBattery_(false)
+		hasBattery_(false),
+		type_(PadType::Unresolved)
 	{
-		padIndex_ = index;
-		GAINPUT_ASSERT(padIndex_ < MaxPadCount);
-		dinpt.Init(padIndex_, manager.GetWindowsInstance());
+		padIndex_ = index % 4;
+
 #if 0
 		XINPUT_BATTERY_INFORMATION xbattery;
 		DWORD result = XInputGetBatteryInformation(padIndex, BATTERY_DEVTYPE_GAMEPAD, &xbattery);
@@ -51,8 +57,43 @@ public:
 		return InputDevice::DV_STANDARD;
 	}
 
+	void CheckConnection()
+	{
+		if (type_ != PadType::Unresolved)
+			return;
+
+		XINPUT_STATE xstate;
+		DWORD result = XInputGetState(padIndex_, &xstate);
+
+		if (result == ERROR_SUCCESS)
+		{
+			type_ = PadType::XInput;
+			deviceState_ = InputDevice::DS_OK;
+
+			DeviceId newId = manager_.GetNextId();
+			device_.OverrideDeviceId(newId);
+			manager_.AddDevice(newId, &device_);
+		}
+	}
+
 	void Update(InputDeltaState* delta)
 	{
+		if (type_ == PadType::DInput)
+		{
+			//added
+			if (fb.duration_ms)
+			{
+				if (getSystemTime() > fb.duration_ms)
+				{
+					SetRumbleEffect(0.0f, 0.0f, 0);
+				}
+			}
+
+			dinpt.Update(delta, state_, device_);
+			deviceState_ = InputDevice::DS_OK;
+			return;
+		}
+
 		XINPUT_STATE xstate;
 		DWORD result = XInputGetState(padIndex_, &xstate);
 
@@ -67,12 +108,13 @@ public:
 
 		if (result != ERROR_SUCCESS)
 		{
-			dinpt.Update(delta, state_, device_);
-			deviceState_ = dinpt.created ? InputDevice::DS_OK : InputDevice::DS_UNAVAILABLE;
+			type_ = PadType::Unresolved;
+			deviceState_ = InputDevice::DS_UNAVAILABLE;
+
+			manager_.RemoveDevice(device_.GetDeviceId());
+			device_.OverrideDeviceId(InvalidDeviceId);
 			return;
 		}
-
-		deviceState_ = InputDevice::DS_OK;
 
 #if 0
 		if (hasBattery)
@@ -140,66 +182,46 @@ public:
 
 	bool Vibrate(float leftMotor, float rightMotor)
 	{
-		GAINPUT_ASSERT(leftMotor >= 0.0f && leftMotor <= 1.0f);
-		GAINPUT_ASSERT(rightMotor >= 0.0f && rightMotor <= 1.0f);
-		XINPUT_VIBRATION xvibration;
-		xvibration.wLeftMotorSpeed = static_cast<WORD>(leftMotor*MaxMotorSpeed);
-		xvibration.wRightMotorSpeed = static_cast<WORD>(rightMotor*MaxMotorSpeed);
-		DWORD result = XInputSetState(padIndex_, &xvibration);
-		return result == ERROR_SUCCESS;
+		if (type_ == PadType::XInput)
+		{
+			GAINPUT_ASSERT(leftMotor >= 0.0f && leftMotor <= 1.0f);
+			GAINPUT_ASSERT(rightMotor >= 0.0f && rightMotor <= 1.0f);
+			XINPUT_VIBRATION xvibration;
+			xvibration.wLeftMotorSpeed = static_cast<WORD>(leftMotor*MaxMotorSpeed);
+			xvibration.wRightMotorSpeed = static_cast<WORD>(rightMotor*MaxMotorSpeed);
+			DWORD result = XInputSetState(padIndex_, &xvibration);
+			return result == ERROR_SUCCESS;
+		}
+
+		return false;
 	}
 
 	//added
 	const char* GetDeviceName()
 	{
-		if (dinpt.created)
-		{
-			return dinpt.GetDeviceName();
-		}
-		enum 
+		enum
 		{
 			InputTypeNone,
 			InputTypeXboxOne,
 			InputTypeXbox360
 		};
-		unsigned int type = dinpt.GetXInputType(padIndex_);
-		if (type == InputTypeXboxOne)
-			return "Xbox One";
-		else if (type == InputTypeXbox360)
-			return "Xbox 360";
-		return "Not Set";
-	}
 
-	void HandleMessage(const MSG& msg)
-	{
-		//only for dinput
-		/*
-		PDEV_BROADCAST_DEVICEINTERFACE b = (PDEV_BROADCAST_DEVICEINTERFACE)msg.lParam;
-		if (!b)
+		switch (type_)
 		{
-			return;
-		}*/
-		switch (msg.wParam)
-		{
-		case DBT_DEVICEARRIVAL:
-		{
-			dinpt.OnDeviceAdd(padIndex_, msg.hwnd);
-			NotifyOnDeviceChange(true);
-		}
-		break;
-		case DBT_DEVICEREMOVECOMPLETE:
-		{
-			dinpt.OnDeviceRemove(padIndex_, msg.hwnd);
-			NotifyOnDeviceChange(false);
-		}
-		break;
+		case PadType::XInput:
+			switch (InputDevicePadWinDirectInput::GetXInputType(padIndex_))
+			{
+			case InputTypeXboxOne:
+				return "Xbox One";
+			case InputTypeXbox360:
+				return "Xbox 360";
+			default:
+				return "Xbox";
+			}
+		case PadType::DInput:
+			return dinpt.GetDeviceName();
 		default:
-		{}
-		}
-
-		if (msg.message == WM_INPUT)
-		{
-			dinpt.ParseMessage((void*)msg.lParam);
+			return "Not Set";
 		}
 	}
 
@@ -212,11 +234,9 @@ public:
 		else
 			fb.duration_ms = 0;
 
-		if (dinpt.created)
+		switch (type_)
 		{
-			return dinpt.SetRumbleEffectFeedback(fb);
-		}
-		else
+		case PadType::XInput:
 		{
 			GAINPUT_ASSERT(leftMotor >= 0.0f && leftMotor <= 1.0f);
 			GAINPUT_ASSERT(rightMotor >= 0.0f && rightMotor <= 1.0f);
@@ -226,11 +246,16 @@ public:
 			DWORD result = XInputSetState(padIndex_, &xvibration);
 			return result == ERROR_SUCCESS;
 		}
+		case PadType::DInput:
+			return dinpt.SetRumbleEffectFeedback(fb);
+		default:
+			return false;
+		}
 	}
 
 	virtual void SetLEDColor(uint8_t r, uint8_t g, uint8_t b)
 	{
-		if (dinpt.created)
+		if (type_ == PadType::DInput)
 		{
 			ControllerFeedback feedBack;
 			feedBack.r = r;
@@ -240,17 +265,19 @@ public:
 		}
 	}
 
-	virtual void SetOnDeviceChangeCallBack(void(*onDeviceChange)(const char* name, bool added, int controller)) 
+
+	// dinput utils
+
+	void ForceDInput(unsigned index)
 	{
-		onDeviceChangeCallBack_ = onDeviceChange;
+		type_ = PadType::DInput;
+		padIndex_ = index;
+		dinpt.Init(padIndex_);
 	}
 
-	void NotifyOnDeviceChange(bool added)
+	void ParseMessage(void* lparam)
 	{
-		if (onDeviceChangeCallBack_ != 0)
-		{
-			onDeviceChangeCallBack_(GetDeviceName(), added, padIndex_);
-		}
+		dinpt.ParseMessage(lparam);
 	}
 
 private:
@@ -261,10 +288,10 @@ private:
 	InputDevice::DeviceState deviceState_;
 	unsigned padIndex_;
 	DWORD lastPacketNumber_;
-	void(*onDeviceChangeCallBack_)(const char*, bool added, int index);
 	bool hasBattery_;
 	//added
-	GainputInputDirectInputPadWin dinpt;
+	PadType type_;
+	InputDevicePadWinDirectInput dinpt;
 	ControllerFeedback fb;
 
     static float GetAxisValue(SHORT value)

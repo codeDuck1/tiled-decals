@@ -237,7 +237,6 @@ void DevSetHttp(bool enable);
 #include "GainputInputState.h"
 #include "GainputInputDevice.h"
 #include "GainputInputListener.h"
-#include "GainputInputManager.h"
 #include "GainputInputMap.h"
 
 #include "GainputInputDeviceMouse.h"
@@ -245,6 +244,8 @@ void DevSetHttp(bool enable);
 #include "GainputInputDevicePad.h"
 #include "GainputInputDeviceTouch.h"
 #include "GainputInputDeviceBuiltIn.h"
+
+#include "GainputInputManager.h"
 
 #include "gestures/GainputGestures.h"
 

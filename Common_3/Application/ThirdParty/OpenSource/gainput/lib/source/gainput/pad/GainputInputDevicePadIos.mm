@@ -187,10 +187,10 @@ InputDevicePadImplIos::InputDevicePadImplIos(InputManager& manager, InputDevice&
 										{
 											if(note.object == gcController_)
 											{
-                                                if(deviceChangeCb)
-                                                    (*deviceChangeCb)(GetDeviceName(), false, devPad->index_);
 												devPad->deviceState_ = InputDevice::DS_UNAVAILABLE;
 												devPad->gcController_ = NULL;
+												devPad->manager_.RemoveDevice(devPad->device_.GetDeviceId());
+												devPad->device_.OverrideDeviceId(-1);
                                                 if (@available(iOS 13.0, *)) {
                                                     IOSHapticMotor* leftMotorDevice = (IOSHapticMotor*)devPad->hapticMotorLeft;
                                                     IOSHapticMotor* rightMotorDevice = (IOSHapticMotor*)devPad->hapticMotorRight;
@@ -366,10 +366,10 @@ void InputDevicePadImplIos::SetupController()
 
 	deviceState_ = InputDevice::DS_OK;
 	mappedControllers_->push_back(gcController_);
-    
-    if(deviceChangeCb)
-        (*deviceChangeCb)(GetDeviceName(), true, index_);
 
+	DeviceId newId = manager_.GetNextId();
+	device_.OverrideDeviceId(newId);
+	manager_.AddDevice(newId, &device_);
 }
 
 void InputDevicePadImplIos::Update(InputDeltaState* delta)
