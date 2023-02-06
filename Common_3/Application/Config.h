@@ -241,8 +241,10 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define MIN_MALLOC_ALIGNMENT 8
 #elif defined(NX64) && defined(ARCH_ARM_FAMILY)
 #define MIN_MALLOC_ALIGNMENT 8
-#else
-#define MIN_MALLOC_ALIGNMENT (PTR_SIZE * 2)
+#elif PTR_SIZE == 4
+#define MIN_MALLOC_ALIGNMENT 8
+#elif PTR_SIZE == 8
+#define MIN_MALLOC_ALIGNMENT 16
 #endif
 #endif
 
