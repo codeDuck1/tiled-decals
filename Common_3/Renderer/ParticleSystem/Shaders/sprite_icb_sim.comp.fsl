@@ -1,0 +1,71 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_sim_resources.h.fsl"
+#include "sprite_helpers.h.fsl"
+
+#if defined(INDIRECT_COMMAND_BUFFER)
+
+/*
+void cmdDispatch(command_buffer cmdbuf, uint slot, uint dispatchX, uint dispatchY, uint dispatchZ)
+{
+	compute_command cmd(cmdbuf, slot);
+	cmd.concurrent_dispatch_threadgroups(uint3(dispatchX, dispatchY, dispatchZ));
+}
+*/
+
+#endif
+
+NUM_THREADS(1, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId )
+{
+    INIT_MAIN;
+	    
+#ifndef DIRECT3D11
+
+#if defined(INDIRECT_COMMAND_BUFFER)
+/*
+	for (uint section = 0; section < EMITTER_SECTION_COUNT; ++section)
+	{
+		for (uint dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
+		{
+			if (dispatch == PARTICLE_DISPATCH_INDEX_INIT || dispatch == PARTICLE_DISPATCH_INDEX_EMIT)
+			{
+				continue; 
+			}
+
+			uint dispatchIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
+			
+			cmdDispatch(
+				Get(icbSimulation)[section], 
+				0, 
+				Get(simulationDispatchArgBuffers)[dispatchIndex][0].dispatchX,
+				Get(simulationDispatchArgBuffers)[dispatchIndex][0].dispatchY,
+				Get(simulationDispatchArgBuffers)[dispatchIndex][0].dispatchZ
+			);
+		}
+
+		cmdDispatch(
+			Get(icbInitialization)[section], 
+			0, 
+			Get(initializationDispatchArgBuffers)[section][0].dispatchX,
+			Get(initializationDispatchArgBuffers)[section][0].dispatchY,
+			Get(initializationDispatchArgBuffers)[section][0].dispatchZ
+		);
+
+		cmdDispatch(
+			Get(icbEmission)[section], 
+			0, 
+			Get(emissionDispatchArgBuffers)[section][0].dispatchX,
+			Get(emissionDispatchArgBuffers)[section][0].dispatchY,
+			Get(emissionDispatchArgBuffers)[section][0].dispatchZ
+		);
+	}
+*/
+#endif
+	
+#endif
+
+    RETURN();
+}
+

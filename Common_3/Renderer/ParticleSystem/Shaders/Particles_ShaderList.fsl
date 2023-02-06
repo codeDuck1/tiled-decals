@@ -1,0 +1,343 @@
+// Sprite Rendering
+#comp ST_6_5 sprite_init.comp
+#include "sprite_init.comp.fsl"
+#end
+#comp ST_6_5 sprite_exit.comp
+#include "sprite_exit.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_kickoff.comp
+#include "sprite_kickoff.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_emit.comp
+#include "sprite_emit.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_clear.comp
+#include "sprite_clear.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_update.comp
+#include "sprite_update.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_update_optimized.comp
+#define HT_WAVEOPS_OPTIMIZED
+#include "sprite_update.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_collision.comp
+#include "sprite_collision.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_collision_optimized.comp
+#define HT_WAVEOPS_OPTIMIZED
+#include "sprite_collision.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_collision_rainblocker.comp
+#define USE_RAIN_BLOCKERS
+#include "sprite_collision.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_0.comp
+#define LOCAL_SIZE_X 1
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_1.comp
+#define LOCAL_SIZE_X 2
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_2.comp
+#define LOCAL_SIZE_X 4
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_3.comp
+#define LOCAL_SIZE_X 8
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_4.comp
+#define LOCAL_SIZE_X 16
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_5.comp
+#define LOCAL_SIZE_X 32
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_6.comp
+#define LOCAL_SIZE_X 64
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_7.comp
+#define LOCAL_SIZE_X 128
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_8.comp
+#define LOCAL_SIZE_X 256
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_9.comp
+#define LOCAL_SIZE_X 512
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_10.comp
+#define LOCAL_SIZE_X 1024
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_0.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 1
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_1.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 2
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_2.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 4
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_3.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 8
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_4.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 16
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_5.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 32
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_6.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 64
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_7.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 128
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_8.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 256
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_9.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 512
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_sort_optimized_10.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define LOCAL_SIZE_X 1024
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_0.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 1
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_1.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 2
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_2.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 4
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_3.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 8
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_4.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 16
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_5.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 32
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_6.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 64
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_7.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 128
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_8.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 256
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_9.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 512
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5  mesh_sort_10.comp
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 1024
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_0.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 1
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_1.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 2
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_2.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 4
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_3.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 8
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_4.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 16
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_5.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 32
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_6.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 64
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_7.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 128
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_8.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 256
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 mesh_sort_optimized_9.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 512
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5  mesh_sort_optimized_10.comp
+#define HT_WAVEOPS_OPTIMIZED
+#define MESH_SORT 1
+#define LOCAL_SIZE_X 1024
+#include "sprite_sort.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_icb.comp
+#include "sprite_icb.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_icb_sim.comp
+#include "sprite_icb_sim.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_kill.comp
+#include "sprite_kill.comp.fsl"
+#end
+
+#comp ST_6_5 sprite_finish.comp
+#include "sprite_finish.comp.fsl"
+#end
+
+#frag sprite.frag
+#define COMPLEXITY 0.4f
+//#define CLIENT_DEBUG_DRAW 1
+#include "sprite.frag.fsl"
+#end
+
+#frag sprite_force_field.frag
+#define COMPLEXITY 0.4f
+#define FORCE_FIELD
+#include "sprite.frag.fsl"
+#end
+
+#vert sprite.vert
+#include "sprite.vert.fsl"
+#end
+
+#vert sprite_mesh.vert
+#include "sprite_mesh.vert.fsl"
+#end
+// !Sprite Rendering

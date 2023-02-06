@@ -1,0 +1,99 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_sim_resources.h.fsl"
+#include "sprite_helpers.h.fsl"
+
+NUM_THREADS(1, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupIndex(uint) inGroupIndex )
+{
+	INIT_MAIN;
+	
+#ifndef DIRECT3D11
+
+	uint simSection = Get(pushConsts).mSimSection;
+
+	uint eventCount = Get(emitterEventData)[simSection][MAX_EMITTER_EVENTS_PER_FRAME].mEventCount;
+
+	for (uint i = 0; i < eventCount; ++i)
+	{
+		EmitterEvent event = Get(emitterEventData)[simSection][i];
+
+		switch (event.mEventResponse)
+		{
+			case EMITTER_EVENT_RESPONSE_SPAWN_EMITTER:
+			{
+				uint emitterId = event.mEventEmitterID;
+			
+				// Get emitter prefab to spawn. 
+			
+				uint spawnPrefabID = Get(emitterData)[simSection][emitterId].mSecondaryEmitterIndex;
+				if (spawnPrefabID == 0xFFFFFFFF)
+				{
+					break;
+				}
+			
+				// Get a secondary emitter ID for new emitter. 
+			
+				uint emitterStackIndex = --Get(globalSimulationData)[0].mEmitterIdsInStack[EMITTER_SECTION_SECONDARY];
+				uint secondaryEmitterID = Get(emitterIdStacks)[EMITTER_SECTION_SECONDARY][emitterStackIndex];
+			
+				// Copy emitter prefab data into secondary emitter data buffer. 
+			
+				Get(emitterData)[EMITTER_SECTION_SECONDARY][secondaryEmitterID] = Get(emitterPrefabs)[spawnPrefabID];
+				Get(emitterData)[EMITTER_SECTION_SECONDARY][secondaryEmitterID].mPosition = event.mEventPosition;
+				Get(emitterData)[EMITTER_SECTION_SECONDARY][secondaryEmitterID].mSecondaryEmitterIndex = 0xFFFFFFFF; // Don't let it spawn more emitters!
+				Get(emitterData)[EMITTER_SECTION_SECONDARY][secondaryEmitterID].mPrimaryEmitterParent = emitterId; // Don't let it spawn more emitters!
+
+				// Queue emitter to be initialized. 
+				
+				uint initListIndex;
+				uint initArgIndex = EMITTER_SECTION_SECONDARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_INIT; 
+				AtomicAdd(Get(globalSimulationData)[0].mEmittersToInit[EMITTER_SECTION_SECONDARY], 1, initListIndex);
+				Get(emitterIdData)[initArgIndex][initListIndex] = secondaryEmitterID;
+			} break;
+
+			case EMITTER_EVENT_RESPONSE_KILL_EMITTER:
+			{
+				uint emitterId = event.mEventEmitterID;
+				uint exitListIndex;
+
+				// Queue emitter to be exited. 
+
+				uint exitArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT; 
+				AtomicAdd(Get(globalSimulationData)[0].mEmittersToExit[simSection], 1, exitListIndex);
+				Get(emitterIdData)[exitArgIndex][exitListIndex] = emitterId;
+			} break;
+
+			default:
+			{
+				// No-op.
+			} break;
+		}
+	}
+
+	// Reset event counter for next frame. 
+	Get(emitterEventData)[simSection][MAX_EMITTER_EVENTS_PER_FRAME].mEventCount = 0;
+	
+	uint finishArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_FINISH; 
+	for (uint emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToFinish[simSection]; ++emitter)
+	{
+		uint emitterId = Get(emitterIdData)[finishArgIndex][emitter];
+
+		// Write emitter IDs to kickoff. 
+
+		uint kickoffListIndex;
+		uint kickoffArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KICKOFF; 
+		AtomicAdd(Get(globalSimulationData)[0].mEmittersToKickoff[simSection], 1, kickoffListIndex); 
+		Get(emitterIdData)[kickoffArgIndex][kickoffListIndex] = emitterId;
+	}
+
+	// Reset finishes. 
+	
+	RESET_DISPATCH_ARGS(PARTICLE_DISPATCH_INDEX_FINISH);
+	Get(globalSimulationData)[0].mEmittersToFinish[simSection] = 0;
+	
+#endif
+
+	RETURN();
+}

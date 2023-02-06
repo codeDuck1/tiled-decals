@@ -1,0 +1,36 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_sim_resources.h.fsl"
+#include "sprite_helpers.h.fsl"
+
+NUM_THREADS(SPRITE_PAGE_SIZE, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupIndex(uint) inGroupIndex )
+{
+	INIT_MAIN;
+	
+#ifndef DIRECT3D11
+
+	uint slot = inGroupId.x * SPRITE_PAGE_SIZE + inGroupThreadId.x;
+
+	for (uint section = 0; section < EMITTER_SECTION_COUNT; ++section)
+	{
+		for (uint blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
+		{
+			uint spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+			
+			Get(aliveDrawLists)[spriteIndex][slot] = 0xFFFFFFFF;
+
+			for (uint mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
+			{
+				uint meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
+				
+				Get(meshAliveDrawLists)[meshIndex][slot] = 0xFFFFFFFF;
+			}
+		}
+	}
+
+#endif
+
+	RETURN();
+}

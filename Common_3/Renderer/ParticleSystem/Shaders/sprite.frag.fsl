@@ -1,0 +1,120 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_helpers.h.fsl"
+#include "sprite_render_resources.h.fsl"
+
+#ifndef DIRECT3D11
+
+STRUCT(VSOutput)
+{
+	DATA(float4, position, SV_Position);
+	DATA(float4, color, COLOR0);
+	DATA(float3, baryCoord, TEXCOORD0);
+	DATA(float2, texCoord, TEXCOORD1);
+	DATA(FLAT(uint), texID, TEXCOORD2);
+};
+
+#endif
+
+int when_gti(int x, int y) 
+{
+    int v = x - y;
+	return max(int(v > 0) - int(v < 0), 0);
+}
+
+STRUCT(PSOutput)
+{
+	DATA(float4, Color, SV_Target);
+};
+
+PSOutput PS_MAIN( VSOutput In )
+{
+	INIT_MAIN;
+	
+#ifndef DIRECT3D11
+	PSOutput Out;
+    // Out.Depth = In.position.z;
+
+	uint texID = In.texID;
+	float4 texColor = float4(0.0f, 0.0f, 0.0f, 0.0f);
+	BeginNonUniformResourceIndex(texID, MAX_SPRITE_TEXTURES);
+		texColor = SampleTex2D(Get(spriteTextures)[texID], Get(spriteSampler), In.texCoord.xy);
+	EndNonUniformResourceIndex();
+
+#ifdef FORCE_FIELD
+
+		const float4 inPosition = In.position;
+		const float2 windowSize = Get(cullingViewports)[PARTICLE_VIEW_CAMERA].windowSize;
+		const float accumulatedTime = Get(spriteConstants).mAccumulatedTime;
+		//TODO: move towards shader variable
+		const float distortionStrength = 100.0;
+		const float distortionSpeed = 4.0;
+
+		// Use input texture as filter texture for now
+		// TODO: move filter textures into their own buffer
+		const float distortionFilter = texColor.r;
+
+		float2 distortion = float2(cos(0.0), sin(accumulatedTime * distortionSpeed)) * distortionFilter * distortionStrength;
+		// Optional: use noise texture for float2(cos(noise.x), sin(noise.y)) to variate
+
+		int2 samplePosition = int2(distortion + inPosition.xy);
+
+		int validPosition = when_gti( int(windowSize.x), samplePosition.x ) * when_gti( int(windowSize.y), samplePosition.y ) 
+			* when_gti( samplePosition.x , 0 ) * when_gti( samplePosition.y, 0 );
+		
+		samplePosition *= validPosition;
+
+		// Depth test sample position
+		float depth0 = LoadTex2D(Get(depthBuffer)[0], Get(spriteSampler), samplePosition, 0).r;
+
+		// Optional: Manually depth test the particle postion
+		float depth1 = LoadTex2D(Get(depthBuffer)[0], Get(spriteSampler), inPosition.xy, 0).r;
+		float validDepth = when_gt(inPosition.z, depth0) * when_gt(inPosition.z + 0.0001, depth1);
+
+		float4 screenColor = LoadTex2D(Get(screenTexture)[0], Get(spriteSampler), samplePosition, 0);
+
+		Out.Color =  In.color * screenColor * validPosition * validDepth;
+#else
+		Out.Color = In.color * texColor;
+
+#ifdef CLIENT_DEBUG_DRAW
+
+	float validOut = when_gt(Out.Color.a, 0.0001f);
+	// Out.Depth *= validOut;
+
+	float overdrawEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_OVERDRAW, 0.0f);
+	float wireframeEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_WIREFRAME, 0.0f);
+	
+	float4 wireColor = float4(Unpack3PNFromFP32(Get(wireframeColor)).rgb, 1.0f);
+
+	float3 wireBarys = In.baryCoord;
+	float3 deltas = fwidth(wireBarys);
+	wireBarys = smoothstep(deltas, Get(wireframeThickness) * deltas, wireBarys);
+	wireBarys = lerp(float3(1, 1, 1), wireBarys, wireframeEnabled);
+	float minBary = min(wireBarys.x, min(wireBarys.y, wireBarys.z));
+	Out.Color = lerp(wireColor, Out.Color, minBary);
+	
+	float overdrawFactor = 1.0f / Get(overdrawLayerCount);
+	overdrawFactor = lerp(0.0f, overdrawFactor, validOut);
+	Out.Color = lerp(Out.Color, float4(1.0f, 1.0f, 1.0f, overdrawFactor), overdrawEnabled);
+
+	float4 complexityLow = float4(Unpack3PNFromFP32(Get(complexityLowColor)), 1.0f);
+	float4 complexityHigh = float4(Unpack3PNFromFP32(Get(complexityHighColor)), 1.0f);
+	float complexityEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_COMPLEXITY, 0.0f);
+	Out.Color = lerp(Out.Color, lerp(complexityLow, complexityHigh, COMPLEXITY), complexityEnabled);
+
+	//TODO: Maybe solution for depth test issue
+	//Out.Color.a = Out.Depth;
+
+#endif
+
+	float cutout = float(Get(pushConsts).mAlphaCutout);
+	float clipVal = lerp(0.001f, Get(pushConsts).mAlphaCutoffValue, cutout);
+	clip(Out.Color.a - clipVal);
+#endif
+
+#endif
+
+	RETURN(Out); 
+}

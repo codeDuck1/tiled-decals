@@ -1,0 +1,65 @@
+
+CBUFFER(SpriteConstants, UPDATE_FREQ_PER_FRAME, b2, binding = 2)
+{
+    DATA(SpriteConstantData, spriteConstants, None);
+};
+
+PUSH_CONSTANT(pushConstants, b3)
+{
+	DATA(SpriteSimulationPushConstants, pushConsts, None);
+};
+
+#if defined(INDIRECT_COMMAND_BUFFER)
+RES(COMMAND_BUFFER, icbSprites[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT], UPDATE_FREQ_NONE, u0, binding = 3);
+RES(COMMAND_BUFFER, icbMeshes[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES], UPDATE_FREQ_NONE, u20, binding = 4);
+
+RES(Buffer(ushort), meshIndexBuffers[MAX_SPRITE_MESHES], UPDATE_FREQ_NONE, u300, binding = 22);
+
+RES(COMMAND_BUFFER, icbSimulation[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT], UPDATE_FREQ_NONE, u500, binding = 50);
+RES(COMMAND_BUFFER, icbInitialization[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u520, binding = 52);
+RES(COMMAND_BUFFER, icbEmission[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u530, binding = 53);
+#endif
+
+RES(RWBuffer(SpriteRenderData), spriteRenderData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u40, binding = 5);
+
+RES(RWBuffer(EmitterData), emitterData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u48, binding = 7);
+RES(RWBuffer(EmitterLifeData), emitterLifeData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u50, binding = 8);
+RES(RWBuffer(EmitterEvent), emitterEventData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u52, binding = 9);
+
+RES(RWBuffer(SpriteDrawArgs), spriteIndirectDrawArgBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT], UPDATE_FREQ_NONE, u60, binding = 10);
+RES(RWBuffer(uint), aliveDrawLists[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT], UPDATE_FREQ_NONE, u70, binding = 11);
+RES(RWBuffer(uint), aliveLists[EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT], UPDATE_FREQ_NONE, u90, binding = 12);
+RES(RWBuffer(uint), deadLists[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u94, binding = 13);
+RES(RWBuffer(uint), killLists[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u96, binding = 14);
+
+RES(RWBuffer(float), cameraDistanceBuffers[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u98, binding = 15);
+RES(RWBuffer(uint), quadIndexBuffer, UPDATE_FREQ_NONE, u100, binding = 16);
+
+RES(Buffer(float),  vertexPositionBuffers[MAX_SPRITE_MESHES], UPDATE_FREQ_PER_BATCH, t110, binding = 17);
+RES(Buffer(uint), indexDataBuffers[MAX_SPRITE_MESHES], UPDATE_FREQ_PER_BATCH, t120, binding = 18);
+
+RES(RWBuffer(SpriteDrawArgs), meshIndirectDrawArgBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES], UPDATE_FREQ_NONE, u140, binding = 19);
+RES(RWBuffer(uint), meshAliveDrawLists[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES], UPDATE_FREQ_NONE, u160, binding = 20);
+RES(RWBuffer(uint), meshIndexCountBuffer, UPDATE_FREQ_NONE, u180, binding = 21);
+
+RES(RWBuffer(uint), emitterIdData[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT], UPDATE_FREQ_NONE, u202, binding = 22);
+RES(RWBuffer(EmitterData), emitterPrefabs, UPDATE_FREQ_NONE, u220, binding = 23);
+
+RES(RWBuffer(GlobalParticleSimulationData), globalSimulationData, UPDATE_FREQ_NONE, u221, binding = 25);
+
+RES(RWBuffer(SpriteComputeArgs), simulationDispatchArgBuffers[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT], UPDATE_FREQ_NONE, u222, binding = 27);
+RES(RWBuffer(SpriteComputeArgs), emissionDispatchArgBuffers[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u242, binding = 28);
+RES(RWBuffer(SpriteComputeArgs), initializationDispatchArgBuffers[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u262, binding = 29);
+
+RES(RWBuffer(uint), emitterIdStacks[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u300, binding = 30);
+RES(RWBuffer(uint), spritePageBlockIdStacks[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u310, binding = 31);
+
+RES(RWBuffer(SpritePageNode), spritePageFreeLists[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, u320, binding = 32);
+RES(RWBuffer(EmitterData), initStagingBuffer, UPDATE_FREQ_NONE, u330, binding = 33);
+RES(RWBuffer(EmitterData), updateStagingBuffer, UPDATE_FREQ_NONE, u340, binding = 34);
+RES(RWBuffer(uint), exitStagingBuffer, UPDATE_FREQ_NONE, u350, binding = 35);
+
+RES(Tex2D(float), depthBuffer, UPDATE_FREQ_NONE, t400, binding = 40);
+RES(Tex2D(float), rainBlockersBuffer, UPDATE_FREQ_NONE, t410, binding = 41);
+
+RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s200, binding = 100);

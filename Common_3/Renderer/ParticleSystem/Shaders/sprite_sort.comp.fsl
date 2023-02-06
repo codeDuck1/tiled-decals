@@ -1,0 +1,202 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_sim_resources.h.fsl"
+#include "sprite_helpers.h.fsl"
+
+#ifndef DIRECT3D11
+
+#ifdef HT_WAVEOPS_OPTIMIZED
+ENABLE_WAVEOPS(WAVE_OPS_VOTE_BIT)
+#endif
+
+#ifndef MESH_SORT
+#define GET_DRAW_LIST(index) Get(aliveDrawLists)[Get(pushConsts).mListToSort][(index)]
+#define GET_LIST_SIZE()      Get(spriteIndirectDrawArgBuffers)[Get(pushConsts).mListToSort][0].instanceCount
+#else
+#define GET_DRAW_LIST(index) Get(meshAliveDrawLists)[Get(pushConsts).mListToSort][(index)]
+#define GET_LIST_SIZE()      Get(meshIndirectDrawArgBuffers)[Get(pushConsts).mListToSort][0].instanceCount
+#endif
+
+GroupShared(uint, local_value[LOCAL_SIZE_X * 2]);
+
+uint global_camera_distance_predicate(uint spriteSlotX, uint spriteSlotY)
+{
+	float xCamDistSq = Get(cameraDistanceBuffers)[Get(pushConsts).mSimSection][spriteSlotX];
+	float yCamDistSq = Get(cameraDistanceBuffers)[Get(pushConsts).mSimSection][spriteSlotY];
+
+	return uint(when_lt(xCamDistSq, yCamDistSq));
+}
+
+uint local_camera_distance_predicate(uint spriteSlotX, uint spriteSlotY)
+{
+	float xCamDistSq = Get(cameraDistanceBuffers)[Get(pushConsts).mSimSection][spriteSlotX];
+	float yCamDistSq = Get(cameraDistanceBuffers)[Get(pushConsts).mSimSection][spriteSlotY];
+
+	return uint(when_lt(xCamDistSq, yCamDistSq));
+}
+
+void global_compare_and_swap(uint2 idx)
+{
+	uint idxX = GET_DRAW_LIST(idx.x);
+	uint idxY = GET_DRAW_LIST(idx.y);
+
+	// Check predicate.
+	uint swap = global_camera_distance_predicate(idxX, idxY);
+
+	//// Check against list size. 
+	//uint listSize = GET_LIST_SIZE();
+	//swap *= uint(when_le(idx.x, listSize));
+	//swap *= uint(when_le(idx.y, listSize));
+	//swap *= uint(when_le(idxX, listSize));
+	//swap *= uint(when_le(idxY, listSize));
+	
+	// Conditionally perform swap.
+	GET_DRAW_LIST(idx.x) = swap * idxY + (1 - swap) * idxX;
+	GET_DRAW_LIST(idx.y) = swap * idxX + (1 - swap) * idxY;
+}
+
+void local_compare_and_swap(uint2 idx)
+{
+	uint idxX = Get(local_value)[idx.x];
+	uint idxY = Get(local_value)[idx.y];
+
+	// Check predicate.
+	uint swap = local_camera_distance_predicate(idxX, idxY);
+	
+	//// Check against list size. 
+	//uint listSize = GET_LIST_SIZE();
+	//swap *= uint(when_le(idx.x, listSize));
+	//swap *= uint(when_le(idx.y, listSize));
+	//swap *= uint(when_le(idxX, listSize));
+	//swap *= uint(when_le(idxY, listSize));
+	
+	// Conditionally perform swap. 
+	Get(local_value)[idx.x] = swap * idxY + (1 - swap) * idxX;
+	Get(local_value)[idx.y] = swap * idxX + (1 - swap) * idxY;
+}
+
+void big_flip(uint h, uint t_prime) 
+{
+	uint half_h = h >> 1; // Note: h >> 1 is equivalent to h / 2 
+
+	uint q       = ((2 * t_prime) / h) * h;
+	uint x       = q     + (t_prime % half_h);
+	uint y       = q + h - (t_prime % half_h) - 1; 
+
+	global_compare_and_swap(uint2(x,y));
+}
+
+void big_disperse(uint h, uint t_prime) 
+{
+	uint half_h = h >> 1; // Note: h >> 1 is equivalent to h / 2 
+
+	uint q       = ((2 * t_prime) / h) * h;
+	uint x       = q + (t_prime % (half_h));
+	uint y       = q + (t_prime % (half_h)) + half_h;
+
+	global_compare_and_swap(uint2(x,y));
+}
+
+void local_flip(uint h, uint t)
+{
+	GroupMemoryBarrier();
+
+	uint half_h = h >> 1; // Note: h >> 1 is equivalent to h / 2 
+
+	uint q       = ((2 * t) / h) * h;
+	uint x       = q     + (t % half_h);
+	uint y       = q + h - (t % half_h) - 1; 
+
+	local_compare_and_swap(uint2(x, y));
+}
+
+void local_disperse(uint h, uint t)
+{
+	for ( ; h > 1 ; h /= 2 ) 
+	{	
+		GroupMemoryBarrier();
+
+		uint half_h = h >> 1; // Note: h >> 1 is equivalent to h / 2 
+
+		uint q       = ((2 * t) / h) * h;
+		uint x       = q + (t % half_h);
+		uint y       = q + (t % half_h) + half_h;
+
+		local_compare_and_swap(uint2(x, y));
+	}
+}
+
+void local_bms(uint h, uint t)
+{
+	for ( uint hh = 2; hh <= h; hh <<= 1 ) // note:  h <<= 1 is same as h *= 2
+	{  
+		local_flip(hh, t);
+		local_disperse(hh / 2, t);
+	}
+}
+
+#endif
+
+NUM_THREADS(LOCAL_SIZE_X, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupID(uint3) inGroupId )
+{
+    INIT_MAIN;
+	
+#ifndef DIRECT3D11
+
+	uint t = inGroupThreadId.x;
+	uint t_prime = inDispatchThreadId.x;
+
+	uint h = Get(pushConsts).mSortH;
+
+	uint offset = LOCAL_SIZE_X * 2 * inGroupId.x;
+
+#ifdef HT_WAVEOPS_OPTIMIZED
+	bool local = WaveActiveAllTrue(Get(pushConsts).mSortAlgorithm <= SORT_ALG_LOCAL_DISPERSE);
+	if (local)
+	{
+		Get(local_value)[t*2]   = GET_DRAW_LIST(offset+t*2);
+		Get(local_value)[t*2+1] = GET_DRAW_LIST(offset+t*2+1);
+	}
+
+	GroupMemoryBarrier();
+#endif
+
+	switch (Get(pushConsts).mSortAlgorithm)
+	{
+		case SORT_ALG_LOCAL_BMS:
+		{
+			local_bms(h, t);
+		} break;
+
+		case SORT_ALG_LOCAL_DISPERSE:
+		{
+			local_disperse(h, t);
+		} break;
+
+		case SORT_ALG_BIG_FLIP:
+		{
+			big_flip(h, t_prime);
+		} break;
+
+		case SORT_ALG_BIG_DISPERSE:
+		{
+			big_disperse(h, t_prime);
+		} break;
+	}
+
+#ifdef HT_WAVEOPS_OPTIMIZED
+	if (local)
+	{
+		GroupMemoryBarrier();
+		
+		GET_DRAW_LIST(offset+t*2)   = Get(local_value)[t*2];
+		GET_DRAW_LIST(offset+t*2+1) = Get(local_value)[t*2+1];
+	}
+#endif
+
+#endif
+
+	RETURN();
+}
