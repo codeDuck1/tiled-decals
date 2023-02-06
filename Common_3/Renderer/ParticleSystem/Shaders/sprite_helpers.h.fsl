@@ -1,0 +1,148 @@
+
+uint rand_xorshift(uint rng_state_start)
+{
+	uint rng_state = rng_state_start;
+
+    // Xorshift algorithm from George Marsaglia's paper
+    rng_state ^= (rng_state << 13);
+    rng_state ^= (rng_state >> 17);
+    rng_state ^= (rng_state << 5);
+    return rng_state;
+}
+
+#define RNG_ZERO_TO_POS1(seed, val) seed = rand_xorshift(rng_state); rng_state = seed; val = float(seed) * (1.0f / 4294967296.0f); 
+#define RNG_NEG1_TO_POS1(seed, val) seed = rand_xorshift(rng_state); rng_state = seed; val = float(seed) * (1.0f / 4294967296.0f); val = val * 2.0f - 1.0f;
+
+#define RESET_DISPATCH_ARGS(index) \
+	uint simArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + index; \
+	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchX = 0; \
+	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchY = 0; \
+	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchZ = 0;
+
+float when_eq(float x, float y) 
+{
+  return 1.0f - abs(sign(x - y));
+}
+
+float when_neq(float x, float y) 
+{
+  return abs(sign(x - y));
+}
+
+float when_gt(float x, float y) 
+{
+  return max(sign(x - y), 0.0f);
+}
+
+float when_lt(float x, float y) 
+{
+  return max(sign(y - x), 0.0f);
+}
+
+float when_ge(float x, float y) 
+{
+  return 1.0f - when_lt(x, y);
+}
+
+float when_le(float x, float y) 
+{
+  return 1.0f - when_gt(x, y);
+}
+
+#define QUATERNION_IDENTITY float4(0, 0, 0, 1)
+#define PI 3.14159265359
+
+// Quaternion multiplication
+// http://mathworld.wolfram.com/Quaternion.html
+float4 q_mul(float4 q1, float4 q2)
+{
+    return float4(
+        q2.xyz * q1.w + q1.xyz * q2.w + cross(q1.xyz, q2.xyz),
+        q1.w * q2.w - dot(q1.xyz, q2.xyz)
+    );
+}
+
+float4 q_conj(float4 q)
+{
+    return float4(-q.x, -q.y, -q.z, q.w);
+}
+
+// A given angle of rotation about a given axis
+float4 rotate_angle_axis(float angle, float3 axis)
+{
+    float sn = sin(angle * 0.5);
+    float cs = cos(angle * 0.5);
+    return float4(axis * sn, cs);
+}
+
+float3 rotate_float3(float3 position, float3 rotationEuler)
+{
+	float roll = rotationEuler.x;
+	float yaw = rotationEuler.y;
+	float pitch = rotationEuler.z;
+
+	float cr = cos(roll * 0.5);
+    float sr = sin(roll * 0.5);
+    float cy = cos(yaw * 0.5);
+    float sy = sin(yaw * 0.5);
+    float cp = cos(pitch * 0.5);
+    float sp = sin(pitch * 0.5);
+
+	float4 q;
+    q.w = cr * cp * cy + sr * sp * sy;
+    q.x = sr * cp * cy - cr * sp * sy;
+    q.y = cr * sp * cy + sr * cp * sy;
+    q.z = cr * cp * sy - sr * sp * cy;
+	
+	float4 qPos = float4(position, 0.0f);
+	return q_mul(q, q_mul(qPos, q_conj(q))).xyz;
+}
+
+// https://stackoverflow.com/questions/1171849/finding-quaternion-representing-the-rotation-from-one-vector-to-another
+float4 from_to_rotation(float3 v1, float3 v2)
+{
+    float4 q;
+    float d = dot(v1, v2);
+    if (d < -0.999999)
+    {
+        float3 right = float3(1, 0, 0);
+        float3 up = float3(0, 1, 0);
+        float3 tmp = cross(right, v1);
+        if (length(tmp) < 0.000001)
+        {
+            tmp = cross(up, v1);
+        }
+        tmp = normalize(tmp);
+        q = rotate_angle_axis(PI, tmp);
+    } else if (d > 0.999999) {
+        q = QUATERNION_IDENTITY;
+    } else {
+        q.xyz = cross(v1, v2);
+        q.w = 1 + d;
+        q = normalize(q);
+    }
+    return q;
+}
+
+float3x3 AngleAxis3x3(float angle, float3 axis)
+{
+    float c, s;
+    sincos(angle, s, c);
+
+    float t = 1 - c;
+    float x = axis.x;
+    float y = axis.y;
+    float z = axis.z;
+
+	//return float3x3(
+	//	t * x * x + c, t * x * y + s * z, t * x * z - s * y,
+	//	t * x * y - s * z, t * y * y + c, t * y * z + s * x,
+	//	t * x * z + s * y, t * y * z - s * x, t * z * z + c
+	//);
+
+    return float3x3(
+        t * x * x + c,      t * x * y - s * z,  t * x * z + s * y,
+        t * x * y + s * z,  t * y * y + c,      t * y * z - s * x,
+        t * x * z - s * y,  t * y * z + s * x,  t * z * z + c
+    );
+}

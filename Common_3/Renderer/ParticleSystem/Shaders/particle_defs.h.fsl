@@ -1,0 +1,508 @@
+/*
+ * Copyright (c) 2017-2022 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#ifndef PARTICLE_DEFS_H
+#define PARTICLE_DEFS_H
+
+#ifdef NO_FSL_DEFINITIONS
+    #define STATIC static
+    #define STRUCT(NAME) struct NAME
+    #define DATA(TYPE, NAME, SEM) TYPE NAME
+    #define CBUFFER(NAME, REG, FREQ, BINDING) struct NAME
+	#define float4x4 mat4
+#endif
+
+// This defines the amount of viewports that are going to be culled in parallel.
+#ifndef PARTICLE_NUM_CULLING_VIEWPORTS
+#define PARTICLE_NUM_CULLING_VIEWPORTS 3
+#define PARTICLE_VIEW_SHADOW 0
+#define PARTICLE_VIEW_CAMERA 1
+#define PARTICLE_VIEW_RAIN_BLOCKERS 2
+#endif
+
+STRUCT(ParticleCullingViewPort)
+{
+	DATA(float2, windowSize,  None);
+	DATA(uint,   sampleCount, None);
+	DATA(uint,   _pad0,       None);
+};
+
+STRUCT(ParticleTransform)
+{
+	DATA(float4x4, mvp, None);
+	DATA(float4x4, invVP, None);
+	DATA(float4x4, vp, None);
+	DATA(float4x4, model, None);
+	DATA(float4x4, view, None);
+	DATA(float4x4, projection, None);
+	DATA(float2, cameraPlane, None); //x : near, y : far
+    DATA(float2, _pad0, None);
+};
+
+CBUFFER(ParticlePerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+{
+	DATA(ParticleTransform, transform[PARTICLE_NUM_CULLING_VIEWPORTS], None);
+	//========================================
+	DATA(ParticleCullingViewPort, cullingViewports[PARTICLE_NUM_CULLING_VIEWPORTS], None);
+	//========================================
+	DATA(float4, viewOrigin, None);
+	//========================================
+	DATA(float4, camPos, None);
+	//========================================
+	DATA(float2, CameraPlane, None); //x : near, y : far
+	DATA(float2, twoOverRes, None);
+	//========================================
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - DEFINES
+//------------------------------------------------------------------------------
+
+#define SPRITE_ALIVE_LIST_COUNT 2
+
+#define PARTICLE_INIT_STAGE_BIT_SHIFT       24
+#define PARTICLE_UPDATE_STAGE_BIT_SHIFT     16
+#define PARTICLE_EXIT_STAGE_BIT_SHIFT        8
+#define PARTICLE_STAGE_BIT_MASK           0xFF
+
+#define PARTICLE_DISPATCH_INDEX_KICKOFF      0
+#define PARTICLE_DISPATCH_INDEX_INIT         1
+#define PARTICLE_DISPATCH_INDEX_EMIT         2
+#define PARTICLE_DISPATCH_INDEX_COLLIDE      3
+#define PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN 4
+#define PARTICLE_DISPATCH_INDEX_UPDATE       5
+#define PARTICLE_DISPATCH_INDEX_EXIT         6
+#define PARTICLE_DISPATCH_INDEX_FINISH       7
+#define PARTICLE_DISPATCH_INDEX_KILL         8
+#define PARTICLE_DISPATCH_INDEX_COUNT        9
+
+#define EMITTER_SECTION_PRIMARY   0
+#define EMITTER_SECTION_SECONDARY 1
+#define EMITTER_SECTION_COUNT     2
+
+#define PARTICLE_BLEND_STATE_ALPHA    0
+#define PARTICLE_BLEND_STATE_ADDITIVE 1
+#define PARTICLE_BLEND_STATE_CUTOUT   2
+#define PARTICLE_BLEND_STATE_COUNT    3
+#define PARTICLE_BLEND_EXT_COUNT	  1
+#define PARTICLE_BLEND_EXT_FORCE_FIELD   3
+#define PARTICLE_BLEND_STATE_TOTAL_COUNT (PARTICLE_BLEND_STATE_COUNT + PARTICLE_BLEND_EXT_COUNT)
+
+// Should be multiples of 64. 
+#define SPRITE_PAGE_SIZE       128
+#define SPRITE_PAGE_GROUP_SIZE  64
+
+#define MAX_EMITTER_EVENTS_PER_FRAME 128
+#define MAX_NEW_EMITTERS_PER_FRAME    16
+#define MAX_EMITTER_PREFABS           16
+#define MAX_SPRITE_FORCES              4
+#define MAX_SPRITE_MESHES              2
+
+#ifndef MAX_SPRITE_TEXTURES
+#define MAX_SPRITE_TEXTURES            8
+#endif
+
+#define SORT_MAX_GROUP_SIZE   1024
+
+#define SORT_ALG_LOCAL_BMS      0
+#define SORT_ALG_LOCAL_DISPERSE 1
+#define SORT_ALG_BIG_FLIP       2
+#define SORT_ALG_BIG_DISPERSE   3
+
+#define TILED_CULLING_BLOCKSIZE 16
+
+#define EMITTER_SHAPE_POINT      1 << 0
+#define EMITTER_SHAPE_SPHERE     1 << 1
+#define EMITTER_SHAPE_BOX        1 << 2
+#define EMITTER_SHAPE_HEMISPHERE 1 << 3
+#define EMITTER_SHAPE_CYLINDER   1 << 4
+#define EMITTER_SHAPE_CONE       1 << 5
+#define EMITTER_SHAPE_MESH       1 << 6
+
+#define EMITTER_INITIALIZER_COLOR            1 << 0
+#define EMITTER_INITIALIZER_ALPHA            1 << 1
+#define EMITTER_INITIALIZER_SCALE            1 << 2
+#define EMITTER_INITIALIZER_VELOCITY         1 << 3
+#define EMITTER_INITIALIZER_ROTATION         1 << 4
+#define EMITTER_INITIALIZER_EMITTER_ROTATION 1 << 5
+#define EMITTER_INITIALIZER_BEAM             1 << 6
+
+#define EMITTER_OPERATOR_BASIC_MOVEMENT          1 << 0
+#define EMITTER_OPERATOR_SPAWNTIME_DECAY         1 << 1
+#define EMITTER_OPERATOR_PARTICLE_LIFETIME_DECAY 1 << 2
+#define EMITTER_OPERATOR_COLOR_OVER_LIFE         1 << 3
+#define EMITTER_OPERATOR_ALPHA_OVER_LIFE         1 << 4
+#define EMITTER_OPERATOR_SCALE_OVER_LIFE         1 << 5
+#define EMITTER_OPERATOR_ROTATION_OVER_LIFE      1 << 7
+#define EMITTER_OPERATOR_VELOCITY_OVER_LIFE      1 << 8
+#define EMITTER_OPERATOR_FORCE_OVER_LIFE         1 << 9
+
+#define EMITTER_LISTENER_COLLISION  1 << 0
+
+#define EMITTER_RENDER_MODE_BILLBOARD            1 << 0
+#define EMITTER_RENDER_MODE_HORIZONTAL_BILLBOARD 1 << 1
+#define EMITTER_RENDER_MODE_VERTICAL_BILLBOARD	 1 << 2
+#define EMITTER_RENDER_MODE_STRETCHED_BILLBOARD  1 << 3
+#define EMITTER_RENDER_MODE_RIBBON               1 << 4
+#define EMITTER_RENDER_MODE_BEAM                 1 << 5
+#define EMITTER_RENDER_MODE_MESH                 1 << 6
+#define EMITTER_RENDER_MODE_NONE                 1 << 7
+
+#define EMITTER_EVENT_NONE      0
+#define EMITTER_EVENT_COLLISION 1
+
+#define EMITTER_EVENT_RESPONSE_NONE          0
+#define EMITTER_EVENT_RESPONSE_SPAWN_EMITTER 1
+#define EMITTER_EVENT_RESPONSE_KILL_EMITTER  2
+
+#define MAX_DISTRIBUTION_COUNT 8
+
+#define SPRITE_ALIVE_MASK  0x80000000
+#define SPRITE_PARENT_MASK 0x7FFFFFFF
+
+#define SPRITE_INDEX_INVALID 0xFFFFFFFF
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - EMITTER SHAPES
+//------------------------------------------------------------------------------
+
+STRUCT(EmitterShapeSphere)
+{
+	DATA(float, mRadius, None);
+	DATA(uint, mPad[3], None);
+};
+
+STRUCT(EmitterShapeBox)
+{
+	DATA(float4, mMin, None);
+	DATA(float4, mMax, None);
+};
+
+STRUCT(EmitterShapeHemisphere)
+{
+	DATA(uint, mDir, None);
+	DATA(float, mRadius, None);
+	DATA(uint, mPad[2], None);
+};
+
+STRUCT(EmitterShapeCylinder)
+{
+	DATA(uint, mAxis, None);
+	DATA(float, mHeight, None);
+	DATA(float, mRadius, None);
+	DATA(uint, mPad, None);
+};
+
+STRUCT(EmitterShapeCone)
+{
+	DATA(float, mRadius, None);
+	DATA(float, mAngle, None);
+	DATA(uint, mPad[2], None);
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - EMITTER DISTRIBUTIONS
+//------------------------------------------------------------------------------
+
+STRUCT(EmitterColorDistribution)
+{
+	DATA(float, mColors[MAX_DISTRIBUTION_COUNT], None);
+	DATA(float, mDeltas[MAX_DISTRIBUTION_COUNT], None);
+	
+	DATA(uint, mCount, None);
+	DATA(uint, mPad[3], None);
+};
+
+STRUCT(EmitterAlphaDistribution)
+{
+	DATA(float, mAlphas[MAX_DISTRIBUTION_COUNT], None);
+	DATA(float, mDeltas[MAX_DISTRIBUTION_COUNT], None);
+	
+	DATA(uint, mCount, None);
+	DATA(uint, mPad[3], None);
+};
+
+STRUCT(EmitterScaleDistribution)
+{
+	DATA(float2, mScales[MAX_DISTRIBUTION_COUNT], None);
+	DATA(float,  mDeltas[MAX_DISTRIBUTION_COUNT], None);
+	
+	DATA(uint, mCount, None);
+	DATA(uint, mPad[3], None);
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - EMITTER MODULES
+//------------------------------------------------------------------------------
+
+STRUCT(EmitterVelocityOverLife)
+{
+	DATA(float4, mLinearVelocity, None);
+	DATA(float4, mOrbitalVelocity, None);
+	DATA(float4, mOrbitalOffset, None);
+};
+
+STRUCT(EmitterForceOverLife)
+{
+	DATA(float4, mGravity, None);
+	DATA(float4, mForceFields[MAX_SPRITE_FORCES], None);
+	DATA(float, mForceFieldMultiplier, None);
+	DATA(float, mDragCoefficient, None);
+	DATA(float, mLocalSpace, None);
+	DATA(float, mPad, None);
+};
+
+STRUCT(EmitterBeamInfo)
+{
+	DATA(float4, mSource, None);
+	DATA(float4, mSourceControl, None);
+
+	DATA(float4, mTarget, None);
+	DATA(float4, mTargetControl, None);
+
+	DATA(uint, mParticlesPerBeam, None);
+	DATA(float, mRandomness, None);
+	DATA(float, mPad[2], None);
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - GLOBAL SIMULATION
+//------------------------------------------------------------------------------
+
+STRUCT(GlobalParticleSimulationData)
+{
+	DATA(uint, mEmitterAliveCount[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mEmitterDeadCount[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mEmittersToInit[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mEmittersToExit[EMITTER_SECTION_COUNT], None);
+	
+	DATA(uint, mEmittersToKickoff[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mEmittersToEmit[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mEmittersToCollide[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mEmittersToCollideRain[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mEmittersToUpdate[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mEmittersToKill[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mEmittersToFinish[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mPad[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mEmitterIdsInStack[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mSpritePageBlockIdsInStack[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mSpritePageBlockStackHeads[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mSpritePageBlockStackTails[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mSpritePageActiveCounts[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mSpritePageTotalCounts[EMITTER_SECTION_COUNT], None);
+
+	DATA(uint, mSpritePageFreeCounts[EMITTER_SECTION_COUNT], None);
+	DATA(uint, mLargestPageCounts[EMITTER_SECTION_COUNT], None);
+};
+
+STRUCT(SpritePageNode)
+{
+	DATA(uint, mID, None);
+	DATA(uint, mNext, None);
+	DATA(uint, mPrev, None);
+
+	DATA(uint, mSize, None);
+	DATA(uint, mOffset, None);
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - EMITTER DATA
+//------------------------------------------------------------------------------
+
+STRUCT(EmitterData)
+{
+	DATA(float4, mPosition, None);
+	DATA(float4, mEmitterRotation, None);
+	
+	DATA(float4, mRotationData, None);
+	DATA(float4, mRotationOverLifeData, None);
+	
+	DATA(float, mEmitterLifetime, None);
+	DATA(float, mParticleLifetime, None);
+	DATA(float, mSpawnRate, None);
+	DATA(uint,  mEmitMeshID, None);
+	
+	DATA(uint, mPageOffset, None);
+	DATA(uint, mPageCount, None);
+	DATA(uint, mSecondaryEmitterPageOffset, None);
+	DATA(uint, mSecondaryEmitterPageCount, None);
+
+	DATA(uint, mSecondaryPagesPerEmitter, None);
+	DATA(uint, mSecondaryEmitterIndex, None);
+	DATA(uint, mMaxSecondaryEmitters, None);
+	DATA(uint, mPrimaryEmitterParent, None);
+
+	DATA(uint, mLocalSpace, None);
+	DATA(uint, mMaxSprites, None);
+	DATA(uint, mListenerFlags, None);
+	DATA(uint, mPadTemp, None);
+
+	DATA(uint,  mInitializerFlags, None);
+	DATA(uint,  mOperatorFlags, None);
+	DATA(float, mCollisionEnabled, None);
+	DATA(float, mCollisionRestitution, None);
+
+	DATA(float2, mShapeDisplacement, None);
+	DATA(uint, mShape, None);
+	DATA(uint, mParticleMeshID, None);
+
+	DATA(uint,  mRandomDirection, None);
+	DATA(uint,  mUseShapeVelocity, None);
+	DATA(float, mStartSpeed, None);
+	DATA(uint,  mBlendState, None);
+	
+	DATA(uint2, mSpriteSheetDimensions, None);
+	DATA(uint, mTextureID, None);
+	DATA(uint, mRenderMode, None);
+	
+	DATA(EmitterShapeBox, mBox, None);
+	DATA(EmitterShapeSphere, mSphere, None);
+	DATA(EmitterShapeHemisphere, mHemisphere, None);
+	DATA(EmitterShapeCylinder, mCylinder, None);
+	DATA(EmitterShapeCone, mCone, None);
+
+	DATA(EmitterColorDistribution, mColorDistribution, None);
+	DATA(EmitterAlphaDistribution, mAlphaDistribution, None);
+	DATA(EmitterScaleDistribution, mScaleDistribution, None);
+
+	DATA(EmitterVelocityOverLife, mVelocityOverLife, None);
+	DATA(EmitterForceOverLife, mForceOverLife, None);
+
+	DATA(EmitterBeamInfo, mBeamInfo, None);
+	
+	DATA(uint,  mEntityUID, None);
+	DATA(float, mRainBlockerCollisionEnabled, None);
+	DATA(uint,  mPad[2], None);
+};
+
+STRUCT(EmitterLifeData)
+{
+	DATA(float, mLifetime, None);
+	DATA(uint,  mAlive, None);
+	DATA(uint,  mLastSpawnIndexPrev, None);
+	DATA(uint,  mLastSpawnIndexCurr, None);
+
+	DATA(uint, mInitializedCount, None);
+	DATA(uint, mDeadCount, None);
+	DATA(uint, mKillCount, None);
+	DATA(uint, mSpawnCount, None);
+
+	DATA(uint,  mSecondaryChildrenAliveCount, None);
+	DATA(float, mTimeSinceLastSpawn, None);
+	DATA(uint,  mAliveCounts[SPRITE_ALIVE_LIST_COUNT], None); // 2 uints
+};
+
+STRUCT(EmitterEvent)
+{
+	DATA(uint, mEventCount, None); // Only written to / read from in last struct in array. 
+	DATA(uint, mEventResponse, None);
+	DATA(uint, mEventEmitterID, None);
+	DATA(uint, mPad, None);
+
+	DATA(float4, mEventPosition, None);
+	DATA(float4, mEventNormal, None);
+};
+
+//------------------------------------------------------------------------------
+// SPRITE AND PARTICLE RENDERING - SPRITE DATA
+//------------------------------------------------------------------------------
+
+STRUCT(SpriteRenderData)
+{
+	DATA(float4, mPosition, None);
+	DATA(float4, mRotation, None);
+	DATA(float4, mVelocity, None);
+
+	DATA(float2, mScale, None);
+	DATA(float,  mColorPacked, None);
+	DATA(float,  mAlpha, None);
+	
+	DATA(float,  mAgeNorm, None);
+	DATA(uint,   mAliveParent, None);
+	DATA(uint,   mConnectionNext, None);
+	DATA(uint,   mConnectionPrev, None);
+};
+
+STRUCT(SpriteConstantData)
+{
+	DATA(float4, mRand, None);
+	DATA(float4, mCameraPos, None);
+
+	DATA(float,  mGravity, None);
+	DATA(float,  mDeltaTime, None);
+	DATA(float,  mAccumulatedTime, None);
+	DATA(uint,   mCurrentAliveList, None);
+};
+
+STRUCT(SpriteDrawArgs)
+{
+	DATA(uint, indexCount, None);
+	DATA(uint, instanceCount, None);
+	DATA(uint, startIndex, None);
+	DATA(uint, vertexOffset, None);
+	DATA(uint, startInstance, None);
+#if !defined(ORBIS)
+	DATA(uint, pad[3], None);
+#endif
+};
+
+STRUCT(SpriteComputeArgs)
+{
+	DATA(uint, dispatchX, None);
+	DATA(uint, dispatchY, None);
+	DATA(uint, dispatchZ, None);
+	DATA(uint, pad, None);
+};
+
+STRUCT(SpriteSimulationPushConstants)
+{
+	DATA(uint, mSortH, None);
+	DATA(uint, mSortAlgorithm, None);
+			   
+	DATA(uint, mEmitterId, None);
+	DATA(uint, mMaxSprites, None);
+	
+	DATA(uint, mListToSort, None);
+	DATA(uint, mSimSection, None);
+	
+	DATA(uint, mEmitterStagedCounts, None); // 3 packed 8-bit values. 
+	DATA(uint, mPad, None); 
+};
+
+STRUCT(SpriteRenderingPushConstants)
+{
+	DATA(uint,  mDrawListID, None);
+	DATA(uint,  mSimSection, None);
+	DATA(uint,  mAlphaCutout, None);
+	DATA(float, mAlphaCutoffValue, None);
+};
+
+#endif 

@@ -1,0 +1,22 @@
+
+CBUFFER(SpriteConstants, UPDATE_FREQ_PER_FRAME, b2, binding = 2)
+{
+    DATA(SpriteConstantData, spriteConstants, None);
+};
+
+RES(Buffer(SpriteRenderData), spriteRenderData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, t1, binding = 0);
+RES(Buffer(EmitterData), emitterData[EMITTER_SECTION_COUNT], UPDATE_FREQ_NONE, t3, binding = 1);
+RES(Buffer(uint), aliveDrawLists[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT], UPDATE_FREQ_NONE, t5, binding = 2);
+RES(Buffer(uint), meshAliveDrawLists[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES], UPDATE_FREQ_NONE, t20, binding = 10);
+
+RES(Tex2D(float4), screenTexture[1], UPDATE_FREQ_PER_DRAW, t40, binding = 7);
+RES(Tex2D(float), depthBuffer[1], UPDATE_FREQ_PER_DRAW, t41, binding = 8);
+
+RES(Tex2D(float4), spriteTextures[MAX_SPRITE_TEXTURES], UPDATE_FREQ_PER_BATCH, t50, binding = 9);
+
+RES(SamplerState, spriteSampler, UPDATE_FREQ_PER_BATCH, s100, binding = 100);
+
+PUSH_CONSTANT(pushConstants, b3)
+{
+	DATA(SpriteRenderingPushConstants, pushConsts, None);
+};

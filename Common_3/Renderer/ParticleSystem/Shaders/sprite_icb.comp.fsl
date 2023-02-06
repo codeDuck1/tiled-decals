@@ -1,0 +1,59 @@
+
+#include "packing.h.fsl"
+#include "particle_defs.h.fsl"
+#include "sprite_sim_resources.h.fsl"
+#include "sprite_helpers.h.fsl"
+
+NUM_THREADS(1, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId )
+{
+    INIT_MAIN;
+	    
+#ifndef DIRECT3D11
+
+#if defined(INDIRECT_COMMAND_BUFFER)
+
+	for (uint section = 0; section < EMITTER_SECTION_COUNT; ++section)
+	{
+		for (uint blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
+		{
+			uint spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+			
+			cmdDrawIndexedInstanced(
+				Get(icbSprites)[spriteIndex], 
+				0, 
+				PRIMITIVE_TYPE_TRIANGLE, 
+				Get(quadIndexBuffer),
+			    Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].indexCount,
+				Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].startIndex,
+				Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].vertexOffset,
+				Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].instanceCount,
+				Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].startInstance
+			);
+
+			for (uint mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
+			{
+				uint meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
+				
+				cmdDrawIndexedInstanced(
+					Get(icbMeshes)[meshIndex], 
+					0, 
+					PRIMITIVE_TYPE_TRIANGLE, 
+					Get(meshIndexBuffers)[mesh],
+				    Get(meshIndirectDrawArgBuffers)[meshIndex][0].indexCount,
+					Get(meshIndirectDrawArgBuffers)[meshIndex][0].startIndex,
+					Get(meshIndirectDrawArgBuffers)[meshIndex][0].vertexOffset,
+					Get(meshIndirectDrawArgBuffers)[meshIndex][0].instanceCount,
+					Get(meshIndirectDrawArgBuffers)[meshIndex][0].startInstance
+				);
+			}
+		}
+	}
+
+#endif
+	
+#endif
+
+    RETURN();
+}
+
