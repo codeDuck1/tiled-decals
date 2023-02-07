@@ -144,9 +144,9 @@ void hook_dispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32
 	pCmd->mD3D12.pDxCmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
 }
 
-void hook_signal(Queue* pQueue, ID3D12Fence* pDxFence, uint64_t fenceValue)
+HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pDxFence, uint64_t fenceValue)
 {
-	pQueue->mD3D12.pDxQueue->Signal(pDxFence, fenceValue);
+	return pQueue->mD3D12.pDxQueue->Signal(pDxFence, fenceValue);
 }
 
 extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc)

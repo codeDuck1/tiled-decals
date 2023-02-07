@@ -2484,7 +2484,7 @@ void d3d12_addFence(Renderer* pRenderer, Fence** ppFence)
 	ASSERT(pFence);
 
 	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pFence->mD3D12.pDxFence)));
-	pFence->mD3D12.mFenceValue = 1;
+	pFence->mD3D12.mFenceValue = 0;
 
 	pFence->mD3D12.pDxWaitIdleFenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
 
@@ -2506,16 +2506,29 @@ void d3d12_removeFence(Renderer* pRenderer, Fence* pFence)
 
 void d3d12_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 {
-	addFence(pRenderer, (Fence**)ppSemaphore);    //-V1027
+	//ASSERT that renderer is valid
+	ASSERT(pRenderer);
+	ASSERT(ppSemaphore);
+
+	//create a Fence and ASSERT that it is valid
+	Semaphore* pSemaphore = (Semaphore*)tf_calloc(1, sizeof(Semaphore));
+	ASSERT(pSemaphore);
+
+	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pSemaphore->mD3D12.pDxFence)));
+	pSemaphore->mD3D12.mFenceValue = 0;
+
+	*ppSemaphore = pSemaphore;
 }
 
 void d3d12_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
-	//ASSERT that renderer and given semaphore are valid
+	//ASSERT that renderer is valid
 	ASSERT(pRenderer);
+	//ASSERT that given fence to remove is valid
 	ASSERT(pSemaphore);
 
-	removeFence(pRenderer, (Fence*)pSemaphore);    //-V1027
+	SAFE_RELEASE(pSemaphore->mD3D12.pDxFence);
+	SAFE_FREE(pSemaphore);
 }
 
 void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
@@ -6239,15 +6252,21 @@ void d3d12_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	}
 
 	for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
-		pQueue->mD3D12.pDxQueue->Wait(ppWaitSemaphores[i]->mD3D12.pDxFence, ppWaitSemaphores[i]->mD3D12.mFenceValue - 1);
+	{
+		CHECK_HRESULT(pQueue->mD3D12.pDxQueue->Wait(ppWaitSemaphores[i]->mD3D12.pDxFence, ppWaitSemaphores[i]->mD3D12.mFenceValue));
+	}
 
 	pQueue->mD3D12.pDxQueue->ExecuteCommandLists(cmdCount, cmds);
 
 	if (pFence)
-		hook_signal(pQueue, pFence->mD3D12.pDxFence, pFence->mD3D12.mFenceValue++);
+	{
+		CHECK_HRESULT(hook_signal(pQueue, pFence->mD3D12.pDxFence, ++pFence->mD3D12.mFenceValue));
+	}
 
 	for (uint32_t i = 0; i < signalSemaphoreCount; ++i)
-		hook_signal(pQueue, ppSignalSemaphores[i]->mD3D12.pDxFence, ppSignalSemaphores[i]->mD3D12.mFenceValue++);
+	{
+		CHECK_HRESULT(hook_signal(pQueue, ppSignalSemaphores[i]->mD3D12.pDxFence, ++ppSignalSemaphores[i]->mD3D12.mFenceValue));
+	}
 }
 
 void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
@@ -6303,15 +6322,30 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	}
 }
 
-void d3d12_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
+static inline void GetFenceStatus(Fence* pFence, FenceStatus* pFenceStatus)
+{
+	if (!pFence->mD3D12.mFenceValue)
+	{
+		*pFenceStatus = FENCE_STATUS_NOTSUBMITTED;
+	}
+	else if (pFence->mD3D12.pDxFence->GetCompletedValue() < pFence->mD3D12.mFenceValue)
+	{
+		*pFenceStatus = FENCE_STATUS_INCOMPLETE;
+	}
+	else
+	{
+		*pFenceStatus = FENCE_STATUS_COMPLETE;
+	}
+}
+
+static void WaitForFences(uint32_t fenceCount, Fence** ppFences)
 {
 	// Wait for fence completion
 	for (uint32_t i = 0; i < fenceCount; ++i)
 	{
 		FenceStatus fenceStatus;
-		::getFenceStatus(pRenderer, ppFences[i], &fenceStatus);
-		uint64_t fenceValue = ppFences[i]->mD3D12.mFenceValue - 1;
-		//if (completedValue < fenceValue)
+		GetFenceStatus(ppFences[i], &fenceStatus);
+		uint64_t fenceValue = ppFences[i]->mD3D12.mFenceValue;
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 		{
 			ppFences[i]->mD3D12.pDxFence->SetEventOnCompletion(fenceValue, ppFences[i]->mD3D12.pDxWaitIdleFenceEvent);
@@ -6320,26 +6354,20 @@ void d3d12_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFen
 	}
 }
 
-void d3d12_waitQueueIdle(Queue* pQueue)
-{
-	hook_signal(pQueue, pQueue->mD3D12.pFence->mD3D12.pDxFence, pQueue->mD3D12.pFence->mD3D12.mFenceValue++);
-
-	uint64_t fenceValue = pQueue->mD3D12.pFence->mD3D12.mFenceValue - 1;
-	if (pQueue->mD3D12.pFence->mD3D12.pDxFence->GetCompletedValue() < pQueue->mD3D12.pFence->mD3D12.mFenceValue - 1)
-	{
-		pQueue->mD3D12.pFence->mD3D12.pDxFence->SetEventOnCompletion(fenceValue, pQueue->mD3D12.pFence->mD3D12.pDxWaitIdleFenceEvent);
-		WaitForSingleObject(pQueue->mD3D12.pFence->mD3D12.pDxWaitIdleFenceEvent, INFINITE);
-	}
-}
-
 void d3d12_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
 {
-	UNREF_PARAM(pRenderer);
+	GetFenceStatus(pFence, pFenceStatus);
+}
 
-	if (pFence->mD3D12.pDxFence->GetCompletedValue() < pFence->mD3D12.mFenceValue - 1)
-		*pFenceStatus = FENCE_STATUS_INCOMPLETE;
-	else
-		*pFenceStatus = FENCE_STATUS_COMPLETE;
+void d3d12_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
+{
+	WaitForFences(fenceCount, ppFences);
+}
+
+void d3d12_waitQueueIdle(Queue* pQueue)
+{
+	hook_signal(pQueue, pQueue->mD3D12.pFence->mD3D12.pDxFence, ++pQueue->mD3D12.pFence->mD3D12.mFenceValue);
+	WaitForFences(1, &pQueue->mD3D12.pFence);
 }
 /************************************************************************/
 // Utility functions
