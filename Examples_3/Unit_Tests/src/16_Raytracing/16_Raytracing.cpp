@@ -1472,21 +1472,33 @@ public:
 		/************************************************************************/
 		if (isRaytracingSupported(pRenderer))
 		{
-
-			ShaderMacro denoiserMacro = { "DENOISER_ENABLED", USE_DENOISER ? "1" : "0" };
 			ShaderLoadDesc desc = {};
-			desc.mStages[0] = { "RayGen.rgen", &denoiserMacro, 1, "rayGen" };
 			desc.mTarget = shader_target_6_3;
+			desc.mStages[0] = { USE_DENOISER ? "RayGen_USE_DENOISER.rgen": "RayGen.rgen", NULL, 0, "rayGen" };
 			addShader(pRenderer, &desc, &pShaderRayGen);
 
-			desc.mStages[0] = { "ClosestHit.rchit", &denoiserMacro, 1, "chs" };
+			desc.mStages[0] = { USE_DENOISER ? "ClosestHit_USE_DENOISER.rchit" : "ClosestHit.rchit", NULL, 0, "chs" };
 			addShader(pRenderer, &desc, &pShaderClosestHit);
 
-			desc.mStages[0] = { "Miss.rmiss", &denoiserMacro, 1, "miss" };
+			desc.mStages[0] = { "Miss.rmiss", NULL, 0, "miss" };
 			addShader(pRenderer, &desc, &pShaderMiss);
 
-			desc.mStages[0] = { "MissShadow.rmiss", &denoiserMacro, 1, "missShadow" };
+			desc.mStages[0] = { "MissShadow.rmiss", NULL, 0, "missShadow" };
 			addShader(pRenderer, &desc, &pShaderMissShadow);
+#ifdef METAL
+			pShaderRayGen->mNumThreadsPerGroup[0] = 8;
+			pShaderRayGen->mNumThreadsPerGroup[1] = 8;
+			pShaderRayGen->mNumThreadsPerGroup[2] = 1;
+			pShaderClosestHit->mNumThreadsPerGroup[0] = 64;
+			pShaderClosestHit->mNumThreadsPerGroup[1] = 1;
+			pShaderClosestHit->mNumThreadsPerGroup[2] = 1;
+			pShaderMiss->mNumThreadsPerGroup[0] = 64;
+			pShaderMiss->mNumThreadsPerGroup[1] = 1;
+			pShaderMiss->mNumThreadsPerGroup[2] = 1;
+			pShaderMiss->mNumThreadsPerGroup[0] = 64;
+			pShaderMiss->mNumThreadsPerGroup[1] = 1;
+			pShaderMiss->mNumThreadsPerGroup[2] = 1;
+#endif
 		}
 
 #if USE_DENOISER

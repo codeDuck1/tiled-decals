@@ -220,6 +220,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         num_derivatives = len(compiled_derivatives)
         combined_binary.write(struct.pack('=4sI', b'@FSL', num_derivatives) )
         combined_binary.write(struct.pack('=I', StageFlags.VR_MULTIVIEW in binary.flags))
+        combined_binary.write(struct.pack('=4I', binary.num_threads[0], binary.num_threads[1], binary.num_threads[2], 0))
         data_start = combined_binary.tell() + 24 * num_derivatives
         for cd in compiled_derivatives:
             combined_binary.write(struct.pack('=QQQ', cd.hash, data_start, len(cd.code)))

@@ -79,6 +79,14 @@
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Sponza/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/RayGen.rgen \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/RayGen.rgen --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/ClosestHit.rchit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/ClosestHit.rchit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/Miss.rmiss \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -152,6 +160,14 @@ shaders:&#xD;
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Sponza/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/RayGen.rgen \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/RayGen.rgen --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/ClosestHit.rchit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/ClosestHit.rchit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/Miss.rmiss \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

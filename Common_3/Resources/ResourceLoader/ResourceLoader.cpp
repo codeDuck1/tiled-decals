@@ -132,6 +132,7 @@ struct FSLDerivative
 struct FSLMetadata
 {
 	uint32_t mUseMultiView;
+	uint32_t mNumThreadsPerGroup[4];
 };
 
 struct FSLHeader
@@ -4639,76 +4640,8 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 		return;
 	}
 #endif
-
-#ifdef TARGET_IOS
-
-	uint32_t iosMacroCount = 0;
-	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-	{
-		if (pDesc->mStages[i].pFileName && pDesc->mStages[i].pFileName[0] != 0)
-			iosMacroCount += pDesc->mStages[i].mMacroCount;
-	}
-
-	// We can't compile binary shaders on IOS, generate shader directly from text
-	if(iosMacroCount != 0)
-	{
-		// Binary shaders are not supported on iOS.
-		ShaderDesc desc = {};
-		bstring codes[SHADER_STAGE_COUNT];
-		ShaderMacro* pMacros[SHADER_STAGE_COUNT] = {};
-		for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-		{
-			codes[i] = bempty();
-
-			if (pDesc->mStages[i].pFileName && strlen(pDesc->mStages[i].pFileName))
-			{
-				ShaderStage stage;
-				ShaderStageDesc* pStage = NULL;
-				if (find_shader_stage(pDesc->mStages[i].pFileName, &desc, &pStage, &stage))
-				{
-					char metalFileName[FS_MAX_PATH] = { 0 };
-					fsAppendPathExtension(pDesc->mStages[i].pFileName, "metal", metalFileName);
-					FileStream fh = {};
-					bool sourceExists = fsOpenStreamFromPath(RD_SHADER_SOURCES, metalFileName, FM_READ_BINARY, NULL, &fh);
-					ASSERT(sourceExists);
-
-					pStage->pName = pDesc->mStages[i].pFileName;
-					time_t timestamp = 0;
-					loadShaderSourceFile(pRenderer->pName, &fh, metalFileName, &timestamp, &codes[i]);
-					pStage->pCode = (const char*)codes[i].data;
-					if (pDesc->mStages[i].pEntryPointName)
-						pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
-					else
-						pStage->pEntryPoint = "stageMain";
-					// Apply user specified shader macros
-					pStage->mMacroCount = pDesc->mStages[i].mMacroCount;
-					pMacros[i] = (ShaderMacro*)alloca(pStage->mMacroCount * sizeof(ShaderMacro));
-					pStage->pMacros = pMacros[i];
-					for (uint32_t j = 0; j < pDesc->mStages[i].mMacroCount; j++)
-						pMacros[i][j] = pDesc->mStages[i].pMacros[j];
-					fsCloseStream(&fh);
-					desc.mStages |= stage;
-				}
-			}
-		}
-
-		desc.mConstantCount = pDesc->mConstantCount;
-		desc.pConstants = pDesc->pConstants;
-
-		addIosShader(pRenderer, &desc, ppShader);
-		for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-		{
-			bdestroy(&codes[i]);
-		}
-		return;
-	}
-
-#endif
 	
 	BinaryShaderDesc binaryDesc = {};
-#if defined(METAL)
-	char* pSources[SHADER_STAGE_COUNT] = {};
-#endif
 
 	ShaderStageLoadFlags combinedFlags = SHADER_STAGE_LOAD_FLAG_NONE;
 
@@ -4779,25 +4712,12 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 					pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
 				else
 					pStage->pEntryPoint = "stageMain";
-
-				char metalFileName[FS_MAX_PATH] = { 0 };
-#if defined(TARGET_IOS)
-				strcat(metalFileName, "IOS/");
-#else
-				strcat(metalFileName, "MACOS/");
-#endif
-				strcat(metalFileName, fileName);
-				strcat(metalFileName, ".metal");
-
-				FileStream fh = {};
-				fsOpenStreamFromPath(RD_SHADER_SOURCES, metalFileName, FM_READ_BINARY, NULL, &fh);
-				size_t metalFileSize = fsGetStreamFileSize(&fh);
-				pSources[i] = (char*)tf_malloc(metalFileSize + 1);
-				pStage->pSource = pSources[i];
-				pStage->mSourceSize = (uint32_t)metalFileSize;
-				fsReadFromStream(&fh, pSources[i], metalFileSize);
-				pSources[i][metalFileSize] = 0;    // Ensure the shader text is null-terminated
-				fsCloseStream(&fh);
+				if(SHADER_STAGE_COMP == stage)
+				{
+					pStage->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
+					pStage->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
+					pStage->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
+				}
 #elif !defined(ORBIS) && !defined(PROSPERO)
 				if (pDesc->mStages[i].pEntryPointName)
 					pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
@@ -4823,16 +4743,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	{
 		(*ppShader)->mIsMultiviewVR = bIsMultivewVR;
 		ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == bIsMultivewVR);
-	}
-#endif
-
-#if defined(METAL)
-	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-	{
-		if (pSources[i])
-		{
-			tf_free(pSources[i]);
-		}
 	}
 #endif
 }

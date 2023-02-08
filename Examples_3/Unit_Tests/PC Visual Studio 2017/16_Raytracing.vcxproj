@@ -154,7 +154,24 @@ xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Shaders\D3D12\*" "$(OutDir)Sh
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Command>
+xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
+
+
+set dxc="$(ProjectDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxc.exe"
+set input_dir=$(OutDir)Shaders
+set output_dir=$(OutDir)CompiledShaders
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\RayGen.rgen" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\RayGen.rgen"
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\ClosestHit.rchit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\ClosestHit.rchit"
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
+
+set glslv="$(VULKAN_SDK)/bin/glslangValidator"
+%glslv% -V "%input_dir%\Vulkan\RayGen.rgen" -o "%output_dir%\VULKAN\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\MissShadow.rmiss" -o "%output_dir%\VULKAN\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+
+  </Command>
     </PostBuildEvent>
     <CustomBuildStep>
       <Command>
@@ -219,7 +236,25 @@ xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Shaders\D3D12\*" "$(OutDir)Sh
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Command>
+xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
+
+
+set dxc="$(ProjectDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxc.exe"
+set input_dir=$(OutDir)Shaders
+set output_dir=$(OutDir)CompiledShaders
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\RayGen.rgen" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\RayGen.rgen"
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\ClosestHit.rchit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\ClosestHit.rchit"
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
+
+set glslv="$(VULKAN_SDK)/bin/glslangValidator"
+%glslv% -V "%input_dir%\Vulkan\RayGen.rgen" -o "%output_dir%\VULKAN\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+%glslv% -V "%input_dir%\Vulkan\MissShadow.rmiss" -o "%output_dir%\VULKAN\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
+
+    
+  </Command>
     </PostBuildEvent>
     <CustomBuildStep>
       <Command>

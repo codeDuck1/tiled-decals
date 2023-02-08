@@ -2105,9 +2105,7 @@ typedef struct BinaryShaderStageDesc
 	uint32_t    mByteCodeSize;
 	const char* pEntryPoint;
 #if defined(METAL)
-	// Shader source is needed for reflection
-	char*    pSource;
-	uint32_t mSourceSize;
+	uint32_t mNumThreadsPerGroup[3];
 #endif
 #if defined(GLES)
 	GLuint   mShader;

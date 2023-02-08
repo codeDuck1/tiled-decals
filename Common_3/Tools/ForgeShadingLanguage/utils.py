@@ -109,6 +109,7 @@ class ShaderBinary:
         self.filename = None
         self.fsl_filepath = None
         self.derivatives = {}
+        self.num_threads = (0,0,0)
 
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return
@@ -205,7 +206,8 @@ def get_declarations(name, src):
                 fsl_assert(len(element_decl) == 3, message='Invalid Struct Element declaration: ' + line)
                 structs[struct] += [element_decl]
             elif '};' in line:
-                fsl_assert(structs[struct], message='Empty struct: ' + str(struct))
+                if not structs[struct]:
+                    print(f'NONE ({lineno}) WARN : Empty struct \'{struct}\'')
                 struct = None
             continue
         elif name in line:
