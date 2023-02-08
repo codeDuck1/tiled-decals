@@ -59,6 +59,11 @@ void ParallelPrimitives::PipelineComponents::init(Renderer* renderer, const char
 	shaderLoadDesc.mStages[0].pFileName = "ParallelPrimitives.comp";
 	shaderLoadDesc.mStages[0].pEntryPointName = functionName;
 	addShader(pRenderer, &shaderLoadDesc, &pShader);
+#ifdef METAL
+	pShader->mNumThreadsPerGroup[0] = 64;
+	pShader->mNumThreadsPerGroup[1] = 1;
+	pShader->mNumThreadsPerGroup[2] = 1;
+#endif
 
 	RootSignatureDesc rootSigDesc = {};
 	rootSigDesc.mShaderCount = 1;

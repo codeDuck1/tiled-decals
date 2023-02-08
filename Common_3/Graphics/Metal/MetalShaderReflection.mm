@@ -433,7 +433,7 @@ void addShaderResource(
 }
 
 void mtl_createShaderReflection(
-	Renderer* pRenderer, Shader* shader, const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection)
+	Renderer* pRenderer, Shader* shader, ShaderStage shaderStage, ShaderReflection* pOutReflection)
 {
 	if (pOutReflection == NULL)
 	{
@@ -467,41 +467,6 @@ void mtl_createShaderReflection(
 		}
 
 		reflectShader(&reflectionInfo, ref.arguments);
-
-		// Note: Metal compute shaders don't specify the number of threads per group in the shader code.
-		// Instead this must be specified from the client API.
-		// To fix this, the parser expects the metal shader code to specify it like other languages do in the following way:
-		// Ex: // [numthreads(256, 1, 1)]
-		// Notice that it is a commented out line, since we don't want this line to be taken into account by the Metal shader compiler.
-
-		const char* numThreadsStart = strstr((const char*)shaderCode, "[numthreads(");
-		if (numThreadsStart == NULL)
-		{
-			ASSERT(!"Compute shaders require: [numthreads(x,y,z)]");
-			freeShaderReflectionInfo(&reflectionInfo);
-			return;
-		}
-		numThreadsStart += strlen("[numthreads(");
-		const char* numThreadsEnd = strstr(numThreadsStart, ")");
-		if (numThreadsEnd == NULL)
-		{
-			ASSERT(!"Malformed[numthreads(x,y,z)]");
-			freeShaderReflectionInfo(&reflectionInfo);
-			return;
-		}
-
-		char   buff[128] = "";
-		size_t len = numThreadsEnd - numThreadsStart;
-		memcpy(buff, numThreadsStart, len);
-		int count = sscanf(
-			buff, "%d,%d,%d", &pOutReflection->mNumThreadsPerGroup[0], &pOutReflection->mNumThreadsPerGroup[1],
-			&pOutReflection->mNumThreadsPerGroup[2]);
-		if (count != 3)
-		{
-			ASSERT(!"Malformed[numthreads(x,y,z)]");
-			freeShaderReflectionInfo(&reflectionInfo);
-			return;
-		}
 
 		shader->mNumThreadsPerGroup[0] = pOutReflection->mNumThreadsPerGroup[0];
 		shader->mNumThreadsPerGroup[1] = pOutReflection->mNumThreadsPerGroup[1];

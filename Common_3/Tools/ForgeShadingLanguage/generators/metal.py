@@ -594,6 +594,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 if not elem.isnumeric():
                     assert elem in shader.defines, "arg {} to NUM_THREADS needs to be defined!".format(elem)
                     elems[i] = shader.defines[elem]
+            binary.num_threads = [ int(d) for d in elems ]
             line = '// [numthreads({}, {}, {})]\n'.format(*elems)
 
         # convert shader entry to member function

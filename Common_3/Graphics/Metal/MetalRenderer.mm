@@ -246,7 +246,7 @@ void util_set_heaps_compute(Cmd* pCmd);
 
 void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture, const bool isRT);
 
-void mtl_createShaderReflection(Renderer* pRenderer, Shader* shader, const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
+void mtl_createShaderReflection(Renderer* pRenderer, Shader* shader, ShaderStage shaderStage, ShaderReflection* pOutReflection);
 
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier);
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
@@ -3091,7 +3091,7 @@ void mtl_addShader(Renderer* pRenderer, const ShaderDesc* pDesc, Shader** ppShad
 			}
 
 			mtl_createShaderReflection(
-				pRenderer, pShaderProgram, (const uint8_t*)source, (uint32_t)strlen(source), stage_mask,
+				pRenderer, pShaderProgram, stage_mask,
 				&stageReflections[reflectionCount++]);
 		}
 	}
@@ -3190,7 +3190,7 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 			entryNames[reflectionCount] = pStage->pEntryPoint;
 
 			mtl_createShaderReflection(
-				pRenderer, pShaderProgram, (const uint8_t*)pStage->pSource, pStage->mSourceSize, stage_mask,
+				pRenderer, pShaderProgram, stage_mask,
 				&pShaderProgram->pReflection->mStageReflections[reflectionCount++]);
 		}
 	}
@@ -3202,9 +3202,11 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 
 	if (pShaderProgram->mStages & SHADER_STAGE_COMP)
 	{
-		pShaderProgram->mNumThreadsPerGroup[0] = pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[0];
-		pShaderProgram->mNumThreadsPerGroup[1] = pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[1];
-		pShaderProgram->mNumThreadsPerGroup[2] = pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[2];
+		for(size_t i=0; i<3; ++i)
+		{
+			pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
+			pShaderProgram->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
+		}
 	}
 
 #if defined(ENABLE_TESSELLATION)
@@ -3776,7 +3778,7 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
 	ASSERT(pPipeline);
 
 	pPipeline->mType = PIPELINE_TYPE_COMPUTE;
-	const uint32_t* numThreadsPerGroup = pDesc->pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+	const uint32_t* numThreadsPerGroup = pDesc->pShaderProgram->mNumThreadsPerGroup;
 	pPipeline->mNumThreadsPerGroup = MTLSizeMake(numThreadsPerGroup[0], numThreadsPerGroup[1], numThreadsPerGroup[2]);
 	
 	MTLComputePipelineDescriptor* pipelineDesc = [[MTLComputePipelineDescriptor alloc] init];
