@@ -1091,6 +1091,13 @@ public:
 		NotificationFilter.dbcc_classguid = USB_DEVICE;
 		HDEVNOTIFY hDevNotify = RegisterDeviceNotification(_hwnd, &NotificationFilter, DEVICE_NOTIFY_WINDOW_HANDLE);
 
+		HRESULT initRe = CoInitializeEx(0, COINIT_MULTITHREADED);
+		if (FAILED(initRe))
+		{
+			LOGF(LogLevel::eERROR, "CoInitializeEx failed: %08x", initRe);
+			return false;
+		}
+
 		HINSTANCE instance = GetModuleHandle(NULL);
 		//create instance
 		HRESULT re = CoCreateInstance(CLSID_DirectInput8, NULL, CLSCTX_INPROC_SERVER, IID_IDirectInput8, (LPVOID*)&gamePads.dinput);
