@@ -302,10 +302,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Synchronization
 	/************************************************************************/
 	bufferIndex = 0;
-	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
-	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-	}
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_COMMON, RESOURCE_STATE_UNORDERED_ACCESS };
 	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 
 	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
@@ -324,11 +321,9 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Synchronization
 	/************************************************************************/
 	bufferIndex = 0;
-	if (pCmd->pQueue->mType != QUEUE_TYPE_COMPUTE)
-	{
-		pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
-	}
+	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_COMMON };
+	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+
 	/************************************************************************/
 	/************************************************************************/
 	return stats;
@@ -735,7 +730,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	indirectDataDesc.mDesc.mElementCount = pDesc->mMaxDrawsIndirect * pDesc->mNumGeometrySets * pDesc->mNumViews;
 	indirectDataDesc.mDesc.mStructStride = sizeof(uint32_t);
 	indirectDataDesc.mDesc.mSize = indirectDataDesc.mDesc.mElementCount * indirectDataDesc.mDesc.mStructStride;
-	indirectDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+	indirectDataDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
 	indirectDataDesc.mDesc.pName = "Indirect Data Index Buffer";
 	indirectDataDesc.pData = nullptr;
 

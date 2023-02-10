@@ -4318,11 +4318,8 @@ public:
 		
 		cmdEndGpuTimestampQuery(cmd, pGpuProfiler); 
 		
-		BufferBarrier bufferBarriers[2] = {
-			{ pGeometryCountBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE },
-			{ pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS }
-		};
-		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
+		BufferBarrier bufferBarrier = { pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
 
 		/************************************************************************/
 		// Visibility Buffer Pass
@@ -4369,6 +4366,7 @@ public:
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
+		BufferBarrier bufferBarriers[2] = {};
 		bufferBarriers[0] = { pVisBufLinkedListBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 		bufferBarriers[1] = { pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
@@ -4399,12 +4397,11 @@ public:
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
-		BufferBarrier bufferBarriers[3] = {
-			{ pGeometryCountBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		BufferBarrier bufferBarriers[2] = {
 			{ pVisBufLinkedListBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
 			{ pHeadIndexBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
 		};
-		cmdResourceBarrier(cmd, 3, bufferBarriers, 0, NULL, 0, NULL);
+		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
 	}
 
 	// Render the scene to perform the Deferred geometry pass. In this pass the (filtered) scene geometry is rendered
@@ -4442,11 +4439,8 @@ public:
 
 		cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
 
-		BufferBarrier bufferBarriers[2] = {
-			{ pGeometryCountBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE },
-			{ pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS }
-		};
-		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
+		BufferBarrier bufferBarrier = { pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
 
 		/************************************************************************/
 		// Deferred Shading Pass
@@ -4494,6 +4488,7 @@ public:
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
+		BufferBarrier bufferBarriers[2] = {};
 		bufferBarriers[0] = { pDeferredLinkedListBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 		bufferBarriers[1] = { pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
@@ -4523,12 +4518,11 @@ public:
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
-		BufferBarrier bufferBarriers[3] = {
-			{ pGeometryCountBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		BufferBarrier bufferBarriers[2] = {
 			{ pDeferredLinkedListBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
 			{ pHeadIndexBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
 		};
-		cmdResourceBarrier(cmd, 3, bufferBarriers, 0, NULL, 0, NULL);
+		cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
 	}
 
 	// Render light geometry on the screen to evaluate lighting at those points.
@@ -4634,6 +4628,9 @@ public:
 		drawShadowMapPass(cmd, gGraphicsProfileToken, frameIdx);
 		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 
+		BufferBarrier oitGeomCountBarrier = { pGeometryCountBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 1, &oitGeomCountBarrier, 0, NULL, 0, NULL);
+
 		if (gAppSettings.mRenderMode == RENDERMODE_VISBUFF)
 		{
 			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Filling Pass");
@@ -4650,7 +4647,7 @@ public:
 			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Shading Pass");
 
 			drawVisibilityBufferShade(cmd, frameIdx);
-
+			
 			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 		}
 		else if (gAppSettings.mRenderMode == RENDERMODE_DEFERRED)
