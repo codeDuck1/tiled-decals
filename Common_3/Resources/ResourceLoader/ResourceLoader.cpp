@@ -4839,3 +4839,11 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 }
 /************************************************************************/
 /************************************************************************/
+
+void waitCopyQueueIdle()
+{
+	for (uint32_t nodeIndex = 0; nodeIndex < pResourceLoader->mGpuCount; ++nodeIndex)
+	{
+		waitQueueIdle(pResourceLoader->pCopyEngines[nodeIndex].pQueue);
+	}
+}
