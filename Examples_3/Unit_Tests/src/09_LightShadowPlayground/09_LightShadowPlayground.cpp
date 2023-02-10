@@ -5754,7 +5754,7 @@ class LightShadowPlayground: public IApp
 		sdfMeshVolumeDataUniformDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
 		sdfMeshVolumeDataUniformDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		sdfMeshVolumeDataUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
-		sdfMeshVolumeDataUniformDesc.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+		sdfMeshVolumeDataUniformDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
 		sdfMeshVolumeDataUniformDesc.mDesc.mStructStride = sizeof(float);
 		sdfMeshVolumeDataUniformDesc.mDesc.mElementCount = volumeBufferElementCount;
 		sdfMeshVolumeDataUniformDesc.mDesc.mSize = sdfMeshVolumeDataUniformDesc.mDesc.mStructStride *
