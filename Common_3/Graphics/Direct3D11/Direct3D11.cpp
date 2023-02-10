@@ -1198,8 +1198,8 @@ static ID3D11DepthStencilState* util_to_depth_state(Renderer* pRenderer, const D
 	desc.FrontFace.StencilDepthFailOp = gStencilOpTranslator[pDesc->mDepthFrontFail];
 	desc.BackFace.StencilFailOp = gStencilOpTranslator[pDesc->mStencilBackFail];
 	desc.FrontFace.StencilFailOp = gStencilOpTranslator[pDesc->mStencilFrontFail];
-	desc.BackFace.StencilPassOp = gStencilOpTranslator[pDesc->mStencilFrontPass];
-	desc.FrontFace.StencilPassOp = gStencilOpTranslator[pDesc->mStencilBackPass];
+	desc.BackFace.StencilPassOp = gStencilOpTranslator[pDesc->mStencilBackPass];
+	desc.FrontFace.StencilPassOp = gStencilOpTranslator[pDesc->mStencilFrontPass];
 
 	ID3D11DepthStencilState* out = NULL;
 	if (FAILED(pRenderer->mD3D11.pDxDevice->CreateDepthStencilState(&desc, &out)))
