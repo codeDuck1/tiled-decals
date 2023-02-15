@@ -174,11 +174,11 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
             if shader.returnType not in shader.structs:
                 if shader.stage == Stages.FRAG:
                     if not 'SV_DEPTH' in shader.returnType.upper():
-                        line = line[:-1] + ': SV_TARGET\n'
+                        line = line.rstrip() + ': SV_TARGET\n'
                     else:
-                        line = line[:-1] + ': SV_DEPTH\n'
+                        line = line.rstrip() + ': SV_DEPTH\n'
                 if shader.stage == Stages.VERT:
-                    line = line[:-1] + ': SV_POSITION\n'
+                    line = line.rstrip() + ': SV_POSITION\n'
 
         # manually transform Type(var) to Type var (necessary for DX11/fxc)
         if '_MAIN(' in line:

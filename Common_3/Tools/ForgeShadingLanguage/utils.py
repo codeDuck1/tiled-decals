@@ -801,7 +801,7 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                     fsl_dependencies[binary.filename] = md
                 os.remove(deps_filepath)
 
-            shaderSource = cp.stdout.replace(b'"<stdin>"', f'"{filepath}"'.encode('utf-8'))
+            shaderSource = cp.stdout.replace(b'"<stdin>"', f'"{filepath}"'.encode('utf-8')).replace(b'\r\n', b'\n')
 
             # glslangValidator doesn't seem to understand these empty directives that cc preprocessor adds (empty directive, just a hashtag)
             # We replace it with #line that it's understood
