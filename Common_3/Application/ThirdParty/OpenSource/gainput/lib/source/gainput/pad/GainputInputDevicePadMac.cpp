@@ -228,9 +228,10 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 
 	long vendorId = 0;
 	long productId = 0;
-	device->deviceName = "";
-	device->serialNumber = "";
-
+	device->deviceName[0] = device->deviceName[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
+	device->serialNumber[0] = device->serialNumber[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
+	
+	CFStringEncoding encodingMethod = CFStringGetSystemEncoding();
 	if (CFTypeRef tCFTypeRef = IOHIDDeviceGetProperty(inIOHIDDeviceRef, CFSTR(kIOHIDVendorIDKey) ))
 	{
 		if (CFNumberGetTypeID() == CFGetTypeID(tCFTypeRef))
@@ -249,18 +250,23 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 	{
 		if (CFStringGetTypeID() == CFGetTypeID(tCFTypeRef))
 		{
-			device->serialNumber = CFStringGetCStringPtr((CFStringRef)tCFTypeRef, kCFStringEncodingASCII);
+			CFStringGetCString((CFStringRef)tCFTypeRef, &device->serialNumber[0], (CFIndex)InputDevicePadImplMac::MAX_NAME_SIZE, encodingMethod);
 		}
 	}
 	if (CFTypeRef tCFTypeRef = IOHIDDeviceGetProperty(inIOHIDDeviceRef, CFSTR(kIOHIDProductKey) ))
 	{
 		if (CFStringGetTypeID() == CFGetTypeID(tCFTypeRef))
 		{
-			device->deviceName = CFStringGetCStringPtr((CFStringRef)tCFTypeRef, kCFStringEncodingASCII);
+			CFStringGetCString((CFStringRef)tCFTypeRef, &device->deviceName[0], (CFIndex)InputDevicePadImplMac::MAX_NAME_SIZE, encodingMethod);
 		}
 	}
-
-
+	// MAke sure we terminate by null character in case of crazy name length
+	device->deviceName[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
+	device->serialNumber[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
+	
+	if(device->serialNumber[0] == '\0' || device->deviceName[0] == '\0')
+		return;
+	
 	for (unsigned i = 0; i < device->index_ && i < kMaxPads; ++i)
 	{
 		if (sDeviceIdToPadSerials[i] == 0 || strcmp(device->serialNumber, sDeviceIdToPadSerials[i]) == 0)
@@ -334,8 +340,8 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 	}
 	else
 	{
-		device->deviceName = "";
-		device->serialNumber = "";
+		device->deviceName[0] = '\0';
+		device->serialNumber[0] = '\0';
 		//unsupported controller for this pad implementation
 		//will fallback to gainputhid
 		return;

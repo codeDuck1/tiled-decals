@@ -51,9 +51,10 @@ public:
 	InputDeltaState* delta_;
 	InputDevice::DeviceState deviceState_;
 	DeviceChangeCB deviceChangeCb;
-	const char * deviceName;
-	const char * serialNumber;
 
+	static const int MAX_NAME_SIZE = 128;
+	char deviceName[MAX_NAME_SIZE];
+	char serialNumber[MAX_NAME_SIZE];
 	void* ioManager_;
 
 private:
