@@ -200,8 +200,7 @@ const char* gWindowTestScripts[] =
 	"TestFullScreen.lua",
 	"TestCenteredWindow.lua",
 	"TestNonCenteredWindow.lua",
-	"TestBorderless.lua",
-	"TestHideWindow.lua"
+	"TestBorderless.lua"
 };
 
 

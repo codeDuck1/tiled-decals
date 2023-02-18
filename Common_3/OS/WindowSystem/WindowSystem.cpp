@@ -34,8 +34,6 @@
 static WindowDesc* pWindowRef = NULL;
 static UIComponent* pWindowControlsComponent = NULL;
 
-Timer gHideTimer;
-
 static char gPlatformNameBuffer[64];
 static bstring gPlatformName = bemptyfromarr(gPlatformNameBuffer);
 
@@ -186,20 +184,6 @@ void wndUpdateClipCursor(void* pUserData)
 #endif
 }
 
-#if defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || (defined(__linux__) && !defined(__ANDROID__))
-static void HideWindow(void* pUserData)
-{
-	resetTimer(&gHideTimer);
-	wndHideWindow();
-}
-
-static void HideCursor(void* pUserData)
-{
-	resetTimer(&gHideTimer);
-	wndHideCursor();
-}
-#endif
-
 void platformInitWindowSystem(WindowDesc* pData)
 {
 	ASSERT(pWindowRef == NULL);
@@ -210,7 +194,6 @@ void platformInitWindowSystem(WindowDesc* pData)
 	pData->mWndW = currentRes.right - currentRes.left;
 	pData->mWndH = currentRes.bottom - currentRes.top;
 
-	initTimer(&gHideTimer);
 	pWindowRef = pData;
 
 #if WINDOW_DETAILS
@@ -223,7 +206,6 @@ void platformInitWindowSystem(WindowDesc* pData)
     pWindowRef->pIconifiedLabel = bempty();
     pWindowRef->pMaximizedLabel = bempty();
     pWindowRef->pMinimizedLabel = bempty();
-    pWindowRef->pHideLabel = bempty();
     pWindowRef->pNoResizeFrameLabel = bempty();
     pWindowRef->pBorderlessWindowLabel = bempty();
     pWindowRef->pOverrideDefaultPositionLabel = bempty();
@@ -245,7 +227,6 @@ void platformExitWindowSystem()
     bdestroy(&pWindowRef->pIconifiedLabel);
     bdestroy(&pWindowRef->pMaximizedLabel);
     bdestroy(&pWindowRef->pMinimizedLabel);
-    bdestroy(&pWindowRef->pHideLabel);
     bdestroy(&pWindowRef->pNoResizeFrameLabel);
     bdestroy(&pWindowRef->pBorderlessWindowLabel);
     bdestroy(&pWindowRef->pOverrideDefaultPositionLabel);
@@ -258,17 +239,6 @@ void platformExitWindowSystem()
 
 void platformUpdateWindowSystem()
 {
-	if (pWindowRef->hide || pWindowRef->mCursorHidden)
-	{
-		unsigned msec = getTimerMSec(&gHideTimer, false);
-		if (msec >= 2000)
-		{
-			wndShowWindow();
-			wndShowCursor();
-			pWindowRef->mCursorHidden = false;
-		}
-	}
-
 	pWindowRef->mCursorInsideWindow = isCursorInsideTrackingArea();
 
 	if (pWindowRef->mMinimizeRequested)
@@ -296,8 +266,6 @@ void platformUpdateWindowSystem()
 	bformat(&pWindowRef->pMaximizedLabel, "Maximized: %s", pWindowRef->maximized ? "True" : "False");
     bdestroy(&pWindowRef->pMinimizedLabel);
 	bformat(&pWindowRef->pMinimizedLabel, "Minimized: %s", pWindowRef->minimized ? "True" : "False");
-    bdestroy(&pWindowRef->pHideLabel);
-	bformat(&pWindowRef->pHideLabel, "Hide: %s", pWindowRef->hide ? "True" : "False");
     bdestroy(&pWindowRef->pNoResizeFrameLabel);
 	bformat(&pWindowRef->pNoResizeFrameLabel, "NoResizeFrame: %s", pWindowRef->noresizeFrame ? "True" : "False");
     bdestroy(&pWindowRef->pBorderlessWindowLabel);
@@ -384,11 +352,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	uiSetWidgetOnEditedCallback(pMinimize, nullptr, wndMinimizeWindow);
 	uiSetWidgetDeferred(pMinimize, true);
 	REGISTER_LUA_WIDGET(pMinimize);
-
-	ButtonWidget bHide;
-	UIWidget*     pHide = uiCreateComponentWidget(pWindowControlsComponent, "Hide for 2s", &bHide, WIDGET_TYPE_BUTTON);
-	uiSetWidgetOnEditedCallback(pHide, nullptr, HideWindow);
-	REGISTER_LUA_WIDGET(pHide);
 
 	CheckboxWidget rbCentered;
 	rbCentered.pData = &(pWindowRef->centered);
@@ -510,14 +473,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
     windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
     strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Minimized");
     windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MinimizedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget HideWidget = {};
-    HideWidget.pText = &pWindowRef->pHideLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Hide");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &HideWidget;
     windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
     ++windowDetailsWidgetCount;
 
@@ -667,7 +622,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
 
 	enum
 	{
-		CONTROLS_HIDE_CURSOR_WIDGET,
 		CONTROLS_INSIDE_WINDOW_LABEL_WIDGET,
 		CONTROLS_INSIDE_WINDOW_NO_WIDGET,
 		CONTROLS_INSIDE_WINDOW_YES_WIDGET,
@@ -686,12 +640,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	CollapsingHeaderWidget inputControlsWidget;
 	inputControlsWidget.pGroupedWidgets = inputControlsWidgets;
 	inputControlsWidget.mWidgetsCount = CONTROLS_WIDGET_COUNT;
-
-	ButtonWidget bHideCursor;
-	strcpy(inputControlsWidgets[CONTROLS_HIDE_CURSOR_WIDGET]->mLabel, "Hide Cursor for 2s");
-	inputControlsWidgets[CONTROLS_HIDE_CURSOR_WIDGET]->pWidget = &bHideCursor;
-	inputControlsWidgets[CONTROLS_HIDE_CURSOR_WIDGET]->mType = WIDGET_TYPE_BUTTON;
-	uiSetWidgetOnEditedCallback(inputControlsWidgets[CONTROLS_HIDE_CURSOR_WIDGET], nullptr, HideCursor);
 
 	LabelWidget lCursorInWindow;
 	strcpy(inputControlsWidgets[CONTROLS_INSIDE_WINDOW_LABEL_WIDGET]->mLabel, "Cursor inside window?");
