@@ -73,7 +73,6 @@
 // and the BRDF shader won't sample those textures
 #define SKIP_LOADING_TEXTURES 0
 
-#define TEXTURE_RESOLUTION "2K"
 //--------------------------------------------------------------------------------------------
 // MATERIAL DEFINTIONS
 //--------------------------------------------------------------------------------------------
@@ -433,7 +432,8 @@ UIComponent*      pGuiWindowMain = NULL;
 UIComponent*      pGuiWindowHairSimulation = NULL;
 UIComponent*      pGuiWindowMaterial = NULL;
 LuaManager         gLuaManager;
-ThreadSystem*      pIOThreads = NULL;
+
+static ThreadSystem gThreadSystem = NULL;
 
 //--------------------------------------------------------------------------------------------
 // SAMPLERS
@@ -605,8 +605,10 @@ int         gVertexCountSkeletonBone = 0;
 //--------------------------------------------------------------------------------------------
 // MESHES
 //--------------------------------------------------------------------------------------------
-uint32_t   gMeshCount = 0;
-Geometry** gMeshes = NULL;
+static uint32_t gMeshCount = 0;
+
+static Geometry** gMeshes = NULL;
+
 
 //--------------------------------------------------------------------------------------------
 // UNIFORM BUFFERS
@@ -775,10 +777,10 @@ const char* gTestScripts[] = { "Test_Metal.lua", "Test_Wood.lua",
 
 uint32_t gCurrentScriptIndex = 0;
 
-uint32_t gFontID = 0; 
+uint32_t gFontID = 0;
 
-void RunScript(void* pUserData) 
-{ 
+void RunScript(void* pUserData)
+{
 	LuaScriptDesc runDesc = {};
 	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
 	luaQueueScriptToRun(&runDesc);
@@ -820,10 +822,15 @@ class MaterialPlayground: public IApp
 	};
 	StagingData* pStagingData = NULL;
 
-	bool Init()
+	struct ThreadTaskInfo
+	{
+		MaterialPlayground* unitTest;
+		uint32_t            index;
+	};
+
+	bool Init() override
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -839,8 +846,8 @@ class MaterialPlayground: public IApp
 		settings.mD3D11Supported = true;
 		initRenderer(GetName(), &settings, &pRenderer);
 		if (!pRenderer)
-			return false; 
-		
+			return false;
+
 		gGPUPresetLevel = pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel;
 
 		QueueDesc queueDesc = {};
@@ -869,7 +876,8 @@ class MaterialPlayground: public IApp
 		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
-		initThreadSystem(&pIOThreads);
+		bool threadSystemInitialized = threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
+		ASSERT(threadSystemInitialized);
 
 		// INITIALIZE CAMERA & INPUT
 		//
@@ -883,7 +891,7 @@ class MaterialPlayground: public IApp
 
 		// INITIALIZE SCRIPTING
 		//
-		luaDestroyCurrentManager(); 
+		luaDestroyCurrentManager();
 
 		gLuaManager.Init();
 		ICameraController* cameraLocalPtr = pCameraController;
@@ -909,7 +917,7 @@ class MaterialPlayground: public IApp
 			state->PushResultInteger(gbAnimateCamera ? 1 : 0);
 			return 1;    // return amount of arguments
 		});
-		gbLuaScriptingSystemLoadedSuccessfully = gLuaManager.SetUpdatableScript("updateCamera.lua", NULL, "Update", "Exit");
+		gbLuaScriptingSystemLoadedSuccessfully = gLuaManager.SetUpdatableScript("updateCamera.lua", "Update", "Exit");
 
 		// SET MATERIAL LIGHTING MODELS
 		//
@@ -968,7 +976,7 @@ class MaterialPlayground: public IApp
 			gSkeletonBatcher.AddAnimatedObject(&gAnimatedObject[hairType]);
 		}
 
-		waitThreadSystemIdle(pIOThreads);
+		threadSystemWaitIdle(gThreadSystem);
 		waitForAllResourceLoads();
 
 		/* both buffers for file names are singular allocations */
@@ -1085,7 +1093,7 @@ class MaterialPlayground: public IApp
 		return true;
 	}
 
-	void Exit()
+	void Exit() override
 	{
 		exitAnimations();
 
@@ -1093,7 +1101,7 @@ class MaterialPlayground: public IApp
 
 		gLuaManager.Exit();
 
-		exitThreadSystem(pIOThreads);
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 		exitCameraController(pCameraController);
 		exitCameraController(pLightView);
 
@@ -1153,10 +1161,10 @@ class MaterialPlayground: public IApp
 		exitScreenshotInterface();
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
-	bool Load(ReloadDesc* pReloadDesc)
+	bool Load(ReloadDesc* pReloadDesc) override
 	{
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
@@ -1203,7 +1211,7 @@ class MaterialPlayground: public IApp
 		return true;
 	}
 
-	void Unload(ReloadDesc* pReloadDesc)
+	void Unload(ReloadDesc* pReloadDesc) override
 	{
 		waitQueueIdle(pGraphicsQueue);
 
@@ -1231,7 +1239,7 @@ class MaterialPlayground: public IApp
 		}
 	}
 
-	void Update(float deltaTime)
+	void Update(float deltaTime) override
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 
@@ -1446,7 +1454,7 @@ class MaterialPlayground: public IApp
 		}
 	}
 
-	void Draw()
+	void Draw() override
 	{
 		if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
 		{
@@ -2180,7 +2188,7 @@ class MaterialPlayground: public IApp
 			{
 				gMaterialPropDraw.pText = ppMaterialNames[i];
 				gMaterialPropDraw.mFontColor = 0xffaaaaaa;
-				gMaterialPropDraw.mFontSize = 32.0f; 
+				gMaterialPropDraw.mFontSize = 32.0f;
 				cmdDrawWorldSpaceTextWithFont(cmd, &gTextWorldMats[i], &gTextProjView, &gMaterialPropDraw);
 			}
 		}
@@ -2257,7 +2265,10 @@ class MaterialPlayground: public IApp
 		gFrameIndex = (gFrameIndex + 1) % gImageCount;
 	}
 
-	const char* GetName() { return "06_MaterialPlayground"; }
+	const char* GetName() override
+    {
+        return "06_MaterialPlayground";
+    }
 
 	void GetCorrectedBoneTranformation(uint rigIndex, uint boneIndex, mat4* boneMatrix, mat3* boneRotation)
 	{
@@ -2325,78 +2336,95 @@ class MaterialPlayground: public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyboxShaderDesc = {};
-		skyboxShaderDesc.mStages[0] = { "skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyboxShaderDesc.mStages[1] = { "skybox.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skyboxShaderDesc       = {};
+		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
+		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+
+		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+		skyboxShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
-		ShaderLoadDesc shadowPassShaderDesc = {};
-		shadowPassShaderDesc.mStages[0] = { "renderSceneShadows.vert", NULL, 0 };
-		shadowPassShaderDesc.mStages[1] = { "renderSceneShadows.frag", NULL, 0 };
+		ShaderLoadDesc shadowPassShaderDesc       = {};
+		shadowPassShaderDesc.mStages[0].pFileName = "renderSceneShadows.vert";
+		shadowPassShaderDesc.mStages[1].pFileName = "renderSceneShadows.frag";
 		addShader(pRenderer, &shadowPassShaderDesc, &pShaderShadowPass);
 
-		ShaderLoadDesc hairClearShaderDesc = {};
-		hairClearShaderDesc.mStages[0] = { "fullscreen.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		hairClearShaderDesc.mStages[1] = { "hair_short_cut_clear.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc hairClearShaderDesc       = {};
+		hairClearShaderDesc.mStages[0].pFileName = "fullscreen.vert";
+		hairClearShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairClearShaderDesc.mStages[1].pFileName = "hair_short_cut_clear.frag";
+		hairClearShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairClearShaderDesc, &pShaderHairClear);
 
-		ShaderLoadDesc hairDepthPeelingShaderDesc = {};
-		hairDepthPeelingShaderDesc.mStages[0] = { "hair.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		hairDepthPeelingShaderDesc.mStages[1] = { "hair_short_cut_depth_peeling.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc hairDepthPeelingShaderDesc       = {};
+		hairDepthPeelingShaderDesc.mStages[0].pFileName = "hair.vert";
+		hairDepthPeelingShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthPeelingShaderDesc.mStages[1].pFileName = "hair_short_cut_depth_peeling.frag";
+		hairDepthPeelingShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthPeelingShaderDesc, &pShaderHairDepthPeeling);
 
-		ShaderLoadDesc hairDepthResolveShaderDesc = {};
-		hairDepthResolveShaderDesc.mStages[0] = { "fullscreen.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		hairDepthResolveShaderDesc.mStages[1] = { "hair_short_cut_resolve_depth.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc hairDepthResolveShaderDesc       = {};
+		hairDepthResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
+		hairDepthResolveShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_depth.frag";
+		hairDepthResolveShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthResolveShaderDesc, &pShaderHairDepthResolve);
 
-		ShaderLoadDesc hairFillColorShaderDesc = {};
-		hairFillColorShaderDesc.mStages[0] = { "hair.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		hairFillColorShaderDesc.mStages[1] = { "hair_short_cut_fill_color.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc hairFillColorShaderDesc       = {};
+		hairFillColorShaderDesc.mStages[0].pFileName = "hair.vert";
+		hairFillColorShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairFillColorShaderDesc.mStages[1].pFileName = "hair_short_cut_fill_color.frag";
+		hairFillColorShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairFillColorShaderDesc, &pShaderHairFillColors);
 
-		ShaderLoadDesc hairColorResolveShaderDesc = {};
-		hairColorResolveShaderDesc.mStages[0] = { "fullscreen.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		hairColorResolveShaderDesc.mStages[1] = { "hair_short_cut_resolve_color.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc hairColorResolveShaderDesc       = {};
+		hairColorResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
+		hairColorResolveShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairColorResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_color.frag";
+		hairColorResolveShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairColorResolveShaderDesc, &pShaderHairResolveColor);
 
-		ShaderLoadDesc hairShadowShaderDesc = {};
-		hairShadowShaderDesc.mStages[0] = { "hair_shadow.vert", NULL, 0 };
-		hairShadowShaderDesc.mStages[1] = { "hair_shadow.frag", NULL, 0 };
+		ShaderLoadDesc hairShadowShaderDesc       = {};
+		hairShadowShaderDesc.mStages[0].pFileName = "hair_shadow.vert";
+		hairShadowShaderDesc.mStages[1].pFileName = "hair_shadow.frag";
 		addShader(pRenderer, &hairShadowShaderDesc, &pShaderHairShadow);
 
-		ShaderLoadDesc hairIntegrateShaderDesc = {};
-		hairIntegrateShaderDesc.mStages[0] = { "hair_integrate.comp", NULL, 0 };
+		ShaderLoadDesc hairIntegrateShaderDesc       = {};
+		hairIntegrateShaderDesc.mStages[0].pFileName = "hair_integrate.comp";
 		addShader(pRenderer, &hairIntegrateShaderDesc, &pShaderHairIntegrate);
 
-		ShaderLoadDesc hairShockPropagationShaderDesc = {};
-		hairShockPropagationShaderDesc.mStages[0] = { "hair_shock_propagation.comp", NULL, 0 };
+		ShaderLoadDesc hairShockPropagationShaderDesc       = {};
+		hairShockPropagationShaderDesc.mStages[0].pFileName = "hair_shock_propagation.comp";
 		addShader(pRenderer, &hairShockPropagationShaderDesc, &pShaderHairShockPropagation);
 
-		ShaderLoadDesc hairLocalConstraintsShaderDesc = {};
-		hairLocalConstraintsShaderDesc.mStages[0] = { "hair_local_constraints.comp", NULL, 0 };
+		ShaderLoadDesc hairLocalConstraintsShaderDesc       = {};
+		hairLocalConstraintsShaderDesc.mStages[0].pFileName = "hair_local_constraints.comp";
 		addShader(pRenderer, &hairLocalConstraintsShaderDesc, &pShaderHairLocalConstraints);
 
-		ShaderLoadDesc hairLengthConstraintsShaderDesc = {};
-		hairLengthConstraintsShaderDesc.mStages[0] = { "hair_length_constraints.comp", NULL, 0 };
+		ShaderLoadDesc hairLengthConstraintsShaderDesc       = {};
+		hairLengthConstraintsShaderDesc.mStages[0].pFileName = "hair_length_constraints.comp";
 		addShader(pRenderer, &hairLengthConstraintsShaderDesc, &pShaderHairLengthConstraints);
 
-		ShaderLoadDesc hairUpdateFollowHairsShaderDesc = {};
-		hairUpdateFollowHairsShaderDesc.mStages[0] = { "hair_update_follow_hairs.comp", NULL, 0 };
+		ShaderLoadDesc hairUpdateFollowHairsShaderDesc       = {};
+		hairUpdateFollowHairsShaderDesc.mStages[0].pFileName = "hair_update_follow_hairs.comp";
 		addShader(pRenderer, &hairUpdateFollowHairsShaderDesc, &pShaderHairUpdateFollowHairs);
 
-		ShaderLoadDesc hairPreWarmShaderDesc = {};
-		hairPreWarmShaderDesc.mStages[0] = { "hair_pre_warm.comp", NULL, 0 };
+		ShaderLoadDesc hairPreWarmShaderDesc       = {};
+		hairPreWarmShaderDesc.mStages[0].pFileName = "hair_pre_warm.comp";
 		addShader(pRenderer, &hairPreWarmShaderDesc, &pShaderHairPreWarm);
 
-		ShaderLoadDesc showCapsulesShaderDesc = {};
-		showCapsulesShaderDesc.mStages[0] = { "showCapsules.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		showCapsulesShaderDesc.mStages[1] = { "showCapsules.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc showCapsulesShaderDesc       = {};
+		showCapsulesShaderDesc.mStages[0].pFileName = "showCapsules.vert";
+		showCapsulesShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		showCapsulesShaderDesc.mStages[1].pFileName = "showCapsules.frag";
+		showCapsulesShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &showCapsulesShaderDesc, &pShaderShowCapsules);
 
-		ShaderLoadDesc skeletonShaderDesc = {};
-		skeletonShaderDesc.mStages[0] = { "skeleton.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skeletonShaderDesc.mStages[1] = { "skeleton.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skeletonShaderDesc       = {};
+		skeletonShaderDesc.mStages[0].pFileName = "skeleton.vert";
+		skeletonShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skeletonShaderDesc.mStages[1].pFileName = "skeleton.frag";
+		skeletonShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skeletonShaderDesc, &pShaderSkeleton);
 	}
 
@@ -2462,7 +2490,7 @@ class MaterialPlayground: public IApp
 		//       The resource loader will therefore only store data for and load one shader, providing the same shader ID to both materials.
 		addMaterial(gBallMaterialsFileName, &pBallMaterials, &token);
 		waitForToken(&token);
-		
+
 		addMaterial(gGroundAndNameplateMaterialsFileName, &pGroundAndNameplateMaterials, &token);
 		waitForToken(&token);
 
@@ -2481,7 +2509,7 @@ class MaterialPlayground: public IApp
 
 		for (uint32_t i = 0; i < SCENE_MATERIAL_TOTAL_COUNT; ++i)
 		{
-			Shader* pMaterialShader = NULL; 
+			Shader* pMaterialShader = NULL;
 
 			if(i < SCENE_MATERIAL_MATBALL_COUNT)
 				getMaterialShader(pBallMaterials, i, &pMaterialShader);
@@ -2841,7 +2869,7 @@ class MaterialPlayground: public IApp
 				updateDescriptorSet(pRenderer, i, pDescriptorSetSkybox[1], 1, skyParams);
 			}
 		}
-		
+
 		// Hair
 		{
 			DescriptorData hairParams[7] = {};
@@ -3096,28 +3124,37 @@ class MaterialPlayground: public IApp
 			return 0;    //return amount of arguments that we want to send back to script
 		});
 
-		gLuaManager.AddAsyncScript("loadModels.lua", NULL, [&modelsAreLoaded](ScriptState state) { modelsAreLoaded = true; });
+		gLuaManager.AddAsyncScript("loadModels.lua", [&modelsAreLoaded](ScriptState state) { modelsAreLoaded = true; });
 
 		while (!modelsAreLoaded)    //-V776 //-V712
 			threadSleep(0);
 
 		gMeshCount = pStagingData->mModelCount;
-		gMeshes = (Geometry**)tf_realloc(gMeshes, gMeshCount * sizeof(*gMeshes));
+
+		gMeshes = (Geometry**)tf_realloc(gMeshes, gMeshCount * (sizeof(*gMeshes) + sizeof(struct ThreadTaskInfo)));
+
+		ThreadTaskInfo* info = (ThreadTaskInfo*)(gMeshes + gMeshCount);
+
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			info[i].unitTest = this;
+			info[i].index    = i;
+		}
 
 		if (!isResourceLoaderSingleThreaded())
 		{
-			addThreadSystemRangeTask(pIOThreads, &memberTaskFunc<MaterialPlayground, &MaterialPlayground::addModel>, this, gMeshCount);
+			threadSystemAddTaskGroup(gThreadSystem, addModel, gMeshCount, info);
 		}
 		else
 		{
 			for (uint32_t i = 0; i < gMeshCount; ++i)
 			{
-				addModel(i);
+				addModel(info + i, 0);
 			}
 		}
 	}
 
-	void ComputePBRMaps()
+	static void ComputePBRMaps()
 	{
 		Shader*        pBRDFIntegrationShader = NULL;
 		RootSignature* pBRDFIntegrationRootSignature = NULL;
@@ -3135,7 +3172,7 @@ class MaterialPlayground: public IApp
 
 		static const int skyboxIndex = 0;
 		const char*      skyboxNames[] = {
-            "LA_Helipad",
+            "LA_Helipad.tex",
 		};
 		// PBR Texture values (these values are mirrored on the shaders).
 		static const uint32_t gBRDFIntegrationSize = 512;
@@ -3236,14 +3273,14 @@ class MaterialPlayground: public IApp
 			"computeSpecularMap_SAMPLES_1024.comp"
 		};
 
-		ShaderLoadDesc brdfIntegrationShaderDesc = {};
-		brdfIntegrationShaderDesc.mStages[0] = { brdfIntegrationShaders[presetLevel], NULL, 0 };
+		ShaderLoadDesc brdfIntegrationShaderDesc       = {};
+		brdfIntegrationShaderDesc.mStages[0].pFileName = brdfIntegrationShaders[presetLevel];
 
-		ShaderLoadDesc irradianceShaderDesc = {};
-		irradianceShaderDesc.mStages[0] = { irradianceShaders[presetLevel], NULL, 0 };
+		ShaderLoadDesc irradianceShaderDesc       = {};
+		irradianceShaderDesc.mStages[0].pFileName = irradianceShaders[presetLevel];
 
-		ShaderLoadDesc specularShaderDesc = {};
-		specularShaderDesc.mStages[0] = { specularShaders[presetLevel], NULL, 0 };
+		ShaderLoadDesc specularShaderDesc       = {};
+		specularShaderDesc.mStages[0].pFileName = specularShaders[presetLevel];
 
 		addShader(pRenderer, &irradianceShaderDesc, &pIrradianceShader);
 		addShader(pRenderer, &specularShaderDesc, &pSpecularShader);
@@ -3387,11 +3424,13 @@ class MaterialPlayground: public IApp
 		removeSampler(pRenderer, pSkyboxSampler);
 	}
 
-	void addModel(uintptr_t i)
+	static void addModel(void* user, uint64_t)
 	{
+		ThreadTaskInfo* info = (ThreadTaskInfo*)user;
+
 		GeometryLoadDesc loadDesc = {};
-		loadDesc.pFileName = pStagingData->mModelList[i];
-		loadDesc.ppGeometry = &gMeshes[i];
+		loadDesc.pFileName = info->unitTest->pStagingData->mModelList[info->index];
+		loadDesc.ppGeometry = &gMeshes[info->index];
 		loadDesc.pVertexLayout = &gVertexLayoutDefault;
 		loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_OVERDRAW;
 		addResource(&loadDesc, NULL);
@@ -4067,12 +4106,12 @@ class MaterialPlayground: public IApp
 	void initAnimations()
 	{
 		// Load rigs
-		gAnimationRig.Initialize(RD_ANIMATIONS, "stickFigure/skeleton.ozz", NULL);
-		
-		// Load clips
-		gAnimationClipNeckCrack.Initialize(RD_ANIMATIONS, "stickFigure/animations/neckCrack.ozz", NULL, &gAnimationRig);
+		gAnimationRig.Initialize(RD_ANIMATIONS, "stickFigure/skeleton.ozz");
 
-		gAnimationClipStand.Initialize(RD_ANIMATIONS, "stickFigure/animations/stand.ozz", NULL, &gAnimationRig);
+		// Load clips
+		gAnimationClipNeckCrack.Initialize(RD_ANIMATIONS, "stickFigure/animations/neckCrack.ozz", &gAnimationRig);
+
+		gAnimationClipStand.Initialize(RD_ANIMATIONS, "stickFigure/animations/stand.ozz", &gAnimationRig);
 
 		for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
 		{
@@ -4781,7 +4820,7 @@ void GuiController::AddGui()
 	ddRenderMode.mCount = sizeof(renderModeNames) / sizeof(renderModeNames[0]);
 
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
-	
+
 
 	checkbox.pData = &gOverrideRoughnessTextures;
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Override Roughness", &checkbox, WIDGET_TYPE_CHECKBOX));
@@ -5236,7 +5275,7 @@ void GuiController::AddGui()
 				damping.mMin = 0.0f;
 				damping.mMax = 0.1f;
 				damping.mStep = 0.001f;
-				
+
 				widgetBases[WIDGET_DAMPING].mType = WIDGET_TYPE_SLIDER_FLOAT;
 				strcpy(widgetBases[WIDGET_DAMPING].mLabel, "Damping");
 				widgetBases[WIDGET_DAMPING].pWidget = &damping;

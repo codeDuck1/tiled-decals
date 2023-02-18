@@ -106,7 +106,7 @@
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
@@ -170,7 +170,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"

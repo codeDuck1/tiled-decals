@@ -157,7 +157,7 @@ enum Textures
 {
 	Texture_Lighting,
 	Texture_RaytracedShadows,
-	Texture_Composite,	
+	Texture_Composite,
 	TextureCount
 };
 
@@ -253,140 +253,140 @@ uint32_t gMaterialIds[] =
 };
 
 //Sponza
-const char* gModel_Sponza_File = "Sponza.gltf";
+const char* gModel_Sponza_File = "Sponza.bin";
 
 const char* pMaterialImageFileNames[] = {
-	"SponzaPBR_Textures/ao",
-	"SponzaPBR_Textures/ao",
-	"SponzaPBR_Textures/ao",
-	"SponzaPBR_Textures/ao",
-	"SponzaPBR_Textures/ao",
+	"SponzaPBR_Textures/ao.tex",
+	"SponzaPBR_Textures/ao.tex",
+	"SponzaPBR_Textures/ao.tex",
+	"SponzaPBR_Textures/ao.tex",
+	"SponzaPBR_Textures/ao.tex",
 
 	//common
-	"SponzaPBR_Textures/ao",
-	"SponzaPBR_Textures/Dielectric_metallic",
-	"SponzaPBR_Textures/Metallic_metallic",
-	"SponzaPBR_Textures/gi_flag",
+	"SponzaPBR_Textures/ao.tex",
+	"SponzaPBR_Textures/Dielectric_metallic.tex",
+	"SponzaPBR_Textures/Metallic_metallic.tex",
+	"SponzaPBR_Textures/gi_flag.tex",
 
 	//Background
-	"SponzaPBR_Textures/Background/Background_Albedo",
-	"SponzaPBR_Textures/Background/Background_Normal",
-	"SponzaPBR_Textures/Background/Background_Roughness",
+	"SponzaPBR_Textures/Background/Background_Albedo.tex",
+	"SponzaPBR_Textures/Background/Background_Normal.tex",
+	"SponzaPBR_Textures/Background/Background_Roughness.tex",
 
 	//ChainTexture
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Albedo",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Metallic",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Normal",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Roughness",
+	"SponzaPBR_Textures/ChainTexture/ChainTexture_Albedo.tex",
+	"SponzaPBR_Textures/ChainTexture/ChainTexture_Metallic.tex",
+	"SponzaPBR_Textures/ChainTexture/ChainTexture_Normal.tex",
+	"SponzaPBR_Textures/ChainTexture/ChainTexture_Roughness.tex",
 
 	//Lion
-	"SponzaPBR_Textures/Lion/Lion_Albedo",
-	"SponzaPBR_Textures/Lion/Lion_Normal",
-	"SponzaPBR_Textures/Lion/Lion_Roughness",
+	"SponzaPBR_Textures/Lion/Lion_Albedo.tex",
+	"SponzaPBR_Textures/Lion/Lion_Normal.tex",
+	"SponzaPBR_Textures/Lion/Lion_Roughness.tex",
 
 	//Sponza_Arch
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_diffuse",
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_normal",
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_roughness",
+	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_normal.tex",
+	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_roughness.tex",
 
 	//Sponza_Bricks
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Albedo",
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Normal",
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Roughness",
+	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Albedo.tex",
+	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Normal.tex",
+	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Roughness.tex",
 
 	//Sponza_Ceiling
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_diffuse",
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_normal",
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_roughness",
+	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_normal.tex",
+	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_roughness.tex",
 
 	//Sponza_Column
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_diffuse",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_normal",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_roughness",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_normal.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_roughness.tex",
 
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_diffuse",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_normal",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_roughness",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_normal.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_roughness.tex",
 
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_diffuse",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_normal",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_roughness",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_normal.tex",
+	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_roughness.tex",
 
 	//Sponza_Curtain
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_diffuse",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_normal",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_normal.tex",
 
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_diffuse",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_normal",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_normal.tex",
 
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_diffuse",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_normal",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_normal.tex",
 
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_metallic",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_roughness",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_metallic.tex",
+	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_roughness.tex",
 
 	//Sponza_Details
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_diffuse",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_metallic",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_normal",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_roughness",
+	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_metallic.tex",
+	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_normal.tex",
+	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_roughness.tex",
 
 	//Sponza_Fabric
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_diffuse",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_normal",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_normal.tex",
 
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_diffuse",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_normal",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_normal.tex",
 
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_metallic",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_roughness",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_metallic.tex",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_roughness.tex",
 
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_diffuse",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_normal",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_normal.tex",
 
 	//Sponza_FlagPole
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_diffuse",
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_normal",
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_roughness",
+	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_normal.tex",
+	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_roughness.tex",
 
 	//Sponza_Floor
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_diffuse",
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_normal",
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_roughness",
+	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_normal.tex",
+	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_roughness.tex",
 
 	//Sponza_Roof
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_diffuse",
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_normal",
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_roughness",
+	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_normal.tex",
+	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_roughness.tex",
 
 	//Sponza_Thorn
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_diffuse",
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_normal",
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_roughness",
+	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_diffuse.tex",
+	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_normal.tex",
+	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_roughness.tex",
 
 	//Vase
-	"SponzaPBR_Textures/Vase/Vase_diffuse",
-	"SponzaPBR_Textures/Vase/Vase_normal",
-	"SponzaPBR_Textures/Vase/Vase_roughness",
+	"SponzaPBR_Textures/Vase/Vase_diffuse.tex",
+	"SponzaPBR_Textures/Vase/Vase_normal.tex",
+	"SponzaPBR_Textures/Vase/Vase_roughness.tex",
 
 	//VaseHanging
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_diffuse",
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_normal",
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_roughness",
+	"SponzaPBR_Textures/VaseHanging/VaseHanging_diffuse.tex",
+	"SponzaPBR_Textures/VaseHanging/VaseHanging_normal.tex",
+	"SponzaPBR_Textures/VaseHanging/VaseHanging_roughness.tex",
 
 	//VasePlant
-	"SponzaPBR_Textures/VasePlant/VasePlant_diffuse",
-	"SponzaPBR_Textures/VasePlant/VasePlant_normal",
-	"SponzaPBR_Textures/VasePlant/VasePlant_roughness",
+	"SponzaPBR_Textures/VasePlant/VasePlant_diffuse.tex",
+	"SponzaPBR_Textures/VasePlant/VasePlant_normal.tex",
+	"SponzaPBR_Textures/VasePlant/VasePlant_roughness.tex",
 
 	//VaseRound
-	"SponzaPBR_Textures/VaseRound/VaseRound_diffuse",
-	"SponzaPBR_Textures/VaseRound/VaseRound_normal",
-	"SponzaPBR_Textures/VaseRound/VaseRound_roughness",
+	"SponzaPBR_Textures/VaseRound/VaseRound_diffuse.tex",
+	"SponzaPBR_Textures/VaseRound/VaseRound_normal.tex",
+	"SponzaPBR_Textures/VaseRound/VaseRound_roughness.tex",
 
-	"lion/lion_albedo",
-	"lion/lion_specular",
-	"lion/lion_normal",
+	"lion/lion_albedo.tex",
+	"lion/lion_specular.tex",
+	"lion/lion_normal.tex",
 
 };
 
@@ -406,8 +406,8 @@ int gSponzaTextureIndexForMaterial[26][5] = {};
 
 AABBox gWholeSceneBBox;
 
-FontDrawDesc gFrameTimeDraw; 
-uint32_t     gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t     gFontID = 0;
 ProfileToken gGpuProfileToken;
 
 uint gFrameNumber = 0;
@@ -994,7 +994,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -1142,7 +1141,7 @@ public:
 			return false;
 
 		waitForToken(&token);
-		
+
 		CreateBVHBuffers();
 
 		CameraMotionParameters cmp{ 200.0f, 250.0f, 300.0f };
@@ -1203,7 +1202,7 @@ public:
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -1217,7 +1216,7 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -1397,7 +1396,7 @@ public:
 				rtDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 
 				rtDesc.pName = "G-Buffer RTs";
-				
+
 				//Add albedo RT
 				rtDesc.mFormat = getRecommendedSwapchainFormat(true, true);
 				addRenderTarget(pRenderer, &rtDesc, &pRenderTargets[Albedo]);
@@ -1436,7 +1435,7 @@ public:
 				desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 				desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 				desc.mSampleCount = SAMPLE_COUNT_1;
-				textureDesc.pDesc = &desc;				
+				textureDesc.pDesc = &desc;
 				textureDesc.ppTexture = &pTextures[Texture_RaytracedShadows];
 				addResource(&textureDesc, NULL);
 			}
@@ -1751,11 +1750,11 @@ public:
 
 					cmdDrawIndexed(cmd, draw.mIndexCount, draw.mStartIndex, draw.mVertexOffset);
 				}
-				
+
 				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 			}
 
-			
+
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 			// Transfer DepthBuffer and normals to SRV State
@@ -2083,36 +2082,36 @@ public:
 	}
 
 	void addShaders()
-	{
-		//Load shaders for GPrepass
-		ShaderLoadDesc shaderGPrepass = {};
-		shaderGPrepass.mStages[0] = { "gbufferPass.vert", NULL, 0 };
-		shaderGPrepass.mStages[1] = { "gbufferPass.frag", NULL, 0 };
-		addShader(pRenderer, &shaderGPrepass, &pShader[GBuffer]);
+    {
+	    // Load shaders for GPrepass
+	    ShaderLoadDesc shaderGPrepass       = {};
+	    shaderGPrepass.mStages[0].pFileName = "gbufferPass.vert";
+	    shaderGPrepass.mStages[1].pFileName = "gbufferPass.frag";
+	    addShader(pRenderer, &shaderGPrepass, &pShader[GBuffer]);
 
-		//shader for Shadow pass
-		ShaderLoadDesc shadowsShader = {};
-		shadowsShader.mStages[0] = { "raytracedShadowsPass.comp", NULL, 0 };
-		addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadows]);
+	    // shader for Shadow pass
+	    ShaderLoadDesc shadowsShader       = {};
+	    shadowsShader.mStages[0].pFileName = "raytracedShadowsPass.comp";
+	    addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadows]);
 
-		//shader for Lighting pass
-		ShaderLoadDesc lightingShader = {};
-		lightingShader.mStages[0] = { "lightingPass.comp", NULL, 0 };
-		addShader(pRenderer, &lightingShader, &pShader[Lighting]);
+	    // shader for Lighting pass
+	    ShaderLoadDesc lightingShader       = {};
+	    lightingShader.mStages[0].pFileName = "lightingPass.comp";
+	    addShader(pRenderer, &lightingShader, &pShader[Lighting]);
 
-		//shader for Composite pass
-		ShaderLoadDesc compositeShader = {};
-		compositeShader.mStages[0] = { "compositePass.comp", NULL, 0 };
-		addShader(pRenderer, &compositeShader, &pShader[Composite]);
+	    // shader for Composite pass
+	    ShaderLoadDesc compositeShader       = {};
+	    compositeShader.mStages[0].pFileName = "compositePass.comp";
+	    addShader(pRenderer, &compositeShader, &pShader[Composite]);
 
-		//Load shaders for copy to backbufferpass
-		ShaderLoadDesc copyShader = {};
-		copyShader.mStages[0] = { "display.vert", NULL, 0 };
-		copyShader.mStages[1] = { "display.frag", NULL, 0 };
-		addShader(pRenderer, &copyShader, &pShader[CopyToBackbuffer]);
-	}
+	    // Load shaders for copy to backbufferpass
+	    ShaderLoadDesc copyShader       = {};
+	    copyShader.mStages[0].pFileName = "display.vert";
+	    copyShader.mStages[1].pFileName = "display.frag";
+	    addShader(pRenderer, &copyShader, &pShader[CopyToBackbuffer]);
+    }
 
-	void removeShaders()
+    void removeShaders()
 	{
 		removeShader(pRenderer, pShader[GBuffer]);
 		removeShader(pRenderer, pShader[Lighting]);

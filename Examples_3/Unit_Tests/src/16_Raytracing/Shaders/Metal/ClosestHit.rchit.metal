@@ -13,6 +13,8 @@ using namespace metal;
 #include "ShaderTypes.h"
 #include "ClosestHitShader.h"
 
+#define DENOISER_ENABLED 1
+
 // Interpolates vertex attribute of an arbitrary type across the surface of a triangle
 // given the barycentric coordinates and triangle index in an intersection struct
 template<typename T>
@@ -187,7 +189,7 @@ void MetalClosestHitShader::shader0(uint pathIndex,
 	float3 surfaceAlbedo = (DENOISER_ENABLED && payload.recursionDepth == 0) ? 1.0 : textureVal.rgb;
 #if DENOISER_ENABLED
 	if (payload.recursionDepth == 0) {
-		payload.surfaceAlbedo = textureVal.rgb;
+		surfaceAlbedo = textureVal.rgb;
 	}
 #endif
 	

@@ -35,41 +35,23 @@
 #define DEFAULT_SPEC "Default_SPEC"
 #define DEFAULT_SPEC_TRANSPARENT "Default_SPEC_TRANS"
 
-void setDefaultTextures(Scene* pScene, int index)
-{
-	pScene->materialFlags[index] = MATERIAL_FLAG_NONE;
-	/*Material& m = pScene->materials[index];
-	m.twoSided = false;
-	m.alphaTested = false;*/
-
-	// default textures
-	pScene->textures[index] = (char*)tf_calloc(strlen(DEFAULT_ALBEDO) + 1, sizeof(char));
-	strcpy(pScene->textures[index], DEFAULT_ALBEDO);
-
-	pScene->normalMaps[index] = (char*)tf_calloc(strlen(DEFAULT_NORMAL) + 1, sizeof(char));
-	strcpy(pScene->normalMaps[index], DEFAULT_NORMAL);
-
-	pScene->specularMaps[index] = (char*)tf_calloc(strlen(DEFAULT_SPEC) + 1, sizeof(char));
-	strcpy(pScene->specularMaps[index], DEFAULT_SPEC);
-}
-
-void setTextures(Scene* pScene, int index, const char* albedo, const char* specular, const char* normal, uint32_t matFlags)
+static void setTextures(Scene* pScene, int index, const char* albedo, const char* specular, const char* normal, uint32_t matFlags)
 {
 	pScene->materialFlags[index] = matFlags;
 
-	/*Material& m = pScene->materials[index];
-	m.twoSided = twoSided;
-	m.alphaTested = alpha;*/
-
 	// default textures
-	pScene->textures[index] = (char*)tf_calloc(strlen(albedo) + 1, sizeof(char));
-	strcpy(pScene->textures[index], albedo);
+	pScene->textures[index]     = (char*)tf_calloc(strlen(albedo) + 5, sizeof(char));
+	pScene->specularMaps[index] = (char*)tf_calloc(strlen(specular) + 5, sizeof(char));
+	pScene->normalMaps[index]   = (char*)tf_calloc(strlen(normal) + 5, sizeof(char));
 
-	pScene->specularMaps[index] = (char*)tf_calloc(strlen(specular) + 1, sizeof(char));
-	strcpy(pScene->specularMaps[index], specular);
+	sprintf(pScene->textures[index], "%s.tex", albedo);
+	sprintf(pScene->specularMaps[index], "%s.tex", specular);
+	sprintf(pScene->normalMaps[index], "%s.tex", normal);
+}
 
-	pScene->normalMaps[index] = (char*)tf_calloc(strlen(normal) + 1, sizeof(char));
-	strcpy(pScene->normalMaps[index], normal);
+static void setDefaultTextures(Scene* pScene, int index)
+{
+	setTextures(pScene, index, DEFAULT_ALBEDO, DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_NONE);
 }
 
 static void SetMaterials(Scene* pScene)
@@ -878,18 +860,18 @@ void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolum
 
 void adjustAABB(AABB* ownerAABB, const vec3& point)
 {
-	ownerAABB->minBounds.setX(fmin(point.getX(), 
+	ownerAABB->minBounds.setX(fmin(point.getX(),
 		ownerAABB->minBounds.getX()));
-	ownerAABB->minBounds.setY(fmin(point.getY(), 
+	ownerAABB->minBounds.setY(fmin(point.getY(),
 		ownerAABB->minBounds.getY()));
 	ownerAABB->minBounds.setZ(fmin(point.getZ(),
 		ownerAABB->minBounds.getZ()));
 
-	ownerAABB->maxBounds.setX(fmax(point.getX(), 
+	ownerAABB->maxBounds.setX(fmax(point.getX(),
 		ownerAABB->maxBounds.getX()));
 	ownerAABB->maxBounds.setY(fmax(point.getY(),
 		ownerAABB->maxBounds.getY()));
-	ownerAABB->maxBounds.setZ(fmax(point.getZ(), 
+	ownerAABB->maxBounds.setZ(fmax(point.getZ(),
 		ownerAABB->maxBounds.getZ()));
 }
 void adjustAABB(AABB* ownerAABB, const AABB& otherAABB)

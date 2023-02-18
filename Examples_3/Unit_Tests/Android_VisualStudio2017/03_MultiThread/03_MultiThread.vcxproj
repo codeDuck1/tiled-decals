@@ -98,9 +98,9 @@
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Skybox_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Palette_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\circlepad.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\Skybox_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\Palette_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Fonts\*.ttf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Fonts\*.otf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
 
@@ -157,9 +157,9 @@ xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Scripts\*.lua" "$(SolutionD
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Skybox_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\Palette_*.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\circlepad.ktx" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\Skybox_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\Palette_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Fonts\*.ttf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\..\UnitTestResources\Fonts\*.otf" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
 

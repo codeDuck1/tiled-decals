@@ -104,313 +104,313 @@ struct ConfigSettings
 
 // kinda: 0.09f // thin: 0.15f // superthin: 0.5f // triplethin: 0.8f
 MeshInfo opaqueMeshInfos[] = {
-	{ "twosided_superthin_innerfloor_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "twosided_triplethin_hugewall_02", NULL,  MATERIAL_FLAG_TWO_SIDED, 0.8f },
-	{ "twosided_triplethin_hugewall_01", NULL,  MATERIAL_FLAG_TWO_SIDED, 0.8f },
-	{ "balcony_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outerfloor_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_05", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_06", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_07", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_11", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_10", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_09", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "indoortable_03", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outdoortable_03", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_04", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outdoortable_07", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_15", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_14", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_13", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_12", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outdoortable_08", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_10", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_06", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_05", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_09", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "outertable_11", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "uppertable_04", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "uppertable_03", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "uppertable_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "uppertable_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "opendoor_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "opendoor_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "indoortable_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "indoortable_05", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "indoortable_04", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "indoortable_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "waterpool_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_01", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_04", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_05", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_06", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_10", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_09", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_08", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_07", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_12", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_03", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_thin_leavesbasket_01", NULL,  MATERIAL_FLAG_TWO_SIDED, 0.15f },
-	{ "twosided_kinda_double_combinedoutdoorchairs_01", NULL,  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "gargoyle_04", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "gargoyle_05", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "gargoyle_02", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "gargoyle_06", NULL,  MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_kinda_double_outdoorchairs_02", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_indoorchairs_02", NULL,  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_thin_double_indoorchairs_03", NULL,   MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.15f },
-	{ "twosided_thin_double_indoorchairs_04", NULL,   MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.15f },
-	{ "twosided_kinda_double_indoorchairs_05", NULL,  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_indoorchairs_06", NULL,  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "double_upperchairs_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "longpillar_11", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_thin_leavesbasket_02", NULL, MATERIAL_FLAG_TWO_SIDED, 0.15f },
-	{ "twosided_kinda_double_outdoorchairs_01", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_04", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "double_upperchairs_02", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "double_upperchairs_03", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "double_upperchairs_04", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "doorwall_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "doorwall_02", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "underledge_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "underceil_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "underceil_02", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_kinda_double_indoorchairs_07", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "hugewallfront_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_kinda_metalLedges_02", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_07", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_05", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_03", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_04", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_06", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_06", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_05", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_metalLedges_08", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_metalLedges_09", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_doorwall_03", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "twosided_kinda_doorwall_04", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "myinnerfloor_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_kinda_double_outdoorchairs_07", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_08", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "mywall_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_kinda_double_outdoorchairs_09", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_10", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_11", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_12", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_13", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_14", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_double_outdoorchairs_15", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
-	{ "twosided_kinda_metalLedges_10", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "curvepillar_12", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "curvepillar_08", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_superthin_innerhall_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "doorwall_06", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "doorwall_05", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "double_doorwall_07", NULL, MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.0f },
-	{ "twosided_kinda_basketonly_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.09f },
-	{ "backmuros_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "shortceil_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "shortceil_02", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "shortceil_03", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "cap03", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "cap01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "cap02", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "cap04", NULL, MATERIAL_FLAG_NONE, 0.0f }
+	{ "twosided_superthin_innerfloor_01", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "twosided_triplethin_hugewall_02",  MATERIAL_FLAG_TWO_SIDED, 0.8f },
+	{ "twosided_triplethin_hugewall_01",  MATERIAL_FLAG_TWO_SIDED, 0.8f },
+	{ "balcony_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outerfloor_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_05",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_06",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_07",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_11",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_10",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_09",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "indoortable_03",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outdoortable_03",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_04",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outdoortable_07",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_15",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_14",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_13",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_12",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outdoortable_08",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_10",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_06",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_05",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_09",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "outertable_11",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "uppertable_04",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "uppertable_03",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "uppertable_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "uppertable_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "opendoor_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "opendoor_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "indoortable_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "indoortable_05",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "indoortable_04",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "indoortable_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "waterpool_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_01",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_04",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_05",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_06",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_10",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_09",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_08",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_07",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_12",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_03",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_leavesbasket_01",  MATERIAL_FLAG_TWO_SIDED, 0.15f },
+	{ "twosided_kinda_double_combinedoutdoorchairs_01",  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "gargoyle_04",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_05",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_02",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_06",  MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_kinda_double_outdoorchairs_02", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_indoorchairs_02",  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_thin_double_indoorchairs_03",   MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.15f },
+	{ "twosided_thin_double_indoorchairs_04",   MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.15f },
+	{ "twosided_kinda_double_indoorchairs_05",  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_indoorchairs_06",  MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "double_upperchairs_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "longpillar_11", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_leavesbasket_02", MATERIAL_FLAG_TWO_SIDED, 0.15f },
+	{ "twosided_kinda_double_outdoorchairs_01", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_04", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "double_upperchairs_02", MATERIAL_FLAG_NONE, 0.0f },
+	{ "double_upperchairs_03", MATERIAL_FLAG_NONE, 0.0f },
+	{ "double_upperchairs_04", MATERIAL_FLAG_NONE, 0.0f },
+	{ "doorwall_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "doorwall_02", MATERIAL_FLAG_NONE, 0.0f },
+	{ "underledge_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "underceil_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "underceil_02", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_kinda_double_indoorchairs_07", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "hugewallfront_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_kinda_metalLedges_02", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_07", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_01", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_05", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_03", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_04", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_06", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_06", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_05", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_metalLedges_08", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_metalLedges_09", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_doorwall_03", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "twosided_kinda_doorwall_04", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "myinnerfloor_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_kinda_double_outdoorchairs_07", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_08", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "mywall_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_kinda_double_outdoorchairs_09", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_10", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_11", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_12", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_13", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_14", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_double_outdoorchairs_15", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.09f },
+	{ "twosided_kinda_metalLedges_10", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "curvepillar_12", MATERIAL_FLAG_NONE, 0.0f },
+	{ "curvepillar_08", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_superthin_innerhall_01", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "doorwall_06", MATERIAL_FLAG_NONE, 0.0f },
+	{ "doorwall_05", MATERIAL_FLAG_NONE, 0.0f },
+	{ "double_doorwall_07", MATERIAL_FLAG_DOUBLE_VOXEL_SIZE, 0.0f },
+	{ "twosided_kinda_basketonly_01", MATERIAL_FLAG_TWO_SIDED, 0.09f },
+	{ "backmuros_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "shortceil_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "shortceil_02", MATERIAL_FLAG_NONE, 0.0f },
+	{ "shortceil_03", MATERIAL_FLAG_NONE, 0.0f },
+	{ "cap03", MATERIAL_FLAG_NONE, 0.0f },
+	{ "cap01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "cap02", MATERIAL_FLAG_NONE, 0.0f },
+	{ "cap04", MATERIAL_FLAG_NONE, 0.0f }
 };
 
 MeshInfo flagsMeshInfos[] = {
-	{ "gargoyle_08", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "twosided_superthin_forgeflags_01", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "twosided_superthin_forgeflags_02", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "twosided_superthin_forgeflags_04", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "twosided_superthin_forgeflags_03", NULL, MATERIAL_FLAG_TWO_SIDED, 0.5f },
-	{ "gargoyle_01", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "gargoyle_07", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "gargoyle_03", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_08", MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_superthin_forgeflags_01", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "twosided_superthin_forgeflags_02", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "twosided_superthin_forgeflags_04", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "twosided_superthin_forgeflags_03", MATERIAL_FLAG_TWO_SIDED, 0.5f },
+	{ "gargoyle_01", MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_07", MATERIAL_FLAG_NONE, 0.0f },
+	{ "gargoyle_03", MATERIAL_FLAG_NONE, 0.0f },
 };
 
 MeshInfo alphaTestedMeshInfos[] = {
 	// group 0
-	{ "twosided_thin_alphatested_smallLeaves04_beginstack0", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "flower0339_continuestack0", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "stem01_continuestack0", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "basket01_continuestack0", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves04_beginstack0", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "flower0339_continuestack0", MATERIAL_FLAG_NONE, 0.0f },
+	{ "stem01_continuestack0", MATERIAL_FLAG_NONE, 0.0f },
+	{ "basket01_continuestack0", MATERIAL_FLAG_NONE, 0.0f },
 	// group 1
-	{ "twosided_thin_alphatested_smallLeaves04_beginstack1", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "stem_continuestack1", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "smallLeaves019_alphatested_continuestack1", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "smallLeaves0377_alphatested_continuestack1", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack1", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "rose00_alphatested_continuestack1", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves04_beginstack1", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "stem_continuestack1", MATERIAL_FLAG_NONE, 0.0f },
+	{ "smallLeaves019_alphatested_continuestack1", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "smallLeaves0377_alphatested_continuestack1", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack1", MATERIAL_FLAG_NONE, 0.0f },
+	{ "rose00_alphatested_continuestack1", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
 	// group 2
-	{ "twosided_thin_alphatested_smallLeaves00_beginstack2", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves023_continuestack2", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "stem02_continuestack2", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "alphatested_flower0304_continuestack2", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "stem03_continuestack2", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "basket02_continuestack2", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves00_beginstack2", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves023_continuestack2", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "stem02_continuestack2", MATERIAL_FLAG_NONE, 0.0f },
+	{ "alphatested_flower0304_continuestack2", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "stem03_continuestack2", MATERIAL_FLAG_NONE, 0.0f },
+	{ "basket02_continuestack2", MATERIAL_FLAG_NONE, 0.0f },
 	// group 3
-	{ "twosided_thin_alphatested_smallLeaves04_beginstack3", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "twosided_thin_alphatested_smallLeaves09_continuestack3", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket_continuestack3", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves04_beginstack3", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "twosided_thin_alphatested_smallLeaves09_continuestack3", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket_continuestack3", MATERIAL_FLAG_NONE, 0.0f },
 	// group 4
-	{ "twosided_thin_alphatested_smallLeaves022_beginstack4", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket_continuestack4", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves022_beginstack4", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket_continuestack4", MATERIAL_FLAG_NONE, 0.0f },
 	// group 5
-	{ "twosided_thin_alphatested_smallLeaves013_beginstack5", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves012_continuestack5", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves020_continuestack5", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_twosided_thin_smallLeaves07_continuestack5", NULL, MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TWO_SIDED, 0.15f },
-	{ "alphatested_twosided_thin_smallLeaves05_continuestack5", NULL, MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TWO_SIDED, 0.15f },
-	{ "twosided_thin_alphatested_floor1_continuestack5", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack5", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves013_beginstack5", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves012_continuestack5", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves020_continuestack5", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_twosided_thin_smallLeaves07_continuestack5", MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TWO_SIDED, 0.15f },
+	{ "alphatested_twosided_thin_smallLeaves05_continuestack5", MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TWO_SIDED, 0.15f },
+	{ "twosided_thin_alphatested_floor1_continuestack5", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack5", MATERIAL_FLAG_NONE, 0.0f },
 	// group 6
-	{ "twosided_thin_alphatested_smallLeaves023_beginstack6", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves0300_continuestack6", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves016_continuestack6", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0341_continuestack6", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack6", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves023_beginstack6", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves0300_continuestack6", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves016_continuestack6", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0341_continuestack6", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack6", MATERIAL_FLAG_NONE, 0.0f },
 	// group 7
-	{ "twosided_thin_alphatested_smallLeaves014_beginstack7", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves015_continuestack7", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack7", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves014_beginstack7", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves015_continuestack7", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack7", MATERIAL_FLAG_NONE, 0.0f },
 	// group 8
-	{ "twosided_thin_alphatested_smallLeaves027_beginstack8", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0343_continuestack8", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves018_continuestack8", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack8", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves027_beginstack8", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0343_continuestack8", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves018_continuestack8", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack8", MATERIAL_FLAG_NONE, 0.0f },
 	// group 9
-	{ "twosided_thin_alphatested_smallLeaves0380_beginstack9", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0338_continuestack9", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "bakset01_continuestack9", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves0380_beginstack9", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0338_continuestack9", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "bakset01_continuestack9", MATERIAL_FLAG_NONE, 0.0f },
 	// group 10
-	{ "twosided_thin_alphatested_smallLeaves00_beginstack10", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0304_continuestack10", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack10", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves00_beginstack10", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0304_continuestack10", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack10", MATERIAL_FLAG_NONE, 0.0f },
 	// group 11
-	{ "twosided_thin_double_alphatested__group146_beginstack11", NULL, MATERIAL_FLAG_ALL, 0.15f },
-	{ "alphatested_group147_continuestack11", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "branch_group145_continuestack11", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_double_alphatested__group146_beginstack11", MATERIAL_FLAG_ALL, 0.15f },
+	{ "alphatested_group147_continuestack11", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "branch_group145_continuestack11", MATERIAL_FLAG_NONE, 0.0f },
 	// group 12
-	{ "twosided_superthin_alphatested_double_treeLeaves04_beginstack12", NULL, MATERIAL_FLAG_ALL, 0.5f },
-	{ "alphatested_treeLeaves00_continuestack12", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_treeLeaves02_continuestack12", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_treeLeaves05_continuestack12", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "twosided_superthin_alphatested_double_treeLeaves04_beginstack12", MATERIAL_FLAG_ALL, 0.5f },
+	{ "alphatested_treeLeaves00_continuestack12", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_treeLeaves02_continuestack12", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_treeLeaves05_continuestack12", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
 	// group 13
-	{ "twosided_superthin_alphatested_double_treeLeaves08_beginstack13", NULL, MATERIAL_FLAG_ALL, 0.5f },
-	{ "alphatested_treeLeaves05_continuestack13", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_treeLeaves07_continuestack13", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "twosided_superthin_alphatested_double_treeLeaves08_beginstack13", MATERIAL_FLAG_ALL, 0.5f },
+	{ "alphatested_treeLeaves05_continuestack13", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_treeLeaves07_continuestack13", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
 	// group 14
-	{ "twosided_superthin_alphatested_double_treeLeaves03_beginstack14", NULL, MATERIAL_FLAG_ALL, 0.5f },
-	{ "alphatested_treeLeaves01_continuestack14", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_treeLeaves06_continuestack14", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "twosided_superthin_alphatested_double_treeLeaves03_beginstack14", MATERIAL_FLAG_ALL, 0.5f },
+	{ "alphatested_treeLeaves01_continuestack14", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_treeLeaves06_continuestack14", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
 	// group 15
-	{ "twosided_thin_alphatested_smallLeaves02_beginstack15", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves08_continuestack15", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack15", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves02_beginstack15", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves08_continuestack15", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack15", MATERIAL_FLAG_NONE, 0.0f },
 	// group 16
-	{ "twosided_thin_double_alphatested_smallLeaves019_beginstack16", NULL, MATERIAL_FLAG_ALL, 0.15f },
-	{ "alphatested_flower0343_continuestack16", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves018_continuestack16", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves0377_continuestack16", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_rose00_continuestack16", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack16", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_double_alphatested_smallLeaves019_beginstack16", MATERIAL_FLAG_ALL, 0.15f },
+	{ "alphatested_flower0343_continuestack16", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves018_continuestack16", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves0377_continuestack16", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_rose00_continuestack16", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack16", MATERIAL_FLAG_NONE, 0.0f },
 	// group 17
-	{ "twosided_thin_alphatested_smallLeaves0380_beginstack17", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0342_continuestack17", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves07_continuestack17", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves05_continuestack17", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_floor1_continuestack17", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0338_continuestack17", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack17", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves0380_beginstack17", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0342_continuestack17", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves07_continuestack17", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves05_continuestack17", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_floor1_continuestack17", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0338_continuestack17", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack17", MATERIAL_FLAG_NONE, 0.0f },
 	// group 18
-	{ "twosided_thin_alphatested_smallLeaves06_beginstack18", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves0378_continuestack18", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0344_continuestack18", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0340_continuestack18", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack18", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves06_beginstack18", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves0378_continuestack18", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0344_continuestack18", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0340_continuestack18", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack18", MATERIAL_FLAG_NONE, 0.0f },
 	// group 19
-	{ "twosided_thin_double_alphatested_smallLeaves00_beginstack19", NULL, MATERIAL_FLAG_ALL, 0.15f },
-	{ "alphatested_smallLeaves016_continuestack19", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0341_continuestack19", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves017_continuestack19", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves021_continuestack19", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0304_continuestack19", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack19", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_double_alphatested_smallLeaves00_beginstack19", MATERIAL_FLAG_ALL, 0.15f },
+	{ "alphatested_smallLeaves016_continuestack19", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0341_continuestack19", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves017_continuestack19", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves021_continuestack19", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0304_continuestack19", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack19", MATERIAL_FLAG_NONE, 0.0f },
 	// group 20
-	{ "twosided_thin_alphatested_smallLeaves024_beginstack20", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack20", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves024_beginstack20", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack20", MATERIAL_FLAG_NONE, 0.0f },
 	// group 21
-	{ "twosided_thin_alphatested_smallLeaves010_beginstack21", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack21", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves010_beginstack21", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack21", MATERIAL_FLAG_NONE, 0.0f },
 	// group 22
-	{ "twosided_thin_alphatested_smallLeaves01_beginstack22", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack22", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves01_beginstack22", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack22", MATERIAL_FLAG_NONE, 0.0f },
 	// group 23
-	{ "twosided_thin_alphatested_smallLeaves04_beginstack23", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack23", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves04_beginstack23", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack23", MATERIAL_FLAG_NONE, 0.0f },
 	// group 24
-	{ "twosided_thin_alphatested_smallLeaves024_beginstack24", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack24", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves024_beginstack24", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack24", MATERIAL_FLAG_NONE, 0.0f },
 	// group 25
-	{ "twosided_thin_alphatested_smallLeaves00_beginstack25", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0304_continuestack25", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack25", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves00_beginstack25", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0304_continuestack25", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack25", MATERIAL_FLAG_NONE, 0.0f },
 	// group 26
-	{ "twosided_thin_alphatested_smallLeaves00_beginstack26", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves023_continuestack26", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0304_continuestack26", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack26", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves00_beginstack26", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves023_continuestack26", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0304_continuestack26", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack26", MATERIAL_FLAG_NONE, 0.0f },
 	// group 27
-	{ "twosided_thin_double_alphatested_smallLeaves025_beginstack27", NULL, MATERIAL_FLAG_ALL, 0.15f },
-	{ "alphatested_smallLeaves011_continuestack27", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves021_continuestack27", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves017_continuestack27", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves08_continuestack27", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack27", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_double_alphatested_smallLeaves025_beginstack27", MATERIAL_FLAG_ALL, 0.15f },
+	{ "alphatested_smallLeaves011_continuestack27", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves021_continuestack27", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves017_continuestack27", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves08_continuestack27", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack27", MATERIAL_FLAG_NONE, 0.0f },
 	// group 28
-	{ "twosided_thin_alphatested_smallLeaves0377_beginstack28", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_rose00_continuestack28", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack28", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves0377_beginstack28", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_rose00_continuestack28", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack28", MATERIAL_FLAG_NONE, 0.0f },
 	// group 29
-	{ "twosided_thin_double_alphatested_smallLeaves00_beginstack29", NULL, MATERIAL_FLAG_ALL, 0.15f },
-	{ "alphatested_smallLeaves026_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower01_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves09_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves013_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_smallLeaves023_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "alphatested_flower0304_continuestack29", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack29", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_double_alphatested_smallLeaves00_beginstack29", MATERIAL_FLAG_ALL, 0.15f },
+	{ "alphatested_smallLeaves026_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower01_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves09_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves013_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_smallLeaves023_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "alphatested_flower0304_continuestack29", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack29", MATERIAL_FLAG_NONE, 0.0f },
 	// group 30
-	{ "twosided_thin_alphatested_smallLeaves027_beginstack30", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "flower00_continuestack30", NULL, MATERIAL_FLAG_NONE, 0.0f },
-	{ "basket01_continuestack30", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves027_beginstack30", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "flower00_continuestack30", MATERIAL_FLAG_NONE, 0.0f },
+	{ "basket01_continuestack30", MATERIAL_FLAG_NONE, 0.0f },
 	// group 31
-	{ "twosided_thin_alphatested_smallLeaves013_beginstack31", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack31", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves013_beginstack31", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack31", MATERIAL_FLAG_NONE, 0.0f },
 	// group 32
-	{ "twosided_thin_alphatested_smallLeaves04_beginstack32", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack32", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves04_beginstack32", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack32", MATERIAL_FLAG_NONE, 0.0f },
 	// group 33
-	{ "twosided_thin_alphatested_smallLeaves00_beginstack33", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_flower0304_continuestack33", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack33", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves00_beginstack33", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_flower0304_continuestack33", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack33", MATERIAL_FLAG_NONE, 0.0f },
 	// group 34
-	{ "twosided_thin_alphatested_smallLeaves0381_beginstack34", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack34", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves0381_beginstack34", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack34", MATERIAL_FLAG_NONE, 0.0f },
 	// group 35
-	{ "twosided_thin_alphatested_smallLeaves0379_beginstack35", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "basket01_continuestack35", NULL, MATERIAL_FLAG_NONE, 0.0f },
+	{ "twosided_thin_alphatested_smallLeaves0379_beginstack35", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "basket01_continuestack35", MATERIAL_FLAG_NONE, 0.0f },
 	// group 36
-	{ "twosided_thin_alphatested_smallLeaves021_beginstack36", NULL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
-	{ "alphatested_smallLeaves017_continuestack36", NULL, MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
-	{ "basket01_continuestack36", NULL, MATERIAL_FLAG_NONE, 0.0f }
+	{ "twosided_thin_alphatested_smallLeaves021_beginstack36", MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED, 0.15f },
+	{ "alphatested_smallLeaves017_continuestack36", MATERIAL_FLAG_ALPHA_TESTED, 0.0f },
+	{ "basket01_continuestack36", MATERIAL_FLAG_NONE, 0.0f }
 };
 
 uint32_t alphaTestedGroupSizes[] = {
@@ -579,7 +579,7 @@ struct MeshInfoUniformBlock
 
 	CullingViewPort cullingViewports[2];
 
-	MeshInfoUniformBlock() : 
+	MeshInfoUniformBlock() :
 		cullingViewports()
 	{
 		mWorldViewProjMat = CameraMatrix::identity();
@@ -636,7 +636,7 @@ struct ASMUniformBlock
 typedef struct MeshSDFConstants
 {
 	//TODO:
-	//missing center of the object's bbox & the radius of the object	
+	//missing center of the object's bbox & the radius of the object
 	mat4 mWorldToVolumeMat[SDF_MAX_OBJECT_COUNT];
 	vec4 mUVScaleAndVolumeScale[SDF_MAX_OBJECT_COUNT];
 	//the local position of the extent in volume dimension space (aka TEXEL space of a 3d texture)
@@ -668,11 +668,12 @@ struct ASMCpuSettings
 };
 
 UniformDataSkybox gUniformDataSky;
-ThreadSystem* pThreadSystem = NULL;
+
+static ThreadSystem gThreadSystem = NULL;
 
 static float asmCurrentTime = 0.0f;
 constexpr uint32_t gImageCount = 3;
-const char* gSceneName = "SanMiguel.gltf";
+const char* gSceneName = "SanMiguel.bin";
 
 
 static bool shouldExitSDFGeneration = false;
@@ -999,7 +1000,7 @@ PerFrameData gPerFrameData[gImageCount] = {};
 MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gImageCount];
 
 ASMUniformBlock gAsmModelUniformBlockData = {};
-bool preRenderSwap = false; 
+bool preRenderSwap = false;
 
 LightUniformBlock      gLightUniformData;
 CameraUniform          gCameraUniformData;
@@ -1025,7 +1026,7 @@ UIComponent* pGuiWindow = NULL;
 UIComponent* pUIASMDebugTexturesWindow = NULL;
 UIComponent* pLoadingGui = NULL;
 FontDrawDesc  gFrameTimeDraw;
-uint32_t      gFontID = 0; 
+uint32_t      gFontID = 0;
 ProfileToken gCurrentGpuProfileTokens[SHADOW_TYPE_COUNT];
 ProfileToken gCurrentGpuProfileToken;
 
@@ -1318,7 +1319,7 @@ void BVHTreeIntersectRayAux(BVHNode* rootNode, BVHNode* node,
 	}
 }
 
-void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshIndices, uint32_t groupNum, uint32_t meshGroupSize, 
+void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshIndices, uint32_t groupNum, uint32_t meshGroupSize,
 	uint32_t idxFirstMeshInGroup, AABB* pAABBFirstMeshInGroup, const mat4& meshWorldMat)
 {
 	float3* positions = (float3*)pMesh->pGeometry->pShadow->pAttributes[SEMANTIC_POSITION];
@@ -1338,7 +1339,7 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
 			uint16_t idx0 = pMeshIndices[startIndex + i];
 			uint16_t idx1 = pMeshIndices[startIndex + i + 1];
 			uint16_t idx2 = pMeshIndices[startIndex + i + 2];
-			
+
 			vec3 pos0 = (meshWorldMat * vec4(f3Tov3(positions[idx0]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 			vec3 pos1 = (meshWorldMat * vec4(f3Tov3(positions[idx1]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 			vec3 pos2 = (meshWorldMat * vec4(f3Tov3(positions[idx2]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
@@ -1945,8 +1946,8 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 
 				Ray newRay(voxelPos, rayDir);
 
-			
-				bool intersectWithBbox = RayIntersectsBox(newRay.origin, 
+
+				bool intersectWithBbox = RayIntersectsBox(newRay.origin,
 					Vector3(1.f / newRay.direction.getX(), 1.f / newRay.direction.getY(), 1.f / newRay.direction.getZ()), sdfVolumeBounds.minBounds, sdfVolumeBounds.maxBounds);
 
 				//if we pass the cheap bbox testing
@@ -1999,7 +2000,7 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 				//sdfVolumeBounds.GetExtent().getY()), sdfVolumeBounds.GetExtent().getZ());
 			vec3 sdfVolumeBoundsExtent = calculateAABBExtent(&sdfVolumeBounds);
 			float maxExtent = maxElem(sdfVolumeBoundsExtent);
-			
+
 			float volumeSpaceDist = minDistance / maxExtent;
 
 
@@ -2013,7 +2014,7 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMeshInfo)
 {
 	FileStream newBakedFile = {};
-	if (!fsOpenStreamFromPath(RD_OTHER_FILES, pMeshInfo->name, FM_READ_BINARY, pMeshInfo->password, &newBakedFile))
+	if (!fsOpenStreamFromPath(RD_OTHER_FILES, pMeshInfo->name, FM_READ, &newBakedFile))
 	{
 		return false;
 	}
@@ -2104,7 +2105,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	const float voxelDensity = 1.0f;
 
 	const float numVoxelPerLocalSpaceUnit = voxelDensity * sdfResolutionScale;
-	
+
 	AABB subMeshBBox(vec3(FLT_MAX), vec3(-FLT_MAX));
 
 	BVHTree bvhTree;
@@ -2201,7 +2202,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	if (shouldExitSDFGeneration) return;
 
 	FileStream portDataFile = {};
-	fsOpenStreamFromPath(RD_OTHER_FILES, pMeshGroupInfo->name, FM_WRITE_BINARY, NULL, &portDataFile);
+	fsOpenStreamFromPath(RD_OTHER_FILES, pMeshGroupInfo->name, FM_WRITE, &portDataFile);
 	int32_t x = finalSDFVolumeDimension.getX();
 	int32_t y = finalSDFVolumeDimension.getY();
 	int32_t z = finalSDFVolumeDimension.getZ();
@@ -2238,19 +2239,19 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	outVolumeData.mTwoSidedWorldSpaceBias = pMeshGroupInfo->twoSidedWorldSpaceBias;
 }
 
-SDFMesh SDFMeshes[NUM_SDF_MESHES] = {};
-STB_DS_ARRAY(SDFVolumeData*) gSDFVolumeInstances = NULL;
+static SDFMesh SDFMeshes[NUM_SDF_MESHES]                = {};
+static STB_DS_ARRAY(SDFVolumeData*) gSDFVolumeInstances = NULL;
 
 SDFVolumeTextureAtlas* pSDFVolumeTextureAtlas = NULL;
 
 UpdateSDFVolumeTextureAtlasConstants gUpdateSDFVolumeTextureAtlasConstants = {};
 MeshSDFConstants gMeshSDFConstants = {};
 
-static void generateMissingSDFTask(void*, uintptr_t)
+static void generateMissingSDFTask(void* user, uint64_t)
 {
 	uint32_t idxFirstMeshInGroup = 0;
 
-	SDFMesh *sdfMesh = SDFMeshes;
+	SDFMesh *sdfMesh = (SDFMesh*)user;
 	for (uint32_t groupNum = 0; groupNum < sdfMesh->numSubMeshesGroups; ++groupNum)
 	{
 		MeshInfo& meshInfo = sdfMesh->pSubMeshesInfo[idxFirstMeshInGroup];
@@ -2775,7 +2776,7 @@ protected:
 	CIntrusiveUnorderedSetItemHandle& GetUpdateQueuePos() { return m_updateQueuePos; }
 
 	void PrepareRender(const ASMSShadowMapPrepareRenderContext& context);
-	
+
 
 	friend class ASMTileCache;
 };
@@ -3153,7 +3154,7 @@ public:
 		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
 			pGeom->pVertexBuffers[1] };
 		cmdBindVertexBuffer(pCurCmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
-		
+
 		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
@@ -3894,7 +3895,7 @@ private:
 				}
 				else
 				{
-					//Here we check if any of the nodes requires new 
+					//Here we check if any of the nodes requires new
 					//child node or not
 					AABB childBBox = pParent->GetChildBBox(i);
 					if (isRefinable(childBBox, pParent, userData))
@@ -4318,7 +4319,7 @@ private:
 		ASMRendererContext* rendererContext = context.m_pRendererContext;
 		Cmd* pCurCmd = rendererContext->m_pCmd;
 
-		
+
 		RenderTargetBarrier lodBarrier[] = {
 			{ lodClampTexture, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET} };
 
@@ -4564,7 +4565,7 @@ public:
 	ASMFrustum* m_longRangeShadows;
 	ASMFrustum* m_longRangePreRender;
 public:
-	
+
 	friend class ASMTileCacheEntry;
 	friend class ASMTileCache;
 	friend class ASMFrustum;
@@ -4664,7 +4665,7 @@ public:
 				pRenderTargetColor,
 				context);
 		}
-		
+
 		m_cache->CreateDEM(pRenderTargetColor, context, false);
 		m_cache->CreateDEM(pRenderTargetColor, context, true);
 
@@ -4839,7 +4840,7 @@ void ASMTileCacheEntry::Allocate(QuadTreeNode* pOwner, ASMFrustum* pFrustum)
 template< ASMTileCacheEntry*& (QuadTreeNode::*TileAccessor)(), bool isLayer >
 ASMTileCacheEntry* ASMTileCache::Allocate(QuadTreeNode* pNode, ASMFrustum* pFrustum)
 {
-	
+
 	ASMTileCacheEntry* pTileToAlloc = NULL;
 
 	if (m_freeTiles.empty())
@@ -4957,7 +4958,7 @@ void SetupASMDebugTextures(void* pUserData)
 				(float)pRenderTargetVBPass->mHeight };
 			float2 texSize = screenSize * scale;
 
-			UIComponentDesc guiDesc = {};			
+			UIComponentDesc guiDesc = {};
 			guiDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
 			uiCreateComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
 
@@ -5006,7 +5007,7 @@ struct GuiController
 	static SliderFloat3Widget* mLightPosWidget;
 
 	static ShadowType currentlyShadowType;
-}; 
+};
 ShadowType        GuiController::currentlyShadowType;
 DynamicUIWidgets GuiController::esmDynamicWidgets;
 DynamicUIWidgets GuiController::sdfDynamicWidgets;
@@ -5054,18 +5055,18 @@ class LightShadowPlayground: public IApp
 		refreshASM(pUserData);
 	}
 
-	static void loadSDFDataTask(void* user, uintptr_t i)
+	static void loadSDFDataTask(void* user, uint64_t)
 	{
 		SDFLoadData* data = (SDFLoadData*)user;
-		loadBakedSDFData(data[i].pSDFMesh, data[i].startIdx, ENABLE_SDF_MESH_GENERATION, gSDFVolumeInstances, &GenerateVolumeDataFromFile);
+		loadBakedSDFData(data->pSDFMesh, data->startIdx, ENABLE_SDF_MESH_GENERATION, gSDFVolumeInstances, &GenerateVolumeDataFromFile);
 	}
 
 	void loadSDFMeshes(SyncToken* pToken)
 	{
 		const char* sdfModels[3] = {
-			"SanMiguel_Opaque.gltf",
-			"SanMiguel_AlphaTested.gltf",
-			"SanMiguel_Flags.gltf"
+			"SanMiguel_Opaque.bin",
+			"SanMiguel_AlphaTested.bin",
+			"SanMiguel_Flags.bin"
 		};
 
 		SDFMeshes[0].pSubMeshesInfo = opaqueMeshInfos;
@@ -5119,17 +5120,18 @@ class LightShadowPlayground: public IApp
 			start += SDFMeshes[i].numSubMeshesGroups;
 		}
 		arrsetlen(gSDFVolumeInstances, start);
-		addThreadSystemRangeTask(pThreadSystem, loadSDFDataTask, sdfLoadData, NUM_SDF_MESHES);
+		threadSystemAddTaskGroup(gThreadSystem, loadSDFDataTask, NUM_SDF_MESHES, sdfLoadData);
 	}
 
-	static void checkForMissingSDFData(void* pUserData)
+	static void checkForMissingSDFData(void*)
 	{
 		if (gAppSettings.mIsGeneratingSDF)
 		{
 			LOGF(LogLevel::eINFO, "Generating missing SDF has been executed...");
 			return;
 		}
-		addThreadSystemRangeTask(pThreadSystem, generateMissingSDFTask, nullptr, 3);
+
+		threadSystemAddTaskGroup(gThreadSystem, generateMissingSDFTask, NUM_SDF_MESHES, SDFMeshes);
 	}
 
 	static void calculateCurSDFMeshesProgress()
@@ -5167,7 +5169,6 @@ class LightShadowPlayground: public IApp
 	bool Init() override
 	{
         // FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,	"Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES,	"CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,		"GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
@@ -5176,7 +5177,8 @@ class LightShadowPlayground: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES,		"SDF");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,			"Scripts");
 
-		initThreadSystem(&pThreadSystem);
+		bool threadSystemInitialized = threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
+		ASSERT(threadSystemInitialized);
 
 		ExtendedSettings extendedSettings = {};
 		extendedSettings.numSettings = ESettings::Count;
@@ -5549,7 +5551,7 @@ class LightShadowPlayground: public IApp
 		billinearRepeatDesc.mMipLodBias = 0.f;
 		addSampler(pRenderer, &billinearRepeatDesc, &pSamplerLinearRepeat);
 
-		addThreadSystemTask(pThreadSystem, memberTaskFunc0<LightShadowPlayground, &LightShadowPlayground::LoadSkybox>, this);
+		threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
 		SyncToken token = {};
 
@@ -5565,7 +5567,7 @@ class LightShadowPlayground: public IApp
 		gMaterialCount = pScene->geom->mDrawArgCount;
 		ppMeshes = (FilterContainer**)tf_calloc(gMeshCount, sizeof(FilterContainer*));
 		pGeom = pScene->geom;
-		
+
 		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
 		gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
 		gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
@@ -5658,7 +5660,7 @@ class LightShadowPlayground: public IApp
 
 		/************************************************************************/
 		/************************************************************************/
-		waitThreadSystemIdle(pThreadSystem);
+		threadSystemWaitIdle(gThreadSystem);
 		waitForAllResourceLoads();
 
 		for (uint32_t i = 0; i < NUM_SDF_MESHES; ++i)
@@ -5858,16 +5860,16 @@ class LightShadowPlayground: public IApp
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
-		
+		gFrameIndex = 0;
+
 		return true;
 	}
 
-	void LoadSkybox()
+	static void LoadSkybox(void*, uint64_t)
 	{
 		SyncToken token = {};
 		TextureLoadDesc skyboxTriDesc = {};
-		skyboxTriDesc.pFileName = "daytime_cube";
+		skyboxTriDesc.pFileName = "daytime_cube.tex";
 		skyboxTriDesc.ppTexture = &pTextureSkybox;
 		addResource(&skyboxTriDesc, &token);
 
@@ -5951,10 +5953,10 @@ class LightShadowPlayground: public IApp
 
 	void Exit() override
 	{
-		waitThreadSystemIdle(pThreadSystem);
+		threadSystemWaitIdle(gThreadSystem);
 
 		exitInputSystem();
-		exitThreadSystem(pThreadSystem);
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
 		exitCameraController(pCameraController);
 		exitCameraController(pLightView);
@@ -6072,7 +6074,7 @@ class LightShadowPlayground: public IApp
 		removeSampler(pRenderer, pSamplerMiplessClampToBorderNear);
 		removeSampler(pRenderer, pSamplerLinearRepeat);
 
-		removeResource(pTextureSkybox);	
+		removeResource(pTextureSkybox);
 
 		removeFence(pRenderer, pTransitionFences);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
@@ -6089,7 +6091,7 @@ class LightShadowPlayground: public IApp
 		removeQueue(pRenderer, pGraphicsQueue);
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	void Load_ASM_RenderTargets()
@@ -6133,7 +6135,7 @@ class LightShadowPlayground: public IApp
 			gASMCpuSettings.mShowDebugTextures = true;
 			SetupASMDebugTextures(nullptr);
 			gASMCpuSettings.mShowDebugTextures = prev;
-			uiSetComponentActive(pUIASMDebugTexturesWindow, prev);	
+			uiSetComponentActive(pUIASMDebugTexturesWindow, prev);
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -6230,11 +6232,11 @@ class LightShadowPlayground: public IApp
 			const AABB& sdfVolumeBBox = sdfVolumeData.mLocalBoundingBox;
 			const ivec3& sdfVolumeDimensionSize = sdfVolumeData.mSDFVolumeSize;
 
-			//mat4 volumeToWorldMat = meshModelMat * mat4::translation(sdfVolumeData.mLocalBoundingBox.GetCenter()) 
+			//mat4 volumeToWorldMat = meshModelMat * mat4::translation(sdfVolumeData.mLocalBoundingBox.GetCenter())
 				//*  mat4::scale(sdfVolumeData.mLocalBoundingBox.GetExtent());
 			vec3 sdfVolumeBBoxExtent = calculateAABBExtent(&sdfVolumeBBox);
 			float maxExtentValue = maxElem(sdfVolumeBBoxExtent);
-					   
+
 			mat4 uniformScaleVolumeToWorld = meshModelMat * mat4::translation(calculateAABBCenter(&sdfVolumeBBox))
 				*  mat4::scale(vec3(maxExtentValue));
 
@@ -6245,12 +6247,12 @@ class LightShadowPlayground: public IApp
 				1.f / sdfVolumeDimensionSize.getZ()
 			);
 			gMeshSDFConstants.mWorldToVolumeMat[i] = inverse(uniformScaleVolumeToWorld);
-					   
+
 			//get the extent position in the 0.... 1 scale
 			vec3 localPositionExtent = sdfVolumeBBoxExtent / maxExtentValue;
 
 			vec3 uvScale = vec3(sdfVolumeDimensionSize.getX() * inverseSDFTextureAtlasSize.getX(),
-				sdfVolumeDimensionSize.getY() * inverseSDFTextureAtlasSize.getY(), 
+				sdfVolumeDimensionSize.getY() * inverseSDFTextureAtlasSize.getY(),
 				sdfVolumeDimensionSize.getZ() * inverseSDFTextureAtlasSize.getZ());
 
 			vec3 col0Scale = uniformScaleVolumeToWorld.getCol0().getXYZ();
@@ -6272,12 +6274,12 @@ class LightShadowPlayground: public IApp
 			vec3 initialUV = vec3(sdfVolumeDimensionSize.getX() * inverseSDFTextureAtlasSize.getX(),
 				sdfVolumeDimensionSize.getY() * inverseSDFTextureAtlasSize.getY(),
 				sdfVolumeDimensionSize.getZ() * inverseSDFTextureAtlasSize.getZ()) * 0.5f;
-			
+
 			vec3 newUV = vec3(
-				initialUV.getX() / localPositionExtent.getX(), 
-				initialUV.getY() / localPositionExtent.getY(), 
+				initialUV.getX() / localPositionExtent.getX(),
+				initialUV.getY() / localPositionExtent.getY(),
 				initialUV.getZ() / localPositionExtent.getZ());
-			
+
 			maximumVolumeScale *= (sdfVolumeData.mIsTwoSided ? -1.f : 1.0f);
 			gMeshSDFConstants.mUVScaleAndVolumeScale[i] = vec4(newUV, maximumVolumeScale);
 
@@ -6331,7 +6333,7 @@ class LightShadowPlayground: public IApp
 		if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
 		{
 			calculateCurSDFMeshesProgress();
-			gAppSettings.mIsGeneratingSDF = !isThreadSystemIdle(pThreadSystem);
+			gAppSettings.mIsGeneratingSDF = !threadSystemIsIdle(gThreadSystem);
 			initSDFVolumeTextureAtlasData();
 		}
 
@@ -6354,12 +6356,12 @@ class LightShadowPlayground: public IApp
 		{
 			asmCurrentTime += deltaTime * 1000.0f;
 		}
-		
+
 		if (gCurrentShadowType == SHADOW_TYPE_ESM)
 		{
 			gESMUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
 		}
-		
+
 		Point3 lightSourcePos(10.f, 000.0f, 10.f);
 		lightSourcePos[0] += (20.f);
 		lightSourcePos[0] += (SAN_MIGUEL_OFFSETX);
@@ -6374,7 +6376,7 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		// ASM Update - for shadow map
 		/************************************************************************/
-	
+
 		if (gCurrentShadowType == SHADOW_TYPE_ASM)
 		{
 			mat4 rotation = mat4::rotationXY(gLightCpuSettings.mSunControl.x,
@@ -6386,12 +6388,12 @@ class LightShadowPlayground: public IApp
 			float f = float((static_cast<uint32_t>(asmCurrentTime) >> 5) & 0xfff) / 8096.0f;
 			vec3 asmLightDir = normalize(lerp(newLightDir, lightDirDest, fabsf(f * 2.f)));
 
-			
+
 
 			uint32_t newDelta = static_cast<uint32_t>(deltaTime * 1000.f);
 			uint32_t updateDeltaTime = 4500;
-			uint32_t  halfWayTime = static_cast<uint32_t>(asmCurrentTime) + (updateDeltaTime >> 1);		
-			
+			uint32_t  halfWayTime = static_cast<uint32_t>(asmCurrentTime) + (updateDeltaTime >> 1);
+
 			float f_half = float((static_cast<uint32_t>(halfWayTime) >> 5) & 0xfff) / 8096.0f;
 			vec3 halfWayLightDir = normalize(lerp(newLightDir, lightDirDest, fabsf(f_half * 2.f)));
 
@@ -6414,7 +6416,7 @@ class LightShadowPlayground: public IApp
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw ESM Shadow Map");
 		// Start render pass and apply load actions
 		setRenderTarget(cmd, 0, NULL, pRenderTargetShadowMap, &loadActions);
-		
+
 		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdBindPipeline(cmd, pPipelineESMIndirectDepthPass);
@@ -6487,11 +6489,11 @@ class LightShadowPlayground: public IApp
 
 		uint32_t* threadGroup = pShaderUpdateSDFVolumeTextureAtlas->pReflection->mStageReflections[0].mNumThreadsPerGroup;
 
-		cmdDispatch(cmd, 
+		cmdDispatch(cmd,
 			SDF_VOLUME_TEXTURE_ATLAS_WIDTH / threadGroup[0],
 			SDF_VOLUME_TEXTURE_ATLAS_HEIGHT / threadGroup[1],
 			SDF_VOLUME_TEXTURE_ATLAS_DEPTH / threadGroup[2]);
-			   
+
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
 
@@ -6506,7 +6508,7 @@ class LightShadowPlayground: public IApp
 			(uint32_t) ceil((float)(pRenderTargetSDFMeshVisualization->mWidth) / (float)(SDF_MESH_VISUALIZATION_THREAD_X)),
 			(uint32_t) ceil((float)(pRenderTargetSDFMeshVisualization->mHeight) / (float)(SDF_MESH_VISUALIZATION_THREAD_Y)),
 			1);
-				
+
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
 
@@ -6522,7 +6524,7 @@ class LightShadowPlayground: public IApp
 			(uint32_t)ceil((float)(pTextureSDFMeshShadow->mWidth) / (float)(SDF_MESH_SHADOW_THREAD_X) ),
 			(uint32_t)ceil((float)(pTextureSDFMeshShadow->mHeight) / (float)(SDF_MESH_SHADOW_THREAD_Y) ),
 			pTextureSDFMeshShadow->mArraySizeMinusOne + 1);
-		
+
 
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
@@ -6530,7 +6532,7 @@ class LightShadowPlayground: public IApp
 	void upSampleSDFShadow(Cmd* cmd)
 	{
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Up Sample SDF Mesh Shadow");
-		
+
 		RenderTargetBarrier rtBarriers[] =
 		{
 			{ pRenderTargetUpSampleSDFShadow, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET }
@@ -6577,13 +6579,13 @@ class LightShadowPlayground: public IApp
 		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
-		
-		
+
+
 		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
 			pGeom->pVertexBuffers[1] };
-		
+
 		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_OPAQUE]);
-		
+
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
 		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
@@ -6601,7 +6603,7 @@ class LightShadowPlayground: public IApp
 
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[1]);
 		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
-		
+
 		// #TODO: Automate this inside the Metal renderer
 		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
@@ -6610,7 +6612,7 @@ class LightShadowPlayground: public IApp
 
 		indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_ALPHA_CUTOUT, 0) * sizeof(uint32_t);
 		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		Buffer* pIndirectBufferPositionAndTex = 
+		Buffer* pIndirectBufferPositionAndTex =
 			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
 		cmdExecuteIndirect(
 			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
@@ -6637,9 +6639,9 @@ class LightShadowPlayground: public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, rtBarriers);
 
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB Shade Pass");
-		
+
 		RenderTarget* pDestRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pRenderTargetScreen;
-		
+
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 		loadActions.mClearColorValues[0] = pDestRenderTarget->mClearValue;
@@ -6654,7 +6656,7 @@ class LightShadowPlayground: public IApp
 		cmdDraw(cmd, 3, 0);
 
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		
+
 		{
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw Skybox");
 
@@ -6676,7 +6678,7 @@ class LightShadowPlayground: public IApp
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
-	
+
 	void prepareASM()
 	{
 		ASMTickData& tickData = gASMTickData;
@@ -6711,7 +6713,7 @@ class LightShadowPlayground: public IApp
 		mainViewProjection.mInvProjMat = inverse(mainViewProjection.mProjMat);
 		mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
 		mainViewProjection.mInvViewProjMat = mainViewProjection.mInvViewMat * mainViewProjection.mInvProjMat;
-		
+
 		pASM->PrepareRender(mainViewProjection, false);
 
 		const ASMProjectionData* firstRenderBatchProjection = pASM->m_cache->GetFirstRenderBatchProjection();
@@ -6753,7 +6755,7 @@ class LightShadowPlayground: public IApp
 			vec4(pASM->m_longRangeShadows->m_receiverWarpVector, 0.0);
 		gAsmModelUniformBlockData.mPrerenderWarpVector =
 			vec4(pASM->m_longRangePreRender->m_receiverWarpVector, 0.0);
-		
+
 		gAsmModelUniformBlockData.mSearchVector =
 			vec4(pASM->m_longRangeShadows->m_blockerSearchVector, 0.0);
 		gAsmModelUniformBlockData.mPrerenderSearchVector =
@@ -6784,7 +6786,7 @@ class LightShadowPlayground: public IApp
 			constexpr float nearValue = 0.1f;
 			constexpr float farValue = 1000.f;
             CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
-			
+
 			gCameraUniformData.mView = viewMat;
 			gCameraUniformData.mProject = projMat;
 			gCameraUniformData.mViewProject = projMat * viewMat;
@@ -6797,7 +6799,7 @@ class LightShadowPlayground: public IApp
 			gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
 
 			gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
-			
+
             mat4 primaryProjMat = projMat.getPrimaryMatrix();
 			float depthMul = primaryProjMat[2][2];
 			float depthAdd = primaryProjMat[3][2];
@@ -6839,23 +6841,23 @@ class LightShadowPlayground: public IApp
 			mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
 			mat4 lightView = rotation * translation;
 
-			
+
 
 			gLightUniformData.mLightPosition = vec4(0.f);
 			gLightUniformData.mLightViewProj = lightProjMat * lightView;
 			gLightUniformData.mLightColor = vec4(1, 1, 1, 1);
 			gLightUniformData.mLightUpVec = transpose(lightView)[1];
 			gLightUniformData.mLightDir = newLightDir;
-			
+
 
 			const float lightSourceAngle = clamp(gLightCpuSettings.mSourceAngle, 0.001f, 4.0f) * PI / 180.0f;
 			gLightUniformData.mTanLightAngleAndThresholdValue = vec4(tan(lightSourceAngle),
 				cos(PI / 2 + lightSourceAngle), SDF_LIGHT_THERESHOLD_VAL, 0.f);
 
 
-		
-		
-		
+
+
+
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
 			gMeshInfoData[i].mTranslationMat = mat4::translation(vec3(gMeshInfoData[i].mTranslation.x,
@@ -6867,7 +6869,7 @@ class LightShadowPlayground: public IApp
 			mat4 offsetTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mOffsetTranslation));
 
 			gMeshInfoUniformData[i][gFrameIndex].mWorldMat =  gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
-			
+
 			gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldMat = gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
 
             gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
@@ -6881,11 +6883,11 @@ class LightShadowPlayground: public IApp
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gLightUniformData.mLightViewProj * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
             }
 		}
-		
+
 		//only for view camera, for shadow it depends on the alggorithm being uysed
 		gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView
 			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
-		
+
 		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
@@ -7133,7 +7135,7 @@ class LightShadowPlayground: public IApp
 				{
 					barriers[1] = { pRenderTargetSDFMeshVisualization, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 2, barriers);
-					
+
 					drawSDFMeshVisualizationOnScene(cmd);
 
 					barriers[1] = { pRenderTargetSDFMeshVisualization, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
@@ -7226,7 +7228,7 @@ class LightShadowPlayground: public IApp
 
 		gFrameIndex = (gFrameIndex + 1) % gImageCount;
 	}
-	
+
 	void resolveMSAA(Cmd* cmd, RenderTarget* msaaRT, RenderTarget* destRT)
 	{
 		// transition world render target to be used as input texture in post process pass
@@ -7355,7 +7357,7 @@ class LightShadowPlayground: public IApp
 		postProcRTDesc.pName = "pIntermediateRenderTarget";
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		addRenderTarget(pRenderer, &postProcRTDesc, &pRenderTargetIntermediate);
-		
+
 		/************************************************************************/
 		// Shadow Map Render Target
 		/************************************************************************/
@@ -7371,7 +7373,7 @@ class LightShadowPlayground: public IApp
 		shadowRTDesc.mWidth = ESM_SHADOWMAP_RES;
 		shadowRTDesc.mHeight = ESM_SHADOWMAP_RES;
 		shadowRTDesc.mSampleCount = (SampleCount)ESM_MSAA_SAMPLES;
-		shadowRTDesc.mSampleQuality = 0;  
+		shadowRTDesc.mSampleQuality = 0;
 		shadowRTDesc.pName = "Shadow Map RT";
 		addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadowMap);
 		/*************************************/
@@ -8142,7 +8144,7 @@ class LightShadowPlayground: public IApp
 		ASMFillLodClampRootDesc.ppStaticSamplers = NULL;
 		ASMFillLodClampRootDesc.ppStaticSamplerNames = NULL;
 
-		//Sampler* asmSceneSamplers[] = { 
+		//Sampler* asmSceneSamplers[] = {
 		//	pSamplerTrilinearAniso,
 		//	pSamplerMiplessNear,
 		//	pSamplerMiplessLinear,
@@ -8150,10 +8152,10 @@ class LightShadowPlayground: public IApp
 		//	pSamplerComparisonShadow};
 
 
-		//const char* asmSceneSamplersNames[] = { 
-		//	"textureSampler", 
-		//	"clampMiplessNearSampler", 
-		//	"clampMiplessLinearSampler", 
+		//const char* asmSceneSamplersNames[] = {
+		//	"textureSampler",
+		//	"clampMiplessNearSampler",
+		//	"clampMiplessLinearSampler",
 		//	"clampBorderNearSampler",
 		//	"ShadowCmpSampler" };
 
@@ -8202,7 +8204,7 @@ class LightShadowPlayground: public IApp
 		vbPassRootDesc.ppStaticSamplers = vbPassSamplers;
 
 
-		//Shader* pShadowPassBufferSets[gNumGeomSets] = { pShaderIndirectDepthPass, 
+		//Shader* pShadowPassBufferSets[gNumGeomSets] = { pShaderIndirectDepthPass,
 		//	pShaderIndirectAlphaDepthPass };
 		//
 
@@ -8326,83 +8328,90 @@ class LightShadowPlayground: public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyboxShaderDesc = {};
-		skyboxShaderDesc.mStages[0] = { "skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyboxShaderDesc.mStages[1] = { "skybox.frag", NULL, 0 };
+		ShaderLoadDesc skyboxShaderDesc       = {};
+		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
+		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
-		ShaderLoadDesc indirectDepthPassShaderDesc = {};
-		indirectDepthPassShaderDesc.mStages[0] = {
-			"meshDepthPass.vert",  NULL, 0 };
+		ShaderLoadDesc indirectDepthPassShaderDesc       = {};
+		indirectDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
 
-		ShaderLoadDesc indirectAlphaDepthPassShaderDesc = {};
-		indirectAlphaDepthPassShaderDesc.mStages[0] = {
-			"meshDepthPassAlpha.vert", NULL, 0 };
-		indirectAlphaDepthPassShaderDesc.mStages[1] = {
-			"meshDepthPassAlpha.frag", NULL, 0 };
+		ShaderLoadDesc indirectAlphaDepthPassShaderDesc       = {};
+		indirectAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
+		indirectAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshDepthPassAlpha.frag";
 
-		ShaderLoadDesc ASMCopyDepthQuadsShaderDesc = {};
-		ASMCopyDepthQuadsShaderDesc.mStages[0] = { "copyDepthQuads.vert", NULL, 0 };
-		ASMCopyDepthQuadsShaderDesc.mStages[1] = { "copyDepthQuads.frag", NULL, 0 };
+		ShaderLoadDesc ASMCopyDepthQuadsShaderDesc       = {};
+		ASMCopyDepthQuadsShaderDesc.mStages[0].pFileName = "copyDepthQuads.vert";
+		ASMCopyDepthQuadsShaderDesc.mStages[1].pFileName = "copyDepthQuads.frag";
 
-		ShaderLoadDesc quadShaderDesc = {};
-		quadShaderDesc.mStages[0] = { "quad.vert", NULL, 0 };
-		quadShaderDesc.mStages[1] = { "quad.frag", NULL, 0 };
+		ShaderLoadDesc quadShaderDesc       = {};
+		quadShaderDesc.mStages[0].pFileName = "quad.vert";
+		quadShaderDesc.mStages[1].pFileName = "quad.frag";
 
 
-		ShaderLoadDesc ASMFillIndirectionShaderDesc = {};
-		ASMFillIndirectionShaderDesc.mStages[0] = { "fill_Indirection.vert",
-			NULL, 0 };
-		ASMFillIndirectionShaderDesc.mStages[1] = { "fill_Indirection.frag",
-			NULL, 0 };
+		ShaderLoadDesc ASMFillIndirectionShaderDesc       = {};
+		ASMFillIndirectionShaderDesc.mStages[0].pFileName = "fill_Indirection.vert";
+		ASMFillIndirectionShaderDesc.mStages[1].pFileName = "fill_Indirection.frag";
 
-		ShaderLoadDesc ASMCopyDEMQuadsShaderDesc = {};
-		ASMCopyDEMQuadsShaderDesc.mStages[0] = { "copyDEMQuads.vert", NULL, 0 };
-		ASMCopyDEMQuadsShaderDesc.mStages[1] = { "copyDEMQuads.frag", NULL, 0 };
+		ShaderLoadDesc ASMCopyDEMQuadsShaderDesc       = {};
+		ASMCopyDEMQuadsShaderDesc.mStages[0].pFileName = "copyDEMQuads.vert";
+		ASMCopyDEMQuadsShaderDesc.mStages[1].pFileName = "copyDEMQuads.frag";
 
 		addShader(pRenderer, &ASMCopyDEMQuadsShaderDesc, &pShaderASMCopyDEM);
 
 
 		ShaderLoadDesc ASMGenerateDEMShaderDesc = {};
-		ASMGenerateDEMShaderDesc.mStages[0] = { "generateAsmDEM.vert", NULL, 0 };
-		ASMGenerateDEMShaderDesc.mStages[1] = { "generateAsmDEM.frag", NULL, 0 };
+		ASMGenerateDEMShaderDesc.mStages[0].pFileName = "generateAsmDEM.vert";
+		ASMGenerateDEMShaderDesc.mStages[1].pFileName = "generateAsmDEM.frag";
 		addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
 
-		ShaderLoadDesc visibilityBufferPassShaderDesc = {};
-		visibilityBufferPassShaderDesc.mStages[0] = { "visibilityBufferPass.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		visibilityBufferPassShaderDesc.mStages[1] = { "visibilityBufferPass.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc visibilityBufferPassShaderDesc       = {};
+		visibilityBufferPassShaderDesc.mStages[0].pFileName = "visibilityBufferPass.vert";
+		visibilityBufferPassShaderDesc.mStages[0].mFlags =
+		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		visibilityBufferPassShaderDesc.mStages[1].pFileName = "visibilityBufferPass.frag";
+		visibilityBufferPassShaderDesc.mStages[1].mFlags =
+		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		visibilityBufferPassShaderDesc.mStages[2] = { "visibilityBufferPass.geom", NULL, 0 };
+		visibilityBufferPassShaderDesc.mStages[2].pFileName = "visibilityBufferPass.geom";
 #endif
 		addShader(pRenderer, &visibilityBufferPassShaderDesc, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
-		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-		visibilityBufferPassAlphaShaderDesc.mStages[0] = { "visibilityBufferPassAlpha.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		visibilityBufferPassAlphaShaderDesc.mStages[1] = { "visibilityBufferPassAlpha.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc       = {};
+		visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
+		visibilityBufferPassAlphaShaderDesc.mStages[0].mFlags =
+		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
+		visibilityBufferPassAlphaShaderDesc.mStages[1].mFlags =
+		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		visibilityBufferPassAlphaShaderDesc.mStages[2] = { "visibilityBufferPassAlpha.geom", NULL, 0 };
+		visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
 #endif
 		addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
 		ShaderLoadDesc clearBuffersShaderDesc = {};
-		clearBuffersShaderDesc.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp", NULL, 0 };
+		clearBuffersShaderDesc.mStages[0].pFileName =
+		  pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp";
 		addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
 		ShaderLoadDesc triangleFilteringShaderDesc = {};
-		triangleFilteringShaderDesc.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp", NULL, 0 };
+		triangleFilteringShaderDesc.mStages[0].pFileName =
+		  pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
 		addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
 
 		ShaderLoadDesc batchCompactionShaderDesc = {};
-		batchCompactionShaderDesc.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp", NULL, 0 };
+		batchCompactionShaderDesc.mStages[0].pFileName =
+		  pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp";
 		addShader(pRenderer, &batchCompactionShaderDesc, &pShaderBatchCompaction);
 
-		ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc = {};
-		updateSDFVolumeTextureAtlasShaderDesc.mStages[0] = { "updateRegion3DTexture.comp", NULL, 0 };
+		ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc       = {};
+		updateSDFVolumeTextureAtlasShaderDesc.mStages[0].pFileName = "updateRegion3DTexture.comp";
 
 
 		addShader(pRenderer, &updateSDFVolumeTextureAtlasShaderDesc, &pShaderUpdateSDFVolumeTextureAtlas);
@@ -8439,34 +8448,43 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
-			ShaderLoadDesc meshSDFVisualizationShaderDesc = {};
-			meshSDFVisualizationShaderDesc.mStages[0] = { visualizeSDFMesh[i], NULL, 0 };
+			ShaderLoadDesc meshSDFVisualizationShaderDesc       = {};
+			meshSDFVisualizationShaderDesc.mStages[0].pFileName = visualizeSDFMesh[i];
 			addShader(pRenderer, &meshSDFVisualizationShaderDesc, &pShaderSDFMeshVisualization[i]);
 
-			ShaderLoadDesc sdfShadowMeshShaderDesc = {};
-			sdfShadowMeshShaderDesc.mStages[0] = { bakedSDFMeshShadow[i], NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			ShaderLoadDesc sdfShadowMeshShaderDesc       = {};
+			sdfShadowMeshShaderDesc.mStages[0].pFileName = bakedSDFMeshShadow[i];
+			sdfShadowMeshShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &sdfShadowMeshShaderDesc, &pShaderSDFMeshShadow[i]);
 
-			ShaderLoadDesc upSampleSDFShadowShaderDesc = {};
-			upSampleSDFShadowShaderDesc.mStages[0] = { "upsampleSDFShadow.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			upSampleSDFShadowShaderDesc.mStages[1] = { upsampleSDFShadow[i], NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			ShaderLoadDesc upSampleSDFShadowShaderDesc       = {};
+			upSampleSDFShadowShaderDesc.mStages[0].pFileName = "upsampleSDFShadow.vert";
+			upSampleSDFShadowShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			upSampleSDFShadowShaderDesc.mStages[1].pFileName = upsampleSDFShadow[i];
+			upSampleSDFShadowShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &upSampleSDFShadowShaderDesc, &pShaderUpsampleSDFShadow[i]);
 
-			ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
-			visibilityBufferShadeShaderDesc.mStages[0] = { "visibilityBufferShade.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			visibilityBufferShadeShaderDesc.mStages[1] = { visibilityBufferShade[i], NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			ShaderLoadDesc visibilityBufferShadeShaderDesc       = {};
+			visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
+			visibilityBufferShadeShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			visibilityBufferShadeShaderDesc.mStages[1].pFileName = visibilityBufferShade[i];
+			visibilityBufferShadeShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
 
 			// Resolve shader
-			ShaderLoadDesc resolvePass = {};
-			resolvePass.mStages[0] = { "resolve.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			resolvePass.mStages[1] = { resolve[i], NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			ShaderLoadDesc resolvePass       = {};
+			resolvePass.mStages[0].pFileName = "resolve.vert";
+			resolvePass.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			resolvePass.mStages[1].pFileName = resolve[i];
+			resolvePass.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 		}
 
-		ShaderLoadDesc presentShaderDesc = {};
-		presentShaderDesc.mStages[0] = { "display.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		presentShaderDesc.mStages[1] = { "display.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc presentShaderDesc       = {};
+		presentShaderDesc.mStages[0].pFileName = "display.vert";
+		presentShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		presentShaderDesc.mStages[1].pFileName = "display.frag";
+		presentShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
 
 		/************************************************************************/
@@ -8478,7 +8496,7 @@ class LightShadowPlayground: public IApp
 		addShader(pRenderer, &ASMCopyDepthQuadsShaderDesc, &pShaderASMCopyDepthQuadPass);
 		addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirection);
 #if defined(ORBIS) || defined(PROSPERO)
-		ASMFillIndirectionShaderDesc.mStages[1] = { "fill_Indirection_fp16.frag", NULL, 0 };
+		ASMFillIndirectionShaderDesc.mStages[1].pFileName = "fill_Indirection_fp16.frag";
 		addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirectionFP16);
 #endif
 		addShader(pRenderer, &quadShaderDesc, &pShaderQuad);
@@ -9017,8 +9035,8 @@ void GuiController::updateDynamicUI()
 		{
 			uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
 		}
-		
-		
+
+
 		else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
 		{
 			uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
@@ -9044,7 +9062,7 @@ void GuiController::addGui()
 	};
 
 	static const uint32_t shadowTypeCount = sizeof(shadowTypeNames) / sizeof(shadowTypeNames[0]);
-	
+
 	SliderFloat2Widget sunX;
 	sunX.pData = &gLightCpuSettings.mSunControl;
 	sunX.mMin = float2(-PI);
@@ -9065,7 +9083,7 @@ void GuiController::addGui()
 	ddShadowType.pNames = shadowTypeNames;
 	ddShadowType.mCount = shadowTypeCount;
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Shadow Type", &ddShadowType, WIDGET_TYPE_DROPDOWN));
-	
+
 	// MSAA Settings
 	{
 		static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
@@ -9084,7 +9102,7 @@ void GuiController::addGui()
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "ESM Control", &esmControlUI, WIDGET_TYPE_SLIDER_FLOAT));
 	}
-	
+
 	{
 		UIWidget* pSunControl = uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2);
 		uiSetWidgetOnActiveCallback(pSunControl, nullptr, LightShadowPlayground::refreshASM);
@@ -9136,7 +9154,7 @@ void GuiController::addGui()
 		UIWidget* pGenerateSDF = uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF", &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
 		uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFData);
 		luaRegisterWidget(pGenerateSDF);
-		
+
 		checkbox.pData = &gLightCpuSettings.mAutomaticSunMovement;
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Automatic Sun Movement", &checkbox, WIDGET_TYPE_CHECKBOX));
 
@@ -9165,7 +9183,7 @@ void GuiController::addGui()
 	{
 		GuiController::currentlyShadowType = SHADOW_TYPE_ESM;
 		uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
-	}	
+	}
 	else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
 	{
 		GuiController::currentlyShadowType = SHADOW_TYPE_ASM;

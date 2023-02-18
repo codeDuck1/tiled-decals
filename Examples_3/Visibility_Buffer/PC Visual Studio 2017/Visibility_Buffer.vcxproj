@@ -133,7 +133,7 @@
       <Command>set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
@@ -185,11 +185,13 @@ xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "$(OutDir)GPUCfg\"</Command>
       <Command>set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
 
+if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
+if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
 xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
 xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
 

@@ -35,6 +35,7 @@
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../Utilities/Interfaces/ILog.h"
+#include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../Interfaces/IGraphics.h"
 #include "../../Utilities/RingBuffer.h"
 #include "../../OS/ThirdParty/OpenSource/winpixeventruntime/Include/WinPixEventRuntime/pix3.h"
@@ -1804,7 +1805,7 @@ void d3d11_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p
 	// initialize to zero
 	Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, alignof(Sampler), sizeof(Sampler));
 	ASSERT(pSampler);
-	
+
 	//default sampler lod values
 	//used if not overriden by mSetLodRange or not Linear mipmaps
 	float minSamplerLod = 0;
@@ -1852,89 +1853,6 @@ void d3d11_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 /************************************************************************/
 // Shader Functions
 /************************************************************************/
-void d3d11_compileShader(
-	Renderer* pRenderer, ShaderTarget shaderTarget, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code, bool,
-	uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint)
-{
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	// Enable better shader debugging with the graphics debugging tools.
-	UINT compile_flags = D3DCOMPILE_SKIP_OPTIMIZATION;
-#else
-	UINT compile_flags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
-#endif
-
-#if WINVER > _WIN32_WINNT_WINBLUE
-	compile_flags |= (D3DCOMPILE_DEBUG | D3DCOMPILE_ALL_RESOURCES_BOUND | D3DCOMPILE_ENABLE_UNBOUNDED_DESCRIPTOR_TABLES);
-
-#else
-	compile_flags |= (D3DCOMPILE_DEBUG);
-#endif
-
-	bool featureLevel11 = pRenderer->mD3D11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
-
-	int  major = featureLevel11 ? 5 : 4;
-	int  minor = 0;
-	char target[32] = {};
-	switch (stage)
-	{
-		case SHADER_STAGE_VERT: snprintf(target, 32, "vs_%d_%d", major, minor); break;
-		case SHADER_STAGE_TESC: snprintf(target, 32, "hs_%d_%d", major, minor); break;
-		case SHADER_STAGE_TESE: snprintf(target, 32, "ds_%d_%d", major, minor); break;
-		case SHADER_STAGE_GEOM: snprintf(target, 32, "gs_%d_%d", major, minor); break;
-		case SHADER_STAGE_FRAG: snprintf(target, 32, "ps_%d_%d", major, minor); break;
-		case SHADER_STAGE_COMP: snprintf(target, 32, "cs_%d_%d", major, minor); break;
-		default: break;
-	}
-
-	if (!featureLevel11)
-	{
-		// Exclude compute shaders as well since there are many restrictions like no typed UAVs in SM 4.0
-		if (stage != SHADER_STAGE_VERT && stage != SHADER_STAGE_FRAG)
-		{
-			LOGF(eERROR, "%s profile not supported in feature level %u", target, pRenderer->mD3D11.mFeatureLevel);
-			ASSERT(false);
-			return;
-		}
-	}
-
-	// Extract shader macro definitions into D3D_SHADER_MACRO scruct
-	// Allocate Size+2 structs: one for D3D11 1 definition and one for null termination
-	D3D_SHADER_MACRO* macros = (D3D_SHADER_MACRO*)alloca((macroCount + 2) * sizeof(D3D_SHADER_MACRO));
-	macros[0] = { "D3D11", "1" };
-	for (uint32_t j = 0; j < macroCount; ++j)
-	{
-		macros[j + 1] = { pMacros[j].definition, pMacros[j].value };
-	}
-	macros[macroCount + 1] = { NULL, NULL };
-
-	// provide path to source file to enable shader includes
-	char relativeSourceName[FS_MAX_PATH] = { 0 };
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_SOURCES), fileName, relativeSourceName);
-
-	const char* entryPoint = pEntryPoint ? pEntryPoint : "main";
-	ID3DBlob*   compiled_code = NULL;
-	ID3DBlob*   error_msgs = NULL;
-	HRESULT     hres = D3DCompile2(
-        code, (size_t)codeSize, relativeSourceName, macros, D3D_COMPILE_STANDARD_FILE_INCLUDE, entryPoint, target, compile_flags, 0, 0,
-        NULL, 0, &compiled_code, &error_msgs);
-	if (FAILED(hres))
-	{
-		char* msg = (char*)tf_calloc(error_msgs->GetBufferSize() + 1, sizeof(*msg));
-		ASSERT(msg);
-		memcpy(msg, error_msgs->GetBufferPointer(), error_msgs->GetBufferSize());
-		LOGF(eERROR, "%s %s", fileName, msg);
-		SAFE_FREE(msg);
-	}
-	ASSERT(SUCCEEDED(hres));
-
-	char* pByteCode = (char*)tf_malloc(compiled_code->GetBufferSize());
-	memcpy(pByteCode, compiled_code->GetBufferPointer(), compiled_code->GetBufferSize());
-
-	pOut->mByteCodeSize = (uint32_t)compiled_code->GetBufferSize();
-	pOut->pByteCode = pByteCode;
-	SAFE_RELEASE(compiled_code);
-}
-
 void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
 {
 	ASSERT(pRenderer);
@@ -2890,7 +2808,7 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 			pRootSignature->mD3D11.pStaticSamplerSlots[i] = staticSamplers[i].pDescriptorInfo->mD3D11.mReg;
 		}
 	}
-	
+
 	shfree(staticSamplerMap);
 	arrfree(constantSizes);
 	arrfree(shaderResources);
@@ -4053,7 +3971,7 @@ void d3d11_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat d3d11_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB) 
+TinyImageFormat d3d11_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 {
 	if (hintSRGB)
 		return TinyImageFormat_B8G8R8A8_SRGB;
@@ -4409,7 +4327,7 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 
 void exitD3D11Renderer(Renderer* pRenderer)
 {
-	ASSERT(pRenderer); 
+	ASSERT(pRenderer);
 
 	d3d11_exitRenderer(pRenderer);
 }

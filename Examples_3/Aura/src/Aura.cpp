@@ -28,8 +28,6 @@
 #include "../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../Common_3/Application/Interfaces/IFont.h"
-
-#include "../../../Common_3/Utilities/Threading/ThreadSystem.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
 #include "Geometry.h"
@@ -45,8 +43,6 @@
 
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/wind.h.fsl"
-
-ThreadSystem* pThreadSystem;
 
 #define SCENE_SCALE 50.0f
 #define CLOTH_SCALE 0.6f
@@ -145,7 +141,7 @@ typedef struct AppSettings
 /************************************************************************/
 // Constants
 /************************************************************************/
-const char* gSceneName = "SanMiguel.gltf";
+const char* gSceneName = "SanMiguel.bin";
 
 // Number of in-flight buffers
 const uint32_t gImageCount = 3;
@@ -215,7 +211,7 @@ struct PerFrameData
 	uint32_t gCulledClusters = 0;
 	uint32_t gDrawCount[gNumGeomSets] = {};
 	uint32_t gTotalDrawCount = 0;
-	
+
 	mat4 gRSMCascadeProjection[gRSMCascadeCount] = {};
 	mat4 gRSMCascadeView[gRSMCascadeCount] = {};
 	float gRSMViewSize[gRSMCascadeCount] = {};
@@ -397,7 +393,7 @@ FilterContainer** ppMeshes = NULL;
 uint32_t      gMeshCount = 0;
 uint32_t      gMaterialCount = 0;
 FontDrawDesc  gFrameTimeDraw;
-uint32_t      gFontID = 0; 
+uint32_t      gFontID = 0;
 
 UIComponent* pGuiWindow = NULL;
 UIComponent* pDebugTexturesWindow = NULL;
@@ -472,7 +468,7 @@ UIWidget* addResolutionProperty(
 		arrsetlen(data.mResNameContainer, 0);
 		arrsetcap(data.mResNameContainer, maxResNameLength* resCount);
 		arrsetlen(data.mResNamePointers, resCount);
-		
+
 		char* pBuf = data.mResNameContainer;
 		int remainingLen = (int)arrcap(data.mResNameContainer);
 
@@ -509,7 +505,6 @@ public:
 		initTimer(&gAccumTimer);
 
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,  "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_PIPELINE_CACHE,  "PipelineCaches");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,      "GPUCfg");
@@ -519,14 +514,12 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,          "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES,     "");
 
-		initThreadSystem(&pThreadSystem);
-
 		pAuraApp = this;
 
 		/************************************************************************/
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
-		
+
 		RendererDesc settings = {};
 #ifdef VULKAN
 		const char* rtIndexVSExtension = VK_EXT_SHADER_VIEWPORT_INDEX_LAYER_EXTENSION_NAME;
@@ -710,7 +703,10 @@ public:
 		/************************************************************************/
 		// Load resources for skybox
 		/************************************************************************/
-		addThreadSystemTask(pThreadSystem, memberTaskFunc0<AuraApp, &AuraApp::LoadSkybox>, this);
+		TextureLoadDesc skyboxTriDesc = {};
+		skyboxTriDesc.pFileName = "daytime_cube.tex";
+		skyboxTriDesc.ppTexture = &pSkybox;
+		addResource(&skyboxTriDesc, NULL);
 		/************************************************************************/
 		// Load the scene using the SceneLoader class, which uses Assimp
 		/************************************************************************/
@@ -871,7 +867,6 @@ public:
 		/************************************************************************/
 		/************************************************************************/
 		// Finish the resource loading process since the next code depends on the loaded resources
-		waitThreadSystemIdle(pThreadSystem);
 		waitForAllResourceLoads();
 
 		HiresTimer setupBuffersTimer;
@@ -894,10 +889,10 @@ public:
 		LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
 		removeScene(pScene);
-		
+
 		// Camera Walking
 		FileStream fh = {};
-		if (fsOpenStreamFromPath(RD_OTHER_FILES, "cameraPath.bin", FM_READ_BINARY, NULL, &fh))
+		if (fsOpenStreamFromPath(RD_OTHER_FILES, "cameraPath.bin", FM_READ, &fh))
 		{
 			fsReadFromStream(&fh, gCameraPathData, sizeof(float3) * 29084);
 			fsCloseStream(&fh);
@@ -913,13 +908,13 @@ public:
 
 		vec3 startPosition(596.0f, 534.0f, -112.0f);
 		vec3 startLookAt = startPosition + vec3(-2.5, -1.0f, 1.5f);
-		
+
 		PerspectiveProjection projection;
 		projection.mFovY = PI / 2.0f;
 		projection.mNear = 1.0f;
 		projection.mFar = 2000.0f;
 		projection.mAspectRatio = 1.0f;
-		
+
 		ICameraController* pCameraController = initFpsCameraController(startPosition, startLookAt);
 		gCamera.mProjection = projection;
 		gCamera.pCameraController = pCameraController;
@@ -1003,7 +998,7 @@ public:
 		}
 
 		removeResource(pSkybox);
-		
+
 		removeTriangleFilteringBuffers();
 
 		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
@@ -1014,7 +1009,7 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		pDebugTexturesWindow = NULL;
 		pAuraDebugTexturesWindow = nullptr;
@@ -1107,10 +1102,9 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 
 		exitInputSystem();
-		exitThreadSystem(pThreadSystem);
 
 		exitCameraController(gCamera.pCameraController);
 		exitCameraController(gDebugCamera.pCameraController);
@@ -1601,7 +1595,7 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
-	
+
 		// Sky
 		setDesc = { pRootSingatureSkybox, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
@@ -1721,7 +1715,7 @@ public:
 			params[0].mCount = gMaterialCount;
 			params[0].ppTextures = gDiffuseMapsStorage;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 1, params);
-			
+
 			params[0] = {};
 			for (uint32_t i = 0; i < gImageCount; ++i)
 			{
@@ -2092,19 +2086,23 @@ public:
 		ShaderLoadDesc fillRSM = {};
 		ShaderLoadDesc fillRSMAlpha = {};
 
-		shadowPass.mStages[0] = { "shadow_pass.vert", NULL, 0 };
-		shadowPassAlpha.mStages[0] = { "shadow_pass_alpha.vert", NULL, 0 };
-		shadowPassAlpha.mStages[1] = { "shadow_pass_alpha.frag", NULL, 0 };
+		shadowPass.mStages[0].pFileName      = "shadow_pass.vert";
+		shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
+		shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
 
-		vbPass.mStages[0] = { "visibilityBuffer_pass.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPass.mStages[1] = { "visibilityBuffer_pass.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassAlpha.mStages[0] = { "visibilityBuffer_pass_alpha.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassAlpha.mStages[1] = { "visibilityBuffer_pass_alpha.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		vbPass.mStages[0].pFileName      = "visibilityBuffer_pass.vert";
+		vbPass.mStages[0].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPass.mStages[1].pFileName      = "visibilityBuffer_pass.frag";
+		vbPass.mStages[1].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
+		vbPassAlpha.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
+		vbPassAlpha.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		vbPass.mStages[2] = { "visibilityBuffer_pass.geom", NULL, 0 };
-		vbPassAlpha.mStages[2] = { "visibilityBuffer_pass_alpha.geom", NULL, 0 };
+		vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
+		vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
 #endif
 
 		const char* vbShadeShaderNames[] =
@@ -2121,30 +2119,30 @@ public:
 			{
 				int configIndex = 2 * i + j;
 
-				vbShade[configIndex].mStages[0] = { "visibilityBuffer_shade.vert", NULL, 0 };
-				vbShade[configIndex].mStages[1] = { vbShadeShaderNames[configIndex], NULL, 0 };
+				vbShade[configIndex].mStages[0].pFileName = "visibilityBuffer_shade.vert";
+				vbShade[configIndex].mStages[1].pFileName = vbShadeShaderNames[configIndex];
 			}
 		}
 		// Triangle culling compute shader
-		triangleCulling.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp", NULL, 0 };
+		triangleCulling.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
-		batchCompaction.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp", NULL, 0 };
+		batchCompaction.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
 		// Clear buffers compute shader
-		clearBuffer.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp", NULL, 0 };
+		clearBuffer.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
 		// Clear light clusters compute shader
-		clearLights.mStages[0] = { "clear_light_clusters.comp", NULL, 0 };
+		clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
 		// Cluster lights compute shader
-		clusterLights.mStages[0] = { "cluster_lights.comp", NULL, 0 };
+		clusterLights.mStages[0].pFileName = "cluster_lights.comp";
 
 		ShaderLoadDesc skyboxShaderDesc = {};
-		skyboxShaderDesc.mStages[0] = { "skybox.vert", NULL, 0 };
-		skyboxShaderDesc.mStages[1] = { "skybox.frag", NULL, 0 };
+		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
+		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 
 		// Fill RSM shader
-		fillRSM.mStages[0] = { "fill_rsm.vert", NULL, 0 };
-		fillRSM.mStages[1] = { "fill_rsm.frag", NULL, 0 };
-		fillRSMAlpha.mStages[0] = { "fill_rsm_alpha.vert", NULL, 0 };
-		fillRSMAlpha.mStages[1] = { "fill_rsm_alpha.frag", NULL, 0 };
+		fillRSM.mStages[0].pFileName      = "fill_rsm.vert";
+		fillRSM.mStages[1].pFileName      = "fill_rsm.frag";
+		fillRSMAlpha.mStages[0].pFileName = "fill_rsm_alpha.vert";
+		fillRSMAlpha.mStages[1].pFileName = "fill_rsm_alpha.frag";
 
 		addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
 		addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
@@ -2177,7 +2175,7 @@ public:
 		removeShader(pRenderer, pShaderClearBuffers);
 		removeShader(pRenderer, pShaderClusterLights);
 		removeShader(pRenderer, pShaderClearLightClusters);
-	
+
 		removeShader(pRenderer, pShaderSkybox);
 
 		removeShader(pRenderer, pShaderFillRSM[GEOMSET_OPAQUE]);
@@ -2569,7 +2567,7 @@ public:
 				}
 				for (uint32_t j = 0; j < gNumViews; ++j)
 					materialIDPerDrawCall[BaseInstanceBuffer(true, j) + iAlpha] = matID;
-				
+
 				iAlpha++;
 			}
 			else
@@ -2814,7 +2812,7 @@ public:
 		mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
 		mat4 cameraView = currentFrame->gCameraView = gCamera.pCameraController->getViewMatrix();
 		mat4 cameraProj = mat4::perspectiveLH(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
-		
+
 		currentFrame->gCameraModelView = cameraView * cameraModel;
 
 		// directional light rotation & translation
@@ -2877,7 +2875,7 @@ public:
 		currentFrame->gUniformDataSky.mCamPos = gActiveCamera->pCameraController->getViewPosition();
 		currentFrame->gUniformDataSky.mProjectView = cameraProj * cameraView;
 
-		if (gAppSettings.useLPV) 
+		if (gAppSettings.useLPV)
 		{
 			calculateRSMCascadesForLPV(lightView,
 				gRSMCascadeCount,
@@ -2888,7 +2886,7 @@ public:
 			for (uint32_t i = 0; i < gRSMCascadeCount; i++)
 			{
 				uint32_t viewID = VIEW_RSM_CASCADE0 + i;
-								
+
 				/************************************************************************/
 				// Matrix data
 				/************************************************************************/
@@ -3021,7 +3019,7 @@ public:
 
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBPass[1]);
-		
+
 
 		indirectBufferByteOffset = (gAppSettings.mFilterTriangles ? GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, GEOMSET_ALPHA_CUTOUT, 0) : GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_ALPHA_CUTOUT, 0)) * sizeof(uint32_t);
 		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
@@ -3274,14 +3272,14 @@ public:
 			uint32_t viewId;
 			uint32_t useColorMaps;
 		};
-		
+
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
 			cmdBindPipeline(cmd, pPipelineFillRSM[i]);
 			cmdBindVertexBuffer(cmd, pGeom->mVertexBufferCount, pGeom->pVertexBuffers, pGeom->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)!gAppSettings.mFilterTriangles, pDescriptorSetVBPass[1]);
-			
+
 			RSMConstants constantData = { viewId, gAppSettings.useColorMaps };
 			cmdBindPushConstants(cmd, pRootSignatureVBPass, gVBPassRootConstantIndex, &constantData);
 
@@ -3332,7 +3330,7 @@ public:
 
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileTokens[0], "VB Filling Pass");
 		drawVisibilityBufferPass(cmd, gGpuProfileTokens[0], frameIdx);
-		
+
 		const int barrierCount = 3;
 		RenderTargetBarrier barriers[barrierCount] = {};
 		barriers[0] = { pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
@@ -3350,7 +3348,7 @@ public:
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileTokens[0], "VB Shading Pass");
 		drawVisibilityBufferShade(cmd, frameIdx);
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileTokens[0]);
-		
+
 		if (gDebugVisualizationSettings.isEnabled)
 		{
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileTokens[0], "LPV Visualization");
@@ -3364,18 +3362,6 @@ public:
 			aura::drawLpvVisualization(cmd, pRenderer, pAura, lpvVisualisationRenderTarget, pDepthBuffer, aura::convertMatrix4FromClient((float*)&projection), aura::convertMatrix4FromClient((float*)&view), inverseView, gDebugVisualizationSettings.cascadeIndex, gDebugVisualizationSettings.probeRadius);
 			cmdEndGpuTimestampQuery(cmd, gGpuProfileTokens[0]);
 		}
-	
-	}
-
-	void LoadSkybox()
-	{
-		SyncToken token = {};
-		TextureLoadDesc skyboxTriDesc = {};
-		skyboxTriDesc.pFileName = "daytime_cube";
-		skyboxTriDesc.ppTexture = &pSkybox;
-		addResource(&skyboxTriDesc, &token);
-
-		waitForToken(&token);
 	}
 
 	void drawSkybox(Cmd* cmd, int frameIdx)
@@ -3502,7 +3488,7 @@ public:
 		debugRSMTargets.pData = &gAppSettings.mDrawRSMTargets;
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Draw RSM Targets", &debugRSMTargets, WIDGET_TYPE_CHECKBOX));
 #endif
-	
+
 		CheckboxWidget debugTargets;
 		debugTargets.pData = &gAppSettings.mDrawDebugTargets;
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Draw Debug Targets", &debugTargets, WIDGET_TYPE_CHECKBOX));
@@ -3760,15 +3746,15 @@ public:
 			float size = longestDiagonal * ((float)gRSMResolution)/((float)(gRSMResolution - 1));
 			float texelSize = size / ((float)gRSMResolution);
 
-			vec3 lightSpacePosition = vec3((cascadeBoundsLightspace.vMin.x + cascadeBoundsLightspace.vMax.x) * 0.5f, 
-										   (cascadeBoundsLightspace.vMin.y + cascadeBoundsLightspace.vMax.y) * 0.5f, 
+			vec3 lightSpacePosition = vec3((cascadeBoundsLightspace.vMin.x + cascadeBoundsLightspace.vMax.x) * 0.5f,
+										   (cascadeBoundsLightspace.vMin.y + cascadeBoundsLightspace.vMax.y) * 0.5f,
 										   cascadeBoundsLightspace.vMin.z);
 			vec3 lightSpaceBottomLeft = vec3(lightSpacePosition.getX() - size * 0.5f, lightSpacePosition.getY() - size * 0.5f, lightSpacePosition.getZ());
 
 			lightSpaceBottomLeft.setX(floor(lightSpaceBottomLeft.getX() / texelSize) * texelSize);
 			lightSpaceBottomLeft.setY(floor(lightSpaceBottomLeft.getY() / texelSize) * texelSize);
 			lightSpacePosition = lightSpaceBottomLeft + vec3(size * 0.5f, size * 0.5f, 0.0f);
-			
+
 			mat4 translation = mat4::translation(-(inverse(lightView) * vec4(lightSpacePosition, 1)).getXYZ());
 			mat4 worldToCascade = lightView * translation;
 
@@ -3777,7 +3763,7 @@ public:
 			cascadeTransforms[i] = worldToCascade;
 			viewSize[i] = size;
 		}
-	}	
+	}
 };
 
 DEFINE_APPLICATION_MAIN(AuraApp)

@@ -54,34 +54,34 @@ void LuaManager::SetFunction(ILuaFunctionWrap* wrap)
 	m_Impl->SetFunction(wrap);
 }
 
-bool LuaManager::RunScript(const char* scriptFile, const char* scriptPassword)
+bool LuaManager::RunScript(const char* scriptFile)
 {
 	ASSERT(m_Impl != nullptr);
-	return m_Impl->RunScript(scriptFile, scriptPassword);
+	return m_Impl->RunScript(scriptFile);
 }
 
-void LuaManager::AddAsyncScript(const char* scriptFile, const char* scriptPassword, ScriptDoneCallback callback)
+void LuaManager::AddAsyncScript(const char* scriptFile, ScriptDoneCallback callback)
 {
 	ASSERT(m_Impl != nullptr);
-	m_Impl->AddAsyncScript(scriptFile, scriptPassword, callback);
+	m_Impl->AddAsyncScript(scriptFile, callback);
 }
 
-void LuaManager::AddAsyncScript(const char* scriptFile, const char* scriptPassword)
+void LuaManager::AddAsyncScript(const char* scriptFile)
 {
 	ASSERT(m_Impl != nullptr);
-	m_Impl->AddAsyncScript(scriptFile, scriptPassword);
+	m_Impl->AddAsyncScript(scriptFile);
 }
 
-void LuaManager::AddAsyncScript(const char* scriptFile, const char* scriptPassword, IScriptCallbackWrap* callbackLambda)
+void LuaManager::AddAsyncScript(const char* scriptFile, IScriptCallbackWrap* callbackLambda)
 {
 	ASSERT(m_Impl != nullptr);
-	m_Impl->AddAsyncScript(scriptFile, scriptPassword, callbackLambda);
+	m_Impl->AddAsyncScript(scriptFile, callbackLambda);
 }
 
-bool LuaManager::SetUpdatableScript(const char* scriptFile, const char* scriptPassword, const char* updateFunctionName, const char* exitFunctionName)
+bool LuaManager::SetUpdatableScript(const char* scriptFile, const char* updateFunctionName, const char* exitFunctionName)
 {
 	ASSERT(m_Impl != nullptr);
-	return m_Impl->SetUpdatableScript(scriptFile, scriptPassword, updateFunctionName, exitFunctionName);
+	return m_Impl->SetUpdatableScript(scriptFile, updateFunctionName, exitFunctionName);
 }
 
 bool LuaManager::ReloadUpdatableScript()

@@ -65,6 +65,7 @@ typedef struct MemoryStatistics
 extern "C"
 {
 #endif
+	// appName is used to create dump file, pass NULL to avoid it
 	FORGE_API bool initMemAlloc(const char* appName);
 	FORGE_API void exitMemAlloc(void);
 

@@ -150,8 +150,10 @@ DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer,
 DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
 
 
-const char* pSkyBoxImageFileNames[] = { "Skybox_right1",  "Skybox_left2",  "Skybox_top3",
-										"Skybox_bottom4", "Skybox_front5", "Skybox_back6" };
+const char* pSkyBoxImageFileNames[] = {
+	"Skybox_right1.tex",  "Skybox_left2.tex",  "Skybox_top3.tex",
+	"Skybox_bottom4.tex", "Skybox_front5.tex", "Skybox_back6.tex"
+};
 
 FontDrawDesc gFrameTimeDraw;
 
@@ -461,7 +463,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -1226,12 +1227,15 @@ public:
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyShader = {};
-		skyShader.mStages[0] = { "skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyShader.mStages[1] = { "skybox.frag", NULL, 0 };
-		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0 };
+		ShaderLoadDesc skyShader       = {};
+		skyShader.mStages[0].pFileName = "skybox.vert";
+		skyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyShader.mStages[1].pFileName = "skybox.frag";
+
+		ShaderLoadDesc basicShader       = {};
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		basicShader.mStages[1].pFileName = "basic.frag";
 
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
 		addShader(pRenderer, &basicShader, &pSphereShader);
@@ -1239,8 +1243,8 @@ public:
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
 			ShaderLoadDesc crashShader = {};
-			crashShader.mStages[0] = { "crash.vert", NULL, 0 };
-			crashShader.mStages[1] = { "basic.frag", NULL, 0 };
+			crashShader.mStages[0].pFileName = "crash.vert";
+			crashShader.mStages[1].pFileName = "basic.frag";
 			addShader(pRenderer, &crashShader, &pCrashShader);
 		}
 	}

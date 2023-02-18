@@ -70,7 +70,7 @@ Semaphore*				pRenderCompleteSemaphores[gImageCount]	= {NULL};
 
 //UI
 FontDrawDesc			gFrameTimeDraw;
-uint32_t				gFontID										= 0; 
+uint32_t				gFontID										= 0;
 
 //Main parts
 Pipeline*				pSimplePipeline								= NULL; // To demonstrate the YUV image wihtout any conversion
@@ -96,7 +96,6 @@ public:
 	{
 		// File paths
 		{
-			fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT,	RD_SHADER_SOURCES,  "Shaders");
 			fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT,	RD_SHADER_BINARIES, "CompiledShaders");
 			fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT,	RD_GPU_CONFIG,		"GPUCfg");
 			fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT,	RD_TEXTURES,		"Textures");
@@ -183,7 +182,7 @@ public:
 			// Create the textures
 			{
 				TextureLoadDesc loadDesc = {};
-				loadDesc.pFileName = "test_224x116_IYUV";
+				loadDesc.pFileName = "test_224x116_IYUV.tex";
 				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
 				loadDesc.ppTexture = &pSimpleTexture;
 				addResource(&loadDesc, NULL);
@@ -191,7 +190,7 @@ public:
 				TextureDesc textureDesc = {};
 				textureDesc.pVkSamplerYcbcrConversionInfo = &pYCbCrSampler->mVulkan.mVkSamplerYcbcrConversionInfo;
 				loadDesc = {};
-				loadDesc.pFileName = "test_224x116_IYUV";
+				loadDesc.pFileName = "test_224x116_IYUV.tex";
 				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
 				loadDesc.pDesc = &textureDesc;
 				loadDesc.ppTexture = &pYCbCrTexture;
@@ -279,7 +278,7 @@ public:
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -316,7 +315,7 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -338,7 +337,7 @@ public:
 		{
 			addPipelines();
 		}
-        
+
         prepareDescriptorSets();
 
 		UserInterfaceLoadDesc uiLoad = {};
@@ -398,20 +397,20 @@ public:
 
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
-		
+
 		RenderTarget*	pRenderTarget					= pSwapChain->ppRenderTargets[swapchainImageIndex];
 		Semaphore*		pRenderCompleteSemaphore	= pRenderCompleteSemaphores[gFrameIndex];
 		Fence*				pRenderCompleteFence			= pRenderCompleteFences[gFrameIndex];
-		
+
 		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
 		FenceStatus fenceStatus;
 		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
 		if (FENCE_STATUS_INCOMPLETE == fenceStatus)
 			 waitForFences(pRenderer, 1, &pRenderCompleteFence);
-		
+
 		// Reset cmd pool for this frame
 		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
-		
+
 		Cmd* cmd = pCmds[gFrameIndex];
 		beginCmd(cmd);
 		{
@@ -426,10 +425,10 @@ public:
 					{
 						{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 					};
-			
+
 					cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 				}
-			
+
 				// Clear
 				{
 					LoadActionsDesc loadActions = {};
@@ -439,18 +438,18 @@ public:
 					cmdSetViewport(cmd, 0.0f, 0.0f, float(pRenderTarget->mWidth), float(pRenderTarget->mHeight), 0.0f, 1.0f);
 					cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 				}
-			
+
 				// Draw
 				{
 					cmdBindPipeline(cmd, bToggleYCbCr ? pYCbCrPipeline : pSimplePipeline);
 					cmdBindDescriptorSet(cmd, 0, bToggleYCbCr ? pYCbCrDescriptorSets_NoneFreq : pSimpleDescriptorSets_NoneFreq);
 					cmdDraw(cmd, 3, 0);
 				}
-			
+
 				cmdBindRenderTargets(cmd, 0, NULL, 0, NULL, NULL, NULL, -1, -1);
 				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 			}
-			
+
 			// UI and finilization
 			{
 				if (!bYCbCrSupported)
@@ -482,7 +481,7 @@ cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
 				cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-			
+
 			RenderTargetBarrier barriers[] =
 			{
 				{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT },
@@ -504,7 +503,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
 			submitDesc.pSignalFence = pRenderCompleteFence;
 			queueSubmit(pGraphicsQueue, &submitDesc);
-			
+
 			QueuePresentDesc presentDesc = {};
 			presentDesc.mIndex = swapchainImageIndex;
 			presentDesc.mWaitSemaphoreCount = 1;
@@ -530,7 +529,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
-		
+
 		return NULL != pSwapChain;
 	}
 
@@ -590,13 +589,15 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 	{
 		if (bYCbCrSupported)
 		{
-			ShaderLoadDesc shader = {};
-			shader.mStages[0] = { "basic.vert", NULL, 0 };
-			shader.mStages[1] = { "basic.frag", NULL, 0 };
+			ShaderLoadDesc shader       = {};
+			shader.mStages[0].pFileName = "basic.vert";
+			shader.mStages[1].pFileName = "basic.frag";
 			addShader(pRenderer, &shader, &pSimpleShader);
 
-			shader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			shader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			shader.mStages[0].pFileName = "basic.vert";
+			shader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			shader.mStages[1].pFileName = "basic.frag";
+			shader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &shader, &pYCbCrShader);
 		}
 	}
@@ -648,7 +649,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			removePipeline(pRenderer, pYCbCrPipeline);
 		}
 	}
-	
+
 	void prepareDescriptorSets()
 	{
 		if (bYCbCrSupported)

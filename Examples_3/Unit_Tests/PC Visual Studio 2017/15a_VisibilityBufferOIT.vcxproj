@@ -142,7 +142,7 @@
       <Command>set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
@@ -208,7 +208,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
       <Command>set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
@@ -219,8 +219,7 @@ if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCache
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
-xcopy /Y /S /D "$(ProjectDir)..\src\15a_VisibilityBufferOIT\GPUCfg\*" "$(OutDir)GPUCfg\"
-
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Command>
     </PostBuildEvent>
     <CustomBuildStep>

@@ -44,15 +44,15 @@ class LuaManager
 	template <class T>
 	void SetFunction(const char* functionName, T function);
 
-	bool RunScript(const char* scriptFile, const char* scriptPassword);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword, ScriptDoneCallback callback);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword);
+	bool RunScript(const char* scriptFile);
+	void AddAsyncScript(const char* scriptFile, ScriptDoneCallback callback);
+	void AddAsyncScript(const char* scriptFile);
 
 	template <class T>
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword, T callbackLambda);
+	void AddAsyncScript(const char* scriptFile, T callbackLambda);
 
 	//updateFunctionName - function that will be called on Update()
-	bool SetUpdatableScript(const char* scriptFile, const char* scriptPassword, const char* updateFunctionName, const char* exitFunctionName);
+	bool SetUpdatableScript(const char* scriptFile, const char* updateFunctionName, const char* exitFunctionName);
 	bool ReloadUpdatableScript();
 	//updateFunctionName - function that will be called.
 	//If nullptr then function from SetUpdateScript arg is used.
@@ -62,7 +62,7 @@ class LuaManager
 	LuaManagerImpl* m_Impl;
 
 	void SetFunction(ILuaFunctionWrap* wrap);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword, IScriptCallbackWrap* callbackLambda);
+	void AddAsyncScript(const char* scriptFile, IScriptCallbackWrap* callbackLambda);
 };
 
 template <typename T>
@@ -74,11 +74,11 @@ void LuaManager::SetFunction(const char* functionName, T function)
 }
 
 template <class T>
-void LuaManager::AddAsyncScript(const char* scriptFile, const char* scriptPassword, T callbackLambda)
+void LuaManager::AddAsyncScript(const char* scriptFile, T callbackLambda)
 {
 	IScriptCallbackWrap* lambdaWrap = (IScriptCallbackWrap*)tf_calloc(1, sizeof(ScriptCallbackWrap<T>));
 	tf_placement_new<ScriptCallbackWrap<T> >(lambdaWrap, callbackLambda);
-	AddAsyncScript(scriptFile, scriptPassword, lambdaWrap);
+	AddAsyncScript(scriptFile, lambdaWrap);
 }
 
 #include "../../Utilities/ThirdParty/OpenSource/FluidStudios/MemoryManager/nommgr.h"

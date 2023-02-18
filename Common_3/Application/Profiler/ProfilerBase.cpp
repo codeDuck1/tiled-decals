@@ -225,7 +225,7 @@ typedef struct TimerRowData
 }TimerRowData;
 
 // stb_ds array of TimerRowData*
-// Note: need to allocate TimerRowData separately, so that 
+// Note: need to allocate TimerRowData separately, so that
 // pointers to text and color don't change during execution
 TimerRowData** gTimerData = NULL;
 
@@ -253,7 +253,7 @@ bool						gUpdatePlotModeGUI = false;
 // Detailed mode data.
 // stb_ds array
 ProfileDetailedModeFrame*	gDetailedModeDump = NULL;
-// stb_ds array 
+// stb_ds array
 ProfileDetailedModeTooltip*	gDetailedModeTooltips = NULL;
 // stb_ds array of UIWidget*
 UIWidget**					gDetailedModeWidgets = NULL;
@@ -989,16 +989,16 @@ void profileDrawTimerMode(Profile& S)
 {
 #ifdef ENABLE_FORGE_UI
 	const char* headerNames[gColumnsCount] =
-	{ 
+	{
 		"Group/Timer",  "Time",       "Average Time",   "Max Time",          "Min Time",
-		"Call Average", "Call Count", "Exclusive Time", "Exclusive Average", "Exclusive Max Time" 
+		"Call Average", "Call Count", "Exclusive Time", "Exclusive Average", "Exclusive Max Time"
 	};
 
 	// Create the table header.
 	UIWidget*			headerWidgets[gColumnsCount];
 	UIWidget			headerWidgetBases[gColumnsCount] = {};
 	ColorLabelWidget	headerLabelWidgets[gColumnsCount] = {};
-	
+
 	for (uint32_t i = 0; i < gColumnsCount; ++i)
 	{
 		ColorLabelWidget* pColorLabel = &headerLabelWidgets[i];
@@ -1008,7 +1008,7 @@ void profileDrawTimerMode(Profile& S)
 		pLabel->mType = WIDGET_TYPE_COLOR_LABEL;
 		ASSERT(strlen(headerNames[i]) < sizeof(pLabel->mLabel));
 		strcpy(pLabel->mLabel, headerNames[i]);
-		
+
 		pLabel->pWidget = pColorLabel;
 
 		headerWidgets[i] = pLabel;
@@ -1133,7 +1133,7 @@ void profileUpdateTimerModeData(Profile& S, uint32_t groupIndex, uint32_t timerI
 
 	// Fill the timer data buffers with selected timer's data.
 
-	const float timeValues[gTimeColumnsCount] = 
+	const float timeValues[gTimeColumnsCount] =
 	{
 		fTime, fAverage, fMax, fMin, fCallAverage, (float)fCallCount,
 		fFrameMsExclusive, fAverageExclusive, fMaxExclusive
@@ -1299,7 +1299,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 {
 #ifdef ENABLE_FORGE_FONTS
 	ASSERT(pDrawDesc);
-	
+
 	pDrawDesc->pText = gCpuProfileText;
 
 	//print cpu name
@@ -1390,7 +1390,7 @@ void profileLoadWidgetUI(Profile& S)
 	UIWidget* pProfileModeBase = &columnWidgetBases[PROFILE_MODE];
 	pProfileModeBase->mType = WIDGET_TYPE_DROPDOWN;
 	strcpy(pProfileModeBase->mLabel, "Select Profile Mode");
-	
+
 	DropdownWidget profileMode = {};
 	profileMode.pData = (uint32_t*)&gProfileMode;
 	profileMode.pNames = pProfileModesNames;
@@ -1419,7 +1419,7 @@ void profileLoadWidgetUI(Profile& S)
 	reference.pData = (uint32_t*)&gReferenceTime;
 	reference.pNames = pReferenceTimesNames;
 	reference.mCount = PROFILE_REFTIME_MAX;
-	
+
 	pReferenceBase->pWidget = &reference; //-V506
 
 	uiSetWidgetOnEditedCallback(pReferenceBase, nullptr, ProfileCallbkReferenceTimeUpdated);
@@ -1432,7 +1432,7 @@ void profileLoadWidgetUI(Profile& S)
 		UIWidget* pDetailedBase = &columnWidgetBases[DUMP];
 		pDetailedBase->mType = WIDGET_TYPE_DROPDOWN;
 		strcpy(pDetailedBase->mLabel, "Dump Frames Detailed View");
-		
+
 		dump.pData = (uint32_t*)&gDumpFramesDetailedMode;
 
 		COMPILE_ASSERT(TF_ARRAY_COUNT(pDumpFramesDetailedViewNames) == PROFILE_DUMPFRAME_MAX);
@@ -1454,7 +1454,7 @@ void profileLoadWidgetUI(Profile& S)
 		dump.pData = (uint32_t*)&gDumpFramesToFile;
 		dump.pNames = pDumpFramesToFileNames;
 		dump.mCount = PROFILE_DUMPFILE_MAX;
-		
+
 		pDumpBase->pWidget = &dump; //-V506
 
 		uiSetWidgetOnEditedCallback(pDumpBase, nullptr, profileCallbkDumpFramesToFile);
@@ -1652,7 +1652,7 @@ void drawProfilerUI()
 {
 #ifdef ENABLE_FORGE_UI
 	if (!pMenuUIComponent || !pWidgetUIComponent)
-		return; 
+		return;
 
 	PROFILER_SET_CPU_SCOPE("MicroProfilerUI", "WidgetsUI", 0x737373);
 
@@ -1770,8 +1770,8 @@ void ProfileInit()
 
 		for (int i = 0; i < PROFILE_MAX_THREADS; ++i)
 			S.Pool[i] = pool[i];
-		
-		
+
+
 		S.nMemUsage = sizeof(S);
 		for (int i = 0; i < PROFILE_MAX_GROUPS; ++i)
 		{
@@ -3646,7 +3646,7 @@ static bool utilCompareIndices(const void* pvLhs, const void* pvRhs, void* pvArr
 	uint32_t* pArr = (uint32_t*)pvArr;
 	uint32_t lhs = *(uint32_t*)pvLhs;
 	uint32_t rhs = *(uint32_t*)pvRhs;
-	
+
 	const uint32_t len = (uint32_t)arrlen(pArr);
 	(void)len;
 	ASSERT(lhs < len);
@@ -4180,7 +4180,7 @@ void ProfileDumpToFile(Renderer* pRenderer)
 	Profile&  S = g_Profile;
 
 	FileStream fh = {};
-	if (fsOpenStreamFromPath(RD_LOG, S.DumpFile, FM_WRITE, NULL, &fh))
+	if (fsOpenStreamFromPath(RD_LOG, S.DumpFile, FM_WRITE, &fh))
 	{
 		if (S.eDumpType == ProfileDumpTypeHtml)
 			ProfileDumpHtml(ProfileWriteFile, &fh, S.nDumpFrames, 0);
@@ -4196,8 +4196,8 @@ void dumpProfileData(const char* appName, uint32_t nMaxFrames)
 	if (!g_Profile.nRunning)
 		return;
 
-	MutexLock lock(ProfileMutex());	
-	
+	MutexLock lock(ProfileMutex());
+
 	// Dump frames to file.
 	time_t t = time(0);
 
@@ -4208,7 +4208,7 @@ void dumpProfileData(const char* appName, uint32_t nMaxFrames)
 	char name[128] = {};
 	strftime(name, sizeof(name), tempName, localtime(&t));
 	FileStream fh = {};
-	if (fsOpenStreamFromPath(RD_LOG, name, FM_WRITE, NULL, &fh))
+	if (fsOpenStreamFromPath(RD_LOG, name, FM_WRITE, &fh))
 	{
 		ProfileDumpHtml(ProfileWriteFile, &fh, nMaxFrames, 0);
 		fsCloseStream(&fh);
@@ -4232,13 +4232,13 @@ void dumpBenchmarkData(IApp::Settings* pSettings, const char* outFilename, const
 	bcatblk(&name, time, (int)timeLen);
 
 	FileStream statsFile = {};
-	if (fsOpenStreamFromPath(RD_LOG, (const char*)name.data, FM_WRITE, NULL, &statsFile))
+	if (fsOpenStreamFromPath(RD_LOG, (const char*)name.data, FM_WRITE, &statsFile))
 	{
 		bstring output = bempty();
 		balloc(&output, 2048);
-		
+
 		bassignliteral(&output, "{\n");
-		
+
 		bformata(&output, "\"Application\": \"%s\", \n", appName);
 		bformata(&output, "\"Width\": %d, \n", pSettings->mWidth);
 		bformata(&output, "\"Height\": %d, \n\n", pSettings->mHeight);
@@ -4819,7 +4819,7 @@ void ProfileTraceThread(void* unused)
 	while (!S.bContextSwitchStop)
 	{
 		PathHandle  path = fsCreatePath(fsGetSystemFileSystem(), "\\\\.\\pipe\\microprofile-contextswitch");
-		FileStream* fh = fsOpenStreamFromPath(path, FM_WRITE_BINARY);
+		FileStream* fh = fsOpenStreamFromPath(path, FM_WRITE);
 
 		if (!fh)
 		{

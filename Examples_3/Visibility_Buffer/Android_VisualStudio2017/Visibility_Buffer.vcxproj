@@ -134,12 +134,12 @@
 set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "%ASSETS%Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.ktx" "%ASSETS%Textures\"
+xcopy /Y /S /D "%ART%\Textures\ktx\*.tex" "%ASSETS%Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "%ASSETS%"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
 
-xcopy /Y /S /D "$(ProjectDir)..\..\Unit_Tests\UnitTestResources\Textures\circlepad.ktx" "%ASSETS%Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\Unit_Tests\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
 if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
 xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
@@ -179,12 +179,12 @@ xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"</Command>
 set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
 xcopy /Y /S /D "%ART%\Meshes\*" "%ASSETS%Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.ktx" "%ASSETS%Textures\"
+xcopy /Y /S /D "%ART%\Textures\ktx\*.tex" "%ASSETS%Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "%ASSETS%"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
 
-xcopy /Y /S /D "$(ProjectDir)..\..\Unit_Tests\UnitTestResources\Textures\circlepad.ktx" "%ASSETS%Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\Unit_Tests\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
 if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
 xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"

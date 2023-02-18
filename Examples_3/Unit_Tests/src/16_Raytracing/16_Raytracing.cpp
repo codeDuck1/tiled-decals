@@ -84,140 +84,140 @@ struct DenoiserUniforms {
 };
 
 //Sponza
-const char*           gModel_Sponza_File = "Sponza.gltf";
+const char* gModel_Sponza_File = "Sponza.bin";
 
 const char* pMaterialImageFileNames[] = {
-    "SponzaPBR_Textures/ao",
-    "SponzaPBR_Textures/ao",
-    "SponzaPBR_Textures/ao",
-    "SponzaPBR_Textures/ao",
-    "SponzaPBR_Textures/ao",
+    "SponzaPBR_Textures/ao.tex",
+    "SponzaPBR_Textures/ao.tex",
+    "SponzaPBR_Textures/ao.tex",
+    "SponzaPBR_Textures/ao.tex",
+    "SponzaPBR_Textures/ao.tex",
 
     //common
-    "SponzaPBR_Textures/ao",
-    "SponzaPBR_Textures/Dielectric_metallic",
-    "SponzaPBR_Textures/Metallic_metallic",
-    "SponzaPBR_Textures/gi_flag",
+    "SponzaPBR_Textures/ao.tex",
+    "SponzaPBR_Textures/Dielectric_metallic.tex",
+    "SponzaPBR_Textures/Metallic_metallic.tex",
+    "SponzaPBR_Textures/gi_flag.tex",
 
     //Background
-    "SponzaPBR_Textures/Background/Background_Albedo",
-    "SponzaPBR_Textures/Background/Background_Normal",
-    "SponzaPBR_Textures/Background/Background_Roughness",
+    "SponzaPBR_Textures/Background/Background_Albedo.tex",
+    "SponzaPBR_Textures/Background/Background_Normal.tex",
+    "SponzaPBR_Textures/Background/Background_Roughness.tex",
 
     //ChainTexture
-    "SponzaPBR_Textures/ChainTexture/ChainTexture_Albedo",
-    "SponzaPBR_Textures/ChainTexture/ChainTexture_Metallic",
-    "SponzaPBR_Textures/ChainTexture/ChainTexture_Normal",
-    "SponzaPBR_Textures/ChainTexture/ChainTexture_Roughness",
+    "SponzaPBR_Textures/ChainTexture/ChainTexture_Albedo.tex",
+    "SponzaPBR_Textures/ChainTexture/ChainTexture_Metallic.tex",
+    "SponzaPBR_Textures/ChainTexture/ChainTexture_Normal.tex",
+    "SponzaPBR_Textures/ChainTexture/ChainTexture_Roughness.tex",
 
     //Lion
-    "SponzaPBR_Textures/Lion/Lion_Albedo",
-    "SponzaPBR_Textures/Lion/Lion_Normal",
-    "SponzaPBR_Textures/Lion/Lion_Roughness",
+    "SponzaPBR_Textures/Lion/Lion_Albedo.tex",
+    "SponzaPBR_Textures/Lion/Lion_Normal.tex",
+    "SponzaPBR_Textures/Lion/Lion_Roughness.tex",
 
     //Sponza_Arch
-    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_diffuse",
-    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_normal",
-    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_roughness",
+    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_normal.tex",
+    "SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_roughness.tex",
 
     //Sponza_Bricks
-    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Albedo",
-    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Normal",
-    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Roughness",
+    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Albedo.tex",
+    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Normal.tex",
+    "SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Roughness.tex",
 
     //Sponza_Ceiling
-    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_diffuse",
-    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_normal",
-    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_roughness",
+    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_normal.tex",
+    "SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_roughness.tex",
 
     //Sponza_Column
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_diffuse",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_normal",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_roughness",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_normal.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_roughness.tex",
 
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_diffuse",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_normal",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_roughness",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_normal.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_roughness.tex",
 
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_diffuse",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_normal",
-    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_roughness",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_normal.tex",
+    "SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_roughness.tex",
 
     //Sponza_Curtain
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_diffuse",
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_normal",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_normal.tex",
 
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_diffuse",
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_normal",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_normal.tex",
 
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_diffuse",
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_normal",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_normal.tex",
 
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_metallic",
-    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_roughness",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_metallic.tex",
+    "SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_roughness.tex",
 
     //Sponza_Details
-    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_diffuse",
-    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_metallic",
-    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_normal",
-    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_roughness",
+    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_metallic.tex",
+    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_normal.tex",
+    "SponzaPBR_Textures/Sponza_Details/Sponza_Details_roughness.tex",
 
     //Sponza_Fabric
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_diffuse",
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_normal",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_normal.tex",
 
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_diffuse",
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_normal",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_normal.tex",
 
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_metallic",
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_roughness",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_metallic.tex",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_roughness.tex",
 
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_diffuse",
-    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_normal",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_normal.tex",
 
     //Sponza_FlagPole
-    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_diffuse",
-    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_normal",
-    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_roughness",
+    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_normal.tex",
+    "SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_roughness.tex",
 
     //Sponza_Floor
-    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_diffuse",
-    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_normal",
-    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_roughness",
+    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_normal.tex",
+    "SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_roughness.tex",
 
     //Sponza_Roof
-    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_diffuse",
-    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_normal",
-    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_roughness",
+    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_normal.tex",
+    "SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_roughness.tex",
 
     //Sponza_Thorn
-    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_diffuse",
-    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_normal",
-    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_roughness",
+    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_diffuse.tex",
+    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_normal.tex",
+    "SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_roughness.tex",
 
     //Vase
-    "SponzaPBR_Textures/Vase/Vase_diffuse",
-    "SponzaPBR_Textures/Vase/Vase_normal",
-    "SponzaPBR_Textures/Vase/Vase_roughness",
+    "SponzaPBR_Textures/Vase/Vase_diffuse.tex",
+    "SponzaPBR_Textures/Vase/Vase_normal.tex",
+    "SponzaPBR_Textures/Vase/Vase_roughness.tex",
 
     //VaseHanging
-    "SponzaPBR_Textures/VaseHanging/VaseHanging_diffuse",
-    "SponzaPBR_Textures/VaseHanging/VaseHanging_normal",
-    "SponzaPBR_Textures/VaseHanging/VaseHanging_roughness",
+    "SponzaPBR_Textures/VaseHanging/VaseHanging_diffuse.tex",
+    "SponzaPBR_Textures/VaseHanging/VaseHanging_normal.tex",
+    "SponzaPBR_Textures/VaseHanging/VaseHanging_roughness.tex",
 
     //VasePlant
-    "SponzaPBR_Textures/VasePlant/VasePlant_diffuse",
-    "SponzaPBR_Textures/VasePlant/VasePlant_normal",
-    "SponzaPBR_Textures/VasePlant/VasePlant_roughness",
+    "SponzaPBR_Textures/VasePlant/VasePlant_diffuse.tex",
+    "SponzaPBR_Textures/VasePlant/VasePlant_normal.tex",
+    "SponzaPBR_Textures/VasePlant/VasePlant_roughness.tex",
 
     //VaseRound
-    "SponzaPBR_Textures/VaseRound/VaseRound_diffuse",
-    "SponzaPBR_Textures/VaseRound/VaseRound_normal",
-    "SponzaPBR_Textures/VaseRound/VaseRound_roughness",
+    "SponzaPBR_Textures/VaseRound/VaseRound_diffuse.tex",
+    "SponzaPBR_Textures/VaseRound/VaseRound_normal.tex",
+    "SponzaPBR_Textures/VaseRound/VaseRound_roughness.tex",
 
-    "lion/lion_albedo",
-    "lion/lion_specular",
-    "lion/lion_normal",
+    "lion/lion_albedo.tex",
+    "lion/lion_specular.tex",
+    "lion/lion_normal.tex",
 };
 
 // Have a uniform for object data
@@ -235,7 +235,7 @@ struct PropData
 	Geometry* pGeom;
     Buffer* pMaterialIdStream; // one per primitive
 	Buffer* pMaterialTexturesStream; // 5 per material.
-	
+
     Buffer* pConstantBuffer;
 };
 
@@ -571,14 +571,14 @@ static float haltonSequence(uint index, uint base)
 {
     float f = 1.f;
     float r = 0.f;
-    
+
     while (index > 0) {
         f /= (float)base;
         r += f * (float)(index % base);
         index /= base;
-        
+
     }
-    
+
     return r;
 }
 
@@ -607,11 +607,10 @@ public:
             }
         }
     }
-	
+
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -670,9 +669,9 @@ public:
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
-		profiler.ppQueues = &pQueue; 
-		profiler.ppProfilerNames = ppGpuProfilerName; 
-		profiler.pProfileTokens = &gGpuProfileToken; 
+		profiler.ppQueues = &pQueue;
+		profiler.ppProfilerNames = ppGpuProfilerName;
+		profiler.pProfileTokens = &gGpuProfileToken;
 		profiler.mGpuProfilerCount = 1;
 		profiler.mWidthUI = mSettings.mWidth;
 		profiler.mHeightUI = mSettings.mHeight;
@@ -789,7 +788,7 @@ public:
 			queueSubmit(pQueue, &submitDesc);
 			waitForFences(pRenderer, 1, &pRenderCompleteFences[0]);
 
-			
+
 
 			samplerDesc = { FILTER_LINEAR,       FILTER_LINEAR,       MIPMAP_MODE_LINEAR,
 										ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
@@ -858,7 +857,7 @@ public:
 		inputDesc.pWindow = pWindow;
 		if (!initInputSystem(&inputDesc))
 			return false;
-		
+
 		CameraMotionParameters cmp{ 200.0f, 250.0f, 300.0f };
 		vec3                   camPos{ 100.0f, 300.0f, 0.0f };
 		vec3                   lookAt{ 0, 340, 0 };
@@ -866,7 +865,7 @@ public:
 		pCameraController = initFpsCameraController(camPos, lookAt);
 
 		pCameraController->setMotionParameters(cmp);
-		
+
 		// App Actions
 		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
 		addInputAction(&actionDesc);
@@ -911,13 +910,13 @@ public:
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		mFrameIdx = 0; 
+		mFrameIdx = 0;
 
 		waitForAllResourceLoads();
 
 		return true;
 	}
-	
+
 	void Exit()
 	{
 #if USE_DENOISER
@@ -939,7 +938,7 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		if (pRaytracing != NULL)
 		{
@@ -972,7 +971,7 @@ public:
 		removeQueue(pRenderer, pQueue);
 		exitResourceLoaderInterface(pRenderer);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -1055,7 +1054,7 @@ public:
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
 		{
 			removeSwapChain(pRenderer, pSwapChain);
-#if USE_DENOISER	
+#if USE_DENOISER
 			removeRenderTarget(pRenderer, pMotionVectorRenderTarget);
 			removeRenderTarget(pRenderer, pDepthNormalRenderTarget[0]);
 			removeRenderTarget(pRenderer, pDepthNormalRenderTarget[1]);
@@ -1112,10 +1111,10 @@ public:
 			const float farPlane = 6000.f;
 			mat4 projMat = mat4::perspectiveLH_ReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
 			mat4 projectView = projMat * viewMat;
-			
+
 			bool cameraMoved = memcmp(&projectView, &mPathTracingData.mHistoryProjView, sizeof(mat4)) != 0;
 			bool lightMoved = memcmp(&mLightDirection, &mPathTracingData.mHistoryLightDirection, sizeof(float3)) != 0; //-V1014
-			
+
 #if USE_DENOISER
 			if (lightMoved)
 			{
@@ -1132,25 +1131,25 @@ public:
 			{
 				mPathTracingData.mLastCameraMoveFrame = mPathTracingData.mFrameIndex;
 			}
-			
+
 			ShadersConfigBlock cb;
 			cb.mCameraToWorld = inverse(viewMat);
 			cb.mProjNear = nearPlane;
 			cb.mProjFarMinusNear = farPlane - nearPlane;
 			cb.mZ1PlaneSize = float2(1.0f / projMat.getElem(0, 0), 1.0f / projMat.getElem(1, 1));
 			cb.mLightDirection = v3ToF3(normalize(f3Tov3(mLightDirection)));
-			
+
 			cb.mRandomSeed = (float)sin((double)getUSec(false));
-			
+
 			// Loop through the first 16 items in the Halton sequence.
             // The Halton sequence takes one-based indices.
             cb.mSubpixelJitter = float2(haltonSequence(mPathTracingData.mHaltonIndex + 1, 2),
                                                 haltonSequence(mPathTracingData.mHaltonIndex + 1, 3));
-			
+
 			cb.mFrameIndex = mPathTracingData.mFrameIndex;
-			
+
 			cb.mFramesSinceCameraMove = mPathTracingData.mFrameIndex - mPathTracingData.mLastCameraMoveFrame;
-			
+
 			BufferUpdateDesc bufferUpdate = { pRayGenConfigBuffer[mFrameIdx] };
 			beginUpdateResource(&bufferUpdate);
 			*(ShadersConfigBlock*)bufferUpdate.pMappedData = cb;
@@ -1168,29 +1167,29 @@ public:
 			denoiserUniforms.mFrameIndex = mPathTracingData.mFrameIndex;
 			endUpdateResource(&bufferUpdate, NULL);
 #endif
-			
+
 			mPathTracingData.mHistoryProjView = projectView;
 			mPathTracingData.mHistoryLightDirection = mLightDirection;
 			mPathTracingData.mFrameIndex += 1;
 			mPathTracingData.mHaltonIndex = (mPathTracingData.mHaltonIndex + 1) % 16;
 		}
-		
+
 		Cmd* pCmd = pCmds[mFrameIdx];
 		beginCmd(pCmd);
 		cmdBeginGpuFrameProfile(pCmd, gGpuProfileToken);
-		
+
 #if USE_DENOISER
 		if (pRaytracing != NULL)
 		{
 			RenderTarget* depthNormalTarget = pDepthNormalRenderTarget[mPathTracingData.mFrameIndex & 0x1];
-			
+
 			RenderTargetBarrier barriers[] = {
 				{ pDepthRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 				{ depthNormalTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 				{ pMotionVectorRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 			};
 			cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 3, barriers);
-			
+
 			RenderTarget* denoiserRTs[] = { depthNormalTarget, pMotionVectorRenderTarget };
 			LoadActionsDesc loadActions = {};
 			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
@@ -1199,24 +1198,24 @@ public:
 			loadActions.mClearColorValues[1] = { { 0, 0, 0, 0 } };
 			loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
 			loadActions.mClearDepth = { { 0.f } };
-			
+
 			cmdBeginGpuTimestampQuery(pCmd, gGpuProfileToken, "Generate Denoiser Inputs");
 			cmdBindRenderTargets(pCmd, 2, denoiserRTs, pDepthRenderTarget, &loadActions, NULL, NULL, 0, 0);
-			
+
 			cmdBindPipeline(pCmd, pDenoiserInputsPipeline);
-			
+
 			cmdBindDescriptorSet(pCmd, mFrameIdx, pDenoiserInputsDescriptorSet);
-			
+
 			cmdBindVertexBuffer(pCmd, 2, SponzaProp.pGeom->pVertexBuffers, SponzaProp.pGeom->mVertexStrides, NULL);
-			
+
 			cmdBindIndexBuffer(pCmd, SponzaProp.pGeom->pIndexBuffer, 0, (IndexType)SponzaProp.pGeom->mIndexType);
 			cmdDrawIndexed(pCmd, SponzaProp.pGeom->mIndexCount, 0, 0);
-			
+
 			cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, 0, 0);
 			cmdEndGpuTimestampQuery(pCmd, gGpuProfileToken);
 		}
 #endif
-		
+
 		/************************************************************************/
 		// Transition UAV texture so raytracing shader can write to it
 		/************************************************************************/
@@ -1242,7 +1241,7 @@ public:
 
             //dispatchDesc.pIndexes = { 0 };
             //dispatchDesc.pSets = { 0 };
-            
+
             dispatchDesc.pIndexes[DESCRIPTOR_UPDATE_FREQ_NONE] = 0;
 			dispatchDesc.pSets[DESCRIPTOR_UPDATE_FREQ_NONE] = pDescriptorSetRaytracing;
             dispatchDesc.pIndexes[DESCRIPTOR_UPDATE_FREQ_PER_FRAME] = mFrameIdx;
@@ -1261,7 +1260,7 @@ public:
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 		};
 		cmdResourceBarrier(pCmd, 0, NULL, 1, copyBarriers, 1, rtCopyBarriers);
-		
+
 #if USE_DENOISER
 		Texture* denoisedTexture = NULL;
 		cmdSSVGFDenoise(pCmd, pDenoiser,
@@ -1269,15 +1268,15 @@ public:
 						pMotionVectorRenderTarget->pTexture,
 						pDepthNormalRenderTarget[mPathTracingData.mFrameIndex & 0x1]->pTexture,
 						pDepthNormalRenderTarget[(mPathTracingData.mFrameIndex + 1) & 0x1]->pTexture, &denoisedTexture);
-		
+
 		DescriptorData params[1] = {};
 		params[0].pName = "uTex0";
 		params[0].ppTextures = &denoisedTexture;
 		updateDescriptorSet(pRenderer, mFrameIdx, pDescriptorSetTexture, 1, params);
-		
+
 		removeResource(denoisedTexture);
 #endif
-		
+
 		cmdEndGpuTimestampQuery(pCmd, gGpuProfileToken);
 		/************************************************************************/
 		// Present to screen
@@ -1288,7 +1287,7 @@ public:
 		cmdBindRenderTargets(pCmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(pCmd, 0.0f, 0.0f, (float)mSettings.mWidth, (float)mSettings.mHeight, 0.0f, 1.0f);
 		cmdSetScissor(pCmd, 0, 0, mSettings.mWidth, mSettings.mHeight);
-        
+
 		if (pRaytracing != NULL)
 		{
 			/************************************************************************/
@@ -1303,14 +1302,14 @@ public:
         }
 
 		cmdBeginDebugMarker(pCmd, 0, 1, 0, "Draw UI");
-		
+
 		FontDrawDesc frameTimeDraw;
 		frameTimeDraw.mFontColor = 0xff0080ff;
 		frameTimeDraw.mFontSize = 18.0f;
 		frameTimeDraw.mFontID = gFontID;
         float2 txtSize = cmdDrawCpuProfile(pCmd, float2(8.0f, 15.0f), &frameTimeDraw);
         cmdDrawGpuProfile(pCmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &frameTimeDraw);
-		
+
 		cmdDrawUserInterface(pCmd);
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
@@ -1318,7 +1317,7 @@ public:
 		cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &presentBarrier);
 
 		cmdEndGpuFrameProfile(pCmd, gGpuProfileToken);
-		
+
 		endCmd(pCmd);
 		waitForAllResourceLoads();
 
@@ -1463,8 +1462,8 @@ public:
 		};
 
 		ShaderLoadDesc displayShader = {};
-		displayShader.mStages[0] = { displayTextureVertShader[USE_DENOISER] };
-		displayShader.mStages[1] = { displayTextureFragShader[USE_DENOISER] };
+		displayShader.mStages[0].pFileName = displayTextureVertShader[USE_DENOISER];
+		displayShader.mStages[1].pFileName = displayTextureFragShader[USE_DENOISER];
 		addShader(pRenderer, &displayShader, &pDisplayTextureShader);
 
 		/************************************************************************/
@@ -1472,19 +1471,24 @@ public:
 		/************************************************************************/
 		if (isRaytracingSupported(pRenderer))
 		{
-			ShaderLoadDesc desc = {};
-			desc.mTarget = shader_target_6_3;
-			desc.mStages[0] = { USE_DENOISER ? "RayGen_USE_DENOISER.rgen": "RayGen.rgen", NULL, 0, "rayGen" };
+			ShaderLoadDesc desc             = {};
+			desc.mStages[0].pFileName       = "RayGen.rgen";
+			desc.mStages[0].pEntryPointName = "rayGen";
 			addShader(pRenderer, &desc, &pShaderRayGen);
 
-			desc.mStages[0] = { USE_DENOISER ? "ClosestHit_USE_DENOISER.rchit" : "ClosestHit.rchit", NULL, 0, "chs" };
+			desc.mStages[0].pFileName       = "ClosestHit.rchit";
+			desc.mStages[0].pEntryPointName = "chs";
 			addShader(pRenderer, &desc, &pShaderClosestHit);
 
-			desc.mStages[0] = { "Miss.rmiss", NULL, 0, "miss" };
+			desc.mStages[0].pFileName       = "Miss.rmiss";
+			desc.mStages[0].pEntryPointName = "miss";
 			addShader(pRenderer, &desc, &pShaderMiss);
 
-			desc.mStages[0] = { "MissShadow.rmiss", NULL, 0, "missShadow" };
+			desc.mStages[0].pFileName       = "MissShadow.rmiss";
+			desc.mStages[0].pEntryPointName = "missShadow";
+
 			addShader(pRenderer, &desc, &pShaderMissShadow);
+
 #ifdef METAL
 			pShaderRayGen->mNumThreadsPerGroup[0] = 8;
 			pShaderRayGen->mNumThreadsPerGroup[1] = 8;
@@ -1503,8 +1507,8 @@ public:
 
 #if USE_DENOISER
 		ShaderLoadDesc denoiserShader = {};
-		denoiserShader.mStages[0] = { "DenoiserInputsPass.vert", NULL, 0 };
-		denoiserShader.mStages[1] = { "DenoiserInputsPass.frag", NULL, 0 };
+		denoiserShader.mStages[0].pFileName = "DenoiserInputsPass.vert";
+		denoiserShader.mStages[1].pFileName = "DenoiserInputsPass.frag";
 		addShader(pRenderer, &denoiserShader, &pDenoiserInputsShader);
 #endif
 	}
@@ -1730,7 +1734,7 @@ public:
 private:
 	static const uint32_t   gImageCount = 3;
 
-    uint32_t                nFrameCount = 0;	
+    uint32_t                nFrameCount = 0;
 	Renderer*               pRenderer = NULL;
 	Raytracing*	            pRaytracing = NULL;
 	Queue*                  pQueue = NULL;

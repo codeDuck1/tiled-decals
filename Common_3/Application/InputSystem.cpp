@@ -137,7 +137,7 @@ typedef struct VirtualJoystick
 #endif
 } VirtualJoystick;
 
-static VirtualJoystick* pVirtualJoystick = NULL; 
+static VirtualJoystick* pVirtualJoystick = NULL;
 
 void initVirtualJoystick(VirtualJoystickDesc* pDesc, VirtualJoystick** ppVirtualJoystick)
 {
@@ -163,7 +163,7 @@ void initVirtualJoystick(VirtualJoystickDesc* pDesc, VirtualJoystick** ppVirtual
 	{
 		LOGF(LogLevel::eWARNING, "Could not load virtual joystick texture file: %s", pDesc->pJoystickTexture);
 		tf_delete(pVirtualJoystick);
-		pVirtualJoystick = NULL; 
+		pVirtualJoystick = NULL;
 		return;
 	}
 	/************************************************************************/
@@ -197,7 +197,7 @@ void exitVirtualJoystick(VirtualJoystick** ppVirtualJoystick)
 	ASSERT(ppVirtualJoystick);
 	VirtualJoystick* pVirtualJoystick = *ppVirtualJoystick;
 	if (!pVirtualJoystick)
-		return; 
+		return;
 
 #if TOUCH_INPUT
 	removeSampler(pVirtualJoystick->pRenderer, pVirtualJoystick->pSampler);
@@ -227,8 +227,8 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint3
 			// Shader
 			/************************************************************************/
 			ShaderLoadDesc texturedShaderDesc = {};
-			texturedShaderDesc.mStages[0] = { "textured_mesh.vert", NULL, 0 };
-			texturedShaderDesc.mStages[1] = { "textured_mesh.frag", NULL, 0 };
+			texturedShaderDesc.mStages[0].pFileName = "textured_mesh.vert";
+			texturedShaderDesc.mStages[1].pFileName = "textured_mesh.frag";
 			addShader(pRenderer, &texturedShaderDesc, &pVirtualJoystick->pShader);
 
 			const char* pStaticSamplerNames[] = { "uSampler" };
@@ -346,12 +346,12 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 		float4 color;
 		float2 scaleBias;
 	} data = {};
-	
+
 
 	cmdSetViewport(pCmd, 0.0f, 0.0f, pVirtualJoystick->mRenderSize[0], pVirtualJoystick->mRenderSize[1], 0.0f, 1.0f);
 	cmdSetScissor(
-		pCmd, 
-		0u, 0u, 
+		pCmd,
+		0u, 0u,
 		(uint32_t)pVirtualJoystick->mRenderSize[0],	(uint32_t)pVirtualJoystick->mRenderSize[1]);
 
 	cmdBindPipeline(pCmd, pVirtualJoystick->pPipeline);
@@ -433,7 +433,7 @@ void virtualJoystickOnMove(VirtualJoystick* pVirtualJoystick, uint32_t id, Input
 {
 #if TOUCH_INPUT
 	if (!ctx->pPosition) return;
-	
+
 	if (*ctx->pCaptured
 #ifdef ENABLE_FORGE_UI
 		&& !uiIsFocused()
@@ -557,14 +557,14 @@ struct InputSystemImpl: public gainput::InputListener
 		uint8_t mInitialized;
 		uint8_t mActive;
 	};
-	
+
 	struct ComboControl : public IControl
 	{
 		uint16_t mPressButton;
 		uint16_t mTriggerButton;
 		uint8_t  mPressed;
 	};
-	
+
 	struct GestureControl : public IControl
 	{
 		TouchGesture mGestureType;
@@ -824,7 +824,7 @@ struct InputSystemImpl: public gainput::InputListener
 		arrsetlen(mInputActionMappingIdToDesc[mKeyboardDeviceID], MAX_INPUT_ACTIONS);
 		arrsetlen(mInputActionMappingIdToDesc[mTouchDeviceID], MAX_INPUT_ACTIONS);
 
-		
+
 		for (uint32_t i = 0; i < MAX_INPUT_GAMEPADS; ++i)
 		{
 			unsigned index = DEV_PAD_START + i;
@@ -853,7 +853,7 @@ struct InputSystemImpl: public gainput::InputListener
 		ShutdownSubView();
         pInputManager->Exit();
 		tf_delete(pInputManager);
-		
+
 		for (uint32_t i = 0; i < MAX_DEVICES; ++i)
 		{
 			arrfree(mInputActionMappingIdToDesc[i]);
@@ -888,10 +888,10 @@ struct InputSystemImpl: public gainput::InputListener
 				continue;
 
 			GestureControl* pControl = (GestureControl*)control;
-			
+
 			if (pControl->mGestureType != TOUCH_GESTURE_LONG_PRESS)
 				continue;
-			
+
 			if (mGestureRecognizer.mLongPressTouch && 
 				!mGestureRecognizer.mLongPressTouch->mMoved && 
 				mGestureRecognizer.mLongPressTouch->mTime > mGestureRecognizer.mLongPressTimeThreshold && 
@@ -904,27 +904,27 @@ struct InputSystemImpl: public gainput::InputListener
 					ctx.pUserData = pControl->mAction.pUserData;
 					ctx.mDeviceType = pDeviceTypes[mTouchDeviceID];
 					ctx.pPosition = (float2*)&mGestureRecognizer.mLongPressTouch->mPos;
-					
+
 					for ( uint32_t i = 0; i < MAX_INPUT_MULTI_TOUCHES; ++i )
 						ctx.mFingerIndices[i] = mGestureRecognizer.mTouches[i].mID;
-					
+
 					ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
 					ctx.mBool = true;
 					ctx.pCaptured = &mDefaultCapture;
-					
+
 					pControl->mAction.pFunction(&ctx);
 				}
-				
+
 			}
 		}
-		
+
 		for (uint32_t i = 0; i < TF_ARRAY_COUNT(mGestureRecognizer.mTouches); ++i)
 		{
 			mGestureRecognizer.mTouches[i].mUpdated = false;
-			
+
 			if (mGestureRecognizer.mTouches[i].mID == -1)
 				continue;
-			
+
 			if (mGestureRecognizer.mTouches[i].mState == GestureRecognizer::Touch::ENDED)
 			{
 				if (mGestureRecognizer.mPerformingGesturesCount[i] > 0)
@@ -932,27 +932,27 @@ struct InputSystemImpl: public gainput::InputListener
 
 				mGestureRecognizer.mLastTapPos = mGestureRecognizer.mTouches[i].mPos;
 				mGestureRecognizer.mLastTapTime = mGestureRecognizer.mTouches[i].mTime;
-				
+
 				mGestureRecognizer.ReleaseTouch(mGestureRecognizer.mTouches[i].mID);
 				continue;
 			}
-			
+
 			if (mGestureRecognizer.mTouches[i].mTime > mGestureRecognizer.mLongPressTimeThreshold)
 			{
 				mGestureRecognizer.mTouches[i].mState = GestureRecognizer::Touch::HOLDING;
 			}
-			
+
 			if (!mGestureRecognizer.mTouches[i].mMoved && length(mGestureRecognizer.mTouches[i].mDistTraveled) > mGestureRecognizer.mMovedDistThreshold)
 			{
 				mGestureRecognizer.mTouches[i].mMoved = true;
 			}
-			
+
 			mGestureRecognizer.mTouches[i].mTime += deltaTime;
 		}
-		
+
 		mGestureRecognizer.mLastTapTime += deltaTime;
 #endif
-		
+
 		for (ptrdiff_t i = 0; i < hmlen(mFloatDeltaControlCancelQueue); ++i)
 		{
 			FloatControl* pControl = mFloatDeltaControlCancelQueue[i].key;
@@ -960,7 +960,7 @@ struct InputSystemImpl: public gainput::InputListener
 			pControl->mPerformed = 0;
 			pControl->mValue = float3(0.0f);
 
-			
+
 			InputActionContext ctx = {};
 			ctx.pUserData = pControl->mAction.pUserData;
 			ctx.mPhase = INPUT_ACTION_PHASE_CANCELED;
@@ -995,7 +995,7 @@ struct InputSystemImpl: public gainput::InputListener
 			ctx.mActionId = pControl->mAction.mActionId;
 			ctx.pPosition = &mTouchPositions[pControl->mAction.mUserId];
 			ctx.mBool = true;
-			
+
 			if (pControl->mAction.pFunction)
 				pControl->mAction.pFunction(&ctx);
 
@@ -1065,7 +1065,7 @@ struct InputSystemImpl: public gainput::InputListener
 	void CreateActionForActionMapping(const ActionMappingDesc* const pActionMappingDesc, const InputActionDesc* const pActionDesc)
 	{
 		InputActionDesc action = *pActionDesc;
-				
+
 		switch (pActionMappingDesc->mActionMappingDeviceTarget)
 		{
 		case INPUT_ACTION_MAPPING_TARGET_CONTROLLER:
@@ -1154,7 +1154,7 @@ struct InputSystemImpl: public gainput::InputListener
 				pControl->mType = CONTROL_BUTTON;
 				pControl->mAction = action;
 				arrpush(mControls[mKeyboardDeviceID][pActionMappingDesc->mDeviceButtons[0]], pControl);
-				
+
 				break;
 			}
 			case INPUT_ACTION_MAPPING_COMPOSITE:
@@ -1221,7 +1221,7 @@ struct InputSystemImpl: public gainput::InputListener
 					pControl->mType = CONTROL_FLOAT;
 					pControl->mStartButton = pActionMappingDesc->mDeviceButtons[0];
 					pControl->mTarget = (pActionMappingDesc->mNumAxis == 2 ? (1 << 1) | 1 : 1);
-					pControl->mDelta = pActionMappingDesc->mDelta ? (1 << 1) | 1 : 0; 
+					pControl->mDelta = pActionMappingDesc->mDelta ? (1 << 1) | 1 : 0;
 					pControl->mAction = action;
 					pControl->mScale = pActionMappingDesc->mScale;
 					pControl->mScaleByDT = pActionMappingDesc->mScaleByDT;
@@ -1308,14 +1308,14 @@ struct InputSystemImpl: public gainput::InputListener
 					arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
 					arrpush(mControls[mTouchDeviceID][gainput::Touch1Down], pControl);
 					arrpush(mControls[mTouchDeviceID][gainput::Touch2Down], pControl);
-					
+
 					if(pActionMappingDesc->mDeviceButtons[0] == TOUCH_AXIS_X)
 					{
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch1X], pControl);
 						arrpush(mControls[mTouchDeviceID][gainput::Touch2X], pControl);
 					}
-						
+
 					if(pActionMappingDesc->mDeviceButtons[0] == TOUCH_AXIS_Y || pActionMappingDesc->mNumAxis > 1)
 					{
 						arrpush(mControls[mTouchDeviceID][gainput::Touch0Y], pControl);
@@ -1335,7 +1335,7 @@ struct InputSystemImpl: public gainput::InputListener
 				pControl->mType = CONTROL_GESTURE;
 				pControl->mAction = action;
 				pControl->mPerformed = 0;
-				
+
 				pControl->mGestureType = (TouchGesture)pActionMappingDesc->mDeviceButtons[0];
 
 				switch (pControl->mGestureType)
@@ -1422,7 +1422,7 @@ struct InputSystemImpl: public gainput::InputListener
 	}
 
 	void AddInputAction(const InputActionDesc* pDesc, const InputActionMappingDeviceTarget actionMappingTarget)
-	{	
+	{
 		ASSERT(pDesc);
 		ASSERT(pDesc->mActionId < MAX_INPUT_ACTIONS);
 
@@ -1437,7 +1437,7 @@ struct InputSystemImpl: public gainput::InputListener
 			if (pActionMappingDesc->mActionMappingDeviceTarget != INPUT_ACTION_MAPPING_TARGET_ALL)
 				CreateActionForActionMapping(pActionMappingDesc, pDesc);
 		}
-		
+
 		if (INPUT_ACTION_MAPPING_TARGET_CONTROLLER == actionMappingTarget || INPUT_ACTION_MAPPING_TARGET_ALL == actionMappingTarget)
 		{
 			const unsigned index = DEV_PAD_START + pDesc->mUserId;
@@ -1505,7 +1505,7 @@ struct InputSystemImpl: public gainput::InputListener
 			}
 		}
 	}
-	
+
 	void RemoveInputAction(const InputActionDesc* pDesc, const InputActionMappingDeviceTarget actionMappingTarget)
 	{
 		ASSERT(pDesc);
@@ -1600,8 +1600,8 @@ struct InputSystemImpl: public gainput::InputListener
 					ASSERT(0); // should never get here
 				}
 
+
 				ASSERT(index != ~0u);
-				
 				switch (pActionMappingDesc->mActionMappingType)
 				{
 				case INPUT_ACTION_MAPPING_NORMAL:
@@ -1760,7 +1760,7 @@ struct InputSystemImpl: public gainput::InputListener
 		{
 			captureCursor(pWindow, enable);
 			mInputCaptured = enable;
-			
+
 #if !defined(TARGET_IOS) && defined(__APPLE__)
 			GainputMacInputView* view = (__bridge GainputMacInputView*)(pGainputView);
 			[view SetMouseCapture:enable];
@@ -2035,18 +2035,18 @@ struct InputSystemImpl: public gainput::InputListener
 						if (!oldValue && newValue)
 						{
 							ASSERT(ctx.pPosition);
-							
+
 							const float2 displaySize{ pInputManager->GetDisplayWidth(), pInputManager->GetDisplayHeight() };
 							if (!isPositionInsideScreenArea(*ctx.pPosition, (TouchScreenArea)pControl->mArea, displaySize))
 								break;
-							
+
 							ctx.mFingerIndices[0] = touchIndex;
-							
+
 							if (pDesc->pFunction)
 							{
 								ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
 								executeNext = pDesc->pFunction(&ctx) && executeNext;
-								
+
 								if (mGlobalAnyButtonAction.pFunction)
 								{
 									ctx.pUserData = mGlobalAnyButtonAction.pUserData;
@@ -2059,7 +2059,7 @@ struct InputSystemImpl: public gainput::InputListener
 							if (fingerIdx == touchIndex)
 							{
 								ctx.mFingerIndices[0] = touchIndex;
-								
+
 								pControl->mStarted = 0;
 								pControl->mPerformed = 0;
 
@@ -2084,15 +2084,15 @@ struct InputSystemImpl: public gainput::InputListener
 						if (!oldValue && newValue)
 						{
 							ASSERT(deviceButton == gainput::MouseButtonWheelUp || deviceButton == gainput::MouseButtonWheelDown);
-							
+
 							ctx.mFloat2[1] = deviceButton == gainput::MouseButtonWheelUp ? 1.0f : -1.0f;
-							
+
 							if (pDesc->pFunction)
 							{
 								ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
 								executeNext = pDesc->pFunction(&ctx) && executeNext;
 							}
-							
+
 							FloatControlSet val = {pControl};
 							hmputs(mFloatDeltaControlCancelQueue, val);
 						}
@@ -2288,7 +2288,7 @@ struct InputSystemImpl: public gainput::InputListener
 							pControl->mTouchIndex = 0xFF;
 							pControl->mStarted = 0;
 							pControl->mPerformed = 0;
-							
+
 							ctx.mFloat2 = float2(0.0f);
 							ctx.pPosition = &pControl->mCurrPos;
 							ctx.mPhase = INPUT_ACTION_PHASE_CANCELED;
@@ -2542,7 +2542,7 @@ struct InputSystemImpl: public gainput::InputListener
 
 						for (uint32_t i = 0; i < MAX_INPUT_MULTI_TOUCHES; ++i)
 							ctx.mFingerIndices[i] = mGestureRecognizer.mTouches[i].mID;
-						
+
 						switch (pControl->mGestureType)
 						{
 						case TOUCH_GESTURE_PINCH:
@@ -2661,7 +2661,7 @@ struct InputSystemImpl: public gainput::InputListener
 						default:
 							break;
 						}
-						
+
 					}
 
 					break;
@@ -2902,7 +2902,7 @@ bool initInputSystem(InputSystemDesc* pDesc)
 	ASSERT(pDesc->pWindow);
 
 	pInputSystem = tf_new(InputSystemImpl);
-	
+
 	setCustomMessageProcessor(InputSystemHandleMessage);
 
 	bool success = pInputSystem->Init(pDesc->pWindow);
@@ -2910,10 +2910,10 @@ bool initInputSystem(InputSystemDesc* pDesc)
 #if TOUCH_INPUT
 	if (!pDesc->mDisableVirtualJoystick)
 	{
-		ASSERT(pDesc->pRenderer); 
+		ASSERT(pDesc->pRenderer);
 		VirtualJoystickDesc joystickDesc = {};
 		joystickDesc.pRenderer = pDesc->pRenderer;
-		joystickDesc.pJoystickTexture = "circlepad";
+		joystickDesc.pJoystickTexture = "circlepad.tex";
 		initVirtualJoystick(&joystickDesc, &pVirtualJoystick);
 	}
 #endif

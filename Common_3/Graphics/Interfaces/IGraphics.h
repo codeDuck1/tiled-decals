@@ -341,7 +341,7 @@ typedef enum DescriptorType
 	DESCRIPTOR_TYPE_TEXEL_BUFFER = (DESCRIPTOR_TYPE_INPUT_ATTACHMENT << 1),
 	DESCRIPTOR_TYPE_RW_TEXEL_BUFFER = (DESCRIPTOR_TYPE_TEXEL_BUFFER << 1),
 	DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER = (DESCRIPTOR_TYPE_RW_TEXEL_BUFFER << 1),
-    
+
 	/// Khronos extension ray tracing
 	DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE = (DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER << 1),
 	DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT = (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE << 1),
@@ -1599,7 +1599,7 @@ typedef struct DescriptorData
 	// Index in pRootSignature->pDescriptors array - Cache index using getDescriptorIndexFromName to avoid using string checks at runtime
 	uint32_t    mIndex : 10;
 	uint32_t    mBindByIndex : 1;
-	
+
 	// Range to bind (buffer offset, size)
 	DescriptorDataRange* pRanges;
 
@@ -2057,12 +2057,6 @@ typedef struct Queue
 	uint32_t mNodeIndex : 4;
 } Queue;
 
-typedef struct ShaderMacro
-{
-	const char* definition;
-	const char* value;
-} ShaderMacro;
-
 /// ShaderConstant only supported by Vulkan and Metal APIs
 typedef struct ShaderConstant
 {
@@ -2070,30 +2064,6 @@ typedef struct ShaderConstant
 	uint32_t       mIndex;
 	uint32_t       mSize;
 } ShaderConstant;
-
-#if defined(TARGET_IOS)
-typedef struct ShaderStageDesc
-{
-	const char*  pName;
-	const char*  pCode;
-	const char*  pEntryPoint;
-	ShaderMacro* pMacros;
-	uint32_t     mMacroCount;
-} ShaderStageDesc;
-
-typedef struct ShaderDesc
-{
-	ShaderStage           mStages;
-	ShaderStageDesc       mVert;
-	ShaderStageDesc       mFrag;
-	ShaderStageDesc       mGeom;
-	ShaderStageDesc       mHull;
-	ShaderStageDesc       mDomain;
-	ShaderStageDesc       mComp;
-	const ShaderConstant* pConstants;
-	uint32_t              mConstantCount;
-} ShaderDesc;
-#endif
 
 typedef struct BinaryShaderStageDesc
 {
@@ -2753,7 +2723,7 @@ typedef struct RendererDesc
 	LogFn        pLogFn;
 	ShaderTarget mShaderTarget;
 	GpuMode      mGpuMode;
-	
+
 	/// Apps may want to query additional state for their applications. That information is transferred through here.
 	ExtendedSettings* pExtendedSettings;
 
@@ -3236,9 +3206,6 @@ DECLARE_RENDERER_FUNCTION(void, addSampler, Renderer* pRenderer, const SamplerDe
 DECLARE_RENDERER_FUNCTION(void, removeSampler, Renderer* pRenderer, Sampler* p_sampler)
 
 // shader functions
-#if defined(TARGET_IOS)
-DECLARE_RENDERER_FUNCTION(void, addIosShader, Renderer* pRenderer, const ShaderDesc* p_desc, Shader** p_shader_program);
-#endif
 DECLARE_RENDERER_FUNCTION(void, addShaderBinary, Renderer* pRenderer, const BinaryShaderDesc* p_desc, Shader** p_shader_program)
 DECLARE_RENDERER_FUNCTION(void, removeShader, Renderer* pRenderer, Shader* p_shader_program)
 

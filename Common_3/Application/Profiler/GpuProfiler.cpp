@@ -160,7 +160,8 @@ void addGpuProfiler(Renderer* pRenderer, Queue* pQueue, GpuProfiler** ppGpuProfi
 	tf_placement_new<GpuProfiler>(pGpuProfiler);
 	pGpuProfiler->mReset = true;
 	pGpuProfiler->pRenderer = pRenderer;
-	strncpy(pGpuProfiler->mGroupName, pName, 256);
+	strncpy(pGpuProfiler->mGroupName, pName, sizeof pGpuProfiler->mGroupName - 1);
+	pGpuProfiler->mGroupName[sizeof pGpuProfiler->mGroupName - 1] = 0;
 
 	const uint32_t nodeIndex = pQueue->mNodeIndex;
 	QueryPoolDesc  queryHeapDesc = {};
@@ -237,7 +238,9 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	{
 		// first time seeing this
 		node = &pGpuProfiler->pGpuTimerPool[pGpuProfiler->mCurrentPoolIndex];
-		strncpy(node->mName, pName, 64);
+		strncpy(node->mName, pName, sizeof node->mName - 1);
+		node->mName[sizeof node->mName - 1] = 0;
+
 		node->mHistoryIndex = 0;
 		node->mGpuMaxTime = 0;
 		node->mGpuMinTime = -1;

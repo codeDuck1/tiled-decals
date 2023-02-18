@@ -111,8 +111,8 @@ enum RenderMode
 };
 int32_t gRenderModeToggles = 0;
 
-FontDrawDesc gFrameTimeDraw; 
-uint32_t     gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t     gFontID = 0;
 
 static bool gWaveOpsSupported = false;
 
@@ -146,7 +146,6 @@ class WaveIntrinsics: public IApp
 		initHiresTimer(&gTimer);
 
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -326,12 +325,12 @@ class WaveIntrinsics: public IApp
 		};
 		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { pMovePosition = NULL; gMoveDelta = ctx->mFloat2; return true; }};
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) { 
-			if (ctx->mBool && !uiIsFocused()) 
-				pMovePosition = ctx->pPosition; 
-			else 
-				pMovePosition = NULL; 
-			return true; 
+		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {
+			if (ctx->mBool && !uiIsFocused())
+				pMovePosition = ctx->pPosition;
+			else
+				pMovePosition = NULL;
+			return true;
 		}};
 		addInputAction(&actionDesc);
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
@@ -348,7 +347,7 @@ class WaveIntrinsics: public IApp
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -375,7 +374,7 @@ class WaveIntrinsics: public IApp
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -567,7 +566,7 @@ class WaveIntrinsics: public IApp
 
 		snprintf(gCpuFrametimeText, 64, "CPU %f ms", getHiresTimerUSecAverage(&gTimer) / 1000.0f);
 
-		gFrameTimeDraw.pText = gCpuFrametimeText; 
+		gFrameTimeDraw.pText = gCpuFrametimeText;
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		gFrameTimeDraw.mFontID = gFontID;
@@ -655,16 +654,19 @@ class WaveIntrinsics: public IApp
 	{
 		if (gWaveOpsSupported)
 		{
-			ShaderLoadDesc waveShader = {};
-			waveShader.mStages[0] = { "wave.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			waveShader.mStages[1] = { "wave.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			waveShader.mTarget = shader_target_6_0;
+			ShaderLoadDesc waveShader       = {};
+			waveShader.mStages[0].pFileName = "wave.vert";
+			waveShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			waveShader.mStages[1].pFileName = "wave.frag";
+			waveShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &waveShader, &pShaderWave);
 		}
 
-		ShaderLoadDesc magnifyShader = {};
-		magnifyShader.mStages[0] = { "magnify.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		magnifyShader.mStages[1] = { "magnify.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc magnifyShader       = {};
+		magnifyShader.mStages[0].pFileName = "magnify.vert";
+		magnifyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		magnifyShader.mStages[1].pFileName = "magnify.frag";
+		magnifyShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &magnifyShader, &pShaderMagnify);
 	}
 

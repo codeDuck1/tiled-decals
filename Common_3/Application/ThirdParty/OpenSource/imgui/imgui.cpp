@@ -1860,7 +1860,7 @@ ImGuiID ImHashStr(const char* data_p, size_t data_size, ImU32 seed)
 #ifndef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
 
 // We should in theory be using fseeko()/ftello() with off_t and _fseeki64()/_ftelli64() with __int64, waiting for the PR that does that in a very portable pre-C++11 zero-warnings way.
-bool    ImFileOpen(const char* filename, FileMode mode, ImFileHandle* file)     { return fsOpenStreamFromPath(RD_LOG, filename, mode, NULL, file); }
+bool    ImFileOpen(const char* filename, FileMode mode, ImFileHandle* file)     { return fsOpenStreamFromPath(RD_LOG, filename, mode, file); }
 bool    ImFileClose(ImFileHandle f)                                             { return fsCloseStream(&f); }
 ImU64   ImFileGetSize(ImFileHandle f)                                           { return fsGetStreamFileSize(&f); }
 ImU64   ImFileRead(void* data, ImU64 sz, ImU64 count, ImFileHandle f)           { return fsReadFromStream(&f, data, sz * count); }
@@ -4737,7 +4737,7 @@ void ImGui::Shutdown()
     g.SettingsWindows.clear();
     g.SettingsHandlers.clear();
 
-    if (g.LogFile.mSize)
+    if (g.LogFile.pIO)
     {
 #ifndef IMGUI_DISABLE_TTY_FUNCTIONS
         if (g.LogFile != stdout)
@@ -12048,7 +12048,7 @@ void ImGui::EndDragDropTarget()
 // Pass text data straight to log (without being displayed)
 static inline void LogTextV(ImGuiContext& g, const char* fmt, va_list args)
 {
-    if (g.LogFile.mSize)
+    if (g.LogFile.pIO)
     {
         g.LogBuffer.clear();
         g.LogBuffer.appendfv(fmt, args);
@@ -12148,7 +12148,7 @@ void ImGui::LogBegin(ImGuiLogType type, int auto_open_depth)
     ImGuiContext& g = *GImGui;
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(g.LogEnabled == false);
-    IM_ASSERT(g.LogFile.mSize == 0);
+    IM_ASSERT(g.LogFile.pIO == 0);
     IM_ASSERT(g.LogBuffer.empty());
     g.LogEnabled = true;
     g.LogType = type;
@@ -12194,7 +12194,7 @@ void ImGui::LogToFile(int auto_open_depth, const char* filename)
     if (!filename || !filename[0])
         return;
     ImFileHandle f{};
-    if (!ImFileOpen(filename, FM_APPEND_BINARY, &f))
+    if (!ImFileOpen(filename, FM_APPEND, &f))
     {
         IM_ASSERT(0);
         return;
@@ -12418,7 +12418,7 @@ void ImGui::ClearIniSettings()
 void ImGui::LoadIniSettingsFromDisk(const char* ini_filename)
 {
     size_t file_data_size = 0;
-    char* file_data = (char*)ImFileLoadToMemory(ini_filename, FM_READ_BINARY, &file_data_size);
+    char* file_data = (char*)ImFileLoadToMemory(ini_filename, FM_READ, &file_data_size);
     if (!file_data)
         return;
     if (file_data_size > 0)

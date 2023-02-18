@@ -159,7 +159,7 @@ Buffer* pPlaneUniformBuffer[gImageCount] = { NULL };
 ICameraController* pCameraController = NULL;
 UIComponent* pStandaloneControlsGUIWindow = NULL;
 
-FontDrawDesc gFrameTimeDraw; 
+FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
 //--------------------------------------------------------------------------------------------
@@ -187,7 +187,7 @@ SkeletonBatcher gSkeletonBatcher;
 // Filenames
 const char* gStickFigureName = "stormtrooper/skeleton.ozz";
 const char* gClipName = "stormtrooper/animations/dance.ozz";
-const char* gDiffuseTexture = "Stormtrooper_D";
+const char* gDiffuseTexture = "Stormtrooper_D.tex";
 
 float* pJointPoints = 0;
 float* pBonePoints = 0;
@@ -238,7 +238,6 @@ class Skinning: public IApp
 	{
 		initHiresTimer(&gAnimationUpdateTimer);
         // FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,  "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,      "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,        "Textures");
@@ -254,11 +253,11 @@ class Skinning: public IApp
 		// RIGS
 		//
 		// Initialize the rig with the path to its ozz file
-		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName, NULL);
+		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName);
 
 		// CLIPS
 		//
-		gClip.Initialize(RD_ANIMATIONS, gClipName, NULL, &gStickFigureRig);
+		gClip.Initialize(RD_ANIMATIONS, gClipName, &gStickFigureRig);
 
 		// CLIP CONTROLLERS
 		//
@@ -438,7 +437,7 @@ class Skinning: public IApp
 		gVertexLayoutSkinned.mAttribs[4].mOffset = 12 * sizeof(float);
 
 		GeometryLoadDesc loadDesc = {};
-		loadDesc.pFileName = "stormtrooper/riggedMesh.gltf";
+		loadDesc.pFileName = "stormtrooper/riggedMesh.bin";
 		loadDesc.pVertexLayout = &gVertexLayoutSkinned;
 		loadDesc.ppGeometry = &pGeom;
 		loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
@@ -494,8 +493,8 @@ class Skinning: public IApp
 		UIComponentDesc guiDesc;
 		guiDesc.mStartPosition = UIPosition;
 		guiDesc.mStartSize = UIPanelSize;
-		guiDesc.mFontID = 0; 
-		guiDesc.mFontSize = 16.0f; 
+		guiDesc.mFontID = 0;
+		guiDesc.mFontSize = 16.0f;
 		uiCreateComponent("Animation", &guiDesc, &pStandaloneControlsGUIWindow);
 
 		// SET gUIData MEMBERS THAT NEED POINTERS TO ANIMATION DATA
@@ -604,7 +603,7 @@ class Skinning: public IApp
 			widgets[CLIP_PARAM_PLAYBACK_SPEED]->pWidget = &playbackSpeed;
 
 			luaRegisterWidget(uiCreateComponentWidget(pStandaloneControlsGUIWindow, "Clip", &collapsingClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
-			
+
 			// GENERAL SETTINGS
 			//
 			CollapsingHeaderWidget collapsingGeneralSettingsWidgets;
@@ -704,8 +703,8 @@ class Skinning: public IApp
 		addInputAction(&actionDesc);
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
-		
-		gFrameIndex = 0; 
+
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -729,7 +728,7 @@ class Skinning: public IApp
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -766,7 +765,7 @@ class Skinning: public IApp
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -907,14 +906,14 @@ class Skinning: public IApp
 
 			//upleg
 			gUniformDataPlane.capsules[2] = generate_cap(getBonePos(2), getBonePos(5), 0.15f);
-			gUniformDataPlane.capsules[3] = generate_cap(getBonePos(3), getBonePos(10), 0.15f); 
+			gUniformDataPlane.capsules[3] = generate_cap(getBonePos(3), getBonePos(10), 0.15f);
 
 			//leg
 			gUniformDataPlane.capsules[4] = generate_cap(getBonePos(5), getBonePos(6), 0.1f);
 			gUniformDataPlane.capsules[5] = generate_cap(getBonePos(10), getBonePos(11), 0.1f);
 
 			//foot
-			gUniformDataPlane.capsules[6] = generate_cap(getBonePos(6), getBonePos(8), 0.1f); 
+			gUniformDataPlane.capsules[6] = generate_cap(getBonePos(6), getBonePos(8), 0.1f);
 			gUniformDataPlane.capsules[7] = generate_cap(getBonePos(11), getBonePos(13), 0.1f);
 
 			//looks better without the arms as capsules look weird when they align with light vector
@@ -931,7 +930,7 @@ class Skinning: public IApp
 			gUniformDataPlane.capsules_count = 0;
 		}
 
-		
+
 		/************************************************************************/
 		// Plane
 		/************************************************************************/
@@ -1051,7 +1050,7 @@ class Skinning: public IApp
 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
-		gFrameTimeDraw.mFontID = gFontID; 
+		gFrameTimeDraw.mFontID = gFontID;
 		float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
 
 		snprintf(gAnimationUpdateText,  64, "Animation Update %f ms", getHiresTimerUSecAverage(&gAnimationUpdateTimer) / 1000.0f);
@@ -1161,16 +1160,22 @@ class Skinning: public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc planeShader = {};
-		planeShader.mStages[0] = { "plane.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		planeShader.mStages[1] = { "plane.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc planeShader       = {};
+		planeShader.mStages[0].pFileName = "plane.vert";
+		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		planeShader.mStages[1].pFileName = "plane.frag";
+		planeShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc basicShader       = {};
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		basicShader.mStages[1].pFileName = "basic.frag";
+		basicShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
-		ShaderLoadDesc skinningShader = {};
-		skinningShader.mStages[0] = { "skinning.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skinningShader.mStages[1] = { "skinning.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skinningShader       = {};
+		skinningShader.mStages[0].pFileName = "skinning.vert";
+		skinningShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skinningShader.mStages[1].pFileName = "skinning.frag";
+		skinningShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);
 		addShader(pRenderer, &basicShader, &pSkeletonShader);

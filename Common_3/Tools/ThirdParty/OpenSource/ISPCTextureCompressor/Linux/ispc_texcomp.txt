@@ -1,1 +1,0 @@
-/home/forge/Desktop/The-Forge/Common_3/Tools/AssetPipeline/Linux/ispc_texcomp/Release/up_ispc_texcomp_ispc_texcomp_astc.cpp.o /home/forge/Desktop/The-Forge/Common_3/Tools/AssetPipeline/Linux/ispc_texcomp/Release/up_ispc_texcomp_ispc_texcomp.cpp.o

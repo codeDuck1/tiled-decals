@@ -82,7 +82,7 @@ struct ConfigSettings
 } gGpuSettings;
 
 
-ThreadSystem* pThreadSystem;
+static ThreadSystem gThreadSystem;
 
 #define SCENE_SCALE 50.0f
 
@@ -304,8 +304,8 @@ typedef struct AppSettings
 /************************************************************************/
 // Constants
 /************************************************************************/
-const char* gSceneName = "SanMiguel.gltf";
-const char* gSunName = "sun.gltf";
+const char* gSceneName = "SanMiguel.bin";
+const char* gSunName = "sun.bin";
 
 // Number of in-flight buffers
 const uint32_t gImageCount = 3;
@@ -746,7 +746,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,  "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_PIPELINE_CACHE,  "PipelineCaches");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,      "GPUCfg");
@@ -756,11 +755,11 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,		   "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES,     "");
 
-		initThreadSystem(&pThreadSystem);
-		
+		threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
+
 		// Camera Walking
 		FileStream fh = {};
-		if (fsOpenStreamFromPath(RD_OTHER_FILES, "cameraPath.bin", FM_READ_BINARY, NULL, &fh))
+		if (fsOpenStreamFromPath(RD_OTHER_FILES, "cameraPath.bin", FM_READ, &fh))
 		{
 			fsReadFromStream(&fh, gCameraPathData, sizeof(float3) * 29084);
 			fsCloseStream(&fh);
@@ -792,7 +791,7 @@ public:
 		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
 		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
 		gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
-        
+
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -852,18 +851,18 @@ public:
 		UserInterfaceDesc uiRenderDesc = {};
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
-        
+
 		UIComponentDesc UIComponentDesc = {};
 		UIComponentDesc.mStartPosition = vec2(225.0f, 100.0f);
 		uiCreateComponent(GetName(), &UIComponentDesc, &pGuiWindow);
 		uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
-		
+
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
 		if (!initInputSystem(&inputDesc))
 				return false;
-		
+
 
 		/************************************************************************/
 		// Setup fences and semaphores
@@ -927,7 +926,10 @@ public:
 		/************************************************************************/
 		// Load resources for skybox
 		/************************************************************************/
-		addThreadSystemTask(pThreadSystem, memberTaskFunc0<Visibility_Buffer, &Visibility_Buffer::LoadSkybox>, this);
+        TextureLoadDesc skyboxTriDesc = {};
+        skyboxTriDesc.pFileName = "daytime_cube.tex";
+        skyboxTriDesc.ppTexture = &pSkybox;
+        addResource(&skyboxTriDesc, NULL);
 		/************************************************************************/
 		// Load the scene using the SceneLoader class
 		/************************************************************************/
@@ -995,7 +997,7 @@ public:
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
 			Material* material = pScene->materials + i;
-			
+
 			FilterContainerDescriptor desc = {};
 			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
 			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
@@ -1087,7 +1089,7 @@ public:
 		for (uint32_t i = 0; i < numScripts; ++i)
 			scriptDescs[i].pScriptFileName = gTestScripts[i];
 		luaDefineScripts(scriptDescs, numScripts);
-		
+
 		DropdownWidget ddTestScripts;
 		ddTestScripts.pData = &gCurrentScriptIndex;
 		ddTestScripts.pNames = gTestScripts;
@@ -1096,7 +1098,7 @@ public:
 
 		ButtonWidget bRunScript;
 		UIWidget* pRunScript = uiCreateComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript); 
+		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
 		luaRegisterWidget(pRunScript);
 
 		/************************************************************************/
@@ -1363,7 +1365,6 @@ public:
 		/************************************************************************/
 	/************************************************************************/
 	// Finish the resource loading process since the next code depends on the loaded resources
-		waitThreadSystemIdle(pThreadSystem);
 		waitForAllResourceLoads();
 
 		HiresTimer setupBuffersTimer;
@@ -1375,7 +1376,7 @@ public:
 		LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
 		removeScene(pScene);
-		
+
 		/************************************************************************/
 		// Setup the fps camera for navigating through the scene
 		/************************************************************************/
@@ -1434,9 +1435,9 @@ public:
 
 		return true;
 	}
-	
+
     void Exit()
-    {	
+    {
 		// Remove default fences, semaphores
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -1447,10 +1448,10 @@ public:
 		}
 
 		exitInputSystem();
-		exitThreadSystem(pThreadSystem);
-        
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
+
 		exitCameraController(pCameraController);
-		
+
 		removeResource(pSkybox);
 		removeTriangleFilteringBuffers();
 		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
@@ -1458,13 +1459,13 @@ public:
 		uiDestroyDynamicWidgets(&gAppSettings.mLinearScale);
 		uiDestroyDynamicWidgets(&gAppSettings.mSCurve);
 		uiDestroyDynamicWidgets(&gAppSettings.mDisplaySetting);
-		
-		exitProfiler();		
+
+		exitProfiler();
 
 		exitUserInterface();
 
-		exitFontSystem(); 
-        
+		exitFontSystem();
+
 		// Destroy geometry for light rendering
 		removeResource(pVertexBufferCube);
 		removeResource(pIndexBufferCube);
@@ -1502,7 +1503,7 @@ public:
 #endif
 /************************************************************************/
 /************************************************************************/
-				
+
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		removeFence(pRenderer, pTransitionFences);
@@ -1518,7 +1519,7 @@ public:
 		removeQueue(pRenderer, pGraphicsQueue);
 
 		removeQueue(pRenderer, pComputeQueue);
-        
+
 		removeSampler(pRenderer, pSamplerTrilinearAniso);
 		removeSampler(pRenderer, pSamplerBilinear);
 		removeSampler(pRenderer, pSamplerPointClamp);
@@ -1544,7 +1545,7 @@ public:
 		 */
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	// Setup the render targets used in this demo.
@@ -1653,7 +1654,7 @@ public:
 	void Update(float deltaTime)
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
-        
+
 		if (gWasColorSpace != gAppSettings.mCurrentSwapChainColorSpace || gWasDisplayColorRange != gAppSettings.mDisplayColorRange ||
 			gWasDisplaySignalRange != gAppSettings.mDisplaySignalRange)
 		{
@@ -2260,7 +2261,7 @@ public:
 				vbShadeParamsPerFrame[3].pName = "PerFrameVBConstants";
 				vbShadeParamsPerFrame[3].ppBuffers = &pPerFrameVBUniformBuffers[i];
 
-				DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t), 
+				DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
 
 				for (uint32_t j = 0; j < 2; ++j)
@@ -2855,25 +2856,29 @@ public:
 		ShaderLoadDesc clearLights = {};
 		ShaderLoadDesc clusterLights = {};
 
-		shadowPass.mStages[0] = { "shadow_pass.vert", NULL, 0 };
-		shadowPassAlpha.mStages[0] = { "shadow_pass_alpha.vert", NULL, 0 };
-		shadowPassAlpha.mStages[1] = { "shadow_pass_alpha.frag", NULL, 0 };
+		shadowPass.mStages[0].pFileName = "shadow_pass.vert";
+		shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
+		shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
 
-		vbPass.mStages[0] = { "visibilityBuffer_pass.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPass.mStages[1] = { "visibilityBuffer_pass.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassAlpha.mStages[0] = { "visibilityBuffer_pass_alpha.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassAlpha.mStages[1] = { "visibilityBuffer_pass_alpha.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		vbPass.mStages[0].pFileName      = "visibilityBuffer_pass.vert";
+		vbPass.mStages[0].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPass.mStages[1].pFileName      = "visibilityBuffer_pass.frag";
+		vbPass.mStages[1].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
+		vbPassAlpha.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
+		vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
+		vbPassAlpha.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		vbPass.mStages[2] = { "visibilityBuffer_pass.geom", NULL, 0 };
-		vbPassAlpha.mStages[2] = { "visibilityBuffer_pass_alpha.geom", NULL, 0 };
+		vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
+		vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
 #endif
 
-		deferredPass.mStages[0] = { "deferred_pass.vert", NULL, 0 };
-		deferredPass.mStages[1] = { "deferred_pass.frag", NULL, 0 };
-		deferredPassAlpha.mStages[0] = { "deferred_pass.vert", NULL, 0 };
-		deferredPassAlpha.mStages[1] = { "deferred_pass_alpha.frag", NULL, 0 };
+		deferredPass.mStages[0].pFileName      = "deferred_pass.vert";
+		deferredPass.mStages[1].pFileName      = "deferred_pass.frag";
+		deferredPassAlpha.mStages[0].pFileName = "deferred_pass.vert";
+		deferredPassAlpha.mStages[1].pFileName = "deferred_pass_alpha.frag";
 
 
 		const char* visibilityBufferShadeShaders[] =
@@ -2938,29 +2943,29 @@ public:
 			for (uint32_t j = 0; j < 2; ++j)
 			{
 				uint32_t index = i * 2 + j;
-				vbShade[index].mStages[0] = { "visibilityBuffer_shade.vert", NULL, 0 };
-				vbShade[index].mStages[1] = { visibilityBufferShadeShaders[index], NULL, 0 };
+				vbShade[index].mStages[0].pFileName = "visibilityBuffer_shade.vert";
+				vbShade[index].mStages[1].pFileName = visibilityBufferShadeShaders[index];
 
-				deferredShade[index].mStages[0] = { "deferred_shade.vert", NULL, 0 };
-				deferredShade[index].mStages[1] = { deferredShadeShaders[index], NULL, 0 };
+				deferredShade[index].mStages[0].pFileName = "deferred_shade.vert";
+				deferredShade[index].mStages[1].pFileName = deferredShadeShaders[index];
 			}
 		}
 
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
-			deferredPointlights[i].mStages[0] = { "deferred_shade_pointlight.vert", NULL, 0 };
-			deferredPointlights[i].mStages[1] = { deferredShadePointlightShaders[i], NULL, 0 };
+			deferredPointlights[i].mStages[0].pFileName = "deferred_shade_pointlight.vert";
+			deferredPointlights[i].mStages[1].pFileName = deferredShadePointlightShaders[i];
 
 			// Resolve shader
-			resolvePass[i].mStages[0] = { "resolve.vert", NULL, 0 };
-			resolvePass[i].mStages[1] = { resolveShaders[i], NULL, 0 };
+			resolvePass[i].mStages[0].pFileName = "resolve.vert";
+			resolvePass[i].mStages[1].pFileName = resolveShaders[i];
 		}
 
 		// Resolve shader
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
-			resolveGodrayPass[i].mStages[0] = { "resolve.vert", NULL, 0 };
-			resolveGodrayPass[i].mStages[1] = { resolveGodrayShaders[i], NULL, 0 };
+			resolveGodrayPass[i].mStages[0].pFileName = "resolve.vert";
+			resolveGodrayPass[i].mStages[1].pFileName = resolveGodrayShaders[i];
 		}
 
 		// HDAO post-process shader
@@ -2969,44 +2974,44 @@ public:
 			for (uint32_t j = 0; j < 4; ++j)
 			{
 				uint32_t index = i * 4 + j;
-				ao[index].mStages[0] = { "HDAO.vert", NULL, 0 };
-				ao[index].mStages[1] = { HDAOShaders[index], NULL, 0 };
+				ao[index].mStages[0].pFileName = "HDAO.vert";
+				ao[index].mStages[1].pFileName = HDAOShaders[index];
 			}
 		}
 
 		// Triangle culling compute shader
-		triangleCulling.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp", NULL, 0 };
+		triangleCulling.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
-		batchCompaction.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp", NULL, 0 };
+		batchCompaction.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
 		// Clear buffers compute shader
-		clearBuffer.mStages[0] = { pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp", NULL, 0 };
+		clearBuffer.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
 		// Clear light clusters compute shader
-		clearLights.mStages[0] = { "clear_light_clusters.comp", NULL, 0 };
+		clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
 		// Cluster lights compute shader
-		clusterLights.mStages[0] = { "cluster_lights.comp", NULL, 0 };
+		clusterLights.mStages[0].pFileName = "cluster_lights.comp";
 
-		ShaderLoadDesc sunShaderDesc = {};
-		sunShaderDesc.mStages[0] = { "sun.vert", NULL, 0 };
-		sunShaderDesc.mStages[1] = { "sun.frag", NULL, 0 };
+		ShaderLoadDesc sunShaderDesc       = {};
+		sunShaderDesc.mStages[0].pFileName = "sun.vert";
+		sunShaderDesc.mStages[1].pFileName = "sun.frag";
 		addShader(pRenderer, &sunShaderDesc, &pSunPass);
 
-		ShaderLoadDesc godrayShaderDesc = {};
-		godrayShaderDesc.mStages[0] = { "display.vert", NULL, 0 };
-		godrayShaderDesc.mStages[1] = { "godray.frag", NULL, 0 };
+		ShaderLoadDesc godrayShaderDesc       = {};
+		godrayShaderDesc.mStages[0].pFileName = "display.vert";
+		godrayShaderDesc.mStages[1].pFileName = "godray.frag";
 		addShader(pRenderer, &godrayShaderDesc, &pGodRayPass);
 
-		ShaderLoadDesc CurveConversionShaderDesc = {};
-		CurveConversionShaderDesc.mStages[0] = { "display.vert", NULL, 0 };
-		CurveConversionShaderDesc.mStages[1] = { "CurveConversion.frag", NULL, 0 };
+		ShaderLoadDesc CurveConversionShaderDesc       = {};
+		CurveConversionShaderDesc.mStages[0].pFileName = "display.vert";
+		CurveConversionShaderDesc.mStages[1].pFileName = "CurveConversion.frag";
 		addShader(pRenderer, &CurveConversionShaderDesc, &pShaderCurveConversion);
 
-		ShaderLoadDesc presentShaderDesc = {};
-		presentShaderDesc.mStages[0] = { "display.vert", NULL, 0 };
-		presentShaderDesc.mStages[1] = { "display.frag", NULL, 0 };
+		ShaderLoadDesc presentShaderDesc       = {};
+		presentShaderDesc.mStages[0].pFileName = "display.vert";
+		presentShaderDesc.mStages[1].pFileName = "display.frag";
 
-		ShaderLoadDesc skyboxShaderDesc = {};
-		skyboxShaderDesc.mStages[0] = { "skybox.vert", NULL, 0 };
-		skyboxShaderDesc.mStages[1] = { "skybox.frag", NULL, 0 };
+		ShaderLoadDesc skyboxShaderDesc       = {};
+		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
+		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 
 		addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
 
@@ -3675,7 +3680,7 @@ public:
 			Material* mat = &pScene->materials[matID];
 
 			if (mat->alphaTested)
-			{		
+			{
 				uint32_t indirectArgsDwordsIndex = GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
 
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
@@ -3713,7 +3718,7 @@ public:
 
 				for (uint32_t j = 0; j < gNumViews; ++j)
 					materialIDPerDrawCall[BaseInstanceBuffer(false, j) + iNoAlpha] = matID;
-				
+
 				iNoAlpha++;
 			}
 		}
@@ -4198,7 +4203,7 @@ public:
 				gFrameCount = 0;
 			}
 		}
-		
+
 		// Render mode
 		{
 			static RenderMode gPrevRenderMode = gAppSettings.mRenderMode;
@@ -4227,12 +4232,12 @@ public:
 
 		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_SHADOW] : pGeom->pIndexBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
-		
+
         const char* profileNames[gNumGeomSets] = { "SM Opaque", "SM Alpha" };
 
 
 		cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[0]);
-		
+
 		cmdBindPipeline(cmd, pPipelineShadowPass[0]);
 		// Position only opaque shadow pass
 		Buffer* pVertexBuffersPositionOnly[] = { pGeom->pVertexBuffers[0] };
@@ -4255,7 +4260,7 @@ public:
 		// Alpha tested shadow pass with extra vetex attribute stream
 		Buffer* pVertexBuffers[] = { pGeom->pVertexBuffers[0], pGeom->pVertexBuffers[1] };
 		cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pGeom->mVertexStrides, NULL);
-		
+
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 		cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBPass[1]);
 
@@ -4298,7 +4303,7 @@ public:
 			cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
 
 			cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-			
+
 			Buffer* pVertexBuffers[] = { pGeom->pVertexBuffers[0], pGeom->pVertexBuffers[1] };
 			cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pGeom->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
@@ -4634,17 +4639,6 @@ public:
 		}
 	}
 
-	void LoadSkybox()
-	{
-		SyncToken token = {};
-		TextureLoadDesc skyboxTriDesc = {};
-		skyboxTriDesc.pFileName = "daytime_cube";
-		skyboxTriDesc.ppTexture = &pSkybox;
-		addResource(&skyboxTriDesc, &token);
-
-		waitForToken(&token);
-	}
-
 	void drawSkybox(Cmd* cmd, int frameIdx)
 	{
 		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Draw Skybox");
@@ -4653,7 +4647,7 @@ public:
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 		loadActions.mClearColorValues[0] = pScreenRenderTarget->mClearValue;
-        
+
 		cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pScreenRenderTarget->mWidth, (float)pScreenRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pScreenRenderTarget->mWidth, pScreenRenderTarget->mHeight);
@@ -4849,12 +4843,12 @@ public:
 
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
-        
+
         cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
-		gFrameTimeDraw.mFontID = gFontID; 
+		gFrameTimeDraw.mFontID = gFontID;
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
 
         if (gAppSettings.mAsyncCompute)

@@ -92,8 +92,7 @@
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip" "$(OutDir)ZipFiles\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip.manifest" "$(OutDir)ZipFiles\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFilesDds\*.buny" "$(OutDir)ZipFiles\"
 
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
@@ -152,8 +151,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip" "$(OutDir)ZipFiles\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFiles\*.zip.manifest" "$(OutDir)ZipFiles\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\ZipFilesDds\*.buny" "$(OutDir)ZipFiles\"
 
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"

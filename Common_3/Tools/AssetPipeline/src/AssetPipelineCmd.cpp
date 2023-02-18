@@ -71,31 +71,31 @@ int AssetPipelineCmd(int argc, char** argv)
 		PrintHelp();
 		return 0;
 	}
-	
+
 	if (stricmp(argv[1], "-h") == 0 || stricmp(argv[1], "-help") == 0)
 	{
 		PrintHelp();
 		return 0;
 	}
-	
+
 	if(argc < 2)
 	{
 		printf("Invalid command.\n");
 		return 0;
 	}
-	
+
 	if (!initMemAlloc(gApplicationName))
 		return EXIT_FAILURE;
-	
+
 	const char* input = "";
 	const char* output = "";
-	
+
 	// Parse commands, fill params
 	AssetPipelineParams params = {};
 	params.mSettings.force = false;
 	params.mSettings.quiet = false;
 	params.mInFilePath = input;
-	params.mInExt = "";	
+	params.mInExt = "";
 	params.mFlagsCount = 0;
 	params.mPathMode = PROCESS_MODE_NONE;
 
@@ -107,7 +107,7 @@ int AssetPipelineCmd(int argc, char** argv)
 	char fileNameWithoutExt[FS_MAX_PATH] = { 0 };
 	char fileName[FS_MAX_PATH] = { 0 };
 	char iext[FS_MAX_PATH] = { 0 };
-	
+
 	for (int i = 2; i < argc; ++i)
 	{
 		const char* arg = argv[i];
@@ -135,7 +135,7 @@ int AssetPipelineCmd(int argc, char** argv)
 			params.mInExt = iext;
 			fsAppendPathExtension(fileNameWithoutExt, iext, fileName);
 			params.mInFilePath = fileName;
-			
+
 			fsGetParentPath(argv[i], filePath);
 			input = filePath;
 		}
@@ -165,28 +165,28 @@ int AssetPipelineCmd(int argc, char** argv)
 			params.mFlags[params.mFlagsCount++] = argv[i];
 		}
 	}
-	
+
 	params.mInDir = input;
 	params.mOutDir = output;
-	
+
 	FileSystemInitDesc fsDesc = {};
 	fsDesc.pAppName = gApplicationName;
-	
+
 	if(!initFileSystem(&fsDesc))
 	{
 		LOGF(eERROR, "Filesystem failed to initialize.");
 		exitMemAlloc();
 		return 1;
 	}
-	
+
 	fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, params.mRDInput, input);
 	fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, params.mRDOutput, output);
 	fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_LOG, "");
-	
+
 	LogLevel logLevel = params.mSettings.quiet ? eWARNING : DEFAULT_LOG_LEVEL;
 	initLog(gApplicationName, logLevel);
-	
-	
+
+
 	bool runAssetPipeline = false;
 	for(uint32_t i = 0; i < TF_ARRAY_COUNT(gAssetPipelineCommands); ++i)
 	{
@@ -197,12 +197,12 @@ int AssetPipelineCmd(int argc, char** argv)
 			break;
 		}
 	}
-	
+
 
 	// ...
-	
+
 	int ret = 0;
-	
+
 	if(runAssetPipeline)
 	{
 		// Make sure output folder exists before starting the pipeline
@@ -215,11 +215,11 @@ int AssetPipelineCmd(int argc, char** argv)
 	{
 		LOGF(eERROR, "Unrecognized argument %s.", argv[1]);
 	}
-	
+
 	exitLog();
 	exitFileSystem();
 	exitMemAlloc();
-	
+
 	return ret;
 }
 

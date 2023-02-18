@@ -114,13 +114,11 @@ extern "C"
 	FORGE_API bool initConditionVariable(ConditionVariable* cv);
 	FORGE_API void destroyConditionVariable(ConditionVariable* cv);
 
-	FORGE_API void waitConditionVariable(ConditionVariable* cv, const Mutex* pMutex, uint32_t timeout);
+	FORGE_API void waitConditionVariable(ConditionVariable* cv, Mutex* pMutex, uint32_t msTimeout);
 	FORGE_API void wakeOneConditionVariable(ConditionVariable* cv);
 	FORGE_API void wakeAllConditionVariable(ConditionVariable* cv);
 
 	typedef void (*ThreadFunction)(void*);
-
-#define MAX_THREAD_AFFINITY_MASK_BITS 31
 
 	/// Work queue item.
 	typedef struct ThreadDesc
@@ -128,19 +126,38 @@ extern "C"
 		/// Work item description and thread index (Main thread => 0)
 		ThreadFunction pFunc;
 		void*          pData;
-		uint32_t       mHasAffinityMask : 1;
-		uint32_t       mAffinityMask : MAX_THREAD_AFFINITY_MASK_BITS;
 		char           mThreadName[MAX_THREAD_NAME_LENGTH];
+
+		// Affinity is a bit mask. It tells on which CPU thread can run.
+		// Maximum supported number of bits is 1024.
+		// Use 'setCpuAffinity()' helper function repeatedly for convenience
+		bool     setAffinityMask;
+		uint64_t affinityMask[16];
 	} ThreadDesc;
 
+	static inline void setCpuAffinity(struct ThreadDesc* desc, uint64_t cpuId)
+	{
+		if (cpuId >= 1024)
+			return;
+
+		uint64_t vId = cpuId / 64;
+		uint64_t bit = cpuId - vId * 64;
+
+		desc->affinityMask[vId] |= ((uint64_t)1) << bit;
+
+		desc->setAffinityMask = true;
+	}
+
 #if defined(_WINDOWS) || defined(XBOX)
-	typedef void* ThreadHandle;
+    typedef void* ThreadHandle;
 #elif !defined(NX64)
-	typedef pthread_t ThreadHandle;
+      typedef pthread_t ThreadHandle;
 #endif
 
-	FORGE_API void         initThread(ThreadDesc* pItem, ThreadHandle* pHandle);
+	FORGE_API bool         initThread(ThreadDesc* pItem, ThreadHandle* pHandle);
 	FORGE_API void         joinThread(ThreadHandle handle);
+	FORGE_API void         detachThread(ThreadHandle handle);
+
 
 	FORGE_API void           setMainThread(void);
 	FORGE_API ThreadID       getCurrentThreadID(void);
@@ -148,7 +165,9 @@ extern "C"
 	FORGE_API void           setCurrentThreadName(const char* name);
 	FORGE_API bool           isMainThread(void);
 	FORGE_API void           threadSleep(unsigned mSec);
-	FORGE_API unsigned int   getNumCPUCores(void);
+
+	// actually returns number of CPU threads
+    FORGE_API unsigned int getNumCPUCores(void);
 
 #ifdef __cplusplus
 }    // extern "C"

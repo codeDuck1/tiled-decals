@@ -140,6 +140,14 @@ Tools/ShaderBuildCommand/packages/
 Examples_3/Visibility_Buffer/UbuntuCodeLite/SpirVTools/*/*.txt
 Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/*/*.txt
 Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
+Common_3/Tools/BunyArchive/codelite/*.mk
+Common_3/Tools/BunyArchive/codelite/.*
+Common_3/Tools/BunyArchive/codelite/Debug/*
+Common_3/Tools/BunyArchive/codelite/Release/*
+Common_3/Tools/BunyArchive/codelite/Makefile
+Common_3/Tools/BunyArchive/codelite/*.txt
+**/tags
+Common_3/Tools/BunyArchive/Xcode/Debug/*
 
 # Generated animation files
 *.ozz
@@ -181,7 +189,11 @@ Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
 
 /**/linux/**/*.txt
 /Common_3/Tools/AssetPipeline/Linux/*.txt
+Common_3/Tools/AssetPipeline/Linux/.build-
 /Common_3/Tools/AssetPipeline/Linux/AssetPipelineCmd.mk
+Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/ispc_texcomp.mk
+Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/ispc_texcomp.txt
+Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/compile_flags.txt
 /Examples_3/Unit_Tests/UbuntuCodelite/compile_commands.json
 /Examples_3/Unit_Tests/UbuntuCodeLite/.codelite
 /Examples_3/Visibility_Buffer/UbuntuCodelite/compile_commands.json

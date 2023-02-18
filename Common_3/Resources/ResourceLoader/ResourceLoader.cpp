@@ -44,13 +44,11 @@
 
 #include "../../Utilities/ThirdParty/OpenSource/basis_universal/transcoder/basisu_transcoder.h"
 
-#define CGLTF_IMPLEMENTATION
-#include "ThirdParty/OpenSource/cgltf/cgltf.h"
-
 #include "../../Graphics/Interfaces/IGraphics.h"
 #include "Interfaces/IResourceLoader.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"
+#include "../../Utilities/Interfaces/IFileSystem.h"
 
 #if defined(__ANDROID__) && defined(VULKAN)
 #include <shaderc/shaderc.h>
@@ -67,6 +65,16 @@
 #ifdef NX64
 #include "../../Utilities/ThirdParty/OpenSource/murmurhash3/MurmurHash3_32.h"
 #endif
+
+#define CGLTF_IMPLEMENTATION
+#include "ThirdParty/OpenSource/cgltf/cgltf.h"
+
+extern "C"
+{
+void fsGetParentPath(const char* path, char* output);
+void fsGetPathExtension(const char* path, char* output);
+bool fsMergeDirAndFileName(const char* dir, const char* path, char separator, size_t dstSize, char* dst);
+}
 
 #define MIP_REDUCE(s, mip) (max(1u, (uint32_t)((s) >> (mip))))
 
@@ -142,10 +150,12 @@ struct FSLHeader
 	FSLMetadata mMetadata;
 };
 
-void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char* binaryShaderPath, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, FSLMetadata* pOutMetadata);
+bool gl_compileShader(
+	Renderer* pRenderer, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
+	BinaryShaderStageDesc* pOut, const char* pEntryPoint);
 
 /************************************************************************/
-// Material Loading 
+// Material Loading
 /************************************************************************/
 
 #ifdef ENABLE_FORGE_MATERIALS
@@ -344,6 +354,13 @@ static const char* materialParseAndStoreString(MaterialDesc* pDesc, const char* 
 	return materialStoreString(pDesc, pLineBuffer + offset, nameEndOffset - offset);
 }
 
+static bool load_shader_stage_byte_code(
+  Renderer*              pRenderer,
+  const char*            name,
+  ShaderStage            stage,
+  BinaryShaderStageDesc* pOut,
+  ShaderByteCodeBuffer*  pShaderByteCodeBuffer,
+  FSLMetadata*           pOutMetadata);
 
 static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pMaterialDesc, const MaterialDesc::ShaderSet* pShaderSet, BinaryShaderDesc* pBinaryShaderDesc, ShaderByteCodeBuffer* pShaderBytecodeBuffer)
 {
@@ -389,7 +406,6 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 	const char* defaultShaderEntryName = "main";
 #endif
 
-	const char* rendererAPI = getShaderPlatformName();
 	FSLMetadata metadata = {};
 
 	for (uint32_t i = 0; i < MATERIAL_MAX_SHADER_STAGES; ++i)
@@ -405,16 +421,7 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 #if !defined(PROSPERO)
 			pBinaryShaderStage->pEntryPoint = defaultShaderEntryName;
 #endif
-			
-#ifdef METAL
-			const char* format = "%s/%s.metal";
-#else
-			const char* format = "%s/%s";
-#endif
-
-			char binaryShaderPath[FS_MAX_PATH] = {};
-			snprintf(binaryShaderPath, sizeof(binaryShaderPath), format, rendererAPI, pMaterialDesc->pShaderNames[shaderIds[i]]);
-			loadByteCode(pRenderer, RD_SHADER_BINARIES, binaryShaderPath, pBinaryShaderStage, pShaderBytecodeBuffer, &metadata);
+			load_shader_stage_byte_code(pRenderer, pMaterialDesc->pShaderNames[shaderIds[i]], pStages[i], pBinaryShaderStage, pShaderBytecodeBuffer, &metadata);
 		}
 	}
 }
@@ -487,91 +494,6 @@ static inline ResourceState util_determine_resource_start_state(const BufferDesc
 	}
 }
 
-static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
-{
-	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
-	ASSERT(stride < UINT32_MAX);
-	if (stride > UINT32_MAX)
-	{
-		LOGF(eERROR, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated");
-		return UINT32_MAX;
-	}
-	return (uint32_t)stride;
-}
-
-static inline constexpr ShaderSemantic util_cgltf_attrib_type_to_semantic(cgltf_attribute_type type, uint32_t index)
-{
-	switch (type)
-	{
-		case cgltf_attribute_type_position: return SEMANTIC_POSITION;
-		case cgltf_attribute_type_normal: return SEMANTIC_NORMAL;
-		case cgltf_attribute_type_tangent: return SEMANTIC_TANGENT;
-		case cgltf_attribute_type_color: return SEMANTIC_COLOR;
-		case cgltf_attribute_type_joints: return SEMANTIC_JOINTS;
-		case cgltf_attribute_type_weights: return SEMANTIC_WEIGHTS;
-		case cgltf_attribute_type_texcoord: return (ShaderSemantic)(SEMANTIC_TEXCOORD0 + index);
-		default: return SEMANTIC_TEXCOORD0;
-	}
-}
-
-static inline constexpr TinyImageFormat util_cgltf_type_to_image_format(cgltf_type type, cgltf_component_type compType)
-{
-	switch (type)
-	{
-		case cgltf_type_scalar:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32_UINT;
-		case cgltf_type_vec2:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32_UINT;
-		case cgltf_type_vec3:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8B8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16B16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16B16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32B32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32B32_UINT;
-		case cgltf_type_vec4:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8B8A8_SINT;
-			else if (cgltf_component_type_r_8u == compType)
-				return TinyImageFormat_R8G8B8A8_UINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16B16A16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16B16A16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32B32A32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32B32A32_UINT;
-			// #NOTE: Not applicable to vertex formats
-		case cgltf_type_mat2:
-		case cgltf_type_mat3:
-		case cgltf_type_mat4:
-		default: return TinyImageFormat_UNDEFINED;
-	}
-}
-
 #define F16_EXPONENT_BITS 0x1F
 #define F16_EXPONENT_SHIFT 10
 #define F16_EXPONENT_BIAS 15
@@ -618,7 +540,7 @@ static inline void util_pack_float2_to_half2(uint32_t count, uint32_t srcStride,
 		float x;
 		float y;
 	};
-	
+
 	ASSERT(srcStride == sizeof(f2));
 	ASSERT(dstStride == sizeof(uint32_t));
 
@@ -1178,7 +1100,7 @@ static UploadFunctionResult
 		}
 
 		fsCloseStream(&stream);
-		fsOpenStreamFromMemory(nxTempBuffer, remainingBytes, FM_READ_BINARY, true, &stream);
+		fsOpenStreamFromMemory(nxTempBuffer, remainingBytes, FM_READ, true, &stream);
 	}
 #endif
 
@@ -1300,12 +1222,10 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 	if (pTextureDesc->pFileName)
 	{
 		FileStream stream = {};
-		char       fileName[FS_MAX_PATH] = {};
 		bool       success = false;
 
 		TextureUpdateDescInternal updateDesc = {};
 		TextureContainerType      container = pTextureDesc->mContainer;
-		static const char*        extensions[] = { NULL, "dds", "ktx", "gnf", "basis", "svt" };
 
 		if (TEXTURE_CONTAINER_DEFAULT == container)
 		{
@@ -1329,26 +1249,24 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 		}
 
-		fsAppendPathExtension(pTextureDesc->pFileName, extensions[container], fileName);
-
 		switch (container)
 		{
 			case TEXTURE_CONTAINER_DDS:
 			{
 #if defined(XBOX)
-				success = fsOpenStreamFromPath(RD_TEXTURES, fileName, FM_READ_BINARY, pTextureDesc->pFilePassword, &stream);
+				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				uint32_t res = 1;
 				if (success)
 				{
 					extern uint32_t loadXDDSTexture(
 						Renderer * pRenderer, FileStream * stream, const char* name, TextureCreationFlags flags, Texture** ppTexture);
-					res = loadXDDSTexture(pRenderer, &stream, fileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
+					res = loadXDDSTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
 					fsCloseStream(&stream);
 				}
 
 				return res ? UPLOAD_FUNCTION_RESULT_INVALID_REQUEST : UPLOAD_FUNCTION_RESULT_COMPLETED;
 #else
-				success = fsOpenStreamFromPath(RD_TEXTURES, fileName, FM_READ_BINARY, pTextureDesc->pFilePassword, &stream);
+				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				if (success)
 				{
 					success = loadDDSTextureDesc(&stream, &textureDesc);
@@ -1358,7 +1276,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			}
 			case TEXTURE_CONTAINER_KTX:
 			{
-				success = fsOpenStreamFromPath(RD_TEXTURES, fileName, FM_READ_BINARY, pTextureDesc->pFilePassword, &stream);
+				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				if (success)
 				{
 					success = loadKTXTextureDesc(&stream, &textureDesc);
@@ -1376,14 +1294,14 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			{
 				void*    data = NULL;
 				uint32_t dataSize = 0;
-				success = fsOpenStreamFromPath(RD_TEXTURES, fileName, FM_READ_BINARY, pTextureDesc->pFilePassword, &stream);
+				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				if (success)
 				{
 					success = loadBASISTextureDesc(&stream, &textureDesc, &data, &dataSize);
 					if (success)
 					{
 						fsCloseStream(&stream);
-						fsOpenStreamFromMemory(data, dataSize, FM_READ_BINARY, true, &stream);
+						fsOpenStreamFromMemory(data, dataSize, FM_READ, true, &stream);
 					}
 				}
 				break;
@@ -1391,13 +1309,13 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			case TEXTURE_CONTAINER_GNF:
 			{
 #if defined(ORBIS) || defined(PROSPERO)
-				success = fsOpenStreamFromPath(RD_TEXTURES, fileName, FM_READ_BINARY, pTextureDesc->pFilePassword, &stream);
+				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				uint32_t res = 1;
 				if (success)
 				{
 					extern uint32_t loadGnfTexture(
 						Renderer * pRenderer, FileStream * stream, const char* name, TextureCreationFlags flags, Texture** ppTexture);
-					res = loadGnfTexture(pRenderer, &stream, fileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
+					res = loadGnfTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
 					fsCloseStream(&stream);
 				}
 
@@ -1462,7 +1380,7 @@ static UploadFunctionResult
 }
 
 #if defined(ENABLE_MESHOPTIMIZER)
-static void 
+static void
 geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateDesc indexUpdateDesc, BufferUpdateDesc* vertexUpdateDesc, uint32_t positionBinding, void* positionPointer)
 {
 	if (optimizationFlags == MESH_OPTIMIZATION_FLAG_OFF || !geom)
@@ -1512,7 +1430,7 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 	}
 
 	//optimize
-	//do we need to optmize per primitive ? 
+	//do we need to optmize per primitive ?
 	///optmizations like overdraw clearly can alter across primitives. but can vertex cache & vertex fetch do it ?
 	if (geom->mIndexType == INDEX_TYPE_UINT16)
 	{
@@ -1585,629 +1503,857 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 }
 #endif
 
-static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, UpdateRequest& pGeometryLoad)
+static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
 {
-	Geometry* geom = NULL;
-	GeometryLoadDesc* pDesc = &pGeometryLoad.geomLoadDesc;
-
-	BufferUpdateDesc indexUpdateDesc = {};
-	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS] = {};
-	
-	//data for overdraw optimization
-	uint32_t positionBinding = 0;
-	void* positionPointer = NULL;
-
-	char iext[FS_MAX_PATH] = { 0 };
-	fsGetPathExtension(pDesc->pFileName, iext);
-
-	typedef void (*PackingFunction)(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst);
-
-	// Geometry in a custom binary file
-	if (iext[0] != 0 && stricmp(iext, "bin") == 0)
+	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
+	ASSERT(stride < UINT32_MAX);
+	if (stride > UINT32_MAX)
 	{
-		FileStream file = {};
-		if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ_BINARY, pDesc->pFilePassword, &file))
-		{
-			LOGF(eERROR, "Failed to open bin file %s", pDesc->pFileName);
-			ASSERT(false);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		char magic[TF_ARRAY_COUNT(GEOMETRY_FILE_MAGIC_STR)] = { 0 };
-		COMPILE_ASSERT(sizeof(magic) == sizeof(GEOMETRY_FILE_MAGIC_STR));
-		fsReadFromStream(&file, magic, sizeof(magic));
-		
-		if (strncmp(magic, GEOMETRY_FILE_MAGIC_STR, TF_ARRAY_COUNT(magic)) != 0)
-		{
-			LOGF(eERROR, "File '%s' is not a Geometry file.", pDesc->pFileName);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		uint32_t geomSize = 0;
-		fsReadFromStream(&file, &geomSize, sizeof(uint32_t));
-		ASSERT(geomSize > 0);
-		if (geomSize == 0)
-		{
-			LOGF(eERROR, "File '%s': Geometry object must have a size greater than 0.", pDesc->pFileName);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		geom = (Geometry*)tf_calloc(1, geomSize);
-		ASSERT(geom);
-		
-		fsReadFromStream(&file, geom, geomSize);
-		if (!geom)
-		{
-			LOGF(eERROR, "File '%s': Geometry object is a nullptr.", pDesc->pFileName);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
-		geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(geom->mDrawArgCount * sizeof(*geom->pDrawArgs), 16));
-		geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(geom->mJointCount * sizeof(*geom->pInverseBindPoses), 16));
-		
-		// Determine index stride
-		const uint32_t indexStride = geom->mVertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
-		
-		uint32_t shadowSize = 0;
-		fsReadFromStream(&file, &shadowSize, sizeof(uint32_t));
-		ASSERT(shadowSize > 0);
-		if (shadowSize == 0)
-		{
-			LOGF(eERROR, "File '%s': Geometry object must have a shadow size greater than 0.", pDesc->pFileName);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		geom->pShadow = (Geometry::ShadowData*)tf_calloc(1, shadowSize);
-		
-		fsReadFromStream(&file, geom->pShadow, shadowSize);
-		ASSERT(geom->pShadow);
-		if (!geom->pShadow)
-		{
-			LOGF(eERROR, "File '%s': Geometry object's shadow is a nullptr.", pDesc->pFileName);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-		
-		geom->pShadow->pIndices = geom->pShadow + 1;
-		geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (geom->mIndexCount * indexStride);
-		geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] +
-			(geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount);
-		geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] +
-			(geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount);
-		geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] +
-			(geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount);
-		geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] +
-			(geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount);
-		
-		fsCloseStream(&file);
-		
-		uint32_t         vertexStrides[SEMANTIC_TEXCOORD9 + 1] = {};      // stride in the GPU layout
-		uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
-		uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};      // offset in the GPU layout
-		uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
-		PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
-		for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
-			vertexOffsets[i] = UINT_MAX;
+		LOGF(eERROR, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated");
+		return UINT32_MAX;
+	}
+	return (uint32_t)stride;
+}
 
-		uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
-		uint32_t defaultTexcoordStride = 0;
-		
-		
-		// Determine vertex stride for each binding
-		for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
-		{
-			const VertexAttrib* attr = &pDesc->pVertexLayout->mAttribs[i];
+static inline constexpr ShaderSemantic util_cgltf_attrib_type_to_semantic(cgltf_attribute_type type, uint32_t index)
+{
+	switch (type)
+	{
+		case cgltf_attribute_type_position: return SEMANTIC_POSITION;
+		case cgltf_attribute_type_normal: return SEMANTIC_NORMAL;
+		case cgltf_attribute_type_tangent: return SEMANTIC_TANGENT;
+		case cgltf_attribute_type_color: return SEMANTIC_COLOR;
+		case cgltf_attribute_type_joints: return SEMANTIC_JOINTS;
+		case cgltf_attribute_type_weights: return SEMANTIC_WEIGHTS;
+		case cgltf_attribute_type_texcoord: return (ShaderSemantic)(SEMANTIC_TEXCOORD0 + index);
+		default: return SEMANTIC_TEXCOORD0;
+	}
+}
 
-			bool defaultTexcoords = (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9);
+static inline constexpr TinyImageFormat util_cgltf_type_to_image_format(cgltf_type type, cgltf_component_type compType)
+{
+	switch (type)
+	{
+		case cgltf_type_scalar:
+			if (cgltf_component_type_r_8 == compType)
+				return TinyImageFormat_R8_SINT;
+			else if (cgltf_component_type_r_16 == compType)
+				return TinyImageFormat_R16_SINT;
+			else if (cgltf_component_type_r_16u == compType)
+				return TinyImageFormat_R16_UINT;
+			else if (cgltf_component_type_r_32f == compType)
+				return TinyImageFormat_R32_SFLOAT;
+			else if (cgltf_component_type_r_32u == compType)
+				return TinyImageFormat_R32_UINT;
+		case cgltf_type_vec2:
+			if (cgltf_component_type_r_8 == compType)
+				return TinyImageFormat_R8G8_SINT;
+			else if (cgltf_component_type_r_16 == compType)
+				return TinyImageFormat_R16G16_SINT;
+			else if (cgltf_component_type_r_16u == compType)
+				return TinyImageFormat_R16G16_UINT;
+			else if (cgltf_component_type_r_32f == compType)
+				return TinyImageFormat_R32G32_SFLOAT;
+			else if (cgltf_component_type_r_32u == compType)
+				return TinyImageFormat_R32G32_UINT;
+		case cgltf_type_vec3:
+			if (cgltf_component_type_r_8 == compType)
+				return TinyImageFormat_R8G8B8_SINT;
+			else if (cgltf_component_type_r_16 == compType)
+				return TinyImageFormat_R16G16B16_SINT;
+			else if (cgltf_component_type_r_16u == compType)
+				return TinyImageFormat_R16G16B16_UINT;
+			else if (cgltf_component_type_r_32f == compType)
+				return TinyImageFormat_R32G32B32_SFLOAT;
+			else if (cgltf_component_type_r_32u == compType)
+				return TinyImageFormat_R32G32B32_UINT;
+		case cgltf_type_vec4:
+			if (cgltf_component_type_r_8 == compType)
+				return TinyImageFormat_R8G8B8A8_SINT;
+			else if (cgltf_component_type_r_8u == compType)
+				return TinyImageFormat_R8G8B8A8_UINT;
+			else if (cgltf_component_type_r_16 == compType)
+				return TinyImageFormat_R16G16B16A16_SINT;
+			else if (cgltf_component_type_r_16u == compType)
+				return TinyImageFormat_R16G16B16A16_UINT;
+			else if (cgltf_component_type_r_32f == compType)
+				return TinyImageFormat_R32G32B32A32_SFLOAT;
+			else if (cgltf_component_type_r_32u == compType)
+				return TinyImageFormat_R32G32B32A32_UINT;
+			// #NOTE: Not applicable to vertex formats
+		case cgltf_type_mat2:
+		case cgltf_type_mat3:
+		case cgltf_type_mat4:
+		default: return TinyImageFormat_UNDEFINED;
+	}
+}
 
-			const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) >> 3;
+typedef void (*PackingFunction)(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst);
 
-			if (defaultTexcoords)
-			{
-				// Make sure there are only 1 set of default texcoords
-				ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
+static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, GeometryLoadDesc* pDesc,
+	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1])
+{
+	FileStream file = {};
+	if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
+	{
+		LOGF(eERROR, "Failed to open bin file %s", pDesc->pFileName);
+		ASSERT(false);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-				defaultTexcoordStride = dstFormatSize ? dstFormatSize : 2 * sizeof(float);    // (0.f, 0.f)
-				defaultTexcoordSemantic = attr->mSemantic;
+	char magic[TF_ARRAY_COUNT(GEOMETRY_FILE_MAGIC_STR)] = { 0 };
+	COMPILE_ASSERT(sizeof(magic) == sizeof(GEOMETRY_FILE_MAGIC_STR));
+	fsReadFromStream(&file, magic, sizeof(magic));
 
-				vertexStrides[attr->mBinding] += defaultTexcoordStride;
-				vertexOffsets[defaultTexcoordSemantic] = attr->mOffset;
-				vertexBindings[defaultTexcoordSemantic] = attr->mBinding;
-				++vertexAttribCount[attr->mBinding];
+	if (strncmp(magic, GEOMETRY_FILE_MAGIC_STR, TF_ARRAY_COUNT(magic)) != 0)
+	{
+		LOGF(eERROR, "File '%s' is not a Geometry file.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-				continue;
-			}
-			
-			const uint32_t srcFormatSize = (uint32_t)geom->pShadow->mVertexStrides[attr->mSemantic];    //-V522
+	uint32_t geomSize = 0;
+	fsReadFromStream(&file, &geomSize, sizeof(uint32_t));
+	ASSERT(geomSize > 0);
+	if (geomSize == 0)
+	{
+		LOGF(eERROR, "File '%s': Geometry object must have a size greater than 0.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-			vertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
-			vertexOffsets[attr->mSemantic] = attr->mOffset;
-			vertexBindings[attr->mSemantic] = attr->mBinding;
-			++vertexAttribCount[attr->mBinding];
+	Geometry* geom = (Geometry*)tf_calloc(1, geomSize);
+	ASSERT(geom);
+	if (!geom)
+	{
+		LOGF(eERROR, "File '%s': Geometry object is a nullptr.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-			// In the ideal case these should match, if they don't then we'll be converting formats in runtime.
-			if (dstFormatSize != srcFormatSize)
-			{
-				// Select appropriate packing function which will be used when filling the vertex buffer
-				switch (attr->mSemantic)
-				{
-				case SEMANTIC_TEXCOORD0:
-				case SEMANTIC_TEXCOORD1:
-				case SEMANTIC_TEXCOORD2:
-				case SEMANTIC_TEXCOORD3:
-				case SEMANTIC_TEXCOORD4:
-				case SEMANTIC_TEXCOORD5:
-				case SEMANTIC_TEXCOORD6:
-				case SEMANTIC_TEXCOORD7:
-				case SEMANTIC_TEXCOORD8:
-				case SEMANTIC_TEXCOORD9:
-				{
-					if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
-						vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
-					// #TODO: Add more variations if needed
-					break;
-				}
-				case SEMANTIC_NORMAL:
-				case SEMANTIC_TANGENT:
-				{
-					if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
-						vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
-					// #TODO: Add more variations if needed
-					break;
-				}
-				case SEMANTIC_JOINTS:
-				{
-					if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
-						vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
-					else
-					{
-						LOGF(eERROR, "Joint size doesn't match");
-						ASSERT(false);
-					}
-					break;
-				}
-				default: break;
-				}
-			}
-		}
-		
-		// Allocate buffer memory
-		const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
+	fsReadFromStream(&file, geom, geomSize);
 
-		// Index buffer
-		BufferDesc indexBufferDesc = {};
-		indexBufferDesc.mDescriptors =
-			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-		indexBufferDesc.mSize = indexStride * geom->mIndexCount;
-		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
-		indexBufferDesc.mStructStride = indexStride;
-		indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
-		addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
+	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
+	geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(geom->mDrawArgCount * sizeof(*geom->pDrawArgs), 16));
+	geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(geom->mJointCount * sizeof(*geom->pInverseBindPoses), 16));
 
-		indexUpdateDesc.mSize = geom->mIndexCount * indexStride;
-		indexUpdateDesc.pBuffer = geom->pIndexBuffer;
-		if (gUma)
-		{
-			indexUpdateDesc.mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
-		}
-		else
-		{
-			indexUpdateDesc.mInternal.mMappedRange = allocateStagingMemory(indexUpdateDesc.mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
-		}
-		indexUpdateDesc.pMappedData = indexUpdateDesc.mInternal.mMappedRange.pData;
+	// Determine index stride
+	const uint32_t indexStride = geom->mVertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
 
-		// Vertex buffers
-		uint32_t bufferCounter = 0;
-		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
-		{
-			if (!vertexStrides[i])
-				continue;
+	uint32_t shadowSize = 0;
+	fsReadFromStream(&file, &shadowSize, sizeof(uint32_t));
+	ASSERT(shadowSize > 0);
+	if (shadowSize < sizeof *geom->pShadow)
+	{
+		LOGF(
+		  eERROR,
+		  "File '%s': Geometry object has shadow with size less than %x, got %x",
+		  pDesc->pFileName,
+		  (int)sizeof *geom->pShadow,
+		  (int)shadowSize);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-			BufferDesc vertexBufferDesc = {};
-			vertexBufferDesc.mDescriptors =
-				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-			vertexBufferDesc.mSize = vertexStrides[i] * geom->mVertexCount;
-			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
-			vertexBufferDesc.mStructStride = vertexStrides[i];
-			vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-			vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
-			addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
+	geom->pShadow = (Geometry::ShadowData*)tf_malloc(shadowSize);
+	if (!geom->pShadow)
+	{
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-			geom->mVertexStrides[bufferCounter] = vertexStrides[i];
+	if (fsReadFromStream(&file, geom->pShadow, shadowSize) != shadowSize)
+	{
+		tf_free(geom->pShadow);
+		LOGF(eERROR, "File '%s': Failed to read Geometry object's shadow.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-			vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
-			vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
-			if (gUma)
-			{
-				vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
-			}
-			else
-			{
-				vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
-			}
-			vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
-			++bufferCounter;
-		}
-		
-		geom->mVertexBufferCount = bufferCounter;
-		
-		memcpy(indexUpdateDesc.pMappedData, geom->pShadow->pIndices, indexStride * geom->mIndexCount);
-		
-		for (uint32_t i = 0; i < MAX_VERTEX_ATTRIBS; ++i)
-		{
-			if (!geom->pShadow->pAttributes[i])
-				continue;
-			// Invalid vertexOffset means pVertexLayout doesn't use this attribute, no need to copy it
-			if (vertexOffsets[i] == UINT_MAX)
-				continue;
-			
-			const uint32_t binding = vertexBindings[i];
-			const uint32_t offset = vertexOffsets[i];
-			const uint32_t stride = vertexStrides[binding];
-			
-			const uint8_t* src =
-				(uint8_t*)geom->pShadow->pAttributes[i];
-			
-			// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
-			// In this case a simple memcpy will be enough to transfer the data to the buffer
-			if (1 == vertexAttribCount[binding])
-			{
-				uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
+	{
+		size_t requiredSize = 0;
 
-				if (vertexPacking[i])
-					vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, 0, src, dst);
-				else
-					memcpy(dst, src, geom->pShadow->mVertexStrides[i] * geom->mVertexCount);
-			}
-			else
-			{
-				uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
-				// Loop through all vertices copying into the correct place in the vertex buffer
-				// Example:
-				// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
+		requiredSize += sizeof *geom->pShadow;
 
-				if (vertexPacking[i])
-					vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, offset, src, dst);
-				else
-				{
-					for (uint32_t e = 0; e < geom->mVertexCount; ++e)
-						memcpy(dst + e * stride + offset, src + e * geom->pShadow->mVertexStrides[i], geom->pShadow->mVertexStrides[i]);
-				}
-			}
-		}
+		requiredSize += geom->mIndexCount * indexStride;
 
-		// If the user doesn't want the shadowed data we don't need it any more
-		if ((pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED) != GEOMETRY_LOAD_FLAG_SHADOWED)
+		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount;
+		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount;
+		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount;
+		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount;
+		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * geom->mVertexCount;
+
+		if (requiredSize != shadowSize)
 		{
 			tf_free(geom->pShadow);
-			geom->pShadow = nullptr;
+			LOGF(eERROR, "File '%s': Wrong shadow size %x, expected %x.", pDesc->pFileName, (int)shadowSize, (int)requiredSize);
+			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 		}
-		
-		tf_free(pDesc->pVertexLayout);
-		*pDesc->ppGeometry = geom;
 	}
-	// Geometry in gltf container
-	else if (iext[0] != 0 && (stricmp(iext, "gltf") == 0 || stricmp(iext, "glb") == 0))
+
+	geom->pShadow->pIndices = geom->pShadow + 1;
+	geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (geom->mIndexCount * indexStride);
+	geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] +
+		(geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount);
+	geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] +
+		(geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount);
+	geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] +
+		(geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount);
+	geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] +
+		(geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount);
+
+	fsCloseStream(&file);
+
+	uint32_t         vertexStrides[SEMANTIC_TEXCOORD9 + 1] = {};      // stride in the GPU layout
+	uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
+	uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};      // offset in the GPU layout
+	uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
+	PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
+	for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
+		vertexOffsets[i] = UINT_MAX;
+
+	uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
+
+	// Determine vertex stride for each binding
+	for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
 	{
-		FileStream file = {};
-		if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ_BINARY, pDesc->pFilePassword, &file))
+		const VertexAttrib* attr = &pDesc->pVertexLayout->mAttribs[i];
+
+		const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) / 8;
+
+		if (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9)
 		{
-			LOGF(eERROR, "Failed to open gltf file %s", pDesc->pFileName);
-			ASSERT(false);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+			// Make sure there are only 1 set of default texcoords
+			ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
+			defaultTexcoordSemantic = attr->mSemantic;
 		}
 
-		ssize_t fileSize = fsGetStreamFileSize(&file);
-		void* fileData = tf_malloc(fileSize);
+		const uint32_t srcFormatSize = (uint32_t)geom->pShadow->mVertexStrides[attr->mSemantic];    //-V522
 
-		fsReadFromStream(&file, fileData, fileSize);
+		vertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
+		vertexOffsets[attr->mSemantic] = attr->mOffset;
+		vertexBindings[attr->mSemantic] = attr->mBinding;
+		++vertexAttribCount[attr->mBinding];
 
-		cgltf_options options = {};
-		cgltf_data* data = NULL;
-		options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
-		options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
-		cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
-		fsCloseStream(&file);
-
-		if (cgltf_result_success != result)
+		// In the ideal case these should match, if they don't then we'll be converting formats in runtime.
+		if (dstFormatSize != srcFormatSize)
 		{
-			LOGF(eERROR, "Failed to parse gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
-			ASSERT(false);
-			tf_free(fileData);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-
-#if defined(FORGE_DEBUG)
-		result = cgltf_validate(data);
-		if (cgltf_result_success != result)
-		{
-			LOGF(eWARNING, "GLTF validation finished with error %u for file %s", (uint32_t)result, pDesc->pFileName);
-		}
-#endif
-
-		// Load buffers located in separate files (.bin) using our file system
-		for (uint32_t i = 0; i < data->buffers_count; ++i)
-		{
-			const char* uri = data->buffers[i].uri;
-
-			if (!uri || data->buffers[i].data)
+			// Select appropriate packing function which will be used when filling the vertex buffer
+			switch (attr->mSemantic)
 			{
-				continue;
+			case SEMANTIC_TEXCOORD0:
+			case SEMANTIC_TEXCOORD1:
+			case SEMANTIC_TEXCOORD2:
+			case SEMANTIC_TEXCOORD3:
+			case SEMANTIC_TEXCOORD4:
+			case SEMANTIC_TEXCOORD5:
+			case SEMANTIC_TEXCOORD6:
+			case SEMANTIC_TEXCOORD7:
+			case SEMANTIC_TEXCOORD8:
+			case SEMANTIC_TEXCOORD9:
+			{
+				if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
+					vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
+				// #TODO: Add more variations if needed
+				break;
 			}
-
-			if (strncmp(uri, "data:", 5) != 0 && !strstr(uri, "://"))
+			case SEMANTIC_NORMAL:
+			case SEMANTIC_TANGENT:
 			{
-				char parent[FS_MAX_PATH] = { 0 };
-				fsGetParentPath(pDesc->pFileName, parent);
-				char path[FS_MAX_PATH] = { 0 };
-				fsAppendPathComponent(parent, uri, path);
-				FileStream fs = {};
-				if (fsOpenStreamFromPath(RD_MESHES, path, FM_READ_BINARY, pDesc->pFilePassword, &fs))
-				{
-					ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
-					data->buffers[i].data = tf_malloc(data->buffers[i].size);
-					fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
-					fsCloseStream(&fs);
-				}
+				if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
+					vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
+				// #TODO: Add more variations if needed
+				break;
 			}
-		}
-
-		result = cgltf_load_buffers(&options, data, pDesc->pFileName);
-		if (cgltf_result_success != result)
-		{
-			LOGF(eERROR, "Failed to load buffers from gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
-			ASSERT(false);
-			tf_free(fileData);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-		}
-
-		uint32_t         vertexStrides[SEMANTIC_TEXCOORD9 + 1] = {};
-		uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
-		uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};
-		uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
-		cgltf_attribute* vertexAttribs[SEMANTIC_TEXCOORD9 + 1] = {};
-		PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
-		for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
-			vertexOffsets[i] = UINT_MAX;
-
-		uint32_t indexCount = 0;
-		uint32_t vertexCount = 0;
-		uint32_t drawCount = 0;
-		uint32_t jointCount = 0;
-		uint32_t vertexBufferCount = 0;
-
-		// Find number of traditional draw calls required to draw this piece of geometry
-		// Find total index count, total vertex count
-		for (uint32_t i = 0; i < data->meshes_count; ++i)
-		{
-			for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
+			case SEMANTIC_JOINTS:
 			{
-				const cgltf_primitive* prim = &data->meshes[i].primitives[p];
-				indexCount += (uint32_t)prim->indices->count;
-				vertexCount += (uint32_t)prim->attributes->data->count;
-				++drawCount;
-
-				for (uint32_t j = 0; j < prim->attributes_count; ++j)
+				if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
+					vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
+				else
 				{
-					if (prim->attributes[j].data->count != prim->attributes[0].data->count)
-					{
-						LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %d", pDesc->pFileName, j);
-					}
-					vertexAttribs[util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index)] = &prim->attributes[j];
+					LOGF(eERROR, "Joint size doesn't match");
+					ASSERT(false);
 				}
+				break;
+			}
+			default: break;
 			}
 		}
+	}
 
-		uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
-		uint32_t defaultTexcoordStride = 0;
+	// Allocate buffer memory
+	const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
 
-		// Determine vertex stride for each binding
-		for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
-		{
-			const VertexAttrib* attr = &pDesc->pVertexLayout->mAttribs[i];
-			const cgltf_attribute* cgltfAttr = vertexAttribs[attr->mSemantic];
+	// Index buffer
+	BufferDesc indexBufferDesc = {};
+	indexBufferDesc.mDescriptors =
+		DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+			: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+	indexBufferDesc.mSize = indexStride * geom->mIndexCount;
+	indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
+	indexBufferDesc.mStructStride = indexStride;
+	indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
+	addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
 
-			bool defaultTexcoords = !cgltfAttr && (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9);
-			ASSERT(cgltfAttr || defaultTexcoords);
+	indexUpdateDesc->mSize = geom->mIndexCount * indexStride;
+	indexUpdateDesc->pBuffer = geom->pIndexBuffer;
+	if (gUma)
+	{
+		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
+	}
+	else
+	{
+		indexUpdateDesc->mInternal.mMappedRange = allocateStagingMemory(indexUpdateDesc->mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+	}
+	indexUpdateDesc->pMappedData = indexUpdateDesc->mInternal.mMappedRange.pData;
 
-			const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) >> 3;
+	// Vertex buffers
+	uint32_t bufferCounter = 0;
+	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+	{
+		if (!vertexStrides[i])
+			continue;
 
-			if (defaultTexcoords)
-			{
-				// Make sure there are only 1 set of default texcoords
-				ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
-
-				defaultTexcoordStride = dstFormatSize ? dstFormatSize : 2 * sizeof(float);    // (0.f, 0.f)
-				defaultTexcoordSemantic = attr->mSemantic;
-
-				vertexStrides[attr->mBinding] += defaultTexcoordStride;
-				vertexOffsets[defaultTexcoordSemantic] = attr->mOffset;
-				vertexBindings[defaultTexcoordSemantic] = attr->mBinding;
-				++vertexAttribCount[attr->mBinding];
-
-				continue;
-			}
-
-			const uint32_t srcFormatSize = (uint32_t)cgltfAttr->data->stride;    //-V522
-
-			vertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
-			vertexOffsets[attr->mSemantic] = attr->mOffset;
-			vertexBindings[attr->mSemantic] = attr->mBinding;
-			++vertexAttribCount[attr->mBinding];
-
-			// Compare vertex attrib format to the gltf attrib type
-			// Select a packing function if dst format is packed version
-			// Texcoords - Pack float2 to half2
-			// Directions - Pack float3 to float2 to unorm2x16 (Normal, Tangent)
-			// Position - No packing yet
-			const TinyImageFormat srcFormat = util_cgltf_type_to_image_format(cgltfAttr->data->type, cgltfAttr->data->component_type);
-			const TinyImageFormat dstFormat = attr->mFormat == TinyImageFormat_UNDEFINED ? srcFormat : attr->mFormat;
-
-			if (dstFormat != srcFormat)
-			{
-				// Select appropriate packing function which will be used when filling the vertex buffer
-				switch (cgltfAttr->type)
-				{
-				case cgltf_attribute_type_texcoord:
-				{
-					if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
-						vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
-					// #TODO: Add more variations if needed
-					break;
-				}
-				case cgltf_attribute_type_normal:
-				case cgltf_attribute_type_tangent:
-				{
-					if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
-						vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
-					// #TODO: Add more variations if needed
-					break;
-				}
-				case cgltf_attribute_type_joints:
-				{
-					if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
-						vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
-					else
-					{
-						LOGF(eERROR, "Joint size doesn't match");
-						ASSERT(false);
-					}
-					break;
-				}
-				default: break;
-				}
-			}
-		}
-
-		// Determine number of vertex buffers needed based on number of unique bindings found
-		// For each unique binding the vertex stride will be non zero
-		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
-			if (vertexStrides[i])
-				++vertexBufferCount;
-
-		for (uint32_t i = 0; i < data->skins_count; ++i)
-			jointCount += (uint32_t)data->skins[i].joints_count;
-
-		// Determine index stride
-		// This depends on vertex count rather than the stride specified in gltf
-		// since gltf assumes we have index buffer per primitive which is non optimal
-		const uint32_t indexStride = vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
-
-		uint32_t totalSize = 0;
-		totalSize += round_up(sizeof(Geometry), 16);
-		totalSize += round_up(drawCount * sizeof(IndirectDrawIndexArguments), 16);
-		totalSize += round_up(jointCount * sizeof(mat4), 16);
-		totalSize += round_up(jointCount * sizeof(uint32_t), 16);
-
-		geom = (Geometry*)tf_calloc(1, totalSize);
-		ASSERT(geom);
-
-		geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
-		geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(drawCount * sizeof(*geom->pDrawArgs), 16));
-		geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(jointCount * sizeof(*geom->pInverseBindPoses), 16));
-
-		uint32_t shadowSize = 0;
-		if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
-		{
-			shadowSize += sizeof(Geometry::ShadowData);
-			shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
-			shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL) * vertexCount;
-			shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0) * vertexCount;
-			shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS) * vertexCount; 
-			shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS) * vertexCount;
-			shadowSize += indexCount * indexStride;
-
-			geom->pShadow = (Geometry::ShadowData*)tf_calloc(1, shadowSize);
-			geom->pShadow->pIndices = geom->pShadow + 1;
-
-			geom->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
-			geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
-			geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
-			geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
-			geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
-
-			geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (indexCount * indexStride);
-			geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
-			geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
-			geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
-			geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
-			ASSERT(((const char*)geom->pShadow) + shadowSize == ((char*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
-			// #TODO: Add more if needed
-		}
-
-		geom->mVertexBufferCount = vertexBufferCount;
-		geom->mDrawArgCount = drawCount;
-		geom->mIndexCount = indexCount;
-		geom->mVertexCount = vertexCount;
-		geom->mIndexType = (sizeof(uint16_t) == indexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
-		geom->mJointCount = jointCount;
-
-		// Allocate buffer memory
-		const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
-
-		// Index buffer
-		BufferDesc indexBufferDesc = {};
-		indexBufferDesc.mDescriptors =
-			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+		BufferDesc vertexBufferDesc = {};
+		vertexBufferDesc.mDescriptors =
+			DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
 				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-		indexBufferDesc.mSize = indexStride * indexCount;
-		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
-		indexBufferDesc.mStructStride = indexStride;
-		indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
-		addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
+		vertexBufferDesc.mSize = vertexStrides[i] * geom->mVertexCount;
+		vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
+		vertexBufferDesc.mStructStride = vertexStrides[i];
+		vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
+		addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
 
-		indexUpdateDesc.mSize = indexCount * indexStride;
-		indexUpdateDesc.pBuffer = geom->pIndexBuffer;
+		geom->mVertexStrides[bufferCounter] = vertexStrides[i];
+
+		vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
+		vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
 		if (gUma)
 		{
-			indexUpdateDesc.mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
+			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
 		}
 		else
 		{
-			indexUpdateDesc.mInternal.mMappedRange = allocateStagingMemory(indexUpdateDesc.mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+			vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
 		}
-		indexUpdateDesc.pMappedData = indexUpdateDesc.mInternal.mMappedRange.pData;
+		vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
+		++bufferCounter;
+	}
 
-		uint32_t bufferCounter = 0;
-		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+	geom->mVertexBufferCount = bufferCounter;
+
+	memcpy(indexUpdateDesc->pMappedData, geom->pShadow->pIndices, indexStride * geom->mIndexCount);
+
+	for (uint32_t i = 0; i < MAX_VERTEX_ATTRIBS; ++i)
+	{
+		if (!geom->pShadow->pAttributes[i])
+			continue;
+		// Invalid vertexOffset means pVertexLayout doesn't use this attribute, no need to copy it
+		if (vertexOffsets[i] == UINT_MAX)
+			continue;
+
+		const uint32_t binding = vertexBindings[i];
+		const uint32_t offset = vertexOffsets[i];
+		const uint32_t stride = vertexStrides[binding];
+
+		const uint8_t* src =
+			(uint8_t*)geom->pShadow->pAttributes[i];
+
+		// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
+		// In this case a simple memcpy will be enough to transfer the data to the buffer
+		if (1 == vertexAttribCount[binding])
 		{
-			if (!vertexStrides[i])
-				continue;
+			uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
 
-			BufferDesc vertexBufferDesc = {};
-			vertexBufferDesc.mDescriptors =
-				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-			vertexBufferDesc.mSize = vertexStrides[i] * vertexCount;
-			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
-			vertexBufferDesc.mStructStride = vertexStrides[i];
-			vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-			vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
-			addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
+			if (vertexPacking[i])
+				vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, 0, src, dst);
+			else
+				memcpy(dst, src, geom->pShadow->mVertexStrides[i] * geom->mVertexCount);
+		}
+		else
+		{
+			uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
+			// Loop through all vertices copying into the correct place in the vertex buffer
+			// Example:
+			// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
 
-			geom->mVertexStrides[bufferCounter] = vertexStrides[i];
-
-			vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
-			vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
-			if (gUma)
+			if (vertexPacking[i])
+				vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, offset, src, dst);
+			else
 			{
-				vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
+				for (uint32_t e = 0; e < geom->mVertexCount; ++e)
+					memcpy(dst + e * stride + offset, src + e * geom->pShadow->mVertexStrides[i], geom->pShadow->mVertexStrides[i]);
+			}
+		}
+	}
+
+	// If the user doesn't want the shadowed data we don't need it any more
+	if ((pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED) != GEOMETRY_LOAD_FLAG_SHADOWED)
+	{
+		tf_free(geom->pShadow);
+		geom->pShadow = nullptr;
+	}
+
+	tf_free(pDesc->pVertexLayout);
+	*pDesc->ppGeometry = geom;
+	return UPLOAD_FUNCTION_RESULT_COMPLETED;
+}
+
+static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDesc* pDesc,
+	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1],
+	uint32_t *outPositionBinding, void** outPositionPointer)
+{
+	*outPositionBinding = 0;
+	*outPositionPointer = NULL;
+
+	FileStream file = {};
+	if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
+	{
+		LOGF(eERROR, "Failed to open gltf file %s", pDesc->pFileName);
+		ASSERT(false);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
+
+	ssize_t fileSize = fsGetStreamFileSize(&file);
+	void* fileData = tf_malloc(fileSize);
+
+	fsReadFromStream(&file, fileData, fileSize);
+
+	cgltf_options options = {};
+	cgltf_data* data = NULL;
+	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
+	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	options.rd = RD_MESHES;
+	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
+	fsCloseStream(&file);
+
+	if (cgltf_result_success != result)
+	{
+		LOGF(eERROR, "Failed to parse gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
+		ASSERT(false);
+		tf_free(fileData);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
+
+#if defined(FORGE_DEBUG)
+	result = cgltf_validate(data);
+	if (cgltf_result_success != result)
+	{
+		LOGF(eWARNING, "GLTF validation finished with error %u for file %s", (uint32_t)result, pDesc->pFileName);
+	}
+#endif
+
+	// Load buffers located in separate files (.bin) using our file system
+	for (uint32_t i = 0; i < data->buffers_count; ++i)
+	{
+		const char* uri = data->buffers[i].uri;
+
+		if (!uri || data->buffers[i].data)
+		{
+			continue;
+		}
+
+		if (strncmp(uri, "data:", 5) != 0 && !strstr(uri, "://"))
+		{
+			char parent[FS_MAX_PATH] = { 0 };
+			fsGetParentPath(pDesc->pFileName, parent);
+			char path[FS_MAX_PATH] = { 0 };
+			fsMergeDirAndFileName(parent, uri, '/', sizeof path, path);
+			FileStream fs = {};
+			if (fsOpenStreamFromPath(RD_MESHES, path, FM_READ, &fs))
+			{
+				ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
+				data->buffers[i].data = tf_malloc(data->buffers[i].size);
+				fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
+				fsCloseStream(&fs);
+			}
+		}
+	}
+
+	result = cgltf_load_buffers(&options, data, pDesc->pFileName);
+	if (cgltf_result_success != result)
+	{
+		LOGF(eERROR, "Failed to load buffers from gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
+		ASSERT(false);
+		tf_free(fileData);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
+
+	uint32_t         vertexStrides[SEMANTIC_TEXCOORD9 + 1] = {};
+	uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
+	uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};
+	uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
+	cgltf_attribute* vertexAttribs[SEMANTIC_TEXCOORD9 + 1] = {};
+	PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
+	for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
+		vertexOffsets[i] = UINT_MAX;
+
+	uint32_t indexCount = 0;
+	uint32_t vertexCount = 0;
+	uint32_t drawCount = 0;
+	uint32_t jointCount = 0;
+	uint32_t vertexBufferCount = 0;
+
+	// Find number of traditional draw calls required to draw this piece of geometry
+	// Find total index count, total vertex count
+	for (uint32_t i = 0; i < data->meshes_count; ++i)
+	{
+		for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
+		{
+			const cgltf_primitive* prim = &data->meshes[i].primitives[p];
+			indexCount += (uint32_t)prim->indices->count;
+			vertexCount += (uint32_t)prim->attributes->data->count;
+			++drawCount;
+
+			for (uint32_t j = 0; j < prim->attributes_count; ++j)
+			{
+				if (prim->attributes[j].data->count != prim->attributes[0].data->count)
+				{
+					LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %d", pDesc->pFileName, j);
+				}
+				vertexAttribs[util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index)] = &prim->attributes[j];
+			}
+		}
+	}
+
+	uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
+	uint32_t defaultTexcoordStride = 0;
+
+	// Determine vertex stride for each binding
+	for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
+	{
+		const VertexAttrib* attr = &pDesc->pVertexLayout->mAttribs[i];
+		const cgltf_attribute* cgltfAttr = vertexAttribs[attr->mSemantic];
+
+		bool defaultTexcoords = !cgltfAttr && (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9);
+		ASSERT(cgltfAttr || defaultTexcoords);
+
+		const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) >> 3;
+
+		if (defaultTexcoords)
+		{
+			// Make sure there are only 1 set of default texcoords
+			ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
+
+			defaultTexcoordStride = dstFormatSize ? dstFormatSize : 2 * sizeof(float);    // (0.f, 0.f)
+			defaultTexcoordSemantic = attr->mSemantic;
+
+			vertexStrides[attr->mBinding] += defaultTexcoordStride;
+			vertexOffsets[defaultTexcoordSemantic] = attr->mOffset;
+			vertexBindings[defaultTexcoordSemantic] = attr->mBinding;
+			++vertexAttribCount[attr->mBinding];
+
+			continue;
+		}
+
+		const uint32_t srcFormatSize = (uint32_t)cgltfAttr->data->stride;    //-V522
+
+		vertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
+		vertexOffsets[attr->mSemantic] = attr->mOffset;
+		vertexBindings[attr->mSemantic] = attr->mBinding;
+		++vertexAttribCount[attr->mBinding];
+
+		// Compare vertex attrib format to the gltf attrib type
+		// Select a packing function if dst format is packed version
+		// Texcoords - Pack float2 to half2
+		// Directions - Pack float3 to float2 to unorm2x16 (Normal, Tangent)
+		// Position - No packing yet
+		const TinyImageFormat srcFormat = util_cgltf_type_to_image_format(cgltfAttr->data->type, cgltfAttr->data->component_type);
+		const TinyImageFormat dstFormat = attr->mFormat == TinyImageFormat_UNDEFINED ? srcFormat : attr->mFormat;
+
+		if (dstFormat != srcFormat)
+		{
+			// Select appropriate packing function which will be used when filling the vertex buffer
+			switch (cgltfAttr->type)
+			{
+			case cgltf_attribute_type_texcoord:
+			{
+				if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
+					vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
+				// #TODO: Add more variations if needed
+				break;
+			}
+			case cgltf_attribute_type_normal:
+			case cgltf_attribute_type_tangent:
+			{
+				if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
+					vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
+				// #TODO: Add more variations if needed
+				break;
+			}
+			case cgltf_attribute_type_joints:
+			{
+				if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
+					vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
+				else
+				{
+					LOGF(eERROR, "Joint size doesn't match");
+					ASSERT(false);
+				}
+				break;
+			}
+			default: break;
+			}
+		}
+	}
+
+	// Determine number of vertex buffers needed based on number of unique bindings found
+	// For each unique binding the vertex stride will be non zero
+	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+		if (vertexStrides[i])
+			++vertexBufferCount;
+
+	for (uint32_t i = 0; i < data->skins_count; ++i)
+		jointCount += (uint32_t)data->skins[i].joints_count;
+
+	// Determine index stride
+	// This depends on vertex count rather than the stride specified in gltf
+	// since gltf assumes we have index buffer per primitive which is non optimal
+	const uint32_t indexStride = vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
+
+	uint32_t totalSize = 0;
+	totalSize += round_up(sizeof(Geometry), 16);
+	totalSize += round_up(drawCount * sizeof(IndirectDrawIndexArguments), 16);
+	totalSize += round_up(jointCount * sizeof(mat4), 16);
+	totalSize += round_up(jointCount * sizeof(uint32_t), 16);
+
+	Geometry* geom = (Geometry*)tf_calloc(1, totalSize);
+	ASSERT(geom);
+
+	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
+	geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(drawCount * sizeof(*geom->pDrawArgs), 16));
+	geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(jointCount * sizeof(*geom->pInverseBindPoses), 16));
+
+	uint32_t shadowSize = 0;
+	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
+	{
+		shadowSize += sizeof(Geometry::ShadowData);
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL) * vertexCount;
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0) * vertexCount;
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS) * vertexCount;
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS) * vertexCount;
+		shadowSize += indexCount * indexStride;
+
+		geom->pShadow = (Geometry::ShadowData*)tf_calloc(1, shadowSize);
+		geom->pShadow->pIndices = geom->pShadow + 1;
+
+		geom->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
+		geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
+		geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
+		geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
+		geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
+
+		geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (indexCount * indexStride);
+		geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
+		geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
+		geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
+		geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
+		ASSERT(((const char*)geom->pShadow) + shadowSize == ((char*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
+		// #TODO: Add more if needed
+	}
+
+	geom->mVertexBufferCount = vertexBufferCount;
+	geom->mDrawArgCount = drawCount;
+	geom->mIndexCount = indexCount;
+	geom->mVertexCount = vertexCount;
+	geom->mIndexType = (sizeof(uint16_t) == indexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
+	geom->mJointCount = jointCount;
+
+	// Allocate buffer memory
+	const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
+
+	// Index buffer
+	BufferDesc indexBufferDesc = {};
+	indexBufferDesc.mDescriptors =
+		DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+			: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+	indexBufferDesc.mSize = indexStride * indexCount;
+	indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
+	indexBufferDesc.mStructStride = indexStride;
+	indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
+	addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
+
+	indexUpdateDesc->mSize = indexCount * indexStride;
+	indexUpdateDesc->pBuffer = geom->pIndexBuffer;
+	if (gUma)
+	{
+		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
+	}
+	else
+	{
+		indexUpdateDesc->mInternal.mMappedRange = allocateStagingMemory(indexUpdateDesc->mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+	}
+	indexUpdateDesc->pMappedData = indexUpdateDesc->mInternal.mMappedRange.pData;
+
+	uint32_t bufferCounter = 0;
+	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+	{
+		if (!vertexStrides[i])
+			continue;
+
+		BufferDesc vertexBufferDesc = {};
+		vertexBufferDesc.mDescriptors =
+			DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+		vertexBufferDesc.mSize = vertexStrides[i] * vertexCount;
+		vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
+		vertexBufferDesc.mStructStride = vertexStrides[i];
+		vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
+		addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
+
+		geom->mVertexStrides[bufferCounter] = vertexStrides[i];
+
+		vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
+		vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
+		if (gUma)
+		{
+			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
+		}
+		else
+		{
+			vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+		}
+		vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
+		++bufferCounter;
+	}
+
+	indexCount = 0;
+	vertexCount = 0;
+	drawCount = 0;
+
+	for (uint32_t i = 0; i < data->meshes_count; ++i)
+	{
+		for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
+		{
+			const cgltf_primitive* prim = &data->meshes[i].primitives[p];
+			/************************************************************************/
+			// Fill index buffer for this primitive
+			/************************************************************************/
+			if (sizeof(uint16_t) == indexStride)
+			{
+				uint16_t* dst = (uint16_t*)indexUpdateDesc->pMappedData;
+				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
+					dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
 			}
 			else
 			{
-				vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+				uint32_t* dst = (uint32_t*)indexUpdateDesc->pMappedData;
+				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
+					dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
 			}
-			vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
-			++bufferCounter;
+			/************************************************************************/
+			// Fill vertex buffers for this primitive
+			/************************************************************************/
+			for (uint32_t a = 0; a < prim->attributes_count; ++a)
+			{
+				cgltf_attribute* attr = &prim->attributes[a];
+				uint32_t         index = util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
+
+				if (vertexOffsets[index] != UINT_MAX)
+				{
+					const uint32_t binding = vertexBindings[index];
+					const uint32_t offset = vertexOffsets[index];
+					const uint32_t stride = vertexStrides[binding];
+					const uint8_t* src =
+						(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+
+					// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
+					// In this case a simple memcpy will be enough to transfer the data to the buffer
+					if (1 == vertexAttribCount[binding])
+					{
+						uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
+						if (vertexPacking[index])
+							vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, 0, src, dst);
+						else
+							memcpy(dst, src, attr->data->count * attr->data->stride);
+					}
+					else
+					{
+						uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
+						// Loop through all vertices copying into the correct place in the vertex buffer
+						// Example:
+						// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
+						if (vertexPacking[index])
+							vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, offset, src, dst);
+						else
+							for (uint32_t e = 0; e < attr->data->count; ++e)
+								memcpy(dst + e * stride + offset, src + e * attr->data->stride, attr->data->stride);
+					}
+				}
+			}
+
+			// If used, set default texcoords in buffer to (0.f, 0.f) - assume copy engine does not give us zero'd memory
+			if (defaultTexcoordSemantic != SEMANTIC_UNDEFINED)
+			{
+				const uint32_t binding = vertexBindings[defaultTexcoordSemantic];
+				const uint32_t offset = vertexOffsets[defaultTexcoordSemantic];
+				const uint32_t stride = vertexStrides[binding];
+
+				uint8_t*       dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
+				const uint32_t count = (uint32_t)prim->attributes[0].data->count;
+
+				for (uint32_t i = 0; i < count; ++i)
+					memset(dst + i * stride + offset, 0, defaultTexcoordStride);
+			}
+
+			/************************************************************************/
+			// Fill draw arguments for this primitive
+			/************************************************************************/
+			geom->pDrawArgs[drawCount].mIndexCount = (uint32_t)prim->indices->count;
+			geom->pDrawArgs[drawCount].mInstanceCount = 1;
+			geom->pDrawArgs[drawCount].mStartIndex = indexCount;
+			geom->pDrawArgs[drawCount].mStartInstance = 0;
+			// Since we already offset indices when creating the index buffer, vertex offset will be zero
+			// With this approach, we can draw everything in one draw call or use the traditional draw per subset without the
+			// need for changing shader code
+			geom->pDrawArgs[drawCount].mVertexOffset = 0;
+
+			indexCount += (uint32_t)prim->indices->count;
+			vertexCount += (uint32_t)prim->attributes->data->count;
+			++drawCount;
+		}
+	}
+
+	// Load the remap joint indices generated in the offline process
+	uint32_t remapCount = 0;
+	for (uint32_t i = 0; i < data->skins_count; ++i)
+	{
+		const cgltf_skin* skin = &data->skins[i];
+		uint32_t          extrasSize = (uint32_t)(skin->extras.end_offset - skin->extras.start_offset);
+		if (extrasSize)
+		{
+			const char* jointRemaps = (const char*)data->json + skin->extras.start_offset;
+			jsmn_parser parser = {};
+			jsmntok_t*  tokens = (jsmntok_t*)tf_malloc((skin->joints_count + 1) * sizeof(jsmntok_t));
+			jsmn_parse(&parser, (const char*)jointRemaps, extrasSize, tokens, skin->joints_count + 1);
+			ASSERT(tokens[0].size == (int)skin->joints_count + 1);
+			cgltf_accessor_unpack_floats(
+				skin->inverse_bind_matrices, (cgltf_float*)geom->pInverseBindPoses,
+				skin->joints_count * sizeof(float[16]) / sizeof(float));
+			for (uint32_t r = 0; r < skin->joints_count; ++r)
+				geom->pJointRemaps[remapCount + r] = atoi(jointRemaps + tokens[1 + r].start);
+			tf_free(tokens);
 		}
 
+		remapCount += (uint32_t)skin->joints_count;
+	}
+
+	// Load the tressfx specific data generated in the offline process
+	if (stricmp(data->asset.generator, "tressfx") == 0)
+	{
+		// { "mVertexCountPerStrand" : "16", "mGuideCountPerStrand" : "3456" }
+		uint32_t    extrasSize = (uint32_t)(data->asset.extras.end_offset - data->asset.extras.start_offset);
+		const char* json = data->json + data->asset.extras.start_offset;
+		jsmn_parser parser = {};
+		jsmntok_t   tokens[5] = {};
+		jsmn_parse(&parser, (const char*)json, extrasSize, tokens, 5);
+		geom->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
+		geom->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
+	}
+
+	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
+	{
 		indexCount = 0;
 		vertexCount = 0;
-		drawCount = 0;
 
 		for (uint32_t i = 0; i < data->meshes_count; ++i)
 		{
@@ -2219,222 +2365,115 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 				/************************************************************************/
 				if (sizeof(uint16_t) == indexStride)
 				{
-					uint16_t* dst = (uint16_t*)indexUpdateDesc.pMappedData;
+					uint16_t* dst = (uint16_t*)geom->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
 						dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 				else
 				{
-					uint32_t* dst = (uint32_t*)indexUpdateDesc.pMappedData;
+					uint32_t* dst = (uint32_t*)geom->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
 						dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
-				/************************************************************************/
-				// Fill vertex buffers for this primitive
-				/************************************************************************/
+
 				for (uint32_t a = 0; a < prim->attributes_count; ++a)
 				{
 					cgltf_attribute* attr = &prim->attributes[a];
-					uint32_t         index = util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
-
-					if (vertexOffsets[index] != UINT_MAX)
+					if (cgltf_attribute_type_position == attr->type)
 					{
-						const uint32_t binding = vertexBindings[index];
-						const uint32_t offset = vertexOffsets[index];
-						const uint32_t stride = vertexStrides[binding];
 						const uint8_t* src =
 							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-
-						// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
-						// In this case a simple memcpy will be enough to transfer the data to the buffer
-						if (1 == vertexAttribCount[binding])
-						{
-							uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
-							if (vertexPacking[index])
-								vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, 0, src, dst);
-							else
-								memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-						else
-						{
-							uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
-							// Loop through all vertices copying into the correct place in the vertex buffer
-							// Example:
-							// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
-							if (vertexPacking[index])
-								vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, offset, src, dst);
-							else
-								for (uint32_t e = 0; e < attr->data->count; ++e)
-									memcpy(dst + e * stride + offset, src + e * attr->data->stride, attr->data->stride);
-						}
+						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + vertexCount * attr->data->stride;
+						memcpy(dst, src, attr->data->count * attr->data->stride);
+					}
+					else if (cgltf_attribute_type_normal == attr->type)
+					{
+						const uint8_t* src =
+							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + vertexCount * attr->data->stride;
+						memcpy(dst, src, attr->data->count * attr->data->stride);
+					}
+					else if (cgltf_attribute_type_texcoord == attr->type)
+					{
+						const uint8_t* src =
+							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + vertexCount * attr->data->stride;
+						memcpy(dst, src, attr->data->count * attr->data->stride);
+					}
+					else if (cgltf_attribute_type_joints == attr->type)
+					{
+						const uint8_t* src =
+							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + vertexCount * attr->data->stride;
+						memcpy(dst, src, attr->data->count * attr->data->stride);
+					}
+					else if (cgltf_attribute_type_weights == attr->type)
+					{
+						const uint8_t* src =
+							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + vertexCount * attr->data->stride;
+						memcpy(dst, src, attr->data->count * attr->data->stride);
 					}
 				}
-
-				// If used, set default texcoords in buffer to (0.f, 0.f) - assume copy engine does not give us zero'd memory
-				if (defaultTexcoordSemantic != SEMANTIC_UNDEFINED)
-				{
-					const uint32_t binding = vertexBindings[defaultTexcoordSemantic];
-					const uint32_t offset = vertexOffsets[defaultTexcoordSemantic];
-					const uint32_t stride = vertexStrides[binding];
-
-					uint8_t*       dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
-					const uint32_t count = (uint32_t)prim->attributes[0].data->count;
-
-					for (uint32_t i = 0; i < count; ++i)
-						memset(dst + i * stride + offset, 0, defaultTexcoordStride);
-				}
-
-				/************************************************************************/
-				// Fill draw arguments for this primitive
-				/************************************************************************/
-				geom->pDrawArgs[drawCount].mIndexCount = (uint32_t)prim->indices->count;
-				geom->pDrawArgs[drawCount].mInstanceCount = 1;
-				geom->pDrawArgs[drawCount].mStartIndex = indexCount;
-				geom->pDrawArgs[drawCount].mStartInstance = 0;
-				// Since we already offset indices when creating the index buffer, vertex offset will be zero
-				// With this approach, we can draw everything in one draw call or use the traditional draw per subset without the
-				// need for changing shader code
-				geom->pDrawArgs[drawCount].mVertexOffset = 0;
 
 				indexCount += (uint32_t)prim->indices->count;
 				vertexCount += (uint32_t)prim->attributes->data->count;
-				++drawCount;
 			}
 		}
+	}
 
-		// Load the remap joint indices generated in the offline process
-		uint32_t remapCount = 0;
-		for (uint32_t i = 0; i < data->skins_count; ++i)
+	//fill the vertexPointer only if the final layout is a float
+	for (size_t i = 0; i < pDesc->pVertexLayout->mAttribCount; i++)
+	{
+		TinyImageFormat v = pDesc->pVertexLayout->mAttribs[i].mFormat;
+
+		if (pDesc->pVertexLayout->mAttribs[i].mSemantic == SEMANTIC_POSITION &&
+			(v == TinyImageFormat_R32G32B32_SFLOAT || v == TinyImageFormat_R32G32B32A32_SFLOAT))
 		{
-			const cgltf_skin* skin = &data->skins[i];
-			uint32_t          extrasSize = (uint32_t)(skin->extras.end_offset - skin->extras.start_offset);
-			if (extrasSize)
-			{
-				const char* jointRemaps = (const char*)data->json + skin->extras.start_offset;
-				jsmn_parser parser = {};
-				jsmntok_t*  tokens = (jsmntok_t*)tf_malloc((skin->joints_count + 1) * sizeof(jsmntok_t));
-				jsmn_parse(&parser, (const char*)jointRemaps, extrasSize, tokens, skin->joints_count + 1);
-				ASSERT(tokens[0].size == (int)skin->joints_count + 1);
-				cgltf_accessor_unpack_floats(
-					skin->inverse_bind_matrices, (cgltf_float*)geom->pInverseBindPoses,
-					skin->joints_count * sizeof(float[16]) / sizeof(float));
-				for (uint32_t r = 0; r < skin->joints_count; ++r)
-					geom->pJointRemaps[remapCount + r] = atoi(jointRemaps + tokens[1 + r].start);
-				tf_free(tokens);
-			}
-
-			remapCount += (uint32_t)skin->joints_count;
+			*outPositionBinding = vertexBindings[SEMANTIC_POSITION];
+			*outPositionPointer = (char*)vertexUpdateDesc[*outPositionBinding].pMappedData + vertexOffsets[SEMANTIC_POSITION];
 		}
+	}
 
-		// Load the tressfx specific data generated in the offline process
-		if (stricmp(data->asset.generator, "tressfx") == 0)
-		{
-			// { "mVertexCountPerStrand" : "16", "mGuideCountPerStrand" : "3456" }
-			uint32_t    extrasSize = (uint32_t)(data->asset.extras.end_offset - data->asset.extras.start_offset);
-			const char* json = data->json + data->asset.extras.start_offset;
-			jsmn_parser parser = {};
-			jsmntok_t   tokens[5] = {};
-			jsmn_parse(&parser, (const char*)json, extrasSize, tokens, 5);
-			geom->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
-			geom->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
-		}
+	data->file_data = fileData;
+	cgltf_free(data);
 
-		if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
-		{
-			indexCount = 0;
-			vertexCount = 0;
+	tf_free(pDesc->pVertexLayout);
 
-			for (uint32_t i = 0; i < data->meshes_count; ++i)
-			{
-				for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
-				{
-					const cgltf_primitive* prim = &data->meshes[i].primitives[p];
-					/************************************************************************/
-					// Fill index buffer for this primitive
-					/************************************************************************/
-					if (sizeof(uint16_t) == indexStride)
-					{
-						uint16_t* dst = (uint16_t*)geom->pShadow->pIndices;
-						for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-							dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
-					}
-					else
-					{
-						uint32_t* dst = (uint32_t*)geom->pShadow->pIndices;
-						for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-							dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
-					}
+	*pDesc->ppGeometry = geom;
+	return UPLOAD_FUNCTION_RESULT_COMPLETED;
+}
 
-					for (uint32_t a = 0; a < prim->attributes_count; ++a)
-					{
-						cgltf_attribute* attr = &prim->attributes[a];
-						if (cgltf_attribute_type_position == attr->type)
-						{
-							const uint8_t* src =
-								(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-							uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + vertexCount * attr->data->stride;
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-						else if (cgltf_attribute_type_normal == attr->type)
-						{
-							const uint8_t* src =
-								(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-							uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + vertexCount * attr->data->stride;
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-						else if (cgltf_attribute_type_texcoord == attr->type)
-						{
-							const uint8_t* src =
-								(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-							uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + vertexCount * attr->data->stride;
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-						else if (cgltf_attribute_type_joints == attr->type)
-						{
-							const uint8_t* src =
-								(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-							uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + vertexCount * attr->data->stride;
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-						else if (cgltf_attribute_type_weights == attr->type)
-						{
-							const uint8_t* src =
-								(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-							uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + vertexCount * attr->data->stride;
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-						}
-					}
+static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, UpdateRequest& pGeometryLoad)
+{
+	GeometryLoadDesc* pDesc = &pGeometryLoad.geomLoadDesc;
 
-					indexCount += (uint32_t)prim->indices->count;
-					vertexCount += (uint32_t)prim->attributes->data->count;
-				}
-			}
-		}
+	BufferUpdateDesc indexUpdateDesc = {};
+	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS] = {};
 
-		//fill the vertexPointer only if the final layout is a float
-		for (size_t i = 0; i < pDesc->pVertexLayout->mAttribCount; i++)
-		{
-			TinyImageFormat v = pDesc->pVertexLayout->mAttribs[i].mFormat;
+	//data for overdraw optimization
+	uint32_t positionBinding = 0;
+	void* positionPointer = NULL;
 
-			if (pDesc->pVertexLayout->mAttribs[i].mSemantic == SEMANTIC_POSITION &&
-				(v == TinyImageFormat_R32G32B32_SFLOAT || v == TinyImageFormat_R32G32B32A32_SFLOAT))
-			{
-				positionBinding = vertexBindings[SEMANTIC_POSITION];
-				positionPointer = (char*)vertexUpdateDesc[positionBinding].pMappedData + vertexOffsets[SEMANTIC_POSITION];
-			}
-		}
-
-		data->file_data = fileData;
-		cgltf_free(data);
-
-		tf_free(pDesc->pVertexLayout);
-
-		*pDesc->ppGeometry = geom;
+	size_t nameLen = strlen(pDesc->pFileName);
+	if ((nameLen >= 5 && strcmp(pDesc->pFileName + nameLen - 5, ".gltf") == 0)
+		||
+		(nameLen >= 4 && strcmp(pDesc->pFileName + nameLen - 4, ".glb") == 0))
+	{
+		UploadFunctionResult res = loadGeometryGltf(pRenderer, pDesc, vertexUpdateDesc, &indexUpdateDesc, &positionBinding, &positionPointer);
+		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
+			return res;
+	}
+	else
+	{
+		UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pDesc, vertexUpdateDesc, &indexUpdateDesc);
+		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
+			return res;
 	}
 
 	// Optmize mesh
 #if defined(ENABLE_MESHOPTIMIZER)
-	geomOptimize(geom, pDesc->mOptimizationFlags,indexUpdateDesc, vertexUpdateDesc, positionBinding, positionPointer);
+	geomOptimize(*pDesc->ppGeometry, pDesc->mOptimizationFlags,indexUpdateDesc, vertexUpdateDesc, positionBinding, positionPointer);
 #endif
 
 	// Upload mesh
@@ -2451,7 +2490,7 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 			}
 		}
 	}
-	
+
 	return uploadResult;
 }
 
@@ -2772,8 +2811,8 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 	strncpy(threadDesc.mThreadName, "ResourceLoaderTask", sizeof(threadDesc.mThreadName));
 
 #if defined(NX64)
-	threadDesc.mHasAffinityMask = true;
-	threadDesc.mAffinityMask = 1;
+	threadDesc.setAffinityMask = true;
+	threadDesc.affinityMask[0] = 1;
 #endif
 
 #if defined(DIRECT3D11)
@@ -2970,10 +3009,10 @@ static void waitForTokenSubmitted(ResourceLoader* pLoader, const SyncToken* toke
 /************************************************************************/
 // Resource Loader Interface Implementation
 /************************************************************************/
-void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc) 
-{ 
+void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
+{
 	initResourceLoader(&pRenderer, 1, pDesc, &pResourceLoader);
-	
+
 #ifdef ENABLE_FORGE_MATERIALS
 	if (pDesc && pDesc->mUseMaterials)
 	{
@@ -2983,7 +3022,7 @@ void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
 		{
 			// During material compilation we generate an ini file with data to initialize the material library
 			FileStream stream = {};
-			if (fsOpenStreamFromPath(RD_COMPILED_MATERIALS, "material_lib.ini", FM_READ, nullptr, &stream))
+			if (fsOpenStreamFromPath(RD_COMPILED_MATERIALS, "material_lib.ini", FM_READ, &stream))
 			{
 				char buffer[256] = {};
 				ASSERT((uint64_t)fsGetStreamFileSize(&stream) <= sizeof(buffer));
@@ -3019,7 +3058,7 @@ void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
 #endif
 }
 
-void exitResourceLoaderInterface(Renderer* pRenderer) 
+void exitResourceLoaderInterface(Renderer* pRenderer)
 {
 #ifdef ENABLE_FORGE_MATERIALS
 	if (pMaterialLibrary)
@@ -3044,7 +3083,7 @@ void exitResourceLoaderInterface(Renderer* pRenderer)
 	}
 #endif
 
-	exitResourceLoader(pResourceLoader); 
+	exitResourceLoader(pResourceLoader);
 }
 
 void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc)
@@ -3221,7 +3260,7 @@ static void parseMaterial(const char* pFileBuffer, uint64_t fileSize, Material**
 
 						const uint32_t shaderIdx = pMaterialDesc->mShaderCount++;
 
-						// Parse shader stage 
+						// Parse shader stage
 						const char stage = pLine[2]; // stage comes after "s "
 						switch (stage)
 						{
@@ -3327,10 +3366,10 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
 	char materialFileStackBuffer[ShaderByteCodeBuffer::kStackSize];
 
 	char* materialFileBuffer = NULL;
-	uint64_t fileSize = 0; 
+	uint64_t fileSize = 0;
 	FileStream stream = {};
 
-	if (fsOpenStreamFromPath(RD_COMPILED_MATERIALS, pMaterialFileName, FM_READ, NULL, &stream))
+	if (fsOpenStreamFromPath(RD_COMPILED_MATERIALS, pMaterialFileName, FM_READ, &stream))
 	{
 		fileSize = fsGetStreamFileSize(&stream);
 
@@ -3361,7 +3400,7 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
 	ASSERT(pMaterial && pMaterial->pDesc);
 	MaterialDesc* pMaterialDesc = pMaterial->pDesc;
 
-	// Load all resources 
+	// Load all resources
 	// (this step could be delayed in time, by extending the API we could allow the user to only load specific MaterialSets)
 
 	ShaderByteCodeBuffer shaderByteCodeBuffer = {};
@@ -3387,7 +3426,7 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
 		ASSERT(shaderIndex < pLib->mMaxMaterialShaders);
 
 		// Check refcount because ppMaterialShaders[shaderIndex] might still be null in case the loading is still queued in another thread
-		if (pLib->pMaterialShaderRefCount[shaderIndex] == 0) 
+		if (pLib->pMaterialShaderRefCount[shaderIndex] == 0)
 		{
 			ASSERT(pLib->mLoadedShaderCount <= pLib->mMaxMaterialShaders && "Seems like we loaded some shader multiple times");
 			pLib->mLoadedShaderCount++;
@@ -3433,7 +3472,7 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
 					desc.mCreationFlag |= TEXTURE_CREATION_FLAG_SRGB;
 				addResource(&desc, &token);
 #ifdef TARGET_IOS
-				// Wait here to prevent overloading the staging buffer on iOS. 
+				// Wait here to prevent overloading the staging buffer on iOS.
 				waitForToken(&token);
 #endif
 			}
@@ -3681,6 +3720,8 @@ void removeResource(Texture* pTexture)
 
 void removeResource(Geometry* pGeom)
 {
+	if (!pGeom)
+		return;
 	removeResource(pGeom->pIndexBuffer);
 
 	for (uint32_t i = 0; i < pGeom->mVertexBufferCount; ++i)
@@ -3882,317 +3923,46 @@ shaderc_shader_kind getShadercShaderType(ShaderStage type)
 }
 #endif
 
-#if defined(VULKAN)
-#if defined(__ANDROID__)
-#ifdef ENABLE_FORGE_ANDROID_SHADERC
-// Android:
-// Use shaderc to compile glsl to spirV
-void vk_compileShader(
-	Renderer* pRenderer, ShaderStage stage, uint32_t codeSize, const char* code, const char* outFile, uint32_t macroCount,
-	ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, const char* pEntryPoint)
+static bool load_shader_stage_byte_code(
+  Renderer*              pRenderer,
+  const char*            name,
+  ShaderStage            stage,
+  BinaryShaderStageDesc* pOut,
+  ShaderByteCodeBuffer*  pShaderByteCodeBuffer,
+  FSLMetadata*           pOutMetadata)
 {
-	VkPhysicalDeviceProperties properties = {};
-	vkGetPhysicalDeviceProperties(pRenderer->mVulkan.pVkActiveGPU, &properties);
-	uint32_t version = properties.apiVersion < TARGET_VULKAN_API_VERSION ? properties.apiVersion : TARGET_VULKAN_API_VERSION;
-	switch (version) {
-	case VK_API_VERSION_1_0:
-		version = shaderc_env_version_vulkan_1_0;
-		break;
-	case VK_API_VERSION_1_1:
-		version = shaderc_env_version_vulkan_1_1;
-		break;
-	default:
-		LOGF(eERROR, "Unknown Vulkan version %u", version);
-		ASSERT(false);
-		version = shaderc_env_version_vulkan_1_0;
-		break;
-	}
+	char binaryShaderPath[FS_MAX_PATH];
 
-	// compile into spir-V shader
-	shaderc_compiler_t        compiler = shaderc_compiler_initialize();
-	shaderc_compile_options_t options = shaderc_compile_options_initialize();
-	for (uint32_t i = 0; i < macroCount; ++i)
 	{
-		shaderc_compile_options_add_macro_definition(
-			options, pMacros[i].definition, strlen(pMacros[i].definition), pMacros[i].value, strlen(pMacros[i].value));
-	}
+		const char* rendererApi = getShaderPlatformName();
 
-	const char* android_definition = "TARGET_ANDROID";
-	shaderc_compile_options_add_macro_definition(options, android_definition, strlen(android_definition), "1", 1);
-
-#if defined(QUEST_VR)
-    const char* quest_definition = "TARGET_QUEST";
-    shaderc_compile_options_add_macro_definition(options, quest_definition, strlen(quest_definition), "1", 1);
+		const char* postfix = "";
+#if defined(METAL)
+		postfix = ".metal";
 #endif
 
-	shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan, version);
-
-	shaderc_compilation_result_t spvShader = shaderc_compile_into_spv(
-		compiler, code, codeSize, getShadercShaderType(stage), "shaderc_error", pEntryPoint ? pEntryPoint : "main", options);
-	shaderc_compilation_status spvStatus = shaderc_result_get_compilation_status(spvShader);
-	if (spvStatus != shaderc_compilation_status_success)
-	{
-		const char* errorMessage = shaderc_result_get_error_message(spvShader);
-		LOGF(LogLevel::eERROR, "Shader compiling failed! with status %s", errorMessage);
-		abort();
-	}
-
-	// Resize the byteCode block based on the compiled shader size
-	pOut->mByteCodeSize = shaderc_result_get_length(spvShader);
-	pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 1, pOut->mByteCodeSize, "");
-	memcpy(pOut->pByteCode, shaderc_result_get_bytes(spvShader), pOut->mByteCodeSize);
-
-	// Release resources
-	shaderc_result_release(spvShader);
-	shaderc_compiler_release(compiler);
-}
-#endif
-#else
-// PC:
-// Vulkan has no builtin functions to compile source to spirv
-// So we call the glslangValidator tool located inside VulkanSDK on user machine to compile the glsl code to spirv
-// This code is not added to Vulkan.cpp since it calls no Vulkan specific functions
-void vk_compileShader(
-	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, const char* fileName, const char* outFile, uint32_t macroCount,
-	ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, const char* pEntryPoint)
-{
-	bstring commandLine = bempty();
-	balloc(&commandLine, 512);
-	char          filePath[FS_MAX_PATH] = { 0 };
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_SOURCES), fileName, filePath);
-	char outFilePath[FS_MAX_PATH] = { 0 };
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_BINARIES), outFile, outFilePath);
-
-	bformata(&commandLine, "-V \"%s\" -o \"%s\"", filePath, outFilePath);
-
-	if (target >= shader_target_6_0)
-		bcatliteral(&commandLine, " --target-env vulkan1.1 ");
-
-	if (target >= shader_target_6_3)
-		bcatliteral(&commandLine, " --target-env spirv1.4");
-
-	if (pEntryPoint != NULL)
-		bformata(&commandLine, " -e %s", pEntryPoint);
-
-		// Add platform macro
-#ifdef _WINDOWS
-	bcatliteral(&commandLine, " \"-D WINDOWS\"");
-#elif defined(__ANDROID__)
-	bcatliteral(&commandLine, " \"-D ANDROID\"");
-#elif defined(__linux__)
-	bcatliteral(&commandLine, " \"-D LINUX\"");
-#endif
-
-	// Add user defined macros to the command line
-	for (uint32_t i = 0; i < macroCount; ++i)
-	{
-		bformata(&commandLine, " \"-D%s=%s\"", pMacros[i].definition, pMacros[i].value);
-	}
-
-	const char* vulkanSdkStr = getenv("VULKAN_SDK");
-	char*       glslangValidator = nullptr;
-
-	if (vulkanSdkStr)
-	{
-		glslangValidator = (char*)tf_calloc(strlen(vulkanSdkStr) + 64, sizeof(char));
-		strcpy(glslangValidator, vulkanSdkStr);
-		strcat(glslangValidator, "/bin/glslangValidator");
-	}
-	else
-	{
-		glslangValidator = (char*)tf_calloc(64, sizeof(char));
-		strcpy(glslangValidator, "/usr/bin/glslangValidator");
-	}
-
-	const char* args[1] = { (const char*)commandLine.data };
-
-	char logFileName[FS_MAX_PATH] = { 0 };
-	fsGetPathFileName(outFile, logFileName);
-	strcat(logFileName, "_compile.log");
-	char logFilePath[FS_MAX_PATH] = { 0 };
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_BINARIES), logFileName, logFilePath);
-
-	if (systemRun(glslangValidator, args, 1, logFilePath) == 0)
-	{
-		FileStream fh = {};
-		bool       success = fsOpenStreamFromPath(RD_SHADER_BINARIES, outFile, FM_READ_BINARY, NULL, &fh);
-		//Check if the File Handle exists
-		ASSERT(success);
-		pOut->mByteCodeSize = (uint32_t)fsGetStreamFileSize(&fh);
-		pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 1, pOut->mByteCodeSize, fileName);
-		fsReadFromStream(&fh, pOut->pByteCode, pOut->mByteCodeSize);
-		fsCloseStream(&fh);
-	}
-	else
-	{
-		FileStream fh = {};
-		// If for some reason the error file could not be created just log error msg
-		if (!fsOpenStreamFromPath(RD_SHADER_BINARIES, logFileName, FM_READ_BINARY, NULL, &fh))
+		int length = 0;
+		if (rendererApi[0])
 		{
-			LOGF(LogLevel::eERROR, "Failed to compile shader %s", filePath);
+			length = snprintf(binaryShaderPath, sizeof binaryShaderPath, "%s/%s%s", rendererApi, name, postfix);
 		}
 		else
 		{
-			size_t size = fsGetStreamFileSize(&fh);
-			if (size)
-			{
-				char* errorLog = (char*)tf_malloc(size + 1);
-				errorLog[size] = 0;
-				fsReadFromStream(&fh, errorLog, size);
-				LOGF(LogLevel::eERROR, "Failed to compile shader %s with error\n%s", filePath, errorLog);
-			}
-			fsCloseStream(&fh);
+			length = snprintf(binaryShaderPath, sizeof binaryShaderPath, "%s%s", name, postfix);
 		}
-	}
-	bdestroy(&commandLine);
 
-	tf_free(glslangValidator);
-}
-#endif
-#elif defined(METAL)
-// On Metal, on the other hand, we can compile from code into a MTLLibrary, but cannot save this
-// object's bytecode to disk. We instead use the xcbuild bash tool to compile the shaders.
-void mtl_compileShader(
-	Renderer* pRenderer, const char* fileName, const char* outFile, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut,
-	ShaderByteCodeBuffer* pShaderByteCodeBuffer, const char* /*pEntryPoint*/)
-{
-	char filePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_SOURCES), fileName, filePath);
-	char outFilePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_BINARIES), outFile, outFilePath);
-	char intermediateFilePath[FS_MAX_PATH] = {};
-	fsAppendPathExtension(outFilePath, "air", intermediateFilePath);
-
-	const char* xcrun = "/usr/bin/xcrun";
-	const char** args = NULL;
-	arrsetcap(args, 9 + 2 * macroCount);
-
-	// Compile the source into a temporary .air file.
-	arrpush(args, "-sdk");
-	arrpush(args, "macosx");
-	arrpush(args, "metal");
-	arrpush(args, "-c");
-	arrpush(args, filePath);
-	arrpush(args, "-o");
-	arrpush(args, intermediateFilePath);
-
-	//enable the 2 below for shader debugging on xcode
-	//args.push_back("-MO");
-	//args.push_back("-gline-tables-only");
-	arrpush(args, "-D");
-	arrpush(args, "MTL_SHADER=1");    // Add MTL_SHADER macro to differentiate structs in headers shared by app/shader code.
-
-	bstring* macros = NULL;
-	arrsetcap(macros, macroCount);
-
-	// Add user defined macros to the command line
-	for (uint32_t i = 0; i < macroCount; ++i)
-	{
-		bstring macro = bempty();
-		bformat(&macro, "%s=%s", pMacros[i].definition, pMacros[i].value);
-		arrpush(macros, macro);
-		
-		arrpush(args, "-D");
-		arrpush(args, (const char*)macro.data);
-	}
-
-	if (systemRun(xcrun, &args[0], arrlenu(args), NULL) == 0)
-	{
-		// Create a .metallib file from the .air file.
-		arrsetlen(args, 0);
-		arrpush(args, "-sdk");
-		arrpush(args, "macosx");
-		arrpush(args, "metallib");
-		arrpush(args, intermediateFilePath);
-		arrpush(args, "-o");
-		arrpush(args, outFilePath);
-
-		if (systemRun(xcrun, &args[0], arrlenu(args), NULL) == 0)
+		if (length >= FS_MAX_PATH)
 		{
-			// Remove the temp .air file.
-			const char* nativePath = intermediateFilePath;
-			systemRun("rm", &nativePath, 1, NULL);
-
-			// Store the compiled bytecode.
-			FileStream fHandle = {};
-			if (fsOpenStreamFromPath(RD_SHADER_BINARIES, outFile, FM_READ_BINARY, NULL, &fHandle))
-			{
-				pOut->mByteCodeSize = (uint32_t)fsGetStreamFileSize(&fHandle);
-				pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 1, pOut->mByteCodeSize, fileName);
-				fsReadFromStream(&fHandle, pOut->pByteCode, pOut->mByteCodeSize);
-				fsCloseStream(&fHandle);
-			}
-		}
-		else
-		{
-			LOGF(eERROR, "Failed to assemble shader's %s .metallib file", outFile);
+			LOGF(eERROR, "Shader name is too long: '%s'", name);
+			return false;
 		}
 	}
-	else
-	{
-		LOGF(eERROR, "Failed to compile shader %s", filePath);
-	}
 
-	for (ptrdiff_t i = 0; i < arrlen(macros); ++i)
-	{
-		bdestroy(&macros[i]);
-	}
-	arrfree(macros);
-	arrfree(args);
-}
-#endif
-#if defined(DIRECT3D12)
-extern void d3d12_compileShader(
-	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool enablePrimitiveId, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-#endif
-#if defined(DIRECT3D11)
-extern void d3d11_compileShader(
-	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool enablePrimitiveId, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-#endif
-#if defined(ORBIS)
-extern bool orbis_compileShader(
-	Renderer* pRenderer, ShaderStage stage, ShaderStage allStages, const char* srcFileName, const char* outFileName, uint32_t macroCount,
-	ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-#endif
-#if defined(PROSPERO)
-extern bool prospero_compileShader(
-	Renderer* pRenderer, ShaderStage stage, ShaderStage allStages, const char* srcFileName, const char* outFileName, uint32_t macroCount,
-	ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-#endif
-#if defined(GLES)
-extern void gl_compileShader(
-	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool enablePrimitiveId, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-#endif
-
-#if !defined(NX64)
-static bool loadShaderSourceFile(
-	const char* pAppName, FileStream* file, const char* filePath, time_t* outTimeStamp, bstring* outCode)
-{
-	ASSERT(file);
-	ASSERT(outTimeStamp && outCode);
-
-	time_t fileTimeStamp = fsGetLastModifiedTime(RD_SHADER_SOURCES, filePath);
-	if (fileTimeStamp > *outTimeStamp)
-		*outTimeStamp = fileTimeStamp;
-
-	ssize_t fileSize = fsGetStreamFileSize(file);
-	char* fileContents = (char*)alloca(fileSize + 1);
-	fsReadFromStream(file, fileContents, fileSize);
-	fileContents[fileSize] = '\0';
-	
-	bcatblk(outCode, fileContents, (int)fileSize);
-	return true;
-}
-#endif
-
-void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char* binaryShaderPath, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, FSLMetadata* pOutMetadata)
-{
 	FileStream binaryFileStream = {};
-	const bool result = fsOpenStreamFromPath(resourceDir, binaryShaderPath, FM_READ_BINARY, NULL, &binaryFileStream);
+	const bool result = fsOpenStreamFromPath(RD_SHADER_BINARIES, binaryShaderPath, FM_READ, &binaryFileStream);
 	ASSERT(result);
+	if (!result)
+		return result;
 
 	ssize_t size = fsGetStreamFileSize(&binaryFileStream);
 	ASSERT(size > 0);
@@ -4200,7 +3970,7 @@ void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char
 	FSLHeader header = {};
 	if (sizeof(FSLHeader) != fsReadFromStream(&binaryFileStream, (void*)&header, sizeof(FSLHeader)))
 		ASSERT(false);
-	
+
 	if (strncmp("@FSL", header.mMagic, 4) != 0)
 	{
 		// Shader was not compiled using FSL script
@@ -4242,7 +4012,6 @@ void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char
 			derivativeHash =
 				(uint64_t)pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported |
 				(uint64_t)pRenderer->mVulkan.mDescriptorIndexingExtension << 1;
-
 		}
 #endif
 
@@ -4251,10 +4020,47 @@ void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char
 			// If we only have one shader it means it's compatible with any GPU, otherwise we need to check the hash
 			if (header.mDerivativeCount == 1 || derivativeHash == pDerivatives[i].mHash)
 			{
-				fsSeekStream(&binaryFileStream, SBO_START_OF_FILE, pDerivatives[i].mOffset);
-				pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 256, (uint32_t)pDerivatives[i].mSize, binaryShaderPath);
+				if (!fsSeekStream(&binaryFileStream, SBO_START_OF_FILE, pDerivatives[i].mOffset))
+				{
+					LOGF(eERROR, "Failed to read file '%s'", binaryShaderPath);
+					break;
+				}
+
+				size_t size = pDerivatives[i].mSize;
+
+#if defined(GLES)
+#if defined(USE_MULTIPLE_RENDER_APIS)
+				if (gSelectedRendererApi == RENDERER_API_GLES)
+#endif
+				{
+					bool success = false;
+
+					char* code = (char*)tf_malloc(size + 1);
+
+					if (code)
+					{
+						if (fsReadFromStream(&binaryFileStream, code, size) != size)
+						{
+							LOGF(eERROR, "Failed to read file '%s'", binaryShaderPath);
+						}
+						else
+						{
+							code[size] = 0;
+							success = gl_compileShader(pRenderer, stage, binaryShaderPath, (uint32_t)size, code, pOut, pOut->pEntryPoint);
+						}
+
+						tf_free(code);
+					}
+
+					break;
+				}
+#endif
+				pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 256, (uint32_t)size, binaryShaderPath);
 				pOut->mByteCodeSize = (uint32_t)pDerivatives[i].mSize;
-				fsReadFromStream(&binaryFileStream, (void*)pOut->pByteCode, (uint32_t)pDerivatives[i].mSize);
+				if (fsReadFromStream(&binaryFileStream, (void*)pOut->pByteCode, size) != size)
+				{
+					LOGF(eERROR, "Failed to read file '%s'", binaryShaderPath);
+				}
 				break;
 			}
 		}
@@ -4264,36 +4070,6 @@ void loadByteCode(Renderer* pRenderer, ResourceDirectory resourceDir, const char
 	}
 
 	fsCloseStream(&binaryFileStream);
-}
-
-
-// Loads the bytecode from file if the binary shader file is newer than the source
-bool check_for_byte_code(Renderer* pRenderer, const char* binaryShaderPath, time_t sourceTimeStamp, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer)
-{
-	// If source code is loaded from a package, its timestamp will be zero. Else check that binary is not older
-	// than source
-	time_t dstTimeStamp = fsGetLastModifiedTime(RD_SHADER_BINARIES, binaryShaderPath);
-	if (!sourceTimeStamp || (dstTimeStamp < sourceTimeStamp))
-		return false;
-
-	loadByteCode(pRenderer, RD_SHADER_BINARIES, binaryShaderPath, pOut, pShaderByteCodeBuffer, NULL);
-	return true;
-}
-
-// Saves bytecode to a file
-bool save_byte_code(const char* binaryShaderPath, char* byteCode, uint32_t byteCodeSize)
-{
-	if (!byteCodeSize)
-		return false;
-
-	FileStream fh = {};
-
-	if (!fsOpenStreamFromPath(RD_SHADER_BINARIES, binaryShaderPath, FM_WRITE_BINARY, NULL, &fh))
-		return false;
-
-	fsWriteToStream(&fh, byteCode, byteCodeSize);
-	fsCloseStream(&fh);
-
 	return true;
 }
 
@@ -4347,235 +4123,7 @@ static const char* getShaderPlatformName()
 	return "";
 }
 
-bool load_shader_stage_byte_code(
-	Renderer* pRenderer, ShaderTarget target, ShaderStage stage, ShaderStage allStages, const ShaderStageLoadDesc& loadDesc,
-	uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, ShaderByteCodeBuffer* pShaderByteCodeBuffer, FSLMetadata* pOutMetadata)
-{
-	const char* rendererApi = getShaderPlatformName();
-
-	bstring* cleanupBstrings[4] = {NULL};
-	int cleanupBstringsCount = 0;
-	auto cleanup = [&cleanupBstrings, &cleanupBstringsCount]() {
-		for (int i = 0; i < cleanupBstringsCount; ++i)
-			bdestroy(cleanupBstrings[i]);
-	};
-
-	bstring code = bempty();
-	cleanupBstrings[cleanupBstringsCount++] = &code;
-
-	unsigned char fileNameAPIBuf[FS_MAX_PATH];
-	bstring fileNameAPI = bemptyfromarr(fileNameAPIBuf);
-	cleanupBstrings[cleanupBstringsCount++] = &fileNameAPI;
-
-	if (rendererApi[0] != '\0')
-		bformat(&fileNameAPI, "%s/%s", rendererApi, loadDesc.pFileName);
-	else
-		bcatcstr(&fileNameAPI, loadDesc.pFileName);
-		
-#if defined(METAL)
-	bcatcstr(&fileNameAPI, ".metal");
-#endif
-
-	// If there are no macros specified there's no change to the shader source, we can use the binary compiled by FSL offline.
-	if (macroCount == 0)
-	{
-#if defined(GLES)
-		if (gSelectedRendererApi != RENDERER_API_GLES)
-#endif
-		{
-			loadByteCode(pRenderer, RD_SHADER_BINARIES, (const char*)fileNameAPI.data, pOut, pShaderByteCodeBuffer, pOutMetadata);
-			cleanup();
-			return true;
-		}
-	}
-
-	LOGF(eINFO, "Compiling shader in runtime: %s -> '%s' macroCount=%u", getShaderPlatformName(), loadDesc.pFileName, macroCount);
-	
-#if defined (NX64)
-	return false;
-#else
-	time_t timeStamp = 0;
-	FileStream    sourceFileStream = {};
-	bool          sourceExists = fsOpenStreamFromPath(RD_SHADER_SOURCES, (const char*)fileNameAPI.data, FM_READ_BINARY, NULL, &sourceFileStream);
-	ASSERT(sourceExists && "No source shader present for file");
-
-	if (!loadShaderSourceFile(pRenderer->pName, &sourceFileStream, (const char*)fileNameAPI.data, &timeStamp, &code))
-	{
-		fsCloseStream(&sourceFileStream);
-		cleanup();
-		return false;
-	}
-
-	bstring shaderDefines = bempty();
-	cleanupBstrings[cleanupBstringsCount++] = &shaderDefines;
-
-	balloc(&shaderDefines, 64);
-
-	// Apply user specified macros
-	for (uint32_t i = 0; i < macroCount; ++i)
-	{
-		bcatcstr(&shaderDefines, pMacros[i].definition);
-		bcatcstr(&shaderDefines, pMacros[i].value);
-	}
-
-	char extension[FS_MAX_PATH] = { 0 };
-	fsGetPathExtension(loadDesc.pFileName, extension);
-	char fileName[FS_MAX_PATH] = { 0 };
-	fsGetPathFileName(loadDesc.pFileName, fileName);
-
-	bstring binaryShaderComponent = bempty();
-	cleanupBstrings[cleanupBstringsCount++] = &binaryShaderComponent;
-
-	balloc(&binaryShaderComponent, 128);
-
-	static const size_t seed = 0x31415926;
-	size_t shaderDefinesHash = stbds_hash_bstring(&shaderDefines, seed);
-	bformat(&binaryShaderComponent, "%s_%s_%zu_%s_%u", rendererApi, fileName, shaderDefinesHash, extension, target);
-
-#ifdef DIRECT3D11
-	if (gSelectedRendererApi == RENDERER_API_D3D11)
-		bformata(&binaryShaderComponent, "%u", pRenderer->mD3D11.mFeatureLevel);
-#endif
-	bcatliteral(&binaryShaderComponent, ".bin");
-
-	// Shader source is newer than binary
-	if (!check_for_byte_code(pRenderer, (const char*)binaryShaderComponent.data, timeStamp, pOut, pShaderByteCodeBuffer))
-	{
-		switch (gSelectedRendererApi)
-		{
-#if defined(DIRECT3D12)
-			case RENDERER_API_D3D12:
-				d3d12_compileShader(
-					pRenderer, target, stage, (const char*)fileNameAPI.data, (uint32_t)code.slen, (const char*)code.data,
-					loadDesc.mFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID, macroCount, pMacros, pOut, loadDesc.pEntryPointName);
-
-				if (!save_byte_code((const char*)binaryShaderComponent.data, (char*)(pOut->pByteCode), pOut->mByteCodeSize))
-				{
-					LOGF(LogLevel::eWARNING, "Failed to save byte code for file %s", loadDesc.pFileName);
-				}
-				break;
-#endif
-#if defined(DIRECT3D11)
-			case RENDERER_API_D3D11:
-				d3d11_compileShader(
-					pRenderer, target, stage, (const char*)fileNameAPI.data, (uint32_t)code.slen, (const char*)code.data,
-					loadDesc.mFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID, macroCount, pMacros, pOut, loadDesc.pEntryPointName);
-
-				if (!save_byte_code((const char*)binaryShaderComponent.data, (char*)(pOut->pByteCode), pOut->mByteCodeSize))
-				{
-					LOGF(LogLevel::eWARNING, "Failed to save byte code for file %s", loadDesc.pFileName);
-				}
-				break;
-#endif
-#if defined(VULKAN)
-			case RENDERER_API_VULKAN:
-#ifdef ENABLE_FORGE_ANDROID_SHADERC
-#if defined(__ANDROID__)
-				vk_compileShader(
-					pRenderer, stage, (uint32_t)code.slen, (const char*)code.data, (const char*)binaryShaderComponent.data, macroCount, pMacros, pOut,
-					pShaderByteCodeBuffer, loadDesc.pEntryPointName);
-				if (!save_byte_code((const char*)binaryShaderComponent.data, (char*)(pOut->pByteCode), pOut->mByteCodeSize))
-				{
-					LOGF(LogLevel::eWARNING, "Failed to save byte code for file %s", loadDesc.pFileName);
-				}
-#else
-				vk_compileShader(
-					pRenderer, target, stage, (const char*)fileNameAPI.data, (const char*)binaryShaderComponent.data, macroCount, pMacros, pOut,
-					pShaderByteCodeBuffer, loadDesc.pEntryPointName);
-#endif
-#else
-				LOGF(eERROR, "Didn't find binary shader %s, this build doesn't allow runtime shader compilation, can't compile shader", loadDesc.pFileName);
-				ASSERT(false && "This build doesn't allow runtime shader compilation.");
-#endif
-				break;
-#endif
-#if defined(METAL)
-			case RENDERER_API_METAL:
-				mtl_compileShader(
-					pRenderer, (const char*)fileNameAPI.data,  (const char*)binaryShaderComponent.data, macroCount, pMacros, pOut, 
-					pShaderByteCodeBuffer, loadDesc.pEntryPointName);
-				break;
-#endif
-#if defined(GLES)
-			case RENDERER_API_GLES:
-				gl_compileShader(
-					pRenderer, target, stage, loadDesc.pFileName, (uint32_t)code.slen, (const char*)code.data, (const char*)binaryShaderComponent.data,
-					macroCount, pMacros, pOut, loadDesc.pEntryPointName);
-				break;
-#endif
-#if defined(ORBIS)
-			case RENDERER_API_ORBIS:
-				orbis_compileShader(
-					pRenderer, stage, allStages, loadDesc.pFileName, (const char*)binaryShaderComponent.data, macroCount, pMacros, pOut,
-					loadDesc.pEntryPointName);
-				break;
-#endif
-#if defined(PROSPERO)
-			case RENDERER_API_PROSPERO:
-				prospero_compileShader(
-					pRenderer, stage, allStages, loadDesc.pFileName, (const char*)binaryShaderComponent.data, macroCount, pMacros, pOut,
-					loadDesc.pEntryPointName);
-				break;
-#endif
-			default: break;
-		}
-
-#if !defined(PROSPERO) && !defined(ORBIS)
-		if (!pOut->pByteCode)
-		{
-			LOGF(eERROR, "Error while generating bytecode for shader %s", loadDesc.pFileName);
-			fsCloseStream(&sourceFileStream);
-			ASSERT(false);
-			cleanup();
-			return false;
-		}
-#endif
-	}
-
-	fsCloseStream(&sourceFileStream);
-	cleanup();
-
-	return true;
-#endif
-}
-
-#ifdef TARGET_IOS
-bool find_shader_stage(const char* fileName, ShaderDesc* pDesc, ShaderStageDesc** pOutStage, ShaderStage* pStage)
-{
-	char extension[FS_MAX_PATH] = { 0 };
-	fsGetPathExtension(fileName, extension);
-	if (stricmp(extension, "vert") == 0)
-	{
-		*pOutStage = &pDesc->mVert;
-		*pStage = SHADER_STAGE_VERT;
-	}
-	else if (stricmp(extension, "frag") == 0)
-	{
-		*pOutStage = &pDesc->mFrag;
-		*pStage = SHADER_STAGE_FRAG;
-	}
-	else if (stricmp(extension, "comp") == 0)
-	{
-		*pOutStage = &pDesc->mComp;
-		*pStage = SHADER_STAGE_COMP;
-	}
-	else if (
-		(stricmp(extension, "rgen") == 0) || (stricmp(extension, "rmiss") == 0) || (stricmp(extension, "rchit") == 0) ||
-		(stricmp(extension, "rint") == 0) || (stricmp(extension, "rahit") == 0) || (stricmp(extension, "rcall") == 0))
-	{
-		*pOutStage = &pDesc->mComp;
-		*pStage = SHADER_STAGE_COMP;
-	}
-	else
-	{
-		return false;
-	}
-
-	return true;
-}
-#endif
-
-bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDesc, BinaryShaderStageDesc** pOutStage, ShaderStage* pStage)
+static bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDesc, BinaryShaderStageDesc** pOutStage, ShaderStage* pStage)
 {
 	if (stricmp(extension, "vert") == 0)
 	{
@@ -4630,17 +4178,6 @@ bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDesc, Bin
 
 void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShader)
 {
-#ifndef DIRECT3D11
-	if ((uint32_t)pDesc->mTarget > pRenderer->mShaderTarget)
-	{
-		LOGF(LogLevel::eERROR, 
-			"Requested shader target (%u) is higher than the shader target that the renderer supports (%u). Shader wont be compiled",
-			(uint32_t)pDesc->mTarget, (uint32_t)pRenderer->mShaderTarget
-		);
-		return;
-	}
-#endif
-	
 	BinaryShaderDesc binaryDesc = {};
 
 	ShaderStageLoadFlags combinedFlags = SHADER_STAGE_LOAD_FLAG_NONE;
@@ -4670,62 +4207,56 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	}
 	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
 	{
-		if (pDesc->mStages[i].pFileName && pDesc->mStages[i].pFileName[0] != 0)
+		const char* fileName = pDesc->mStages[i].pFileName;
+		if (!fileName || !*fileName)
+			continue;
+
+		ShaderStage            stage;
+		BinaryShaderStageDesc* pStage = NULL;
 		{
-			const char* fileName = pDesc->mStages[i].pFileName;
-
-			ShaderStage            stage;
-			BinaryShaderStageDesc* pStage = NULL;
-			char                   ext[FS_MAX_PATH] = { 0 };
+			char ext[FS_MAX_PATH];
 			fsGetPathExtension(fileName, ext);
-			if (find_shader_stage(ext, &binaryDesc, &pStage, &stage))
-			{
-				combinedFlags |= pDesc->mStages[i].mFlags;
-				uint32_t macroCount = pDesc->mStages[i].mMacroCount;
-				
-				ShaderMacro* macros = NULL;
-				arrsetlen(macros, macroCount);
-				for (uint32_t macro = 0; macro < pDesc->mStages[i].mMacroCount; ++macro)
-					macros[macro] = pDesc->mStages[i].pMacros[macro]; //-V595
+			if (!find_shader_stage(ext, &binaryDesc, &pStage, &stage))
+				continue;
+		}
 
-				FSLMetadata metadata = {};
-				if (!load_shader_stage_byte_code(
-					pRenderer, pDesc->mTarget, stage, stages, pDesc->mStages[i], macroCount, macros, pStage, &shaderByteCodeBuffer, &metadata))
-				{
-					arrfree(macros);
-					freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
-					return;
-				}
-				arrfree(macros);
+		combinedFlags |= pDesc->mStages[i].mFlags;
 
-				binaryDesc.mStages |= stage;
+		FSLMetadata metadata = {};
+		if (!load_shader_stage_byte_code(pRenderer, fileName, stage, pStage, &shaderByteCodeBuffer, &metadata))
+		{
+			freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
+			return;
+		}
+
+		binaryDesc.mStages |= stage;
 
 #if defined(QUEST_VR)
-				bIsMultivewVR |= metadata.mUseMultiView;
+		bIsMultivewVR |= metadata.mUseMultiView;
 
-				// TODO: remove this assert after testing on Quest
-				ASSERT(((pDesc->mStages[i].mFlags& SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == metadata.mUseMultiView);
+		// TODO: remove this assert after testing on Quest
+		ASSERT(((pDesc->mStages[i].mFlags& SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == metadata.mUseMultiView);
 #endif
 
 #if defined(METAL)
-				if (pDesc->mStages[i].pEntryPointName)
-					pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
-				else
-					pStage->pEntryPoint = "stageMain";
-				if(SHADER_STAGE_COMP == stage)
-				{
-					pStage->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
-					pStage->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
-					pStage->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
-				}
-#elif !defined(ORBIS) && !defined(PROSPERO)
-				if (pDesc->mStages[i].pEntryPointName)
-					pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
-				else
-					pStage->pEntryPoint = "main";
-#endif
-			}
+		if (pDesc->mStages[i].pEntryPointName)
+			pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
+		else
+			pStage->pEntryPoint = "stageMain";
+
+		if(SHADER_STAGE_COMP == stage)
+		{
+			pStage->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
+			pStage->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
+			pStage->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
 		}
+
+#elif !defined(ORBIS) && !defined(PROSPERO)
+		if (pDesc->mStages[i].pEntryPointName)
+			pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
+		else
+			pStage->pEntryPoint = "main";
+#endif
 	}
 
 #if defined(PROSPERO)
@@ -4771,7 +4302,7 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
 	strncat(rendererApi, pDesc->pFileName, strlen(pDesc->pFileName));
 
 	FileStream stream = {};
-	bool       success = fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_READ_BINARY, pDesc->pFilePassword, &stream);
+	bool       success = fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_READ, &stream);
 	ssize_t    dataSize = 0;
 	void*      data = NULL;
 	if (success)
@@ -4821,7 +4352,7 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 	strncat(rendererApi, pDesc->pFileName, strlen(pDesc->pFileName));
 
 	FileStream stream = {};
-	if (fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_WRITE_BINARY, pDesc->pFilePassword, &stream))
+	if (fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_WRITE, &stream))
 	{
 		size_t dataSize = 0;
 		getPipelineCacheData(pRenderer, pPipelineCache, &dataSize, NULL);

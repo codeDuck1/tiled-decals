@@ -40,7 +40,7 @@ class FORGE_API Clip
 {
 	public:
 	// Set up a clip associated with a rig and read from an ozz animation file path
-	void Initialize(const ResourceDirectory resourceDir, const char* fileName, const char* password, Rig* rig);
+	void Initialize(const ResourceDirectory resourceDir, const char* fileName, Rig* rig);
 
 	// Must be called to clean up if the clip was initialized
 	void Exit();
@@ -53,7 +53,7 @@ class FORGE_API Clip
 
 	private:
 	// Load a clip from an ozz animation file
-	bool LoadClip(const ResourceDirectory resourceDir, const char* fileName, const char* password);
+	bool LoadClip(const ResourceDirectory resourceDir, const char* fileName);
 
 	// Runtime animation.
 	ozz::animation::Animation mAnimation;

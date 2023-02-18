@@ -133,9 +133,9 @@ bool Panini::Init(Renderer* renderer, PipelineCache* pCache)
 
 	// SHADER
 	//----------------------------------------------------------------------------------------------------------------
-	ShaderLoadDesc paniniPass = {};
-	paniniPass.mStages[0] = { "panini_projection.vert", NULL, 0 };
-	paniniPass.mStages[1] = { "panini_projection.frag", NULL, 0 };
+	ShaderLoadDesc paniniPass       = {};
+	paniniPass.mStages[0].pFileName = "panini_projection.vert";
+	paniniPass.mStages[1].pFileName = "panini_projection.frag";
 	addShader(pRenderer, &paniniPass, &pShader);
 
 	// SAMPLERS & STATES

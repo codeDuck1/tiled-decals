@@ -33,10 +33,10 @@
 
 #include <process.h>    // _beginthreadex
 
-/* 
+/*
  * Function pointer can't be casted to void*,
  * so we wrap it with a struct
- */ 
+ */
 typedef struct CallOnceFnWrapper {
 	CallOnceFn fn;
 }CallOnceFnWrapper;
@@ -86,7 +86,7 @@ bool initConditionVariable(ConditionVariable* cv)
 
 void destroyConditionVariable(ConditionVariable* cv) { tf_free(cv->pHandle); }
 
-void waitConditionVariable(ConditionVariable* cv, const Mutex* pMutex, uint32_t ms)
+void waitConditionVariable(ConditionVariable* cv, Mutex* pMutex, uint32_t ms)
 {
 	SleepConditionVariableCS((PCONDITION_VARIABLE)cv->pHandle, (PCRITICAL_SECTION)&pMutex->mHandle, ms);
 }
@@ -148,10 +148,23 @@ unsigned WINAPI ThreadFunctionStatic(void* data)
 #endif
 	}
 
-	if (item.mHasAffinityMask)
+	if (item.setAffinityMask)
 	{
-		const DWORD_PTR res = SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)item.mAffinityMask);
-		ASSERT(res != 0);
+		uint32_t nCores = getNumCPUCores();
+
+		for (uint32_t groupId = 0; groupId < nCores / 64; ++groupId)
+		{
+			GROUP_AFFINITY groupAffinity = { 0 };
+
+			groupAffinity.Mask  = item.affinityMask[groupId];
+			groupAffinity.Group = groupId;
+
+			BOOL res = SetThreadGroupAffinity(GetCurrentThread(), &groupAffinity, NULL);
+			if (res != 0)
+			{
+				LOGF(eERROR, "Failed to set affinity for thread %s for CPU group %u: 0x%x", item.mThreadName, groupId, res);
+			}
+		}
 	}
 
 	item.pFunc(item.pData);
@@ -168,25 +181,32 @@ unsigned int getNumCPUCores(void)
 	return systemInfo.dwNumberOfProcessors;
 }
 
-void initThread(ThreadDesc* pDesc, ThreadHandle* pHandle)
+bool initThread(ThreadDesc* pDesc, ThreadHandle* pHandle)
 {
-	ASSERT(pHandle != NULL);
+	ASSERT(pHandle);
+	*pHandle = NULL;
 
 	// Copy the contents of ThreadDesc because if the variable is in the stack we might access corrupted data.
 	ThreadDesc* pDescCopy = (ThreadDesc*)tf_malloc(sizeof(ThreadDesc));
 	*pDescCopy = *pDesc;
 
-	ThreadHandle handle = (ThreadHandle)_beginthreadex(0, 0, ThreadFunctionStatic, pDescCopy, 0, 0);
-	ASSERT(handle != NULL);
-	*pHandle = handle;
+	*pHandle = (ThreadHandle)_beginthreadex(0, 0, ThreadFunctionStatic, pDescCopy, 0, 0);
+	return *pHandle != NULL;
 }
 
 void joinThread(ThreadHandle handle)
 {
-	ASSERT(handle != NULL);
+	if (!handle)
+		return;
 	WaitForSingleObject((HANDLE)handle, INFINITE);
 	CloseHandle((HANDLE)handle);
-	handle = NULL;
+}
+
+void detachThread(ThreadHandle handle)
+{
+	if (!handle)
+		return;
+	CloseHandle((HANDLE)handle);
 }
 
 #endif

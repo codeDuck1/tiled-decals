@@ -33,9 +33,7 @@
 #include "../../Utilities/Interfaces/IThread.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
-#include "../../OS/Interfaces/IOperatingSystem.h"
 #include "../../Utilities/Interfaces/ITime.h"
-
 #include "../../Utilities/Interfaces/IMemory.h"
 
 #define LOG_CALLBACK_MAX_ID FS_MAX_PATH
@@ -55,9 +53,9 @@ static void initLogCallback(
 	LogCallback* pLogCallback, const char* id, void* pUserData, LogCallbackFn callback, LogCloseFn close, LogFlushFn flush,
 	uint32_t level)
 {
-	size_t length = strlen(id);
-	length = length < LOG_CALLBACK_MAX_ID ? length : LOG_CALLBACK_MAX_ID - 1;
-	strncpy(pLogCallback->mID, id, length);
+	strncpy(pLogCallback->mID, id, sizeof pLogCallback->mID - 1);
+	pLogCallback->mID[sizeof pLogCallback->mID - 1] = 0;
+
 	pLogCallback->mUserData = pUserData;
 	pLogCallback->mCallback = callback;
 	pLogCallback->mClose = close;
@@ -87,6 +85,8 @@ static bool gConsoleLogging = true;
 static void     addInitialLogFile(const char* appName);
 static bool     isLogCallback(const char* id);
 static uint32_t writeLogPreamble(char* buffer, uint32_t buffer_size, const char* file, int line);
+
+bool fsMergeDirAndFileName(const char* dir, const char* path, char separator, size_t dstSize, char* dst);
 
 // Returns the part of the path after the last / or \ (if any).
 static const char* getFilename(const char* path)
@@ -142,7 +142,8 @@ void initLog(const char* appName, LogLevel level /* = eALL */)
 		setMainThread();
 		setCurrentThreadName("MainThread");
 
-		addInitialLogFile(appName);
+		if (appName)
+			addInitialLogFile(appName);
 	}
 }
 
@@ -168,15 +169,15 @@ void addLogFile(const char* filename, FileMode file_mode, LogLevel log_level)
 
 	FileStream fh;
 	memset(&fh, 0, sizeof(FileStream));
-	if (fsOpenStreamFromPath(RD_LOG, filename, file_mode, NULL, &fh))    //If the File Exists
+	if (fsOpenStreamFromPath(RD_LOG, filename, file_mode, &fh))    //If the File Exists
 	{
 		FileStream* user = (FileStream*)tf_malloc(sizeof(FileStream));
 		*user = fh;
 		// AddCallback will try to acquire mutex
 		char path[FS_MAX_PATH] = { 0 };
-		fsAppendPathComponent(fsGetResourceDirectory(RD_LOG), filename, path);
+		fsMergeDirAndFileName(fsGetResourceDirectory(RD_LOG), filename, '/', sizeof path, path);
 		addLogCallback(path, log_level, user, defaultCallback, defaultClose, defaultFlush);
-		
+
 		acquireMutex(&gLogger.mLogMutex);
 		{
 			// Header
@@ -340,9 +341,9 @@ static void addInitialLogFile(const char* appName)
 	{
 		strncpy(exeFileName, "Log", 4);
 	}
-	strncat(exeFileName, extension, extensionLength);
+	strncat(exeFileName, extension, extensionLength + 1);
 
-	addLogFile(exeFileName, FM_WRITE_BINARY_ALLOW_READ, eALL);
+	addLogFile(exeFileName, FM_WRITE_ALLOW_READ, eALL);
 }
 
 static uint32_t writeLogPreamble(char* buffer, uint32_t buffer_size, const char* file, int line)
@@ -414,3 +415,100 @@ void writeRawLog(uint32_t level, bool error, const char* message, ...) {}
 
 void _FailedAssert(const char* file, int line, const char* statement) {}
 #endif
+
+// minimum length is 7 + precision
+static size_t doubleToShortStr(double d, int precision, char* str)
+{
+	*str = 0;
+
+	int size = snprintf(NULL, 0, "%.*f", precision, d);
+	snprintf(str, (unsigned)size + 1, "%.*f", precision, d);
+
+	// remove trailing zeroes
+	int end = size;
+	for (int i = size - 1; i >= 0; i--)
+	{
+		if (str[i] == '0')
+		{
+			if (end == i + 1)
+				end = i;
+			continue;
+		}
+
+		if (str[i] != '.')
+			continue;
+
+		if (end == i + 1)
+			end = i;
+		str[end] = 0;
+		break;
+	}
+
+	return end > 0 ? (size_t)end : 0;
+}
+
+struct HumanReadableValue humanReadableSSize(ssize_t size)
+{
+	const char* strs[] = {
+		"B\0", "KB", "MB", "GB", "TB",
+	};
+
+	double value = (double)size;
+
+	uint64_t i = 0;
+
+	while ((value < 0 ? -value : value) >= 1024 && i < sizeof(strs) / sizeof(*strs) - 1)
+	{
+		value /= 1024;
+		++i;
+	}
+
+	struct HumanReadableValue hrs;
+	memcpy(hrs.str + doubleToShortStr(value, 1, hrs.str), strs[i], 3);
+	return hrs;
+}
+
+struct HumanReadableValue humanReadableTimeD(double value)
+{
+	const char* strs[] = {
+		"ns", "ms", "s\0", "m\0", "h\0", "d\0",
+	};
+
+	uint64_t i = 0;
+
+	double capacity = 1000;
+	while ((value < 0 ? -value : value) >= capacity && i < sizeof(strs) / sizeof(*strs) - 1)
+	{
+		value /= capacity;
+		++i;
+
+		switch (i)
+		{
+		case 0:
+		case 1:
+		case 2:
+			capacity = 1000;
+			break;
+		case 3:
+			capacity = 60;
+			break;
+		case 4:
+			capacity = 24;
+			break;
+		}
+	}
+
+	const int maxPrecision = 7;
+
+	int    precision = 1;
+	double v         = value;
+	while (v < 100 && precision < maxPrecision)
+	{
+		v *= 100;
+		++precision;
+	}
+
+	struct HumanReadableValue hrs;
+	memcpy(hrs.str + doubleToShortStr(value, precision, hrs.str), strs[i], 3);
+	return hrs;
+}

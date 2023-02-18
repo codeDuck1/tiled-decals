@@ -40,14 +40,14 @@ class FORGE_API Rig
 {
 	public:
 	// Sets up the rig by loading the skeleton from an ozz skeleton file
-	void Initialize(const ResourceDirectory resourceDir, const char* fileName, const char* filePassword);
+	void Initialize(const ResourceDirectory resourceDir, const char* fileName);
 
 	// Must be called to clean up the object if it was initialized
 	void Exit();
 
 	// Updates the skeleton's joint and bone world matricies based on mJointModelMats
 	void Pose(const Matrix4& rootTransform);
-	
+
 	// Finds the index of the joint with name jointName, if it cannot find it returns -1
 	int32_t FindJoint(const char* jointName);
 
@@ -69,5 +69,5 @@ class FORGE_API Rig
 
 private:
 	// Load a runtime skeleton from a skeleton.ozz file
-	bool LoadSkeleton(const ResourceDirectory resourceDir, const char* fileName, const char* filePassword);
+	bool LoadSkeleton(const ResourceDirectory resourceDir, const char* fileName);
 };

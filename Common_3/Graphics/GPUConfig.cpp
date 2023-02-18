@@ -77,7 +77,7 @@ void parseRule(uint32_t* pGameSetting,char* pGameSettingConstraints, uint32_t ga
 GPUPresetLevel getGPUPresetLevel(const char* vendorId, const char* modelId, const char* revId)
 {
 	FileStream fh = {};
-	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, NULL, &fh))
+	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
 	{
 		LOGF(LogLevel::eWARNING, "gpu.cfg could not be found, setting preset to Low as a default.");
 		return GPU_PRESET_LOW;
@@ -111,12 +111,12 @@ GPUPresetLevel getGPUPresetLevel(const char* vendorId, const char* modelId, cons
 void setExtendedSettings(ExtendedSettings* pExtendedSettings, GPUSettings* pGpuSettings)
 {
 	FileStream fh = {};
-	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, nullptr, &fh))
+	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
 	{
 	  LOGF(LogLevel::eWARNING, "gpu.cfg file could not be found, no settings loaded.");
 	  return;
 	}
-	
+
 	char configStr[1024] = {};
 	while (!fsStreamAtEnd(&fh))
 	{
@@ -128,7 +128,7 @@ void setExtendedSettings(ExtendedSettings* pExtendedSettings, GPUSettings* pGpuS
 
 		parseExtendedConfigLine(configStr, pExtendedSettings, pGpuSettings);
 	}
-	
+
 	fsCloseStream(&fh);
 }
 
@@ -166,7 +166,7 @@ GPUPresetLevel stringToPresetLevel(const char* presetLevel)
 // HELPER DEFINITIONS
 
 
-// --- Interpreting Helpers --- // 
+// --- Interpreting Helpers --- //
 Field stringToField(const char* str)
 {
 	if (strcmp(str, "vram") == 0)								return Field::VRAM;
@@ -320,7 +320,7 @@ void tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, c
 			--end;
 
 		ptrdiff_t length = end - begin;
-		//  NOTE: the last character must be NULL, this assert makes sure the string isnt a 
+		//  NOTE: the last character must be NULL, this assert makes sure the string isnt a
 		//  full 256 characters, as that would leave no room for a null-terminator
 		ASSERT(length < MAX_GPU_VENDOR_STRING_LENGTH - 1);
 
@@ -424,7 +424,7 @@ bool parseConfigLine(
 }
 
 void parseExtendedConfigLine(
-  const char*					pLine, 
+  const char*					pLine,
 	ExtendedSettings*   pExtendedSettings,
   GPUSettings const*	pGpuSettings)
 {
@@ -432,7 +432,7 @@ void parseExtendedConfigLine(
 	ASSERT(pExtendedSettings && pExtendedSettings->pSettings);
 
 	// exclude comments from the line
-  size_t lineSize = strcspn(pLine, "#"); 
+  size_t lineSize = strcspn(pLine, "#");
   const char* pLineEnd = pLine + lineSize;
 
 	while (pLine != pLineEnd && isspace(*pLine))
@@ -501,7 +501,7 @@ void parseOption(
 
     //  skip past the preset level, read in the preset value
     begin += length + strspn(begin + length, " ,");
-    //  NOTE: if the preset value is omitted this is undefined behavior. 
+    //  NOTE: if the preset value is omitted this is undefined behavior.
     //  There is no way to detect errnous state; strtol is suggested for detecting such errors.
     uint32_t value = atoi(begin);
 
@@ -516,9 +516,9 @@ void parseOption(
 }
 
 void parseRule(
-  uint32_t *          pGameSetting, 
-  char *              pGameSettingConstraints, 
-  uint32_t            gameSettingOverride, 
+  uint32_t *          pGameSetting,
+  char *              pGameSettingConstraints,
+  uint32_t            gameSettingOverride,
 	GPUSettings const*	pGpuSettings)
 {
   char* pLine = pGameSettingConstraints;
@@ -551,7 +551,7 @@ void parseRule(
 
     begin += length;
     pLine = begin + strspn(begin, " ,");
-	
+
 		Field field = stringToField(stringToLower(fieldName));
 		uint64_t fieldValue = getFieldValue(field, pGpuSettings);
 		if (fieldValue == INVALID_OPTION)

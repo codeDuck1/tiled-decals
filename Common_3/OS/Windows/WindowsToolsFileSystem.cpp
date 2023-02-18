@@ -23,7 +23,7 @@
 */
 
 #include <malloc.h> // alloca
-
+#include <wchar.h> // _wrename
 #include "../../Application/Config.h"
 
 #include "shlobj.h"
@@ -202,147 +202,6 @@ void fsFreeFileWatcher(FileWatcher* fileWatcher)
 }
 #endif
 
-void fsGetFilesWithExtension(
-	ResourceDirectory resourceDir, const char* subDirectory, const char* extension, char *** out, int * count)
-{
-	char directory[FS_MAX_PATH] = {};
-	fsAppendPathComponent(fsGetResourceDirectory(resourceDir), subDirectory, directory);
-
-	size_t extensionLen = strlen(extension);
-	if (extension[0] == '.')
-	{
-		extension += 1;
-	}
-
-	bool hasPattern = false;
-	for (size_t i = 0; i < extensionLen - 1; ++i)
-	{
-		if (extension[i] == '*' || extension[i] == '.')
-		{
-			hasPattern = true;
-			break;
-		}
-	}
-
-	uint32_t extensionOffset = (hasPattern) ? 1 : 3;
-	size_t   filePathLen = strlen(directory);
-	wchar_t* buffer = (wchar_t*)alloca((FS_MAX_PATH) * sizeof(wchar_t));
-	size_t   utf16Len = MultiByteToWideChar(CP_UTF8, 0, directory, (int)filePathLen, buffer, (int)filePathLen);
-
-	buffer[utf16Len + 0] = '\\';
-	buffer[utf16Len + 1] = '*';
-	buffer[utf16Len + 2] = '.';
-
-	for (size_t i = 0; i < extensionLen; ++i)
-	{
-		buffer[utf16Len + extensionOffset + i] = (wchar_t)extension[i];
-	}
-	buffer[utf16Len + extensionOffset + extensionLen] = 0;
-
-	*count = 0;
-
-	WIN32_FIND_DATAW fd;
-	HANDLE           hFind = ::FindFirstFileW(buffer, &fd);
-	if (hFind != INVALID_HANDLE_VALUE)
-	{
-		int filesFound = 0;
-		do
-		{
-			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-				continue;
-
-			filesFound += 1;
-		} while (::FindNextFileW(hFind, &fd));
-		::FindClose(hFind);
-
-		char** stringList = (char**)tf_malloc(filesFound * sizeof(char*) + filesFound * sizeof(char) * FS_MAX_PATH);
-		char* firstString = ((char*)stringList + filesFound * sizeof(char*));
-		for (int i = 0; i < filesFound; ++i)
-		{
-			stringList[i] = firstString + (sizeof(char) * FS_MAX_PATH * i);
-		}
-		*out = stringList;
-		*count = filesFound;
-
-		hFind = ::FindFirstFileW(buffer, &fd);
-		int strIndex = 0;
-		do
-		{
-			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-				continue;
-
-			char utf8Name[FS_MAX_PATH] = {};
-			WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, utf8Name, MAX_PATH, NULL, NULL);
-
-			char result[FS_MAX_PATH] = {};
-			fsAppendPathComponent(subDirectory, utf8Name, result);
-
-			char * dest = (*out)[strIndex++];
-			strcpy(dest, result);
-		} while (::FindNextFileW(hFind, &fd));
-		::FindClose(hFind);
-	}
-}
-
-void fsGetSubDirectories(ResourceDirectory resourceDir, const char* subDirectory, char *** out, int * count)
-{
-	char directory[FS_MAX_PATH] = {};
-	fsAppendPathComponent(fsGetResourceDirectory(resourceDir), subDirectory, directory);
-
-	wchar_t buffer[FS_MAX_PATH] = {};
-	size_t  utf16Len = mbstowcs(buffer, directory, FS_MAX_PATH);
-
-	buffer[utf16Len + 0] = '\\';
-	buffer[utf16Len + 1] = '*';
-	buffer[utf16Len + 2] = 0;
-
-	WIN32_FIND_DATAW fd;
-	HANDLE           hFind = ::FindFirstFileW(buffer, &fd);
-	if (hFind != INVALID_HANDLE_VALUE)
-	{
-		int filesFound = 0;
-		do
-		{
-			// skip files, ./ and ../
-			if (!wcschr(fd.cFileName, '.'))
-			{
-                filesFound += 1;
-			}
-		} while (::FindNextFileW(hFind, &fd));
-		::FindClose(hFind);
-
-        if (filesFound > 0)
-        {
-            char** stringList = (char**)tf_malloc(filesFound * sizeof(char*) + filesFound * sizeof(char) * FS_MAX_PATH);
-            char* firstString = ((char*)stringList + filesFound * sizeof(char*));
-            for (int i = 0; i < filesFound; ++i)
-            {
-                stringList[i] = firstString + (sizeof(char) * FS_MAX_PATH * i);
-            }
-            *out = stringList;
-            *count = filesFound;
-
-            hFind = ::FindFirstFileW(buffer, &fd);
-            int strIndex = 0;
-            do
-            {
-                // skip files, ./ and ../
-                if (!wcschr(fd.cFileName, '.'))
-                {
-                    char utf8Name[FS_MAX_PATH] = {};
-                    WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, utf8Name, MAX_PATH, NULL, NULL);
-                    char result[FS_MAX_PATH] = {};
-                    fsAppendPathComponent(subDirectory, utf8Name, result);
-
-                    char * dest = (*out)[strIndex++];
-                    strcpy(dest, result);
-                }
-            } while (::FindNextFileW(hFind, &fd));
-            ::FindClose(hFind);
-        }
-	}
-}
-
 bool fsRemoveFile(const ResourceDirectory resourceDir, const char* fileName)
 {
 	const char* resourcePath = fsGetResourceDirectory(resourceDir);
@@ -445,8 +304,9 @@ bool create_directories(const char* path, bool recursive)
 	if (file_exist(path))
 		return true;
 
-	char        directoryPath[FS_MAX_PATH] = {};
-	strcpy(directoryPath, path);
+	char directoryPath[FS_MAX_PATH] = {};
+	strncpy(directoryPath, path, FS_MAX_PATH-1);
+	directoryPath[FS_MAX_PATH-1] = 0;
 
 	if (recursive)
 	{
@@ -496,6 +356,186 @@ bool fsCreateDirectory(const ResourceDirectory resourceDir, const char* path, bo
 	const char* resourcePath = fsGetResourceDirectory(resourceDir);
 	char        directoryPath[FS_MAX_PATH] = {};
 	fsAppendPathComponent(resourcePath, path, directoryPath);
+	if (!*directoryPath)
+		return true;
 
 	return create_directories(directoryPath, recursive);
+}
+
+bool fsCheckPath(
+  ResourceDirectory rd,
+  const char*       path,
+  bool*             exist,
+  bool*             isDir,
+  bool*             isFile)
+{
+	char fullPath[FS_MAX_PATH] = { 0 };
+	fsAppendPathComponent(fsGetResourceDirectory(rd), path, fullPath);
+
+	DWORD attrs = GetFileAttributesA(fullPath);
+
+	if (attrs == INVALID_FILE_ATTRIBUTES)
+	{
+		*exist  = false;
+		*isDir  = false;
+		*isFile = false;
+
+		switch (GetLastError())
+		{
+		case ERROR_FILE_NOT_FOUND:
+		case ERROR_PATH_NOT_FOUND:
+			return true;
+		}
+
+		// TODO write FormatMessage monstrosity to print strerror()
+		LOGF(
+		  eERROR,
+		  "Failed to retreive path '%s' info: %u",
+		  fullPath,
+		  (unsigned)GetLastError());
+		return false;
+	}
+
+	*exist  = true;
+	*isDir  = attrs & FILE_ATTRIBUTE_DIRECTORY;
+	*isFile = !*isDir;
+	return true;
+}
+
+struct WindowsFsDirectoryIterator
+{
+	bool             finished;
+	bool             entryUsed;
+	BOOL             success;
+	HANDLE           hFind;
+	WIN32_FIND_DATAW fd;
+	char             buffer[FS_MAX_PATH];
+	char             openedPath[FS_MAX_PATH];
+};
+
+static bool
+windowsFsDirectoryIteratorReopen(struct WindowsFsDirectoryIterator* iterator)
+{
+	wchar_t buffer[FS_MAX_PATH] = {};
+	size_t  utf16Len;
+	if (mbstowcs_s(&utf16Len, buffer, iterator->openedPath, FS_MAX_PATH - 2))
+		return false;
+
+	buffer[utf16Len - 1] = '\\';
+	buffer[utf16Len + 0] = '*';
+	buffer[utf16Len + 1] = 0;
+
+	iterator->hFind = FindFirstFileW(buffer, &iterator->fd);
+	if (iterator->hFind == INVALID_HANDLE_VALUE)
+	{
+		iterator->hFind = NULL;
+		return false;
+	}
+	iterator->finished  = false;
+	iterator->success   = 1;
+	iterator->entryUsed = false;
+	return true;
+}
+
+bool fsDirectoryIteratorOpen(
+  ResourceDirectory    rd,
+  const char*          dir,
+  FsDirectoryIterator* out)
+{
+	*out = 0;
+
+	struct WindowsFsDirectoryIterator* iterator =
+	  (struct WindowsFsDirectoryIterator*)tf_calloc(1, sizeof *iterator);
+
+	fsAppendPathComponent(
+	  fsGetResourceDirectory(rd), dir, iterator->openedPath);
+
+	if (!windowsFsDirectoryIteratorReopen(iterator))
+	{
+		fsDirectoryIteratorClose(iterator);
+		return false;
+	}
+
+	*out = iterator;
+	return true;
+}
+
+void fsDirectoryIteratorClose(FsDirectoryIterator data)
+{
+	if (!data)
+		return;
+
+	struct WindowsFsDirectoryIterator* iterator =
+	  (struct WindowsFsDirectoryIterator*)data;
+
+	if (iterator->hFind)
+		FindClose(iterator->hFind);
+	tf_free(iterator);
+}
+
+bool fsDirectoryIteratorNext(
+  FsDirectoryIterator              data,
+  struct FsDirectoryIteratorEntry* outEntry)
+{
+	struct WindowsFsDirectoryIterator* iterator =
+	  (struct WindowsFsDirectoryIterator*)data;
+
+	if (iterator->finished)
+	{
+		if (!windowsFsDirectoryIteratorReopen(iterator))
+			return false;
+	}
+
+	for (;;)
+	{
+		// to use first entry from fsDirectoryIteratorOpen
+		if (iterator->entryUsed)
+			iterator->success = FindNextFileW(iterator->hFind, &iterator->fd);
+		iterator->entryUsed = true;
+
+		if (!iterator->success)
+		{
+			if (GetLastError() == ERROR_NO_MORE_FILES)
+			{
+				outEntry->isDir    = false;
+				outEntry->name     = NULL;
+				iterator->finished = true;
+				return true;
+			}
+			return false;
+		}
+
+		if (iterator->fd.dwFileAttributes & FILE_ATTRIBUTE_OFFLINE)
+			continue;
+
+		// To check if symlink we can use this
+		// if (iterator->fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+
+		bool isDir  = iterator->fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
+		bool isFile = !isDir;
+
+		if (!WideCharToMultiByte(
+		      CP_UTF8,
+		      0,
+		      iterator->fd.cFileName,
+		      -1,
+		      iterator->buffer,
+		      sizeof iterator->buffer,
+		      NULL,
+		      NULL))
+			continue;
+
+		// Avoid ".", ".." directories
+		if (
+		  isDir && iterator->buffer[0] == '.' &&
+		  (iterator->buffer[1] == 0 ||
+		   (iterator->buffer[1] == '.' && iterator->buffer[2] == 0)))
+		{
+			continue;
+		}
+
+		outEntry->isDir = isDir;
+		outEntry->name  = iterator->buffer;
+		return true;
+	}
 }

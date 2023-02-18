@@ -81,23 +81,25 @@ struct AssetPipelineParams
 	// If processing individual file
 	const char* mInFilePath;
 	time_t mAdditionalModifiedTime; // If not 0 this value might be used to determine if asset needs to be cooked or not (we take max between this value and mInFilePath last modification time and compare it with output file modification time)
-	
+
 	const char* mInExt;
-	
+
 	const char* mInDir;
 	const char* mOutDir;
 	const char* mOutSubdir; // If set, the subdirectory of the input filepath will be ignored and this one will be used instead
-	
+
 	// From argc and argv
 	const char* mFlags[MAX_FLAGS];
 	int32_t mFlagsCount;
-	
+
 	AssetPipelineProcess mProcessType;
 	AssetPipelineProcessMode mPathMode; // FILE or DIRECTORYxw
 	ProcessAssetsSettings mSettings;
 
 	ResourceDirectory mRDInput;
 	ResourceDirectory mRDOutput;
+
+	// TODO looks like this directory is always set to nothing
 	ResourceDirectory mRDZipWrite;
 };
 
@@ -108,14 +110,14 @@ struct SkeletonAndAnimations
 		bstring mInputAnim;			// Path relative to AssetPipeline in directory
 		bstring mOutputAnimPath;	// Path relative to ProcessAnimationsParams::mSkeletonAndAnimOutRd
 	};
-		
+
 	bstring mSkeletonInFile;		// Path relative to AssetPipeline in directory
 	bstring mSkeletonOutFile;		// Path relative to ProcessAnimationsParams::mSkeletonAndAnimOutRd
 
 	AnimationFile* mAnimations;		// stbds array
 };
 
-typedef enum TextureCompression 
+typedef enum TextureCompression
 {
 	COMPRESSION_NONE,
 	COMPRESSION_ASTC,
@@ -154,8 +156,6 @@ struct WriteZipParams
 	const char* mFilters[MAX_FILTERS];
 	int mFiltersCount;
 	const char* mZipFileName;
-	char mTargetOSDirectorySeparator; // required to write the zip manifest with the correct paths
-	bstring** pOutWrittenFiles;
 };
 
 struct RuntimeAnimationSettings
@@ -181,6 +181,7 @@ struct ProcessAnimationsParams
 };
 
 void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gltfFileName, uint32_t& numAnimationsOut);
+
 bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams* pProcessAnimationsParams);
 void ReleaseSkeletonAndAnimationParams(SkeletonAndAnimations* pStbdsArray);
 

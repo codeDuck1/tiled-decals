@@ -45,8 +45,7 @@
 typedef struct LuaScriptDesc
 {
 
-	const char* pScriptFileName = NULL; 
-	const char* pScriptFilePassword = NULL; 
+	const char* pScriptFileName = NULL;
 
 } LuaScriptDesc;
 
@@ -59,14 +58,14 @@ typedef struct LuaScriptDesc
 /// This function MUST be called before a new LuaManager is instantiated
 FORGE_API void luaDestroyCurrentManager();
 
-/// Assigns custom user-defined LuaManager to be used internally 
+/// Assigns custom user-defined LuaManager to be used internally
 /// MUST be called to define a new Manager after luaDestroyCurrentManager is invoked
 FORGE_API void luaAssignCustomManager(LuaManager* pNewManager);
 
 /// Adds an array of scripts to the Lua interface by filenames
 FORGE_API void luaDefineScripts(LuaScriptDesc* pDescs, uint32_t count);
 
-/// Add existing defined script to a queue to be executed 
+/// Add existing defined script to a queue to be executed
 /// Script execution will occur on next platform layer system update
 FORGE_API void luaQueueScriptToRun(LuaScriptDesc* pDesc);
 

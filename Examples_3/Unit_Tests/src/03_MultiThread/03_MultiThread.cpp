@@ -190,6 +190,7 @@ uint   gCoresCount;
 float* pCoresLoadData;
 
 uint32_t     gThreadCount = 0;
+
 ThreadData*  pThreadData;
 CameraMatrix gProjectView;
 CameraMatrix gSkyboxProjectView;
@@ -205,15 +206,21 @@ char gParticleThreadText[64] = { 0 };
 UIComponent*      pGuiWindow;
 ICameraController* pCameraController = NULL;
 
-ThreadSystem* pThreadSystem;
+static ThreadSystem gThreadSystem;
 
 ProfileToken* pGpuProfiletokens;
 
 CpuGraphData* pCpuData;
 CpuGraph*     pCpuGraph;
 
-const char* pImageFileNames[] = { "Palette_Fire", "Palette_Purple", "Palette_Muted", "Palette_Rainbow", "Palette_Sky" };
-const char* pSkyBoxImageFileNames[] = { "Skybox_right1", "Skybox_left2", "Skybox_top3", "Skybox_bottom4", "Skybox_front5", "Skybox_back6" };
+const char* pImageFileNames[] = {
+	"Palette_Fire.tex",    "Palette_Purple.tex", "Palette_Muted.tex",
+	"Palette_Rainbow.tex", "Palette_Sky.tex",
+};
+const char* pSkyBoxImageFileNames[] = {
+	"Skybox_right1.tex",  "Skybox_left2.tex",  "Skybox_top3.tex",
+	"Skybox_bottom4.tex", "Skybox_front5.tex", "Skybox_back6.tex",
+};
 
 FontDrawDesc gFrameTimeDraw;
 
@@ -222,7 +229,7 @@ uint64_t  gParDataSize = 0;
 
 ThreadID initialThread;
 
-uint32_t gFontID = 0; 
+uint32_t gFontID = 0;
 
 class MultiThread: public IApp
 {
@@ -239,10 +246,9 @@ class MultiThread: public IApp
 #endif    // ANDROID
 	}
 
-	bool Init()
+	bool Init() override
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -251,9 +257,10 @@ class MultiThread: public IApp
 
 		InitCpuUsage();
 
-		// gThreadCount is the amount of secondary threads: the amount of physical cores except the main thread
+		// gThreadCount is the amount of secondary threads: the amount of
+		// physical cores except the main thread
 		gThreadCount = gCoresCount - 1;
-		pThreadData = (ThreadData*)tf_calloc(gThreadCount, sizeof(ThreadData));
+		pThreadData  = (ThreadData*)tf_calloc(gThreadCount, sizeof(*pThreadData));
 
 		initialThread = getCurrentThreadID();
 
@@ -270,7 +277,9 @@ class MultiThread: public IApp
 		// This information is per core
 		pGpuProfiletokens = (ProfileToken*)tf_calloc(gCoresCount, sizeof(ProfileToken));
 
-		initThreadSystem(&pThreadSystem);
+		bool threadSystemInitialized =
+		  threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
+		ASSERT(threadSystemInitialized);
 
 		// generate partcile data
 		unsigned int particleSeed = 23232323;    //we have gseed as global declaration, pick a name that is not gseed
@@ -510,9 +519,9 @@ class MultiThread: public IApp
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
 		profiler.ppQueues = ppQueues;
-		profiler.ppProfilerNames = ppConstGpuProfileNames; 
-		profiler.pProfileTokens = pGpuProfiletokens; 
-		profiler.mGpuProfilerCount = gCoresCount; 
+		profiler.ppProfilerNames = ppConstGpuProfileNames;
+		profiler.pProfileTokens = pGpuProfiletokens;
+		profiler.mGpuProfilerCount = gCoresCount;
 		profiler.mWidthUI = mSettings.mWidth;
 		profiler.mHeightUI = mSettings.mHeight;
 		initProfiler(&profiler);
@@ -602,12 +611,10 @@ class MultiThread: public IApp
 		return true;
 	}
 
-	void Exit()
+	void Exit() override
 	{
-		waitThreadSystemIdle(pThreadSystem);
-
 		exitInputSystem();
-		exitThreadSystem(pThreadSystem);
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 		exitCameraController(pCameraController);
 
 		ExitCpuUsage();
@@ -676,7 +683,7 @@ class MultiThread: public IApp
 		pRenderer = NULL;
 	}
 
-	bool Load(ReloadDesc* pReloadDesc)
+	bool Load(ReloadDesc* pReloadDesc) override
 	{
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
@@ -715,7 +722,7 @@ class MultiThread: public IApp
 		return true;
 	}
 
-	void Unload(ReloadDesc* pReloadDesc)
+	void Unload(ReloadDesc* pReloadDesc) override
 	{
 		waitQueueIdle(pGraphicsQueue);
 
@@ -740,7 +747,7 @@ class MultiThread: public IApp
 		}
 	}
 
-	void Update(float deltaTime)
+	void Update(float deltaTime) override
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 		/************************************************************************/
@@ -808,7 +815,7 @@ class MultiThread: public IApp
 		}
 	}
 
-	void Draw()
+	void Draw() override
 	{
 		if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
 		{
@@ -843,12 +850,15 @@ class MultiThread: public IApp
 		/*******record command for drawing particles***************/
 		for (uint32_t i = 0; i < gThreadCount; ++i)
 		{
-			pThreadData[i].pRenderTarget = pRenderTarget;
-			pThreadData[i].mFrameIndex = frameIdx;
-			pThreadData[i].pCmdPool = pThreadCmdPools[gFrameIndex][i];
-			pThreadData[i].pCmd = ppThreadCmds[gFrameIndex][i];
+			ThreadData* taskData = pThreadData + i;
+
+			taskData->pRenderTarget = pRenderTarget;
+			taskData->mFrameIndex = frameIdx;
+			taskData->pCmdPool = pThreadCmdPools[gFrameIndex][i];
+			taskData->pCmd = ppThreadCmds[gFrameIndex][i];
 		}
-		addThreadSystemRangeTask(pThreadSystem, &MultiThread::ParticleThreadDraw, pThreadData, gThreadCount);
+
+		threadSystemAddTaskGroup(gThreadSystem, ParticleThreadDraw, gThreadCount, pThreadData);
 		// simply record the screen cleaning command
 
 		LoadActionsDesc loadActions = {};
@@ -889,7 +899,7 @@ class MultiThread: public IApp
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 
 		cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
-				
+
 		const float yTxtOffset = 12.f;
 		const float xTxtOffset = 8.f;
 		float       yTxtOrig = yTxtOffset;
@@ -933,7 +943,7 @@ class MultiThread: public IApp
 				loadActions = {};
 				loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 				cmdBindRenderTargets(ppGraphCmds[frameIdx], 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
-				
+
 				cmdSetViewport(
 					ppGraphCmds[frameIdx], pCpuGraph[i].mViewPort.mOffsetX, pCpuGraph[i].mViewPort.mOffsetY, pCpuGraph[i].mViewPort.mWidth,
 					pCpuGraph[i].mViewPort.mHeight, 0.0f, 1.0f);
@@ -969,7 +979,7 @@ class MultiThread: public IApp
 		endCmd(ppGraphCmds[frameIdx]);
 
 		// wait all particle threads done
-		waitThreadSystemIdle(pThreadSystem);
+		threadSystemWaitIdle(gThreadSystem);
 		// Wait till graph buffers have been uploaded to the gpu
 		waitForToken(&graphUpdateToken);
 		/***************draw cpu graph*****************************/
@@ -1006,7 +1016,10 @@ class MultiThread: public IApp
 		gFrameIndex = (gFrameIndex + 1) % gImageCount;
 	}
 
-	const char* GetName() { return "03_MultiThread"; }
+	const char* GetName() override
+    {
+        return "03_MultiThread";
+    }
 
 	bool addSwapChain()
 	{
@@ -1068,16 +1081,20 @@ class MultiThread: public IApp
 	void addShaders()
 	{
 		ShaderLoadDesc graphShader = {};
-		graphShader.mStages[0] = { "Graph.vert", NULL, 0 };
-		graphShader.mStages[1] = { "Graph.frag", NULL, 0 };
+		graphShader.mStages[0].pFileName = "Graph.vert";
+		graphShader.mStages[1].pFileName = "Graph.frag";
 
-		ShaderLoadDesc particleShader = {};
-		particleShader.mStages[0] = { "Particle.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		particleShader.mStages[1] = { "Particle.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc particleShader       = {};
+		particleShader.mStages[0].pFileName = "Particle.vert";
+		particleShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		particleShader.mStages[1].pFileName = "Particle.frag";
+		particleShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
-		ShaderLoadDesc skyShader = {};
-		skyShader.mStages[0] = { "Skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyShader.mStages[1] = { "Skybox.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skyShader       = {};
+		skyShader.mStages[0].pFileName = "Skybox.vert";
+		skyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyShader.mStages[1].pFileName = "Skybox.frag";
+		skyShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &particleShader, &pShader);
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
@@ -1607,9 +1624,9 @@ class MultiThread: public IApp
 	}
 
 	// thread for recording particle draw
-	static void ParticleThreadDraw(void* pData, uintptr_t i)
+	static void ParticleThreadDraw(void* pData, uint64_t)
 	{
-		ThreadData& data = ((ThreadData*)pData)[i];
+		ThreadData& data = *(ThreadData*)pData;
 		if (data.mThreadID == initialThread)
 			data.mThreadID = getCurrentThreadID();
 		//PROFILER_SET_CPU_SCOPE("Threads", "Cpu draw", 0xffffff);

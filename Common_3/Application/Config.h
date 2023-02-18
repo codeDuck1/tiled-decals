@@ -304,10 +304,12 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 
 // Compiling TheForge as a DLL:
 //   - FORGE_API: is used to expose OS functionality, which usually should be accessible from all the program (Engine and Game) because it contains the Assert/Logging/Memory functionality
-//   - FORGE_RENDERER_API: is used to expose Renderer functionality, wich usually only the Engine needs access to (the Game should leverage the Engine and never call the Renderer). 
+//   - FORGE_RENDERER_API: is used to expose Renderer functionality, wich usually only the Engine needs access to (the Game should leverage the Engine and never call the Renderer).
 //                         This define allows to hide Renderer functionality to the Game, so that if someone tries to use it it'll get a linker error.
+//   - FORGE_TOOL_API: is used to expose tool functionality, mostly tool filesystem.
 #define FORGE_API
 #define FORGE_RENDERER_API
+#define FORGE_TOOL_API
 
 #ifndef FORGE_DEBUG
 #if defined(DEBUG) || defined(_DEBUG) || defined(AUTOMATED_TESTING)

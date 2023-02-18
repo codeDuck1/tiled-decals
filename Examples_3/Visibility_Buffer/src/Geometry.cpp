@@ -35,38 +35,25 @@
 #define DEFAULT_SPEC "Default_SPEC"
 #define DEFAULT_SPEC_TRANSPARENT "Default_SPEC_TRANS"
 
-void setDefaultTextures(Scene* pScene, int index)
-{
-	Material& m = pScene->materials[index];
-	m.twoSided = false;
-	m.alphaTested = false;
-
-	// default textures
-	pScene->textures[index] = (char*)tf_calloc(strlen(DEFAULT_ALBEDO) + 1, sizeof(char));
-	strcpy(pScene->textures[index], DEFAULT_ALBEDO);
-
-	pScene->normalMaps[index] = (char*)tf_calloc(strlen(DEFAULT_NORMAL) + 1, sizeof(char));
-	strcpy(pScene->normalMaps[index], DEFAULT_NORMAL);
-
-	pScene->specularMaps[index] = (char*)tf_calloc(strlen(DEFAULT_SPEC) + 1, sizeof(char));
-	strcpy(pScene->specularMaps[index], DEFAULT_SPEC);
-}
-
-void setTextures(Scene* pScene, int index, const char* albedo, const char* specular, const char* normal, bool twoSided, bool alpha)
+static void setTextures(Scene* pScene, int index, const char* albedo, const char* specular, const char* normal, bool twoSided, bool alpha, bool transparent = false)
 {
 	Material& m = pScene->materials[index];
 	m.twoSided = twoSided;
 	m.alphaTested = alpha;
 
 	// default textures
-	pScene->textures[index] = (char*)tf_calloc(strlen(albedo) + 1, sizeof(char));
-	strcpy(pScene->textures[index], albedo);
+	pScene->textures[index]     = (char*)tf_calloc(strlen(albedo) + 5, sizeof(char));
+	pScene->specularMaps[index] = (char*)tf_calloc(strlen(specular) + 5, sizeof(char));
+	pScene->normalMaps[index]   = (char*)tf_calloc(strlen(normal) + 5, sizeof(char));
 
-	pScene->specularMaps[index] = (char*)tf_calloc(strlen(specular) + 1, sizeof(char));
-	strcpy(pScene->specularMaps[index], specular);
+	sprintf(pScene->textures[index], "%s.tex", albedo);
+	sprintf(pScene->specularMaps[index], "%s.tex", specular);
+	sprintf(pScene->normalMaps[index], "%s.tex", normal);
+}
 
-	pScene->normalMaps[index] = (char*)tf_calloc(strlen(normal) + 1, sizeof(char));
-	strcpy(pScene->normalMaps[index], normal);
+static void setDefaultTextures(Scene* pScene, int index)
+{
+	setTextures(pScene, index, DEFAULT_ALBEDO, DEFAULT_SPEC, DEFAULT_NORMAL, false, false, false);
 }
 
 static void SetMaterials(Scene* pScene)

@@ -92,8 +92,8 @@
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\colorPalette.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\SponzaPBR_Textures\Lion\Lion_Albedo.dds" "$(OutDir)Textures\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\colorPalette.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\SponzaPBR_Textures\Lion\Lion_Albedo.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
@@ -157,13 +157,15 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\colorPalette.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\SponzaPBR_Textures\Lion\Lion_Albedo.dds" "$(OutDir)Textures\"
+      <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\colorPalette.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\SponzaPBR_Textures\Lion\Lion_Albedo.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+
+xcopy /Y /S /D "$(OutDir)..\OS\Shaders\*.*" "$(OutDir)Shaders\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
