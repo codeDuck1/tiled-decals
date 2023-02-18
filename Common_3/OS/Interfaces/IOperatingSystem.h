@@ -180,7 +180,6 @@ typedef struct WindowDesc
     bstring pIconifiedLabel;
     bstring pMaximizedLabel;
     bstring pMinimizedLabel;
-    bstring pHideLabel;
     bstring pNoResizeFrameLabel;
     bstring pBorderlessWindowLabel;
     bstring pOverrideDefaultPositionLabel;
