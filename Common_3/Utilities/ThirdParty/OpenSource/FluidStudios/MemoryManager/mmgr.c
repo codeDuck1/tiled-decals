@@ -312,7 +312,7 @@ typedef struct tm tm;
 inline static char* tf_strncpy(char* dst, size_t dstSize, const char* src, size_t count)
 {
 	size_t size = dstSize < count ? dstSize - 1 : count;
-	char*  ret = strncpy(dst, src, size);
+	char* ret = strncpy(dst, src, size);
 	ret[size] = '\0';
 	return ret;
 }
@@ -631,7 +631,7 @@ static void dumpLine(FileStream* fileToWrite, const char* format, ...)
 
 	_OutputDebugString(buffer);
 	_OutputDebugString("\n");
-	if (fileToWrite != NULL)
+	if (fileToWrite != NULL && fileToWrite->pIO)
 	{
 		fsWriteToStream(fileToWrite, buffer, strlen(buffer));
 		fsWriteToStream(fileToWrite, "\n", 1);
@@ -667,10 +667,14 @@ static void dumpAllocations(FileStream* fh)
 
 static void dumpLeakReport()
 {
+	FileStream fh = { 0 };
+
+	if (mAppName)
 	{
 		// Open the report file
-		// NOTE: we can't use any allocating FileSystem functions here since the FileSystem
-		// may have already been destroyed by the time we get here.
+		// NOTE: we can't use any allocating FileSystem functions here since
+		// the FileSystem may have already been destroyed by the time we get
+		// here.
 
 		const char* extension = ".memleaks";
 
@@ -684,11 +688,11 @@ static void dumpLeakReport()
 		}
 		strcat(outputFileName, extension);
 
-		FileStream fh = { 0 };
-		bool       success = fsOpenStreamFromPath(RD_LOG, outputFileName, FM_WRITE, NULL, &fh);
+		if (!fsOpenStreamFromPath(RD_LOG, outputFileName, FM_WRITE, &fh))
+			memset(&fh, 0, sizeof fh);
+	}
 
-		/*if (!fh)
-			return;*/
+	{
 		// Header
 		time_t    t = time(NULL);
 		struct tm tme;
@@ -741,13 +745,11 @@ static void dumpLeakReport()
 			dumpLine(&fh, "Congratulations! No memory leaks found!");
 			dumpLine(&fh, " ------------------------------------------------------------------------------");
 		}
-		if (success)
-		{
-			fsCloseStream(&fh);
-		}
-
-		m_assert(stats.totalAllocUnitCount == 0 && "Memory leaks found");
 	}
+
+	fsCloseStream(&fh);
+
+	m_assert(stats.totalAllocUnitCount == 0 && "Memory leaks found");
 }
 // ---------------------------------------------------------------------------------------------------------------------------------
 // We use a static class to let us know when we're in the midst of static deinitialization
@@ -1705,7 +1707,7 @@ void mmgrDumpMemoryReport(const char* filename, const bool overwrite)
 {
 	{
 		FileStream fh = { 0 };
-		bool       success = fsOpenStreamFromPath(RD_LOG, filename, overwrite ? FM_WRITE : FM_APPEND, NULL, &fh);
+		bool       success = fsOpenStreamFromPath(RD_LOG, filename, overwrite ? FM_WRITE : FM_APPEND, &fh);
 
 		// If you hit this assert, then the memory report generator is unable to log information to a file (can't open the file for
 		// some reason.)

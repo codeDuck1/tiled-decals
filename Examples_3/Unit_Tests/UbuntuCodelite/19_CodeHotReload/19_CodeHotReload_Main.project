@@ -80,7 +80,7 @@
         <Command Enabled="no"># GpuConfig</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/GPUCfg/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="no"># Textures</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/sprites.dds $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/dds/sprites.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
       </PostBuild>
@@ -151,7 +151,7 @@ shaders:&#xD;
         <Command Enabled="no"># GpuConfig</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/GPUCfg/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="no"># Textures</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/sprites.dds $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/dds/sprites.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
       </PostBuild>

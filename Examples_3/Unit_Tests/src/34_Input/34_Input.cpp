@@ -60,7 +60,7 @@ struct Vertex
 struct ConstantData
 {
 	float2 wndSize;
-	
+
 	float2 leftAxis = float2(0.0f, 0.0f);
 	float2 rightAxis = float2(0.0f, 0.0f);
 
@@ -305,7 +305,7 @@ ActionMappingDesc gKeyboardMouseActionMappings[] =
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::BACK_SPACE, {KeyboardButton::KEYBOARD_BUTTON_BACK_SPACE}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_ADD, {KeyboardButton::KEYBOARD_BUTTON_KP_ADD}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_SUBTRACT, {KeyboardButton::KEYBOARD_BUTTON_KP_SUBTRACT}},
-	
+
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::TAB, {KeyboardButton::KEYBOARD_BUTTON_TAB}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::Q, {KeyboardButton::KEYBOARD_BUTTON_Q}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::W, {KeyboardButton::KEYBOARD_BUTTON_W}},
@@ -356,7 +356,7 @@ ActionMappingDesc gKeyboardMouseActionMappings[] =
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_1_END, {KeyboardButton::KEYBOARD_BUTTON_KP_END}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_2_DOWN, {KeyboardButton::KEYBOARD_BUTTON_KP_DOWN}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_3_PAGE_DOWN, {KeyboardButton::KEYBOARD_BUTTON_KP_PAGE_DOWN}},
-	
+
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::CTRL_L, {KeyboardButton::KEYBOARD_BUTTON_CTRL_L}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::ALT_L, {KeyboardButton::KEYBOARD_BUTTON_ALT_L}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::SPACE, {KeyboardButton::KEYBOARD_BUTTON_SPACE}},
@@ -367,7 +367,7 @@ ActionMappingDesc gKeyboardMouseActionMappings[] =
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::UP, {KeyboardButton::KEYBOARD_BUTTON_UP}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::DOWN, {KeyboardButton::KEYBOARD_BUTTON_DOWN}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, KeyboardMouseInputActions::KP_0_INSERT, {KeyboardButton::KEYBOARD_BUTTON_KP_INSERT}},
-	
+
 	// Mouse
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, KeyboardMouseInputActions::LEFT_CLICK, {MouseButton::MOUSE_BUTTON_LEFT}},
 	{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, KeyboardMouseInputActions::MID_CLICK, {MouseButton::MOUSE_BUTTON_MIDDLE}},
@@ -523,11 +523,11 @@ typedef struct TouchInputActions
 		PINCH,
 		ROTATE,
 		LONG_PRESS,
-		
+
 		// Default action for UI (we always need this to be able to interact with the UI)
 		UI_MOUSE_LEFT = UISystemInputActions::UI_ACTION_MOUSE_LEFT,
 		COUNT
-		
+
 	} TouchInputAction;
 } TouchInputActions;
 
@@ -979,7 +979,7 @@ bool TouchChecker(InputActionContext* ctx)
 		gGestureContexts[ctx->mActionId].mPrinted = true;
 	}
 #endif
-	
+
 	return true;
 }
 
@@ -1140,7 +1140,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,  "Shaders");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,      "GPUCfg");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,        "Textures");
@@ -1178,11 +1177,11 @@ public:
 		initResourceLoaderInterface(pRenderer);
 
 		TextureLoadDesc textureDesc = {};
-		textureDesc.pFileName = "controller";
+		textureDesc.pFileName = "controller.tex";
 		textureDesc.ppTexture = &pGamepad;
 		addResource(&textureDesc, NULL);
 
-		textureDesc.pFileName = "keyboard+mouse";
+		textureDesc.pFileName = "keyboard+mouse.tex";
 		textureDesc.ppTexture = &pKeyboardMouse;
 		addResource(&textureDesc, NULL);
 
@@ -1291,7 +1290,7 @@ public:
 			return false;
 
 		waitForAllResourceLoads();
-		
+
 		// UI input
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -1424,7 +1423,7 @@ public:
 			for (uint32_t i = 0; i < TF_ARRAY_COUNT(gGestureContexts) - 1; ++i)
 			{
 				gGestureContexts[i].mTime += deltaTime;
-				
+
 				if (gGestureContexts[i].mTime > gGestureTextTimeout)
 				{
 					gGestureContexts[i].mPrinted = false;
@@ -1510,7 +1509,7 @@ public:
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 		cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
-		
+
 		float yTxtOffset = 12.f;
 		float xTxtOffset = 8.f;
 		float       yTxtOrig = yTxtOffset;
@@ -1567,7 +1566,7 @@ public:
 						default:
 							break;
 					}
-					
+
 					gFrameTimeDraw.pText = gestureText;
 					cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
 					yTxtOrig += txtSizePx.y + yTxtOffset;
@@ -1575,7 +1574,7 @@ public:
 			}
 		}
 #endif
-		
+
 		cmdDrawUserInterface(cmd);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
@@ -1663,8 +1662,8 @@ public:
 	void addShaders()
 	{
 		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0 };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0 };
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[1].pFileName = "basic.frag";
 		addShader(pRenderer, &basicShader, &pBasicShader);
 	}
 

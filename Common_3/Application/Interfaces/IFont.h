@@ -64,8 +64,7 @@ typedef struct FontDesc
 {
 
 	const char* pFontName = "default";
-	const char* pFontPath = NULL; 
-	const char* pFontPassword = NULL; 
+	const char* pFontPath = NULL;
 
 } FontDesc;
 
@@ -73,7 +72,7 @@ typedef struct FontDesc
 typedef struct FontDrawDesc
 {
 
-	const char*   pText = NULL; 
+	const char*   pText = NULL;
 
 	uint32_t      mFontID = 0;
 	// Provided color should be A8B8G8R8_SRGB
@@ -85,7 +84,7 @@ typedef struct FontDrawDesc
 } FontDrawDesc;
 
 /****************************************************************************/
-// MARK: - Application Life Cycle 
+// MARK: - Application Life Cycle
 /****************************************************************************/
 
 /// Initializes Forge Rendering objects associated with Font Rendering

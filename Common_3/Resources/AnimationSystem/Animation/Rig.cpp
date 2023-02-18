@@ -24,10 +24,10 @@
 
 #include "Rig.h"
 
-void Rig::Initialize(const ResourceDirectory resourceDir, const char* fileName, const char* filePassword)
+void Rig::Initialize(const ResourceDirectory resourceDir, const char* fileName)
 {
 	// Reading skeleton.
-	if (!LoadSkeleton(resourceDir, fileName, filePassword))
+	if (!LoadSkeleton(resourceDir, fileName))
 	{
 		LOGF(eERROR, "Couldn't load skeleton %s", fileName);
 		return;    //need error catching
@@ -58,10 +58,10 @@ void Rig::Exit()
 	mSkeleton.Deallocate();
 }
 
-bool Rig::LoadSkeleton(const ResourceDirectory resourceDir, const char* fileName, const char* filePassword)
+bool Rig::LoadSkeleton(const ResourceDirectory resourceDir, const char* fileName)
 {
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ_BINARY, filePassword, &file))
+	if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ, &file))
 	{
 		LOGF(eERROR, "Cannot open skeleton file");
 		return false;

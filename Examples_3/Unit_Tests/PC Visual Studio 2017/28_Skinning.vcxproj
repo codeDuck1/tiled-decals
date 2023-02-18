@@ -82,9 +82,8 @@
     </ManifestResourceCompile>
     <PostBuildEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.gltf" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.bin" "$(OutDir)Meshes\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\Stormtrooper_D.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
@@ -134,9 +133,8 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
     </Manifest>
     <PostBuildEvent>
       <Command>xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.gltf" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.bin" "$(OutDir)Meshes\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\Stormtrooper_D.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 

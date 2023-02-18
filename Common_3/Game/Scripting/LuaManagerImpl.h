@@ -66,7 +66,6 @@ struct ScriptTaskInfo
 	lua_State*           luaState;
 	Mutex*               mutex;
 	const char*          scriptFile;
-	const char*          scriptPassword;
 	ScriptDoneCallback   callback;
 	IScriptCallbackWrap* callbackLambda;
 };
@@ -81,15 +80,15 @@ class LuaManagerImpl
 
 	LuaManagerImpl();
 	~LuaManagerImpl();
-	bool RunScript(const char* scriptFile, const char* scriptPassword);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword, ScriptDoneCallback callback);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword);
-	void AddAsyncScript(const char* scriptFile, const char* scriptPassword, IScriptCallbackWrap* callbackLambda);
+	bool RunScript(const char* scriptFile);
+	void AddAsyncScript(const char* scriptFile, ScriptDoneCallback callback);
+	void AddAsyncScript(const char* scriptFile);
+	void AddAsyncScript(const char* scriptFile, IScriptCallbackWrap* callbackLambda);
 
 	void SetFunction(ILuaFunctionWrap* wrap);
 
 	//updateFunctionName - function that will be called on Update()
-	bool SetUpdatableScript(const char* scriptFile, const char* scriptPassword, const char* updateFunctionName, const char* exitFunctionName);
+	bool SetUpdatableScript(const char* scriptFile, const char* updateFunctionName, const char* exitFunctionName);
 	bool ReloadUpdatableScript();
 
 	//updateFunctionName - function that will be called.
@@ -112,7 +111,6 @@ class LuaManagerImpl
 	bstring            m_UpdateFunctionName = bemptyfromarr(m_UpdateFunctionNameBuf);
 	bstring            m_UpdatableScriptExitName = bemptyfromarr(m_UpdatableScriptExitBuf);
 	const char*        m_UpdatableScriptFile;
-	const char*        m_UpdatableScriptFilePassword;
 
 	uint32_t m_AsyncScriptsCounter;
 

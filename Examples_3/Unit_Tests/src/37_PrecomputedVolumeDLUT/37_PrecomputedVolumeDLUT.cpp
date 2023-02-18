@@ -113,7 +113,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -627,10 +626,10 @@ public:
 
 	void addShaders()
 	{
-		ShaderLoadDesc shaderLoadDesc = {};
-		shaderLoadDesc.mStages[0] = { "PrecomputedDLUT.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		shaderLoadDesc.mStages[1] = { "PrecomputedDLUT.frag", NULL, 0 };
-
+		ShaderLoadDesc shaderLoadDesc       = {};
+		shaderLoadDesc.mStages[0].pFileName = "PrecomputedDLUT.vert";
+		shaderLoadDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		shaderLoadDesc.mStages[1].pFileName = "PrecomputedDLUT.frag";
 		addShader(pRenderer, &shaderLoadDesc, &gPrecomputedDLUTShader);
 	}
 
@@ -720,7 +719,7 @@ public:
 		TextureLoadDesc textureLoadDesc = {};
 		textureLoadDesc.mContainer = TEXTURE_CONTAINER_KTX;
 		textureLoadDesc.ppTexture = &gPrecomputedDLUT;
-		textureLoadDesc.pFileName = "dlut";
+		textureLoadDesc.pFileName = "dlut.tex";
 
 		addResource(&textureLoadDesc, NULL);
 

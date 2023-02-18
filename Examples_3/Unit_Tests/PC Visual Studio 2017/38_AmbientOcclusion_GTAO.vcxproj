@@ -115,7 +115,7 @@
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SDF\*" "$(OutDir)SDF\"
 
@@ -181,7 +181,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"</Comm
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SDF\*" "$(OutDir)SDF\"
 

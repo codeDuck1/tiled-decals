@@ -84,7 +84,7 @@ bool initConditionVariable(ConditionVariable* pCv)
 
 void destroyConditionVariable(ConditionVariable* pCv) { pthread_cond_destroy(&pCv->pHandle); }
 
-void waitConditionVariable(ConditionVariable* pCv, const Mutex* mutex, uint32_t ms)
+void waitConditionVariable(ConditionVariable* pCv, Mutex* mutex, uint32_t ms)
 {
 	pthread_mutex_t* mutexHandle = (pthread_mutex_t*)&mutex->pHandle;
 
@@ -148,25 +148,30 @@ void* ThreadFunctionStatic(void* data)
 	if(item.mThreadName[0] != 0)
 		setCurrentThreadName(item.mThreadName);
 
-	// TODO: if Apple at some point allows to set affinity mask use mHasAffinityMask and mAffinityMask here.
+	// TODO: implement affinity mask, if Apple at some point allows to set it.
 	
 	item.pFunc(item.pData);
 	return 0;
 }
 
-void initThread(ThreadDesc* pData, ThreadHandle* pHandle)
+bool initThread(ThreadDesc* pData, ThreadHandle* pHandle)
 {
 	// Copy the contents of ThreadDesc because if the variable is in the stack we might access corrupted data.
 	ThreadDesc* pDataCopy = (ThreadDesc*)tf_malloc(sizeof(ThreadDesc));
 	*pDataCopy = *pData;
 
-	int       res = pthread_create(pHandle, NULL, ThreadFunctionStatic, pDataCopy);
-	UNREF_PARAM(res);
-	ASSERT(res == 0);
+	int res = pthread_create(pHandle, NULL, ThreadFunctionStatic, pDataCopy);
+	if (res)
+		tf_free(pDataCopy);
+	return res == 0;
 }
 
 void joinThread(ThreadHandle handle)
 {
 	pthread_join(handle, NULL);
-	handle = NULL;
+}
+
+void detachThread(ThreadHandle handle)
+{
+	pthread_detach(handle);
 }

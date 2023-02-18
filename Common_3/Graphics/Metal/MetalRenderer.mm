@@ -2954,168 +2954,6 @@ void mtl_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 	SAFE_FREE(pSampler);
 }
 
-#ifdef TARGET_IOS
-void mtl_addShader(Renderer* pRenderer, const ShaderDesc* pDesc, Shader** ppShaderProgram)
-{
-	ASSERT(pRenderer);
-	ASSERT(pDesc);
-	ASSERT(pRenderer->pDevice != nil);
-	ASSERT(ppShaderProgram);
-
-	Shader* pShaderProgram = (Shader*)tf_calloc(1, sizeof(Shader) + sizeof(PipelineReflection));
-	ASSERT(pShaderProgram);
-
-	pShaderProgram->mStages = pDesc->mStages;
-	pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);
-
-	uint32_t         reflectionCount = 0;
-	ShaderReflection stageReflections[SHADER_STAGE_COUNT];
-	const char*      entryNames[SHADER_STAGE_COUNT] = {};
-
-	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-	{
-		const char*		source = NULL;
-		const char*		entryPoint = NULL;
-		const char*		shaderName = NULL;
-		ShaderMacro*	shaderMacros = NULL;
-		uint32_t		shaderMacrosCount = 0;
-		
-		__strong id<MTLFunction>* compiled_code = NULL;
-
-		ShaderStage stage_mask = (ShaderStage)(1 << i);
-		if (stage_mask == (pShaderProgram->mStages & stage_mask))
-		{
-			switch (stage_mask)
-			{
-				case SHADER_STAGE_VERT:
-				{
-					source = pDesc->mVert.pCode;
-					entryPoint = pDesc->mVert.pEntryPoint;
-					shaderName = pDesc->mVert.pName;
-					shaderMacros = pDesc->mVert.pMacros;
-					shaderMacrosCount = pDesc->mVert.mMacroCount;
-					compiled_code = &(pShaderProgram->mtlVertexShader);
-				}
-				break;
-				case SHADER_STAGE_FRAG:
-				{
-					source = pDesc->mFrag.pCode;
-					entryPoint = pDesc->mFrag.pEntryPoint;
-					shaderName = pDesc->mFrag.pName;
-					shaderMacros = pDesc->mFrag.pMacros;
-					shaderMacrosCount = pDesc->mFrag.mMacroCount;
-					compiled_code = &(pShaderProgram->mtlFragmentShader);
-				}
-				break;
-				case SHADER_STAGE_COMP:
-				{
-					source = pDesc->mComp.pCode;
-					entryPoint = pDesc->mComp.pEntryPoint;
-					shaderName = pDesc->mComp.pName;
-					shaderMacros = pDesc->mComp.pMacros;
-					shaderMacrosCount = pDesc->mComp.mMacroCount;
-					compiled_code = &(pShaderProgram->mtlComputeShader);
-				}
-				break;
-				default: break;
-			}
-
-			entryNames[reflectionCount] = entryPoint;
-
-			// Create a NSDictionary for all the shader macros.
-			NSNumberFormatter* numberFormatter =
-				[[NSNumberFormatter alloc] init];    // Used for reading NSNumbers macro values from strings.
-			numberFormatter.numberStyle = NSNumberFormatterDecimalStyle;
-
-			NSMutableDictionary* macroDictionary = [NSMutableDictionary dictionaryWithCapacity:shaderMacrosCount];
-			for (uint32_t i = 0; i < shaderMacrosCount; i++)
-			{
-				NSString* key = [NSString stringWithUTF8String:shaderMacros[i].definition];
-
-				// Try reading the macro value as a NSNumber. If failed, use it as an NSString.
-				NSString* valueString = [NSString stringWithUTF8String:shaderMacros[i].value];
-				NSNumber* valueNumber = [numberFormatter numberFromString:valueString];
-				macroDictionary[key] = valueNumber ? valueNumber : valueString;
-			}
-
-			// Compile the code
-			NSString* shaderSource = [[NSString alloc] initWithUTF8String:source];
-			NSError*  error = nil;
-
-			MTLCompileOptions* options = [[MTLCompileOptions alloc] init];
-			options.preprocessorMacros = macroDictionary;
-			id<MTLLibrary> lib = [pRenderer->pDevice newLibraryWithSource:shaderSource options:options error:&error];
-
-			// Warning
-			if (error)
-			{
-				if (lib)
-				{
-					LOGF(
-						LogLevel::eWARNING, "Loaded shader %s with the following warnings:\n %s", shaderName,
-						[[error localizedDescription] UTF8String]);
-					error = 0;    //  error string is an autorelease object.
-								  //ASSERT(0);
-				}
-				// Error
-				else
-				{
-					LOGF(
-						LogLevel::eERROR, "Couldn't load shader %s with the following error:\n %s", shaderName,
-						[[error localizedDescription] UTF8String]);
-					error = 0;    //  error string is an autorelease object.
-					ASSERT(0);
-				}
-			}
-
-			if (lib)
-			{
-				pShaderProgram->mtlLibrary = lib;
-
-				NSString*       entryPointNStr = [[NSString alloc] initWithUTF8String:entryPoint];
-				id<MTLFunction> function = [lib newFunctionWithName:entryPointNStr];
-				assert(function != nil && "Entry point not found in shader.");
-				
-				if (pDesc->mConstantCount)
-				{
-					@autoreleasepool
-					{
-						if (@available(macOS 10.12, iOS 10.0, *))
-						{
-							util_specialize_function(lib, pDesc->pConstants, pDesc->mConstantCount, &function);
-						}
-					}
-				}
-				
-				*compiled_code = function;
-			}
-
-			mtl_createShaderReflection(
-				pRenderer, pShaderProgram, stage_mask,
-				&stageReflections[reflectionCount++]);
-		}
-	}
-
-	pShaderProgram->pEntryNames = (char**)tf_calloc(reflectionCount, sizeof(char*));
-	memcpy(pShaderProgram->pEntryNames, entryNames, reflectionCount * sizeof(char*));
-	createPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
-
-#if defined(ENABLE_TESSELLATION)
-	if (@available(macOS 10.12, iOS 10.0, *))
-	{
-		if (pShaderProgram->mtlVertexShader)
-		{
-			pShaderProgram->mTessellation = pShaderProgram->mtlVertexShader.patchType != MTLPatchTypeNone;
-		}
-	}
-#endif
-	
-	addShaderDependencies(pShaderProgram, NULL);
-
-	*ppShaderProgram = pShaderProgram;
-}
-#endif
-
 void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
 {
 	ASSERT(pRenderer);
@@ -3202,7 +3040,7 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 
 	if (pShaderProgram->mStages & SHADER_STAGE_COMP)
 	{
-		for(size_t i=0; i<3; ++i)
+		for(size_t i = 0; i < 3; ++i)
 		{
 			pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
 			pShaderProgram->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
@@ -5884,9 +5722,6 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	removeTexture = mtl_removeTexture;
 
 	// shader functions
-#if defined(TARGET_IOS)
-	addIosShader = mtl_addShader;
-#endif
 	addShaderBinary = mtl_addShaderBinary;
 	removeShader = mtl_removeShader;
 

@@ -7,51 +7,58 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5557BC02268CBFBB00B7ACF4 /* ZipFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC01268CBFBB00B7ACF4 /* ZipFileSystem.c */; };
-		5557BC03268CBFBB00B7ACF4 /* ZipFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC01268CBFBB00B7ACF4 /* ZipFileSystem.c */; };
-		5557BC05268CBFD100B7ACF4 /* miniz.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC04268CBFD100B7ACF4 /* miniz.h */; };
-		5557BC15268CBFEC00B7ACF4 /* mz.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC06268CBFEB00B7ACF4 /* mz.h */; };
-		5557BC16268CBFEC00B7ACF4 /* mz_strm.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC07268CBFEB00B7ACF4 /* mz_strm.h */; };
-		5557BC17268CBFEC00B7ACF4 /* mz_os.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC08268CBFEB00B7ACF4 /* mz_os.h */; };
-		5557BC18268CBFEC00B7ACF4 /* mz_os.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC09268CBFEB00B7ACF4 /* mz_os.cpp */; };
-		5557BC19268CBFEC00B7ACF4 /* mz_os.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC09268CBFEB00B7ACF4 /* mz_os.cpp */; };
-		5557BC1A268CBFEC00B7ACF4 /* mz_strm_wzaes.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC0A268CBFEB00B7ACF4 /* mz_strm_wzaes.h */; };
-		5557BC1B268CBFEC00B7ACF4 /* mz_strm_raw.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0B268CBFEB00B7ACF4 /* mz_strm_raw.c */; };
-		5557BC1C268CBFEC00B7ACF4 /* mz_strm_raw.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0B268CBFEB00B7ACF4 /* mz_strm_raw.c */; };
-		5557BC1D268CBFEC00B7ACF4 /* mz_crypt_brg.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0C268CBFEB00B7ACF4 /* mz_crypt_brg.c */; };
-		5557BC1E268CBFEC00B7ACF4 /* mz_crypt_brg.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0C268CBFEB00B7ACF4 /* mz_crypt_brg.c */; };
-		5557BC1F268CBFEC00B7ACF4 /* mz_zip.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0D268CBFEB00B7ACF4 /* mz_zip.c */; };
-		5557BC20268CBFEC00B7ACF4 /* mz_zip.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0D268CBFEB00B7ACF4 /* mz_zip.c */; };
-		5557BC21268CBFEC00B7ACF4 /* zip.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC0E268CBFEB00B7ACF4 /* zip.h */; };
-		5557BC22268CBFEC00B7ACF4 /* mz_crypt.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0F268CBFEB00B7ACF4 /* mz_crypt.c */; };
-		5557BC23268CBFEC00B7ACF4 /* mz_crypt.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC0F268CBFEB00B7ACF4 /* mz_crypt.c */; };
-		5557BC24268CBFEC00B7ACF4 /* mz_strm_zlib.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC10268CBFEB00B7ACF4 /* mz_strm_zlib.c */; };
-		5557BC25268CBFEC00B7ACF4 /* mz_strm_zlib.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC10268CBFEB00B7ACF4 /* mz_strm_zlib.c */; };
-		5557BC26268CBFEC00B7ACF4 /* mz_strm_wzaes.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC11268CBFEB00B7ACF4 /* mz_strm_wzaes.c */; };
-		5557BC27268CBFEC00B7ACF4 /* mz_strm_wzaes.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC11268CBFEB00B7ACF4 /* mz_strm_wzaes.c */; };
-		5557BC28268CBFEC00B7ACF4 /* mz_zip.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC12268CBFEB00B7ACF4 /* mz_zip.h */; };
-		5557BC29268CBFEC00B7ACF4 /* mz_crypt.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC13268CBFEB00B7ACF4 /* mz_crypt.h */; };
-		5557BC2A268CBFEC00B7ACF4 /* mz_strm_zlib.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC14268CBFEB00B7ACF4 /* mz_strm_zlib.h */; };
-		5557BC39268CBFFA00B7ACF4 /* aesopt.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC2B268CBFFA00B7ACF4 /* aesopt.h */; };
-		5557BC3A268CBFFA00B7ACF4 /* aescrypt.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC2C268CBFFA00B7ACF4 /* aescrypt.c */; };
-		5557BC3B268CBFFA00B7ACF4 /* aescrypt.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC2C268CBFFA00B7ACF4 /* aescrypt.c */; };
-		5557BC3C268CBFFA00B7ACF4 /* aestab.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC2D268CBFFA00B7ACF4 /* aestab.h */; };
-		5557BC3D268CBFFA00B7ACF4 /* hmac.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC2E268CBFFA00B7ACF4 /* hmac.h */; };
-		5557BC3E268CBFFA00B7ACF4 /* brg_types.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC2F268CBFFA00B7ACF4 /* brg_types.h */; };
-		5557BC3F268CBFFA00B7ACF4 /* sha1.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC30268CBFFA00B7ACF4 /* sha1.c */; };
-		5557BC40268CBFFA00B7ACF4 /* sha1.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC30268CBFFA00B7ACF4 /* sha1.c */; };
-		5557BC41268CBFFA00B7ACF4 /* aes.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC31268CBFFA00B7ACF4 /* aes.h */; };
-		5557BC42268CBFFA00B7ACF4 /* sha1.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC32268CBFFA00B7ACF4 /* sha1.h */; };
-		5557BC43268CBFFA00B7ACF4 /* hmac.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC33268CBFFA00B7ACF4 /* hmac.c */; };
-		5557BC44268CBFFA00B7ACF4 /* hmac.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC33268CBFFA00B7ACF4 /* hmac.c */; };
-		5557BC45268CBFFA00B7ACF4 /* aeskey.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC34268CBFFA00B7ACF4 /* aeskey.c */; };
-		5557BC46268CBFFA00B7ACF4 /* aeskey.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC34268CBFFA00B7ACF4 /* aeskey.c */; };
-		5557BC47268CBFFA00B7ACF4 /* sha2.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC35268CBFFA00B7ACF4 /* sha2.h */; };
-		5557BC48268CBFFA00B7ACF4 /* brg_endian.h in Headers */ = {isa = PBXBuildFile; fileRef = 5557BC36268CBFFA00B7ACF4 /* brg_endian.h */; };
-		5557BC49268CBFFA00B7ACF4 /* aestab.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC37268CBFFA00B7ACF4 /* aestab.c */; };
-		5557BC4A268CBFFA00B7ACF4 /* aestab.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC37268CBFFA00B7ACF4 /* aestab.c */; };
-		5557BC4B268CBFFA00B7ACF4 /* sha2.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC38268CBFFA00B7ACF4 /* sha2.c */; };
-		5557BC4C268CBFFA00B7ACF4 /* sha2.c in Sources */ = {isa = PBXBuildFile; fileRef = 5557BC38268CBFFA00B7ACF4 /* sha2.c */; };
+		26834439297831F800F4F318 /* lz4.c in Sources */ = {isa = PBXBuildFile; fileRef = 26834438297831F800F4F318 /* lz4.c */; };
+		2683443A297831F800F4F318 /* lz4.c in Sources */ = {isa = PBXBuildFile; fileRef = 26834438297831F800F4F318 /* lz4.c */; };
+		2683443F2978326400F4F318 /* lz4.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683443E2978326400F4F318 /* lz4.h */; };
+		268344492978343E00F4F318 /* IFileSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = 268344482978343E00F4F318 /* IFileSystem.h */; };
+		2683446929783D5E00F4F318 /* bits.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445129783D5D00F4F318 /* bits.h */; };
+		2683446A29783D5E00F4F318 /* entropy_common.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445229783D5D00F4F318 /* entropy_common.c */; };
+		2683446B29783D5E00F4F318 /* entropy_common.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445229783D5D00F4F318 /* entropy_common.c */; };
+		2683446C29783D5E00F4F318 /* fse_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445329783D5D00F4F318 /* fse_decompress.c */; };
+		2683446D29783D5E00F4F318 /* fse_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445329783D5D00F4F318 /* fse_decompress.c */; };
+		2683446E29783D5E00F4F318 /* compiler.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445429783D5D00F4F318 /* compiler.h */; };
+		2683446F29783D5E00F4F318 /* bitstream.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445529783D5D00F4F318 /* bitstream.h */; };
+		2683447029783D5E00F4F318 /* error_private.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445629783D5D00F4F318 /* error_private.h */; };
+		2683447129783D5E00F4F318 /* pool.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445729783D5D00F4F318 /* pool.c */; };
+		2683447229783D5E00F4F318 /* pool.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445729783D5D00F4F318 /* pool.c */; };
+		2683447329783D5E00F4F318 /* cpu.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445829783D5D00F4F318 /* cpu.h */; };
+		2683447429783D5E00F4F318 /* debug.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445929783D5D00F4F318 /* debug.c */; };
+		2683447529783D5E00F4F318 /* debug.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445929783D5D00F4F318 /* debug.c */; };
+		2683447629783D5E00F4F318 /* huf.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445A29783D5D00F4F318 /* huf.h */; };
+		2683447729783D5E00F4F318 /* mem.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445B29783D5D00F4F318 /* mem.h */; };
+		2683447829783D5E00F4F318 /* portability_macros.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445C29783D5D00F4F318 /* portability_macros.h */; };
+		2683447929783D5E00F4F318 /* xxhash.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445D29783D5D00F4F318 /* xxhash.c */; };
+		2683447A29783D5E00F4F318 /* xxhash.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445D29783D5D00F4F318 /* xxhash.c */; };
+		2683447B29783D5E00F4F318 /* xxhash.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683445E29783D5D00F4F318 /* xxhash.h */; };
+		2683447C29783D5E00F4F318 /* zstd_common.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445F29783D5D00F4F318 /* zstd_common.c */; };
+		2683447D29783D5E00F4F318 /* zstd_common.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683445F29783D5D00F4F318 /* zstd_common.c */; };
+		2683447E29783D5E00F4F318 /* zstd_deps.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446029783D5D00F4F318 /* zstd_deps.h */; };
+		2683447F29783D5E00F4F318 /* debug.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446129783D5D00F4F318 /* debug.h */; };
+		2683448029783D5E00F4F318 /* error_private.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683446229783D5E00F4F318 /* error_private.c */; };
+		2683448129783D5E00F4F318 /* error_private.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683446229783D5E00F4F318 /* error_private.c */; };
+		2683448229783D5E00F4F318 /* pool.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446329783D5E00F4F318 /* pool.h */; };
+		2683448329783D5E00F4F318 /* threading.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446429783D5E00F4F318 /* threading.h */; };
+		2683448429783D5E00F4F318 /* threading.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683446529783D5E00F4F318 /* threading.c */; };
+		2683448529783D5E00F4F318 /* threading.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683446529783D5E00F4F318 /* threading.c */; };
+		2683448629783D5E00F4F318 /* zstd_internal.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446629783D5E00F4F318 /* zstd_internal.h */; };
+		2683448729783D5E00F4F318 /* zstd_trace.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446729783D5E00F4F318 /* zstd_trace.h */; };
+		2683448829783D5E00F4F318 /* fse.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683446829783D5E00F4F318 /* fse.h */; };
+		2683449129783D9B00F4F318 /* zstd_ddict.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448929783D9A00F4F318 /* zstd_ddict.c */; };
+		2683449229783D9B00F4F318 /* zstd_ddict.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448929783D9A00F4F318 /* zstd_ddict.c */; };
+		2683449329783D9B00F4F318 /* huf_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448A29783D9A00F4F318 /* huf_decompress.c */; };
+		2683449429783D9B00F4F318 /* huf_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448A29783D9A00F4F318 /* huf_decompress.c */; };
+		2683449529783D9B00F4F318 /* zstd_ddict.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683448B29783D9A00F4F318 /* zstd_ddict.h */; };
+		2683449629783D9B00F4F318 /* zstd_decompress_block.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683448C29783D9A00F4F318 /* zstd_decompress_block.h */; };
+		2683449729783D9B00F4F318 /* huf_decompress_amd64.S in Sources */ = {isa = PBXBuildFile; fileRef = 2683448D29783D9A00F4F318 /* huf_decompress_amd64.S */; };
+		2683449829783D9B00F4F318 /* huf_decompress_amd64.S in Sources */ = {isa = PBXBuildFile; fileRef = 2683448D29783D9A00F4F318 /* huf_decompress_amd64.S */; };
+		2683449929783D9B00F4F318 /* zstd_decompress_internal.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683448E29783D9A00F4F318 /* zstd_decompress_internal.h */; };
+		2683449A29783D9B00F4F318 /* zstd_decompress_block.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448F29783D9B00F4F318 /* zstd_decompress_block.c */; };
+		2683449B29783D9B00F4F318 /* zstd_decompress_block.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683448F29783D9B00F4F318 /* zstd_decompress_block.c */; };
+		2683449C29783D9B00F4F318 /* zstd_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683449029783D9B00F4F318 /* zstd_decompress.c */; };
+		2683449D29783D9B00F4F318 /* zstd_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 2683449029783D9B00F4F318 /* zstd_decompress.c */; };
+		2683449F29783DB300F4F318 /* zstd.h in Headers */ = {isa = PBXBuildFile; fileRef = 2683449E29783DB300F4F318 /* zstd.h */; };
+		26E0A3012983B40400FAFF50 /* ThreadSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = 26E0A3002983B40400FAFF50 /* ThreadSystem.c */; };
+		26E0A3022983B40400FAFF50 /* ThreadSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = 26E0A3002983B40400FAFF50 /* ThreadSystem.c */; };
 		559C35F42716EBCD00823211 /* Config.h in Headers */ = {isa = PBXBuildFile; fileRef = 559C35F32716EBCD00823211 /* Config.h */; };
 		55E0CEFB27FEF2F300A60EF1 /* bstrlib.c in Sources */ = {isa = PBXBuildFile; fileRef = 55E0CEF927FEF2F300A60EF1 /* bstrlib.c */; };
 		55E0CEFC27FEF2F300A60EF1 /* bstrlib.c in Sources */ = {isa = PBXBuildFile; fileRef = 55E0CEF927FEF2F300A60EF1 /* bstrlib.c */; };
@@ -122,24 +129,24 @@
 		654D97BD21E92F9300113964 /* SkeletonBatcher.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 654D978A21E922F300113964 /* SkeletonBatcher.cpp */; };
 		6562C7EE2207FAB300721714 /* MetalRaytracing.mm in Sources */ = {isa = PBXBuildFile; fileRef = 65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */; };
 		65F9793721EDFA45008EC741 /* IRay.h in Headers */ = {isa = PBXBuildFile; fileRef = 65F9793621EDFA44008EC741 /* IRay.h */; };
-		81856F00229D729000F3A92B /* allocator_forge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF7229D729000F3A92B /* allocator_forge.cpp */; };
-		81856F01229D729000F3A92B /* allocator_forge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF7229D729000F3A92B /* allocator_forge.cpp */; };
-		81856F02229D729000F3A92B /* hashtable.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF8229D729000F3A92B /* hashtable.cpp */; };
-		81856F03229D729000F3A92B /* hashtable.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF8229D729000F3A92B /* hashtable.cpp */; };
-		81856F04229D729000F3A92B /* red_black_tree.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF9229D729000F3A92B /* red_black_tree.cpp */; };
-		81856F05229D729000F3A92B /* red_black_tree.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EF9229D729000F3A92B /* red_black_tree.cpp */; };
-		81856F06229D729000F3A92B /* string.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFA229D729000F3A92B /* string.cpp */; };
-		81856F07229D729000F3A92B /* string.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFA229D729000F3A92B /* string.cpp */; };
-		81856F08229D729000F3A92B /* thread_support.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFB229D729000F3A92B /* thread_support.cpp */; };
-		81856F09229D729000F3A92B /* thread_support.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFB229D729000F3A92B /* thread_support.cpp */; };
-		81856F0C229D729000F3A92B /* intrusive_list.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFD229D729000F3A92B /* intrusive_list.cpp */; };
-		81856F0D229D729000F3A92B /* intrusive_list.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFD229D729000F3A92B /* intrusive_list.cpp */; };
-		81856F0E229D729000F3A92B /* numeric_limits.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFE229D729000F3A92B /* numeric_limits.cpp */; };
-		81856F0F229D729000F3A92B /* numeric_limits.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFE229D729000F3A92B /* numeric_limits.cpp */; };
-		81856F10229D729000F3A92B /* fixed_pool.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFF229D729000F3A92B /* fixed_pool.cpp */; };
-		81856F11229D729000F3A92B /* fixed_pool.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856EFF229D729000F3A92B /* fixed_pool.cpp */; };
-		81856F13229D72EF00F3A92B /* assert.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856F12229D72EF00F3A92B /* assert.cpp */; };
-		81856F14229D72EF00F3A92B /* assert.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81856F12229D72EF00F3A92B /* assert.cpp */; };
+		81856F00229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F01229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F02229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F03229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F04229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F05229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F06229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F07229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F08229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F09229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F0C229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F0D229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F0E229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F0F229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F10229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F11229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F13229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
+		81856F14229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		95E45DD22899C95000F5EB31 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */; };
 		95E45DD32899C95000F5EB31 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */; };
 		9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48627DE563100670028 /* impl_aarch64_iOS.c */; };
@@ -257,8 +264,8 @@
 		B24325232874829800B1A081 /* IProfiler.h in Headers */ = {isa = PBXBuildFile; fileRef = B243251C2874829800B1A081 /* IProfiler.h */; };
 		B24325242874829800B1A081 /* IScreenshot.h in Headers */ = {isa = PBXBuildFile; fileRef = B243251D2874829800B1A081 /* IScreenshot.h */; };
 		B243252A2874847400B1A081 /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED099E37286F2F6B002BD997 /* InputSystem.cpp */; };
-		B245106E24CEEA5300FCDD20 /* FileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B245106D24CEEA5300FCDD20 /* FileSystem.cpp */; };
-		B245106F24CF0AE700FCDD20 /* FileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B245106D24CEEA5300FCDD20 /* FileSystem.cpp */; };
+		B260BB09299D8495005C6CAC /* UnixFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B260BB08299D8495005C6CAC /* UnixFileSystem.c */; };
+		B260BB0C299D84DE005C6CAC /* UnixFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B260BB08299D8495005C6CAC /* UnixFileSystem.c */; };
 		B26E985327BC52FD005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E985227BC52FD005873E3 /* stbtt.cpp */; };
 		B26E985427BC52FD005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E985227BC52FD005873E3 /* stbtt.cpp */; };
 		B274E48527DE560600670028 /* impl_x86_macos.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48427DE560600670028 /* impl_x86_macos.c */; };
@@ -299,6 +306,8 @@
 		B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C12472F7BF00B483FF /* rmem_get_module_info.cpp */; };
 		B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C22472F7BF00B483FF /* rmem_hook.cpp */; };
 		B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C52472F7D200B483FF /* rmem_lib.cpp */; };
+		B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
+		B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
 		B2B3E49A2862365E00D71D88 /* (null) in Sources */ = {isa = PBXBuildFile; };
 		B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
 		B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
@@ -308,26 +317,22 @@
 		B2DE340D27ADFDE100FB8676 /* iOSWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */; };
 		B2F2AACE23FA9C2B006A0A66 /* GpuProfiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B231A24223F40207006D7450 /* GpuProfiler.cpp */; };
 		B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48427DE560600670028 /* impl_x86_macos.c */; };
-		E95891EB2341596500B68D6A /* SystemRun.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.cpp */; };
+		E95891EB2341596500B68D6A /* SystemRun.c in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.c */; };
 		E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3C233B0A2C0032E4BA /* DarwinLog.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE39233B0A2C0032E4BA /* DarwinLog.c */; };
 		E967DE3D233B0A2C0032E4BA /* DarwinLog.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE39233B0A2C0032E4BA /* DarwinLog.c */; };
 		E967DE41233B0A520032E4BA /* CocoaFileSystem.mm in Sources */ = {isa = PBXBuildFile; fileRef = E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */; };
-		E967DE48233B0D7E0032E4BA /* UnixFileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9B6292B23388D7C009DD4AB /* UnixFileSystem.cpp */; };
 		E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */ = {isa = PBXBuildFile; fileRef = E9E601C7233B098900B21FD6 /* iOSBase.mm */; };
 		E967DE4A233B0DEB0032E4BA /* macOSBase.mm in Sources */ = {isa = PBXBuildFile; fileRef = E9E601C9233B098900B21FD6 /* macOSBase.mm */; };
 		E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */ = {isa = PBXBuildFile; fileRef = E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */; };
-		E98584E72334397C00692529 /* SystemRun.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.cpp */; };
-		E9B6292D23388D7D009DD4AB /* UnixFileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9B6292B23388D7C009DD4AB /* UnixFileSystem.cpp */; };
+		E98584E72334397C00692529 /* SystemRun.c in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.c */; };
 		E9BF1A27231861BD001F2264 /* basisu_transcoder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9BF1A26231861BC001F2264 /* basisu_transcoder.cpp */; };
 		E9BF1A28231861BD001F2264 /* basisu_transcoder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9BF1A26231861BC001F2264 /* basisu_transcoder.cpp */; };
 		ED099E38286F2F6B002BD997 /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED099E37286F2F6B002BD997 /* InputSystem.cpp */; };
 		ED099E39286F2FE4002BD997 /* libgainputstatic.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED099E18286F289C002BD997 /* libgainputstatic.a */; };
 		ED099E3E286F2FF8002BD997 /* libgainputstatic_iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED099E1A286F289C002BD997 /* libgainputstatic_iOS.a */; };
 		ED609563286F36D500331537 /* Atomics.h in Headers */ = {isa = PBXBuildFile; fileRef = ED60955F286F36D500331537 /* Atomics.h */; };
-		ED609564286F36D500331537 /* ThreadSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED609560286F36D500331537 /* ThreadSystem.cpp */; };
-		ED609565286F36D500331537 /* ThreadSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED609560286F36D500331537 /* ThreadSystem.cpp */; };
 		ED609566286F36D500331537 /* ThreadSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = ED609561286F36D500331537 /* ThreadSystem.h */; };
 		ED609567286F36D500331537 /* UnixThreadID.h in Headers */ = {isa = PBXBuildFile; fileRef = ED609562286F36D500331537 /* UnixThreadID.h */; };
 		EDA02B85291D01440067A459 /* VisibilityBuffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */; };
@@ -381,37 +386,43 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		5557BC01268CBFBB00B7ACF4 /* ZipFileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ZipFileSystem.c; sourceTree = "<group>"; };
-		5557BC04268CBFD100B7ACF4 /* miniz.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = miniz.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zip/miniz.h; sourceTree = "<group>"; };
-		5557BC06268CBFEB00B7ACF4 /* mz.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz.h; sourceTree = "<group>"; };
-		5557BC07268CBFEB00B7ACF4 /* mz_strm.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_strm.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm.h; sourceTree = "<group>"; };
-		5557BC08268CBFEB00B7ACF4 /* mz_os.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_os.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_os.h; sourceTree = "<group>"; };
-		5557BC09268CBFEB00B7ACF4 /* mz_os.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = mz_os.cpp; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_os.cpp; sourceTree = "<group>"; };
-		5557BC0A268CBFEB00B7ACF4 /* mz_strm_wzaes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_strm_wzaes.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm_wzaes.h; sourceTree = "<group>"; };
-		5557BC0B268CBFEB00B7ACF4 /* mz_strm_raw.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_strm_raw.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm_raw.c; sourceTree = "<group>"; };
-		5557BC0C268CBFEB00B7ACF4 /* mz_crypt_brg.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_crypt_brg.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_crypt_brg.c; sourceTree = "<group>"; };
-		5557BC0D268CBFEB00B7ACF4 /* mz_zip.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_zip.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_zip.c; sourceTree = "<group>"; };
-		5557BC0E268CBFEB00B7ACF4 /* zip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zip.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/zip.h; sourceTree = "<group>"; };
-		5557BC0F268CBFEB00B7ACF4 /* mz_crypt.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_crypt.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_crypt.c; sourceTree = "<group>"; };
-		5557BC10268CBFEB00B7ACF4 /* mz_strm_zlib.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_strm_zlib.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm_zlib.c; sourceTree = "<group>"; };
-		5557BC11268CBFEB00B7ACF4 /* mz_strm_wzaes.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = mz_strm_wzaes.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm_wzaes.c; sourceTree = "<group>"; };
-		5557BC12268CBFEB00B7ACF4 /* mz_zip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_zip.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_zip.h; sourceTree = "<group>"; };
-		5557BC13268CBFEB00B7ACF4 /* mz_crypt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_crypt.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_crypt.h; sourceTree = "<group>"; };
-		5557BC14268CBFEB00B7ACF4 /* mz_strm_zlib.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mz_strm_zlib.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm_zlib.h; sourceTree = "<group>"; };
-		5557BC2B268CBFFA00B7ACF4 /* aesopt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = aesopt.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aesopt.h; sourceTree = "<group>"; };
-		5557BC2C268CBFFA00B7ACF4 /* aescrypt.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = aescrypt.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aescrypt.c; sourceTree = "<group>"; };
-		5557BC2D268CBFFA00B7ACF4 /* aestab.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = aestab.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aestab.h; sourceTree = "<group>"; };
-		5557BC2E268CBFFA00B7ACF4 /* hmac.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = hmac.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/hmac.h; sourceTree = "<group>"; };
-		5557BC2F268CBFFA00B7ACF4 /* brg_types.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = brg_types.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/brg_types.h; sourceTree = "<group>"; };
-		5557BC30268CBFFA00B7ACF4 /* sha1.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sha1.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/sha1.c; sourceTree = "<group>"; };
-		5557BC31268CBFFA00B7ACF4 /* aes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = aes.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aes.h; sourceTree = "<group>"; };
-		5557BC32268CBFFA00B7ACF4 /* sha1.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sha1.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/sha1.h; sourceTree = "<group>"; };
-		5557BC33268CBFFA00B7ACF4 /* hmac.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = hmac.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/hmac.c; sourceTree = "<group>"; };
-		5557BC34268CBFFA00B7ACF4 /* aeskey.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = aeskey.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aeskey.c; sourceTree = "<group>"; };
-		5557BC35268CBFFA00B7ACF4 /* sha2.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sha2.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/sha2.h; sourceTree = "<group>"; };
-		5557BC36268CBFFA00B7ACF4 /* brg_endian.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = brg_endian.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/brg_endian.h; sourceTree = "<group>"; };
-		5557BC37268CBFFA00B7ACF4 /* aestab.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = aestab.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/aestab.c; sourceTree = "<group>"; };
-		5557BC38268CBFFA00B7ACF4 /* sha2.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sha2.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/lib/brg/sha2.c; sourceTree = "<group>"; };
+		26834438297831F800F4F318 /* lz4.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = lz4.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/lz4/lz4.c; sourceTree = "<group>"; };
+		2683443E2978326400F4F318 /* lz4.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = lz4.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/lz4/lz4.h; sourceTree = "<group>"; };
+		268344482978343E00F4F318 /* IFileSystem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IFileSystem.h; path = ../Interfaces/IFileSystem.h; sourceTree = "<group>"; };
+		2683445129783D5D00F4F318 /* bits.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = bits.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/bits.h; sourceTree = "<group>"; };
+		2683445229783D5D00F4F318 /* entropy_common.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = entropy_common.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/entropy_common.c; sourceTree = "<group>"; };
+		2683445329783D5D00F4F318 /* fse_decompress.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = fse_decompress.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/fse_decompress.c; sourceTree = "<group>"; };
+		2683445429783D5D00F4F318 /* compiler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = compiler.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/compiler.h; sourceTree = "<group>"; };
+		2683445529783D5D00F4F318 /* bitstream.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = bitstream.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/bitstream.h; sourceTree = "<group>"; };
+		2683445629783D5D00F4F318 /* error_private.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = error_private.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/error_private.h; sourceTree = "<group>"; };
+		2683445729783D5D00F4F318 /* pool.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pool.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/pool.c; sourceTree = "<group>"; };
+		2683445829783D5D00F4F318 /* cpu.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = cpu.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/cpu.h; sourceTree = "<group>"; };
+		2683445929783D5D00F4F318 /* debug.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = debug.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/debug.c; sourceTree = "<group>"; };
+		2683445A29783D5D00F4F318 /* huf.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = huf.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/huf.h; sourceTree = "<group>"; };
+		2683445B29783D5D00F4F318 /* mem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = mem.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/mem.h; sourceTree = "<group>"; };
+		2683445C29783D5D00F4F318 /* portability_macros.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = portability_macros.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/portability_macros.h; sourceTree = "<group>"; };
+		2683445D29783D5D00F4F318 /* xxhash.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = xxhash.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/xxhash.c; sourceTree = "<group>"; };
+		2683445E29783D5D00F4F318 /* xxhash.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = xxhash.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/xxhash.h; sourceTree = "<group>"; };
+		2683445F29783D5D00F4F318 /* zstd_common.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = zstd_common.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/zstd_common.c; sourceTree = "<group>"; };
+		2683446029783D5D00F4F318 /* zstd_deps.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_deps.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/zstd_deps.h; sourceTree = "<group>"; };
+		2683446129783D5D00F4F318 /* debug.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = debug.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/debug.h; sourceTree = "<group>"; };
+		2683446229783D5E00F4F318 /* error_private.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = error_private.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/error_private.c; sourceTree = "<group>"; };
+		2683446329783D5E00F4F318 /* pool.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pool.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/pool.h; sourceTree = "<group>"; };
+		2683446429783D5E00F4F318 /* threading.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = threading.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/threading.h; sourceTree = "<group>"; };
+		2683446529783D5E00F4F318 /* threading.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = threading.c; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/threading.c; sourceTree = "<group>"; };
+		2683446629783D5E00F4F318 /* zstd_internal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_internal.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/zstd_internal.h; sourceTree = "<group>"; };
+		2683446729783D5E00F4F318 /* zstd_trace.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_trace.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/zstd_trace.h; sourceTree = "<group>"; };
+		2683446829783D5E00F4F318 /* fse.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = fse.h; path = ../../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/common/fse.h; sourceTree = "<group>"; };
+		2683448929783D9A00F4F318 /* zstd_ddict.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = zstd_ddict.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_ddict.c; sourceTree = "<group>"; };
+		2683448A29783D9A00F4F318 /* huf_decompress.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = huf_decompress.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/huf_decompress.c; sourceTree = "<group>"; };
+		2683448B29783D9A00F4F318 /* zstd_ddict.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_ddict.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_ddict.h; sourceTree = "<group>"; };
+		2683448C29783D9A00F4F318 /* zstd_decompress_block.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_decompress_block.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_decompress_block.h; sourceTree = "<group>"; };
+		2683448D29783D9A00F4F318 /* huf_decompress_amd64.S */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.asm; name = huf_decompress_amd64.S; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/huf_decompress_amd64.S; sourceTree = "<group>"; };
+		2683448E29783D9A00F4F318 /* zstd_decompress_internal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd_decompress_internal.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_decompress_internal.h; sourceTree = "<group>"; };
+		2683448F29783D9B00F4F318 /* zstd_decompress_block.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = zstd_decompress_block.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_decompress_block.c; sourceTree = "<group>"; };
+		2683449029783D9B00F4F318 /* zstd_decompress.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = zstd_decompress.c; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/decompress/zstd_decompress.c; sourceTree = "<group>"; };
+		2683449E29783DB300F4F318 /* zstd.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = zstd.h; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/zstd/zstd.h; sourceTree = "<group>"; };
+		26E0A3002983B40400FAFF50 /* ThreadSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = ThreadSystem.c; path = Utilities/Threading/ThreadSystem.c; sourceTree = "<group>"; };
 		559C35F32716EBCD00823211 /* Config.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Config.h; path = Application/Config.h; sourceTree = "<group>"; };
 		55E0CEF927FEF2F300A60EF1 /* bstrlib.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = bstrlib.c; path = Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.c; sourceTree = "<group>"; };
 		55E0CEFA27FEF2F300A60EF1 /* bstrlib.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = bstrlib.h; path = Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h; sourceTree = "<group>"; };
@@ -533,7 +544,7 @@
 		B243251B2874829800B1A081 /* IInput.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IInput.h; sourceTree = "<group>"; };
 		B243251C2874829800B1A081 /* IProfiler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IProfiler.h; sourceTree = "<group>"; };
 		B243251D2874829800B1A081 /* IScreenshot.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IScreenshot.h; sourceTree = "<group>"; };
-		B245106D24CEEA5300FCDD20 /* FileSystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FileSystem.cpp; sourceTree = "<group>"; };
+		B260BB08299D8495005C6CAC /* UnixFileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = UnixFileSystem.c; sourceTree = "<group>"; };
 		B26E985227BC52FD005873E3 /* stbtt.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = stbtt.cpp; sourceTree = "<group>"; };
 		B274E48427DE560600670028 /* impl_x86_macos.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = impl_x86_macos.c; sourceTree = "<group>"; };
 		B274E48627DE563100670028 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = impl_aarch64_iOS.c; sourceTree = "<group>"; };
@@ -557,6 +568,7 @@
 		B2B2F1C12472F7BF00B483FF /* rmem_get_module_info.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_get_module_info.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_get_module_info.cpp; sourceTree = "<group>"; };
 		B2B2F1C22472F7BF00B483FF /* rmem_hook.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_hook.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_hook.cpp; sourceTree = "<group>"; };
 		B2B2F1C52472F7D200B483FF /* rmem_lib.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_lib.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_lib.cpp; sourceTree = "<group>"; };
+		B2B33A79297D649F00A5D377 /* FileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = FileSystem.c; sourceTree = "<group>"; };
 		B2CE780D25664A9600A0FF1B /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Screenshot.cpp; path = Application/Screenshot.cpp; sourceTree = "<group>"; };
 		B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = gainput.xcodeproj; path = ../../../../Common_3/Application/ThirdParty/OpenSource/gainput/Apple/lib/gainput.xcodeproj; sourceTree = "<group>"; };
 		B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
@@ -579,8 +591,7 @@
 		E967DF0A233B2BFC0032E4BA /* libassimp_iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libassimp_iOS.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		E967DF0C233B2C340032E4BA /* libIrrXML_iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libIrrXML_iOS.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		E967DF0E233B2C390032E4BA /* libzlibstatic_iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libzlibstatic_iOS.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		E98584E52334397C00692529 /* SystemRun.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; name = SystemRun.cpp; path = ../Utilities/FileSystem/SystemRun.cpp; sourceTree = "<group>"; };
-		E9B6292B23388D7C009DD4AB /* UnixFileSystem.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnixFileSystem.cpp; sourceTree = "<group>"; };
+		E98584E52334397C00692529 /* SystemRun.c */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; name = SystemRun.c; path = ../Utilities/FileSystem/SystemRun.c; sourceTree = "<group>"; };
 		E9BF1A26231861BC001F2264 /* basisu_transcoder.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = basisu_transcoder.cpp; path = ../../../../Common_3/Utilities/ThirdParty/OpenSource/basis_universal/transcoder/basisu_transcoder.cpp; sourceTree = "<group>"; };
 		E9E601BD233AFB0700B21FD6 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		E9E601C5233B098900B21FD6 /* iOSAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iOSAppDelegate.m; sourceTree = "<group>"; };
@@ -601,7 +612,6 @@
 		ED2B11A52912F99800688D30 /* vb_structs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_structs.h.fsl; sourceTree = "<group>"; };
 		ED2B11A62912F99800688D30 /* vb_shader_defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_shader_defs.h.fsl; sourceTree = "<group>"; };
 		ED60955F286F36D500331537 /* Atomics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Atomics.h; path = Utilities/Threading/Atomics.h; sourceTree = "<group>"; };
-		ED609560286F36D500331537 /* ThreadSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = ThreadSystem.cpp; path = Utilities/Threading/ThreadSystem.cpp; sourceTree = "<group>"; };
 		ED609561286F36D500331537 /* ThreadSystem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ThreadSystem.h; path = Utilities/Threading/ThreadSystem.h; sourceTree = "<group>"; };
 		ED609562286F36D500331537 /* UnixThreadID.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = UnixThreadID.h; path = Utilities/Threading/UnixThreadID.h; sourceTree = "<group>"; };
 		EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = VisibilityBuffer.cpp; sourceTree = "<group>"; };
@@ -635,57 +645,69 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		5557BBFE268CBF9E00B7ACF4 /* minizip */ = {
+		268344362978318300F4F318 /* LZ4 */ = {
 			isa = PBXGroup;
 			children = (
-				5557BC0C268CBFEB00B7ACF4 /* mz_crypt_brg.c */,
-				5557BC0F268CBFEB00B7ACF4 /* mz_crypt.c */,
-				5557BC13268CBFEB00B7ACF4 /* mz_crypt.h */,
-				5557BC09268CBFEB00B7ACF4 /* mz_os.cpp */,
-				5557BC08268CBFEB00B7ACF4 /* mz_os.h */,
-				5557BC0B268CBFEB00B7ACF4 /* mz_strm_raw.c */,
-				5557BC11268CBFEB00B7ACF4 /* mz_strm_wzaes.c */,
-				5557BC0A268CBFEB00B7ACF4 /* mz_strm_wzaes.h */,
-				5557BC10268CBFEB00B7ACF4 /* mz_strm_zlib.c */,
-				5557BC14268CBFEB00B7ACF4 /* mz_strm_zlib.h */,
-				5557BC07268CBFEB00B7ACF4 /* mz_strm.h */,
-				5557BC0D268CBFEB00B7ACF4 /* mz_zip.c */,
-				5557BC12268CBFEB00B7ACF4 /* mz_zip.h */,
-				5557BC06268CBFEB00B7ACF4 /* mz.h */,
-				5557BC0E268CBFEB00B7ACF4 /* zip.h */,
-				5557BC00268CBFAC00B7ACF4 /* libzip(zip) */,
-				5557BBFF268CBFA500B7ACF4 /* brg */,
+				2683443E2978326400F4F318 /* lz4.h */,
+				26834438297831F800F4F318 /* lz4.c */,
 			);
-			name = minizip;
+			path = LZ4;
 			sourceTree = "<group>";
 		};
-		5557BBFF268CBFA500B7ACF4 /* brg */ = {
+		2683444E29783CE700F4F318 /* ZSTD */ = {
 			isa = PBXGroup;
 			children = (
-				5557BC31268CBFFA00B7ACF4 /* aes.h */,
-				5557BC2C268CBFFA00B7ACF4 /* aescrypt.c */,
-				5557BC34268CBFFA00B7ACF4 /* aeskey.c */,
-				5557BC2B268CBFFA00B7ACF4 /* aesopt.h */,
-				5557BC37268CBFFA00B7ACF4 /* aestab.c */,
-				5557BC2D268CBFFA00B7ACF4 /* aestab.h */,
-				5557BC36268CBFFA00B7ACF4 /* brg_endian.h */,
-				5557BC2F268CBFFA00B7ACF4 /* brg_types.h */,
-				5557BC33268CBFFA00B7ACF4 /* hmac.c */,
-				5557BC2E268CBFFA00B7ACF4 /* hmac.h */,
-				5557BC30268CBFFA00B7ACF4 /* sha1.c */,
-				5557BC32268CBFFA00B7ACF4 /* sha1.h */,
-				5557BC38268CBFFA00B7ACF4 /* sha2.c */,
-				5557BC35268CBFFA00B7ACF4 /* sha2.h */,
+				2683449E29783DB300F4F318 /* zstd.h */,
+				2683445029783D2B00F4F318 /* decomppress */,
+				2683444F29783D2000F4F318 /* common */,
 			);
-			name = brg;
+			name = ZSTD;
 			sourceTree = "<group>";
 		};
-		5557BC00268CBFAC00B7ACF4 /* libzip(zip) */ = {
+		2683444F29783D2000F4F318 /* common */ = {
 			isa = PBXGroup;
 			children = (
-				5557BC04268CBFD100B7ACF4 /* miniz.h */,
+				2683445129783D5D00F4F318 /* bits.h */,
+				2683445529783D5D00F4F318 /* bitstream.h */,
+				2683445429783D5D00F4F318 /* compiler.h */,
+				2683445829783D5D00F4F318 /* cpu.h */,
+				2683445929783D5D00F4F318 /* debug.c */,
+				2683446129783D5D00F4F318 /* debug.h */,
+				2683445229783D5D00F4F318 /* entropy_common.c */,
+				2683446229783D5E00F4F318 /* error_private.c */,
+				2683445629783D5D00F4F318 /* error_private.h */,
+				2683445329783D5D00F4F318 /* fse_decompress.c */,
+				2683446829783D5E00F4F318 /* fse.h */,
+				2683445A29783D5D00F4F318 /* huf.h */,
+				2683445B29783D5D00F4F318 /* mem.h */,
+				2683445729783D5D00F4F318 /* pool.c */,
+				2683446329783D5E00F4F318 /* pool.h */,
+				2683445C29783D5D00F4F318 /* portability_macros.h */,
+				2683446529783D5E00F4F318 /* threading.c */,
+				2683446429783D5E00F4F318 /* threading.h */,
+				2683445D29783D5D00F4F318 /* xxhash.c */,
+				2683445E29783D5D00F4F318 /* xxhash.h */,
+				2683445F29783D5D00F4F318 /* zstd_common.c */,
+				2683446029783D5D00F4F318 /* zstd_deps.h */,
+				2683446629783D5E00F4F318 /* zstd_internal.h */,
+				2683446729783D5E00F4F318 /* zstd_trace.h */,
 			);
-			name = "libzip(zip)";
+			path = common;
+			sourceTree = "<group>";
+		};
+		2683445029783D2B00F4F318 /* decomppress */ = {
+			isa = PBXGroup;
+			children = (
+				2683448D29783D9A00F4F318 /* huf_decompress_amd64.S */,
+				2683448A29783D9A00F4F318 /* huf_decompress.c */,
+				2683448929783D9A00F4F318 /* zstd_ddict.c */,
+				2683448B29783D9A00F4F318 /* zstd_ddict.h */,
+				2683448F29783D9B00F4F318 /* zstd_decompress_block.c */,
+				2683448C29783D9A00F4F318 /* zstd_decompress_block.h */,
+				2683448E29783D9A00F4F318 /* zstd_decompress_internal.h */,
+				2683449029783D9B00F4F318 /* zstd_decompress.c */,
+			);
+			name = decomppress;
 			sourceTree = "<group>";
 		};
 		55E0CEF327FEF25500A60EF1 /* bstrlib */ = {
@@ -1026,6 +1048,8 @@
 		B2EE056023F14BA400AB25DF /* Dependencies */ = {
 			isa = PBXGroup;
 			children = (
+				2683444E29783CE700F4F318 /* ZSTD */,
+				268344362978318300F4F318 /* LZ4 */,
 				B2B2F1C02472F79300B483FF /* rmem */,
 				B214ACF120E2DAFC0025F76B /* gainput */,
 				55E0CEF327FEF25500A60EF1 /* bstrlib */,
@@ -1033,7 +1057,6 @@
 				B285F7E5276CA38F00D015CE /* meshoptimizer */,
 				B23498422693B75600504010 /* imgui */,
 				B23498412693B75000504010 /* LUA */,
-				5557BBFE268CBF9E00B7ACF4 /* minizip */,
 				5CA3338224A9C27100F26BD1 /* basisu */,
 			);
 			name = Dependencies;
@@ -1042,9 +1065,9 @@
 		D205E2811F9F9C1500040CCE /* FileSystem */ = {
 			isa = PBXGroup;
 			children = (
-				5557BC01268CBFBB00B7ACF4 /* ZipFileSystem.c */,
-				B245106D24CEEA5300FCDD20 /* FileSystem.cpp */,
-				E9B6292B23388D7C009DD4AB /* UnixFileSystem.cpp */,
+				B260BB08299D8495005C6CAC /* UnixFileSystem.c */,
+				B2B33A79297D649F00A5D377 /* FileSystem.c */,
+				268344482978343E00F4F318 /* IFileSystem.h */,
 			);
 			name = FileSystem;
 			path = ../../../../Common_3/Utilities/FileSystem;
@@ -1088,8 +1111,8 @@
 		E9F5E30B23446A500036861A /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				26E0A3002983B40400FAFF50 /* ThreadSystem.c */,
 				ED60955F286F36D500331537 /* Atomics.h */,
-				ED609560286F36D500331537 /* ThreadSystem.cpp */,
 				ED609561286F36D500331537 /* ThreadSystem.h */,
 				ED609562286F36D500331537 /* UnixThreadID.h */,
 				55E0CF0227FEF32500A60EF1 /* Algorithms.c */,
@@ -1153,7 +1176,7 @@
 				D20D920F1F3879A4004B3A42 /* Camera */,
 				EA463CCB1EF81FC5005AC8C7 /* Math */,
 				B2DE327627ACBD2400FB8676 /* WindowSystem */,
-				E98584E52334397C00692529 /* SystemRun.cpp */,
+				E98584E52334397C00692529 /* SystemRun.c */,
 			);
 			path = OS;
 			sourceTree = "<group>";
@@ -1253,65 +1276,70 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2683449F29783DB300F4F318 /* zstd.h in Headers */,
 				5C172F52214148840074EE71 /* IShaderReflection.h in Headers */,
 				654D979621E922F400113964 /* ClipMask.h in Headers */,
-				5557BC3C268CBFFA00B7ACF4 /* aestab.h in Headers */,
-				5557BC29268CBFEC00B7ACF4 /* mz_crypt.h in Headers */,
+				2683447E29783D5E00F4F318 /* zstd_deps.h in Headers */,
 				5CED8128247C65AE00266BCD /* MetalAvailabilityMacros.h in Headers */,
 				55EF1A6226E0EA9800880C04 /* MetalConfig.h in Headers */,
+				2683449929783D9B00F4F318 /* zstd_decompress_internal.h in Headers */,
+				2683448729783D5E00F4F318 /* zstd_trace.h in Headers */,
 				B231A24D23F40207006D7450 /* GpuProfiler.h in Headers */,
+				2683447029783D5E00F4F318 /* error_private.h in Headers */,
 				B23498372693B74100504010 /* LuaManagerCommon.h in Headers */,
 				B23498382693B74100504010 /* LunaV.hpp in Headers */,
+				2683448829783D5E00F4F318 /* fse.h in Headers */,
 				55E0CF0727FEF32500A60EF1 /* BStringHashMap.h in Headers */,
-				5557BC39268CBFFA00B7ACF4 /* aesopt.h in Headers */,
-				5557BC1A268CBFEC00B7ACF4 /* mz_strm_wzaes.h in Headers */,
 				55E0CF0527FEF32500A60EF1 /* Algorithms.h in Headers */,
 				B285F80D276CA3FF00D015CE /* meshoptimizer.h in Headers */,
+				2683443F2978326400F4F318 /* lz4.h in Headers */,
+				2683447629783D5E00F4F318 /* huf.h in Headers */,
 				B22CEF6A25D68BA30062036A /* IResourceLoader.h in Headers */,
+				2683447729783D5E00F4F318 /* mem.h in Headers */,
 				B24325232874829800B1A081 /* IProfiler.h in Headers */,
-				5557BC3D268CBFFA00B7ACF4 /* hmac.h in Headers */,
 				65F9793721EDFA45008EC741 /* IRay.h in Headers */,
 				B234983B2693B74100504010 /* LuaManagerImpl.h in Headers */,
 				55EF1A5A26E0E99100880C04 /* GraphicsConfig.h in Headers */,
+				2683449529783D9B00F4F318 /* zstd_ddict.h in Headers */,
+				2683447329783D5E00F4F318 /* cpu.h in Headers */,
 				55E0CF0627FEF32500A60EF1 /* AlgorithmsImpl.h in Headers */,
 				B234985F2693B7BE00504010 /* resources.h in Headers */,
 				654D979C21E922F400113964 /* SkeletonBatcher.h in Headers */,
 				B22CEEDA25D686980062036A /* CPUConfig.h in Headers */,
+				2683449629783D9B00F4F318 /* zstd_decompress_block.h in Headers */,
+				2683448629783D5E00F4F318 /* zstd_internal.h in Headers */,
+				2683446E29783D5E00F4F318 /* compiler.h in Headers */,
 				654D97A121E922F400113964 /* Clip.h in Headers */,
-				5557BC2A268CBFEC00B7ACF4 /* mz_strm_zlib.h in Headers */,
-				5557BC15268CBFEC00B7ACF4 /* mz.h in Headers */,
 				B243251E2874829800B1A081 /* IApp.h in Headers */,
 				654D979E21E922F400113964 /* Animation.h in Headers */,
+				2683448229783D5E00F4F318 /* pool.h in Headers */,
+				2683448329783D5E00F4F318 /* threading.h in Headers */,
 				654D979A21E922F400113964 /* AnimatedObject.h in Headers */,
-				5557BC05268CBFD100B7ACF4 /* miniz.h in Headers */,
 				654D979421E922F400113964 /* ClipController.h in Headers */,
 				B24325242874829800B1A081 /* IScreenshot.h in Headers */,
+				2683447B29783D5E00F4F318 /* xxhash.h in Headers */,
+				2683446F29783D5E00F4F318 /* bitstream.h in Headers */,
 				B24325222874829800B1A081 /* IInput.h in Headers */,
+				2683447829783D5E00F4F318 /* portability_macros.h in Headers */,
 				ED609566286F36D500331537 /* ThreadSystem.h in Headers */,
 				B231A24823F40207006D7450 /* ProfilerBase.h in Headers */,
 				B23498392693B74100504010 /* LuaManager.h in Headers */,
 				B231A25323F40207006D7450 /* ProfilerHTML.h in Headers */,
-				5557BC42268CBFFA00B7ACF4 /* sha1.h in Headers */,
-				5557BC47268CBFFA00B7ACF4 /* sha2.h in Headers */,
 				559C35F42716EBCD00823211 /* Config.h in Headers */,
 				654D979521E922F400113964 /* Rig.h in Headers */,
-				5557BC17268CBFEC00B7ACF4 /* mz_os.h in Headers */,
-				5557BC28268CBFEC00B7ACF4 /* mz_zip.h in Headers */,
 				5C172F50214148840074EE71 /* IGraphics.h in Headers */,
+				2683447F29783D5E00F4F318 /* debug.h in Headers */,
+				268344492978343E00F4F318 /* IFileSystem.h in Headers */,
 				B24325212874829800B1A081 /* IMiddleware.h in Headers */,
 				B243250A28747FE900B1A081 /* GPUConfig.h in Headers */,
 				ED609567286F36D500331537 /* UnixThreadID.h in Headers */,
-				5557BC3E268CBFFA00B7ACF4 /* brg_types.h in Headers */,
 				ED609563286F36D500331537 /* Atomics.h in Headers */,
+				2683446929783D5E00F4F318 /* bits.h in Headers */,
 				B243251F2874829800B1A081 /* ICameraController.h in Headers */,
 				5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
-				5557BC41268CBFFA00B7ACF4 /* aes.h in Headers */,
 				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
 				55E0CEFD27FEF2F300A60EF1 /* bstrlib.h in Headers */,
-				5557BC16268CBFEC00B7ACF4 /* mz_strm.h in Headers */,
-				5557BC21268CBFEC00B7ACF4 /* zip.h in Headers */,
-				5557BC48268CBFFA00B7ACF4 /* brg_endian.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1461,35 +1489,39 @@
 				B23498BB2693B83600504010 /* lctype.c in Sources */,
 				B285F7FE276CA3FF00D015CE /* indexcodec.cpp in Sources */,
 				B23498A52693B83600504010 /* lfunc.c in Sources */,
-				B245106F24CF0AE700FCDD20 /* FileSystem.cpp in Sources */,
 				B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */,
 				B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */,
 				EDA02B86291D01440067A459 /* VisibilityBuffer.cpp in Sources */,
 				95E45DD32899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
-				E98584E72334397C00692529 /* SystemRun.cpp in Sources */,
+				E98584E72334397C00692529 /* SystemRun.c in Sources */,
 				E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */,
+				2683447529783D5E00F4F318 /* debug.c in Sources */,
 				B23498512693B78800504010 /* UI.cpp in Sources */,
-				E967DE48233B0D7E0032E4BA /* UnixFileSystem.cpp in Sources */,
-				5557BC44268CBFFA00B7ACF4 /* hmac.c in Sources */,
+				2683447229783D5E00F4F318 /* pool.c in Sources */,
 				B23498AD2693B83600504010 /* ltable.c in Sources */,
 				B23498A72693B83600504010 /* lcode.c in Sources */,
 				654D97B821E92F8300113964 /* Animation.cpp in Sources */,
-				81856F01229D729000F3A92B /* allocator_forge.cpp in Sources */,
+				2683446B29783D5E00F4F318 /* entropy_common.c in Sources */,
+				81856F01229D729000F3A92B /* (null) in Sources */,
 				B23498952693B83600504010 /* lmem.c in Sources */,
 				B243252A2874847400B1A081 /* InputSystem.cpp in Sources */,
-				81856F14229D72EF00F3A92B /* assert.cpp in Sources */,
+				81856F14229D72EF00F3A92B /* (null) in Sources */,
 				B23498AB2693B83600504010 /* loadlib.c in Sources */,
 				B285F80A276CA3FF00D015CE /* stripifier.cpp in Sources */,
+				2683447A29783D5E00F4F318 /* xxhash.c in Sources */,
 				55E0CEFC27FEF2F300A60EF1 /* bstrlib.c in Sources */,
+				2683448529783D5E00F4F318 /* threading.c in Sources */,
 				B285F7FA276CA3FF00D015CE /* vcacheoptimizer.cpp in Sources */,
+				2683449829783D9B00F4F318 /* huf_decompress_amd64.S in Sources */,
+				2683443A297831F800F4F318 /* lz4.c in Sources */,
 				654D97BA21E92F8A00113964 /* ClipController.cpp in Sources */,
+				2683446D29783D5E00F4F318 /* fse_decompress.c in Sources */,
 				B274E4BD27DE57FE00670028 /* CPUConfig.cpp in Sources */,
 				B23498B52693B83600504010 /* ldblib.c in Sources */,
 				5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */,
 				B23498972693B83600504010 /* lvm.c in Sources */,
-				5557BC27268CBFEC00B7ACF4 /* mz_strm_wzaes.c in Sources */,
-				ED609565286F36D500331537 /* ThreadSystem.cpp in Sources */,
-				81856F0D229D729000F3A92B /* intrusive_list.cpp in Sources */,
+				2683448129783D5E00F4F318 /* error_private.c in Sources */,
+				81856F0D229D729000F3A92B /* (null) in Sources */,
 				B23498B72693B83600504010 /* lstring.c in Sources */,
 				B23498542693B79000504010 /* LuaManager.cpp in Sources */,
 				5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */,
@@ -1511,30 +1543,26 @@
 				5C172FEB21414CC60074EE71 /* CommonShaderReflection.cpp in Sources */,
 				B23498A12693B83600504010 /* luac.c in Sources */,
 				E9BF1A28231861BD001F2264 /* basisu_transcoder.cpp in Sources */,
-				81856F05229D729000F3A92B /* red_black_tree.cpp in Sources */,
+				81856F05229D729000F3A92B /* (null) in Sources */,
 				B234984E2693B77E00504010 /* imgui_draw.cpp in Sources */,
 				B26E985427BC52FD005873E3 /* stbtt.cpp in Sources */,
-				5557BC25268CBFEC00B7ACF4 /* mz_strm_zlib.c in Sources */,
 				E9BF1A28231861BD001F2264 /* basisu_transcoder.cpp in Sources */,
 				B285F80F276CA3FF00D015CE /* vfetchanalyzer.cpp in Sources */,
 				B285F7F6276CA3FF00D015CE /* clusterizer.cpp in Sources */,
-				5557BC40268CBFFA00B7ACF4 /* sha1.c in Sources */,
-				5557BC4C268CBFFA00B7ACF4 /* sha2.c in Sources */,
-				81856F05229D729000F3A92B /* red_black_tree.cpp in Sources */,
-				5557BC23268CBFEC00B7ACF4 /* mz_crypt.c in Sources */,
+				81856F05229D729000F3A92B /* (null) in Sources */,
 				55E0CF0427FEF32500A60EF1 /* StbDs.c in Sources */,
-				81856F11229D729000F3A92B /* fixed_pool.cpp in Sources */,
-				5557BC46268CBFFA00B7ACF4 /* aeskey.c in Sources */,
+				81856F11229D729000F3A92B /* (null) in Sources */,
 				E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */,
-				5557BC1C268CBFEC00B7ACF4 /* mz_strm_raw.c in Sources */,
 				B285F804276CA3FF00D015CE /* overdrawanalyzer.cpp in Sources */,
 				654D97B721E92F8100113964 /* AnimatedObject.cpp in Sources */,
 				5C172FEE21414CC60074EE71 /* IGraphics.h in Sources */,
+				2683449B29783D9B00F4F318 /* zstd_decompress_block.c in Sources */,
 				B23498562693B79000504010 /* LuaManagerImpl.cpp in Sources */,
 				B23498C12693B83600504010 /* lauxlib.c in Sources */,
 				5C32AEE0246453F40066E921 /* ParallelPrimitives.cpp in Sources */,
 				B2432511287480BC00B1A081 /* GPUConfig.cpp in Sources */,
 				5C172FEF21414CC60074EE71 /* IShaderReflection.h in Sources */,
+				2683447D29783D5E00F4F318 /* zstd_common.c in Sources */,
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
 				5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */,
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
@@ -1544,47 +1572,47 @@
 				654D97BC21E92F9100113964 /* Rig.cpp in Sources */,
 				5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */,
 				B23498482693B77E00504010 /* imgui_demo.cpp in Sources */,
+				26E0A3022983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				B234988B2693B83600504010 /* loslib.c in Sources */,
 				B234989B2693B83600504010 /* lparser.c in Sources */,
 				B285F7F8276CA3FF00D015CE /* spatialorder.cpp in Sources */,
-				81856F07229D729000F3A92B /* string.cpp in Sources */,
+				81856F07229D729000F3A92B /* (null) in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
 				B22CEE9325D682460062036A /* Graphics.cpp in Sources */,
-				81856F09229D729000F3A92B /* thread_support.cpp in Sources */,
+				81856F09229D729000F3A92B /* (null) in Sources */,
 				B234984C2693B77E00504010 /* imgui_widgets.cpp in Sources */,
 				B234988F2693B83600504010 /* lundump.c in Sources */,
 				B23498912693B83600504010 /* lutf8lib.c in Sources */,
 				B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */,
 				B23498B92693B83600504010 /* ltm.c in Sources */,
 				B285F806276CA3FF00D015CE /* allocator.cpp in Sources */,
-				81856F0F229D729000F3A92B /* numeric_limits.cpp in Sources */,
+				81856F0F229D729000F3A92B /* (null) in Sources */,
 				B23498C52693B83600504010 /* ldebug.c in Sources */,
 				654D97B921E92F8700113964 /* Clip.cpp in Sources */,
 				B23498992693B83600504010 /* liolib.c in Sources */,
 				B23498C72693B83600504010 /* lopcodes.c in Sources */,
+				B260BB0C299D84DE005C6CAC /* UnixFileSystem.c in Sources */,
 				B23498CD2693B83600504010 /* lbaselib.c in Sources */,
 				B23498C92693B83600504010 /* ldump.c in Sources */,
 				5C172FF721414CC60074EE71 /* Log.c in Sources */,
-				81856F03229D729000F3A92B /* hashtable.cpp in Sources */,
-				5557BC19268CBFEC00B7ACF4 /* mz_os.cpp in Sources */,
-				5557BC20268CBFEC00B7ACF4 /* mz_zip.c in Sources */,
-				5557BC3B268CBFFA00B7ACF4 /* aescrypt.c in Sources */,
+				2683449429783D9B00F4F318 /* huf_decompress.c in Sources */,
+				2683449D29783D9B00F4F318 /* zstd_decompress.c in Sources */,
+				81856F03229D729000F3A92B /* (null) in Sources */,
 				E967DE3D233B0A2C0032E4BA /* DarwinLog.c in Sources */,
 				B234984A2693B77E00504010 /* imgui.cpp in Sources */,
 				B23498AF2693B83600504010 /* lobject.c in Sources */,
 				B274E48727DE563100670028 /* impl_aarch64_iOS.c in Sources */,
 				B23498CF2693B83600504010 /* lstrlib.c in Sources */,
-				5557BC4A268CBFFA00B7ACF4 /* aestab.c in Sources */,
 				B2F2AACE23FA9C2B006A0A66 /* GpuProfiler.cpp in Sources */,
-				5557BC03268CBFBB00B7ACF4 /* ZipFileSystem.c in Sources */,
 				5C172FF821414CC60074EE71 /* Log.h in Sources */,
 				654D97BB21E92F8D00113964 /* ClipMask.cpp in Sources */,
 				B285F7FC276CA3FF00D015CE /* overdrawoptimizer.cpp in Sources */,
-				5557BC1E268CBFEC00B7ACF4 /* mz_crypt_brg.c in Sources */,
 				B285F800276CA3FF00D015CE /* vcacheanalyzer.cpp in Sources */,
 				B285F80C276CA3FF00D015CE /* simplifier.cpp in Sources */,
+				B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */,
 				B285F811276CA3FF00D015CE /* vfetchoptimizer.cpp in Sources */,
 				B234989F2693B83600504010 /* linit.c in Sources */,
+				2683449229783D9B00F4F318 /* zstd_ddict.c in Sources */,
 				B23498B32693B83600504010 /* lbitlib.c in Sources */,
 				5C172FFD21414CC60074EE71 /* Timer.c in Sources */,
 				E967DE41233B0A520032E4BA /* CocoaFileSystem.mm in Sources */,
@@ -1597,53 +1625,53 @@
 			buildActionMask = 2147483647;
 			files = (
 				B23498A42693B83600504010 /* lfunc.c in Sources */,
-				81856F08229D729000F3A92B /* thread_support.cpp in Sources */,
+				81856F08229D729000F3A92B /* (null) in Sources */,
+				B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */,
 				B23498AC2693B83600504010 /* ltable.c in Sources */,
-				81856F10229D729000F3A92B /* fixed_pool.cpp in Sources */,
+				81856F10229D729000F3A92B /* (null) in Sources */,
 				B285F807276CA3FF00D015CE /* vertexcodec.cpp in Sources */,
 				654D979921E922F400113964 /* ClipController.cpp in Sources */,
-				5557BC3F268CBFFA00B7ACF4 /* sha1.c in Sources */,
 				B285F801276CA3FF00D015CE /* indexgenerator.cpp in Sources */,
 				5C172F53214148840074EE71 /* CommonShaderReflection.cpp in Sources */,
 				B234988A2693B83600504010 /* loslib.c in Sources */,
 				B285F809276CA3FF00D015CE /* stripifier.cpp in Sources */,
 				5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */,
-				81856F13229D72EF00F3A92B /* assert.cpp in Sources */,
+				2683447429783D5E00F4F318 /* debug.c in Sources */,
+				81856F13229D72EF00F3A92B /* (null) in Sources */,
 				B23498352693B74100504010 /* LuaManager.cpp in Sources */,
 				B23498B82693B83600504010 /* ltm.c in Sources */,
-				5557BC4B268CBFFA00B7ACF4 /* sha2.c in Sources */,
 				ED099E38286F2F6B002BD997 /* InputSystem.cpp in Sources */,
 				B234988E2693B83600504010 /* lundump.c in Sources */,
 				EDA02B85291D01440067A459 /* VisibilityBuffer.cpp in Sources */,
+				2683447129783D5E00F4F318 /* pool.c in Sources */,
 				B23498C42693B83600504010 /* ldebug.c in Sources */,
 				B23498A82693B83600504010 /* lgc.c in Sources */,
 				B23498B02693B83600504010 /* lstate.c in Sources */,
 				B23498AA2693B83600504010 /* loadlib.c in Sources */,
 				B234984B2693B77E00504010 /* imgui_widgets.cpp in Sources */,
 				B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */,
-				ED609564286F36D500331537 /* ThreadSystem.cpp in Sources */,
+				2683449129783D9B00F4F318 /* zstd_ddict.c in Sources */,
 				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B23498962693B83600504010 /* lvm.c in Sources */,
-				5557BC43268CBFFA00B7ACF4 /* hmac.c in Sources */,
 				5C5582F621413D550019960B /* MemoryTracking.c in Sources */,
 				B285F803276CA3FF00D015CE /* overdrawanalyzer.cpp in Sources */,
 				B234982B2693B72500504010 /* UI.cpp in Sources */,
-				81856F04229D729000F3A92B /* red_black_tree.cpp in Sources */,
+				81856F04229D729000F3A92B /* (null) in Sources */,
+				2683447C29783D5E00F4F318 /* zstd_common.c in Sources */,
 				95E45DD22899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
 				B23498942693B83600504010 /* lmem.c in Sources */,
 				55E0CF0827FEF32500A60EF1 /* Algorithms.c in Sources */,
-				5557BC1D268CBFEC00B7ACF4 /* mz_crypt_brg.c in Sources */,
-				5557BC18268CBFEC00B7ACF4 /* mz_os.cpp in Sources */,
 				5C3EDDB8247873A3003C9434 /* MetalRaytracing.mm in Sources */,
+				26834439297831F800F4F318 /* lz4.c in Sources */,
 				B23498B22693B83600504010 /* lbitlib.c in Sources */,
 				B285F80B276CA3FF00D015CE /* simplifier.cpp in Sources */,
 				5C5582F721413D550019960B /* CameraController.cpp in Sources */,
 				5C5582F921413D550019960B /* Math in Sources */,
 				B234989C2693B83600504010 /* lapi.c in Sources */,
-				5557BC02268CBFBB00B7ACF4 /* ZipFileSystem.c in Sources */,
 				654D979721E922F400113964 /* ClipMask.cpp in Sources */,
 				B285F7FD276CA3FF00D015CE /* indexcodec.cpp in Sources */,
 				B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */,
+				2683447929783D5E00F4F318 /* xxhash.c in Sources */,
 				B23498BC2693B83600504010 /* lzio.c in Sources */,
 				654D979F21E922F400113964 /* AnimatedObject.cpp in Sources */,
 				B23498CA2693B83600504010 /* ldo.c in Sources */,
@@ -1652,51 +1680,50 @@
 				B285F7F7276CA3FF00D015CE /* spatialorder.cpp in Sources */,
 				B285F810276CA3FF00D015CE /* vfetchoptimizer.cpp in Sources */,
 				B23498B62693B83600504010 /* lstring.c in Sources */,
-				81856F02229D729000F3A92B /* hashtable.cpp in Sources */,
+				81856F02229D729000F3A92B /* (null) in Sources */,
 				B2432510287480BC00B1A081 /* GPUConfig.cpp in Sources */,
-				B245106E24CEEA5300FCDD20 /* FileSystem.cpp in Sources */,
+				2683449C29783D9B00F4F318 /* zstd_decompress.c in Sources */,
 				B23498632693B7EC00504010 /* FontSystem.cpp in Sources */,
-				81856F00229D729000F3A92B /* allocator_forge.cpp in Sources */,
+				81856F00229D729000F3A92B /* (null) in Sources */,
 				654D979B21E922F400113964 /* Animation.cpp in Sources */,
 				B285F7FB276CA3FF00D015CE /* overdrawoptimizer.cpp in Sources */,
+				2683446A29783D5E00F4F318 /* entropy_common.c in Sources */,
 				B2B3E49A2862365E00D71D88 /* (null) in Sources */,
 				B23498A62693B83600504010 /* lcode.c in Sources */,
 				B23498A02693B83600504010 /* luac.c in Sources */,
 				B23498CE2693B83600504010 /* lstrlib.c in Sources */,
-				81856F0E229D729000F3A92B /* numeric_limits.cpp in Sources */,
+				81856F0E229D729000F3A92B /* (null) in Sources */,
 				B23498982693B83600504010 /* liolib.c in Sources */,
-				5557BC49268CBFFA00B7ACF4 /* aestab.c in Sources */,
-				81856F00229D729000F3A92B /* allocator_forge.cpp in Sources */,
+				81856F00229D729000F3A92B /* (null) in Sources */,
 				654D979B21E922F400113964 /* Animation.cpp in Sources */,
-				5557BC45268CBFFA00B7ACF4 /* aeskey.c in Sources */,
+				2683448429783D5E00F4F318 /* threading.c in Sources */,
 				B285F7F5276CA3FF00D015CE /* clusterizer.cpp in Sources */,
-				81856F0E229D729000F3A92B /* numeric_limits.cpp in Sources */,
-				5557BC1F268CBFEC00B7ACF4 /* mz_zip.c in Sources */,
-				5557BC26268CBFEC00B7ACF4 /* mz_strm_wzaes.c in Sources */,
+				81856F0E229D729000F3A92B /* (null) in Sources */,
 				B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */,
 				B26E985327BC52FD005873E3 /* stbtt.cpp in Sources */,
 				654D97A021E922F400113964 /* Clip.cpp in Sources */,
-				81856F0C229D729000F3A92B /* intrusive_list.cpp in Sources */,
+				81856F0C229D729000F3A92B /* (null) in Sources */,
 				B23498492693B77E00504010 /* imgui.cpp in Sources */,
 				654D979821E922F400113964 /* SkeletonBatcher.cpp in Sources */,
 				B23498362693B74100504010 /* LuaSystem.cpp in Sources */,
 				B23498C02693B83600504010 /* lauxlib.c in Sources */,
-				E95891EB2341596500B68D6A /* SystemRun.cpp in Sources */,
+				E95891EB2341596500B68D6A /* SystemRun.c in Sources */,
 				E9BF1A27231861BD001F2264 /* basisu_transcoder.cpp in Sources */,
-				5557BC24268CBFEC00B7ACF4 /* mz_strm_zlib.c in Sources */,
+				2683449729783D9B00F4F318 /* huf_decompress_amd64.S in Sources */,
 				B274E4BC27DE57FE00670028 /* CPUConfig.cpp in Sources */,
 				B274E48527DE560600670028 /* impl_x86_macos.c in Sources */,
 				B234989E2693B83600504010 /* linit.c in Sources */,
 				B23498472693B77E00504010 /* imgui_demo.cpp in Sources */,
 				5C32AEDF246453F40066E921 /* ParallelPrimitives.cpp in Sources */,
+				2683446C29783D5E00F4F318 /* fse_decompress.c in Sources */,
 				5C55830B21413D550019960B /* Log.c in Sources */,
 				B234989A2693B83600504010 /* lparser.c in Sources */,
 				B231A24E23F40207006D7450 /* ProfilerBase.cpp in Sources */,
 				B23498902693B83600504010 /* lutf8lib.c in Sources */,
+				2683448029783D5E00F4F318 /* error_private.c in Sources */,
 				E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */,
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				B285F80E276CA3FF00D015CE /* vfetchanalyzer.cpp in Sources */,
-				E9B6292D23388D7D009DD4AB /* UnixFileSystem.cpp in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
 				B234983A2693B74100504010 /* LuaManagerImpl.cpp in Sources */,
 				B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */,
@@ -1704,20 +1731,22 @@
 				B22CEE9225D682460062036A /* Graphics.cpp in Sources */,
 				5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */,
 				B285F7FF276CA3FF00D015CE /* vcacheanalyzer.cpp in Sources */,
-				5557BC22268CBFEC00B7ACF4 /* mz_crypt.c in Sources */,
+				26E0A3012983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */,
 				E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */,
 				B23498C22693B83600504010 /* llex.c in Sources */,
 				B23498BE2693B83600504010 /* lcorolib.c in Sources */,
 				B285F91C2770441000D015CE /* vertexfilter.cpp in Sources */,
-				81856F06229D729000F3A92B /* string.cpp in Sources */,
-				5557BC1B268CBFEC00B7ACF4 /* mz_strm_raw.c in Sources */,
+				81856F06229D729000F3A92B /* (null) in Sources */,
 				B234984D2693B77E00504010 /* imgui_draw.cpp in Sources */,
+				2683449A29783D9B00F4F318 /* zstd_decompress_block.c in Sources */,
 				B2DE327827ACBD4A00FB8676 /* WindowSystem.cpp in Sources */,
+				2683449329783D9B00F4F318 /* huf_decompress.c in Sources */,
 				E967DE3C233B0A2C0032E4BA /* DarwinLog.c in Sources */,
 				B23498AE2693B83600504010 /* lobject.c in Sources */,
 				B23498B42693B83600504010 /* ldblib.c in Sources */,
 				B23498922693B83600504010 /* lmathlib.c in Sources */,
+				B260BB09299D8495005C6CAC /* UnixFileSystem.c in Sources */,
 				55E0CF0327FEF32500A60EF1 /* StbDs.c in Sources */,
 				B23498C82693B83600504010 /* ldump.c in Sources */,
 				B2DE327F27ACBF4500FB8676 /* macOSWindow.mm in Sources */,
@@ -1726,7 +1755,6 @@
 				E967DE4A233B0DEB0032E4BA /* macOSBase.mm in Sources */,
 				B23498C62693B83600504010 /* lopcodes.c in Sources */,
 				B23498CC2693B83600504010 /* lbaselib.c in Sources */,
-				5557BC3A268CBFFA00B7ACF4 /* aescrypt.c in Sources */,
 				B285F805276CA3FF00D015CE /* allocator.cpp in Sources */,
 				5C55831121413D550019960B /* Timer.c in Sources */,
 				B23498A22693B83600504010 /* ltablib.c in Sources */,
@@ -1840,6 +1868,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				EXECUTABLE_PREFIX = lib;
 				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_OPTIMIZATION_LEVEL = 2;
 				GCC_PREPROCESSOR_DEFINITIONS = "";
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;

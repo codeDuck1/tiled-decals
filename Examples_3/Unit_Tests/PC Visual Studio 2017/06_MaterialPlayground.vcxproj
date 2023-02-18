@@ -138,16 +138,14 @@
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*.gltf" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\*.dds" "$(OutDir)Textures\PBR\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
 
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.gltf" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\Skybox_*.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\circlepad.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\LA_Helipad.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
@@ -213,16 +211,14 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*.gltf" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\*.dds" "$(OutDir)Textures\PBR\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
 
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.gltf" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\Skybox_*.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\circlepad.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\LA_Helipad.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 

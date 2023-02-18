@@ -140,7 +140,7 @@
     </Manifest>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
@@ -222,7 +222,7 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
     </Manifest>
     <PostBuildEvent>
       <Command>:: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\*.dds" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
@@ -253,7 +253,6 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
 %glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
 %glslv% -V "%input_dir%\Vulkan\MissShadow.rmiss" -o "%output_dir%\VULKAN\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
 
-    
   </Command>
     </PostBuildEvent>
     <CustomBuildStep>

@@ -98,8 +98,7 @@
     </FSLShader>
     <PreLinkEvent>
       <Command>
-        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFiles\28-ZipFileSystem.zip $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
-        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFiles\28-ZipFileSystemEncrypted.zip $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
+        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFilesKtx\28-ArchiveFileSystem.buny $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
 xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
 %(Command)
@@ -150,8 +149,7 @@ xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*"
     </FSLShader>
     <PreLinkEvent>
       <Command>
-        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFiles\28-ZipFileSystem.zip $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
-        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFiles\28-ZipFileSystemEncrypted.zip $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
+        xcopy $(ProjectDir)..\..\UnitTestResources\ZipFilesKtx\28-ArchiveFileSystem.buny $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ZipFiles\ /s /y /d
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
 xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
 %(Command)

@@ -74,7 +74,6 @@ LuaManagerImpl::LuaManagerImpl(lua_State* L):
 	m_UpdateFunctionNameBuf(),
 	m_UpdatableScriptExitBuf(),
 	m_UpdatableScriptFile( nullptr ),
-	m_UpdatableScriptFilePassword( nullptr ),
 	m_AsyncScriptsCounter( 0 )
 {
 	memset(m_AsyncLuaStates, 0, MAX_LUA_WORKERS * sizeof(lua_State*));
@@ -85,7 +84,6 @@ LuaManagerImpl::LuaManagerImpl():
 	m_SyncLuaState(nullptr),
 	m_AsyncLuaStates(),
 	m_UpdatableScriptFile(nullptr),
-	m_UpdatableScriptFilePassword(nullptr),
 	m_AsyncScriptsCounter(0)
 {
 	Register();
@@ -173,16 +171,14 @@ const char* luaReaderFunction(lua_State* L, void* ud, size_t* sz)
 	return buffer;
 }
 
-bool RunScriptFile(const char* scriptFile, const char* filePassword, lua_State* L)
+bool RunScriptFile(const char* scriptFile, lua_State* L)
 {
 	//int loadfile_error = luaL_loadfile(L, scriptFile);
 	lua_Reader reader = luaReaderFunction;
 
 	FileStream fh = {};
-	if (filePassword && !filePassword[0])
-		filePassword = NULL;
 
-	if (!fsOpenStreamFromPath(RD_SCRIPTS, scriptFile, FM_READ_BINARY, filePassword, &fh))
+	if (!fsOpenStreamFromPath(RD_SCRIPTS, scriptFile, FM_READ, &fh))
 	{
 		return false;
 	}
@@ -220,7 +216,7 @@ void LuaManagerImpl::ExitScript(lua_State* state, const char* exitFunctionName)
 	}
 }
 
-bool LuaManagerImpl::SetUpdatableScript(const char* scriptFile, const char* scriptPassword, const char* updateFunctionName, const char* exitFunctionName)
+bool LuaManagerImpl::SetUpdatableScript(const char* scriptFile, const char* updateFunctionName, const char* exitFunctionName)
 {
 	if (m_UpdatableScriptLuaState != nullptr)
 	{
@@ -241,14 +237,13 @@ bool LuaManagerImpl::SetUpdatableScript(const char* scriptFile, const char* scri
 	ASSERT(!bownsdata(&m_UpdatableScriptExitName));
 
 	m_UpdatableScriptFile = scriptFile;
-	m_UpdatableScriptFilePassword = scriptPassword;
 
 	//int loadfile_error = luaL_loadfile(m_UpdatableScriptLuaState, m_UpdatableScriptName.c_str());
 	lua_Reader reader = luaReaderFunction;
 	//int loadfile_error = lua_load(m_UpdatableScriptLuaState, reader, open_file(scriptFile, "rb"), NULL, NULL);
 
 	FileStream fHandle = {};
-	if (!fsOpenStreamFromPath(RD_SCRIPTS, scriptFile, FM_READ_BINARY, scriptPassword, &fHandle))
+	if (!fsOpenStreamFromPath(RD_SCRIPTS, scriptFile, FM_READ, &fHandle))
 	{
 		return false;
 	}
@@ -273,7 +268,7 @@ bool LuaManagerImpl::SetUpdatableScript(const char* scriptFile, const char* scri
 bool LuaManagerImpl::ReloadUpdatableScript()
 {
 	ASSERT(m_UpdatableScriptFile);
-	return SetUpdatableScript(m_UpdatableScriptFile, m_UpdatableScriptFilePassword, 
+	return SetUpdatableScript(m_UpdatableScriptFile,
 		(const char*)m_UpdateFunctionName.data, (const char*)m_UpdatableScriptExitName.data);
 }
 
@@ -308,9 +303,9 @@ bool LuaManagerImpl::Update(float deltaTime, const char* updateFunctionName)
 	return false;
 }
 
-bool LuaManagerImpl::RunScript(const char* scriptFile, const char* scriptPassword)
+bool LuaManagerImpl::RunScript(const char* scriptFile)
 {
-	bool status = RunScriptFile(scriptFile, scriptPassword, m_SyncLuaState);
+	bool status = RunScriptFile(scriptFile, m_SyncLuaState);
 	return !status;    // Compatibility: If the script fails, RunScript (this function) returns true
 }
 
@@ -319,7 +314,7 @@ void AsyncScriptExecute(void* pData)
 	ASSERT(pData != nullptr);
 	ScriptTaskInfo* info = (ScriptTaskInfo*)pData;
 	MutexLock       lock(*(info->mutex));
-	int             status = RunScriptFile(info->scriptFile, info->scriptPassword, info->luaState);
+	int             status = RunScriptFile(info->scriptFile, info->luaState);
 	if (info->callback)
 	{
 		info->callback(status == 0 ? FINISHED_OK : FINISHED_ERROR);
@@ -335,11 +330,10 @@ void AsyncScriptExecute(void* pData)
 	tf_free(info);
 }
 
-void LuaManagerImpl::AddAsyncScript(const char* scriptFile, const char* scriptPassword, IScriptCallbackWrap* callbackLambda)
+void LuaManagerImpl::AddAsyncScript(const char* scriptFile, IScriptCallbackWrap* callbackLambda)
 {
 	ScriptTaskInfo* info = (ScriptTaskInfo*)tf_calloc(1, sizeof(ScriptTaskInfo));
 	info->scriptFile = scriptFile;
-	info->scriptPassword = scriptPassword;
 	info->callback = nullptr;
 
 	info->callbackLambda = callbackLambda;
@@ -361,11 +355,10 @@ void LuaManagerImpl::AddAsyncScript(const char* scriptFile, const char* scriptPa
 	}
 }
 
-void LuaManagerImpl::AddAsyncScript(const char* scriptFile, const char* scriptPassword, ScriptDoneCallback callback)
+void LuaManagerImpl::AddAsyncScript(const char* scriptFile, ScriptDoneCallback callback)
 {
 	ScriptTaskInfo* info = (ScriptTaskInfo*)tf_calloc(1, sizeof(ScriptTaskInfo));
 	info->scriptFile = scriptFile;
-	info->scriptPassword = scriptPassword;
 	info->callback = callback;
 	info->callbackLambda = nullptr;
 	//ThreadDesc* pItem = (ThreadDesc*)tf_calloc(1, sizeof(*pItem));
@@ -383,10 +376,10 @@ void LuaManagerImpl::AddAsyncScript(const char* scriptFile, const char* scriptPa
 	}
 }
 
-void LuaManagerImpl::AddAsyncScript(const char* scriptFile, const char* scriptPassword)
+void LuaManagerImpl::AddAsyncScript(const char* scriptFile)
 {
 	ScriptDoneCallback cb = nullptr;
-	AddAsyncScript(scriptFile, scriptPassword, cb);
+	AddAsyncScript(scriptFile, cb);
 }
 
 void LuaManagerImpl::SetFunction(ILuaFunctionWrap* wrap)
@@ -498,8 +491,8 @@ double LuaStateWrap::GetNumberArg(int argIdx) { return lua_tonumber(luaState, ar
 
 long long int LuaStateWrap::GetIntegerArg(int argIdx) { return lua_tointeger(luaState, argIdx); }
 
-void LuaStateWrap::GetStringArg(int argIdx, const char** result) 
-{ 
+void LuaStateWrap::GetStringArg(int argIdx, const char** result)
+{
 	*result = lua_tostring(luaState, argIdx);
 }
 

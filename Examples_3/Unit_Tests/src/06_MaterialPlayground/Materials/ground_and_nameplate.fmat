@@ -17,18 +17,18 @@ b aoMap
 
 # TextureSet declaration, all textures are bundled together and used in a MaterialSet
 T NamePlate
-t PBR/scratched_gold_01/2K/Albedo srgb
-t PBR/scratched_gold_01/2K/Normal
-t PBR/Metallic_on
-t PBR/scratched_gold_01/2K/Roughness
-t PBR/round_aluminum_panel_01/2K/AO
+t PBR/scratched_gold_01/2K/Albedo.tex srgb
+t PBR/scratched_gold_01/2K/Normal.tex
+t PBR/Metallic_on.tex
+t PBR/scratched_gold_01/2K/Roughness.tex
+t PBR/round_aluminum_panel_01/2K/AO.tex
 
 T SnowWhiteTiles
-t PBR/snow_white_tiles_02/2K/Albedo srgb
-t PBR/snow_white_tiles_02/2K/Normal
-t PBR/Metallic_off
-t PBR/snow_white_tiles_02/2K/Roughness
-t PBR/snow_white_tiles_02/2K/AO
+t PBR/snow_white_tiles_02/2K/Albedo.tex srgb
+t PBR/snow_white_tiles_02/2K/Normal.tex
+t PBR/Metallic_off.tex
+t PBR/snow_white_tiles_02/2K/Roughness.tex
+t PBR/snow_white_tiles_02/2K/AO.tex
 
 # MaterialSet ('M') declarations, 's' is the ShaderSet name to use and 't' the TextureSet name to use.
 #

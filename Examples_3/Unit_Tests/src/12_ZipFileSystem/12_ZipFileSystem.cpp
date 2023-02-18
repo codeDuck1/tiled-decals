@@ -27,10 +27,6 @@
 
 #include <stdio.h>
 
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz.h"
-#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/minizip/mz_strm.h"
-
-
 //Interfaces
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
@@ -112,52 +108,30 @@ UniformBlock gUniformData;
 
 ICameraController* pCameraController = NULL;
 
-const char* pSkyboxImageFileNames[] = { "Skybox/Skybox_right1",  "Skybox/Skybox_left2",  "Skybox/Skybox_top3",
-										"Skybox/Skybox_bottom4", "Skybox/Skybox_front5", "Skybox/Skybox_back6" };
+const char* pSkyboxImageFileNames[] = {
+	"Skybox/Skybox_right1.tex", "Skybox/Skybox_left2.tex",
+	"Skybox/Skybox_top3.tex",   "Skybox/Skybox_bottom4.tex",
+	"Skybox/Skybox_front5.tex", "Skybox/Skybox_back6.tex",
+};
 
-const char* pCubeTextureName[] = { "TheForge" };
+const char* pCubeTextureName[] = { "TheForge.tex" };
 
 const char* pTextFileName[] = { "TestDoc.txt" };
 
-const ResourceDirectory RD_ZIP_TEXT_ENCRYPTED = RD_MIDDLEWARE_0;
-
-const ResourceDirectory RD_ZIP_TEXT_UNENCRYPTED = RD_MIDDLEWARE_1;
-
-// RM_CONTENT can be a read only directory on some platforms,
-// so we use RM_SAVE_0 for saving instead
-const ResourceDirectory RD_ZIP_WRITE_DIRECTORY = RD_MIDDLEWARE_2;
-
-const ResourceDirectory RD_ZIP_TEXT_WRITE = RD_MIDDLEWARE_3;
-const ResourceDirectory RD_ZIP_TEXT_WRITE_COMPLEX_PATH = RD_MIDDLEWARE_4;
-
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ENCRYPTED = RD_MIDDLEWARE_5;
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ENCRYPTED_COMPLEX_PATH = RD_MIDDLEWARE_6;
-
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ONLY = RD_MIDDLEWARE_7;
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ONLY_COMPLEX_PATH = RD_MIDDLEWARE_8;
-
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED = RD_MIDDLEWARE_9;
-const ResourceDirectory RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED_COMPLEX_PATH = RD_MIDDLEWARE_10;
+const ResourceDirectory RD_ARCHIVE_TEST = RD_MIDDLEWARE_1;
 
 
 const char* pModelFileName[] = { "matBall.bin" };
 
-FontDrawDesc gFrameTimeDraw; 
-uint32_t     gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t     gFontID = 0;
 
 UIComponent* pGui_TextData = NULL;
 
 UIComponent* pGui_ZipData = NULL;
 
 //Zip file for testing
-const char* pZipReadFile = "28-ZipFileSystem.zip";
-const char* pZipReadEncryptedFile = "28-ZipFileSystemEncrypted.zip";
-const char* pZipWriteFile = "28-ZipFileSystemWrite.zip";
-const char* pZipWriteEncryptedFile = "28-ZipFileSystemWriteEncrypted.zip";
-const char* pZipWriteOnlyFile = "28-ZipFileSystemWriteOnly.zip";
-const char* pZipWriteOnlyEncryptedFile = "28-ZipFileSystemWriteOnlyEncrypted.zip";
-
-const char* pZipPassword = "12345";
+const char* pZipReadFile = "28-ArchiveFileSystem.buny";
 
 bstring gText = bempty();
 
@@ -166,18 +140,33 @@ Geometry*    pMesh;
 VertexLayout gVertexLayoutDefault = {};
 
 const char* pMTunerOut = "testout.txt";
-IFileSystem gZipReadFileSystem = { 0 };
-IFileSystem gZipReadEncryptedFileSystem = { 0 };
+IFileSystem gArchiveFileSystem = { 0 };
 
-IFileSystem gZipWriteFileSystem = { 0 };
-IFileSystem gZipWriteEncryptedFileSystem = { 0 };
-IFileSystem gZipWriteOnlyFileSystem = { 0 };
-IFileSystem gZipWriteOnlyEncryptedFileSystem = { 0 };
+
+// numbers stored in a file they way each 8 byte value is an index (0,1,2,3,4,5,...).
+// This way we can easily test seek feature for various compression formats.
+const int   gNumbersFileCount   = 3;
+const char* gNumbersFileNames[] = {
+	"numbers.raw",
+	"numbers.lz4",
+	"numbers.zstd",
+};
+
+#if 0 // numbers files generator source code
+int main()
+{
+	FILE* f = fopen("numbers", "wb");
+	for (uint64_t i = 0; i < 512 * 1024; ++i)
+		fwrite(&i, 8, 1, f);
+	fclose(f);
+}
+#endif
+
 
 typedef bool(*findStreamCb)(FileStream* pStream, const void* pFind, size_t findSize, ssize_t maxSeek, ssize_t *pPosition);
 
 static bool testFindStream(const char* name, findStreamCb findCb) {
-	
+
 	char txt[] = "THIS IS A TEST TEXT";
 	const char pattern[] = "TEST";
 	FileStream stream;
@@ -191,7 +180,7 @@ static bool testFindStream(const char* name, findStreamCb findCb) {
 		LOGF(eERROR, "Test condition 'pos == 10' failed for %s.", name);
 		return false;
 	}
-	
+
 	return true;
 }
 
@@ -210,55 +199,20 @@ const char* pTestReadFiles[] = {
 	"TestDoc.txt", // different content check
 	"TestDoc.txt", // different size check
 	"NonExisting.txt",
-	// Encrypted
-	"TestDoc.txt",
-	"TestDoc.txt", // different content check
-	"TestDoc.txt", // different size check
-	"NonExisting.txt",
 };
 
-uint64_t gTestReadFilesIds[] = { 
-	UINT64_MAX,
-	UINT64_MAX,
-	UINT64_MAX,
-	UINT64_MAX,
+uint64_t gTestReadFilesIds[] = {
 	UINT64_MAX,
 	UINT64_MAX,
 	UINT64_MAX,
 	UINT64_MAX,
 };
 
-const char* pReadPasswords[] = {
-	NULL,
-	NULL,
-	NULL,
-	NULL,
-	// Encrypted
-	pZipPassword,
-	pZipPassword,
-	pZipPassword,
-	pZipPassword,
-};
-
-const ReadError	        pReadErrors[] = {
+const ReadError pReadErrors[] = {
 	READ_NO_ERROR,
 	READ_CONTENT_ERROR,
 	READ_CONTENT_ERROR,
 	READ_OPEN_ERROR,
-	READ_NO_ERROR,
-	READ_CONTENT_ERROR,
-	READ_CONTENT_ERROR,
-	READ_OPEN_ERROR,
-};
-const ResourceDirectory pTestReadDirs[] = {
-	RD_ZIP_TEXT_UNENCRYPTED,
-	RD_ZIP_TEXT_UNENCRYPTED,
-	RD_ZIP_TEXT_UNENCRYPTED,
-	RD_ZIP_TEXT_UNENCRYPTED,
-	RD_ZIP_TEXT_ENCRYPTED,
-	RD_ZIP_TEXT_ENCRYPTED,
-	RD_ZIP_TEXT_ENCRYPTED,
-	RD_ZIP_TEXT_ENCRYPTED,
 };
 
 const char* pTestReadContent[] = {
@@ -266,25 +220,21 @@ const char* pTestReadContent[] = {
 	"Hello World! This is an example for the The Forge's Zip FileSystem!",
 	"Hello World! This is an example for the The Forge's Zip.",
 	"",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem!",
-	"Hello World! This is an example for the The Forge's Zip.",
-	""
 };
 const size_t pTestReadContentSize[] = {
 	strlen(pTestReadContent[0]),
 	strlen(pTestReadContent[1]),
 	strlen(pTestReadContent[2]),
 	strlen(pTestReadContent[3]),
-	strlen(pTestReadContent[4]),
-	strlen(pTestReadContent[5]),
-	strlen(pTestReadContent[6]),
-	strlen(pTestReadContent[7]),
 };
 
-static bool testReadFile(const char* testName, ReadError expectedError, 
-	ResourceDirectory rd, const char * pFileName, const char* pFilePassword,
-	const char* expectedContent, size_t expectedContentSize)
+static bool testReadFile(
+  const char*       testName,
+  ReadError         expectedError,
+  ResourceDirectory rd,
+  const char*       pFileName,
+  const char*       expectedContent,
+  size_t            expectedContentSize)
 {
 
 	ASSERT(testName && pFileName);
@@ -292,7 +242,7 @@ static bool testReadFile(const char* testName, ReadError expectedError,
 	FileMode mode = FM_READ;
 	bool noerr = true;
 
-	if (!fsOpenStreamFromPath(rd, pFileName, mode, pFilePassword, &fStream))
+	if (!fsOpenStreamFromPath(rd, pFileName, mode, &fStream))
 	{
 		if (!(expectedError & READ_OPEN_ERROR))
 		{
@@ -317,7 +267,7 @@ static bool testReadFile(const char* testName, ReadError expectedError,
 	}
 
 	size_t fileSize = fsGetStreamFileSize(&fStream);
-	
+
 	char* content = (char*)tf_malloc(fileSize + 1);
 	size_t readBytes = fsReadFromStream(&fStream, content, fileSize);
 	if (readBytes != fileSize)
@@ -370,17 +320,20 @@ static bool testReadFile(const char* testName, ReadError expectedError,
 	return noerr;
 }
 
-static bool testReadFileByIndex(const char* testName, ReadError expectedError,
-	IFileSystem* pIO, uint64_t fileIndex, const char* pFilePassword,
-	const char* expectedContent, size_t expectedContentSize)
+static bool testReadFileByIndex(
+  const char*  testName,
+  ReadError    expectedError,
+  IFileSystem* pIO,
+  uint64_t     fileIndex,
+  const char*  expectedContent,
+  size_t       expectedContentSize)
 {
 
 	ASSERT(testName);
 	FileStream fStream = {};
-	FileMode mode = FM_READ;
 	bool noerr = true;
 
-	if (!fsOpenZipEntryByIndex(pIO, fileIndex, mode, pFilePassword, &fStream))
+	if (!pIO->OpenByUid(pIO, fileIndex, FM_READ, &fStream))
 	{
 		if (!(expectedError & READ_OPEN_ERROR))
 		{
@@ -458,169 +411,39 @@ static bool testReadFileByIndex(const char* testName, ReadError expectedError,
 	return noerr;
 }
 
-const char* pTestWriteFiles[] = {
-	"TestDoc.txt",
-	"Foo/Bar/TestDoc.txt",
-	"TestDoc.txt",
-	// Encrypted
-	"TestDoc.txt",
-	"Foo/Bar/TestDoc.txt",
-	"TestDoc.txt",
-	// Write only
-	"TestDoc.txt",
-	"Foo/Bar/TestDoc.txt",
-	"TestDoc.txt",
-	// Encrypted
-	"TestDoc.txt",
-	"Foo/Bar/TestDoc.txt",
-	"TestDoc.txt",
-};
-const char* pWritePasswords[] = {
-	NULL,
-	NULL,
-	NULL,
-	// Encrypted
-	pZipPassword,
-	pZipPassword,
-	pZipPassword,
-	// write only
-	NULL,
-	NULL,
-	NULL,
-	// Encrypted
-	pZipPassword,
-	pZipPassword,
-	pZipPassword,
-};
-const ResourceDirectory pTestWriteDirs[] = {
-	RD_ZIP_TEXT_WRITE,
-	RD_ZIP_TEXT_WRITE,
-	RD_ZIP_TEXT_WRITE_COMPLEX_PATH,
-	RD_ZIP_TEXT_WRITE_ENCRYPTED,
-	RD_ZIP_TEXT_WRITE_ENCRYPTED,
-	RD_ZIP_TEXT_WRITE_ENCRYPTED_COMPLEX_PATH,
-	RD_ZIP_TEXT_WRITE_ONLY,
-	RD_ZIP_TEXT_WRITE_ONLY,
-	RD_ZIP_TEXT_WRITE_ONLY_COMPLEX_PATH,
-	RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED,
-	RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED,
-	RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED_COMPLEX_PATH,
-};
-const char* pTestWriteContent[] = {
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-	"Hello World! This is an example for the The Forge's Zip FileSystem.",
-};
-const size_t pTestWriteContentSize[] = {
-	strlen(pTestWriteContent[0]),
-	strlen(pTestWriteContent[1]),
-	strlen(pTestWriteContent[2]),
-	strlen(pTestWriteContent[3]),
-	strlen(pTestWriteContent[4]),
-	strlen(pTestWriteContent[5]),
-	strlen(pTestWriteContent[6]),
-	strlen(pTestWriteContent[7]),
-	strlen(pTestWriteContent[8]),
-	strlen(pTestWriteContent[9]),
-	strlen(pTestWriteContent[10]),
-	strlen(pTestWriteContent[11]),
-};
-
-const bool gIsWriteTestWriteOnly[] = {
-	false,
-	false,
-	false,
-	false,
-	false,
-	false,
-	true,
-	true,
-	true,
-	true,
-	true,
-	true,
-};
-
-
-static bool testWriteFile(const char* testName, ResourceDirectory rd, 
-	const char * pFileName, const char* pFilePassword, const char* content, size_t contentSize, bool isWriteOnly)
+static bool runArchiveReadTests()
 {
-	FileStream fStream = {};
-	FileMode mode = FM_WRITE;
-	bool noerr = true;
-
-	if (!fsOpenStreamFromPath(rd, pFileName, mode, pFilePassword, &fStream))
-	{
-		LOGF(eERROR, "\"%s\": Coudln't open file '%s' for write.", testName, pFileName);
-		return false;
-	}
-
-	size_t writtenBytes = fsWriteToStream(&fStream, content, contentSize);
-
-	if (writtenBytes != contentSize) {
-		LOGF(eERROR, "\"%s\": Couldn't write %ul bytes into file '%s'. Wrote %ul bytes instead.", 
-			testName, (unsigned long)contentSize, pFileName, (unsigned long)writtenBytes);
-		noerr = false;
-	}
-
-	if (!fsCloseStream(&fStream))
-	{
-		LOGF(eERROR, "\"%s\": Failed to close write stream for file '%s'.", testName, pFileName);
-		noerr = false;
-	}
-
-	if (noerr && !isWriteOnly)
-	{
-		char modifiedName[4096] = { 0 };
-		snprintf(modifiedName, 4096, "%s(check content)", testName);
-		noerr = testReadFile(modifiedName, READ_NO_ERROR, rd, pFileName, pFilePassword, content, contentSize);
-	}
-	
-	return noerr;
-}
-
-static bool runReadZipTests()
-{
-	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pTestReadDirs));
-	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pReadPasswords));
 	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pReadErrors));
 	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pTestReadContent));
 	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pTestReadContentSize));
-	
+
 	for (size_t i = 0; i < SIZEOF_ARR(pTestReadFiles); ++i)
 	{
 		static char testNameFormat[] = "Read test #%lu";
 		char testName[256] = {0};
 		snprintf(testName, 256, testNameFormat, (unsigned long)i);
 
-		ReadError         expectedError = pReadErrors[i];
-		const char*       pFileName = pTestReadFiles[i];
-		const char*       pFilePassword = pReadPasswords[i];
-		ResourceDirectory rd = pTestReadDirs[i];
-		const char*       pContent = pTestReadContent[i];
-		size_t            contentSize = pTestReadContentSize[i];
-		
-		if (!testReadFile(testName, expectedError, rd, pFileName, pFilePassword, pContent, contentSize))
+		ReadError   expectedError = pReadErrors[i];
+		const char* pFileName     = pTestReadFiles[i];
+		const char* pContent      = pTestReadContent[i];
+		size_t      contentSize   = pTestReadContentSize[i];
+
+		if (!testReadFile(testName, expectedError, RD_ARCHIVE_TEST, pFileName, pContent, contentSize))
 			return false;
 	}
 
 	// Fill in array
-	for (size_t i = 0; i < SIZEOF_ARR(pTestReadFiles)/2; ++i)
+	for (size_t i = 0; i < SIZEOF_ARR(pTestReadFiles); ++i)
 	{
-		ReadError         expectedError = pReadErrors[i];
-		const char*       pFileName = pTestReadFiles[i];
-		ResourceDirectory rd = pTestReadDirs[i];
+		ReadError   expectedError = pReadErrors[i];
+		const char* pFileName     = pTestReadFiles[i];
 
-		bool noerr = fsFetchZipEntryIndex(&gZipReadFileSystem, rd, pFileName, &gTestReadFilesIds[i]);
+		bool noerr = gArchiveFileSystem.GetFileUid(
+		  &gArchiveFileSystem,
+		  RD_ARCHIVE_TEST,
+		  pFileName,
+		  &gTestReadFilesIds[i]);
+
 		if (!noerr && expectedError != READ_OPEN_ERROR)
 		{
 			LOGF(eERROR, "Failed to find entry '%s'", pFileName);
@@ -634,7 +457,7 @@ static bool runReadZipTests()
 	}
 
 	// Test
-	for (size_t i = 0; i < SIZEOF_ARR(pTestReadFiles) / 2; ++i)
+	for (size_t i = 0; i < SIZEOF_ARR(pTestReadFiles); ++i)
 	{
 		static char testNameFormat[] = "Read test by index #%lu";
 		char testName[256] = { 0 };
@@ -642,81 +465,133 @@ static bool runReadZipTests()
 
 		ReadError         expectedError = pReadErrors[i];
 		uint64_t          fileIndex = gTestReadFilesIds[i];
-		const char*       pFilePassword = pReadPasswords[i];
 		const char*       pContent = pTestReadContent[i];
 		size_t            contentSize = pTestReadContentSize[i];
 
-		if (!testReadFileByIndex(testName, expectedError, &gZipReadFileSystem, fileIndex, pFilePassword, pContent, contentSize))
-			return false;
-	}
-
-	// Fill in array
-	for (size_t i = SIZEOF_ARR(pTestReadFiles) / 2; i < SIZEOF_ARR(pTestReadFiles); ++i)
-	{
-		ReadError         expectedError = pReadErrors[i];
-		const char*       pFileName = pTestReadFiles[i];
-		ResourceDirectory rd = pTestReadDirs[i];
-
-		bool noerr = fsFetchZipEntryIndex(&gZipReadEncryptedFileSystem, rd, pFileName, &gTestReadFilesIds[i]);
-		if (!noerr && expectedError != READ_OPEN_ERROR)
-		{
-			LOGF(eERROR, "Failed to find entry '%s'", pFileName);
-			return false;
-		}
-		else if (noerr && expectedError == READ_OPEN_ERROR)
-		{
-			LOGF(eERROR, "Found entry '%s', but it shouldn't exist.", pFileName);
-			return false;
-		}
-	}
-
-	// Test
-	for (size_t i = SIZEOF_ARR(pTestReadFiles) / 2; i < SIZEOF_ARR(pTestReadFiles); ++i)
-	{
-		static char testNameFormat[] = "Read test by index #%lu";
-		char testName[256] = { 0 };
-		snprintf(testName, 256, testNameFormat, (unsigned long)i);
-
-		ReadError         expectedError = pReadErrors[i];
-		uint64_t          fileIndex = gTestReadFilesIds[i];
-		const char*       pFilePassword = pReadPasswords[i];
-		const char*       pContent = pTestReadContent[i];
-		size_t            contentSize = pTestReadContentSize[i];
-
-		if (!testReadFileByIndex(testName, expectedError, &gZipReadEncryptedFileSystem, fileIndex, pFilePassword, pContent, contentSize))
+		if (!testReadFileByIndex(testName, expectedError, &gArchiveFileSystem, fileIndex, pContent, contentSize))
 			return false;
 	}
 
 	return true;
 }
 
-static bool runWriteZipTests()
+// TODO should we put open/close function calls out of a benchmark scope?
+// This benchmark compares read speed of various compression formats
+static bool runArchiveBenchmark()
 {
-	ASSERT(SIZEOF_ARR(pTestWriteFiles) == SIZEOF_ARR(pWritePasswords));
-	ASSERT(SIZEOF_ARR(pTestWriteFiles) == SIZEOF_ARR(pTestWriteDirs));
-	ASSERT(SIZEOF_ARR(pTestWriteFiles) == SIZEOF_ARR(pTestWriteContent));
-	ASSERT(SIZEOF_ARR(pTestWriteFiles) == SIZEOF_ARR(pTestWriteContentSize));
-	// Test read and write files
-	for (size_t i = 0; i < SIZEOF_ARR(pTestWriteFiles); ++i)
+	bool success = true;
+	for (int i = 0; i < gNumbersFileCount; ++i)
 	{
-		static char testNameFormat[] = "Write test #%lu";
-		char testName[256] = { 0 };
-		snprintf(testName, 256, testNameFormat, (unsigned long)i);
+		int64_t startTime = getUSec(true);
 
-		const char*       pFileName = pTestWriteFiles[i];
-		const char*       pFilePassword = pWritePasswords[i];
-		ResourceDirectory rd = pTestWriteDirs[i];
-		const char*       pContent = pTestWriteContent[i];
-		size_t            contentSize = pTestWriteContentSize[i];
-		bool              isWriteOnly = gIsWriteTestWriteOnly[i];
-
-		if (!testWriteFile(testName, rd, pFileName, pFilePassword, pContent, contentSize, isWriteOnly))
+		FileStream fs;
+		if (!fsIoOpenStreamFromPath(
+		      &gArchiveFileSystem,
+		      RD_ARCHIVE_TEST,
+		      gNumbersFileNames[i],
+		      FM_READ,
+		      &fs))
 			return false;
+
+		ssize_t expected_size = fsGetStreamFileSize(&fs);
+
+		size_t size = (size_t)expected_size;
+
+		while (size)
+		{
+			uint8_t buffer[4 * 1024];
+			size_t  rs = fsReadFromStream(&fs, buffer, sizeof(buffer));
+			size -= rs;
+			if (rs == 0)
+				break;
+		}
+
+		fsCloseStream(&fs);
+
+		int64_t endTime = getUSec(true);
+
+		if (size != 0)
+		{
+			LOGF(
+			  eERROR,
+			  "Archive read test for file %s is failed after reading %lu out "
+			  "of %lu (%s)",
+			  (unsigned long)expected_size - size,
+			  (unsigned long)expected_size,
+			  humanReadableTime(endTime - startTime).str);
+			success = false;
+		}
+		else
+		{
+			LOGF(
+			  eINFO,
+			  "Archive read test for file %s took %s",
+			  gNumbersFileNames[i],
+			  humanReadableTime(endTime - startTime).str);
+		}
 	}
 
-	fsWriteZipManifest(&gZipWriteFileSystem, fsGetDirectorySeparator());
+	return success;
+}
 
-	return true;
+static bool runArchiveSeekTests()
+{
+	bool testSuccess = true;
+	for (int i = 0; i < gNumbersFileCount; ++i)
+	{
+		bool success = true;
+
+		int64_t startTime = getUSec(true);
+
+		FileStream fs;
+		if (!fsIoOpenStreamFromPath(
+		      &gArchiveFileSystem,
+		      RD_ARCHIVE_TEST,
+		      gNumbersFileNames[i],
+		      FM_READ,
+		      &fs))
+			return false;
+
+		ssize_t size = fsGetStreamFileSize(&fs);
+
+		while ((size -= 8 * 1024) > 0)
+		{
+			if (!fsSeekStream(&fs, SBO_START_OF_FILE, size))
+			{
+				success = false;
+				break;
+			}
+
+			uint64_t number;
+			if (fsReadFromStream(&fs, &number, 8) != 8)
+			{
+				success = false;
+				break;
+			}
+
+			if (number != (uint64_t)size / 8)
+			{
+				success = false;
+				break;
+			}
+		}
+
+		fsCloseStream(&fs);
+
+		int64_t endTime = getUSec(true);
+
+		LOGF(
+		  eINFO,
+		  "Archive seek test for file %s %s. %s",
+		  gNumbersFileNames[i],
+		  success ? "success" : "failure",
+		  humanReadableTime(endTime - startTime).str);
+
+		if (!success)
+			testSuccess = false;
+	}
+
+	return testSuccess;
 }
 
 static bool runTests()
@@ -728,49 +603,14 @@ static bool runTests()
 		return false;
 	LOGF(eINFO, "Backward find succeded.");
 
-	if (!runReadZipTests())
+	if (!runArchiveReadTests())
 		return false;
-	// Test reads, but keep file handles always open
-	fsOpenZipFile(&gZipReadFileSystem);
-	fsOpenZipFile(&gZipReadEncryptedFileSystem);
-	if (!runReadZipTests())
-	{
-		fsCloseZipFile(&gZipReadFileSystem);
-		fsCloseZipFile(&gZipReadEncryptedFileSystem);
+	if (!runArchiveBenchmark())
 		return false;
-	}
-	fsCloseZipFile(&gZipReadFileSystem);
-	fsCloseZipFile(&gZipReadEncryptedFileSystem);
-	LOGF(eINFO, "Read zip tests succeded.");
+	if (!runArchiveSeekTests())
+		return false;
 
-	if (!runWriteZipTests())
-		return false;
-	uint64_t writtenFiles;
-	if (!fsEntryCountZipFile(&gZipWriteFileSystem, &writtenFiles))
-	{
-		LOGF(eERROR, "Failed to count number of written files.");
-		return false;
-	}
-	if (writtenFiles != 3)
-	{
-		LOGF(eERROR, "Number of written files is incorrect.");
-		return false;
-	}
-	if (!fsEntryCountZipFile(&gZipWriteEncryptedFileSystem, &writtenFiles))
-	{
-		LOGF(eERROR, "Failed to count number of written files to encrypted zip.");
-		return false;
-	}
-	if (writtenFiles != 3)
-	{
-		LOGF(eERROR, "Number of written files is incorrect for encrypted zip.");
-		return false;
-	}
-	//FileStream stream;
-	//fsOpenZipEntryByIndex(&gZipWriteFileSystem, 1, FM_WRITE, NULL, &stream);
-	LOGF(eINFO, "Write zip tests succeded.");
-
-
+	LOGF(eINFO, "Archive tests succeded.");
 
 	return true;
 }
@@ -784,88 +624,26 @@ class FileSystemUnitTest : public IApp
 
 		// FILE PATHS
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "ZipFiles");
-		
-		if (!initZipFileSystem(RD_OTHER_FILES, pZipReadFile, FM_READ, NULL, &gZipReadFileSystem))
+
+		struct ArchiveOpenDesc openDesc = { 0 };
+
+		openDesc.mmap = true;
+
+		if (!fsArchiveOpen(RD_OTHER_FILES, pZipReadFile, &openDesc, &gArchiveFileSystem))
 		{
 			LOGF(eERROR, "Failed to open zip file for read.");
 			return false;
 		}
 
-		if (!initZipFileSystem(RD_OTHER_FILES, pZipReadEncryptedFile, FM_READ, NULL, &gZipReadEncryptedFileSystem))
-		{
-			LOGF(eERROR, "Failed to open encrypted zip file for read.");
-			return false;
-		}
-
-
-		// Set write directory
-		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_ZIP_WRITE_DIRECTORY, "ZipWriteFiles");
-
-
-		// Delete zip file before opening
-		char fPath[FS_MAX_PATH];
-		fsAppendPathComponent(fsGetResourceDirectory(RD_ZIP_WRITE_DIRECTORY), pZipWriteFile, fPath);
-		remove(fPath);
-		if (!initZipFileSystem(RD_ZIP_WRITE_DIRECTORY, pZipWriteFile, FM_READ_WRITE, NULL, &gZipWriteFileSystem))
-		{
-			LOGF(eERROR, "Failed to open zip file for write.");
-			return false;
-		}
-
-		// Delete file before opening
-		fsAppendPathComponent(fsGetResourceDirectory(RD_ZIP_WRITE_DIRECTORY), pZipWriteEncryptedFile, fPath);
-		remove(fPath);
-
-		if (!initZipFileSystem(RD_ZIP_WRITE_DIRECTORY, pZipWriteEncryptedFile, FM_READ_WRITE, NULL, &gZipWriteEncryptedFileSystem))
-		{
-			LOGF(eERROR, "Failed to open encrypted zip file for write.");
-			return false;
-		}
-
-		// Delete file before opening
-		fsAppendPathComponent(fsGetResourceDirectory(RD_ZIP_WRITE_DIRECTORY), pZipWriteOnlyFile, fPath);
-		remove(fPath);
-
-		if (!initZipFileSystem(RD_ZIP_WRITE_DIRECTORY, pZipWriteOnlyFile, FM_WRITE, NULL, &gZipWriteOnlyFileSystem))
-		{
-			LOGF(eERROR, "Failed to open encrypted zip file for write.");
-			return false;
-		}
-
-		// Delete file before opening
-		fsAppendPathComponent(fsGetResourceDirectory(RD_ZIP_WRITE_DIRECTORY), pZipWriteOnlyEncryptedFile, fPath);
-		remove(fPath);
-
-		if (!initZipFileSystem(RD_ZIP_WRITE_DIRECTORY, pZipWriteOnlyEncryptedFile, FM_WRITE, NULL, &gZipWriteOnlyEncryptedFileSystem))
-		{
-			LOGF(eERROR, "Failed to open encrypted zip file for write.");
-			return false;
-		}
-
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
-		fsSetPathForResourceDir(&gZipReadEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_ENCRYPTED, "");
 		// Load files processed by asset pipeline and zipped
-		fsSetPathForResourceDir(&gZipReadFileSystem, RM_CONTENT, RD_MESHES, "Meshes");
-		fsSetPathForResourceDir(&gZipReadFileSystem, RM_CONTENT, RD_TEXTURES, "Textures");
-		fsSetPathForResourceDir(&gZipReadEncryptedFileSystem, RM_CONTENT, RD_FONTS, "Fonts");
-		
-		fsSetPathForResourceDir(&gZipReadFileSystem, RM_CONTENT, RD_ZIP_TEXT_UNENCRYPTED, "");
-
-		fsSetPathForResourceDir(&gZipWriteFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE, "");
-		fsSetPathForResourceDir(&gZipWriteFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_COMPLEX_PATH, "Very/Complex/Path");
-
-		fsSetPathForResourceDir(&gZipWriteEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ENCRYPTED, "");
-		fsSetPathForResourceDir(&gZipWriteEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ENCRYPTED_COMPLEX_PATH, "Very/Complex/Path");
-
-		fsSetPathForResourceDir(&gZipWriteOnlyFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ONLY, "");
-		fsSetPathForResourceDir(&gZipWriteOnlyFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ONLY_COMPLEX_PATH, "Very/Complex/Path");
-
-		fsSetPathForResourceDir(&gZipWriteOnlyEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED, "");
-		fsSetPathForResourceDir(&gZipWriteOnlyEncryptedFileSystem, RM_CONTENT, RD_ZIP_TEXT_WRITE_ONLY_ENCRYPTED_COMPLEX_PATH, "Very/Complex/Path");
+		fsSetPathForResourceDir(&gArchiveFileSystem, RM_CONTENT, RD_MESHES, "Meshes");
+		fsSetPathForResourceDir(&gArchiveFileSystem, RM_CONTENT, RD_TEXTURES, "Textures");
+		fsSetPathForResourceDir(&gArchiveFileSystem, RM_CONTENT, RD_FONTS, "Fonts");
+		fsSetPathForResourceDir(&gArchiveFileSystem, RM_CONTENT, RD_ARCHIVE_TEST, "");
 
 
 		gVertexLayoutDefault.mBindingCount = 1;
@@ -890,7 +668,7 @@ class FileSystemUnitTest : public IApp
 			LOGF(eERROR, "Couldn't run tests successfully.");
 
 		FileStream textFileHandle = {};
-		if (!fsOpenStreamFromPath(RD_ZIP_TEXT_ENCRYPTED, pTextFileName[0], FM_READ, pZipPassword, &textFileHandle))
+		if (!fsOpenStreamFromPath(RD_ARCHIVE_TEST, pTextFileName[0], FM_READ, &textFileHandle))
 		{
 			LOGF(LogLevel::eERROR, "\"%s\": ERROR in searching for file.", pTextFileName[0]);
 			return false;
@@ -948,7 +726,6 @@ class FileSystemUnitTest : public IApp
 		// Load fonts
 		FontDesc font = {};
 		font.pFontPath = "TitilliumText/TitilliumText-Bold.otf";
-		font.pFontPassword = pZipPassword; 
 		fntDefineFonts(&font, 1, &gFontID);
 
 		FontSystemDesc fontRenderDesc = {};
@@ -994,7 +771,6 @@ class FileSystemUnitTest : public IApp
 		loadDesc.pFileName = pModelFileName[0];
 		loadDesc.ppGeometry = &pMesh;
 		loadDesc.pVertexLayout = &gVertexLayoutDefault;
-		loadDesc.pFilePassword = nullptr;
 		addResource(&loadDesc, NULL);
 
 		SamplerDesc samplerDesc = { FILTER_LINEAR,
@@ -1131,7 +907,7 @@ class FileSystemUnitTest : public IApp
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
-		inputDesc.mDisableVirtualJoystick = true; 
+		inputDesc.mDisableVirtualJoystick = true;
 		if (!initInputSystem(&inputDesc))
 			return false;
 
@@ -1185,15 +961,7 @@ class FileSystemUnitTest : public IApp
 
 	void Exit()
 	{
-		// Close the Zip file
-		exitZipFileSystem(&gZipWriteOnlyEncryptedFileSystem);
-		exitZipFileSystem(&gZipWriteOnlyFileSystem);
-
-		exitZipFileSystem(&gZipWriteEncryptedFileSystem);
-		exitZipFileSystem(&gZipWriteFileSystem);
-
-		exitZipFileSystem(&gZipReadEncryptedFileSystem);
-		exitZipFileSystem(&gZipReadFileSystem);
+		fsArchiveClose(&gArchiveFileSystem);
 
 		bdestroy(&gText);
 
@@ -1205,7 +973,7 @@ class FileSystemUnitTest : public IApp
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -1242,7 +1010,7 @@ class FileSystemUnitTest : public IApp
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	void addDescriptorSets()
@@ -1576,15 +1344,21 @@ class FileSystemUnitTest : public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyShader = {};
-		skyShader.mStages[0] = { "skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyShader.mStages[1] = { "skybox.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ShaderLoadDesc zipTextureShader = {};
-		zipTextureShader.mStages[0] = { "zipTexture.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		zipTextureShader.mStages[1] = { "zipTexture.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skyShader              = {};
+		skyShader.mStages[0].pFileName        = "skybox.vert";
+		skyShader.mStages[0].mFlags           = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyShader.mStages[1].pFileName        = "skybox.frag";
+		skyShader.mStages[1].mFlags           = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc basicShader            = {};
+		basicShader.mStages[0].pFileName      = "basic.vert";
+		basicShader.mStages[0].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		basicShader.mStages[1].pFileName      = "basic.frag";
+		basicShader.mStages[1].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc zipTextureShader       = {};
+		zipTextureShader.mStages[0].pFileName = "zipTexture.vert";
+		zipTextureShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		zipTextureShader.mStages[1].pFileName = "zipTexture.frag";
+		zipTextureShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &skyShader, &pSkyboxShader);
 		addShader(pRenderer, &basicShader, &pBasicShader);

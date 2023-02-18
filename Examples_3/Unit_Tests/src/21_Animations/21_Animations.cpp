@@ -130,8 +130,8 @@ UniformSkeletonBlock gUniformDataTarget;
 //--------------------------------------------------------------------------------------------
 ICameraController* pCameraController = NULL;
 
-FontDrawDesc gFrameTimeDraw; 
-uint32_t     gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t     gFontID = 0;
 
 const char* gTestScripts[] = { "Test0.lua" };
 uint32_t gScriptIndexes[] = { 0 };
@@ -247,7 +247,7 @@ struct ThreadData
 	float           mDeltaTime;
 	unsigned int    mNumberSystems;
 };
-ThreadData gThreadData[MAX_ANIMATED_OBJECTS];
+static ThreadData gThreadData[MAX_ANIMATED_OBJECTS];
 
 struct ThreadSkeletonData
 {
@@ -255,9 +255,9 @@ struct ThreadSkeletonData
 	unsigned int    mNumberRigs;
 	uint32_t        mOffset;
 };
-ThreadSkeletonData gThreadSkeletonData[MAX_ANIMATED_OBJECTS];
+static ThreadSkeletonData gThreadSkeletonData[MAX_ANIMATED_OBJECTS];
 
-ThreadSystem* pThreadSystem = NULL;
+static ThreadSystem gThreadSystem = NULL;
 
 //--------------------------------------------------------------------------------------------
 // UI DATA
@@ -371,10 +371,10 @@ uint32_t gCurrentAnimationIndex = 0;
 
 // Hard set the controller's time ratio via callback when it is set in the UI
 void ShatterClipTimeChangeCallback(void* pUserData)
-{ 
+{
 	if (gUIData.mGeneralSettings.mDrawBakedPhysics)
 	{
-		gShatterClipContoller.SetTimeRatioHard(0.0f); 
+		gShatterClipContoller.SetTimeRatioHard(0.0f);
 		gShatterClipContoller.mPlay = true;
 	}
 	else
@@ -449,7 +449,7 @@ void StandClipPlaybackSpeedChangeCallback(void* pUserData)
 			gStandClipController[i].mPlaybackSpeed = gUIData.mStandClip.mPlaybackSpeed;
 		}
 	}
-	else 
+	else
 	{
 		gUIData.mStandClip.mPlaybackSpeed = gStandClipController[0].mPlaybackSpeed;
 	}
@@ -944,7 +944,7 @@ void AutoSetBlendParamsCallback(void* pUserData)
 	}
 }
 
-void ResetAnimations() 
+void ResetAnimations()
 {
 	for (size_t i = 0; i < gNumRigs; i++)
 	{
@@ -1100,15 +1100,15 @@ void SetUpAnimationSpecificGuiWindows()
 
 		PARIALBLEND_PARAM_COUNT
 	};
-	
+
 	enum
 	{
 		UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX,
 
 		UPPERBODYROOT_PARAM_COUNT
 	};
-	
-	enum 
+
+	enum
 	{
 		ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT,
 		ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT,
@@ -1116,7 +1116,7 @@ void SetUpAnimationSpecificGuiWindows()
 		ADDITIVEBLEND_PARAM_COUNT
 	};
 
-	enum 
+	enum
 	{
 		UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK,
 		UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT,
@@ -1399,7 +1399,7 @@ void SetUpAnimationSpecificGuiWindows()
 		widgets[BLEND_PARAM_SLIDER_THRESHOLD]->mType = WIDGET_TYPE_SLIDER_FLOAT;
 		widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pWidget = &threshold;
 		widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pOnEdited = &ThresholdChangeCallback;
-		
+
 		luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[1], "Blend Parameters", &CollapsingBlendParamsWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
 
 		// WALK CLIP
@@ -1688,7 +1688,7 @@ void SetUpAnimationSpecificGuiWindows()
 		widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
 		widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTime;
 		widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &StandClipPlaybackSpeedChangeCallback;
-		
+
 		luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[2], "StandClip (UpperBody)", &CollapsingStandClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
 
 		// WALK CLIP
@@ -1935,12 +1935,11 @@ void SetUpAnimationSpecificGuiWindows()
 class Animations : public IApp
 {
 public:
-	bool Init()
+	bool Init() override
 	{
 		initHiresTimer(&gAnimationUpdateTimer);
 
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -1964,9 +1963,9 @@ public:
 		// RIG
 		//
 		// Initialize the rig with the path to its ozz file and its rendering details
-		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName, NULL);
+		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName);
 
-		gOzzLogoRig.Initialize(RD_ANIMATIONS, gOzzLogoName, NULL);
+		gOzzLogoRig.Initialize(RD_ANIMATIONS, gOzzLogoName);
 		// Indicate that we do not wish to update the bones world matricies as we will not be drawing
 		// bones between each of our joints
 		gOzzLogoAnimObject.mUpdateBones = false;
@@ -1977,12 +1976,12 @@ public:
 		// CLIPS
 		//
 		// Since all the skeletons are the same we can just initialize with the first one
-		gStandClip.Initialize(RD_ANIMATIONS, gStandClipName, NULL, &gStickFigureRig);
-		gWalkClip.Initialize(RD_ANIMATIONS, gWalkClipName, NULL, &gStickFigureRig);
-		gJogClip.Initialize(RD_ANIMATIONS, gJogClipName, NULL, &gStickFigureRig);
-		gRunClip.Initialize(RD_ANIMATIONS, gRunClipName, NULL, &gStickFigureRig);
-		gNeckCrackClip.Initialize(RD_ANIMATIONS, gNeckCrackClipName, NULL, &gStickFigureRig);
-		gShatterClip.Initialize(RD_ANIMATIONS, gShatterClipName, NULL, &gOzzLogoRig);
+		gStandClip.Initialize(RD_ANIMATIONS, gStandClipName, &gStickFigureRig);
+		gWalkClip.Initialize(RD_ANIMATIONS, gWalkClipName, &gStickFigureRig);
+		gJogClip.Initialize(RD_ANIMATIONS, gJogClipName, &gStickFigureRig);
+		gRunClip.Initialize(RD_ANIMATIONS, gRunClipName, &gStickFigureRig);
+		gNeckCrackClip.Initialize(RD_ANIMATIONS, gNeckCrackClipName, &gStickFigureRig);
+		gShatterClip.Initialize(RD_ANIMATIONS, gShatterClipName, &gOzzLogoRig);
 
 		// CLIP MASKS
 		//
@@ -2017,7 +2016,7 @@ public:
 		// ANIMATIONS
 		//
 		AnimationDesc animationDesc {};
-		
+
 		for (size_t i = 0; i < MAX_ANIMATED_OBJECTS; i++)
 		{
 			//Stand Animation
@@ -2353,7 +2352,7 @@ public:
 
 		// INITIALIZE THREAD SYSTEM
 		//
-		initThreadSystem(&pThreadSystem);
+		threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
 
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
@@ -2404,15 +2403,15 @@ public:
 		addInputAction(&actionDesc);
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
-		
-		gFrameIndex = 0; 
+
+		gFrameIndex = 0;
 
 		return true;
 	}
 
-	void Exit()
+	void Exit() override
 	{
-		waitThreadSystemIdle(pThreadSystem);
+		threadSystemWaitIdle(gThreadSystem);
 
 		exitInputSystem();
 		exitCameraController(pCameraController);
@@ -2451,11 +2450,11 @@ public:
 
 		exitProfiler();
 
-		exitThreadSystem(pThreadSystem);
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -2490,10 +2489,10 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
-	bool Load(ReloadDesc* pReloadDesc)
+	bool Load(ReloadDesc* pReloadDesc) override
 	{
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
@@ -2537,7 +2536,7 @@ public:
 		return true;
 	}
 
-	void Unload(ReloadDesc* pReloadDesc)
+	void Unload(ReloadDesc* pReloadDesc) override
 	{
 		waitQueueIdle(pGraphicsQueue);
 
@@ -2563,7 +2562,7 @@ public:
 		}
 	}
 
-	void Update(float deltaTime)
+	void Update(float deltaTime) override
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 
@@ -2608,8 +2607,9 @@ public:
 		{
 			if (gAutomateThreading)
 			{
-				uint32_t threadCount = getThreadSystemThreadCount(pThreadSystem);
-				gGrainSize = max(1U, gNumRigs / threadCount);
+				struct ThreadSystemInfo info;
+				threadSystemGetInfo(gThreadSystem, &info);
+				gGrainSize = max(1U, gNumRigs / (unsigned int)info.threadCount);
 			}
 
 			gGrainSize = min(gGrainSize, gNumRigs);
@@ -2622,7 +2622,7 @@ public:
 				gThreadData[i].mDeltaTime = deltaTime;
 				gThreadData[i].mNumberSystems = gGrainSize;
 			}
-			addThreadSystemRangeTask(pThreadSystem, &Animations::AnimatedObjectThreadedUpdate, gThreadData, taskCount);
+			threadSystemAddTaskGroup(gThreadSystem, AnimatedObjectThreadedUpdate, taskCount, gThreadData);
 
 			// If there is a remainder, submit another job to finish it
 			unsigned int remainder = (uint32_t)max(0, (int32_t)gNumRigs - (int32_t)(taskCount * gGrainSize));
@@ -2632,7 +2632,7 @@ public:
 				gThreadData[taskCount].mDeltaTime = deltaTime;
 				gThreadData[taskCount].mNumberSystems = remainder;
 
-				addThreadSystemTask(pThreadSystem, &Animations::AnimatedObjectThreadedUpdate, &gThreadData[taskCount]);
+				threadSystemAddTask(gThreadSystem, AnimatedObjectThreadedUpdate, &gThreadData[taskCount]);
 			}
 		}
 		else
@@ -2736,16 +2736,14 @@ public:
 
 		if (gEnableThreading)
 		{
-			// Ensure all jobs are finished before proceeding
-			while (assistThreadSystem(pThreadSystem)) {};
-			waitThreadSystemIdle(pThreadSystem);
+			threadSystemWaitIdle(gThreadSystem);
 
 			// Record animation update time
 			getHiresTimerUSec(&gAnimationUpdateTimer, true);
 		}
 	}
 
-	void Draw()
+	void Draw() override
 	{
 		if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
 		{
@@ -2774,7 +2772,7 @@ public:
 				gThreadSkeletonData[i].mNumberRigs = gGrainSize;
 				gThreadSkeletonData[i].mOffset = i * gGrainSize;
 			}
-			addThreadSystemRangeTask(pThreadSystem, &Animations::SkeletonBatchUniformsThreaded, gThreadSkeletonData, taskCount);
+			threadSystemAddTaskGroup(gThreadSystem, SkeletonBatchUniformsThreaded, taskCount, gThreadSkeletonData);
 
 			// If there is a remainder, submit another job to finish it
 			unsigned int remainder = (uint32_t)max(0, (int32_t)gNumRigs - (int32_t)(taskCount * gGrainSize));
@@ -2784,12 +2782,11 @@ public:
 				gThreadSkeletonData[taskCount].mNumberRigs = remainder;
 				gThreadSkeletonData[taskCount].mOffset = taskCount * gGrainSize;
 
-				addThreadSystemTask(pThreadSystem, &Animations::SkeletonBatchUniformsThreaded, &gThreadSkeletonData[taskCount]);
+				threadSystemAddTask(gThreadSystem, SkeletonBatchUniformsThreaded, &gThreadSkeletonData[taskCount]);
 			}
 
 			// Ensure all jobs are finished before proceeding
-			while (assistThreadSystem(pThreadSystem)) {};
-			waitThreadSystemIdle(pThreadSystem);
+			threadSystemWaitIdle(gThreadSystem);
 		}
 		else
 		{
@@ -2916,7 +2913,7 @@ public:
 
 		snprintf(gAnimationUpdateText, 64, "Animation Update %f ms", getHiresTimerUSecAverage(&gAnimationUpdateTimer) / 1000.0f);
 
-		gFrameTimeDraw.pText = gAnimationUpdateText; 
+		gFrameTimeDraw.pText = gAnimationUpdateText;
 		cmdDrawTextWithFont(cmd, float2(8.f, txtSize.y + 50.0f), &gFrameTimeDraw);
 
         cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.0f), gGpuProfileToken, &gFrameTimeDraw);
@@ -2954,7 +2951,7 @@ public:
 		gFrameIndex = (gFrameIndex + 1) % gImageCount;
 	}
 
-	const char* GetName() { return "21_Animations"; }
+	const char* GetName() override { return "21_Animations"; }
 
 	bool addSwapChain()
 	{
@@ -3007,12 +3004,16 @@ public:
 
 	void addShaders()
 	{
-		ShaderLoadDesc planeShader = {};
-		planeShader.mStages[0] = { "plane.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		planeShader.mStages[1] = { "plane.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc planeShader       = {};
+		planeShader.mStages[0].pFileName = "plane.vert";
+		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		planeShader.mStages[1].pFileName = "plane.frag";
+		planeShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc basicShader       = {};
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		basicShader.mStages[1].pFileName = "basic.frag";
+		basicShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);
 		addShader(pRenderer, &basicShader, &pSkeletonShader);
@@ -3139,19 +3140,20 @@ public:
 		return pDepthBuffer != NULL;
 	}
 
-	static void SkeletonBatchUniformsThreaded(void* pData, uintptr_t i)
+	static void SkeletonBatchUniformsThreaded(void* pData, uint64_t)
 	{
-		ThreadSkeletonData* data = ((ThreadSkeletonData*)pData) + i;
+		ThreadSkeletonData* data = (ThreadSkeletonData*)pData;
 		gSkeletonBatcher.SetPerInstanceUniforms(data->mFrameNumber, data->mNumberRigs, data->mOffset);
 	}
 
 	// Threaded animated object update call
-	static void AnimatedObjectThreadedUpdate(void* pData, uintptr_t i)
+	static void AnimatedObjectThreadedUpdate(void* pData, uint64_t)
 	{
 		// Unpack data
-		ThreadData*     data = ((ThreadData*)pData) + i;
-		AnimatedObject* animSystem = data->mAnimatedObject;
-		float           deltaTime = data->mDeltaTime;
+		ThreadData* data = (ThreadData*)pData;
+
+		AnimatedObject* animSystem    = data->mAnimatedObject;
+		float           deltaTime     = data->mDeltaTime;
 		unsigned int    numberSystems = data->mNumberSystems;
 
 		// Update the systems

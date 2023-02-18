@@ -13990,8 +13990,8 @@ ecs_os_thread_t tf_flecs_thread_new(ecs_os_thread_callback_t callback, void *arg
     ecs_os_strncpy(desc.mThreadName, "ECSWorkerThread", sizeof(desc.mThreadName));
 
 #if defined(NX64)
-    desc.mHasAffinityMask = true;
-    desc.mAffinityMask = 2;
+    desc.setAffinityMask = true;
+    desc.affinityMask[0] = 2;
 #endif
 
     ThreadHandle thread;

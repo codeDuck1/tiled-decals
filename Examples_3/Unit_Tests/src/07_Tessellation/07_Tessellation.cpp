@@ -209,8 +209,8 @@ struct ObjectProperty
 	float mRotX = 0, mRotY = 0;
 } gObjSettings;
 
-FontDrawDesc gFrameTimeDraw; 
-uint32_t gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t gFontID = 0;
 
 const char* gTestScripts[] = { "Test.lua" };
 uint32_t gCurrentScriptIndex = 0;
@@ -230,11 +230,10 @@ class Tessellation: public IApp
 		mSettings.mContentScaleFactor = 1.f;
 #endif
 	}
-	
+
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,	"Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES,	"CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,		"GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
@@ -261,7 +260,7 @@ class Tessellation: public IApp
 		//check for init success
 		if (!pRenderer)
 			return false;
-        
+
         gTessellationSupported = pRenderer->pActiveGpuSettings->mTessellationSupported;
 #if defined(METAL)
         gTessellationSupported &= pRenderer->pActiveGpuSettings->mTessellationIndirectDrawSupported;
@@ -395,7 +394,7 @@ class Tessellation: public IApp
 
 		UIComponentDesc guiDesc = {};
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-		
+
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
@@ -542,7 +541,7 @@ class Tessellation: public IApp
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -556,7 +555,7 @@ class Tessellation: public IApp
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		removeResource(pBladeStorageBuffer);
 		removeResource(pCulledBladeStorageBuffer);
@@ -593,7 +592,7 @@ class Tessellation: public IApp
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -767,7 +766,7 @@ class Tessellation: public IApp
 			cmdDispatch(cmd, (int)ceil(NUM_BLADES / pThreadGroupSize[0]), pThreadGroupSize[1], pThreadGroupSize[2]);
 		}
 #endif
-		
+
 		RenderTargetBarrier barriers[] = {
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 		};
@@ -969,18 +968,22 @@ class Tessellation: public IApp
 		if (gTessellationSupported)
 		{
 #if !defined(METAL)
-			ShaderLoadDesc grassShader = {};
-			grassShader.mStages[0] = { "grass.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			grassShader.mStages[1] = { "grass.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			grassShader.mStages[2] = { "grass.tesc", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			grassShader.mStages[3] = { "grass.tese", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			ShaderLoadDesc grassShader       = {};
+			grassShader.mStages[0].pFileName = "grass.vert";
+			grassShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			grassShader.mStages[1].pFileName = "grass.frag";
+			grassShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			grassShader.mStages[2].pFileName = "grass.tesc";
+			grassShader.mStages[2].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			grassShader.mStages[3].pFileName = "grass.tese";
+			grassShader.mStages[3].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #else
-			ShaderLoadDesc grassVertexHullShader = {};
-			grassVertexHullShader.mStages[0] = { "grass.tesc.comp", NULL, 0 };
+			ShaderLoadDesc grassVertexHullShader       = {};
+			grassVertexHullShader.mStages[0].pFileName = "grass.tesc.comp";
 
-			ShaderLoadDesc grassShader = {};
-			grassShader.mStages[0] = { "grass.tese.vert", NULL, 0 };
-			grassShader.mStages[1] = { "grass.frag", NULL, 0 };
+			ShaderLoadDesc grassShader       = {};
+			grassShader.mStages[0].pFileName = "grass.tese.vert";
+			grassShader.mStages[1].pFileName = "grass.frag";
 #endif
 
 			addShader(pRenderer, &grassShader, &pGrassShader);
@@ -990,8 +993,9 @@ class Tessellation: public IApp
 #endif
 		}
 
-		ShaderLoadDesc computeShader = {};
-		computeShader.mStages[0] = { "compute.comp", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc computeShader       = {};
+		computeShader.mStages[0].pFileName = "compute.comp";
+		computeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &computeShader, &pComputeShader);
 	}
 

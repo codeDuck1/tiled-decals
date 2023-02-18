@@ -41,9 +41,6 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
-//Core
-#include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
-
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -59,7 +56,7 @@ struct SpriteData
 };
 
 // COMPONENTS
-struct WorldBoundsComponent 
+struct WorldBoundsComponent
 {
 	float xMin, xMax, yMin, yMax;
 };
@@ -135,8 +132,7 @@ const uint SpriteEntityCount = 10000;
 #endif
 const uint AvoidCount = 20;
 
-ThreadSystem* pThreadSystem = nullptr;
-bool          gMultiThread = true;
+static bool gMultiThread = true;
 
 UIComponent* pGUIWindow = nullptr;
 
@@ -170,7 +166,7 @@ void MoveSystem(ecs_iter_t *it)
 
 	const WorldBoundsComponent *bounds = ecs_singleton_get(it->world, WorldBoundsComponent);
 
-	for (int i = 0; i < it->count; i++) 
+	for (int i = 0; i < it->count; i++)
 	{
 		PositionComponent &pos = positions[i];
 		MoveComponent &move = moves[i];
@@ -306,7 +302,6 @@ class EntityComponentSystem: public IApp
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -426,7 +421,7 @@ class EntityComponentSystem: public IApp
 		textureDesc.ppTexture = &pSpriteTexture;
 		// Textures representing color should be stored in SRGB or HDR format
 		textureDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-		textureDesc.pFileName = "sprites";
+		textureDesc.pFileName = "sprites.tex";
 		addResource(&textureDesc, NULL);
 
 		/************************************************************************/
@@ -468,11 +463,9 @@ class EntityComponentSystem: public IApp
 		queryDesc.filter.terms[3].oper = EcsNot;
 
 		gECSSpriteQuery = ecs_query_init(gECSWorld, &queryDesc);
-		
+
 		queryDesc.filter.terms[3].oper = EcsAnd;
 		gECSAvoidQuery = ecs_query_init(gECSWorld, &queryDesc);
-
-		initThreadSystem(&pThreadSystem);
 
 		WorldBoundsComponent* bounds = ecs_singleton_get_mut(gECSWorld, WorldBoundsComponent);
 		ASSERT(bounds);
@@ -498,7 +491,7 @@ class EntityComponentSystem: public IApp
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
-		inputDesc.mDisableVirtualJoystick = true; 
+		inputDesc.mDisableVirtualJoystick = true;
 		if (!initInputSystem(&inputDesc))
 			return false;
 
@@ -528,7 +521,7 @@ class EntityComponentSystem: public IApp
 		addInputAction(&actionDesc);
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
-		
+
 		gFrameIndex = 0;
 
 		return true;
@@ -540,13 +533,11 @@ class EntityComponentSystem: public IApp
 		ecs_query_fini(gECSSpriteQuery);
 		ecs_fini(gECSWorld);
 
-		waitThreadSystemIdle(pThreadSystem);
-
 		exitProfiler();
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -574,7 +565,6 @@ class EntityComponentSystem: public IApp
 		tf_free(gSpriteData);
 
 		exitInputSystem();
-		exitThreadSystem(pThreadSystem);
 		gSpriteData = NULL;
 
 		exitResourceLoaderInterface(pRenderer);
@@ -650,7 +640,7 @@ class EntityComponentSystem: public IApp
 	void Update(float deltaTime)
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
-		
+
 		static bool oldMultiThread = !gMultiThread;
 		if (oldMultiThread != gMultiThread)
 		{
@@ -874,9 +864,11 @@ class EntityComponentSystem: public IApp
 	void addShaders()
 	{
 		// TODO: rename to sprite
-		ShaderLoadDesc spriteShader = {};
-		spriteShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		spriteShader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc spriteShader       = {};
+		spriteShader.mStages[0].pFileName = "basic.vert";
+		spriteShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		spriteShader.mStages[1].pFileName = "basic.frag";
+		spriteShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &spriteShader, &pSpriteShader);
 	}

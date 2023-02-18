@@ -810,10 +810,6 @@ DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTextu
 DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
 DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
 
-FORGE_RENDERER_API void FORGE_CALLCONV gl_compileShader(Renderer* pRenderer, ShaderTarget target, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool enablePrimitiveId, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint);
-
-
 /************************************************************************/
 // Internal init functions
 /************************************************************************/
@@ -952,7 +948,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
-	
+
 	util_init_extension_support(&gExtensionSupport, glExtensions);
 	pRenderer->pActiveGpuSettings->mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
 
@@ -1558,9 +1554,10 @@ void gl_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 /************************************************************************/
 // Shader Functions
 /************************************************************************/
-void gl_compileShader(
-	Renderer* pRenderer, ShaderTarget shaderTarget, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint)
+bool gl_compileShader(
+	Renderer* pRenderer, ShaderStage stage,
+	const char* fileName, uint32_t codeSize, const char* code,
+	BinaryShaderStageDesc* pOut, const char* pEntryPoint)
 {
 	ASSERT(code);
 	ASSERT(codeSize > 0);
@@ -1569,21 +1566,11 @@ void gl_compileShader(
 	if (stage != SHADER_STAGE_VERT && stage != SHADER_STAGE_FRAG)
 	{
 		LOGF(LogLevel::eERROR, "Unsupported shader stage {%u} for OpenGL ES 2.0!", stage);
-		return;
-	}
-
-	// Count shader macro code size
-	const char* define = "#define ";
-	const uint32_t defineSize = strlen(define);
-	uint32_t macroCodeSize = 0;
-	for (uint32_t i = 0; i < macroCount; ++i)
-	{
-		ShaderMacro* pMacro = &pMacros[i];
-		macroCodeSize += defineSize + (uint32_t)strlen(pMacro->definition) + (uint32_t)strlen(pMacro->value) + 2;
+		return false;
 	}
 
 	// Combine shader code
-	uint32_t outCodeSize = macroCodeSize;
+	uint32_t outCodeSize = 0;
 	char* outCode = NULL;
 
 	uint32_t codeOffset = 0;
@@ -1601,30 +1588,6 @@ void gl_compileShader(
 	}
 
 	outCode = (char*)tf_calloc(1, outCodeSize);
-
-	// Handle macro's
-	if (macroCount > 0)
-	{
-		if (version) // Write version first
-		{
-			const char* end = strchr(version, '\n');
-			uint32_t length = end - version + 1;
-			memcpy(outCode + outCodeOffset, (void*)version, length);
-			outCodeOffset += length;
-			codeOffset += length;
-		}
-
-		for (uint32_t i = 0; i < macroCount; ++i)
-		{
-			char buffer[1024] = {};
-			ShaderMacro* pMacro = &pMacros[i];
-			const uint32_t size = defineSize + (uint32_t)strlen(pMacro->definition) + (uint32_t)strlen(pMacro->value) + 2;
-			sprintf(buffer, "%s%s %s\n", define, pMacro->definition, pMacro->value);
-			memcpy(outCode + outCodeOffset, (void*)buffer, size);
-			outCodeOffset += size;
-		}
-
-	}
 
 	// Copy shader code remains
 	memcpy(outCode + outCodeOffset, (void*)(code + codeOffset), codeSize - codeOffset);
@@ -1650,24 +1613,25 @@ void gl_compileShader(
 			char* infoLog = nullptr;
 			infoLog = (char*)tf_calloc(infoLen + 1, sizeof(char));
 			CHECK_GLRESULT(glGetShaderInfoLog(shader, infoLen, nullptr, (GLchar*)infoLog));
-				LOGF(LogLevel::eERROR, "Error compiling shader:\n%s\n", infoLog);
-				tf_free(infoLog);
-			}
-			else
-			{
-			LOGF(LogLevel::eERROR, "Error compiling shader: No InfoLog available");
-			}
-
-			glDeleteShader(shader);
-			ASSERT(false);
-			return;
+			LOGF(LogLevel::eERROR, "Error compiling shader:\n%s\n", infoLog);
+			tf_free(infoLog);
 		}
+		else
+		{
+			LOGF(LogLevel::eERROR, "Error compiling shader: No InfoLog available");
+		}
+
+		glDeleteShader(shader);
+		ASSERT(false);
+		return false;
+	}
 
 	pOut->mShader = shader;
 
 	// For now pass on the shader code as "bytecode"
 	pOut->pByteCode = outCode;
 	pOut->mByteCodeSize = outCodeSize;
+	return true;
 }
 
 void gl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
@@ -2171,14 +2135,14 @@ void gl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 	pRootSignature->pDescriptors = (DescriptorInfo*)(pRootSignature + 1);
 	ASSERT((uintptr_t)pRootSignature->pDescriptors % alignof(DescriptorInfo) == 0);
-	
+
 	pRootSignature->mGLES.pVariables = (GlVariable*)(pRootSignature->pDescriptors + pRootSignature->mDescriptorCount);
 	ASSERT((uintptr_t)pRootSignature->mGLES.pVariables % alignof(GlVariable) == 0);
 
 	pRootSignature->mGLES.pProgramTargets = (uint32_t*)(pRootSignature->mGLES.pVariables + pRootSignature->mGLES.mVariableCount);
 	pRootSignature->mGLES.pDescriptorGlLocations = (int32_t*)(pRootSignature->mGLES.pProgramTargets + pRootSignature->mGLES.mProgramCount);
 	int32_t* mem = (int32_t*)(pRootSignature->mGLES.pDescriptorGlLocations + pRootSignature->mGLES.mProgramCount * pRootSignature->mDescriptorCount);
-	
+
 	for (uint32_t i = 0; i < pRootSignature->mGLES.mVariableCount; ++i)
 	{
 		pRootSignature->mGLES.pVariables[i].pGlLocations = mem;
@@ -3195,9 +3159,9 @@ void gl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescript
 					for (uint32_t arr = 0; arr < descInfo->mSize; ++arr)
 					{
 						TextureDescriptorHandle* textureHandle = &pDescriptorSet->mGLES.pHandles[index].pData[i].pTextures[arr];
-						if (textureHandle->mTexture != GL_NONE) 
+						if (textureHandle->mTexture != GL_NONE)
 						{
-							if (cmdCache->mActiveTexture != textureIndex) 
+							if (cmdCache->mActiveTexture != textureIndex)
 							{
 								CHECK_GLRESULT(glActiveTexture(GL_TEXTURE0 + textureIndex));
 								cmdCache->mActiveTexture = textureIndex;

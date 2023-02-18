@@ -70,6 +70,8 @@ extern "C"
 {
 #endif
 	// Initialization/Exit functions are thread unsafe
+	// appName   used to create appName.log. Pass NULL to disable
+	// level     mask of LogLevel bits. Log is ignored if its level is missing in mask. Use eALL to enable full log
 	FORGE_API void initLog(const char* appName, LogLevel level);
 	FORGE_API void exitLog(void);
 
@@ -81,6 +83,28 @@ extern "C"
 	FORGE_API void writeRawLog(uint32_t level, bool error, const char* message, ...);
 
 	FORGE_API void _FailedAssert(const char* file, int line, const char* statement);
+
+
+	// Usage:
+	// puts(humanReadableTime(ns).str);
+	// printf("%s\n", humanReadableTime(ms * 1000).str);
+	// humanReadableSize(9238412498).str;
+	struct HumanReadableValue
+	{
+		char str[16];
+	};
+	FORGE_API struct HumanReadableValue humanReadableSSize(ssize_t size);
+	FORGE_API struct HumanReadableValue humanReadableTimeD(double nanoseconds);
+
+	static inline struct HumanReadableValue humanReadableSize(size_t size)
+	{
+		return humanReadableSSize((ssize_t)size);
+	}
+	static inline struct HumanReadableValue humanReadableTime(int64_t nanoseconds)
+	{
+		return humanReadableTimeD((double)nanoseconds);
+	}
+
 #ifdef __cplusplus
 }    // extern "C"
 #endif

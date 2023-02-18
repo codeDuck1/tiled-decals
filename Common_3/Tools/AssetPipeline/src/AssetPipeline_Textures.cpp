@@ -62,9 +62,9 @@
 #define MAX_MIPLEVELS TINYDDS_MAX_MIPMAPLEVELS
 #define IS_POWER_OF_TWO(x) ((x) != 0 && ((x) & ((x) - 1)) == 0)
 
-const char* gExtensions[] = { 
-	"dds", 
-	"ktx" 
+const char* gExtensions[] = {
+	"dds",
+	"ktx"
 #ifdef PROSPERO_GNF
 	,"gnf"
 #endif
@@ -215,7 +215,7 @@ TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, T
 		outFormat = pDesc->mFormat;
 		break;
 	}
-	
+
 	return outFormat;
 }
 
@@ -460,7 +460,7 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 	// Set image size to padding size
 	pTexDesc->mWidth = adjustedWidth;
 	pTexDesc->mHeight = adjustedHeight;
-	
+
 	return true;
 }
 
@@ -517,11 +517,11 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
 		uint8_t* inImageData = ppData[i - 1];
 		uint8_t* outImageData = ppData[i];
 
-		//TODO: 
+		//TODO:
 		// - different color spaces
 		// - other filter options
 		// - other clamping ways
-		int result = stbir_resize_uint8_generic(inImageData, prevWidth, prevHeight, channels * prevWidth, 
+		int result = stbir_resize_uint8_generic(inImageData, prevWidth, prevHeight, channels * prevWidth,
 			outImageData, mipWidth, mipHeight, channels * mipWidth,
 			channels, STBIR_ALPHA_CHANNEL_NONE,
 			STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
@@ -537,7 +537,7 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
 
 typedef struct TextureFoundData
 {
-	
+
 } TextureFoundData;
 
 void onTextureFound(ResourceDirectory resourceDir, const char* filename, void* pUserData)
@@ -548,8 +548,8 @@ void onTextureFound(ResourceDirectory resourceDir, const char* filename, void* p
 
 bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* texturesParams)
 {
-	//TODO: 
-	// - Texture arrays 
+	//TODO:
+	// - Texture arrays
 	// - Cubemaps
 	// - HDR texture support
 
@@ -584,8 +584,6 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		char inExtension[FS_MAX_PATH] = { 0 };
 		fsGetPathExtension(inFileName, inExtension);
 
-		const char* outExtension = gExtensions[texturesParams->mContainer];
-
 		char outFileName[FS_MAX_PATH] = { 0 };
 
 		if (assetParams->mOutSubdir)
@@ -593,14 +591,13 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			char fileName[FS_MAX_PATH] = {};
 			fsGetPathFileName(inFileName, fileName);
 
-			strcat(fileName, ".");
-			strcat(fileName, outExtension);
+			strcat(fileName, ".tex");
 
 			fsAppendPathComponent(assetParams->mOutSubdir, fileName, outFileName);
 		}
 		else
 		{
-			fsReplacePathExtension(inFileName, outExtension, outFileName);
+			fsReplacePathExtension(inFileName, "tex", outFileName);
 		}
 
 		// If input file newer than output file redo compression
@@ -619,11 +616,11 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			}
 		}
 
-		LOGF(eINFO, "Converting texture %s from .%s to .%s", inFileName, texturesParams->mInExt, gExtensions[texturesParams->mContainer]);
+		LOGF(eINFO, "Converting texture %s from .%s to .%s", inFileName, texturesParams->mInExt, "tex");
 
 		// Read input file
 		FileStream inFile = {};
-		if (!fsOpenStreamFromPath(assetParams->mRDInput, inFileName, FM_READ_BINARY, nullptr, &inFile))
+		if (!fsOpenStreamFromPath(assetParams->mRDInput, inFileName, FileMode(FM_READ | FM_ALLOW_READ), &inFile))
 		{
 			LOGF(eERROR, "Could not open file '%s'.", inFileName);
 			error = true;
@@ -640,7 +637,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		/////////////////////////////////
 		// Load raw image data
 		////////////////////////////////
-		
+
 		uint8_t* pInFileData = nullptr;
 		ssize_t inFileReadBytes = 0;
 
@@ -778,7 +775,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 #ifdef PROSPERO_GNF
 			}
 #endif
-			
+
 			// TODO: Adjust output format based on HDR image or not
 			// Check if input texture is a HDR image
 			//if (pInFileData)
@@ -811,7 +808,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 						forceComponents = 4;
 				}
 			}
-			
+
 #ifdef PROSPERO_GNF
 			if (texturesParams->mContainer != CONTAINER_GNF)
 			{
@@ -866,7 +863,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			{
 				ConvertToSrgb(pImageData, imageDataSize, &textureDesc);
 			}
-			
+
 			textureDesc.mFormat = TinyImageFormat_ToSRGB(textureDesc.mFormat);
 		}
 
@@ -955,7 +952,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		}
 
 		FileStream outFile = {};
-		if (!fsOpenStreamFromPath(assetParams->mRDOutput, outFileName, FM_WRITE_BINARY, nullptr, &outFile))
+		if (!fsOpenStreamFromPath(assetParams->mRDOutput, outFileName, FM_WRITE, &outFile))
 		{
 			LOGF(eERROR, "Could not open file '%s' for write.", outFileName);
 			error = true;

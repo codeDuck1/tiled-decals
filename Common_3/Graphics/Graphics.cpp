@@ -52,9 +52,6 @@ addSamplerFn					addSampler;
 removeSamplerFn					removeSampler;
 
 // shader functions
-#if defined(TARGET_IOS)
-addIosShaderFn					addIosShader;
-#endif
 addShaderBinaryFn				addShaderBinary;
 removeShaderFn					removeShader;
 

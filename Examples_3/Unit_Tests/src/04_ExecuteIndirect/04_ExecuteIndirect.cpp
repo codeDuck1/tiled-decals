@@ -78,7 +78,7 @@ const uint32_t gImageCount = 3;
 #define MAX_LOD_OFFSETS 10
 
 
-ThreadSystem* pThreadSystem;
+static ThreadSystem gThreadSystem;
 
 struct UniformViewProj
 {
@@ -172,7 +172,9 @@ const uint32_t gTextureCount = 10;
 ProfileToken   gGpuProfileToken;
 AsteroidSimulation      gAsteroidSim;
 STB_DS_ARRAY(Subset)    gAsteroidSubsets = NULL;
-ThreadData              gThreadData[gNumSubsets];
+
+static ThreadData gThreadData[gNumSubsets];
+
 Texture*                pAsteroidTex = NULL;
 bool                    gUseThreads = true;
 uint32_t                gRenderingMode = RenderingMode_GPUUpdate;
@@ -243,10 +245,12 @@ ICameraController* pCameraController = NULL;
 
 uint32_t gFrameIndex = 0;
 
-uint32_t gFontID = 0; 
+uint32_t gFontID = 0;
 
-const char* pSkyBoxImageFileNames[] = { "Skybox_right1",  "Skybox_left2",  "Skybox_top3",
-										"Skybox_bottom4", "Skybox_front5", "Skybox_back6" };
+const char* pSkyBoxImageFileNames[] = {
+	"Skybox_right1.tex",  "Skybox_left2.tex",  "Skybox_top3.tex",
+	"Skybox_bottom4.tex", "Skybox_front5.tex", "Skybox_back6.tex",
+};
 
 float skyBoxPoints[] = {
 	10.0f,  -10.0f, -10.0f, 6.0f,    // -z
@@ -367,14 +371,15 @@ class ExecuteIndirect: public IApp
 	bool Init()
 	{
         // FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,	"Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES,	"CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,		"GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,			"Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,			"Scripts");
 
-		initThreadSystem(&pThreadSystem);
+		bool threadSystemInitialized =
+		  threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
+		ASSERT(threadSystemInitialized);
 
 		/* Initialize Asteroid Simulation */
 		gAsteroidSim.numLODs = 3;
@@ -460,7 +465,7 @@ class ExecuteIndirect: public IApp
 			arg->mStartIndex = 0;
 			arg->mIndexCount = 60;
 			arg->mVertexOffset = 0;
-			
+
 			if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
 			{
 				indirectInit[i * indirectArgElementCount] = i;
@@ -695,7 +700,7 @@ class ExecuteIndirect: public IApp
 
 		ButtonWidget bRunScript;
 		UIWidget* pRunScript = uiCreateComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript); 
+		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
 		luaRegisterWidget(pRunScript);
 
 #if !defined(TARGET_IOS)
@@ -766,20 +771,19 @@ class ExecuteIndirect: public IApp
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
-	
+		gFrameIndex = 0;
+
 		return true;
 	}
 
 	void Exit()
 	{
-		waitThreadSystemIdle(pThreadSystem);
+		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
-		exitThreadSystem(pThreadSystem);
 		exitInputSystem();
 
 		exitCameraController(pCameraController);
-	
+
 		tf_free(gAsteroidSim.indexOffsets);
 		gAsteroidSim.Exit();
 
@@ -794,11 +798,11 @@ class ExecuteIndirect: public IApp
 		gPanini.Exit();
 #endif
 
-		exitProfiler(); 
+		exitProfiler();
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -1104,17 +1108,20 @@ class ExecuteIndirect: public IApp
 				// With Multithreading
 				for (uint32_t i = 0; i < gNumSubsets; i++)
 				{
-					gThreadData[i].mDeltaTime = frameTime;
-					gThreadData[i].mIndex = i;
-					gThreadData[i].mViewProj = viewProjMat;
-					gThreadData[i].pRenderTarget = pSceneRenderTarget;
-					gThreadData[i].pDepthBuffer = pDepthBuffer;
-					gThreadData[i].mFrameIndex = gFrameIndex;
+					ThreadData* data = gThreadData + i;
+
+					data->mDeltaTime    = frameTime;
+					data->mIndex        = i;
+					data->mViewProj     = viewProjMat;
+					data->pRenderTarget = pSceneRenderTarget;
+					data->pDepthBuffer  = pDepthBuffer;
+					data->mFrameIndex   = gFrameIndex;
 				}
-				addThreadSystemRangeTask(pThreadSystem, &ExecuteIndirect::RenderSubset, gThreadData, gNumSubsets);
+
+				threadSystemAddTaskGroup(gThreadSystem, RenderSubset, gNumSubsets, gThreadData);
 
 				// wait for all threads to finish
-				waitThreadSystemIdle(pThreadSystem);
+				threadSystemWaitIdle(gThreadSystem);
 
 				for (uint32_t i = 0; i < gNumSubsets; i++)
 					queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmds[gFrameIndex]; // Asteroid Cmds
@@ -1391,28 +1398,35 @@ class ExecuteIndirect: public IApp
 		removeRootSignature(pRenderer, pIndirectRoot);
 		removeRootSignature(pRenderer, pComputeRoot);
 	}
-	
+
 	void addShaders()
 	{
-		ShaderLoadDesc instanceShader = {};
-		instanceShader.mStages[0] = { "basic.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		instanceShader.mStages[1] = { "basic.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc instanceShader       = {};
+		instanceShader.mStages[0].pFileName = "basic.vert";
+		instanceShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		instanceShader.mStages[1].pFileName = "basic.frag";
+		instanceShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
-		ShaderLoadDesc indirectShader = {};
-		indirectShader.mStages[0] = { "ExecuteIndirect.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		indirectShader.mStages[1] = { "ExecuteIndirect.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc indirectShader       = {};
+		indirectShader.mStages[0].pFileName = "ExecuteIndirect.vert";
+		indirectShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		indirectShader.mStages[1].pFileName = "ExecuteIndirect.frag";
+		indirectShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
-		ShaderLoadDesc skyShader = {};
-		skyShader.mStages[0] = { "skybox.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		skyShader.mStages[1] = { "skybox.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc skyShader       = {};
+		skyShader.mStages[0].pFileName = "skybox.vert";
+		skyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyShader.mStages[1].pFileName = "skybox.frag";
+		skyShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
-		ShaderLoadDesc gpuUpdateShader = {};
-		gpuUpdateShader.mStages[0] = { "ComputeUpdate.comp", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc gpuUpdateShader       = {};
+		gpuUpdateShader.mStages[0].pFileName = "ComputeUpdate.comp";
+		gpuUpdateShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &instanceShader, &pBasicShader);
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
 		addShader(pRenderer, &indirectShader, &pIndirectShader);
-		addShader(pRenderer, &gpuUpdateShader, &pComputeShader);		
+		addShader(pRenderer, &gpuUpdateShader, &pComputeShader);
 	}
 
 	void removeShaders()
@@ -1927,7 +1941,7 @@ class ExecuteIndirect: public IApp
 		{
 			// Setup indirect draw arguments
 			uint32_t numToDraw = 0;
-			
+
 			uint32_t drawArgOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
 			uint32_t indirectArgElementCount = drawArgOffset + 5;
 
@@ -1981,10 +1995,10 @@ class ExecuteIndirect: public IApp
 		endCmd(cmd);
 	}
 
-	static void RenderSubset(void* pData, uintptr_t i)
+	static void RenderSubset(void* pData, uint64_t)
 	{
 		// For multithreading call
-		ThreadData* data = ((ThreadData*)pData)+i;
+		ThreadData* data = (ThreadData*)pData;
 		RenderSubset(data->mIndex, data->mViewProj, data->mFrameIndex, data->pRenderTarget, data->pDepthBuffer, data->mDeltaTime);
 	}
 };

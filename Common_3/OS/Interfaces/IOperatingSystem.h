@@ -249,7 +249,7 @@ typedef enum ThermalStatus
 	THERMAL_STATUS_MODERATE = 2,  // iOS Fair
 	THERMAL_STATUS_SEVERE = 3,    // iOS Serious
 	THERMAL_STATUS_CRITICAL = 4,  // iOS Critical
-	THERMAL_STATUS_EMERGENCY = 5, 
+	THERMAL_STATUS_EMERGENCY = 5,
 	THERMAL_STATUS_SHUTDOWN = 6,
 
 	THERMAL_STATUS_MAX,
@@ -372,9 +372,15 @@ FORGE_API void setCustomMessageProcessor(CustomMessageProcessor proc);
 
 // Shell commands
 
+#ifdef __cplusplus
+extern "C"
+{
+#endif
 /// @param stdOutFile The file to which the output of the command should be written. May be NULL.
 FORGE_API int systemRun(const char* command, const char** arguments, size_t argumentCount, const char* stdOutFile);
-
+#ifdef __cplusplus
+}
+#endif
 //
 // failure research ...
 //

@@ -200,14 +200,14 @@ namespace ImGui {
 // MARK: - Static Function Declarations
 /****************************************************************************/
 
-static void* alloc_func(size_t size, void* user_data) 
-{ 
-	return tf_malloc(size); 
+static void* alloc_func(size_t size, void* user_data)
+{
+	return tf_malloc(size);
 }
 
-static void dealloc_func(void* ptr, void* user_data) 
-{ 
-	tf_free(ptr); 
+static void dealloc_func(void* ptr, void* user_data)
+{
+	tf_free(ptr);
 }
 
 static void SetDefaultStyle()
@@ -626,7 +626,7 @@ ColumnWidget* cloneColumnWidget(const void* pWidget)
 	);
 	pClonedWidget->pPerColumnWidgets = (UIWidget**)(pClonedWidget + 1);
 	pClonedWidget->mWidgetsCount = pOriginalWidget->mWidgetsCount;
-	
+
 	for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
 		pClonedWidget->pPerColumnWidgets[i] = cloneWidget(pOriginalWidget->pPerColumnWidgets[i]);
 
@@ -1366,7 +1366,7 @@ void processColumnWidget(UIWidget* pWidget)
 	ColumnWidget* pOriginalWidget = (ColumnWidget*)(pWidget->pWidget);
 
 	// Test a simple 4 col table.
-	ImGui::BeginColumns(pWidget->mLabel, (int)pOriginalWidget->mWidgetsCount, 
+	ImGui::BeginColumns(pWidget->mLabel, (int)pOriginalWidget->mWidgetsCount,
 		ImGuiColumnsFlags_NoResize | ImGuiColumnsFlags_NoForceWithinWindow);
 
 	for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
@@ -1433,7 +1433,7 @@ void processHistogramWidget(UIWidget* pWidget)
 void processPlotLinesWidget(UIWidget* pWidget)
 {
 	PlotLinesWidget* pOriginalWidget = (PlotLinesWidget*)(pWidget->pWidget);
-	
+
 	unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
 	bstring label = bemptyfromarr(labelBuf);
 	bformat(&label, "%s##%p", pWidget->mLabel, pOriginalWidget->mValues);
@@ -2050,7 +2050,7 @@ UIWidget* uiCreateComponentWidget(UIComponent* pGui, const char* pLabel, const v
 
 	return pGui->mWidgets[arrlen(pGui->mWidgets) - 1];
 #else
-	return NULL; 
+	return NULL;
 #endif
 }
 
@@ -2104,7 +2104,7 @@ void uiSetWidgetDeferred(UIWidget* pWidget, bool deferred)
 #ifdef ENABLE_FORGE_UI
 	ASSERT(pWidget);
 
-	pWidget->mDeferred = deferred; 
+	pWidget->mDeferred = deferred;
 #endif
 }
 
@@ -2141,10 +2141,10 @@ void uiSetWidgetOnFocusCallback(UIWidget* pWidget, void* pUserData, WidgetCallba
 void uiSetWidgetOnEditedCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
 {
 #ifdef ENABLE_FORGE_UI
-	ASSERT(pWidget); 
+	ASSERT(pWidget);
 
 	pWidget->pOnEditedUserData = pUserData;
-	pWidget->pOnEdited = callback; 
+	pWidget->pOnEdited = callback;
 #endif
 }
 
@@ -2225,7 +2225,7 @@ bool platformInitUserInterface()
 	pUserInterface = pAppUI;
 #endif
 
-	return true; 
+	return true;
 }
 
 void platformExitUserInterface()
@@ -2248,7 +2248,7 @@ void platformExitUserInterface()
 void platformUpdateUserInterface(float deltaTime)
 {
 #ifdef ENABLE_FORGE_UI
-	// Render can me nullptr when initUserInterface wasn't called, this can happen when the build compiled using 
+	// Render can me nullptr when initUserInterface wasn't called, this can happen when the build compiled using
 	// ENABLED_FORGE_UI but then in runtime the App decided not to use the UI
 	if (pUserInterface->pRenderer == nullptr)
 		return;
@@ -2302,7 +2302,7 @@ void platformUpdateUserInterface(float deltaTime)
 	memcpy(io.NavInputs, pUserInterface->mNavInputs, sizeof(pUserInterface->mNavInputs));
 
 	ImGui::NewFrame();
-		
+
 	if (pUserInterface->mActive)
 	{
 		if (guiUpdate.showDemoWindow)
@@ -2484,7 +2484,7 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 #ifdef ENABLE_FORGE_UI
 	pUserInterface->pRenderer = pDesc->pRenderer;
 	pUserInterface->pPipelineCache = pDesc->pCache;
-	pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->maxDynamicUIUpdatesPerBatch; 
+	pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->maxDynamicUIUpdatesPerBatch;
 
 	/************************************************************************/
 	// Rendering resources
@@ -2594,10 +2594,10 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 				"imgui_SAMPLE_COUNT_16.frag",
 			};
 			ShaderLoadDesc texturedShaderDesc = {};
-			texturedShaderDesc.mStages[0] = { "imgui.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			texturedShaderDesc.mStages[0] = { "imgui.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			for (uint32_t s = 0; s < TF_ARRAY_COUNT(imguiFrag); ++s)
 			{
-				texturedShaderDesc.mStages[1] = { imguiFrag[s], NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+				texturedShaderDesc.mStages[1] = { imguiFrag[s], NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 				addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
 			}
 #endif
@@ -2681,7 +2681,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #if TOUCH_INPUT
 	bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat, uint32_t width, uint32_t height, uint32_t displayWidth, uint32_t dispayHeight);
 	loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat, pUserInterface->mWidth, pUserInterface->mHeight, pUserInterface->mDisplayWidth, pUserInterface->mDisplayHeight);
-#endif																																		
+#endif
 #endif
 }
 
@@ -2725,7 +2725,7 @@ void cmdDrawUserInterface(Cmd* cmd)
 	ImGui::SetCurrentContext(pUserInterface->context);
 	ImGui::Render();
 	pUserInterface->mDynamicUIUpdates = 0;
-	
+
 	ImDrawData* draw_data = ImGui::GetDrawData();
 
 	uint32_t vSize = 0;
@@ -2895,9 +2895,9 @@ void uiOnButton(uint32_t actionId, bool press, const float2* pVec)
 	ImGuiIO& io = ImGui::GetIO();
 	if (pVec)
 		pUserInterface->pMovePosition = pVec;
-	
+
 	switch (actionId)
-	{		
+	{
 	case UISystemInputActions::UI_ACTION_NAV_TOGGLE_UI: if (!press) { pUserInterface->mActive = !pUserInterface->mActive; } break;
 
 	case UISystemInputActions::UI_ACTION_NAV_ACTIVATE: pUserInterface->mNavInputs[ImGuiNavInput_Activate] = (float)press; break;
@@ -2950,7 +2950,7 @@ void uiOnButton(uint32_t actionId, bool press, const float2* pVec)
 			else //if (UISystemInputActions::UI_ACTION_MOUSE_SCROLL_DOWN == actionId)
 				io.MouseWheel = -1.f * scrollScale;
 
-		}		
+		}
 		if (io.MousePos.x != -FLT_MAX && io.MousePos.y != -FLT_MAX)
 		{
 			break;
@@ -2968,7 +2968,7 @@ void uiOnButton(uint32_t actionId, bool press, const float2* pVec)
 			}
 			break;
 		}
-		break; 
+		break;
 	}
 
 	// Note that for keyboard keys, we only set them to true here if they are pressed because we may have a press/release
@@ -3090,7 +3090,7 @@ void uiOnStick(uint32_t actionId, const float2* pStick)
 {
 #ifdef ENABLE_FORGE_UI
 	ImGui::SetCurrentContext(pUserInterface->context);
-	
+
 	switch (actionId)
 	{
 	case UISystemInputActions::UI_ACTION_NAV_SCROLL_MOVE_WINDOW:
@@ -3125,10 +3125,10 @@ void uiOnStick(uint32_t actionId, const float2* pStick)
 
 void uiOnInput(uint32_t actionId, bool buttonPress, const float2* pMousePos, const float2* pStick)
 {
-#ifdef ENABLE_FORGE_UI	
-	if (actionId == UISystemInputActions::UI_ACTION_NAV_SCROLL_MOVE_WINDOW)	
+#ifdef ENABLE_FORGE_UI
+	if (actionId == UISystemInputActions::UI_ACTION_NAV_SCROLL_MOVE_WINDOW)
 		uiOnStick(actionId, pStick);
-	else	
+	else
 		uiOnButton(actionId, buttonPress, pMousePos);
 #endif
 }
@@ -3154,7 +3154,7 @@ uint8_t uiWantTextInput()
 
 	return inputState;
 #else
-	return 0; 
+	return 0;
 #endif
 }
 

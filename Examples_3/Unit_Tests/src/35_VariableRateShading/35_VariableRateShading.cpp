@@ -22,7 +22,7 @@
  * under the License.
 */
 
-/* 
+/*
  * Unit Test for Variable rate shading
 */
 
@@ -75,11 +75,11 @@ struct ShadingRateCB
 
 const uint32_t      gImageCount                               = 3;
 Renderer*           pRenderer                                 = NULL;
-                     
+
 Queue*              pGraphicsQueue                            = NULL;
 CmdPool*            pCmdPools[gImageCount]                    = {NULL};
 Cmd*                pCmds[gImageCount]                        = {NULL};
-                     
+
 SwapChain*          pSwapChain                                = NULL;
 RenderTarget*       pDepthBuffer                              = NULL;
 Fence*              pRenderCompleteFences[gImageCount]        = {NULL};
@@ -116,7 +116,7 @@ const char*         pStaticSamplerName                        = "uSampler";
 
 uint32_t            gFrameIndex                               = 0;
 ProfileToken        gGpuProfileToken                          = PROFILE_INVALID_TOKEN;
-                                                             
+
 ICameraController*  pCameraController                         = NULL;
 
 UIComponent*       pGuiWindow;
@@ -127,8 +127,8 @@ uint32_t            gCubesShadingRateIndex                    = 0;
 ShadingRate*        pShadingRates                             = NULL;
 
 /// UI
-FontDrawDesc gFrameTimeDraw; 
-uint32_t gFontID = 0; 
+FontDrawDesc gFrameTimeDraw;
+uint32_t gFontID = 0;
 
 bool gTakeScreenshot = false;
 void takeScreenshot(void* pUserData)
@@ -149,7 +149,6 @@ public:
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES,  "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,	   "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,		   "Textures");
@@ -187,14 +186,14 @@ public:
 
 		// Load textures
 		TextureLoadDesc loadDesc = {};
-		loadDesc.pFileName = "colorPalette";
+		loadDesc.pFileName = "colorPalette.tex";
 		loadDesc.ppTexture = &pPaletteTexture;
 		// Textures representing color should be stored in SRGB or HDR format
 		loadDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
 		addResource(&loadDesc, NULL);
 
 		loadDesc = {};
-		loadDesc.pFileName = "Lion_Albedo";
+		loadDesc.pFileName = "Lion_Albedo.tex";
 		loadDesc.ppTexture = &pTestTexture;
 		// Textures representing color should be stored in SRGB or HDR format
 		loadDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
@@ -412,7 +411,7 @@ public:
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		gFrameIndex = 0; 
+		gFrameIndex = 0;
 
 		return true;
 	}
@@ -425,7 +424,7 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		exitProfiler();
 
@@ -461,7 +460,7 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 	}
 
 	bool Load(ReloadDesc* pReloadDesc)
@@ -554,11 +553,11 @@ public:
 			// cubes
 			static float rot = 0.0f;
 			rot += deltaTime * 4.0f;
- 
+
 			gCubesInfo[0].mLocalMat = mat4::translation(vec3(10.0f, 0, 30))  * mat4::rotationY(rot) * mat4::scale(vec3(25.0f)) * mat4::identity();
 			gUniformData.mToWorldMat[0] = gCubesInfo[0].mLocalMat;
 			gCubesInfo[1].mLocalMat = mat4::translation(vec3(10.0f, 0, -30)) * mat4::rotationZ(rot) * mat4::scale(vec3(25.0f)) * mat4::identity();
-			gUniformData.mToWorldMat[1] = gCubesInfo[1].mLocalMat;		
+			gUniformData.mToWorldMat[1] = gCubesInfo[1].mLocalMat;
 		}
 	}
 
@@ -612,7 +611,7 @@ public:
 			if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 			{
 				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate the shading rate image");
-	
+
 				TextureBarrier textureBarriers[] =
 				{
 					{ pShadingRateTexture, RESOURCE_STATE_SHADING_RATE_SOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
@@ -654,7 +653,7 @@ public:
 				cmdBindRenderTargets(cmd, 1, &pColorRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 				cmdSetViewport(cmd, 0.0f, 0.0f, (float)pColorRenderTarget->mWidth, (float)pColorRenderTarget->mHeight, 0.0f, 1.0f);
 				cmdSetScissor(cmd, 0, 0, pColorRenderTarget->mWidth, pColorRenderTarget->mHeight);
-				
+
 				float toggleDebugView = bToggleDebugView ? 1.0f : 0.0f;
 
 				// draw the background
@@ -670,7 +669,7 @@ public:
 						// Binding shading rate texture and using a override combiner to make sure our texture is affecting the final shaidng rate
 						cmdSetShadingRate(cmd, SHADING_RATE_FULL, pShadingRateTexture, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_OVERRIDE);
 					}
-				
+
 					// draw the background
 					cmdDraw(cmd, 3, 0);
 					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
@@ -701,7 +700,7 @@ public:
 			}
 
 			// Draw Screen
-			{	
+			{
 				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw screen");
 
 				barriers[0] = { pColorRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
@@ -925,27 +924,26 @@ public:
 			ShaderLoadDesc shader = {};
 			if (pRenderer->pActiveGpuSettings->mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
 			{
-				shader.mStages[0] = { "compShadingRate_ADDITIONAL_SUPPORT.comp", NULL, 0 };
+				shader.mStages[0].pFileName = "compShadingRate_ADDITIONAL_SUPPORT.comp";
 			}
 			else
 			{
-				shader.mStages[0] = { "compShadingRate.comp", NULL, 0 };
+				shader.mStages[0].pFileName = "compShadingRate.comp";
 			}
 			addShader(pRenderer, &shader, &pShadingRateShader);
 		}
 
-		ShaderLoadDesc shader = {};
-		shader.mStages[0] = { "basic.vert", NULL, 0 };
-		shader.mStages[1] = { "basic.frag", NULL, 0 };
-		shader.mTarget = shader_target_6_4; // for shading rate debug view
+		ShaderLoadDesc shader       = {};
+		shader.mStages[0].pFileName = "basic.vert";
+		shader.mStages[1].pFileName = "basic.frag";
 		addShader(pRenderer, &shader, &pPlaneShader);
 
-		shader.mStages[0] = { "basic.vert", NULL, 0 };
-		shader.mStages[1] = { "basic.frag", NULL, 0 };
+		shader.mStages[0].pFileName = "basic.vert";
+		shader.mStages[1].pFileName = "basic.frag";
 		addShader(pRenderer, &shader, &pResolveShader);
 
-		shader.mStages[0] = { "cube.vert", NULL, 0 };
-		shader.mStages[1] = { "cube.frag", NULL, 0 };
+		shader.mStages[0].pFileName = "cube.vert";
+		shader.mStages[1].pFileName = "cube.frag";
 		addShader(pRenderer, &shader, &pCubeShader);
 	}
 
@@ -1107,35 +1105,35 @@ public:
 			 width,   height,  -depth  ,  0.0f,   0.0f,  -1.0f,   1.0f, 1.0f,
 			-width,   height,  -depth  ,  0.0f,   0.0f,  -1.0f,   0.0f, 1.0f,
 			-width,  -height,  -depth  ,  0.0f,   0.0f,  -1.0f,   0.0f, 0.0f,
-											   		  
+
 			-width,  -height,  depth  ,	  0.0f,   0.0f,   1.0f,   0.0f, 0.0f,
 			 width,  -height,  depth  ,	  0.0f,   0.0f,   1.0f,   1.0f, 0.0f,
 			 width,   height,  depth  ,	  0.0f,   0.0f,   1.0f,   1.0f, 1.0f,
 			 width,   height,  depth  ,	  0.0f,   0.0f,   1.0f,   1.0f, 1.0f,
 			-width,   height,  depth  ,	  0.0f,   0.0f,   1.0f,   0.0f, 1.0f,
 			-width,  -height,  depth  ,	  0.0f,   0.0f,   1.0f,   0.0f, 0.0f,
-											   		  		   
+
 			-width,   height,  depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 0.0f,
 			-width,   height, -depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 1.0f,
 			-width,  -height, -depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 1.0f,
 			-width,  -height, -depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 1.0f,
 			-width,  -height,  depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 0.0f,
 			-width,   height,  depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 0.0f,
-											   		  		   
+
 			 width,   height,  depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 0.0f,
 			 width,   height, -depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 1.0f,
 			 width,  -height, -depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 1.0f,
 			 width,  -height, -depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 1.0f,
 			 width,  -height,  depth  ,   1.0f,   0.0f,   0.0f,   0.0f, 0.0f,
 			 width,   height,  depth  ,   1.0f,   0.0f,   0.0f,   1.0f, 0.0f,
-													  		   
+
 			-width,  -height, -depth  ,	  0.0f,  -1.0f,   0.0f,   0.0f, 1.0f,
 			 width,  -height, -depth  ,	  0.0f,  -1.0f,   0.0f,   1.0f, 1.0f,
 			 width,  -height,  depth  ,	  0.0f,  -1.0f,   0.0f,   1.0f, 0.0f,
 			 width,  -height,  depth  ,	  0.0f,  -1.0f,   0.0f,   1.0f, 0.0f,
 			-width,  -height,  depth  ,	  0.0f,  -1.0f,   0.0f,   0.0f, 0.0f,
 			-width,  -height, -depth  ,	  0.0f,  -1.0f,   0.0f,   0.0f, 1.0f,
-										  		   		  		   
+
 			-width,  height,  -depth  ,	  0.0f,   1.0f,   0.0f,   0.0f, 1.0f,
 			 width,  height,  -depth  ,	  0.0f,   1.0f,   0.0f,   1.0f, 1.0f,
 			 width,  height,   depth  ,	  0.0f,   1.0f,   0.0f,   1.0f, 0.0f,

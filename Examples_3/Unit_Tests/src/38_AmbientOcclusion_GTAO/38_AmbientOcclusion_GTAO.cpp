@@ -169,7 +169,7 @@ UniformObjData gUniformDataMVP;
 SyncToken gResourceSyncToken = {};
 SyncToken gResourceSyncStartToken = {};
 
-const char* gSceneName = "SanMiguel.gltf";
+const char* gSceneName = "SanMiguel.bin";
 
 Texture** gDiffuseMapsStorage = NULL;
 
@@ -252,7 +252,6 @@ public:
 		gGTAOConsts.stepsPerSlice = 2;
 
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -318,7 +317,7 @@ public:
 		profiler.mWidthUI = mSettings.mWidth;
 		profiler.mHeightUI = mSettings.mHeight;
 		initProfiler(&profiler);
-		
+
 		gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
 		SamplerDesc samplerDesc = { FILTER_LINEAR,
@@ -533,7 +532,7 @@ public:
 		exitUserInterface();
 
 		exitFontSystem();
-		
+
 		removeSampler(pRenderer, pDepthSampler);
 		removeSampler(pRenderer, pPointClampSampler);
 		removeSampler(pRenderer, pLinearClampSampler);
@@ -725,9 +724,9 @@ public:
 
 		Cmd* cmd = pCmds[gFrameIndex];
 		beginCmd(cmd);
-		
+
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
-		
+
 		// First Pass
 		// Render to Visibility Buffer
 
@@ -740,7 +739,7 @@ public:
 
 		// Transfer vis buffer to render target state
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate Visibility Buffer");
-		
+
 		const uint32_t rtBarriersCount = 2;
 		RenderTargetBarrier rtBarriers[rtBarriersCount] = {};
 		rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
@@ -774,14 +773,14 @@ public:
 		}
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-		
+
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 		// Second Pass
 
 		// Prefilter depths to viewspace
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Prefilter Depths");
-		
+
 		// Transfer DepthBuffer and Visibility Buffer to a Shader resource state
 		rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
 		rtBarriers[1] = { pRenderTargetVisibilityBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
@@ -797,10 +796,10 @@ public:
 		cmdDispatch(cmd, (pDepthBuffer->mWidth + 16 - 1) / 16, (pDepthBuffer->mHeight + 16 - 1) / 16, 1);
 
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-		
+
 		// generate mips
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate Depth Mips");
-		
+
 		uint32_t mipSizeX = 1 << (uint32_t)ceil(log2((float)pDepthBuffer->mWidth));
 		uint32_t mipSizeY = 1 << (uint32_t)ceil(log2((float)pDepthBuffer->mHeight));
 		cmdBindPipeline(cmd, pPipelineGenerateMips);
@@ -827,7 +826,7 @@ public:
 
 		// GTAO pass
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "GTAO");
-		
+
 		textureBarriers[0] = { pFilteredDepths, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 		textureBarriers[1] = { pAOTermTex, bOddDenoisePassesLastFrame ? RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE : RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 		textureBarriers[2] = { pEdgesTex, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
@@ -835,7 +834,7 @@ public:
 		textureBarriers[4] = { pDebugViewNormals, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 		textureBarriers[5] = { pDebugViewNormalsNegated, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 		cmdResourceBarrier(cmd, 0, NULL, 6, textureBarriers, 0, NULL);
-		
+
 		cmdBindPipeline(cmd, pPipelineGTAO);
 		float useMipLevelsFlag = gUseMipLevels ? 1.0f : 0.0f;
 		cmdBindPushConstants(cmd, pRootSigGTAO, gUseMipLevelsRootConstantIndex, &useMipLevelsFlag);
@@ -844,12 +843,12 @@ public:
 		cmdDispatch(cmd, (pDepthBuffer->mWidth + 8 - 1) / 8, (pDepthBuffer->mHeight + 8 - 1) / 8, 1);
 
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-		
+
 		// Denoise pass
 		bool oddDenoisePasses = gDenoisePasses % 2 != 0;
-		
+
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Denoise AO term");
-		
+
 		textureBarriers[0] = { pAOTermTex, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 		textureBarriers[1] = { pFinalAOTermTex, bOddDenoisePassesLastFrame ? RESOURCE_STATE_PIXEL_SHADER_RESOURCE : RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 		textureBarriers[2] = { pEdgesTex, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
@@ -894,12 +893,12 @@ public:
 		cmdResourceBarrier(cmd, 0, NULL, 2, textureBarriers, 0, NULL);
 
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-		
+
 		// TAA
 		if (bEnableTemporalAA)
 		{
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Temporal AA");
-			
+
 			BufferUpdateDesc bufferUpdate = { pTAAUniformBuffer[gFrameIndex] };
 			beginUpdateResource(&bufferUpdate);
 			*(UniformTAAData*)bufferUpdate.pMappedData = { gTemporalAAReprojection, gGTAOConsts.viewportPixelSize };
@@ -930,7 +929,7 @@ public:
 				{ historyOutput, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE }
 			};
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, temporalAABarriers);
-			
+
 			cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 			gCurrentTemporalAAJitterSample = (gCurrentTemporalAAJitterSample + 1) % TEMPORAL_AA_JITTER_SAMPLES;
@@ -945,7 +944,7 @@ public:
 
 		// Draw FSQ
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Display Final AO");
-		
+
 		RenderTargetBarrier barriers[] = {
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 		};
@@ -961,7 +960,7 @@ public:
 		else
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetFSQ[2 + uint32_t(!oddDenoisePasses)]);
 		cmdDraw(cmd, 3, 0);
-		
+
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 		// Draw UI
@@ -971,7 +970,7 @@ public:
 		cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
 
 		cmdDrawUserInterface(cmd);
-		
+
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 		// Transition our texture back to present state
@@ -1131,41 +1130,50 @@ public:
 	void addShaders()
 	{
 		ShaderLoadDesc visibilityBufferShaderDesc = {};
-		visibilityBufferShaderDesc.mStages[0] = { "visibilityBuffer_pass.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		visibilityBufferShaderDesc.mStages[1] = { "visibilityBuffer_pass.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		visibilityBufferShaderDesc.mStages[0].pFileName = "visibilityBuffer_pass.vert";
+		visibilityBufferShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		visibilityBufferShaderDesc.mStages[1].pFileName = "visibilityBuffer_pass.frag";
+		visibilityBufferShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		visibilityBufferShaderDesc.mStages[2] = { "visibilityBuffer_pass.geom", NULL, 0 };
+		visibilityBufferShaderDesc.mStages[2].pFileName = "visibilityBuffer_pass.geom";
 #endif
 		addShader(pRenderer, &visibilityBufferShaderDesc, &pVisibilityBufferShader[0]);
-		visibilityBufferShaderDesc.mStages[0] = { "visibilityBuffer_pass_alpha.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		visibilityBufferShaderDesc.mStages[1] = { "visibilityBuffer_pass_alpha.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		visibilityBufferShaderDesc.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
+		visibilityBufferShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		visibilityBufferShaderDesc.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
+		visibilityBufferShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #if defined(ORBIS) || defined(PROSPERO)
 		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 		// a passthrough gs
-		visibilityBufferShaderDesc.mStages[2] = { "visibilityBuffer_pass_alpha.geom", NULL, 0 };
+		visibilityBufferShaderDesc.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
 #endif
 		addShader(pRenderer, &visibilityBufferShaderDesc, &pVisibilityBufferShader[1]);
 
-		ShaderLoadDesc fillFSQShaderDesc = {};
-		fillFSQShaderDesc.mStages[0] = { "fillFSQ.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		fillFSQShaderDesc.mStages[1] = { "fillFSQ.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc fillFSQShaderDesc       = {};
+		fillFSQShaderDesc.mStages[0].pFileName = "fillFSQ.vert";
+		fillFSQShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		fillFSQShaderDesc.mStages[1].pFileName = "fillFSQ.frag";
+		fillFSQShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &fillFSQShaderDesc, &pFillFSQShader);
 
-		ShaderLoadDesc computeShaderDesc = {};
-		computeShaderDesc.mStages[0] = { "prefilterDepths.comp", NULL, 0 };
+		ShaderLoadDesc computeShaderDesc       = {};
+		computeShaderDesc.mStages[0].pFileName = "prefilterDepths.comp";
 		addShader(pRenderer, &computeShaderDesc, &pPrefilterDepthsShader);
-		computeShaderDesc.mStages[0] = { "GTAO.comp", NULL, 0 };
+		computeShaderDesc.mStages[0].pFileName = "GTAO.comp";
 		addShader(pRenderer, &computeShaderDesc, &pGTAOShader);
-		computeShaderDesc.mStages[0] = { "denoiseAO.comp", NULL, 0 };
+		computeShaderDesc.mStages[0].pFileName = "denoiseAO.comp";
 		addShader(pRenderer, &computeShaderDesc, &pDenoiseShader);
-		computeShaderDesc.mStages[0] = { "generateMips.comp", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		computeShaderDesc.mStages[0].pFileName = "generateMips.comp";
+		computeShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &computeShaderDesc, &pGenerateMipsShader);
 
-		ShaderLoadDesc TAAShaderDesc = {};
-		TAAShaderDesc.mStages[0] = { "Triangular.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		TAAShaderDesc.mStages[1] = { "TemporalAA.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ShaderLoadDesc TAAShaderDesc       = {};
+		TAAShaderDesc.mStages[0].pFileName = "Triangular.vert";
+		TAAShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		TAAShaderDesc.mStages[1].pFileName = "TemporalAA.frag";
+		TAAShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &TAAShaderDesc, &pTAAShader);
 	}
 
@@ -1209,7 +1217,7 @@ public:
 		FSQRootDesc.ppStaticSamplers = pStaticSamplers;
 		addRootSignature(pRenderer, &FSQRootDesc, &pRootSigFSQ);
 
-		
+
 		const char* pDepthSamplerNames[] = { "depthSampler" };
 		Sampler*    pDepthSamplers[] = { pDepthSampler };
 		// Prefilter depths
@@ -1497,7 +1505,7 @@ public:
 
 					params[3].pName = "TAAUniformBuffer";
 					params[3].ppBuffers = &pTAAUniformBuffer[i];
-					
+
 					for (uint32_t j = 0; j < 2; j++)
 					{
 						params[0].pName = "sceneTexture";
@@ -1934,7 +1942,7 @@ public:
 
 		if (pAOTermTex == NULL)
 			return false;
-		
+
 		texDesc.mFormat = TinyImageFormat_R32_SFLOAT;
 		texDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		texDesc.pName = "GTAO_Edges";

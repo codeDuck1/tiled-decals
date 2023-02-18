@@ -24,9 +24,9 @@
 
 #include "Clip.h"
 
-void Clip::Initialize(const ResourceDirectory resourceDir, const char* fileName, const char* password, Rig* rig)
+void Clip::Initialize(const ResourceDirectory resourceDir, const char* fileName, Rig* rig)
 {
-	LoadClip(resourceDir, fileName, password);
+	LoadClip(resourceDir, fileName);
 }
 
 void Clip::Exit()
@@ -50,10 +50,10 @@ bool Clip::Sample(ozz::animation::SamplingJob::Context* cacheInput, ozz::span<So
 	return true;
 }
 
-bool Clip::LoadClip(const ResourceDirectory resourceDir, const char* fileName, const char* password)
+bool Clip::LoadClip(const ResourceDirectory resourceDir, const char* fileName)
 {
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ_BINARY, password, &file))
+	if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ, &file))
 	{
 		LOGF(eERROR, "Cannot open skeleton file");
 		return false;

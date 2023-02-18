@@ -61,6 +61,7 @@
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 
 #include "../../Utilities/Interfaces/ILog.h"
+#include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/RingBuffer.h"
 #include "../GPUConfig.h"
 #include "../../Utilities/Math/AlgorithmsImpl.h"
@@ -331,7 +332,7 @@ static char* processErrorMessages(IDxcBlobEncoding* pEncoding)
 		if (bufferString[i] == '%')
 		{
 			percentCharactersCount++;
-		}	
+		}
 	}
 
 	const size_t newSize = pUtf8Blob->GetStringLength() + percentCharactersCount + 1;
@@ -344,8 +345,8 @@ static char* processErrorMessages(IDxcBlobEncoding* pEncoding)
 			errorMessages[i++] = '%';
 			percentCharactersCount--;
 		}
-				
-		errorMessages[i] = bufferString[j];		
+
+		errorMessages[i] = bufferString[j];
 	}
 
 	return errorMessages;
@@ -1625,7 +1626,7 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 		{
 			break;
 		}
-		
+
 		DECLARE_ZERO(DXGI_ADAPTER_DESC3, desc);
 		adapter->GetDesc3(&desc);
 
@@ -3701,7 +3702,7 @@ void d3d12_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p
 	Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, alignof(Sampler), sizeof(Sampler));
 	pSampler->mD3D12.mDescriptor = D3D12_DESCRIPTOR_ID_NONE;
 	ASSERT(pSampler);
-	
+
 	//default sampler lod values
 	//used if not overriden by mSetLodRange or not Linear mipmaps
 	float minSamplerLod = 0;
@@ -3750,206 +3751,6 @@ void d3d12_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 /************************************************************************/
 // Shader Functions
 /************************************************************************/
-void d3d12_compileShader(
-	Renderer* pRenderer, ShaderTarget shaderTarget, ShaderStage stage, const char* fileName, uint32_t codeSize, const char* code,
-	bool enablePrimitiveId, uint32_t macroCount, ShaderMacro* pMacros, BinaryShaderStageDesc* pOut, const char* pEntryPoint)
-{
-	if ((uint32_t)shaderTarget > pRenderer->mShaderTarget)
-	{
-		LOGF(
-			LogLevel::eERROR,
-			"Requested shader target (%u) is higher than the shader target that the renderer supports (%u). Shader wont be compiled",
-			(uint32_t)shaderTarget, (uint32_t)pRenderer->mShaderTarget);
-		return;
-	}
-	{
-		IDxcLibrary*  pLibrary;
-		IDxcCompiler* pCompiler;
-		CHECK_HRESULT(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&pCompiler)));
-		CHECK_HRESULT(DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(&pLibrary)));
-
-		/************************************************************************/
-		// Determine shader target
-		/************************************************************************/
-		int major;
-		int minor;
-		switch (shaderTarget)
-		{
-			default:
-			case shader_target_6_0:
-			{
-				major = 6;
-				minor = 0;
-				break;
-			}
-			case shader_target_6_1:
-			{
-				major = 6;
-				minor = 1;
-				break;
-			}
-			case shader_target_6_2:
-			{
-				major = 6;
-				minor = 2;
-				break;
-			}
-			case shader_target_6_3:
-			{
-				major = 6;
-				minor = 3;
-				break;
-			}
-			case shader_target_6_4:
-			{
-				major = 6;
-				minor = 4;
-				break;
-			}
-		}
-		wchar_t target[16] = {};
-		switch (stage)
-		{
-			case SHADER_STAGE_VERT: swprintf(target, L"vs_%d_%d", major, minor); break;
-			case SHADER_STAGE_TESC: swprintf(target, L"hs_%d_%d", major, minor); break;
-			case SHADER_STAGE_TESE: swprintf(target, L"ds_%d_%d", major, minor); break;
-			case SHADER_STAGE_GEOM: swprintf(target, L"gs_%d_%d", major, minor); break;
-			case SHADER_STAGE_FRAG: swprintf(target, L"ps_%d_%d", major, minor); break;
-			case SHADER_STAGE_COMP: swprintf(target, L"cs_%d_%d", major, minor); break;
-#ifdef D3D12_RAYTRACING_AVAILABLE
-			case SHADER_STAGE_RAYTRACING:
-			{
-				swprintf(target, L"lib_%d_%d", major, minor);
-				ASSERT(shaderTarget >= shader_target_6_3);
-				break;
-			}
-#else
-				return;
-#endif
-			default: break;
-		}
-		/************************************************************************/
-		// Collect macros
-		/************************************************************************/
-		uint32_t namePoolSize = 0;
-		for (uint32_t i = 0; i < macroCount; ++i)
-		{
-			namePoolSize += (uint32_t)strlen(pMacros[i].definition) + 1;
-			namePoolSize += (uint32_t)strlen(pMacros[i].value) + 1;
-		}
-		WCHAR* namePool = NULL;
-		if (namePoolSize)
-			namePool = (WCHAR*)alloca(namePoolSize * sizeof(WCHAR));
-
-		// Extract shader macro definitions into D3D_SHADER_MACRO scruct
-		// Allocate Size+2 structs: one for D3D12 1 definition and one for null termination
-		DxcDefine* macros = (DxcDefine*)alloca((macroCount + 1) * sizeof(DxcDefine));
-		macros[0] = { L"D3D12", L"1" };
-		WCHAR* pCurrent = namePool;
-		for (uint32_t j = 0; j < macroCount; ++j)
-		{
-			uint32_t len = (uint32_t)strlen(pMacros[j].definition);
-			mbstowcs(pCurrent, pMacros[j].definition, len);
-			pCurrent[len] = L'\0';    //-V522
-			macros[j + 1].Name = pCurrent;
-			pCurrent += (len + 1);    //-V769
-
-			len = (uint32_t)strlen(pMacros[j].value);
-			mbstowcs(pCurrent, pMacros[j].value, len);
-			pCurrent[len] = L'\0';
-			macros[j + 1].Value = pCurrent;
-			pCurrent += (len + 1);
-		}
-		/************************************************************************/
-		// Create blob from the string
-		/************************************************************************/
-		IDxcBlobEncoding* pTextBlob;
-		CHECK_HRESULT(pLibrary->CreateBlobWithEncodingFromPinned((LPBYTE)code, (UINT32)codeSize, 0, &pTextBlob));
-		IDxcOperationResult* pResult;
-		WCHAR                filename[FS_MAX_PATH] = {};
-		char                 pathStr[FS_MAX_PATH] = { 0 };
-		fsAppendPathComponent(fsGetResourceDirectory(RD_SHADER_SOURCES), fileName, pathStr);
-		mbstowcs(filename, fileName, strlen(fileName));
-		IDxcIncludeHandler* pInclude = NULL;
-		pLibrary->CreateIncludeHandler(&pInclude);
-
-		WCHAR* entryName = L"main";
-		if (pEntryPoint != NULL)
-		{
-			entryName = (WCHAR*)alloca((strlen(pEntryPoint) + 1) * sizeof(WCHAR));
-			mbstowcs(entryName, pEntryPoint, strlen(pEntryPoint));
-		}
-
-		/************************************************************************/
-		// Compiler args
-		/************************************************************************/
-
-		uint32_t numCompileArgs = 0;
-		char     directoryStr[FS_MAX_PATH] = { 0 };
-		fsGetParentPath(pathStr, directoryStr);
-
-		const wchar_t* compileArgs[MAX_COMPILE_ARGS];
-
-		hook_modify_shader_compile_flags(stage, enablePrimitiveId, NULL, &numCompileArgs);
-		// 4 is the number of manually added flags
-		ASSERT(numCompileArgs < MAX_COMPILE_ARGS);
-		hook_modify_shader_compile_flags(stage, enablePrimitiveId, compileArgs, &numCompileArgs);
-
-		compileArgs[numCompileArgs++] = L"-Zi";
-		ASSERT(numCompileArgs < MAX_COMPILE_ARGS);
-		compileArgs[numCompileArgs++] = L"-all_resources_bound";
-		ASSERT(numCompileArgs < MAX_COMPILE_ARGS);
-#if defined(ENABLE_GRAPHICS_DEBUG)
-		compileArgs[numCompileArgs++] = L"-Od";
-#else
-		compileArgs[numCompileArgs++] = L"-O3";
-#endif
-
-		// specify the parent directory as include path
-		wchar_t directory[FS_MAX_PATH + 2] = L"-I";
-		mbstowcs(directory + 2, directoryStr, strlen(directoryStr));
-		ASSERT(numCompileArgs < MAX_COMPILE_ARGS);
-		compileArgs[numCompileArgs++] = directory;
-
-		CHECK_HRESULT(pCompiler->Compile(
-			pTextBlob, filename, entryName, target, compileArgs, numCompileArgs, macros, macroCount + 1, pInclude,
-			&pResult));
-
-		pInclude->Release();
-		pLibrary->Release();
-		pCompiler->Release();
-		/************************************************************************/
-		// Verify the result
-		/************************************************************************/
-		HRESULT resultCode;
-		CHECK_HRESULT(pResult->GetStatus(&resultCode));
-		if (FAILED(resultCode))
-		{
-			IDxcBlobEncoding* pError;
-			CHECK_HRESULT(pResult->GetErrorBuffer(&pError));
-			char* message = processErrorMessages(pError);
-			pError->Release();
-			LOGF(LogLevel::eERROR, "%s", message);
-			tf_free(message);
-			return;
-		}
-		/************************************************************************/
-		// Collect blob
-		/************************************************************************/
-		IDxcBlob* pBlob;
-		CHECK_HRESULT(pResult->GetResult(&pBlob));
-
-		char* pByteCode = (char*)tf_malloc(pBlob->GetBufferSize());
-		memcpy(pByteCode, pBlob->GetBufferPointer(), pBlob->GetBufferSize());
-		pOut->mByteCodeSize = (uint32_t)pBlob->GetBufferSize();
-		pOut->pByteCode = pByteCode;
-
-		pBlob->Release();
-		/************************************************************************/
-		/************************************************************************/
-	}
-}
-
 void d3d12_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
 {
 	ASSERT(pRenderer);
@@ -4140,7 +3941,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 				for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
 				{
 					ShaderResource* pCurrent = &shaderResources[i];
-					if  (pCurrent->type == pRes->type && 
+					if  (pCurrent->type == pRes->type &&
 						(pCurrent->used_stages == pRes->used_stages) &&
 						(((pCurrent->reg ^ pRes->reg) | (pCurrent->set ^ pRes->set)) == 0))
 					{
@@ -6372,9 +6173,9 @@ void d3d12_waitQueueIdle(Queue* pQueue)
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat d3d12_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB) 
-{ 
-	return hook_get_recommended_swapchain_format(hintHDR, hintSRGB); 
+TinyImageFormat d3d12_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
+{
+	return hook_get_recommended_swapchain_format(hintHDR, hintSRGB);
 }
 
 /************************************************************************/

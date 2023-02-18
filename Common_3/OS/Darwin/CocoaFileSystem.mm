@@ -44,6 +44,11 @@ static NSURL* gDebugUrl;
 static char gApplicationPath[FS_MAX_PATH] = {};
 #endif
 
+extern "C"
+{
+void fsGetParentPath(const char* path, char* output);
+}
+
 bool initFileSystem(FileSystemInitDesc* pDesc)
 {
 	if (gInitialized)
@@ -60,7 +65,7 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
     NSFileManager* fileManager = [NSFileManager defaultManager];
 	// Get application directory
 	gResourceMounts[RM_CONTENT] = [[[[NSBundle mainBundle] resourceURL] relativePath] UTF8String];
-		
+
 	if(!pDesc->pResourceMounts[RM_CONTENT])
 	{
 		[fileManager changeCurrentDirectoryPath:[[NSBundle mainBundle] bundlePath]];

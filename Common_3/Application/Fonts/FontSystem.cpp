@@ -359,11 +359,11 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
 			addShaderBinary(gFontstash.pRenderer, &binaryShaderDesc, &gFontstash.pShaders[1]);
 #else
 			ShaderLoadDesc text2DShaderDesc = {};
-			text2DShaderDesc.mStages[0] = { "fontstash2D.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			text2DShaderDesc.mStages[1] = { "fontstash.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text2DShaderDesc.mStages[0] = { "fontstash2D.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text2DShaderDesc.mStages[1] = { "fontstash.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			ShaderLoadDesc text3DShaderDesc = {};
-			text3DShaderDesc.mStages[0] = { "fontstash3D.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			text3DShaderDesc.mStages[1] = { "fontstash.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text3DShaderDesc.mStages[0] = { "fontstash3D.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text3DShaderDesc.mStages[1] = { "fontstash.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 
 			addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
 			addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);
@@ -493,12 +493,12 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
 	ASSERT(pDesc);
 	ASSERT(pDesc->pText);
 
-	const char* message = pDesc->pText; 
+	const char* message = pDesc->pText;
 	float x = screenCoordsInPx.getX();
 	float y = screenCoordsInPx.getY();
 	int fontID = pDesc->mFontID;
 	unsigned color = pDesc->mFontColor;
-	float size = pDesc->mFontSize; 
+	float size = pDesc->mFontSize;
 	float spacing = pDesc->mFontSpacing;
 	float blur = pDesc->mFontBlur;
 
@@ -586,8 +586,8 @@ void fntDefineFonts(const FontDesc* pDescs, uint32_t count, uint32_t* pOutIDs)
 #ifdef ENABLE_FORGE_FONTS
 	ASSERT(pDescs);
 	ASSERT(pOutIDs);
-	ASSERT(count > 0); 
-	
+	ASSERT(count > 0);
+
 	arrsetcap(gFontstash.mFontBuffers, arrcap(gFontstash.mFontBuffers) + count);
 	arrsetcap(gFontstash.mFontBufferSizes, arrcap(gFontstash.mFontBufferSizes) + count);
 
@@ -597,7 +597,7 @@ void fntDefineFonts(const FontDesc* pDescs, uint32_t count, uint32_t* pOutIDs)
 		FONScontext* fs = gFontstash.pContext;
 
 		FileStream fh = {};
-		if (fsOpenStreamFromPath(RD_FONTS, pDescs[i].pFontPath, FM_READ_BINARY, pDescs[i].pFontPassword, &fh))
+		if (fsOpenStreamFromPath(RD_FONTS, pDescs[i].pFontPath, FM_READ, &fh))
 		{
 			ssize_t bytes = fsGetStreamFileSize(&fh);
 			void*   buffer = tf_malloc(bytes);

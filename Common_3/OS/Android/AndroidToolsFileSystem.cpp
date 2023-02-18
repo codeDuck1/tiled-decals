@@ -83,7 +83,7 @@ bool fsCopyFile(const ResourceDirectory sourceResourceDir, const char* sourceFil
 bool fsFileExist(const ResourceDirectory resourceDir, const char* fileName)
 {
     FileStream fileStream;
-    if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ, NULL, &fileStream))
+    if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ, &fileStream))
     {
         LOGF(LogLevel::eERROR, "%s does not exist.", fileName);
         return false;

@@ -89,7 +89,7 @@ bool initConditionVariable(ConditionVariable* pCv)
 
 void destroyConditionVariable(ConditionVariable* pCv) { pthread_cond_destroy(&pCv->pHandle); }
 
-void waitConditionVariable(ConditionVariable* pCv, const Mutex* mutex, uint32_t ms)
+void waitConditionVariable(ConditionVariable* pCv, Mutex* mutex, uint32_t ms)
 {
 	pthread_mutex_t* mutexHandle = (pthread_mutex_t*)&mutex->pHandle;
 	if (ms == TIMEOUT_INFINITE)
@@ -162,14 +162,22 @@ void* ThreadFunctionStatic(void* data)
 	if(item.mThreadName[0] != 0)
 		setCurrentThreadName(item.mThreadName);
 
-	if(item.mHasAffinityMask)
+	if (item.setAffinityMask)
 	{
+		size_t affinityMaskSize = sizeof item.affinityMask;
+		// We can't memcpy here, even when cpuset is exact copy of affinityMask.
+		// By specs we should use CPU_SET macro family
 		cpu_set_t cpuset;
 		CPU_ZERO(&cpuset);
-		for(uint32_t i = 0; i < MAX_THREAD_AFFINITY_MASK_BITS; ++i)
+		for (uint64_t si = 0; si < affinityMaskSize; ++si)
 		{
-			if((1u << i) & item.mAffinityMask)
-				CPU_SET(i, &cpuset);
+			uint8_t mask = *((uint8_t*)item.affinityMask + si);
+			for (size_t bi = 0; bi < 8; ++bi)
+			{
+				if (mask & 1)
+					CPU_SET(si * 8 + bi, &cpuset);
+				mask >>= 1;
+			}
 		}
 
 		const int res = sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);
@@ -180,20 +188,30 @@ void* ThreadFunctionStatic(void* data)
 	return 0;
 }
 
-void initThread(ThreadDesc* pData, ThreadHandle* pHandle)
+bool initThread(ThreadDesc* pData, ThreadHandle* pHandle)
 {
 	// Copy the contents of ThreadDesc because if the variable is in the stack we might access corrupted data.
 	ThreadDesc* pDataCopy = (ThreadDesc*)tf_malloc(sizeof(ThreadDesc));
+	if (pDataCopy == NULL)
+		return false;
+
 	*pDataCopy = *pData;
 
-	int       res = pthread_create(pHandle, NULL, ThreadFunctionStatic, pDataCopy);
-	ASSERT(res == 0);
+	int res = pthread_create(pHandle, NULL, ThreadFunctionStatic, pDataCopy);
+	if (res)
+		tf_free(pDataCopy);
+	return res == 0;
 }
 
 void joinThread(ThreadHandle handle)
 {
 	pthread_join(handle, NULL);
 	handle = (ThreadHandle)NULL;
+}
+
+void detachThread(ThreadHandle handle)
+{
+	pthread_detach(handle);
 }
 
 #endif    //if __ANDROID__

@@ -128,14 +128,16 @@ ICameraController* pCameraController = NULL;
 /// UI
 UIComponent* pGui;
 
-const char* pSkyBoxImageFileNames[] = { "Skybox_right1",  "Skybox_left2",  "Skybox_top3",
-										"Skybox_bottom4", "Skybox_front5", "Skybox_back6" };
+const char* pSkyBoxImageFileNames[] = {
+	"Skybox_right1.tex",  "Skybox_left2.tex",  "Skybox_top3.tex",
+	"Skybox_bottom4.tex", "Skybox_front5.tex", "Skybox_back6.tex",
+};
 const char* pGpuProfilerNames[gViewCount] = { NULL };
 char gGpuProfilerNames[gViewCount][MAX_GPU_PROFILER_NAME_LENGTH]{};
 ProfileToken gGpuProfilerTokens[gViewCount];
 
 FontDrawDesc     gFrameTimeDraw;
-uint32_t         gFontID = 0; 
+uint32_t         gFontID = 0;
 ClearValue       gClearColor; // initialization in Init
 ClearValue       gClearDepth;
 Panini           gPanini = {};
@@ -172,7 +174,6 @@ public:
 		gMultiGPU = gMultiGpuUi;
 
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_SOURCES, "Shaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
@@ -360,10 +361,10 @@ public:
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
-		profiler.ppQueues = pGraphicsQueue; 
-		profiler.ppProfilerNames = pGpuProfilerNames; 
+		profiler.ppQueues = pGraphicsQueue;
+		profiler.ppProfilerNames = pGpuProfilerNames;
 		profiler.pProfileTokens = gGpuProfilerTokens;
-		profiler.mGpuProfilerCount = gViewCount; 
+		profiler.mGpuProfilerCount = gViewCount;
 		profiler.mWidthUI = mSettings.mWidth;
 		profiler.mHeightUI = mSettings.mHeight;
 		initProfiler(&profiler);
@@ -620,7 +621,7 @@ public:
 
 		exitUserInterface();
 
-		exitFontSystem(); 
+		exitFontSystem();
 
 		for (uint32_t i = 0; i < gImageCount; ++i)
 		{
@@ -664,7 +665,7 @@ public:
 		exitResourceLoaderInterface(pRenderer);
 
 		exitRenderer(pRenderer);
-		pRenderer = NULL; 
+		pRenderer = NULL;
 
 		if (!gMultiGPURestart)
 		{
@@ -1064,12 +1065,12 @@ public:
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyShader = {};
-		skyShader.mStages[0] = { "skybox.vert", NULL, 0 };
-		skyShader.mStages[1] = { "skybox.frag", NULL, 0 };
-		ShaderLoadDesc basicShader = {};
-		basicShader.mStages[0] = { "basic.vert", NULL, 0 };
-		basicShader.mStages[1] = { "basic.frag", NULL, 0 };
+		ShaderLoadDesc skyShader         = {};
+		skyShader.mStages[0].pFileName   = "skybox.vert";
+		skyShader.mStages[1].pFileName   = "skybox.frag";
+		ShaderLoadDesc basicShader       = {};
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[1].pFileName = "basic.frag";
 
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
 		addShader(pRenderer, &basicShader, &pSphereShader);
@@ -1139,7 +1140,7 @@ public:
 		pipelineSettings.pShaderProgram = pSkyBoxDrawShader;
 		addPipeline(pRenderer, &desc, &pSkyBoxDrawPipeline);
 	}
-	
+
 	void removePipelines()
 	{
 		gPanini.Unload();

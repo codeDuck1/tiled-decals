@@ -88,15 +88,6 @@
     <Filter Include="Dependencies\LUA">
       <UniqueIdentifier>{14dbe86d-4f69-4883-ae2a-260c97f2f0e3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies\minizip">
-      <UniqueIdentifier>{a3b587fd-d7d1-43fe-ba14-40c0e5156dd4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Dependencies\minizip\brg">
-      <UniqueIdentifier>{eb359e67-72bd-4bb4-ab91-0301b1cc56d6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Dependencies\minizip\zlib%28zip%29">
-      <UniqueIdentifier>{f9910a80-fa9e-4227-b22a-88d76b685c11}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Dependencies\basisu">
       <UniqueIdentifier>{a429a440-a05a-4264-9328-6e4a39cbba91}</UniqueIdentifier>
     </Filter>
@@ -108,6 +99,18 @@
     </Filter>
     <Filter Include="Dependencies\bstrlib">
       <UniqueIdentifier>{94ea3304-2d8c-44ea-96ea-6978f392e5de}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Dependencies\lz4">
+      <UniqueIdentifier>{594782db-e373-4feb-affb-0d6de4399427}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Dependencies\zstd">
+      <UniqueIdentifier>{8105e45b-28d1-44a5-a504-6f161e1a5334}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Dependencies\zstd\common">
+      <UniqueIdentifier>{68627e39-9928-45b6-b203-d6f0c409f4bf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Dependencies\zstd\decompress">
+      <UniqueIdentifier>{279a234a-e5ea-4cb3-b415-8b4e90540aa9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -243,54 +246,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h">
       <Filter>OS\Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_crypt.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_os.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm_wzaes.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm_zlib.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_zip.h">
-      <Filter>Dependencies\minizip</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aes.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aesopt.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aestab.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\brg_endian.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\brg_types.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\hmac.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\sha1.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\sha2.h">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zip\miniz.h">
-      <Filter>Dependencies\minizip\zlib%28zip%29</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imconfig.h">
       <Filter>Dependencies\imgui</Filter>
     </ClInclude>
@@ -327,9 +282,6 @@
       <Filter>OS\Windows</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Windows\WindowsWindow.cpp">
-      <Filter>OS\Windows</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\OS\Windows\WindowsToolsFileSystem.cpp">
       <Filter>OS\Windows</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\UI\UI.cpp">
@@ -386,13 +338,10 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Fonts\stbtt.cpp">
       <Filter>OS\Fonts</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.cpp">
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.c">
       <Filter>OS\FileSystem</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\SystemRun.cpp">
-      <Filter>OS\FileSystem</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\ZipFileSystem.c">
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\SystemRun.c">
       <Filter>OS\FileSystem</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.c">
@@ -402,9 +351,6 @@
       <Filter>OS\Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot.cpp">
-      <Filter>OS\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.cpp">
       <Filter>OS\Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Timer.c">
@@ -421,45 +367,6 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\rmem\src\rmem_lib.cpp">
       <Filter>Dependencies\rmem</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_crypt.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_crypt_brg.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_os.cpp">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm_raw.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm_wzaes.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_strm_zlib.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\mz_zip.c">
-      <Filter>Dependencies\minizip</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aescrypt.c">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aeskey.c">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\aestab.c">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\hmac.c">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\sha1.c">
-      <Filter>Dependencies\minizip\brg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\minizip\lib\brg\sha2.c">
-      <Filter>Dependencies\minizip\brg</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Game\ThirdParty\OpenSource\lua-5.3.5\src\lapi.c">
       <Filter>Dependencies\LUA</Filter>
@@ -585,6 +492,48 @@
       <Filter>Dependencies\LUA</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\CPUConfig.cpp">
+      <Filter>OS\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\lz4\lz4.c">
+      <Filter>Dependencies\lz4</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\debug.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\entropy_common.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\error_private.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\fse_decompress.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\pool.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\threading.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\xxhash.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\common\zstd_common.c">
+      <Filter>Dependencies\zstd\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\huf_decompress.c">
+      <Filter>Dependencies\zstd\decompress</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\zstd_ddict.c">
+      <Filter>Dependencies\zstd\decompress</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\zstd_decompress.c">
+      <Filter>Dependencies\zstd\decompress</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\zstd_decompress_block.c">
+      <Filter>Dependencies\zstd\decompress</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.c">
       <Filter>OS\Core</Filter>
     </ClCompile>
   </ItemGroup>

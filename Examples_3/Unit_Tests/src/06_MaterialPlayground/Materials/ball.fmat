@@ -18,88 +18,88 @@ b aoMap
 
 # TextureSet declaration, all textures are bundled together and used in a MaterialSet
 T Aluminum
-t PBR/round_aluminum_panel_01/2K/Albedo srgb
-t PBR/round_aluminum_panel_01/2K/Normal
-t PBR/Metallic_on
-t PBR/round_aluminum_panel_01/2K/Roughness
-t PBR/round_aluminum_panel_01/2K/AO
+t PBR/round_aluminum_panel_01/2K/Albedo.tex srgb
+t PBR/round_aluminum_panel_01/2K/Normal.tex
+t PBR/Metallic_on.tex
+t PBR/round_aluminum_panel_01/2K/Roughness.tex
+t PBR/round_aluminum_panel_01/2K/AO.tex
 
 T Gold
-t PBR/scratched_gold_01/2K/Albedo srgb
-t PBR/scratched_gold_01/2K/Normal
-t PBR/Metallic_on
-t PBR/scratched_gold_01/2K/Roughness
-t PBR/scratched_gold_01/2K/AO
+t PBR/scratched_gold_01/2K/Albedo.tex srgb
+t PBR/scratched_gold_01/2K/Normal.tex
+t PBR/Metallic_on.tex
+t PBR/scratched_gold_01/2K/Roughness.tex
+t PBR/scratched_gold_01/2K/AO.tex
 
 T Copper
-t PBR/copper_tiles_01/2K/Albedo srgb
-t PBR/copper_tiles_01/2K/Normal
-t PBR/Metallic_on
-t PBR/copper_tiles_01/2K/Roughness
-t PBR/copper_tiles_01/2K/AO
+t PBR/copper_tiles_01/2K/Albedo.tex srgb
+t PBR/copper_tiles_01/2K/Normal.tex
+t PBR/Metallic_on.tex
+t PBR/copper_tiles_01/2K/Roughness.tex
+t PBR/copper_tiles_01/2K/AO.tex
 
 T TiledMetal
-t PBR/brushed_iron_01/2K/Albedo srgb
-t PBR/brushed_iron_01/2K/Normal
-t PBR/brushed_iron_01/2K/Metallic
-t PBR/brushed_iron_01/2K/Roughness
-t PBR/brushed_iron_01/2K/Height
+t PBR/brushed_iron_01/2K/Albedo.tex srgb
+t PBR/brushed_iron_01/2K/Normal.tex
+t PBR/brushed_iron_01/2K/Metallic.tex
+t PBR/brushed_iron_01/2K/Roughness.tex
+t PBR/brushed_iron_01/2K/Height.tex
 
 T OldIron
-t PBR/old_iron_01/2K/Albedo srgb
-t PBR/old_iron_01/2K/Normal
-t PBR/old_iron_01/2K/Metallic
-t PBR/old_iron_01/2K/Roughness
-t PBR/old_iron_01/2K/Height
+t PBR/old_iron_01/2K/Albedo.tex srgb
+t PBR/old_iron_01/2K/Normal.tex
+t PBR/old_iron_01/2K/Metallic.tex
+t PBR/old_iron_01/2K/Roughness.tex
+t PBR/old_iron_01/2K/Height.tex
 
 T Bronze
-t PBR/bronze_01/2K/Albedo srgb
-t PBR/bronze_01/2K/Normal
-t PBR/bronze_01/2K/Metallic
-t PBR/bronze_01/2K/Roughness
-t PBR/bronze_01/2K/Height
+t PBR/bronze_01/2K/Albedo.tex srgb
+t PBR/bronze_01/2K/Normal.tex
+t PBR/bronze_01/2K/Metallic.tex
+t PBR/bronze_01/2K/Roughness.tex
+t PBR/bronze_01/2K/Height.tex
 
 T WoodenPlanks05
-t PBR/wooden_planks_05/2K/Albedo srgb
-t PBR/wooden_planks_05/2K/Normal
-t PBR/wooden_planks_05/2K/Normal
-t PBR/wooden_planks_05/2K/Roughness
-t PBR/wooden_planks_05/2K/AO
+t PBR/wooden_planks_05/2K/Albedo.tex srgb
+t PBR/wooden_planks_05/2K/Normal.tex
+t PBR/wooden_planks_05/2K/Normal.tex
+t PBR/wooden_planks_05/2K/Roughness.tex
+t PBR/wooden_planks_05/2K/AO.tex
 
 T WoodenPlanks06
-t PBR/wooden_planks_06/2K/Albedo srgb
-t PBR/wooden_planks_06/2K/Normal
-t PBR/wooden_planks_06/2K/Normal
-t PBR/wooden_planks_06/2K/Roughness
-t PBR/wooden_planks_06/2K/AO
+t PBR/wooden_planks_06/2K/Albedo.tex srgb
+t PBR/wooden_planks_06/2K/Normal.tex
+t PBR/wooden_planks_06/2K/Normal.tex
+t PBR/wooden_planks_06/2K/Roughness.tex
+t PBR/wooden_planks_06/2K/AO.tex
 
 T Wood03
-t PBR/wood_#03/2K/Albedo srgb
-t PBR/wood_#03/2K/Normal
-t PBR/wood_#03/2K/Normal
-t PBR/wood_#03/2K/Roughness
-t PBR/wood_#03/2K/AO
+t PBR/wood_#03/2K/Albedo.tex srgb
+t PBR/wood_#03/2K/Normal.tex
+t PBR/wood_#03/2K/Normal.tex
+t PBR/wood_#03/2K/Roughness.tex
+t PBR/wood_#03/2K/AO.tex
 
 T Wood08
-t PBR/wood_#08/2K/Albedo srgb
-t PBR/wood_#08/2K/Normal
-t PBR/wood_#08/2K/Normal
-t PBR/wood_#08/2K/Roughness
-t PBR/wood_#08/2K/AO
+t PBR/wood_#08/2K/Albedo.tex srgb
+t PBR/wood_#08/2K/Normal.tex
+t PBR/wood_#08/2K/Normal.tex
+t PBR/wood_#08/2K/Roughness.tex
+t PBR/wood_#08/2K/AO.tex
 
 T Wood16
-t PBR/wood_#16/2K/Albedo srgb
-t PBR/wood_#16/2K/Normal
-t PBR/wood_#16/2K/Normal
-t PBR/wood_#16/2K/Roughness
-t PBR/wood_#16/2K/AO
+t PBR/wood_#16/2K/Albedo.tex srgb
+t PBR/wood_#16/2K/Normal.tex
+t PBR/wood_#16/2K/Normal.tex
+t PBR/wood_#16/2K/Roughness.tex
+t PBR/wood_#16/2K/AO.tex
 
 T Wood18
-t PBR/wood_#18/2K/Albedo srgb
-t PBR/wood_#18/2K/Normal
-t PBR/wood_#18/2K/Normal
-t PBR/wood_#18/2K/Roughness
-t PBR/wood_#18/2K/AO
+t PBR/wood_#18/2K/Albedo.tex srgb
+t PBR/wood_#18/2K/Normal.tex
+t PBR/wood_#18/2K/Normal.tex
+t PBR/wood_#18/2K/Roughness.tex
+t PBR/wood_#18/2K/AO.tex
 
 # MaterialSet ('M') declarations, 's' is the ShaderSet name to use and 't' the TextureSet name to use.
 #

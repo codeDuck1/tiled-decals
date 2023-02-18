@@ -162,9 +162,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         elif platform == Platforms.ANDROID_GLES:
             params = [src, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
-            with open(compiled_filepath, "wb") as dummy:
-                dummy.write(b'NULL')
-
+            shutil.copy(src, compiled_filepath)
 
         elif platform == Platforms.MACOS:
             # todo: if debug: ...

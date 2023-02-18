@@ -59,13 +59,6 @@
 #endif
 #include "../../../Resources/ResourceLoader/TextureContainers.h"
 
-// minizip
-#include "../../../Utilities/ThirdParty/OpenSource/minizip/mz.h"
-#include "../../../Utilities/ThirdParty/OpenSource/minizip/mz_crypt.h"
-#include "../../../Utilities/ThirdParty/OpenSource/minizip/mz_os.h"
-#include "../../../Utilities/ThirdParty/OpenSource/minizip/mz_zip.h"
-#include "../../../Utilities/ThirdParty/OpenSource/minizip/mz_strm.h"
-
 #include "../../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../OS/Interfaces/IOperatingSystem.h"
 #include "../../../Utilities/Interfaces/IFileSystem.h"
@@ -74,6 +67,10 @@
 #include "../../../Utilities/Interfaces/IToolFileSystem.h"
 
 #include "../../../Utilities/Interfaces/IMemory.h"    //NOTE: this should be the last include in a .cpp
+
+extern "C" {
+#include "../../BunyArchive/Buny.h"
+}
 
 struct SkeletonNodeInfo
 {
@@ -205,7 +202,7 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 {
 	// Import the glTF with the animation
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDir, skeletonAsset, FM_READ_BINARY, NULL, &file))
+	if (!fsOpenStreamFromPath(resourceDir, skeletonAsset, FM_READ, &file))
 	{
 		LOGF(eERROR, "Failed to open gltf file %s", skeletonAsset);
 		ASSERT(false);
@@ -221,6 +218,7 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 	cgltf_options options = {};
 	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
 	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	options.rd = resourceDir;
 	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
 	fsCloseStream(&file);
 
@@ -256,7 +254,7 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 			char path[FS_MAX_PATH] = { 0 };
 			fsAppendPathComponent(parent, uri, path);
 			FileStream fs = {};
-			if (fsOpenStreamFromPath(resourceDir, path, FM_READ_BINARY, NULL, &fs))
+			if (fsOpenStreamFromPath(resourceDir, path, FM_READ, &fs))
 			{
 				ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
 				data->buffers[i].data = tf_malloc(data->buffers[i].size);
@@ -286,6 +284,7 @@ cgltf_result cgltf_write(ResourceDirectory resourceDir, const char* skeletonAsse
 	cgltf_options options = {};
 	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
 	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	options.rd = resourceDir;
 	cgltf_size expected = cgltf_write(&options, NULL, 0, data);
 	char* writeBuffer = (char*)tf_malloc(expected);
 	cgltf_size actual = cgltf_write(&options, writeBuffer, expected, data);
@@ -296,7 +295,7 @@ cgltf_result cgltf_write(ResourceDirectory resourceDir, const char* skeletonAsse
 	}
 
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDir, skeletonAsset, FM_WRITE, NULL, &file))
+	if (!fsOpenStreamFromPath(resourceDir, skeletonAsset, FM_WRITE, &file))
 	{
 		tf_free(writeBuffer);
 		return cgltf_result_io_error;
@@ -310,11 +309,11 @@ cgltf_result cgltf_write(ResourceDirectory resourceDir, const char* skeletonAsse
 }
 
 static void DiscoverExtraAnimationsForMesh(
-	ResourceDirectory resourceDirInput, 
+	ResourceDirectory resourceDirInput,
 	const char* searchRootDir,
 	const char* extraAnimationsSubdirName,
 	SkeletonAndAnimations* pSkeletonAndAnimations)
-{	
+{
 	// Find sub directory called animations
 	char** assetSubDirectories = NULL;
 	int assetSubDirectoryCount = 0;
@@ -357,7 +356,7 @@ static void DiscoverExtraAnimationsForMesh(
 		}
 
 		tf_free(assetSubDirectories);
-	}	
+	}
 }
 
 bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams* pProcessAnimationsParams)
@@ -428,7 +427,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 
 			// Load skeleton from disk
 			FileStream file = {};
-			if (!fsOpenStreamFromPath(assetParams->mRDOutput, skeletonOutput, FM_READ_BINARY, NULL, &file))
+			if (!fsOpenStreamFromPath(assetParams->mRDOutput, skeletonOutput, FM_READ, &file))
 			{
 				LOGF(eERROR, "Couldn't load Skeleton for mesh '%s' in %s. Skipping asset and all it's animations", skeletonInputFile, skeletonOutput);
 				success = false;
@@ -467,10 +466,10 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 
 				// Process the animation
 				if (CreateRuntimeAnimations(
-					assetParams->mRDInput, 
+					assetParams->mRDInput,
 					animInputFile,
 					animOutputPath,
-					&skeleton, 
+					&skeleton,
 					&pProcessAnimationsParams->mAnimationSettings, &assetParams->mSettings))
 				{
 					LOGF(eERROR, "Failed to process animation for mesh '%s': %s -> %s", skeletonInputFile, animInputFile, animOutputPath);
@@ -492,7 +491,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParams)
 {
 	cgltf_result result = cgltf_result_success;
-	
+
 	// Get all tfx files
 	char ** tfxFiles = NULL;
     int tfxFileCount = 0;
@@ -521,7 +520,7 @@ bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParam
 		fsAppendPathExtension(outputTemp, "bin", binFilePath);
 
 		FileStream tfxFile = {};
-		fsOpenStreamFromPath(assetParams->mRDInput, input, FM_READ_BINARY, NULL, &tfxFile);
+		fsOpenStreamFromPath(assetParams->mRDInput, input, FM_READ, &tfxFile);
 		AMD::TressFXAsset tressFXAsset = {};
 		RETURN_IF_TFX_ERROR(tressFXAsset.LoadHairData(&tfxFile))
 			fsCloseStream(&tfxFile);
@@ -614,7 +613,7 @@ bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParam
 		cgltf_primitive prim = {};
 		cgltf_size offset = 0;
 		FileStream binFile = {};
-		fsOpenStreamFromPath(assetParams->mRDOutput, binFilePath, FM_WRITE_BINARY, NULL, &binFile);
+		fsOpenStreamFromPath(assetParams->mRDOutput, binFilePath, FM_WRITE, &binFile);
 		size_t fileSize = 0;
 
 		for (uint32_t i = 0; i < count; ++i)
@@ -653,7 +652,7 @@ bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParam
 		mesh.primitives = &prim;
 
 		char extras[128] = {};
-		snprintf(extras, 128, "{ \"%s\" : %d, \"%s\" : %d }",
+		snprintf(extras, sizeof extras, "{ \"%s\" : %d, \"%s\" : %d }",
 			"mVertexCountPerStrand", tressFXAsset.m_numVerticesPerStrand, "mGuideCountPerStrand", tressFXAsset.m_numGuideStrands);
 
 		char generator[] = "TressFX";
@@ -677,7 +676,7 @@ bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParam
 	{
 		tf_free(tfxFiles);
 	}
-	
+
 	return result != cgltf_result_success;
 }
 
@@ -707,9 +706,9 @@ static bool isTrsDecomposable(const Matrix4& matrix) {
 }
 
 bool CreateRuntimeSkeleton(
-	ResourceDirectory resourceDirInput, 
+	ResourceDirectory resourceDirInput,
 	const char* skeletonInputfile,
-	ResourceDirectory resourceDirGltfOutput, 
+	ResourceDirectory resourceDirGltfOutput,
 	ResourceDirectory resourceDirOzzOutput,
 	const char* skeletonOutputFile,
 	ozz::animation::Skeleton* pOutSkeleton,
@@ -853,11 +852,11 @@ bool CreateRuntimeSkeleton(
 				Matrix3 upperMat = mat.getUpper3x3();
 				vec3 pScaling = vec3(length(upperMat.getCol0()), length(upperMat.getCol1()), length(upperMat.getCol2()));
 
-				// and the sign of the scaling 
+				// and the sign of the scaling
 				if (determinant(mat) < 0) pScaling = -pScaling;
 				joint.transform.scale = pScaling;//*(boneInfo.mParentNodeIndex == -1 ? 0.01f : 1.f);
 
-				// and remove all scaling from the matrix 
+				// and remove all scaling from the matrix
 				if (pScaling.getX()) upperMat.setCol0(upperMat.getCol0() / pScaling.getX());
 				if (pScaling.getY()) upperMat.setCol1(upperMat.getCol1() / pScaling.getY());
 				if (pScaling.getZ()) upperMat.setCol2(upperMat.getCol2() / pScaling.getZ());
@@ -940,7 +939,7 @@ bool CreateRuntimeSkeleton(
 
 	// Write skeleton to disk
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDirOzzOutput, skeletonOutputFile, FM_WRITE_BINARY, NULL, &file))
+	if (!fsOpenStreamFromPath(resourceDirOzzOutput, skeletonOutputFile, FM_WRITE, &file))
 		return true;
 
 	ozz::io::OArchive archive(&file);
@@ -971,19 +970,19 @@ bool CreateRuntimeSkeleton(
 
 				char jointRemaps[1024] = {};
 				uint32_t offset = 0;
-				offset += snprintf(jointRemaps + offset, 1024, "[ ");
+				offset += snprintf(jointRemaps + offset, sizeof(jointRemaps) - offset, "[ ");
 
 				for (uint32_t j = 0; j < skin->joints_count; ++j)
 				{
 					const cgltf_node* jointNode = skin->joints[j];
 					uint32_t jointIndex = FindJoint(pOutSkeleton, jointNode->name);
 					if (j == 0)
-						offset += snprintf(jointRemaps + offset, 1024 - offset, "%u", jointIndex);
+						offset += snprintf(jointRemaps + offset, sizeof(jointRemaps) - offset, "%u", jointIndex);
 					else
-						offset += snprintf(jointRemaps + offset, 1024 - offset, ", %u", jointIndex);
+						offset += snprintf(jointRemaps + offset, sizeof(jointRemaps) - offset, ", %u", jointIndex);
 				}
 
-				offset += snprintf(jointRemaps + offset, 1024 - offset, " ]");
+				offset += snprintf(jointRemaps + offset, sizeof(jointRemaps) - offset, " ]");
 				skin->extras.start_offset = size;
 				size += (uint32_t)strlen(jointRemaps) + 1;
 				skin->extras.end_offset = size - 1;
@@ -1006,7 +1005,7 @@ bool CreateRuntimeSkeleton(
 				LOGF(eINFO, "Writing binary gltf data: %s -> %s", skeletonInputfile, bufferOut);
 
 				FileStream fs = {};
-				fsOpenStreamFromPath(resourceDirGltfOutput, bufferOut, FM_WRITE_BINARY, NULL, &fs);
+				fsOpenStreamFromPath(resourceDirGltfOutput, bufferOut, FM_WRITE, &fs);
 				fsWriteToStream(&fs, data->buffers[i].data, data->buffers[i].size);
 				fsCloseStream(&fs);
 			}
@@ -1033,10 +1032,10 @@ bool CreateRuntimeSkeleton(
 }
 
 static bool CreateRuntimeAnimation(
-	RuntimeAnimationSettings* animationSettings, 
+	RuntimeAnimationSettings* animationSettings,
 	cgltf_animation* animationData,
-	const char* animOutFile, 
-	ozz::animation::Skeleton* skeleton, 
+	const char* animOutFile,
+	ozz::animation::Skeleton* skeleton,
 	const char* animationSourceFile)
 {
 	ASSERT(animationData && skeleton);
@@ -1159,7 +1158,7 @@ static bool CreateRuntimeAnimation(
 
 	// Write animation to disk
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(animationSettings->mSkeletonAndAnimOutRd, animOutFile, FM_WRITE_BINARY, NULL, &file))
+	if (!fsOpenStreamFromPath(animationSettings->mSkeletonAndAnimOutRd, animOutFile, FM_WRITE, &file))
 	{
 		LOGF(LogLevel::eERROR, "Animation %s:%s can not be saved to %s/%s", animationSourceFile, animationData->name, fsGetResourceDirectory(animationSettings->mSkeletonAndAnimOutRd), animOutFile);
 		animation.Deallocate();
@@ -1176,9 +1175,9 @@ static bool CreateRuntimeAnimation(
 }
 
 bool CreateRuntimeAnimations(
-	ResourceDirectory resourceDirInput, 
+	ResourceDirectory resourceDirInput,
 	const char* animationInputFile,
-	const char* animationOutputPath, 
+	const char* animationOutputPath,
 	ozz::animation::Skeleton* skeleton,
 	RuntimeAnimationSettings* animationSettings,
 	ProcessAssetsSettings* settings)
@@ -1275,7 +1274,7 @@ void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gl
 	numAnimationsOut = 0;
 
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDirInput, gltfFileName, FM_READ_BINARY, nullptr, &file))
+	if (!fsOpenStreamFromPath(resourceDirInput, gltfFileName, FM_READ, &file))
 	{
 		LOGF(eERROR, "Failed to open gltf file %s", gltfFileName);
 		return;
@@ -1290,6 +1289,7 @@ void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gl
 	cgltf_data* data = NULL;
 	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
 	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	options.rd = resourceDirInput;
 	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
 	fsCloseStream(&file);
 
@@ -1309,11 +1309,11 @@ void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gl
 bool ProcessGLTF(AssetPipelineParams* assetParams)
 {
 	bool error = false;
-	
+
 	// Get all gltf files
 	bstring* gltfFiles = NULL;
 	uint32_t gltfFileCount = 0;
-	
+
 	if (assetParams->mPathMode == PROCESS_MODE_FILE)
 	{
 		arrpush(gltfFiles, bdynfromcstr(assetParams->mInFilePath));
@@ -1324,11 +1324,11 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 	}
 
 	gltfFileCount = (uint32_t)arrlenu(gltfFiles);
-	
+
 	for (uint32_t i = 0; i < gltfFileCount; ++i)
 	{
 		const char* fileName = (char*)gltfFiles[i].data;
-		
+
 		char newFileName[FS_MAX_PATH] = { 0 };
 		if (assetParams->mOutSubdir)
 		{
@@ -1342,7 +1342,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		{
 			fsReplacePathExtension(fileName, "bin", newFileName);
 		}
-		
+
 		if (!assetParams->mSettings.force && fsFileExist(assetParams->mRDOutput, newFileName))
 		{
 			time_t lastModified = fsGetLastModifiedTime(assetParams->mRDInput, fileName);
@@ -1356,11 +1356,11 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 				continue;
 			}
 		}
-		
+
 		LOGF(eINFO, "Converting %s to TF custom binary file", fileName);
 
 		FileStream file = {};
-		if (!fsOpenStreamFromPath(assetParams->mRDInput, fileName, FM_READ_BINARY, nullptr, &file))
+		if (!fsOpenStreamFromPath(assetParams->mRDInput, fileName, FM_READ, &file))
 		{
 			LOGF(eERROR, "Failed to open gltf file %s", fileName);
 			error = true;
@@ -1376,6 +1376,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		cgltf_data* data = NULL;
 		options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
 		options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+		options.rd = assetParams->mRDInput;
 		cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
 		fsCloseStream(&file);
 
@@ -1412,7 +1413,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 				char path[FS_MAX_PATH] = { 0 };
 				fsAppendPathComponent(parent, uri, path);
 				FileStream fs = {};
-				if (fsOpenStreamFromPath(assetParams->mRDInput, path, FM_READ_BINARY, nullptr, &fs))
+				if (fsOpenStreamFromPath(assetParams->mRDInput, path, FM_READ, &fs))
 				{
 					ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
 					data->buffers[i].data = tf_malloc(data->buffers[i].size);
@@ -1485,8 +1486,8 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		uint32_t shadowSize = 0;
 		shadowSize += sizeof(Geometry::ShadowData);
 		shadowSize += indexCount * indexStride;
-		
-		// TODO: We should take a VertexLayout as input parameter to this function so that we can pack attributes based on that, we usually pack normals 
+
+		// TODO: We should take a VertexLayout as input parameter to this function so that we can pack attributes based on that, we usually pack normals
 		//       from float3 into half2. This way when we load this data in runtime we can just memcpy instead of having to do the conversions.
 		//       The variable shadowSize should also be computed based on the strides from VertexLayout, not the input gltf file.
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
@@ -1511,7 +1512,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
 		ASSERT(((const char*)geom->pShadow) + shadowSize == ((char*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
 		// #TODO: Add more if needed
-		
+
 		geom->mDrawArgCount = drawCount;
 		geom->mIndexCount = indexCount;
 		geom->mVertexCount = vertexCount;
@@ -1523,7 +1524,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		{
 			geom->pShadow->mVertexStrides[i] = gltfAttributeStride(vertexAttribs, (ShaderSemantic)i);
 		}
-		
+
 		indexCount = 0;
 		vertexCount = 0;
 		drawCount = 0;
@@ -1647,7 +1648,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		CreateDirectoryForFile(assetParams->mRDOutput, newFileName);
 
 		FileStream fStream = {};
-		if (!fsOpenStreamFromPath(assetParams->mRDOutput, newFileName, FM_WRITE_BINARY_ALLOW_READ, nullptr, &fStream))
+		if (!fsOpenStreamFromPath(assetParams->mRDOutput, newFileName, FM_WRITE_ALLOW_READ, &fStream))
 		{
 			LOGF(eERROR, "Couldn't open file '%s' for write.", newFileName);
 			error = true;
@@ -1673,11 +1674,11 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 
 		tf_free(geom->pShadow);
 		tf_free(geom);
-		
+
 		data->file_data = fileData;
 		cgltf_free(data);
 	}
-	
+
 
 	if (gltfFiles)
 	{
@@ -1687,313 +1688,131 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		}
 		arrfree(gltfFiles);
 	}
-	
+
 	return error;
 }
 
+// TODO AssetPipelineParams.mRDZipWrite ?
 bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 {
-	char** filteredFiles = NULL;
-	int filteredFileCount = 0;
-	
-	IFileSystem zipWriteFileSystem = { 0 };
-	
-	const char* outPath = fsGetResourceDirectory(assetParams->mRDOutput);
-	
-	const char* zipFileName = zipParams->mZipFileName;
-	
-	//fsAppendPathExtension(zipFileName, ".zip", zipFileName);
-	
-	// Delete zip file before opening
-	char fPath[FS_MAX_PATH];
-	fsAppendPathComponent(outPath, zipFileName, fPath);
-	remove(fPath);
-	
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE_BINARY, NULL, &zipWriteFileSystem))
-	{
-		LOGF(eERROR, "Failed to open zip file for write.");
-		
-		bool error = true;
-		return error;
-	}
-	
-	fsSetPathForResourceDir(&zipWriteFileSystem, RM_CONTENT, assetParams->mRDZipWrite, "");
+	char** collectibles = NULL;
 
-	FileStream file = {};
-	FileStream zipFile = {};
-	bool error = false;
-	
 	for (int i = 0; i < zipParams->mFiltersCount; ++i)
 	{
-		fsGetFilesWithExtension(assetParams->mRDInput, "", zipParams->mFilters[i], &filteredFiles, &filteredFileCount);
+		char** filteredFiles     = NULL;
+		int    filteredFileCount = 0;
+
+		fsGetFilesWithExtension(
+		  assetParams->mRDInput,
+		  "",
+		  zipParams->mFilters[i],
+		  &filteredFiles,
+		  &filteredFileCount);
+
 		for (int j = 0; j < filteredFileCount; ++j)
 		{
 			const char* fileName = filteredFiles[j];
-			
-			if (!fsOpenStreamFromPath(assetParams->mRDInput, fileName, FM_READ_BINARY, nullptr, &file))
-			{
-				LOGF(eERROR, "Coudln't open file '%s' for read.", fileName);
-				error = true;
-			}
-			
-			ssize_t fileSize = fsGetStreamFileSize(&file);
-			void* fileData = (void*)tf_malloc(fileSize);
-			fsReadFromStream(&file, fileData, fileSize);
-			
-			if (!fsOpenStreamFromPath(assetParams->mRDZipWrite, fileName, FM_WRITE_BINARY, nullptr, &zipFile))
-			{
-				LOGF(eERROR, "Coudln't open file '%s' for write.", zipFileName);
-				error = true;
-			}
-			
-			// Write to zip
-			size_t writtenBytes = fsWriteToStream(&zipFile, fileData, fileSize);
 
-			if ((ssize_t)writtenBytes != fileSize) {
-				LOGF(eERROR, "Couldn't write %ul bytes into file '%s'. Wrote %ul bytes instead.", (unsigned long)fileSize, zipFileName, (unsigned long)writtenBytes);
-				error = true;
-			}
-
-			if (!fsCloseStream(&zipFile))
-			{
-				LOGF(eERROR, "Failed to close write stream for file '%s'.", zipFileName);
-				error = true;
-			}
-			
-			if (!fsCloseStream(&file))
-			{
-				LOGF(eERROR, "Failed to close write stream for file '%s'.", fileName);
-				error = true;
-			}
-			
-			tf_free(fileData);
+			size_t len = strlen(fileName);
+			char*  str = (char*)tf_malloc(len + 1);
+			memcpy(str, fileName, len + 1);
+			arrpush(collectibles, str);
 		}
-		
-		if (filteredFiles)
-			tf_free(filteredFiles);
+
+		tf_free(filteredFiles);
 	}
 
-	exitZipFileSystem(&zipWriteFileSystem);
+	size_t collectibleCount = arrlenu(collectibles);
 
-	// Reopen as read-only to write the manifest
-	IFileSystem zipReadFileSystem = { 0 };
+	struct BunyArLibEntryCreateDesc* filesDesc =
+	  (struct BunyArLibEntryCreateDesc*)tf_malloc(
+	    collectibleCount * sizeof *filesDesc);
 
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_READ_BINARY, NULL, &zipReadFileSystem))
+	for (size_t i = 0; i < collectibleCount; ++i)
 	{
-		LOGF(eERROR, "Failed to open zip file for read.");
+		struct BunyArLibEntryCreateDesc* file = filesDesc + i;
 
-		bool error = true;
-		return error;
+		*file = BUNYAR_LIB_FUNC_CREATE_DEFAULT_ENTRY_DESC;
+
+		file->inputRd   = assetParams->mRDInput;
+		file->inputPath = collectibles[i];
 	}
 
-	// Write manifest
-	if (!fsWriteZipManifest(&zipReadFileSystem, zipParams->mTargetOSDirectorySeparator))
-	{
-		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
-		error = true;
-	}
+	BunyArLibCreateDesc archiveCreateDesc = { 0 };
 
-	exitZipFileSystem(&zipReadFileSystem);
-	
-	return error;
-}
+	archiveCreateDesc.entryCount     = collectibleCount;
+	archiveCreateDesc.entries        = filesDesc;
+	archiveCreateDesc.verbose        = 1;
+	archiveCreateDesc.threadPoolSize = -1;
 
-void RecurseWriteZipSubDir(const AssetPipelineParams* assetParams, IFileSystem* zipWriteFileSystem, const char* zipFileName, const char* subDir, bool& error, bstring** pOptionalWrittenFiles)
-{
-	char ** subDirectories = NULL;
-	int subDirectoryCount = 0;
-	fsGetSubDirectories(assetParams->mRDInput, subDir, &subDirectories, &subDirectoryCount);
-	
-	FileStream file = {};
-	FileStream zipFile = {};
-	
-	if (subDirectories)
-	{
-		for (int i = 0; i < subDirectoryCount; ++i)
-		{
-			char* subDir = subDirectories[i];
-			
-			char** subSubDirectories = NULL;
-			int subSubDirectoryCount = 0;
-			
-			char path[FS_MAX_PATH] = { 0 };
-			fsAppendPathComponent(path, subDir, path);
-			
-			fsGetSubDirectories(assetParams->mRDInput, path, &subSubDirectories, &subSubDirectoryCount);
-			
-			RecurseWriteZipSubDir(assetParams, zipWriteFileSystem, zipFileName, path, error, pOptionalWrittenFiles);
-			
-			if(subSubDirectories)
-				tf_free(subSubDirectories);
-			
-		}
-	}
-	
-	char** assetFiles = NULL;
-	int assetFileCount = 0;
-	char zipFilePath[FS_MAX_PATH] = { 0 };
-	fsAppendPathComponent(subDir, zipFileName, zipFilePath);
-	fsGetFilesWithExtension(assetParams->mRDInput, subDir, "*", &assetFiles, &assetFileCount);
-	if (assetFiles)
-	{
-		for (int i = 0; i < assetFileCount; ++i)
-		{
-			const char* fileName = assetFiles[i];
-			LOGF(eINFO, "Zipping %s", fileName);
-			
-			if (STRCMP(fileName, zipFilePath))
-			{
-				continue;
-			}
-			
-			if(!fsFileExist(assetParams->mRDInput, fileName))
-			{
-				continue;
-			}
-			
-			if (!fsOpenStreamFromPath(assetParams->mRDInput, fileName, FM_READ_BINARY, nullptr, &file))
-			{
-				LOGF(eERROR, "Couldn't open file '%s' for read.", fileName);
-				error = true;
-			}
-			
-			if (!fsOpenStreamFromPath(assetParams->mRDZipWrite, fileName, FM_WRITE_BINARY, nullptr, &zipFile))
-			{
-				LOGF(eERROR, "Couldn't open file '%s' for write.", zipFileName);
-				error = true;
-				fsCloseStream(&file);
-				continue;
-			}
+	bool archiveIsCreated = bunyArLibCreate(
+	  assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc);
 
-			ssize_t fileSize = fsGetStreamFileSize(&file);
-			void* fileData = (void*)tf_malloc(fileSize);
-			fsReadFromStream(&file, fileData, fileSize);
-			
-			// Write to zip
-			size_t writtenBytes = fsWriteToStream(&zipFile, fileData, fileSize);
+	tf_free(filesDesc);
 
-			if ((ssize_t)writtenBytes != fileSize)
-			{
-				LOGF(eERROR, "Couldn't write %ul bytes into file '%s'. Wrote %ul bytes instead.", (unsigned long)fileSize, zipFileName, (unsigned long)writtenBytes);
-				error = true;
-			}
+	for (size_t i = 0; i < collectibleCount; ++i)
+		tf_free(collectibles[i]);
+	arrfree(collectibles);
 
-			if (!fsCloseStream(&zipFile))
-			{
-				LOGF(eERROR, "Failed to close write stream for file '%s'.", zipFileName);
-				error = true;
-			}
-			
-			if (!fsCloseStream(&file))
-			{
-				LOGF(eERROR, "Failed to close write stream for file '%s'.", fileName);
-				error = true;
-			}
-			
-			tf_free(fileData);
-
-			if (pOptionalWrittenFiles)
-			{
-				bstring tempFilename = bdynfromcstr(fileName);
-				char* pStr = (char*)tempFilename.data;
-				for (int32_t i = 0; i < blength(&tempFilename); ++i)
-				{
-					if (pStr[i] == '\\')
-						pStr[i] = '/';
-				}
-				arrpush(*pOptionalWrittenFiles, tempFilename);
-			}
-		}
-	}
-
-	if(assetFiles)
-		tf_free(assetFiles);
-	
-	if (subDirectories)
-		tf_free(subDirectories);
+	return !archiveIsCreated;
 }
 
 bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
 {
-	IFileSystem zipWriteFileSystem = { 0 };
-	
-	const char* outPath = fsGetResourceDirectory(assetParams->mRDOutput);
-	
-	const char* zipFileName = zipParams->mZipFileName;
-	
 	// TODO: we should check that none of the existing assets have been cooked
-	if (!assetParams->mSettings.force && fsFileExist(assetParams->mRDOutput, zipFileName))
+	if (
+	  !assetParams->mSettings.force &&
+	  fsFileExist(assetParams->mRDOutput, zipParams->mZipFileName))
 	{
 		return false;
 	}
-	
-    // Delete zip file before opening
-    char fPath[FS_MAX_PATH];
-    fsAppendPathComponent(outPath, zipFileName, fPath);
-    remove(fPath);
 
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_WRITE_BINARY, NULL, &zipWriteFileSystem))
-	{
-		LOGF(eERROR, "Failed to open zip file for write.");
+	BunyArLibCreateDesc archiveCreateDesc = { 0 };
 
-		bool error = true;
-		return error;
-	}
-
-	fsSetPathForResourceDir(&zipWriteFileSystem, RM_CONTENT, assetParams->mRDZipWrite, "");
-	
-	bool error = false;
-
-	bstring** pOutWrittenFiles = zipParams->pOutWrittenFiles;
+	struct BunyArLibEntryCreateDesc entry =
+	  BUNYAR_LIB_FUNC_CREATE_DEFAULT_ENTRY_DESC;
 
 	if (zipParams->mFiltersCount > 0)
 	{
-		for(int i = 0; i < zipParams->mFiltersCount && !error; ++i)
+		for (int i = 0; i < zipParams->mFiltersCount; ++i)
 		{
-			RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, zipParams->mFilters[i], error, pOutWrittenFiles);
+			entry.inputRd   = assetParams->mRDInput;
+			entry.inputPath = zipParams->mFilters[i];
+			arrpush(archiveCreateDesc.entries, entry);
 		}
 	}
 	else if (assetParams->mInDir && assetParams->mInDir[0] != '\0')
 	{
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "", error, pOutWrittenFiles);
+		entry.inputRd   = assetParams->mRDInput;
+		entry.inputPath = ".";
+		arrpush(archiveCreateDesc.entries, entry);
 	}
 	else
 	{
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Animation", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Audio", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Meshes", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Textures", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Shaders", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "CompiledShaders", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Fonts", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "GPUCfg", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Scripts", error, pOutWrittenFiles);
-		RecurseWriteZipSubDir(assetParams, &zipWriteFileSystem, zipFileName, "Other", error, pOutWrittenFiles);
+		const char* dirs[] = {
+			"Animation",       "Audio", "Meshes", "Textures", "Shaders",
+			"CompiledShaders", "Fonts", "GPUCfg", "Scripts",  "Other",
+		};
+
+		entry.inputRd  = assetParams->mRDInput;
+		entry.optional = true;
+		for (size_t i = 0; i < sizeof(dirs) / sizeof(*dirs); ++i)
+		{
+			entry.inputPath = dirs[i];
+			arrpush(archiveCreateDesc.entries, entry);
+		}
 	}
 
-	exitZipFileSystem(&zipWriteFileSystem);
+	archiveCreateDesc.entryCount     = arrlenu(archiveCreateDesc.entries);
+	archiveCreateDesc.verbose        = 1;
+	archiveCreateDesc.threadPoolSize = -1;
 
-	// Reopen as read-only to write the manifest
-	IFileSystem zipReadFileSystem = { 0 };
+	bool success = bunyArLibCreate(
+	  assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc);
 
-	if (!initZipFileSystem(assetParams->mRDOutput, zipFileName, FM_READ_BINARY, NULL, &zipReadFileSystem))
-	{
-		LOGF(eERROR, "Failed to open zip file for read.");
+	arrfree(archiveCreateDesc.entries);
 
-		bool error = true;
-		return error;
-	}
-
-	// Write manifest
-	if (!fsWriteZipManifest(&zipReadFileSystem, zipParams->mTargetOSDirectorySeparator))
-	{
-		LOGF(eERROR, "Failed to build zip manifest for file '%s'.", zipFileName);
-		error = true;
-	}
-
-	exitZipFileSystem(&zipReadFileSystem);
-	
-	return error;
+	return !success;
 }
 
 void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, void* pUserData)
@@ -2024,7 +1843,7 @@ void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, vo
 	OnDiscoverAnimationsParam* discoveredAnims = (OnDiscoverAnimationsParam*)pUserData;
 
 	FileStream file = {};
-	if (!fsOpenStreamFromPath(resourceDir, filename, FM_READ_BINARY, nullptr, &file))
+	if (!fsOpenStreamFromPath(resourceDir, filename, FM_READ, &file))
 	{
 		LOGF(eERROR, "Failed to open gltf file %s", filename);
 		return;
@@ -2039,6 +1858,7 @@ void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, vo
 	cgltf_data* data = NULL;
 	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
 	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
+	options.rd = resourceDir;
 	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
 	fsCloseStream(&file);
 
@@ -2057,15 +1877,15 @@ void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, vo
 	fsGetParentPath(filename, assetPath);
 
 	if (data->animations_count > 0)
-	{ 
+	{
 		LOGF(eINFO, "Found Animation Mesh: %s", filename);
-	
+
 		SkeletonAndAnimations::AnimationFile anim = {};
 		anim.mInputAnim = bdynfromcstr(filename);
 		anim.mOutputAnimPath = bdynfromcstr("");
 		arrpush(skeletonAndAnims.mAnimations, anim);
 	}
-	   
+
 	tf_free(fileData);
 	cgltf_free(data);
 
@@ -2080,7 +1900,7 @@ void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, vo
 }
 
 int AssetPipelineRun(AssetPipelineParams* assetParams)
-{	
+{
 	if (assetParams->mProcessType == PROCESS_ANIMATIONS)
 	{
 		OnDiscoverAnimationsParam discoveredAnimations = {};
@@ -2120,7 +1940,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		EndAssetPipelineSection("ProcessAnimations");
 		return result;
 	}
-	
+
 	if (assetParams->mProcessType == PROCESS_TFX)
 	{
 		ProcessTressFXParams tfxParams;
@@ -2130,7 +1950,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		return result;
 
 	}
-	
+
 	if (assetParams->mProcessType == PROCESS_GLTF)
 	{
 		BeginAssetPipelineSection("ProcessGLTF");
@@ -2138,11 +1958,11 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		EndAssetPipelineSection("ProcessGLTF");
 		return result;
 	}
-	
+
 	if (assetParams->mProcessType == PROCESS_TEXTURES)
 	{
 		ProcessTexturesParams texturesParams;
-		
+
 		texturesParams.mInExt = assetParams->mInExt;
 		texturesParams.mCompression = COMPRESSION_NONE;
 		texturesParams.mContainer = CONTAINER_DDS; // default container
@@ -2153,7 +1973,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		for(int i = 0; i < assetParams->mFlagsCount; i++)
 		{
 			const char* flag = assetParams->mFlags[i];
-			
+
 			if (STRCMP(flag, "--in-all"))
 			{
 				if (texturesParams.mInExt && texturesParams.mInExt[0] != '\0')
@@ -2161,7 +1981,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 					LOGF(eERROR, "Already set input format to %s.", texturesParams.mInExt);
 					error = true;
 				}
-				
+
 				texturesParams.mInExt = "*";
 			}
 			else if (STRCMP(flag, "--in-jpg"))
@@ -2171,7 +1991,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 					LOGF(eERROR, "Already set input format to %s.", texturesParams.mInExt);
 					error = true;
 				}
-				
+
 				texturesParams.mInExt = "jpg";
 			}
 			else if (STRCMP(flag, "--in-png"))
@@ -2181,7 +2001,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 					LOGF(eERROR, "Already set input format to %s.", texturesParams.mInExt);
 					error = true;
 				}
-				
+
 				texturesParams.mInExt = "png";
 			}
 			else if (STRCMP(flag, "--in-ktx"))
@@ -2191,7 +2011,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 					LOGF(eERROR, "Already set input format to %s.", texturesParams.mInExt);
 					error = true;
 				}
-				
+
 				texturesParams.mInExt = "ktx";
 			}
 			else if (STRCMP(flag, "--in-dds"))
@@ -2201,15 +2021,15 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 					LOGF(eERROR, "Already set input format to %s.", texturesParams.mInExt);
 					error = true;
 				}
-				
+
 				texturesParams.mInExt = "dds";
 			}
 			else if (STRCMP(flag, "--out-ktx"))
-			{			
+			{
 				texturesParams.mContainer = CONTAINER_KTX;
 			}
 			else if (STRCMP(flag, "--out-dds"))
-			{			
+			{
 				texturesParams.mContainer = CONTAINER_DDS;
 			}
 			else if (STRCMP(flag, "--astc"))
@@ -2231,40 +2051,37 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			else
 			{
 				LOGF(eERROR, "Unrecognized flag %s.", flag);
-				
+
 				error = true;
 			}
 		}
-		
+
 		if (!texturesParams.mInExt)
 		{
 			LOGF(eERROR, "Texture input format isn't set.");
 			error = true;
 		}
-		
+
 		if (error)
 			return 1;
-		
+
 		BeginAssetPipelineSection("ProcessTextures");
 		bool result = ProcessTextures(assetParams, &texturesParams);
 		EndAssetPipelineSection("ProcessTextures");
 		return result;
 	}
-	
+
 	if (assetParams->mProcessType == PROCESS_WRITE_ZIP || assetParams->mProcessType == PROCESS_WRITE_ZIP_ALL)
 	{
 		WriteZipParams zipParams;
-		
+
 		zipParams.mZipFileName = assetParams->mProcessType == PROCESS_WRITE_ZIP ? "Output.zip" : "Assets.zip";
 		zipParams.mFiltersCount = 0;
 
-		// TODO: we should determine this with some input flag to the asset pipeline. We might be on Windows creating a zip for Android
-		zipParams.mTargetOSDirectorySeparator = fsGetDirectorySeparator();
-		
 		for(int i = 0; i < assetParams->mFlagsCount; i++)
 		{
 			const char* flag = assetParams->mFlags[i];
-			
+
 			if (STRCMP(flag, "--filter"))
 			{
 				i++;
@@ -2272,7 +2089,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 				for(; i < assetParams->mFlagsCount; i++)
 				{
 					const char* filter = assetParams->mFlags[i];
-					
+
 					zipParams.mFilters[zipParams.mFiltersCount++] = filter;
 
 					// next argument is a flag, not an extension
@@ -2290,7 +2107,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 				LOGF(eERROR, "Unrecognized flag %s.", flag);
 			}
 		}
-				
+
 		BeginAssetPipelineSection("ProcessZipAssets");
 		bool result = false;
 		if(assetParams->mProcessType == PROCESS_WRITE_ZIP)
@@ -2305,7 +2122,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		return result;
 
 	}
-	
+
 	// if reached, the used processed type wasn't included
 	ASSERT(false);
 	return 0;

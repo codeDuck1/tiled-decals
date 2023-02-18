@@ -40,7 +40,6 @@
 typedef struct ScriptInfo
 {
 	char* pFileName;
-	char* pFilePassword;
 }ScriptInfo;
 
 
@@ -56,7 +55,7 @@ static uint32_t    mTestScriptIter  = 0;
 
 static ScriptInfo* pRuntimeScripts    = NULL;
 static uint32_t    mRuntimeScriptCount = 0;
-static uint32_t    mRuntimeScriptIter  = 0; 
+static uint32_t    mRuntimeScriptIter  = 0;
 
 #ifdef ENABLE_FORGE_UI
 
@@ -73,7 +72,7 @@ static void fixLuaName(bstring* str)
 	// Skip begining of the string, until letter is found
 	for (; right < end && !isalpha(*right); ++right)
 	{}
-	
+
 	// Do 2 pointer traversal, filling string with valid content
 	for (; right < end; ++right)
 	{
@@ -330,7 +329,7 @@ void registerDropdownWidgetLua(const UIWidget* pWidget)
 	bcatcstr(&functionName, pWidget->mLabel);
 	fixLuaName(&functionName);
 
-	pLuaManager->SetFunction((const char*)functionName.data, 
+	pLuaManager->SetFunction((const char*)functionName.data,
 		[size = pOriginalWidget->mCount](ILuaStateWrap* state) -> int {
 			state->PushResultInteger((int)size);
 			return 1;
@@ -531,10 +530,7 @@ void platformInitLuaScriptingSystem()
 	for (uint32_t i = 0; i < MAX_NUM_SCRIPTS; ++i)
 	{
 		pTestScripts[i].pFileName = (char*)tf_calloc(MAX_LUA_STR_LEN, sizeof(char));
-		pTestScripts[i].pFilePassword = (char*)tf_calloc(MAX_LUA_STR_LEN, sizeof(char));
-
 		pRuntimeScripts[i].pFileName = (char*)tf_calloc(MAX_LUA_STR_LEN, sizeof(char));
-		pRuntimeScripts[i].pFilePassword = (char*)tf_calloc(MAX_LUA_STR_LEN, sizeof(char));
 	}
 
 #endif
@@ -546,25 +542,23 @@ void platformExitLuaScriptingSystem()
 	for (uint32_t i = 0; i < MAX_NUM_SCRIPTS; ++i)
 	{
 		tf_free(pTestScripts[i].pFileName);
-		tf_free(pTestScripts[i].pFilePassword);
 
 		tf_free(pRuntimeScripts[i].pFileName);
-		tf_free(pRuntimeScripts[i].pFilePassword);
 	}
 
 	tf_free(pTestScripts);
 	tf_free(pRuntimeScripts);
 
-	pTestScripts = NULL; 
-	pRuntimeScripts = NULL; 
+	pTestScripts = NULL;
+	pRuntimeScripts = NULL;
 
-	mTestScriptCount = 0; 
-	mRuntimeScriptCount = 0; 
+	mTestScriptCount = 0;
+	mRuntimeScriptCount = 0;
 
 #if defined(AUTOMATED_TESTING)
 	mTestScriptIter = 0;
 #endif
-	mRuntimeScriptIter = 0; 
+	mRuntimeScriptIter = 0;
 
 	if (localLuaManager)
 	{
@@ -574,7 +568,7 @@ void platformExitLuaScriptingSystem()
 	}
 
 	pLuaManager = NULL;
-	luaCounter = 0; 
+	luaCounter = 0;
 #endif
 }
 
@@ -588,7 +582,6 @@ void platformUpdateLuaScriptingSystem()
 	if (mTestScriptCount > 0 && !luaCounter)
 	{
 		char* pCurrentTestScript = pTestScripts[mTestScriptIter].pFileName;
-		char* pCurrentTestScriptPass = pTestScripts[mTestScriptIter].pFilePassword;
 		char pLogMsg[MAX_LUA_STR_LEN];
 
 		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Automated Test Script ");
@@ -596,7 +589,7 @@ void platformUpdateLuaScriptingSystem()
 		strcat(pLogMsg, " is running...\0");
 
 		LOGF(LogLevel::eINFO, pLogMsg);
-		pLuaManager->RunScript(pCurrentTestScript, pCurrentTestScriptPass);
+		pLuaManager->RunScript(pCurrentTestScript);
 
 		++mTestScriptIter;
 
@@ -611,7 +604,6 @@ void platformUpdateLuaScriptingSystem()
 	if (mRuntimeScriptCount > 0 && !luaCounter)
 	{
 		char* pCurrentRuntimeScript = pRuntimeScripts[mRuntimeScriptIter].pFileName;
-		char* pCurrentRuntimeScriptPass = pRuntimeScripts[mRuntimeScriptIter].pFilePassword;
 		char pLogMsg[MAX_LUA_STR_LEN];
 
 		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Script ");
@@ -619,14 +611,14 @@ void platformUpdateLuaScriptingSystem()
 		strcat(pLogMsg, " is running...\0");
 
 		LOGF(LogLevel::eINFO, pLogMsg);
-		pLuaManager->RunScript(pCurrentRuntimeScript, pCurrentRuntimeScriptPass);
+		pLuaManager->RunScript(pCurrentRuntimeScript);
 
 		++mRuntimeScriptIter;
 
 		if (mRuntimeScriptIter == mRuntimeScriptCount)
 		{
-			mRuntimeScriptCount = 0; 
-			mRuntimeScriptIter = 0; 
+			mRuntimeScriptCount = 0;
+			mRuntimeScriptIter = 0;
 		}
 	}
 #endif
@@ -682,9 +674,6 @@ void luaDefineScripts(LuaScriptDesc* pDescs, uint32_t count)
 		if (pDescs[i].pScriptFileName)
 			strcpy(pTestScripts[mTestScriptCount].pFileName, pDescs[i].pScriptFileName);
 
-		if (pDescs[i].pScriptFilePassword)
-			strcpy(pTestScripts[mTestScriptCount].pFilePassword, pDescs[i].pScriptFilePassword);
-
 		++mTestScriptCount;
 	}
 #else
@@ -701,10 +690,7 @@ void luaQueueScriptToRun(LuaScriptDesc* pDesc)
 	if (pDesc->pScriptFileName)
 		strcpy(pRuntimeScripts[mRuntimeScriptCount].pFileName, pDesc->pScriptFileName);
 
-	if (pDesc->pScriptFilePassword)
-		strcpy(pRuntimeScripts[mRuntimeScriptCount].pFilePassword, pDesc->pScriptFilePassword);
-
-	++mRuntimeScriptCount; 
+	++mRuntimeScriptCount;
 #else
 	LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
 	LOGF(LogLevel::eWARNING, "Make sure to define 'ENABLE_FORGE_SCRIPTING' for Scripting to work!");
@@ -714,9 +700,9 @@ void luaQueueScriptToRun(LuaScriptDesc* pDesc)
 void luaRegisterWidget(const void* pWidgetHandle)
 {
 #ifdef ENABLE_FORGE_UI
-#ifdef ENABLE_FORGE_SCRIPTING 
+#ifdef ENABLE_FORGE_SCRIPTING
 	ASSERT(pWidgetHandle);
-	const UIWidget* pWidget = (const UIWidget*)pWidgetHandle; 
+	const UIWidget* pWidget = (const UIWidget*)pWidgetHandle;
 
 	unsigned char buf[MAX_LABEL_STR_LENGTH + 32];
 	unsigned char labelBuf[MAX_LABEL_STR_LENGTH];

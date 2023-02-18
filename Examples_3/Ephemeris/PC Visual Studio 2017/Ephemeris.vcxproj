@@ -177,11 +177,11 @@
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
 
 :: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\*.dds" "$(OutDir)Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\*.dds" "$(OutDir)Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.dds" "$(OutDir)Textures\Terrain\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\*.dds" "$(OutDir)Textures\VolumetricClouds\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
 
 :: Copy Shaders
 xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
@@ -245,11 +245,11 @@ xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\Ephemer
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
 
 :: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\*.dds" "$(OutDir)Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\*.dds" "$(OutDir)Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.dds" "$(OutDir)Textures\Terrain\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\*.dds" "$(OutDir)Textures\VolumetricClouds\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
 
 :: Copy Shaders
 xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"

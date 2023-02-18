@@ -86,8 +86,6 @@ typedef struct TextureLoadDesc
 	TextureDesc* pDesc;
 	/// Filename without extension. Extension will be determined based on mContainer
 	const char* pFileName;
-	/// Password for loading texture from encrypted files
-	const char* pFilePassword;
 	/// The index of the GPU in SLI/Cross-Fire that owns this texture, or the Renderer index in unlinked mode.
 	uint32_t mNodeIndex;
 	/// Following is ignored if pDesc != NULL.  pDesc->mFlags will be considered instead.
@@ -185,8 +183,6 @@ typedef struct GeometryLoadDesc
 	Geometry** ppGeometry;
 	/// Filename of geometry container
 	const char* pFileName;
-	/// Password for file
-	const char* pFilePassword;
 	/// Loading flags
 	GeometryLoadFlags mFlags;
 	/// Optimization flags
@@ -295,8 +291,6 @@ MAKE_ENUM_FLAG(uint32_t, ShaderStageLoadFlags);
 typedef struct ShaderStageLoadDesc
 {    //-V802 : Very user-facing struct, and order is highly important to convenience
 	const char*          pFileName;
-	ShaderMacro*         pMacros;
-	uint32_t             mMacroCount;
 	const char*          pEntryPointName;
 	ShaderStageLoadFlags mFlags;
 } ShaderStageLoadDesc;
@@ -304,7 +298,6 @@ typedef struct ShaderStageLoadDesc
 typedef struct ShaderLoadDesc
 {
 	ShaderStageLoadDesc   mStages[SHADER_STAGE_COUNT];
-	ShaderTarget          mTarget;
 	const ShaderConstant* pConstants;
 	uint32_t              mConstantCount;
 } ShaderLoadDesc;
@@ -312,14 +305,12 @@ typedef struct ShaderLoadDesc
 typedef struct PipelineCacheLoadDesc
 {
 	const char*        pFileName;
-	const char*        pFilePassword;
 	PipelineCacheFlags mFlags;
 } PipelineCacheLoadDesc;
 
 typedef struct PipelineCacheSaveDesc
 {
 	const char* pFileName;
-	const char* pFilePassword;
 } PipelineCacheSaveDesc;
 
 typedef uint64_t SyncToken;
