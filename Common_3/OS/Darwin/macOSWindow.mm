@@ -188,25 +188,10 @@ NSRect getCenteredWindowRect(WindowDesc* winDesc);
 - (void)setStyleMask:(NSWindowStyleMask)style
 {
 	NSResponder*      responder = [self firstResponder];
-	NSWindowStyleMask previousStyle = [super styleMask];
 	[super setStyleMask:style];
-	[self makeFirstResponder:responder];
 
 	[self hideFullScreenButton];
-
-	// Borderless flag causes a lot of issues on macOS as far as
-	// macos 10.15. Firt, it changes first responder under the hood
-	// silently, skipping regular routines (hence setStyleMask override).
-	// Second, it puts the responder in a weird state where it loses
-	// the following mouse/keyboard message after style change.
-	// To correctly and consistently pipe all events, we spin here,
-	// waiting for the "up" event to occur if we got here via the
-	// input "down" message.
-	if (style == NSWindowStyleMaskBorderless || previousStyle == NSWindowStyleMaskBorderless || style & NSWindowStyleMaskFullScreen ||
-		previousStyle & NSWindowStyleMaskFullScreen)
-	{
-		[self waitOnUpSpinning];
-	}
+	[self makeFirstResponder:responder];
 }
 
 - (void)waitOnUpSpinning
