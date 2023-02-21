@@ -38,6 +38,9 @@ import shutil #used for deleting directories
 from distutils.dir_util import copy_tree #used for copying directories
 import re # Used for retrieving console IP
 import json
+import base64
+import io
+import zipfile
 
 successfulBuilds = [] #holds all successfull builds
 failedBuilds = [] #holds all failed builds
@@ -1106,8 +1109,8 @@ def TestAssetPipeline():
 		{"Command":processAnimations,"Label":"Process Animations"},
 		#{"Command":processTextures,"Label":"Process Textures"},
 		{"Command":processGltf,"Label":"Process GLTF"},
-        {"Command":tempProcessTextureDDS, "Label":"Test Process Texture DDS"},
-        {"Command":tempProcessTextureKTX, "Label":"Test Process Texture KTX"},
+		{"Command":tempProcessTextureDDS, "Label":"Test Process Texture DDS"},
+		{"Command":tempProcessTextureKTX, "Label":"Test Process Texture KTX"},
 
 		# Zip is the last to cover all previously cooked assets
 		{"Command":processWriteZipAll,"Label":"Write Zip"},
@@ -1643,9 +1646,9 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 		appName = os.path.splitext(os.path.basename(proj))[0]
 
 		command = runOnTargetExe + ' "'+proj+'"'
-		if benchmarkFrames > 0:
-			command += f' -- -b {benchmarkFrames}'
 		command +=' --failure-timeout '+str(maxIdleTime)+' --pattern-failure-exit "Assert|Break|Panic|Halt|Fatal|GpuCoreDumper"' + f' -- "{dumpDirectory}"'
+		if benchmarkFrames > 0:
+			command += f' -b {benchmarkFrames}'
 		if "Debug" in proj:
 			filename = "Debug_"+filename
 		else:
@@ -1898,42 +1901,142 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 
 	return 0
 
-def GetAndroidKeyEventCmd(key):
-	return ["adb", "shell","input" ,"keyevent", key]
+class AndroidTester:
+	APPIUM_SERVER_URL = 'http://localhost:4723'
+	UNIT_TEST_NAME = None
 
-def AndroidADBCheckRunningProcess(adbCommand, processName, packageName):
-	output = processName
-	waitingForExit = True
-	counter = 0
-	while waitingForExit == True:
-		output = ExecuteCommandWOutput(adbCommand, False)
-		output = (b"".join(output)).decode('utf-8')
-		print(output)
+	def __init__(self, unitTestName):
+		self.UNIT_TEST_NAME = unitTestName
+		self.PACKAGE_NAME = f'com.forge.unittest.{self.UNIT_TEST_NAME}'
 
-		# try to match the number of leaks. if this doesn't match a valid ressult then no leaks were detected.
-		runningMatch = re.findall(r"(S|D)\s+com.forge.unittest", output, re.MULTILINE | re.IGNORECASE)
-		print(runningMatch)
+	def __FindPID(self, logcat) -> int:
+		# Find the ActivityManager Start Proc message, which contains the PID
+		launchPattern = rf"ActivityManager: Start proc (\d+):{self.PACKAGE_NAME}"
 
-		if len(runningMatch) > 0:
-			value = runningMatch[0]
-			#try to print only section containing the source of leaks
-			if value == "D":
-				return True
-			if counter > 50:
-				ExecuteCommand(GetAndroidKeyEventCmd("96"), None)
-				counter = 0
+		for entry in logcat:
+			msg = entry['message']
+			result = re.search(launchPattern, msg)
+			if result:
+				return int(result.group(1))
 
-		if processName not in output:
-			waitingForExit = False
+		return 0
 
-		counter = counter + 1
+	def __EnsureExitCode0(self, logcat, pid:int) -> bool:
+		# Find the process termination message from Zygote that has the app exit code
+		msgBase:str = f'Zygote  : Process {pid} exited'
+		msgSuccess:str = f'{msgBase} cleanly (0)'
 
-	return True
+		for entry in logcat:
+			msg = entry['message']
+			if msgBase in msg:
+				if msgSuccess in msg:
+					print(msgSuccess)
+					return True # Exit code 0
+
+				raise Exception(f'FAILURE of {self.UNIT_TEST_NAME}: {msg}')
+
+		# Didn't find the "Process exited" message in this set of logcat messages
+		return False
+
+	def __EnsureGracefulExitMsg(self, logcat) -> None:
+		gracefulMsg:str = "The-Forge: Success terminating application"
+		for line in logcat:
+			msg = line['message']
+			if gracefulMsg in msg:
+				return
+
+		raise Exception(f"FAILURE of {self.UNIT_TEST_NAME}: Couldn't find '{gracefulMsg}' in logcat output, despite exit code 0!")
+
+	def __PullFolderTo(self, driver, folderToPull:str, targetDir:str) -> None:
+		pulledZip64 = driver.pull_folder(folderToPull)
+		pulledZip = base64.b64decode(pulledZip64)
+		pulledZipFileObj = io.BytesIO(pulledZip)
+		zip = zipfile.ZipFile(pulledZipFileObj)
+		zip.extractall(Path(targetDir).absolute())
+
+	def Run(self, args:str):
+
+		from appium import webdriver
+		from selenium.webdriver.support.ui import WebDriverWait
+
+		capabilities = {
+			'platformName': 'Android',
+			'automationName': 'uiautomator2',
+			'deviceName': 'Android',
+			'app': str(Path(f'{self.UNIT_TEST_NAME}.apk').resolve()),
+			'allowTestPackages': True,
+			'enforceAppInstall': True,
+			'appium:appWaitForLaunch': False,  # Some unsupported UTs instantly close (visbuf) which makes appium think they never started
+			'appium:clearDeviceLogsOnStart': True,
+			'appium:optionalIntentArguments': args,
+			'language': 'en',
+			'locale': 'US'
+		}
+
+		print(f'Installing and launching {self.UNIT_TEST_NAME}...')
+		driver = None
+		logcatOutput = []
+		try:
+			driver = webdriver.Remote(self.APPIUM_SERVER_URL, capabilities)
+			driver.start_recording_screen()
+
+			print(f'Waiting for {self.PACKAGE_NAME} to launch...')
+			MAX_WAIT_TIME = 60
+			pid = 0
+			def waitLaunchFunc(s) -> bool:
+				nonlocal logcatOutput
+				nonlocal pid
+				nonlocal self
+				newLogcatOutput = driver.get_log('logcat')
+				logcatOutput += newLogcatOutput
+				pid = self.__FindPID(newLogcatOutput)
+				return pid != 0
+			WebDriverWait(driver, timeout=MAX_WAIT_TIME, poll_frequency=5).until(waitLaunchFunc,
+				f'Timed out after waiting {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} to open!')
+
+			print(f'{self.PACKAGE_NAME} PID = {pid}')
+
+			print(f'Waiting for {self.PACKAGE_NAME} to close...')
+			MAX_WAIT_TIME = 1024
+			def waitExitCode(s) -> bool:
+				nonlocal logcatOutput
+				nonlocal pid
+				nonlocal self
+				newLogcatOutput = driver.get_log('logcat')
+				logcatOutput += newLogcatOutput
+				return self.__EnsureExitCode0(logcatOutput, pid)
+			WebDriverWait(driver, timeout=MAX_WAIT_TIME, poll_frequency=1).until(waitExitCode,
+				f'Timed out after waiting {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} exit code to show up in logcat!')
+
+			print('Checking for graceful exit message...')
+			self.__EnsureGracefulExitMsg(logcatOutput)
+
+		finally:
+			if driver:
+				try:
+					print('Grabbing memleaks/applog files...')
+					self.__PullFolderTo(driver, f'/sdcard/Android/data/{self.PACKAGE_NAME}/files', f'.')
+				finally:
+					print('Stopping data captures...')
+					recordResult64 = driver.stop_recording_screen()
+					logcatOutput += driver.get_log('logcat')
+
+					print('Saving recording...')
+					with open(f'{self.UNIT_TEST_NAME}.mp4','wb+') as f:
+						f.write(base64.b64decode(recordResult64))
+
+					print('Saving logcat...')
+					with open(f'{self.UNIT_TEST_NAME}.logcat','wb+') as f:
+						for line in logcatOutput:
+							f.write((str(line['message']) + '\n').encode('utf8'))
+
+					print('Quitting driver...')
+					driver.lock()
+					driver.quit()
+
 
 def TestAndroidProjects(benchmarkFrames, quest):
 	errorOccured = False
-
-	lowEndExamples = ["Transformations", "FontRendering", "ZipFileSystem", "UserInterface", "EntityComponentSystem"]
 
 	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2017" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2017"
 	solutionDir = "Android_VisualStudio2017" if not quest else "Quest_VisualStudio2017"
@@ -1966,71 +2069,33 @@ def TestAndroidProjects(benchmarkFrames, quest):
 
 		apkName = proj.split(os.sep)[-1]
 		filenameNoExt = apkName.split('.')[0]
-		fullAppName = "com.forge.unittest." + filenameNoExt
-		nativeActivity = "/com.forge.unittest.ForgeBaseActivity"
 		#change working directory to sln file
 		os.chdir(rootPath)
-		#origFilename = filename
-		#unlockScreenCommand = ["adb","shell", "input", "keyevent", "82"]
-		uninstallCommand = ["adb", "uninstall",fullAppName]
-		grepPSCommand = ["adb", "shell", "ps","| grep", fullAppName]
-		installCommand = ["adb", "install", "-r", apkName]
-		runCommand = ["adb", "shell", "am", "start", "-W"]
+
+		testArgs = ""
 		if benchmarkFrames > 0:
-			runCommand.append("-e")
-			runCommand.append("-b")
-			runCommand.append(f"{benchmarkFrames}")
-		runCommand += ["-n", fullAppName + nativeActivity]
-		stopAppCommand = ["adb", "shell", "am", "force-stop" , fullAppName]
-		logCatCommand = ["adb", "logcat","-d", "-s", "The-Forge", "the-forge-app"]
-		clearLogCatCommand = ["adb", "logcat", "-c"]
-		unlockScreenCommand = ["adb", "shell","input" ,"keyevent", "82", "&&", "adb", "shell", "input" ,"keyevent", "66"]
-		lockScreenCommand = ["adb", "shell","input" ,"keyevent", "82", "&&", "adb", "shell", "input" ,"keyevent", "26", "&&", "adb", "shell", "input" ,"keyevent", "26"]
-		disableProximitySensorCommand = ["adb", "shell","am" ,"broadcast", "-a", "com.oculus.vrpowermanager.prox_close"]
-		enableProximitySensorCommand = ["adb", "shell","am" ,"broadcast", "-a", "com.oculus.vrpowermanager.automation_disable"]
+			testArgs = f'{testArgs} -e -b {benchmarkFrames}'
 
-		def LockScreenCmd():
-			ExecuteCommand(GetAndroidKeyEventCmd("82"), None)
-			ExecuteCommand(GetAndroidKeyEventCmd("26"), None)
-			if quest:
-				ExecuteCommand(enableProximitySensorCommand, None)
-
-		def UnlockScreenCmd():
-			ExecuteCommand(GetAndroidKeyEventCmd("26"), None)
-			ExecuteCommand(GetAndroidKeyEventCmd("82"), None)
-			if quest:
-				ExecuteCommand(disableProximitySensorCommand, None)
-
-		retCode = ExecuteCommand(uninstallCommand, None)[0]
-		retCode = ExecuteCommand(installCommand, sys.stdout)[0]
-		ExecuteCommand(clearLogCatCommand, None)
-		UnlockScreenCmd()
-		retCode = ExecuteTest(runCommand, filenameNoExt, True)
-		AndroidADBCheckRunningProcess(grepPSCommand, filenameNoExt, apkName)
-		time.sleep(2)
-		output = ExecuteCommandWOutput(logCatCommand)
-		output = (b"\n".join(output).decode('utf-8'))
-		print(output)
-
-		if "Success terminating application" not in output:
+		retCode = 0
+		startTime = time.time()
+		try:
+			AndroidTester(filenameNoExt).Run(testArgs)
+			successfulTests.append({'name':filenameNoExt, 'gpu':"", 'time':time.time() - startTime})
+		except Exception as e:
+			print(f'Exception thrown during Android testing of {filenameNoExt}')
+			print(e)
+			failedTests.append({'name':filenameNoExt, 'gpu':"", 'reason':str(e), 'time':time.time() - startTime})
 			retCode = 1
-			lastSuccess = successfulTests.pop()
-			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':"Runtime Failure", 'time':lastSuccess['time']})
-		else : retCode = 0
 
-		ExecuteCommand(stopAppCommand, sys.stdout)
-		LockScreenCmd()
+		#get log file to extract actuall app name unrelated to apk name.
+		logFiles = GetFilesPathByExtension("./files", "log", False, 1)
+		appName = filenameNoExt
+		if len(logFiles) > 0:
+			logFilePath = logFiles[0]
+			#remove extension and get base name of path (everything to left of last // gets remoed)
+			appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
 
 		if retCode == 0:
-			pullUTFiles = ["adb", "pull",f"/sdcard/Android/data/{fullAppName}/files"]
-			ExecuteCommand(pullUTFiles, sys.stdout)
-			#get log file to extract actuall app name unrelated to apk name.
-			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
-			appName = filenameNoExt
-			if len(logFiles) > 0:
-				logFilePath = logFiles[0]
-				#remove extension and get base name of path (everything to left of last // gets remoed)
-				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
 			#get memleak file
 			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
 			if len(memleakFiles) > 0:
@@ -2047,10 +2112,21 @@ def TestAndroidProjects(benchmarkFrames, quest):
 			benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
 			print(benchmarkData)
 
+		try:
+			print('\nAPP LOG:\n')
+			appLogText = Path(f'files/{appName}.log').read_text()
+			print(appLogText)
+		except Exception as e:
+			print(f'Failed to print app log: {e}')
+			retCode = 1
 
 		if retCode != 0:
-			print("Error while running " + filenameNoExt + " (possibly overheating issue)")
+			print("Error while running " + filenameNoExt)
 			errorOccured = True
+
+		print()
+		print('==============================================')
+		print()
 
 		os.chdir(currDir)
 
