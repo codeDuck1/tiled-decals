@@ -1480,8 +1480,8 @@ static inline struct BunyArFileStream* getFsBunyArStream(FileStream* fs)
 }
 
 static inline void bunyArMemoryReadPrepare(
-  struct BunyArMetadata* a,
-  struct BunyArPointer64 ptr, //-V813
+  const struct BunyArMetadata* a,
+  const struct BunyArPointer64 ptr,  //-V801
   uint8_t const**        out,
   uint64_t*              read)
 {

@@ -380,7 +380,7 @@ static uint32_t writeLogPreamble(char* buffer, uint32_t buffer_size, const char*
 	if (pos < buffer_size)
 	{
 		file = getFilename(file);
-		pos += snprintf(buffer + pos, buffer_size - pos, " %22.*s:%-5i ", FILENAME_NAME_LENGTH_LOG, file, line);
+		pos += snprintf(buffer + pos, buffer_size - pos, " %23.*s:%-5i ", FILENAME_NAME_LENGTH_LOG, file, line);
 	}
 
 	return pos;

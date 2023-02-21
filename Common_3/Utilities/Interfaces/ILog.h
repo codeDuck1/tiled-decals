@@ -83,6 +83,7 @@ extern "C"
 
 #else
 
+//-V:ASSERT:627
 //-V:ASSERT:568
 #define ASSERT(b)									\
 	do { (void)sizeof(b); } while(0)
