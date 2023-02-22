@@ -38,6 +38,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -46,7 +48,8 @@
 
 #include "Shaders/Shared.h"
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 typedef struct ParticleVertex
 {
@@ -390,14 +393,14 @@ Texture*  pTextures[TEXTURE_COUNT] = {};
 /************************************************************************/
 // Uniform buffers
 /************************************************************************/
-Buffer* pBufferMaterials[gImageCount] = { NULL };
-Buffer* pBufferOpaqueObjectTransforms[gImageCount] = { NULL };
-Buffer* pBufferTransparentObjectTransforms[gImageCount] = { NULL };
-Buffer* pBufferSkyboxUniform[gImageCount] = { NULL };
-Buffer* pBufferLightUniform[gImageCount] = { NULL };
-Buffer* pBufferCameraUniform[gImageCount] = { NULL };
-Buffer* pBufferCameraLightUniform[gImageCount] = { NULL };
-Buffer* pBufferWBOITSettings[gImageCount] = { NULL };
+Buffer* pBufferMaterials[gDataBufferCount] = { NULL };
+Buffer* pBufferOpaqueObjectTransforms[gDataBufferCount] = { NULL };
+Buffer* pBufferTransparentObjectTransforms[gDataBufferCount] = { NULL };
+Buffer* pBufferSkyboxUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferCameraLightUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferWBOITSettings[gDataBufferCount] = { NULL };
 
 typedef enum TransparencyType
 {
@@ -456,13 +459,10 @@ HiresTimer    gCpuTimer;
 Renderer* pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain* pSwapChain = NULL;
-Fence*     pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 uint32_t gTransparencyType = TRANSPARENCY_TYPE_PHENOMENOLOGICAL;
 
@@ -693,21 +693,14 @@ public:
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initResourceLoaderInterface(pRenderer);
@@ -850,18 +843,8 @@ public:
 		removeResources();
 		removeUniformBuffers();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
@@ -1880,7 +1863,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelineAOITShade);
 		cmdBindDescriptorSet(pCmd, 0, pDescriptorSetAOITShade[0]);
 		cmdBindDescriptorSet(pCmd, gFrameIndex, pDescriptorSetAOITShade[1]);
-		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignatureAOITShade);
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
@@ -1926,16 +1909,15 @@ public:
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
-		Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*     pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		getHiresTimerUSec(&gCpuTimer, true);
 		/************************************************************************/
@@ -1994,7 +1976,7 @@ public:
 		// Rendering
 		/************************************************************************/
 		// Get command list to store rendering commands for this frame
-		Cmd* pCmd = pCmds[gFrameIndex];
+		Cmd* pCmd = elem.pCmds[0];
 
 		pRenderTargetScreen = pSwapChain->ppRenderTargets[swapchainImageIndex];
 		beginCmd(pCmd);
@@ -2058,20 +2040,20 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &pCmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() override { return "15_Transparency"; }
@@ -2496,13 +2478,13 @@ public:
 		// Skybox
 		DescriptorSetDesc setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 		// Gaussian blur
 		setDesc = { pRootSignatureGaussianBlur, DESCRIPTOR_UPDATE_FREQ_NONE, 2 + (3 * 2) };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGaussianBlur);
 		// Uniforms
-		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 4 };
+		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 4 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
 		// Forward
 		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 3 };
@@ -2536,7 +2518,7 @@ public:
 			// AOIT Shade
 			setDesc = { pRootSignatureAOITShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetAOITShade[0]);
-			setDesc = { pRootSignatureAOITShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			setDesc = { pRootSignatureAOITShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetAOITShade[1]);
 			// AOIT Composite
 			setDesc = { pRootSignatureAOITComposite, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
@@ -2589,7 +2571,7 @@ public:
 			params[5].pName = "BackText";
 			params[5].ppTextures = &pTextures[TEXTURE_SKYBOX_BACK];
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 6, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "SkyboxUniformBlock";
 				params[0].ppBuffers = &pBufferSkyboxUniform[i];
@@ -2665,7 +2647,7 @@ public:
 			}
 #endif
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				// Opaque objects
 				DescriptorData params[5] = {};
@@ -3003,7 +2985,7 @@ public:
 		materialUBDesc.mDesc.mSize = sizeof(MaterialUniformBlock);
 		materialUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		materialUBDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			materialUBDesc.ppBuffer = &pBufferMaterials[i];
 			addResource(&materialUBDesc, NULL);
@@ -3015,12 +2997,12 @@ public:
 		ubDesc.mDesc.mSize = sizeof(ObjectInfoUniformBlock);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pBufferOpaqueObjectTransforms[i];
 			addResource(&ubDesc, NULL);
 		}
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pBufferTransparentObjectTransforms[i];
 			addResource(&ubDesc, NULL);
@@ -3032,7 +3014,7 @@ public:
 		skyboxDesc.mDesc.mSize = sizeof(SkyboxUniformBlock);
 		skyboxDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		skyboxDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			skyboxDesc.ppBuffer = &pBufferSkyboxUniform[i];
 			addResource(&skyboxDesc, NULL);
@@ -3044,7 +3026,7 @@ public:
 		camUniDesc.mDesc.mSize = sizeof(CameraUniform);
 		camUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		camUniDesc.pData = &gCameraUniformData;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camUniDesc.ppBuffer = &pBufferCameraUniform[i];
 			addResource(&camUniDesc, NULL);
@@ -3056,7 +3038,7 @@ public:
 		camLightUniDesc.mDesc.mSize = sizeof(CameraLightUniform);
 		camLightUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		camLightUniDesc.pData = &gCameraLightUniformData;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camLightUniDesc.ppBuffer = &pBufferCameraLightUniform[i];
 			addResource(&camLightUniDesc, NULL);
@@ -3068,7 +3050,7 @@ public:
 		lightUniformDesc.mDesc.mSize = sizeof(LightUniformBlock);
 		lightUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		lightUniformDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			lightUniformDesc.ppBuffer = &pBufferLightUniform[i];
 			addResource(&lightUniformDesc, NULL);
@@ -3079,7 +3061,7 @@ public:
 		wboitSettingsDesc.mDesc.mSize = max(sizeof(WBOITSettings), sizeof(WBOITVolitionSettings));
 		wboitSettingsDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		wboitSettingsDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			wboitSettingsDesc.ppBuffer = &pBufferWBOITSettings[i];
 			addResource(&wboitSettingsDesc, NULL);
@@ -3088,7 +3070,7 @@ public:
 
 	void removeUniformBuffers()
 	{
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pBufferMaterials[i]);
 			removeResource(pBufferOpaqueObjectTransforms[i]);
@@ -3114,7 +3096,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = width;
 		swapChainDesc.mHeight = height;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		// This unit test doesn't support SRGB swapchain
 		// TODO: Add tone mapping as a separate pass
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, false);

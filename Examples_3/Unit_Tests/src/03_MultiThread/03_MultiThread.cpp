@@ -32,6 +32,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
@@ -95,7 +96,9 @@ struct ObjectProperty
 } gObjSettings;
 
 const uint32_t gSampleCount = 60;
-const uint32_t gImageCount = 3;
+
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 struct CpuGraphData
 {
@@ -122,7 +125,7 @@ struct GraphVertex
 
 struct CpuGraph
 {
-	Buffer*       mVertexBuffer[gImageCount];    // vetex buffer for cpu sample
+	Buffer*       mVertexBuffer[gDataBufferCount];    // vetex buffer for cpu sample
 	ViewPortState mViewPort;                     //view port for different core
 };
 
@@ -133,27 +136,22 @@ uint32_t gGraphHeight = 100;
 Renderer* pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPool[gImageCount] = { NULL };
-Cmd*     ppCmds[gImageCount] = { NULL };
-Cmd*     ppGraphCmds[gImageCount] = { NULL };
+GpuCmdRing gGraphicsCmdRing = {};
 
-Cmd**     ppThreadCmds[gImageCount] = { NULL };
-CmdPool** pThreadCmdPools[gImageCount] = { NULL };
+static FORGE_CONSTEXPR const uint32_t gMaxThreadCount = MAX_GPU_CMD_POOLS_PER_RING / gDataBufferCount;
+GpuCmdRing gThreadCmdRing = {};
 
-Fence*     pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
-
 SwapChain* pSwapChain = NULL;
 
 Shader*            pShader = NULL;
 Shader*            pSkyBoxDrawShader = NULL;
 Shader*            pGraphShader = NULL;
 Buffer*            pParticleVertexBuffer = NULL;
-Buffer*            pProjViewUniformBuffer[gImageCount] = { NULL };
-Buffer*            pSkyboxUniformBuffer[gImageCount] = { NULL };
+Buffer*            pProjViewUniformBuffer[gDataBufferCount] = { NULL };
+Buffer*            pSkyboxUniformBuffer[gDataBufferCount] = { NULL };
 Buffer*            pSkyBoxVertexBuffer = NULL;
-Buffer*            pBackGroundVertexBuffer[gImageCount] = { NULL };
+Buffer*            pBackGroundVertexBuffer[gDataBufferCount] = { NULL };
 Pipeline*          pPipeline = NULL;
 Pipeline*          pSkyBoxDrawPipeline = NULL;
 Pipeline*          pGraphLinePipeline = NULL;
@@ -190,8 +188,7 @@ uint   gCoresCount;
 float* pCoresLoadData;
 
 uint32_t     gThreadCount = 0;
-
-ThreadData*  pThreadData;
+ThreadData   gThreadData[gMaxThreadCount] = {};
 CameraMatrix gProjectView;
 CameraMatrix gSkyboxProjectView;
 ParticleData gParticleData;
@@ -208,7 +205,7 @@ ICameraController* pCameraController = NULL;
 
 static ThreadSystem gThreadSystem;
 
-ProfileToken* pGpuProfiletokens;
+ProfileToken gGpuProfiletokens[gMaxThreadCount + 1] = {};
 
 CpuGraphData* pCpuData;
 CpuGraph*     pCpuGraph;
@@ -257,10 +254,8 @@ class MultiThread: public IApp
 
 		InitCpuUsage();
 
-		// gThreadCount is the amount of secondary threads: the amount of
-		// physical cores except the main thread
-		gThreadCount = gCoresCount - 1;
-		pThreadData  = (ThreadData*)tf_calloc(gThreadCount, sizeof(*pThreadData));
+		// gThreadCount is the amount of secondary threads: the amount of physical cores except the main thread
+		gThreadCount = min(gMaxThreadCount, gCoresCount - 2);
 
 		initialThread = getCurrentThreadID();
 
@@ -268,14 +263,11 @@ class MultiThread: public IApp
 		for (uint32_t i = 0; i < gThreadCount; ++i)
 		{
 			// fill up the data for drawing point
-			pThreadData[i].mStartPoint = i * (gTotalParticleCount / gThreadCount);
-			pThreadData[i].mDrawCount = (gTotalParticleCount / gThreadCount);
-			pThreadData[i].mThreadIndex = i;
-			pThreadData[i].mThreadID = initialThread;
+			gThreadData[i].mStartPoint = i * (gTotalParticleCount / gThreadCount);
+			gThreadData[i].mDrawCount = (gTotalParticleCount / gThreadCount);
+			gThreadData[i].mThreadIndex = i;
+			gThreadData[i].mThreadID = initialThread;
 		}
-
-		// This information is per core
-		pGpuProfiletokens = (ProfileToken*)tf_calloc(gCoresCount, sizeof(ProfileToken));
 
 		bool threadSystemInitialized =
 		  threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
@@ -299,8 +291,8 @@ class MultiThread: public IApp
 
 		char gpuProfileNames[MAX_CORES][MAX_GPU_PROFILE_NAME_LENGTH];
 
-		const char** ppConstGpuProfileNames = (const char**)tf_calloc(gCoresCount, sizeof(const char*));
-		Queue**      ppQueues = (Queue**)tf_calloc(gCoresCount, sizeof(Queue*));
+		const char* constGpuProfileNames[gMaxThreadCount + 1] = {};
+		Queue* queues[gMaxThreadCount + 1] = {};
 
 		gGraphWidth = mSettings.mWidth / 6;    //200;
 		gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
@@ -319,43 +311,31 @@ class MultiThread: public IApp
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
 		// initial Gpu profilers for each core
-		for (uint32_t i = 0; i < gCoresCount; ++i)
+		for (uint32_t i = 0; i < gThreadCount + 1; ++i)
 		{
 			if (i == 0)
 				snprintf(gpuProfileNames[i], 64, "Graphics");
 			else
-				snprintf(gpuProfileNames[i], 64, "Gpu Particle thread %u", i - 1);
+				snprintf(gpuProfileNames[i], 64, "Gpu Particle cmd %u", i - 1);
 
-			ppConstGpuProfileNames[i] = gpuProfileNames[i];    //-V507
-			ppQueues[i] = pGraphicsQueue;
+			constGpuProfileNames[i] = gpuProfileNames[i];    //-V507
+			queues[i] = pGraphicsQueue;
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPool[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPool[i];
-			addCmd(pRenderer, &cmdDesc, &ppCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 2;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			cmdDesc.pPool = pCmdPool[i];
-			addCmd(pRenderer, &cmdDesc, &ppGraphCmds[i]);
+		GpuCmdRingDesc threadCmdRingDesc = {};
+		threadCmdRingDesc.pQueue = pGraphicsQueue;
+		threadCmdRingDesc.mPoolCount = gThreadCount * gDataBufferCount;
+		threadCmdRingDesc.mCmdPerPoolCount = 1;
+		threadCmdRingDesc.mAddSyncPrimitives = false;
+		addGpuCmdRing(pRenderer, &threadCmdRingDesc, &gThreadCmdRing);
 
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-
-			ppThreadCmds[i] = (Cmd**)tf_malloc(gThreadCount * sizeof(Cmd*));
-			pThreadCmdPools[i] = (CmdPool**)tf_malloc(gThreadCount * sizeof(CmdPool*));
-
-			for (uint32_t t = 0; t < gThreadCount; ++t)
-			{
-				// create cmd pools and and cmdbuffers for all thread
-				addCmdPool(pRenderer, &cmdPoolDesc, &pThreadCmdPools[i][t]);
-				cmdDesc.pPool = pThreadCmdPools[i][t];
-				addCmd(pRenderer, &cmdDesc, &ppThreadCmds[i][t]);
-			}
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		HiresTimer timer;
@@ -446,7 +426,7 @@ class MultiThread: public IApp
 		ubDesc.mDesc.mSize = sizeof(CameraMatrix);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
 			addResource(&ubDesc, NULL);
@@ -473,7 +453,7 @@ class MultiThread: public IApp
 			pCpuGraph[i].mViewPort.mOffsetY = 36 + i * (gGraphHeight + 4.0f);
 			pCpuGraph[i].mViewPort.mHeight = (float)gGraphHeight;
 			// create vertex buffer for each swapchain
-			for (uint j = 0; j < gImageCount; ++j)
+			for (uint j = 0; j < gDataBufferCount; ++j)
 			{
 				BufferLoadDesc vbDesc = {};
 				vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
@@ -487,7 +467,7 @@ class MultiThread: public IApp
 			}
 		}
 		graphDataSize = sizeof(GraphVertex) * gSampleCount;
-		for (uint i = 0; i < gImageCount; ++i)
+		for (uint i = 0; i < gDataBufferCount; ++i)
 		{
 			BufferLoadDesc vbDesc = {};
 			vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
@@ -518,17 +498,13 @@ class MultiThread: public IApp
 		// Initialize profiler
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
-		profiler.ppQueues = ppQueues;
-		profiler.ppProfilerNames = ppConstGpuProfileNames;
-		profiler.pProfileTokens = pGpuProfiletokens;
-		profiler.mGpuProfilerCount = gCoresCount;
+		profiler.ppQueues = queues;
+		profiler.ppProfilerNames = constGpuProfileNames;
+		profiler.pProfileTokens = gGpuProfiletokens;
+		profiler.mGpuProfilerCount = gThreadCount + 1;
 		profiler.mWidthUI = mSettings.mWidth;
 		profiler.mHeightUI = mSettings.mHeight;
 		initProfiler(&profiler);
-
-		tf_free(ppQueues);
-		tf_free(ppConstGpuProfileNames);
-
 		/************************************************************************/
 		// GUI
 		/************************************************************************/
@@ -620,8 +596,6 @@ class MultiThread: public IApp
 		ExitCpuUsage();
 
 		tf_free(gSeedArray);
-		tf_free(pThreadData);
-		tf_free(pGpuProfiletokens);
 
 		exitProfiler();
 
@@ -629,7 +603,7 @@ class MultiThread: public IApp
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pProjViewUniformBuffer[i]);
 			removeResource(pSkyboxUniformBuffer[i]);
@@ -637,13 +611,13 @@ class MultiThread: public IApp
 		removeResource(pParticleVertexBuffer);
 		removeResource(pSkyBoxVertexBuffer);
 
-		for (uint i = 0; i < gImageCount; ++i)
+		for (uint i = 0; i < gDataBufferCount; ++i)
 			removeResource(pBackGroundVertexBuffer[i]);
 
 		for (uint i = 0; i < gCoresCount; ++i)
 		{
 			// remove all vertex buffer belongs to graph
-			for (uint j = 0; j < gImageCount; ++j)
+			for (uint j = 0; j < gDataBufferCount; ++j)
 				removeResource(pCpuGraph[i].mVertexBuffer[j]);
 		}
 
@@ -657,24 +631,8 @@ class MultiThread: public IApp
 		removeSampler(pRenderer, pSampler);
 		removeSampler(pRenderer, pSamplerSkyBox);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-
-			removeCmd(pRenderer, ppCmds[i]);
-			removeCmd(pRenderer, ppGraphCmds[i]);
-			removeCmdPool(pRenderer, pCmdPool[i]);
-
-			for (uint32_t t = 0; t < gThreadCount; ++t)
-			{
-				removeCmd(pRenderer, ppThreadCmds[i][t]);
-				removeCmdPool(pRenderer, pThreadCmdPools[i][t]);
-			}
-
-			tf_free(ppThreadCmds[i]);
-			tf_free(pThreadCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+		removeGpuCmdRing(pRenderer, &gThreadCmdRing);
 
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 		removeQueue(pRenderer, pGraphicsQueue);
@@ -827,18 +785,17 @@ class MultiThread: public IApp
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
 		uint32_t frameIdx = gFrameIndex;
 
-		resetCmdPool(pRenderer, pCmdPool[frameIdx]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		SyncToken graphUpdateToken = {};
 
@@ -850,15 +807,14 @@ class MultiThread: public IApp
 		/*******record command for drawing particles***************/
 		for (uint32_t i = 0; i < gThreadCount; ++i)
 		{
-			ThreadData* taskData = pThreadData + i;
+			GpuCmdRingElement threadElem = getNextGpuCmdRingElement(&gThreadCmdRing, true, 1);
 
-			taskData->pRenderTarget = pRenderTarget;
-			taskData->mFrameIndex = frameIdx;
-			taskData->pCmdPool = pThreadCmdPools[gFrameIndex][i];
-			taskData->pCmd = ppThreadCmds[gFrameIndex][i];
+			gThreadData[i].pRenderTarget = pRenderTarget;
+			gThreadData[i].mFrameIndex = frameIdx;
+			gThreadData[i].pCmdPool = threadElem.pCmdPool;
+			gThreadData[i].pCmd = threadElem.pCmds[0];
 		}
-
-		threadSystemAddTaskGroup(gThreadSystem, ParticleThreadDraw, gThreadCount, pThreadData);
+		threadSystemAddTaskGroup(gThreadSystem, ParticleThreadDraw, gThreadCount, gThreadData);
 		// simply record the screen cleaning command
 
 		LoadActionsDesc loadActions = {};
@@ -868,9 +824,9 @@ class MultiThread: public IApp
 		loadActions.mClearColorValues[0].b = 0.0f;
 		loadActions.mClearColorValues[0].a = 0.0f;
 
-		Cmd* cmd = ppCmds[frameIdx];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
-		cmdBeginGpuFrameProfile(cmd, pGpuProfiletokens[0]);    // pGpuProfiletokens[0] is reserved for main thread
+		cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[0]);    // pGpuProfiletokens[0] is reserved for main thread
 
 		BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
@@ -910,13 +866,13 @@ class MultiThread: public IApp
 		float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
 		yTxtOrig += txtSizePx.y + 7 * yTxtOffset;
 
-		txtSizePx = cmdDrawGpuProfile(cmd, float2(xTxtOffset, yTxtOrig), pGpuProfiletokens[0], &gFrameTimeDraw);
+		txtSizePx = cmdDrawGpuProfile(cmd, float2(xTxtOffset, yTxtOrig), gGpuProfiletokens[0], &gFrameTimeDraw);
 		yTxtOrig += txtSizePx.y + yTxtOffset;
 
 		txtSizePx.y = 15.0f;
-		for (uint32_t i = 0; i < gCoresCount; ++i)
+		for (uint32_t i = 0; i < gThreadCount + 1; ++i)
 		{
-			snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i, getGpuProfileAvgTime(pGpuProfiletokens[i]));
+			snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i, getGpuProfileAvgTime(gGpuProfiletokens[i]));
 			gFrameTimeDraw.pText = gParticleThreadText;
 			cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
 			yTxtOrig += txtSizePx.y + yTxtOffset;
@@ -925,10 +881,11 @@ class MultiThread: public IApp
 		cmdDrawUserInterface(cmd);
 		cmdEndDebugMarker(cmd);
 
-		cmdEndGpuFrameProfile(cmd, pGpuProfiletokens[0]);    // pGpuProfiletokens[0] is reserved for main thread
+		cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[0]);    // pGpuProfiletokens[0] is reserved for main thread
 		endCmd(cmd);
 
-		beginCmd(ppGraphCmds[frameIdx]);
+		Cmd* graphCmd = elem.pCmds[1];
+		beginCmd(graphCmd);
 		if (bShowThreadsPlot)
 		{
 			for (uint i = 0; i < gCoresCount; ++i)
@@ -942,41 +899,40 @@ class MultiThread: public IApp
 
 				loadActions = {};
 				loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
-				cmdBindRenderTargets(ppGraphCmds[frameIdx], 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
-
+				cmdBindRenderTargets(graphCmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 				cmdSetViewport(
-					ppGraphCmds[frameIdx], pCpuGraph[i].mViewPort.mOffsetX, pCpuGraph[i].mViewPort.mOffsetY, pCpuGraph[i].mViewPort.mWidth,
+					graphCmd, pCpuGraph[i].mViewPort.mOffsetX, pCpuGraph[i].mViewPort.mOffsetY, pCpuGraph[i].mViewPort.mWidth,
 					pCpuGraph[i].mViewPort.mHeight, 0.0f, 1.0f);
-				cmdSetScissor(ppGraphCmds[frameIdx], 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
+				cmdSetScissor(graphCmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
 				const uint32_t graphDataStride = sizeof(GraphVertex);    // vec2(position) + vec4(color)
 
-				cmdBindPipeline(ppGraphCmds[frameIdx], pGraphTrianglePipeline);
-				cmdBindVertexBuffer(ppGraphCmds[frameIdx], 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
-				cmdDraw(ppGraphCmds[frameIdx], 4, 0);
+				cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
+				cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
+				cmdDraw(graphCmd, 4, 0);
 
-				cmdBindPipeline(ppGraphCmds[frameIdx], pGraphLineListPipeline);
-				cmdBindVertexBuffer(ppGraphCmds[frameIdx], 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
-				cmdDraw(ppGraphCmds[frameIdx], 38, 4);
+				cmdBindPipeline(graphCmd, pGraphLineListPipeline);
+				cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
+				cmdDraw(graphCmd, 38, 4);
 
-				cmdBindPipeline(ppGraphCmds[frameIdx], pGraphTrianglePipeline);
-				cmdBindVertexBuffer(ppGraphCmds[frameIdx], 1, &(pCpuGraph[i].mVertexBuffer[frameIdx]), &graphDataStride, NULL);
-				cmdDraw(ppGraphCmds[frameIdx], 2 * gSampleCount, 0);
+				cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
+				cmdBindVertexBuffer(graphCmd, 1, &(pCpuGraph[i].mVertexBuffer[frameIdx]), &graphDataStride, NULL);
+				cmdDraw(graphCmd, 2 * gSampleCount, 0);
 
-				cmdBindPipeline(ppGraphCmds[frameIdx], pGraphLinePipeline);
-				cmdBindVertexBuffer(ppGraphCmds[frameIdx], 1, &pCpuGraph[i].mVertexBuffer[frameIdx], &graphDataStride, NULL);
-				cmdDraw(ppGraphCmds[frameIdx], gSampleCount, 2 * gSampleCount);
+				cmdBindPipeline(graphCmd, pGraphLinePipeline);
+				cmdBindVertexBuffer(graphCmd, 1, &pCpuGraph[i].mVertexBuffer[frameIdx], &graphDataStride, NULL);
+				cmdDraw(graphCmd, gSampleCount, 2 * gSampleCount);
 			}
 		}
 		cmdSetViewport(
-			ppGraphCmds[frameIdx], 0.0f, 0.0f, static_cast<float>(mSettings.mWidth), static_cast<float>(mSettings.mHeight), 0.0f, 1.0f);
-		cmdSetScissor(ppGraphCmds[frameIdx], 0, 0, mSettings.mWidth, mSettings.mHeight);
+			graphCmd, 0.0f, 0.0f, static_cast<float>(mSettings.mWidth), static_cast<float>(mSettings.mHeight), 0.0f, 1.0f);
+		cmdSetScissor(graphCmd, 0, 0, mSettings.mWidth, mSettings.mHeight);
 
-		cmdBindRenderTargets(ppGraphCmds[frameIdx], 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+		cmdBindRenderTargets(graphCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 		barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
-		cmdResourceBarrier(ppGraphCmds[frameIdx], 0, NULL, 0, NULL, 1, &barrier);
-		endCmd(ppGraphCmds[frameIdx]);
+		cmdResourceBarrier(graphCmd, 0, NULL, 0, NULL, 1, &barrier);
+		endCmd(graphCmd);
 
 		// wait all particle threads done
 		threadSystemWaitIdle(gThreadSystem);
@@ -986,34 +942,34 @@ class MultiThread: public IApp
 		/***************draw cpu graph*****************************/
 		// gather all command buffer, it is important to keep the screen clean command at the beginning
 		uint32_t cmdCount = gThreadCount + 2;
-		Cmd**    allCmds = (Cmd**)alloca(cmdCount * sizeof(Cmd*));
+		Cmd* allCmds[gMaxThreadCount + 2] = {};
 		allCmds[0] = cmd;
 
 		for (uint32_t i = 0; i < gThreadCount; ++i)
 		{
-			allCmds[i + 1] = pThreadData[i].pCmd;
+			allCmds[i + 1] = gThreadData[i].pCmd;
 		}
-		allCmds[gThreadCount + 1] = ppGraphCmds[frameIdx];
+		allCmds[gThreadCount + 1] = graphCmd;
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = cmdCount;
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = allCmds;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() override
@@ -1029,7 +985,7 @@ class MultiThread: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -1041,7 +997,7 @@ class MultiThread: public IApp
 	{
 		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
-		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
 	}
 
@@ -1237,7 +1193,7 @@ class MultiThread: public IApp
 		params[0].ppTextures = pTextures;
 		updateDescriptorSet(pRenderer, 1, pDescriptorSet, 1, params);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			params[0] = {};
 			params[0].pName = "uniformBlock";
@@ -1633,7 +1589,7 @@ class MultiThread: public IApp
 		Cmd* cmd = data.pCmd;
 		resetCmdPool(pRenderer, data.pCmdPool);
 		beginCmd(cmd);
-		cmdBeginGpuFrameProfile(cmd, pGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
+		cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
 
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
@@ -1651,7 +1607,7 @@ class MultiThread: public IApp
 
 		cmdDrawInstanced(cmd, data.mDrawCount, data.mStartPoint, 1, 0);
 
-		cmdEndGpuFrameProfile(cmd, pGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
+		cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
 		endCmd(cmd);
 	}
 };

@@ -656,7 +656,7 @@ typedef struct CopyEngine
 	/// Node index in linked GPU mode, Renderer index in unlinked mode
 	uint32_t         nodeIndex;
 	bool             isRecording;
-	Semaphore*       pLastCompletedSemaphore;
+	Semaphore*       pLastSubmittedSemaphore;
 
 	/// For reading back GPU generated textures, we need to ensure writes have completed before performing the copy.
 	/// stb_ds array of Semaphore*
@@ -888,7 +888,7 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine, uint32
 	pCopyEngine->bufferCount = bufferCount;
 	pCopyEngine->nodeIndex = nodeIndex;
 	pCopyEngine->isRecording = false;
-	pCopyEngine->pLastCompletedSemaphore = NULL;
+	pCopyEngine->pLastSubmittedSemaphore = NULL;
 }
 
 static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
@@ -2712,7 +2712,7 @@ static void streamerThreadFunc(void* pThreadData)
 				{
 					streamerFlush(&pLoader->pCopyEngines[nodeIndex], pLoader->mNextSet);
 					acquireMutex(&pLoader->mSemaphoreMutex);
-					pLoader->pCopyEngines[nodeIndex].pLastCompletedSemaphore =
+					pLoader->pCopyEngines[nodeIndex].pLastSubmittedSemaphore =
 						pLoader->pCopyEngines[nodeIndex].resourceSets[pLoader->mNextSet].pCopyCompletedSemaphore;
 					releaseMutex(&pLoader->mSemaphoreMutex);
 				}
@@ -3892,10 +3892,10 @@ bool isResourceLoaderSingleThreaded()
 	return pResourceLoader->mDesc.mSingleThreaded;
 }
 
-Semaphore* getLastSemaphoreCompleted(uint32_t nodeIndex)
+Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex)
 {
 	acquireMutex(&pResourceLoader->mSemaphoreMutex);
-	Semaphore* sem = pResourceLoader->pCopyEngines[nodeIndex].pLastCompletedSemaphore;
+	Semaphore* sem = pResourceLoader->pCopyEngines[nodeIndex].pLastSubmittedSemaphore;
 	releaseMutex(&pResourceLoader->mSemaphoreMutex);
 	return sem;
 }

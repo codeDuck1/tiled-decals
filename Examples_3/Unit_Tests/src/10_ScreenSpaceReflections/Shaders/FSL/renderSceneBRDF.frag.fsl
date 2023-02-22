@@ -72,9 +72,9 @@ RES(Tex2D(float2), brdfIntegrationMap, UPDATE_FREQ_NONE, t3, binding = 3);
 RES(TexCube(float4), irradianceMap, UPDATE_FREQ_NONE, t4, binding = 4);
 RES(TexCube(float4), specularMap, UPDATE_FREQ_NONE, t5, binding = 5);
 
-RES(Tex2D(float4), AlbedoTexture, UPDATE_FREQ_NONE, t6, binding = 6);
-RES(Tex2D(float4), NormalTexture, UPDATE_FREQ_NONE, t7, binding = 7);
-RES(Tex2D(float4), RoughnessTexture, UPDATE_FREQ_NONE, t8, binding = 8);
+RES(Tex2D(float4), AlbedoTexture, UPDATE_FREQ_PER_FRAME, t6, binding = 6);
+RES(Tex2D(float4), NormalTexture, UPDATE_FREQ_PER_FRAME, t7, binding = 7);
+RES(Tex2D(float4), RoughnessTexture, UPDATE_FREQ_PER_FRAME, t8, binding = 8);
 RES(Tex2D(float4), DepthTexture, UPDATE_FREQ_NONE, t9, binding = 9);
 
 RES(SamplerState, envSampler, UPDATE_FREQ_NONE, s10, binding = 10);

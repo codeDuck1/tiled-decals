@@ -52,6 +52,6 @@ typedef struct Scene
 Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ);
 void   removeScene(Scene* scene);
 
-void createCubeBuffers(Renderer* pRenderer, CmdPool* cmdPool, Buffer** outVertexBuffer, Buffer** outIndexBuffer);
+void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);
 
 #endif

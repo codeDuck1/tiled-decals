@@ -43,6 +43,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -73,18 +75,15 @@ struct ShadingRateCB
     float  mRadius;
 };
 
-const uint32_t      gImageCount                               = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t      gDataBufferCount                          = 2;
 Renderer*           pRenderer                                 = NULL;
-
 Queue*              pGraphicsQueue                            = NULL;
-CmdPool*            pCmdPools[gImageCount]                    = {NULL};
-Cmd*                pCmds[gImageCount]                        = {NULL};
+GpuCmdRing          gGraphicsCmdRing                          = {};
 
 SwapChain*          pSwapChain                                = NULL;
 RenderTarget*       pDepthBuffer                              = NULL;
-Fence*              pRenderCompleteFences[gImageCount]        = {NULL};
 Semaphore*          pImageAcquiredSemaphore                   = NULL;
-Semaphore*          pRenderCompleteSemaphores[gImageCount]    = {NULL};
 
 Shader*             pShadingRateShader                        = NULL;
 Pipeline*           pShadingRatePipeline                      = NULL;
@@ -103,7 +102,7 @@ RootSignature*      pRootSignature                            = NULL;
 RenderTarget*       pColorRenderTarget                        = NULL;
 DescriptorSet*      pDescriptorSet_NonFreq                    = {};
 DescriptorSet*      pDescriptorSet_PerFrame                   = {};
-Buffer*             pUniformBuffer[gImageCount]               = {};
+Buffer*             pUniformBuffer[gDataBufferCount]          = {};
 Texture*            pPaletteTexture                           = NULL;
 Texture*            pShadingRateTexture                       = NULL;
 Texture*            pTestTexture                              = NULL;
@@ -168,18 +167,13 @@ public:
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initResourceLoaderInterface(pRenderer);
@@ -219,7 +213,7 @@ public:
 			ubDesc.mDesc.mSize = sizeof(UniformBlock);
 			ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 			ubDesc.pData = NULL;
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				ubDesc.ppBuffer = &pUniformBuffer[i];
 				addResource(&ubDesc, NULL);
@@ -431,7 +425,7 @@ public:
 		tf_free(pShadingRates);
         pShadingRates = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pUniformBuffer[i]);
 		}
@@ -447,14 +441,7 @@ public:
 
 		removeSampler(pRenderer, pStaticSampler);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
@@ -573,14 +560,13 @@ public:
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*	  pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*		  pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
 		if (pRenderer->pActiveGpuSettings->mShadingRateCaps)
 		{
@@ -592,9 +578,9 @@ public:
 		}
 
 		// Reset cmd pool for this frame
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
@@ -753,16 +739,16 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
 		presentDesc.pSwapChain = pSwapChain;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.mSubmitDone = true;
 
 		// Capture screenshot before presentation.
@@ -779,7 +765,7 @@ public:
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "35_VariableRateShading"; }
@@ -845,7 +831,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -857,7 +843,7 @@ public:
 	{
 		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
-			DescriptorSetDesc desc = { pShadingRateRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+			DescriptorSetDesc desc = { pShadingRateRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 			addDescriptorSet(pRenderer, &desc, &pShadingRateDescriptorSet_PerFrame);
 		}
 
@@ -865,7 +851,7 @@ public:
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSet_NonFreq);
 		addDescriptorSet(pRenderer, &desc, &pResolveDescriptorSet_NonFreq);
 
-		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSet_PerFrame);
 	}
 
@@ -1055,7 +1041,7 @@ public:
 			updateDescriptorSet(pRenderer, 0, pDescriptorSet_NonFreq, 2, params);
 
 			params[0].pName = "uniformBlock";
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].ppBuffers = &pUniformBuffer[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSet_PerFrame, 1, params);
@@ -1063,7 +1049,7 @@ public:
 
 			params[0].pName = "outputTexture";
 			params[0].ppTextures = &pShadingRateTexture;
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				updateDescriptorSet(pRenderer, i, pShadingRateDescriptorSet_PerFrame, 1, params);
 			}

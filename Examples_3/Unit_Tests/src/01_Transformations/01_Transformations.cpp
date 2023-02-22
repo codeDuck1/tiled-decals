@@ -40,6 +40,7 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 
 //Renderer
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
@@ -75,7 +76,8 @@ struct UniformBlock
 	vec3 mLightColor;
 };
 
-const uint32_t gImageCount = 3;
+// But we only need Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 const uint     gNumPlanets = 11;        // Sun, Mercury -> Neptune, Pluto, Moon
 const uint     gTimeOffset = 600000;    // For visually better starting locations
 const float    gRotSelfScale = 0.0004f;
@@ -84,15 +86,12 @@ const float    gRotOrbitZScale = 0.00001f;
 
 Renderer* pRenderer = NULL;
 
-Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount] = { NULL };
-Cmd*     pCmds[gImageCount] = { NULL };
+Queue* pGraphicsQueue = NULL;
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Shader*   pSphereShader = NULL;
 Buffer*   pSphereVertexBuffer = NULL;
@@ -111,8 +110,8 @@ Texture*       pSkyBoxTextures[6];
 DescriptorSet* pDescriptorSetTexture = { NULL };
 DescriptorSet* pDescriptorSetUniforms = { NULL };
 
-Buffer* pProjViewUniformBuffer[gImageCount] = { NULL };
-Buffer* pSkyboxUniformBuffer[gImageCount] = { NULL };
+Buffer* pProjViewUniformBuffer[gDataBufferCount] = { NULL };
+Buffer* pSkyboxUniformBuffer[gDataBufferCount] = { NULL };
 
 uint32_t gFrameIndex = 0;
 ProfileToken gGpuProfileToken = PROFILE_INVALID_TOKEN;
@@ -142,7 +141,7 @@ uint32_t gCrashedFrame = 0;
 const uint32_t gMarkerCount = 2;
 const uint32_t gValidMarkerValue = 1U;
 
-Buffer* pMarkerBuffer[gImageCount] = { NULL };
+Buffer* pMarkerBuffer[gDataBufferCount] = { NULL };
 Shader* pCrashShader = NULL;
 Pipeline* pCrashPipeline = NULL;
 
@@ -485,18 +484,13 @@ public:
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initScreenshotInterface(pRenderer, pGraphicsQueue);
@@ -538,7 +532,7 @@ public:
 		ubDesc.mDesc.mSize = sizeof(UniformBlock);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
 			addResource(&ubDesc, NULL);
@@ -808,7 +802,7 @@ public:
 			exitMarkers();
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pProjViewUniformBuffer[i]);
 			removeResource(pSkyboxUniformBuffer[i]);
@@ -821,14 +815,7 @@ public:
 
 		removeSampler(pRenderer, pSamplerSkyBox);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
@@ -986,14 +973,13 @@ public:
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
 		{
@@ -1013,9 +999,9 @@ public:
 		endUpdateResource(&skyboxViewProjCbv, NULL);
 
 		// Reset cmd pool for this frame
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		if (pRenderer->pActiveGpuSettings->mGpuBreadcrumbs)
@@ -1116,15 +1102,15 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
 		presentDesc.pSwapChain = pSwapChain;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.mSubmitDone = true;
 
 		// captureScreenshot() must be used before presentation.
@@ -1141,7 +1127,7 @@ public:
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "01_Transformations"; }
@@ -1154,7 +1140,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
         swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR;
@@ -1187,7 +1173,7 @@ public:
 	{
 		DescriptorSetDesc desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSetTexture);
-		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSetUniforms);
 	}
 
@@ -1341,7 +1327,7 @@ public:
 		params[5].ppTextures = &pSkyBoxTextures[5];
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, 6, params);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			DescriptorData params[1] = {};
 			params[0].pName = "uniformBlock";
@@ -1364,7 +1350,7 @@ public:
 		breadcrumbBuffer.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
 		breadcrumbBuffer.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			breadcrumbBuffer.ppBuffer = &pMarkerBuffer[i];
 			addResource(&breadcrumbBuffer, NULL);
@@ -1404,7 +1390,7 @@ public:
 
 	void exitMarkers()
 	{
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pMarkerBuffer[i]);
 		}

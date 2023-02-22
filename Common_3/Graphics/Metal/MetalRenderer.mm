@@ -1374,6 +1374,11 @@ TinyImageFormat mtl_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 		return TinyImageFormat_B8G8R8A8_UNORM;
 }
 
+uint32_t mtl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*)
+{
+	return 3;
+}
+
 #ifndef TARGET_IOS
 static uint32_t GetEntryProperty(io_registry_entry_t entry, CFStringRef propertyName)
 {
@@ -5774,6 +5779,7 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	toggleVSync = mtl_toggleVSync;
 
 	getRecommendedSwapchainFormat = mtl_getRecommendedSwapchainFormat;
+	getRecommendedSwapchainImageCount = mtl_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions
 	addIndirectCommandSignature = mtl_addIndirectCommandSignature;

@@ -104,6 +104,7 @@ waitForFencesFn					waitForFences;
 toggleVSyncFn					toggleVSync;
 
 getRecommendedSwapchainFormatFn getRecommendedSwapchainFormat;
+getRecommendedSwapchainImageCountFn getRecommendedSwapchainImageCount;
 
 //indirect Draw functions
 addIndirectCommandSignatureFn	addIndirectCommandSignature;

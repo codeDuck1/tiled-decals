@@ -46,6 +46,7 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
@@ -153,7 +154,9 @@ const char* gHeadAttachmentJointName = "Bip01 HeadNub";
 const char* gLeftShoulderJointName = "LeftShoulder";
 const char* gRightShoulderJointName = "RightShoulder";
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 ProfileToken   gHairGpuProfileToken;
 ProfileToken   gMetalWoodGpuProfileToken;
 ProfileToken   gCurrentGpuProfileToken;
@@ -341,8 +344,8 @@ struct HairBuffer
 	Buffer*                   pBufferFollowHairRootOffsets = NULL;
 	Buffer*                   pBufferHairThicknessCoefficients = NULL;
 	Buffer*                   pBufferHairSimulationVertexPositions[3] = { NULL };
-	Buffer*                   pUniformBufferHairShading[gImageCount] = { NULL };
-	Buffer*                   pUniformBufferHairSimulation[gImageCount] = { NULL };
+	Buffer*                   pUniformBufferHairShading[gDataBufferCount] = { NULL };
+	Buffer*                   pUniformBufferHairSimulation[gDataBufferCount] = { NULL };
 	UniformDataHairShading    mUniformDataHairShading = {};
 	UniformDataHairSimulation mUniformDataHairSimulation = {};
 	uint                      mIndexCountHair = 0;
@@ -410,14 +413,9 @@ struct HairTypeInfo
 //--------------------------------------------------------------------------------------------
 Renderer*  pRenderer = NULL;
 Queue*     pGraphicsQueue = NULL;
-CmdPool*   pCmdPools[gImageCount];
-Cmd*       pCmds[gImageCount];
-CmdPool*   pUICmdPools[gImageCount];
-Cmd*       pUICmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 SwapChain* pSwapChain = NULL;
-Fence*     pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
 uint32_t   gFrameIndex = 0;
 
 VertexLayout gVertexLayoutDefault = {};
@@ -613,15 +611,15 @@ static Geometry** gMeshes = NULL;
 //--------------------------------------------------------------------------------------------
 // UNIFORM BUFFERS
 //--------------------------------------------------------------------------------------------
-Buffer* pUniformBufferCamera[gImageCount] = { NULL };
-Buffer* pUniformBufferCameraShadowPass[gImageCount] = { NULL };
-Buffer* pUniformBufferCameraSkybox[gImageCount] = { NULL };
-Buffer* pUniformBufferCameraHairShadows[gImageCount][HAIR_TYPE_COUNT][MAX_NUM_DIRECTIONAL_LIGHTS] = {};
+Buffer* pUniformBufferCamera[gDataBufferCount] = { NULL };
+Buffer* pUniformBufferCameraShadowPass[gDataBufferCount] = { NULL };
+Buffer* pUniformBufferCameraSkybox[gDataBufferCount] = { NULL };
+Buffer* pUniformBufferCameraHairShadows[gDataBufferCount][HAIR_TYPE_COUNT][MAX_NUM_DIRECTIONAL_LIGHTS] = {};
 Buffer* pUniformBufferGroundPlane = NULL;
-Buffer* pUniformBufferMatBall[gImageCount][MATERIAL_INSTANCE_COUNT];
+Buffer* pUniformBufferMatBall[gDataBufferCount][MATERIAL_INSTANCE_COUNT];
 Buffer* pUniformBufferNamePlates[MATERIAL_INSTANCE_COUNT];
 Buffer* pUniformBufferPointLights = NULL;
-Buffer* pUniformBufferDirectionalLights[gImageCount] = { NULL };
+Buffer* pUniformBufferDirectionalLights[gDataBufferCount] = { NULL };
 Buffer* pUniformBufferHairGlobal = NULL;
 
 //--------------------------------------------------------------------------------------------
@@ -855,25 +853,13 @@ class MaterialPlayground: public IApp
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 2;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			addCmdPool(pRenderer, &cmdPoolDesc, &pUICmdPools[i]);
-			cmdDesc.pPool = pUICmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pUICmds[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		bool threadSystemInitialized = threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
@@ -956,7 +942,7 @@ class MaterialPlayground: public IApp
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pPipelineSkeleton;
-		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pVertexBufferSkeletonJoint;
 		skeletonRenderDesc.mNumJointPoints = gVertexCountSkeletonJoint;
@@ -1121,13 +1107,6 @@ class MaterialPlayground: public IApp
 
 		exitProfiler();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
 		removeUniformBuffers();
 
 		// Destroy skeleton batcher
@@ -1145,14 +1124,8 @@ class MaterialPlayground: public IApp
 		exitFontSystem();
 
 		// Remove commands and command pool&
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pUICmds[i]);
-			removeCmdPool(pRenderer, pUICmdPools[i]);
-
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		removeQueue(pRenderer, pGraphicsQueue);
 
@@ -1469,16 +1442,14 @@ class MaterialPlayground: public IApp
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
 
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
-		resetCmdPool(pRenderer, pUICmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		// SET CONSTANT BUFFERS
 		//
@@ -1554,7 +1525,7 @@ class MaterialPlayground: public IApp
 		// Draw
 		Cmd* allCmds[2];
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		gCurrentGpuProfileToken = gMaterialType == MATERIAL_HAIR ? gHairGpuProfileToken : gMetalWoodGpuProfileToken;
@@ -2153,7 +2124,7 @@ class MaterialPlayground: public IApp
 
 		// SET UP DRAW COMMANDS (UI)
 		//
-		cmd = pUICmds[gFrameIndex];
+		cmd = elem.pCmds[1];
 		beginCmd(cmd);
 
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;    //-V1048
@@ -2236,15 +2207,14 @@ class MaterialPlayground: public IApp
 		submitDesc.ppCmds = allCmds;
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
-        getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 
@@ -2262,7 +2232,7 @@ class MaterialPlayground: public IApp
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() override
@@ -2524,10 +2494,10 @@ class MaterialPlayground: public IApp
 
 			DescriptorSetDesc setDesc = { ppSceneMaterialRootSignatures[i], DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &ppSceneMaterialDescriptorSets[i][0]);
-			setDesc = { ppSceneMaterialRootSignatures[i], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			setDesc = { ppSceneMaterialRootSignatures[i], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &ppSceneMaterialDescriptorSets[i][1]);
 			setDesc = { ppSceneMaterialRootSignatures[i], DESCRIPTOR_UPDATE_FREQ_PER_DRAW,
-						(1 + MATERIAL_INSTANCE_COUNT) + (gImageCount * MATERIAL_INSTANCE_COUNT) };
+						(1 + MATERIAL_INSTANCE_COUNT) + (gDataBufferCount * MATERIAL_INSTANCE_COUNT) };
 			addDescriptorSet(pRenderer, &setDesc, &ppSceneMaterialDescriptorSets[i][2]);
 
 			pipelineSettings.pShaderProgram = pMaterialShader;
@@ -2581,7 +2551,7 @@ class MaterialPlayground: public IApp
 			updateDescriptorSet(pRenderer, 0, ppSceneMaterialDescriptorSets[i][0], 5, params);
 
 			// Per Frame
-			for (uint32_t f = 0; f < gImageCount; ++f)
+			for (uint32_t f = 0; f < gDataBufferCount; ++f)
 			{
 				params[0].pName = "cbCamera";
 				params[0].ppBuffers = &pUniformBufferCamera[f];
@@ -2734,62 +2704,62 @@ class MaterialPlayground: public IApp
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; i++)
 			gHairDynamicDescriptorSetCount += gHairTypeIndicesCount[i];
 
-		DescriptorSetDesc setDesc = { pRootSignatureShadowPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		DescriptorSetDesc setDesc = { pRootSignatureShadowPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetShadow[0]);
 		setDesc = { pRootSignatureShadowPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW,
-					(1 + MATERIAL_INSTANCE_COUNT) + (gImageCount * MATERIAL_INSTANCE_COUNT) };
+					(1 + MATERIAL_INSTANCE_COUNT) + (gDataBufferCount * MATERIAL_INSTANCE_COUNT) };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetShadow[1]);
 		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 
 		// Hair Simulation
 		setDesc = { pRootSignatureHairClear, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairClear);
 
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairPreWarm);
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairIntegrate);
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairShockPropagate);
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairLocalConstraints);
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairLengthConstraints);
-		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairSimulation, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFollowHairs);
 
 		// Hair Shadow
 		setDesc = { pRootSignatureHairShadow, DESCRIPTOR_UPDATE_FREQ_PER_BATCH,
-					HAIR_TYPE_COUNT * MAX_NUM_DIRECTIONAL_LIGHTS * gImageCount };
+					HAIR_TYPE_COUNT * MAX_NUM_DIRECTIONAL_LIGHTS * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairShadow[0]);
 		setDesc = { pRootSignatureHairShadow, DESCRIPTOR_UPDATE_FREQ_PER_DRAW,
-					gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS * gImageCount };
+					gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairShadow[1]);
 		// Depth Peeling
 		setDesc = { pRootSignatureHairDepthPeeling, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairDepthPeeling[0]);
-		setDesc = { pRootSignatureHairDepthPeeling, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureHairDepthPeeling, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairDepthPeeling[1]);
-		setDesc = { pRootSignatureHairDepthPeeling, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairDepthPeeling, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairDepthPeeling[2]);
 		setDesc = { pRootSignatureHairDepthResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairDepthResolve);
 		// Fill Colors
 		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFillColors[0]);
-		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFillColors[1]);
-		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, HAIR_TYPE_COUNT * gImageCount };
+		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, HAIR_TYPE_COUNT * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFillColors[2]);
-		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gImageCount };
+		setDesc = { pRootSignatureHairFillColors, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gHairDynamicDescriptorSetCount * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairFillColors[3]);
 		setDesc = { pRootSignatureHairColorResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetHairColorResolve);
 		// Debug
-		setDesc = { pRootSignatureShowCapsules, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureShowCapsules, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetShowCapsule);
 	}
 
@@ -2833,7 +2803,7 @@ class MaterialPlayground: public IApp
 		{
 			DescriptorData shadowParams[1] = {};
 			shadowParams[0].pName = "cbCamera";
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				shadowParams[0].ppBuffers = &pUniformBufferCameraShadowPass[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetShadow[0], 1, shadowParams);
@@ -2846,7 +2816,7 @@ class MaterialPlayground: public IApp
 			{
 				shadowParams[0].ppBuffers = &pUniformBufferNamePlates[j];
 				updateDescriptorSet(pRenderer, 1 + j, pDescriptorSetShadow[1], 1, shadowParams);
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					shadowParams[0].ppBuffers = &pUniformBufferMatBall[i][j];
 					updateDescriptorSet(
@@ -2862,7 +2832,7 @@ class MaterialPlayground: public IApp
 			skyParams[0].ppTextures = &pTextureSkybox;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 1, skyParams);
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				skyParams[0].pName = "uniformBlock";
 				skyParams[0].ppBuffers = &pUniformBufferCameraSkybox[i];
@@ -2886,7 +2856,7 @@ class MaterialPlayground: public IApp
 
 			uint32_t descriptorSetIndex = 0;
 			uint32_t shadowDescriptorSetIndex[2] = { 0 };
-			for (uint32_t f = 0; f < gImageCount; ++f)
+			for (uint32_t f = 0; f < gDataBufferCount; ++f)
 			{
 				for (uint32_t hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
 				{
@@ -3072,7 +3042,7 @@ class MaterialPlayground: public IApp
 		// Debug
 		{
 			DescriptorData params[1] = {};
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cbCamera";
 				params[0].ppBuffers = &pUniformBufferCamera[i];
@@ -3327,9 +3297,11 @@ class MaterialPlayground: public IApp
 
 		waitForToken(&token);
 
-		Cmd* pCmd = pCmds[0];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+		Cmd* pCmd = elem.pCmds[0];
 
 		// Compute the BRDF Integration map.
+		resetCmdPool(pRenderer, elem.pCmdPool);
 		beginCmd(pCmd);
 
 		cmdBindPipeline(pCmd, pBRDFIntegrationPipeline);
@@ -3401,7 +3373,7 @@ class MaterialPlayground: public IApp
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.ppCmds = &pCmd;
-		submitDesc.pSignalFence = pRenderCompleteFences[0];
+		submitDesc.pSignalFence = elem.pFence;
 		submitDesc.mSubmitDone = true;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		waitQueueIdle(pGraphicsQueue);
@@ -3685,7 +3657,7 @@ class MaterialPlayground: public IApp
 		}
 
 		// Create a uniform buffer per mat ball
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			for (uint32_t i = 0; i < MATERIAL_INSTANCE_COUNT; ++i)
 			{
@@ -3707,7 +3679,7 @@ class MaterialPlayground: public IApp
 		cameraUBDesc.mDesc.mSize = sizeof(UniformCamData);
 		cameraUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		cameraUBDesc.pData = NULL;
-		for (uint i = 0; i < gImageCount; ++i)
+		for (uint i = 0; i < gDataBufferCount; ++i)
 		{
 			cameraUBDesc.ppBuffer = &pUniformBufferCamera[i];
 			addResource(&cameraUBDesc, NULL);
@@ -3733,7 +3705,7 @@ class MaterialPlayground: public IApp
 		directionalLightBufferDesc.mDesc.mSize = sizeof(UniformDataDirectionalLights);
 		directionalLightBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		directionalLightBufferDesc.pData = NULL;
-		for (uint i = 0; i < gImageCount; ++i)
+		for (uint i = 0; i < gDataBufferCount; ++i)
 		{
 			directionalLightBufferDesc.ppBuffer = &pUniformBufferDirectionalLights[i];
 			addResource(&directionalLightBufferDesc, NULL);
@@ -3762,7 +3734,7 @@ class MaterialPlayground: public IApp
 
 	void removeUniformBuffers()
 	{
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pUniformBufferCameraSkybox[i]);
 			removeResource(pUniformBufferCamera[i]);
@@ -3832,7 +3804,7 @@ class MaterialPlayground: public IApp
 
 				//text
 				const float ANGLE_OFFSET = 0.6f;    // angle offset to tilt the text shown on the plates for materials
-				gTextWorldMats[0] =
+				gTextWorldMats[i] =
 					mat4::translation(vec3(baseX - i - offsetX * i, -6.2f, baseZ + materialPlateOffset - 0.65f)) *
 					mat4::rotationX(-PI * 0.5f + ANGLE_OFFSET) * mat4::scale(vec3(16.0f, 10.0f, 1.0f));
 			}
@@ -3943,7 +3915,7 @@ class MaterialPlayground: public IApp
 		hairShadingBufferDesc.mDesc.mSize = sizeof(UniformDataHairShading);
 		hairShadingBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		hairShadingBufferDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			hairShadingBufferDesc.ppBuffer = &hairBuffer.pUniformBufferHairShading[i];
 			addResource(&hairShadingBufferDesc, NULL);
@@ -3955,7 +3927,7 @@ class MaterialPlayground: public IApp
 		hairSimulationBufferDesc.mDesc.mSize = sizeof(UniformDataHairSimulation);
 		hairSimulationBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		hairSimulationBufferDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			hairSimulationBufferDesc.ppBuffer = &hairBuffer.pUniformBufferHairSimulation[i];
 			addResource(&hairSimulationBufferDesc, NULL);
@@ -4016,7 +3988,7 @@ class MaterialPlayground: public IApp
 			removeResource(gHair[i].pGeom);
 			for (int j = 0; j < 3; ++j)
 				removeResource(gHair[i].pBufferHairSimulationVertexPositions[j]);
-			for (uint32_t j = 0; j < gImageCount; ++j)
+			for (uint32_t j = 0; j < gDataBufferCount; ++j)
 			{
 				removeResource(gHair[i].pUniformBufferHairShading[j]);
 				removeResource(gHair[i].pUniformBufferHairSimulation[j]);
@@ -4623,7 +4595,7 @@ class MaterialPlayground: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mColorClearValue.r = 0.0f;
 		swapChainDesc.mColorClearValue.g = 0.0f;

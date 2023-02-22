@@ -3988,6 +3988,10 @@ TinyImageFormat gl_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 	return TinyImageFormat_R8G8B8A8_UNORM;
 }
 
+uint32_t gl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*)
+{
+	return 1;
+}
 /************************************************************************/
 // Indirect Draw functions
 /************************************************************************/
@@ -4329,6 +4333,7 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	toggleVSync = gl_toggleVSync;
 
 	getRecommendedSwapchainFormat = gl_getRecommendedSwapchainFormat;
+	getRecommendedSwapchainImageCount = gl_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions
 	addIndirectCommandSignature = gl_addIndirectCommandSignature;

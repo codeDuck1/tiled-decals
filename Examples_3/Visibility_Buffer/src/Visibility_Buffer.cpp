@@ -34,6 +34,7 @@
 #include "../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../Common_3/Utilities/RingBuffer.h"
 
 #include "../../../Common_3/Utilities/Threading/ThreadSystem.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
@@ -212,6 +213,11 @@ float gTotalElpasedTime;
 // GUI CONTROLS
 /************************************************************************/
 #define MSAA_LEVELS_COUNT 3U
+#if defined(ANDROID)
+#define DEFAULT_ASYNC_COMPUTE false
+#else
+#define DEFAULT_ASYNC_COMPUTE true
+#endif
 
 typedef struct AppSettings
 {
@@ -231,7 +237,7 @@ typedef struct AppSettings
 	// Turns off cluster culling by default
 	// Cluster culling increases CPU time and does not provide enough benefit in terms of culling results to keep it enabled by default
 	bool mClusterCulling = false;
-	bool mAsyncCompute = false;
+	bool mAsyncCompute = DEFAULT_ASYNC_COMPUTE;
 	// toggle rendering of local point lights
 	bool mRenderLocalLights = false;
 
@@ -307,8 +313,8 @@ typedef struct AppSettings
 const char* gSceneName = "SanMiguel.bin";
 const char* gSunName = "sun.bin";
 
-// Number of in-flight buffers
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 // Constants
 const uint32_t gShadowMapSize = 1024;
@@ -367,28 +373,18 @@ ProfileToken gComputeProfileToken;
 Renderer* pRenderer = NULL;
 VisibilityBuffer* pVisibilityBuffer = NULL;
 /************************************************************************/
-// Synchronization primitives
-/************************************************************************/
-Fence*     pTransitionFences = NULL;
-Fence*     pRenderCompleteFences[gImageCount] = { NULL };
-Fence*     pComputeCompleteFences[gImageCount] = { NULL };
-Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
-Semaphore* pComputeCompleteSemaphores[gImageCount] = { NULL };
-/************************************************************************/
 // Queues and Command buffers
 /************************************************************************/
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPool[gImageCount] = { NULL };
-Cmd*     ppCmds[gImageCount] = { NULL };
+GpuCmdRing gGraphicsCmdRing = {};
 
 Queue*   pComputeQueue = NULL;
-CmdPool* pComputeCmdPool[gImageCount] = { NULL };
-Cmd*     ppComputeCmds[gImageCount] = { NULL };
+GpuCmdRing gComputeCmdRing = {};
 /************************************************************************/
 // Swapchain
 /************************************************************************/
 SwapChain* pSwapChain = NULL;
+Semaphore* pImageAcquiredSemaphore = NULL;
 /************************************************************************/
 // Clear buffers pipeline
 /************************************************************************/
@@ -565,8 +561,14 @@ Geometry* pGeom = NULL;
 // Indirect buffers
 /************************************************************************/
 Buffer* pMaterialPropertyBuffer = NULL;
-Buffer* pPerFrameUniformBuffers[gImageCount] = { NULL };
-Buffer* pPerFrameVBUniformBuffers[gImageCount] = { NULL };
+Buffer* pPerFrameUniformBuffers[gDataBufferCount] = { NULL };
+enum
+{
+	VB_UB_COMPUTE = 0,
+	VB_UB_GRAPHICS,
+	VB_UB_COUNT
+};
+Buffer* pPerFrameVBUniformBuffers[VB_UB_COUNT][gDataBufferCount] = {};
 // Buffers containing all indirect draw commands per geometry set (no culling)
 Buffer* pIndirectDrawArgumentsBufferAll = NULL;
 Buffer* pIndirectMaterialBufferAll = NULL;
@@ -579,10 +581,10 @@ Buffer*       pLightsBuffer = NULL;
 Buffer**      gPerBatchUniformBuffers = NULL;
 Buffer*       pVertexBufferCube = NULL;
 Buffer*       pIndexBufferCube = NULL;
-Buffer*       pLightClustersCount[gImageCount] = { NULL };
-Buffer*       pLightClusters[gImageCount] = { NULL };
-Buffer*       pUniformBufferSun[gImageCount] = { NULL };
-Buffer*       pUniformBufferSky[gImageCount] = { NULL };
+Buffer*       pLightClustersCount[gDataBufferCount] = { NULL };
+Buffer*       pLightClusters[gDataBufferCount] = { NULL };
+Buffer*       pUniformBufferSun[gDataBufferCount] = { NULL };
+Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
 uint64_t      gFrameCount = 0;
 FilterContainer** ppMeshes = NULL;
 uint32_t      gMeshCount = 0;
@@ -600,7 +602,7 @@ ICameraController* pCameraController = NULL;
 // CPU buffers for light data
 LightData gLightData[LIGHT_COUNT] = {};
 
-PerFrameData  gPerFrame[gImageCount] = {};
+PerFrameData  gPerFrame[gDataBufferCount] = {};
 RenderTarget* pScreenRenderTarget = NULL;
 /************************************************************************/
 // Screen resolution UI data
@@ -802,28 +804,21 @@ public:
 		computeQueueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &computeQueueDesc, &pComputeQueue);
 
-		addFence(pRenderer, &pTransitionFences);
-
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			// Create the command pool and the command lists used to store GPU commands.
-			// One Cmd list per back buffer image is stored for triple buffering.
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPool[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPool[i];
-			addCmd(pRenderer, &cmdDesc, &ppCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			// Create the command pool and the command lists used to store GPU commands.
-			// One Cmd list per back buffer image is stored for triple buffering.
-			cmdPoolDesc.pQueue = pComputeQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pComputeCmdPool[i]);
-			cmdDesc.pPool = pComputeCmdPool[i];
-			addCmd(pRenderer, &cmdDesc, &ppComputeCmds[i]);
-		}
+		cmdRingDesc = {};
+		cmdRingDesc.pQueue = pComputeQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gComputeCmdRing);
 		/************************************************************************/
 		// Initialize helper interfaces (resource loader, profiler)
 		/************************************************************************/
@@ -865,16 +860,7 @@ public:
 
 
 		/************************************************************************/
-		// Setup fences and semaphores
 		/************************************************************************/
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addFence(pRenderer, &pComputeCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-			addSemaphore(pRenderer, &pComputeCompleteSemaphores[i]);
-		}
-
 		if(!gGpuSettings.mBindlessSupported)
 		{
 			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
@@ -975,8 +961,8 @@ public:
 		// Init visibility buffer
 		VisibilityBufferDesc vbDesc = {};
 		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
-		vbDesc.mNumFrames = gImageCount;
-		vbDesc.mNumBuffers = gImageCount;
+		vbDesc.mNumFrames = gDataBufferCount;
+		vbDesc.mNumBuffers = gDataBufferCount;
 		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
 		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
@@ -1438,15 +1424,6 @@ public:
 
     void Exit()
     {
-		// Remove default fences, semaphores
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeFence(pRenderer, pComputeCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-			removeSemaphore(pRenderer, pComputeCompleteSemaphores[i]);
-		}
-
 		exitInputSystem();
 		threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
@@ -1501,23 +1478,14 @@ public:
 		arrfree(gGuiResolution.mResNameContainer);
 		arrfree(gGuiResolution.mResNamePointers);
 #endif
-/************************************************************************/
-/************************************************************************/
-
+		/************************************************************************/
+		/************************************************************************/
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
-		removeFence(pRenderer, pTransitionFences);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, ppCmds[i]);
-			removeCmdPool(pRenderer, pCmdPool[i]);
-			removeCmd(pRenderer, ppComputeCmds[i]);
-			removeCmdPool(pRenderer, pComputeCmdPool[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+		removeGpuCmdRing(pRenderer, &gComputeCmdRing);
 
 		removeQueue(pRenderer, pGraphicsQueue);
-
 		removeQueue(pRenderer, pComputeQueue);
 
 		removeSampler(pRenderer, pSamplerTrilinearAniso);
@@ -1707,7 +1675,7 @@ public:
 
 		updateDynamicUIElements();
 
-		updateUniformData(gFrameCount % gImageCount);
+		updateUniformData(gFrameCount % gDataBufferCount);
 	}
 
 	void Draw()
@@ -1719,70 +1687,34 @@ public:
 		}
 
 		uint32_t presentIndex = 0;
-		uint32_t frameIdx = gFrameCount % gImageCount;
-
-		if (!gAppSettings.mAsyncCompute)
-		{
-			// check to see if we can use the cmd buffer
-			Fence*      pRenderFence = pRenderCompleteFences[frameIdx];
-			FenceStatus fenceStatus;
-			getFenceStatus(pRenderer, pRenderFence, &fenceStatus);
-			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-				waitForFences(pRenderer, 1, &pRenderFence);
-		}
-		else
-		{
-			// check to see if we can use the cmd buffer
-			Fence*      pComputeFence = pComputeCompleteFences[frameIdx];
-			FenceStatus fenceStatus;
-			getFenceStatus(pRenderer, pComputeFence, &fenceStatus);
-			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-				waitForFences(pRenderer, 1, &pComputeFence);
-
-			// check to see if we can use the cmd buffer
-			Fence*      pRenderFence = pRenderCompleteFences[frameIdx];
-			//FenceStatus fenceStatus;
-			getFenceStatus(pRenderer, pRenderFence, &fenceStatus);
-			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-				waitForFences(pRenderer, 1, &pRenderFence);
-		}
-
-		/************************************************************************/
-		// Update uniform buffer to gpu
-		/************************************************************************/
-		BufferUpdateDesc update = { pPerFrameUniformBuffers[frameIdx] };
-		beginUpdateResource(&update);
-		*(PerFrameConstants*)update.pMappedData = gPerFrame[frameIdx].gPerFrameUniformData;
-		endUpdateResource(&update, NULL);
-
-		update = { pPerFrameVBUniformBuffers[frameIdx] };
-		beginUpdateResource(&update);
-		*(PerFrameVBConstants*)update.pMappedData = gPerFrame[frameIdx].gPerFrameVBUniformData;
-		endUpdateResource(&update, NULL);
-
-		// Update uniform buffers
-		update = { pUniformBufferSky[frameIdx] };
-		beginUpdateResource(&update);
-		*(UniformDataSkybox*)update.pMappedData = gPerFrame[frameIdx].gUniformDataSky;
-		endUpdateResource(&update, NULL);
-
-		// Update uniform buffers
-		update = { pUniformBufferSun[frameIdx] };
-		update.mSize = sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices);
-		beginUpdateResource(&update);
-		*(UniformDataSunMatrices*)update.pMappedData = gPerFrame[frameIdx].gUniformDataSunMatrices;
-		endUpdateResource(&update, NULL);
+		uint32_t frameIdx = gFrameCount % gDataBufferCount;
+		static Semaphore* prevGraphicsSemaphore = NULL;
+		static Semaphore* computeSemaphores[gDataBufferCount] = {};
 		/************************************************************************/
 		// Async compute pass
 		/************************************************************************/
 		if (gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
 		{
+			GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
+
+			// check to see if we can use the cmd buffer
+			FenceStatus fenceStatus;
+			getFenceStatus(pRenderer, computeElem.pFence, &fenceStatus);
+			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+				waitForFences(pRenderer, 1, &computeElem.pFence);
+			/************************************************************************/
+			// Update uniform buffer to gpu
+			/************************************************************************/
+			BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+			endUpdateResource(&update, NULL);
 			/************************************************************************/
 			// Triangle filtering async compute pass
 			/************************************************************************/
-			Cmd* computeCmd = ppComputeCmds[frameIdx];
+			Cmd* computeCmd = computeElem.pCmds[0];
 
-			resetCmdPool(pRenderer, pComputeCmdPool[frameIdx]);
+			resetCmdPool(pRenderer, computeElem.pCmdPool);
 			beginCmd(computeCmd);
 			cmdBeginGpuFrameProfile(computeCmd, gComputeProfileToken);
 
@@ -1833,14 +1765,21 @@ public:
 
 			cmdEndGpuFrameProfile(computeCmd, gComputeProfileToken);
 			endCmd(computeCmd);
+
+			Semaphore* waitSemaphores[] = { gFrameCount > 1 ? prevGraphicsSemaphore : NULL };
+
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = 1;
+			submitDesc.mWaitSemaphoreCount = waitSemaphores[0] ? TF_ARRAY_COUNT(waitSemaphores) : 0;
 			submitDesc.ppCmds = &computeCmd;
-			submitDesc.ppSignalSemaphores = &pComputeCompleteSemaphores[frameIdx];
-			submitDesc.pSignalFence = pComputeCompleteFences[frameIdx];
+			submitDesc.ppSignalSemaphores = &computeElem.pSemaphore;
+			submitDesc.ppWaitSemaphores = waitSemaphores;
+			submitDesc.pSignalFence = computeElem.pFence;
 			submitDesc.mSubmitDone = (gFrameCount < 1);
 			queueSubmit(pComputeQueue, &submitDesc);
+
+			computeSemaphores[frameIdx] = computeElem.pSemaphore;
 			/************************************************************************/
 			/************************************************************************/
 		}
@@ -1850,18 +1789,57 @@ public:
 		/************************************************************************/
 		if (!gAppSettings.mAsyncCompute || gFrameCount > 0)
 		{
-			Cmd* graphicsCmd = NULL;
+			frameIdx = gAppSettings.mAsyncCompute ? ((gFrameCount - 1) % gDataBufferCount) : frameIdx;
 
-			if (gAppSettings.mAsyncCompute)
-				frameIdx = ((gFrameCount - 1) % gImageCount);
+			GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+
+			// check to see if we can use the cmd buffer
+			FenceStatus fenceStatus;
+			getFenceStatus(pRenderer, graphicsElem.pFence, &fenceStatus);
+			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+				waitForFences(pRenderer, 1, &graphicsElem.pFence);
 
 			pScreenRenderTarget = pIntermediateRenderTarget;
 			//pScreenRenderTarget = pSwapChain->ppRenderTargets[gPresentFrameIdx];
+			/************************************************************************/
+			// Update uniform buffer to gpu
+			/************************************************************************/
+			if (!gAppSettings.mAsyncCompute)
+			{
+				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
+				beginUpdateResource(&update);
+				memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+				endUpdateResource(&update, NULL);
+			}
 
+			BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+			endUpdateResource(&update, NULL);
+
+			update = { pPerFrameUniformBuffers[frameIdx] };
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameUniformData, sizeof(gPerFrame[frameIdx].gPerFrameUniformData));
+			endUpdateResource(&update, NULL);
+
+			// Update uniform buffers
+			update = { pUniformBufferSky[frameIdx] };
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSky, sizeof(gPerFrame[frameIdx].gUniformDataSky));
+			endUpdateResource(&update, NULL);
+
+			// Update uniform buffers
+			update = { pUniformBufferSun[frameIdx] };
+			update.mSize = sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices);
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSunMatrices, sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices));
+			endUpdateResource(&update, NULL);
+			/************************************************************************/
+			/************************************************************************/
 			// Get command list to store rendering commands for this frame
-			graphicsCmd = ppCmds[frameIdx];
+			Cmd* graphicsCmd = graphicsElem.pCmds[0];
 			// Submit all render commands for this frame
-			resetCmdPool(pRenderer, pCmdPool[frameIdx]);
+			resetCmdPool(pRenderer, graphicsElem.pCmdPool);
 			beginCmd(graphicsCmd);
 
 			cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
@@ -1980,30 +1958,23 @@ public:
 			endCmd(graphicsCmd);
 
 			// Submit all the work to the GPU and present
-			Semaphore* pWaitSemaphores[] = { pImageAcquiredSemaphore, pComputeCompleteSemaphores[frameIdx] };
+			Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, computeSemaphores[frameIdx] };
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = 1;
 			submitDesc.ppCmds = &graphicsCmd;
-			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphores[frameIdx];
-			submitDesc.pSignalFence = pRenderCompleteFences[frameIdx];
-
-			if (gAppSettings.mAsyncCompute)
-			{
-				submitDesc.mWaitSemaphoreCount = 2;
-				submitDesc.ppWaitSemaphores = pWaitSemaphores;
-			}
-			else
-			{
-				submitDesc.mWaitSemaphoreCount = 1;
-				submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-			}
-
+			submitDesc.ppSignalSemaphores = &graphicsElem.pSemaphore;
+			submitDesc.pSignalFence = graphicsElem.pFence;
+			submitDesc.ppWaitSemaphores = waitSemaphores;
+			submitDesc.mWaitSemaphoreCount = gAppSettings.mAsyncCompute ? TF_ARRAY_COUNT(waitSemaphores) : 1;
 			queueSubmit(pGraphicsQueue, &submitDesc);
+
+			prevGraphicsSemaphore = graphicsElem.pSemaphore;
+
 			QueuePresentDesc presentDesc = {};
 			presentDesc.mIndex = presentIndex;
 			presentDesc.mWaitSemaphoreCount = 1;
-			presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphores[frameIdx];
+			presentDesc.ppWaitSemaphores = &graphicsElem.pSemaphore;
 			presentDesc.pSwapChain = pSwapChain;
 			presentDesc.mSubmitDone = true;
 			queuePresent(pGraphicsQueue, &presentDesc);
@@ -2018,45 +1989,45 @@ public:
 	bool addDescriptorSets()
 	{
 		// Clear Buffers
-		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
 		// Triangle Filtering
 		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
-        setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+        setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[1]);
 		// Batch Compaction
-		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
 		// Light Clustering
 		setDesc = { pRootSignatureLightClusters, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetLightClusters[0]);
-		setDesc = { pRootSignatureLightClusters, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureLightClusters, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetLightClusters[1]);
         // VB, Shadow
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[0]);
-		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
         // VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
-		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
 		// Deferred Pass
 		setDesc = { pRootSignatureDeferredPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredPass[0]);
-		setDesc = { pRootSignatureDeferredPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2 };
+		setDesc = { pRootSignatureDeferredPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredPass[1]);
 		// Deferred Shade
 		setDesc = { pRootSignatureDeferredShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShade[0]);
-		setDesc = { pRootSignatureDeferredShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureDeferredShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShade[1]);
 		// Deferred Shade Lighting
 		setDesc = { pRootSignatureDeferredShadePointLight, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShadePointLight[0]);
-		setDesc = { pRootSignatureDeferredShadePointLight, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureDeferredShadePointLight, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShadePointLight[1]);
 		// HDAO
 		setDesc = { pRootSignatureAO, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
@@ -2065,7 +2036,7 @@ public:
 		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetResolve);
 		// Sun
-		setDesc = { pRootSigSunPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSigSunPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSunPass);
 		// God Ray
 		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
@@ -2076,7 +2047,7 @@ public:
 		// Sky
 		setDesc = { pRootSingatureSkybox, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pRootSingatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSingatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 		// Present
 		setDesc = { pRootSigPresentPass, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
@@ -2117,7 +2088,7 @@ public:
 	{
 		// Clear Buffers
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				uint32_t clearParamsCount = 0;
 				DescriptorData clearParams[2] = {};
@@ -2142,7 +2113,7 @@ public:
 			filterParams[3].ppBuffers = &pMaterialPropertyBuffer;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], paramsCount, filterParams);
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData filterParamsPerFrame[3] = {};
 				filterParamsPerFrame[0].pName = "filteredIndicesBuffer";
@@ -2151,13 +2122,13 @@ public:
 				filterParamsPerFrame[1].pName = "uncompactedDrawArgsRW";
 				filterParamsPerFrame[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
 				filterParamsPerFrame[2].pName = "PerFrameVBConstants";
-				filterParamsPerFrame[2].ppBuffers = &pPerFrameVBUniformBuffers[i];
+				filterParamsPerFrame[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParamsPerFrame);
 			}
 		}
 		// Batch Compaction
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				uint32_t batchCompactionParams = 0;
 				DescriptorData compactParams[4] = {};
@@ -2186,14 +2157,14 @@ public:
 			params[0].pName = "lights";
 			params[0].ppBuffers = &pLightsBuffer;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetLightClusters[0], 1, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "lightClustersCount";
 				params[0].ppBuffers = &pLightClustersCount[i];
 				params[1].pName = "lightClusters";
 				params[1].ppBuffers = &pLightClusters[i];
 				params[2].pName = "PerFrameVBConstants";
-				params[2].ppBuffers = &pPerFrameVBUniformBuffers[i];
+				params[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetLightClusters[1], 3, params);
 			}
 		}
@@ -2205,14 +2176,14 @@ public:
             params[0].ppTextures = gDiffuseMapsStorage;
             updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 1, params);
             params[0] = {};
-            for (uint32_t i = 0; i < gImageCount; ++i)
+            for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
                 for (uint32_t j = 0; j < 2; ++j)
                 {
                     params[0].pName = "indirectMaterialBuffer";
                     params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
                     params[1].pName = "PerFrameVBConstants";
-                    params[1].ppBuffers = &pPerFrameVBUniformBuffers[i];
+                    params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
                     updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBPass[1], 2, params);
                 }
             }
@@ -2250,7 +2221,7 @@ public:
 			vbShadeParams[11].ppBuffers = &pMeshConstantsBuffer;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 12, vbShadeParams);
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				vbShadeParamsPerFrame[0].pName = "lightClustersCount";
 				vbShadeParamsPerFrame[0].ppBuffers = &pLightClustersCount[i];
@@ -2259,7 +2230,7 @@ public:
 				vbShadeParamsPerFrame[2].pName = "PerFrameConstants";
 				vbShadeParamsPerFrame[2].ppBuffers = &pPerFrameUniformBuffers[i];
 				vbShadeParamsPerFrame[3].pName = "PerFrameVBConstants";
-				vbShadeParamsPerFrame[3].ppBuffers = &pPerFrameVBUniformBuffers[i];
+				vbShadeParamsPerFrame[3].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
 
 				DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
@@ -2293,7 +2264,7 @@ public:
             params[3].pName = "meshConstantsBuffer";
             params[3].ppBuffers = &pMeshConstantsBuffer;
             updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], 4, params);
-            for (uint32_t i = 0; i < gImageCount; ++i)
+            for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
                 for (uint32_t j = 0; j < 2; ++j)
                 {
@@ -2301,7 +2272,7 @@ public:
                     params[0].pName = "indirectMaterialBuffer";
                     params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
                     params[1].pName = "PerFrameVBConstants";
-                    params[1].ppBuffers = &pPerFrameVBUniformBuffers[i];
+                    params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
                     updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 2, params);
                 }
             }
@@ -2324,12 +2295,12 @@ public:
 			params[6].pName = "aoTex";
 			params[6].ppTextures = &pRenderTargetAO->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredShade[0], 7, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "PerFrameConstants";
 				params[0].ppBuffers = &pPerFrameUniformBuffers[i];
 				params[1].pName = "PerFrameVBConstants";
-				params[1].ppBuffers = &pPerFrameVBUniformBuffers[i];
+				params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetDeferredShade[1], 2, params);
 			}
 		}
@@ -2351,12 +2322,12 @@ public:
 			params[6].pName = "gBufferDepth";
 			params[6].ppTextures = &pDepthBuffer->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredShadePointLight[0], 7, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "PerFrameConstants";
 				params[0].ppBuffers = &pPerFrameUniformBuffers[i];
 				params[1].pName = "PerFrameVBConstants";
-				params[1].ppBuffers = &pPerFrameVBUniformBuffers[i];
+				params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetDeferredShadePointLight[1], 2, params);
 			}
 		}
@@ -2378,7 +2349,7 @@ public:
 		}
 		// Sun
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData sunParams[1] = {};
 				sunParams[0].pName = "UniformBufferSunMatrices";
@@ -2417,7 +2388,7 @@ public:
 			skyParams[0].pName = "skyboxTex";
 			skyParams[0].ppTextures = &pSkybox;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 1, skyParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				skyParams[0].pName = "UniformCameraSky";
 				skyParams[0].ppBuffers = &pUniformBufferSky[i];
@@ -2445,7 +2416,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
 			swapChainDesc.mColorFormat = TinyImageFormat_R10G10B10A2_UNORM;
 		else
@@ -3726,7 +3697,7 @@ public:
 		indirectArgsDwords[GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iNoAlpha;
 		indirectArgsDwords[GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iAlpha;
 
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
 			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
@@ -3798,7 +3769,7 @@ public:
 		ubDesc.pData = NULL;
 		ubDesc.mDesc.pName = "Uniform Buffer Desc";
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pPerFrameUniformBuffers[i];
 			addResource(&ubDesc, NULL);
@@ -3806,9 +3777,11 @@ public:
 
 		ubDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
 		ubDesc.mDesc.pName = "PerFrameVBConstants Uniform Buffer Desc";
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			ubDesc.ppBuffer = &pPerFrameVBUniformBuffers[i];
+			ubDesc.ppBuffer = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
+			addResource(&ubDesc, NULL);
+			ubDesc.ppBuffer = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
 			addResource(&ubDesc, NULL);
 		}
 		/************************************************************************/
@@ -3848,7 +3821,7 @@ public:
 		lightClustersCountBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		lightClustersCountBufferDesc.pData = lightClustersInitData;
 		lightClustersCountBufferDesc.mDesc.pName = "Light Cluster Count Buffer Desc";
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			lightClustersCountBufferDesc.ppBuffer = &pLightClustersCount[frameIdx];
 			addResource(&lightClustersCountBufferDesc, NULL);
@@ -3864,7 +3837,7 @@ public:
 		lightClustersDataBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		lightClustersDataBufferDesc.pData = NULL;
 		lightClustersDataBufferDesc.mDesc.pName = "Light Cluster Data Buffer Desc";
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			lightClustersDataBufferDesc.ppBuffer = &pLightClusters[frameIdx];
 			addResource(&lightClustersDataBufferDesc, NULL);
@@ -3877,7 +3850,7 @@ public:
 		sunDataBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		sunDataBufferDesc.pData = NULL;
 		sunDataBufferDesc.mDesc.pName = "Sun matrices Data Buffer Desc";
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			sunDataBufferDesc.ppBuffer = &pUniformBufferSun[frameIdx];
 			addResource(&sunDataBufferDesc, NULL);
@@ -3890,7 +3863,7 @@ public:
 		skyDataBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		skyDataBufferDesc.pData = NULL;
 		skyDataBufferDesc.mDesc.pName = "Sky Uniforms";
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			skyDataBufferDesc.ppBuffer = &pUniformBufferSky[frameIdx];
 			addResource(&skyDataBufferDesc, NULL);
@@ -3921,20 +3894,21 @@ public:
 		/************************************************************************/
 		// Per Frame Constant Buffers
 		/************************************************************************/
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pPerFrameUniformBuffers[i]);
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			removeResource(pPerFrameVBUniformBuffers[i]);
+			removeResource(pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i]);
+			removeResource(pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i]);
 		}
 		/************************************************************************/
 		// Lighting buffers
 		/************************************************************************/
 		removeResource(pLightsBuffer);
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			removeResource(pLightClustersCount[frameIdx]);
 			removeResource(pLightClusters[frameIdx]);

@@ -40,6 +40,7 @@
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
@@ -108,7 +109,8 @@ struct BVHNode
 	BVHNode* Right;
 };
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 enum Enum
 {
@@ -136,12 +138,9 @@ DescriptorSet* pDescriptorSetCompFreq;
 
 Pipeline* pPipeline[RenderPassCount];
 
-CmdPool* pCmdPools[gImageCount];
-Cmd* pCmds[gImageCount];
-
-Buffer* pGPrepassUniformBuffer[gImageCount];
-Buffer* pShadowpassUniformBuffer[gImageCount];
-Buffer* pLightpassUniformBuffer[gImageCount];
+Buffer* pGPrepassUniformBuffer[gDataBufferCount];
+Buffer* pShadowpassUniformBuffer[gDataBufferCount];
+Buffer* pLightpassUniformBuffer[gDataBufferCount];
 
 enum Gbuffers
 {
@@ -212,14 +211,12 @@ struct PropData
 
 Renderer* pRenderer = NULL;
 Queue* pGraphicsQueue = NULL;
+GpuCmdRing gGraphicsCmdRing = {};
 
 Sampler* pSamplerPointClamp = NULL;
 Sampler* pSamplerLinearWrap = NULL;
 
-Fence* pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
-
 SwapChain* pSwapChain = NULL;
 
 Buffer* BVHBoundingBoxesBuffer;
@@ -1014,21 +1011,13 @@ public:
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initResourceLoaderInterface(pRenderer);
@@ -1082,7 +1071,7 @@ public:
 				ubDesc.mDesc.mSize = sizeof(GPrepassUniformBuffer);
 				ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 				ubDesc.pData = NULL;
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					ubDesc.ppBuffer = &pGPrepassUniformBuffer[i];
 					addResource(&ubDesc, NULL);
@@ -1097,7 +1086,7 @@ public:
 				ubDesc.mDesc.mSize = sizeof(ShadowpassUniformBuffer);
 				ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 				ubDesc.pData = NULL;
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					ubDesc.ppBuffer = &pShadowpassUniformBuffer[i];
 					addResource(&ubDesc, NULL);
@@ -1112,7 +1101,7 @@ public:
 				ubDesc.mDesc.mSize = sizeof(LightpassUniformBuffer);
 				ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 				ubDesc.pData = NULL;
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					ubDesc.ppBuffer = &pLightpassUniformBuffer[i];
 					addResource(&ubDesc, NULL);
@@ -1218,28 +1207,18 @@ public:
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
 		removeSampler(pRenderer, pSamplerLinearWrap);
 		removeSampler(pRenderer, pSamplerPointClamp);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pGPrepassUniformBuffer[i]);
 			removeResource(pShadowpassUniformBuffer[i]);
 			removeResource(pLightpassUniformBuffer[i]);
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		//Delete Sponza resources
 		removeResource(SponzaProp.Geom);
@@ -1647,12 +1626,11 @@ public:
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence* pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus   fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (FENCE_STATUS_INCOMPLETE == fenceStatus)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
 		/************************************************************************/
 		// Update uniform buffers
@@ -1672,9 +1650,9 @@ public:
 		*(LightpassUniformBuffer*)desc.pMappedData = gLightPassUniformData;
 		endUpdateResource(&desc, NULL);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
@@ -1774,7 +1752,7 @@ public:
 
 			cmdBindPipeline(cmd, pPipeline[RaytracedShadows]);
 			cmdBindDescriptorSet(cmd, Texture_RaytracedShadows, pDescriptorSetCompNonFreq);
-			cmdBindDescriptorSet(cmd, gImageCount * Texture_RaytracedShadows + gFrameIndex, pDescriptorSetCompFreq);
+			cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_RaytracedShadows + gFrameIndex, pDescriptorSetCompFreq);
 
 			const uint32_t threadGroupSizeX = mSettings.mWidth / 8 + 1;
 			const uint32_t threadGroupSizeY = mSettings.mHeight / 8 + 1;
@@ -1799,7 +1777,7 @@ public:
 
 			cmdBindPipeline(cmd, pPipeline[Lighting]);
 			cmdBindDescriptorSet(cmd, Texture_Lighting, pDescriptorSetCompNonFreq);
-			cmdBindDescriptorSet(cmd, gImageCount * Texture_Lighting + gFrameIndex, pDescriptorSetCompFreq);
+			cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_Lighting + gFrameIndex, pDescriptorSetCompFreq);
 
 			const uint32_t threadGroupSizeX = mSettings.mWidth / 16 + 1;
 			const uint32_t threadGroupSizeY = mSettings.mHeight / 16 + 1;
@@ -1879,20 +1857,20 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "09a_HybridRaytracing"; }
@@ -1932,11 +1910,11 @@ public:
 			}
 
 #endif
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cbPerPass";
 				params[0].ppBuffers = &pGPrepassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, gImageCount*GBuffer + i, pDescriptorSetFreq, 1, params);
+				updateDescriptorSet(pRenderer, gDataBufferCount*GBuffer + i, pDescriptorSetFreq, 1, params);
 			}
 		}
 
@@ -1950,11 +1928,11 @@ public:
 			params[2].pName = "outputRT";
 			params[2].ppTextures = &pTextures[Texture_Lighting];
 			updateDescriptorSet(pRenderer, Texture_Lighting, pDescriptorSetCompNonFreq, 3, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cbPerPass";
 				params[0].ppBuffers = &pLightpassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, Texture_Lighting*gImageCount + i, pDescriptorSetCompFreq, 1, params);
+				updateDescriptorSet(pRenderer, Texture_Lighting*gDataBufferCount + i, pDescriptorSetCompFreq, 1, params);
 			}
 		}
 
@@ -1970,11 +1948,11 @@ public:
 			params[3].pName = "outputShadowRT";
 			params[3].ppTextures = &pTextures[Texture_RaytracedShadows];
 			updateDescriptorSet(pRenderer, Texture_RaytracedShadows, pDescriptorSetCompNonFreq, 4, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cbPerPass";
 				params[0].ppBuffers = &pShadowpassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, Texture_RaytracedShadows*gImageCount + i, pDescriptorSetCompFreq, 1, params);
+				updateDescriptorSet(pRenderer, Texture_RaytracedShadows*gDataBufferCount + i, pDescriptorSetCompFreq, 1, params);
 			}
 		}
 
@@ -2007,7 +1985,7 @@ public:
 		swapChainDesc.mPresentQueueCount = 1;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = false;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -2020,13 +1998,13 @@ public:
 		DescriptorSetDesc desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSetNonFreq);
 
-		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &desc, &pDescriptorSetFreq);
 
 		DescriptorSetDesc compDesc = { pRootSignatureComp, DESCRIPTOR_UPDATE_FREQ_NONE, TextureCount };
 		addDescriptorSet(pRenderer, &compDesc, &pDescriptorSetCompNonFreq);
 
-		compDesc = { pRootSignatureComp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * TextureCount };
+		compDesc = { pRootSignatureComp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * TextureCount };
 		addDescriptorSet(pRenderer, &compDesc, &pDescriptorSetCompFreq);
 
 #ifdef TARGET_IOS

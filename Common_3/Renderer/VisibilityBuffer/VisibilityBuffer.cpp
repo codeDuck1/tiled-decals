@@ -74,7 +74,7 @@ typedef struct FilterBatchChunk
 } FilterBatchChunk;
 
 FilterBatchChunk** ppFilterBatchChunk = NULL;
-GPURingBuffer* pFilterBatchDataBuffer = NULL;
+GPURingBuffer      gFilterBatchDataBuffer = {};
 
 typedef struct Cluster
 {
@@ -190,7 +190,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetTriangleFilteringPerFrame);
 
 	uint64_t size = gVBSettings.mFilterBatchCount * sizeof(FilterBatchData) * gVBSettings.mNumFilterBatchChunks;
-	GPURingBufferOffset offset = getGPURingBufferOffset(pFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
+	GPURingBufferOffset offset = getGPURingBufferOffset(&gFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
 	BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
 	beginUpdateResource(&updateDesc);
 
@@ -755,7 +755,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	// Take into account alignment because otherwise the ring buffer will wrap around if it cannot align the memory at the correct address,
 	// using just pDesc->mNumFrames-1 instead of pDesc->mNumFrames as requested.
 	const uint32_t ringBufferSizeTotal = pDesc->mNumFrames * (gVBSettings.mUniformBufferAlignment + gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData));
-	addUniformGPURingBuffer(pRenderer, ringBufferSizeTotal, &pFilterBatchDataBuffer);
+	addUniformGPURingBuffer(pRenderer, ringBufferSizeTotal, &gFilterBatchDataBuffer);
 
 	*ppVisibilityBuffer = pVisibilityBuffer;
 	return true;
@@ -787,7 +787,7 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
 	{
 		tf_free(ppFilterBatchChunk[i]);
 	}
-	removeGPURingBuffer(pFilterBatchDataBuffer);
+	removeGPURingBuffer(&gFilterBatchDataBuffer);
 	tf_free(ppFilterBatchChunk);
 
 	tf_free(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer);

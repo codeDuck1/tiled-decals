@@ -3263,6 +3263,7 @@ DECLARE_RENDERER_FUNCTION(void, toggleVSync, Renderer* pRenderer, SwapChain** pp
 //If true is passed for the hintSrgb parameter, it will return format that is will do gamma correction automatically
 //If false is passed for the hintSrgb parameter the gamma correction should be done as a postprocess step before submitting image to swapchain
 DECLARE_RENDERER_FUNCTION(TinyImageFormat, getRecommendedSwapchainFormat, bool hintHDR, bool hintSRGB)
+DECLARE_RENDERER_FUNCTION(uint32_t, getRecommendedSwapchainImageCount, Renderer* pRenderer, const WindowHandle* hwnd)
 
 //indirect Draw functions
 DECLARE_RENDERER_FUNCTION(void, addIndirectCommandSignature, Renderer* pRenderer, const CommandSignatureDesc* p_desc, CommandSignature** ppCommandSignature)

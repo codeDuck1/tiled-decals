@@ -63,8 +63,8 @@ struct Fontstash
 	DescriptorSet* pDescriptorSets;
 	Pipeline*      pPipelines[2];
 	Sampler*       pDefaultSampler;
-	GPURingBuffer* pUniformRingBuffer;
-	GPURingBuffer* pMeshRingBuffer;
+	GPURingBuffer  mUniformRingBuffer;
+	GPURingBuffer  mMeshRingBuffer;
 	uint32_t       mRootConstantIndex;
 
 	// Fontstash generation
@@ -147,7 +147,7 @@ static void fonsImplementationRenderText(
 		gFontstash.mUpdateTexture = false;
 	}
 
-	GPURingBufferOffset buffer = getGPURingBufferOffset(gFontstash.pMeshRingBuffer, nverts * sizeof(float4));
+	GPURingBufferOffset buffer = getGPURingBufferOffset(&gFontstash.mMeshRingBuffer, nverts * sizeof(float4));
 	BufferUpdateDesc    update = { buffer.pBuffer, buffer.mOffset };
 	beginUpdateResource(&update);
 	float4* vtx = (float4*)update.pMappedData;
@@ -187,10 +187,10 @@ static void fonsImplementationRenderText(
 		data.color = color;
 		data.scaleBias.x = -data.scaleBias.x;
 
-		GPURingBufferOffset uniformBlock = getGPURingBufferOffset(gFontstash.pUniformRingBuffer, sizeof(mvp));
+		GPURingBufferOffset uniformBlock = getGPURingBufferOffset(&gFontstash.mUniformRingBuffer, sizeof(mvp));
 		BufferUpdateDesc    updateDesc = { uniformBlock.pBuffer, uniformBlock.mOffset };
 		beginUpdateResource(&updateDesc);
-		*((mat4*)updateDesc.pMappedData) = mvp;
+		memcpy(updateDesc.pMappedData, &mvp, sizeof(mvp));
 		endUpdateResource(&updateDesc, NULL);
 
 		const uint32_t size = sizeof(mvp);
@@ -306,14 +306,14 @@ bool initFontSystem(FontSystemDesc* pDesc)
 								ADDRESS_MODE_CLAMP_TO_EDGE };
 	addSampler(gFontstash.pRenderer, &samplerDesc, &gFontstash.pDefaultSampler);
 
-	addUniformGPURingBuffer(gFontstash.pRenderer, 65536, &gFontstash.pUniformRingBuffer, true);
+	addUniformGPURingBuffer(gFontstash.pRenderer, 65536, &gFontstash.mUniformRingBuffer, true);
 
 	BufferDesc vbDesc = {};
 	vbDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 	vbDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	vbDesc.mSize = pDesc->mFontstashRingSizeBytes;
 	vbDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-	addGPURingBuffer(gFontstash.pRenderer, &vbDesc, &gFontstash.pMeshRingBuffer);
+	addGPURingBuffer(gFontstash.pRenderer, &vbDesc, &gFontstash.mMeshRingBuffer);
 	/************************************************************************/
 	/************************************************************************/
 	gFontstash.mRenderInitialized = true;
@@ -328,8 +328,8 @@ void exitFontSystem()
 
 	removeResource(gFontstash.pAtlasTexture);
 
-	removeGPURingBuffer(gFontstash.pMeshRingBuffer);
-	removeGPURingBuffer(gFontstash.pUniformRingBuffer);
+	removeGPURingBuffer(&gFontstash.mMeshRingBuffer);
+	removeGPURingBuffer(&gFontstash.mUniformRingBuffer);
 	removeSampler(gFontstash.pRenderer, gFontstash.pDefaultSampler);
 
 	gFontstash.mRenderInitialized = false;

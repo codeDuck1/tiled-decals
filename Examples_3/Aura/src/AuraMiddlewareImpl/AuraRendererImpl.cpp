@@ -52,7 +52,7 @@ void cmdCopyTexture(Cmd* p_cmd, Texture* pSrc, Texture* pDst)
 
 namespace aura {
 uint32_t gAsyncBufferPointerCount = 0;
-Buffer** gAsyncBufferPointers = nullptr;
+Buffer* gAsyncBufferPointers[128] = {};
 
 void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** pp_texture)
 {
@@ -111,8 +111,6 @@ void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** pp_samp
 }
 void removeSampler(Renderer* pRenderer, Sampler* p_sampler) { ::removeSampler(pRenderer, p_sampler); }
 void getTextureFromRenderTarget(RenderTarget* pRenderTarget, Texture** ppTexture) { *ppTexture = pRenderTarget->pTexture; }
-
-void getCpuMappedAddress(Buffer* pBuffer, void** pData) { *pData = pBuffer->pCpuMappedAddress; }
 
 // shader functions
 void addShader(Renderer* pRenderer, const ShaderLoadDesc* p_desc, Shader** p_shader_program)
@@ -232,9 +230,8 @@ void cmdCopyResource(Cmd* p_cmd, const TextureDesc* pDesc, Texture* pSrc, Buffer
 	cmdCopyResourceOrbis(p_cmd, pDesc, pSrc, pDst);
 #endif
 
-	++gAsyncBufferPointerCount;
-	gAsyncBufferPointers = (Buffer**)tf_realloc(gAsyncBufferPointers, sizeof(*gAsyncBufferPointers) * gAsyncBufferPointerCount);
-	gAsyncBufferPointers[gAsyncBufferPointerCount - 1] = pDst;
+	ASSERT(gAsyncBufferPointerCount < TF_ARRAY_COUNT(gAsyncBufferPointers));
+	gAsyncBufferPointers[gAsyncBufferPointerCount++] = pDst;
 }
 
 void cmdCopyResource(Cmd* p_cmd, Buffer* pSrc, Texture* pDst)
@@ -261,7 +258,16 @@ void cmdCopyResource(Cmd* p_cmd, Buffer* pSrc, Texture* pDst)
 #endif
 }
 
-void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer) { ::unmapBuffer(pRenderer, pBuffer); }
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, void** ppOutMappedData)
+{
+	::mapBuffer(pRenderer, pBuffer, NULL);
+	*ppOutMappedData = pBuffer->pCpuMappedAddress;
+}
+
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
+{
+	::unmapBuffer(pRenderer, pBuffer);
+}
 
 void mapAsynchronousResources(Renderer* pRenderer)
 {
@@ -271,17 +277,16 @@ void mapAsynchronousResources(Renderer* pRenderer)
 		if (buffer->pCpuMappedAddress == nullptr)
 		{
 			ReadRange range = { 0, 0 };
-			mapBuffer(pRenderer, buffer, &range);
+			::mapBuffer(pRenderer, buffer, &range);
 		}
 	}
 
-	tf_free(gAsyncBufferPointers);
-	gAsyncBufferPointers = nullptr;
+	gAsyncBufferPointerCount = 0;
 }
 
-void removeAsynchronousResources() {
-	tf_free(gAsyncBufferPointers);
-	gAsyncBufferPointers = nullptr;
+void removeAsynchronousResources()
+{
+	gAsyncBufferPointerCount = 0;
 }
 
 //

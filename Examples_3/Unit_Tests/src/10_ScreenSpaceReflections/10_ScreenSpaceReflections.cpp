@@ -39,6 +39,7 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
@@ -370,7 +371,9 @@ const char* pMaterialImageFileNames[] = {
 
 };
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 ProfileToken   gPPRGpuProfileToken;
 ProfileToken   gSSSRGpuProfileToken;
 ProfileToken   gCurrentGpuProfileToken;
@@ -378,8 +381,7 @@ ProfileToken   gCurrentGpuProfileToken;
 Renderer* pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain* pSwapChain = NULL;
 
@@ -389,9 +391,7 @@ RenderTarget* pSceneBuffer = NULL;
 RenderTarget* pReflectionBuffer = NULL;
 
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Shader*        pShaderBRDF = NULL;
 Pipeline*      pPipelineBRDF = NULL;
@@ -482,7 +482,7 @@ Pipeline*         pSSSR_ResolveEAWStride4Pipeline = NULL;
 CommandSignature* pSSSR_ResolveEAWStride4CommandSignature = NULL;
 DescriptorSet*    pDescriptorSetSSSR_ResolveEAWStride4 = NULL;
 
-Buffer*                  pSSSR_ConstantsBuffer[gImageCount] = { NULL };
+Buffer*                  pSSSR_ConstantsBuffer[gDataBufferCount] = { NULL };
 UniformSSSRConstantsData gUniformSSSRConstantsData;
 
 Buffer* pSPD_AtomicCounterBuffer = NULL;
@@ -539,17 +539,17 @@ enum
 Buffer* pSponzaBuffer;
 Buffer* pLionBuffer;
 
-Buffer*        pBufferUniformCamera[gImageCount] = { NULL };
+Buffer*        pBufferUniformCamera[gDataBufferCount] = { NULL };
 UniformCamData gUniformDataCamera;
 
 UniformCamData gUniformDataSky;
 
-Buffer*                pBufferUniformExtendedCamera[gImageCount] = { NULL };
+Buffer*                pBufferUniformExtendedCamera[gDataBufferCount] = { NULL };
 UniformExtendedCamData gUniformDataExtenedCamera;
 
-Buffer* pBufferUniformCameraSky[gImageCount] = { NULL };
+Buffer* pBufferUniformCameraSky[gDataBufferCount] = { NULL };
 
-Buffer*           pBufferUniformPPRPro[gImageCount] = { NULL };
+Buffer*           pBufferUniformPPRPro[gDataBufferCount] = { NULL };
 UniformPPRProData gUniformPPRProData;
 
 Buffer*          pBufferUniformLights = NULL;
@@ -558,7 +558,7 @@ UniformLightData gUniformDataLights;
 Buffer*                     pBufferUniformDirectionalLights = NULL;
 UniformDirectionalLightData gUniformDataDirectionalLights;
 
-Buffer*              pBufferUniformPlaneInfo[gImageCount] = { NULL };
+Buffer*              pBufferUniformPlaneInfo[gDataBufferCount] = { NULL };
 UniformPlaneInfoData gUniformDataPlaneInfo;
 
 Shader*   pShaderPostProc = NULL;
@@ -570,7 +570,7 @@ Sampler* pSamplerLinear = NULL;
 Sampler* pSamplerNearest = NULL;
 
 uint32_t gFrameIndex = 0;
-uint32_t gFrameFlipFlop = 0;
+COMPILE_ASSERT(gDataBufferCount == TF_ARRAY_COUNT(pRenderTargetDeferredPass));
 
 ICameraController* pCameraController = NULL;
 
@@ -660,22 +660,12 @@ class ScreenSpaceReflections: public IApp
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		// Create command pool and create a cmd buffer for each swapchain image
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
@@ -807,7 +797,7 @@ class ScreenSpaceReflections: public IApp
 		ubCamDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubCamDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubCamDesc.ppBuffer = &pBufferUniformCamera[i];
 			addResource(&ubCamDesc, NULL);
@@ -823,7 +813,7 @@ class ScreenSpaceReflections: public IApp
 		ubECamDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubECamDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubECamDesc.ppBuffer = &pBufferUniformExtendedCamera[i];
 			addResource(&ubECamDesc, NULL);
@@ -837,7 +827,7 @@ class ScreenSpaceReflections: public IApp
 		ubPPR_ProDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubPPR_ProDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubPPR_ProDesc.ppBuffer = &pBufferUniformPPRPro[i];
 			addResource(&ubPPR_ProDesc, NULL);
@@ -866,7 +856,7 @@ class ScreenSpaceReflections: public IApp
 		ubSSSR_ConstDesc.mDesc.pName = "pSSSR_ConstantsBuffer";
 		ubSSSR_ConstDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubSSSR_ConstDesc.ppBuffer = &pSSSR_ConstantsBuffer[i];
 			addResource(&ubSSSR_ConstDesc, NULL);
@@ -985,7 +975,7 @@ class ScreenSpaceReflections: public IApp
 		ubPlaneInfoDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubPlaneInfoDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubPlaneInfoDesc.ppBuffer = &pBufferUniformPlaneInfo[i];
 			addResource(&ubPlaneInfoDesc, NULL);
@@ -1320,19 +1310,11 @@ class ScreenSpaceReflections: public IApp
 		gInitializeVal = NULL;
 
 		gFrameIndex = 0;
-		gFrameFlipFlop = 0;
 
 		removeGpuProfiler(gSSSRGpuProfileToken);
 		removeGpuProfiler(gPPRGpuProfileToken);
 
 		exitProfiler();
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		for (uint i = 0; i < TOTAL_IMGS; ++i)
 		{
@@ -1359,7 +1341,7 @@ class ScreenSpaceReflections: public IApp
 		removeResource(pSSSR_RankingTileBuffer);
 		removeResource(pSSSR_ScramblingTileBuffer);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pBufferUniformPlaneInfo[i]);
 			removeResource(pBufferUniformPPRPro[i]);
@@ -1387,13 +1369,9 @@ class ScreenSpaceReflections: public IApp
 		removeSampler(pRenderer, pSamplerBilinear);
 		removeSampler(pRenderer, pSamplerNearest);
 
-		// Remove commands and command pool&
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
-
+		// Remove commands and command pool
+		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 		removeQueue(pRenderer, pGraphicsQueue);
 
 		// Remove resource loader and renderer
@@ -1574,10 +1552,11 @@ class ScreenSpaceReflections: public IApp
 
 		waitForToken(&token);
 
-		Cmd* pCmd = pCmds[0];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+		Cmd* pCmd = elem.pCmds[0];
 
 		// Compute the BRDF Integration map.
-		resetCmdPool(pRenderer, pCmdPools[0]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 		beginCmd(pCmd);
 
 		cmdBindPipeline(pCmd, pBRDFIntegrationPipeline);
@@ -1648,10 +1627,10 @@ class ScreenSpaceReflections: public IApp
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.ppCmds = &pCmd;
-		submitDesc.pSignalFence = pRenderCompleteFences[0];
+		submitDesc.pSignalFence = elem.pFence;
 		submitDesc.mSubmitDone = true;
 		queueSubmit(pGraphicsQueue, &submitDesc);
-		waitForFences(pRenderer, 1, &pRenderCompleteFences[0]);
+		waitForFences(pRenderer, 1, &elem.pFence);
 
 		removeDescriptorSet(pRenderer, pDescriptorSetBRDF);
 		removeDescriptorSet(pRenderer, pDescriptorSetIrradiance);
@@ -1668,8 +1647,6 @@ class ScreenSpaceReflections: public IApp
 		removeRootSignature(pRenderer, pBRDFIntegrationRootSignature);
 		removeShader(pRenderer, pBRDFIntegrationShader);
 		removeSampler(pRenderer, pSkyboxSampler);
-
-		resetCmdPool(pRenderer, pCmdPools[0]);
 	}
 
 	void loadMesh(size_t index)
@@ -1887,16 +1864,15 @@ class ScreenSpaceReflections: public IApp
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
-		Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*     pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		BufferUpdateDesc camBuffUpdateDesc = { pBufferUniformCamera[gFrameIndex] };
 		beginUpdateResource(&camBuffUpdateDesc);
@@ -1929,7 +1905,7 @@ class ScreenSpaceReflections: public IApp
 		endUpdateResource(&SSSR_ConstantsBuffUpdateDesc, NULL);
 
 		// Draw G-buffers
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		gCurrentGpuProfileToken = gReflectionType == PP_REFLECTION ? gPPRGpuProfileToken : gSSSRGpuProfileToken;
@@ -1949,13 +1925,13 @@ class ScreenSpaceReflections: public IApp
 		rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
 		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
 		{
-			rtBarriers[1 + i] = { pRenderTargetDeferredPass[gFrameFlipFlop][i], RESOURCE_STATE_SHADER_RESOURCE,
+			rtBarriers[1 + i] = { pRenderTargetDeferredPass[gFrameIndex][i], RESOURCE_STATE_SHADER_RESOURCE,
 								  RESOURCE_STATE_RENDER_TARGET };
 		}
 
 		RenderTarget* renderTargets[4] = {};
 		uint32_t rtCount = 1;
-		renderTargets[0] = *(pRenderTargetDeferredPass[gFrameFlipFlop]);
+		renderTargets[0] = *(pRenderTargetDeferredPass[gFrameIndex]);
 
 		Pipeline* skyboxPipeline = pSkyboxPipeline;
 
@@ -2021,7 +1997,7 @@ class ScreenSpaceReflections: public IApp
 			loadActions.mClearColorValues[i] = pRenderTargetDeferredPass[0][i]->mClearValue;
 		}
 		cmdBindRenderTargets(
-			cmd, DEFERRED_RT_COUNT, pRenderTargetDeferredPass[gFrameFlipFlop], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+			cmd, DEFERRED_RT_COUNT, pRenderTargetDeferredPass[gFrameIndex], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(
 			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0][0]->mWidth, pRenderTargetDeferredPass[0][0]->mHeight);
@@ -2153,7 +2129,7 @@ class ScreenSpaceReflections: public IApp
 		// Transfer G-buffers to a Shader resource state
 		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
 		{
-			rtBarriers[2 + i] = { pRenderTargetDeferredPass[gFrameFlipFlop][i], RESOURCE_STATE_RENDER_TARGET,
+			rtBarriers[2 + i] = { pRenderTargetDeferredPass[gFrameIndex][i], RESOURCE_STATE_RENDER_TARGET,
 								  RESOURCE_STATE_SHADER_RESOURCE };
 		}
 
@@ -2172,7 +2148,7 @@ class ScreenSpaceReflections: public IApp
 
 		const uint32_t quadStride = sizeof(float) * 5;
 		cmdBindPipeline(cmd, pPipelineBRDF);
-		cmdBindDescriptorSet(cmd, gFrameFlipFlop, pDescriptorSetBRDF[0]);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetBRDF[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetBRDF[1]);
 		cmdBindVertexBuffer(cmd, 1, &pScreenQuadVertexBuffer, &quadStride, NULL);
 		cmdDraw(cmd, 3, 0);
@@ -2283,12 +2259,12 @@ class ScreenSpaceReflections: public IApp
 			bufferBarriers[3] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			textureBarriers[0] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-			textureBarriers[1] = { pSSSR_TemporalResults[gFrameFlipFlop]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
+			textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
 								   RESOURCE_STATE_UNORDERED_ACCESS };
 			cmdResourceBarrier(cmd, 4, bufferBarriers, 2, textureBarriers, 1, rtBarriers);
 
 			cmdBindPipeline(cmd, pSSSR_ClassifyTilesPipeline);
-			cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ClassifyTiles);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ClassifyTiles);
 			cmdDispatch(cmd, dim_x, dim_y, pRenderTargetDeferredPass[0][0]->mArraySize);
 
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -2320,7 +2296,7 @@ class ScreenSpaceReflections: public IApp
 			cmdResourceBarrier(cmd, 3, bufferBarriers, 2, textureBarriers, 2, rtBarriers);
 
 			cmdBindPipeline(cmd, pSSSR_IntersectPipeline);
-			cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_Intersect);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_Intersect);
 			cmdExecuteIndirect(cmd, pSSSR_IntersectCommandSignature, 1, pSSSR_IntersectArgsBuffer, 0, NULL, 0);
 
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -2331,14 +2307,14 @@ class ScreenSpaceReflections: public IApp
 
 				bufferBarriers[0] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				textureBarriers[0] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				textureBarriers[1] = { pSSSR_TemporalResults[gFrameFlipFlop]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
+				textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
 									   RESOURCE_STATE_UNORDERED_ACCESS };
 				textureBarriers[2] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, 1, bufferBarriers, 3, textureBarriers, 1, rtBarriers);
 
 				cmdBindPipeline(cmd, pSSSR_ResolveSpatialPipeline);
-				cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ResolveSpatial);
+				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveSpatial);
 				cmdExecuteIndirect(cmd, pSSSR_ResolveSpatialCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -2353,20 +2329,20 @@ class ScreenSpaceReflections: public IApp
 				cmdResourceBarrier(cmd, 0, NULL, 4, textureBarriers, 1, rtBarriers);
 
 				cmdBindPipeline(cmd, pSSSR_ResolveTemporalPipeline);
-				cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ResolveTemporal);
+				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveTemporal);
 				cmdExecuteIndirect(cmd, pSSSR_ResolveTemporalCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
 				cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 1");
 
-				textureBarriers[0] = { pSSSR_TemporalResults[gFrameFlipFlop]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
+				textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
 									   RESOURCE_STATE_UNORDERED_ACCESS };
 				rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
 				cmdBindPipeline(cmd, pSSSR_ResolveEAWPipeline);
-				cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ResolveEAW);
+				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAW);
 				cmdExecuteIndirect(cmd, pSSSR_ResolveEAWCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -2375,26 +2351,26 @@ class ScreenSpaceReflections: public IApp
 				{
 					cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 2");
 
-					textureBarriers[0] = { pSSSR_TemporalResults[gFrameFlipFlop]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
+					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
 										   RESOURCE_STATE_UNORDERED_ACCESS };
 					rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
 					cmdBindPipeline(cmd, pSSSR_ResolveEAWStride2Pipeline);
-					cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride2);
+					cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride2);
 					cmdExecuteIndirect(cmd, pSSSR_ResolveEAWStride2CommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
 					cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
 					cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 3");
 
-					textureBarriers[0] = { pSSSR_TemporalResults[gFrameFlipFlop]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
+					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
 										   RESOURCE_STATE_UNORDERED_ACCESS };
 					rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
 					cmdBindPipeline(cmd, pSSSR_ResolveEAWStride4Pipeline);
-					cmdBindDescriptorSet(cmd, gFrameFlipFlop * gImageCount + gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride4);
+					cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride4);
 					cmdExecuteIndirect(cmd, pSSSR_ResolveEAWStride4CommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
 					cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -2456,22 +2432,21 @@ class ScreenSpaceReflections: public IApp
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
-		gFrameFlipFlop ^= 1;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "10_ScreenSpaceReflections"; }
@@ -2482,7 +2457,7 @@ class ScreenSpaceReflections: public IApp
 		skyParams[0].pName = "skyboxTex";
 		skyParams[0].ppTextures = &pSkybox;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 1, skyParams);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			skyParams[0].pName = "uniformBlock";
 			skyParams[0].ppBuffers = &pBufferUniformCameraSky[i];
@@ -2501,7 +2476,7 @@ class ScreenSpaceReflections: public IApp
 				updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[0], 1, params);
 			}
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0] = {};
 				params[0].pName = "cbCamera";
@@ -2529,21 +2504,18 @@ class ScreenSpaceReflections: public IApp
 			BRDFParams[4].ppTextures = &pSpecularMap;
 			BRDFParams[5].pName = "DepthTexture";
 			BRDFParams[5].ppTextures = &pDepthBuffer->pTexture;
-			for (uint32_t i = 0; i < 2; ++i)
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBRDF[0], 6, BRDFParams);
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				BRDFParams[6].pName = "AlbedoTexture";
-				BRDFParams[6].ppTextures = &pRenderTargetDeferredPass[i][0]->pTexture;
-				BRDFParams[7].pName = "NormalTexture";
-				BRDFParams[7].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
-				BRDFParams[8].pName = "RoughnessTexture";
-				BRDFParams[8].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-				updateDescriptorSet(pRenderer, i, pDescriptorSetBRDF[0], 9, BRDFParams);
-			}
-			for (uint32_t i = 0; i < gImageCount; ++i)
-			{
-				BRDFParams[0].pName = "cbExtendCamera";
-				BRDFParams[0].ppBuffers = &pBufferUniformExtendedCamera[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetBRDF[1], 1, BRDFParams);
+				BRDFParams[0].pName = "AlbedoTexture";
+				BRDFParams[0].ppTextures = &pRenderTargetDeferredPass[i][0]->pTexture;
+				BRDFParams[1].pName = "NormalTexture";
+				BRDFParams[1].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
+				BRDFParams[2].pName = "RoughnessTexture";
+				BRDFParams[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
+				BRDFParams[3].pName = "cbExtendCamera";
+				BRDFParams[3].ppBuffers = &pBufferUniformExtendedCamera[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetBRDF[1], 4, BRDFParams);
 			}
 		}
 		// PPR Projection
@@ -2554,7 +2526,7 @@ class ScreenSpaceReflections: public IApp
 			PPR_ProjectionParams[1].pName = "DepthTexture";
 			PPR_ProjectionParams[1].ppTextures = &pDepthBuffer->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetPPR_Projection[0], 2, PPR_ProjectionParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				PPR_ProjectionParams[0].pName = "cbExtendCamera";
 				PPR_ProjectionParams[0].ppBuffers = &pBufferUniformExtendedCamera[i];
@@ -2573,7 +2545,7 @@ class ScreenSpaceReflections: public IApp
 			PPR_ReflectionParams[2].pName = "DepthTexture";
 			PPR_ReflectionParams[2].ppTextures = &pDepthBuffer->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetPPR_Reflection[0], 3, PPR_ReflectionParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				PPR_ReflectionParams[0].pName = "cbExtendCamera";
 				PPR_ReflectionParams[0].ppBuffers = &pBufferUniformExtendedCamera[i];
@@ -2592,7 +2564,7 @@ class ScreenSpaceReflections: public IApp
 			PPR_HolePatchingParams[1].pName = "SSRTexture";
 			PPR_HolePatchingParams[1].ppTextures = &pReflectionBuffer->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetPPR__HolePatching[0], 2, PPR_HolePatchingParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				PPR_HolePatchingParams[0].pName = "cbExtendCamera";
 				PPR_HolePatchingParams[0].ppBuffers = &pBufferUniformExtendedCamera[i];
@@ -2653,18 +2625,15 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ClassifyTilesParams[5].ppTextures = &pSSSR_TemporalVariance;
 				SSSR_ClassifyTilesParams[6].pName = "g_denoised_reflections";
 				SSSR_ClassifyTilesParams[6].ppTextures = &pReflectionBuffer->pTexture;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ClassifyTilesParams[7].pName = "g_temporally_denoised_reflections";
 					SSSR_ClassifyTilesParams[7].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
 					SSSR_ClassifyTilesParams[8].pName = "g_roughness";
 					SSSR_ClassifyTilesParams[8].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ClassifyTilesParams[9].pName = "Constants";
-						SSSR_ClassifyTilesParams[9].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ClassifyTiles, 10, SSSR_ClassifyTilesParams);
-					}
+					SSSR_ClassifyTilesParams[9].pName = "Constants";
+					SSSR_ClassifyTilesParams[9].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ClassifyTiles, 10, SSSR_ClassifyTilesParams);
 				}
 			}
 			// SSSR Prepare
@@ -2698,7 +2667,7 @@ class ScreenSpaceReflections: public IApp
 				SSSR_IntersectParams[6].ppTextures = &pReflectionBuffer->pTexture;
 				SSSR_IntersectParams[7].pName = "g_ray_list";
 				SSSR_IntersectParams[7].ppBuffers = &pSSSR_RayListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_IntersectParams[8].pName = "g_intersection_result";
 					SSSR_IntersectParams[8].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
@@ -2706,12 +2675,9 @@ class ScreenSpaceReflections: public IApp
 					SSSR_IntersectParams[9].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
 					SSSR_IntersectParams[10].pName = "g_roughness";
 					SSSR_IntersectParams[10].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_IntersectParams[11].pName = "Constants";
-						SSSR_IntersectParams[11].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(pRenderer, i * gImageCount + j, pDescriptorSetSSSR_Intersect, 12, SSSR_IntersectParams);
-					}
+					SSSR_IntersectParams[11].pName = "Constants";
+					SSSR_IntersectParams[11].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_Intersect, 12, SSSR_IntersectParams);
 				}
 			}
 			{
@@ -2726,7 +2692,7 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveSpatialParams[3].ppTextures = &pSSSR_TemporalVariance;
 				SSSR_ResolveSpatialParams[4].pName = "g_tile_list";
 				SSSR_ResolveSpatialParams[4].ppBuffers = &pSSSR_TileListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ResolveSpatialParams[5].pName = "g_intersection_result";
 					SSSR_ResolveSpatialParams[5].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
@@ -2734,13 +2700,10 @@ class ScreenSpaceReflections: public IApp
 					SSSR_ResolveSpatialParams[6].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
 					SSSR_ResolveSpatialParams[7].pName = "g_roughness";
 					SSSR_ResolveSpatialParams[7].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ResolveSpatialParams[8].pName = "Constants";
-						SSSR_ResolveSpatialParams[8].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(
-							pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ResolveSpatial, 9, SSSR_ResolveSpatialParams);
-					}
+					SSSR_ResolveSpatialParams[8].pName = "Constants";
+					SSSR_ResolveSpatialParams[8].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(
+							pRenderer, i, pDescriptorSetSSSR_ResolveSpatial, 9, SSSR_ResolveSpatialParams);
 				}
 			}
 			{
@@ -2755,7 +2718,7 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveTemporalParams[3].ppTextures = &pSSSR_RayLength->pTexture;
 				SSSR_ResolveTemporalParams[4].pName = "g_tile_list";
 				SSSR_ResolveTemporalParams[4].ppBuffers = &pSSSR_TileListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ResolveTemporalParams[5].pName = "g_normal";
 					SSSR_ResolveTemporalParams[5].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
@@ -2771,13 +2734,10 @@ class ScreenSpaceReflections: public IApp
 					SSSR_ResolveTemporalParams[10].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
 					SSSR_ResolveTemporalParams[11].pName = "g_temporally_denoised_reflections_history";
 					SSSR_ResolveTemporalParams[11].ppTextures = &pSSSR_TemporalResults[1 - i]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ResolveTemporalParams[12].pName = "Constants";
-						SSSR_ResolveTemporalParams[12].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(
-							pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ResolveTemporal, 13, SSSR_ResolveTemporalParams);
-					}
+					SSSR_ResolveTemporalParams[12].pName = "Constants";
+					SSSR_ResolveTemporalParams[12].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(
+						pRenderer, i, pDescriptorSetSSSR_ResolveTemporal, 13, SSSR_ResolveTemporalParams);
 				}
 			}
 			{
@@ -2786,18 +2746,15 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWParams[0].ppTextures = &pReflectionBuffer->pTexture;
 				SSSR_ResolveEAWParams[1].pName = "g_tile_list";
 				SSSR_ResolveEAWParams[1].ppBuffers = &pSSSR_TileListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ResolveEAWParams[2].pName = "g_roughness";
 					SSSR_ResolveEAWParams[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
 					SSSR_ResolveEAWParams[3].pName = "g_temporally_denoised_reflections";
 					SSSR_ResolveEAWParams[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ResolveEAWParams[4].pName = "Constants";
-						SSSR_ResolveEAWParams[4].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ResolveEAW, 5, SSSR_ResolveEAWParams);
-					}
+					SSSR_ResolveEAWParams[4].pName = "Constants";
+					SSSR_ResolveEAWParams[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ResolveEAW, 5, SSSR_ResolveEAWParams);
 				}
 			}
 			{
@@ -2806,19 +2763,16 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWStride2Params[0].ppTextures = &pReflectionBuffer->pTexture;
 				SSSR_ResolveEAWStride2Params[1].pName = "g_tile_list";
 				SSSR_ResolveEAWStride2Params[1].ppBuffers = &pSSSR_TileListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ResolveEAWStride2Params[2].pName = "g_roughness";
 					SSSR_ResolveEAWStride2Params[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
 					SSSR_ResolveEAWStride2Params[3].pName = "g_denoised_reflections";
 					SSSR_ResolveEAWStride2Params[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ResolveEAWStride2Params[4].pName = "Constants";
-						SSSR_ResolveEAWStride2Params[4].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(
-							pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ResolveEAWStride2, 5, SSSR_ResolveEAWStride2Params);
-					}
+					SSSR_ResolveEAWStride2Params[4].pName = "Constants";
+					SSSR_ResolveEAWStride2Params[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(
+						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride2, 5, SSSR_ResolveEAWStride2Params);
 				}
 			}
 			{
@@ -2827,19 +2781,16 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWStride4Params[0].ppTextures = &pReflectionBuffer->pTexture;
 				SSSR_ResolveEAWStride4Params[1].pName = "g_tile_list";
 				SSSR_ResolveEAWStride4Params[1].ppBuffers = &pSSSR_TileListBuffer;
-				for (uint32_t i = 0; i < 2; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					SSSR_ResolveEAWStride4Params[2].pName = "g_roughness";
 					SSSR_ResolveEAWStride4Params[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
 					SSSR_ResolveEAWStride4Params[3].pName = "g_temporally_denoised_reflections";
 					SSSR_ResolveEAWStride4Params[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					for (uint32_t j = 0; j < gImageCount; ++j)
-					{
-						SSSR_ResolveEAWStride4Params[4].pName = "Constants";
-						SSSR_ResolveEAWStride4Params[4].ppBuffers = &pSSSR_ConstantsBuffer[j];
-						updateDescriptorSet(
-							pRenderer, i * gImageCount + j, pDescriptorSetSSSR_ResolveEAWStride4, 5, SSSR_ResolveEAWStride4Params);
-					}
+					SSSR_ResolveEAWStride4Params[4].pName = "Constants";
+					SSSR_ResolveEAWStride4Params[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(
+						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride4, 5, SSSR_ResolveEAWStride4Params);
 				}
 			}
 		}
@@ -2853,7 +2804,7 @@ class ScreenSpaceReflections: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -2874,7 +2825,7 @@ class ScreenSpaceReflections: public IApp
 		// Skybox
 		DescriptorSetDesc setDesc = { pSkyboxRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pSkyboxRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pSkyboxRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 		// GBuffer
 		if (gSettings.mUseTextureFallback)
@@ -2886,29 +2837,29 @@ class ScreenSpaceReflections: public IApp
 			setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		}
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[0]);
-		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[1]);
 		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[2]);
 		// BRDF
 		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBRDF[0]);
-		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBRDF[1]);
 		// PPR Projection
 		setDesc = { pPPR_ProjectionRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR_Projection[0]);
-		setDesc = { pPPR_ProjectionRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pPPR_ProjectionRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR_Projection[1]);
 		// PPR Reflection
 		setDesc = { pPPR_ReflectionRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR_Reflection[0]);
-		setDesc = { pPPR_ReflectionRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pPPR_ReflectionRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR_Reflection[1]);
 		// PPR Hole Patching
 		setDesc = { pPPR_HolePatchingRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR__HolePatching[0]);
-		setDesc = { pPPR_HolePatchingRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pPPR_HolePatchingRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR__HolePatching[1]);
 
 		if (gSSSRSupported)
@@ -2920,21 +2871,21 @@ class ScreenSpaceReflections: public IApp
 			setDesc = { pGenerateMipRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 13 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorGenerateMip);
 			// SSSR
-			setDesc = { pSSSR_ClassifyTilesRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ClassifyTilesRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ClassifyTiles);
 			setDesc = { pSSSR_PrepareIndirectArgsRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_PrepareIndirectArgs);
-			setDesc = { pSSSR_IntersectRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_IntersectRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_Intersect);
-			setDesc = { pSSSR_ResolveSpatialRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ResolveSpatialRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ResolveSpatial);
-			setDesc = { pSSSR_ResolveTemporalRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ResolveTemporalRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ResolveTemporal);
-			setDesc = { pSSSR_ResolveEAWRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ResolveEAWRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ResolveEAW);
-			setDesc = { pSSSR_ResolveEAWStride2RootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ResolveEAWStride2RootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ResolveEAWStride2);
-			setDesc = { pSSSR_ResolveEAWStride4RootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 };
+			setDesc = { pSSSR_ResolveEAWStride4RootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSSSR_ResolveEAWStride4);
 		}
 	}

@@ -821,10 +821,9 @@ void removeScene(Scene* scene)
 	tf_free(scene);
 }
 
-void createCubeBuffers(Renderer* pRenderer, CmdPool* cmdPool, Buffer** ppVertexBuffer, Buffer** ppIndexBuffer)
+void createCubeBuffers(Renderer* pRenderer, Buffer** ppVertexBuffer, Buffer** ppIndexBuffer)
 {
 	UNREF_PARAM(pRenderer);
-	UNREF_PARAM(cmdPool);
 	// Create vertex buffer
 	float vertexData[] = {
 		-1, -1, -1, 1, 1, -1, -1, 1, 1, 1, -1, 1, -1, 1, -1, 1, -1, -1, 1, 1, 1, -1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1,

@@ -3978,6 +3978,13 @@ TinyImageFormat d3d11_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 	else
 		return TinyImageFormat_B8G8R8A8_UNORM;
 }
+
+uint32_t d3d11_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
+{
+	UNREF_PARAM(pRenderer);
+	UNREF_PARAM(hwnd);
+	return 2;
+}
 /************************************************************************/
 // Indirect Draw functions
 /************************************************************************/
@@ -4285,6 +4292,7 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	toggleVSync = d3d11_toggleVSync;
 
 	getRecommendedSwapchainFormat = d3d11_getRecommendedSwapchainFormat;
+	getRecommendedSwapchainImageCount = d3d11_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions
 	addIndirectCommandSignature = d3d11_addIndirectCommandSignature;

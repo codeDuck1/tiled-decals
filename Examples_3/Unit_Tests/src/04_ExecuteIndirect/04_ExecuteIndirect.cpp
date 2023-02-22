@@ -52,6 +52,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
@@ -73,7 +74,8 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 #define MAX_LOD_OFFSETS 10
 
@@ -112,10 +114,10 @@ struct UniformBasic
 
 struct Subset
 {
-	CmdPool*           pCmdPools[gImageCount];
-	Cmd*               pCmds[gImageCount];
-	Buffer*            pAsteroidInstanceBuffer[gImageCount];
-	Buffer*            pSubsetIndirect[gImageCount];
+	Cmd*               pCmd;
+	Buffer*            pAsteroidInstanceBuffer[gDataBufferCount];
+	Buffer*            pSubsetIndirect[gDataBufferCount];
+	SyncToken          mUpdateToken;
 };
 
 struct ThreadData
@@ -157,11 +159,7 @@ const uint32_t gNumAsteroids = 10000U;
 const uint32_t gNumAsteroids = 50000U;    // 50000 is optimal.
 #endif
 
-#if defined(PROSPERO)
-const uint32_t gNumSubsets = 4;           // To avoid overflowing command buffer memory of 1MB
-#else
-const uint32_t gNumSubsets = 1;           // 4 is optimal. Also equivalent to the number of threads used.
-#endif
+const uint32_t gNumSubsets = 4;           // 4 is optimal. Also equivalent to the number of threads used.
 const uint32_t gNumAsteroidsPerSubset = (gNumAsteroids + gNumSubsets - 1) / gNumSubsets;
 const uint32_t gTextureCount = 10;
 
@@ -183,18 +181,12 @@ uint32_t                gPreviousRenderingMode = gRenderingMode;
 Renderer* pRenderer = NULL;
 
 Queue*      pGraphicsQueue = NULL;
-CmdPool*    pCmdPools[gImageCount];
-Cmd*        pCmds[gImageCount];
-CmdPool*    pComputeCmdPools[gImageCount];
-Cmd*        pComputeCmds[gImageCount];
-CmdPool*    pUICmdPools[gImageCount];
-Cmd*        pUICmds[gImageCount];
+GpuCmdRing  gGraphicsCmdRing = {};
+GpuCmdRing  gThreadCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 // Basic shader variables, used by instanced rendering.
 Shader*           pBasicShader = NULL;
@@ -208,21 +200,21 @@ Shader*           pIndirectShader = NULL;
 Pipeline*         pIndirectPipeline = NULL;
 RootSignature*    pIndirectRoot = NULL;
 Buffer*           pIndirectBuffer = NULL;
-Buffer*           pIndirectUniformBuffer[gImageCount] = { NULL };
+Buffer*           pIndirectUniformBuffer[gDataBufferCount] = { NULL };
 CommandSignature* pIndirectCommandSignature = NULL;
 
 // Compute shader variables
 Shader*           pComputeShader = NULL;
 Pipeline*         pComputePipeline = NULL;
 RootSignature*    pComputeRoot = NULL;
-Buffer*           pComputeUniformBuffer[gImageCount] = {};
+Buffer*           pComputeUniformBuffer[gDataBufferCount] = {};
 
 // Skybox Variables
 Shader*           pSkyBoxDrawShader = NULL;
 Pipeline*         pSkyBoxDrawPipeline = NULL;
 RootSignature*    pSkyBoxRoot = NULL;
 Sampler*          pSkyBoxSampler = NULL;
-Buffer*           pSkyboxUniformBuffer[gImageCount] = { NULL };
+Buffer*           pSkyboxUniformBuffer[gDataBufferCount] = { NULL };
 Buffer*           pSkyBoxVertexBuffer = NULL;
 Texture*          pSkyBoxTextures[6];
 
@@ -237,7 +229,7 @@ DescriptorSet*    pDescriptorSetDirectDraw[2] = { NULL };
 Buffer* pAsteroidVertexBuffer = NULL;
 Buffer* pAsteroidIndexBuffer = NULL;
 Buffer* pStaticAsteroidBuffer = NULL;
-Buffer* pDynamicAsteroidBuffer[gImageCount] = {};
+Buffer* pDynamicAsteroidBuffer[gDataBufferCount] = {};
 
 // UI
 UIComponent*      pGui;
@@ -400,29 +392,20 @@ class ExecuteIndirect: public IApp
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 3;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			addCmdPool(pRenderer, &cmdPoolDesc, &pUICmdPools[i]);
-			cmdDesc.pPool = pUICmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pUICmds[i]);
+		GpuCmdRingDesc threadCmdRingDesc = {};
+		threadCmdRingDesc.pQueue = pGraphicsQueue;
+		threadCmdRingDesc.mPoolCount = gDataBufferCount * gNumSubsets;
+		threadCmdRingDesc.mCmdPerPoolCount = 1;
+		threadCmdRingDesc.mAddSyncPrimitives = false;
+		addGpuCmdRing(pRenderer, &threadCmdRingDesc, &gThreadCmdRing);
 
-			addCmdPool(pRenderer, &cmdPoolDesc, &pComputeCmdPools[i]);
-			cmdDesc.pPool = pComputeCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pComputeCmds[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initResourceLoaderInterface(pRenderer);
@@ -491,7 +474,7 @@ class ExecuteIndirect: public IApp
 		indirectBufDesc.pData = indirectInit;
 		for (uint32_t i = 0; i < gNumSubsets; i++)
 		{
-			for (uint32_t j = 0; j < gImageCount; j++)
+			for (uint32_t j = 0; j < gDataBufferCount; j++)
 			{
 				indirectBufDesc.ppBuffer = &(gAsteroidSubsets[i].pSubsetIndirect[j]);
 				addResource(&indirectBufDesc, NULL);
@@ -516,7 +499,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		bufDesc.mDesc.mSize = sizeof(UniformViewProj);
 		bufDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			bufDesc.ppBuffer = &pIndirectUniformBuffer[i];
 			addResource(&bufDesc, NULL);
@@ -535,7 +518,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
 		for (uint32_t i = 0; i < gNumSubsets; i++)
 		{
-			for (uint32_t j = 0; j < gImageCount; j++)
+			for (uint32_t j = 0; j < gDataBufferCount; j++)
 			{
 				bufDesc.ppBuffer = &gAsteroidSubsets[i].pAsteroidInstanceBuffer[j];
 				addResource(&bufDesc, NULL);
@@ -549,7 +532,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		bufDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			bufDesc.ppBuffer = &pComputeUniformBuffer[i];
 			addResource(&bufDesc, NULL);
@@ -596,7 +579,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mStructStride = sizeof(AsteroidDynamic);
 		bufDesc.mDesc.pCounterBuffer = NULL;
 		bufDesc.pData = gAsteroidSim.asteroidsDynamic;
-		for (uint32_t i = 0; i < gImageCount; i++)
+		for (uint32_t i = 0; i < gDataBufferCount; i++)
 		{
 			bufDesc.ppBuffer = &pDynamicAsteroidBuffer[i];
 			addResource(&bufDesc, NULL);
@@ -804,17 +787,12 @@ class ExecuteIndirect: public IApp
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pSkyboxUniformBuffer[i]);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pDynamicAsteroidBuffer[i]);
 
 		removeResource(pSkyBoxVertexBuffer);
@@ -823,12 +801,12 @@ class ExecuteIndirect: public IApp
 		removeResource(pStaticAsteroidBuffer);
 		removeResource(pIndirectBuffer);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pComputeUniformBuffer[i]);
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pIndirectUniformBuffer[i]);
 		removeResource(pAsteroidTex);
 
@@ -838,31 +816,17 @@ class ExecuteIndirect: public IApp
 		removeSampler(pRenderer, pSkyBoxSampler);
 		removeSampler(pRenderer, pBasicSampler);
 
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmd(pRenderer, pUICmds[i]);
-			removeCmd(pRenderer, pComputeCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-			removeCmdPool(pRenderer, pUICmdPools[i]);
-			removeCmdPool(pRenderer, pComputeCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gThreadCmdRing);
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		if (gAsteroidSubsets)
 		{
 			for (uint32_t i = 0; i < gNumSubsets; ++i)
 			{
-				for (uint32_t j = 0; j < gImageCount; ++j)
+				for (uint32_t j = 0; j < gDataBufferCount; ++j)
 					removeResource(gAsteroidSubsets[i].pAsteroidInstanceBuffer[j]);
-				for (uint32_t j = 0; j < gImageCount; ++j)
+				for (uint32_t j = 0; j < gDataBufferCount; ++j)
 					removeResource(gAsteroidSubsets[i].pSubsetIndirect[j]);
-
-				for (uint32_t j = 0; j < gImageCount; ++j)
-				{
-					removeCmd(pRenderer, gAsteroidSubsets[i].pCmds[j]);
-					removeCmdPool(pRenderer, gAsteroidSubsets[i].pCmdPools[j]); //-V595
-				}
 			}
 			arrfree(gAsteroidSubsets);
 			gAsteroidSubsets = NULL;
@@ -1006,7 +970,7 @@ class ExecuteIndirect: public IApp
 		// Sync all frames in flight in case there is a change in the render modes
 		if (gPreviousRenderingMode != gRenderingMode)
 		{
-			waitForFences(pRenderer, gImageCount, pRenderCompleteFences);
+			waitQueueIdle(pGraphicsQueue);
 			gPreviousRenderingMode = gRenderingMode;
 		}
 
@@ -1016,26 +980,25 @@ class ExecuteIndirect: public IApp
 
 		RenderTarget* pSwapchainRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
 		RenderTarget* pSceneRenderTarget = gbPaniniEnabled ? pIntermediateRenderTarget : pSwapchainRenderTarget;
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 3);
 
 		Semaphore* pWaitSemaphores[2];
 		uint32_t waitSemaphoresCount = 0;
 
 		pWaitSemaphores[waitSemaphoresCount++] = pImageAcquiredSemaphore;
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
-		resetCmdPool(pRenderer, pComputeCmdPools[gFrameIndex]);
-		resetCmdPool(pRenderer, pUICmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 		for (uint32_t i = 0; i < gNumSubsets; ++i)
 		{
-			resetCmdPool(pRenderer, gAsteroidSubsets[i].pCmdPools[gFrameIndex]);
+			GpuCmdRingElement threadElem = getNextGpuCmdRingElement(&gThreadCmdRing, true, 1);
+			resetCmdPool(pRenderer, threadElem.pCmdPool);
+			gAsteroidSubsets[i].pCmd = threadElem.pCmds[0];
 		}
 
 		// Update projection view matrices
@@ -1050,6 +1013,32 @@ class ExecuteIndirect: public IApp
 #endif
 		CameraMatrix viewProjMat = projMat * viewMat;
 
+		if (gRenderingMode != RenderingMode_GPUUpdate)
+		{
+			if (gUseThreads)
+			{
+				// With Multithreading
+				for (uint32_t i = 0; i < gNumSubsets; i++)
+				{
+					gThreadData[i].mDeltaTime = frameTime;
+					gThreadData[i].mIndex = i;
+					gThreadData[i].mViewProj = viewProjMat;
+					gThreadData[i].pRenderTarget = pSceneRenderTarget;
+					gThreadData[i].pDepthBuffer = pDepthBuffer;
+					gThreadData[i].mFrameIndex = gFrameIndex;
+				}
+				threadSystemAddTaskGroup(gThreadSystem, RenderSubset, gNumSubsets, gThreadData);
+			}
+			else
+			{
+				// Update Asteroids on CPU
+				for (uint32_t i = 0; i < gNumSubsets; i++)
+				{
+					RenderSubset(i, viewProjMat, gFrameIndex, pSceneRenderTarget, pDepthBuffer, frameTime);
+				}
+			}
+		}
+
 		// Load screen cleaning command
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
@@ -1060,7 +1049,7 @@ class ExecuteIndirect: public IApp
 		/************************************************************************/
 		// Draw Skybox
 		/************************************************************************/
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
@@ -1103,37 +1092,9 @@ class ExecuteIndirect: public IApp
 		/************************************************************************/
 		if (gRenderingMode != RenderingMode_GPUUpdate)
 		{
-			if (gUseThreads)
+			for (uint32_t i = 0; i < gNumSubsets; i++)
 			{
-				// With Multithreading
-				for (uint32_t i = 0; i < gNumSubsets; i++)
-				{
-					ThreadData* data = gThreadData + i;
-
-					data->mDeltaTime    = frameTime;
-					data->mIndex        = i;
-					data->mViewProj     = viewProjMat;
-					data->pRenderTarget = pSceneRenderTarget;
-					data->pDepthBuffer  = pDepthBuffer;
-					data->mFrameIndex   = gFrameIndex;
-				}
-
-				threadSystemAddTaskGroup(gThreadSystem, RenderSubset, gNumSubsets, gThreadData);
-
-				// wait for all threads to finish
-				threadSystemWaitIdle(gThreadSystem);
-
-				for (uint32_t i = 0; i < gNumSubsets; i++)
-					queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmds[gFrameIndex]; // Asteroid Cmds
-			}
-			else
-			{
-				//Update Asteroids on CPU
-				for (uint32_t i = 0; i < gNumSubsets; i++)
-				{
-					RenderSubset(i, viewProjMat, gFrameIndex, pSceneRenderTarget, pDepthBuffer, frameTime);
-					queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmds[gFrameIndex]; // Asteroid Cmds
-				}
+				queuedCmds[queuedCmdCount++] = gAsteroidSubsets[i].pCmd; // Asteroid Cmds
 			}
 		}
 		else
@@ -1154,7 +1115,7 @@ class ExecuteIndirect: public IApp
 				computeUniformData.mIndexOffsets[i * 4] = gAsteroidSim.indexOffsets[i];
 #endif
 
-			cmd = pComputeCmds[gFrameIndex];
+			cmd = elem.pCmds[1];
 			beginCmd(cmd);
 
 			BufferUpdateDesc computeUniformUpdate = { pComputeUniformBuffer[gFrameIndex] };
@@ -1205,7 +1166,7 @@ class ExecuteIndirect: public IApp
 		/************************************************************************/
 		// Draw PostProcess & UI
 		/************************************************************************/
-		cmd = pUICmds[gFrameIndex];
+		cmd = elem.pCmds[2];
 		beginCmd(cmd);
 		cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw PostProcess & UI");
 		LoadActionsDesc* pLoadAction = NULL;
@@ -1271,10 +1232,23 @@ class ExecuteIndirect: public IApp
 		/************************************************************************/
 		// Submit commands to graphics queue
 		/************************************************************************/
-		waitForAllResourceLoads();
+		if (gRenderingMode != RenderingMode_GPUUpdate)
+		{
+			if (gUseThreads)
+			{
+				// wait for all threads to finish
+				threadSystemWaitIdle(gThreadSystem);
+			}
+
+			// Wait for all copies to be submitted
+			for (uint32_t i = 0; i < gNumSubsets; ++i)
+			{
+				waitForTokenSubmitted(&gAsteroidSubsets[i].mUpdateToken);
+			}
+		}
 
 		// This call must be after "waitForAllResourceLoads" so we are sure that we get the semaphore for the last update.
-		Semaphore* updateSemaphore = getLastSemaphoreCompleted(0);
+		Semaphore* updateSemaphore = getLastSemaphoreSubmitted(0);
 		if (updateSemaphore)
 		{
 			// We will wait for this update operation to be completed before rendering.
@@ -1286,20 +1260,20 @@ class ExecuteIndirect: public IApp
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = waitSemaphoresCount;
 		submitDesc.ppCmds = queuedCmds;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = pWaitSemaphores;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "04_ExecuteIndirect"; }
@@ -1312,7 +1286,7 @@ class ExecuteIndirect: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -1324,25 +1298,25 @@ class ExecuteIndirect: public IApp
 	{
 		DescriptorSetDesc setDesc = { pSkyBoxRoot, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pSkyBoxRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pSkyBoxRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 		// GPU Culling
 		setDesc = { pComputeRoot, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[0]);
-		setDesc = { pComputeRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pComputeRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[1]);
 		// Indirect Draw
 		setDesc = { pIndirectRoot, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetIndirectDraw[0]);
-		setDesc = { pIndirectRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pIndirectRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetIndirectDraw[1]);
 		// Indirect Draw when using a compute
-		setDesc = { pIndirectRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pIndirectRoot, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetIndirectDrawForCompute);
 		// Direct Draw
 		setDesc = { pBasicRoot, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDirectDraw[0]);
-		setDesc = { pBasicRoot, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, gNumSubsets * gImageCount };
+		setDesc = { pBasicRoot, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, gNumSubsets * gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDirectDraw[1]);
 	}
 
@@ -1543,7 +1517,7 @@ class ExecuteIndirect: public IApp
 		skyboxParams[5].pName = "BackText";
 		skyboxParams[5].ppTextures = &pSkyBoxTextures[5];
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 6, skyboxParams);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			skyboxParams[0].pName = "uniformBlock";
 			skyboxParams[0].ppBuffers = &pSkyboxUniformBuffer[i];
@@ -1560,7 +1534,7 @@ class ExecuteIndirect: public IApp
 		computeParams[2].pName = "drawCmds";
 		computeParams[2].ppBuffers = &pIndirectBuffer;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetCompute[0], 3, computeParams);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			computeParams[0].pName = "uniformBlock";
 			computeParams[0].ppBuffers = &pComputeUniformBuffer[i];
@@ -1574,7 +1548,7 @@ class ExecuteIndirect: public IApp
 		indirectParams[1].ppTextures = &pAsteroidTex;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetIndirectDraw[0], 2, indirectParams);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			indirectParams[0].pName = "uniformBlock";
 			indirectParams[0].ppBuffers = &pIndirectUniformBuffer[i];
@@ -1596,11 +1570,11 @@ class ExecuteIndirect: public IApp
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetDirectDraw[0], 1, directParams);
 		for (uint32_t i = 0; i < gNumSubsets; ++i)
 		{
-			for (uint32_t j = 0; j < gImageCount; j++)
+			for (uint32_t j = 0; j < gDataBufferCount; j++)
 			{
 				directParams[0].pName = "instanceBuffer";
 				directParams[0].ppBuffers = &gAsteroidSubsets[i].pAsteroidInstanceBuffer[j];
-				updateDescriptorSet(pRenderer, i*gImageCount + j, pDescriptorSetDirectDraw[1], 1, directParams);
+				updateDescriptorSet(pRenderer, i * gDataBufferCount + j, pDescriptorSetDirectDraw[1], 1, directParams);
 			}
 		}
 	}
@@ -1818,19 +1792,7 @@ class ExecuteIndirect: public IApp
 	{
 		for (uint32_t i = 0; i < gNumSubsets; i++)
 		{
-			Subset subset = {};
-
-			for (uint32_t j = 0; j < gImageCount; ++j)
-			{
-				CmdPoolDesc cmdPoolDesc = {};
-				cmdPoolDesc.pQueue = pGraphicsQueue;
-				addCmdPool(pRenderer, &cmdPoolDesc, &subset.pCmdPools[j]);
-				CmdDesc cmdDesc = {};
-				cmdDesc.pPool = subset.pCmdPools[j];
-				addCmd(pRenderer, &cmdDesc, &subset.pCmds[j]);
-			}
-
-			arrpush(gAsteroidSubsets, subset);
+			arrpush(gAsteroidSubsets, Subset{});
 		}
 	}
 	/************************************************************************/
@@ -1863,7 +1825,7 @@ class ExecuteIndirect: public IApp
 		uint32_t endIdx = min(startIdx + gNumAsteroidsPerSubset, gNumAsteroids);
 
 		Subset& subset = gAsteroidSubsets[index];
-		Cmd*    cmd = subset.pCmds[frameIdx];
+		Cmd*    cmd = subset.pCmd;
 
 		beginCmd(cmd);
 
@@ -1901,9 +1863,7 @@ class ExecuteIndirect: public IApp
 				uniformData.mTextureID = staticAsteroid.textureID;
 			}
 
-			SyncToken token = {};
-			endUpdateResource(&uniformUpdate, &token);
-			waitForToken(&token);
+			endUpdateResource(&uniformUpdate, &gAsteroidSubsets[index].mUpdateToken);
 
 			BufferBarrier bufferBarrier = { gAsteroidSubsets[index].pAsteroidInstanceBuffer[frameIdx], RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
 			cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
@@ -1915,7 +1875,7 @@ class ExecuteIndirect: public IApp
 
             cmdBindPipeline(cmd, pBasicPipeline);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetDirectDraw[0]);
-			cmdBindDescriptorSet(cmd, index * gImageCount + frameIdx, pDescriptorSetDirectDraw[1]);
+			cmdBindDescriptorSet(cmd, index * gDataBufferCount + frameIdx, pDescriptorSetDirectDraw[1]);
 			const uint32_t asteroidStride = sizeof(Vertex);
 			cmdBindVertexBuffer(cmd, 1, &pAsteroidVertexBuffer, &asteroidStride, NULL);
 			cmdBindIndexBuffer(cmd, pAsteroidIndexBuffer, INDEX_TYPE_UINT16, 0);
@@ -1970,12 +1930,12 @@ class ExecuteIndirect: public IApp
 			}
 
 			// Update indirect arguments
-			endUpdateResource(&indirectBufferUpdate, NULL);
+			endUpdateResource(&indirectBufferUpdate, &gAsteroidSubsets[index].mUpdateToken);
 
 			BufferUpdateDesc dynamicBufferUpdate = { pDynamicAsteroidBuffer[frameIdx], sizeof(AsteroidDynamic) * startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx) };
 			beginUpdateResource(&dynamicBufferUpdate);
 			memcpy(dynamicBufferUpdate.pMappedData, gAsteroidSim.asteroidsDynamic + startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx));
-			endUpdateResource(&dynamicBufferUpdate, NULL);
+			endUpdateResource(&dynamicBufferUpdate, &gAsteroidSubsets[index].mUpdateToken);
 
 			//// Execute Indirect Draw
 			cmdBindRenderTargets(cmd, 1, &pRenderTarget, pDepthBuffer, &loadActionLoad, NULL, NULL, -1, -1);

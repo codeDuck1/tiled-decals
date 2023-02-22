@@ -38,17 +38,5 @@
     <FSLShader Include="..\src\01_Transformations\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Application\UI\Shaders\FSL\Noesis.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Application\UI\Shaders\FSL\Noesis.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Application\UI\Shaders\FSL\Noesis_FragShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Application\UI\Shaders\FSL\Noesis_VertShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
   </ItemGroup>
 </Project>

@@ -80,6 +80,7 @@ typedef struct UserInterface
 	float						mDisplayWidth = 0.f;
 	float						mDisplayHeight = 0.f;
 	uint32_t					mMaxDynamicUIUpdatesPerBatch = 20;
+	uint32_t					mFrameCount;
 
 	// Following var is useful for seeing UI capabilities and tweaking style settings.
 	// Will only take effect if at least one GUI Component is active.
@@ -2485,7 +2486,8 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 	pUserInterface->pRenderer = pDesc->pRenderer;
 	pUserInterface->pPipelineCache = pDesc->pCache;
 	pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->maxDynamicUIUpdatesPerBatch;
-
+	pUserInterface->mFrameCount = pDesc->mFrameCount;
+	ASSERT(pUserInterface->mFrameCount <= MAX_FRAMES);
 	/************************************************************************/
 	// Rendering resources
 	/************************************************************************/
@@ -2500,14 +2502,14 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 	BufferLoadDesc vbDesc = {};
 	vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 	vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-	vbDesc.mDesc.mSize = VERTEX_BUFFER_SIZE * MAX_FRAMES;
+	vbDesc.mDesc.mSize = VERTEX_BUFFER_SIZE * pDesc->mFrameCount;
 	vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 	vbDesc.ppBuffer = &pUserInterface->pVertexBuffer;
 	addResource(&vbDesc, NULL);
 
 	BufferLoadDesc ibDesc = vbDesc;
 	ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
-	ibDesc.mDesc.mSize = INDEX_BUFFER_SIZE * MAX_FRAMES;
+	ibDesc.mDesc.mSize = INDEX_BUFFER_SIZE * pDesc->mFrameCount;
 	ibDesc.ppBuffer = &pUserInterface->pIndexBuffer;
 	addResource(&ibDesc, NULL);
 
@@ -2516,7 +2518,7 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 	ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 	ubDesc.mDesc.mSize = sizeof(mat4);
-	for (uint32_t i = 0; i < MAX_FRAMES; ++i)
+	for (uint32_t i = 0; i < pDesc->mFrameCount; ++i)
 	{
 		ubDesc.ppBuffer = &pUserInterface->pUniformBuffer[i];
 		addResource(&ubDesc, NULL);
@@ -2557,8 +2559,14 @@ void exitUserInterface()
 
 	removeResource(pUserInterface->pVertexBuffer);
 	removeResource(pUserInterface->pIndexBuffer);
-	for (uint32_t i = 0; i < MAX_FRAMES; ++i)
-		removeResource(pUserInterface->pUniformBuffer[i]);
+	for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+	{
+		if (pUserInterface->pUniformBuffer[i])
+		{
+			removeResource(pUserInterface->pUniformBuffer[i]);
+			pUserInterface->pUniformBuffer[i] = NULL;
+		}
+	}
 
 	for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mFontTextures); ++i)
 		removeResource(pUserInterface->mFontTextures[i]);
@@ -2608,12 +2616,12 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 			textureRootDesc.ppStaticSamplers = &pUserInterface->pDefaultSampler;
 			addRootSignature(pUserInterface->pRenderer, &textureRootDesc, &pUserInterface->pRootSignatureTextured);
 
-			DescriptorSetDesc setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, 1 + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * MAX_FRAMES) };
+			DescriptorSetDesc setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, 1 + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount) };
 			addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetTexture);
-			setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_NONE, MAX_FRAMES };
+			setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_NONE, pUserInterface->mFrameCount };
 			addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetUniforms);
 
-			for (uint32_t i = 0; i < MAX_FRAMES; ++i)
+			for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
 			{
 				DescriptorData params[1] = {};
 				params[0].pName = "uniformBlockVS";
@@ -2867,7 +2875,7 @@ void cmdDrawUserInterface(Cmd* cmd)
 		vtx_offset += (int)cmd_list->VtxBuffer.size();
 	}
 
-	pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % MAX_FRAMES;
+	pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
 
 #if TOUCH_INPUT
 	extern void drawVirtualJoystick(Cmd * pCmd, const float4 * color);
