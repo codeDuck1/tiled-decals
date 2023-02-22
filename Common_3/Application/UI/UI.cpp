@@ -80,7 +80,7 @@ typedef struct UserInterface
 	float						mDisplayWidth = 0.f;
 	float						mDisplayHeight = 0.f;
 	uint32_t					mMaxDynamicUIUpdatesPerBatch = 20;
-	uint32_t					mFrameCount;
+	uint32_t					mFrameCount = 2;
 
 	// Following var is useful for seeing UI capabilities and tweaking style settings.
 	// Will only take effect if at least one GUI Component is active.
