@@ -452,6 +452,7 @@ typedef struct UserInterfaceDesc
 	PipelineCache* pCache = NULL;
 
 	uint32_t maxDynamicUIUpdatesPerBatch = 20u;
+	uint32_t mFrameCount = 2u;
 	bool mEnableDocking = false;
 	char const* mSettingsFilename = nullptr;
 } UserInterfaceDesc;

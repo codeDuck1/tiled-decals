@@ -44,6 +44,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -77,11 +79,11 @@ struct UniformBlock
 	vec3 mLightColor;
 };
 
-const uint32_t gImageCount = 3;
+const uint32_t gDataBufferCount = 3;
 
 const uint32_t gViewCount = 2;
 
-// Number of frames to use between rendering and merging/presentation. Must be < gImageCount
+// Number of frames to use between rendering and merging/presentation. Must be < gDataBufferCount
 uint32_t gFrameLatency = 2;
 uint32_t gBufferedFrames = 0;
 
@@ -98,20 +100,16 @@ RendererContext* pContext = NULL;
 Renderer* pRenderer[gViewCount] = { NULL };
 
 Queue* pGraphicsQueue[gViewCount] = { NULL };
-CmdPool* pCmdPools[gImageCount][gViewCount] = { NULL };
-Cmd* pCmds[gImageCount][gViewCount] = { NULL };
-Cmd* pCmdsComposition[gImageCount] = { NULL };
-Fence* pRenderCompleteFences[gImageCount][gViewCount] = { { NULL } };
-Semaphore* pRenderCompleteSemaphores[gImageCount][gViewCount] = { { NULL } };
+GpuCmdRing gGraphicsCmdRing[gViewCount] = {};
 Buffer* pSphereVertexBuffer[gViewCount] = { NULL };
 Buffer* pSkyBoxVertexBuffer[gViewCount] = { NULL };
 Texture* pSkyBoxTextures[gViewCount][6];
-RenderTarget* pRenderTargets[gImageCount][gViewCount] = { { NULL } };
+RenderTarget* pRenderTargets[gDataBufferCount][gViewCount] = { { NULL } };
 RenderTarget* pDepthBuffers[gViewCount] = { NULL };
 
-Buffer* pTransferBuffer[gImageCount][gViewCount] = { { NULL } };
-Texture* pRenderResult[gImageCount][gViewCount - 1] = { { NULL } };
-SyncToken gReadbackSyncTokens[gImageCount][gViewCount - 1] = { {NULL} };
+Buffer* pTransferBuffer[gDataBufferCount][gViewCount] = { { NULL } };
+Texture* pRenderResult[gDataBufferCount][gViewCount - 1] = { { NULL } };
+SyncToken gReadbackSyncTokens[gDataBufferCount][gViewCount - 1] = { {NULL} };
 
 Semaphore* pImageAcquiredSemaphore = NULL;
 SwapChain* pSwapChain = NULL;
@@ -126,8 +124,8 @@ Sampler* pSamplerSkyBox[gViewCount] = { NULL };
 DescriptorSet* pDescriptorSetTexture[gViewCount] = { NULL };
 DescriptorSet* pDescriptorSetUniforms[gViewCount] = { NULL };
 
-Buffer* pProjViewUniformBuffer[gImageCount][gViewCount] = { { NULL} };
-Buffer* pSkyboxUniformBuffer[gImageCount][gViewCount] = { { NULL } };
+Buffer* pProjViewUniformBuffer[gDataBufferCount][gViewCount] = { { NULL} };
+Buffer* pSkyboxUniformBuffer[gDataBufferCount][gViewCount] = { { NULL } };
 
 uint32_t gFrameIndex = 0;
 
@@ -406,6 +404,7 @@ public:
 		// Initialize Forge User Interface Rendering
 		UserInterfaceDesc uiRenderDesc = {};
 		uiRenderDesc.pRenderer = pRenderer[0];
+		uiRenderDesc.mFrameCount = gDataBufferCount;
 		initUserInterface(&uiRenderDesc);
 
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -433,24 +432,14 @@ public:
 		gUploadCpuToken = getCpuProfileToken("Stalls", "Upload results", 0xff00ffff);
 		gGpuExecCpuToken = getCpuProfileToken("Stalls", "Gpu execution", 0xff00ffff);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t j = 0; j < gViewCount; ++j)
 		{
-			for (uint32_t j = 0; j < gViewCount; ++j)
-			{
-				CmdPoolDesc cmdPoolDesc = {};
-				cmdPoolDesc.pQueue = pGraphicsQueue[j];
-				addCmdPool(pRenderer[j], &cmdPoolDesc, &pCmdPools[i][j]);
-				CmdDesc cmdDesc = {};
-				cmdDesc.pPool = pCmdPools[i][j];
-				addCmd(pRenderer[j], &cmdDesc, &pCmds[i][j]);
-
-				addFence(pRenderer[j], &pRenderCompleteFences[i][j]);
-				addSemaphore(pRenderer[j], &pRenderCompleteSemaphores[i][j]);
-			}
-
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i][0];
-			addCmd(pRenderer[0], &cmdDesc, &pCmdsComposition[i]);
+			GpuCmdRingDesc cmdRingDesc = {};
+			cmdRingDesc.pQueue = pGraphicsQueue[j];
+			cmdRingDesc.mPoolCount = gDataBufferCount;
+			cmdRingDesc.mCmdPerPoolCount = j == 0 ? 2 : 1;
+			cmdRingDesc.mAddSyncPrimitives = true;
+			addGpuCmdRing(pRenderer[j], &cmdRingDesc, &gGraphicsCmdRing[j]);
 		}
 
 		addSemaphore(pRenderer[0], &pImageAcquiredSemaphore);
@@ -546,7 +535,7 @@ public:
 		ubDesc.mDesc.mSize = sizeof(UniformBlock);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			for (uint32_t j = 0; j < rendererCount; ++j)
 			{
@@ -568,7 +557,7 @@ public:
 					pSkyBoxTextures[view][i] = pSkyBoxTextures[0][i];
 				pSphereVertexBuffer[view] = pSphereVertexBuffer[0];
 				pSkyBoxVertexBuffer[view] = pSkyBoxVertexBuffer[0];
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					pProjViewUniformBuffer[i][view] = pProjViewUniformBuffer[i][0];
 					pSkyboxUniformBuffer[i][view] = pSkyboxUniformBuffer[i][0];
@@ -576,7 +565,7 @@ public:
 			}
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			for (uint32_t j = 0; j < gViewCount - 1; ++j)
 				gReadbackSyncTokens[i][j] = 0;
@@ -612,7 +601,7 @@ public:
 		}
 		SliderUintWidget frameLatencyWidget;
 		frameLatencyWidget.mMin = 0;
-		frameLatencyWidget.mMax = gImageCount - 1;
+		frameLatencyWidget.mMax = gDataBufferCount - 1;
 		frameLatencyWidget.pData = &gFrameLatency;
 		luaRegisterWidget(uiCreateComponentWidget(pGui, "Frame Latency", &frameLatencyWidget, WIDGET_TYPE_SLIDER_UINT));
 
@@ -658,7 +647,7 @@ public:
 		if (!gPanini.Init(pRenderer[0]))
 			return false;
 
-		gPanini.SetMaxDraws(gImageCount * 2);
+		gPanini.SetMaxDraws(gDataBufferCount * 2);
 
 		CameraMotionParameters cmp{ 160.0f, 600.0f, 600.0f };
 		vec3                   camPos{ 48.0f, 48.0f, 20.0f };
@@ -741,7 +730,7 @@ public:
 
 		for (uint32_t view = 0; view < rendererCount; ++view)
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				removeResource(pProjViewUniformBuffer[i][view]);
 				removeResource(pSkyboxUniformBuffer[i][view]);
@@ -756,16 +745,9 @@ public:
 			removeSampler(pRenderer[view], pSamplerSkyBox[view]);
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t j = 0; j < gViewCount; ++j)
 		{
-			removeCmd(pRenderer[0], pCmdsComposition[i]);
-			for (uint32_t j = 0; j < gViewCount; ++j)
-			{
-				removeFence(pRenderer[j], pRenderCompleteFences[i][j]);
-				removeSemaphore(pRenderer[j], pRenderCompleteSemaphores[i][j]);
-				removeCmd(pRenderer[j], pCmds[i][j]);
-				removeCmdPool(pRenderer[j], pCmdPools[i][j]);
-			}
+			removeGpuCmdRing(pRenderer[j], &gGraphicsCmdRing[j]);
 		}
 
 		for (uint32_t view = 0; view < rendererCount; ++view)
@@ -819,7 +801,7 @@ public:
 			if (!addDepthBuffer())
 				return false;
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				for (uint32_t view = 0; view < gViewCount; ++view)
 				{
@@ -877,7 +859,7 @@ public:
 		{
 			removeSwapChain(pRenderer[0], pSwapChain);
 
-			for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+			for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 				for (uint32_t i = 0; i < gViewCount; ++i)
 				{
 					removeRenderTarget(pRenderer[i], pRenderTargets[frameIdx][i]);
@@ -989,12 +971,12 @@ public:
 
 		for (int i = gViewCount - 1; i >= 0; --i)
 		{
-			const uint32_t nextFrameIndex = (gFrameIndex + gFrameLatency) % gImageCount;
+			const uint32_t nextFrameIndex = (gFrameIndex + gFrameLatency) % gDataBufferCount;
 			RenderTarget* pRenderTarget = pRenderTargets[nextFrameIndex][i];
 			RenderTarget* pDepthBuffer = pDepthBuffers[i];
-			Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex][i];
-			Fence* pRenderCompleteFence = pRenderCompleteFences[gFrameIndex][i];
-			Cmd* cmd = pCmds[gFrameIndex][i];
+			Semaphore* pRenderCompleteSemaphore = gGraphicsCmdRing[i].pSemaphores[gFrameIndex][0];
+			Fence* pRenderCompleteFence = gGraphicsCmdRing[i].pFences[gFrameIndex][0];
+			Cmd* cmd = gGraphicsCmdRing[i].pCmds[gFrameIndex][0];
 
 			// simply record the screen cleaning command
 			LoadActionsDesc loadActions = {};
@@ -1087,9 +1069,9 @@ public:
 		// Copy outputs from secondary GPUs to CPU
 		for (int i = 1; i < gViewCount && gMultiGPUCurrent; ++i)
 		{
-			const uint32_t nextFrameIndex = (gFrameIndex + gFrameLatency) % gImageCount;
+			const uint32_t nextFrameIndex = (gFrameIndex + gFrameLatency) % gDataBufferCount;
 			RenderTarget* pRenderTarget = pRenderTargets[nextFrameIndex][i];
-			Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex][i];
+			Semaphore* pRenderCompleteSemaphore = gGraphicsCmdRing[i].pSemaphores[gFrameIndex][0];
 
 			TextureCopyDesc copyDesc = {};
 			copyDesc.pTexture = pRenderTarget->pTexture;
@@ -1144,7 +1126,7 @@ public:
 			loadActions.mClearColorValues[0] = gClearColor;
 			loadActions.mLoadActionDepth = LOAD_ACTION_DONTCARE;
 
-			Cmd* cmd = pCmdsComposition[gFrameIndex];
+			Cmd* cmd = gGraphicsCmdRing[0].pCmds[gFrameIndex][1];
 			RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
 
 			beginCmd(cmd);
@@ -1204,11 +1186,11 @@ public:
 			waitForTokenSubmitted(&uploadToken);
 			cpuProfileLeave(gUploadCpuToken, tick);
 
-			const uint32_t previousFrameIndex = (gFrameIndex + gImageCount - gFrameLatency) % gImageCount;
-			Semaphore* uploadCompleteSemaphore = gMultiGPUCurrent ? getLastSemaphoreCompleted(0) : pRenderCompleteSemaphores[previousFrameIndex][1];
-			Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex][0];
+			const uint32_t previousFrameIndex = (gFrameIndex + gDataBufferCount - gFrameLatency) % gDataBufferCount;
+			Semaphore* uploadCompleteSemaphore = gMultiGPUCurrent ? getLastSemaphoreSubmitted(0) : gGraphicsCmdRing[1].pSemaphores[previousFrameIndex][0];
+			Semaphore* pRenderCompleteSemaphore = gGraphicsCmdRing[0].pSemaphores[gFrameIndex][0];
 			Semaphore* ppWaitSemaphores[] = { pImageAcquiredSemaphore, uploadCompleteSemaphore };
-			Fence* pRenderCompleteFence = pRenderCompleteFences[gFrameIndex][0];
+			Fence* pRenderCompleteFence = gGraphicsCmdRing[0].pFences[gFrameIndex][0];
 
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
@@ -1233,10 +1215,10 @@ public:
 		}
 
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		for (uint32_t i = 0; i < gViewCount; ++i)
 		{
-			Fence* pNextFence = pRenderCompleteFences[(gFrameIndex + 1) % gImageCount][i];
+			Fence* pNextFence = gGraphicsCmdRing[i].pFences[(gFrameIndex + 1) % gDataBufferCount][0];
 			FenceStatus fenceStatus;
 			getFenceStatus(pRenderer[i], pNextFence, &fenceStatus);
 			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
@@ -1246,11 +1228,11 @@ public:
 				cpuProfileLeave(gGpuExecCpuToken, tick);
 			}
 
-			resetCmdPool(pRenderer[i], pCmdPools[(gFrameIndex + 1) % gImageCount][i]);
+			resetCmdPool(pRenderer[i], gGraphicsCmdRing[i].pCmdPools[(gFrameIndex + 1) % gDataBufferCount]);
 		}
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "11a_UnlinkedMultiGPU"; }
@@ -1263,7 +1245,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue[0];
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer[0], &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = false;
 		::addSwapChain(pRenderer[0], &swapChainDesc, &pSwapChain);
@@ -1284,7 +1266,7 @@ public:
 			{
 				DescriptorSetDesc setDesc = { pRootSignature[i], DESCRIPTOR_UPDATE_FREQ_NONE, 1, i };
 				addDescriptorSet(pRenderer[i], &setDesc, &pDescriptorSetTexture[i]);
-				setDesc = { pRootSignature[i], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * 2, i };
+				setDesc = { pRootSignature[i], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2, i };
 				addDescriptorSet(pRenderer[i], &setDesc, &pDescriptorSetUniforms[i]);
 			}
 		}
@@ -1472,7 +1454,7 @@ public:
 			params[5].ppTextures = &pSkyBoxTextures[i][5];
 			updateDescriptorSet(pRenderer[i], 0, pDescriptorSetTexture[i], 6, params);
 
-			for (uint32_t f = 0; f < gImageCount; ++f)
+			for (uint32_t f = 0; f < gDataBufferCount; ++f)
 			{
 				DescriptorData params[1] = {};
 				params[0].pName = "uniformBlock";
@@ -1533,7 +1515,7 @@ public:
 
 			addRenderTarget(pRenderer[i], &depthRT, &pDepthBuffers[i]);
 
-			for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+			for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 			{
 				if (gMultiGPUCurrent && i > 0)
 				{
@@ -1575,21 +1557,21 @@ public:
 
 		waitForAllResourceLoads();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			for (uint32_t j = 0; j < gViewCount; ++j)
 			{
-				resetCmdPool(pRenderer[j], pCmdPools[i][j]);
+				resetCmdPool(pRenderer[j], gGraphicsCmdRing[j].pCmdPools[i]);
 
 				// Recycle fence and semaphores to reset signaled state.
-				removeFence(pRenderer[j], pRenderCompleteFences[i][j]);
-				removeSemaphore(pRenderer[j], pRenderCompleteSemaphores[i][j]);
+				removeFence(pRenderer[j], gGraphicsCmdRing[j].pFences[i][0]);
+				removeSemaphore(pRenderer[j], gGraphicsCmdRing[j].pSemaphores[i][0]);
 
 				if (j > 0)
 					gReadbackSyncTokens[i][j - 1] = {};
 
-				addFence(pRenderer[j], &pRenderCompleteFences[i][j]);
-				addSemaphore(pRenderer[j], &pRenderCompleteSemaphores[i][j]);
+				addFence(pRenderer[j], &gGraphicsCmdRing[j].pFences[i][0]);
+				addSemaphore(pRenderer[j], &gGraphicsCmdRing[j].pSemaphores[i][0]);
 			}
 		}
 		gBufferedFrames = 0;

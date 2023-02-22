@@ -41,6 +41,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
@@ -52,21 +54,18 @@
 ProfileToken			gGpuProfileToken						= PROFILE_INVALID_TOKEN;
 UIComponent*			pGuiWindow;
 
-const uint32_t			gImageCount								= 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t			gDataBufferCount						= 2;
 uint32_t				gFrameIndex								= 0;
 bool					bToggleYCbCr							= true;
 bool					bYCbCrSupported							= false;
 
-Queue*					pGraphicsQueue							= NULL;
-CmdPool*				pCmdPools[gImageCount]					= {NULL};
-Cmd*					pCmds[gImageCount]						= {NULL};
 Renderer*				pRenderer								= NULL;
+Queue*					pGraphicsQueue							= NULL;
+GpuCmdRing				gGraphicsCmdRing						= {};
 
 SwapChain*				pSwapChain								= NULL;
-Fence*					pRenderCompleteFences[gImageCount]		= {NULL};
 Semaphore*				pImageAcquiredSemaphore					= NULL;
-Semaphore*				pRenderCompleteSemaphores[gImageCount]	= {NULL};
-
 
 //UI
 FontDrawDesc			gFrameTimeDraw;
@@ -121,18 +120,13 @@ public:
 			queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 			addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
-			{
-				CmdPoolDesc cmdPoolDesc = {};
-				cmdPoolDesc.pQueue = pGraphicsQueue;
-				addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-				CmdDesc cmdDesc = {};
-				cmdDesc.pPool = pCmdPools[i];
-				addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+			GpuCmdRingDesc cmdRingDesc = {};
+			cmdRingDesc.pQueue = pGraphicsQueue;
+			cmdRingDesc.mPoolCount = gDataBufferCount;
+			cmdRingDesc.mCmdPerPoolCount = 1;
+			cmdRingDesc.mAddSyncPrimitives = true;
+			addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-				addFence(pRenderer, &pRenderCompleteFences[i]);
-				addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-			}
 			addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 			initResourceLoaderInterface(pRenderer);
@@ -301,16 +295,7 @@ public:
 			removeSampler(pRenderer, pYCbCrSampler);
 		}
 
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
-
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
@@ -399,19 +384,18 @@ public:
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget*	pRenderTarget					= pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*		pRenderCompleteSemaphore	= pRenderCompleteSemaphores[gFrameIndex];
-		Fence*				pRenderCompleteFence			= pRenderCompleteFences[gFrameIndex];
-
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (FENCE_STATUS_INCOMPLETE == fenceStatus)
-			 waitForFences(pRenderer, 1, &pRenderCompleteFence);
-
+			 waitForFences(pRenderer, 1, &elem.pFence);
+		
 		// Reset cmd pool for this frame
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
-
-		Cmd* cmd = pCmds[gFrameIndex];
+		resetCmdPool(pRenderer, elem.pCmdPool);
+		
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 		{
 			cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
@@ -499,22 +483,22 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			submitDesc.mSignalSemaphoreCount = 1;
 			submitDesc.mWaitSemaphoreCount = 1;
 			submitDesc.ppCmds = &cmd;
-			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+			submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 			submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-			submitDesc.pSignalFence = pRenderCompleteFence;
+			submitDesc.pSignalFence = elem.pFence;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 
 			QueuePresentDesc presentDesc = {};
 			presentDesc.mIndex = swapchainImageIndex;
 			presentDesc.mWaitSemaphoreCount = 1;
 			presentDesc.pSwapChain = pSwapChain;
-			presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+			presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 			presentDesc.mSubmitDone = true;
 			queuePresent(pGraphicsQueue, &presentDesc);
 			flipProfiler();
 		}
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	bool addSwapChain()
@@ -525,7 +509,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);

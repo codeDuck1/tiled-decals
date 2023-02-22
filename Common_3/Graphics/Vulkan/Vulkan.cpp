@@ -3770,6 +3770,55 @@ void vk_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 	addSwapChain(pRenderer, &desc, ppSwapChain);
 }
 
+static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfaceKHR* outSurface)
+{
+	// Create a WSI surface for the window:
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+	DECLARE_ZERO(VkWin32SurfaceCreateInfoKHR, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.hinstance = ::GetModuleHandle(NULL);
+	add_info.hwnd = (HWND)hwnd.window;
+	CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+#elif defined(VK_USE_PLATFORM_XLIB_KHR)
+	DECLARE_ZERO(VkXlibSurfaceCreateInfoKHR, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.dpy = hwnd.display;      //TODO
+	add_info.window = hwnd.window;    //TODO
+	CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+#elif defined(VK_USE_PLATFORM_XCB_KHR)
+	DECLARE_ZERO(VkXcbSurfaceCreateInfoKHR, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.connection = hwnd.connection;    //TODO
+	add_info.window = hwnd.window;            //TODO
+	CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+#elif defined(VK_USE_PLATFORM_IOS_MVK)
+	// Add IOS support here
+#elif defined(VK_USE_PLATFORM_MACOS_MVK)
+	// Add MacOS support here
+#elif defined(VK_USE_PLATFORM_ANDROID_KHR)
+	DECLARE_ZERO(VkAndroidSurfaceCreateInfoKHR, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.window = hwnd.window;
+	CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+#elif defined(VK_USE_PLATFORM_GGP)
+	extern VkResult ggpCreateSurface(VkInstance, VkSurfaceKHR * surface);
+	CHECK_VKRESULT(ggpCreateSurface(pRenderer->pVkInstance, outSurface));
+#elif defined(VK_USE_PLATFORM_VI_NN)
+	extern VkResult nxCreateSurface(VkInstance, VkSurfaceKHR * surface);
+	CHECK_VKRESULT(nxCreateSurface(pRenderer->mVulkan.pVkInstance, outSurface));
+#else
+#error PLATFORM NOT SUPPORTED
+#endif
+}
+
 void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
 {
 	ASSERT(pRenderer);
@@ -3787,51 +3836,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	/************************************************************************/
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
 	VkSurfaceKHR vkSurface;
-	// Create a WSI surface for the window:
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-	DECLARE_ZERO(VkWin32SurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.hinstance = ::GetModuleHandle(NULL);
-	add_info.hwnd = (HWND)pDesc->mWindowHandle.window;
-	CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, &vkSurface));
-#elif defined(VK_USE_PLATFORM_XLIB_KHR)
-	DECLARE_ZERO(VkXlibSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.dpy = pDesc->mWindowHandle.display;      //TODO
-	add_info.window = pDesc->mWindowHandle.window;    //TODO
-	CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, &vkSurface));
-#elif defined(VK_USE_PLATFORM_XCB_KHR)
-	DECLARE_ZERO(VkXcbSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.connection = pDesc->mWindowHandle.connection;    //TODO
-	add_info.window = pDesc->mWindowHandle.window;            //TODO
-	CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pVkInstance, &add_info, &gVkAllocationCallbacks, &vkSurface));
-#elif defined(VK_USE_PLATFORM_IOS_MVK)
-	// Add IOS support here
-#elif defined(VK_USE_PLATFORM_MACOS_MVK)
-	// Add MacOS support here
-#elif defined(VK_USE_PLATFORM_ANDROID_KHR)
-	DECLARE_ZERO(VkAndroidSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.window = pDesc->mWindowHandle.window;
-	CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, &vkSurface));
-#elif defined(VK_USE_PLATFORM_GGP)
-	extern VkResult ggpCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(ggpCreateSurface(pRenderer->pVkInstance, &vkSurface));
-#elif defined(VK_USE_PLATFORM_VI_NN)
-	extern VkResult nxCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(nxCreateSurface(pRenderer->mVulkan.pVkInstance, &vkSurface));
-#else
-#error PLATFORM NOT SUPPORTED
-#endif
+	CreateSurface(pRenderer, pDesc->mWindowHandle, &vkSurface);
 	/************************************************************************/
 	// Create swap chain
 	/************************************************************************/
@@ -7974,6 +7979,22 @@ TinyImageFormat vk_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 #endif
 }
 
+uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
+{
+#if defined(NX64) || defined(ANDROID)
+	UNREF_PARAM(pRenderer);
+	UNREF_PARAM(hwnd);
+	return 3;
+#else
+	VkSurfaceKHR surface;
+	CreateSurface(pRenderer, *hwnd, &surface);
+	VkSurfaceCapabilitiesKHR surfaceCaps = {};
+	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVulkan.pVkActiveGPU, surface, &surfaceCaps);
+	uint32_t imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, surfaceCaps.minImageCount + 1);
+	vkDestroySurfaceKHR(pRenderer->mVulkan.pVkInstance, surface, &gVkAllocationCallbacks);
+	return imageCount;
+#endif
+}
 /************************************************************************/
 // Indirect draw functions
 /************************************************************************/
@@ -8438,6 +8459,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	toggleVSync = vk_toggleVSync;
 
 	getRecommendedSwapchainFormat = vk_getRecommendedSwapchainFormat;
+	getRecommendedSwapchainImageCount = vk_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions
 	addIndirectCommandSignature = vk_addIndirectCommandSignature;

@@ -414,7 +414,7 @@ FORGE_RENDERER_API void      waitForTokenSubmitted(const SyncToken* token);
 
 /// Return the semaphore for the last copy operation of a specific GPU.
 /// Could be NULL if no operations have been executed.
-FORGE_RENDERER_API Semaphore* getLastSemaphoreCompleted(uint32_t nodeIndex);
+FORGE_RENDERER_API Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex);
 
 /// Either loads the cached shader bytecode or compiles the shader to create new bytecode depending on whether source is newer than binary
 FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** pShader);

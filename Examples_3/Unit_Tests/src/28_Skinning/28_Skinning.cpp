@@ -48,6 +48,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 // Middleware packages
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/AnimatedObject.h"
@@ -65,21 +67,20 @@
 //--------------------------------------------------------------------------------------------
 // RENDERING PIPELINE DATA
 //--------------------------------------------------------------------------------------------
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 ProfileToken   gGpuProfileToken;
 
 uint32_t       gFrameIndex = 0;
 Renderer*      pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Sampler* pDefaultSampler = NULL;
 
@@ -118,7 +119,7 @@ struct UniformDataBones
 
 VertexLayout     gVertexLayoutSkinned = {};
 Geometry*        pGeom = NULL;
-Buffer*          pUniformBufferBones[gImageCount] = { NULL };
+Buffer*          pUniformBufferBones[gDataBufferCount] = { NULL };
 UniformDataBones gUniformDataBones;
 Texture*         pTextureDiffuse = NULL;
 
@@ -150,7 +151,7 @@ struct UniformBlockPlane
 
 UniformBlockPlane gUniformDataPlane;
 
-Buffer* pPlaneUniformBuffer[gImageCount] = { NULL };
+Buffer* pPlaneUniformBuffer[gDataBufferCount] = { NULL };
 
 //--------------------------------------------------------------------------------------------
 // CAMERA CONTROLLER & SYSTEMS (File/Log/UI)
@@ -303,21 +304,14 @@ class Skinning: public IApp
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		// INITIALIZE RESOURCE/DEBUG SYSTEMS
@@ -399,7 +393,7 @@ class Skinning: public IApp
 		ubDesc.mDesc.mSize = sizeof(UniformBlockPlane);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pPlaneUniformBuffer[i];
 			addResource(&ubDesc, NULL);
@@ -450,7 +444,7 @@ class Skinning: public IApp
         ASSERT(MAX_NUM_BONES >= gStickFigureRig.mNumJoints);
 		boneBufferDesc.mDesc.mSize = sizeof(mat4) * MAX_NUM_BONES;
 		boneBufferDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			boneBufferDesc.ppBuffer = &pUniformBufferBones[i];
 			addResource(&boneBufferDesc, NULL);
@@ -471,7 +465,7 @@ class Skinning: public IApp
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
-		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
 		skeletonRenderDesc.mNumJointPoints = gNumberOfJointPoints;
@@ -730,13 +724,13 @@ class Skinning: public IApp
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pPlaneUniformBuffer[i]);
 		}
 
 		removeResource(pGeom);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pUniformBufferBones[i]);
 		removeResource(pTextureDiffuse);
 
@@ -746,18 +740,8 @@ class Skinning: public IApp
 
 		removeSampler(pRenderer, pDefaultSampler);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		// Animation data
 		gSkeletonBatcher.Exit();
@@ -956,14 +940,14 @@ class Skinning: public IApp
 
 		// FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
 		//
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
-		Fence*      pNextFence = pRenderCompleteFences[gFrameIndex];
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pNextFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pNextFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		// UPDATE UNIFORM BUFFERS
 		//
@@ -984,9 +968,7 @@ class Skinning: public IApp
 
 		// Acquire the main render target from the swapchain
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
-		Cmd*          cmd = pCmds[gFrameIndex];
+		Cmd*          cmd = elem.pCmds[0];
 		beginCmd(cmd);    // start recording commands
 
 		// start gpu frame profiler
@@ -1077,20 +1059,20 @@ class Skinning: public IApp
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "28_Skinning"; }
@@ -1103,7 +1085,7 @@ class Skinning: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mColorClearValue = { { 0.15f, 0.15f, 0.15f, 1.0f } };
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
@@ -1114,11 +1096,11 @@ class Skinning: public IApp
 
 	void addDescriptorSets()
 	{
-		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gImageCount };
+		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
 		setDesc = { pRootSignatureSkinning, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[0]);
-		setDesc = { pRootSignatureSkinning, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gImageCount };
+		setDesc = { pRootSignatureSkinning, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[1]);
 
 		gSkeletonBatcher.AddDescriptorSets(pRootSignature);
@@ -1288,7 +1270,7 @@ class Skinning: public IApp
 		params[0].ppTextures = &pTextureDiffuse;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetSkinning[0], 1, params);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			DescriptorData params[2] = {};
 			params[0].pName = "uniformBlock";

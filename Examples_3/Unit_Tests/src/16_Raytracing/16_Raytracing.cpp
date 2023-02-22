@@ -41,6 +41,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 // Raytracing
 #include "../../../../Common_3/Graphics/Interfaces/IRay.h"
 
@@ -632,22 +634,15 @@ public:
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pQueue);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
+
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &mCmdRing);
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 
 		// Load fonts
 		FontDesc font = {};
@@ -769,6 +764,9 @@ public:
 
 			waitForAllResourceLoads();
 
+			GpuCmdRingElement elem = getNextGpuCmdRingElement(&mCmdRing, true, 1);
+			resetCmdPool(pRenderer, elem.pCmdPool);
+
 			// Build Acceleration Structure
 			RaytracingBuildASDesc buildASDesc = {};
 			unsigned bottomASIndices[] = { 0 };
@@ -776,25 +774,21 @@ public:
 			buildASDesc.pBottomASIndices = &bottomASIndices[0];
 			buildASDesc.mBottomASIndicesCount = 1;
 			buildASDesc.mCount = 1;
-			beginCmd(pCmds[0]);
-			cmdBuildAccelerationStructure(pCmds[0], pRaytracing, &buildASDesc);
-			endCmd(pCmds[0]);
+			beginCmd(elem.pCmds[0]);
+			cmdBuildAccelerationStructure(elem.pCmds[0], pRaytracing, &buildASDesc);
+			endCmd(elem.pCmds[0]);
 
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
-			submitDesc.ppCmds = pCmds;
-			submitDesc.pSignalFence = pRenderCompleteFences[0];
+			submitDesc.ppCmds = elem.pCmds;
+			submitDesc.pSignalFence = elem.pFence;
 			submitDesc.mSubmitDone = true;
 			queueSubmit(pQueue, &submitDesc);
-			waitForFences(pRenderer, 1, &pRenderCompleteFences[0]);
-
-
+			waitForFences(pRenderer, 1, &elem.pFence);
 
 			samplerDesc = { FILTER_LINEAR,       FILTER_LINEAR,       MIPMAP_MODE_LINEAR,
 										ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
 			addSampler(pRenderer, &samplerDesc, &pLinearSampler);
-
-
 			/************************************************************************/
 			// 04 - Create Shader Binding Table to connect Pipeline with Acceleration Structure
 			/************************************************************************/
@@ -803,7 +797,7 @@ public:
 			ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 			ubDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
 			ubDesc.mDesc.mSize = sizeof(ShadersConfigBlock);
-			for (uint32_t i = 0; i < gImageCount; i++)
+			for (uint32_t i = 0; i < gDataBufferCount; i++)
 			{
 				ubDesc.ppBuffer = &pRayGenConfigBuffer[i];
 				addResource(&ubDesc, NULL);
@@ -842,7 +836,7 @@ public:
 			ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 			ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 			ubDesc.mDesc.mSize = sizeof(DenoiserUniforms);
-			for (uint32_t i = 0; i < gImageCount; i++)
+			for (uint32_t i = 0; i < gDataBufferCount; i++)
 			{
 				ubDesc.ppBuffer = &pDenoiserInputsUniformBuffer[i];
 				addResource(&ubDesc, NULL);
@@ -920,7 +914,7 @@ public:
 	void Exit()
 	{
 #if USE_DENOISER
-		for (uint32_t i = 0; i < gImageCount; i += 1)
+		for (uint32_t i = 0; i < gDataBufferCount; i += 1)
 		{
 			removeResource(pDenoiserInputsUniformBuffer[i]);
 		}
@@ -946,7 +940,7 @@ public:
 
 			removeSampler(pRenderer, pLinearSampler);
 
-			for (uint32_t i = 0; i < gImageCount; i++)
+			for (uint32_t i = 0; i < gDataBufferCount; i++)
 			{
 				removeResource(pRayGenConfigBuffer[i]);
 			}
@@ -957,17 +951,8 @@ public:
 
 		removeSampler(pRenderer, pSampler);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &mCmdRing);
 		removeQueue(pRenderer, pQueue);
 		exitResourceLoaderInterface(pRenderer);
 		exitRenderer(pRenderer);
@@ -1077,8 +1062,6 @@ public:
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 
 		pCameraController->update(deltaTime);
-
-		++nFrameCount;
 	}
 
 	void Draw()
@@ -1094,12 +1077,13 @@ public:
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&mCmdRing, true, 1);
 		FenceStatus fenceStatus = {};
-		getFenceStatus(pRenderer, pRenderCompleteFences[mFrameIdx], &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFences[mFrameIdx]);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[mFrameIdx]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		if (pRaytracing != NULL)
 		{
@@ -1173,8 +1157,8 @@ public:
 			mPathTracingData.mFrameIndex += 1;
 			mPathTracingData.mHaltonIndex = (mPathTracingData.mHaltonIndex + 1) % 16;
 		}
-
-		Cmd* pCmd = pCmds[mFrameIdx];
+		
+		Cmd* pCmd = elem.pCmds[0];
 		beginCmd(pCmd);
 		cmdBeginGpuFrameProfile(pCmd, gGpuProfileToken);
 
@@ -1326,20 +1310,20 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &pCmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphores[mFrameIdx];
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFences[mFrameIdx];
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphores[mFrameIdx];
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pQueue, &presentDesc);
 		flipProfiler();
 
-		mFrameIdx = (mFrameIdx + 1) % gImageCount;
+		mFrameIdx = (mFrameIdx + 1) % gDataBufferCount;
 		/************************************************************************/
 		/************************************************************************/
 	}
@@ -1351,7 +1335,7 @@ public:
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = false;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.ppPresentQueues = &pQueue;
 		swapChainDesc.mPresentQueueCount = 1;
@@ -1365,21 +1349,21 @@ public:
 	{
 		if (!isRaytracingSupported(pRenderer)) //-V560
 		{
-			DescriptorSetDesc setDesc = { pDisplayTextureSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			DescriptorSetDesc setDesc = { pDisplayTextureSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTexture);
 		}
 		else
 		{
-			DescriptorSetDesc setDesc = { pDisplayTextureSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			DescriptorSetDesc setDesc = { pDisplayTextureSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTexture);
 			setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetRaytracing);
-			setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
 		}
 
 #if USE_DENOISER
-		DescriptorSetDesc setDesc = { pDenoiserInputsRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		DescriptorSetDesc setDesc = { pDenoiserInputsRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDenoiserInputsDescriptorSet);
 #endif
 	}
@@ -1700,12 +1684,12 @@ public:
 		params[1].pName = "albedoTex";
 		params[1].ppTextures = &pAlbedoTexture;
 #endif
-		for (uint32_t i = 0; i < gImageCount; i += 1)
+		for (uint32_t i = 0; i < gDataBufferCount; i += 1)
 			updateDescriptorSet(pRenderer, i, pDescriptorSetTexture, 1 + USE_DENOISER, params);
 
 #if USE_DENOISER
 		params[0].pName = "uniforms";
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			params[0].ppBuffers = &pDenoiserInputsUniformBuffer[i];
 			updateDescriptorSet(pRenderer, i, pDenoiserInputsDescriptorSet, 1, params);
@@ -1715,7 +1699,7 @@ public:
 		if (isRaytracingSupported(pRenderer)) //-V560
 		{
 			params[0].pName = "gSettings";
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].ppBuffers = &pRayGenConfigBuffer[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms, 1, params);
@@ -1732,16 +1716,14 @@ public:
 	// Data
 	/************************************************************************/
 private:
-	static const uint32_t   gImageCount = 3;
+	// Two sets of resources (one in flight and one being used on CPU)
+	static const uint32_t gDataBufferCount = 2;
 
-    uint32_t                nFrameCount = 0;
 	Renderer*               pRenderer = NULL;
 	Raytracing*	            pRaytracing = NULL;
 	Queue*                  pQueue = NULL;
-	CmdPool*                pCmdPools[gImageCount] = {};
-	Cmd*                    pCmds[gImageCount] = {};
-	Fence*                  pRenderCompleteFences[gImageCount] = {};
-	Buffer*                 pRayGenConfigBuffer[gImageCount] = {};
+	GpuCmdRing              mCmdRing = {};
+	Buffer*                 pRayGenConfigBuffer[gDataBufferCount] = {};
 	AccelerationStructure*  pSponzaAS = NULL;
 	Shader*	                pShaderRayGen = NULL;
 	Shader*	                pShaderClosestHit = NULL;
@@ -1760,15 +1742,14 @@ private:
 	RaytracingShaderTable*  pShaderTable = NULL;
 	SwapChain*              pSwapChain = NULL;
 	Texture*                pComputeOutput = NULL;
-	Semaphore*              pRenderCompleteSemaphores[gImageCount] = {};
 	Semaphore*              pImageAcquiredSemaphore = NULL;
 	uint32_t                mFrameIdx = 0;
 	PathTracingData         mPathTracingData = {};
-	UIComponent*           pGuiWindow = NULL;
+	UIComponent*            pGuiWindow = NULL;
 	float3                  mLightDirection = float3(0.2f, 0.8f, 0.1f);
 
 #if USE_DENOISER
-	Buffer*                 pDenoiserInputsUniformBuffer[gImageCount] = {};
+	Buffer*                 pDenoiserInputsUniformBuffer[gDataBufferCount] = {};
 	Texture*                pAlbedoTexture = NULL;
 	DescriptorSet*          pDenoiserInputsDescriptorSet = NULL;
 	RenderTarget*           pDepthNormalRenderTarget[2] = {};

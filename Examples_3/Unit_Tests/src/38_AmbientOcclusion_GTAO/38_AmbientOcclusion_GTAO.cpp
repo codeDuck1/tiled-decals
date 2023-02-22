@@ -26,6 +26,7 @@
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
@@ -91,19 +92,18 @@ FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
 // Rendering
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 const uint32_t gNumGeometrySets = 2;
 
 Renderer* pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 RenderTarget* pRenderTargetVisibilityBuffer = NULL;
 RenderTarget* pDepthBuffer = NULL;
@@ -179,12 +179,11 @@ uint32_t  gMaterialCount = 0;
 // for opaque and alpha tested draw calls
 uint32_t  gDrawCount[gNumGeometrySets] = {};
 
-Buffer* pCameraUniformBuffer[gImageCount] = { NULL };
-Buffer* pTAAUniformBuffer[gImageCount] = { NULL };
+Buffer* pCameraUniformBuffer[gDataBufferCount] = { NULL };
+Buffer* pTAAUniformBuffer[gDataBufferCount] = { NULL };
 Buffer* pSanMiguelUniformBuffer;
 
 uint32_t gFrameIndex = 0;
-uint32_t gFrameFlipFlop = 0;
 uint32_t gFrameCounter = 0;
 
 UniformCamData gUniformDataCamera;
@@ -272,22 +271,12 @@ public:
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		// Create command pool and create a cmd buffer for each swapchain image
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
@@ -390,7 +379,7 @@ public:
 		ubCamDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubCamDesc.mDesc.pName = "Uniform buffer for cam data";
 		ubCamDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubCamDesc.ppBuffer = &pCameraUniformBuffer[i];
 			addResource(&ubCamDesc, NULL);
@@ -403,7 +392,7 @@ public:
 		ubTAADesc.mDesc.mSize = sizeof(UniformTAAData);
 		ubTAADesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubTAADesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubTAADesc.ppBuffer = &pTAAUniformBuffer[i];
 			addResource(&ubTAADesc, NULL);
@@ -495,16 +484,8 @@ public:
 		exitCameraController(pCameraController);
 
 		gFrameIndex = 0;
-		gFrameFlipFlop = 0;
 
 		exitProfiler();
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		removeResource(pSanMiguelUniformBuffer);
 		removeResource(pIndirectDrawArgumentsBuffer[0]);
@@ -512,7 +493,7 @@ public:
 		removeResource(pIndirectMaterialBufferAll);
 		removeResource(pIsTwoSidedMaterialBuffer);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pTAAUniformBuffer[i]);
 			removeResource(pCameraUniformBuffer[i]);
@@ -538,11 +519,8 @@ public:
 		removeSampler(pRenderer, pLinearClampSampler);
 
 		// Remove commands and command pool&
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		removeQueue(pRenderer, pGraphicsQueue);
 
@@ -706,23 +684,21 @@ public:
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
-		Semaphore* pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*     pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
-
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		BufferUpdateDesc camBuffUpdateDesc = { pCameraUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&camBuffUpdateDesc);
 		*(UniformCamData*)camBuffUpdateDesc.pMappedData = gUniformDataCamera;
 		endUpdateResource(&camBuffUpdateDesc, NULL);
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
@@ -985,22 +961,21 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
-		gFrameFlipFlop ^= 1;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 		gFrameCounter++;
 	}
 
@@ -1266,7 +1241,7 @@ public:
 		// Visibility Buffer
 		setDesc = { pRootSigVisibilityBuffer, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 1 };            // cbObject
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVisibilityBuffer[0]);
-		setDesc = { pRootSigVisibilityBuffer, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount }; // cbCamera
+		setDesc = { pRootSigVisibilityBuffer, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount }; // cbCamera
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVisibilityBuffer[1]);
 		setDesc = { pRootSigVisibilityBuffer, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };                // indirect material buffer + diffuse maps
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVisibilityBuffer[2]);
@@ -1281,13 +1256,13 @@ public:
 		// Prefilter depths
 		setDesc = { pRootSigPrefilterDepths, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };                // source depth + filtered depth
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPrefilterDepths[0]);
-		setDesc = { pRootSigPrefilterDepths, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount }; // cbCamera
+		setDesc = { pRootSigPrefilterDepths, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount }; // cbCamera
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPrefilterDepths[1]);
 
 		// GTAO
 		setDesc = { pRootSigGTAO, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };           // visibility buffer + indices + cbGTAOConsts + filtered depth + mips + AO term + edges
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGTAO[0]);
-		setDesc = { pRootSigGTAO, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount }; // cbCamera
+		setDesc = { pRootSigGTAO, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount }; // cbCamera
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGTAO[1]);
 
 		// Denoise
@@ -1301,7 +1276,7 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGenerateMips[1]);
 
 		// TAA
-		setDesc = { pRootSigTAA, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount * 2 }; // scene + history + depth
+		setDesc = { pRootSigTAA, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount * 2 }; // scene + history + depth
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTAA[0]);
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTAA[1]);
 	}
@@ -1485,7 +1460,7 @@ public:
 				params[2].pName = "depthTexture";
 				params[2].ppTextures = &pDepthBuffer->pTexture;
 
-				for (uint32_t i = 0; i < gImageCount; ++i)
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
 					params[1].pName = "historyTexture";
 					params[1].ppTextures = &historyInput->pTexture;
@@ -1613,7 +1588,7 @@ public:
 		// Common camera descriptor set
 		DescriptorData camParam = {};
 		camParam.pName = "cbCamera";
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camParam.ppBuffers = &pCameraUniformBuffer[i];
 			updateDescriptorSet(pRenderer, i, pDescriptorSetVisibilityBuffer[1], 1, &camParam);
@@ -1630,7 +1605,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, false);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);

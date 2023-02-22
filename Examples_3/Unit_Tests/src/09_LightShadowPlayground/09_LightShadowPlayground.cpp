@@ -672,11 +672,12 @@ UniformDataSkybox gUniformDataSky;
 static ThreadSystem gThreadSystem = NULL;
 
 static float asmCurrentTime = 0.0f;
-constexpr uint32_t gImageCount = 3;
 const char* gSceneName = "SanMiguel.bin";
 
-
 static bool shouldExitSDFGeneration = false;
+
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
 
 /************************************************************************/
 // Render targets
@@ -711,7 +712,7 @@ Texture* pTextureSkybox = NULL;
 /************************************************************************/
 
 Buffer* pBufferSkyboxVertex = NULL;
-Buffer* pBufferSkyboxUniform[gImageCount] = { NULL };
+Buffer* pBufferSkyboxUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferQuadVertex = NULL;
 
 const float gQuadVertices[] ={
@@ -898,43 +899,43 @@ Sampler* pSamplerLinearRepeat = NULL;
 /************************************************************************/
 // Constant buffers
 /************************************************************************/
-Buffer* pBufferMeshTransforms[MESH_COUNT][gImageCount] = { {NULL} };
-Buffer* pBufferMeshShadowProjectionTransforms[MESH_COUNT][gImageCount] = { {NULL} };
+Buffer* pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { {NULL} };
+Buffer* pBufferMeshShadowProjectionTransforms[MESH_COUNT][gDataBufferCount] = { {NULL} };
 
-Buffer* pBufferLightUniform[gImageCount] = { NULL };
-Buffer* pBufferESMUniform[gImageCount] = { NULL };
-Buffer* pBufferRenderSettings[gImageCount] = { NULL };
-Buffer* pBufferCameraUniform[gImageCount] = { NULL };
+Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferESMUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferRenderSettings[gDataBufferCount] = { NULL };
+Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
 
-Buffer* pBufferASMAtlasQuadsUniform[gImageCount] = { NULL };
+Buffer* pBufferASMAtlasQuadsUniform[gDataBufferCount] = { NULL };
 
-Buffer* pBufferASMCopyDEMPackedQuadsUniform[gImageCount] = { NULL };
-Buffer* pBufferASMAtlasToColorPackedQuadsUniform[gImageCount] = { NULL };
-Buffer* pBufferASMColorToAtlasPackedQuadsUniform[gImageCount] = { NULL };
+Buffer* pBufferASMCopyDEMPackedQuadsUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferASMAtlasToColorPackedQuadsUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferASMColorToAtlasPackedQuadsUniform[gDataBufferCount] = { NULL };
 
-Buffer* pBufferASMLodClampPackedQuadsUniform[gImageCount] = { NULL };
+Buffer* pBufferASMLodClampPackedQuadsUniform[gDataBufferCount] = { NULL };
 
-Buffer* pBufferASMPackedIndirectionQuadsUniform[gs_ASMMaxRefinement + 1][gImageCount] = { {NULL} };
-Buffer* pBufferASMPackedPrerenderIndirectionQuadsUniform[gs_ASMMaxRefinement + 1][gImageCount] = { {NULL} };
-Buffer* pBufferASMClearIndirectionQuadsUniform[gImageCount] = { NULL };
+Buffer* pBufferASMPackedIndirectionQuadsUniform[gs_ASMMaxRefinement + 1][gDataBufferCount] = { {NULL} };
+Buffer* pBufferASMPackedPrerenderIndirectionQuadsUniform[gs_ASMMaxRefinement + 1][gDataBufferCount] = { {NULL} };
+Buffer* pBufferASMClearIndirectionQuadsUniform[gDataBufferCount] = { NULL };
 
-Buffer* pBufferASMDataUniform[gImageCount] = { NULL };
+Buffer* pBufferASMDataUniform[gDataBufferCount] = { NULL };
 
 Buffer* pBufferMeshConstants = NULL;
 
 Buffer* pBufferMaterialProperty = NULL;
 
-Buffer* pBufferQuadUniform[gImageCount] = { NULL };
-Buffer* pBufferVBConstants[gImageCount] = { NULL };
+Buffer* pBufferQuadUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferVBConstants[gDataBufferCount] = { NULL };
 
 
 /************************************************************************/
 //Constants for SDF Mesh
 /************************************************************************/
-Buffer* pBufferMeshSDFConstants[gImageCount] = { NULL };
-Buffer* pBufferUpdateSDFVolumeTextureAtlasConstants[gImageCount] = { NULL };
+Buffer* pBufferMeshSDFConstants[gDataBufferCount] = { NULL };
+Buffer* pBufferUpdateSDFVolumeTextureAtlasConstants[gDataBufferCount] = { NULL };
 
-Buffer* pBufferSDFVolumeData[gImageCount] = { NULL };
+Buffer* pBufferSDFVolumeData[gDataBufferCount] = { NULL };
 //Buffer* pBufferSDFVolumeData = { NULL };
 
 /************************************************************************/
@@ -948,7 +949,7 @@ RenderTarget* pRenderTargetUpSampleSDFShadow = NULL;
 
 Texture* pTextureSDFVolumeAtlas = NULL;
 
-Buffer* pBufferSDFVolumeAtlas[gImageCount] = { NULL };
+Buffer* pBufferSDFVolumeAtlas[gDataBufferCount] = { NULL };
 /************************************************************************/
 // Bindless texture array
 /************************************************************************/
@@ -992,12 +993,12 @@ uint32_t					gFrameIndex = 0;
 
 RenderSettingsUniformData gRenderSettings;
 
-MeshInfoUniformBlock   gMeshInfoUniformData[MESH_COUNT][gImageCount];
+MeshInfoUniformBlock   gMeshInfoUniformData[MESH_COUNT][gDataBufferCount];
 
-PerFrameData gPerFrameData[gImageCount] = {};
+PerFrameData gPerFrameData[gDataBufferCount] = {};
 
 ///
-MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gImageCount];
+MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gDataBufferCount];
 
 ASMUniformBlock gAsmModelUniformBlockData = {};
 bool preRenderSwap = false;
@@ -1009,7 +1010,7 @@ ESMInputConstants      gESMUniformData;
 QuadDataUniform gQuadUniformData;
 MeshInfoStruct gMeshInfoData[MESH_COUNT] = {};
 
-PerFrameVBConstants gVBConstants[gImageCount] = {};
+PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
 
 vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 
@@ -1034,14 +1035,10 @@ Renderer* pRenderer = NULL;
 VisibilityBuffer* pVisibilityBuffer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain* pSwapChain = NULL;
-Fence*     pRenderCompleteFences[gImageCount] = { NULL };
-Fence*     pTransitionFences = NULL;
 Semaphore* pImageAcquiredSemaphore = NULL;
-Semaphore* pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 uint32_t gCurrentShadowType = SHADOW_TYPE_ASM;
 
@@ -5201,24 +5198,14 @@ class LightShadowPlayground: public IApp
 
 		// Create the command pool and the command lists used to store GPU commands.
 		// One Cmd list per back buffer image is stored for triple buffering.
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-		addFence(pRenderer, &pTransitionFences);
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 
 		initResourceLoaderInterface(pRenderer);
 
@@ -5289,7 +5276,7 @@ class LightShadowPlayground: public IApp
 		vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
 		vbConstantUBDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			vbConstantUBDesc.ppBuffer = &pBufferVBConstants[i];
 			addResource(&vbConstantUBDesc, NULL);
@@ -5304,7 +5291,7 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t j = 0; j < MESH_COUNT; ++j)
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				ubDesc.ppBuffer = &pBufferMeshTransforms[j][i];
 				addResource(&ubDesc, NULL);
@@ -5319,7 +5306,7 @@ class LightShadowPlayground: public IApp
 		ubEsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubEsmBlurDesc.mDesc.mSize = sizeof(ESMInputConstants);
 		ubEsmBlurDesc.pData = &gESMUniformData;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubEsmBlurDesc.ppBuffer = &pBufferESMUniform[i];
 			addResource(&ubEsmBlurDesc, NULL);
@@ -5331,7 +5318,7 @@ class LightShadowPlayground: public IApp
 		quadUbDesc.mDesc.mSize = sizeof(QuadDataUniform);
 		quadUbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		quadUbDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			quadUbDesc.ppBuffer = &pBufferQuadUniform[i];
 			addResource(&quadUbDesc, NULL);
@@ -5343,7 +5330,7 @@ class LightShadowPlayground: public IApp
 		asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMAtlasQuadsUniform);
 		asmAtlasQuadsUbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		asmAtlasQuadsUbDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMAtlasQuadsUniform);
 
@@ -5364,7 +5351,7 @@ class LightShadowPlayground: public IApp
 		asmPackedAtlasQuadsUbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		for (uint32_t i = 0; i < gs_ASMMaxRefinement + 1; ++i)
 		{
-			for (uint32_t k = 0; k < gImageCount; ++k)
+			for (uint32_t k = 0; k < gDataBufferCount; ++k)
 			{
 				asmPackedAtlasQuadsUbDesc.ppBuffer =
 					&pBufferASMPackedIndirectionQuadsUniform[i][k];
@@ -5376,7 +5363,7 @@ class LightShadowPlayground: public IApp
 			}
 		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			asmPackedAtlasQuadsUbDesc.ppBuffer = &pBufferASMCopyDEMPackedQuadsUniform[i];
 			addResource(&asmPackedAtlasQuadsUbDesc, NULL);
@@ -5397,7 +5384,7 @@ class LightShadowPlayground: public IApp
 		asmDataUbDesc.mDesc.mSize = sizeof(ASMUniformBlock);
 		asmDataUbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			asmDataUbDesc.ppBuffer = &pBufferASMDataUniform[i];
 			addResource(&asmDataUbDesc, NULL);
@@ -5409,7 +5396,7 @@ class LightShadowPlayground: public IApp
 		camUniDesc.mDesc.mSize = sizeof(CameraUniform);
 		camUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		camUniDesc.pData = &gCameraUniformData;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camUniDesc.ppBuffer = &pBufferCameraUniform[i];
 			addResource(&camUniDesc, NULL);
@@ -5420,7 +5407,7 @@ class LightShadowPlayground: public IApp
 		renderSettingsDesc.mDesc.mSize = sizeof(RenderSettingsUniformData);
 		renderSettingsDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		renderSettingsDesc.pData = &gRenderSettings;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			renderSettingsDesc.ppBuffer = &pBufferRenderSettings[i];
 			addResource(&renderSettingsDesc, NULL);
@@ -5432,7 +5419,7 @@ class LightShadowPlayground: public IApp
 		lightUniformDesc.mDesc.mSize = sizeof(LightUniformBlock);
 		lightUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		lightUniformDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			lightUniformDesc.ppBuffer = &pBufferLightUniform[i];
 			addResource(&lightUniformDesc, NULL);
@@ -5446,7 +5433,7 @@ class LightShadowPlayground: public IApp
 		meshSDFUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		meshSDFUniformDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			meshSDFUniformDesc.ppBuffer = &pBufferMeshSDFConstants[i];
 			addResource(&meshSDFUniformDesc, NULL);
@@ -5460,7 +5447,7 @@ class LightShadowPlayground: public IApp
 		updateSDFVolumeTextureAtlasUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		updateSDFVolumeTextureAtlasUniformDesc.pData = NULL;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			updateSDFVolumeTextureAtlasUniformDesc.ppBuffer =
 				&pBufferUpdateSDFVolumeTextureAtlasConstants[i];
@@ -5597,7 +5584,7 @@ class LightShadowPlayground: public IApp
 
 		VisibilityBufferDesc vbDesc = {};
 		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
-		vbDesc.mNumFrames = gImageCount;
+		vbDesc.mNumFrames = gDataBufferCount;
 		vbDesc.mNumBuffers = 1; // We don't use Async Compute for triangle filtering, 1 buffer is enough
 		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
@@ -5711,7 +5698,7 @@ class LightShadowPlayground: public IApp
 			}
 		}
 
-		for (uint32_t frameIdx = 0; frameIdx < gImageCount; ++frameIdx)
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
 			gPerFrameData[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
 			gPerFrameData[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
@@ -5725,7 +5712,7 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		gESMUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			BufferUpdateDesc esmBlurBufferCbv = { pBufferESMUniform[i] };
 			beginUpdateResource(&esmBlurBufferCbv);
@@ -5762,7 +5749,7 @@ class LightShadowPlayground: public IApp
 		sdfMeshVolumeDataUniformDesc.mDesc.mSize = sdfMeshVolumeDataUniformDesc.mDesc.mStructStride *
 			sdfMeshVolumeDataUniformDesc.mDesc.mElementCount;
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			sdfMeshVolumeDataUniformDesc.ppBuffer = &pBufferSDFVolumeData[i];
 			addResource(&sdfMeshVolumeDataUniformDesc, NULL);
@@ -5917,7 +5904,7 @@ class LightShadowPlayground: public IApp
 		skyboxUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		skyboxUBDesc.mDesc.mSize = sizeof(UniformDataSkybox);
 		skyboxUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			skyboxUBDesc.ppBuffer = &pBufferSkyboxUniform[i];
 			addResource(&skyboxUBDesc, NULL);
@@ -5997,13 +5984,7 @@ class LightShadowPlayground: public IApp
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pBufferLightUniform[i]);
 			removeResource(pBufferESMUniform[i]);
@@ -6044,7 +6025,7 @@ class LightShadowPlayground: public IApp
 		removeResource(pBufferMeshConstants);
 		removeResource(pBufferQuadVertex);
 		removeResource(pBufferSkyboxVertex);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pBufferSkyboxUniform[i]);
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
@@ -6076,14 +6057,8 @@ class LightShadowPlayground: public IApp
 
 		removeResource(pTextureSkybox);
 
-		removeFence(pRenderer, pTransitionFences);
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		exitVisibilityBuffer(pVisibilityBuffer);
 
@@ -6905,16 +6880,15 @@ class LightShadowPlayground: public IApp
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		UpdateInDraw();
 		if (gCurrentShadowType == SHADOW_TYPE_ASM)
@@ -6990,7 +6964,7 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		// Get command list to store rendering commands for this frame
 		{
-			Cmd* cmd = pCmds[gFrameIndex];
+			Cmd* cmd = elem.pCmds[0];
 			pRenderTargetScreen = pRenderTargetIntermediate;
 			beginCmd(cmd);
 
@@ -7212,21 +7186,21 @@ class LightShadowPlayground: public IApp
 			submitDesc.mSignalSemaphoreCount = 1;
 			submitDesc.mWaitSemaphoreCount = 1;
 			submitDesc.ppCmds = &cmd;
-			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+			submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 			submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-			submitDesc.pSignalFence = pRenderCompleteFence;
+			submitDesc.pSignalFence = elem.pFence;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 			QueuePresentDesc presentDesc = {};
 			presentDesc.mIndex = swapchainImageIndex;
 			presentDesc.mWaitSemaphoreCount = 1;
-			presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+			presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 			presentDesc.pSwapChain = pSwapChain;
 			presentDesc.mSubmitDone = true;
 			queuePresent(pGraphicsQueue, &presentDesc);
 			flipProfiler();
 		}
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	void resolveMSAA(Cmd* cmd, RenderTarget* msaaRT, RenderTarget* destRT)
@@ -7300,7 +7274,7 @@ class LightShadowPlayground: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = width;
 		swapChainDesc.mHeight = height;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mColorClearValue = {{0,0,0,0}};
 
@@ -7584,25 +7558,25 @@ class LightShadowPlayground: public IApp
 	bool addDescriptorSets()
 	{
 		// Clear buffers
-		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
 		// Triangle filtering
 		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
-		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[1]);
 		// Batch compaction
-		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
 		// VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
-		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
 		// Quad
 		setDesc = { pRootSignatureQuad, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetQuad[0]);
-		setDesc = { pRootSignatureQuad, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureQuad, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetQuad[1]);
 		// Resolve
 		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
@@ -7613,64 +7587,64 @@ class LightShadowPlayground: public IApp
 		// ASM Atlas to Color
 		setDesc = { pRootSignatureASMDEMAtlasToColor, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMDEMAtlasToColor[0]);
-		setDesc = { pRootSignatureASMDEMAtlasToColor, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMDEMAtlasToColor, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMDEMAtlasToColor[1]);
 		// ASM Color to Atlas
 		setDesc = { pRootSignatureASMDEMColorToAtlas, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMDEMColorToAtlas[0]);
-		setDesc = { pRootSignatureASMDEMColorToAtlas, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMDEMColorToAtlas, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMDEMColorToAtlas[1]);
 		// ASM Depth, VB Pass
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[0]);
-		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
-		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gImageCount * 3 };
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 3 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[2]);
 		// ASM Fill LOD Clamp
-		setDesc = { pRootSignatureASMFillLodClamp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMFillLodClamp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMFillLodClamp);
 		// ASM Copy Depth
 		setDesc = { pRootSignatureASMCopyDepthQuadPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMCopyDepthQuadPass[0]);
-		setDesc = { pRootSignatureASMCopyDepthQuadPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMCopyDepthQuadPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMCopyDepthQuadPass[1]);
 		// ASM Copy DEM
 		setDesc = { pRootSignatureASMCopyDEM, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMCopyDEM[0]);
-		setDesc = { pRootSignatureASMCopyDEM, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMCopyDEM, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMCopyDEM[1]);
 		// Skybox
 		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
-		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureSkybox, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
 		// Update SDF
 		setDesc = { pRootSignatureUpdateSDFVolumeTextureAtlas, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUpdateSDFVolumeTextureAtlas[0]);
-		setDesc = { pRootSignatureUpdateSDFVolumeTextureAtlas, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureUpdateSDFVolumeTextureAtlas, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUpdateSDFVolumeTextureAtlas[1]);
 		// SDF Visualization
 		setDesc = { pRootSignatureSDFMeshVisualization, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSDFMeshVisualization[0]);
-		setDesc = { pRootSignatureSDFMeshVisualization, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureSDFMeshVisualization, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSDFMeshVisualization[1]);
 		// SDF Shadow
 		setDesc = { pRootSignatureSDFMeshShadow, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSDFMeshShadow[0]);
-		setDesc = { pRootSignatureSDFMeshShadow, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureSDFMeshShadow, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSDFMeshShadow[1]);
 		// Upsample SDF
 		setDesc = { pRootSignatureUpsampleSDFShadow, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUpsampleSDFShadow[0]);
-		setDesc = { pRootSignatureUpsampleSDFShadow, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureUpsampleSDFShadow, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUpsampleSDFShadow[1]);
 		// ASM indirection
-		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMFillIndirection[0]);
-		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * (gs_ASMMaxRefinement + 1) };
+		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * (gs_ASMMaxRefinement + 1) };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMFillIndirection[1]);
-		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount * (gs_ASMMaxRefinement + 1) };
+		setDesc = { pRootSignatureASMFillIndirection, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * (gs_ASMMaxRefinement + 1) };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMFillIndirection[2]);
 
 		return true;
@@ -7740,7 +7714,7 @@ class LightShadowPlayground: public IApp
 			filterParams[3].ppBuffers = &pBufferMaterialProperty;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 4, filterParams);
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData filterParams[3] = {};
 				filterParams[0].pName = "filteredIndicesBuffer";
@@ -7843,7 +7817,7 @@ class LightShadowPlayground: public IApp
 			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
 
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData vbShadeParams[15] = {};
 				vbShadeParams[0].pName = "objectUniformBlock";
@@ -7874,7 +7848,7 @@ class LightShadowPlayground: public IApp
 			descriptorData[0].pName = "screenTexture";
 			descriptorData[0].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetQuad[0], 1, descriptorData);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				descriptorData[0].pName = "UniformQuadData";
 				descriptorData[0].ppBuffers = &pBufferQuadUniform[i];
@@ -7903,7 +7877,7 @@ class LightShadowPlayground: public IApp
 			params[0].pName = "DepthPassTexture";
 			params[0].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetASMDEMAtlasToColor[0], 1, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "PackedAtlasQuads_CB";
 				params[0].ppBuffers = &pBufferASMAtlasToColorPackedQuadsUniform[i];
@@ -7916,7 +7890,7 @@ class LightShadowPlayground: public IApp
 			colorToAtlasParams[0].pName = "DepthPassTexture";
 			colorToAtlasParams[0].ppTextures = &pRenderTargetASMColorPass->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetASMDEMColorToAtlas[0], 1, colorToAtlasParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				colorToAtlasParams[0].pName = "PackedAtlasQuads_CB";
 				colorToAtlasParams[0].ppBuffers = &pBufferASMColorToAtlasPackedQuadsUniform[i];
@@ -7930,7 +7904,7 @@ class LightShadowPlayground: public IApp
 			depthPassParams[0].mCount = gMaterialCount;
 			depthPassParams[0].ppTextures = gDiffuseMapsStorage;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 1, depthPassParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData objectParams[1] = {};
 				objectParams[0].pName = "indirectMaterialBuffer";
@@ -7952,7 +7926,7 @@ class LightShadowPlayground: public IApp
 		}
 		// ASM Fill LOD Clamp
 		{
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				DescriptorData params[1] = {};
 				params[0].pName = "PackedAtlasQuads_CB";
@@ -7966,7 +7940,7 @@ class LightShadowPlayground: public IApp
 			params[0].pName = "DepthPassTexture";
 			params[0].ppTextures = &pRenderTargetASMDepthPass->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetASMCopyDepthQuadPass[0], 1, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "AtlasQuads_CB";
 				params[0].ppBuffers = &pBufferASMAtlasQuadsUniform[i];
@@ -7979,7 +7953,7 @@ class LightShadowPlayground: public IApp
 			params[0].pName = "DepthPassTexture";
 			params[0].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetASMCopyDEM[0], 1, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "PackedAtlasQuads_CB";
 				params[0].ppBuffers = &pBufferASMCopyDEMPackedQuadsUniform[i];
@@ -7992,7 +7966,7 @@ class LightShadowPlayground: public IApp
 			skyParams[0].pName = "skyboxTex";
 			skyParams[0].ppTextures = &pTextureSkybox;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSkybox[0], 1, skyParams);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				skyParams[0].pName = "UniformCameraSky";
 				skyParams[0].ppBuffers = &pBufferSkyboxUniform[i];
@@ -8005,7 +7979,7 @@ class LightShadowPlayground: public IApp
 			params[0].pName = "SDFVolumeTextureAtlas";
 			params[0].ppTextures = &pTextureSDFVolumeAtlas;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetUpdateSDFVolumeTextureAtlas[0], 1, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "SDFVolumeDataBuffer";
 				params[0].ppBuffers = &pBufferSDFVolumeData[i];
@@ -8024,7 +7998,7 @@ class LightShadowPlayground: public IApp
 			params[2].pName = "DepthTexture";
 			params[2].ppTextures = &pRenderTargetDepth->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSDFMeshVisualization[0], 3, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cameraUniformBlock";
 				params[0].ppBuffers = &pBufferCameraUniform[i];
@@ -8043,7 +8017,7 @@ class LightShadowPlayground: public IApp
 			params[2].pName = "DepthTexture";
 			params[2].ppTextures = &pRenderTargetDepth->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetSDFMeshShadow[0], 3, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cameraUniformBlock";
 				params[0].ppBuffers = &pBufferCameraUniform[i];
@@ -8062,7 +8036,7 @@ class LightShadowPlayground: public IApp
 			params[1].pName = "DepthTexture";
 			params[1].ppTextures = &pRenderTargetDepth->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetUpsampleSDFShadow[0], 2, params);
-			for (uint32_t i = 0; i < gImageCount; ++i)
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				params[0].pName = "cameraUniformBlock";
 				params[0].ppBuffers = &pBufferCameraUniform[i];
@@ -8070,7 +8044,7 @@ class LightShadowPlayground: public IApp
 			}
 		}
 		// ASM Fill Indirection
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			DescriptorData params[1] = {};
 			params[0].pName = "PackedAtlasQuads_CB";

@@ -6178,6 +6178,16 @@ TinyImageFormat d3d12_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
 	return hook_get_recommended_swapchain_format(hintHDR, hintSRGB);
 }
 
+uint32_t d3d12_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
+{
+	UNREF_PARAM(pRenderer);
+	UNREF_PARAM(hwnd);
+#if defined(XBOX)
+	return 2;
+#else
+	return 3;
+#endif
+}
 /************************************************************************/
 // Execute Indirect Implementation
 /************************************************************************/
@@ -6620,6 +6630,7 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	toggleVSync = d3d12_toggleVSync;
 
 	getRecommendedSwapchainFormat = d3d12_getRecommendedSwapchainFormat;
+	getRecommendedSwapchainImageCount = d3d12_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions
 	addIndirectCommandSignature = d3d12_addIndirectCommandSignature;

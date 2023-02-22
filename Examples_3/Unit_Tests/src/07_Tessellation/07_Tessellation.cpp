@@ -37,6 +37,7 @@
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Utilities/RingBuffer.h"
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
@@ -138,29 +139,23 @@ Blade gBlades[NUM_BLADES];
 
 UIComponent* pGui;
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 ProfileToken   gGpuProfileToken;
 
 Renderer* pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
-
-CmdPool* pUICmdPools[gImageCount];
-Cmd*     pUICmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
-Sampler*         pSampler = NULL;
+Sampler* pSampler = NULL;
 
-RenderTarget* PGrassRenderTarget = NULL;
-
-Buffer* pGrassUniformBuffer[gImageCount] = { NULL };
+Buffer* pGrassUniformBuffer[gDataBufferCount] = { NULL };
 Buffer* pBladeStorageBuffer = NULL;
 Buffer* pCulledBladeStorageBuffer = NULL;
 
@@ -271,25 +266,13 @@ class Tessellation: public IApp
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-			addCmdPool(pRenderer, &cmdPoolDesc, &pUICmdPools[i]);
-			cmdDesc.pPool = pUICmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pUICmds[i]);
-		}
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		initResourceLoaderInterface(pRenderer);
@@ -308,7 +291,7 @@ class Tessellation: public IApp
 		ubGrassDesc.mDesc.mSize = sizeof(GrassUniformBlock);
 		ubGrassDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubGrassDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubGrassDesc.ppBuffer = &pGrassUniformBuffer[i];
 			addResource(&ubGrassDesc, NULL);
@@ -567,26 +550,12 @@ class Tessellation: public IApp
 		removeResource(pHullOutputBuffer);
 #endif
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
-
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-
-			removeCmd(pRenderer, pUICmds[i]);
-			removeCmdPool(pRenderer, pUICmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		removeSampler(pRenderer, pSampler);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pGrassUniformBuffer[i]);
 
 		exitResourceLoaderInterface(pRenderer);
@@ -711,17 +680,15 @@ class Tessellation: public IApp
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pRenderCompleteFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pRenderCompleteFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
-		resetCmdPool(pRenderer, pUICmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		// simply record the screen cleaning command
 		LoadActionsDesc loadActions = {};
@@ -729,8 +696,6 @@ class Tessellation: public IApp
 		loadActions.mClearColorValues[0] = { {0.0f, 0.0f, 0.0f, 0.0f} };
 		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
 		loadActions.mClearDepth = { {0.0f, 0} };    // Clear depth to the far plane and stencil to 0
-
-		Cmd* allCmds[2];
 
 		//update grass uniform buffer
 		//this need to be done after acquireNextImage because we are using gFrameIndex which
@@ -740,7 +705,7 @@ class Tessellation: public IApp
 		*(GrassUniformBlock*)cbvUpdate.pMappedData = gGrassUniformData;
 		endUpdateResource(&cbvUpdate, NULL);
 
-		Cmd* cmd = pCmds[gFrameIndex];
+		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
@@ -815,14 +780,7 @@ class Tessellation: public IApp
 
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 
-		endCmd(cmd);
-
-		allCmds[0] = cmd;
-
 		// Draw UI
-		cmd = pUICmds[gFrameIndex];
-		beginCmd(cmd);
-
 		LoadActionsDesc loadActionLoad = {};
 		loadActionLoad.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 
@@ -846,27 +804,26 @@ class Tessellation: public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
 		endCmd(cmd);
-		allCmds[1] = cmd;
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
-		submitDesc.mCmdCount = 2;
-		submitDesc.ppCmds = allCmds;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.mCmdCount = 1;
+		submitDesc.ppCmds = &cmd;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() { return "07_Tessellation"; }
@@ -879,7 +836,7 @@ class Tessellation: public IApp
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -891,19 +848,19 @@ class Tessellation: public IApp
 	{
 		if (gTessellationSupported)
 		{
-			DescriptorSetDesc setDesc = { pGrassRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			DescriptorSetDesc setDesc = { pGrassRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrass);
 #ifdef METAL
 			setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[0]);
-			setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[1]);
 #endif
 		}
 
 		DescriptorSetDesc setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[0]);
-		setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+		setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[1]);
 	}
 
@@ -1133,7 +1090,7 @@ class Tessellation: public IApp
 		computeParams[2].pName = "NumBlades";
 		computeParams[2].ppBuffers = &pBladeNumBuffer;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetCompute[0], 3, computeParams);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			computeParams[0].pName = "GrassUniformBlock";
 			computeParams[0].ppBuffers = &pGrassUniformBuffer[i];

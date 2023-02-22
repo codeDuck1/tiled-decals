@@ -47,6 +47,8 @@
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/RingBuffer.h"
+
 // Middleware packages
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/AnimatedObject.h"
@@ -68,21 +70,20 @@
 //--------------------------------------------------------------------------------------------
 #define MAX_INSTANCES 815    // For allocating space in uniform block. Must match with shader.
 
-const uint32_t gImageCount = 3;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
 ProfileToken   gGpuProfileToken;
 
 uint32_t       gFrameIndex = 0;
 Renderer*      pRenderer = NULL;
 
 Queue*   pGraphicsQueue = NULL;
-CmdPool* pCmdPools[gImageCount];
-Cmd*     pCmds[gImageCount];
+GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Fence*        pRenderCompleteFences[gImageCount] = { NULL };
 Semaphore*    pImageAcquiredSemaphore = NULL;
-Semaphore*    pRenderCompleteSemaphores[gImageCount] = { NULL };
 
 Shader*   pSkeletonShader = NULL;
 Buffer*   pJointVertexBuffer = NULL;
@@ -111,7 +112,7 @@ struct UniformBlockPlane
 };
 UniformBlockPlane gUniformDataPlane;
 
-Buffer* pPlaneUniformBuffer[gImageCount] = { NULL };
+Buffer* pPlaneUniformBuffer[gDataBufferCount] = { NULL };
 
 struct UniformBlock
 {
@@ -122,8 +123,8 @@ struct UniformBlock
 	mat4 mToWorldMat[MAX_INSTANCES];
 } gUniformDataCuboid;
 
-Buffer* pCuboidUniformBuffer[gImageCount] = { NULL };
-Buffer* pTargetUniformBuffer[gImageCount] = { NULL };
+Buffer* pCuboidUniformBuffer[gDataBufferCount] = { NULL };
+Buffer* pTargetUniformBuffer[gDataBufferCount] = { NULL };
 UniformSkeletonBlock gUniformDataTarget;
 //--------------------------------------------------------------------------------------------
 // CAMERA CONTROLLER & SYSTEMS (File/Log)
@@ -2131,21 +2132,14 @@ public:
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
 		addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			CmdPoolDesc cmdPoolDesc = {};
-			cmdPoolDesc.pQueue = pGraphicsQueue;
-			addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPools[i]);
-			CmdDesc cmdDesc = {};
-			cmdDesc.pPool = pCmdPools[i];
-			addCmd(pRenderer, &cmdDesc, &pCmds[i]);
-		}
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			addFence(pRenderer, &pRenderCompleteFences[i]);
-			addSemaphore(pRenderer, &pRenderCompleteSemaphores[i]);
-		}
+		GpuCmdRingDesc cmdRingDesc = {};
+		cmdRingDesc.pQueue = pGraphicsQueue;
+		cmdRingDesc.mPoolCount = gDataBufferCount;
+		cmdRingDesc.mCmdPerPoolCount = 1;
+		cmdRingDesc.mAddSyncPrimitives = true;
+		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
 		// INITIALIZE RESOURCE/DEBUG SYSTEMS
@@ -2241,7 +2235,7 @@ public:
 		ubDesc.mDesc.mSize = sizeof(UniformBlockPlane);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pPlaneUniformBuffer[i];
 			addResource(&ubDesc, NULL);
@@ -2253,13 +2247,13 @@ public:
 		ubDescCuboid.mDesc.mSize = sizeof(UniformBlock);
 		ubDescCuboid.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDescCuboid.pData = NULL;
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDescCuboid.ppBuffer = &pCuboidUniformBuffer[i];
 			addResource(&ubDescCuboid, NULL);
 		}
 		ubDesc.mDesc.mSize = sizeof(UniformSkeletonBlock);
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pTargetUniformBuffer[i];
 			addResource(&ubDesc, NULL);
@@ -2275,7 +2269,7 @@ public:
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
 		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
-		skeletonRenderDesc.mFrameCount = gImageCount;
+		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
 		skeletonRenderDesc.mNumJointPoints = gNumberOfJointPoints;
@@ -2295,7 +2289,7 @@ public:
 
 		SkeletonRenderDesc ozzSkeletonRenderDesc = {};
 		ozzSkeletonRenderDesc.mRenderer = pRenderer;
-		ozzSkeletonRenderDesc.mFrameCount = gImageCount;
+		ozzSkeletonRenderDesc.mFrameCount = gDataBufferCount;
 		ozzSkeletonRenderDesc.mMaxSkeletonBatches = 512;
 		ozzSkeletonRenderDesc.mSkeletonPipeline = pOzzLogoSkeletonPipeline;
 		ozzSkeletonRenderDesc.mJointVertexBuffer = pCubesVertexBuffer;
@@ -2456,7 +2450,7 @@ public:
 
 		exitFontSystem();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pPlaneUniformBuffer[i]);
 			removeResource(pCuboidUniformBuffer[i]);
@@ -2469,18 +2463,8 @@ public:
 		removeResource(pBoneVertexBuffer);
 		removeResource(pPlaneVertexBuffer);
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeFence(pRenderer, pRenderCompleteFences[i]);
-			removeSemaphore(pRenderer, pRenderCompleteSemaphores[i]);
-		}
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-
-		for (uint32_t i = 0; i < gImageCount; ++i)
-		{
-			removeCmd(pRenderer, pCmds[i]);
-			removeCmdPool(pRenderer, pCmdPools[i]);
-		}
+		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		// Animation data
 		gOzzLogoSkeletonBatcher.Exit();
@@ -2814,20 +2798,18 @@ public:
 
 		// FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
 		//
-		// Stall if CPU is running "Swap Chain Buffer Count" frames ahead of GPU
-		Fence*      pNextFence = pRenderCompleteFences[gFrameIndex];
+		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 		FenceStatus fenceStatus;
-		getFenceStatus(pRenderer, pNextFence, &fenceStatus);
+		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-			waitForFences(pRenderer, 1, &pNextFence);
+			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, pCmdPools[gFrameIndex]);
+		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		// Acquire the main render target from the swapchain
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		Semaphore*    pRenderCompleteSemaphore = pRenderCompleteSemaphores[gFrameIndex];
-		Fence*        pRenderCompleteFence = pRenderCompleteFences[gFrameIndex];
-		Cmd*          cmd = pCmds[gFrameIndex];
+		Cmd*          cmd = elem.pCmds[0];
 		beginCmd(cmd);    // start recording commands
 
 		// start gpu frame profiler
@@ -2935,20 +2917,20 @@ public:
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = 1;
 		submitDesc.ppCmds = &cmd;
-		submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
+		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
 		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
-		submitDesc.pSignalFence = pRenderCompleteFence;
+		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
 		presentDesc.mIndex = swapchainImageIndex;
 		presentDesc.mWaitSemaphoreCount = 1;
-		presentDesc.ppWaitSemaphores = &pRenderCompleteSemaphore;
+		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
 
-		gFrameIndex = (gFrameIndex + 1) % gImageCount;
+		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
 	const char* GetName() override { return "21_Animations"; }
@@ -2961,7 +2943,7 @@ public:
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
-		swapChainDesc.mImageCount = gImageCount;
+		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mColorClearValue = { { 0.39f, 0.41f, 0.37f, 1.0f } };
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
@@ -2973,7 +2955,7 @@ public:
 	void addDescriptorSets()
 	{
 		//1->Plane , 2->Cuboid, 3->IK Target
-		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gImageCount * 3 };
+		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 3 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
 
 		gOzzLogoSkeletonBatcher.AddDescriptorSets(pRootSignature);
@@ -3105,7 +3087,7 @@ public:
 		gOzzLogoSkeletonBatcher.PrepareDescriptorSets();
 		gSkeletonBatcher.PrepareDescriptorSets();
 
-		for (uint32_t i = 0; i < gImageCount; ++i)
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			DescriptorData params[1] = {};
 			params[0].pName = "uniformBlock";
