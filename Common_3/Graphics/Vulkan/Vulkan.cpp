@@ -1017,12 +1017,42 @@ static VkBool32 VKAPI_PTR internal_debug_report_callback(
 	}
 	else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
 	{
-		LOGF(LogLevel::eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
-		// This ID is for validation of VkSwapChainCreateInfoKHR-imageExtent-01274
-		// It is impossible to avoid this error with resizable window on X11
-		// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/1340
-		if (messageCode != 2094043421)
+		static const char* messageDataToIgnore[] =
+		{
+			// Bug in validation layer: https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/2521
+			// #TODO: Remove once we upgrade to SDK with the fix
+			"UNASSIGNED-CoreValidation-DrawState-QueryNotReset",
+		};
+		static const int32_t messageIdNumbersToIgnore[] =
+		{
+			// This ID is for validation of VkSwapChainCreateInfoKHR-imageExtent-01274
+			// It is impossible to avoid this error with resizable window on X11
+			// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/1340
+			2094043421,
+		};
+
+		bool ignoreError = false;
+		for (uint32_t m = 0; m < TF_ARRAY_COUNT(messageDataToIgnore); ++m)
+		{
+			if (strstr(pMessage, messageDataToIgnore[m]))
+			{
+				ignoreError = true;
+				break;
+			}
+		}
+		for (uint32_t m = 0; m < TF_ARRAY_COUNT(messageIdNumbersToIgnore); ++m)
+		{
+			if (messageIdNumbersToIgnore[m] == messageCode)
+			{
+				ignoreError = true;
+				break;
+			}
+		}
+		if (!ignoreError)
+		{
+			LOGF(LogLevel::eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
 			ASSERT(false);
+		}
 	}
 
 	return VK_FALSE;
@@ -1215,17 +1245,18 @@ typedef struct NullDescriptors
 	// Unlike DX12, Vulkan textures start in undefined layout.
 	// With this, we transition them to the specified layout so app code doesn't have to worry about this
 	Mutex    mInitialTransitionMutex;
-	Queue*   pInitialTransitionQueue;
-	CmdPool* pInitialTransitionCmdPool;
-	Cmd*     pInitialTransitionCmd;
-	Fence*   pInitialTransitionFence;
+	Queue*   pInitialTransitionQueue[MAX_LINKED_GPUS];
+	CmdPool* pInitialTransitionCmdPool[MAX_LINKED_GPUS];
+	Cmd*     pInitialTransitionCmd[MAX_LINKED_GPUS];
+	Fence*   pInitialTransitionFence[MAX_LINKED_GPUS];
 } NullDescriptors;
 
-static void util_initial_transition(Renderer* pRenderer, Texture* pTexture, ResourceState startState)
+static void TransitionInitialLayout(Renderer* pRenderer, Texture* pTexture, ResourceState startState)
 {
+	const uint32_t nodeIndex = GPU_MODE_LINKED == pRenderer->mGpuMode ? pTexture->mNodeIndex : 0;
 	acquireMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
-	Cmd* cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd;
-	resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool);
+	Cmd* cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
+	resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
 	beginCmd(cmd);
 	TextureBarrier barrier = { pTexture, RESOURCE_STATE_UNDEFINED, startState };
 	cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -1233,9 +1264,27 @@ static void util_initial_transition(Renderer* pRenderer, Texture* pTexture, Reso
 	QueueSubmitDesc submitDesc = {};
 	submitDesc.mCmdCount = 1;
 	submitDesc.ppCmds = &cmd;
-	submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence;
-	queueSubmit(pRenderer->pNullDescriptors->pInitialTransitionQueue, &submitDesc);
-	waitForFences(pRenderer, 1, &pRenderer->pNullDescriptors->pInitialTransitionFence);
+	submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
+	queueSubmit(pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex], &submitDesc);
+	waitForFences(pRenderer, 1, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
+	releaseMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
+}
+
+static void ResetQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
+{
+	const uint32_t nodeIndex = GPU_MODE_LINKED == pRenderer->mGpuMode ? pQueryPool->mVulkan.mNodeIndex : 0;
+	acquireMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
+	Cmd* cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
+	resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+	beginCmd(cmd);
+	vkCmdResetQueryPool(cmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, 0, pQueryPool->mCount);
+	endCmd(cmd);
+	QueueSubmitDesc submitDesc = {};
+	submitDesc.mCmdCount = 1;
+	submitDesc.ppCmds = &cmd;
+	submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
+	queueSubmit(pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex], &submitDesc);
+	waitForFences(pRenderer, 1, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
 	releaseMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
 }
 
@@ -1357,71 +1406,77 @@ static void add_default_resources(Renderer* pRenderer)
 	gDefaultRasterizerDesc = util_to_rasterizer_desc(&rasterizerStateDesc);
 
 	// Create command buffer to transition resources to the correct state
-	Queue*   graphicsQueue = NULL;
-	CmdPool* cmdPool = NULL;
-	Cmd*     cmd = NULL;
-	Fence*   fence = NULL;
-
-	QueueDesc queueDesc = {};
-	queueDesc.mType = QUEUE_TYPE_GRAPHICS;
-	addQueue(pRenderer, &queueDesc, &graphicsQueue);
-
-	CmdPoolDesc cmdPoolDesc = {};
-	cmdPoolDesc.pQueue = graphicsQueue;
-	cmdPoolDesc.mTransient = true;
-	addCmdPool(pRenderer, &cmdPoolDesc, &cmdPool);
-	CmdDesc cmdDesc = {};
-	cmdDesc.pPool = cmdPool;
-	addCmd(pRenderer, &cmdDesc, &cmd);
-
-	addFence(pRenderer, &fence);
-
-	pRenderer->pNullDescriptors->pInitialTransitionQueue = graphicsQueue;
-	pRenderer->pNullDescriptors->pInitialTransitionCmdPool = cmdPool;
-	pRenderer->pNullDescriptors->pInitialTransitionCmd = cmd;
-	pRenderer->pNullDescriptors->pInitialTransitionFence = fence;
 	initMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
 
 	// Transition resources
-	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
+	for (uint32_t nodeIndex = 0; nodeIndex < pRenderer->mLinkedNodeCount; ++nodeIndex)
 	{
+		QueueDesc queueDesc = {};
+		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
+		addQueue(pRenderer, &queueDesc, &pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
+		CmdPoolDesc cmdPoolDesc = {};
+		cmdPoolDesc.pQueue = pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex];
+		cmdPoolDesc.mTransient = true;
+		addCmdPool(pRenderer, &cmdPoolDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+		CmdDesc cmdDesc = {};
+		cmdDesc.pPool = pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex];
+		addCmd(pRenderer, &cmdDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
+		addFence(pRenderer, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
+
+		Cmd* cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
+		TextureBarrier barriers[TEXTURE_DIM_COUNT * 2] = {};
+		uint32_t barrierCount = 0;
+		resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+		beginCmd(cmd);
+
 		for (uint32_t dim = 0; dim < TEXTURE_DIM_COUNT; ++dim)
 		{
-			if (pRenderer->pNullDescriptors->pDefaultTextureSRV[i][dim])
-				util_initial_transition(pRenderer, pRenderer->pNullDescriptors->pDefaultTextureSRV[i][dim], RESOURCE_STATE_SHADER_RESOURCE);
-
-			if (pRenderer->pNullDescriptors->pDefaultTextureUAV[i][dim])
-				util_initial_transition(
-					pRenderer, pRenderer->pNullDescriptors->pDefaultTextureUAV[i][dim], RESOURCE_STATE_UNORDERED_ACCESS);
+			if (pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim])
+			{
+				barriers[barrierCount++] = { pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim], RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_SHADER_RESOURCE };
+			}
+			if (pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim])
+			{
+				barriers[barrierCount++] = { pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim], RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_UNORDERED_ACCESS };
+			}
 		}
+
+		cmdResourceBarrier(cmd, 0, NULL, barrierCount, barriers, 0, NULL);
+		endCmd(cmd);
+		QueueSubmitDesc submitDesc = {};
+		submitDesc.mCmdCount = 1;
+		submitDesc.ppCmds = &cmd;
+		submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
+		queueSubmit(pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex], &submitDesc);
+		waitForFences(pRenderer, 1, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
 	}
 }
 
 static void remove_default_resources(Renderer* pRenderer)
 {
-	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
+	for (uint32_t nodeIndex = 0; nodeIndex < pRenderer->mLinkedNodeCount; ++nodeIndex)
 	{
 		for (uint32_t dim = 0; dim < TEXTURE_DIM_COUNT; ++dim)
 		{
-			if (pRenderer->pNullDescriptors->pDefaultTextureSRV[i][dim])
-				removeTexture(pRenderer, pRenderer->pNullDescriptors->pDefaultTextureSRV[i][dim]);
+			if (pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim])
+				removeTexture(pRenderer, pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim]);
 
-			if (pRenderer->pNullDescriptors->pDefaultTextureUAV[i][dim])
-				removeTexture(pRenderer, pRenderer->pNullDescriptors->pDefaultTextureUAV[i][dim]);
+			if (pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim])
+				removeTexture(pRenderer, pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim]);
 		}
 
-		removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferSRV[i]);
-		removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferUAV[i]);
+		removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]);
+		removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferUAV[nodeIndex]);
+
+		removeFence(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
+		removeCmd(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
+		removeCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+		removeQueue(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
 	}
 
 	removeSampler(pRenderer, pRenderer->pNullDescriptors->pDefaultSampler);
 
-	removeFence(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionFence);
-	removeCmd(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmd);
-	removeCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool);
-	removeQueue(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionQueue);
 	destroyMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
-
 	destroyMutex(&pRenderer->pNullDescriptors->mSubmitMutex);
 }
 /************************************************************************/
@@ -4957,7 +5012,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	// Unlike DX12, Vulkan textures start in undefined layout.
 	// To keep in line with DX12, we transition them to the specified layout manually so app code doesn't have to worry about this
 	// Render targets wont be created during runtime so this overhead will be minimal
-	util_initial_transition(pRenderer, pRenderTarget->pTexture, pDesc->mStartState);
+	TransitionInitialLayout(pRenderer, pRenderTarget->pTexture, pDesc->mStartState);
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_CREATE_RESOLVE_ATTACHMENT)
@@ -8122,6 +8177,7 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 
 	pQueryPool->mVulkan.mType = util_to_vk_query_type(pDesc->mType);
 	pQueryPool->mCount = pDesc->mQueryCount;
+	pQueryPool->mVulkan.mNodeIndex = pDesc->mNodeIndex;
 
 	VkQueryPoolCreateInfo createInfo = {};
 	createInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
@@ -8132,6 +8188,7 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	createInfo.pipelineStatistics = 0;
 	CHECK_VKRESULT(
 		vkCreateQueryPool(pRenderer->mVulkan.pVkDevice, &createInfo, &gVkAllocationCallbacks, &pQueryPool->mVulkan.pVkQueryPool));
+	ResetQueryPool(pRenderer, pQueryPool);
 
 	*ppQueryPool = pQueryPool;
 }
@@ -8143,11 +8200,6 @@ void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	vkDestroyQueryPool(pRenderer->mVulkan.pVkDevice, pQueryPool->mVulkan.pVkQueryPool, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pQueryPool);
-}
-
-void vk_cmdResetQueryPool(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
-{
-	vkCmdResetQueryPool(pCmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, startQuery, queryCount);
 }
 
 void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
@@ -8182,10 +8234,16 @@ void vk_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 
 void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
 {
+	if (!queryCount)
+	{
+		return;
+	}
+
 	VkQueryResultFlags flags = VK_QUERY_RESULT_64_BIT;
 	vkCmdCopyQueryPoolResults(
 		pCmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, startQuery, queryCount, pReadbackBuffer->mVulkan.pVkBuffer, 0,
 		sizeof(uint64_t), flags);
+	vkCmdResetQueryPool(pCmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, startQuery, queryCount);
 }
 /************************************************************************/
 // Memory Stats Implementation
@@ -8472,7 +8530,6 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	getTimestampFrequency = vk_getTimestampFrequency;
 	addQueryPool = vk_addQueryPool;
 	removeQueryPool = vk_removeQueryPool;
-	cmdResetQueryPool = vk_cmdResetQueryPool;
 	cmdBeginQuery = vk_cmdBeginQuery;
 	cmdEndQuery = vk_cmdEndQuery;
 	cmdResolveQuery = vk_cmdResolveQuery;

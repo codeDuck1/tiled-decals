@@ -81,9 +81,6 @@ typedef struct GpuProfiler
 	// MicroProfile
 	char mGroupName[256] = "GPU";
 	ProfileThreadLog * pLog = nullptr;
-
-	bool mReset = true;
-	bool mUpdate = false;
 } GpuProfiler;
 
 struct GpuProfilerContainer

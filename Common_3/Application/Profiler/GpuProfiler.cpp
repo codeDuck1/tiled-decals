@@ -158,7 +158,6 @@ void addGpuProfiler(Renderer* pRenderer, Queue* pQueue, GpuProfiler** ppGpuProfi
 	ASSERT(pGpuProfiler);
 
 	tf_placement_new<GpuProfiler>(pGpuProfiler);
-	pGpuProfiler->mReset = true;
 	pGpuProfiler->pRenderer = pRenderer;
 	strncpy(pGpuProfiler->mGroupName, pName, sizeof pGpuProfiler->mGroupName - 1);
 	pGpuProfiler->mGroupName[sizeof pGpuProfiler->mGroupName - 1] = 0;
@@ -382,16 +381,6 @@ void cmdBeginGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken, bool bUseMar
 	if (!pGpuProfiler)
 		return;
 
-	// Reset the query pool completely once
-	// After this we only reset the number of queries used during that frame to keep GPU and CPU overhead minimum
-	if (pGpuProfiler->mReset)
-	{
-		for (uint32_t i = 0; i < GpuProfiler::NUM_OF_FRAMES; ++i)
-			cmdResetQueryPool(pCmd, pGpuProfiler->pQueryPool[i], 0, pGpuProfiler->pQueryPool[i]->mCount);
-
-		pGpuProfiler->mReset = false;
-	}
-
 	// Use the max timer count so that Vulkan doesn't fail to reset queries dynamically removed and added at runtime.
 	if (pGpuProfiler->mMaxTimerCount < pGpuProfiler->mCurrentTimerCount)
 		pGpuProfiler->mMaxTimerCount = pGpuProfiler->mCurrentTimerCount;
@@ -400,12 +389,9 @@ void cmdBeginGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken, bool bUseMar
 	cmdResolveQuery(
 		pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], pGpuProfiler->pReadbackBuffer[pGpuProfiler->mBufferIndex], 0,
 		pGpuProfiler->mCurrentTimerCount * 2);
-	cmdResetQueryPool(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0, pGpuProfiler->mMaxTimerCount * 2);
 
 	uint32_t nextIndex = (pGpuProfiler->mBufferIndex + 1) % GpuProfiler::NUM_OF_FRAMES;
 	pGpuProfiler->mBufferIndex = nextIndex;
-
-	cmdResetQueryPool(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0, pGpuProfiler->mCurrentTimerCount * 2);
 
 	pGpuProfiler->mCurrentTimerCount = 0;
 

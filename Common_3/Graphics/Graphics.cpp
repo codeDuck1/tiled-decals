@@ -117,7 +117,6 @@ cmdExecuteIndirectFn			cmdExecuteIndirect;
 getTimestampFrequencyFn			getTimestampFrequency;
 addQueryPoolFn					addQueryPool;
 removeQueryPoolFn				removeQueryPool;
-cmdResetQueryPoolFn				cmdResetQueryPool;
 cmdBeginQueryFn					cmdBeginQuery;
 cmdEndQueryFn					cmdEndQuery;
 cmdResolveQueryFn				cmdResolveQuery;

@@ -4958,8 +4958,6 @@ void mtl_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool
 
 void mtl_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool) { SAFE_FREE(pQueryPool); }
 
-void mtl_cmdResetQueryPool(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount) {}
-
 void mtl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) { pCmd->pLastFrameQuery = pQueryPool; }
 
 void mtl_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) {}
@@ -5792,7 +5790,6 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	getTimestampFrequency = mtl_getTimestampFrequency;
 	addQueryPool = mtl_addQueryPool;
 	removeQueryPool = mtl_removeQueryPool;
-	cmdResetQueryPool = mtl_cmdResetQueryPool;
 	cmdBeginQuery = mtl_cmdBeginQuery;
 	cmdEndQuery = mtl_cmdEndQuery;
 	cmdResolveQuery = mtl_cmdResolveQuery;

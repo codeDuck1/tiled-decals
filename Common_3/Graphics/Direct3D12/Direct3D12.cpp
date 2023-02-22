@@ -6376,14 +6376,6 @@ void d3d12_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	SAFE_FREE(pQueryPool);
 }
 
-void d3d12_cmdResetQueryPool(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
-{
-	UNREF_PARAM(pCmd);
-	UNREF_PARAM(pQueryPool);
-	UNREF_PARAM(startQuery);
-	UNREF_PARAM(queryCount);
-}
-
 void d3d12_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
 	D3D12_QUERY_TYPE type = pQueryPool->mD3D12.mType;
@@ -6643,7 +6635,6 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	getTimestampFrequency = d3d12_getTimestampFrequency;
 	addQueryPool = d3d12_addQueryPool;
 	removeQueryPool = d3d12_removeQueryPool;
-	cmdResetQueryPool = d3d12_cmdResetQueryPool;
 	cmdBeginQuery = d3d12_cmdBeginQuery;
 	cmdEndQuery = d3d12_cmdEndQuery;
 	cmdResolveQuery = d3d12_cmdResolveQuery;
