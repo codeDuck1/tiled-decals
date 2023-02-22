@@ -4070,14 +4070,6 @@ void d3d11_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	SAFE_FREE(pQueryPool);
 }
 
-void d3d11_cmdResetQueryPool(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
-{
-	UNREF_PARAM(pCmd);
-	UNREF_PARAM(pQueryPool);
-	UNREF_PARAM(startQuery);
-	UNREF_PARAM(queryCount);
-}
-
 void d3d11_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
 	ASSERT(pCmd);
@@ -4305,7 +4297,6 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	getTimestampFrequency = d3d11_getTimestampFrequency;
 	addQueryPool = d3d11_addQueryPool;
 	removeQueryPool = d3d11_removeQueryPool;
-	cmdResetQueryPool = d3d11_cmdResetQueryPool;
 	cmdBeginQuery = d3d11_cmdBeginQuery;
 	cmdEndQuery = d3d11_cmdEndQuery;
 	cmdResolveQuery = d3d11_cmdResolveQuery;

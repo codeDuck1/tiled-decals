@@ -4064,16 +4064,6 @@ void gl_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	SAFE_FREE(pQueryPool);
 }
 
-void gl_cmdResetQueryPool(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
-{
-	ASSERT(pCmd);
-	ASSERT(pQueryPool);
-
-	// Only available as extension in OpenGL ES 2.0
-	if (glGenQueriesEXT)
-		CHECK_GLRESULT(glGetIntegerv(GL_GPU_DISJOINT_EXT, &pQueryPool->mGLES.mDisjointOccurred));
-}
-
 void gl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
 	ASSERT(pCmd);
@@ -4346,7 +4336,6 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	getTimestampFrequency = gl_getTimestampFrequency;
 	addQueryPool = gl_addQueryPool;
 	removeQueryPool = gl_removeQueryPool;
-	cmdResetQueryPool = gl_cmdResetQueryPool;
 	cmdBeginQuery = gl_cmdBeginQuery;
 	cmdEndQuery = gl_cmdEndQuery;
 	cmdResolveQuery = gl_cmdResolveQuery;
