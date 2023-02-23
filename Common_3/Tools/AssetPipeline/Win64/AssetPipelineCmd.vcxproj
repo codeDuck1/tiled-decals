@@ -43,13 +43,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v141</PlatformToolset>
+    <PlatformToolset>v142</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v141</PlatformToolset>
+    <PlatformToolset>v142</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -125,7 +125,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' and exists('$(GXDKLatest)') and exists('$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln')">
     <PreBuildEvent>
       <Message>Building DirectXTex Lib For XBox DDS Support</Message>
-      <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Debug_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
+      <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Debug_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2019.vcxproj"</Command>
     </PreBuildEvent>
     <ClCompile>
       <PreprocessorDefinitions>%(PreprocessorDefinitions);XBOX_SCARLETT_DDS;_GAMING_XBOX_SCARLETT;</PreprocessorDefinitions>
@@ -133,7 +133,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
     </ClCompile>
     <Link>
       <AdditionalDependencies>%(AdditionalDependencies);xg_xs.lib;DirectXTex.lib;</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories);$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\Bin\GXDKPC_2017\x64\Debug_Scarlett;$(GXDKLatest)\toolKit\lib\amd64\Scarlett;</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories);$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\Bin\GXDKPC_2019\x64\Debug_Scarlett;$(GXDKLatest)\toolKit\lib\amd64\Scarlett;</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -186,7 +186,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64' and exists('$(GXDKLatest)') and exists('$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln')">
     <PreBuildEvent>
       <Message>Building DirectXTex Lib For XBox DDS Support</Message>
-      <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Release_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2017.vcxproj"</Command>
+      <Command>"$(VSAPPIDDIR)devenv" "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\xtexconv\xtexconv.sln" /Build Release_Scarlett /project "$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\DirectXTex_GXDK_PC_2019.vcxproj"</Command>
     </PreBuildEvent>
     <ClCompile>
       <PreprocessorDefinitions>%(PreprocessorDefinitions);XBOX_SCARLETT_DDS;_GAMING_XBOX_SCARLETT;</PreprocessorDefinitions>
@@ -194,7 +194,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
     </ClCompile>
     <Link>
       <AdditionalDependencies>%(AdditionalDependencies);xg_xs.lib;DirectXTex.lib;</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories);$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\Bin\GXDKPC_2017\x64\Release_Scarlett;$(GXDKLatest)\toolKit\lib\amd64\Scarlett;</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories);$(SolutionDir)..\..\..\..\Xbox\Common_3\ThirdParty\OpenSource\DirectXTex\Bin\GXDKPC_2019\x64\Release_Scarlett;$(GXDKLatest)\toolKit\lib\amd64\Scarlett;</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

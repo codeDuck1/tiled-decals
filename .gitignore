@@ -43,6 +43,7 @@
 **.pdb
 **.ipdb
 **.iobj
+**/UpgradeLog.htm
 
 #  Visual Studio User-specific files
 *.suo
@@ -52,7 +53,9 @@
 
 # Android build artifacts
 Examples_3/Unit_Tests/Android_VisualStudio2017/Android-*
+Examples_3/Unit_Tests/Android_VisualStudio2019/Android-*
 Examples_3/Visibility_Buffer/Android_VisualStudio2017/Android-*
+Examples_3/Visibility_Buffer/Android_VisualStudio2019/Android-*
 **/.gradle
 **/.agde
 Common_3/OS/Android/Packaging/build/**
