@@ -125,7 +125,7 @@ def FindMSBuild17():
 		#proc = subprocess.Popen(["C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe", "-latest", "-products", "*", "-requires" ,"Microsoft.Component.MSBuild", "-find", "MSBuild\**\Bin\MSBuild.exe"], stdout=subprocess.PIPE,stderr = subprocess.STDOUT, encoding='utf8')
 
 		#open vswhere and parse the output
-		proc = subprocess.Popen(["C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe", "-version", "[15.0,16.0)", "-requires" ,"Microsoft.Component.MSBuild", "-property", "installationPath"], stdout=subprocess.PIPE,stderr = subprocess.STDOUT, encoding='utf8')
+		proc = subprocess.Popen(["C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe", "-version", "[16.0,17.0)", "-requires" ,"Microsoft.Component.MSBuild", "-property", "installationPath"], stdout=subprocess.PIPE,stderr = subprocess.STDOUT, encoding='utf8')
 
 		ls_output = proc.communicate()[0]
 		# In case there is more than 1 Visual studio (community, professional, ...) installed on the machine use the first one
@@ -135,7 +135,7 @@ def FindMSBuild17():
 		if proc.returncode != 0:
 			print("Could not find vswhere")
 		elif ls_output != "":
-			msbuildPath = ls_output.strip() + "/MSBuild/15.0/Bin/MSBuild.exe"
+			msbuildPath = ls_output.strip() + "/MSBuild/Current/Bin/MSBuild.exe"
 
 	except Exception as ex:
 		#ERROR
@@ -1266,7 +1266,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		#we don't want to build Xbox one solutions when building PC
 		#we don't want to run ImageConvertTools when building PC
 		#we don't want to run AssetPipelineCmd when building PC
-		if "PC Visual Studio 2017" in proj and "Release" in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj :
+		if "PC Visual Studio 2019" in proj and "Release" in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj :
 			fileList.append(proj)
 
 	for proj in fileList:
@@ -1421,7 +1421,7 @@ def TestXboxProjects(benchmarkFrames):
 	fileList = []
 	filenameList = []
 	for proj in projects:
-		if "XBOX Visual Studio 2017" in proj:# and "Release" in proj:
+		if "XBOX Visual Studio 2019" in proj:# and "Release" in proj:
 			if "Loose" in proj and "Release" in proj:
 				fileList.append(os.path.dirname(proj))
 				filename = proj.split('\\')
@@ -1632,7 +1632,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if sanitizer_pass else "Release"
 
 	for proj in projects:
-		if "NX Visual Studio 2017" in proj and config in proj:
+		if "NX Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
 
 	#Launch the deployed apps
@@ -1717,7 +1717,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if sanitizer_pass else "Release"
 
 	for proj in projects:
-		if "PS4 Visual Studio 2017" in proj and config in proj:
+		if "PS4 Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -1820,7 +1820,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if sanitizer_pass else "Release"
 
 	for proj in projects:
-		if "Prospero Visual Studio 2017" in proj and config in proj:
+		if "Prospero Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -2038,13 +2038,13 @@ class AndroidTester:
 def TestAndroidProjects(benchmarkFrames, quest):
 	errorOccured = False
 
-	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2017" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2017"
-	solutionDir = "Android_VisualStudio2017" if not quest else "Quest_VisualStudio2017"
+	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2019" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2019"
+	solutionDir = "Android_VisualStudio2019" if not quest else "Quest_VisualStudio2019"
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
 
 	if not quest:
-		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 
 	fileList = []
@@ -2150,16 +2150,9 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	if msBuildPath == "":
 		print("Could not find MSBuild 17, Is Visual Studio 17 installed ?")
 		sys.exit(-1)
-
-	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2017" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2017"
+		
+	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2019" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2019"
 	platformName = "Android" if not quest else "Quest"
-
-	if quest:
-		if os.path.isdir("C:\\ovr_sdk_mobile_1.50.0"):
-			copy_tree("C:\\ovr_sdk_mobile_1.50.0", "Common_3\\OS\\ThirdParty\\OpenSource\\ovr_sdk_mobile")
-		if os.path.isdir("C:\\Vulkan-ValidationLayer-1.2.182.0"):
-			copy_tree("C:\\Vulkan-ValidationLayer-1.2.182.0", "Common_3\\ThirdParty\\OpenSource\\Vulkan-ValidationLayer-1.2.182.0")
-
 
 	projects = GetFilesPathByExtension("./Jenkins/","buildproj",False)
 	fileList = []
@@ -2171,7 +2164,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	if len(fileList) == 0:
 		fileList = GetFilesPathByExtension(solutionPath,"sln",False)
 		if not quest:
-			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 			fileList += GetFilesPathByExtension(vb_solutionPath,"sln",False)
 
 	msbuildVerbosity = "/verbosity:minimal"
@@ -2219,7 +2212,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		print("Validating APKs...")
 		apks = GetFilesPathByExtension(solutionPath,"apk",False)
 		if not quest:
-			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2017"
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 			apks += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 		for apk in apks:
 			apkCmd = [os.environ['ANDROID_SDK_ROOT'] + "/cmdline-tools/latest/bin/apkanalyzer.bat", "apk", "summary", apk]
@@ -2424,7 +2417,7 @@ def BuildWindowsProjects(args):
 
 		if "Xbox" in proj or "XBOXOne" in proj:
 			currPlatform = xboxPlatform
-		elif "Switch" in proj or "NX Visual Studio 2017" in proj:
+		elif "Switch" in proj or "NX Visual Studio 2019" in proj:
 			currPlatform = switchPlatform
 		else:
 			currPlatform = pcPlatform

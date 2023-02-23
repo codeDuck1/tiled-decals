@@ -23,7 +23,7 @@
 */
 
 #include <malloc.h> // alloca
-#include <wchar.h> // _wrename
+#include <wchar.h>  // _wrename
 #include "../../Application/Config.h"
 
 #include "shlobj.h"

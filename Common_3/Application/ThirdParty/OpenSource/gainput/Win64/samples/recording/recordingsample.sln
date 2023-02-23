@@ -1,5 +1,5 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 15
+# Visual Studio Version 16
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ALL_BUILD", "ALL_BUILD.vcxproj", "{836DD097-0390-3312-A403-798F6F728326}"
 	ProjectSection(ProjectDependencies) = postProject
 		{F79F8D98-BB54-3F82-96BC-9E6E6936D89C} = {F79F8D98-BB54-3F82-96BC-9E6E6936D89C}
