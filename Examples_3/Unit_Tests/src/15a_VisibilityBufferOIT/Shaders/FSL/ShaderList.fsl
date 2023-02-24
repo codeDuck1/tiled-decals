@@ -51,8 +51,16 @@
 #include "deferred_pass_alpha.frag.fsl"
 #end
 
+#vert deferred_pass_alpha.vert
+#include "deferred_pass_alpha.vert.fsl"
+#end
+
 #frag deferred_pass_transparent.frag
 #include "deferred_pass_transparent.frag.fsl"
+#end
+
+#vert deferred_pass_transparent.vert
+#include "deferred_pass_transparent.vert.fsl"
 #end
 
 #vert deferred_shade.vert

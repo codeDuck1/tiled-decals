@@ -22,7 +22,7 @@
  * under the License.
 */
 
-#include "packing.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h"
 
 CBUFFER(cbCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)

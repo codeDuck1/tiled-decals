@@ -78,6 +78,7 @@
   </VirtualDirectory>
   <VirtualDirectory Name="Math">
     <File Name="../../../../Common_3/Utilities/Math/MathTypes.h"/>
+    <File Name="../../../../Common_3/Utilities/Math/ShaderUtilities.h"/>
   </VirtualDirectory>
   <VirtualDirectory Name="MemoryTracking">
     <File Name="../../../../Common_3/Utilities/MemoryTracking/MemoryTracking.c"/>

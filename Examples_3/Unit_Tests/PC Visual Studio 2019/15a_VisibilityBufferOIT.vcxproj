@@ -39,7 +39,6 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\HDAO.vert.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\light_cull_resources.h.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\oitClear.frag.fsl" />
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\packing.h.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolve.vert.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolveGodray.frag.fsl" />
@@ -146,6 +145,10 @@ xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
 
 if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
 if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
@@ -212,6 +215,10 @@ xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\cameraPath.bin" "$(OutDir)"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
 
 if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
 if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"

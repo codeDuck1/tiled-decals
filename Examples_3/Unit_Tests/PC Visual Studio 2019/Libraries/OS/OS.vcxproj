@@ -147,6 +147,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h" />

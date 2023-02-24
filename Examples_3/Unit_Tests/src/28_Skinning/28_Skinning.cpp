@@ -119,6 +119,7 @@ struct UniformDataBones
 
 VertexLayout     gVertexLayoutSkinned = {};
 Geometry*        pGeom = NULL;
+GeometryData*    pGeomData = NULL;
 Buffer*          pUniformBufferBones[gDataBufferCount] = { NULL };
 UniformDataBones gUniformDataBones;
 Texture*         pTextureDiffuse = NULL;
@@ -434,6 +435,7 @@ class Skinning: public IApp
 		loadDesc.pFileName = "stormtrooper/riggedMesh.bin";
 		loadDesc.pVertexLayout = &gVertexLayoutSkinned;
 		loadDesc.ppGeometry = &pGeom;
+		loadDesc.ppGeometryData = &pGeomData;
 		loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
 		addResource(&loadDesc, NULL);
 
@@ -729,7 +731,11 @@ class Skinning: public IApp
 			removeResource(pPlaneUniformBuffer[i]);
 		}
 
+		removeResource(pGeomData);
+		pGeomData = nullptr;
 		removeResource(pGeom);
+		pGeom = nullptr;
+
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			removeResource(pUniformBufferBones[i]);
 		removeResource(pTextureDiffuse);
@@ -867,11 +873,11 @@ class Skinning: public IApp
 		// Update uniforms that will be shared between all skeletons
 		gSkeletonBatcher.SetSharedUniforms(projViewMat, lightPos, lightColor);
 
-		for (uint i = 0; i < pGeom->mJointCount; ++i)
+		for (uint i = 0; i < pGeomData->mJointCount; ++i)
 		{
 			gUniformDataBones.mBoneMatrix[i] = //mat4::scale(vec3(1, 1, -1)) *
-				gStickFigureAnimObject.mJointWorldMats[pGeom->pJointRemaps[i]] *
-				pGeom->pInverseBindPoses[i];
+				gStickFigureAnimObject.mJointWorldMats[pGeomData->pJointRemaps[i]] *
+				pGeomData->pInverseBindPoses[i];
 
 		}
 

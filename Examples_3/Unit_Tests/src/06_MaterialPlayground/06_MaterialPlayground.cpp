@@ -335,6 +335,7 @@ struct UniformDataHairSimulation
 struct HairBuffer
 {
 	Geometry*                 pGeom = NULL;
+	GeometryData*             pGeomData = NULL;
 	Buffer*                   pBufferHairVertexPositions = NULL;
 	Buffer*                   pBufferHairVertexTangents = NULL;
 	Buffer*                   pBufferTriangleIndices = NULL;
@@ -3101,7 +3102,9 @@ class MaterialPlayground: public IApp
 
 		gMeshCount = pStagingData->mModelCount;
 
-		gMeshes = (Geometry**)tf_realloc(gMeshes, gMeshCount * (sizeof(*gMeshes) + sizeof(struct ThreadTaskInfo)));
+		uint32_t meshesSize = gMeshCount * (sizeof(*gMeshes) + sizeof(struct ThreadTaskInfo));
+		gMeshes = (Geometry**)tf_realloc(gMeshes, meshesSize);
+		memset(gMeshes, 0, meshesSize);
 
 		ThreadTaskInfo* info = (ThreadTaskInfo*)(gMeshes + gMeshCount);
 
@@ -3877,6 +3880,7 @@ class MaterialPlayground: public IApp
 		loadDesc.pVertexLayout = &layout;
 		loadDesc.mFlags = GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS;
 		loadDesc.ppGeometry = &hairBuffer.pGeom;
+		loadDesc.ppGeometryData = &hairBuffer.pGeomData;
 		addResource(&loadDesc, &token);
 		waitForToken(&token);
 
@@ -3936,9 +3940,9 @@ class MaterialPlayground: public IApp
 		hairBuffer.mUniformDataHairShading.mColorBias = shadingParameters->mColorBias;
 		hairBuffer.mUniformDataHairShading.mStrandRadius = shadingParameters->mStrandRadius;
 		hairBuffer.mUniformDataHairShading.mStrandSpacing = shadingParameters->mStrandSpacing;
-		hairBuffer.mUniformDataHairShading.mNumVerticesPerStrand = hairBuffer.pGeom->mHair.mVertexCountPerStrand;
+		hairBuffer.mUniformDataHairShading.mNumVerticesPerStrand = hairBuffer.pGeomData->mHair.mVertexCountPerStrand;
 
-		hairBuffer.mUniformDataHairSimulation.mNumStrandsPerThreadGroup = 64 / hairBuffer.pGeom->mHair.mVertexCountPerStrand;
+		hairBuffer.mUniformDataHairSimulation.mNumStrandsPerThreadGroup = 64 / hairBuffer.pGeomData->mHair.mVertexCountPerStrand;
 		hairBuffer.mUniformDataHairSimulation.mNumFollowHairsPerGuideHair = numFollowHairs;
 		hairBuffer.mUniformDataHairSimulation.mDamping = clamp(simulationParameters->mDamping, 0.0f, 0.1f);
 		hairBuffer.mUniformDataHairSimulation.mGlobalConstraintStiffness =
@@ -3952,14 +3956,14 @@ class MaterialPlayground: public IApp
 		hairBuffer.mUniformDataHairSimulation.mLocalConstraintIterations = simulationParameters->mLocalConstraintIterations;
 		hairBuffer.mUniformDataHairSimulation.mLengthConstraintIterations = simulationParameters->mLengthConstraintIterations;
 		hairBuffer.mUniformDataHairSimulation.mTipSeperationFactor = simulationParameters->mTipSeperationFactor;
-		hairBuffer.mUniformDataHairSimulation.mNumVerticesPerStrand = hairBuffer.pGeom->mHair.mVertexCountPerStrand;
+		hairBuffer.mUniformDataHairSimulation.mNumVerticesPerStrand = hairBuffer.pGeomData->mHair.mVertexCountPerStrand;
 #if HAIR_MAX_CAPSULE_COUNT > 0
 		hairBuffer.mUniformDataHairSimulation.mCapsuleCount = simulationParameters->mCapsuleCount;
 #endif
 
 		hairBuffer.mIndexCountHair = (uint)(hairBuffer.pGeom->mIndexCount);
 		hairBuffer.mTotalVertexCount = (uint)hairBuffer.pGeom->mVertexCount;
-		hairBuffer.mNumGuideStrands = (uint)hairBuffer.pGeom->mHair.mGuideCountPerStrand;
+		hairBuffer.mNumGuideStrands = (uint)hairBuffer.pGeomData->mHair.mGuideCountPerStrand;
 		hairBuffer.mStrandRadius = shadingParameters->mStrandRadius;
 		hairBuffer.mStrandSpacing = shadingParameters->mStrandSpacing;
 		hairBuffer.mTransform = transform;
@@ -3986,6 +3990,7 @@ class MaterialPlayground: public IApp
 		for (size_t i = 0; i < gHairCount; ++i)
 		{
 			removeResource(gHair[i].pGeom);
+			removeResource(gHair[i].pGeomData);
 			for (int j = 0; j < 3; ++j)
 				removeResource(gHair[i].pBufferHairSimulationVertexPositions[j]);
 			for (uint32_t j = 0; j < gDataBufferCount; ++j)

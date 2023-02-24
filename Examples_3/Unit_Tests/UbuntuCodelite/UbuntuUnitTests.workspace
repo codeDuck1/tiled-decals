@@ -26,12 +26,12 @@
   <Project Name="ozz_animation_offline" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_animation_offline.project" Active="No"/>
   <Project Name="33_YUV" Path="33_YUV/33_YUV.project" Active="No"/>
   <Project Name="37_PrecomputedVolumeDLUT" Path="37_PrecomputedVolumeDLUT/37_PrecomputedVolumeDLUT.project" Active="No"/>
-  <Project Name="15a_VisibilityBufferOIT" Path="15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.project" Active="No"/>
+  <Project Name="15a_VisibilityBufferOIT" Path="15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.project" Active="Yes"/>
   <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
-  <Project Name="38_AmbientOcclusion_GTAO" Path="38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.project" Active="Yes"/>
+  <Project Name="38_AmbientOcclusion_GTAO" Path="38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.project" Active="No"/>
   <BuildMatrix>
-    <WorkspaceConfiguration Name="Debug" Selected="yes">
+    <WorkspaceConfiguration Name="Debug">
       <Environment/>
       <Project Name="SpirVTools" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
@@ -74,7 +74,7 @@
       <Project Name="21_Animations" ConfigName="Debug"/>
       <Project Name="38_AmbientOcclusion_GTAO" ConfigName="Debug"/>
     </WorkspaceConfiguration>
-    <WorkspaceConfiguration Name="Release" Selected="no">
+    <WorkspaceConfiguration Name="Release">
       <Environment/>
       <Project Name="SpirVTools" ConfigName="Release"/>
       <Project Name="Renderer" ConfigName="Release"/>

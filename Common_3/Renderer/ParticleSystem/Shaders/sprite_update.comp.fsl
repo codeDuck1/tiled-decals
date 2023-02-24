@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
@@ -35,8 +35,8 @@ float3 SampleColorDistribution(EmitterColorDistribution dist, float ageNorm)
     float lowestBit = float(greaterThanBits & ~(greaterThanBits - 1));
 	uint index = uint(log2(lowestBit));
 
-	float3 startColor = Unpack3PNFromFP32(dist.mColors[index - 1]);
-	float3 endColor = Unpack3PNFromFP32(dist.mColors[index]);
+	float3 startColor = unpack3PNFromFP32(dist.mColors[index - 1]);
+	float3 endColor = unpack3PNFromFP32(dist.mColors[index]);
 
 	float age = max(ageNorm - dist.mDeltas[index - 1], 0.0f);
 	float high = dist.mDeltas[index] - dist.mDeltas[index - 1];
@@ -226,10 +226,10 @@ void AdvanceSprite(
 	{
 		float useCOL = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_COLOR_OVER_LIFE));
 
-		float3 oldColor = Unpack3PNFromFP32(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked);
+		float3 oldColor = unpack3PNFromFP32(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked);
 		float3 newColor = SampleColorDistribution(emitter.mColorDistribution, smoothAgeNorm);
 		float3 finalColor = lerp(oldColor, newColor, useCOL); // Need to lerp using the UNPACKED colors!
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked = Pack3PNForFP32(finalColor);
+		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked = pack3PNForFP32(finalColor);
 	}
 
 	// ALPHA OVER LIFE

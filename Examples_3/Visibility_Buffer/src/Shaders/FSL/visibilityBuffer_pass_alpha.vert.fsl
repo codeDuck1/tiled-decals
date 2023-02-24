@@ -22,7 +22,7 @@
  * under the License.
 */
 
-#include "packing.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
 

@@ -428,6 +428,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Math\MathTypes.h">
       <Filter>OS\Math</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h">
+      <Filter>OS\Math</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\AnimatedObject.h">
       <Filter>OS\Middleware_3\Animation</Filter>
     </ClInclude>

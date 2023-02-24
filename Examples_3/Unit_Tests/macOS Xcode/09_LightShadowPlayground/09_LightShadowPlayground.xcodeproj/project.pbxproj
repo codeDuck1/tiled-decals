@@ -83,7 +83,6 @@
 		97E941DF25BF456D009F2F2B /* Shader_Defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Shader_Defs.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/Shader_Defs.h.fsl; sourceTree = "<group>"; };
 		97E941E125BF456D009F2F2B /* copyDEMQuads.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = copyDEMQuads.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/copyDEMQuads.frag.fsl; sourceTree = "<group>"; };
 		97E941E225BF456D009F2F2B /* upsampleSDFShadow.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = upsampleSDFShadow.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/upsampleSDFShadow.frag.fsl; sourceTree = "<group>"; };
-		97E941E325BF456D009F2F2B /* Packing.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Packing.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/Packing.h.fsl; sourceTree = "<group>"; };
 		97E941E425BF456D009F2F2B /* copyDEMQuads.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = copyDEMQuads.vert.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/copyDEMQuads.vert.fsl; sourceTree = "<group>"; };
 		97E941E525BF456D009F2F2B /* generateAsmDEM.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = generateAsmDEM.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/generateAsmDEM.frag.fsl; sourceTree = "<group>"; };
 		97E941E625BF456D009F2F2B /* batchCompaction.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = batchCompaction.comp.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/batchCompaction.comp.fsl; sourceTree = "<group>"; };
@@ -170,7 +169,6 @@
 				97E941D525BF456C009F2F2B /* meshDepthPass.vert.fsl */,
 				97E941D225BF456C009F2F2B /* meshDepthPassAlpha.frag.fsl */,
 				97E941E825BF456D009F2F2B /* meshDepthPassAlpha.vert.fsl */,
-				97E941E325BF456D009F2F2B /* Packing.h.fsl */,
 				97E941DA25BF456C009F2F2B /* quad.frag.fsl */,
 				97E941D425BF456C009F2F2B /* quad.vert.fsl */,
 				97E941EA25BF456D009F2F2B /* SDF_Constant.h.fsl */,

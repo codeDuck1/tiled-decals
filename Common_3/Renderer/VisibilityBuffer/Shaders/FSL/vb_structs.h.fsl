@@ -42,8 +42,8 @@ STRUCT(FilterBatchData)
 	DATA(uint, outputIndexOffset, None); // Offset into the output index buffer
 	DATA(uint, drawBatchStart, None);	// First slot for the current draw call
 	DATA(uint, accumDrawIndex, None);
-	DATA(uint, instanceDataIndex, None);   // Index in instanceData buffer
-	DATA(uint, geometrySet, None);
+	DATA(uint, instanceDataIndex, None);   // Instance specific data, usually an index into instanceData buffer but could also contain more encoded data in different bits
+	DATA(uint, geometrySet, None); // We only use 2 bits from this variable, the rest is free
 };
 
 STRUCT(CullingViewPort)

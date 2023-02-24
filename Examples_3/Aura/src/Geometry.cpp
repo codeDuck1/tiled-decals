@@ -767,6 +767,7 @@ Scene* loadScene(const char* pFileName, float scale, float offsetX, float offset
 	GeometryLoadDesc loadDesc = {};
 	loadDesc.pFileName = pFileName;
 	loadDesc.ppGeometry = &scene->geom;
+	loadDesc.ppGeometryData = &scene->geomData;
 	loadDesc.pVertexLayout = &vertexLayout;
 	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
 	SyncToken token = {};

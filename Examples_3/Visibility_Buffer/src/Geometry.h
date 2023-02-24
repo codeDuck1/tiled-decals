@@ -47,6 +47,7 @@ typedef struct Material
 typedef struct Scene
 {
 	Geometry*                          geom;
+	GeometryData*                      geomData;
 	Material*                          materials;
 	char**                             textures;
 	char**                             normalMaps;

@@ -33,7 +33,6 @@
     <File Name="../../src/Shaders/FSL/HDAO.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/icb.comp.fsl" ExcludeProjConfig="Debug"/>
     <File Name="../../src/Shaders/FSL/light_cull_resources.h"/>
-    <File Name="../../src/Shaders/FSL/packing.h"/>
     <File Name="../../src/Shaders/FSL/resolve.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/resolve.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/resolveGodray.frag.fsl"/>

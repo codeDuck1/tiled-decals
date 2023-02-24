@@ -1319,8 +1319,8 @@ void BVHTreeIntersectRayAux(BVHNode* rootNode, BVHNode* node,
 void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshIndices, uint32_t groupNum, uint32_t meshGroupSize,
 	uint32_t idxFirstMeshInGroup, AABB* pAABBFirstMeshInGroup, const mat4& meshWorldMat)
 {
-	float3* positions = (float3*)pMesh->pGeometry->pShadow->pAttributes[SEMANTIC_POSITION];
-	float3* normals   = (float3*)pMesh->pGeometry->pShadow->pAttributes[SEMANTIC_NORMAL];
+	float3* positions = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_POSITION];
+	float3* normals   = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
 
 	// handle individual submesh in current submesh group
 	for (uint32_t meshNum = 0; meshNum < meshGroupSize; ++meshNum)
@@ -1364,8 +1364,8 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
 void AddMeshInstanceToBBOX32(BVHTree* pBvhTree, SDFMesh* pMesh, uint32_t* pMeshIndices, uint32_t groupNum, uint32_t meshGroupSize,
 	uint32_t idxFirstMeshInGroup, AABB* pAABBFirstMeshInGroup, const mat4& meshWorldMat)
 {
-	float3* positions = (float3*)pMesh->pGeometry->pShadow->pAttributes[SEMANTIC_POSITION];
-	float3* normals = (float3*)pMesh->pGeometry->pShadow->pAttributes[SEMANTIC_NORMAL];
+	float3* positions = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_POSITION];
+	float3* normals = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
 
 	// handle individual submesh in current submesh group
 	for (uint32_t meshNum = 0; meshNum < meshGroupSize; ++meshNum)
@@ -2109,12 +2109,12 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 
 	if (pMainMesh->pGeometry->mIndexType == INDEX_TYPE_UINT16)
 	{
-		AddMeshInstanceToBBOX16(&bvhTree, pMainMesh, (uint16_t*)pMainMesh->pGeometry->pShadow->pIndices,
+		AddMeshInstanceToBBOX16(&bvhTree, pMainMesh, (uint16_t*)pMainMesh->pGeometryData->pShadow->pIndices,
 			groupNum, meshGroupSize, idxFirstMeshInGroup, &subMeshBBox, mat4::identity());
 	}
 	else
 	{
-		AddMeshInstanceToBBOX32(&bvhTree, pMainMesh, (uint32_t*)pMainMesh->pGeometry->pShadow->pIndices,
+		AddMeshInstanceToBBOX32(&bvhTree, pMainMesh, (uint32_t*)pMainMesh->pGeometryData->pShadow->pIndices,
 			groupNum, meshGroupSize, idxFirstMeshInGroup, &subMeshBBox, mat4::identity());
 	}
 
@@ -5102,6 +5102,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < NUM_SDF_MESHES; ++i)
 		{
 			geomLoadDesc.ppGeometry = &SDFMeshes[i].pGeometry;
+			geomLoadDesc.ppGeometryData = &SDFMeshes[i].pGeometryData;
 			geomLoadDesc.pFileName = sdfModels[i];
 			addResource(&geomLoadDesc, pToken);
 		}
@@ -5613,12 +5614,13 @@ class LightShadowPlayground: public IApp
 			desc.mMeshIndex = i;
 
 			desc.mIsTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
-			desc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
-			desc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
+			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
 			addVBFilterContainer(&desc, &ppMeshes[i]);
 		}
 
-		removeGeometryShadowData(pScene->geom);
+		removeResource(pScene->geomData);
+		pScene->geomData = NULL;
 
 		MeshConstants* meshConstants =
 			(MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
@@ -5950,9 +5952,12 @@ class LightShadowPlayground: public IApp
 
 		GuiController::removeGui();
 
-		removeResource(SDFMeshes[0].pGeometry);
-		removeResource(SDFMeshes[1].pGeometry);
-		removeResource(SDFMeshes[2].pGeometry);
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(SDFMeshes); ++i)
+		{
+			removeResource(SDFMeshes[i].pGeometry);
+			removeResource(SDFMeshes[i].pGeometryData);
+			SDFMeshes[i] = {};
+		}
 
 		for (uint32_t i = 0; i < SHADOW_TYPE_COUNT; ++i)
 			removeGpuProfiler(gCurrentGpuProfileTokens[i]);

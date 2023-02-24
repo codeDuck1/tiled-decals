@@ -192,6 +192,35 @@ struct DisplayChromacities
 	float WhiteY;
 };
 
+struct StaticMeshInstance
+{
+	// Initialization data, cannot be changed after Init/Load
+	const uint32_t mGeomSet;
+	const uint32_t mMeshIndex;
+
+	float mRotationSpeedYDeg;
+
+	// Instance dynamic data
+	vec3 mTranslation;
+	vec3 mScale;
+	Quat mRotation;
+};
+
+StaticMeshInstance gStaticMeshInstances[] =
+{
+	// 218 is the index for stormtrooper, the main scene has 218 meshes (index 217 contains the last mesh), stormtrooper mesh is placed afterwards
+	{ GEOMSET_OPAQUE, 218, 40.f, vec3(0.f, 2.3f, 9.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 218, -50.f, vec3(0.f, 2.3f, 11.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 218, -60.f, vec3(-4.f, 2.3f, 8.5f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 218, 30.f, vec3(-4.f, 2.3f, 12.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 218, -25.f, vec3(3.f, 2.3f, 9.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 218, 60.f, vec3(3.f, 2.3f, 11.f), vec3(0.5f), Quat::identity() },
+};
+
+// For now instances are hardcoded
+const uint32_t gMaxMeshInstances = TF_ARRAY_COUNT(gStaticMeshInstances);
+const uint32_t gStaticMeshInstanceCount = gMaxMeshInstances;
+
 //Camera Walking
 static float          gCameraWalkingTime = 0.0f;
 float3                gCameraPathData[29084];
@@ -333,6 +362,8 @@ struct PerFrameData
 	UniformDataSkyboxTri gUniformDataSkyTri;
 	UniformDataSunMatrices gUniformDataSunMatrices;
 	GodrayInfo        gGodrayInfo = {};
+
+	InstanceData gInstanceData[gMaxMeshInstances];
 
 	// These are just used for statistical information
 	uint32_t gTotalClusters = 0;
@@ -537,7 +568,7 @@ Texture** gSpecularMapsStorage = NULL;
 /************************************************************************/
 // Vertex buffers for the scene
 /************************************************************************/
-Geometry* pMainSceneGeom = NULL;
+Geometry* pVisBuffGeometry = NULL;
 /************************************************************************/
 // Indirect buffers
 /************************************************************************/
@@ -552,8 +583,9 @@ enum
 Buffer* pPerFrameVBUniformBuffers[VB_UB_COUNT][gDataBufferCount] = {};
 // Buffers containing all indirect draw commands per geometry set (no culling)
 Buffer* pIndirectDrawArgumentsBufferAll = NULL;
-Buffer* pIndirectMaterialBufferAll = NULL;
+Buffer* pIndirectDataIndexBufferAll = NULL;
 Buffer* pMeshConstantsBuffer = NULL;
+Buffer* pInstanceDataBuffer[gDataBufferCount] = { NULL };
 
 /************************************************************************/
 // Other buffers for lighting, point lights,...
@@ -569,8 +601,11 @@ Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSkyTri[gDataBufferCount] = { NULL };
 uint64_t      gFrameCount = 0;
 FilterContainer** ppMeshes = NULL;
+uint32_t      gFilterContainerMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
+uint32_t      gMaxMeshCount = 0;             // gMainSceneMeshCount + gMaxMeshInstances
+uint32_t      gMaterialCount = 0;            // mainSceneMaterialCount + meshInstanceMaterialCount
 uint32_t      gMainSceneMeshCount = 0;
-uint32_t      gMainSceneMaterialCount = 0;
+uint32_t      mainSceneMaterialCount = 0;
 UIComponent* pGuiWindow = NULL;
 UIComponent* pDebugTexturesWindow = NULL;
 FontDrawDesc  gFrameTimeDraw;
@@ -662,6 +697,30 @@ void SetupDebugTexturesWindow()
 		pTexturesWidget->mTexturesCount = textureCount;
 		pTexturesWidget->mTextureDisplaySize = texSize;
 	}
+}
+
+void AddVisBuffFilterContainer(Geometry* pAllGeom, uint32_t index, FilterContainerType containerType, uint32_t geomSet, uint32_t instanceIndex, bool twoSided, FilterContainer** pOut, const float3* pPositions = nullptr, const uint32_t* pIndices = nullptr)
+{
+	FilterContainerDescriptor desc = {};
+	desc.mType = containerType;
+	desc.mBaseIndex = (pAllGeom->pDrawArgs + index)->mStartIndex;
+	desc.mInstanceIndex = instanceIndex;
+
+	desc.mIndexCount = (pAllGeom->pDrawArgs + index)->mIndexCount;
+	desc.mMeshIndex = index;
+
+	desc.mGeometrySet = geomSet;
+
+	desc.mIsTwoSided = twoSided;
+
+	if (containerType == FILTER_CONTAINER_TYPE_CLUSTER)
+	{
+		ASSERT(pPositions && pIndices && "Can't create clusters without indices or positions");
+		desc.pPositions = pPositions;
+		desc.pIndices = pIndices;
+	}
+
+	addVBFilterContainer(&desc, pOut);
 }
 
 #if defined(_WINDOWS)
@@ -890,23 +949,90 @@ public:
 		HiresTimer      sceneLoadTimer;
 		initHiresTimer(&sceneLoadTimer);
 
-		Scene* pScene = loadScene(gSceneName, 50.0f, -20.0f, 0.0f, 0.0f);
+		SyncToken token = {};
+
+		/************************************************************************/
+		// Allocate Visibility Buffer vertex buffers
+		/************************************************************************/
+
+		// TODO: Remove the magic values.
+		//       These magic values are the total values of adding SanMiguel geometry to Stormtrooper geometry.
+		//       This shouldn't be part of the App, the geometry should be packed by the AssetPipeline and generate a
+		//       manifest with this information so that then we can load it and allocate the memory based on that.
+		//       This would make the App data driven instead of hardcoding these values.
+		const uint32_t visbuffMaxDrawArgCount = 219;
+		const uint32_t visbuffMaxIndexCount = 7901148;
+		const uint32_t visbuffMaxVertexCount = 2929901;
+
+		// We need to create a geometry object that will contain all the data for all the geometry in the scene.
+		// This includes Static geometry whose vertexes are already in world space and object instances whose 
+		// vertexes are in model space and we'll multiply by the model matrix in the shader.
+		
+		GeometryLoadBigBuffers geometryLoadBigBuffers = {};
+		geometryLoadBigBuffers.ppGeometry = &pVisBuffGeometry;
+		geometryLoadBigBuffers.mIndexBufferSize = sizeof(uint32_t) * visbuffMaxIndexCount;
+		geometryLoadBigBuffers.mVertexBufferSizes[0] = sizeof(float3) * visbuffMaxVertexCount;
+		geometryLoadBigBuffers.mVertexBufferSizes[1] = sizeof(uint32_t) * visbuffMaxVertexCount;
+		geometryLoadBigBuffers.mVertexBufferSizes[2] = sizeof(uint32_t) * visbuffMaxVertexCount;
+		geometryLoadBigBuffers.mVertexBufferSizes[3] = sizeof(uint32_t) * visbuffMaxVertexCount;
+		geometryLoadBigBuffers.mDrawArgsMaxSize = visbuffMaxDrawArgCount;
+		COMPILE_ASSERT(TF_ARRAY_COUNT(geometryLoadBigBuffers.mVertexBufferSizes) == TF_ARRAY_COUNT(pVisBuffGeometry->pVertexBuffers));
+
+		VertexLayout vertexLayout = {};
+		vertexLayout.mAttribCount = 4;
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 1;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[2].mBinding = 2;
+		vertexLayout.mAttribs[2].mLocation = 2;
+		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
+		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[3].mBinding = 3;
+		vertexLayout.mAttribs[3].mLocation = 3;
+
+		// Main Scene
+		Scene* pScene = loadScene(gSceneName, 50.0f, -20.0f, 0.0f, 0.0f, &vertexLayout, &geometryLoadBigBuffers);
 		if (!pScene)
 			return false;
+
+		pVisBuffGeometry = pScene->geom;
 
 		LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
 		gMainSceneMeshCount = pScene->geom->mDrawArgCount;
-		gMainSceneMaterialCount = pScene->geom->mDrawArgCount;
-		pMainSceneGeom = pScene->geom;
+		gMaxMeshCount = gMainSceneMeshCount + gMaxMeshInstances;
+		const uint32_t mainSceneIndexCount = pScene->geom->mIndexCount;
+
+		const uint32_t mainSceneMaterialCount = pScene->geom->mDrawArgCount;
+		gMaterialCount = mainSceneMaterialCount + 1; // +1 to store the stormtrooper material too
+		ASSERT(MAX_TEXTURE_UNITS >= gMaterialCount && "Not enough textures slots in the shader to bind all materials");
+
+		vertexLayout.mAttribCount = 3; // Stormtrooper doesn't have tangent data
+
+		// Load Instance Mesh
+		GeometryLoadDesc instancedMeshDesc = {};
+		instancedMeshDesc.pFileName = "stormtrooper/riggedMesh.bin";
+		instancedMeshDesc.pVertexLayout = &vertexLayout;
+		instancedMeshDesc.pBigBuffers = &geometryLoadBigBuffers;
+		addResource(&instancedMeshDesc, &token);
+
+		waitForToken(&token);
+
 		/************************************************************************/
 		// Texture loading
 		/************************************************************************/
-		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMainSceneMaterialCount);
-		gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMainSceneMaterialCount);
-		gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMainSceneMaterialCount);
+		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+		gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+		gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
 
-		for (uint32_t i = 0; i < gMainSceneMaterialCount; ++i)
+		for (uint32_t i = 0; i < mainSceneMaterialCount; ++i)
 		{
 			TextureLoadDesc desc = {};
 			desc.pFileName = pScene->textures[i];
@@ -925,9 +1051,47 @@ public:
 			desc.ppTexture = &gSpecularMapsStorage[i];
 			addResource(&desc, NULL);
 		}
+
+		// Load stormtrooper materials and place them at the end of the material texture arrays
+		{
+			const uint32_t materialID = mainSceneMaterialCount; // Place after the main scene materials
+
+			const char* pDiffuseFilename = "Stormtrooper_D.tex";
+			// We don't have normal or specular for the stormtrooper
+			// We use material at index 0 because it's the ones used for the ForgeFlags and contains default normal and specular textures
+			const char* pNormalFilename = pScene->normalMaps[0];
+			const char* pSpecularFilename = pScene->specularMaps[0];
+
+			TextureLoadDesc desc = {};
+			desc.pFileName = pDiffuseFilename;
+			desc.ppTexture = &gDiffuseMapsStorage[materialID];
+			// Textures representing color should be stored in SRGB or HDR format
+			desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+			addResource(&desc, NULL);
+			desc = {};
+
+			desc.pFileName = pNormalFilename; // We don't have a 
+			desc.ppTexture = &gNormalMapsStorage[materialID];
+			addResource(&desc, NULL);
+			desc = {};
+
+			desc.pFileName = pSpecularFilename;
+			desc.ppTexture = &gSpecularMapsStorage[materialID];
+			addResource(&desc, NULL);
+		}
+
 		/************************************************************************/
 		// Cluster creation
 		/************************************************************************/
+
+		// We need to allocate enough indices for the entire static scene + mesh instances
+		uint32_t visibilityBufferFilteredIndexCount = mainSceneIndexCount;
+		for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
+		{
+			ASSERT(gStaticMeshInstances[i].mMeshIndex < pVisBuffGeometry->mDrawArgCount);
+			visibilityBufferFilteredIndexCount += (pVisBuffGeometry->pDrawArgs + gStaticMeshInstances[i].mMeshIndex)->mIndexCount;
+		}
+
 		// Init visibility buffer
 		VisibilityBufferDesc vbDesc = {};
 		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
@@ -937,13 +1101,13 @@ public:
 		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
 		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
 		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
-		vbDesc.mDrawArgCount = gMainSceneMeshCount;
-		vbDesc.mIndexCount = pScene->geom->mIndexCount;
+		vbDesc.mDrawArgCount = gMaxMeshCount;
+		vbDesc.mIndexCount = visibilityBufferFilteredIndexCount;
 		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
 		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-		ppMeshes = (FilterContainer**)tf_calloc(gMainSceneMeshCount, sizeof(FilterContainer*));
+		ppMeshes = (FilterContainer**)tf_calloc(gMaxMeshCount, sizeof(FilterContainer*));
 
 		HiresTimer clusterTimer;
 		initHiresTimer(&clusterTimer);
@@ -951,27 +1115,34 @@ public:
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMainSceneMeshCount; ++i)
 		{
-			Material* material = pScene->materials + i;
+			const Material* material = pScene->materials + i;
 
-			FilterContainerDescriptor desc = {};
-			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
-			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
-			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
-
-			desc.mGeometrySet = GEOMSET_OPAQUE;
-			if (material->alphaTested) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-			if (material->transparent) desc.mGeometrySet = GEOMSET_ALPHA_BLEND;
-
-			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
-			desc.mMeshIndex = i;
-
-			desc.mIsTwoSided = material->twoSided;
-			desc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
-			desc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
-			addVBFilterContainer(&desc, &ppMeshes[i]);
+			uint32_t geomSet = GEOMSET_OPAQUE;
+			if (material->alphaTested) geomSet = GEOMSET_ALPHA_CUTOUT;
+			if (material->transparent) geomSet = GEOMSET_ALPHA_BLEND;
+			
+			const bool twoSided = pScene->materials[i].twoSided;
+			const float3* pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
+			const uint32_t* pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
+			AddVisBuffFilterContainer(pVisBuffGeometry, i, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &ppMeshes[i], pPositions, pIndices);
 		}
+		gFilterContainerMeshCount = gMainSceneMeshCount;
 
-		removeGeometryShadowData(pScene->geom);
+		// Add  dynamic instances
+		for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
+		{
+			const uint32_t instanceIndex = i;
+			const uint32_t geomSet = gStaticMeshInstances[i].mGeomSet;
+			const uint32_t meshIndex = gStaticMeshInstances[i].mMeshIndex;
+			const bool twoSided = false;
+
+			// We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
+			// static meshes are stored in model space, not world.
+			AddVisBuffFilterContainer(pVisBuffGeometry, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppMeshes[gFilterContainerMeshCount++]);
+		}
+		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
+
+		removeGeometryShadowData(pScene->geomData);
 		LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
 
 		// Create geometry for light rendering
@@ -1268,14 +1439,15 @@ public:
 
 		HiresTimer setupBuffersTimer;
 		initHiresTimer(&setupBuffersTimer);
-		addTriangleFilteringBuffers(pScene);
+		addTriangleFilteringBuffers(pScene, pVisBuffGeometry);
 
 		LOGF(LogLevel::eINFO, "Setup buffers : %f ms", getHiresTimerUSec(&setupBuffersTimer, true) / 1000.0f);
 
 		LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
+		removeResource(pScene->geomData);
 		removeScene(pScene);
-
+		
 		/************************************************************************/
 		// Setup the fps camera for navigating through the scene
 		/************************************************************************/
@@ -1362,17 +1534,19 @@ public:
 		// Remove loaded scene
 		/************************************************************************/
 		// Destroy scene buffers
-		removeResource(pMainSceneGeom);
+		removeResource(pVisBuffGeometry);
+		pVisBuffGeometry = nullptr;
 
 		removeResource(pSun);
+		pSun = nullptr;
 
 		// Destroy clusters
-		for (uint32_t i = 0; i < gMainSceneMeshCount; ++i)
+		for (uint32_t i = 0; i < gFilterContainerMeshCount; ++i)
 		{
 			removeVBFilterContainer(ppMeshes[i]);
 		}
 		// Remove Textures
-		for (uint32_t i = 0; i < gMainSceneMaterialCount; ++i)
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
 		{
 			removeResource(gDiffuseMapsStorage[i]);
 			removeResource(gNormalMapsStorage[i]);
@@ -1598,6 +1772,18 @@ public:
 
 		updateDynamicUIElements();
 
+		// We don't update the matrix if we are holding the filtered results because the meshes would keep moving leaving culled triangles visible to 
+		// the screen, because the triangles where filtered with an older modelMtx
+		if (!gAppSettings.mHoldFilteredResults)
+		{
+			// Instances update
+			for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
+			{
+				StaticMeshInstance* instance = &gStaticMeshInstances[i];
+				instance->mRotation *= Quat::rotationY(degToRad(instance->mRotationSpeedYDeg) * deltaTime);
+			}
+		}
+
 		updateUniformData(gFrameCount % gDataBufferCount);
 	}
 
@@ -1643,7 +1829,7 @@ public:
 
 			TriangleFilteringPassDesc triangleFilteringDesc = {};
 			triangleFilteringDesc.ppFilterContainers = ppMeshes;
-			triangleFilteringDesc.mNumContainers = gMainSceneMeshCount;
+			triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 			triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
 			triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
@@ -1761,6 +1947,15 @@ public:
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSunMatrices, sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices));
 			endUpdateResource(&update, NULL);
+			
+			// Update InstanceData
+			update = { pInstanceDataBuffer[frameIdx] };
+			update.mSize = sizeof(InstanceData) * gMaxMeshInstances;
+			COMPILE_ASSERT(sizeof(InstanceData) * gMaxMeshInstances == sizeof(gPerFrame[frameIdx].gInstanceData));
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, gPerFrame[frameIdx].gInstanceData, sizeof(gPerFrame[frameIdx].gInstanceData));
+			endUpdateResource(&update, NULL);
+
 			/************************************************************************/
 			/************************************************************************/
 			// Get command list to store rendering commands for this frame
@@ -1775,7 +1970,7 @@ public:
 			{
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
 				triangleFilteringDesc.ppFilterContainers = ppMeshes;
-				triangleFilteringDesc.mNumContainers = gMainSceneMeshCount;
+				triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 				triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
 				triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
@@ -1800,7 +1995,6 @@ public:
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mDrawCount;
 				gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * NUM_GEOMETRY_SETS;
-				gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * 2;
 			}
 
 			if (!gAppSettings.mAsyncCompute || !gAppSettings.mFilterTriangles)
@@ -2039,21 +2233,18 @@ public:
 		}
 		// Triangle Filtering
 		{
-            const uint32_t paramsCount = 4;
-			DescriptorData filterParams[paramsCount] = {};
+			DescriptorData filterParams[4] = {};
 			filterParams[0].pName = "vertexPositionBuffer";
-			filterParams[0].ppBuffers = &pMainSceneGeom->pVertexBuffers[0];
+			filterParams[0].ppBuffers = &pVisBuffGeometry->pVertexBuffers[0];
 			filterParams[1].pName = "indexDataBuffer";
-			filterParams[1].ppBuffers = &pMainSceneGeom->pIndexBuffer;
+			filterParams[1].ppBuffers = &pVisBuffGeometry->pIndexBuffer;
 			filterParams[2].pName = "meshConstantsBuffer";
 			filterParams[2].ppBuffers = &pMeshConstantsBuffer;
-			filterParams[3].pName = "materialProps";
-			filterParams[3].ppBuffers = &pMaterialPropertyBuffer;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 4, filterParams);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 3, filterParams);
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				DescriptorData filterParamsPerFrame[3] = {};
+				DescriptorData filterParamsPerFrame[4] = {};
 				filterParamsPerFrame[0].pName = "PerFrameVBConstants";
 				filterParamsPerFrame[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
 				filterParamsPerFrame[1].pName = "filteredIndicesBuffer";
@@ -2061,7 +2252,9 @@ public:
 				filterParamsPerFrame[1].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
 				filterParamsPerFrame[2].pName = "uncompactedDrawArgsRW";
 				filterParamsPerFrame[2].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParamsPerFrame);
+				filterParamsPerFrame[3].pName = "instanceData";
+				filterParamsPerFrame[3].ppBuffers = &pInstanceDataBuffer[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 4, filterParamsPerFrame);
 			}
 		}
 		// Batch Compaction
@@ -2076,7 +2269,7 @@ public:
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i];
 				compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
-				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
+				compactParams[batchCompactionParams].pName = "indirectInstanceIndexBuffer";
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
 				if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
 				{
@@ -2124,9 +2317,9 @@ public:
 		}
         // VB, Shadow
         {
-            DescriptorData params[4] = {};
+            DescriptorData params[5] = {};
             params[0].pName = "diffuseMaps";
-            params[0].mCount = gMainSceneMaterialCount;
+            params[0].mCount = gMaterialCount;
             params[0].ppTextures = gDiffuseMapsStorage;
 			params[1].pName = "headIndexBufferUAV";
 			params[1].ppBuffers = &pHeadIndexBufferOIT;
@@ -2134,46 +2327,47 @@ public:
 			params[2].ppBuffers = &pVisBufLinkedListBufferOIT;
 			params[3].pName = "geometryCountBuffer";
 			params[3].ppBuffers = &pGeometryCountBufferOIT;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 4, params);
-			params[0] = {};
-			params[1] = {};
-			params[2] = {};
-			params[3] = {};
+			params[4].pName = "meshConstantsBuffer";
+			params[4].ppBuffers = &pMeshConstantsBuffer;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 5, params);
+			memset(params, 0, sizeof(params));
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
                 for (uint32_t j = 0; j < 2; ++j)
                 {
-                    params[0].pName = "indirectMaterialBuffer";
-                    params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
-					params[1].pName = "PerFrameVBConstants";
-					params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-                    updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBPass[1], 2, params);
+                    params[0].pName = "indirectInstanceIndexBuffer";
+                    params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectDataIndexBufferAll;
+					params[1].pName = "instanceData";
+					params[1].ppBuffers = &pInstanceDataBuffer[i];
+					params[2].pName = "PerFrameVBConstants";
+					params[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+                    updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBPass[1], 3, params);
                 }
             }
         }
 		// VB Shade
 		{
 			DescriptorData vbShadeParams[13] = {};
-			DescriptorData vbShadeParamsPerFrame[7] = {};
+			DescriptorData vbShadeParamsPerFrame[8] = {};
 			vbShadeParams[0].pName = "vbTex";
 			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
 			vbShadeParams[1].pName = "diffuseMaps";
-			vbShadeParams[1].mCount = gMainSceneMaterialCount;
+			vbShadeParams[1].mCount = gMaterialCount;
 			vbShadeParams[1].ppTextures = gDiffuseMapsStorage;
 			vbShadeParams[2].pName = "normalMaps";
-			vbShadeParams[2].mCount = gMainSceneMaterialCount;
+			vbShadeParams[2].mCount = gMaterialCount;
 			vbShadeParams[2].ppTextures = gNormalMapsStorage;
 			vbShadeParams[3].pName = "specularMaps";
-			vbShadeParams[3].mCount = gMainSceneMaterialCount;
+			vbShadeParams[3].mCount = gMaterialCount;
 			vbShadeParams[3].ppTextures = gSpecularMapsStorage;
 			vbShadeParams[4].pName = "vertexPos";
-			vbShadeParams[4].ppBuffers = &pMainSceneGeom->pVertexBuffers[0];
+			vbShadeParams[4].ppBuffers = &pVisBuffGeometry->pVertexBuffers[0];
 			vbShadeParams[5].pName = "vertexTexCoord";
-			vbShadeParams[5].ppBuffers = &pMainSceneGeom->pVertexBuffers[1];
+			vbShadeParams[5].ppBuffers = &pVisBuffGeometry->pVertexBuffers[1];
 			vbShadeParams[6].pName = "vertexNormal";
-			vbShadeParams[6].ppBuffers = &pMainSceneGeom->pVertexBuffers[2];
+			vbShadeParams[6].ppBuffers = &pVisBuffGeometry->pVertexBuffers[2];
 			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &pMainSceneGeom->pVertexBuffers[3];
+			vbShadeParams[7].ppBuffers = &pVisBuffGeometry->pVertexBuffers[3];
 			vbShadeParams[8].pName = "lights";
 			vbShadeParams[8].ppBuffers = &pLightsBuffer;
 			vbShadeParams[9].pName = "shadowMap";
@@ -2199,17 +2393,20 @@ public:
 				vbShadeParamsPerFrame[2].ppBuffers = &pPerFrameUniformBuffers[i];
 				vbShadeParamsPerFrame[3].pName = "PerFrameVBConstants";
 				vbShadeParamsPerFrame[3].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+				vbShadeParamsPerFrame[4].pName = "instanceData";
+				vbShadeParamsPerFrame[4].ppBuffers = &pInstanceDataBuffer[i];
+
 				for (uint32_t j = 0; j < 2; ++j)
 				{
-					vbShadeParamsPerFrame[4].pName = "indirectMaterialBuffer";
-					vbShadeParamsPerFrame[4].ppBuffers =
-						j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
-					vbShadeParamsPerFrame[5].pName = "filteredIndexBuffer";
-					vbShadeParamsPerFrame[5].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : &pMainSceneGeom->pIndexBuffer;
-					vbShadeParamsPerFrame[6].pName = "indirectDrawArgs";
-					vbShadeParamsPerFrame[6].pRanges = j == 0 ? &dataRange : NULL;
-					vbShadeParamsPerFrame[6].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i] : &pIndirectDrawArgumentsBufferAll;
-					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBShade[1], 7, vbShadeParamsPerFrame);
+					vbShadeParamsPerFrame[5].pName = "indirectInstanceIndexBuffer";
+					vbShadeParamsPerFrame[5].ppBuffers =
+						j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectDataIndexBufferAll;
+					vbShadeParamsPerFrame[6].pName = "filteredIndexBuffer";
+					vbShadeParamsPerFrame[6].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : &pVisBuffGeometry->pIndexBuffer;
+					vbShadeParamsPerFrame[7].pName = "indirectDrawArgs";
+					vbShadeParamsPerFrame[7].pRanges = j == 0 ? &dataRange : NULL;
+					vbShadeParamsPerFrame[7].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i] : &pIndirectDrawArgumentsBufferAll;
+					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBShade[1], 8, vbShadeParamsPerFrame);
 				}
 			}
 		}
@@ -2217,13 +2414,13 @@ public:
 		{
 			DescriptorData params[7] = {};
 			params[0].pName = "diffuseMaps";
-			params[0].mCount = gMainSceneMaterialCount;
+			params[0].mCount = gMaterialCount;
 			params[0].ppTextures = gDiffuseMapsStorage;
 			params[1].pName = "normalMaps";
-			params[1].mCount = gMainSceneMaterialCount;
+			params[1].mCount = gMaterialCount;
 			params[1].ppTextures = gNormalMapsStorage;
 			params[2].pName = "specularMaps";
-			params[2].mCount = gMainSceneMaterialCount;
+			params[2].mCount = gMaterialCount;
 			params[2].ppTextures = gSpecularMapsStorage;
 			params[3].pName = "meshConstantsBuffer";
 			params[3].ppBuffers = &pMeshConstantsBuffer;
@@ -2233,18 +2430,20 @@ public:
 			params[5].ppBuffers = &pHeadIndexBufferOIT;
 			params[6].pName = "defDepthLinkedListUAV";
 			params[6].ppBuffers = &pDeferredLinkedListBufferOIT;
-			uint32_t paramCount = 7;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], paramCount, params);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], 7, params);
+			memset(params, 0, sizeof(params));
+
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
 				for (uint32_t j = 0; j < 2; ++j)
 				{
-					DescriptorData params[2] = {};
-					params[0].pName = "indirectMaterialBuffer";
-					params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
-					params[1].pName = "PerFrameVBConstants";
-					params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 2, params);
+					params[0].pName = "indirectInstanceIndexBuffer";
+					params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectDataIndexBufferAll;
+					params[1].pName = "instanceData";
+					params[1].ppBuffers = &pInstanceDataBuffer[i];
+					params[2].pName = "PerFrameVBConstants";
+					params[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 3, params);
 				}
 			}
 		}
@@ -2696,7 +2895,7 @@ public:
 			pShaders[i * 2 + 1] = pShaderShadowPass[i];
 		}
 		RootSignatureDesc vbRootDesc = { pShaders, NUM_GEOMETRY_SETS * 2 };
-		vbRootDesc.mMaxBindlessTextures = gMainSceneMaterialCount;
+		vbRootDesc.mMaxBindlessTextures = gMaterialCount;
 		vbRootDesc.ppStaticSamplerNames = &pTextureSamplerName;
 		vbRootDesc.ppStaticSamplers = &pSamplerPointClamp;
 		vbRootDesc.mStaticSamplerCount = 1;
@@ -2710,7 +2909,7 @@ public:
 		addRootSignature(pRenderer, &skyboxTriRootDesc, &pRootSignatureSkyboxTri);
 
 		RootSignatureDesc deferredPassRootDesc = { pShaderDeferredPass, NUM_GEOMETRY_SETS };
-		deferredPassRootDesc.mMaxBindlessTextures = gMainSceneMaterialCount;
+		deferredPassRootDesc.mMaxBindlessTextures = gMaterialCount;
 		deferredPassRootDesc.ppStaticSamplerNames = &pTextureSamplerName;
 		deferredPassRootDesc.ppStaticSamplers = &pSamplerTrilinearAniso;
 		deferredPassRootDesc.mStaticSamplerCount = 1;
@@ -2718,7 +2917,7 @@ public:
 
 		RootSignatureDesc shadeRootDesc = { pShaderVisibilityBufferShade, 2 * MSAA_LEVELS_COUNT };
 		// Set max number of bindless textures in the root signature
-		shadeRootDesc.mMaxBindlessTextures = gMainSceneMaterialCount;
+		shadeRootDesc.mMaxBindlessTextures = gMaterialCount;
 		shadeRootDesc.ppStaticSamplerNames = pShadingSamplerNames;
 		shadeRootDesc.ppStaticSamplers = pShadingSamplers;
 		shadeRootDesc.mStaticSamplerCount = 2;
@@ -2880,10 +3079,10 @@ public:
 		deferredPass.mStages[0] = { "deferred_pass.vert" };
 		deferredPass.mStages[1] = { "deferred_pass.frag" };
 
-		deferredPassAlpha.mStages[0] = { "deferred_pass.vert" };
+		deferredPassAlpha.mStages[0] = { "deferred_pass_alpha.vert" };
 		deferredPassAlpha.mStages[1] = { "deferred_pass_alpha.frag" };
 
-		deferredPassTrans.mStages[0] = { "deferred_pass.vert" };
+		deferredPassTrans.mStages[0] = { "deferred_pass_transparent.vert" };
 		deferredPassTrans.mStages[1] = { "deferred_pass_transparent.frag" };
 
 		const char* visibilityBuffer_shade[] = {
@@ -3297,7 +3496,7 @@ public:
 			edescs[1].pixelShaderOptions.depthBeforeShader = !i ? PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE : PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_DEFAULT;
 
 			pipelineDesc.pPipelineExtensions = edescs;
-			pipelineDesc.mExtensionCount = sizeof(edescs) / sizeof(edescs[0]);
+			pipelineDesc.mExtensionCount = TF_ARRAY_COUNT(edescs);
 #endif
 			addPipeline(pRenderer, &pipelineDesc, &pPipelineVisibilityBufferPass[i]);
 
@@ -3344,7 +3543,7 @@ public:
 			edescs[1].pixelShaderOptions.depthBeforeShader = !i ? PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE : PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_DEFAULT;
 
 			pipelineDesc.pPipelineExtensions = edescs;
-			pipelineDesc.mExtensionCount = sizeof(edescs) / sizeof(edescs[0]);
+			pipelineDesc.mExtensionCount = TF_ARRAY_COUNT(edescs);
 #endif
 			addPipeline(pRenderer, &pipelineDesc, &pPipelineVisibilityBufferShadeSrgb[i]);
 
@@ -3613,94 +3812,92 @@ public:
 		removePipeline(pRenderer, pPipelineBatchCompaction);
 		removePipeline(pRenderer, pPipelineClearBuffers);
 	}
+
+	void addIndirectArgumentsForDraw(Geometry* pAllGeometry,
+		uint32_t* indirectInstanceDataPerDrawCall, uint32_t* indirectArgsDwords, uint32_t* geomsetDrawIndex,
+		uint32_t geomSet, uint32_t meshIndex, uint32_t instanceDataIndex)
+	{
+		const uint32_t draw = geomsetDrawIndex[geomSet];
+		geomsetDrawIndex[geomSet]++;
+
+		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		uint32_t indirectArgsDwordsIndex = geomSet * MAX_DRAWS_INDIRECT_ELEMENTS + (draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset);
+
+		IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
+		*arg = pAllGeometry->pDrawArgs[meshIndex];
+		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		{
+			indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
+		}
+		else
+		{
+			// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
+			arg->mStartInstance = draw;
+		}
+
+		for (uint32_t view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
+		{
+			indirectInstanceDataPerDrawCall[BaseInstanceBuffer(geomSet, view) + draw] =
+				((instanceDataIndex << INSTANCE_INDEX_LOW_BIT) & INSTANCE_INDEX_MASK) |
+				((meshIndex << INSTANCE_MESH_LOW_BIT) & INSTANCE_MESH_MASK);
+		}
+	}
+
 	// This method sets the contents of the buffers to indicate the rendering pass that
 	// the whole scene triangles must be rendered (no cluster / triangle filtering).
 	// This is useful for testing purposes to compare visual / performance results.
-	void addTriangleFilteringBuffers(Scene* pScene)
+	void addTriangleFilteringBuffers(Scene* pScene, Geometry* pAllGeometry)
 	{
-		/************************************************************************/
-		// Material props
-		/************************************************************************/
-		uint32_t* alphaTestMaterials = (uint32_t*)tf_malloc(gMainSceneMaterialCount * sizeof(uint32_t));
-		for (uint32_t i = 0; i < gMainSceneMaterialCount; ++i)
-		{
-			alphaTestMaterials[i] = pScene->materials[i].alphaTested ? 1 : 0;
-			alphaTestMaterials[i] = pScene->materials[i].transparent ? 2 : alphaTestMaterials[i];
-		}
-
-		BufferLoadDesc materialPropDesc = {};
-		materialPropDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
-		materialPropDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		materialPropDesc.mDesc.mElementCount = gMainSceneMaterialCount;
-		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
-		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * materialPropDesc.mDesc.mStructStride;
-		materialPropDesc.pData = alphaTestMaterials;
-		materialPropDesc.ppBuffer = &pMaterialPropertyBuffer;
-		materialPropDesc.mDesc.pName = "Material Prop Desc";
-		addResource(&materialPropDesc, NULL);
-
-		tf_free(alphaTestMaterials);
-
 		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
-		const uint32_t numBatches = (const uint32_t)gMainSceneMeshCount;
-		uint32_t materialIDPerDrawCall[INSTANCE_BUFFER_SIZE] = {};
-		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		uint32_t indirectInstanceDataPerDrawCall[INSTANCE_BUFFER_SIZE] = {};
 		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 
-		uint32_t iAlpha = 0, iNoAlpha = 0, iTransparent = 0;
-		for (uint32_t i = 0; i < numBatches; ++i)
+		uint32_t geomsetDrawIndex[NUM_GEOMETRY_SETS] = {};
+		for (uint32_t i = 0; i < (uint32_t)gMainSceneMeshCount; ++i)
 		{
-			uint matID = i;
-			Material* mat = &pScene->materials[matID];
-			uint32_t* draw;
+			// In our setup meshIndex is the same as materialID, but this could not be the case,
+			// we could have multiple meshes share the same material.
+			const uint32_t meshIndex = i;
+
+			// Static objects don't have instance data, their positions are already in world space
+			const uint32_t instanceDataIndex = INSTANCE_INDEX_NONE;
+
+			Material* mat = &pScene->materials[meshIndex];
 			uint32_t geomSet = GEOMSET_OPAQUE;
 			if (mat->alphaTested)
-			{
-				draw = &iAlpha;
 				geomSet = GEOMSET_ALPHA_CUTOUT;
-			}
 			else if (mat->transparent)
-			{
-				draw = &iTransparent;
 				geomSet = GEOMSET_ALPHA_BLEND;
-			}
 			else
-			{
-				draw = &iNoAlpha;
 				geomSet = GEOMSET_OPAQUE;
-			}
 
-			uint32_t indirectArgsDwordsIndex = geomSet * MAX_DRAWS_INDIRECT_ELEMENTS + (*draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset);
-
-			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-			*arg = pScene->geom->pDrawArgs[i];
-			if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
-			{
-				indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = *draw;
-			}
-			else
-			{
-				// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-				arg->mStartInstance = *draw;
-			}
-			for (uint32_t view = 0; view < NUM_CULLING_VIEWPORTS; ++view)
-				materialIDPerDrawCall[BaseInstanceBuffer(geomSet, view) + *draw] = matID;
-
-			++*draw;
+			addIndirectArgumentsForDraw(pVisBuffGeometry, indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex, 
+				geomSet, meshIndex, instanceDataIndex);
 		}
 
-		indirectArgsDwords[GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iNoAlpha;
-		indirectArgsDwords[GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iAlpha;
-		indirectArgsDwords[GEOMSET_ALPHA_BLEND * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iTransparent;
+		// Setup the draw call for our custom instances, one per instance
+		for(uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
+		{
+			const uint32_t instanceIndex = i;
+			const uint32_t meshIndex = gStaticMeshInstances[i].mMeshIndex;
+			const uint32_t geomSet = gStaticMeshInstances[i].mGeomSet;
+
+			addIndirectArgumentsForDraw(pVisBuffGeometry, indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex,
+				geomSet, meshIndex, instanceIndex);
+		}
+
+		indirectArgsDwords[GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_OPAQUE];
+		indirectArgsDwords[GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
+		indirectArgsDwords[GEOMSET_ALPHA_BLEND * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 
 		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = iTransparent;
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = geomsetDrawIndex[GEOMSET_OPAQUE];
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 		}
 
 		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
@@ -3725,8 +3922,8 @@ public:
 		indirectDesc.mDesc.mElementCount = INSTANCE_BUFFER_SIZE;
 		indirectDesc.mDesc.mStructStride = sizeof(uint32_t);
 		indirectDesc.mDesc.mSize = indirectDesc.mDesc.mElementCount * indirectDesc.mDesc.mStructStride;
-		indirectDesc.pData = materialIDPerDrawCall;
-		indirectDesc.ppBuffer = &pIndirectMaterialBufferAll;
+		indirectDesc.pData = indirectInstanceDataPerDrawCall;
+		indirectDesc.ppBuffer = &pIndirectDataIndexBufferAll;
 		indirectDesc.mDesc.pName = "Indirect Desc";
 		addResource(&indirectDesc, NULL);
 
@@ -3734,20 +3931,28 @@ public:
 		// Mesh constants
 		/************************************************************************/
 		// create mesh constants buffer
-		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(gMainSceneMeshCount * sizeof(MeshConstants));
+		const uint32_t meshCount = pAllGeometry->mDrawArgCount;
+		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(meshCount * sizeof(MeshConstants));
 
-		for (uint32_t i = 0; i < gMainSceneMeshCount; ++i)
+		for (uint32_t i = 0; i < pAllGeometry->mDrawArgCount; ++i)
 		{
-			meshConstants[i].faceCount = pScene->geom->pDrawArgs[i].mIndexCount / 3;
-			meshConstants[i].indexOffset = pScene->geom->pDrawArgs[i].mStartIndex;
+			meshConstants[i].faceCount = pAllGeometry->pDrawArgs[i].mIndexCount / 3;
+			meshConstants[i].indexOffset = pAllGeometry->pDrawArgs[i].mStartIndex;
+			meshConstants[i].vertexOffset = pAllGeometry->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
-			meshConstants[i].twoSided = pScene->materials[i].twoSided ? 1 : 0;
+			meshConstants[i].flags = 0;
+
+			// In pDrawArgs first we store the arguments to draw pScene, therefore we take the material from there
+			if(i < gMainSceneMeshCount)
+				meshConstants[i].flags |= pScene->materials[i].twoSided ? MESH_CONSTANT_FLAG_TWO_SIDED : 0;
+			else // This is an static mesh, we currently don't have any mesh that uses two sided meshes
+				meshConstants[i].flags = 0;
 		}
 
 		BufferLoadDesc meshConstantDesc = {};
 		meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
 		meshConstantDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		meshConstantDesc.mDesc.mElementCount = gMainSceneMeshCount;
+		meshConstantDesc.mDesc.mElementCount = meshCount;
 		meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
 		meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
 		meshConstantDesc.pData = meshConstants;
@@ -3757,6 +3962,22 @@ public:
 		addResource(&meshConstantDesc, NULL);
 
 		tf_free(meshConstants);
+
+		/************************************************************************/
+		// InstanceData
+		/************************************************************************/
+		BufferLoadDesc instanceDataDesc = {};
+		instanceDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+		instanceDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		instanceDataDesc.mDesc.mElementCount = gMaxMeshInstances;
+		instanceDataDesc.mDesc.mStructStride = sizeof(InstanceData);
+		instanceDataDesc.mDesc.mSize = instanceDataDesc.mDesc.mElementCount * instanceDataDesc.mDesc.mStructStride;
+		instanceDataDesc.mDesc.pName = "Instance Data Buffer";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			instanceDataDesc.ppBuffer = &pInstanceDataBuffer[i];
+			addResource(&instanceDataDesc, NULL);
+		}
 
 		/************************************************************************/
 		// Per Frame Constant Buffers
@@ -3889,21 +4110,25 @@ public:
 	void removeTriangleFilteringBuffers()
 	{
 		/************************************************************************/
-		// Material props
-		/************************************************************************/
-		removeResource(pMaterialPropertyBuffer);
-		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
 		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
 		removeResource(pIndirectDrawArgumentsBufferAll);
 
-		removeResource(pIndirectMaterialBufferAll);
+		removeResource(pIndirectDataIndexBufferAll);
 
 		/************************************************************************/
 		// Mesh constants
 		/************************************************************************/
 		removeResource(pMeshConstantsBuffer);
+
+		/************************************************************************/
+		// InstanceData
+		/************************************************************************/
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			removeResource(pInstanceDataBuffer[i]);
+		}
 
 		/************************************************************************/
 		// Per Frame Constant Buffers
@@ -4061,6 +4286,18 @@ public:
 
 		gSCurveInfomation.linearScale = gAppSettings.LinearScale;
 		gSCurveInfomation.outputMode = (uint)gAppSettings.mOutputMode;
+
+		/************************************************************************/
+		// InstanceData
+		/************************************************************************/
+		for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
+		{
+			StaticMeshInstance* sm = &gStaticMeshInstances[i];
+
+			ASSERT(i < TF_ARRAY_COUNT(currentFrame->gInstanceData));
+			InstanceData* instanceData = &currentFrame->gInstanceData[i];
+			instanceData->modelMtx = mat4::translation(sm->mTranslation) * mat4::rotation(sm->mRotation) * mat4::scale(sm->mScale);
+		}
 	}
 	/************************************************************************/
 	// UI
@@ -4215,7 +4452,7 @@ public:
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetShadow->mWidth, (float)pRenderTargetShadow->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetShadow->mWidth, pRenderTargetShadow->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_SHADOW] : pMainSceneGeom->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_SHADOW] : pVisBuffGeometry->pIndexBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
         const char* profileNames[NUM_GEOMETRY_SETS] = { "SM Opaque", "SM Alpha", "SM Transparent" };
@@ -4224,10 +4461,19 @@ public:
 		{
 			cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
 
-			cmdBindPipeline(cmd, pPipelineShadowPass[0]);
+			cmdBindPipeline(cmd, pPipelineShadowPass[i]);
 
-			Buffer* pVertexBuffersPositionOnly[] = { pMainSceneGeom->pVertexBuffers[0] };
-			cmdBindVertexBuffer(cmd, 1, pVertexBuffersPositionOnly, pMainSceneGeom->mVertexStrides, NULL);
+			if (i == GEOMSET_OPAQUE)
+			{
+				Buffer* pVertexBuffersPositionOnly[] = { pVisBuffGeometry->pVertexBuffers[0] };
+				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionOnly), pVertexBuffersPositionOnly, pVisBuffGeometry->mVertexStrides, NULL);
+			}
+			else
+			{
+				Buffer* pVertexBuffersPositionAndTextureCoord[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1] };
+				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionAndTextureCoord), pVertexBuffersPositionAndTextureCoord, pVisBuffGeometry->mVertexStrides, NULL);
+			}
+
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBPass[1]);
 
@@ -4290,7 +4536,7 @@ public:
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pMainSceneGeom->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pVisBuffGeometry->pIndexBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
 		const char* profileNames[NUM_GEOMETRY_SETS] = { "VB Opaque", "VB Alpha", "VB Transparent" };
@@ -4307,9 +4553,9 @@ public:
 			cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
 
 			cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-
-			Buffer* pVertexBuffers[] = { pMainSceneGeom->pVertexBuffers[0], pMainSceneGeom->pVertexBuffers[1] };
-			cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pMainSceneGeom->mVertexStrides, NULL);
+			
+			Buffer* pVertexBuffers[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1] };
+			cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pVisBuffGeometry->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBPass[1]);
@@ -4413,7 +4659,7 @@ public:
 			1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0]->mWidth, pRenderTargetDeferredPass[0]->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pMainSceneGeom->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pVisBuffGeometry->pIndexBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
 		const char* profileNames[NUM_GEOMETRY_SETS] = { "DP Opaque", "DP Alpha", "DP Transparent" };
@@ -4431,8 +4677,8 @@ public:
 
 			cmdBindPipeline(cmd, pPipelineDeferredPass[i]);
 
-			Buffer* pVertexBuffers[] = { pMainSceneGeom->pVertexBuffers[0], pMainSceneGeom->pVertexBuffers[1], pMainSceneGeom->pVertexBuffers[2], pMainSceneGeom->pVertexBuffers[3] };
-			cmdBindVertexBuffer(cmd, 4, pVertexBuffers, pMainSceneGeom->mVertexStrides, NULL);
+			Buffer* pVertexBuffers[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1], pVisBuffGeometry->pVertexBuffers[2], pVisBuffGeometry->pVertexBuffers[3] };
+			cmdBindVertexBuffer(cmd, 4, pVertexBuffers, pVisBuffGeometry->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetDeferredPass[0]);
 
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetDeferredPass[1]);

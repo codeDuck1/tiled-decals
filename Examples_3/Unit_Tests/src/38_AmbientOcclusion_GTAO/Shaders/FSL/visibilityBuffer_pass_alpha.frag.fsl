@@ -23,7 +23,7 @@
 */
 
 #include "shader_defs.h"
-#include "packing.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
 #if defined(INDIRECT_ROOT_CONSTANT)
 	PUSH_CONSTANT(indirectRootConstant, b1)

@@ -142,7 +142,9 @@
 #define BaseInstanceBuffer(set, viewID) ((((viewID) * NUM_GEOMETRY_SETS) + (set)) * MAX_DRAWS_INDIRECT)
 
 // This index means that the draw call doesn't have any instance data associated, can skip doing operations with it
+#ifndef INSTANCE_INDEX_NONE
 #define INSTANCE_INDEX_NONE uint(-1)
+#endif
 
 // This function is used to get the offset of the IndirectDrawArgsBuffer index depending
 // on the type of geometry and on the culling view.

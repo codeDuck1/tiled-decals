@@ -88,7 +88,6 @@
       <File Name="../../src/Shaders/FSL/lpvCommon_example.h"/>
       <File Name="../../src/Shaders/FSL/lpvLightApply.h"/>
       <File Name="../../src/Shaders/FSL/lpvSHMaths_example.h"/>
-      <File Name="../../src/Shaders/FSL/packing.h"/>
       <File Name="../../src/Shaders/FSL/shader_defs.h"/>
       <File Name="../../src/Shaders/FSL/shading.h"/>
       <File Name="../../src/Shaders/FSL/shadow_pass.vert.fsl"/>

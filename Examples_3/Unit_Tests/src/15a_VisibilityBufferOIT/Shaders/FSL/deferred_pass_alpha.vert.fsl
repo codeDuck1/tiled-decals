@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2022 The Forge Interactive Inc.
+ * Copyright (c) 2018-2022 The Forge Interactive Inc.
  * 
  * This file is part of The-Forge
  * (see https://github.com/ConfettiFX/The-Forge).
@@ -22,20 +22,23 @@
  * under the License.
 */
 
-STRUCT(PsIn)
-{
-	DATA(float4, Position, SV_Position);
-	DATA(FLAT(uint), ViewID, TEXCOORD1);
-};
+#include "shader_defs.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "deferred_resources.h.fsl"
 
-PsIn VS_MAIN( SV_VertexID(uint) vertexID )
+PsIn VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId )
 {
     INIT_MAIN;
+
+    uint meshIndex;
+    float4x4 mvp = GetModelViewProjAndMeshIndex(GEOMSET_ALPHA_CUTOUT, VIEW_CAMERA, getDrawID(), meshIndex);
+
     PsIn Out;
-	// Produce a fullscreen triangle
-    Out.Position.x = (vertexID == 2) ? 3.0 : -1.0;
-    Out.Position.y = (vertexID == 0) ? -3.0 : 1.0;
-    Out.Position.zw = float2(1,1);
-	Out.ViewID = VR_VIEW_ID;
+    Out.Position = mul(mvp, float4(In.Position, 1.0f));
+    Out.TexCoord = unpack2Floats(In.TexCoord);
+    Out.Normal = decodeDir(unpackUnorm2x16(In.Normal));
+    Out.Tangent = decodeDir(unpackUnorm2x16(In.Tangent));
+    Out.MeshIndex = meshIndex;
+    SET_DRAW_ID(Out, drawId, instanceId);
     RETURN(Out);
 }

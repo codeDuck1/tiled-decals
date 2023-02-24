@@ -30,7 +30,7 @@ STRUCT(GeometryCountOIT)
 	DATA(uint, count, None);
 };
 
-RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 6);
+RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 7);
 RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
 RES(SamplerState, textureFilter, UPDATE_FREQ_NONE, s0, binding = 2);
 
@@ -39,26 +39,87 @@ RES(RWBuffer(DeferredNodeOIT),  defDepthLinkedListUAV, UPDATE_FREQ_NONE, u3, bin
 RES(RWBuffer(GeometryCountOIT), geometryCountBuffer, UPDATE_FREQ_NONE, u50, binding = 11);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-    RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 4);
-    RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 4 + MAX_TEXTURE_UNITS);
-    RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 4 + MAX_TEXTURE_UNITS * 2);
+    RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t0, binding = 6);
+    RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t1, binding = 6 + MAX_TEXTURE_UNITS);
+    RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t2, binding = 6 + MAX_TEXTURE_UNITS * 2);
 #else
-    RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t0, binding = 4);
-    RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   space5, t0, binding = 4 + MAX_TEXTURE_UNITS);
-    RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], space6, t0, binding = 4 + MAX_TEXTURE_UNITS * 2);
+    RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  space4, t0, binding = 6);
+    RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   space5, t0, binding = 6 + MAX_TEXTURE_UNITS);
+    RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t0, binding = 6 + MAX_TEXTURE_UNITS * 2);
 #endif
 
-RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t1, binding = 4 + MAX_TEXTURE_UNITS * 3);
-RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding = 3);
+RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t1, binding = 3);
+RES(Buffer(uint), indirectInstanceIndexBuffer, UPDATE_FREQ_PER_FRAME, t2, binding = 4);
+RES(Buffer(InstanceData), instanceData, UPDATE_FREQ_PER_FRAME, t3, binding = 5);
 
-#if defined(DIRECT3D12)
+#if defined(INDIRECT_ROOT_CONSTANT)
 	PUSH_CONSTANT(indirectRootConstant, b1)
 	{
 		DATA(uint, indirectDrawId, None);
 	};
 	#define getDrawID() indirectDrawId
-#elif !defined(INDIRECT_ROOT_CONSTANT)
-    #define getDrawID() In.drawId
+#else
+#if defined(STAGE_VERT)
+	#define getDrawID() instanceId
+#elif defined(STAGE_FRAG)
+	#define getDrawID() In.drawId
 #endif
+#endif
+
+STRUCT(VsIn)
+{
+    DATA(float3, Position, POSITION);
+    DATA(uint,   TexCoord, TEXCOORD);
+    DATA(uint,   Normal, NORMAL);
+    DATA(uint,   Tangent, TANGENT);
+};
+
+STRUCT(PsIn)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float2, TexCoord, TEXCOORD0);
+    DATA(float3, Normal, TEXCOORD1);
+    DATA(float3, Tangent, TEXCOORD2);
+    DATA(FLAT(uint), MeshIndex, TEXCOORD3);
+#if !defined(INDIRECT_ROOT_CONSTANT)
+    DATA(FLAT(uint), drawId, TEXCOORD4);
+#endif
+};
+
+STRUCT(PSOut)
+{
+    DATA(float4, albedo, SV_Target0);
+    DATA(float4, normal, SV_Target1);
+    DATA(float4, specular, SV_Target2);
+    DATA(float4, simulation, SV_Target3);
+};
+
+float4x4 GetModelViewProj(uint geomSet, uint view, uint drawId)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint instanceIndex = (instanceIndexPacked & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+
+    float4x4 mvp = Get(transform)[view].mvp;
+    if(instanceIndex != INSTANCE_INDEX_NONE)
+        mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+
+	return mvp;
+}
+
+float4x4 GetModelViewProjAndMeshIndex(uint geomSet, uint view, uint drawId, out(uint) meshIndex)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint instanceIndex = (instanceIndexPacked & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+    
+	meshIndex = (instanceIndexPacked & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
+
+    float4x4 mvp = Get(transform)[view].mvp;
+    if(instanceIndex != INSTANCE_INDEX_NONE)
+        mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+	
+	return mvp;
+}
 
 #endif /* resources_h */

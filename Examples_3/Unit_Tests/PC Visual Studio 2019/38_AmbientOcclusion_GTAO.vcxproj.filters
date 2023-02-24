@@ -61,9 +61,6 @@
     </FSLShader>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\packing.h">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>

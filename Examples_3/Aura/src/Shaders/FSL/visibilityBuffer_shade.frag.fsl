@@ -12,7 +12,7 @@
  * You may not use the material for commercial purposes.
 */
 
-#include "packing.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shading.h.fsl"
 #include "lpvCommon_example.h.fsl"
 #include "wind.h.fsl"

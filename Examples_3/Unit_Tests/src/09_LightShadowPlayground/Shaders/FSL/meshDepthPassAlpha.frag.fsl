@@ -23,7 +23,7 @@
 */
 
 #include "Shader_Defs.h.fsl"
-#include "Packing.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #define MESH_PASS
 #include "vb_resources.h.fsl"
 

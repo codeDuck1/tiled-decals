@@ -758,12 +758,12 @@ public:
 			desc.mMeshIndex = i;
 
 			desc.mIsTwoSided = material->twoSided;
-			desc.pPositions = (float3*)pScene->geom->pShadow->pAttributes[SEMANTIC_POSITION];
-			desc.pIndices = (uint32_t*)pScene->geom->pShadow->pIndices;
+			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
 
 			addVBFilterContainer(&desc, &ppMeshes[i]);
 		}
-		removeGeometryShadowData(pScene->geom);
+		removeResource(pScene->geomData);
 		LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
 
 		// Create geometry for light rendering

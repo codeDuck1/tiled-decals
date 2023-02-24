@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_helpers.h.fsl"
 #include "sprite_render_resources.h.fsl"
@@ -77,7 +77,7 @@ VSOutput VS_MAIN( VsInput In, SV_InstanceID(uint) instanceId )
 	result.position = outPos;
 	result.texCoord = float2(texCoordU, texCoordV);
 	result.baryCoord = float3(0.0f, 0.0f, 0.0f);
-	result.color =    float4(Unpack3PNFromFP32(sprite.mColorPacked), sprite.mAlpha); 
+	result.color =    float4(unpack3PNFromFP32(sprite.mColorPacked), sprite.mAlpha); 
 	result.texID = emitter.mTextureID;
 
 	RETURN(result);

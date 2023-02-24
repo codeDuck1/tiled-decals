@@ -985,6 +985,7 @@ class FileSystemUnitTest : public IApp
 
 		//remove loaded zip test models
 		removeResource(pMesh);
+		pMesh = NULL;
 
 		removeSampler(pRenderer, pSamplerSkybox);
 

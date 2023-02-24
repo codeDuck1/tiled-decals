@@ -31,7 +31,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Geometry.h" />
-    <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\packing.h" />
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h" />
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h" />
   </ItemGroup>
