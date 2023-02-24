@@ -12,13 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Geometry.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\ASMShader_Defs.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\cull_resources.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\Packing.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\SDF_Constant.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\Shader_Defs.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\shading.h" />
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\vb_resources.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp" />
@@ -31,41 +24,6 @@
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_2.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_4.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
-  </ItemGroup>
-  <ItemGroup>
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\bakedSDFMeshShadow.comp.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\batchCompaction.comp.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\clearVisibilityBuffers.comp.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\copyDEMQuads.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\copyDEMQuads.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\copyDepthQuads.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\copyDepthQuads.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\display.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\display.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\fill_Indirection.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\fill_Indirection.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\generateAsmDEM.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\generateAsmDEM.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\meshDepthPass.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\meshDepthPassAlpha.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\meshDepthPassAlpha.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\quad.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\quad.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\resolve.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\resolve.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\skybox.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\skybox.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\triangleFiltering.comp.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\updateRegion3DTexture.comp.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\upsampleSDFShadow.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\upsampleSDFShadow.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferPass.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferPass.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferPassAlpha.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferPassAlpha.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferShade.frag.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visibilityBufferShade.vert.fsl" />
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\visualizeSDFMesh.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

@@ -2754,8 +2754,14 @@ def RecordBenchmarkFilePath(platform, appName, pathToSearch ):
 	benchmarkFiles[platform].append( {"Application":appName, "Data":lineContents} )
 	return lineContents
 
-def CheckDiffContents(relevantChangeStr, targetBranch="origin/master"):
-	output = ExecuteCommandWOutput(["git", "diff", targetBranch]) + ['\n'] + ExecuteCommandWOutput(["git", "submodule", "foreach", "--recursive", "git", "diff", targetBranch])
+def CheckDiffContents(relevantChangeStr, targetBranch="origin/master", ignoreWhitespaces=True):
+
+	diffCommand = ["git", "diff", targetBranch]
+
+	if ignoreWhitespaces:
+		diffCommand += [ "--ignore-all-space" ]
+
+	output = ExecuteCommandWOutput(diffCommand) + ['\n'] + ExecuteCommandWOutput(["git", "submodule", "foreach", "--recursive"] + diffCommand)
 
 	retValue = 0
 	currentDiff = ""

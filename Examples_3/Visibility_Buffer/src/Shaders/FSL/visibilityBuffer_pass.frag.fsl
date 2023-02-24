@@ -23,7 +23,7 @@
 */
 
 #include "shader_defs.h.fsl"
-#include "packing.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "vb_resources.h.fsl"
 
 float4 PS_MAIN( PsInVBOpaque In, SV_PrimitiveID(uint) primitiveId )

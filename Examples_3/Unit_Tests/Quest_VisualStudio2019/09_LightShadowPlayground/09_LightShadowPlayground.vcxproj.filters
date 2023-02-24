@@ -13,9 +13,6 @@
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\cull_resources.h">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\Packing.h">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\Quest\Shader_Defs.h">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>

@@ -96,7 +96,6 @@
 		B2B3E2D6285F9F9900D71D88 /* visibilityBuffer_pass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass.vert.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/visibilityBuffer_pass.vert.fsl; sourceTree = "<group>"; };
 		B2B3E2D7285F9F9900D71D88 /* fillFSQ.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = fillFSQ.frag.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/fillFSQ.frag.fsl; sourceTree = "<group>"; };
 		B2B3E2D8285F9F9900D71D88 /* triangle_helper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = triangle_helper.h; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/triangle_helper.h; sourceTree = "<group>"; };
-		B2B3E2D9285F9F9900D71D88 /* packing.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = packing.h; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/packing.h; sourceTree = "<group>"; };
 		B2B3E2DA285F9F9900D71D88 /* generateMips.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = generateMips.comp.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/generateMips.comp.fsl; sourceTree = "<group>"; };
 		B2B3E2DB285F9F9900D71D88 /* denoiseAO.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = denoiseAO.comp.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/denoiseAO.comp.fsl; sourceTree = "<group>"; };
 		B2B3E2DC285F9F9900D71D88 /* TemporalAA.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = TemporalAA.frag.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/TemporalAA.frag.fsl; sourceTree = "<group>"; };
@@ -161,7 +160,6 @@
 				B2B3E2E0285F9F9900D71D88 /* fillFSQ.vert.fsl */,
 				B2B3E2DA285F9F9900D71D88 /* generateMips.comp.fsl */,
 				B2B3E2D5285F9F9900D71D88 /* GTAO.comp.fsl */,
-				B2B3E2D9285F9F9900D71D88 /* packing.h */,
 				B2B3E2DE285F9F9900D71D88 /* prefilterDepths.comp.fsl */,
 				B2B3E2DD285F9F9900D71D88 /* shader_defs.h */,
 				B2B3E2D3285F9F9900D71D88 /* ShaderList.fsl */,

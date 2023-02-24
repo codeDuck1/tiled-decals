@@ -752,44 +752,30 @@ static void SetMaterials(Scene* pScene)
 }
 
 // Loads a scene and returns a Scene object with scene information
-Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ)
+Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ, VertexLayout* pVertexLayout, GeometryLoadBigBuffers* pBigBuffers)
 {
 	Scene* scene = (Scene*)tf_calloc(1, sizeof(Scene));
-
-	VertexLayout vertexLayout = {};
-	vertexLayout.mAttribCount = 4;
-	vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-	vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-	vertexLayout.mAttribs[0].mBinding = 0;
-	vertexLayout.mAttribs[0].mLocation = 0;
-	vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-	vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
-	vertexLayout.mAttribs[1].mBinding = 1;
-	vertexLayout.mAttribs[1].mLocation = 1;
-	vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-	vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
-	vertexLayout.mAttribs[2].mBinding = 2;
-	vertexLayout.mAttribs[2].mLocation = 2;
-	vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-	vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
-	vertexLayout.mAttribs[3].mBinding = 3;
-	vertexLayout.mAttribs[3].mLocation = 3;
-
+	
 	GeometryLoadDesc loadDesc = {};
 	loadDesc.pFileName = pFileName;
-	loadDesc.ppGeometry = &scene->geom;
-	loadDesc.pVertexLayout = &vertexLayout;
-	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
+	loadDesc.ppGeometryData = &scene->geomData;
+	loadDesc.pVertexLayout = pVertexLayout;
+	loadDesc.pBigBuffers = pBigBuffers;
+	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 
 	SyncToken token = {};
 	addResource(&loadDesc, &token);
 
 	waitForToken(&token);
 
-	scene->materials = (Material*)tf_calloc(scene->geom->mDrawArgCount, sizeof(Material));
-	scene->textures = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
-	scene->normalMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
-	scene->specularMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
+	// Scene data is loaded into the geometry object containing all data in the scene
+	scene->geom = *loadDesc.pBigBuffers->ppGeometry;
+
+	scene->materialCount = scene->geom->mDrawArgCount;
+	scene->materials = (Material*)tf_calloc(scene->materialCount, sizeof(Material));
+	scene->textures = (char**)tf_calloc(scene->materialCount, sizeof(char*));
+	scene->normalMaps = (char**)tf_calloc(scene->materialCount, sizeof(char*));
+	scene->specularMaps = (char**)tf_calloc(scene->materialCount, sizeof(char*));
 
 	SetMaterials(scene);
 
@@ -798,7 +784,7 @@ Scene* loadScene(const char* pFileName, float scale, float offsetX, float offset
 
 void removeScene(Scene* scene)
 {
-	for (uint32_t i = 0; i < scene->geom->mDrawArgCount; ++i)
+	for (uint32_t i = 0; i < scene->materialCount; ++i)
 	{
 		if (scene->textures[i])
 		{

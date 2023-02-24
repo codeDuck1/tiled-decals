@@ -979,7 +979,7 @@ public:
 		gFrameCounter++;
 	}
 
-	const char* GetName() override { return "36_AmbientOcclusion_GTAO"; }
+	const char* GetName() override { return "38_AmbientOcclusion_GTAO"; }
 
 	void InitGUI()
 	{

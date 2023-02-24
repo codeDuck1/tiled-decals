@@ -49,13 +49,15 @@ typedef struct Material
 typedef struct Scene
 {
 	Geometry*                          geom;
+	GeometryData*                      geomData;
 	Material*                          materials;
 	char**                             textures;
 	char**                             normalMaps;
 	char**                             specularMaps;
+	uint32_t                           materialCount;
 } Scene;
 
-Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ);
+Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ, VertexLayout* pVertexLayout, GeometryLoadBigBuffers* pBigBuffers);
 void   removeScene(Scene* scene);
 
 void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);

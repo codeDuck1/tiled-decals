@@ -84,9 +84,6 @@
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\oitClear.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\packing.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolve.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

@@ -416,6 +416,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.h">
       <Filter>OS\Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl">
+      <Filter>OS\Math</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h">
       <Filter>OS\Core</Filter>
     </ClInclude>
@@ -465,6 +468,9 @@
       <Filter>OS\Logging</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h">
+      <Filter>OS\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h">
       <Filter>OS\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\NoMemoryDefines.h">

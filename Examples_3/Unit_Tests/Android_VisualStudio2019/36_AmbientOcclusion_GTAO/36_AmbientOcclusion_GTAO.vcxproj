@@ -28,7 +28,6 @@
     <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\packing.h" />
     <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h" />
     <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h" />
   </ItemGroup>

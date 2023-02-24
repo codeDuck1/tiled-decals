@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_helpers.h.fsl"
 #include "sprite_render_resources.h.fsl"
@@ -161,7 +161,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	result.position = outPos;
 	result.texCoord = float2(texCoordU, texCoordV);
 	result.baryCoord = vertexBaryCache[vertexId];
-	result.color =    float4(lerp(Unpack3PNFromFP32(sprite.mColorPacked), Unpack3PNFromFP32(connection.mColorPacked), useConnection), lerp(sprite.mAlpha, connection.mAlpha, useConnection)); 
+	result.color =    float4(lerp(unpack3PNFromFP32(sprite.mColorPacked), unpack3PNFromFP32(connection.mColorPacked), useConnection), lerp(sprite.mAlpha, connection.mAlpha, useConnection));
 	result.texID = emitter.mTextureID;
 
 	RETURN(result);

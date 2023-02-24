@@ -37,23 +37,91 @@ STRUCT(TransparentNodeOIT)
 };
 
 RES(SamplerState, textureFilter, UPDATE_FREQ_NONE, s0, binding = 2);
-RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t1, binding = 3);
-RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding=4);
+RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t3, binding = 3);
+RES(Buffer(uint), indirectInstanceIndexBuffer, UPDATE_FREQ_PER_FRAME, t0, binding = 4);
+RES(Buffer(InstanceData), instanceData, UPDATE_FREQ_PER_FRAME, t1, binding = 5);
+RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t2, binding = 6);
 
-RES(RWBuffer(atomic_uint),    headIndexBufferUAV, UPDATE_FREQ_NONE, u2, binding = 5); 
-RES(RWBuffer(TransparentNodeOIT), vbDepthLinkedListUAV, UPDATE_FREQ_NONE, u3, binding = 6); 
+RES(RWBuffer(atomic_uint),    headIndexBufferUAV, UPDATE_FREQ_NONE, u2, binding = 7); 
+RES(RWBuffer(TransparentNodeOIT), vbDepthLinkedListUAV, UPDATE_FREQ_NONE, u3, binding = 8); 
 RES(RWBuffer(GeometryCountOIT), geometryCountBuffer, UPDATE_FREQ_NONE, u50, binding = 11);
 
-// RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t2, binding = 8 + MAX_TEXTURE_UNITS * 3);
-
-#if defined(DIRECT3D12)
-	PUSH_CONSTANT(indirectRootConstant, b2)
+#if defined(INDIRECT_ROOT_CONSTANT)
+	PUSH_CONSTANT(indirectRootConstant, b1)
 	{
 		DATA(uint, indirectDrawId, None);
 	};
 	#define getDrawID() indirectDrawId
-#elif !defined(INDIRECT_ROOT_CONSTANT)
-    #define getDrawID() In.drawId
+#else
+#if defined(STAGE_VERT)
+	#define getDrawID() instanceId
+#elif defined(STAGE_FRAG)
+	#define getDrawID() In.drawId
+#endif
+#endif
+
+STRUCT(VsInAlphaTested)
+{
+    DATA(float3, position, POSITION);
+    DATA(uint, texCoord, TEXCOORD);
+};
+
+// TODO: This should be enabled by all platforms, it fetches materialID on the vertex shader instead of the pixel shader (this means less buffer reads on the PS)
+//       The problem is that if we pass materialID in STRUCT(PsInAlphaTested) on XBox the primitiveID in the PS becomes always 0, we need to debug why that happens.
+#if !defined(TARGET_XBOX) && !defined(TARGET_SCARLETT)
+#define FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+#endif
+
+STRUCT(PsInAlphaTested)
+{
+	DATA(float4, position, SV_Position);
+	DATA(float2, texCoord, TEXCOORD0);
+#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+	DATA(FLAT(uint), materialID, TEXCOORD1);
+#endif
+#if !defined(INDIRECT_ROOT_CONSTANT)
+    DATA(FLAT(uint), drawId, TEXCOORD3);
+#endif
+};
+
+float4x4 GetModelViewProj(uint geomSet, uint view, uint drawId)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint instanceIndex = (instanceIndexPacked & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+
+    float4x4 mvp = Get(transform)[view].mvp;
+    if(instanceIndex != INSTANCE_INDEX_NONE)
+        mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+
+	return mvp;
+}
+
+float4x4 GetModelViewProjAndMaterialID(uint geomSet, uint view, uint drawId, out(uint) materialID)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint instanceIndex = (instanceIndexPacked & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+    uint meshIndex = (instanceIndexPacked & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
+
+    float4x4 mvp = Get(transform)[view].mvp;
+    if(instanceIndex != INSTANCE_INDEX_NONE)
+        mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+
+	materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
+	return mvp;
+}
+
+// TODO: Remove this function. It's temporary function to get materialID from PS
+//       See comment in the definition of FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+#ifndef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+uint GetMaterialID(uint geomSet, uint view, uint drawId)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint meshIndex = (instanceIndexPacked & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
+	return Get(meshConstantsBuffer)[meshIndex].materialID;
+}
 #endif
 
 #endif /* vb_resources_h */

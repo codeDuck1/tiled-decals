@@ -25,32 +25,12 @@
 #include "shader_defs.h.fsl"
 #include "deferred_resources.h.fsl"
 
-STRUCT(PsIn)
-{
-    DATA(float4, Position, SV_Position);
-    DATA(float2, TexCoord, TEXCOORD0);
-    DATA(float3, Normal, TEXCOORD1);
-    DATA(float3, Tangent, TEXCOORD2);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
-
-STRUCT(PSOut)
-{
-    DATA(float4, albedo, SV_Target0);
-    DATA(float4, normal, SV_Target1);
-    DATA(float4, specular, SV_Target2);
-    DATA(float4, simulation, SV_Target3);
-};
-
 PSOut PS_MAIN( PsIn In )
 {
     INIT_MAIN;
     PSOut Out;
 
-    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, 1); //1 is camera view, 0 is shadow map view
-    uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
+    uint materialID = Get(meshConstantsBuffer)[In.MeshIndex].materialID;
 
     float4 albedo = f4(0);
     float4 normalMapRG = f4(0);
@@ -61,7 +41,7 @@ PSOut PS_MAIN( PsIn In )
         specular    = SampleTex2D(Get(specularMaps)[materialID], Get(textureFilter), In.TexCoord);
     EndNonUniformResourceIndex();
 
-    uint twoSided = Get(meshConstantsBuffer)[materialID].twoSided;
+    uint twoSided = (Get(meshConstantsBuffer)[In.MeshIndex].flags & MESH_CONSTANT_FLAG_TWO_SIDED);
 	clip(albedo.a - 0.5f);
 
     // CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES

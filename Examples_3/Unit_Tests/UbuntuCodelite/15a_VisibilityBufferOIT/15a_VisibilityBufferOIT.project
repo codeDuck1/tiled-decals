@@ -34,7 +34,6 @@
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/HDAO.vert.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/icb.comp.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/light_cull_resources.h"/>
-    <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/packing.h"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolve.frag.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolve.vert.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolveGodray.frag.fsl"/>
@@ -128,6 +127,14 @@
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="no"># Stormtrooper</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Animations/"</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper"</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/animations/" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/skeleton.ozz" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/riggedMesh.bin" "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Textures/dds/Stormtrooper_D.tex" "$(ProjectPath)/$(ConfigurationName)/Textures/"</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -206,6 +213,14 @@ shaders:&#xD;
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="no"># Stormtrooper</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Animations/"</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper"</Command>
+        <Command Enabled="yes">mkdir -p "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/animations/" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/skeleton.ozz" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/riggedMesh.bin" "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper/"</Command>
+        <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Textures/dds/Stormtrooper_D.tex" "$(ProjectPath)/$(ConfigurationName)/Textures/"</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

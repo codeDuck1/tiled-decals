@@ -206,6 +206,7 @@ struct PropData
 {
 	mat4                        WorldMatrix;
 	Geometry* Geom;
+	GeometryData* GeomData;
 	Buffer* pConstantBuffer;
 };
 
@@ -413,8 +414,8 @@ void AABBListCreate(const PropData& prop, uint32_t *outAabbCount, AABBox** outAa
 {
 	//number of indices
 	uint noofIndices = prop.Geom->mIndexCount;
-	uint32_t* indices = (uint32_t*)prop.Geom->pShadow->pIndices;
-	float3* positions = (float3*)prop.Geom->pShadow->pAttributes[SEMANTIC_POSITION];
+	uint32_t* indices = (uint32_t*)prop.GeomData->pShadow->pIndices;
+	float3* positions = (float3*)prop.GeomData->pShadow->pAttributes[SEMANTIC_POSITION];
 
 	*outAabbCount = noofIndices / 3;
 	AABBox* bboxData = (AABBox*)tf_malloc(sizeof(AABBox) * *outAabbCount);
@@ -1222,7 +1223,9 @@ public:
 
 		//Delete Sponza resources
 		removeResource(SponzaProp.Geom);
+		removeResource(SponzaProp.GeomData);
 		removeResource(SponzaProp.pConstantBuffer);
+		SponzaProp = {};
 
 		for (uint i = 0; i < TOTAL_IMGS; ++i)
 			removeResource(pMaterialTextures[i]);
@@ -1284,6 +1287,7 @@ public:
 		GeometryLoadDesc loadDesc = {};
 		loadDesc.pFileName = gModel_Sponza_File;
 		loadDesc.ppGeometry = &SponzaProp.Geom;
+		loadDesc.ppGeometryData = &SponzaProp.GeomData;
 		loadDesc.pVertexLayout = &gVertexLayoutGPrepass;
 		loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
 		addResource(&loadDesc, token);
@@ -1321,7 +1325,7 @@ public:
 			AABBListClear(triBBoxes);
 		}
 
-		removeGeometryShadowData(SponzaProp.Geom);
+		removeGeometryShadowData(SponzaProp.GeomData);
 
 		gWholeSceneBBox = bvhRoot->BoundingBox;
 

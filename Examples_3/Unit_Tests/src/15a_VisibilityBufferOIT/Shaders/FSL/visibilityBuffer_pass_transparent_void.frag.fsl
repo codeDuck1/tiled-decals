@@ -23,17 +23,8 @@
 */
 
 #include "shader_defs.h.fsl"
-#include "packing.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "vb_resources.h.fsl"
-
-STRUCT(PsInAlphaTested)
-{
-	DATA(float4, position, SV_Position);
-	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
 
 void PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
 {

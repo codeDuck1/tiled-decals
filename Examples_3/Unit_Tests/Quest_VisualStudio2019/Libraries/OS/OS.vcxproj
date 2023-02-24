@@ -130,6 +130,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IUI.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Log\Log.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Math\MathTypes.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\NoMemoryDefines.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Profiler\GpuProfiler.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Profiler\ProfilerBase.h" />

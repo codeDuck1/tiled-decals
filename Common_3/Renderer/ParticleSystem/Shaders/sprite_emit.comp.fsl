@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
@@ -353,7 +353,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId )
 	{
 		float useColor = when_gt(float(initializerFlags & EMITTER_INITIALIZER_COLOR), 0.0f);
 
-		emitColor = lerp(Pack3PNForFP32(float3(1.0f, 1.0f, 1.0f)), emitter.mColorDistribution.mColors[0], useColor);
+		emitColor = lerp(pack3PNForFP32(float3(1.0f, 1.0f, 1.0f)), emitter.mColorDistribution.mColors[0], useColor);
 	}
 
 	// ALPHA

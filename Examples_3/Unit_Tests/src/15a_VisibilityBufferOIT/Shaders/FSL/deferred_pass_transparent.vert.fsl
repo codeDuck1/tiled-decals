@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2022 The Forge Interactive Inc.
+ * Copyright (c) 2018-2022 The Forge Interactive Inc.
  * 
  * This file is part of The-Forge
  * (see https://github.com/ConfettiFX/The-Forge).
@@ -22,28 +22,23 @@
  * under the License.
 */
 
-#include "Shader_Defs.h.fsl"
-#include "Packing.h.fsl"
-#include "vb_resources.h.fsl"
+#include "shader_defs.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "deferred_resources.h.fsl"
 
-STRUCT(PsIn)
+PsIn VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId )
 {
-	DATA(float4, Position, SV_Position);
-#if defined(VULKAN) || defined(ORBIS) || defined(PROSPERO)
-	DATA(FLAT(uint), drawId, TEXCOORD0);
-#endif
-};
+    INIT_MAIN;
 
-uint calculateOutputVBID(bool opaque, uint drawID, uint primitiveID)
-{
-    uint drawID_primID = ((drawID << 23) & 0x7F800000) | (primitiveID & 0x007FFFFF);
-    return (opaque) ? drawID_primID : (1 << 31) | drawID_primID;
-}
+    uint meshIndex;
+    float4x4 mvp = GetModelViewProjAndMeshIndex(GEOMSET_ALPHA_BLEND, VIEW_CAMERA, getDrawID(), meshIndex);
 
-float4 PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
-{
-	INIT_MAIN;
-	float4 Out;
-	Out = unpackUnorm4x8(calculateOutputVBID(true, getDrawID(), primitiveID));
-	RETURN(Out);
+    PsIn Out;
+    Out.Position = mul(mvp, float4(In.Position, 1.0f));
+    Out.TexCoord = unpack2Floats(In.TexCoord);
+    Out.Normal = decodeDir(unpackUnorm2x16(In.Normal));
+    Out.Tangent = decodeDir(unpackUnorm2x16(In.Tangent));
+    Out.MeshIndex = meshIndex;
+    SET_DRAW_ID(Out, drawId, instanceId);
+    RETURN(Out);
 }

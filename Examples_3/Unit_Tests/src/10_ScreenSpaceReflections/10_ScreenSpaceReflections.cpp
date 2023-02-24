@@ -1356,8 +1356,11 @@ class ScreenSpaceReflections: public IApp
 		removeResource(pSkyboxVertexBuffer);
 		removeResource(pScreenQuadVertexBuffer);
 
-		for (Geometry*& model : gModels)
-			removeResource(model);
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(gModels); ++i)
+		{
+			removeResource(gModels[i]);
+			gModels[i] = nullptr;
+		}
 
 		uiDestroyDynamicWidgets(&PPR_Widgets);
 		uiDestroyDynamicWidgets(&SSSR_Widgets);

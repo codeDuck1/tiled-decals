@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"

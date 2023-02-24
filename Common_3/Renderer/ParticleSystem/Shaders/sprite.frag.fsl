@@ -1,5 +1,5 @@
 
-#include "packing.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
 #include "sprite_helpers.h.fsl"
 #include "sprite_render_resources.h.fsl"
@@ -86,7 +86,7 @@ PSOutput PS_MAIN( VSOutput In )
 	float overdrawEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_OVERDRAW, 0.0f);
 	float wireframeEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_WIREFRAME, 0.0f);
 	
-	float4 wireColor = float4(Unpack3PNFromFP32(Get(wireframeColor)).rgb, 1.0f);
+	float4 wireColor = float4(unpack3PNFromFP32(Get(wireframeColor)).rgb, 1.0f);
 
 	float3 wireBarys = In.baryCoord;
 	float3 deltas = fwidth(wireBarys);
@@ -99,8 +99,8 @@ PSOutput PS_MAIN( VSOutput In )
 	overdrawFactor = lerp(0.0f, overdrawFactor, validOut);
 	Out.Color = lerp(Out.Color, float4(1.0f, 1.0f, 1.0f, overdrawFactor), overdrawEnabled);
 
-	float4 complexityLow = float4(Unpack3PNFromFP32(Get(complexityLowColor)), 1.0f);
-	float4 complexityHigh = float4(Unpack3PNFromFP32(Get(complexityHighColor)), 1.0f);
+	float4 complexityLow = float4(unpack3PNFromFP32(Get(complexityLowColor)), 1.0f);
+	float4 complexityHigh = float4(unpack3PNFromFP32(Get(complexityHighColor)), 1.0f);
 	float complexityEnabled = when_gt(Get(debugDrawFlags) & DEBUG_DRAW_MODE_COMPLEXITY, 0.0f);
 	Out.Color = lerp(Out.Color, lerp(complexityLow, complexityHigh, COMPLEXITY), complexityEnabled);
 

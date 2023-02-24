@@ -28,7 +28,7 @@
 // gradients instead of screen-space projected triangles method.
 #define USE_RAY_DIFFERENTIALS
 
-#include "packing.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shading.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
@@ -66,13 +66,13 @@ RES(Buffer(TransparentNodeOIT), vbDepthLinkedListSRV, UPDATE_FREQ_NONE, t31, bin
 RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 18);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t0, binding = 19);
-	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   UPDATE_FREQ_NONE, t1, binding = 19 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 19 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t0, binding = 19);
+	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t1, binding = 19 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t2, binding = 19 + MAX_TEXTURE_UNITS * 2);
 #else
-	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t0, binding = 19);
-	RES(Tex2D(float4), normalMaps[INSTANCE_BUFFER_SIZE],   space5, t0, binding = 19 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[INSTANCE_BUFFER_SIZE], space6, t0, binding = 19 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  space4, t0, binding = 19);
+	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   space5, t0, binding = 19 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t0, binding = 19 + MAX_TEXTURE_UNITS * 2);
 #endif
 
 RES(ByteBuffer, vertexPos,           UPDATE_FREQ_NONE, t10, binding=0);
@@ -81,7 +81,8 @@ RES(ByteBuffer, vertexNormal,        UPDATE_FREQ_NONE, t12, binding=2);
 RES(ByteBuffer, vertexTangent,       UPDATE_FREQ_NONE, t13, binding=3);
 RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t14, binding=4);
 
-RES(Buffer(uint), indirectMaterialBuffer,       UPDATE_FREQ_PER_FRAME, t15, binding=5);
+RES(Buffer(InstanceData), instanceData, UPDATE_FREQ_PER_FRAME, t22, binding = 14);
+RES(Buffer(uint), indirectInstanceIndexBuffer,       UPDATE_FREQ_PER_FRAME, t15, binding=5);
 RES(Buffer(uint), indirectDrawArgs,   UPDATE_FREQ_PER_FRAME, t17, binding=9);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t16, binding=6);
 RES(Buffer(LightData), lights,                  UPDATE_FREQ_NONE, t19, binding=11);
@@ -95,41 +96,62 @@ RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
 float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, uint triangleID, uint trans1_opaque0, uint alpha1_opaque0)
 {
 	// TODO: Inefficient
-	uint materialIndex = GEOMSET_OPAQUE;
-	materialIndex = materialIndex; 
+	uint geomSet = GEOMSET_OPAQUE;
 	if (alpha1_opaque0 == 1)
-		materialIndex = GEOMSET_ALPHA_CUTOUT; 
+		geomSet = GEOMSET_ALPHA_CUTOUT;
 	if (trans1_opaque0 == 1)
-		materialIndex = GEOMSET_ALPHA_BLEND; 
+		geomSet = GEOMSET_ALPHA_BLEND;
 
+	// BaseInstanceBuffer returns constant offset values
+	// The following value defines the maximum amount of indirect draw calls that will be 
+	// drawn at once. This value depends on the number of submeshes or individual objects 
+	// in the scene. Changing a scene will require to change this value accordingly.
+	// #define MAX_DRAWS_INDIRECT 300 
+	//
+	// These values are offsets used to point to the material data depending on the 
+	// type of geometry and on the culling view
+	// #define MATERIAL_BASE_ALPHA0 0
+	// #define MATERIAL_BASE_NOALPHA0 MAX_DRAWS_INDIRECT
+	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
+	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
+	uint geomSetBaseSlot = BaseInstanceBuffer(geomSet, VIEW_CAMERA);
+	uint drawIndex = geomSetBaseSlot + drawID; // Index into indirect buffers at which data for this specific draw is stored
 
 	// This is the start vertex of the current draw batch
 	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
+	uint vertexOffsetOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 3;
 	// View is always 0, since only CAMERA_VIEW sets are stored
-    uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, materialIndex, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
+    uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, geomSet, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
+	uint vertexOffsetIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, geomSet, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + vertexOffsetOffset);
 	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
+	uint vertexOffset = Get(indirectDrawArgs)[vertexOffsetIndex];
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
 	uint triIdx2 = (triangleID * 3 + 2) + startIndex;
 
-	uint index0 = LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
-	uint index1 = LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
-	uint index2 = LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
+	uint index0 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
+	uint index1 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
+	uint index2 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
 
 	// Load vertex data of the 3 vertices
 	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), index0 * 12)).xyz;
 	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), index1 * 12)).xyz;
 	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), index2 * 12)).xyz;
 
-	// Transform positions to clip space
-	float4 pos0 = mul(Get(transform)[VIEW_CAMERA].mvp, float4(v0pos, 1.0f));
-	float4 pos1 = mul(Get(transform)[VIEW_CAMERA].mvp, float4(v1pos, 1.0f));
-	float4 pos2 = mul(Get(transform)[VIEW_CAMERA].mvp, float4(v2pos, 1.0f));
+	float4x4 mvp = Get(transform)[VIEW_CAMERA].mvp;
 
-	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP,pos0);
-	float4 wPos1 = mul(Get(transform)[VIEW_CAMERA].invVP,pos1);
-	float4 wPos2 = mul(Get(transform)[VIEW_CAMERA].invVP,pos2);
+	// If this triangle comes from an instance of an object we need to include model matrix
+	uint instanceIndex = (Get(indirectInstanceIndexBuffer)[drawIndex] & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+	if (instanceIndex != INSTANCE_INDEX_NONE)
+	{
+		mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+	}
+
+	// Transform positions to clip space
+	float4 pos0 = mul(mvp, float4(v0pos, 1.0f));
+	float4 pos1 = mul(mvp, float4(v1pos, 1.0f));
+	float4 pos2 = mul(mvp, float4(v2pos, 1.0f));
 
 	float2 two_over_windowsize = Get(twoOverRes);
 
@@ -156,6 +178,10 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 			unpack2Floats(LoadByte(Get(vertexTexCoord), index2 << 2)) 
 	);
 #if defined(USE_RAY_DIFFERENTIALS)
+	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP, pos0);
+	float4 wPos1 = mul(Get(transform)[VIEW_CAMERA].invVP, pos1);
+	float4 wPos2 = mul(Get(transform)[VIEW_CAMERA].invVP, pos2);
+
 	float3 positionDX = mul(Get(transform)[VIEW_CAMERA].invVP, float4((screenPos+two_over_windowsize.x) * w, z, w)).xyz;
 	float3 positionDY = mul(Get(transform)[VIEW_CAMERA].invVP, float4((screenPos+two_over_windowsize.y) * w, z, w)).xyz;
 
@@ -170,35 +196,12 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	float2 texCoordDY = results.dy;
 	float2 texCoord = results.interp;
 
-	/////////////LOAD///////////////////////////////
-	// TANGENT INTERPOLATION
-	// Apply perspective division to tangents
-	float3x3 tangents = make_f3x3_rows(
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))) ,
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2))) 
-	);
-	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));
-
-	// BaseInstanceBuffer returns constant offset values
-	// The following value defines the maximum amount of indirect draw calls that will be 
-	// drawn at once. This value depends on the number of submeshes or individual objects 
-	// in the scene. Changing a scene will require to change this value accordingly.
-	// #define MAX_DRAWS_INDIRECT 300 
-	//
-	// These values are offsets used to point to the material data depending on the 
-	// type of geometry and on the culling view
-	// #define MATERIAL_BASE_ALPHA0 0
-	// #define MATERIAL_BASE_NOALPHA0 MAX_DRAWS_INDIRECT
-	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
-	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
-	uint materialBaseSlot = BaseInstanceBuffer(materialIndex, VIEW_CAMERA);
-
-	// potential results for materialBaseSlot + drawID are
+	// potential results for geomSetBaseSlot + drawID are
 	// 0 - 299 - shadow alpha
 	// 300 - 599 - shadow no alpha
 	// 600 - 899 - camera alpha
-	uint materialID = Get(indirectMaterialBuffer)[materialBaseSlot + drawID];
+	uint meshIndex = (Get(indirectInstanceIndexBuffer)[drawIndex] & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
+	uint materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
 
 	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES
 	// Reconstruct normal map Z from X and Y
@@ -219,6 +222,15 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.0f - 1.0f;
 	reconstructedNormalMap.z = sqrt(1 - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy));
 
+	// TANGENT INTERPOLATION
+	// Apply perspective division to tangents
+	float3x3 tangents = make_f3x3_rows(
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2)))
+	);
+	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut, tangents));
+
 	// NORMAL INTERPOLATION
 	float3x3 normals = make_f3x3_rows(
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index0 << 2))) ,
@@ -226,6 +238,14 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2))) 
 	);
 	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));
+
+	if (instanceIndex != INSTANCE_INDEX_NONE)
+	{
+		float3x3 adj = adjoint(Get(instanceData)[instanceIndex].modelMtx);
+		normal = normalize(mul(adj, normal));
+		
+		tangent = normalize(mul(Get(instanceData)[instanceIndex].modelMtx, float4(tangent, 0.f)).xyz);
+	}
 
 	// Calculate vertex binormal from normal and tangent
 	float3 binormal = normalize(cross(tangent, normal));
@@ -241,7 +261,7 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 
 	float ao = 1.0f;
 
-	bool isTwoSided = (alpha1_opaque0 == 1 || trans1_opaque0 == 1) && bool(Get(meshConstantsBuffer)[materialID].twoSided);
+	bool isTwoSided = (alpha1_opaque0 == 1 || trans1_opaque0 == 1) && bool(Get(meshConstantsBuffer)[meshIndex].flags & MESH_CONSTANT_FLAG_TWO_SIDED);
 	bool isBackFace = false;
 
 	float3 ViewVec = normalize(Get(camPos).xyz - position.xyz);
@@ -355,9 +375,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	if (alphaBit_transBit_drawID_triID != ~0u)
 	{
 		// Extract packed data
-		uint drawID = (alphaBit_transBit_drawID_triID >> DRAW_ID_LOW_BIT) & 0x000000FF;
-		uint triangleID = (alphaBit_transBit_drawID_triID & PRIM_ID_MASK);
-		uint alpha1_opaque0 = (alphaBit_transBit_drawID_triID >> ALPH_IS_LOW_BIT);
+		uint drawID = (alphaBit_transBit_drawID_triID & DRAW_ID_MASK) >> DRAW_ID_LOW_BIT;
+		uint triangleID = (alphaBit_transBit_drawID_triID & PRIM_ID_MASK) >> PRIM_ID_LOW_BIT;
+		uint alpha1_opaque0 = (alphaBit_transBit_drawID_triID & ALPH_IS_MASK) >> ALPH_IS_LOW_BIT;
 		
 		float4 VisColor = tri_data_to_frag_color(In.position, In.screenPos, drawID, triangleID, 0, alpha1_opaque0);
 		OutColor = VisColor.xyz;
@@ -391,8 +411,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			uint nodeNextIdx = node.next;
 			uint nodeTriangleData = node.triangleData;
 
-			uint nodeDrawID = (nodeTriangleData >> DRAW_ID_LOW_BIT) & 0x000000FF;
-			uint nodeTriangleID = (nodeTriangleData & PRIM_ID_MASK);
+			uint nodeDrawID = (nodeTriangleData & DRAW_ID_MASK) >> DRAW_ID_LOW_BIT;
+			uint nodeTriangleID = (nodeTriangleData & PRIM_ID_MASK) >> PRIM_ID_LOW_BIT;
 			float4 nodeColorData = tri_data_to_frag_color(In.position, In.screenPos, nodeDrawID, nodeTriangleID, 1, 0);
 
 			// Manual visbuf depth test

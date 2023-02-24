@@ -22,32 +22,29 @@
  * under the License.
 */
 
-#include "packing.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
-
-STRUCT(PsInAlphaTested)
-{
-	DATA(float4, position, SV_Position);
-	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
 
 PS_ZORDER_EARLYZ()
 
 void PS_MAIN( PsInAlphaTested In )
 {
-    INIT_MAIN;
-    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_BLEND, VIEW_SHADOW);
-    uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
+	INIT_MAIN;
 
-    float alpha = 0.0f;
-    BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+    uint materialID = 0;
+
+#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+	materialID = In.materialID;
+#else
+	materialID = GetMaterialID(GEOMSET_ALPHA_BLEND, VIEW_SHADOW, getDrawID());
+#endif
+
+	float alpha = 0.0f;
+	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
 		alpha = SampleTex2D(Get(diffuseMaps)[materialID], Get(textureFilter), In.texCoord).a;
-    EndNonUniformResourceIndex();
+	EndNonUniformResourceIndex();
 
-    clip(alpha - 0.5f);
-    RETURN();
+	clip(alpha - 0.5f);
+	RETURN();
 }

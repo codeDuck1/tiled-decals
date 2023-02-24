@@ -49,6 +49,7 @@
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
+#include "../../Utilities/Math/ShaderUtilities.h" // Packing functions
 
 #if defined(__ANDROID__) && defined(VULKAN)
 #include <shaderc/shaderc.h>
@@ -494,106 +495,27 @@ static inline ResourceState util_determine_resource_start_state(const BufferDesc
 	}
 }
 
-#define F16_EXPONENT_BITS 0x1F
-#define F16_EXPONENT_SHIFT 10
-#define F16_EXPONENT_BIAS 15
-#define F16_MANTISSA_BITS 0x3ff
-#define F16_MANTISSA_SHIFT (23 - F16_EXPONENT_SHIFT)
-#define F16_MAX_EXPONENT (F16_EXPONENT_BITS << F16_EXPONENT_SHIFT)
-
-static inline uint16_t util_float_to_half(float val)
-{
-	uint32_t f32 = (*(uint32_t*)&val);
-	uint16_t f16 = 0;
-	/* Decode IEEE 754 little-endian 32-bit floating-point value */
-	int sign = (f32 >> 16) & 0x8000;
-	/* Map exponent to the range [-127,128] */
-	int exponent = ((f32 >> 23) & 0xff) - 127;
-	int mantissa = f32 & 0x007fffff;
-	if (exponent == 128)
-	{ /* Infinity or NaN */
-		f16 = (uint16_t)(sign | F16_MAX_EXPONENT);
-		if (mantissa)
-			f16 |= (mantissa & F16_MANTISSA_BITS);
-	}
-	else if (exponent > 15)
-	{ /* Overflow - flush to Infinity */
-		f16 = (unsigned short)(sign | F16_MAX_EXPONENT);
-	}
-	else if (exponent > -15)
-	{ /* Representable value */
-		exponent += F16_EXPONENT_BIAS;
-		mantissa >>= F16_MANTISSA_SHIFT;
-		f16 = (unsigned short)(sign | exponent << F16_EXPONENT_SHIFT | mantissa);
-	}
-	else
-	{
-		f16 = (unsigned short)sign;
-	}
-	return f16;
-}
-
 static inline void util_pack_float2_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
 {
-	struct f2
-	{
-		float x;
-		float y;
-	};
-
-	ASSERT(srcStride == sizeof(f2));
+	COMPILE_ASSERT(sizeof(float2) == sizeof(float[2]));
+	ASSERT(srcStride == sizeof(float2));
 	ASSERT(dstStride == sizeof(uint32_t));
 
-	f2* f = (f2*)src;
+	float2* f = (float2*)src;
 	for (uint32_t e = 0; e < count; ++e)
 	{
-		*(uint32_t*)(dst + e * sizeof(uint32_t) + offset) =
-			((util_float_to_half(f[e].x) & 0x0000FFFF) | ((util_float_to_half(f[e].y) << 16) & 0xFFFF0000));
+		*(uint32_t*)(dst + e * sizeof(uint32_t) + offset) = packFloat2ToHalf2(f[e]);
 	}
 }
-
-static inline uint32_t util_float2_to_unorm2x16(const float* v)
-{
-	uint32_t x = (uint32_t)round(clamp(v[0], 0, 1) * 65535.0f);
-	uint32_t y = (uint32_t)round(clamp(v[1], 0, 1) * 65535.0f);
-	return ((uint32_t)0x0000FFFF & x) | ((y << 16) & (uint32_t)0xFFFF0000);
-}
-
-#define OCT_WRAP(v, w) ((1.0f - abs((w))) * ((v) >= 0.0f ? 1.0f : -1.0f))
 
 static inline void util_pack_float3_direction_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
 {
-	struct f3
-	{
-		float x;
-		float y;
-		float z;
-	};
+	COMPILE_ASSERT(sizeof(float3) == sizeof(float[3]));
 	ASSERT(dstStride == sizeof(uint32_t));
 	for (uint32_t e = 0; e < count; ++e)
 	{
-		f3    f = *(f3*)(src + e * srcStride);
-		float absLength = (abs(f.x) + abs(f.y) + abs(f.z));
-		f3    enc = {};
-		if (absLength)
-		{
-			enc.x = f.x / absLength;
-			enc.y = f.y / absLength;
-			enc.z = f.z / absLength;
-			if (enc.z < 0)
-			{
-				float oldX = enc.x;
-				enc.x = OCT_WRAP(enc.x, enc.y);
-				enc.y = OCT_WRAP(enc.y, oldX);
-			}
-			enc.x = enc.x * 0.5f + 0.5f;
-			enc.y = enc.y * 0.5f + 0.5f;
-			*(uint32_t*)(dst + e * dstStride + offset) = util_float2_to_unorm2x16(&enc.x);
-		}
-		else
-		{
-			*(uint32_t*)(dst + e * dstStride + offset) = 0;
-		}
+		float3 f = *(float3*)(src + e * srcStride);
+		*(uint32_t*)(dst + e * dstStride + offset) = packFloat3DirectionToHalf2(f);
 	}
 }
 
@@ -1621,6 +1543,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 	}
 
 	Geometry* geom = (Geometry*)tf_calloc(1, geomSize);
+
 	ASSERT(geom);
 	if (!geom)
 	{
@@ -1630,73 +1553,115 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 
 	fsReadFromStream(&file, geom, geomSize);
 
-	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
-	geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(geom->mDrawArgCount * sizeof(*geom->pDrawArgs), 16));
-	geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(geom->mJointCount * sizeof(*geom->pInverseBindPoses), 16));
+	uint32_t geomDataSize = 0;
+	fsReadFromStream(&file, &geomDataSize, sizeof(uint32_t));
+	ASSERT(geomDataSize > 0);
+	if (geomDataSize == 0)
+	{
+		LOGF(eERROR, "File '%s': Geometry object must have a size greater than 0.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
 
-	// Determine index stride
-	const uint32_t indexStride = geom->mVertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
+	GeometryData* geomData = (GeometryData*)tf_calloc(1, geomDataSize);
+	ASSERT(geomData);
+	if (!geomData)
+	{
+		LOGF(eERROR, "File '%s': Geometry object is a nullptr.", pDesc->pFileName);
+		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+	}
+
+	fsReadFromStream(&file, geomData, geomDataSize);
 
 	uint32_t shadowSize = 0;
 	fsReadFromStream(&file, &shadowSize, sizeof(uint32_t));
 	ASSERT(shadowSize > 0);
-	if (shadowSize < sizeof *geom->pShadow)
+	if (shadowSize < sizeof(*geomData->pShadow))
 	{
 		LOGF(
 		  eERROR,
 		  "File '%s': Geometry object has shadow with size less than %x, got %x",
 		  pDesc->pFileName,
-		  (int)sizeof *geom->pShadow,
+		  (int)sizeof(*geomData->pShadow),
 		  (int)shadowSize);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
-	geom->pShadow = (Geometry::ShadowData*)tf_malloc(shadowSize);
-	if (!geom->pShadow)
+	geomData->pShadow = (GeometryData::ShadowData*)tf_malloc(shadowSize);
+	if (!geomData->pShadow)
 	{
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
-	if (fsReadFromStream(&file, geom->pShadow, shadowSize) != shadowSize)
+	if (fsReadFromStream(&file, geomData->pShadow, shadowSize) != shadowSize)
 	{
-		tf_free(geom->pShadow);
 		LOGF(eERROR, "File '%s': Failed to read Geometry object's shadow.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
+	fsCloseStream(&file);
+
+	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
+
+	// If input geometry is provided we use it.
+	Geometry* pDstGeom = nullptr;
+	bool needBufferCreation = true;
+
+	if (pDesc->pBigBuffers) // Loading all meshes into combined index/vertex buffers
 	{
-		size_t requiredSize = 0;
+		ASSERT(pDesc->pBigBuffers->ppGeometry && "If pBigBuffers is set ppGeometry in it must be valid");
 
-		requiredSize += sizeof *geom->pShadow;
-
-		requiredSize += geom->mIndexCount * indexStride;
-
-		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount;
-		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount;
-		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount;
-		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount;
-		requiredSize += geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * geom->mVertexCount;
-
-		if (requiredSize != shadowSize)
+		// Use existing geometry
+		if (*pDesc->pBigBuffers->ppGeometry)
 		{
-			tf_free(geom->pShadow);
-			LOGF(eERROR, "File '%s': Wrong shadow size %x, expected %x.", pDesc->pFileName, (int)shadowSize, (int)requiredSize);
-			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+			pDstGeom = *pDesc->pBigBuffers->ppGeometry;
+
+			// If geometry object is provided there's no need to create new buffers, they already exist
+			needBufferCreation = false;
+		}
+		else
+		{
+			// First time we are loading geometry, we need to create the big geometry object
+			// TODO: Move this to a separate function that needs to be called before loading any geometry
+
+			uint32_t size = sizeof(Geometry);
+			size += sizeof(IndirectDrawIndexArguments) * pDesc->pBigBuffers->mDrawArgsMaxSize;
+			pDstGeom = (Geometry*)tf_calloc(1, size);
+
+			pDstGeom->pDrawArgs = (IndirectDrawIndexArguments*)(pDstGeom + 1); //-V1027
+			pDstGeom->mIndexType = geom->mIndexType;
+
 		}
 	}
+	else
+		pDstGeom = geom; // Normal loading, one mesh in one geometry object
 
-	geom->pShadow->pIndices = geom->pShadow + 1;
-	geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (geom->mIndexCount * indexStride);
-	geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] +
-		(geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount);
-	geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] +
-		(geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount);
-	geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] +
-		(geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount);
-	geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] +
-		(geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount);
+	if (geomData->mJointCount > 0)
+	{
+		geomData->pInverseBindPoses = (mat4*)(geomData + 1); //-V1027
+		geomData->pJointRemaps = (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(geomData->mJointCount * sizeof(*geomData->pInverseBindPoses), 16));
+	}
 
-	fsCloseStream(&file);
+	// Determine index stride
+	const uint32_t indexStride = geom->mVertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
+
+	geomData->pShadow->pIndices = geomData->pShadow + 1;
+	geomData->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geomData->pShadow->pIndices + (geom->mIndexCount * indexStride);
+	geomData->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] +
+		(geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount);
+	geomData->pShadow->pAttributes[SEMANTIC_TANGENT] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_NORMAL] +
+		(geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount);
+	geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TANGENT] +
+		(geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] * geom->mVertexCount);
+	geomData->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] +
+		(geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount);
+	geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_JOINTS] +
+		(geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount);
+
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides); ++i)
+	{
+		if (geomData->pShadow->mVertexStrides[i] == 0)
+			geomData->pShadow->pAttributes[i] = nullptr;
+	}
 
 	uint32_t         vertexStrides[SEMANTIC_TEXCOORD9 + 1] = {};      // stride in the GPU layout
 	uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
@@ -1722,7 +1687,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 			defaultTexcoordSemantic = attr->mSemantic;
 		}
 
-		const uint32_t srcFormatSize = (uint32_t)geom->pShadow->mVertexStrides[attr->mSemantic];    //-V522
+		const uint32_t srcFormatSize = (uint32_t)geomData->pShadow->mVertexStrides[attr->mSemantic];    //-V522
 
 		vertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
 		vertexOffsets[attr->mSemantic] = attr->mOffset;
@@ -1778,23 +1743,37 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 	// Allocate buffer memory
 	const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
 
-	// Index buffer
-	BufferDesc indexBufferDesc = {};
-	indexBufferDesc.mDescriptors =
-		DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-			: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-	indexBufferDesc.mSize = indexStride * geom->mIndexCount;
-	indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
-	indexBufferDesc.mStructStride = indexStride;
-	indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
-	addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
+	uint32_t dstIndexStride = indexStride;
 
-	indexUpdateDesc->mSize = geom->mIndexCount * indexStride;
-	indexUpdateDesc->pBuffer = geom->pIndexBuffer;
+	if (needBufferCreation)
+	{
+		const uint32_t indexBufferSize = pDesc->pBigBuffers ? pDesc->pBigBuffers->mIndexBufferSize : dstIndexStride * geom->mIndexCount;
+
+		// Index buffer
+		BufferDesc indexBufferDesc = {};
+		indexBufferDesc.mDescriptors =
+			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+		indexBufferDesc.mSize = indexBufferSize;
+		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? dstIndexStride : sizeof(uint32_t)));
+		indexBufferDesc.mStructStride = dstIndexStride;
+		indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
+		addBuffer(pRenderer, &indexBufferDesc, &pDstGeom->pIndexBuffer);
+	}
+	else
+	{
+		dstIndexStride = pDstGeom->mIndexType == INDEX_TYPE_UINT16 ? sizeof(uint16_t) : sizeof(uint32_t);
+		ASSERT(pDstGeom->mIndexDstOffset + dstIndexStride * geom->mIndexCount <= pDesc->pBigBuffers->mIndexBufferSize);
+	}
+
+	indexUpdateDesc->mSize = geom->mIndexCount * dstIndexStride;
+	indexUpdateDesc->pBuffer = pDstGeom->pIndexBuffer;
+	indexUpdateDesc->mDstOffset = pDstGeom->mIndexDstOffset;
+	pDstGeom->mIndexDstOffset += indexUpdateDesc->mSize;
 	if (gUma)
 	{
-		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
+		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)pDstGeom->pIndexBuffer->pCpuMappedAddress + indexUpdateDesc->mDstOffset };
 	}
 	else
 	{
@@ -1809,24 +1788,39 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 		if (!vertexStrides[i])
 			continue;
 
-		BufferDesc vertexBufferDesc = {};
-		vertexBufferDesc.mDescriptors =
-			DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-		vertexBufferDesc.mSize = vertexStrides[i] * geom->mVertexCount;
-		vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
-		vertexBufferDesc.mStructStride = vertexStrides[i];
-		vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
-		addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
+		const uint32_t vertexAttributeCopySize = vertexStrides[i] * geom->mVertexCount;
 
-		geom->mVertexStrides[bufferCounter] = vertexStrides[i];
+		if (needBufferCreation)
+		{
+			const uint32_t vertexBufferSize = pDesc->pBigBuffers ? pDesc->pBigBuffers->mVertexBufferSizes[i] : vertexStrides[i] * geom->mVertexCount;
 
-		vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
-		vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
+			BufferDesc vertexBufferDesc = {};
+			vertexBufferDesc.mDescriptors =
+				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+			vertexBufferDesc.mSize = vertexBufferSize;
+			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
+			vertexBufferDesc.mStructStride = vertexStrides[i];
+			vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+			vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
+			addBuffer(pRenderer, &vertexBufferDesc, &pDstGeom->pVertexBuffers[bufferCounter]);
+
+			pDstGeom->mVertexStrides[bufferCounter] = vertexStrides[i];
+		}
+		else
+		{
+			ASSERT(pDstGeom->mVertexStrides[bufferCounter] == vertexStrides[i]);
+			ASSERT(pDstGeom->mVertexDstOffset[bufferCounter] + vertexAttributeCopySize <= pDesc->pBigBuffers->mVertexBufferSizes[bufferCounter]);
+		}
+
+
+		vertexUpdateDesc[i].pBuffer = pDstGeom->pVertexBuffers[bufferCounter];
+		vertexUpdateDesc[i].mSize = vertexAttributeCopySize;
+		vertexUpdateDesc[i].mDstOffset = pDstGeom->mVertexDstOffset[i];
+		pDstGeom->mVertexDstOffset[bufferCounter] += vertexUpdateDesc[i].mSize;
 		if (gUma)
 		{
-			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
+			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)pDstGeom->pVertexBuffers[bufferCounter]->pCpuMappedAddress + vertexUpdateDesc[i].mDstOffset };
 		}
 		else
 		{
@@ -1838,11 +1832,27 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 
 	geom->mVertexBufferCount = bufferCounter;
 
-	memcpy(indexUpdateDesc->pMappedData, geom->pShadow->pIndices, indexStride * geom->mIndexCount);
+	if (indexStride == dstIndexStride)
+		memcpy(indexUpdateDesc->pMappedData, geomData->pShadow->pIndices, indexStride * geom->mIndexCount);
+	else
+	{
+		if (sizeof(uint16_t) == indexStride)
+		{
+			uint32_t* dst = (uint32_t*)indexUpdateDesc->pMappedData;
+			const uint16_t* src = (uint16_t*)geomData->pShadow->pIndices;
+			for (uint32_t idx = 0; idx < geom->mIndexCount; ++idx)
+				dst[idx] = src[idx];
+		}
+		else
+		{
+			LOGF(eERROR, "Trying to copy uint32 indexes into uint16 buffers, data will be lost: '%s'", pDesc->pFileName);
+			ASSERT(false);
+		}
+	}
 
 	for (uint32_t i = 0; i < MAX_VERTEX_ATTRIBS; ++i)
 	{
-		if (!geom->pShadow->pAttributes[i])
+		if (!geomData->pShadow->pAttributes[i])
 			continue;
 		// Invalid vertexOffset means pVertexLayout doesn't use this attribute, no need to copy it
 		if (vertexOffsets[i] == UINT_MAX)
@@ -1852,33 +1862,30 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 		const uint32_t offset = vertexOffsets[i];
 		const uint32_t stride = vertexStrides[binding];
 
-		const uint8_t* src =
-			(uint8_t*)geom->pShadow->pAttributes[i];
+		const uint8_t* src = (uint8_t*)geomData->pShadow->pAttributes[i];
+		uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
 
 		// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
 		// In this case a simple memcpy will be enough to transfer the data to the buffer
 		if (1 == vertexAttribCount[binding])
 		{
-			uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
-
 			if (vertexPacking[i])
-				vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, 0, src, dst);
+				vertexPacking[i](geom->mVertexCount, geomData->pShadow->mVertexStrides[i], stride, 0, src, dst);
 			else
-				memcpy(dst, src, geom->pShadow->mVertexStrides[i] * geom->mVertexCount);
+				memcpy(dst, src, geomData->pShadow->mVertexStrides[i] * geom->mVertexCount);
 		}
 		else
 		{
-			uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
 			// Loop through all vertices copying into the correct place in the vertex buffer
 			// Example:
 			// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
 
 			if (vertexPacking[i])
-				vertexPacking[i](geom->mVertexCount, geom->pShadow->mVertexStrides[i], stride, offset, src, dst);
+				vertexPacking[i](geom->mVertexCount, geomData->pShadow->mVertexStrides[i], stride, offset, src, dst);
 			else
 			{
 				for (uint32_t e = 0; e < geom->mVertexCount; ++e)
-					memcpy(dst + e * stride + offset, src + e * geom->pShadow->mVertexStrides[i], geom->pShadow->mVertexStrides[i]);
+					memcpy(dst + e * stride + offset, src + e * geomData->pShadow->mVertexStrides[i], geomData->pShadow->mVertexStrides[i]);
 			}
 		}
 	}
@@ -1886,12 +1893,51 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 	// If the user doesn't want the shadowed data we don't need it any more
 	if ((pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED) != GEOMETRY_LOAD_FLAG_SHADOWED)
 	{
-		tf_free(geom->pShadow);
-		geom->pShadow = nullptr;
+		tf_free(geomData->pShadow);
+		geomData->pShadow = nullptr;
+	}
+
+	if (pDesc->pBigBuffers)
+	{
+		ASSERT((uint32_t)(pDstGeom->mDrawArgCount + geom->mDrawArgCount) <= pDesc->pBigBuffers->mDrawArgsMaxSize);
+
+		if (needBufferCreation)
+		{
+			ASSERT(*pDesc->pBigBuffers->ppGeometry == nullptr);
+
+			// We just created the big geometry object, set some constant data
+			pDstGeom->mIndexType = geom->mIndexType;
+			pDstGeom->mVertexBufferCount = geom->mVertexBufferCount;
+
+			*pDesc->pBigBuffers->ppGeometry = pDstGeom;
+		}
+
+		for (uint32_t i = 0; i < geom->mDrawArgCount; ++i)
+		{
+			IndirectDrawIndexArguments args = geom->pDrawArgs[i];
+			args.mStartIndex += pDstGeom->mIndexCount;
+			args.mVertexOffset += pDstGeom->mVertexCount;
+			pDstGeom->pDrawArgs[pDstGeom->mDrawArgCount++] = args;
+		}
+
+		pDstGeom->mIndexCount += geom->mIndexCount;
+		pDstGeom->mVertexCount += geom->mVertexCount;
+
+		tf_free(geom);
+	}
+	else
+		*pDesc->ppGeometry = geom;
+
+	if (pDesc->ppGeometryData)
+		*pDesc->ppGeometryData = geomData;
+	else
+	{
+		tf_free(geomData->pShadow);
+		tf_free(geomData);
 	}
 
 	tf_free(pDesc->pVertexLayout);
-	*pDesc->ppGeometry = geom;
+
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
@@ -2106,76 +2152,142 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	// This depends on vertex count rather than the stride specified in gltf
 	// since gltf assumes we have index buffer per primitive which is non optimal
 	const uint32_t indexStride = vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
+	uint32_t dstIndexStride = indexStride;
 
 	uint32_t totalSize = 0;
 	totalSize += round_up(sizeof(Geometry), 16);
 	totalSize += round_up(drawCount * sizeof(IndirectDrawIndexArguments), 16);
-	totalSize += round_up(jointCount * sizeof(mat4), 16);
-	totalSize += round_up(jointCount * sizeof(uint32_t), 16);
 
 	Geometry* geom = (Geometry*)tf_calloc(1, totalSize);
 	ASSERT(geom);
 
 	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
-	geom->pInverseBindPoses = (mat4*)((uint8_t*)geom->pDrawArgs + round_up(drawCount * sizeof(*geom->pDrawArgs), 16));
-	geom->pJointRemaps = (uint32_t*)((uint8_t*)geom->pInverseBindPoses + round_up(jointCount * sizeof(*geom->pInverseBindPoses), 16));
+
+	uint32_t totalDataSize = 0;
+	totalDataSize += round_up(sizeof(GeometryData), 16);
+	totalDataSize += round_up(jointCount * sizeof(mat4), 16);
+	totalDataSize += round_up(jointCount * sizeof(uint32_t), 16);
+
+	GeometryData* geomData = (GeometryData*)tf_calloc(1, totalDataSize);
+	ASSERT(geomData);
+
+	if (jointCount > 0)
+	{
+		geomData->pInverseBindPoses = (mat4*)((uint8_t*)geomData + round_up(sizeof(*geomData), 16));     //-V1027
+		geomData->pJointRemaps = (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(jointCount * sizeof(*geomData->pInverseBindPoses), 16));
+	}
 
 	uint32_t shadowSize = 0;
 	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
 	{
-		shadowSize += sizeof(Geometry::ShadowData);
+		shadowSize += sizeof(GeometryData::ShadowData);
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL) * vertexCount;
+		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT) * vertexCount;
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0) * vertexCount;
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS) * vertexCount;
 		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS) * vertexCount;
 		shadowSize += indexCount * indexStride;
 
-		geom->pShadow = (Geometry::ShadowData*)tf_calloc(1, shadowSize);
-		geom->pShadow->pIndices = geom->pShadow + 1;
+		geomData->pShadow = (GeometryData::ShadowData*)tf_calloc(1, shadowSize);
+		geomData->pShadow->pIndices = geomData->pShadow + 1;
 
-		geom->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
-		geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
-		geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
-		geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
-		geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
+		geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
+		geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
+		geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] = gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT);
+		geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
+		geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
+		geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
 
-		geom->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geom->pShadow->pIndices + (indexCount * indexStride);
-		geom->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + geom->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
-		geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + geom->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
-		geom->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geom->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
-		geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + geom->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
-		ASSERT(((const char*)geom->pShadow) + shadowSize == ((char*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geom->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
+		geomData->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geomData->pShadow->pIndices + (indexCount * indexStride);
+		geomData->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] + geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
+		geomData->pShadow->pAttributes[SEMANTIC_TANGENT] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_NORMAL] + geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
+		geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TANGENT] + geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] * vertexCount;
+		geomData->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
+		geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_JOINTS] + geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
+		ASSERT(((const char*)geomData->pShadow) + shadowSize == ((char*)geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
 		// #TODO: Add more if needed
+
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides); ++i)
+		{
+			if (geomData->pShadow->mVertexStrides[i] == 0)
+				geomData->pShadow->pAttributes[i] = nullptr;
+		}
 	}
 
 	geom->mVertexBufferCount = vertexBufferCount;
 	geom->mDrawArgCount = drawCount;
 	geom->mIndexCount = indexCount;
 	geom->mVertexCount = vertexCount;
-	geom->mIndexType = (sizeof(uint16_t) == indexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
-	geom->mJointCount = jointCount;
+	geom->mIndexType = (sizeof(uint16_t) == dstIndexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
+	geomData->mJointCount = jointCount;
+
+	// If input geometry is provided we use it.
+	Geometry* pDstGeom = nullptr;
+
+	bool needBufferCreation = true;
+
+	if (pDesc->pBigBuffers) // Loading all meshes into combined index/vertex buffers
+	{
+		ASSERT(pDesc->pBigBuffers->ppGeometry && "If pBigBuffers is set ppGeometry in it must be valid");
+
+		// Use existing geometry
+		if (*pDesc->pBigBuffers->ppGeometry)
+		{
+			pDstGeom = *pDesc->pBigBuffers->ppGeometry;
+
+			// If geometry object is provided there's no need to create new buffers, they already exist
+			needBufferCreation = false;
+		}
+		else
+		{
+			// First time we are loading geometry, we need to create the big geometry object
+			// TODO: Move this to a separate function that needs to be called before loading any geometry
+
+			uint32_t size = sizeof(Geometry);
+			size += sizeof(IndirectDrawIndexArguments) * pDesc->pBigBuffers->mDrawArgsMaxSize;
+			pDstGeom = (Geometry*)tf_calloc(1, size);
+
+			pDstGeom->pDrawArgs = (IndirectDrawIndexArguments*)(pDstGeom + 1); //-V1027
+			pDstGeom->mIndexType = geom->mIndexType;
+
+		}
+	}
+	else
+		pDstGeom = geom; // Normal loading, one mesh in one geometry object
 
 	// Allocate buffer memory
 	const bool structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS);
 
-	// Index buffer
-	BufferDesc indexBufferDesc = {};
-	indexBufferDesc.mDescriptors =
-		DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-			: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-	indexBufferDesc.mSize = indexStride * indexCount;
-	indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? indexStride : sizeof(uint32_t)));
-	indexBufferDesc.mStructStride = indexStride;
-	indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
-	addBuffer(pRenderer, &indexBufferDesc, &geom->pIndexBuffer);
+	if(needBufferCreation)
+	{
+		const uint32_t indexBufferSize = pDesc->pBigBuffers ? pDesc->pBigBuffers->mIndexBufferSize : dstIndexStride * geom->mIndexCount;
 
-	indexUpdateDesc->mSize = indexCount * indexStride;
-	indexUpdateDesc->pBuffer = geom->pIndexBuffer;
+		// Index buffer
+		BufferDesc indexBufferDesc = {};
+		indexBufferDesc.mDescriptors =
+			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+		indexBufferDesc.mSize = indexBufferSize;
+		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? dstIndexStride : sizeof(uint32_t)));
+		indexBufferDesc.mStructStride = dstIndexStride;
+		indexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		indexBufferDesc.mStartState = gUma ? RESOURCE_STATE_INDEX_BUFFER : indexBufferDesc.mStartState;
+		addBuffer(pRenderer, &indexBufferDesc, &pDstGeom->pIndexBuffer);
+	}
+	else
+	{
+		dstIndexStride = pDstGeom->mIndexType == INDEX_TYPE_UINT16 ? sizeof(uint16_t) : sizeof(uint32_t);
+		ASSERT(pDstGeom->mIndexDstOffset + dstIndexStride * geom->mIndexCount <= pDesc->pBigBuffers->mIndexBufferSize);
+	}
+
+	indexUpdateDesc->mSize = indexCount * dstIndexStride;
+	indexUpdateDesc->pBuffer = pDstGeom->pIndexBuffer;
+	indexUpdateDesc->mDstOffset = pDstGeom->mIndexDstOffset;
+	pDstGeom->mIndexDstOffset += indexUpdateDesc->mSize;
 	if (gUma)
 	{
-		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)geom->pIndexBuffer->pCpuMappedAddress };
+		indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)pDstGeom->pIndexBuffer->pCpuMappedAddress + indexUpdateDesc->mDstOffset };
 	}
 	else
 	{
@@ -2189,24 +2301,38 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 		if (!vertexStrides[i])
 			continue;
 
-		BufferDesc vertexBufferDesc = {};
-		vertexBufferDesc.mDescriptors =
-			DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
-				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
-		vertexBufferDesc.mSize = vertexStrides[i] * vertexCount;
-		vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
-		vertexBufferDesc.mStructStride = vertexStrides[i];
-		vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
-		addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
+		const uint32_t vertexAttributeCopySize = vertexStrides[i] * geom->mVertexCount;
 
-		geom->mVertexStrides[bufferCounter] = vertexStrides[i];
+		if (needBufferCreation)
+		{
+			const uint32_t vertexBufferSize = pDesc->pBigBuffers ? pDesc->pBigBuffers->mVertexBufferSizes[i] : vertexStrides[i] * geom->mVertexCount;
 
-		vertexUpdateDesc[i].pBuffer = geom->pVertexBuffers[bufferCounter];
-		vertexUpdateDesc[i].mSize = vertexBufferDesc.mSize;
+			BufferDesc vertexBufferDesc = {};
+			vertexBufferDesc.mDescriptors =
+				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
+					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+			vertexBufferDesc.mSize = vertexBufferSize;
+			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
+			vertexBufferDesc.mStructStride = vertexStrides[i];
+			vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+			vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
+			addBuffer(pRenderer, &vertexBufferDesc, &pDstGeom->pVertexBuffers[bufferCounter]);
+
+			pDstGeom->mVertexStrides[bufferCounter] = vertexStrides[i];
+		}
+		else
+		{
+			ASSERT(pDstGeom->mVertexStrides[bufferCounter] == vertexStrides[i]);
+			ASSERT(pDstGeom->mVertexDstOffset[bufferCounter] + vertexAttributeCopySize <= pDesc->pBigBuffers->mVertexBufferSizes[bufferCounter]);
+		}
+
+		vertexUpdateDesc[i].pBuffer = pDstGeom->pVertexBuffers[bufferCounter];
+		vertexUpdateDesc[i].mSize = vertexAttributeCopySize;
+		vertexUpdateDesc[i].mDstOffset = pDstGeom->mVertexDstOffset[i];
+		pDstGeom->mVertexDstOffset[bufferCounter] += vertexUpdateDesc[i].mSize;
 		if (gUma)
 		{
-			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)geom->pVertexBuffers[bufferCounter]->pCpuMappedAddress, 0 };
+			vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)pDstGeom->pVertexBuffers[bufferCounter]->pCpuMappedAddress + vertexUpdateDesc[i].mDstOffset };
 		}
 		else
 		{
@@ -2228,7 +2354,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 			/************************************************************************/
 			// Fill index buffer for this primitive
 			/************************************************************************/
-			if (sizeof(uint16_t) == indexStride)
+			if (sizeof(uint16_t) == dstIndexStride)
 			{
 				uint16_t* dst = (uint16_t*)indexUpdateDesc->pMappedData;
 				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
@@ -2255,12 +2381,12 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 					const uint32_t stride = vertexStrides[binding];
 					const uint8_t* src =
 						(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+					uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
 
 					// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
 					// In this case a simple memcpy will be enough to transfer the data to the buffer
 					if (1 == vertexAttribCount[binding])
 					{
-						uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
 						if (vertexPacking[index])
 							vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, 0, src, dst);
 						else
@@ -2268,7 +2394,6 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 					}
 					else
 					{
-						uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
 						// Loop through all vertices copying into the correct place in the vertex buffer
 						// Example:
 						// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
@@ -2327,10 +2452,10 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 			jsmn_parse(&parser, (const char*)jointRemaps, extrasSize, tokens, skin->joints_count + 1);
 			ASSERT(tokens[0].size == (int)skin->joints_count + 1);
 			cgltf_accessor_unpack_floats(
-				skin->inverse_bind_matrices, (cgltf_float*)geom->pInverseBindPoses,
+				skin->inverse_bind_matrices, (cgltf_float*)geomData->pInverseBindPoses,
 				skin->joints_count * sizeof(float[16]) / sizeof(float));
 			for (uint32_t r = 0; r < skin->joints_count; ++r)
-				geom->pJointRemaps[remapCount + r] = atoi(jointRemaps + tokens[1 + r].start);
+				geomData->pJointRemaps[remapCount + r] = atoi(jointRemaps + tokens[1 + r].start);
 			tf_free(tokens);
 		}
 
@@ -2346,8 +2471,8 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 		jsmn_parser parser = {};
 		jsmntok_t   tokens[5] = {};
 		jsmn_parse(&parser, (const char*)json, extrasSize, tokens, 5);
-		geom->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
-		geom->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
+		geomData->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
+		geomData->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
 	}
 
 	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
@@ -2360,58 +2485,35 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 			for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
 			{
 				const cgltf_primitive* prim = &data->meshes[i].primitives[p];
+
 				/************************************************************************/
 				// Fill index buffer for this primitive
 				/************************************************************************/
-				if (sizeof(uint16_t) == indexStride)
+				if (sizeof(uint16_t) == dstIndexStride)
 				{
-					uint16_t* dst = (uint16_t*)geom->pShadow->pIndices;
+					uint16_t* dst = (uint16_t*)geomData->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
 						dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 				else
 				{
-					uint32_t* dst = (uint32_t*)geom->pShadow->pIndices;
+					uint32_t* dst = (uint32_t*)geomData->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
 						dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 
 				for (uint32_t a = 0; a < prim->attributes_count; ++a)
 				{
-					cgltf_attribute* attr = &prim->attributes[a];
-					if (cgltf_attribute_type_position == attr->type)
+					cgltf_attribute * attr = &prim->attributes[a];
+					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
+					ASSERT(semanticIdx < TF_ARRAY_COUNT(geomData->pShadow->pAttributes));
+					
+					// TODO: this should probably be an ASSERT, we don't want to loose data when using pShadow
+					if (geomData->pShadow->pAttributes[semanticIdx] != nullptr)
 					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_POSITION] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-					else if (cgltf_attribute_type_normal == attr->type)
-					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_NORMAL] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-					else if (cgltf_attribute_type_texcoord == attr->type)
-					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-					else if (cgltf_attribute_type_joints == attr->type)
-					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_JOINTS] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-					else if (cgltf_attribute_type_weights == attr->type)
-					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geom->pShadow->pAttributes[SEMANTIC_WEIGHTS] + vertexCount * attr->data->stride;
+						const uint8_t * src =
+						(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t * dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + vertexCount * attr->data->stride;
 						memcpy(dst, src, attr->data->count * attr->data->stride);
 					}
 				}
@@ -2438,9 +2540,44 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	data->file_data = fileData;
 	cgltf_free(data);
 
+	if (pDesc->pBigBuffers)
+	{
+		ASSERT((uint32_t)(pDstGeom->mDrawArgCount + geom->mDrawArgCount) <= pDesc->pBigBuffers->mDrawArgsMaxSize);
+
+		if (needBufferCreation)
+		{
+			ASSERT(*pDesc->pBigBuffers->ppGeometry == nullptr);
+
+			// We just created the big geometry object, set some constant data
+			pDstGeom->mIndexType = geom->mIndexType;
+			pDstGeom->mVertexBufferCount = geom->mVertexBufferCount;
+
+			*pDesc->pBigBuffers->ppGeometry = pDstGeom;
+		}
+
+		for (uint32_t i = 0; i < geom->mDrawArgCount; ++i)
+		{
+			IndirectDrawIndexArguments args = geom->pDrawArgs[i];
+			args.mStartIndex += pDstGeom->mIndexCount;
+			args.mVertexOffset += pDstGeom->mVertexCount;
+			pDstGeom->pDrawArgs[pDstGeom->mDrawArgCount++] = args;
+		}
+
+		pDstGeom->mIndexCount += geom->mIndexCount;
+		pDstGeom->mVertexCount += geom->mVertexCount;
+
+		tf_free(geom);
+	}
+	else
+		*pDesc->ppGeometry = geom;
+
+	if (pDesc->ppGeometryData)
+		*pDesc->ppGeometryData = geomData;
+	else
+		tf_free(geomData);
+
 	tf_free(pDesc->pVertexLayout);
 
-	*pDesc->ppGeometry = geom;
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
@@ -2470,10 +2607,11 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
 			return res;
 	}
-
+	
 	// Optmize mesh
 #if defined(ENABLE_MESHOPTIMIZER)
-	geomOptimize(*pDesc->ppGeometry, pDesc->mOptimizationFlags,indexUpdateDesc, vertexUpdateDesc, positionBinding, positionPointer);
+	if(pDesc->ppGeometry) // Can be nullptr if we're using pBigBuffers
+		geomOptimize(*pDesc->ppGeometry, pDesc->mOptimizationFlags, indexUpdateDesc, vertexUpdateDesc, positionBinding, positionPointer);
 #endif
 
 	// Upload mesh
@@ -3695,12 +3833,24 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 
 void addResource(GeometryLoadDesc* pDesc, SyncToken* token)
 {
-	ASSERT(pDesc->ppGeometry);
+	ASSERT(pDesc->ppGeometry || (pDesc->pBigBuffers && pDesc->pBigBuffers->ppGeometry));
 
 	GeometryLoadDesc updateDesc = *pDesc;
 	updateDesc.pFileName = pDesc->pFileName;
-	updateDesc.pVertexLayout = (VertexLayout*)tf_calloc(1, sizeof(VertexLayout));
+
+	uint32_t extraSize = sizeof(VertexLayout);
+	if (pDesc->pBigBuffers)
+		extraSize += sizeof(GeometryLoadBigBuffers);
+
+	updateDesc.pVertexLayout = (VertexLayout*)tf_malloc(extraSize);
 	memcpy(updateDesc.pVertexLayout, pDesc->pVertexLayout, sizeof(VertexLayout));
+
+	if (pDesc->pBigBuffers)
+	{
+		updateDesc.pBigBuffers = (GeometryLoadBigBuffers*)(updateDesc.pVertexLayout + 1); //-V1027
+		memcpy(updateDesc.pBigBuffers, pDesc->pBigBuffers, sizeof(GeometryLoadBigBuffers));
+	}
+
 	queueGeometryLoad(pResourceLoader, &updateDesc, token);
 	if (pResourceLoader->mDesc.mSingleThreaded)
 	{
@@ -3727,12 +3877,16 @@ void removeResource(Geometry* pGeom)
 	for (uint32_t i = 0; i < pGeom->mVertexBufferCount; ++i)
 		removeResource(pGeom->pVertexBuffers[i]);
 
-	removeGeometryShadowData(pGeom);
-
 	tf_free(pGeom);
 }
 
-void removeGeometryShadowData(Geometry* pGeom)
+void removeResource(GeometryData* pGeom)
+{
+	removeGeometryShadowData(pGeom);
+	tf_free(pGeom);
+}
+
+void removeGeometryShadowData(GeometryData* pGeom)
 {
 	if (pGeom->pShadow)
 	{

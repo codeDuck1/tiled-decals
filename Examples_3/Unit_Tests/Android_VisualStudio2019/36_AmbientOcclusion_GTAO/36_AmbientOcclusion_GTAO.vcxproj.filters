@@ -56,9 +56,6 @@
     </FSLShader>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\packing.h">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>

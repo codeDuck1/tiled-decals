@@ -23,7 +23,7 @@
 */
 
 #include "Shader_Defs.h.fsl"
-#include "Packing.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "vb_resources.h.fsl"
 
 STRUCT(VsIn)

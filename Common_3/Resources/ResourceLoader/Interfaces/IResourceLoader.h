@@ -99,6 +99,38 @@ FORGE_CONSTEXPR const char GEOMETRY_FILE_MAGIC_STR[] = { 'G', 'e', 'o', 'm', 'e'
 
 typedef struct Geometry
 {
+	/// Index buffer to bind when drawing this geometry
+	Buffer* pIndexBuffer;
+	/// The array of vertex buffers to bind when drawing this geometry
+	Buffer* pVertexBuffers[MAX_VERTEX_BINDINGS];
+	/// The array of traditional draw arguments to draw each subset in this geometry
+	IndirectDrawIndexArguments* pDrawArgs;
+
+	/// The array of vertex buffer strides to bind when drawing this geometry
+	uint32_t mVertexStrides[MAX_VERTEX_BINDINGS];
+
+	/// Number of vertex buffers in this geometry
+	uint32_t mVertexBufferCount : 8;
+	/// Index type (32 or 16 bit)
+	uint32_t mIndexType : 2;
+	/// Number of draw args in the geometry
+	uint32_t mDrawArgCount : 22;
+	/// Number of indices in the geometry
+	uint32_t mIndexCount;
+	/// Number of vertices in the geometry
+	uint32_t mVertexCount;
+
+	/// Used when loading meshes from multiple files into the same Geometry object
+	uint64_t mIndexDstOffset;
+	uint64_t mVertexDstOffset[MAX_VERTEX_BINDINGS];
+
+	uint32_t mPad[3];
+} Geometry;
+static_assert(sizeof(Geometry) % 16 == 0, "Geometry size must be a multiple of 16");
+
+// Outputs data that's only needed in the CPU side, OTOH the Geometry object holds GPU related information and buffers
+typedef struct GeometryData
+{
 	struct Hair
 	{
 		uint32_t mVertexCountPerStrand;
@@ -116,15 +148,12 @@ typedef struct Geometry
 		//         - ShadowData::mVertexStrides might be sizeof(float3) = 12 (or maybe sizeof(float4) = 16)
 		// If the data readed from the file in pAttributes is already packed then ShadowData::mVertexStrides[i] == Geometry::mVertexStrides[i]
 		uint32_t mVertexStrides[MAX_VERTEX_ATTRIBS];
+
+		// TODO: Consider if we want to store here mIndexStride to access ShadowData::pIndices, 
+		//       right now it depends on the number of vertexes in the mesh (uint16_t if mVertexCount < 64k otherwise uint32_t)
 		uint32_t mPad; // Pad because MAX_VERTEX_ATTRIBS is 15
 	};
 
-	/// Index buffer to bind when drawing this geometry
-	Buffer* pIndexBuffer;
-	/// The array of vertex buffers to bind when drawing this geometry
-	Buffer* pVertexBuffers[MAX_VERTEX_BINDINGS];
-	/// The array of traditional draw arguments to draw each subset in this geometry
-	IndirectDrawIndexArguments* pDrawArgs;
 	/// Shadow copy of the geometry vertex and index data if requested through the load flags
 	ShadowData* pShadow;
 
@@ -132,27 +161,17 @@ typedef struct Geometry
 	mat4* pInverseBindPoses;
 	/// The array of data to remap skin batch local joint ids to global joint ids
 	uint32_t* pJointRemaps;
-	/// The array of vertex buffer strides to bind when drawing this geometry
-	uint32_t mVertexStrides[MAX_VERTEX_BINDINGS];
+
+	/// Number of joints in the skinned geometry
+	uint32_t mJointCount;
+
 	/// Hair data
 	Hair mHair;
 
-	/// Number of vertex buffers in this geometry
-	uint32_t mVertexBufferCount : 8;
-	/// Index type (32 or 16 bit)
-	uint32_t mIndexType : 2;
-	/// Number of joints in the skinned geometry
-	uint32_t mJointCount : 16;
-	/// Number of draw args in the geometry
-	uint32_t mDrawArgCount;
-	/// Number of indices in the geometry
-	uint32_t mIndexCount;
-	/// Number of vertices in the geometry
-	uint32_t mVertexCount;
-
 	uint32_t mPad[3];
-} Geometry;
-static_assert(sizeof(Geometry) % 16 == 0, "GLTFContainer size must be a multiple of 16");
+} GeometryData;
+
+static_assert(sizeof(GeometryData) % 16 == 0, "GeometryData size must be a multiple of 16");
 
 typedef enum GeometryLoadFlags
 {
@@ -177,10 +196,28 @@ typedef enum MeshOptimizerFlags
 } MeshOptimizerFlags;
 MAKE_ENUM_FLAG(uint32_t, MeshOptimizerFlags)
 
+// Allows to load Geometry into existing big GPU buffers rather than creating new ones on each call.
+// If the buffers don't exist yet they'll be created with the size specified here.
+typedef struct GeometryLoadBigBuffers
+{
+	// In/Out parameter, this object will be nullptr for the first call, ResourceLoader will create the buffers,
+	// calls made afterwards will reuse the existing buffers
+	Geometry** ppGeometry;
+
+	/// Max size in bytes for the index buffer
+	uint32_t mIndexBufferSize;
+	/// Max size inf bytes for each of the vertex buffers
+	uint32_t mVertexBufferSizes[MAX_VERTEX_BINDINGS];
+
+	uint32_t mDrawArgsMaxSize;
+} GeometryLoadBigBuffers;
+
 typedef struct GeometryLoadDesc
 {
 	/// Output geometry
 	Geometry** ppGeometry;
+	GeometryData** ppGeometryData;
+
 	/// Filename of geometry container
 	const char* pFileName;
 	/// Loading flags
@@ -191,6 +228,11 @@ typedef struct GeometryLoadDesc
 	uint32_t mNodeIndex;
 	/// Specifies how to arrange the vertex data loaded from the file into GPU memory
 	VertexLayout* pVertexLayout;
+	/// Optional, if valid the data will be loaded into the buffers specified instead of creating new ones.
+	/// When this parameter is specified ppGeometry.pIndexBuffer and ppGeometry.pVertexBuffers will be nullptr,
+	/// the rest of the data will be outputed the same way as if pAppend was nullptr.
+	/// TODO: Ideally this should be hidden inside the ResourceLoader
+	GeometryLoadBigBuffers* pBigBuffers;
 } GeometryLoadDesc;
 
 typedef struct BufferUpdateDesc
@@ -381,8 +423,9 @@ FORGE_RENDERER_API void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* t
 FORGE_RENDERER_API void removeResource(Buffer* pBuffer);
 FORGE_RENDERER_API void removeResource(Texture* pTexture);
 FORGE_RENDERER_API void removeResource(Geometry* pGeom);
+FORGE_RENDERER_API void removeResource(GeometryData* pGeom);
 // Frees pGeom->pShadow in case it was requested with GEOMETRY_LOAD_FLAG_SHADOWED and you are already done with it
-FORGE_RENDERER_API void removeGeometryShadowData(Geometry* pGeom);
+FORGE_RENDERER_API void removeGeometryShadowData(GeometryData* pGeom);
 
 // MARK: Waiting for Loads
 

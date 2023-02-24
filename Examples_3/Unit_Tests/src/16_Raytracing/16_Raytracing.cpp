@@ -235,6 +235,7 @@ struct UniformObjData
 struct PropData
 {
 	Geometry* pGeom;
+	GeometryData* pGeomData;
     Buffer* pMaterialIdStream; // one per primitive
 	Buffer* pMaterialTexturesStream; // 5 per material.
 
@@ -488,6 +489,7 @@ bool initSponza()
 	GeometryLoadDesc loadDesc = {};
 	loadDesc.pFileName = gModel_Sponza_File;
 	loadDesc.ppGeometry = &SponzaProp.pGeom;
+	loadDesc.ppGeometryData = &SponzaProp.pGeomData;
 	loadDesc.pVertexLayout = &vertexLayout;
 	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
 	addResource(&loadDesc, &token);
@@ -564,9 +566,12 @@ void exitSponza()
 		removeResource(pMaterialTextures[i]);
 
 	removeResource(SponzaProp.pGeom);
+	removeResource(SponzaProp.pGeomData);
 	removeResource(SponzaProp.pMaterialIdStream);
 	removeResource(SponzaProp.pMaterialTexturesStream);
 	removeResource(SponzaProp.pConstantBuffer);
+
+	SponzaProp = {};
 }
 
 static float haltonSequence(uint index, uint base)
@@ -731,9 +736,9 @@ public:
 			/************************************************************************/
 			AccelerationStructureGeometryDesc geomDesc = {};
 			geomDesc.mFlags = ACCELERATION_STRUCTURE_GEOMETRY_FLAG_OPAQUE;
-			geomDesc.pVertexArray = SponzaProp.pGeom->pShadow->pAttributes[SEMANTIC_POSITION];
+			geomDesc.pVertexArray = SponzaProp.pGeomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			geomDesc.mVertexCount = (uint32_t)SponzaProp.pGeom->mVertexCount;
-			geomDesc.pIndices32 = (uint32_t*)SponzaProp.pGeom->pShadow->pIndices;
+			geomDesc.pIndices32 = (uint32_t*)SponzaProp.pGeomData->pShadow->pIndices;
 			geomDesc.mIndexCount = (uint32_t)SponzaProp.pGeom->mIndexCount;
 			geomDesc.mIndexType = INDEX_TYPE_UINT32;
 

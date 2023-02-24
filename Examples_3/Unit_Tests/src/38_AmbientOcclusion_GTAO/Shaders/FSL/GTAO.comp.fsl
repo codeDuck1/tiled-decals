@@ -25,7 +25,7 @@
 // gradients instead of screen-space projected triangles method.
 // #define USE_RAY_DIFFERENTIALS
 
-#include "packing.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "triangle_helper.h"
 #include "shader_defs.h"
 

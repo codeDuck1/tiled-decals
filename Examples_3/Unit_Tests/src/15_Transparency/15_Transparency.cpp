@@ -2945,7 +2945,10 @@ public:
 	void removeModels()
 	{
 		for (int i = 0; i < MESH_COUNT; ++i)
+		{
 			removeResource(pMeshes[i]);
+			pMeshes[i] = nullptr;
+		}
 	}
 
 	void addTextures()

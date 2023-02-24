@@ -74,6 +74,7 @@ struct MeshInfo
 typedef struct Scene
 {
 	Geometry*      geom;
+	GeometryData*  geomData;
 	MaterialFlags* materialFlags;
 	char**         textures;
 	char**         normalMaps;
@@ -83,6 +84,7 @@ typedef struct Scene
 struct SDFMesh
 {
 	Geometry* pGeometry = NULL;
+	GeometryData* pGeometryData = NULL;
 	MeshInfo* pSubMeshesInfo = NULL;
 	uint32_t* pSubMeshesGroupsSizes = NULL;
 	uint32_t* pSubMeshesIndices = NULL;

@@ -42,8 +42,8 @@ typedef struct FilterContainerDescriptor
 	uint32_t mInstanceIndex;
 
 	// Required data for FILTER_CONTAINER_TYPE_CLUSTER used for generating clusters
-	float3* pPositions;
-	uint32_t* pIndices;
+	const float3* pPositions;
+	const uint32_t* pIndices;
 	bool mIsTwoSided;
 
 } FilterContainerDescriptor;
