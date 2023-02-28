@@ -2332,6 +2332,8 @@ void mtl_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 	if (@available(macOS 10.14, iOS 12.0, *))
 	{
 		pSemaphore->pMtlSemaphore = [pRenderer->pDevice newEvent];
+		pSemaphore->mValue = 0;
+		pSemaphore->mSignaled = false;
 	}
 #endif
 
@@ -4757,9 +4759,9 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		{
 			for (uint32_t i = 0; i < signalSemaphoreCount; i++)
 			{
-				[ppCmds[cmdCount - 1]->mtlCommandBuffer encodeSignalEvent:ppSignalSemaphores[i]->pMtlSemaphore value:1];
-
-				ppSignalSemaphores[i]->mSignaled = 1;
+				Semaphore* semaphore = ppSignalSemaphores[i];
+				[ppCmds[cmdCount - 1]->mtlCommandBuffer encodeSignalEvent:semaphore->pMtlSemaphore value:++semaphore->mValue];
+				semaphore->mSignaled = true;
 			}
 
 			bool waitCommandBufferRequired = false;
@@ -4779,11 +4781,11 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 				id<MTLCommandBuffer> waitCommandBuffer = [pQueue->mtlCommandQueue commandBufferWithUnretainedReferences];
 				for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
 				{
-					if (ppWaitSemaphores[i]->mSignaled)
+					Semaphore* semaphore = ppWaitSemaphores[i];
+					if (semaphore->mSignaled)
 					{
-						[waitCommandBuffer encodeWaitForEvent:ppWaitSemaphores[i]->pMtlSemaphore value:1];
-
-						ppWaitSemaphores[i]->mSignaled = 0;
+						[waitCommandBuffer encodeWaitForEvent:semaphore->pMtlSemaphore value:semaphore->mValue];
+						semaphore->mSignaled = false;
 					}
 				}
 
