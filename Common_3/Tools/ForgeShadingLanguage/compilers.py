@@ -165,7 +165,6 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             shutil.copy(src, compiled_filepath)
 
         elif platform == Platforms.MACOS:
-            # todo: if debug: ...
             if os.name == 'nt':
                 params = ['-I', fsl_basepath]
                 params += ['-dD', '-o', compiled_filepath, src]
@@ -175,8 +174,14 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
 
+            if debug:
+                vv = subprocess.run(['xcrun', '--show-sdk-version'],
+                    stdout=subprocess.PIPE).stdout.decode().split('.')[0]
+                params += ['-gline-tables-only']
+                if int(vv) >= 13:
+                    params += ['-frecord-sources']
+
         elif platform == Platforms.IOS:
-            # todo: if debug: ...
             if os.name == 'nt':
                 params = ['-I', fsl_basepath]
                 params += ['-dD','-std=ios-metal2.2', '-mios-version-min=8.0', '-o', compiled_filepath, src]
@@ -186,6 +191,13 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-mios-version-min=11.0']
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
+
+            if debug:
+                vv = subprocess.run(['xcrun', '--show-sdk-version'],
+                    stdout=subprocess.PIPE).stdout.decode().split('.')[0]
+                params += ['-gline-tables-only']
+                if int(vv) >= 16:
+                    params += ['-frecord-sources']
 
         params += ['-D' + define for define in derivative ]
 

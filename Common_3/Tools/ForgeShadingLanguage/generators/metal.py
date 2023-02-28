@@ -291,6 +291,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         shader_src_len = len(shader_src)
         if line.startswith('#line'):
             line_index = int(line.split()[1]) - 1
+        if line.startswith('# '):
+            line_index = int(line.split()[1]) - 1
 
         def get_uid(name):
             return name + '_' + str(len(shader_src))

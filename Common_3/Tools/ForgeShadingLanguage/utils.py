@@ -159,6 +159,24 @@ def getHeader(fsl_source):
     ]
     return header
 
+def internal_dependencies():
+    return [
+        __file__,
+        os.path.join(os.path.dirname(__file__), 'fsl.py'),
+        os.path.join(os.path.dirname(__file__), 'compilers.py'),
+        os.path.join(os.path.dirname(__file__), 'includes', 'metal.h'),
+        os.path.join(os.path.dirname(__file__), 'includes', 'vulkan.h'),
+        os.path.join(os.path.dirname(__file__), 'includes', 'd3d.h'),
+        os.path.join(os.path.dirname(__file__), 'includes', 'gles.h'),
+        os.path.join(os.path.dirname(__file__), 'generators', 'metal.py'),
+        os.path.join(os.path.dirname(__file__), 'generators', 'vulkan.py'),
+        os.path.join(os.path.dirname(__file__), 'generators', 'd3d.py'),
+        os.path.join(os.path.dirname(__file__), 'generators', 'gles.py'),
+    ]
+
+def internal_timestamp():
+    return max( [ os.path.getmtime(d) for d in internal_dependencies() ] )
+
 def get_stage_from_entry(line):
 
     stages = {
@@ -600,7 +618,7 @@ def needs_regen(args, dependency_filepath, platforms, regen, dependencies):
     if not exists(dependency_filepath):
         regen.add('deps')
         return True # no deps file
-    src_timestamp = getmtime(args.fsl_input)
+    src_timestamp = max(getmtime(args.fsl_input), internal_timestamp())
     if getmtime(dependency_filepath) < src_timestamp:
         regen.add('deps')
         return True # out-of-date deps
@@ -769,35 +787,33 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             deps_filepath = os.path.join( tempfile.gettempdir(), next(tempfile._get_candidate_names()) )
             if args.incremental:
                 if os.name == 'nt':
-                    cmd += ['-MD', deps_filepath]
+                    cmd += ['-MD', deps_filepath, '-MT', f'"{binary.filename}"']
                 else:
                     cmd += ['-MMD', '-MF', deps_filepath]
 
             cp = subprocess.run(cmd, input=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
             if 0 != cp.returncode:
-                _err = cp.stdout.decode()
-                if len(_err) > 19:
-                    if os.name == 'nt':
-                        error_lines = f"{cp.stderr.decode().replace('<stdin>', filepath)}".splitlines()
-                        for i, line in enumerate(error_lines):
-                            if ': error: ' in line:
-                                err, msg = line.split(': error: ')
-                                src, line = err.rsplit(':', maxsplit=1)
-                                error_lines[i] = f'{src}({line}): ERROR : {msg}'
-                        error_message = '\n'.join(error_lines)
-                    else:
-                        error_message = f"{cp.stderr.decode().replace('<stdin>', filepath)}"
-                    print(error_message)
-                    sys.exit(cp.returncode)
+                if os.name == 'nt':
+                    error_lines = f"{cp.stderr.decode().replace('<stdin>', filepath)}".splitlines()
+                    for i, line in enumerate(error_lines):
+                        if ': error: ' in line:
+                            err, msg = line.split(': error: ')
+                            src, line = err.rsplit(':', maxsplit=1)
+                            error_lines[i] = f'{src}({line}): ERROR : {msg}'
+                    error_message = '\n'.join(error_lines)
+                else:
+                    error_message = f"{cp.stderr.decode().replace('<stdin>', filepath)}"
+                print(error_message)
+                sys.exit(cp.returncode)
             
             if args.incremental:
                 if not os.path.exists(deps_filepath):
                     print('Deps file couldnt be found')
                     sys.exit(1)
-                md_raw = [ l.rstrip('\\\n').rstrip(': ') for l in open(deps_filepath).readlines() if len(l) > 1 ]
-                if len(md_raw) > 1:
-                    md = [binary.filename] + [ f'\"{d.strip()}\"' for d in md_raw[1:] ] + ['']
+                deps = [ l.replace('\\\n', '').strip() for l in open(deps_filepath).readlines() if l.strip() ]
+                if len(deps) > 1:
+                    md = [binary.filename] + [ f'\"{d.strip()}\"' for d in deps[1:] ] + ['']
                     fsl_dependencies[binary.filename] = md
                 os.remove(deps_filepath)
 
