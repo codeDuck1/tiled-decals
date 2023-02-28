@@ -1973,9 +1973,8 @@ typedef struct Semaphore
 		struct
 		{
 			id<MTLEvent> pMtlSemaphore API_AVAILABLE(macos(10.14), ios(12.0));
-			uint32_t                   mSignaled;
-			uint32_t                   mPadA;
-			uint64_t                   mPadB;
+			uint64_t                   mValue : 63;
+			uint64_t                   mSignaled : 1;
 		};
 #endif
 #if defined(GLES)
