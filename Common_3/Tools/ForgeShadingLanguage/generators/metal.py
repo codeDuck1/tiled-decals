@@ -224,6 +224,9 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         while l_get > 0 and not parsing_main:
             resource = line[l_get:]
             resource = resource[4:resource.find(')')]
+            br = resource.find('[')
+            if -1 != br:
+                resource = resource[:br]
             for fn, (_, fn_i) in reversed_fns:
                 if fn_i[0] < i:
                     if fn not in global_references: global_references[fn] = set()
