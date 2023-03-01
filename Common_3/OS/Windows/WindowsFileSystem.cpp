@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include "../../Application/Config.h"
 
@@ -32,6 +32,7 @@
 #include <WinBase.h>
 #endif
 #include <io.h>
+#include <stdio.h>
 
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../Interfaces/IOperatingSystem.h"
@@ -39,10 +40,10 @@
 #include "../../Utilities/Interfaces/IMemory.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 
-template <typename T>
-static inline T withUTF16Path(const char* path, T(*function)(const wchar_t*))
+template<typename T>
+static inline T withUTF16Path(const char* path, T (*function)(const wchar_t*))
 {
-	size_t len = strlen(path) + 1;
+	size_t  len = strlen(path) + 1;
 	wchar_t buffer[FS_MAX_PATH];
 	ASSERT(len < FS_MAX_PATH);
 
@@ -58,11 +59,11 @@ void fsGetParentPath(const char* path, char* output);
 }
 
 #ifndef XBOX
-static bool gInitialized = false;
+static bool        gInitialized = false;
 static const char* gResourceMounts[RM_COUNT];
 
 static char gApplicationPath[FS_MAX_PATH] = {};
-static char gDocumentsPath[FS_MAX_PATH] = {};
+static char gDocumentsPath[FS_MAX_PATH]   = {};
 
 bool initFileSystem(FileSystemInitDesc* pDesc)
 {
@@ -173,8 +174,9 @@ time_t fsGetLastModifiedTime(ResourceDirectory rd, const char* fileName)
 
 struct WindowsFileStream
 {
-	HANDLE file_Handle;
-	HANDLE fileMapping_Handle;
+	FILE*  file;
+	HANDLE handle;
+	HANDLE fileMapping;
 	LPVOID mapView;
 };
 
@@ -220,89 +222,155 @@ public:
 	}
 };
 
-bool ioWindowsFsOpen(
-  IFileSystem*      io,
-  ResourceDirectory rd,
+static inline FORGE_CONSTEXPR const char* fsFileModeToString(FileMode mode)
+{
+	mode = (FileMode)(mode & ~FM_ALLOW_READ);
+	switch (mode)
+	{
+	case FM_READ:
+		return "rb";
+	case FM_WRITE:
+		return "wb";
+	case FM_WRITE_APPEND:
+		return "ab";
+	case FM_READ_WRITE:
+		return "rb+";
+	case FM_READ_APPEND:
+		return "ab+";
+	default:
+		return "r";
+	}
+}
+
+static inline FORGE_CONSTEXPR const char*
+fsOverwriteFileModeToString(FileMode mode)
+{
+	switch (mode)
+	{
+	case FM_READ_WRITE:
+		return "wb+";
+	default:
+		return fsFileModeToString(mode);
+	}
+}
+
+bool PlatformOpenFile(
+  ResourceDirectory resourceDir,
   const char*       fileName,
   FileMode          mode,
-  FileStream*       fs)
+  FileStream*       pOut)
 {
 	char filePath[FS_MAX_PATH];
-	if (!fsMergeDirAndFileName(fsGetResourceDirectory(rd), fileName, '\\', sizeof filePath, filePath))
-		return false;
+	fsMergeDirAndFileName(
+	  fsGetResourceDirectory(resourceDir),
+	  fileName,
+	  '\\',
+	  sizeof filePath,
+	  filePath);
 
 	// Path utf-16 conversion
 	size_t  filePathLen = strlen(filePath) + 1;
-	wchar_t pathUtf16[FS_MAX_PATH];
+	wchar_t pathStr[FS_MAX_PATH];
 	ASSERT(filePathLen < FS_MAX_PATH);
 	MultiByteToWideChar(
-	  CP_UTF8, 0, filePath, (int)filePathLen, pathUtf16, (int)filePathLen);
+	  CP_UTF8, 0, filePath, (int)filePathLen, pathStr, (int)filePathLen);
 
-	HANDLE fh = NULL;
+	// Mode string utf-16 conversion
+	const char* modeStr = fsFileModeToString(mode);
+
+	wchar_t modeWStr[4] = {};
+	mbstowcs(modeWStr, modeStr, 4);
+
+	FILE* fp = NULL;
+	if (mode & FM_ALLOW_READ)
 	{
-		DWORD dwDesiredAccess       = 0;
-		DWORD dwShareMode           = 0;
-		DWORD dwCreationDisposition = OPEN_EXISTING;
-		DWORD dwFlagsAndAttributes  = FILE_ATTRIBUTE_NORMAL;
+		fp = _wfsopen(pathStr, modeWStr, _SH_DENYWR);
+	}
+	else
+	{
+		_wfopen_s(&fp, pathStr, modeWStr);
+	}
 
-		if (mode & FM_WRITE)
+	// We need to change mode for read | write mode to 'w+' or 'wb+'
+	// if file doesn't exist so that it can be created
+	if (!fp)
+	{
+		// Try changing mode to 'w+' or 'wb+'
+		if ((mode & FM_READ_WRITE) == FM_READ_WRITE)
 		{
-			dwDesiredAccess |= GENERIC_WRITE;
-
-			if (mode & FM_APPEND)
+			modeStr = fsOverwriteFileModeToString(mode);
+			mbstowcs(modeWStr, modeStr, 4);
+			if (mode & FM_ALLOW_READ)
 			{
-				dwCreationDisposition = OPEN_ALWAYS;
+				fp = _wfsopen(pathStr, modeWStr, _SH_DENYWR);
 			}
 			else
 			{
-				dwCreationDisposition = CREATE_ALWAYS;
+				_wfopen_s(&fp, pathStr, modeWStr);
 			}
 		}
+	}
 
-		if (mode & FM_READ)
-		{
-			dwDesiredAccess |= GENERIC_READ;
-		}
+	if (fp)
+	{
+		*pOut       = {};
+		pOut->mMode = mode;
+		pOut->pIO   = pSystemFileIO;
 
-		if (mode & FM_ALLOW_READ)
-		{
-			dwShareMode |= FILE_SHARE_READ;
-		}
+		WSD(stream, pOut);
+		stream->file = fp;
 
-		fh = CreateFileW(
-		  pathUtf16,
-		  dwDesiredAccess,
-		  dwShareMode,
-		  NULL,
-		  dwCreationDisposition,
-		  dwFlagsAndAttributes,
-		  NULL);
-		if (fh == INVALID_HANDLE_VALUE)
+		stream->handle = (HANDLE)_get_osfhandle(_fileno(fp));
+		if (stream->handle == INVALID_HANDLE_VALUE)
 		{
 			LOGF(
-			  eERROR,
-			  "Failed to open file '%s': %s",
+			  LogLevel::eERROR,
+			  "Error getting file handle",
 			  filePath,
-			  WindowsErrorString().c_str());
+			  modeStr,
+			  strerror(errno));
+			fclose(fp);
 			return false;
 		}
+
+		return true;
 	}
-
-	WSD(stream, fs);
-	stream->file_Handle        = fh;
-	stream->fileMapping_Handle = INVALID_HANDLE_VALUE;
-	stream->mapView            = NULL;
-
-	fs->mMode  = mode;
-	fs->pIO    = io;
-	fs->mMount = fsGetResourceDirectoryMount(rd);
-
-	if ((mode & FM_APPEND) && !io->Seek(fs, SBO_END_OF_FILE, 0))
+	else
 	{
-		io->Close(fs);
-		return false;
+		LOGF(
+		  LogLevel::eERROR,
+		  "Error opening file: %s -- %s (error: %s)",
+		  filePath,
+		  modeStr,
+		  strerror(errno));
 	}
-	return true;
+
+	return false;
+}
+
+static bool ioWindowsFsOpen(
+  IFileSystem*,
+  ResourceDirectory rd,
+  const char*       fileName,
+  FileMode          mode,
+  FileStream*       pOut)
+{
+	if (PlatformOpenFile(rd, fileName, mode, pOut))
+	{
+		pOut->mMount = fsGetResourceDirectoryMount(rd);
+		return true;
+	}
+	return false;
+}
+
+static ssize_t ioWindowsFsGetSize(FileStream* fs)
+{
+	WSD(stream, fs);
+	LARGE_INTEGER fileSize = {};
+	if (GetFileSizeEx(stream->handle, &fileSize))
+		return (ssize_t)fileSize.QuadPart;
+	LOGF(eERROR, "Failed to get file size: %s", WindowsErrorString().c_str());
+	return -1;
 }
 
 static bool
@@ -319,8 +387,8 @@ ioWindowsFsMemoryMap(FileStream* fs, size_t* outSize, void const** outData)
 	// mapped already
 	if (!stream->mapView)
 	{
-		HANDLE fileMapping = CreateFileMappingW(
-		  stream->file_Handle, NULL, PAGE_READONLY, 0, 0, NULL);
+		HANDLE fileMapping =
+		  CreateFileMappingW(stream->handle, NULL, PAGE_READONLY, 0, 0, NULL);
 		if (!fileMapping)
 		{
 			LOGF(
@@ -330,11 +398,7 @@ ioWindowsFsMemoryMap(FileStream* fs, size_t* outSize, void const** outData)
 			return false;
 		}
 
-		if (GetLastError() == ERROR_ALREADY_EXISTS)
-		{
-			// Nothing wrong here. But this code must be unreachable
-			(void)true;
-		}
+		ASSERT(GetLastError() != ERROR_ALREADY_EXISTS);
 
 		LPVOID mem = MapViewOfFile(fileMapping, FILE_MAP_READ, 0, 0, 0);
 		if (!mem)
@@ -347,11 +411,11 @@ ioWindowsFsMemoryMap(FileStream* fs, size_t* outSize, void const** outData)
 			return false;
 		}
 
-		stream->fileMapping_Handle = fileMapping;
-		stream->mapView            = mem;
+		stream->fileMapping = fileMapping;
+		stream->mapView     = mem;
 	}
 
-	*outSize = fs->pIO->GetFileSize(fs);
+	*outSize = ioWindowsFsGetSize(fs);
 	*outData = stream->mapView;
 	return true;
 }
@@ -364,153 +428,122 @@ static bool ioWindowsFsClose(FileStream* fs)
 	{
 		LOGF(eERROR, "Error unmapping file: %s", WindowsErrorString().c_str());
 	}
-	stream->mapView = NULL;
 
-	if (stream->fileMapping_Handle != INVALID_HANDLE_VALUE)
+	if (stream->fileMapping != INVALID_HANDLE_VALUE)
 	{
-		CloseHandle(stream->fileMapping_Handle);
-		stream->fileMapping_Handle = INVALID_HANDLE_VALUE;
+		CloseHandle(stream->fileMapping);
+		stream->fileMapping = INVALID_HANDLE_VALUE;
 	}
 
-	if (
-	  stream->file_Handle != INVALID_HANDLE_VALUE &&
-	  !CloseHandle(stream->file_Handle))
+	if (fclose(stream->file) == EOF)
 	{
-		LOGF(eERROR, "Error closing file: %s", WindowsErrorString().c_str());
-		stream->file_Handle = INVALID_HANDLE_VALUE;
+		LOGF(
+		  LogLevel::eERROR,
+		  "Error closing system FileStream: %s (%x)",
+		  strerror(errno),
+		  errno);
 		return false;
 	}
 
-	stream->file_Handle = INVALID_HANDLE_VALUE;
 	return true;
 }
 
 static size_t ioWindowsFsRead(FileStream* fs, void* dst, size_t size)
 {
 	WSD(stream, fs);
-
-	size_t s = size;
-	while (s)
+	size_t read = fread(dst, 1, size, stream->file);
+	if (read != size && ferror(stream->file))
 	{
-		DWORD ws = s > MAXDWORD ? MAXDWORD : (DWORD)s;
-		DWORD wws;
-		if (ReadFile(stream->file_Handle, dst, ws, &wws, NULL))
-		{
-			s -= wws;
-			if (wws < ws)
-				break;
-			continue;
-		}
 		LOGF(
-		  eERROR,
-		  "Error reading %s to file after %s: %s",
+		  LogLevel::eERROR,
+		  "Error reading %s bytes from file: %s (%x)",
 		  humanReadableSize(size).str,
-		  humanReadableSize(size - s).str,
-		  WindowsErrorString().c_str());
-		break;
+		  strerror(errno),
+		  errno);
 	}
-
-	return size - s;
+	return read;
 }
 
 static size_t ioWindowsFsWrite(FileStream* fs, const void* src, size_t size)
 {
-	WSD(stream, fs);
-
-	size_t s = size;
-	while (s)
+	if ((fs->mMode & (FM_WRITE | FM_APPEND)) == 0)
 	{
-		DWORD ws = s > MAXDWORD ? MAXDWORD : (DWORD)s;
-		DWORD wws;
-		if (WriteFile(stream->file_Handle, src, ws, &wws, NULL))
-		{
-			s -= wws;
-			if (wws < ws)
-				break;
-			continue;
-		}
+		LOGF(LogLevel::eERROR, "Writing to FileStream with mode %u", fs->mMode);
+		return 0;
+	}
+
+	WSD(stream, fs);
+	size_t written = fwrite(src, 1, size, stream->file);
+
+	if (written != size)
+	{
 		LOGF(
-		  eERROR,
-		  "Error writing %s to file after %s: %s",
-		  humanReadableSize(size).str,
-		  humanReadableSize(size - s).str,
-		  WindowsErrorString().c_str());
+		  LogLevel::eERROR,
+		  "Error writing to system FileStream: %s (%x)",
+		  strerror(errno),
+		  errno);
+	}
+
+	return written;
+}
+
+static bool ioWindowsFsSeek(FileStream* fs, SeekBaseOffset base, ssize_t offset)
+{
+	int origin = SEEK_SET;
+	switch (base)
+	{
+	case SBO_START_OF_FILE:
+		origin = SEEK_SET;
+		break;
+	case SBO_CURRENT_POSITION:
+		origin = SEEK_CUR;
+		break;
+	case SBO_END_OF_FILE:
+		origin = SEEK_END;
 		break;
 	}
 
-	return size - s;
-}
-
-static ssize_t ioWindowsFsGetSize(FileStream* fs)
-{
 	WSD(stream, fs);
-	LARGE_INTEGER fileSize = {};
-	if (GetFileSizeEx(stream->file_Handle, &fileSize))
-		return (ssize_t)fileSize.QuadPart;
-	LOGF(eERROR, "Failed to get file size: %s", WindowsErrorString().c_str());
-	return -1;
+	return _fseeki64(stream->file, offset, origin) == 0;
 }
 
 static ssize_t ioWindowsFsGetPosition(FileStream* fs)
 {
 	WSD(stream, fs);
-	LARGE_INTEGER position = {};
-	if (SetFilePointerEx(stream->file_Handle, {}, &position, FILE_CURRENT))
-		return (ssize_t)position.QuadPart;
-	LOGF(
-	  eERROR, "Failed to get file position: %s", WindowsErrorString().c_str());
-	return -1;
-}
-
-static bool
-ioWindowsFsSeek(FileStream* fs, SeekBaseOffset baseOffset, ssize_t offset)
-{
-	LARGE_INTEGER position = {};
-
-	position.QuadPart = offset;
-
-	DWORD method = FILE_BEGIN;
-	switch (baseOffset)
+	ssize_t position = _ftelli64(stream->file);
+	if (position < 0)
 	{
-	case SBO_START_OF_FILE:
-		method = FILE_BEGIN;
-		break;
-	case SBO_CURRENT_POSITION:
-		method = FILE_CURRENT;
-		break;
-	case SBO_END_OF_FILE:
-		method = FILE_END;
-		break;
+		LOGF(
+		  LogLevel::eERROR,
+		  "Error getting seek position in FileStream: %s (%x)",
+		  strerror(errno),
+		  errno);
 	}
-
-	WSD(stream, fs);
-	if (SetFilePointerEx(stream->file_Handle, position, NULL, method))
-		return true;
-	LOGF(
-	  eERROR,
-	  "Failed to move/set file position (%s): %s",
-	  humanReadableSSize(offset).str,
-	  WindowsErrorString().c_str());
-	return false;
+	return position;
 }
 
-static bool ioWindowsFsFlush(FileStream* fs)
+bool ioWindowsFsFlush(FileStream* fs)
 {
-	if (!(fs->mMode & FM_WRITE))
-		return true;
 	WSD(stream, fs);
-	if (FlushFileBuffers(stream->file_Handle))
-		return true;
-	LOGF(eERROR, "Failed to flush file: %s", WindowsErrorString().c_str());
-	return false;
+	if (fflush(stream->file))
+	{
+		LOGF(
+		  LogLevel::eWARNING,
+		  "Error flushing system FileStream: %s (%x)",
+		  strerror(errno),
+		  errno);
+		return false;
+	}
+	return true;
 }
 
-static bool ioWindowsFsIsAtEnd(FileStream* fs)
+bool ioWindowsFsIsAtEnd(FileStream* fs)
 {
-	return ioWindowsFsGetPosition(fs) >= ioWindowsFsGetSize(fs);
+	WSD(stream, fs);
+	return feof(stream->file) != 0;
 }
 
-#if !defined (XBOX)
+#if !defined(XBOX)
 static const char* ioWindowsFsGetResourceMount(ResourceMount mount)
 {
 	return gResourceMounts[mount];
