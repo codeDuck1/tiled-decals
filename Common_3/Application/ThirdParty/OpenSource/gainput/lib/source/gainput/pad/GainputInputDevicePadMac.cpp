@@ -25,7 +25,7 @@ namespace {
 static const unsigned kMaxPads = 8;
 // older xbox controllers use this to determine dpad values
 static const int dpadScheme[] = { 0,1,  1,1,  1,0,
-							    1,-1, 0,-1, -1,-1,
+								1,-1, 0,-1, -1,-1,
 							   -1,0, -1,1,   0,0};
 
 // newer controllers such as xbox series use this scheme.
@@ -40,45 +40,45 @@ static const char* sDeviceIdToPadSerials[kMaxPads] = { 0 };
 // takes into account 2d vector of an axis instead of just the single float value for improved deadzone
 inline void HandleCustomAxis(InputDevice& device, InputState& state, InputDeltaState* delta, DeviceButtonId buttonId, float value, DeviceButtonId secondaryButtonId, float secondValue)
 {
-    const float deadZone = device.GetDeadZone(buttonId);
-    if (deadZone > 0.0f)
-    {
-        //use scaled radial dead zone instead of simple axial dead zone
-        //fixes issues with precision
-        const float magnitude = sqrtf(value*value + secondValue*secondValue);
-        if (magnitude < deadZone)
-        {
-            value = 0.0f;
-        }
-        else
-        {
-            value = (value / magnitude) * ((magnitude - deadZone) / (1.0f - deadZone));
-        }
-    }
-    
+	const float deadZone = device.GetDeadZone(buttonId);
+	if (deadZone > 0.0f)
+	{
+		//use scaled radial dead zone instead of simple axial dead zone
+		//fixes issues with precision
+		const float magnitude = sqrtf(value*value + secondValue*secondValue);
+		if (magnitude < deadZone)
+		{
+			value = 0.0f;
+		}
+		else
+		{
+			value = (value / magnitude) * ((magnitude - deadZone) / (1.0f - deadZone));
+		}
+	}
+
 #ifdef GAINPUT_DEBUG
-    if (value != state.GetFloat(buttonId))
-    {
-        GAINPUT_LOG("Axis changed: %d, %f\n", buttonId, value);
-    }
+	if (value != state.GetFloat(buttonId))
+	{
+		GAINPUT_LOG("Axis changed: %d, %f\n", buttonId, value);
+	}
 #endif
-    
-    //primary axis change
-    if (delta)
-    {
-        const float oldValue = state.GetFloat(buttonId);
-        delta->AddChange(device.GetDeviceId(), buttonId, oldValue, value);
-    }
-    state.Set(buttonId, value);
-    
-    
-    // Secondary axis value
-    if (delta)
-    {
-        const float oldValue = state.GetFloat(secondaryButtonId);
-        delta->AddChange(device.GetDeviceId(), secondaryButtonId, oldValue, secondValue);
-    }
-    state.Set(secondaryButtonId, secondValue);
+
+	//primary axis change
+	if (delta)
+	{
+		const float oldValue = state.GetFloat(buttonId);
+		delta->AddChange(device.GetDeviceId(), buttonId, oldValue, value);
+	}
+	state.Set(buttonId, value);
+
+
+	// Secondary axis value
+	if (delta)
+	{
+		const float oldValue = state.GetFloat(secondaryButtonId);
+		delta->AddChange(device.GetDeviceId(), secondaryButtonId, oldValue, secondValue);
+	}
+	state.Set(secondaryButtonId, secondValue);
 }
 
 static inline float FixUpAnalog(float analog, const float minAxis, const float maxAxis, bool symmetric)
@@ -105,11 +105,11 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
 	InputDevicePadImplMac* device = reinterpret_cast<InputDevicePadImplMac*>(inContext);
 	GAINPUT_ASSERT(device);
 
-    if (device->deviceState_ != InputDevice::DS_OK)
-    {
-        return;
-    }
-    
+	if (device->deviceState_ != InputDevice::DS_OK)
+	{
+		return;
+	}
+
 	uint32_t usagePage = IOHIDElementGetUsagePage(elem);
 	uint32_t usage = IOHIDElementGetUsage(elem);
 
@@ -119,19 +119,19 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
 		return;
 	}
 
-    if (usagePage >= kHIDPage_VendorDefinedStart)
-    {
-        return;
-    }
+	if (usagePage >= kHIDPage_VendorDefinedStart)
+	{
+		return;
+	}
 
-    //InputManager& manager = device->manager_;
+	//InputManager& manager = device->manager_;
 	int state = (int)IOHIDValueGetIntegerValue(value);
 	float analog = IOHIDValueGetScaledValue(value, kIOHIDValueScaleTypePhysical);
 	// select button on some Xbox variants uses KHIDPage_Consumer
 	if ((usagePage == kHIDPage_Button || usagePage == kHIDPage_Consumer) && device->buttonDialect_.count(usage))
 	{
 		const DeviceButtonId buttonId = device->buttonDialect_[usage];
-        HandleButton(device->device_, device->nextState_, device->delta_, buttonId, state != 0);
+		HandleButton(device->device_, device->nextState_, device->delta_, buttonId, state != 0);
 	}
 	else if (usagePage == kHIDPage_GenericDesktop || usagePage == kHIDPage_Simulation)
 	{
@@ -161,45 +161,45 @@ static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IO
 		else if (device->axisDialect_.count(usage))
 		{
 			const DeviceButtonId buttonId = device->axisDialect_[usage];
-            float leftStickX = device->nextState_.GetFloat(PadButtonLeftStickX);
-            float leftStickY = device->nextState_.GetFloat(PadButtonLeftStickY);
-            float rightStickX = device->nextState_.GetFloat(PadButtonRightStickX);
-            float rightStickY = device->nextState_.GetFloat(PadButtonRightStickY);
+			float leftStickX = device->nextState_.GetFloat(PadButtonLeftStickX);
+			float leftStickY = device->nextState_.GetFloat(PadButtonLeftStickY);
+			float rightStickX = device->nextState_.GetFloat(PadButtonRightStickX);
+			float rightStickY = device->nextState_.GetFloat(PadButtonRightStickY);
 			if (buttonId == PadButtonAxis4 || buttonId == PadButtonAxis5)
 			{
 				analog = FixUpAnalog(analog, IOHIDElementGetPhysicalMin(elem), IOHIDElementGetPhysicalMax(elem), false);
-                HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
+				HandleAxis(device->device_, device->nextState_, device->delta_, buttonId, analog);
 			}
 			else if (buttonId == PadButtonLeftStickY || buttonId == PadButtonRightStickY)
 			{
 				analog = -FixUpAnalog(analog, IOHIDElementGetPhysicalMin(elem), IOHIDElementGetPhysicalMax(elem), true);
-                if(buttonId == PadButtonLeftStickY)
-                {
-                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickX, leftStickX);
-                }
-                else
-                {
-                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickX, rightStickX);
-                }
+				if(buttonId == PadButtonLeftStickY)
+				{
+					HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickX, leftStickX);
+				}
+				else
+				{
+					HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickX, rightStickX);
+				}
 			}
 			else if (buttonId == PadButtonLeftStickX || buttonId == PadButtonRightStickX)
 			{
-                analog = FixUpAnalog(analog, IOHIDElementGetPhysicalMin(elem), IOHIDElementGetPhysicalMax(elem), true);
-                
-                if(buttonId == PadButtonLeftStickX)
-                {
-                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickY, leftStickY);
-                }
-                else
-                {
-                    HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickY, rightStickY);
-                }
+				analog = FixUpAnalog(analog, IOHIDElementGetPhysicalMin(elem), IOHIDElementGetPhysicalMax(elem), true);
+
+				if(buttonId == PadButtonLeftStickX)
+				{
+					HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonLeftStickY, leftStickY);
+				}
+				else
+				{
+					HandleCustomAxis(device->device_, device->nextState_, device->delta_, buttonId, analog, PadButtonRightStickY, rightStickY);
+				}
 			}
 		}
 		else if (device->buttonDialect_.count(usage))
 		{
 			const DeviceButtonId buttonId = device->buttonDialect_[usage];
-            HandleButton(device->device_, device->nextState_, device->delta_, buttonId, state != 0);
+			HandleButton(device->device_, device->nextState_, device->delta_, buttonId, state != 0);
 		}
 #ifdef GAINPUT_DEBUG
 		else
@@ -230,7 +230,7 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 	long productId = 0;
 	device->deviceName[0] = device->deviceName[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
 	device->serialNumber[0] = device->serialNumber[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
-	
+
 	CFStringEncoding encodingMethod = CFStringGetSystemEncoding();
 	if (CFTypeRef tCFTypeRef = IOHIDDeviceGetProperty(inIOHIDDeviceRef, CFSTR(kIOHIDVendorIDKey) ))
 	{
@@ -263,10 +263,10 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 	// MAke sure we terminate by null character in case of crazy name length
 	device->deviceName[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
 	device->serialNumber[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
-	
+
 	if(device->serialNumber[0] == '\0' || device->deviceName[0] == '\0')
 		return;
-	
+
 	for (unsigned i = 0; i < device->index_ && i < kMaxPads; ++i)
 	{
 		if (sDeviceIdToPadSerials[i] == 0 || strcmp(device->serialNumber, sDeviceIdToPadSerials[i]) == 0)
@@ -323,7 +323,7 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 		device->buttonDialect_[0x08] = PadButtonR1;
 		// different virtual keycodes mapped to select on different xbox controllers
 		device->buttonDialect_[0x0b] = PadButtonSelect;
-        device->buttonDialect_[0x224] = PadButtonSelect;
+		device->buttonDialect_[0x224] = PadButtonSelect;
 		device->buttonDialect_[0x0c] = PadButtonStart;
 		device->buttonDialect_[0x0d] = PadButtonHome;
 		device->buttonDialect_[0x0e] = PadButtonL3;
@@ -353,6 +353,7 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 		sDeviceIdToPadSerials[device->index_] = device->serialNumber;
 	}
 	device->deviceState_ = InputDevice::DS_OK;
+	device->pIOHIDRef_ = inIOHIDDeviceRef;
 
 	DeviceId newId = device->manager_.GetNextId();
 	device->device_.OverrideDeviceId(newId);
@@ -390,8 +391,9 @@ static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, 
 	}
 
 
+	device->SetRumbleEffect(0, 0, 0, false);
 	device->deviceState_ = InputDevice::DS_UNAVAILABLE;
-
+	device->pIOHIDRef_ = NULL;
 	device->manager_.RemoveDevice(device->device_.GetDeviceId());
 	device->device_.OverrideDeviceId(-1);
 
@@ -417,11 +419,11 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 	state_(state),
 	previousState_(previousState),
 	nextState_(manager.GetAllocator(), PadButtonCount_ + PadButtonAxisCount_),
-    delta_(NULL),
+	delta_(NULL),
 	deviceState_(InputDevice::DS_UNAVAILABLE),
-    deviceChangeCb(NULL),
+	deviceChangeCb(NULL),
 	deviceName(""),
-    ioManager_(0)
+	ioManager_(0)
 {
 	IOHIDManagerRef ioManager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDManagerOptionNone);
 
@@ -459,7 +461,7 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 
 	usage = kHIDUsage_GD_MultiAxisController;
 	values[1] = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &usage);
-	
+
 	matchingDict = CFDictionaryCreate(kCFAllocatorDefault,
 			(const void **) keys, (const void **) values, kKeyCount,
 			&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -469,7 +471,7 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 
 	usage = kHIDUsage_GD_Joystick;
 	values[1] = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &usage);
-	
+
 	matchingDict = CFDictionaryCreate(kCFAllocatorDefault,
 			(const void **) keys, (const void **) values, kKeyCount,
 			&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -496,6 +498,10 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 
 InputDevicePadImplMac::~InputDevicePadImplMac()
 {
+	// in case we were still rumbling
+	// the state will get stuck if not being reset
+	SetRumbleEffect(0, 0, 0, false);
+
 	IOHIDManagerRef ioManager = reinterpret_cast<IOHIDManagerRef>(ioManager_);
 	IOHIDManagerUnscheduleFromRunLoop(ioManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
 	IOHIDManagerClose(ioManager, 0);
@@ -546,6 +552,52 @@ void InputDevicePadImplMac::SetOnDeviceChangeCallBack(void(*onDeviceChange)(cons
 		if(deviceChangeCb)
 			(*deviceChangeCb)(GetDeviceName(), true, index_);
 	}
+}
+
+bool InputDevicePadImplMac::SetRumbleEffect(float leftMotor, float rightMotor, uint32_t duration_ms, bool targetOwningDevice)
+{
+	if(deviceState_ == InputDevice::DS_UNAVAILABLE)
+		return false;
+	if(!pIOHIDRef_)
+		return false;
+
+	// magic packet that seems to work with bt xbox one controller
+	UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
+	// packet at index 4 is left motor.
+	rumble_packet[4] = (uint8_t)(leftMotor * 255);
+	// packet at 5 is right motor.
+	rumble_packet[5] = (uint8_t)(rightMotor * 255);
+
+	uint32_t duration_packet = (duration_ms / 10);
+	uint8_t loopCount = duration_packet ;
+	uint8_t duration10Ms = 1; // every unit here is 10ms
+	// if we're overflowing (checking on uint32 instead of uint8)
+	if (duration_packet > 255)
+	{
+		duration_packet = duration_packet / 255;
+		// in case of huge duration packet
+		// if duration packet / 255 > 255, then use max value of 255
+		duration10Ms = (uint8_t)(duration_packet > 255 ? 255 : duration_packet);
+		loopCount = 255;
+	}
+	else
+	{
+		duration10Ms = duration_packet;
+		loopCount = 0;
+	}
+	// 255 = 2.55 seconds max value
+	rumble_packet[6] = duration10Ms; // 10ms
+	// loop count.
+	rumble_packet[8] = loopCount;
+
+	IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
+	if(ret != kIOReturnSuccess)
+	{
+		printf("Error setting report for controller. check return code %d\n", ret);
+		return false;
+	}
+
+	return true;
 }
 
 const char* InputDevicePadImplMac::GetDeviceName()
