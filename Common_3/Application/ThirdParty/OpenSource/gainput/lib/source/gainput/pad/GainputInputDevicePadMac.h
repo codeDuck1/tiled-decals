@@ -31,6 +31,9 @@ public:
 	{
 		return false;
 	}
+
+	virtual bool SetRumbleEffect(float leftMotor, float rightMotor, uint32_t duration_ms, bool targetOwningDevice) override;
+
 	virtual const char* GetDeviceName() override;
 
 	virtual void SetOnDeviceChangeCallBack(void(*onDeviceChange)(const char*, bool added, int controllerID)) override;
@@ -56,7 +59,7 @@ public:
 	char deviceName[MAX_NAME_SIZE];
 	char serialNumber[MAX_NAME_SIZE];
 	void* ioManager_;
-
+	void* pIOHIDRef_;
 private:
 };
 
