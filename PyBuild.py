@@ -2957,7 +2957,7 @@ def MainLogic():
 	parser.add_argument('--defineonly', action="store_true", help='If enabled, will set defines and exit.')
 	parser.add_argument('--buildshaders', default=False, action="store_true", help='If enabled, will set defines and exit.')
 	parser.add_argument("--checkdiffcontents", type=str, default="-1", help='Check for given string in diff of MR. If found then a comment will be posted on Gitlab.')
-	parser.add_argument("--checkcopyright", action="store_true", default="-1", help='Check that new files contain the correct copyright notice. If found then a comment will be posted on Gitlab.')
+	parser.add_argument("--checkcopyright", action="store_true", default=False, help='Check that new files contain the correct copyright notice. If found then a comment will be posted on Gitlab.')
 	parser.add_argument("--ubsan", action="store_true", help='Enable the Undefined Behavior sanitizer. Can be paired with one of [--asan, --tsan] but not both.')
 	parser.add_argument("--asan", action="store_true", help='Enable the Address sanitizer. Can be paired with --ubsan only.')
 	parser.add_argument("--tsan", action="store_true", help='Enable the Thread sanitizer. Can be paired with --ubsan only.')
