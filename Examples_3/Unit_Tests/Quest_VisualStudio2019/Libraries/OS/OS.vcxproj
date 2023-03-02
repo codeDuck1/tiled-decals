@@ -104,6 +104,7 @@
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Quest\VrApi.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\resources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
@@ -113,7 +114,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Core\Compiler.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Quest\resources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IApp.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICameraController.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IFileSystem.h" />
@@ -151,9 +151,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Quest\VrApi.h" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Quest\fontstash.frag.fsl" />
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Quest\fontstash2D.vert.fsl" />
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Quest\fontstash3D.vert.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\fontstash.frag.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\fontstash2D.vert.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\fontstash3D.vert.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Fonts_ShaderList.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\imgui.frag.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\imgui.vert.fsl" />

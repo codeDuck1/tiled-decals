@@ -1,5 +1,5 @@
 #!/usr/bin/python
-# Copyright (c) 2017-2022 The Forge Interactive Inc.
+# Copyright (c) 2017-2023 The Forge Interactive Inc.
 #
 # This file is part of The-Forge
 # (see https://github.com/ConfettiFX/The-Forge).
@@ -2786,6 +2786,83 @@ def CheckDiffContents(relevantChangeStr, targetBranch="origin/master", ignoreWhi
 
 	return retValue
 
+def CheckCopyright(directory_path):
+	def MatchesExclusion(path : str, exclude : list):
+		for exc in exclude:
+			if path.find(exc) != -1:
+				return True
+		return False
+
+	def MatchesExtension(path : str, extensions : list):
+		for ext in extensions:
+			if path.endswith(ext):
+				return True
+		return False
+
+	def FileContainsAny(path : str, lines : list):
+		with open(path, 'r', encoding='utf8') as file:
+			content = file.read()
+			for line in lines:
+				if line in content:
+					return True
+		return False
+
+	def FindFilesWithoutLine(dir_path, extensions, lines, exclude = [], recursive = True) -> list:
+
+		result = []
+		for path in os.listdir(dir_path):
+			path = os.path.join(dir_path, path)
+			if MatchesExclusion(path, exclude):
+				continue
+
+			if os.path.isfile(path):
+				if MatchesExtension(path, extensions) and not FileContainsAny(path, lines):
+					result += [ path ]
+			elif os.path.isdir(path) and recursive:
+				result += FindFilesWithoutLine(path, extensions, lines, exclude, recursive)
+		
+		return result
+
+	# Please don't just put this line in the file, put the entire copyright notice copied from some file
+	copyright_lines = [
+		"Copyright (c) 2017-2023 The Forge Interactive Inc."
+	]
+
+	exclude = [
+		'.git',
+		'ThirdParty',  # TODO: Might be good to check copyright notices on the ThirdParty libs we changed that should have a copyright notice
+		'cpplint',
+		'ShaderList.fsl',
+		'android_native_app_glue.c',
+		'licenseheaders',
+		
+		# Copyright - Kostas Anagnostou
+		'09a_HybridRaytracing',
+		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
+		
+		# Sony files
+		os.path.join('Prospero', 'Common_3', 'OS', 'Prospero', 'user_malloc.c'),
+		os.path.join('PS4', 'Common_3', 'OS', 'Orbis', 'user_malloc.c'),
+		os.path.join('PS4', 'Common_3', 'Graphics', 'Gnm', 'BuiltinShaders', 'CS_'),
+		os.path.join('PS4', 'Common_3', 'Graphics', 'Gnm', 'BuiltinShaders', 'VS_'),
+	]
+	extensions = [
+		'.h',
+		'.c',
+		'.cpp',
+		'.fsl',
+		".py"
+	]
+
+	files = FindFilesWithoutLine(directory_path, extensions, copyright_lines, exclude)
+	
+	if len(files) > 0:
+		for file_path in files:
+			print(file_path)
+		return -1
+
+	return 0
+
 def CleanupHandler(signum, frame):
 	global setDefines
 	global setMemTracker
@@ -2880,6 +2957,7 @@ def MainLogic():
 	parser.add_argument('--defineonly', action="store_true", help='If enabled, will set defines and exit.')
 	parser.add_argument('--buildshaders', default=False, action="store_true", help='If enabled, will set defines and exit.')
 	parser.add_argument("--checkdiffcontents", type=str, default="-1", help='Check for given string in diff of MR. If found then a comment will be posted on Gitlab.')
+	parser.add_argument("--checkcopyright", action="store_true", default="-1", help='Check that new files contain the correct copyright notice. If found then a comment will be posted on Gitlab.')
 	parser.add_argument("--ubsan", action="store_true", help='Enable the Undefined Behavior sanitizer. Can be paired with one of [--asan, --tsan] but not both.')
 	parser.add_argument("--asan", action="store_true", help='Enable the Address sanitizer. Can be paired with --ubsan only.')
 	parser.add_argument("--tsan", action="store_true", help='Enable the Thread sanitizer. Can be paired with --ubsan only.')
@@ -2931,6 +3009,8 @@ def MainLogic():
 		os.chdir(sys.path[0])
 		exit(CheckDiffContents(arguments.checkdiffcontents))
 
+	if arguments.checkcopyright:
+		exit(CheckCopyright(os.getcwd()))
 
 	#if we want to run based on active gpu config
 	#we need defines macros
