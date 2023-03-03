@@ -2102,7 +2102,8 @@ static void RemoveDevice(Renderer* pRenderer)
 #endif
 
 #if defined(XBOX)
-	SAFE_RELEASE(pRenderer->mD3D12.pDxDevice);
+	extern void hook_remove_device(ID3D12Device * pDevice);
+	hook_remove_device(pRenderer->mD3D12.pDxDevice);
 #elif defined(ENABLE_GRAPHICS_DEBUG)
 	ID3D12DebugDevice* pDebugDevice = NULL;
 	pRenderer->mD3D12.pDxDevice->QueryInterface(&pDebugDevice);
@@ -5936,10 +5937,15 @@ void d3d12_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffe
 	ASSERT(pBuffer->mD3D12.pDxResource);
 
 #if defined(XBOX)
-	pCmd->mD3D12.mDma.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
-#else
-	pCmd->mD3D12.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
+	if (pCmd->mD3D12.mDma.pDxCmdList)
+	{
+		pCmd->mD3D12.mDma.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
+	}
+	else
 #endif
+	{
+		pCmd->mD3D12.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
+	}
 }
 
 typedef struct SubresourceDataDesc
@@ -5966,10 +5972,15 @@ void d3d12_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 	dst.pResource = pTexture->mD3D12.pDxResource;
 	dst.SubresourceIndex = subresource;
 #if defined(XBOX)
-	pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
-#else
-	pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	if (pCmd->mD3D12.mDma.pDxCmdList)
+	{
+		pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	}
+	else
 #endif
+	{
+		pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	}
 }
 
 void d3d12_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const SubresourceDataDesc* pDesc)
@@ -5989,10 +6000,15 @@ void d3d12_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, 
 		&resourceDesc, subresource, 1, pDesc->mSrcOffset, &dst.PlacedFootprint, NULL, NULL, NULL);
 	dst.PlacedFootprint.Offset = pDesc->mSrcOffset;
 #if defined(XBOX)
-	pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
-#else
-	pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	if (pCmd->mD3D12.mDma.pDxCmdList)
+	{
+		pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	}
+	else
 #endif
+	{
+		pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	}
 }
 
 /************************************************************************/
