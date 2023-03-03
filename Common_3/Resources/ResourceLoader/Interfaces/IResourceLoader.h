@@ -254,6 +254,8 @@ typedef struct BufferUpdateDesc
 	// Optional (if user provides staging buffer memory)
 	Buffer*  pSrcBuffer;
 	uint64_t mSrcOffset;
+	// Will use graphics/upload queue instead of copy queue for performing the update
+	bool mUseUploadQueue;
 
 	/// Internal
 	struct
@@ -297,6 +299,8 @@ typedef struct TextureUpdateDesc
 	uint32_t mDstSliceStride;
 	/// Size of each slice in src - Use for offsetting src data when updating 3D textures
 	uint32_t mSrcSliceStride;
+	/// Will use graphics/upload queue instead of copy queue for performing the update
+	bool mUseUploadQueue;
 
 	/// Internal
 	struct
@@ -413,6 +417,17 @@ FORGE_RENDERER_API void beginUpdateResource(TextureUpdateDesc* pTextureDesc);
 FORGE_RENDERER_API void endUpdateResource(BufferUpdateDesc* pBuffer, SyncToken* token);
 FORGE_RENDERER_API void endUpdateResource(TextureUpdateDesc* pTexture, SyncToken* token);
 
+typedef struct FlushUploadQueueDesc
+{
+	uint32_t    mNodeIndex;
+	uint32_t    mWaitSemaphoreCount;
+	Semaphore** ppWaitSemaphores;
+	Fence**     ppOutFence;
+	Semaphore** ppOutSubmittedSemaphore;
+	bool        mWaitForNextSet;
+} FlushUploadQueueDesc;
+FORGE_RENDERER_API void flushUploadQueue(FlushUploadQueueDesc* pDesc);
+
 /// Copies data from GPU to the CPU, typically for transferring it to another GPU in unlinked mode.
 /// For optimal use, the amount of data to transfer should be minimized as much as possible and applications should
 /// provide additional graphics/compute work that the GPU can execute alongside the copy.
@@ -437,6 +452,9 @@ FORGE_RENDERER_API bool allResourceLoadsCompleted();
 /// while the calling thread is blocked, those loads or updates are not guaranteed to have
 /// completed when this function returns.
 FORGE_RENDERER_API void waitForAllResourceLoads();
+
+/// Wait for the copy queue to finish all work
+FORGE_RENDERER_API void waitCopyQueueIdle();
 
 /// Returns wheter the resourceloader is single threaded or not
 FORGE_RENDERER_API bool isResourceLoaderSingleThreaded();
@@ -465,6 +483,3 @@ FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDe
 /// Save/Load pipeline cache from disk
 FORGE_RENDERER_API void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, PipelineCache** ppPipelineCache);
 FORGE_RENDERER_API void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc);
-
-/// Wait for the copy queue to finish all work
-FORGE_RENDERER_API void waitCopyQueueIdle();
