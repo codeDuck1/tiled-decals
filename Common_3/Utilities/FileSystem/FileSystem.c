@@ -390,7 +390,7 @@ FORGE_API void fsAppendPathExtension(
 
 	output[baseLength] = '.';
 	memcpy(output + baseLength + 1, extension, extensionLength);
-	output[baseLength + baseLength + 1 + extensionLength] = 0;
+	output[baseLength + 1 + extensionLength] = 0;
 }
 
 // output size is FS_MAX_PATH
