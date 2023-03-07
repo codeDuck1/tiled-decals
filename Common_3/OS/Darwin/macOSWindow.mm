@@ -28,6 +28,8 @@
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <IOKit/graphics/IOGraphicsLib.h>
+#include <Foundation/Foundation.h> // Needed to check for debugger
+#include <sys/sysctl.h> // Needed for debugger check
 
 #include "../../Application/Config.h"
 #include "../../Graphics/GraphicsConfig.h"
@@ -45,6 +47,7 @@ bool gCursorInsideTrackingArea = true;
 MonitorDesc*	gMonitors = nullptr;
 uint32_t		gMonitorCount = 0;
 float2*			gDPIScales = nullptr;
+NSWindowLevel	gDefaultWindowLevel = NSPopUpMenuWindowLevel;
 
 extern WindowDesc gCurrentWindow;
 extern CustomMessageProcessor sCustomProc;
@@ -443,7 +446,7 @@ void windowMovedOrResized(RectDesc* centeredRect)
 		}
 		else
 		{
-			[self.window setLevel:NSPopUpMenuWindowLevel];
+			[self.window setLevel:gDefaultWindowLevel];
 		}
 	}
 }
@@ -790,6 +793,35 @@ void collectMonitorInfo()
 //------------------------------------------------------------------------
 // WINDOW HANDLING INTERFACE FUNCTIONS
 //------------------------------------------------------------------------
+bool isDebuggerAttached()
+{
+	static BOOL debuggerIsAttached = false;
+
+	static dispatch_once_t debuggerPredicate;
+	// only run once so will not detect if we detach or attach mid run.
+	dispatch_once(&debuggerPredicate, ^{
+		struct kinfo_proc info;
+		size_t info_size = sizeof(info);
+		int name[4];
+
+		name[0] = CTL_KERN;
+		name[1] = KERN_PROC;
+		name[2] = KERN_PROC_PID;
+		name[3] = getpid(); // from unistd.h, included by Foundation
+
+		if (sysctl(name, 4, &info, &info_size, NULL, 0) == -1)
+		{
+		  NSLog(@"ERROR: Checking for a running debugger via sysctl() failed: %s", strerror(errno));
+		  debuggerIsAttached = false;
+		}
+
+		if (!debuggerIsAttached && (info.kp_proc.p_flag & P_TRACED) != 0)
+			debuggerIsAttached = true;
+	});
+
+	// this will wait for the dispatch once the first time it's ran otherwise will use cached value.
+	return debuggerIsAttached;
+}
 
 void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device, id<RenderDestinationProvider> delegateRenderProvider, int32_t monitorIndex)
 {
@@ -860,7 +892,14 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
 	[window makeKeyAndOrderFront:nil];
 
 	[NSApp activateIgnoringOtherApps:YES];
-	[view.window setLevel:NSPopUpMenuWindowLevel];
+	// NSPopupWindowLevel is the default as it allows the window
+	// to be on top of the taskbar. 
+	if(isDebuggerAttached())
+	{
+		gDefaultWindowLevel = NSNormalWindowLevel;
+		LOGF(LogLevel::eINFO, "Setting Window level to NSNormalWindowLevel instead of NSPopupWindowLevel to allow debugger window to be on top of app.");
+	}
+	[view.window setLevel:gDefaultWindowLevel];
 
 	styleAdjustedRect.origin = [window convetToTopLeft:styleAdjustedRect.origin];
 	if (gCurrentWindow.centered)
@@ -1009,7 +1048,7 @@ void toggleFullscreen(WindowDesc* winDesc)
 		gCurrentWindow.fullScreen = isFullscreen;
 		window.styleMask = PrepareStyleMask(winDesc);
 		
-		[view.window setLevel:NSPopUpMenuWindowLevel];
+		[view.window setLevel:gDefaultWindowLevel];
 		
 		gCurrentWindow.mWndX = gCurrentWindow.windowedRect.left;
         gCurrentWindow.mWndY = gCurrentWindow.windowedRect.top;
