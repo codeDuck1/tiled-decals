@@ -454,6 +454,25 @@ constexpr void STBDS_CheckAlignment()
 #define STBDS_ALIGNOF_PTR(p) ALIGNOF(*(p))
 #endif
 
+#ifdef __cplusplus
+template<typename Tablekey, typename ProvidedKey>
+inline void STBDS_AssertKeySizesImpl()
+{
+  COMPILE_ASSERT(sizeof(Tablekey) == sizeof(ProvidedKey) && "Sizes should be equal. You are probably mixing integers of different size.");
+}
+#define STBDS_ASSERT_KEY_SIZE(tableKey, key) ( (void)STBDS_AssertKeySizesImpl<decltype(tableKey), decltype(key)>() )
+
+#else
+#include "../../../Interfaces/ILog.h"
+// Can't do static assert in the middle of expression, so have to use ASSERT for C
+inline void STBDS_AssertKeySizesImpl(size_t realSize, size_t providedSize)
+{
+  ASSERT(realSize == providedSize && "Sizes should be equal. You are probably mixing integers of different size.");
+}
+#define STBDS_ASSERT_KEY_SIZE(tableKey, key) ( STBDS_AssertKeySizesImpl(sizeof(tableKey), sizeof(key) ) )
+
+#endif
+
 #ifdef ENABLE_MEMORY_TRACKING
 #define STBDS_IF_MEM_TRACKING(...) __VA_ARGS__
 #else
@@ -578,7 +597,8 @@ void stbds_same_type(const T*, const T*) {}
 #define stbds_arrgrow(a,b,c)					stbds_arrgrow_impl((a),(b),(c), __FILE__, __LINE__, __FUNCTION__, "arrgrow")
 
 #define stbds_hmput_impl(t, k, v, f, l, fn, p) \
-    ((t) = stbds_hmput_key_wrapper((t), sizeof *(t), STBDS_ALIGNOF_PTR((t)), (void*) STBDS_ADDRESSOF((t)->key, (k)), sizeof (t)->key, 0 STBDS_IF_MEM_TRACKING(,f,l,fn,p)),   \
+    (STBDS_ASSERT_KEY_SIZE((t)->key, k ), \
+     (t) = stbds_hmput_key_wrapper((t), sizeof *(t), STBDS_ALIGNOF_PTR((t)), (void*) STBDS_ADDRESSOF((t)->key, (k)), sizeof (t)->key, 0 STBDS_IF_MEM_TRACKING(,f,l,fn,p)),   \
      (t)[stbds_temp((t)-1)].key = (k),    \
      (t)[stbds_temp((t)-1)].value = (v))
 
