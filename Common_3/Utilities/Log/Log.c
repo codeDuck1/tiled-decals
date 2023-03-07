@@ -144,6 +144,8 @@ void initLog(const char* appName, LogLevel level /* = eALL */)
 
 		if (appName)
 			addInitialLogFile(appName);
+
+		gIsLoggerInitialized = true;
 	}
 }
 
