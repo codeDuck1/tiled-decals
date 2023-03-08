@@ -156,7 +156,7 @@ VSOutput VS_MAIN( VSInput In )
         c += (0.1 * sin(theta));
     }
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
     Out.Position = mul(Get(mvp)[VR_VIEW_ID], p);
 #else
     Out.Position = mul(Get(mvp), p);

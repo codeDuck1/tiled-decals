@@ -89,7 +89,7 @@ STRUCT(AOITColorData)
 EnablePSInterlock()
 
 #ifdef AOIT_UNORDERED_ACCESS
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 RES(RasterizerOrderedTex2DArray(uint), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
 #else
 RES(RasterizerOrderedTex2D(uint), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
@@ -99,7 +99,7 @@ RES(RWBuffer(AOITColorData),      AOITColorDataUAV, UPDATE_FREQ_NONE, u2, bindin
 #endif
 
 #ifdef AOIT_ORDERED_ACCESS
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 RES(Tex2DArray(uint),           AOITClearMaskSRV, UPDATE_FREQ_NONE, t5, binding = 15);
 #else
 RES(Tex2D(uint),           AOITClearMaskSRV, UPDATE_FREQ_NONE, t5, binding = 15);
@@ -153,7 +153,7 @@ float UnpackUnnormAlpha(uint packedInput)
 	return float(packedInput >> 24U);
 }
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 
 uint AOITAddrGen(uint3 addr3D, int3 dim)
 {

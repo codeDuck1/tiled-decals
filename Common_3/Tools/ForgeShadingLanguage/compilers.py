@@ -23,7 +23,7 @@
 import shutil
 import subprocess
 import os, sys
-from utils import Platforms, fsl_assert, Stages, ShaderTarget, StageFlags, ShaderBinary, fsl_platform_assert
+from utils import Platforms, Features, Stages, ShaderBinary, fsl_platform_assert
 import tempfile, struct
 
 fsl_basepath = os.path.dirname(__file__)
@@ -80,7 +80,12 @@ def get_compiler_from_env(varname, subpath = None, _assert=True):
         return None
     return os.path.abspath(compiler)
 
-def util_shadertarget_dx(stage, shader_target):
+def util_shadertarget_dx(stage, features):
+    level_dx = '_5_0' # dx11
+    if features is not None:
+        level_dx = '_5_1' # xbox/dx12 default
+        if Features.VRS in features:
+            level_dx = '_6_4'
     stage_dx = {
         Stages.VERT: 'vs',
         Stages.FRAG: 'ps',
@@ -89,10 +94,19 @@ def util_shadertarget_dx(stage, shader_target):
         Stages.TESC: 'hs',
         Stages.TESE: 'ds',
     }
-    return stage_dx[stage] + shader_target.name[2:]
+    return stage_dx[stage] + level_dx
 
-def util_shadertarget_metal(shader_target):
-    return shader_target.name[4:].replace("_",".")
+def util_spirv_target(features):
+    if Features.RAYTRACING in features:
+        return 'spirv1.4'
+    return 'spirv1.3' # vulkan1.1 default
+
+def util_shadertarget_metal(platform : Platforms, features: list):
+    if Features.PRIM_ID in features and platform == Platforms.IOS:
+        return '2.3'
+    if Features.RAYTRACING in features:
+        return '2.3'
+    return '2.2' # default
 
 def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, dst):
     
@@ -121,24 +135,27 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         if platform in [Platforms.VULKAN, Platforms.QUEST, Platforms.SWITCH, Platforms.ANDROID_VULKAN]:
             if debug: params += ['-g']
+            # this would enable spv intermediate output
+            # compiled_filepath = dst + f'_{len(compiled_derivatives)}.spv'
             params += ['-V', src, '-o', compiled_filepath, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
-            params += ['--target-env', 'vulkan1.1']
+            params += ['--target-env', util_spirv_target(binary.features)]
 
         elif platform == Platforms.DIRECT3D11:
             if debug: params += ['/Zi']
-            params += ['/T', util_shadertarget_dx(binary.stage, ShaderTarget.ST_5_0)] # d3d11 doesn't support other shader targets
+            params += ['/T', util_shadertarget_dx(binary.stage, None)] # d3d11 doesn't support other shader targets
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.DIRECT3D12:
             if debug: params += ['/Zi', '-Qembed_debug']
-            params += ['/T', util_shadertarget_dx(binary.stage, binary.target)]
+            params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ORBIS:
-            # todo: if debug: ...
-
-            params = ['-DGNM', '-O4', '-cache', '-cachedir', os.path.dirname(dst)]
+            params = ['-DGNM']
+            if debug: params += ['-Od']
+            else: params += ['-O4']
+            params += ['-cache', '-cachedir', os.path.dirname(dst)]
             shader_profile = {
                 Stages.VERT: 'sce_vs_vs_orbis',
                 Stages.FRAG: 'sce_ps_orbis',
@@ -152,17 +169,18 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
             # Vertex shader is local shader in tessellation pipeline and domain shader is the vertex shader
             if binary.stage == Stages.VERT:
-                if StageFlags.ORBIS_TESC in binary.flags:
+                if Features.ORBIS_TESC in binary.features:
                     profile = 'sce_vs_ls_orbis'
-                elif StageFlags.ORBIS_GEOM in binary.flags:
+                elif Features.PRIM_ID in binary.features:
                     profile = 'sce_vs_es_orbis'
             
             params += ['-profile', profile]
             params += ['-I'+fsl_basepath, '-o', compiled_filepath, src]
 
         elif platform == Platforms.PROSPERO:
-            # todo: if debug: ...
-            params = ['-DGNM', '-O4']
+            params = ['-DGNM']
+            if debug: params += ['-Od']
+            else: params += ['-O4']
             shader_profile = {
                 Stages.VERT: 'sce_vs_vs_prospero',
                 Stages.FRAG: 'sce_ps_prospero',
@@ -176,9 +194,9 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         elif platform in [Platforms.XBOX, Platforms.SCARLETT]:
             import xbox as xbox_utils
-            params += xbox_utils.compiler_args()
+            params += xbox_utils.compiler_args(binary.features)
             if debug: params += ['/Zi', '-Qembed_debug']
-            params += ['/T', util_shadertarget_dx(binary.stage, binary.target)]
+            params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ANDROID_GLES:
@@ -192,9 +210,9 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-dD', '-o', compiled_filepath, src]
             else:
                 params = '-sdk macosx metal '.split(' ')
-                params += [f"-std=macos-metal{util_shadertarget_metal(binary.target)}"]
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
+            params += [f"-std=macos-metal{util_shadertarget_metal(platform, binary.features)}"]
 
             if debug:
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],
@@ -206,13 +224,13 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         elif platform == Platforms.IOS:
             if os.name == 'nt':
                 params = ['-I', fsl_basepath]
-                params += ['-dD','-std=ios-metal2.2', '-mios-version-min=8.0', '-o', compiled_filepath, src]
+                params += ['-dD', '-mios-version-min=8.0', '-o', compiled_filepath, src]
             else:
                 params = '-sdk iphoneos metal'.split(' ')
-                params += [f"-std=ios-metal{util_shadertarget_metal(binary.target)}"]
                 params += ['-mios-version-min=11.0']
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
+            params += [f"-std=ios-metal{util_shadertarget_metal(platform, binary.features)}"]
 
             if debug:
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],
@@ -231,7 +249,9 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             cd.hash = derivative_index # hash(''.join(derivative)) #TODO If we use a hash it needs to be the same as in C++
             cd.code = compiled_binary.read()
             compiled_derivatives += [ cd ]
-        os.remove(compiled_filepath)
+            
+        if dst not in compiled_filepath:
+            os.remove(compiled_filepath)
 
     with open(dst, 'wb') as combined_binary:
 
@@ -251,7 +271,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         num_derivatives = len(compiled_derivatives)
         combined_binary.write(struct.pack('=4sI', b'@FSL', num_derivatives) )
-        combined_binary.write(struct.pack('=I', StageFlags.VR_MULTIVIEW in binary.flags))
+        combined_binary.write(struct.pack('=I', Features.MULTIVIEW in binary.features))
         combined_binary.write(struct.pack('=4I', binary.num_threads[0], binary.num_threads[1], binary.num_threads[2], 0))
         data_start = combined_binary.tell() + 24 * num_derivatives
         for cd in compiled_derivatives:

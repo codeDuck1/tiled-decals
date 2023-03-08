@@ -2,7 +2,7 @@
 #include "PrecomputedDLUT.frag.fsl"
 #end
 
-#vert VR_MULTIVIEW PrecomputedDLUT.vert
+#vert FT_MULTIVIEW PrecomputedDLUT.vert
 #include "PrecomputedDLUT.vert.fsl"
 #end
 

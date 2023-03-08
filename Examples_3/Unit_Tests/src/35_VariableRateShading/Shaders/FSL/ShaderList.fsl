@@ -1,8 +1,8 @@
-#frag ST_6_4 basic.frag
+#frag FT_VRS basic.frag
 #include "basic.frag.fsl"
 #end
 
-#vert ST_6_4 basic.vert
+#vert FT_VRS basic.vert
 #include "basic.vert.fsl"
 #end
 
@@ -14,11 +14,11 @@
 #include "compShadingRate.comp.fsl"
 #end
 
-#frag ST_6_4 cube.frag
+#frag FT_VRS cube.frag
 #include "cube.frag.fsl"
 #end
 
-#vert ST_6_4 cube.vert
+#vert FT_VRS cube.vert
 #include "cube.vert.fsl"
 #end
 

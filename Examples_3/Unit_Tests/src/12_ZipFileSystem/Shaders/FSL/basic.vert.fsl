@@ -24,7 +24,7 @@
 
 CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 {
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	DATA(float4x4, ProjectionViewMat[VR_MULTIVIEW_COUNT], None);
 #else
 	DATA(float4x4, ProjectionViewMat, None);
@@ -55,7 +55,7 @@ VSOutput VS_MAIN( VSInput In )
 	float3 lightPos = float3(15.0f,0.0f,0.0f);
 	float3 lightCol = float3(1.0f,1.0f,1.0f);
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
     float4x4 tempMat = mul(Get(ProjectionViewMat)[VR_VIEW_ID], Get(ModelMatrixCapsule));
 #else
     float4x4 tempMat = mul(Get(ProjectionViewMat), Get(ModelMatrixCapsule));

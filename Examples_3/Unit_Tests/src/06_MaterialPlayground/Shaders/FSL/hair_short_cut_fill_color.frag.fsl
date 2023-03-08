@@ -47,7 +47,7 @@
 #define SHORT_CUT_FILL_COLOR
 #include "hair.h.fsl"
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 #define VR_VIEWID_PARAM(x) , x
 #else
 #define VR_VIEWID_PARAM(x)
@@ -100,7 +100,7 @@ float3 CalculateDirectionalLightContribution(uint lightIndex, float3 worldPositi
 
 	if (shadowMap >= 0 && shadowMap < MAX_NUM_DIRECTIONAL_LIGHTS)
 	{
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 		float4 shadowPos = mul(Get(ShadowCameras)[lightIndex].VPMatrix[VR_VIEW_ID(viewID)], float4(worldPosition, 1.0f));
 #else
 		float4 shadowPos = mul(Get(ShadowCameras)[lightIndex].VPMatrix, float4(worldPosition, 1.0f));
@@ -243,7 +243,7 @@ float4 PS_MAIN( VSOutput In )
 		RETURN(Out);
 	}
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	float4 worldPos = mul(Get(Cam).InvVPMatrix[VR_VIEW_ID(In.ViewID)], float4(NDC, 1.0f));
 #else
 	float4 worldPos = mul(Get(Cam).InvVPMatrix, float4(NDC, 1.0f));

@@ -11,19 +11,19 @@
 #include "shadow_pass_alpha.frag.fsl"
 #end
 
-#vert ORBIS_GEOM visibilityBuffer_pass.vert
+#vert FT_PRIM_ID visibilityBuffer_pass.vert
 #include "visibilityBuffer_pass.vert.fsl"
 #end
 
-#frag visibilityBuffer_pass.frag
+#frag FT_PRIM_ID visibilityBuffer_pass.frag
 #include "visibilityBuffer_pass.frag.fsl"
 #end
 
-#vert ORBIS_GEOM visibilityBuffer_pass_alpha.vert
+#vert FT_PRIM_ID visibilityBuffer_pass_alpha.vert
 #include "visibilityBuffer_pass_alpha.vert.fsl"
 #end
 
-#frag visibilityBuffer_pass_alpha.frag
+#frag FT_PRIM_ID visibilityBuffer_pass_alpha.frag
 #include "visibilityBuffer_pass_alpha.frag.fsl"
 #end
 

@@ -10,39 +10,21 @@
 #include "shadow_pass_alpha.frag.fsl"
 #end
 
-#ifdef TARGET_IOS
-	#vert MSL_2_3 visibilityBuffer_pass.vert
-	#include "visibilityBuffer_pass.vert.fsl"
-	#end
+#vert FT_PRIM_ID visibilityBuffer_pass.vert
+#include "visibilityBuffer_pass.vert.fsl"
+#end
 
-	#frag MSL_2_3 visibilityBuffer_pass.frag
-	#include "visibilityBuffer_pass.frag.fsl"
-	#end
-	
-	#vert MSL_2_3 visibilityBuffer_pass_alpha.vert
-	#include "visibilityBuffer_pass_alpha.vert.fsl"
-	#end
+#frag FT_PRIM_ID visibilityBuffer_pass.frag
+#include "visibilityBuffer_pass.frag.fsl"
+#end
 
-	#frag MSL_2_3 visibilityBuffer_pass_alpha.frag
-	#include "visibilityBuffer_pass_alpha.frag.fsl"
-	#end
-#else
-	#vert ORBIS_GEOM visibilityBuffer_pass.vert
-	#include "visibilityBuffer_pass.vert.fsl"
-	#end
-	
-	#frag visibilityBuffer_pass.frag
-	#include "visibilityBuffer_pass.frag.fsl"
-	#end
-	
-	#vert ORBIS_GEOM visibilityBuffer_pass_alpha.vert
-	#include "visibilityBuffer_pass_alpha.vert.fsl"
-	#end
+#vert FT_PRIM_ID visibilityBuffer_pass_alpha.vert
+#include "visibilityBuffer_pass_alpha.vert.fsl"
+#end
 
-	#frag visibilityBuffer_pass_alpha.frag
-	#include "visibilityBuffer_pass_alpha.frag.fsl"
-	#end
-#endif
+#frag FT_PRIM_ID visibilityBuffer_pass_alpha.frag
+#include "visibilityBuffer_pass_alpha.frag.fsl"
+#end
 
 #vert deferred_pass.vert
 #include "deferred_pass.vert.fsl"

@@ -23,7 +23,7 @@
 """ GLSL shader generation """
 
 from utils import Stages, getHeader, getMacro, Platforms, getShader, getMacroName, get_whitespace
-from utils import isArray, getArrayLen, StageFlags, getArrayBaseName, fsl_assert, ShaderBinary
+from utils import isArray, getArrayLen, Features, getArrayBaseName, fsl_assert, ShaderBinary
 from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl
 import os, sys, re
 from shutil import copyfile
@@ -199,11 +199,25 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     shader = getShader(platform, binary.fsl_filepath, binary.preprocessed_srcs[platform], dst)
 
     shader_src = getHeader(binary.preprocessed_srcs[platform])
-    shader_src += [ '#version 450 core\n', '#extension GL_GOOGLE_include_directive : require\nprecision highp float;\nprecision highp int;\n\n']
+    version = 450
+    extensions = ['GL_GOOGLE_include_directive']
+
+    if Features.RAYTRACING in binary.features:
+        version = max(version, 460)
+        extensions += [
+            'GL_EXT_ray_query',
+            'GL_EXT_ray_flags_primitive_culling',
+        ]
+
+    shader_src += [f'#version {version} core\n']
+    for ext in extensions:
+        shader_src += [f'#extension {ext} : require\n']
+
+    shader_src += [ 'precision highp float;\nprecision highp int;\n\n']
     shader_src += ['#define STAGE_', shader.stage.name, '\n']
     if Platforms.QUEST == platform:
         shader_src += ['#define TARGET_QUEST\n']
-        if StageFlags.VR_MULTIVIEW in binary.flags:
+        if Features.MULTIVIEW in binary.features:
             shader_src += ['#define VR_MULTIVIEW_ENABLED 1\n']
 
     if len(shader.waveops_flags) > 0:
