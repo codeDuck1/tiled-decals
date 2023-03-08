@@ -149,7 +149,8 @@ InputDevicePadImplIos::InputDevicePadImplIos(InputManager& manager, InputDevice&
     isExtended_(false),
     supportsMotion_(false),
     isRemote_(false),
-    gcController_(NULL)
+    gcController_(NULL),
+	controllerName_("")
 #ifdef GAINPUT_IOS_HAPTICS
 	,hapticMotorLeft(NULL)
 	,hapticMotorRight(NULL)
@@ -190,6 +191,7 @@ InputDevicePadImplIos::InputDevicePadImplIos(InputManager& manager, InputDevice&
 												devPad->deviceState_ = InputDevice::DS_UNAVAILABLE;
 												devPad->gcController_ = NULL;
 												devPad->manager_.RemoveDevice(devPad->device_.GetDeviceId());
+												devPad->controllerName_ = "";
 												devPad->device_.OverrideDeviceId(-1);
                                                 if (@available(iOS 13.0, *)) {
                                                     IOSHapticMotor* leftMotorDevice = (IOSHapticMotor*)devPad->hapticMotorLeft;
@@ -214,7 +216,7 @@ void InputDevicePadImplIos::SetOnDeviceChangeCallBack(void(*onDeviceChange)(cons
     if(deviceState_ == InputDevice::DS_OK)
     {
         if(deviceChangeCb)
-            (*deviceChangeCb)(GetDeviceName(), true, index_);
+            (*deviceChangeCb)(controllerName_, true, index_);
     }
 }
 
@@ -235,16 +237,9 @@ InputDevicePadImplIos::~InputDevicePadImplIos()
 
 const char* InputDevicePadImplIos::GetDeviceName()
 {
-    if(deviceState_ != InputDevice::DS_OK)
-        return nullptr;
-    
-    GCController* controller = getGcController(gcController_);
-    if(controller)
-    {
-        return [controller.vendorName cStringUsingEncoding:NSASCIIStringEncoding];
-    }
-    
-    return nullptr;
+	// just store and re-use controller name when registering the controller
+	// in case we lose connection
+	return controllerName_;
 }
 
 
@@ -337,11 +332,11 @@ void InputDevicePadImplIos::SetupController()
 #endif
 	isNormal_ = [controller extendedGamepad] != 0;
 	supportsMotion_ = [controller motion] != 0;
-
 	if (!isRemote_)
 	{
 		UpdateGamepad_();
 	}
+	controllerName_  = [controller.vendorName cStringUsingEncoding:NSASCIIStringEncoding];
 
 #if defined(GAINPUT_IOS_HAPTICS)
     if(@available(iOS 14.0, *))
