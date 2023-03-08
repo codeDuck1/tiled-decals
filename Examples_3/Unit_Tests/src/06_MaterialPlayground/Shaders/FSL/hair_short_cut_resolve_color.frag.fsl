@@ -53,7 +53,7 @@ float4 PS_MAIN( VSOutputFullscreen In )
 	INIT_MAIN;
 	float4 Out;
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	float invAlpha = LoadTex3D(Get(InvAlphaTexture), Get(PointSampler), uint3(In.Position.xy, VR_VIEW_ID(In.ViewID)), 0).r;
 #else
 	float invAlpha = LoadTex2D(Get(InvAlphaTexture), Get(PointSampler), uint2(In.Position.xy), 0).r;
@@ -67,7 +67,7 @@ float4 PS_MAIN( VSOutputFullscreen In )
 		RETURN(Out);
 	}
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	float4 color = LoadTex3D(Get(ColorsTexture), Get(PointSampler), uint3(In.Position.xy, VR_VIEW_ID(In.ViewID)), 0);
 #else
 	float4 color = LoadTex2D(Get(ColorsTexture), Get(PointSampler), uint2(In.Position.xy), 0);

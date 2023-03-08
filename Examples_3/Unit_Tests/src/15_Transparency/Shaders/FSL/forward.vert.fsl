@@ -44,7 +44,7 @@ STRUCT(VSOutput)
 #if PT_USE_REFRACTION != 0
 	DATA(float4, CSNormal, NORMAL1);
 #endif
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	DATA(FLAT(uint), ViewID, TEXCOORD1);
 #endif
 };
@@ -69,7 +69,7 @@ VSOutput VS_MAIN( VSInput In, SV_InstanceID(uint) InstanceID)
 	Out.CSNormal.xyz = normalize(Out.CSNormal.xyz);
 #endif
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	Out.ViewID = VR_VIEW_ID;
 #endif
 

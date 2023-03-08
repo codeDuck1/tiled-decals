@@ -23,7 +23,7 @@
 """ metal shader generation """
 
 from utils import Stages, getHeader, getShader, getMacro, genFnCall, getMacroName, isBaseType
-from utils import isArray, getArrayLen , getArrayBaseName, resolveName, DescriptorSets, dictAppendList, ShaderTarget
+from utils import isArray, getArrayLen , getArrayBaseName, resolveName, DescriptorSets, Features
 from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, get_array_dims, Platforms, ShaderBinary
 from utils import get_array_decl, visibility_from_stage, get_fn_table, is_groupshared_decl, collect_shader_decl
 import os, sys, re
@@ -78,6 +78,13 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     if len(shader.waveops_flags) > 0:
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
+
+    if Features.RAYTRACING in binary.features:
+        shader_src += [
+            '#include <metal_raytracing>\n',
+            'using namespace metal::raytracing;\n',
+            'using metal::raytracing::instance_acceleration_structure;\n',
+        ]
         
     # directly embed metal header in shader
     shader_src += ['#include "includes/metal.h"\n']

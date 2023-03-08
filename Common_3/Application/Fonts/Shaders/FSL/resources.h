@@ -27,7 +27,7 @@
 
 CBUFFER(uniformBlock_rootcbv, UPDATE_FREQ_NONE, b1, binding = 1)
 {
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	DATA(float4x4, mvp[VR_MULTIVIEW_COUNT], None);
 #else
 	DATA(float4x4, mvp, None);

@@ -30,18 +30,18 @@
 #include "TemporalAA.frag.fsl"
 #end
 
-#vert VR_MULTIVIEW ORBIS_GEOM visibilityBuffer_pass.vert
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBuffer_pass.vert
 #include "visibilityBuffer_pass.vert.fsl"
 #end
 
-#frag VR_MULTIVIEW visibilityBuffer_pass.frag
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBuffer_pass.frag
 #include "visibilityBuffer_pass.frag.fsl"
 #end
 
-#vert VR_MULTIVIEW ORBIS_GEOM visibilityBuffer_pass_alpha.vert
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBuffer_pass_alpha.vert
 #include "visibilityBuffer_pass_alpha.vert.fsl"
 #end
 
-#frag VR_MULTIVIEW visibilityBuffer_pass_alpha.frag
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBuffer_pass_alpha.frag
 #include "visibilityBuffer_pass_alpha.frag.fsl"
 #end

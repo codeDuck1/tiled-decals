@@ -32,7 +32,7 @@
 	#extension GL_EXT_nonuniform_qualifier : enable
 #endif
 
-#if VR_MULTIVIEW_ENABLED && defined(STAGE_VERT)
+#if FT_MULTIVIEW && defined(STAGE_VERT)
     #extension GL_OVR_multiview2 : require
 #endif
 
@@ -848,7 +848,7 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 #define SET_OUTPUT_FORMAT(FMT)
 #define PS_ZORDER_EARLYZ()
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
     #ifndef STAGE_VERT
         #define VR_VIEW_ID(VID) VID
     #else

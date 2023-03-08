@@ -74,26 +74,20 @@ class Stages(Enum):
     TESE = 5
     NONE = 6
 
-class ShaderTarget(Enum):
-    ST_5_0 = 0,
-    ST_5_1 = 1,
-    ST_6_0 = 2,
-    ST_6_1 = 3,
-    ST_6_2 = 4,
-    ST_6_3 = 5,
-    ST_6_4 = 6,
-    ST_END = 7,
-    MSL_2_2 = 10,
-    MSL_2_3 = 11,
-    MSL_2_4 = 12,
-    MSL_3_0 = 13,
-    MSL_END = 14,
+class Features(Enum):
+    PRIM_ID = 0,
+    RAYTRACING = 1,
+    VRS = 2,
+    MULTIVIEW = 3,
+    ORBIS_TESC = 4,
 
-class StageFlags(Enum):
-    NONE = 0,
-    VR_MULTIVIEW = 1,
-    ORBIS_TESC = 2,
-    ORBIS_GEOM = 3
+feature_mask = {
+    Features.PRIM_ID    : [],
+    Features.RAYTRACING : [],
+    Features.VRS        : [],
+    Features.MULTIVIEW  : [Platforms.QUEST],
+    Features.ORBIS_TESC : [],
+}
 
 # Same enum WaveopsFlags in C++, make sure values match in case we want to store these flags in the compiled shader file to read in runtime
 class WaveopsFlags(Enum):
@@ -122,11 +116,7 @@ class DescriptorSets(Enum):
 class ShaderBinary:
     def __init__(self):
         self.stage = Stages.NONE
-        if os.name == "posix":
-            self.target = ShaderTarget.MSL_2_2
-        else:
-            self.target = ShaderTarget.ST_5_1
-        self.flags = []
+        self.features = []
         self.preprocessed_srcs = {}
         self.filename = None
         self.fsl_filepath = None
@@ -423,26 +413,11 @@ def getDefines(lines):
 
 
 def collect_resources(lines: list, ws: set):
-    # assert os.path.exists(fsl), 'Could not find \"{}\"'.format(fsl)
-    # lines = open(fsl).readlines()
     cb = get_declarations('CBUFFER(', lines)
     pc = get_declarations('PUSH_CONSTANT(', lines)
     st = get_declarations('STRUCT(', lines)
     rs = get_resources(lines)
     df = getDefines(lines)
-    # cbFreq = {}
-
-    # print(cb.keys())
-    # sys.exit(1)
-
-    # dirname = os.path.dirname(fsl)
-    for line in lines:
-        if line.isspace() or line.strip().startswith('//'):
-            continue
-        if 'CBUFFER(' in line:
-            elems = getMacro(line)
-            # cbFreq[elems[0]] = elems
-    # return cb, cbFreq, pc, st, rs, df
     return cb, pc, st, rs, df
 
 
@@ -733,19 +708,9 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                 print('ERROR: Invalid binary declaration: ', line)
                 sys.exit(1)
             binary.filename, _ = decl.pop(), decl.pop(0)
-            for flag in decl:
-                # check for MSL or ST shader targets depending on platform
-                if Platforms.MACOS in platforms or Platforms.IOS in platforms:
-                    # start looking from ST_END which is just before the msl targets
-                    if flag in ShaderTarget._member_names_[int(ShaderTarget.ST_END.value[0]):]:
-                        binary.target = ShaderTarget[flag]
-                else:
-                    # finish looking once we reach ST_END
-                    if flag in ShaderTarget._member_names_[:int(ShaderTarget.ST_END.value[0])]:
-                        binary.target = ShaderTarget[flag]
-                
-                if flag in StageFlags._member_names_:
-                    binary.flags += [StageFlags[flag]]
+            for flag in [ f[3:] for f in decl if f.startswith('FT_')]:
+                if flag in Features._member_names_:
+                    binary.features += [Features[flag]]
                     
             binary_macro = abs(hash(binary))
             if binary_macro not in binary_identifiers:
@@ -801,9 +766,13 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                 f'-DSTAGE_{ binary.stage.name }'
             ]
 
+            for ft in binary.features:
+                if not feature_mask[ft] or platform in feature_mask[ft]:
+                    cmd += [ f'-DFT_{ft.name}']
+
             binary.derivatives[platform] = [[]]
             
-            if Platforms.QUEST == platform and StageFlags.VR_MULTIVIEW in binary.flags:
+            if Platforms.QUEST == platform and Features.MULTIVIEW in binary.features:
                 cmd += ['-DVR_MULTIVIEW_ENABLED']
 
             deps_filepath = os.path.join( tempfile.gettempdir(), next(tempfile._get_candidate_names()) )

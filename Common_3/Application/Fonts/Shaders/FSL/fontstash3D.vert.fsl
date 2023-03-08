@@ -40,7 +40,7 @@ PsIn VS_MAIN( VsIn In )
 {
 	INIT_MAIN;
 
-#if VR_MULTIVIEW_ENABLED
+#if FT_MULTIVIEW
 	float4x4 modelViewProj = Get(mvp)[VR_VIEW_ID];
 #else
 	float4x4 modelViewProj = Get(mvp);

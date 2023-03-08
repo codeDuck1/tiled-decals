@@ -98,7 +98,7 @@ def process_binary_declaration(job):
     if args.compile:
         bin_filepath = os.path.normpath(os.path.join(bin_dir, out_filename)).replace(os.sep, '/')
         if args.verbose:
-            print(f'Compiling {os.getpid()}: {platform.name} {binary.stage.name} {binary.target.name}\n\t{out_filepath}\n\t{bin_filepath}')
+            print(f'Compiling {os.getpid()}: {platform.name} {binary.stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
         try:
             compile_binary(platform, args.debug, binary, out_filepath, bin_filepath)
         except SystemExit:
@@ -107,7 +107,7 @@ def process_binary_declaration(job):
         for stage, out_filepath, out_filename in deps:
             bin_filepath = os.path.normpath(os.path.join(bin_dir, out_filename)).replace(os.sep, '/')
             if args.verbose:
-                print(f'Compiling Dep {os.getpid()}: {platform.name} {stage.name} {binary.target.name}\n\t{out_filepath}\n\t{bin_filepath}')
+                print(f'Compiling Dep {os.getpid()}: {platform.name} {stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
             temp_stage = binary.stage
             binary.stage = stage
             try:
