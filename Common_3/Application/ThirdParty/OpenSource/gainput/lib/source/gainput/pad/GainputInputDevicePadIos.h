@@ -56,6 +56,7 @@ private:
     bool supportsMotion_;
     bool isRemote_;
     void* gcController_;
+	const char* controllerName_;
 #ifdef GAINPUT_IOS_HAPTICS
 	void* hapticMotorLeft;
 	void* hapticMotorRight;
