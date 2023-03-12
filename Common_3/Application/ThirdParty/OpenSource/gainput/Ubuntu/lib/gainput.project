@@ -61,6 +61,8 @@
               <File Name="../../lib/source/gainput/hid/hidparsers/HIDParserPS5Controller.h"/>
               <File Name="../../lib/source/gainput/hid/hidparsers/HIDParserPS4Controller.cpp"/>
               <File Name="../../lib/source/gainput/hid/hidparsers/HIDParserPS4Controller.h"/>
+              <File Name="../../lib/source/gainput/hid/hidparsers/HIDParserSwitchController.h"/>
+              <File Name="../../lib/source/gainput/hid/hidparsers/HIDParserSwitchController.cpp"/>
             </VirtualDirectory>
             <File Name="../../lib/source/gainput/hid/GainputHID.cpp"/>
             <File Name="../../lib/source/gainput/hid/GainputHID.h"/>

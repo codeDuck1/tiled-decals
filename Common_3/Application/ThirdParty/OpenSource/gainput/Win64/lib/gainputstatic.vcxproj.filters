@@ -91,6 +91,9 @@
     <ClCompile Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserPS4Controller.cpp">
       <Filter>Source Files\HID\HIDParsers</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserSwitchController.cpp">
+      <Filter>Source Files\HID\HIDParsers</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(ProjectDir)..\..\lib\source\gainput\GainputWindows.h">
@@ -323,6 +326,9 @@
     </ClInclude>
     <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadHID.h">
       <Filter>Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserSwitchController.h">
+      <Filter>Source Files\HID\HIDParsers</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

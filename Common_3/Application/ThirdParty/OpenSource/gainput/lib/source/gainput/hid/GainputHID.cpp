@@ -10,6 +10,7 @@
 
 #include "hidparsers/HIDParserPS4Controller.h"
 #include "hidparsers/HIDParserPS5Controller.h"
+#include "hidparsers/HIDParserSwitchController.h"
 
 #if defined(_WINDOWS)
 #undef WIN32_LEAN_AND_MEAN
@@ -454,6 +455,7 @@ static void HIDAddDevice(hid_device_info *dev, uint8_t controllertype)
 
     newDev->vendorID = dev->vendor_id;
     newDev->productID = dev->product_id;
+	newDev->interface = dev->interface_number;
     newDev->active = 1;
     newDev->wasActive = 1;
     newDev->isOpen = 0;
@@ -462,19 +464,29 @@ static void HIDAddDevice(hid_device_info *dev, uint8_t controllertype)
 
     ++gActiveDevices;
 
+    int prevActiveCount = gActiveSlots;
 	if (gActiveDevices > gActiveSlots)
 		gActiveSlots = gActiveDevices;
 
-    HIDLoadController(newDev->id, 0);
-	HIDHandToInputManager(newDev->id);
+	HIDLoadController(newDev->id, newDev->id - 1);
+    if (newDev->isOpen)
+    {
+        HIDHandToInputManager(newDev->id);
+    }
+    else // abort, failed to open device
+    {
+        gActiveSlots = prevActiveCount;
+        HIDRemoveDevice(newDev);
+    }
 }
 
 static void HIDRemoveDevice(HIDDeviceInfo *dev)
 {
-	HIDRetreiveFromInputManager(dev->id);
-
     if (dev->isOpen)
+    {
+        HIDRetreiveFromInputManager(dev->id);
         HIDUnloadController(dev->id);
+    }
 
     dev->next = pFreeList;
     pFreeList = dev;
@@ -710,6 +722,22 @@ void HIDLoadController(uint8_t devID, uint8_t playerNum)
         }
         SuccessfulOpenDebug(dev, name);
         break;
+	case ctSwitchPro:
+	case ctSwitchJoyConL:
+	case ctSwitchJoyConR:
+	case ctSwitchJoyConPair:
+		if (!HIDIsSupportedSwitchController(dev))
+		{
+			UnsupportedControllerDebug(dev, name);
+			return;
+		}
+		if (HIDOpenSwitchController(dev, con, playerNum) == -1)
+		{
+			FailedToOpenDebug(dev, name);
+			return;
+		}
+		SuccessfulOpenDebug(dev, name);
+		break;
     default:
         break;
     }
@@ -760,9 +788,12 @@ void HIDRetreiveFromInputManager(uint8_t devID)
 	HIDController* con = gControllerBuffer + index;
 	con->manID = ~0u;
 
-	gManager->RemoveDevice(gPassThroughPads[index]->GetDeviceId());
-	tf_delete(gPassThroughPads[index]);
-	gPassThroughPads[index] = NULL;
+    if (gPassThroughPads[index] != NULL)
+    {
+        gManager->RemoveDevice(gPassThroughPads[index]->GetDeviceId());
+        tf_delete(gPassThroughPads[index]);
+        gPassThroughPads[index] = NULL;
+    }
 }
 
 
@@ -782,6 +813,31 @@ static bool GetController(uint8_t devID, HIDController** outCon)
 
     *outCon = con;
     return true;
+}
+
+bool GetIDByMac(uint64_t mac, uint8_t* outID)
+{
+    return GetIDByMac(mac, outID, 0);
+}
+
+bool GetIDByMac(uint64_t mac, uint8_t* outID, uint8_t devIDToIgnore)
+{
+    for (uint32_t i = 0; i < gActiveSlots; ++i)
+    {
+        HIDDeviceInfo* dev = gDeviceBuffer + i;
+        if ((dev->active || dev->wasActive) &&
+            dev->id != devIDToIgnore &&
+            dev->mac == mac)
+        {
+            if (outID)
+            {
+                *outID = (uint8_t)(i + 1);
+            }
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool HIDControllerIsConnected(uint8_t devID)
@@ -816,6 +872,15 @@ char const * HIDControllerName(uint8_t devID)
 		return "[No controller at index]";
 
 	return ControllerName(gDeviceBuffer[index].type);
+}
+
+uint64_t HIDControllerMACAddress(uint8_t devID)
+{
+    uint8_t index = devID - 1;
+    if (index >= gActiveSlots)
+        return INVALID_MAC;
+
+    return gDeviceBuffer[index].mac;
 }
 
 void HIDSetPlayer(uint8_t devID, uint8_t playerNum)
@@ -898,4 +963,9 @@ void HIDPromptForDeviceStateReports(gainput::InputDeltaState * state)
     // Don't want to risk device connection events being intermixed with input 
     //   events from the same devices
     HIDDetectDevices();
+}
+
+uint64_t HIDGetTime()
+{
+	return getTimerMSec(&gHIDTimer, false);
 }
