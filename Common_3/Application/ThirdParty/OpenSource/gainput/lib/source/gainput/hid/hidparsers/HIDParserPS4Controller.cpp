@@ -46,7 +46,6 @@ struct PS4ParsedInput
     int8_t  rightJoystick[2];
     uint8_t  trigger[2];
     //  0 : dpad up
-
     //  1 : dpad right
     //  2 : dpad down
     //  3 : dpad left

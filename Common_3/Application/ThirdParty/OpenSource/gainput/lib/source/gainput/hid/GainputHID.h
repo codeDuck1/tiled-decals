@@ -21,6 +21,8 @@ bool HIDHandleSystemMessage(void const* message);
 // Used to prompt the HID subsystem to fetch the input state for each HID
 //   device and forward changes to Gainput
 void HIDPromptForDeviceStateReports(gainput::InputDeltaState* state);
+// Live time for HID code that needs to wait on packets
+uint64_t HIDGetTime();
 
 
 // --- Controller Management
@@ -31,6 +33,8 @@ void HIDPromptForDeviceStateReports(gainput::InputDeltaState* state);
 //   For opening, though, they should be opened when a device connection
 //   event is pushed and/or through polling
 
+bool GetIDByMac(uint64_t mac, uint8_t* outID);
+bool GetIDByMac(uint64_t mac, uint8_t* outID, uint8_t devIDToIgnore);
 bool HIDControllerIsConnected(uint8_t devId);
 void HIDUpdate(uint8_t devID, gainput::InputDeltaState * state);
 char const * HIDControllerName(uint8_t devId);
