@@ -1400,11 +1400,11 @@ def TestXboxProjects(benchmarkFrames):
 	cleanupSharedFiles()
 
 	command = [gdkDir+'xbconfig','EnableKernelDebugging=true',"/X"+consoleIP]
-	output = subprocess.check_output(command, None, stderr = subprocess.STDOUT)
+	subprocess.run(command, check=True)
 
 	#Set console setting to genereate crash dumps
 	command = [gdkDir+'xbconfig','CrashDumpType=mini',"/X"+consoleIP]
-	output = subprocess.check_output(command, None, stderr = subprocess.STDOUT)
+	subprocess.run(command, check=True)
 	crashDumpCount = 0
 	try:
 		#Get count of existing crash dumps
@@ -1602,7 +1602,7 @@ def TestXboxProjects(benchmarkFrames):
 	#Copy crash dumps to PC and delete shared folders from the console
 	try:
 		command = ["xcopy", crashdump_path, "C:\\dumptemp\\", "/s", "/e"]
-		output = subprocess.check_output(command, None, stderr = subprocess.STDOUT)
+		subprocess.run(command, check=True)
 		copy_tree("C:\\dumptemp", "C:\\XboxOneCrashDumps")
 		shutil.rmtree("C:\\dumptemp")
 		shutil.rmtree(crashdump_path)
@@ -2358,11 +2358,6 @@ def BuildWindowsProjects(args):
 
 
 	if args.xbox:
-		print ("Cleaning XBox apps and data (this will reboot the console)")
-		command = [GetGdkDir()+'xbcleanup','/U','/D','/P','/S','/C','/L']
-		subprocess.check_output(command, None, stderr = subprocess.STDOUT)
-		print ("Done cleaning...")
-
 		for proj in projects:
 			if args.skipaura == True and "Aura" in proj:
 				continue
