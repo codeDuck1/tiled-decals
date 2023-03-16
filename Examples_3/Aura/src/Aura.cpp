@@ -392,7 +392,6 @@ FontDrawDesc  gFrameTimeDraw;
 uint32_t      gFontID = 0;
 
 UIComponent* pGuiWindow = NULL;
-UIComponent* pDebugTexturesWindow = NULL;
 UIComponent* pAuraDebugTexturesWindow = nullptr;
 UIComponent* pAuraDebugVisualizationGuiWindow = nullptr;
 UIComponent* pShadowTexturesWindow = nullptr;
@@ -807,37 +806,13 @@ public:
 		skyboxVbDesc.ppBuffer = &pSkyboxVertexBuffer;
 		addResource(&skyboxVbDesc, NULL);
 
-		UIComponentDesc UIComponentDesc = {};
-		UIComponentDesc.mStartPosition = vec2(225.0f, 100.0f);
-		uiCreateComponent(GetName(), &UIComponentDesc, &pGuiWindow);
-		uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
 		/************************************************************************/
 		// Most important options
 		/************************************************************************/
-		CheckboxWidget holdProp;
-		holdProp.pData = &gAppSettings.mHoldFilteredResults;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Hold filtered results", &holdProp, WIDGET_TYPE_CHECKBOX));
-
-		CheckboxWidget filtering;
-		filtering.pData = &gAppSettings.mFilterTriangles;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Triangle Filtering", &filtering, WIDGET_TYPE_CHECKBOX));
-
-		CheckboxWidget cluster;
-		cluster.pData = &gAppSettings.mClusterCulling;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cluster Culling", &cluster, WIDGET_TYPE_CHECKBOX));
-
-		CheckboxWidget asyncCompute;
-		asyncCompute.pData = &gAppSettings.mAsyncCompute;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Async Compute", &asyncCompute, WIDGET_TYPE_CHECKBOX));
-
-		// Light Settings
-		//---------------------------------------------------------------------------------
-		// offset max angle for sun control so the light won't bleed with
-		// small glancing angles, i.e., when lightDir is almost parallel to the plane
-
-		CheckboxWidget localLight;
-		localLight.pData = &gAppSettings.mRenderLocalLights;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable Random Point Lights", &localLight, WIDGET_TYPE_CHECKBOX));
+		float2 screenSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+		SetupAppSettingsWindow(screenSize);
+		SetupAuraSettingsWindow(screenSize);
+		SetupDebugVisualizationWindow(screenSize);
 
 		/************************************************************************/
 		/************************************************************************/
@@ -977,7 +952,6 @@ public:
 
 		exitFontSystem();
 
-		pDebugTexturesWindow = NULL;
 		pAuraDebugTexturesWindow = nullptr;
 		pAuraDebugVisualizationGuiWindow = nullptr;
 		pShadowTexturesWindow = nullptr;
@@ -1139,11 +1113,26 @@ public:
 
 			if (pReloadDesc->mType & RELOAD_TYPE_RESIZE)
 			{
-				if (pDebugTexturesWindow)
+				if (pAuraDebugTexturesWindow)
 				{
-					uiDestroyComponent(pDebugTexturesWindow);
-					pDebugTexturesWindow = NULL;
+					uiDestroyComponent(pAuraDebugTexturesWindow);
+					pAuraDebugTexturesWindow = NULL;
 				}
+
+				if (pShadowTexturesWindow)
+				{
+					uiDestroyComponent(pShadowTexturesWindow);
+					pShadowTexturesWindow = NULL;
+				}
+
+#if TEST_RSM
+				if (pAuraRSMTexturesWindow)
+				{
+					uiDestroyComponent(pAuraRSMTexturesWindow);
+					pAuraRSMTexturesWindow = NULL;
+				}
+#endif
+
 #if defined(XBOX)
 				esramResetAllocations(pRenderer->mD3D12.pESRAMManager);
 #endif
@@ -1873,10 +1862,7 @@ public:
 		/************************************************************************/
 		RenderTargetDesc rsmRTDesc = {};
 		rsmRTDesc.mArraySize = 1;
-		rsmRTDesc.mClearValue = optimizedColorClearBlack;
 		rsmRTDesc.mDepth = 1;
-		rsmRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-		rsmRTDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 		rsmRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		rsmRTDesc.mHeight = gRSMResolution;
 		rsmRTDesc.mSampleCount = SAMPLE_COUNT_1;
@@ -1887,15 +1873,20 @@ public:
 		for (uint32_t i = 0; i < gRSMCascadeCount; ++i)
 		{
 			rsmRTDesc.mClearValue = optimizedColorClearBlack;
+			rsmRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 			rsmRTDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 			addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMAlbedo[i]);
 			addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMNormal[i]);
 
 			rsmRTDesc.mClearValue = optimizedDepthClear;
+			rsmRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 			rsmRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
 			addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMDepth[i]);
 		}
 #else
+		rsmRTDesc.mClearValue = optimizedColorClearBlack;
+		rsmRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+		rsmRTDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 		addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMAlbedo);
 		addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMNormal);
 
@@ -3379,13 +3370,6 @@ public:
             cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGpuProfileTokens[0], &gFrameTimeDraw);
         }
 
-#if TEST_RSM
-        if (pAuraRSMTexturesWindow)
-        {
-			appUIGui(pAppUI, pAuraRSMTexturesWindow);
-        }
-#endif
-
 		cmdDrawUserInterface(cmd);
 
         cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
@@ -3393,15 +3377,11 @@ public:
 
 	void SetupGuiWindows(float2 screenSize)
 	{
-		SetupAppSettingsWindow(screenSize);
-		SetupAuraSettingsWindow(screenSize);
 		SetupDebugTexturesWindow(screenSize);
 		SetupDebugShadowTexturesWindow(screenSize);
-		SetupDebugVisualizationWindow(screenSize);
-
-		#if TEST_RSM
+#if TEST_RSM
 		SetupDebugRSMTexturesWindow(screenSize);
-		#endif
+#endif
 	}
 
 	void SetupAppSettingsWindow(float2 screenSize)
@@ -3417,6 +3397,10 @@ public:
 		CheckboxWidget holdFilteredResults;
 		holdFilteredResults.pData = &gAppSettings.mHoldFilteredResults;
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Hold Filtered Results", &holdFilteredResults, WIDGET_TYPE_CHECKBOX));
+
+		CheckboxWidget cluster;
+		cluster.pData = &gAppSettings.mClusterCulling;
+		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cluster Culling", &cluster, WIDGET_TYPE_CHECKBOX));
 
 		CheckboxWidget asyncCompute;
 		asyncCompute.pData = &gAppSettings.mAsyncCompute;
@@ -3468,25 +3452,42 @@ public:
 
 		// Enable this to customize flag movement if the flags dont move as expected in a newer San Miguel model
 #ifdef TEST_FLAG_SETTINGS
+		const int NUM_FLAG_SETTINGS = 3;
+		UIWidget  flagSettings[NUM_FLAG_SETTINGS];
+		UIWidget* flagSettingsGroup[NUM_FLAG_SETTINGS];
+		for (int i = 0; i < NUM_FLAG_SETTINGS; ++i)
+		{
+			flagSettings[i] = UIWidget{};
+			flagSettingsGroup[i] = &flagSettings[i];
+		}
+
 		CollapsingHeaderWidget CollapsingFlagSettings;
+		CollapsingFlagSettings.pGroupedWidgets = flagSettingsGroup;
+		CollapsingFlagSettings.mWidgetsCount   = NUM_FLAG_SETTINGS;
 
 		SliderFloatWidget anchorH;
 		anchorH.pData = &gFlagAnchorHeight;
 		anchorH.mMin = -1000.0f;
 		anchorH.mMax = 1000.0f;
-		addCollapsingHeaderSubWidget(&CollapsingFlagSettings, "Anchor H", &anchorH, WIDGET_TYPE_SLIDER_FLOAT);
+		strcpy(flagSettingsGroup[0]->mLabel, "Anchor H");
+		flagSettingsGroup[0]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		flagSettingsGroup[0]->pWidget = &anchorH;
 
 		SliderFloatWidget randO;
 		randO.pData = &gWindRandomOffset;
 		randO.mMin = 0.0f;
 		randO.mMax = 200.0f;
-		addCollapsingHeaderSubWidget(&CollapsingFlagSettings, "Rand O", &randO, WIDGET_TYPE_SLIDER_FLOAT);
+		strcpy(flagSettingsGroup[1]->mLabel, "Rand O");
+		flagSettingsGroup[1]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		flagSettingsGroup[1]->pWidget = &randO;
 
 		SliderFloatWidget randF;
 		randF.pData = &gWindRandomFactor;
 		randF.mMin = 0.0f;
 		randF.mMax = 5000.0f;
-		addCollapsingHeaderSubWidget(&CollapsingFlagSettings, "Rand F", &randF, WIDGET_TYPE_SLIDER_FLOAT);
+		strcpy(flagSettingsGroup[2]->mLabel, "Rand F");
+		flagSettingsGroup[2]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		flagSettingsGroup[2]->pWidget = &randF;
 
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Flag Settings", &CollapsingFlagSettings, WIDGET_TYPE_COLLAPSING_HEADER));
 #endif
@@ -3671,21 +3672,25 @@ public:
 			UIComponentDesc UIComponentDesc = {};
 			UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.getX(), UIComponentDesc.mStartSize.getY());
 			UIComponentDesc.mStartPosition = vec2(screenSize.getX() * 0.15f, screenSize.getY() * 0.4f);
-			pAuraRSMTexturesWindow = uiCreateComponent(pAppUI, "RSM Textures", &UIComponentDesc);
+			uiCreateComponent("RSM Textures", &UIComponentDesc, &pAuraRSMTexturesWindow);
 			ASSERT(pAuraRSMTexturesWindow);
 
 			DebugTexturesWidget widget;
 			luaRegisterWidget(uiCreateComponentWidget(pAuraRSMTexturesWindow, "RSM Textures", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
 		}
 
-		eastl::vector<Texture*> pRSMTextures;
-		for (uint32_t i = 0; i < gRSMCascadeCount; i++)
+		static const Texture* pRSMRTs[NUM_RSM_CASCADES];
+		for (int i = 0; i < NUM_RSM_CASCADES; ++i)
 		{
-			pRSMTextures.push_back(pRenderTargetRSMAlbedo[i]->pTexture);
+			pRSMRTs[i] = pRenderTargetRSMAlbedo[i]->pTexture;
 		}
 
-		((DebugTexturesWidget*)(pAuraRSMTexturesWindow->mWidgets[0]->pWidget))->mTextures = pRSMTextures;
-		((DebugTexturesWidget*)(pAuraRSMTexturesWindow->mWidgets[0]->pWidget))->mTextureDisplaySize = texSize;
+		if (pAuraRSMTexturesWindow)
+		{
+			((DebugTexturesWidget*)(pAuraRSMTexturesWindow->mWidgets[0]->pWidget))->pTextures = pRSMRTs;
+			((DebugTexturesWidget*)(pAuraRSMTexturesWindow->mWidgets[0]->pWidget))->mTexturesCount = NUM_RSM_CASCADES;
+			((DebugTexturesWidget*)(pAuraRSMTexturesWindow->mWidgets[0]->pWidget))->mTextureDisplaySize = texSize;
+		}
 	}
 #endif
 
