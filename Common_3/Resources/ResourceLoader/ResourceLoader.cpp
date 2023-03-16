@@ -1291,6 +1291,8 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 		}
 	}
 
+	LOGF(eERROR, "Failed to open texture file %s", pTextureDesc->pFileName);
+	ASSERT(false);
 	return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 }
 

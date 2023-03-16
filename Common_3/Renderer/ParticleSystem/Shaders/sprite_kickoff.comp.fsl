@@ -24,8 +24,10 @@
 
 #include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
-#include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
+
+#define PARTICLES_SIM_KICKOFF_STAGE
+#include "sprite_sim_resources.h.fsl"
 
 //------------------------------------------------------------------------------
 // SPRITE BUFFER PAGE FREE LIST ALLOCATION
@@ -48,45 +50,45 @@ void AddPageNode(uint freeListIndex, SpritePageNode nodeData, uint mPrevNodeID, 
 	// Pop a new page ID off the stack.
 
 	uint pageBlockID = --Get(globalSimulationData)[0].mSpritePageBlockIdsInStack[freeListIndex];
-	uint newNodeID = Get(spritePageBlockIdStacks)[freeListIndex][pageBlockID];
+	uint newNodeID = Get(spritePageBlockIdStacks)[SPRITE_PAGE_BLOCK_ID_STACKS_OFFSET(freeListIndex, pageBlockID)];
 
-	Get(spritePageFreeLists)[freeListIndex][newNodeID].mID = newNodeID;
-	Get(spritePageFreeLists)[freeListIndex][newNodeID].mSize = nodeData.mSize;
-	Get(spritePageFreeLists)[freeListIndex][newNodeID].mOffset = nodeData.mOffset;
+	Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mID = newNodeID;
+	Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mSize = nodeData.mSize;
+	Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mOffset = nodeData.mOffset;
 
 	// Assign previous and next indices. 
 
 	if (mPrevNodeID != INVALID_PAGE_NODE)
 	{
-		Get(spritePageFreeLists)[freeListIndex][mPrevNodeID].mNext = newNodeID;
-		Get(spritePageFreeLists)[freeListIndex][newNodeID].mPrev = mPrevNodeID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mPrevNodeID)].mNext = newNodeID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mPrev = mPrevNodeID;
 	}
 	else
 	{
 		Get(globalSimulationData)[0].mSpritePageBlockStackHeads[freeListIndex] = newNodeID;
-		Get(spritePageFreeLists)[freeListIndex][newNodeID].mPrev = INVALID_PAGE_NODE;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mPrev = INVALID_PAGE_NODE;
 	}
 
 	if (mNextNodeID != INVALID_PAGE_NODE)
 	{
-		Get(spritePageFreeLists)[freeListIndex][mNextNodeID].mPrev = newNodeID;
-		Get(spritePageFreeLists)[freeListIndex][newNodeID].mNext = mNextNodeID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNextNodeID)].mPrev = newNodeID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mNext = mNextNodeID;
 	}
 	else
 	{
 		Get(globalSimulationData)[0].mSpritePageBlockStackTails[freeListIndex] = newNodeID;
-		Get(spritePageFreeLists)[freeListIndex][newNodeID].mNext = INVALID_PAGE_NODE;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, newNodeID)].mNext = INVALID_PAGE_NODE;
 	}
 }
 
 void RemovePageNode(uint freeListIndex, uint mNodeID)
 {
-	uint prevID = Get(spritePageFreeLists)[freeListIndex][mNodeID].mPrev;
-	uint nextID = Get(spritePageFreeLists)[freeListIndex][mNodeID].mNext;
+	uint prevID = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mPrev;
+	uint nextID = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mNext;
 
 	if (prevID != INVALID_PAGE_NODE)
 	{
-		Get(spritePageFreeLists)[freeListIndex][prevID].mNext = nextID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, prevID)].mNext = nextID;
 	}
 	else
 	{
@@ -95,7 +97,7 @@ void RemovePageNode(uint freeListIndex, uint mNodeID)
 
 	if (nextID != INVALID_PAGE_NODE)
 	{
-		Get(spritePageFreeLists)[freeListIndex][nextID].mPrev = prevID;
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, nextID)].mPrev = prevID;
 	}
 	else
 	{
@@ -105,7 +107,7 @@ void RemovePageNode(uint freeListIndex, uint mNodeID)
 	// Push page ID back onto the stack. 
 
 	uint pageBlockID = Get(globalSimulationData)[0].mSpritePageBlockIdsInStack[freeListIndex]++;
-	Get(spritePageBlockIdStacks)[freeListIndex][pageBlockID] = mNodeID;
+	Get(spritePageBlockIdStacks)[SPRITE_PAGE_BLOCK_ID_STACKS_OFFSET(freeListIndex, pageBlockID)] = mNodeID;
 }
 
 void DefragmentEmitterPageFreeList(uint freeListIndex)
@@ -117,16 +119,16 @@ void DefragmentEmitterPageFreeList(uint freeListIndex)
 	{
 		if (mLastNodeID != INVALID_PAGE_NODE)
 		{
-			if (Get(spritePageFreeLists)[freeListIndex][mLastNodeID].mOffset + Get(spritePageFreeLists)[freeListIndex][mLastNodeID].mSize == Get(spritePageFreeLists)[freeListIndex][mNodeID].mOffset)
+			if (Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mLastNodeID)].mOffset + Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mLastNodeID)].mSize == Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mOffset)
 			{
-				Get(spritePageFreeLists)[freeListIndex][mLastNodeID].mSize += Get(spritePageFreeLists)[freeListIndex][mNodeID].mSize;
+				Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mLastNodeID)].mSize += Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mSize;
 				RemovePageNode(freeListIndex, mNodeID);
 				mNodeID = mLastNodeID; // Current last page will be last page again.
 			}
 		}
 
 		mLastNodeID = mNodeID;
-		mNodeID = Get(spritePageFreeLists)[freeListIndex][mNodeID].mNext;
+		mNodeID = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mNext;
 	}
 }
 
@@ -138,24 +140,24 @@ uint AllocateSpritePages(uint freeListIndex, uint size)
 	// Get a block w/ enough pages. 
 	while (mNodeID != INVALID_PAGE_NODE)
 	{
-		if (Get(spritePageFreeLists)[freeListIndex][mNodeID].mSize > size)
+		if (Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mSize > size)
 		{
-			ret = Get(spritePageFreeLists)[freeListIndex][mNodeID].mOffset;
+			ret = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mOffset;
 			break;
 		}
 
-		mNodeID = Get(spritePageFreeLists)[freeListIndex][mNodeID].mNext;
+		mNodeID = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mNext;
 	}
 	// ASSERT(ret != 0xFFFFFFFF); // Assert block found (allocation success).
 
 	// Split the block if possible.
-	if (Get(spritePageFreeLists)[freeListIndex][mNodeID].mSize >= MIN_PAGE_ALLOC_SIZE)
+	if (Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mSize >= MIN_PAGE_ALLOC_SIZE)
 	{
 		SpritePageNode newNode;
-		newNode.mOffset = Get(spritePageFreeLists)[freeListIndex][mNodeID].mOffset + size;
-		newNode.mSize = Get(spritePageFreeLists)[freeListIndex][mNodeID].mSize - size;
-		AddPageNode(freeListIndex, newNode, mNodeID, Get(spritePageFreeLists)[freeListIndex][mNodeID].mNext);
-		Get(spritePageFreeLists)[freeListIndex][mNodeID].mSize = size;
+		newNode.mOffset = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mOffset + size;
+		newNode.mSize = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mSize - size;
+		AddPageNode(freeListIndex, newNode, mNodeID, Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mNext);
+		Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mSize = size;
 	}
 
 	RemovePageNode(freeListIndex, mNodeID);
@@ -173,18 +175,18 @@ void FreeSpritePages(uint freeListIndex, uint offset, uint size)
 
 	while (mNodeID != INVALID_PAGE_NODE)
 	{
-		if (Get(spritePageFreeLists)[freeListIndex][mNodeID].mOffset > offset)
+		if (Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mOffset > offset)
 		{
 			SpritePageNode newNode;
 			newNode.mOffset = offset;
 			newNode.mSize = size;
-			AddPageNode(freeListIndex, newNode, Get(spritePageFreeLists)[freeListIndex][mNodeID].mPrev, mNodeID);
+			AddPageNode(freeListIndex, newNode, Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mPrev, mNodeID);
 
 			blockAdded = true;
 			break;
 		}
 
-		mNodeID = Get(spritePageFreeLists)[freeListIndex][mNodeID].mNext;
+		mNodeID = Get(spritePageFreeLists)[SPRITE_PAGE_FREE_LIST_OFFSET(freeListIndex, mNodeID)].mNext;
 	}
 
 	if (blockAdded)
@@ -215,11 +217,25 @@ NUM_THREADS(1, 1, 1)
 void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupIndex(uint) inGroupIndex )
 {
 	INIT_MAIN;
-	
+		
 #ifndef DIRECT3D11
 
+	bool exit = !(inDispatchThreadId.x == 0 && inDispatchThreadId.y == 0 && inDispatchThreadId.z == 0);
+	if (exit)
+		RETURN();
+		
 	uint simSection = Get(pushConsts).mSimSection;
-	uint kickoffArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KICKOFF; 
+
+	// Reset all simulation dispatch args for this frame
+	for (uint i = 1; i < PARTICLE_DISPATCH_INDEX_COUNT; i++)
+	{
+		uint simArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(i);
+		Get(simulationDispatchArgBuffers)[simArgIndex].dispatchX = 0;
+		Get(simulationDispatchArgBuffers)[simArgIndex].dispatchY = 0;
+		Get(simulationDispatchArgBuffers)[simArgIndex].dispatchZ = 0;
+	}
+
+	uint maxEmitters = Get(pushConsts).mMaxEmitters;
 
 	//------------------------------------------------------------------------------
 	// HANDLE PRIMARY EMITTER CPU CHANGES 
@@ -235,16 +251,15 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 			// Pop a new emitter ID off of the stack and write staged emitter data. 
 
 			uint emitterStackIndex = --Get(globalSimulationData)[0].mEmitterIdsInStack[simSection];
-			uint newEmitterID = Get(emitterIdStacks)[simSection][emitterStackIndex];
-			Get(emitterData)[simSection][newEmitterID] = Get(initStagingBuffer)[staged];
-			Get(emitterData)[simSection][newEmitterID].mPrimaryEmitterParent = 0xFFFFFFFF; // This is a primary emitter. Cannot have a parent!
+			uint newEmitterID = Get(emitterIdStacks)[EMITTER_ID_STACKS_OFFSET(simSection, emitterStackIndex)];
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, newEmitterID)] = Get(initStagingBuffer)[staged];
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, newEmitterID)].mPrimaryEmitterParent = 0xFFFFFFFF; // This is a primary emitter. Cannot have a parent!
 
 			// Queue this new emitter for initialization. 
 
 			uint initListIndex;
-			uint initArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_INIT; 
 			AtomicAdd(Get(globalSimulationData)[0].mEmittersToInit[simSection], 1, initListIndex);
-			Get(emitterIdData)[initArgIndex][initListIndex] = newEmitterID;
+			Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_INIT, initListIndex)] = newEmitterID;
 		}
 		
 		// REFRESH OUT-OF-DATE CPU EMITTER DATA (Primary Emitters Only).
@@ -258,9 +273,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 			uint emitterId = 0xFFFFFFFF;
 			for (uint emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToKickoff[simSection]; ++emitter)
 			{
-				uint candidate = Get(emitterIdData)[kickoffArgIndex][emitter];
+				uint candidate = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, emitter)];
 
-				if (Get(emitterData)[simSection][candidate].mEntityUID == stagedEntity)
+				if (Get(emitterData)[EMITTER_DATA_OFFSET(simSection, candidate)].mEntityUID == stagedEntity)
 				{
 					emitterId = candidate;
 					break;
@@ -271,20 +286,20 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 
 			// Keep old GPU-determined data. 
 
-			uint oldPageCount = Get(emitterData)[simSection][emitterId].mPageCount;
-			uint oldPageOffset = Get(emitterData)[simSection][emitterId].mPageOffset;
+			uint oldPageCount = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount;
+			uint oldPageOffset = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageOffset;
 
 			// Copy new data from CPU.
 
-			Get(emitterData)[simSection][emitterId] = Get(updateStagingBuffer)[staged];
-			Get(emitterData)[simSection][emitterId].mPrimaryEmitterParent = 0xFFFFFFFF; // This is a primary emitter. Cannot have a parent!
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)] = Get(updateStagingBuffer)[staged];
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPrimaryEmitterParent = 0xFFFFFFFF; // This is a primary emitter. Cannot have a parent!
 
-			Get(globalSimulationData)[0].mLargestPageCounts[simSection] = max(Get(globalSimulationData)[0].mLargestPageCounts[simSection], Get(emitterData)[simSection][emitterId].mPageCount);
+			Get(globalSimulationData)[0].mLargestPageCounts[simSection] = max(Get(globalSimulationData)[0].mLargestPageCounts[simSection], Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount);
 
 			// Re-write old GPU-determined data. 
 
-			Get(emitterData)[simSection][emitterId].mPageCount = oldPageCount;
-			Get(emitterData)[simSection][emitterId].mPageOffset = oldPageOffset;
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount = oldPageCount;
+			Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageOffset = oldPageOffset;
 		}
 		
 		// QUEUE DEAD CPU EMITTERS FOR EXIT (Primary Emitters Only).
@@ -298,9 +313,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 			uint emitterId = 0xFFFFFFFF;
 			for (uint emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToKickoff[simSection]; ++emitter)
 			{
-				uint candidate = Get(emitterIdData)[kickoffArgIndex][emitter];
+				uint candidate = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, emitter)];
 
-				if (Get(emitterData)[simSection][candidate].mEntityUID == stagedEntity)
+				if (Get(emitterData)[EMITTER_DATA_OFFSET(simSection, candidate)].mEntityUID == stagedEntity)
 				{
 					emitterId = candidate;
 					break;
@@ -312,15 +327,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 			// Queue this emitter for exit. 
 			
 			uint exitListIndex; 
-			uint exitArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT; 
-
 			AtomicAdd(Get(globalSimulationData)[0].mEmittersToExit[simSection], 1, exitListIndex);
-			Get(emitterIdData)[exitArgIndex][exitListIndex] = emitterId;
+			Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_EXIT, exitListIndex)] = emitterId;
 		}
 	}
-
-	GroupMemoryBarrier();
-
+		
 	//------------------------------------------------------------------------------
 	// HANDLE NEW AND DEAD EMITTERS
 	//------------------------------------------------------------------------------
@@ -328,23 +339,24 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 	// QUEUE INITIALIZATIONS.
 
 	uint emitter;
-	for (emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToInit[simSection]; ++emitter)
-	{
-		uint initArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_INIT; 
-		uint emitterId = Get(emitterIdData)[initArgIndex][emitter];
+	for (emitter = 0; emitter < min(Get(globalSimulationData)[0].mEmittersToInit[simSection], maxEmitters); ++emitter)
+	{		
+		uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_INIT, emitter)];
 
 		// Allocate sprite pages for the staged emitters.
 
-		Get(emitterData)[simSection][emitterId].mPageCount = round_up(Get(emitterData)[simSection][emitterId].mMaxSprites, SPRITE_PAGE_SIZE) / SPRITE_PAGE_SIZE; 
-		Get(emitterData)[simSection][emitterId].mPageOffset = AllocateSpritePages(simSection, Get(emitterData)[simSection][emitterId].mPageCount);
+		Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount = round_up(Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mMaxSprites, SPRITE_PAGE_SIZE) / SPRITE_PAGE_SIZE; 
+		Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageOffset = AllocateSpritePages(simSection, Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount);
 
-		Get(globalSimulationData)[0].mLargestPageCounts[simSection] = max(Get(globalSimulationData)[0].mLargestPageCounts[simSection], Get(emitterData)[simSection][emitterId].mPageCount);
+		Get(globalSimulationData)[0].mLargestPageCounts[simSection] = max(Get(globalSimulationData)[0].mLargestPageCounts[simSection], Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount);
 		
 		// Write initialization dispatch args. 
 
-		Get(initializationDispatchArgBuffers)[simSection][emitter].dispatchX = 1; 
-		Get(initializationDispatchArgBuffers)[simSection][emitter].dispatchY = Get(emitterData)[simSection][emitterId].mPageCount;
-		Get(initializationDispatchArgBuffers)[simSection][emitter].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
+		uint initArgIndex = INIT_INDIRECT_DISPATCH_ARG_OFFSET(emitter);
+
+		Get(initializationDispatchArgBuffers)[initArgIndex].dispatchX = 1; 
+		Get(initializationDispatchArgBuffers)[initArgIndex].dispatchY = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount;
+		Get(initializationDispatchArgBuffers)[initArgIndex].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
 
 		// Increment living emitter count. 
 
@@ -355,17 +367,16 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 
 	// QUEUE EXITS.
 	
-	for (emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToExit[simSection]; ++emitter)
+	for (emitter = 0; emitter < min(Get(globalSimulationData)[0].mEmittersToExit[simSection], maxEmitters); ++emitter)
 	{
-		uint exitArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT; 
-		uint emitterId = Get(emitterIdData)[exitArgIndex][emitter];
+		uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_EXIT, emitter)];
 		
 		// Get the kickoff index for the emitter to be exited. 
 
 		uint kickoffIndex = 0xFFFFFFFF;
 		for (uint check = 0; check < Get(globalSimulationData)[0].mEmittersToKickoff[simSection]; ++check)
 		{
-			uint candidate = Get(emitterIdData)[kickoffArgIndex][check];
+			uint candidate = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, check)];
 
 			if (candidate == emitterId)
 			{
@@ -379,25 +390,26 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 		// Don't kickoff this emitter anymore. 
 
 		uint lastKickoff = --Get(globalSimulationData)[0].mEmittersToKickoff[simSection];
-		Get(emitterIdData)[kickoffArgIndex][kickoffIndex] = Get(emitterIdData)[kickoffArgIndex][lastKickoff];
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, kickoffIndex)] = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, lastKickoff)];
 
 		// Free sprite pages for the exiting emitter.
 
-		uint pageOffset = Get(emitterData)[simSection][emitterId].mPageOffset;
-		uint pageCount = Get(emitterData)[simSection][emitterId].mPageCount;
+		uint pageOffset = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageOffset;
+		uint pageCount = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount;
 		FreeSpritePages(simSection, pageOffset, pageCount);
 
 		// Push emitter ID back onto the stack. 
 
 		uint emitterStackIndex = Get(globalSimulationData)[0].mEmitterIdsInStack[simSection]++;
-		Get(emitterIdStacks)[simSection][emitterStackIndex] = emitterId;
+		Get(emitterIdStacks)[EMITTER_ID_STACKS_OFFSET(simSection, emitterStackIndex)] = emitterId;
 
 		// Write exit dispatch args. 
 
+		uint exitArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(PARTICLE_DISPATCH_INDEX_EXIT);
 		uint exitListIndex; 
-		AtomicAdd(Get(simulationDispatchArgBuffers)[exitArgIndex][0].dispatchX, 1, exitListIndex); 
-		Get(simulationDispatchArgBuffers)[exitArgIndex][0].dispatchY = 1;
-		Get(simulationDispatchArgBuffers)[exitArgIndex][0].dispatchZ = 1;
+		AtomicAdd(Get(simulationDispatchArgBuffers)[exitArgIndex].dispatchX, 1, exitListIndex); 
+		Get(simulationDispatchArgBuffers)[exitArgIndex].dispatchY = 1;
+		Get(simulationDispatchArgBuffers)[exitArgIndex].dispatchZ = 1;
 
 		// Decrement living emitter count. 
 				
@@ -405,182 +417,190 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 		AtomicAdd(Get(globalSimulationData)[0].mEmitterAliveCount[simSection], -1, old);
 		AtomicAdd(Get(globalSimulationData)[0].mEmitterDeadCount[simSection], 1, old);
 	}
-	
-	GroupMemoryBarrier();
-
+		
 	//------------------------------------------------------------------------------
 	// KICKOFF THE SIMULATION LOOP
 	//------------------------------------------------------------------------------
 
-	for (emitter = 0; emitter < Get(globalSimulationData)[0].mEmittersToKickoff[simSection]; ++emitter)
+	for (emitter = 0; emitter < min(Get(globalSimulationData)[0].mEmittersToKickoff[simSection], maxEmitters); ++emitter)
 	{
-		uint emitterId = Get(emitterIdData)[kickoffArgIndex][emitter];
+		uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, emitter)];
 
 		// RESET DRAW ARGUMENTS 
 
 		uint currAliveList = simSection * SPRITE_ALIVE_LIST_COUNT + Get(spriteConstants).mCurrentAliveList;
-		uint prevAliveList = simSection * SPRITE_ALIVE_LIST_COUNT + ((Get(spriteConstants).mCurrentAliveList + 1) % SPRITE_ALIVE_LIST_COUNT); 
 
-		Get(emitterLifeData)[simSection][emitterId].mAliveCounts[currAliveList % SPRITE_ALIVE_LIST_COUNT] = 0;
-		Get(emitterLifeData)[simSection][emitterId].mSpawnCount = 0;
-		Get(emitterLifeData)[simSection][emitterId].mKillCount = 0;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[currAliveList % SPRITE_ALIVE_LIST_COUNT] = 0;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mSpawnCount = 0;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mKillCount = 0;
 
-		Get(emitterLifeData)[simSection][emitterId].mLastSpawnIndexPrev = Get(emitterLifeData)[simSection][emitterId].mLastSpawnIndexCurr;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexPrev = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexCurr;
 
 		for (uint blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
 		{
-			uint spriteIndex = simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+			uint spriteIndex = SPRITE_INDIRECT_DRAW_ARG_OFFSET(blend);
 			
-			Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].indexCount = 6;
-			Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].instanceCount = 0; // To be incremented in update. 
-			Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].startIndex = 0;
-			Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].vertexOffset = 0;
-			Get(spriteIndirectDrawArgBuffers)[spriteIndex][0].startInstance = 0;
+			Get(spriteIndirectDrawArgBuffers)[spriteIndex].indexCount = 6;
+			Get(spriteIndirectDrawArgBuffers)[spriteIndex].instanceCount = 0; // To be incremented in update. 
+			Get(spriteIndirectDrawArgBuffers)[spriteIndex].startIndex = 0;
+			Get(spriteIndirectDrawArgBuffers)[spriteIndex].vertexOffset = 0;
+			Get(spriteIndirectDrawArgBuffers)[spriteIndex].startInstance = 0;
 
 			for (uint mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
 			{
-				uint meshIndex = (simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
+				uint meshIndex = MESH_INDIRECT_DRAW_ARG_OFFSET(blend, mesh);
 				
-				Get(meshIndirectDrawArgBuffers)[meshIndex][0].indexCount = Get(meshIndexCountBuffer)[mesh];
-				Get(meshIndirectDrawArgBuffers)[meshIndex][0].instanceCount = 0; // To be incremented in update. 
-				Get(meshIndirectDrawArgBuffers)[meshIndex][0].startIndex = 0;
-				Get(meshIndirectDrawArgBuffers)[meshIndex][0].vertexOffset = 0;
-				Get(meshIndirectDrawArgBuffers)[meshIndex][0].startInstance = 0;
+				Get(meshIndirectDrawArgBuffers)[meshIndex].indexCount = Get(meshIndexCountBuffer)[mesh];
+				Get(meshIndirectDrawArgBuffers)[meshIndex].instanceCount = 0; // To be incremented in update. 
+				Get(meshIndirectDrawArgBuffers)[meshIndex].startIndex = 0;
+				Get(meshIndirectDrawArgBuffers)[meshIndex].vertexOffset = 0;
+				Get(meshIndirectDrawArgBuffers)[meshIndex].startInstance = 0;
 			}
 		}
 		
 		// KILL OFF DYING EMITTERS. 
 		
-		float emitterLifespan = Get(emitterData)[simSection][emitterId].mEmitterLifetime;
-		Get(emitterLifeData)[simSection][emitterId].mLifetime += Get(spriteConstants).mDeltaTime;
-		if (Get(emitterLifeData)[simSection][emitterId].mLifetime >= emitterLifespan)
+		float emitterLifespan = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mEmitterLifetime;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLifetime += Get(spriteConstants).mDeltaTime;
+		if (Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLifetime >= emitterLifespan)
 		{
 			// Record event for death. 
 		
 			uint eventID;
-			AtomicAdd(Get(emitterEventData)[simSection][MAX_EMITTER_EVENTS_PER_FRAME].mEventCount, 1, eventID);
-		
-			Get(emitterEventData)[simSection][eventID].mEventResponse = EMITTER_EVENT_RESPONSE_KILL_EMITTER;
-			Get(emitterEventData)[simSection][eventID].mEventNormal = float4(0.0f, 0.0f, 0.0f, 0.0f);
-			Get(emitterEventData)[simSection][eventID].mEventPosition = float4(0.0f, 0.0f, 0.0f, 0.0f);
-			Get(emitterEventData)[simSection][eventID].mEventEmitterID = emitterId;
+			AtomicAdd(Get(emitterEventData)[EMITTER_EVENT_DATA_OFFSET(MAX_EMITTER_EVENTS_PER_FRAME)].mEventCount, 1, eventID);
+			if (eventID < MAX_EMITTER_EVENTS_PER_FRAME)
+			{
+				Get(emitterEventData)[EMITTER_EVENT_DATA_OFFSET(eventID)].mEventResponse = EMITTER_EVENT_RESPONSE_KILL_EMITTER;
+				Get(emitterEventData)[EMITTER_EVENT_DATA_OFFSET(eventID)].mEventNormal = float4(0.0f, 0.0f, 0.0f, 0.0f);
+				Get(emitterEventData)[EMITTER_EVENT_DATA_OFFSET(eventID)].mEventPosition = float4(0.0f, 0.0f, 0.0f, 0.0f);
+				Get(emitterEventData)[EMITTER_EVENT_DATA_OFFSET(eventID)].mEventEmitterID = emitterId;
+			}
 		}	
 
-		// QUEUE EMISSIONS.
-
-        uint emissionListIndex;
-        AtomicAdd(Get(globalSimulationData)[0].mEmittersToEmit[simSection], 1, emissionListIndex);
-        uint emissionArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EMIT;
-        Get(emitterIdData)[emissionArgIndex][emissionListIndex] = emitterId;
-
-        float spawnRate = Get(emitterData)[simSection][emitterId].mSpawnRate;
-        uint particlesPerBeam = Get(emitterData)[simSection][emitterId].mBeamInfo.mParticlesPerBeam;
+		// QUEUE EMISSIONS.    
+        float spawnRate = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mSpawnRate;
+        uint particlesPerBeam = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mBeamInfo.mParticlesPerBeam;
 
         if (spawnRate > 0.0f)
         {
             float spawnTime = (1.0f / spawnRate);
-            float timeSinceSpawn = Get(emitterLifeData)[simSection][emitterId].mTimeSinceLastSpawn + Get(spriteConstants).mDeltaTime;
+            float timeSinceSpawn = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mTimeSinceLastSpawn + Get(spriteConstants).mDeltaTime;
 
             if (timeSinceSpawn >= spawnTime)
             {
-                uint deadCount = Get(emitterLifeData)[simSection][emitterId].mDeadCount;
+                uint deadCount = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount;
                 uint emitCount = uint(timeSinceSpawn / spawnTime) * particlesPerBeam;
 
                 // Cannot emit more particles than there are free spaces in the dead list.
                 uint realEmitCount = min(emitCount, deadCount);
                 realEmitCount = (realEmitCount / particlesPerBeam) * particlesPerBeam;
 
-                Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchX = 1;
-                Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchY = 1;
-                Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchZ = realEmitCount;
+				uint emissionArgIndex = EMISSION_INDIRECT_DISPATCH_ARG_OFFSET(emitter);
+
+				if (realEmitCount > 0)
+				{
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchX = 1;
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchY = 1;
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchZ = realEmitCount;
+				}
+				else
+				{
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchX = 0;
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchY = 0;
+					Get(emissionDispatchArgBuffers)[emissionArgIndex].dispatchZ = 0;
+					Get(globalSimulationData)[0].mEmittersToEmit[simSection] = 0;
+				}
                 
                 timeSinceSpawn -= (realEmitCount * (spawnTime / particlesPerBeam));
                 
-                Get(emitterLifeData)[simSection][emitterId].mSpawnCount = realEmitCount;
-                Get(emitterLifeData)[simSection][emitterId].mDeadCount -= realEmitCount;
+                Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mSpawnCount = realEmitCount;
+                Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount -= realEmitCount;
             }
 
-            Get(emitterLifeData)[simSection][emitterId].mTimeSinceLastSpawn = timeSinceSpawn;
+            Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mTimeSinceLastSpawn = timeSinceSpawn;
         }
         else
         {
-            Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchX = 0;
-            Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchY = 0;
-            Get(emissionDispatchArgBuffers)[simSection][emissionListIndex].dispatchZ = 0;
+			Get(globalSimulationData)[0].mEmittersToEmit[simSection] = 0;
 
-            Get(emitterLifeData)[simSection][emitterId].mTimeSinceLastSpawn = 0.0f;
+            Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mTimeSinceLastSpawn = 0.0f;
         }
 
+		// Write emitter IDs to emit. 
+		uint emissionListIndex;
+		AtomicAdd(Get(globalSimulationData)[0].mEmittersToEmit[simSection], 1, emissionListIndex);
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_EMIT, emitter)] = emitterId;
+
 		// QUEUE COLLISIONS.
-
-		uint collisionListIndex;
+		if (Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mCollisionEnabled > 0.f)
+		{
+			if (Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mRainBlockerCollisionEnabled > 0.f) 
+			{
+				uint rainCollisionListIndex;
 		
-		// Write collision dispatch args. 
-		uint collideArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_COLLIDE; 
-		AtomicAdd(Get(simulationDispatchArgBuffers)[collideArgIndex][0].dispatchX, 1, collisionListIndex); 
-		Get(simulationDispatchArgBuffers)[collideArgIndex][0].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
-		Get(simulationDispatchArgBuffers)[collideArgIndex][0].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
+				// Write collision dispatch args. 
+				uint rainCollideArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN);
+				AtomicAdd(Get(simulationDispatchArgBuffers)[rainCollideArgIndex].dispatchX, 1, rainCollisionListIndex); 
+				Get(simulationDispatchArgBuffers)[rainCollideArgIndex].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
+				Get(simulationDispatchArgBuffers)[rainCollideArgIndex].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
 		
-		// Write emitter IDs to collide. 
-		AtomicAdd(Get(globalSimulationData)[0].mEmittersToCollide[simSection], 1, collisionListIndex); 
-		Get(emitterIdData)[collideArgIndex][collisionListIndex] = emitterId;
-
-		// QUEUE RAIN COLLISIONS.
-
-		uint rainCollisionListIndex;
+				// Write emitter IDs to collide. 
+				AtomicAdd(Get(globalSimulationData)[0].mEmittersToCollideRain[simSection], 1, rainCollisionListIndex);
+				Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN, rainCollisionListIndex)] = emitterId;
+			}
+			else
+			{
+				uint collisionListIndex;
 		
-		// Write collision dispatch args. 
-		uint rainCollideArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN; 
-		AtomicAdd(Get(simulationDispatchArgBuffers)[rainCollideArgIndex][0].dispatchX, 1, rainCollisionListIndex); 
-		Get(simulationDispatchArgBuffers)[rainCollideArgIndex][0].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
-		Get(simulationDispatchArgBuffers)[rainCollideArgIndex][0].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
+				// Write collision dispatch args. 
+				uint collideArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(PARTICLE_DISPATCH_INDEX_COLLIDE);
+				AtomicAdd(Get(simulationDispatchArgBuffers)[collideArgIndex].dispatchX, 1, collisionListIndex); 
+				Get(simulationDispatchArgBuffers)[collideArgIndex].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
+				Get(simulationDispatchArgBuffers)[collideArgIndex].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
 		
-		// Write emitter IDs to collide. 
-		AtomicAdd(Get(globalSimulationData)[0].mEmittersToCollideRain[simSection], 1, rainCollisionListIndex); 
-		Get(emitterIdData)[rainCollideArgIndex][rainCollisionListIndex] = emitterId;
+				// Write emitter IDs to collide. 
+				AtomicAdd(Get(globalSimulationData)[0].mEmittersToCollide[simSection], 1, collisionListIndex);
+				Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_COLLIDE, collisionListIndex)] = emitterId;
+			}
+		}
 
 		// QUEUE UPDATES.
 
 		uint updateListIndex;
 
 		// Write update dispatch args. 
-		uint updateArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_UPDATE; 
-		AtomicAdd(Get(simulationDispatchArgBuffers)[updateArgIndex][0].dispatchX, 1, updateListIndex); 
-		Get(simulationDispatchArgBuffers)[updateArgIndex][0].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
-		Get(simulationDispatchArgBuffers)[updateArgIndex][0].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
+		uint updateArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(PARTICLE_DISPATCH_INDEX_UPDATE);
+		AtomicAdd(Get(simulationDispatchArgBuffers)[updateArgIndex].dispatchX, 1, updateListIndex); 
+		Get(simulationDispatchArgBuffers)[updateArgIndex].dispatchY = Get(globalSimulationData)[0].mLargestPageCounts[simSection];
+		Get(simulationDispatchArgBuffers)[updateArgIndex].dispatchZ = SPRITE_PAGE_SIZE / SPRITE_PAGE_GROUP_SIZE; 
 		
 		// Write emitter IDs to update. 
-		AtomicAdd(Get(globalSimulationData)[0].mEmittersToUpdate[simSection], 1, updateListIndex); 
-		Get(emitterIdData)[updateArgIndex][updateListIndex] = emitterId;
+		AtomicAdd(Get(globalSimulationData)[0].mEmittersToUpdate[simSection], 1, updateListIndex);
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_UPDATE, updateListIndex)] = emitterId;
 
 		// QUEUE KILLS.
 
 		uint killListIndex; 
 
 		// Write kill dispatch args. 
-		uint killArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KILL; 
-		AtomicAdd(Get(simulationDispatchArgBuffers)[killArgIndex][0].dispatchX, 1, killListIndex); 
-		Get(simulationDispatchArgBuffers)[killArgIndex][0].dispatchY = 1;
-		Get(simulationDispatchArgBuffers)[killArgIndex][0].dispatchZ = 1; 
+		uint killArgIndex = SIM_INDIRECT_DISPATCH_ARG_OFFSET(PARTICLE_DISPATCH_INDEX_KILL);
+		AtomicAdd(Get(simulationDispatchArgBuffers)[killArgIndex].dispatchX, 1, killListIndex); 
+		Get(simulationDispatchArgBuffers)[killArgIndex].dispatchY = 1;
+		Get(simulationDispatchArgBuffers)[killArgIndex].dispatchZ = 1; 
 		
 		// Write emitter IDs to kill. 
-		AtomicAdd(Get(globalSimulationData)[0].mEmittersToKill[simSection], 1, killListIndex); 
-		Get(emitterIdData)[killArgIndex][killListIndex] = emitterId;
+		AtomicAdd(Get(globalSimulationData)[0].mEmittersToKill[simSection], 1, killListIndex);
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KILL, killListIndex)] = emitterId;
 
 		// QUEUE FINISHES. 
 
 		// Write emitter IDs to finish. 
 		uint finishListIndex;
-		uint finishArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_FINISH; 
-		AtomicAdd(Get(globalSimulationData)[0].mEmittersToFinish[simSection], 1, finishListIndex); 
-		Get(emitterIdData)[finishArgIndex][finishListIndex] = emitterId;
+		AtomicAdd(Get(globalSimulationData)[0].mEmittersToFinish[simSection], 1, finishListIndex);
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_FINISH, finishListIndex)] = emitterId;
 	}
-	
-	GroupMemoryBarrier();
-
-	// Reset kickoffs. 
-	
-	RESET_DISPATCH_ARGS(PARTICLE_DISPATCH_INDEX_KICKOFF);
+		
+	// Reset kickoffs.
 	Get(globalSimulationData)[0].mEmittersToKickoff[simSection] = 0;
 	
 #endif

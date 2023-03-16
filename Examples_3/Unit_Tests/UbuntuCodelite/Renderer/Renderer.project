@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CodeLite_Project Name="Renderer" InternalType="Library" Version="10.0.0">
-  <VirtualDirectory Name="Interfaces">
-    <File Name="../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"/>
-  </VirtualDirectory>
-  <VirtualDirectory Name="VisibilityBuffer">
-    <File Name="../../../../Common_3/Renderer/VisibilityBuffer/VisibilityBuffer.cpp"/>
+<CodeLite_Project Name="Renderer" InternalType="Library" Version="11000">
+  <VirtualDirectory Name="ParticleSystem">
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/ParticleSystem.cpp"/>
   </VirtualDirectory>
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00010001N0005Debug000000000000]]>
     </Plugin>
   </Plugins>
+  <VirtualDirectory Name="Interfaces">
+    <File Name="../../../../Common_3/Renderer/Interfaces/IParticleSystem.h"/>
+    <File Name="../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"/>
+  </VirtualDirectory>
+  <VirtualDirectory Name="VisibilityBuffer">
+    <File Name="../../../../Common_3/Renderer/VisibilityBuffer/VisibilityBuffer.cpp"/>
+  </VirtualDirectory>
   <Description/>
   <Dependencies/>
   <VirtualDirectory Name="Common">
@@ -31,6 +35,17 @@
     <File Name="../../../../Common_3/Graphics/Vulkan/VulkanRaytracing.cpp"/>
     <File Name="../../../../Common_3/Graphics/Vulkan/VulkanShaderReflection.cpp"/>
   </VirtualDirectory>
+  <VirtualDirectory Name="Dependencies">
+    <VirtualDirectory Name="meshoptimizer">
+      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp"/>
+      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/indexgenerator.cpp"/>
+      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/overdrawoptimizer.cpp"/>
+      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp"/>
+      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vfetchoptimizer.cpp"/>
+    </VirtualDirectory>
+  </VirtualDirectory>
+  <Dependencies Name="Debug"/>
+  <Dependencies Name="Release"/>
   <Settings Type="Static Library">
     <GlobalSettings>
       <Compiler Options="" C_Options="" Assembler="">
@@ -118,15 +133,4 @@
       </Completion>
     </Configuration>
   </Settings>
-  <VirtualDirectory Name="Dependencies">
-    <VirtualDirectory Name="meshoptimizer">
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/indexgenerator.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/overdrawoptimizer.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vfetchoptimizer.cpp"/>
-    </VirtualDirectory>
-  </VirtualDirectory>
-  <Dependencies Name="Debug"/>
-  <Dependencies Name="Release"/>
 </CodeLite_Project>

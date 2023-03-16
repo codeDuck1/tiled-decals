@@ -33,14 +33,80 @@ uint rand_xorshift(uint rng_state_start)
     return rng_state;
 }
 
+uint wang_hash(uint rng_state_start)
+{
+	uint rng_state = rng_state_start;
+    rng_state = (rng_state ^ 61) ^ (rng_state >> 16);
+    rng_state *= 9;
+    rng_state = rng_state ^ (rng_state >> 4);
+    rng_state *= 0x27d4eb2d;
+    rng_state = rng_state ^ (rng_state >> 15);
+    return rng_state;
+}
+
 #define RNG_ZERO_TO_POS1(seed, val) seed = rand_xorshift(rng_state); rng_state = seed; val = float(seed) * (1.0f / 4294967296.0f); 
 #define RNG_NEG1_TO_POS1(seed, val) seed = rand_xorshift(rng_state); rng_state = seed; val = float(seed) * (1.0f / 4294967296.0f); val = val * 2.0f - 1.0f;
 
-#define RESET_DISPATCH_ARGS(index) \
-	uint simArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + index; \
-	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchX = 0; \
-	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchY = 0; \
-	Get(simulationDispatchArgBuffers)[simArgIndex][0].dispatchZ = 0;
+// Helpers to offset into resources
+
+#define SPRITE_INDIRECT_DRAW_ARG_OFFSET(blend) \
+    ( Get(pushConsts).mSimSection * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend )
+
+ #define MESH_INDIRECT_DRAW_ARG_OFFSET(blend, mesh) \
+    ( (Get(pushConsts).mSimSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh )
+
+#define SIM_INDIRECT_DISPATCH_ARG_OFFSET(dispatchIndex) \
+    ( Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + dispatchIndex )
+
+#define EMISSION_INDIRECT_DISPATCH_ARG_OFFSET(emitter) \
+    ( Get(pushConsts).mMaxEmitters * Get(pushConsts).mSimSection + emitter)
+
+#define INIT_INDIRECT_DISPATCH_ARG_OFFSET(emitter) \
+    ( Get(pushConsts).mMaxEmitters * Get(pushConsts).mSimSection + emitter)
+
+#define ALIVE_DRAW_LIST_OFFSET(simSection, blend, spriteIndex) \
+    ( (simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * Get(pushConsts).mMaxSprites) + (blend * Get(pushConsts).mMaxSprites) + spriteIndex )
+
+#define MESH_ALIVE_DRAW_LIST_OFFSET(simSection, blend, meshId, meshIndex) \
+    ( (simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES * Get(pushConsts).mMaxSprites) + (blend * MAX_SPRITE_MESHES * Get(pushConsts).mMaxSprites) + (meshId * Get(pushConsts).mMaxSprites) + meshIndex )
+
+#define SPRITE_RENDER_DATA_OFFSET(spriteIndex) \
+    ( Get(pushConsts).mSimSection * Get(pushConsts).mMaxSprites + spriteIndex )
+
+#define EMITTER_DATA_OFFSET(simSection, emitterIndex) \
+    ( simSection * Get(pushConsts).mMaxEmitters + emitterIndex )
+
+#define EMITTER_LIFE_DATA_OFFSET(emitterIndex) \
+    ( Get(pushConsts).mSimSection * Get(pushConsts).mMaxEmitters + emitterIndex )
+
+#define EMITTER_EVENT_DATA_OFFSET(eventIndex) \
+    ( Get(pushConsts).mSimSection * EMITTER_EVENTS_DATA_TOTAL_ELEMENTS + eventIndex )
+
+// Note: listOffset should include the simSection (eg. listOffset = simSection * SPRITE_ALIVE_LIST_COUNT + listIndex)
+#define ALIVE_LIST_OFFSET(listOffset, spriteIndex) \
+    ( listOffset * Get(pushConsts).mMaxSprites + spriteIndex )
+
+#define DEAD_LIST_OFFSET(spriteIndex) \
+    ( Get(pushConsts).mSimSection * Get(pushConsts).mMaxSprites + spriteIndex )
+
+#define KILL_LIST_OFFSET(spriteIndex) \
+    ( Get(pushConsts).mSimSection * Get(pushConsts).mMaxSprites + spriteIndex )
+
+#define CAM_DISTS_OFFSET(spriteIndex) \
+    ( Get(pushConsts).mSimSection * Get(pushConsts).mMaxSprites + spriteIndex )
+
+#define EMITTER_ID_DATA_OFFSET(dispatchIndex, emitterOffset) \
+    ( (Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT * Get(pushConsts).mMaxEmitters) + (dispatchIndex * Get(pushConsts).mMaxEmitters) + emitterOffset )
+
+#define EMITTER_ID_STACKS_OFFSET(simSection, emitterStackIndex) \
+    ( simSection * Get(pushConsts).mMaxEmitters + emitterStackIndex )
+
+#define SPRITE_PAGE_BLOCK_ID_STACKS_OFFSET(simSection, pageBlockIndex) \
+    ( simSection * Get(pushConsts).mMaxEmitters + pageBlockIndex )
+
+#define SPRITE_PAGE_FREE_LIST_OFFSET(simSection, nodeIndex) \
+    ( simSection * Get(pushConsts).mMaxEmitters + nodeIndex)
+
 
 float when_eq(float x, float y) 
 {

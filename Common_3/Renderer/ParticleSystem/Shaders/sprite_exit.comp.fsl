@@ -24,8 +24,10 @@
 
 #include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
-#include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
+
+#define PARTICLES_SIM_EXIT_STAGE
+#include "sprite_sim_resources.h.fsl"
 
 NUM_THREADS(1, 1, 1)
 void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupIndex(uint) inGroupIndex )
@@ -33,26 +35,23 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 	INIT_MAIN;
 	
 #ifndef DIRECT3D11
-	
-	RESET_DISPATCH_ARGS(PARTICLE_DISPATCH_INDEX_EXIT);
+		
 	Get(globalSimulationData)[0].mEmittersToExit[Get(pushConsts).mSimSection] = 0;
+			
+	uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_EXIT, inGroupId.x)];
 
-	uint simSection = Get(pushConsts).mSimSection;
-	uint exitArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT; 
-	uint emitterId = Get(emitterIdData)[exitArgIndex][inGroupId.x];
+	//uint oldInitCount = Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mInitializedCount;
 
-	uint oldInitCount = Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mInitializedCount;
-
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mTimeSinceLastSpawn = 0.0f;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mInitializedCount = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mAliveCounts[0] = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mAliveCounts[1] = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mDeadCount = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mKillCount = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mLastSpawnIndexCurr = 0;
-	Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mLastSpawnIndexPrev = 0;
-    Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mLifetime = FLT_MAX;
-    Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mAlive = 0; 
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mTimeSinceLastSpawn = 0.0f;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mInitializedCount = 0;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[0] = 0;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[1] = 0;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount = 0;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mKillCount = 0;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexCurr = SPRITE_INDEX_INVALID;
+	Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexPrev = SPRITE_INDEX_INVALID;
+    Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLifetime = FLT_MAX;
+    Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAlive = 0; 
 	
 #endif
 

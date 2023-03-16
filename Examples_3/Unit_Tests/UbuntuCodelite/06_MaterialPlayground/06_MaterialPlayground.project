@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CodeLite_Project Name="06_MaterialPlayground" InternalType="Console" Version="10.0.0">
+<CodeLite_Project Name="06_MaterialPlayground" InternalType="Console" Version="11000">
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
@@ -11,6 +11,26 @@
     <File Name="../../src/06_MaterialPlayground/06_MaterialPlayground.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/Particles_ShaderList.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_defs.h.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite.vert.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite.frag.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_clear.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_clear_emit_disp_args.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_collision.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_emit.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_exit.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_finish.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_helpers.h.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_clear_init_disp_args.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_init.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_kickoff.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_kill.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_mesh.vert.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_render_resources.h.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_sim_resources.h.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_sort.comp.fsl"/>
+    <File Name="../../../../Common_3/Renderer/ParticleSystem/Shaders/sprite_update.comp.fsl"/>
     <File Name="../../src/06_MaterialPlayground/Shaders/FSL/hair_length_constraints.comp.fsl"/>
     <File Name="../../src/06_MaterialPlayground/Shaders/FSL/hair_local_constraints.comp.fsl"/>
     <File Name="../../src/06_MaterialPlayground/Shaders/FSL/hair_shock_propagation.comp.fsl"/>
@@ -113,6 +133,7 @@
         <Command Enabled="no"># Textures</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/PBR/</Command>
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/PBR/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/PBR/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Particles/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/dds/LA_Helipad.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
@@ -122,7 +143,6 @@
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.ozz' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../UnitTestResources/Animation/ $(ProjectPath)/$(ConfigurationName)/Animation/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
-        <Command Enabled="yes"/>
         <Command Enabled="no"># Compile materials</Command>
         <Command Enabled="yes">$(WorkspacePath)/../src/06_MaterialPlayground/compile_materials.sh ../../../../ $(WorkspacePath)/../src/06_MaterialPlayground/Materials $(ProjectPath)/$(ConfigurationName)/CompiledMaterials/</Command>
       </PostBuild>
@@ -139,12 +159,14 @@
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/&#xD;
+SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
+SRC2 = $(WorkspacePath)/../../../Common_3/Renderer/ParticleSystem/Shaders/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders/ --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC2)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -200,6 +222,7 @@ shaders:&#xD;
         <Command Enabled="no"># Textures</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/PBR/</Command>
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/PBR/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/PBR/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Particles/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Textures/dds/LA_Helipad.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
@@ -209,7 +232,6 @@ shaders:&#xD;
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.ozz' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../UnitTestResources/Animation/ $(ProjectPath)/$(ConfigurationName)/Animation/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
-        <Command Enabled="yes"/>
         <Command Enabled="no"># Compile materials</Command>
         <Command Enabled="yes">$(WorkspacePath)/../src/06_MaterialPlayground/compile_materials.sh ../../../../ $(WorkspacePath)/../src/06_MaterialPlayground/Materials $(ProjectPath)/$(ConfigurationName)/CompiledMaterials/</Command>
       </PostBuild>
@@ -226,12 +248,14 @@ shaders:&#xD;
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/&#xD;
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders/ --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
+SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
+SRC2 = $(WorkspacePath)/../../../Common_3/Renderer/ParticleSystem/Shaders/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders/ --incremental --compile
+
+shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC2)/*.fsl), $(fsl) $(file);)
 </CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">

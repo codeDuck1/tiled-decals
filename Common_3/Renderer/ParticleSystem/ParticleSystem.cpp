@@ -34,8 +34,6 @@
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
- //#define ENABLE_PARTICLES 1
-
 #if defined(FORGE_DEBUG)
 #define BEGIN_GPU_TIMESTAMP(_cmd, _token, _name)	cmdBeginGpuTimestampQuery(_cmd, _token, _name)
 #define END_GPU_TIMESTAMP(_cmd, _token)				cmdEndGpuTimestampQuery(_cmd, _token)
@@ -85,13 +83,87 @@ typedef struct EmitterSecondaryTrackingMap
 	EmitterSecondaryChildData value; // pertinent tracking data for this emitter's possible secondary emitters
 } EmitterSecondaryTrackingMap;
 
+// We need to split simulation passes into different root sigs for lowend devices (ie. iOS) due to max amount of resources that can be bound
+// TF TODO: there needs to be a better way of doing any of this...?? (need to abstract boiler plate code to  properly manage sig roots, desc sets resources in a cross-platform manner)
+#define PARTICLES_COMMON_RESOURCES_SUBSET					1 << 0
+#define PARTICLES_CAM_DISTS_RESOURCES_SUBSET				1 << 1
+#define PARTICLES_DRAW_ARGS_RESOURCES_SUBSET				1 << 2
+#define PARTICLES_DISPATCH_SIM_ARGS_RESOURCES_SUBSET		1 << 3
+#define PARTICLES_EMISSION_INIT_SIM_ARGS_RESOURCES_SUBSET	1 << 4
+#define PARTICLES_GEOMETRY_RESOURCES_SUBSET					1 << 5
+#define PARTICLES_GEOMETRY_INDEX_COUNT_RESOURCES_SUBSET		1 << 6
+#define PARTICLES_ALIVE_DRAW_LISTS_RESOURCES_SUBSET			1 << 7
+#define PARTICLES_DEPTH_RESOURCES_SUBSET					1 << 8
+#define PARTICLES_ALIVE_LIST_RESOURCES_SUBSET				1 << 9
+#define PARTICLES_DEAD_LIST_RESOURCES_SUBSET				1 << 10
+#define PARTICLES_KILL_LIST_RESOURCES_SUBSET				1 << 11
+#define PARTICLES_EMITTER_ID_STACKS_RESOURCES_SUBSET		1 << 12
+#define PARTICLES_SPRITE_PAGE_ID_STACKS_RESOURCES_SUBSET	1 << 13
+#define PARTICLES_SPRITE_PAGE_FREE_LISTS_RESOURCES_SUBSET	1 << 14
+#define PARTICLES_STAGING_RESOURCES_SUBSET					1 << 15
+#define PARTICLES_EMITTER_PREFABS_RESOURCES_SUBSET			1 << 16
+#define PARTICLES_EMITTER_EVENTS_RESOURCES_SUBSET			1 << 17
+#define PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET		1 << 18
+#define PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET			1 << 19
+#define PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET		1 << 20
+
+// The sim root sigs resources dependencies on resources
+#define PARTICLES_NUM_SIM_ROOT_SIGS 5
+static const uint32_t gSimRootSigsDependencies[PARTICLES_NUM_SIM_ROOT_SIGS] =
+{
+	// For each of these, the resources defined will be in a unique AB on Metal.  32 max for iOS Apple3.
+
+	// COMMON RESOURCES 
+	PARTICLES_COMMON_RESOURCES_SUBSET |	PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET | PARTICLES_EMITTER_EVENTS_RESOURCES_SUBSET | 
+	PARTICLES_EMITTER_PREFABS_RESOURCES_SUBSET | PARTICLES_CAM_DISTS_RESOURCES_SUBSET | PARTICLES_EMISSION_INIT_SIM_ARGS_RESOURCES_SUBSET | 
+	PARTICLES_ALIVE_DRAW_LISTS_RESOURCES_SUBSET | PARTICLES_ALIVE_LIST_RESOURCES_SUBSET | PARTICLES_DEAD_LIST_RESOURCES_SUBSET | 
+	PARTICLES_KILL_LIST_RESOURCES_SUBSET | PARTICLES_EMITTER_ID_STACKS_RESOURCES_SUBSET,
+
+	// SIM COLLISION
+	PARTICLES_COMMON_RESOURCES_SUBSET | PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET | PARTICLES_EMITTER_EVENTS_RESOURCES_SUBSET | 
+	PARTICLES_DEPTH_RESOURCES_SUBSET | PARTICLES_ALIVE_LIST_RESOURCES_SUBSET | PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET |
+	PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET,
+
+	// SIM EMIT
+	PARTICLES_COMMON_RESOURCES_SUBSET | PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET | PARTICLES_GEOMETRY_RESOURCES_SUBSET	| 
+	PARTICLES_GEOMETRY_INDEX_COUNT_RESOURCES_SUBSET | PARTICLES_ALIVE_LIST_RESOURCES_SUBSET | PARTICLES_DEAD_LIST_RESOURCES_SUBSET |
+	PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET,
+
+	// SIM KICKOFF
+	PARTICLES_COMMON_RESOURCES_SUBSET | PARTICLES_EMITTER_EVENTS_RESOURCES_SUBSET | PARTICLES_DRAW_ARGS_RESOURCES_SUBSET | 
+	PARTICLES_DISPATCH_SIM_ARGS_RESOURCES_SUBSET | PARTICLES_EMISSION_INIT_SIM_ARGS_RESOURCES_SUBSET | PARTICLES_GEOMETRY_INDEX_COUNT_RESOURCES_SUBSET | 
+	PARTICLES_EMITTER_ID_STACKS_RESOURCES_SUBSET | PARTICLES_SPRITE_PAGE_FREE_LISTS_RESOURCES_SUBSET | PARTICLES_STAGING_RESOURCES_SUBSET |
+	PARTICLES_SPRITE_PAGE_ID_STACKS_RESOURCES_SUBSET | PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET,
+
+	// SIM UPDATE
+	PARTICLES_COMMON_RESOURCES_SUBSET | PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET | PARTICLES_DRAW_ARGS_RESOURCES_SUBSET | 
+	PARTICLES_CAM_DISTS_RESOURCES_SUBSET | PARTICLES_ALIVE_DRAW_LISTS_RESOURCES_SUBSET | PARTICLES_ALIVE_LIST_RESOURCES_SUBSET | 
+	PARTICLES_DEAD_LIST_RESOURCES_SUBSET | PARTICLES_KILL_LIST_RESOURCES_SUBSET | PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET
+};
+
+// Sim shader dependencies index into gSimRootSigsDependencies so we can create the correct root sigs / desc sets
+#define PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX				0
+#define PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX					0
+#define PARTICLES_SIM_EXIT_ROOT_SIG_INDEX							0
+#define PARTICLES_SIM_FINISH_ROOT_SIG_INDEX							0
+#define PARTICLES_SIM_INIT_ROOT_SIG_INDEX							0
+#define PARTICLES_SIM_KILL_ROOT_SIG_INDEX							0
+#define PARTICLES_SIM_SORT_ROOT_SIG_INDEX							0
+#define PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX						1
+#define PARTICLES_SIM_EMIT_ROOT_SIG_INDEX							2
+#define PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX						3
+#define PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX							4
+
+
 struct ParticlesPrivate
 {
 	Shader* pShaderSpriteRendering = nullptr;
 	Shader* pShaderSpriteMeshRendering = nullptr;
 	Shader* pShaderSpriteInit = nullptr;
+	Shader* pShaderSpriteClearInitDispArgs = nullptr;
 	Shader* pShaderSpriteExit = nullptr;
 	Shader* pShaderSpriteEmit = nullptr;
+	Shader* pShaderSpriteClearEmitDispArgs = nullptr;
 	Shader* pShaderSpriteClear = nullptr;
 	Shader* pShaderSpriteKickoff = nullptr;
 	Shader* pShaderSpriteUpdate = nullptr;
@@ -108,14 +180,21 @@ struct ParticlesPrivate
 	Sampler* pSamplerPointWrap = nullptr;
 
 	RootSignature* pRootSignatureSpriteRendering = nullptr;
-	RootSignature* pRootSignatureSpriteSimulation = nullptr;
+	
+	RootSignature* pRootSignaturesSpriteSimulation[PARTICLES_NUM_SIM_ROOT_SIGS] = { nullptr };
+	uint32_t mSpriteSimulationPushConstantIndices[PARTICLES_NUM_SIM_ROOT_SIGS] = { 0 };
+	DescriptorSet* pDescriptorSetsSpriteSimulation[PARTICLES_NUM_SIM_ROOT_SIGS] = { nullptr };
+	CommandSignature* pCmdSignaturesSpriteSimulationPass[PARTICLES_NUM_SIM_ROOT_SIGS] = { nullptr };
+	DescriptorSet* pDescriptorSetsSpriteConstantsSimulation[PARTICLES_NUM_SIM_ROOT_SIGS] = { nullptr };
 
 	Pipeline* pPipelineSpriteRendering[PARTICLE_BLEND_STATE_TOTAL_COUNT] = { nullptr };
 	Pipeline* pPipelineSpriteMeshRendering[PARTICLE_BLEND_STATE_TOTAL_COUNT] = { nullptr };
 	Pipeline* pPipelineSpriteInit = nullptr;
+	Pipeline* pPipelineSpriteClearInitDispArgs = nullptr;
 	Pipeline* pPipelineSpriteExit = nullptr;
 	Pipeline* pPipelineSpriteKickoff = nullptr;
 	Pipeline* pPipelineSpriteEmit = nullptr;
+	Pipeline* pPipelineSpriteClearEmitDispArgs = nullptr;
 	Pipeline* pPipelineSpriteClear = nullptr;
 	Pipeline* pPipelineSpriteUpdate = nullptr;
 	Pipeline* pPipelineSpriteCollision = nullptr;
@@ -124,11 +203,10 @@ struct ParticlesPrivate
 	Pipeline* ppPipelineSpriteSort[SORT_SHADER_VARIANTS * 2] = { nullptr }; // times 2 because of sprite and mesh shaders, valid shaders expand indexes [0, mShaderSortVariantCount * 2)
 	Pipeline* pPipelineSpriteRainBlockerCollision = nullptr;
 
-	DescriptorSet* pDescriptorSetSprite[2] = { nullptr };
+	DescriptorSet* pDescriptorSetSpriteConstantsRendering = nullptr;
 	DescriptorSet* pDescriptorSetSpriteRendering = nullptr;
 	DescriptorSet* pDescriptorSetForceFieldSpriteRendering = nullptr;
-	DescriptorSet* pDescriptorSetSpriteSimulation = nullptr;
-
+	
 	ParticlePerFrameConstants mPerFrameConstants[gImageCount] = {};
 	SpriteConstantData mSpriteConstants[gImageCount] = {};
 
@@ -167,30 +245,27 @@ struct ParticlesPrivate
 
 	Buffer* pGlobalSimulationDataBuffer = nullptr;
 
-	Buffer* pEmitterIdStackBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pSpritePageBlockIdStackBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pSpritePageFreeListBuffers[EMITTER_SECTION_COUNT] = { nullptr };
+	Buffer* pEmitterIdStackBuffers = nullptr;
+	Buffer* pSpritePageBlockIdStackBuffers = nullptr;
+	Buffer* pSpritePageFreeListBuffers = nullptr;
 
-	Buffer* pEmitterIdBuffers[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT] = { nullptr };
+	Buffer* pEmitterIdBuffers = nullptr;
 
-	Buffer* pPrimaryEmitterDataBuffer = {};
-	Buffer* pSecondaryEmitterDataBuffer = nullptr;
+	Buffer* pEmitterDataBuffers = nullptr;
+	
+	Buffer* pEmitterLifeDataBuffers = nullptr;
 
-	Buffer* pPrimaryEmitterLifeDataBuffer = nullptr;
-	Buffer* pSecondaryEmitterLifeDataBuffer = nullptr;
-
-	Buffer* pSpriteRenderDataBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pSpriteAliveListBuffers[EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT] = { nullptr };
-	Buffer* pSpriteAliveDrawListBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT] = { nullptr };
-	Buffer* pSpriteMeshAliveDrawListBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES] = { nullptr };
-	Buffer* pSpriteDeadListBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pSpriteKillListBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pCameraDistanceBuffers[EMITTER_SECTION_COUNT] = { nullptr };
+	Buffer* pSpriteRenderDataBuffers = nullptr;
+	Buffer* pSpriteAliveListBuffers = nullptr;
+	Buffer* pSpriteAliveDrawListBuffers = nullptr;
+	Buffer* pSpriteMeshAliveDrawListBuffers = nullptr;
+	Buffer* pSpriteDeadListBuffers = nullptr;
+	Buffer* pSpriteKillListBuffers = nullptr;
+	Buffer* pCameraDistanceBuffers = nullptr;
 	Buffer* pSpriteConstantBuffer[gImageCount] = { nullptr };
 	Buffer* pSpriteQuadIndexBuffer = nullptr;
 	Buffer* pMeshIndexCountBuffer = nullptr;
-	Buffer* pPrimaryEmitterEventBuffer = nullptr;
-	Buffer* pSecondaryEmitterEventBuffer = nullptr;
+	Buffer* pEmitterEventBuffers = nullptr;
 	Buffer* pEmitterPrefabBuffer = nullptr;
 
 	Buffer* pEmitterInitStagingBuffer = nullptr;
@@ -199,29 +274,27 @@ struct ParticlesPrivate
 
 	const uint32_t mSpriteQuadIndexData[6] = { 0, 1, 2, 2, 3, 0 };
 
-	CommandSignature* pCmdSignatureSpriteSimulationPass = nullptr;
-	Buffer* pEmitterEmissionArgumentBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pEmitterInitializationArgumentBuffers[EMITTER_SECTION_COUNT] = { nullptr };
-	Buffer* pEmitterSimulationArgumentBuffers[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT] = { nullptr };
+	Buffer* pEmitterEmissionArgumentBuffers = nullptr;
+	Buffer* pEmitterInitializationArgumentBuffers = nullptr;
+	Buffer* pEmitterSimulationArgumentBuffers = nullptr;
 
 	CommandSignature* pCmdSignatureSpriteDrawPass = nullptr;
-	Buffer* pSpriteIndirectDrawArgumentBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT] = { nullptr };
-	Buffer* pMeshIndirectDrawArgumentBuffers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES] = { nullptr };
+	Buffer* pSpriteIndirectDrawArgumentBuffers = nullptr;
+	Buffer* pMeshIndirectDrawArgumentBuffers = nullptr;
 
 	SpriteSimulationPushConstants mSpriteSimulationPushConstants = {};
-	uint32_t mSpriteSimulationPushConstantIndex = 0;
 	uint32_t mSpriteRenderingPushConstantIndex = 0;
 
-	Mutex mMutex;
+	Mutex mMutex = {};
 
 	float mDeltaTime = 0.0f;
 	float mAccumulatedTime = 0.0f;
 
-	uint32_t mResolutionWidth;
-	uint32_t mResolutionHeight;
+	uint32_t mResolutionWidth = 0;
+	uint32_t mResolutionHeight = 0;
 
-	uint32_t mCullTileWidth;
-	uint32_t mCullTileHeight;
+	uint32_t mCullTileWidth = 0;
+	uint32_t mCullTileHeight = 0;
 
 	uint32_t mPossibleAlphaSpriteParticles[EMITTER_SECTION_COUNT] = { 0 };
 	uint32_t mPossibleAlphaMeshParticles[EMITTER_SECTION_COUNT * MAX_SPRITE_MESHES] = { 0 };
@@ -239,12 +312,35 @@ struct ParticlesPrivate
 	RenderTarget* pRainBlockerMap = nullptr;
 	RenderTarget* pScreenRenderTarget = nullptr;
 
-	TinyImageFormat mSwapColorFormat;
-	TinyImageFormat mDepthFormat;
-	uint32_t        mColorSampleQuality;
-	
+	TinyImageFormat mSwapColorFormat = TinyImageFormat::TinyImageFormat_UNDEFINED;
+	TinyImageFormat mDepthFormat = TinyImageFormat::TinyImageFormat_UNDEFINED;
+	uint32_t        mColorSampleQuality = 0;
+
 	ProfileToken mGpuProfileToken = 0;
 } gParticlesPrivate;
+
+
+void SYNC(Buffer* pBuffer, Cmd* pCmd)
+{
+	BufferBarrier spriteDataBarrier = { pBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &spriteDataBarrier, 0, nullptr, 0, nullptr);
+}
+
+void SYNC(Buffer** pBuffers, uint32_t cnt, Cmd* pCmd)
+{
+	const uint32_t maxBuffers = 32;
+	BufferBarrier barriers[maxBuffers];
+
+	ASSERT(cnt < maxBuffers);
+
+	uint32_t actualCnt = min(maxBuffers, cnt);
+	for (size_t i = 0; i < actualCnt; ++i)
+	{
+		barriers[i] = { pBuffers[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	}
+	cmdResourceBarrier(pCmd, actualCnt, barriers, 0, nullptr, 0, nullptr);
+}
+
 
 //------------------------------------------------------------------------------
 // Emitter GPU Page Allocator
@@ -330,152 +426,120 @@ void Particles_AddSimulationBuffers()
 	simulationArgBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	simulationArgBufferDesc.mDesc.mElementCount = 1;
 	simulationArgBufferDesc.mDesc.mStructStride = sizeof(SpriteComputeArgs);
-	simulationArgBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+	simulationArgBufferDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT;
 	simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
 	simulationArgBufferDesc.pData = nullptr;
 	simulationArgBufferDesc.mForceReset = true;
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
-		{
-			uint32_t index = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
+	simulationArgBufferDesc.mDesc.pName = "Sim Args Buffers";
+	simulationArgBufferDesc.mDesc.mElementCount = EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT;
+	simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
+	simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterSimulationArgumentBuffers;
+	addResource(&simulationArgBufferDesc, &token);
 
-			simulationArgBufferDesc.mDesc.mElementCount = 1;
-			simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
-			simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterSimulationArgumentBuffers[index];
-			addResource(&simulationArgBufferDesc, &token);
-		}
+	simulationArgBufferDesc.mDesc.pName = "Emission Argument Buffers";
+	simulationArgBufferDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
+	simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
+	simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterEmissionArgumentBuffers;
+	addResource(&simulationArgBufferDesc, &token);
 
-		simulationArgBufferDesc.mDesc.pName = "Emission Argument Buffers";
-		simulationArgBufferDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
-		simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
-		simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterEmissionArgumentBuffers[section];
-		addResource(&simulationArgBufferDesc, &token);
-		simulationArgBufferDesc.mDesc.pName = "Initialization Argument Buffers";
-		simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterInitializationArgumentBuffers[section];
-		addResource(&simulationArgBufferDesc, &token);
-	}
+	simulationArgBufferDesc.mDesc.pName = "Initialization Argument Buffers";
+	simulationArgBufferDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
+	simulationArgBufferDesc.mDesc.mSize = simulationArgBufferDesc.mDesc.mElementCount * simulationArgBufferDesc.mDesc.mStructStride;
+	simulationArgBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterInitializationArgumentBuffers;
+	addResource(&simulationArgBufferDesc, &token);
 
 	BufferLoadDesc spriteRenderDataDesc = {};
 	spriteRenderDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	spriteRenderDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	spriteRenderDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	spriteRenderDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites;
+	spriteRenderDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT;
 	spriteRenderDataDesc.mDesc.mStructStride = sizeof(SpriteRenderData);
 	spriteRenderDataDesc.mDesc.mSize = spriteRenderDataDesc.mDesc.mElementCount * spriteRenderDataDesc.mDesc.mStructStride;
-	spriteRenderDataDesc.mDesc.pName = "Sprite Render Data";
 	spriteRenderDataDesc.pData = nullptr;
 	spriteRenderDataDesc.mForceReset = true;
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		spriteRenderDataDesc.ppBuffer = &gParticlesPrivate.pSpriteRenderDataBuffers[section];
-		addResource(&spriteRenderDataDesc, nullptr);
-	}
-
+	simulationArgBufferDesc.mDesc.pName = "Sprite Render Data Buffers";
+	spriteRenderDataDesc.ppBuffer = &gParticlesPrivate.pSpriteRenderDataBuffers;
+	addResource(&spriteRenderDataDesc, nullptr);
+	
 	BufferLoadDesc cameraDistBufferDesc = {};
 	cameraDistBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	cameraDistBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	cameraDistBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	cameraDistBufferDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites;
+	cameraDistBufferDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT;
 	cameraDistBufferDesc.mDesc.mStructStride = sizeof(float);
 	cameraDistBufferDesc.mDesc.mSize = cameraDistBufferDesc.mDesc.mElementCount * cameraDistBufferDesc.mDesc.mStructStride;
-	cameraDistBufferDesc.mDesc.pName = "Camera Distances";
 	cameraDistBufferDesc.pData = nullptr;
 	cameraDistBufferDesc.mForceReset = true;
-
-	BufferLoadDesc deadListDesc = {};
-	deadListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-	deadListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	deadListDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	deadListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites;
-	deadListDesc.mDesc.mStructStride = sizeof(uint32_t);
-	deadListDesc.mDesc.mSize = deadListDesc.mDesc.mElementCount * deadListDesc.mDesc.mStructStride;
-	deadListDesc.mDesc.pName = "Dead List";
-	deadListDesc.pData = nullptr;
-	deadListDesc.mForceReset = true;
+	cameraDistBufferDesc.mDesc.pName = "Camera Distance Buffers";
+	cameraDistBufferDesc.ppBuffer = &gParticlesPrivate.pCameraDistanceBuffers;
+	addResource(&cameraDistBufferDesc, nullptr);
 
 	BufferLoadDesc killListDesc = {};
 	killListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	killListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	killListDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	killListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites;
+	killListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT;
 	killListDesc.mDesc.mStructStride = sizeof(uint32_t);
 	killListDesc.mDesc.mSize = killListDesc.mDesc.mElementCount * killListDesc.mDesc.mStructStride;
-	killListDesc.mDesc.pName = "Kill List";
 	killListDesc.pData = nullptr;
-	killListDesc.mForceReset = true;
+	killListDesc.mForceReset = true;	
+	killListDesc.mDesc.pName = "Kill Lists";
+	killListDesc.ppBuffer = &gParticlesPrivate.pSpriteKillListBuffers;
+	addResource(&killListDesc, nullptr);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		cameraDistBufferDesc.ppBuffer = &gParticlesPrivate.pCameraDistanceBuffers[section];
-		addResource(&cameraDistBufferDesc, nullptr);
-
-		deadListDesc.ppBuffer = &gParticlesPrivate.pSpriteDeadListBuffers[section];
-		addResource(&deadListDesc, nullptr);
-
-		killListDesc.ppBuffer = &gParticlesPrivate.pSpriteKillListBuffers[section];
-		addResource(&killListDesc, nullptr);
-	}
+	BufferLoadDesc deadListDesc = {};
+	deadListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+	deadListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	deadListDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+	deadListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT;
+	deadListDesc.mDesc.mStructStride = sizeof(uint32_t);
+	deadListDesc.mDesc.mSize = deadListDesc.mDesc.mElementCount * deadListDesc.mDesc.mStructStride;
+	deadListDesc.pData = nullptr;
+	deadListDesc.mForceReset = true;
+	deadListDesc.mDesc.pName = "Dead Lists";
+	deadListDesc.ppBuffer = &gParticlesPrivate.pSpriteDeadListBuffers;
+	addResource(&deadListDesc, nullptr);
 
 	BufferLoadDesc aliveListDesc = {};
 	aliveListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	aliveListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	aliveListDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	aliveListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites;
+	aliveListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT;
 	aliveListDesc.mDesc.mStructStride = sizeof(uint32_t);
 	aliveListDesc.mDesc.mSize = aliveListDesc.mDesc.mElementCount * aliveListDesc.mDesc.mStructStride;
-	aliveListDesc.mDesc.pName = "Alive List";
+	aliveListDesc.mDesc.pName = "Alive Lists";
 	aliveListDesc.pData = nullptr;
 	aliveListDesc.mForceReset = true;
+	aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteAliveListBuffers;
+	addResource(&aliveListDesc, nullptr);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t list = 0; list < SPRITE_ALIVE_LIST_COUNT; ++list)
-		{
-			uint32_t listIndex = section * SPRITE_ALIVE_LIST_COUNT + list;
 
-			aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteAliveListBuffers[listIndex];
-			addResource(&aliveListDesc, nullptr);
-		}
-	}
+	aliveListDesc.mDesc.pName = "Alive Draw Lists";
+	aliveListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT;
+	aliveListDesc.mDesc.mSize = aliveListDesc.mDesc.mElementCount * aliveListDesc.mDesc.mStructStride;
+	aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteAliveDrawListBuffers;
+	addResource(&aliveListDesc, nullptr);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+	aliveListDesc.mDesc.pName = "Mesh Alive Draw Lists";
+	aliveListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxSprites * EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES;
+	aliveListDesc.mDesc.mSize = aliveListDesc.mDesc.mElementCount * aliveListDesc.mDesc.mStructStride;
+	aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteMeshAliveDrawListBuffers;
+	addResource(&aliveListDesc, nullptr);
 
-			aliveListDesc.mDesc.pName = "Alive Draw List";
-			aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteAliveDrawListBuffers[spriteIndex];
-			addResource(&aliveListDesc, nullptr);
-
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				aliveListDesc.mDesc.pName = "Mesh Alive Draw List";
-				aliveListDesc.ppBuffer = &gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshIndex];
-				addResource(&aliveListDesc, nullptr);
-			}
-		}
-	}
 
 	BufferLoadDesc emitterEventBufferDesc = {};
 	emitterEventBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	emitterEventBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	emitterEventBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	emitterEventBufferDesc.mDesc.mElementCount = (MAX_EMITTER_EVENTS_PER_FRAME + 1);
+	emitterEventBufferDesc.mDesc.mElementCount = EMITTER_SECTION_COUNT * EMITTER_EVENTS_DATA_TOTAL_ELEMENTS;
 	emitterEventBufferDesc.mDesc.mStructStride = sizeof(EmitterEvent);
 	emitterEventBufferDesc.mDesc.mSize = emitterEventBufferDesc.mDesc.mElementCount * emitterEventBufferDesc.mDesc.mStructStride;
 	emitterEventBufferDesc.pData = nullptr;
 	emitterEventBufferDesc.mForceReset = true;
-	emitterEventBufferDesc.mDesc.pName = "Primary Emitter GPU Event Data";
-	emitterEventBufferDesc.ppBuffer = &gParticlesPrivate.pPrimaryEmitterEventBuffer;
-	addResource(&emitterEventBufferDesc, &token);
-	emitterEventBufferDesc.mDesc.pName = "Secondary Emitter GPU Event Data";
-	emitterEventBufferDesc.ppBuffer = &gParticlesPrivate.pSecondaryEmitterEventBuffer;
-	addResource(&emitterEventBufferDesc, &token);
+	emitterEventBufferDesc.mDesc.pName = "Emitter GPU Event Buffers";
+	emitterEventBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterEventBuffers;
+	addResource(&emitterEventBufferDesc, nullptr);
 
 	BufferLoadDesc meshIndexCountBufferDesc = {};
 	meshIndexCountBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
@@ -494,110 +558,95 @@ void Particles_AddSimulationBuffers()
 	emitterDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	emitterDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	emitterDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	emitterDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
+	emitterDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
 	emitterDataDesc.mDesc.mStructStride = sizeof(EmitterData);
 	emitterDataDesc.mDesc.mSize = emitterDataDesc.mDesc.mElementCount * emitterDataDesc.mDesc.mStructStride;
 	emitterDataDesc.pData = nullptr;
 	emitterDataDesc.mForceReset = true;
-	emitterDataDesc.mDesc.pName = "Primary Emitter Data";
-	emitterDataDesc.ppBuffer = &gParticlesPrivate.pPrimaryEmitterDataBuffer;
+	emitterDataDesc.mDesc.pName = "Emitter Data Buffers";
+	emitterDataDesc.ppBuffer = &gParticlesPrivate.pEmitterDataBuffers;
 	addResource(&emitterDataDesc, nullptr);
 
-	emitterDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	emitterDataDesc.mDesc.pName = "Secondary Emitter Data";
-	emitterDataDesc.ppBuffer = &gParticlesPrivate.pSecondaryEmitterDataBuffer;
-	addResource(&emitterDataDesc, nullptr);
 
 	BufferLoadDesc emitterIdDesc = {};
 	emitterIdDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	emitterIdDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	emitterIdDesc.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
-	emitterIdDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
+	emitterIdDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT;
 	emitterIdDesc.mDesc.mStructStride = sizeof(uint32_t);
 	emitterIdDesc.mDesc.mSize = emitterIdDesc.mDesc.mElementCount * emitterIdDesc.mDesc.mStructStride;
 	emitterIdDesc.pData = nullptr;
 	emitterIdDesc.mForceReset = true;
+	emitterIdDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+	emitterIdDesc.mDesc.pName = "Emitter ID Data";
+	emitterIdDesc.ppBuffer = &gParticlesPrivate.pEmitterIdBuffers;
+	addResource(&emitterIdDesc, &token);
+	
+
+	uint32_t* pEmitterIdStack = (uint32_t*)tf_calloc(gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT, sizeof(uint32_t));
 
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
-		for (uint32_t dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
+		for (uint32_t i = 0; i < gParticlesPrivate.mMaxEmitters; ++i)
 		{
-			uint32_t index = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
-
-			emitterIdDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-			emitterIdDesc.mDesc.pName = "Emitter ID Data";
-			emitterIdDesc.ppBuffer = &gParticlesPrivate.pEmitterIdBuffers[index];
-			addResource(&emitterIdDesc, &token);
+			pEmitterIdStack[section * gParticlesPrivate.mMaxEmitters + i] = (gParticlesPrivate.mMaxEmitters - 1) - i;
 		}
-	}
-
-	uint32_t* pEmitterIdStack = (uint32_t*)tf_calloc(gParticlesPrivate.mMaxEmitters, sizeof(uint32_t));
-
-	for (uint32_t i = 0; i < gParticlesPrivate.mMaxEmitters; ++i)
-	{
-		pEmitterIdStack[i] = (gParticlesPrivate.mMaxEmitters - 1) - i;
 	}
 
 	BufferLoadDesc idStackDesc = {};
 	idStackDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	idStackDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	idStackDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	idStackDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
+	idStackDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
 	idStackDesc.mDesc.mStructStride = sizeof(uint32_t);
 	idStackDesc.mDesc.mSize = idStackDesc.mDesc.mElementCount * idStackDesc.mDesc.mStructStride;
 	idStackDesc.pData = pEmitterIdStack;
-	idStackDesc.mDesc.pName = "Primary Emitter ID Stack";
-	idStackDesc.ppBuffer = &gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_PRIMARY];
-	addResource(&idStackDesc, nullptr);
-	idStackDesc.mDesc.pName = "Secondary Emitter ID Stack";
-	idStackDesc.ppBuffer = &gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_SECONDARY];
+	idStackDesc.mDesc.pName = "Emitter ID Stacks";
+	idStackDesc.ppBuffer = &gParticlesPrivate.pEmitterIdStackBuffers;
 	addResource(&idStackDesc, nullptr);
 
-	idStackDesc.mDesc.pName = "Primary Emitter Sprite Block ID Stack";
-	idStackDesc.ppBuffer = &gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_PRIMARY];
-	addResource(&idStackDesc, nullptr);
-	idStackDesc.mDesc.pName = "Secondary Emitter Sprite Block ID Stack";
-	idStackDesc.ppBuffer = &gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_SECONDARY];
+	idStackDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
+	idStackDesc.mDesc.mStructStride = sizeof(uint32_t);
+	idStackDesc.mDesc.mSize = idStackDesc.mDesc.mElementCount * idStackDesc.mDesc.mStructStride;
+	idStackDesc.mDesc.pName = "Emitter Sprite Block ID Stacks";
+	idStackDesc.ppBuffer = &gParticlesPrivate.pSpritePageBlockIdStackBuffers;
 	addResource(&idStackDesc, nullptr);
 
 	// Need one starting node showing full size of buffer is available. 
-	SpritePageNode* pFreeListStartData = (SpritePageNode*)tf_calloc(gParticlesPrivate.mMaxEmitters, sizeof(SpritePageNode));
-	pFreeListStartData[0].mNext = 0xFFFFFFFF;
-	pFreeListStartData[0].mPrev = 0xFFFFFFFF;
-	pFreeListStartData[0].mSize = gParticlesPrivate.mMaxSprites / SPRITE_PAGE_SIZE;
-	pFreeListStartData[0].mOffset = 0;
-	pFreeListStartData[0].mID = 0;
+	SpritePageNode* pFreeListStartData = (SpritePageNode*)tf_calloc(gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT, sizeof(SpritePageNode));
+	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
+	{
+		pFreeListStartData[section * gParticlesPrivate.mMaxEmitters + 0].mNext = 0xFFFFFFFF;
+		pFreeListStartData[section * gParticlesPrivate.mMaxEmitters + 0].mPrev = 0xFFFFFFFF;
+		pFreeListStartData[section * gParticlesPrivate.mMaxEmitters + 0].mSize = gParticlesPrivate.mMaxSprites / SPRITE_PAGE_SIZE;
+		pFreeListStartData[section * gParticlesPrivate.mMaxEmitters + 0].mOffset = 0;
+		pFreeListStartData[section * gParticlesPrivate.mMaxEmitters + 0].mID = 0;
+	}
 
 	BufferLoadDesc freeListDesc = {};
 	freeListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	freeListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	freeListDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	freeListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
+	freeListDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
 	freeListDesc.mDesc.mStructStride = sizeof(SpritePageNode);
 	freeListDesc.mDesc.mSize = freeListDesc.mDesc.mElementCount * freeListDesc.mDesc.mStructStride;
 	freeListDesc.pData = pFreeListStartData;
-	freeListDesc.mDesc.pName = "Primary Sprite Buffer Page Free List";
-	freeListDesc.ppBuffer = &gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_PRIMARY];
-	addResource(&freeListDesc, &token);
-	freeListDesc.mDesc.pName = "Secondary Sprite Buffer Page Free List";
-	freeListDesc.ppBuffer = &gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_SECONDARY];
-	addResource(&freeListDesc, &token);
+	freeListDesc.mDesc.pName = "Sprite Buffer Page Free Lists";
+	freeListDesc.ppBuffer = &gParticlesPrivate.pSpritePageFreeListBuffers;
+	addResource(&freeListDesc, &token);	
 
 	BufferLoadDesc emitterLifeDataDesc = {};
 	emitterLifeDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
 	emitterLifeDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 	emitterLifeDataDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-	emitterLifeDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters;
+	emitterLifeDataDesc.mDesc.mElementCount = gParticlesPrivate.mMaxEmitters * EMITTER_SECTION_COUNT;
 	emitterLifeDataDesc.mDesc.mStructStride = sizeof(EmitterLifeData);
 	emitterLifeDataDesc.mDesc.mSize = emitterLifeDataDesc.mDesc.mElementCount * emitterLifeDataDesc.mDesc.mStructStride;
 	emitterLifeDataDesc.pData = nullptr;
 	emitterLifeDataDesc.mForceReset = true;
-	emitterLifeDataDesc.mDesc.pName = "Primary Emitter Life Data";
-	emitterLifeDataDesc.ppBuffer = &gParticlesPrivate.pPrimaryEmitterLifeDataBuffer;
-	addResource(&emitterLifeDataDesc, &token);
-	emitterLifeDataDesc.mDesc.pName = "Secondary Emitter Life Data";
-	emitterLifeDataDesc.ppBuffer = &gParticlesPrivate.pSecondaryEmitterLifeDataBuffer;
-	addResource(&emitterLifeDataDesc, &token);
+	emitterLifeDataDesc.mDesc.pName = "Emitter Life Data Buffers";
+	emitterLifeDataDesc.ppBuffer = &gParticlesPrivate.pEmitterLifeDataBuffers;
+	addResource(&emitterLifeDataDesc, &token);	
 
 	for (uint32_t i = 0; i < gImageCount; ++i)
 	{
@@ -634,26 +683,17 @@ void Particles_AddSimulationBuffers()
 	indirectBufferDesc.pData = nullptr;
 	indirectBufferDesc.mForceReset = true;
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+	indirectBufferDesc.mDesc.pName = "Sprite Indirect Draw Buffers";
+	indirectBufferDesc.ppBuffer = &gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers;
+	indirectBufferDesc.mDesc.mElementCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT;
+	indirectBufferDesc.mDesc.mSize = indirectBufferDesc.mDesc.mElementCount * indirectBufferDesc.mDesc.mStructStride;
+	addResource(&indirectBufferDesc, &token);
 
-			indirectBufferDesc.mDesc.pName = "Sprite Indirect Draw Buffer";
-			indirectBufferDesc.ppBuffer = &gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[spriteIndex];
-			addResource(&indirectBufferDesc, &token);
-
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				indirectBufferDesc.mDesc.pName = "Sprite Mesh Indirect Draw Buffer";
-				indirectBufferDesc.ppBuffer = &gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[meshIndex];
-				addResource(&indirectBufferDesc, &token);
-			}
-		}
-	}
+	indirectBufferDesc.mDesc.pName = "Sprite Mesh Indirect Draw Buffers";
+	indirectBufferDesc.ppBuffer = &gParticlesPrivate.pMeshIndirectDrawArgumentBuffers;
+	indirectBufferDesc.mDesc.mElementCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES;
+	indirectBufferDesc.mDesc.mSize = indirectBufferDesc.mDesc.mElementCount * indirectBufferDesc.mDesc.mStructStride;
+	addResource(&indirectBufferDesc, &token);
 
 	waitForToken(&token);
 	tf_free(pFreeListStartData);
@@ -669,6 +709,7 @@ void Particles_AddSimulationBuffers()
 	emitterPrefabBufferDesc.ppBuffer = &gParticlesPrivate.pEmitterPrefabBuffer;
 	emitterPrefabBufferDesc.pData = nullptr;
 	emitterPrefabBufferDesc.mForceReset = true;
+	emitterPrefabBufferDesc.mDesc.pName = "Emitter Prefab Buffer";
 	addResource(&emitterPrefabBufferDesc, nullptr);
 
 	BufferLoadDesc indexBufferDesc = {};
@@ -680,13 +721,13 @@ void Particles_AddSimulationBuffers()
 	indexBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 	indexBufferDesc.ppBuffer = &gParticlesPrivate.pSpriteQuadIndexBuffer;
 	indexBufferDesc.pData = gParticlesPrivate.mSpriteQuadIndexData;
+	emitterPrefabBufferDesc.mDesc.pName = "Index Buffer";
 	addResource(&indexBufferDesc, nullptr);
 }
 
 void Particles_RemoveSimulationBuffers()
 {
-	removeResource(gParticlesPrivate.pPrimaryEmitterEventBuffer);
-	removeResource(gParticlesPrivate.pSecondaryEmitterEventBuffer);
+	removeResource(gParticlesPrivate.pEmitterEventBuffers);
 	removeResource(gParticlesPrivate.pEmitterPrefabBuffer);
 	removeResource(gParticlesPrivate.pMeshIndexCountBuffer);
 	removeResource(gParticlesPrivate.pSpriteQuadIndexBuffer);
@@ -695,68 +736,30 @@ void Particles_RemoveSimulationBuffers()
 	removeResource(gParticlesPrivate.pEmitterUpdateStagingBuffer);
 	removeResource(gParticlesPrivate.pEmitterExitStagingBuffer);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		removeResource(gParticlesPrivate.pSpriteRenderDataBuffers[section]);
-		removeResource(gParticlesPrivate.pSpriteDeadListBuffers[section]);
-		removeResource(gParticlesPrivate.pSpriteKillListBuffers[section]);
-		removeResource(gParticlesPrivate.pCameraDistanceBuffers[section]);
+	removeResource(gParticlesPrivate.pSpriteRenderDataBuffers);
+	removeResource(gParticlesPrivate.pSpriteAliveListBuffers);
+	removeResource(gParticlesPrivate.pSpriteDeadListBuffers);
+	removeResource(gParticlesPrivate.pSpriteKillListBuffers);
 
-		for (uint32_t list = 0; list < SPRITE_ALIVE_LIST_COUNT; ++list)
-		{
-			uint32_t listIndex = section * SPRITE_ALIVE_LIST_COUNT + list;
+	removeResource(gParticlesPrivate.pCameraDistanceBuffers);
+	removeResource(gParticlesPrivate.pEmitterLifeDataBuffers);
 
-			removeResource(gParticlesPrivate.pSpriteAliveListBuffers[listIndex]);
-		}
-	}
+	removeResource(gParticlesPrivate.pEmitterIdStackBuffers);	
 
-	removeResource(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
+	removeResource(gParticlesPrivate.pSpritePageBlockIdStackBuffers);
+	
+	removeResource(gParticlesPrivate.pSpritePageFreeListBuffers);
+	
+	removeResource(gParticlesPrivate.pEmitterInitializationArgumentBuffers);
+	removeResource(gParticlesPrivate.pEmitterEmissionArgumentBuffers);
+	removeResource(gParticlesPrivate.pEmitterSimulationArgumentBuffers);
+	removeResource(gParticlesPrivate.pEmitterIdBuffers);
 
-	removeResource(gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_PRIMARY]);
-	removeResource(gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_SECONDARY]);
+	removeResource(gParticlesPrivate.pMeshIndirectDrawArgumentBuffers);
+	removeResource(gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers);
 
-	removeResource(gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_PRIMARY]);
-	removeResource(gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_SECONDARY]);
-
-	removeResource(gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_PRIMARY]);
-	removeResource(gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_SECONDARY]);
-
-	removeResource(gParticlesPrivate.pSecondaryEmitterDataBuffer);
-	removeResource(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
-		{
-			uint32_t index = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
-
-			removeResource(gParticlesPrivate.pEmitterSimulationArgumentBuffers[index]);
-			removeResource(gParticlesPrivate.pEmitterIdBuffers[index]);
-		}
-
-		removeResource(gParticlesPrivate.pEmitterEmissionArgumentBuffers[section]);
-		removeResource(gParticlesPrivate.pEmitterInitializationArgumentBuffers[section]);
-	}
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-
-			removeResource(gParticlesPrivate.pSpriteAliveDrawListBuffers[spriteIndex]);
-			removeResource(gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[spriteIndex]);
-
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				removeResource(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshIndex]);
-				removeResource(gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[meshIndex]);
-
-			}
-		}
-	}
+	removeResource(gParticlesPrivate.pSpriteAliveDrawListBuffers);
+	removeResource(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers);
 
 	for (uint32_t i = 0; i < gImageCount; ++i)
 	{
@@ -764,28 +767,26 @@ void Particles_RemoveSimulationBuffers()
 		removeResource(gParticlesPrivate.pPerFrameUniformConstantsBuffers[i]);
 	}
 
-	removeResource(gParticlesPrivate.pPrimaryEmitterDataBuffer);
+	removeResource(gParticlesPrivate.pEmitterDataBuffers);
 	removeResource(gParticlesPrivate.pGlobalSimulationDataBuffer);
 }
 
 
-void Particles_DrawForceFieldPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextureDescriptorSet, 
+void Particles_DrawForceFieldPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextureDescriptorSet,
 	Geometry** ppParticleMeshes, uint32_t particleMeshCount, const uint32_t frameIndex)
 {
 	// Sprite indirect draw arg barriers. 
 	// Depth buffer barrier.
 	RenderTargetBarrier depthBufferBarrier = { gParticlesPrivate.pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
-	BufferBarrier spriteIndirectBufferBarriers = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[PARTICLE_BLEND_EXT_FORCE_FIELD], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+	BufferBarrier spriteIndirectBufferBarriers = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
 	cmdResourceBarrier(pCmd, 1, &spriteIndirectBufferBarriers, 0, nullptr, 1, &depthBufferBarrier);
 
 	// Mesh indirect draw arg barriers. 
-	BufferBarrier meshIndirectBufferBarriers[MAX_SPRITE_MESHES] = {};
-	for (uint32_t j = 0; j < MAX_SPRITE_MESHES; ++j)
-	{
-		uint32_t index = PARTICLE_BLEND_EXT_FORCE_FIELD * MAX_SPRITE_MESHES + j;
-		meshIndirectBufferBarriers[j] = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[index], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-	}
-	cmdResourceBarrier(pCmd, MAX_SPRITE_MESHES, meshIndirectBufferBarriers, 0, nullptr, 0, nullptr);
+	BufferBarrier meshIndirectBufferBarrier = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &meshIndirectBufferBarrier, 0, nullptr, 0, nullptr);
+
+	SYNC(gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, pCmd);
+	SYNC(gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, pCmd);
 
 	LoadActionsDesc loadActions = {};
 	loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
@@ -797,22 +798,25 @@ void Particles_DrawForceFieldPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSe
 
 	SpriteRenderingPushConstants constants = {};
 
-	// Render sprite force field particles. 
+	// Render sprite force field particles.
+	uint32_t index = PARTICLE_BLEND_EXT_FORCE_FIELD;
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Render Force Field Sprites");
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 	constants.mAlphaCutout = 0;
 	constants.mAlphaCutoffValue = 0.0f;
-	constants.mDrawListID = PARTICLE_BLEND_EXT_FORCE_FIELD;
+	constants.mDrawListOffset = (index * gParticlesPrivate.mMaxSprites);
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteRendering[PARTICLE_BLEND_EXT_FORCE_FIELD]);
 
 	cmdBindDescriptorSet(pCmd, 0, pTextureDescriptorSet);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[1]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
 	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteRendering);
 	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering);
 	cmdBindIndexBuffer(pCmd, gParticlesPrivate.pSpriteQuadIndexBuffer, INDEX_TYPE_UINT32, 0);
 	cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
-	cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[PARTICLE_BLEND_EXT_FORCE_FIELD], 0, nullptr, 0);
+	cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, index * sizeof(SpriteDrawArgs), nullptr, 0);
 
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
@@ -823,9 +827,10 @@ void Particles_DrawForceFieldPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSe
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteMeshRendering[PARTICLE_BLEND_EXT_FORCE_FIELD]);
 
 	cmdBindDescriptorSet(pCmd, 0, pTextureDescriptorSet);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[1]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
 	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteRendering);
 	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering);
+
 
 	for (uint32_t j = 0; j < particleMeshCount; ++j)
 	{
@@ -834,32 +839,29 @@ void Particles_DrawForceFieldPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSe
 			continue;
 		}
 
+		uint32_t index = PARTICLE_BLEND_EXT_FORCE_FIELD * MAX_SPRITE_MESHES + j;
+		constants.mDrawListOffset = (PARTICLE_BLEND_EXT_FORCE_FIELD * MAX_SPRITE_MESHES * gParticlesPrivate.mMaxSprites) + (j * gParticlesPrivate.mMaxSprites);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
+
 		cmdBindVertexBuffer(pCmd, ppParticleMeshes[j]->mVertexBufferCount, ppParticleMeshes[j]->pVertexBuffers, ppParticleMeshes[j]->mVertexStrides, nullptr);
 		cmdBindIndexBuffer(pCmd, ppParticleMeshes[j]->pIndexBuffer, ppParticleMeshes[j]->mIndexType, 0);
 
-		uint32_t index = PARTICLE_BLEND_EXT_FORCE_FIELD * MAX_SPRITE_MESHES + j;
-		constants.mDrawListID = index;
 
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[index], 0, nullptr, 0);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, index * sizeof(SpriteDrawArgs), nullptr, 0);
 	}
 
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	cmdBindRenderTargets(pCmd, 0, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1);
 
-	// Mesh indirect draw arg barriers. 
-	for (uint32_t j = 0; j < MAX_SPRITE_MESHES; ++j)
-	{
-		uint32_t index = PARTICLE_BLEND_EXT_FORCE_FIELD * MAX_SPRITE_MESHES + j;
-		meshIndirectBufferBarriers[j] = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[index], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-	}
-	cmdResourceBarrier(pCmd, MAX_SPRITE_MESHES, meshIndirectBufferBarriers, 0, nullptr, 0, nullptr);
+	// Mesh indirect draw arg barriers.
+	meshIndirectBufferBarrier = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &meshIndirectBufferBarrier, 0, nullptr, 0, nullptr);
 
 	// Sprite indirect draw arg barriers. 
 	// Depth buffer barrier.
 	depthBufferBarrier = { gParticlesPrivate.pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-	spriteIndirectBufferBarriers = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[PARTICLE_BLEND_EXT_FORCE_FIELD], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	spriteIndirectBufferBarriers = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 	cmdResourceBarrier(pCmd, 1, &spriteIndirectBufferBarriers, 0, nullptr, 1, &depthBufferBarrier);
 }
 
@@ -868,37 +870,24 @@ void Particles_DrawPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextur
 {
 	// Sprite indirect draw arg barriers. 
 
-	BufferBarrier spriteIndirectBufferBarriers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT] = {};
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_COUNT; ++blend)
-		{
-			uint32_t barrierIndex = section * PARTICLE_BLEND_STATE_COUNT + blend;
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-
-			spriteIndirectBufferBarriers[barrierIndex] = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[spriteIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT, spriteIndirectBufferBarriers, 0, nullptr, 0, nullptr);
+	BufferBarrier spriteIndirectBufferBarrier = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };	
+	cmdResourceBarrier(pCmd, 1, &spriteIndirectBufferBarrier, 0, nullptr, 0, nullptr);
 
 	// Mesh indirect draw arg barriers. 
 
-	BufferBarrier meshIndirectBufferBarriers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT * MAX_SPRITE_MESHES] = {};
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_COUNT; ++blend)
-		{
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t barrierIndex = (section * PARTICLE_BLEND_STATE_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
+	BufferBarrier meshIndirectBufferBarrier = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &meshIndirectBufferBarrier, 0, nullptr, 0, nullptr);
 
-				meshIndirectBufferBarriers[barrierIndex] = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[meshIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-			}
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT * MAX_SPRITE_MESHES, meshIndirectBufferBarriers, 0, nullptr, 0, nullptr);
-
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pSpriteRenderDataBuffers,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers,
+		gParticlesPrivate.pMeshIndirectDrawArgumentBuffers,
+		gParticlesPrivate.pSpriteAliveDrawListBuffers,
+		gParticlesPrivate.pSpriteMeshAliveDrawListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
+		
 	// Begin rendering.
 
 	LoadActionsDesc loadActions = {};
@@ -910,6 +899,8 @@ void Particles_DrawPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextur
 	cmdSetScissor(pCmd, 0, 0, pTarget->mWidth, pTarget->mHeight);
 
 	SpriteRenderingPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	// Render sprite particles. 
 
@@ -926,16 +917,16 @@ void Particles_DrawPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextur
 			cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteRendering[blend]);
 
 			cmdBindDescriptorSet(pCmd, 0, pTextureDescriptorSet);
-			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[1]);
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
 			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteRendering);
-
-			uint32_t drawListID = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+				
 			constants.mAlphaCutout = (blend == PARTICLE_BLEND_STATE_CUTOUT) ? 1 : 0;
 			constants.mAlphaCutoffValue = (blend == PARTICLE_BLEND_STATE_CUTOUT) ? 0.35f : 0.0f;
-			constants.mDrawListID = drawListID;
+			constants.mDrawListOffset = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * gParticlesPrivate.mMaxSprites) + (blend * gParticlesPrivate.mMaxSprites);
 
 			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
-			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[drawListID], 0, nullptr, 0);
+
+			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, (section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend) * sizeof(SpriteDrawArgs), nullptr, 0);
 		}
 	}
 
@@ -956,23 +947,25 @@ void Particles_DrawPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextur
 
 			cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteMeshRendering[blend]);
 
+			cmdBindDescriptorSet(pCmd, 0, pTextureDescriptorSet);
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteRendering);
+
 			for (uint32_t mesh = 0; mesh < particleMeshCount; ++mesh)
 			{
 				if (ppParticleMeshes[mesh] == nullptr)
 				{
 					continue;
 				}
+				
+				constants.mDrawListOffset = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES * gParticlesPrivate.mMaxSprites) + (blend * MAX_SPRITE_MESHES * gParticlesPrivate.mMaxSprites) + (mesh * gParticlesPrivate.mMaxSprites);
+				cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
 
 				cmdBindVertexBuffer(pCmd, ppParticleMeshes[mesh]->mVertexBufferCount, ppParticleMeshes[mesh]->pVertexBuffers, ppParticleMeshes[mesh]->mVertexStrides, nullptr);
 				cmdBindIndexBuffer(pCmd, ppParticleMeshes[mesh]->pIndexBuffer, ppParticleMeshes[mesh]->mIndexType, 0);
 
-				uint32_t drawListID = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-				constants.mDrawListID = drawListID;
-
-				cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteRendering, gParticlesPrivate.mSpriteRenderingPushConstantIndex, &constants);
-#if !defined(PROSPERO) //TODO PROSPERO remove
-				cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[drawListID], 0, nullptr, 0);
-#endif
+				uint32_t offset = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
+				cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteDrawPass, 1, gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, offset * sizeof(SpriteDrawArgs), nullptr, 0);
 			}
 		}
 	}
@@ -982,46 +975,20 @@ void Particles_DrawPass(RenderTarget* pTarget, Cmd* pCmd, DescriptorSet* pTextur
 	cmdBindRenderTargets(pCmd, 0, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1);
 
 	// Mesh indirect draw arg barriers. 
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_COUNT; ++blend)
-		{
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t barrierIndex = (section * PARTICLE_BLEND_STATE_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				meshIndirectBufferBarriers[barrierIndex] = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers[meshIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-			}
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT * MAX_SPRITE_MESHES, meshIndirectBufferBarriers, 0, nullptr, 0, nullptr);
+	meshIndirectBufferBarrier = { gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &meshIndirectBufferBarrier, 0, nullptr, 0, nullptr);
 
 	// Sprite indirect draw arg barriers. 
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_COUNT; ++blend)
-		{
-			uint32_t barrierIndex = section * PARTICLE_BLEND_STATE_COUNT + blend;
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-
-			spriteIndirectBufferBarriers[barrierIndex] = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers[spriteIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_COUNT, spriteIndirectBufferBarriers, 0, nullptr, 0, nullptr);
+	spriteIndirectBufferBarrier = { gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &spriteIndirectBufferBarrier, 0, nullptr, 0, nullptr);
 }
-
-#define SYNC(buffer) spriteDataBarriers[0] = { buffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE }; \
-                     cmdResourceBarrier(pCmd, 1, spriteDataBarriers, 0, nullptr, 0, nullptr);                                            \
-                     spriteDataBarriers[0] = { buffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }; \
-                     cmdResourceBarrier(pCmd, 1, spriteDataBarriers, 0, nullptr, 0, nullptr);
 
 void Particles_KickoffSimulation(Cmd* pCmd, const uint32_t frameIndex, bool preventInitStage)
 {
 	SpriteSimulationPushConstants constants = {};
 	constants.mEmitterStagedCounts = 0;
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	if (!preventInitStage && gParticlesPrivate.mEmittersToStageForInitCount > 0)
 	{
@@ -1055,171 +1022,192 @@ void Particles_KickoffSimulation(Cmd* pCmd, const uint32_t frameIndex, bool prev
 	// KICKOFF
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteKickoff);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX]);
 
-	BufferBarrier dispatchArgBarrier;
+	BufferBarrier dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+
+	BufferBarrier emissionArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &emissionArgBarrier, 0, nullptr, 0, nullptr);
+
+	BufferBarrier initArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &initArgBarrier, 0, nullptr, 0, nullptr);
 
 	// Primary.
 	{
-		uint32_t simArgIndex = EMITTER_SECTION_PRIMARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KICKOFF;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		constants.mSimSection = EMITTER_SECTION_PRIMARY;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdDispatch(pCmd, 1, 1, 1);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX], &constants);
+		cmdDispatch(pCmd, 1, 1, 1);	
 	}
 
 	// Secondary.
 	{
-		uint32_t simArgIndex = EMITTER_SECTION_SECONDARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KICKOFF;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		constants.mSimSection = EMITTER_SECTION_SECONDARY;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX], &constants);
 		cmdDispatch(pCmd, 1, 1, 1);
-		
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 	}
+
+	dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT };
+	cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+
+	emissionArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT };
+	cmdResourceBarrier(pCmd, 1, &emissionArgBarrier, 0, nullptr, 0, nullptr);
+
+	initArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT };
+	cmdResourceBarrier(pCmd, 1, &initArgBarrier, 0, nullptr, 0, nullptr);
 }
 
 void Particles_ExitDeadEmitters(Cmd* pCmd, const uint32_t frameIndex)
 {
-	BufferBarrier spriteDataBarriers[1];
-	BufferBarrier dispatchArgBarrier;
+	uint32_t primarySimArgIndex = EMITTER_SECTION_PRIMARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT;
+	uint32_t secondarySimArgIndex = EMITTER_SECTION_SECONDARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT;
+
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pEmitterSimulationArgumentBuffers,
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterIdBuffers,
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
+
 
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	// EXIT
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteExit);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX]);
 
 	// Primary.
 	{
-		uint32_t simArgIndex = EMITTER_SECTION_PRIMARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		constants.mSimSection = EMITTER_SECTION_PRIMARY;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, primarySimArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 
 	// Secondary.
-	{
-		uint32_t simArgIndex = EMITTER_SECTION_SECONDARY * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
+	{		
 		constants.mSimSection = EMITTER_SECTION_SECONDARY;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, secondarySimArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 
 	// Reset staged emitter count. 
 	gParticlesPrivate.mActiveEmitterCount -= gParticlesPrivate.mEmittersStagedForExitCount;
 	gParticlesPrivate.mEmittersStagedForExitCount = 0;
-
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
 }
 
 void Particles_InitNewEmitters(Cmd* pCmd, uint32_t* pParticleMeshIndexCounts, uint32_t particleMeshCount, const uint32_t frameIndex)
-{
-	BufferBarrier spriteDataBarriers[1];
-	BufferBarrier dispatchArgBarrier;
+{	
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterInitializationArgumentBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pSpriteDeadListBuffers,
+		gParticlesPrivate.pSpriteKillListBuffers,
+		gParticlesPrivate.pSpriteAliveListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
 
 	SpriteSimulationPushConstants constants = {};
-
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
+	
 	// INIT
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteInit);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX]);
 
 	// Primary. 
 	{
 		constants.mSimSection = EMITTER_SECTION_PRIMARY;
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		for (uint32_t emitter = 0; emitter < gParticlesPrivate.mEmittersStagedForInitCount; ++emitter)
 		{
 			constants.mEmitterId = emitter;
 
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_PRIMARY], emitter * sizeof(SpriteComputeArgs), nullptr, 0);
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], &constants);
+			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterInitializationArgumentBuffers, (EMITTER_SECTION_PRIMARY * gParticlesPrivate.mMaxEmitters + emitter) * sizeof(SpriteComputeArgs), nullptr, 0);
 		}
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 	}
-
+		
 	// Secondary.
 	{
 		constants.mSimSection = EMITTER_SECTION_SECONDARY;
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		for (uint32_t emitter = 0; emitter < gParticlesPrivate.mPossibleSecondaryEmitters; ++emitter)
 		{
 			constants.mEmitterId = emitter;
-		
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_SECONDARY], emitter * sizeof(SpriteComputeArgs), nullptr, 0);
-		}
 
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], &constants);
+			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_INIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterInitializationArgumentBuffers, (EMITTER_SECTION_SECONDARY * gParticlesPrivate.mMaxEmitters + emitter) * sizeof(SpriteComputeArgs), nullptr, 0);
+		}
 	}
 
+	// Clear dispatch args
+	{
+		cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteClearInitDispArgs);
+		if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX])
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX]);
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX]);
+
+		BufferBarrier dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX], &constants);
+		cmdDispatch(pCmd, gParticlesPrivate.mMaxEmitters / SPRITE_PAGE_GROUP_SIZE, 1, 1);
+
+		dispatchArgBarrier = { gParticlesPrivate.pEmitterInitializationArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT };
+		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+	}
+	
 	// Reset staged emitter count. 
 	gParticlesPrivate.mActiveEmitterCount += gParticlesPrivate.mEmittersStagedForInitCount;
 	gParticlesPrivate.mEmittersStagedForInitCount = 0;
-
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
 
 	// Mesh index counts. 
 	{
 		BufferUpdateDesc meshIndexCountUpdateDesc = { gParticlesPrivate.pMeshIndexCountBuffer, 0, particleMeshCount * sizeof(uint32_t) };
 		beginUpdateResource(&meshIndexCountUpdateDesc);
 		uint32_t* pGpuDest = (uint32_t*)meshIndexCountUpdateDesc.pMappedData;
-		memcpy(pGpuDest, pParticleMeshIndexCounts, particleMeshCount * sizeof(uint32_t));
+		memcpy((void*)pGpuDest, (void*)pParticleMeshIndexCounts, particleMeshCount * sizeof(uint32_t));
 		endUpdateResource(&meshIndexCountUpdateDesc, nullptr);
 	}
 }
 
 void Particles_EmitParticles(Cmd* pCmd, DescriptorSet* pMeshDescriptorSet, const uint32_t frameIndex)
-{
-	BufferBarrier spriteDataBarriers[1];
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-
+{		
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterEmissionArgumentBuffers,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pSpriteDeadListBuffers,
+		gParticlesPrivate.pSpriteAliveListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);	
+			
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteEmit);
 	cmdBindDescriptorSet(pCmd, 0, pMeshDescriptorSet);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX]);
 
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	// EMIT
 
@@ -1228,179 +1216,200 @@ void Particles_EmitParticles(Cmd* pCmd, DescriptorSet* pMeshDescriptorSet, const
 		BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Emit Primary");
 
 		constants.mSimSection = EMITTER_SECTION_PRIMARY;
-
-		BufferBarrier dispatchArgBarrier;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
+				
 		for (uint32_t emitter = 0; emitter < gParticlesPrivate.mActiveEmitterCount; ++emitter)
 		{
 			constants.mEmitterId = emitter;
 
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_PRIMARY], emitter * sizeof(SpriteComputeArgs), nullptr, 0);
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], &constants);
+			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterEmissionArgumentBuffers, (EMITTER_SECTION_PRIMARY * gParticlesPrivate.mMaxEmitters + emitter) * sizeof(SpriteComputeArgs), nullptr, 0);
 		}
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
+		
 		END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 	}
-
+		
 	// Secondary.
 	{
 		BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Emit Secondary");
 
 		constants.mSimSection = EMITTER_SECTION_SECONDARY;
-
-		BufferBarrier dispatchArgBarrier;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
+				
 		for (uint32_t emitter = 0; emitter < gParticlesPrivate.mPossibleSecondaryEmitters; ++emitter)
 		{
 			constants.mEmitterId = emitter;
-		
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_SECONDARY], emitter * sizeof(SpriteComputeArgs), nullptr, 0);
+
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], &constants);
+			cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterEmissionArgumentBuffers, (EMITTER_SECTION_SECONDARY * gParticlesPrivate.mMaxEmitters + emitter) * sizeof(SpriteComputeArgs), nullptr, 0);
 		}
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
+		
 		END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 	}
 
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
+	// Clear dispatch args
+	{
+		cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteClearEmitDispArgs);
+		if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX])
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX]);
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX]);
+
+		BufferBarrier dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX], &constants);
+		cmdDispatch(pCmd, gParticlesPrivate.mMaxEmitters / SPRITE_PAGE_GROUP_SIZE, 1, 1);
+
+		dispatchArgBarrier = { gParticlesPrivate.pEmitterEmissionArgumentBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT };
+		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+	}
 }
 
 void Particles_ClearDrawLists(Cmd* pCmd, const uint32_t frameIndex)
 {
-	BufferBarrier spriteDataBarriers[1];
+	SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers, pCmd);
+	SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
+
+	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteClear);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX]);
+	cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX], &constants);
 	cmdDispatch(pCmd, gParticlesPrivate.mMaxSprites / SPRITE_PAGE_SIZE, 1, 1);
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-
-			SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers[spriteIndex]);
-
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshIndex]);
-			}
-		}
-	}
 }
 
 void Particles_CollideParticles(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pSpriteRenderDataBuffers,
+		gParticlesPrivate.pEmitterEventBuffers,
+		gParticlesPrivate.pSpriteAliveListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);	
+	
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteCollision);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX]);
 
-	BufferBarrier dispatchArgBarrier;
-
+	SYNC(gParticlesPrivate.pEmitterSimulationArgumentBuffers, pCmd);
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		uint32_t simArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_COLLIDE;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, simArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 }
 
 void Particles_CollideEmittersRainBlockers(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pSpriteRenderDataBuffers,
+		gParticlesPrivate.pEmitterEventBuffers,
+		gParticlesPrivate.pSpriteAliveListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);	
+	
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteRainBlockerCollision);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX]);
 
-	BufferBarrier dispatchArgBarrier;
-
+	SYNC(gParticlesPrivate.pEmitterSimulationArgumentBuffers, pCmd);
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		uint32_t simArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, simArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 }
 
 void Particles_UpdateParticles(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pSpriteRenderDataBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pSpriteAliveListBuffers
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);	
+	
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteUpdate);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX]);
 
-	BufferBarrier dispatchArgBarrier;
-
+	SYNC(gParticlesPrivate.pEmitterSimulationArgumentBuffers, pCmd);
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		uint32_t simArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_UPDATE;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, simArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 }
 
 void Particles_KillParticles(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pEmitterLifeDataBuffers,
+		gParticlesPrivate.pSpriteKillListBuffers,
+		gParticlesPrivate.pSpriteRenderDataBuffers,
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
+	
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+	constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteKill);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_KILL_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_KILL_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_KILL_ROOT_SIG_INDEX]);
 
-	BufferBarrier dispatchArgBarrier;
-
+	SYNC(gParticlesPrivate.pEmitterSimulationArgumentBuffers, pCmd);
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		uint32_t simArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KILL;
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
-		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignatureSpriteSimulationPass, 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], 0, nullptr, 0);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_KILL_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_KILL_ROOT_SIG_INDEX], &constants);
+		cmdExecuteIndirect(pCmd, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[PARTICLES_SIM_KILL_ROOT_SIG_INDEX], 1, gParticlesPrivate.pEmitterSimulationArgumentBuffers, simArgIndex * sizeof(SpriteComputeArgs), nullptr, 0);
 	}
 }
 
@@ -1421,6 +1430,13 @@ uint32_t RoundUpToPower2(uint32_t value)
 
 void Particles_SortSpriteParticles(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pSpriteAliveDrawListBuffers,
+		gParticlesPrivate.pCameraDistanceBuffers,
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
+
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		uint32_t n = RoundUpToPower2(gParticlesPrivate.mPossibleAlphaSpriteParticles[section]);
@@ -1431,11 +1447,8 @@ void Particles_SortSpriteParticles(Cmd* pCmd, const uint32_t frameIndex)
 
 		uint32_t variantCount = gParticlesPrivate.mShaderSortVariantCount;
 		uint32_t maxGroupSize = 1 << (variantCount - 1);
-
-		uint32_t spriteList = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + PARTICLE_BLEND_STATE_ALPHA;
-
+		
 		uint32_t groupThreadCount = 1;
-
 		if (n < maxGroupSize * 2)
 		{
 			groupThreadCount = n / 2;
@@ -1452,57 +1465,57 @@ void Particles_SortSpriteParticles(Cmd* pCmd, const uint32_t frameIndex)
 		uint32_t dispatchX = n / (groupThreadCount * 2);
 		uint32_t pipelineOffset = 0;
 		uint32_t pipeline = pipelineOffset + (uint32_t)log2(groupThreadCount);
-
-		BufferBarrier spriteDataBarriers[1];
-
+				
 		cmdBindPipeline(pCmd, gParticlesPrivate.ppPipelineSpriteSort[pipeline]);
-		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+		if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX])
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX]);
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX]);
 
 		// LOCAL BITONIC MERGE SORT
 		SpriteSimulationPushConstants constants = {};
+		constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
 		constants.mSortH = h;
 		constants.mSortAlgorithm = SORT_ALG_LOCAL_BMS;
-		constants.mListToSort = spriteList;
+		constants.mListToSortOffset = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * gParticlesPrivate.mMaxSprites) + (PARTICLE_BLEND_STATE_ALPHA * gParticlesPrivate.mMaxSprites);
 		constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 		cmdDispatch(pCmd, dispatchX, 1, 1);
 
 		h *= 2;
 
 		while (h <= n)
 		{
-			SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers[PARTICLE_BLEND_STATE_ALPHA]);
+			SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers, pCmd);
 
 			// BIG FLIP
 			constants.mSortH = h;
 			constants.mSortAlgorithm = SORT_ALG_BIG_FLIP;
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 			cmdDispatch(pCmd, dispatchX, 1, 1);
 
 			for (uint32_t hh = h / 2; hh > 1; hh /= 2)
 			{
 				if (hh <= (groupThreadCount * 2))
 				{
-					SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers[PARTICLE_BLEND_STATE_ALPHA]);
+					SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers, pCmd);
 
 					// LOCAL DISPERSE
 					constants.mSortH = hh;
 					constants.mSortAlgorithm = SORT_ALG_LOCAL_DISPERSE;
-					cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+					cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 					cmdDispatch(pCmd, dispatchX, 1, 1);
 
 					break;
 				}
 				else
 				{
-					SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers[PARTICLE_BLEND_STATE_ALPHA]);
+					SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers, pCmd);
 
 					// BIG DISPERSE
 					constants.mSortH = hh;
 					constants.mSortAlgorithm = SORT_ALG_BIG_DISPERSE;
-					cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+					cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 					cmdDispatch(pCmd, dispatchX, 1, 1);
 				}
 			}
@@ -1514,6 +1527,9 @@ void Particles_SortSpriteParticles(Cmd* pCmd, const uint32_t frameIndex)
 
 void Particles_SortMeshParticles(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	SYNC(gParticlesPrivate.pCameraDistanceBuffers, pCmd);
+
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
 		for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
@@ -1527,8 +1543,8 @@ void Particles_SortMeshParticles(Cmd* pCmd, const uint32_t frameIndex)
 
 			uint32_t variantCount = gParticlesPrivate.mShaderSortVariantCount;
 			uint32_t maxGroupSize = 1 << (variantCount - 1);
-
-			uint32_t meshList = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (PARTICLE_BLEND_STATE_ALPHA * MAX_SPRITE_MESHES) + mesh;
+			
+			SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
 
 			uint32_t groupThreadCount = 1;
 
@@ -1549,56 +1565,56 @@ void Particles_SortMeshParticles(Cmd* pCmd, const uint32_t frameIndex)
 			uint32_t pipelineOffset = variantCount;
 			uint32_t pipeline = pipelineOffset + (uint32_t)log2(groupThreadCount);
 
-			BufferBarrier spriteDataBarriers[1];
-
 			cmdBindPipeline(pCmd, gParticlesPrivate.ppPipelineSpriteSort[pipeline]);
-			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+			if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX])
+				cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX]);
+			cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX]);
 
 			// LOCAL BITONIC MERGE SORT
 			SpriteSimulationPushConstants constants = {};
+			constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
 			constants.mSortH = h;
 			constants.mSortAlgorithm = SORT_ALG_LOCAL_BMS;
-			constants.mListToSort = meshList;
+			constants.mListToSortOffset = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (PARTICLE_BLEND_STATE_ALPHA * MAX_SPRITE_MESHES) + (mesh * MAX_SPRITE_MESHES);;
 			constants.mMaxSprites = gParticlesPrivate.mMaxSprites;
 			constants.mSimSection = section;
-			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+			cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 			cmdDispatch(pCmd, dispatchX, 1, 1);
 
 			h *= 2;
 
 			while (h <= n)
 			{
-				SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshList]);
+				SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
 
 				// BIG FLIP
 				constants.mSortH = h;
 				constants.mSortAlgorithm = SORT_ALG_BIG_FLIP;
-				cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+				cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 				cmdDispatch(pCmd, dispatchX, 1, 1);
 
 				for (uint32_t hh = h / 2; hh > 1; hh /= 2)
 				{
 					if (hh <= (groupThreadCount * 2))
 					{
-						SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshList]);
+						SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
 
 						// LOCAL DISPERSE
 						constants.mSortH = hh;
 						constants.mSortAlgorithm = SORT_ALG_LOCAL_DISPERSE;
-						cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+						cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 						cmdDispatch(pCmd, dispatchX, 1, 1);
 
 						break;
 					}
 					else
 					{
-						SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshList]);
+						SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
 
 						// BIG DISPERSE
 						constants.mSortH = hh;
 						constants.mSortAlgorithm = SORT_ALG_BIG_DISPERSE;
-						cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+						cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_SORT_ROOT_SIG_INDEX], &constants);
 						cmdDispatch(pCmd, dispatchX, 1, 1);
 					}
 				}
@@ -1611,322 +1627,213 @@ void Particles_SortMeshParticles(Cmd* pCmd, const uint32_t frameIndex)
 
 void Particles_FinishSimulation(Cmd* pCmd, const uint32_t frameIndex)
 {
+	// Sync resources
+	Buffer* syncRsrces[] = {
+		gParticlesPrivate.pGlobalSimulationDataBuffer,
+		gParticlesPrivate.pEmitterIdBuffers,
+		gParticlesPrivate.pEmitterEventBuffers,
+		gParticlesPrivate.pEmitterDataBuffers,
+		gParticlesPrivate.pEmitterIdStackBuffers,
+	};
+	SYNC(syncRsrces, TF_ARRAY_COUNT(syncRsrces), pCmd);
+
 	SpriteSimulationPushConstants constants = {};
+	constants.mMaxEmitters = gParticlesPrivate.mMaxEmitters;
+
 
 	cmdBindPipeline(pCmd, gParticlesPrivate.pPipelineSpriteFinish);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSprite[0]);
-	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetSpriteSimulation);
-
-	BufferBarrier dispatchArgBarrier;
+	if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX])
+		cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX]);
+	cmdBindDescriptorSet(pCmd, frameIndex, gParticlesPrivate.pDescriptorSetsSpriteSimulation[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX]);
 
 	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
 	{
-		uint32_t simArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_FINISH;
-		uint32_t exitArgIndex = section * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_EXIT;
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
-
 		constants.mSimSection = section;
-		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignatureSpriteSimulation, gParticlesPrivate.mSpriteSimulationPushConstantIndex, &constants);
+		cmdBindPushConstants(pCmd, gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX], gParticlesPrivate.mSpriteSimulationPushConstantIndices[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX], &constants);
 		cmdDispatch(pCmd, 1, 1, 1);
-
-		dispatchArgBarrier = { gParticlesPrivate.pEmitterSimulationArgumentBuffers[simArgIndex], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		cmdResourceBarrier(pCmd, 1, &dispatchArgBarrier, 0, nullptr, 0, nullptr);
 	}
 }
 
-void Particles_SimulationPass(Cmd* pCmd, DescriptorSet* pMeshDescriptorSet, const uint32_t frameIndex, 
+void Particles_SimulationPass(Cmd* pCmd, DescriptorSet* pMeshDescriptorSet, const uint32_t frameIndex,
 	uint32_t* pParticleMeshIndexCounts, uint32_t particleMeshCount, bool collideRainBlockers, bool preventInitStage)
 {
 	// Particle simulation barriers. 
 
 	RenderTargetBarrier depthBufferBarrier = { gParticlesPrivate.pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
-	BufferBarrier spriteDataBarriers[20] = {
-		{  gParticlesPrivate.pPrimaryEmitterLifeDataBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pPrimaryEmitterEventBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSecondaryEmitterEventBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+	BufferBarrier spriteDataBarriers[26] = {
+		{  gParticlesPrivate.pEmitterLifeDataBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterEventBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pMeshIndexCountBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pEmitterPrefabBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pPrimaryEmitterDataBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSecondaryEmitterDataBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterDataBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pSpriteRenderDataBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterIdStackBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },		
+		{  gParticlesPrivate.pSpritePageBlockIdStackBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pSpritePageFreeListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pEmitterInitStagingBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pEmitterUpdateStagingBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pEmitterExitStagingBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS },
 		{  gParticlesPrivate.pGlobalSimulationDataBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-		{  gParticlesPrivate.pSecondaryEmitterLifeDataBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+
+		// Also ensure that all previous writes are completed before starting the simulation
+		{  gParticlesPrivate.pEmitterLifeDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterEventBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pMeshIndexCountBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterPrefabBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pSpriteRenderDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterIdStackBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pSpritePageBlockIdStackBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pSpritePageFreeListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterInitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterUpdateStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pEmitterExitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+		{  gParticlesPrivate.pGlobalSimulationDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
 	};
-	cmdResourceBarrier(pCmd, 20, spriteDataBarriers, 0, nullptr, 1, &depthBufferBarrier);
+	cmdResourceBarrier(pCmd, TF_ARRAY_COUNT(spriteDataBarriers), spriteDataBarriers, 0, nullptr, 1, &depthBufferBarrier);
 
 	// Emitter ID barriers. 
 
-	BufferBarrier emitterIdBarriers[EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT];
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
-		{
-			uint32_t index = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
+	BufferBarrier emitterIdBarriers;
+	emitterIdBarriers = { gParticlesPrivate.pEmitterIdBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &emitterIdBarriers, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pEmitterIdBuffers, pCmd);
 
-			emitterIdBarriers[index] = { gParticlesPrivate.pEmitterIdBuffers[index], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT, emitterIdBarriers, 0, nullptr, 0, nullptr);
+	// List barriers.  
+	BufferBarrier aliveListsBarrier = { gParticlesPrivate.pSpriteAliveListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &aliveListsBarrier, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pSpriteAliveListBuffers, pCmd);
 
-	// Alive list barriers. 
+	BufferBarrier killListsBarrier = { gParticlesPrivate.pSpriteKillListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &killListsBarrier, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pSpriteKillListBuffers, pCmd);
 
-	BufferBarrier aliveListBarriers[EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT];
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t list = 0; list < SPRITE_ALIVE_LIST_COUNT; ++list)
-		{
-			uint32_t listIndex = section * SPRITE_ALIVE_LIST_COUNT + list;
+	BufferBarrier deadlListsBarrier = { gParticlesPrivate.pSpriteDeadListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &deadlListsBarrier, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pSpriteDeadListBuffers, pCmd);
 
-			aliveListBarriers[listIndex] = { gParticlesPrivate.pSpriteAliveListBuffers[listIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT, aliveListBarriers, 0, nullptr, 0, nullptr);
-
-	// Per-section barriers. 
-
-	BufferBarrier deadListBarriers[EMITTER_SECTION_COUNT * 3];
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		deadListBarriers[0 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pSpriteDeadListBuffers[section], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		deadListBarriers[1 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pCameraDistanceBuffers[section], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		deadListBarriers[2 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pSpriteKillListBuffers[section], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * 3, deadListBarriers, 0, nullptr, 0, nullptr);
+	BufferBarrier camDistBuffersBarrier = { gParticlesPrivate.pCameraDistanceBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &camDistBuffersBarrier, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pCameraDistanceBuffers, pCmd);
 
 	// Sprite draw list barriers. 
-
-	BufferBarrier spriteDrawListBarriers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT] = {};
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-
-			spriteDrawListBarriers[spriteIndex] = { gParticlesPrivate.pSpriteAliveDrawListBuffers[spriteIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT, spriteDrawListBarriers, 0, nullptr, 0, nullptr);
-
+	BufferBarrier spriteDrawListsBarriers = { gParticlesPrivate.pSpriteAliveDrawListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &spriteDrawListsBarriers, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers, pCmd);
+	
 	// Mesh draw list barriers.
-
-	BufferBarrier meshDrawListBarriers[EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES] = {};
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				meshDrawListBarriers[meshIndex] = { gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-			}
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES, meshDrawListBarriers, 0, nullptr, 0, nullptr);
+	BufferBarrier meshDrawListsBarriers = { gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, 1, &meshDrawListsBarriers, 0, nullptr, 0, nullptr);
+	SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, pCmd);
+		
+	// Sync all dispath arg buffers
+	SYNC(gParticlesPrivate.pEmitterSimulationArgumentBuffers, pCmd);
+	SYNC(gParticlesPrivate.pEmitterEmissionArgumentBuffers, pCmd);
+	SYNC(gParticlesPrivate.pEmitterInitializationArgumentBuffers, pCmd);
+	SYNC(gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers, pCmd);
+	SYNC(gParticlesPrivate.pMeshIndirectDrawArgumentBuffers, pCmd);
 
 	// Run simulation. 
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Kickoff Particle Simulation");
 	Particles_KickoffSimulation(pCmd, frameIndex, preventInitStage);
-	SYNC(gParticlesPrivate.pPrimaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Exit Dead Emitters");
 	Particles_ExitDeadEmitters(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pPrimaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Initialize New Emitters");
-	Particles_InitNewEmitters(pCmd, pParticleMeshIndexCounts, particleMeshCount, frameIndex);
-	SYNC(gParticlesPrivate.pPrimaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
+	Particles_InitNewEmitters(pCmd, pParticleMeshIndexCounts, particleMeshCount, frameIndex);	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Emit Particles");
-	Particles_EmitParticles(pCmd, pMeshDescriptorSet, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
+	Particles_EmitParticles(pCmd, pMeshDescriptorSet, frameIndex);	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Clear Draw Lists");
 	Particles_ClearDrawLists(pCmd, frameIndex);
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
-	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Particle Collision");
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
-	Particles_CollideParticles(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
+	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Particle Collision");	
+	Particles_CollideParticles(pCmd, frameIndex);	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
-	
+
 	if (collideRainBlockers)
 	{
-		BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Rain Blocker Collision");
-		SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-		SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-		SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-		SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
+		BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Rain Blocker Collision");		
 		Particles_CollideEmittersRainBlockers(pCmd, frameIndex);
 		END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 	}
 
-	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Update Particles");
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
-	Particles_UpdateParticles(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
+	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Update Particles");	
+	Particles_UpdateParticles(pCmd, frameIndex);	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
-	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Kill Particles");
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
-	Particles_KillParticles(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
+	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Kill Particles");	
+	Particles_KillParticles(pCmd, frameIndex);	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Sort Particles");
-	
+
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Sort Sprites");
-	SYNC(gParticlesPrivate.pSpriteAliveDrawListBuffers[PARTICLE_BLEND_STATE_ALPHA]);
 	Particles_SortSpriteParticles(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
-	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
-	
-	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Sort Meshes");
-	for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-	{
-		SYNC(gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[mesh]);
-	}
-	Particles_SortMeshParticles(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
-	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
-	
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
-	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Finish Particle Simulation");
-	SYNC(gParticlesPrivate.pPrimaryEmitterLifeDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterLifeDataBuffer);
+	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Sort Meshes");
+	Particles_SortMeshParticles(pCmd, frameIndex);
+	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
+
+	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
+
+	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Finish Particle Simulation");	
 	Particles_FinishSimulation(pCmd, frameIndex);
-	SYNC(gParticlesPrivate.pGlobalSimulationDataBuffer);
-	SYNC(gParticlesPrivate.pPrimaryEmitterEventBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterEventBuffer);
-	SYNC(gParticlesPrivate.pPrimaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pSecondaryEmitterDataBuffer);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY]);
-	SYNC(gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY]);
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 
 	// Mesh draw list barriers.
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			for (uint32_t mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-			{
-				uint32_t meshIndex = (section * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-
-				meshDrawListBarriers[meshIndex] = { gParticlesPrivate.pSpriteMeshAliveDrawListBuffers[meshIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-			}
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES, meshDrawListBarriers, 0, nullptr, 0, nullptr);
+	meshDrawListsBarriers = { gParticlesPrivate.pSpriteMeshAliveDrawListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &meshDrawListsBarriers, 0, nullptr, 0, nullptr);
 
 	// Sprite draw list barriers.
+	spriteDrawListsBarriers = { gParticlesPrivate.pSpriteAliveDrawListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &spriteDrawListsBarriers, 0, nullptr, 0, nullptr);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-		{
-			uint32_t spriteIndex = section * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
+	aliveListsBarrier = { gParticlesPrivate.pSpriteAliveListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &aliveListsBarrier, 0, nullptr, 0, nullptr);
 
-			spriteDrawListBarriers[spriteIndex] = { gParticlesPrivate.pSpriteAliveDrawListBuffers[spriteIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT, spriteDrawListBarriers, 0, nullptr, 0, nullptr);
+	killListsBarrier = { gParticlesPrivate.pSpriteKillListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &killListsBarrier, 0, nullptr, 0, nullptr);
 
-	// Per-section barriers. 
+	deadlListsBarrier = { gParticlesPrivate.pSpriteDeadListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &deadlListsBarrier, 0, nullptr, 0, nullptr);
 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		deadListBarriers[0 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pSpriteDeadListBuffers[section], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		deadListBarriers[1 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pCameraDistanceBuffers[section], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		deadListBarriers[2 * EMITTER_SECTION_COUNT + section] = { gParticlesPrivate.pSpriteKillListBuffers[section], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * 3, deadListBarriers, 0, nullptr, 0, nullptr);
-
-	// Alive List barriers.
-
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t list = 0; list < SPRITE_ALIVE_LIST_COUNT; ++list)
-		{
-			uint32_t listIndex = section * SPRITE_ALIVE_LIST_COUNT + list;
-
-			aliveListBarriers[listIndex] = { gParticlesPrivate.pSpriteAliveListBuffers[listIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT, aliveListBarriers, 0, nullptr, 0, nullptr);
+	camDistBuffersBarrier = { gParticlesPrivate.pCameraDistanceBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &camDistBuffersBarrier, 0, nullptr, 0, nullptr);
 
 	// Emitter ID barriers. 
-	for (uint32_t section = 0; section < EMITTER_SECTION_COUNT; ++section)
-	{
-		for (uint32_t dispatch = 0; dispatch < PARTICLE_DISPATCH_INDEX_COUNT; ++dispatch)
-		{
-			uint32_t index = section * PARTICLE_DISPATCH_INDEX_COUNT + dispatch;
-
-			emitterIdBarriers[index] = { gParticlesPrivate.pEmitterIdBuffers[index], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-		}
-	}
-	cmdResourceBarrier(pCmd, EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT, emitterIdBarriers, 0, nullptr, 0, nullptr);
+	emitterIdBarriers = { gParticlesPrivate.pEmitterIdBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 1, &emitterIdBarriers, 0, nullptr, 0, nullptr);
 
 	// Particle simulation barriers. 
 
 	depthBufferBarrier = { gParticlesPrivate.pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-	spriteDataBarriers[0] = { gParticlesPrivate.pPrimaryEmitterLifeDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[1] = { gParticlesPrivate.pPrimaryEmitterEventBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[2] = { gParticlesPrivate.pSecondaryEmitterEventBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[3] = { gParticlesPrivate.pMeshIndexCountBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
-	spriteDataBarriers[4] = { gParticlesPrivate.pPrimaryEmitterDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[5] = { gParticlesPrivate.pSecondaryEmitterDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[6] = { gParticlesPrivate.pEmitterPrefabBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
-	spriteDataBarriers[7] = { gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[8] = { gParticlesPrivate.pSpriteRenderDataBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[9] = { gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[10] = { gParticlesPrivate.pEmitterIdStackBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[11] = { gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[12] = { gParticlesPrivate.pSpritePageBlockIdStackBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[13] = { gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_PRIMARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[14] = { gParticlesPrivate.pSpritePageFreeListBuffers[EMITTER_SECTION_SECONDARY], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[15] = { gParticlesPrivate.pEmitterInitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
-	spriteDataBarriers[16] = { gParticlesPrivate.pEmitterUpdateStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
-	spriteDataBarriers[17] = { gParticlesPrivate.pEmitterExitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
-	spriteDataBarriers[18] = { gParticlesPrivate.pGlobalSimulationDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	spriteDataBarriers[19] = { gParticlesPrivate.pSecondaryEmitterLifeDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-	cmdResourceBarrier(pCmd, 20, spriteDataBarriers, 0, nullptr, 1, &depthBufferBarrier);
+	spriteDataBarriers[0] = { gParticlesPrivate.pEmitterLifeDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	spriteDataBarriers[1] = { gParticlesPrivate.pEmitterEventBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	spriteDataBarriers[2] = { gParticlesPrivate.pMeshIndexCountBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
+	spriteDataBarriers[3] = { gParticlesPrivate.pEmitterDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };	
+	spriteDataBarriers[4] = { gParticlesPrivate.pEmitterPrefabBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
+	spriteDataBarriers[5] = { gParticlesPrivate.pSpriteRenderDataBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };	
+	spriteDataBarriers[6] = { gParticlesPrivate.pEmitterIdStackBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };	
+	spriteDataBarriers[7] = { gParticlesPrivate.pSpritePageBlockIdStackBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };	
+	spriteDataBarriers[8] = { gParticlesPrivate.pSpritePageFreeListBuffers, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };	
+	spriteDataBarriers[9] = { gParticlesPrivate.pEmitterInitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
+	spriteDataBarriers[10] = { gParticlesPrivate.pEmitterUpdateStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
+	spriteDataBarriers[11] = { gParticlesPrivate.pEmitterExitStagingBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_GENERIC_READ };
+	spriteDataBarriers[12] = { gParticlesPrivate.pGlobalSimulationDataBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+	cmdResourceBarrier(pCmd, 13, spriteDataBarriers, 0, nullptr, 1, &depthBufferBarrier);
 }
 
-void Particles_AddShaders()
+void Particles_AddShaders(ParticleSystemLoadDesc* pDesc)
 {
 	ShaderLoadDesc spriteShaderDesc = {};
 	spriteShaderDesc.mStages[0] = { "sprite.vert" };
@@ -1949,6 +1856,10 @@ void Particles_AddShaders()
 	spriteInitDesc.mStages[0] = { "sprite_init.comp" };
 	addShader(gParticlesPrivate.pRenderer, &spriteInitDesc, &gParticlesPrivate.pShaderSpriteInit);
 
+	ShaderLoadDesc spriteClearInitDispArgsDesc = {};
+	spriteClearInitDispArgsDesc.mStages[0] = { "sprite_clear_init_disp_args.comp" };
+	addShader(gParticlesPrivate.pRenderer, &spriteClearInitDispArgsDesc, &gParticlesPrivate.pShaderSpriteClearInitDispArgs);
+
 	ShaderLoadDesc spriteExitDesc = {};
 	spriteExitDesc.mStages[0] = { "sprite_exit.comp" };
 	addShader(gParticlesPrivate.pRenderer, &spriteExitDesc, &gParticlesPrivate.pShaderSpriteExit);
@@ -1960,6 +1871,10 @@ void Particles_AddShaders()
 	ShaderLoadDesc spriteEmitDesc = {};
 	spriteEmitDesc.mStages[0] = { "sprite_emit.comp" };
 	addShader(gParticlesPrivate.pRenderer, &spriteEmitDesc, &gParticlesPrivate.pShaderSpriteEmit);
+
+	ShaderLoadDesc spriteClearEmitDispArgsDesc = {};
+	spriteClearEmitDispArgsDesc.mStages[0] = { "sprite_clear_emit_disp_args.comp" };
+	addShader(gParticlesPrivate.pRenderer, &spriteClearEmitDispArgsDesc, &gParticlesPrivate.pShaderSpriteClearEmitDispArgs);
 
 	ShaderLoadDesc spriteClearDesc = {};
 	spriteClearDesc.mStages[0] = { "sprite_clear.comp" };
@@ -1980,13 +1895,20 @@ void Particles_AddShaders()
 	spriteUpdateDesc.mStages[0] = { shaderName };
 	addShader(gParticlesPrivate.pRenderer, &spriteUpdateDesc, &gParticlesPrivate.pShaderSpriteUpdate);
 
-	snprintf(shaderName, sizeof(shaderName), "sprite_collision%s.comp", waveopsOptimizedShaderSuffix);
+	if (pDesc->mUseRhCoords)
+		snprintf(shaderName, sizeof(shaderName), "sprite_collision_rh%s.comp", waveopsOptimizedShaderSuffix);
+	else
+		snprintf(shaderName, sizeof(shaderName), "sprite_collision%s.comp", waveopsOptimizedShaderSuffix);
 	ShaderLoadDesc spriteCollisionDesc = {};
 	spriteCollisionDesc.mStages[0] = { shaderName };
 	addShader(gParticlesPrivate.pRenderer, &spriteCollisionDesc, &gParticlesPrivate.pShaderSpriteCollision);
 
+	if (pDesc->mUseRhCoords)
+		snprintf(shaderName, sizeof(shaderName), "sprite_collision_rh_rainblocker%s.comp", waveopsOptimizedShaderSuffix);
+	else
+		snprintf(shaderName, sizeof(shaderName), "sprite_collision_rainblocker%s.comp", waveopsOptimizedShaderSuffix);
 	ShaderLoadDesc spriteCollisionRainBlockerDesc = {};
-	spriteCollisionRainBlockerDesc.mStages[0] = { "sprite_collision_rainblocker.comp" };
+	spriteCollisionRainBlockerDesc.mStages[0] = { shaderName };
 	addShader(gParticlesPrivate.pRenderer, &spriteCollisionRainBlockerDesc, &gParticlesPrivate.pShaderSpriteRainBlockerCollision);
 
 	gParticlesPrivate.mShaderSortVariantCount = SupportedSortShaderVariants(gParticlesPrivate.pRenderer);
@@ -2004,7 +1926,7 @@ void Particles_AddShaders()
 	for (uint32_t i = 0; i < gParticlesPrivate.mShaderSortVariantCount; ++i)
 	{
 		char numStr[12] = {};
-		sprintf(numStr, "_%d", i);
+		sprintf(numStr, "_%u", i);
 
 		char sortName[64] = {};
 		strcpy(sortName, sortNameBase);
@@ -2022,7 +1944,7 @@ void Particles_AddShaders()
 	for (uint32_t i = 0; i < gParticlesPrivate.mShaderSortVariantCount; ++i)
 	{
 		char numStr[12] = {};
-		sprintf(numStr, "_%d", i);
+		sprintf(numStr, "_%u", i);
 
 		char sortName[64] = {};
 		strcpy(sortName, sortNameBase);
@@ -2045,9 +1967,11 @@ void Particles_AddShaders()
 void Particles_RemoveShaders()
 {
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteInit);
+	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteClearInitDispArgs);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteExit);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteKickoff);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteEmit);
+	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteClearEmitDispArgs);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteClear);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteUpdate);
 	removeShader(gParticlesPrivate.pRenderer, gParticlesPrivate.pShaderSpriteCollision);
@@ -2068,6 +1992,9 @@ void Particles_RemoveShaders()
 
 void Particles_AddRootSignatures()
 {
+	COMPILE_ASSERT(SORT_SHADER_VARIANTS == 11 && "Need to update RootSignature declaration if sort shader variant count changed");
+	
+	
 	// ROOT SIGNATURES
 	const char* pSamplerNames[] = { "spriteSampler", "depthSampler" };
 
@@ -2086,38 +2013,82 @@ void Particles_AddRootSignatures()
 
 	gParticlesPrivate.mSpriteRenderingPushConstantIndex = getDescriptorIndexFromName(gParticlesPrivate.pRootSignatureSpriteRendering, "pushConstants");
 
-	Shader* spriteShaders[] = {
-		gParticlesPrivate.pShaderSpriteInit,
-		gParticlesPrivate.pShaderSpriteExit,
-		gParticlesPrivate.pShaderSpriteKickoff,
-		gParticlesPrivate.pShaderSpriteEmit,
-		gParticlesPrivate.pShaderSpriteClear,
-		gParticlesPrivate.pShaderSpriteUpdate,
-		gParticlesPrivate.pShaderSpriteCollision,
-		gParticlesPrivate.pShaderSpriteKill,
-		gParticlesPrivate.pShaderSpriteFinish,
-		gParticlesPrivate.pShaderSpriteRainBlockerCollision,
-		gParticlesPrivate.ppShaderSpriteSort[0],
-		gParticlesPrivate.ppShaderSpriteSort[1],
-		gParticlesPrivate.ppShaderSpriteSort[2],
-		gParticlesPrivate.ppShaderSpriteSort[3],
-		gParticlesPrivate.ppShaderSpriteSort[4],
-		gParticlesPrivate.ppShaderSpriteSort[5],
-		gParticlesPrivate.ppShaderSpriteSort[6],
-		gParticlesPrivate.ppShaderSpriteSort[7],
-		gParticlesPrivate.ppShaderSpriteSort[8],
-		gParticlesPrivate.ppShaderSpriteSort[9],
-		gParticlesPrivate.ppShaderSpriteSort[10],
-	};
-	COMPILE_ASSERT(SORT_SHADER_VARIANTS == 11 && "Need to update RootSignature declaration if sort shader variant count changed");
+	{
+		const uint32_t simRootSigIndex = 0;
+		Shader* spriteShaders[] = {
+			gParticlesPrivate.pShaderSpriteInit,
+			gParticlesPrivate.pShaderSpriteClearInitDispArgs,
+			gParticlesPrivate.pShaderSpriteExit,
+			gParticlesPrivate.pShaderSpriteClearEmitDispArgs,
+			gParticlesPrivate.pShaderSpriteClear,
+			gParticlesPrivate.pShaderSpriteKill,
+			gParticlesPrivate.pShaderSpriteFinish,
+			gParticlesPrivate.ppShaderSpriteSort[0],
+			gParticlesPrivate.ppShaderSpriteSort[1],
+			gParticlesPrivate.ppShaderSpriteSort[2],
+			gParticlesPrivate.ppShaderSpriteSort[3],
+			gParticlesPrivate.ppShaderSpriteSort[4],
+			gParticlesPrivate.ppShaderSpriteSort[5],
+			gParticlesPrivate.ppShaderSpriteSort[6],
+			gParticlesPrivate.ppShaderSpriteSort[7],
+			gParticlesPrivate.ppShaderSpriteSort[8],
+			gParticlesPrivate.ppShaderSpriteSort[9],
+			gParticlesPrivate.ppShaderSpriteSort[10],
+		};
 
-	RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
-	spriteSimRootDesc.ppStaticSamplerNames = &pSamplerNames[1];
-	spriteSimRootDesc.ppStaticSamplers = &gParticlesPrivate.pSamplerPointWrap;
-	spriteSimRootDesc.mStaticSamplerCount = 1;
-	addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignatureSpriteSimulation);
+		RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
+		spriteSimRootDesc.mStaticSamplerCount = 0;
+		addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex]);
+		gParticlesPrivate.mSpriteSimulationPushConstantIndices[simRootSigIndex] = getDescriptorIndexFromName(gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex], "pushConstants");
+	}
+	{
+		const uint32_t simRootSigIndex = 1;
+		Shader* spriteShaders[] = {
+			gParticlesPrivate.pShaderSpriteCollision,
+			gParticlesPrivate.pShaderSpriteRainBlockerCollision,
+		};
 
-	gParticlesPrivate.mSpriteSimulationPushConstantIndex = getDescriptorIndexFromName(gParticlesPrivate.pRootSignatureSpriteSimulation, "pushConstants");
+		RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
+		spriteSimRootDesc.ppStaticSamplerNames = &pSamplerNames[1];
+		spriteSimRootDesc.ppStaticSamplers = &gParticlesPrivate.pSamplerPointWrap;
+		spriteSimRootDesc.mStaticSamplerCount = 1;
+		addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex]);
+		gParticlesPrivate.mSpriteSimulationPushConstantIndices[simRootSigIndex] = getDescriptorIndexFromName(gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex], "pushConstants");
+	}
+	{
+		const uint32_t simRootSigIndex = 2;
+		Shader* spriteShaders[] = {
+			gParticlesPrivate.pShaderSpriteEmit
+		};
+
+		RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
+		spriteSimRootDesc.mStaticSamplerCount = 0;
+		addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex]);
+		gParticlesPrivate.mSpriteSimulationPushConstantIndices[simRootSigIndex] = getDescriptorIndexFromName(gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex], "pushConstants");
+	}
+	{
+		const uint32_t simRootSigIndex = 3;
+		Shader* spriteShaders[] = {
+			gParticlesPrivate.pShaderSpriteKickoff
+		};
+
+		RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
+		spriteSimRootDesc.mStaticSamplerCount = 0;
+		addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex]);
+		gParticlesPrivate.mSpriteSimulationPushConstantIndices[simRootSigIndex] = getDescriptorIndexFromName(gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex], "pushConstants");
+	}
+	{
+		const uint32_t simRootSigIndex = 4;
+		Shader* spriteShaders[] = {
+			gParticlesPrivate.pShaderSpriteUpdate
+		};
+
+		RootSignatureDesc spriteSimRootDesc = { spriteShaders, sizeof(spriteShaders) / sizeof(*spriteShaders) };
+		spriteSimRootDesc.mStaticSamplerCount = 0;
+		addRootSignature(gParticlesPrivate.pRenderer, &spriteSimRootDesc, &gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex]);
+		gParticlesPrivate.mSpriteSimulationPushConstantIndices[simRootSigIndex] = getDescriptorIndexFromName(gParticlesPrivate.pRootSignaturesSpriteSimulation[simRootSigIndex], "pushConstants");
+	}
+	
 
 	// INDIRECT COMMAND SIGNATURES
 
@@ -2127,8 +2098,11 @@ void Particles_AddRootSignatures()
 	IndirectArgumentDescriptor simIndirectArgs[2] = {};
 	simIndirectArgs[indirectArgCount++].mType = INDIRECT_DISPATCH;
 
-	CommandSignatureDesc simPassDesc = { gParticlesPrivate.pRootSignatureSpriteSimulation, simIndirectArgs, indirectArgCount };
-	addIndirectCommandSignature(gParticlesPrivate.pRenderer, &simPassDesc, &gParticlesPrivate.pCmdSignatureSpriteSimulationPass);
+	for (uint32_t i = 0; i < PARTICLES_NUM_SIM_ROOT_SIGS; ++i)
+	{
+		CommandSignatureDesc simPassDesc = { gParticlesPrivate.pRootSignaturesSpriteSimulation[i], simIndirectArgs, indirectArgCount };
+		addIndirectCommandSignature(gParticlesPrivate.pRenderer, &simPassDesc, &gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[i]);
+	}
 
 	// Draw.
 
@@ -2190,12 +2164,10 @@ void Particles_AddRootSignatures()
 	pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
 
 	GraphicsPipelineDesc& spriteRenderPipelineSettings = pipelineDesc.mGraphicsDesc;
-	spriteRenderPipelineSettings = { 0 };
 	spriteRenderPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 	spriteRenderPipelineSettings.mRenderTargetCount = 1;
 	spriteRenderPipelineSettings.pDepthState = &depthStateDesc;
 	spriteRenderPipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-	spriteRenderPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignatureSpriteRendering;
 	spriteRenderPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignatureSpriteRendering;
 	spriteRenderPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteRendering;
 	spriteRenderPipelineSettings.mSampleCount = SAMPLE_COUNT_1;
@@ -2263,25 +2235,40 @@ void Particles_AddRootSignatures()
 	ComputePipelineDesc& simPipelineSettings = pipelineDesc.mComputeDesc;
 	simPipelineSettings = { 0 };
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteInit;
-	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignatureSpriteSimulation;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_INIT_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteInit);
+	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteClearInitDispArgs;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX];
+	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteClearInitDispArgs);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteExit;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EXIT_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteExit);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteKickoff;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_KICKOFF_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteKickoff);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteEmit;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_EMIT_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteEmit);
+	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteClearEmitDispArgs;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_SIM_ARGS_ROOT_SIG_INDEX];
+	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteClearEmitDispArgs);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteUpdate;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_UPDATE_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteUpdate);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteCollision;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteCollision);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteRainBlockerCollision;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_COLLISION_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteRainBlockerCollision);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteClear;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_CLEAR_DRAW_ARGS_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteClear);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteKill;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_KILL_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteKill);
 	simPipelineSettings.pShaderProgram = gParticlesPrivate.pShaderSpriteFinish;
+	simPipelineSettings.pRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[PARTICLES_SIM_FINISH_ROOT_SIG_INDEX];
 	addPipeline(gParticlesPrivate.pRenderer, &pipelineDesc, &gParticlesPrivate.pPipelineSpriteFinish);
 
 	for (uint32_t i = 0; i < gParticlesPrivate.mShaderSortVariantCount * 2; ++i)
@@ -2295,9 +2282,11 @@ void Particles_AddRootSignatures()
 void Particles_RemoveRootSignatures()
 {
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteInit);
+	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteClearInitDispArgs);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteExit);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteKickoff);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteEmit);
+	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteClearEmitDispArgs);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteClear);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteUpdate);
 	removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.pPipelineSpriteCollision);
@@ -2316,23 +2305,321 @@ void Particles_RemoveRootSignatures()
 		removePipeline(gParticlesPrivate.pRenderer, gParticlesPrivate.ppPipelineSpriteSort[i]);
 	}
 
-	removeIndirectCommandSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pCmdSignatureSpriteSimulationPass);
 	removeIndirectCommandSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pCmdSignatureSpriteDrawPass);
 
-	removeRootSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pRootSignatureSpriteSimulation);
 	removeRootSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pRootSignatureSpriteRendering);
+
+	for (uint32_t i = 0; i < PARTICLES_NUM_SIM_ROOT_SIGS; ++i)
+	{
+		removeRootSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pRootSignaturesSpriteSimulation[i]);
+		removeIndirectCommandSignature(gParticlesPrivate.pRenderer, gParticlesPrivate.pCmdSignaturesSpriteSimulationPass[i]);
+	}
+}
+
+void CreateSimDescSet(const uint32_t simRootSigDepIndex, DescriptorData* descDataInOut, const uint32_t descDataArrSize, uint32_t& numParamsOut)
+{
+	DescriptorData commonParams[4] = {};
+	commonParams[0].pName = "globalSimulationData";
+	commonParams[0].ppBuffers = &gParticlesPrivate.pGlobalSimulationDataBuffer;	
+	commonParams[1].pName = "emitterData";
+	commonParams[1].ppBuffers = &gParticlesPrivate.pEmitterDataBuffers;
+	commonParams[1].mCount = 1;
+	commonParams[2].pName = "emitterLifeData";
+	commonParams[2].ppBuffers = &gParticlesPrivate.pEmitterLifeDataBuffers;
+	commonParams[2].mCount = 1;
+	commonParams[3].pName = "emitterIdData";
+	commonParams[3].ppBuffers = &gParticlesPrivate.pEmitterIdBuffers;
+	commonParams[3].mCount = 1;
+
+
+	DescriptorData spriteRenderDataParams[1] = {};
+	spriteRenderDataParams[0].pName = "spriteRenderData";
+	spriteRenderDataParams[0].ppBuffers = &gParticlesPrivate.pSpriteRenderDataBuffers;
+	spriteRenderDataParams[0].mCount = 1;
+
+	DescriptorData emitterEventParams[1] = {};
+	emitterEventParams[0].pName = "emitterEventData";
+	emitterEventParams[0].ppBuffers = &gParticlesPrivate.pEmitterEventBuffers;
+	emitterEventParams[0].mCount = 1;
+
+	DescriptorData prefabsParams[1] = {};
+	prefabsParams[0].pName = "emitterPrefabs";
+	prefabsParams[0].ppBuffers = &gParticlesPrivate.pEmitterPrefabBuffer;
+
+	DescriptorData camDistsParams[1] = {};
+	camDistsParams[0].pName = "cameraDistanceBuffers";
+	camDistsParams[0].ppBuffers = &gParticlesPrivate.pCameraDistanceBuffers;
+	camDistsParams[0].mCount = 1;
+
+	DescriptorData drawArgsParams[2] = {};
+	drawArgsParams[0].pName = "spriteIndirectDrawArgBuffers";
+	drawArgsParams[0].ppBuffers = &gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers;
+	drawArgsParams[0].mCount = 1;
+	drawArgsParams[1].pName = "meshIndirectDrawArgBuffers";
+	drawArgsParams[1].ppBuffers = &gParticlesPrivate.pMeshIndirectDrawArgumentBuffers;
+	drawArgsParams[1].mCount = 1;
+
+	DescriptorData simDispatchArgsParams[1] = {};
+	simDispatchArgsParams[0].pName = "simulationDispatchArgBuffers";
+	simDispatchArgsParams[0].ppBuffers = &gParticlesPrivate.pEmitterSimulationArgumentBuffers;
+	simDispatchArgsParams[0].mCount = 1;
+
+	DescriptorData simEmitInitArgsParams[2] = {};
+	simEmitInitArgsParams[0].pName = "emissionDispatchArgBuffers";
+	simEmitInitArgsParams[0].ppBuffers = &gParticlesPrivate.pEmitterEmissionArgumentBuffers;
+	simEmitInitArgsParams[0].mCount = 1;
+	simEmitInitArgsParams[1].pName = "initializationDispatchArgBuffers";
+	simEmitInitArgsParams[1].ppBuffers = &gParticlesPrivate.pEmitterInitializationArgumentBuffers;
+	simEmitInitArgsParams[1].mCount = 1;
+
+	DescriptorData geomIndexCntParams[1] = {};
+	geomIndexCntParams[0].pName = "meshIndexCountBuffer";
+	geomIndexCntParams[0].ppBuffers = &gParticlesPrivate.pMeshIndexCountBuffer;
+
+	DescriptorData aliveDrawListsParams[2] = {};
+	aliveDrawListsParams[0].pName = "aliveDrawLists";
+	aliveDrawListsParams[0].ppBuffers = &gParticlesPrivate.pSpriteAliveDrawListBuffers;
+	aliveDrawListsParams[0].mCount = 1;
+	aliveDrawListsParams[1].pName = "meshAliveDrawLists";
+	aliveDrawListsParams[1].ppBuffers = &gParticlesPrivate.pSpriteMeshAliveDrawListBuffers;
+	aliveDrawListsParams[1].mCount = 1;
+
+	DescriptorData depthParams[2] = {};
+	depthParams[0].pName = "depthBuffer";
+	depthParams[0].ppTextures = &gParticlesPrivate.pDepthBuffer->pTexture;
+	depthParams[1].pName = "rainBlockersBuffer";
+	depthParams[1].ppTextures = gParticlesPrivate.pRainBlockerMap ? &gParticlesPrivate.pRainBlockerMap->pTexture : &gParticlesPrivate.pDepthBuffer->pTexture;
+
+	DescriptorData aliveParams[1] = {};
+	aliveParams[0].pName = "aliveLists";
+	aliveParams[0].ppBuffers = &gParticlesPrivate.pSpriteAliveListBuffers;
+	aliveParams[0].mCount = 1;
+
+	DescriptorData killParams[1] = {};
+	killParams[0].pName = "killLists";
+	killParams[0].ppBuffers = &gParticlesPrivate.pSpriteKillListBuffers;
+	killParams[0].mCount = 1;
+
+	DescriptorData deadParams[1] = {};
+	deadParams[0].pName = "deadLists";
+	deadParams[0].ppBuffers = &gParticlesPrivate.pSpriteDeadListBuffers;
+	deadParams[0].mCount = 1;
+
+	DescriptorData emitterIdStacksParams[1] = {};
+	emitterIdStacksParams[0].pName = "emitterIdStacks";
+	emitterIdStacksParams[0].ppBuffers = &gParticlesPrivate.pEmitterIdStackBuffers;
+	emitterIdStacksParams[0].mCount = 1;
+
+	DescriptorData spritePageIdStacksParams[1] = {};
+	spritePageIdStacksParams[0].pName = "spritePageBlockIdStacks";
+	spritePageIdStacksParams[0].ppBuffers = &gParticlesPrivate.pSpritePageBlockIdStackBuffers;
+	spritePageIdStacksParams[0].mCount = 1;
+
+	DescriptorData spritePageParams[1] = {};
+	spritePageParams[0].pName = "spritePageFreeLists";
+	spritePageParams[0].ppBuffers = &gParticlesPrivate.pSpritePageFreeListBuffers;
+	spritePageParams[0].mCount = 1;
+
+	DescriptorData stagingParams[3] = {};
+	stagingParams[0].pName = "initStagingBuffer";
+	stagingParams[0].ppBuffers = &gParticlesPrivate.pEmitterInitStagingBuffer;
+	stagingParams[1].pName = "updateStagingBuffer";
+	stagingParams[1].ppBuffers = &gParticlesPrivate.pEmitterUpdateStagingBuffer;
+	stagingParams[2].pName = "exitStagingBuffer";
+	stagingParams[2].ppBuffers = &gParticlesPrivate.pEmitterExitStagingBuffer;
+
+	ASSERT(gParticlesPrivate.pDescriptorSetsSpriteSimulation[simRootSigDepIndex]);
+	ASSERT(descDataInOut);
+	ASSERT(descDataArrSize > 0);
+	ASSERT(simRootSigDepIndex < PARTICLES_NUM_SIM_ROOT_SIGS);
+
+	uint32_t curParamIndex = 0;
+	
+	if (PARTICLES_COMMON_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(commonParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = commonParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_CAM_DISTS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(camDistsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = camDistsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_DRAW_ARGS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(drawArgsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = drawArgsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_DISPATCH_SIM_ARGS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(simDispatchArgsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = simDispatchArgsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_EMISSION_INIT_SIM_ARGS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(simEmitInitArgsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = simEmitInitArgsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_GEOMETRY_INDEX_COUNT_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(geomIndexCntParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = geomIndexCntParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_ALIVE_DRAW_LISTS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(aliveDrawListsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = aliveDrawListsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_DEPTH_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(depthParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = depthParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_ALIVE_LIST_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(aliveParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = aliveParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_KILL_LIST_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(killParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = killParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_DEAD_LIST_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(deadParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = deadParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_EMITTER_ID_STACKS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(emitterIdStacksParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = emitterIdStacksParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_SPRITE_PAGE_FREE_LISTS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(spritePageParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = spritePageParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_STAGING_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(stagingParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = stagingParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_EMITTER_PREFABS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(prefabsParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = prefabsParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_EMITTER_EVENTS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(emitterEventParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = emitterEventParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_SPRITE_RENDER_DATA_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(spriteRenderDataParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = spriteRenderDataParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+
+	if (PARTICLES_SPRITE_PAGE_ID_STACKS_RESOURCES_SUBSET & gSimRootSigsDependencies[simRootSigDepIndex])
+	{
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(spritePageIdStacksParams); ++i)
+		{
+			descDataInOut[curParamIndex++] = spritePageIdStacksParams[i];
+			ASSERT(curParamIndex < descDataArrSize);
+		}
+	}
+	
+	numParamsOut = curParamIndex;
 }
 
 void Particles_AddDescriptorSets()
 {
-	DescriptorSetDesc descriptorSetDesc = { gParticlesPrivate.pRootSignatureSpriteSimulation, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
-	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	DescriptorSetDesc descriptorSetDesc = {};
 
-	descriptorSetDesc = { gParticlesPrivate.pRootSignatureSpriteSimulation, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
-	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetSprite[0]);
+	for (uint32_t i = 0; i < PARTICLES_NUM_SIM_ROOT_SIGS; ++i)
+	{
+		descriptorSetDesc = { gParticlesPrivate.pRootSignaturesSpriteSimulation[i], DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
+		addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetsSpriteSimulation[i]);
+
+		if (gSimRootSigsDependencies[i] & (PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET | PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET))
+		{
+			descriptorSetDesc = { gParticlesPrivate.pRootSignaturesSpriteSimulation[i], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
+			addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[i]);
+		}
+		else
+			gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[i] = nullptr;
+	}
 
 	descriptorSetDesc = { gParticlesPrivate.pRootSignatureSpriteRendering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gImageCount };
-	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetSprite[1]);
+	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
 
 	descriptorSetDesc = { gParticlesPrivate.pRootSignatureSpriteRendering, DESCRIPTOR_UPDATE_FREQ_NONE, gImageCount };
 	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetSpriteRendering);
@@ -2340,134 +2627,78 @@ void Particles_AddDescriptorSets()
 	descriptorSetDesc = { gParticlesPrivate.pRootSignatureSpriteRendering, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gImageCount };
 	addDescriptorSet(gParticlesPrivate.pRenderer, &descriptorSetDesc, &gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering);
 
-	for (uint32_t i = 0; i < gImageCount; ++i)
+	for (uint32_t curImgCnt = 0; curImgCnt < gImageCount; ++curImgCnt)
 	{
-		Buffer* emitterData[2] = { gParticlesPrivate.pPrimaryEmitterDataBuffer, gParticlesPrivate.pSecondaryEmitterDataBuffer };
-		Buffer* emitterLifeData[2] = { gParticlesPrivate.pPrimaryEmitterLifeDataBuffer, gParticlesPrivate.pSecondaryEmitterLifeDataBuffer };
-		Buffer* emitterEventData[2] = { gParticlesPrivate.pPrimaryEmitterEventBuffer, gParticlesPrivate.pSecondaryEmitterEventBuffer };
+		for (uint32_t simRootSigIndex = 0; simRootSigIndex < PARTICLES_NUM_SIM_ROOT_SIGS; ++simRootSigIndex)
+		{
+			const uint32_t maxParams = 50;
+			DescriptorData params[maxParams] = {};
+			uint32_t numParams = 0;
 
-		DescriptorData params[27] = {};
-		params[0].pName = "spriteRenderData";
-		params[0].ppBuffers = gParticlesPrivate.pSpriteRenderDataBuffers;
-		params[0].mCount = EMITTER_SECTION_COUNT;
-		params[1].pName = "emitterData";
-		params[1].ppBuffers = emitterData;
-		params[1].mCount = EMITTER_SECTION_COUNT;
-		params[2].pName = "emitterLifeData";
-		params[2].ppBuffers = emitterLifeData;
-		params[2].mCount = EMITTER_SECTION_COUNT;
-		params[3].pName = "emitterEventData";
-		params[3].ppBuffers = emitterEventData;
-		params[3].mCount = EMITTER_SECTION_COUNT;
-		params[4].pName = "aliveLists";
-		params[4].ppBuffers = gParticlesPrivate.pSpriteAliveListBuffers;
-		params[4].mCount = EMITTER_SECTION_COUNT * SPRITE_ALIVE_LIST_COUNT;
-		params[5].pName = "deadLists";
-		params[5].ppBuffers = gParticlesPrivate.pSpriteDeadListBuffers;
-		params[5].mCount = EMITTER_SECTION_COUNT;
-		params[6].pName = "aliveDrawLists";
-		params[6].ppBuffers = gParticlesPrivate.pSpriteAliveDrawListBuffers;
-		params[6].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT;
-		params[7].pName = "meshAliveDrawLists";
-		params[7].ppBuffers = gParticlesPrivate.pSpriteMeshAliveDrawListBuffers;
-		params[7].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES;
-		params[8].pName = "spriteIndirectDrawArgBuffers";
-		params[8].ppBuffers = gParticlesPrivate.pSpriteIndirectDrawArgumentBuffers;
-		params[8].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT;
-		params[9].pName = "meshIndirectDrawArgBuffers";
-		params[9].ppBuffers = gParticlesPrivate.pMeshIndirectDrawArgumentBuffers;
-		params[9].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES;
-		params[10].pName = "cameraDistanceBuffers";
-		params[10].ppBuffers = gParticlesPrivate.pCameraDistanceBuffers;
-		params[10].mCount = EMITTER_SECTION_COUNT;
-		params[11].pName = "meshIndexCountBuffer";
-		params[11].ppBuffers = &gParticlesPrivate.pMeshIndexCountBuffer;
-		params[12].pName = "depthBuffer";
-		params[12].ppTextures = &gParticlesPrivate.pDepthBuffer->pTexture;
-		params[13].pName = "globalSimulationData";
-		params[13].ppBuffers = &gParticlesPrivate.pGlobalSimulationDataBuffer;
-		params[14].pName = "emitterPrefabs";
-		params[14].ppBuffers = &gParticlesPrivate.pEmitterPrefabBuffer;
-		params[15].pName = "emitterIdData";
-		params[15].ppBuffers = gParticlesPrivate.pEmitterIdBuffers;
-		params[15].mCount = EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT;
-		params[16].pName = "simulationDispatchArgBuffers";
-		params[16].ppBuffers = gParticlesPrivate.pEmitterSimulationArgumentBuffers;
-		params[16].mCount = EMITTER_SECTION_COUNT * PARTICLE_DISPATCH_INDEX_COUNT;
-		params[17].pName = "emissionDispatchArgBuffers";
-		params[17].ppBuffers = gParticlesPrivate.pEmitterEmissionArgumentBuffers;
-		params[17].mCount = EMITTER_SECTION_COUNT;
-		params[18].pName = "emitterIdStacks";
-		params[18].ppBuffers = gParticlesPrivate.pEmitterIdStackBuffers;
-		params[18].mCount = EMITTER_SECTION_COUNT;
-		params[19].pName = "spritePageBlockIdStacks";
-		params[19].ppBuffers = gParticlesPrivate.pSpritePageBlockIdStackBuffers;
-		params[19].mCount = EMITTER_SECTION_COUNT;
-		params[20].pName = "spritePageFreeLists";
-		params[20].ppBuffers = gParticlesPrivate.pSpritePageFreeListBuffers;
-		params[20].mCount = EMITTER_SECTION_COUNT;
-		params[21].pName = "initializationDispatchArgBuffers";
-		params[21].ppBuffers = gParticlesPrivate.pEmitterInitializationArgumentBuffers;
-		params[21].mCount = EMITTER_SECTION_COUNT;
-		params[22].pName = "initStagingBuffer";
-		params[22].ppBuffers = &gParticlesPrivate.pEmitterInitStagingBuffer;
-		params[23].pName = "updateStagingBuffer";
-		params[23].ppBuffers = &gParticlesPrivate.pEmitterUpdateStagingBuffer;
-		params[24].pName = "exitStagingBuffer";
-		params[24].ppBuffers = &gParticlesPrivate.pEmitterExitStagingBuffer;
-		params[25].pName = "rainBlockersBuffer";
-		params[25].ppTextures = gParticlesPrivate.pRainBlockerMap ? &gParticlesPrivate.pRainBlockerMap->pTexture : &gParticlesPrivate.pDepthBuffer->pTexture;
-		params[26].pName = "killLists";
-		params[26].ppBuffers = gParticlesPrivate.pSpriteKillListBuffers;
-		params[26].mCount = EMITTER_SECTION_COUNT;
-		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetSpriteSimulation, 27, params);
+			CreateSimDescSet(simRootSigIndex, params, maxParams, numParams);
+			updateDescriptorSet(gParticlesPrivate.pRenderer, curImgCnt, gParticlesPrivate.pDescriptorSetsSpriteSimulation[simRootSigIndex], numParams, params);
+		}
 	}
 
 	for (uint32_t i = 0; i < gImageCount; ++i)
 	{
-		Buffer* emitterData[2] = { gParticlesPrivate.pPrimaryEmitterDataBuffer, gParticlesPrivate.pSecondaryEmitterDataBuffer };
-
 		DescriptorData params[8] = {};
 		params[0].pName = "spriteRenderData";
-		params[0].ppBuffers = gParticlesPrivate.pSpriteRenderDataBuffers;
-		params[0].mCount = EMITTER_SECTION_COUNT;
+		params[0].ppBuffers = &gParticlesPrivate.pSpriteRenderDataBuffers;
+		params[0].mCount = 1;
 		params[1].pName = "emitterData";
-		params[1].ppBuffers = emitterData;
-		params[1].mCount = EMITTER_SECTION_COUNT;
+		params[1].ppBuffers = &gParticlesPrivate.pEmitterDataBuffers;
+		params[1].mCount = 1;
 		params[2].pName = "aliveDrawLists";
-		params[2].ppBuffers = gParticlesPrivate.pSpriteAliveDrawListBuffers;
-		params[2].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT;
+		params[2].ppBuffers = &gParticlesPrivate.pSpriteAliveDrawListBuffers;
+		params[2].mCount = 1;
 		params[3].pName = "meshAliveDrawLists";
-		params[3].ppBuffers = gParticlesPrivate.pSpriteMeshAliveDrawListBuffers;
-		params[3].mCount = EMITTER_SECTION_COUNT * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES;
+		params[3].ppBuffers = &gParticlesPrivate.pSpriteMeshAliveDrawListBuffers;
+		params[3].mCount = 1;
 		params[4].pName = "depthBuffer";
 		params[4].ppTextures = &gParticlesPrivate.pDepthBuffer->pTexture;
 		params[5].pName = "screenTexture";
-		params[5].ppTextures = gParticlesPrivate.pScreenRenderTarget ? &gParticlesPrivate.pScreenRenderTarget->pTexture : &gParticlesPrivate.pDepthBuffer->pTexture; //TODO: take previous frame buffer for low end instead;
+		params[5].ppTextures = gParticlesPrivate.pScreenRenderTarget ? &gParticlesPrivate.pScreenRenderTarget->pTexture : &gParticlesPrivate.pDepthBuffer->pTexture; //TODO: take previous frame buffer for low end instead;	
 		params[6].pName = "SpriteConstants";
 		params[6].ppBuffers = &gParticlesPrivate.pSpriteConstantBuffer[i];
 		params[7].pName = "ParticlePerFrameConstants";
 		params[7].ppBuffers = &gParticlesPrivate.pPerFrameUniformConstantsBuffers[i];
 		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetSpriteRendering, 4, params);
-		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering, 1, params + 4);
-		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetSprite[0], 2, params + 6);
-		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetSprite[1], 2, params + 6);
+		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering, 2, params + 4);
+
+		for (uint32_t simRootSigIndex = 0; simRootSigIndex < PARTICLES_NUM_SIM_ROOT_SIGS; ++simRootSigIndex)
+		{
+			if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[simRootSigIndex])
+			{
+				if ((gSimRootSigsDependencies[simRootSigIndex] & (PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET | PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET)) == (PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET | PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET))
+					updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[simRootSigIndex], 2, params + 6);
+				else if (gSimRootSigsDependencies[simRootSigIndex] & PARTICLES_SPRITE_CONSTANTS_RESOURCES_SUBSET)
+					updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[simRootSigIndex], 1, params + 6);
+				else if (gSimRootSigsDependencies[simRootSigIndex] & PARTICLES_PER_FRAME_CONSTANTS_RESOURCES_SUBSET)
+					updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[simRootSigIndex], 1, params + 7);
+			}
+		}
+
+		updateDescriptorSet(gParticlesPrivate.pRenderer, i, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering, 2, params + 6);
 	}
 }
 
 void Particles_RemoveDescriptorSets()
 {
-	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetSprite[0]);
-	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetSprite[1]);
-	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetSpriteSimulation);
+	for (uint32_t i = 0; i < PARTICLES_NUM_SIM_ROOT_SIGS; ++i)
+	{
+		removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetsSpriteSimulation[i]);
+		if (gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[i])
+			removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetsSpriteConstantsSimulation[i]);
+	}
+
+	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetSpriteConstantsRendering);
 	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetSpriteRendering);
 	removeDescriptorSet(gParticlesPrivate.pRenderer, gParticlesPrivate.pDescriptorSetForceFieldSpriteRendering);
 }
 
 void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bool preventInitStage)
 {
-	
-
 	SyncToken token = {};
 
 	// Per-frame Constants
@@ -2475,7 +2706,7 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc perFrameConstantUpdateDesc = { gParticlesPrivate.pPerFrameUniformConstantsBuffers[frameIndex], 0, sizeof(ParticlePerFrameConstants) };
 		beginUpdateResource(&perFrameConstantUpdateDesc);
 		ParticlePerFrameConstants* constantData = (ParticlePerFrameConstants*)perFrameConstantUpdateDesc.pMappedData;
-		memcpy(constantData, &gParticlesPrivate.mPerFrameConstants[frameIndex], sizeof(ParticlePerFrameConstants));
+		memcpy((void*)constantData, (void*)(&gParticlesPrivate.mPerFrameConstants[frameIndex]), sizeof(ParticlePerFrameConstants));
 		endUpdateResource(&perFrameConstantUpdateDesc, &token);
 		waitForToken(&token);
 	}
@@ -2485,7 +2716,7 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc spriteConstantUpdateDesc = { gParticlesPrivate.pSpriteConstantBuffer[frameIndex], 0, sizeof(SpriteConstantData) };
 		beginUpdateResource(&spriteConstantUpdateDesc);
 		SpriteConstantData* constantData = (SpriteConstantData*)spriteConstantUpdateDesc.pMappedData;
-		memcpy(constantData, &gParticlesPrivate.mSpriteConstants[frameIndex], sizeof(SpriteConstantData));
+		memcpy((void*)constantData, (void*)(&gParticlesPrivate.mSpriteConstants[frameIndex]), sizeof(SpriteConstantData));
 		endUpdateResource(&spriteConstantUpdateDesc, &token);
 		waitForToken(&token);
 	}
@@ -2497,8 +2728,9 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc prefabUpdateDesc = { gParticlesPrivate.pEmitterPrefabBuffer, 0, prefabCount * sizeof(EmitterData) };
 		beginUpdateResource(&prefabUpdateDesc);
 		EmitterData* pGpuDest = (EmitterData*)prefabUpdateDesc.pMappedData;
-		memcpy(pGpuDest, gParticlesPrivate.pEmitterPrefabs, prefabCount * sizeof(EmitterData));
+		memcpy((void*)pGpuDest, (void*)gParticlesPrivate.pEmitterPrefabs, prefabCount * sizeof(EmitterData));
 		endUpdateResource(&prefabUpdateDesc, &token);
+		waitForToken(&token);
 	}
 
 	// Emitter Initialization Staging.
@@ -2508,8 +2740,9 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc stagingInitDesc = { gParticlesPrivate.pEmitterInitStagingBuffer, 0, toStageCountInit * sizeof(EmitterData) };
 		beginUpdateResource(&stagingInitDesc);
 		EmitterData* pGpuDest = (EmitterData*)stagingInitDesc.pMappedData;
-		memcpy(pGpuDest, gParticlesPrivate.pEmittersStagedForInit, toStageCountInit * sizeof(EmitterData));
+		memcpy((void*)pGpuDest, (void*)gParticlesPrivate.pEmittersStagedForInit, toStageCountInit * sizeof(EmitterData));
 		endUpdateResource(&stagingInitDesc, &token);
+		waitForToken(&token);
 	}
 
 	// Emitter Update Staging.
@@ -2519,8 +2752,9 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc stagingUpdateDesc = { gParticlesPrivate.pEmitterUpdateStagingBuffer, 0, toStageCountUpdate * sizeof(EmitterData) };
 		beginUpdateResource(&stagingUpdateDesc);
 		EmitterData* pGpuDest = (EmitterData*)stagingUpdateDesc.pMappedData;
-		memcpy(pGpuDest, gParticlesPrivate.pEmittersStagedForUpdate, toStageCountUpdate * sizeof(EmitterData));
+		memcpy((void*)pGpuDest, (void*)gParticlesPrivate.pEmittersStagedForUpdate, toStageCountUpdate * sizeof(EmitterData));
 		endUpdateResource(&stagingUpdateDesc, &token);
+		waitForToken(&token);
 	}
 
 	// Emitter Exit Staging.
@@ -2530,8 +2764,9 @@ void Particles_UpdateSpriteRenderingUniformBuffers(const uint32_t frameIndex, bo
 		BufferUpdateDesc stagingExitDesc = { gParticlesPrivate.pEmitterExitStagingBuffer, 0, toStageCountExit * sizeof(uint32_t) };
 		beginUpdateResource(&stagingExitDesc);
 		uint32_t* pGpuDest = (uint32_t*)stagingExitDesc.pMappedData;
-		memcpy(pGpuDest, gParticlesPrivate.pEmittersStagedForExit, toStageCountExit * sizeof(uint32_t));
+		memcpy((void*)pGpuDest, (void*)gParticlesPrivate.pEmittersStagedForExit, toStageCountExit * sizeof(uint32_t));
 		endUpdateResource(&stagingExitDesc, &token);
+		waitForToken(&token);
 	}
 }
 
@@ -2586,12 +2821,12 @@ bool loadParticleSystem(ParticleSystemLoadDesc* pDesc, const ReloadDesc* pReload
 	gParticlesPrivate.mColorSampleQuality = pDesc->mColorSampleQuality;
 
 	gParticlesPrivate.mResolutionWidth = (uint32_t)pDesc->mSwapWidth;
-	gParticlesPrivate.mResolutionHeight = (uint32_t)pDesc->mSwapHeight;	
+	gParticlesPrivate.mResolutionHeight = (uint32_t)pDesc->mSwapHeight;
 
 	gParticlesPrivate.mCullTileWidth = (gParticlesPrivate.mResolutionWidth + TILED_CULLING_BLOCKSIZE - 1) / TILED_CULLING_BLOCKSIZE;
 	gParticlesPrivate.mCullTileHeight = (gParticlesPrivate.mResolutionHeight + TILED_CULLING_BLOCKSIZE - 1) / TILED_CULLING_BLOCKSIZE;
 
-    gParticlesPrivate.mCurrentEffectsLevel = pDesc->mQuality;
+	gParticlesPrivate.mCurrentEffectsLevel = pDesc->mQuality;
 
 	if (pReload->mType & RELOAD_TYPE_RENDERTARGET)
 	{
@@ -2618,7 +2853,7 @@ bool loadParticleSystem(ParticleSystemLoadDesc* pDesc, const ReloadDesc* pReload
 
 	if (pReload->mType & RELOAD_TYPE_SHADER)
 	{
-		Particles_AddShaders();
+		Particles_AddShaders(pDesc);
 		Particles_AddRootSignatures();
 	}
 
@@ -2626,7 +2861,18 @@ bool loadParticleSystem(ParticleSystemLoadDesc* pDesc, const ReloadDesc* pReload
 
 	// Return root sigs to allow users to make their own resource descriptor sets. 
 	pDesc->pRenderingRootSignature = gParticlesPrivate.pRootSignatureSpriteRendering;
-	pDesc->pSimulationRootSignature = gParticlesPrivate.pRootSignatureSpriteSimulation;
+
+	// Ensure that there is only one root sig with the PARTICLES_GEOMETRY_RESOURCES_SUBSET flag
+	// This is the one the user should make use for creating the descriptor set with geometry dependencies
+	pDesc->pSimulationRootSignature = nullptr;
+	for (uint32_t i = 0; i < PARTICLES_NUM_SIM_ROOT_SIGS; ++i)
+	{
+		if (gSimRootSigsDependencies[i] & PARTICLES_GEOMETRY_RESOURCES_SUBSET)
+		{
+			ASSERT(!pDesc->pSimulationRootSignature);
+			pDesc->pSimulationRootSignature = gParticlesPrivate.pRootSignaturesSpriteSimulation[i];
+		}
+	}
 
 	return true;
 }
@@ -2664,7 +2910,7 @@ void updateParticleSystemUniformBuffers(ParticleSystemUpdateDesc* pDesc)
 	// Per-frame Uniforms
 
 	ParticlePerFrameConstants* perFrameConstants = gParticlesPrivate.mPerFrameConstants + pDesc->mFrameIndex;
-	memcpy(perFrameConstants, pDesc->pFrameConstants, sizeof(ParticlePerFrameConstants));
+	memcpy((void*)perFrameConstants, (void*)pDesc->pFrameConstants, sizeof(ParticlePerFrameConstants));
 
 	// Sprite Constant Uniforms
 
@@ -2697,11 +2943,14 @@ void cmdSimulateParticleSystem(Cmd* pCmd, ParticleSystemSimulateDesc* pDesc)
 	ASSERT(pDesc->pParticleMeshIndexCounts);
 	ASSERT(pDesc->mParticleMeshCount <= MAX_SPRITE_MESHES);
 
+	// Simulation passes make use of datastructs that could be modified from different threads while this function is doing work
+	MutexLock lock(gParticlesPrivate.mMutex);
+
 	gParticlesPrivate.mGpuProfileToken = pDesc->mProfileToken;
 
 	BEGIN_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken, "Particle Simulation");
-	Particles_SimulationPass(pCmd, pDesc->pMeshDescriptorSet, pDesc->mFrameIndex, 
-		pDesc->pParticleMeshIndexCounts, pDesc->mParticleMeshCount, 
+	Particles_SimulationPass(pCmd, pDesc->pMeshDescriptorSet, pDesc->mFrameIndex,
+		pDesc->pParticleMeshIndexCounts, pDesc->mParticleMeshCount,
 		pDesc->mRainBlockerCollision, pDesc->mPreventInitStage);
 	END_GPU_TIMESTAMP(pCmd, gParticlesPrivate.mGpuProfileToken);
 }
@@ -2737,7 +2986,7 @@ uint32_t registerParticleSystemEmitterPrefab(EmitterData* pPrefabData)
 	MutexLock lock(gParticlesPrivate.mMutex);
 
 	uint32_t prefabID = gParticlesPrivate.mEmitterPrefabCount++;
-	memcpy(&gParticlesPrivate.pEmitterPrefabs[prefabID], pPrefabData, sizeof(EmitterData));
+	memcpy((void*)(&gParticlesPrivate.pEmitterPrefabs[prefabID]), (void*)pPrefabData, sizeof(EmitterData));
 
 	return prefabID;
 }
@@ -2749,7 +2998,7 @@ void addParticleSystemEmitter(EmitterData* pEmitterData, uint64_t emitterEntity)
 	// Populate the new emitter's data.
 	ASSERT(gParticlesPrivate.mEmittersToStageForInitCount < MAX_NEW_EMITTERS_PER_FRAME);
 	EmitterData* newEmitter = &gParticlesPrivate.pEmittersStagedForInit[gParticlesPrivate.mEmittersToStageForInitCount];
-	memcpy(newEmitter, pEmitterData, sizeof(EmitterData));
+	memcpy((void*)newEmitter, (void*)pEmitterData, sizeof(EmitterData));
 
 	newEmitter->mEntityUID = (uint32_t)emitterEntity;
 
@@ -2886,13 +3135,21 @@ void updateParticleSystemEmitter(EmitterData* pUpdatedData, uint64_t emitterEnti
 	}
 
 	uint32_t updateIndex = hmget(gParticlesPrivate.pEmitterUpdateMap, emitterEntity);
-	memcpy(&gParticlesPrivate.pEmittersStagedForUpdate[updateIndex], pUpdatedData, sizeof(EmitterData));
+	memcpy((void*)(&gParticlesPrivate.pEmittersStagedForUpdate[updateIndex]), (void*)pUpdatedData, sizeof(EmitterData));
+
+	// Ensure that if the emitter has the proper data if it is staged for init
+	if (hmgeti(gParticlesPrivate.pEmitterEntityToStageInitMap, emitterEntity) != -1)
+	{
+		uint32_t stagedIndex = hmget(gParticlesPrivate.pEmitterEntityToStageInitMap, emitterEntity);
+		gParticlesPrivate.pEmittersStagedForInit[stagedIndex].mTextureID = pUpdatedData->mTextureID;
+		gParticlesPrivate.pEmittersStagedForInit[stagedIndex].mEmitMeshID = pUpdatedData->mEmitMeshID;
+		gParticlesPrivate.pEmittersStagedForInit[stagedIndex].mParticleMeshID = pUpdatedData->mParticleMeshID;
+	}
 }
 
-FORGE_API void assignTextureToEmitterStagedForInit(uint64_t emitterEntity, uint32_t textureID)
+void updateParticleSystemEmitterPrefab(EmitterData* pUpdatedData, uint32_t prefabID)
 {
+	ASSERT(prefabID < MAX_EMITTER_PREFABS);
 	MutexLock lock(gParticlesPrivate.mMutex);
-
-	uint32_t stagedIndex = hmget(gParticlesPrivate.pEmitterEntityToStageInitMap, emitterEntity);
-	gParticlesPrivate.pEmittersStagedForInit[stagedIndex].mTextureID = textureID;
+	memcpy((void*)(&gParticlesPrivate.pEmitterPrefabs[prefabID]), (void*)pUpdatedData, sizeof(EmitterData));
 }

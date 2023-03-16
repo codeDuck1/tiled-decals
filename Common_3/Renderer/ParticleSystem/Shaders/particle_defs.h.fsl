@@ -35,10 +35,9 @@
 
 // This defines the amount of viewports that are going to be culled in parallel.
 #ifndef PARTICLE_NUM_CULLING_VIEWPORTS
-#define PARTICLE_NUM_CULLING_VIEWPORTS 3
-#define PARTICLE_VIEW_SHADOW 0
-#define PARTICLE_VIEW_CAMERA 1
-#define PARTICLE_VIEW_RAIN_BLOCKERS 2
+#define PARTICLE_NUM_CULLING_VIEWPORTS 2
+#define PARTICLE_VIEW_CAMERA 0
+#define PARTICLE_VIEW_RAIN_BLOCKERS 1
 #endif
 
 STRUCT(ParticleCullingViewPort)
@@ -86,16 +85,16 @@ CBUFFER(ParticlePerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #define PARTICLE_EXIT_STAGE_BIT_SHIFT        8
 #define PARTICLE_STAGE_BIT_MASK           0xFF
 
-#define PARTICLE_DISPATCH_INDEX_KICKOFF      0
-#define PARTICLE_DISPATCH_INDEX_INIT         1
-#define PARTICLE_DISPATCH_INDEX_EMIT         2
-#define PARTICLE_DISPATCH_INDEX_COLLIDE      3
-#define PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN 4
-#define PARTICLE_DISPATCH_INDEX_UPDATE       5
-#define PARTICLE_DISPATCH_INDEX_EXIT         6
-#define PARTICLE_DISPATCH_INDEX_FINISH       7
-#define PARTICLE_DISPATCH_INDEX_KILL         8
-#define PARTICLE_DISPATCH_INDEX_COUNT        9
+#define PARTICLE_DISPATCH_INDEX_KICKOFF      0u
+#define PARTICLE_DISPATCH_INDEX_INIT         1u
+#define PARTICLE_DISPATCH_INDEX_EMIT         2u
+#define PARTICLE_DISPATCH_INDEX_COLLIDE      3u
+#define PARTICLE_DISPATCH_INDEX_COLLIDE_RAIN 4u
+#define PARTICLE_DISPATCH_INDEX_UPDATE       5u
+#define PARTICLE_DISPATCH_INDEX_EXIT         6u
+#define PARTICLE_DISPATCH_INDEX_FINISH       7u
+#define PARTICLE_DISPATCH_INDEX_KILL         8u
+#define PARTICLE_DISPATCH_INDEX_COUNT        9u
 
 #define EMITTER_SECTION_PRIMARY   0
 #define EMITTER_SECTION_SECONDARY 1
@@ -113,11 +112,13 @@ CBUFFER(ParticlePerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #define SPRITE_PAGE_SIZE       128
 #define SPRITE_PAGE_GROUP_SIZE  64
 
-#define MAX_EMITTER_EVENTS_PER_FRAME 128
+#define MAX_EMITTER_EVENTS_PER_FRAME 128u
 #define MAX_NEW_EMITTERS_PER_FRAME    16
 #define MAX_EMITTER_PREFABS           16
 #define MAX_SPRITE_FORCES              4
 #define MAX_SPRITE_MESHES              2
+
+#define EMITTER_EVENTS_DATA_TOTAL_ELEMENTS (MAX_EMITTER_EVENTS_PER_FRAME + 1)
 
 #ifndef MAX_SPRITE_TEXTURES
 #define MAX_SPRITE_TEXTURES            8
@@ -149,14 +150,13 @@ CBUFFER(ParticlePerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #define EMITTER_INITIALIZER_BEAM             1 << 6
 
 #define EMITTER_OPERATOR_BASIC_MOVEMENT          1 << 0
-#define EMITTER_OPERATOR_SPAWNTIME_DECAY         1 << 1
-#define EMITTER_OPERATOR_PARTICLE_LIFETIME_DECAY 1 << 2
-#define EMITTER_OPERATOR_COLOR_OVER_LIFE         1 << 3
-#define EMITTER_OPERATOR_ALPHA_OVER_LIFE         1 << 4
-#define EMITTER_OPERATOR_SCALE_OVER_LIFE         1 << 5
-#define EMITTER_OPERATOR_ROTATION_OVER_LIFE      1 << 7
-#define EMITTER_OPERATOR_VELOCITY_OVER_LIFE      1 << 8
-#define EMITTER_OPERATOR_FORCE_OVER_LIFE         1 << 9
+#define EMITTER_OPERATOR_PARTICLE_LIFETIME_DECAY 1 << 1
+#define EMITTER_OPERATOR_COLOR_OVER_LIFE         1 << 2
+#define EMITTER_OPERATOR_ALPHA_OVER_LIFE         1 << 3
+#define EMITTER_OPERATOR_SCALE_OVER_LIFE         1 << 4
+#define EMITTER_OPERATOR_ROTATION_OVER_LIFE      1 << 5
+#define EMITTER_OPERATOR_VELOCITY_OVER_LIFE      1 << 6
+#define EMITTER_OPERATOR_FORCE_OVER_LIFE         1 << 7
 
 #define EMITTER_LISTENER_COLLISION  1 << 0
 
@@ -172,9 +172,10 @@ CBUFFER(ParticlePerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #define EMITTER_EVENT_NONE      0
 #define EMITTER_EVENT_COLLISION 1
 
-#define EMITTER_EVENT_RESPONSE_NONE          0
-#define EMITTER_EVENT_RESPONSE_SPAWN_EMITTER 1
-#define EMITTER_EVENT_RESPONSE_KILL_EMITTER  2
+#define EMITTER_EVENT_RESPONSE_NONE				0
+#define EMITTER_EVENT_RESPONSE_SPAWN_EMITTER	1
+#define EMITTER_EVENT_RESPONSE_KILL_EMITTER		2
+#define EMITTER_EVENT_RESPONSE_KILL_PARTICLE	3
 
 #define MAX_DISTRIBUTION_COUNT 8
 
@@ -363,7 +364,7 @@ STRUCT(EmitterData)
 	DATA(uint, mLocalSpace, None);
 	DATA(uint, mMaxSprites, None);
 	DATA(uint, mListenerFlags, None);
-	DATA(uint, mPadTemp, None);
+	DATA(uint, mResponseType, None);
 
 	DATA(uint,  mInitializerFlags, None);
 	DATA(uint,  mOperatorFlags, None);
@@ -425,7 +426,7 @@ STRUCT(EmitterEvent)
 	DATA(uint, mEventCount, None); // Only written to / read from in last struct in array. 
 	DATA(uint, mEventResponse, None);
 	DATA(uint, mEventEmitterID, None);
-	DATA(uint, mPad, None);
+	DATA(uint, mSpriteSlot, None);
 
 	DATA(float4, mEventPosition, None);
 	DATA(float4, mEventNormal, None);
@@ -490,19 +491,23 @@ STRUCT(SpriteSimulationPushConstants)
 	DATA(uint, mEmitterId, None);
 	DATA(uint, mMaxSprites, None);
 	
-	DATA(uint, mListToSort, None);
+	DATA(uint, mListToSortOffset, None);
 	DATA(uint, mSimSection, None);
 	
 	DATA(uint, mEmitterStagedCounts, None); // 3 packed 8-bit values. 
-	DATA(uint, mPad, None); 
+	DATA(uint, mMaxEmitters, None);
 };
 
 STRUCT(SpriteRenderingPushConstants)
 {
-	DATA(uint,  mDrawListID, None);
+	DATA(uint,  mDrawListOffset, None);
 	DATA(uint,  mSimSection, None);
 	DATA(uint,  mAlphaCutout, None);
 	DATA(float, mAlphaCutoffValue, None);
+	DATA(uint,	mMaxEmitters, None);
+	DATA(uint,	mMaxSprites, None);
+	DATA(uint,	pad2, None);
+	DATA(uint,	pad3, None);
 };
 
 #endif 

@@ -68,15 +68,21 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	};
 
 	VSOutput result;
+	    
+	uint spriteSlot = Get(aliveDrawLists)[Get(pushConsts).mDrawListOffset + instanceId];
 
-    uint drawList = Get(pushConsts).mDrawListID;
-	uint spriteSlot = Get(aliveDrawLists)[drawList][instanceId];
+	// Should never get in here if synchronization is properly done... but just in case.
+	if (spriteSlot == 0xFFFFFFFF)
+	{
+		result.position = float4(100.f, 100.f, 100.f, 1.f);
+		RETURN(result);
+	}
 
-	SpriteRenderData sprite = Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot];
+	SpriteRenderData sprite = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)];
 
 	float connectionValid = when_neq(sprite.mConnectionPrev, SPRITE_INDEX_INVALID);
 	uint connectionIndex =  uint(lerp(spriteSlot, sprite.mConnectionPrev, when_gt(connectionValid, 0.0f))); 
-	SpriteRenderData connection = Get(spriteRenderData)[Get(pushConsts).mSimSection][connectionIndex];
+	SpriteRenderData connection = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(connectionIndex)];
 	
 	//connectionValid *= when_eq(connection.mConnectionNext, spriteSlot);
 	float connectionAlive = when_neq(float(connection.mAliveParent & SPRITE_ALIVE_MASK), 0.0f);
@@ -84,7 +90,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	float useConnection = connectionValid * connectionAlive * when_lt(float(vertexId), 2);
 
 	uint parent = sprite.mAliveParent & SPRITE_PARENT_MASK;
-	EmitterData emitter = Get(emitterData)[Get(pushConsts).mSimSection][parent];
+	EmitterData emitter = Get(emitterData)[EMITTER_DATA_OFFSET(Get(pushConsts).mSimSection, parent)];
 
 	// EMITTER ROTATION
 	
