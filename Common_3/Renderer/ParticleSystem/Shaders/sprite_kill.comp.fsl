@@ -22,22 +22,24 @@
 * under the License.
 */
 
-#include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
-#include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
+
+#define PARTICLES_SIM_KILL_STAGE
+#include "sprite_sim_resources.h.fsl"
 
 NUM_THREADS(1, 1, 1)
 void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupIndex(uint) inGroupIndex )
 {
 	INIT_MAIN;
-	
+
 #ifndef DIRECT3D11
 
 	uint simSection = Get(pushConsts).mSimSection;
-
-	uint killArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KILL; 
-	uint emitterId = Get(emitterIdData)[killArgIndex][inGroupId.x];
+		
+	// Reset kills.	
+	Get(globalSimulationData)[0].mEmittersToKill[simSection] = 0;
+	uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KILL, inGroupId.x)];
 
 	bool emitterGuard = emitterId == UINT_MAX;
 	if (emitterGuard)
@@ -45,11 +47,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 		RETURN();
 	}
 
-	EmitterData emitter = Get(emitterData)[simSection][emitterId];
+	EmitterData emitter = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)];
 	
 	uint pageCount = emitter.mPageCount;
 	uint totalSprites = pageCount * SPRITE_PAGE_SIZE;
-	bool totalSpriteGuard = Get(emitterLifeData)[simSection][emitterId].mInitializedCount != totalSprites;
+	bool totalSpriteGuard = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mInitializedCount != totalSprites;
 	if (totalSpriteGuard)
 	{
 		RETURN();
@@ -61,37 +63,39 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
     }
 
 	uint emitterStartOffset = emitter.mPageOffset * SPRITE_PAGE_SIZE;
-	uint particleKillCount = Get(emitterLifeData)[simSection][emitterId].mKillCount;
+	uint particleKillCount = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mKillCount;
 
 	for (uint i = 0; i < particleKillCount; ++i)
 	{
-		uint spriteSlot = Get(killLists)[simSection][emitterStartOffset + i];
+		uint spriteSlot = Get(killLists)[KILL_LIST_OFFSET(emitterStartOffset + i)];
 	
-        uint prev = Get(spriteRenderData)[simSection][spriteSlot].mConnectionPrev;
-        uint next = Get(spriteRenderData)[simSection][spriteSlot].mConnectionNext;
-			
-        Get(spriteRenderData)[simSection][prev].mConnectionNext = next;
-        Get(spriteRenderData)[simSection][next].mConnectionPrev = prev;
+        uint prev = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionPrev;
+        uint next = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionNext;
+		
+		if (prev != SPRITE_INDEX_INVALID)
+		{
+			Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(prev)].mConnectionNext = next;
+		}
+		if (next != SPRITE_INDEX_INVALID)
+		{
+			Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(next)].mConnectionPrev = prev;
+		}
 	
-        Get(spriteRenderData)[simSection][spriteSlot].mConnectionPrev = SPRITE_INDEX_INVALID;
-        Get(spriteRenderData)[simSection][spriteSlot].mConnectionNext = SPRITE_INDEX_INVALID;
+        Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionPrev = SPRITE_INDEX_INVALID;
+        Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionNext = SPRITE_INDEX_INVALID;
   
         uint deadListIndex;
-        AtomicAdd(Get(emitterLifeData)[simSection][emitterId].mDeadCount, 1, deadListIndex);
-        Get(deadLists)[simSection][emitterStartOffset + deadListIndex] = spriteSlot;
+        AtomicAdd(Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount, 1, deadListIndex);
+        Get(deadLists)[DEAD_LIST_OFFSET(emitterStartOffset + deadListIndex)] = spriteSlot;
 	
-		Get(spriteRenderData)[simSection][spriteSlot].mAliveParent &= SPRITE_PARENT_MASK; 
-		Get(spriteRenderData)[simSection][spriteSlot].mAgeNorm = 1.0f;
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAliveParent &= SPRITE_PARENT_MASK; 
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAgeNorm = 1.0f;
 
-		Get(spriteRenderData)[simSection][spriteSlot].mPosition = float4(0.0f, 10.0f, 0.0f, 1.0f);
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition = float4(0.0f, 10.0f, 0.0f, 1.0f);
 	}
-
-	// Reset kills. 
-	
-	RESET_DISPATCH_ARGS(PARTICLE_DISPATCH_INDEX_KILL);
-	Get(globalSimulationData)[0].mEmittersToKill[simSection] = 0;
 	
 #endif
 
 	RETURN();
 }
+

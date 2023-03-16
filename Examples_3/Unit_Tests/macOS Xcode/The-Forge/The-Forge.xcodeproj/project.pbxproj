@@ -317,6 +317,8 @@
 		B2DE340D27ADFDE100FB8676 /* iOSWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */; };
 		B2F2AACE23FA9C2B006A0A66 /* GpuProfiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B231A24223F40207006D7450 /* GpuProfiler.cpp */; };
 		B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48427DE560600670028 /* impl_x86_macos.c */; };
+		B46317BF29BAC29B00811D94 /* ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B46317A829BAC29B00811D94 /* ParticleSystem.cpp */; };
+		B46317C029BAC29B00811D94 /* ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B46317A829BAC29B00811D94 /* ParticleSystem.cpp */; };
 		E95891EB2341596500B68D6A /* SystemRun.c in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.c */; };
 		E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
@@ -580,6 +582,28 @@
 		B2DF7706281BEC0F0023CDE0 /* panini_projection.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = panini_projection.frag.fsl; sourceTree = "<group>"; };
 		B2F25549283454A800E0468E /* UI_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = UI_ShaderList.fsl; path = FSL/UI_ShaderList.fsl; sourceTree = "<group>"; };
 		B2F2554A283454C100E0468E /* Fonts_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = Fonts_ShaderList.fsl; path = Shaders/FSL/Fonts_ShaderList.fsl; sourceTree = "<group>"; };
+		B46317A829BAC29B00811D94 /* ParticleSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = ParticleSystem.cpp; sourceTree = "<group>"; };
+		B46317AA29BAC29B00811D94 /* sprite_render_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_render_resources.h.fsl; sourceTree = "<group>"; };
+		B46317AB29BAC29B00811D94 /* sprite_emit.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_emit.comp.fsl; sourceTree = "<group>"; };
+		B46317AC29BAC29B00811D94 /* particle_defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = particle_defs.h.fsl; sourceTree = "<group>"; };
+		B46317AD29BAC29B00811D94 /* sprite_clear_emit_disp_args.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_clear_emit_disp_args.comp.fsl; sourceTree = "<group>"; };
+		B46317AE29BAC29B00811D94 /* sprite_update.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_update.comp.fsl; sourceTree = "<group>"; };
+		B46317AF29BAC29B00811D94 /* sprite.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite.frag.fsl; sourceTree = "<group>"; };
+		B46317B029BAC29B00811D94 /* sprite_sim_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_sim_resources.h.fsl; sourceTree = "<group>"; };
+		B46317B129BAC29B00811D94 /* sprite_helpers.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_helpers.h.fsl; sourceTree = "<group>"; };
+		B46317B229BAC29B00811D94 /* sprite_collision.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_collision.comp.fsl; sourceTree = "<group>"; };
+		B46317B329BAC29B00811D94 /* Particles_ShaderList_NotOptimized.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Particles_ShaderList_NotOptimized.fsl; sourceTree = "<group>"; };
+		B46317B429BAC29B00811D94 /* sprite_clear.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_clear.comp.fsl; sourceTree = "<group>"; };
+		B46317B529BAC29B00811D94 /* sprite_mesh.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_mesh.vert.fsl; sourceTree = "<group>"; };
+		B46317B629BAC29B00811D94 /* sprite.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite.vert.fsl; sourceTree = "<group>"; };
+		B46317B729BAC29B00811D94 /* sprite_kickoff.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_kickoff.comp.fsl; sourceTree = "<group>"; };
+		B46317B829BAC29B00811D94 /* sprite_sort.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_sort.comp.fsl; sourceTree = "<group>"; };
+		B46317B929BAC29B00811D94 /* Particles_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Particles_ShaderList.fsl; sourceTree = "<group>"; };
+		B46317BA29BAC29B00811D94 /* sprite_clear_init_disp_args.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_clear_init_disp_args.comp.fsl; sourceTree = "<group>"; };
+		B46317BB29BAC29B00811D94 /* sprite_kill.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_kill.comp.fsl; sourceTree = "<group>"; };
+		B46317BC29BAC29B00811D94 /* sprite_init.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_init.comp.fsl; sourceTree = "<group>"; };
+		B46317BD29BAC29B00811D94 /* sprite_exit.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_exit.comp.fsl; sourceTree = "<group>"; };
+		B46317BE29BAC29B00811D94 /* sprite_finish.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = sprite_finish.comp.fsl; sourceTree = "<group>"; };
 		C91D461A1FD9974F00564C8B /* MemoryTracking.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = MemoryTracking.c; path = ../Utilities/MemoryTracking/MemoryTracking.c; sourceTree = "<group>"; };
 		D09CF41A22968419001D13F2 /* Interfaces */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Interfaces; sourceTree = "<group>"; };
 		D20D92111F3879C4004B3A42 /* CameraController.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = CameraController.cpp; sourceTree = "<group>"; };
@@ -1063,6 +1087,44 @@
 			name = Dependencies;
 			sourceTree = "<group>";
 		};
+		B46317A729BAC29B00811D94 /* ParticleSystem */ = {
+			isa = PBXGroup;
+			children = (
+				B46317A829BAC29B00811D94 /* ParticleSystem.cpp */,
+				B46317A929BAC29B00811D94 /* Shaders */,
+			);
+			name = ParticleSystem;
+			path = ../Renderer/ParticleSystem;
+			sourceTree = "<group>";
+		};
+		B46317A929BAC29B00811D94 /* Shaders */ = {
+			isa = PBXGroup;
+			children = (
+				B46317AA29BAC29B00811D94 /* sprite_render_resources.h.fsl */,
+				B46317AB29BAC29B00811D94 /* sprite_emit.comp.fsl */,
+				B46317AC29BAC29B00811D94 /* particle_defs.h.fsl */,
+				B46317AD29BAC29B00811D94 /* sprite_clear_emit_disp_args.comp.fsl */,
+				B46317AE29BAC29B00811D94 /* sprite_update.comp.fsl */,
+				B46317AF29BAC29B00811D94 /* sprite.frag.fsl */,
+				B46317B029BAC29B00811D94 /* sprite_sim_resources.h.fsl */,
+				B46317B129BAC29B00811D94 /* sprite_helpers.h.fsl */,
+				B46317B229BAC29B00811D94 /* sprite_collision.comp.fsl */,
+				B46317B329BAC29B00811D94 /* Particles_ShaderList_NotOptimized.fsl */,
+				B46317B429BAC29B00811D94 /* sprite_clear.comp.fsl */,
+				B46317B529BAC29B00811D94 /* sprite_mesh.vert.fsl */,
+				B46317B629BAC29B00811D94 /* sprite.vert.fsl */,
+				B46317B729BAC29B00811D94 /* sprite_kickoff.comp.fsl */,
+				B46317B829BAC29B00811D94 /* sprite_sort.comp.fsl */,
+				B46317B929BAC29B00811D94 /* Particles_ShaderList.fsl */,
+				B46317BA29BAC29B00811D94 /* sprite_clear_init_disp_args.comp.fsl */,
+				B46317BB29BAC29B00811D94 /* sprite_kill.comp.fsl */,
+				B46317BC29BAC29B00811D94 /* sprite_init.comp.fsl */,
+				B46317BD29BAC29B00811D94 /* sprite_exit.comp.fsl */,
+				B46317BE29BAC29B00811D94 /* sprite_finish.comp.fsl */,
+			);
+			path = Shaders;
+			sourceTree = "<group>";
+		};
 		D205E2811F9F9C1500040CCE /* FileSystem */ = {
 			isa = PBXGroup;
 			children = (
@@ -1185,6 +1247,7 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
+				B46317A729BAC29B00811D94 /* ParticleSystem */,
 				B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */,
 				EDA02B87291D01570067A459 /* IVisibilityBuffer.h */,
 				ED2B119E2912F96500688D30 /* VibilityBuffer */,
@@ -1489,6 +1552,7 @@
 			files = (
 				B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */,
 				B23498BB2693B83600504010 /* lctype.c in Sources */,
+				B46317C029BAC29B00811D94 /* ParticleSystem.cpp in Sources */,
 				B285F7FE276CA3FF00D015CE /* indexcodec.cpp in Sources */,
 				B23498A52693B83600504010 /* lfunc.c in Sources */,
 				B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */,
@@ -1724,6 +1788,7 @@
 				B23498902693B83600504010 /* lutf8lib.c in Sources */,
 				2683448029783D5E00F4F318 /* error_private.c in Sources */,
 				E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */,
+				B46317BF29BAC29B00811D94 /* ParticleSystem.cpp in Sources */,
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				B285F80E276CA3FF00D015CE /* vfetchanalyzer.cpp in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,

@@ -48,12 +48,19 @@ VSOutput VS_MAIN( VsInput In, SV_InstanceID(uint) instanceId )
 
 	VSOutput result;
 
-    uint drawList = Get(pushConsts).mDrawListID;
-	uint spriteSlot = Get(meshAliveDrawLists)[drawList][instanceId];
-	SpriteRenderData sprite = Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot];
+	uint spriteSlot = Get(meshAliveDrawLists)[Get(pushConsts).mDrawListOffset + instanceId];
+
+	// Should never get in here if synchronization is properly done... but just in case.
+	if (spriteSlot == 0xFFFFFFFF)
+	{
+		result.position = float4(100.f, 100.f, 100.f, 1.f);
+		RETURN(result);
+	}
+
+	SpriteRenderData sprite = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)];
 	
 	uint parent = sprite.mAliveParent & SPRITE_PARENT_MASK;
-	EmitterData emitter = Get(emitterData)[Get(pushConsts).mSimSection][parent];
+	EmitterData emitter = Get(emitterData)[EMITTER_DATA_OFFSET(Get(pushConsts).mSimSection, parent)];
 
 	// EMITTER ROTATION
 	

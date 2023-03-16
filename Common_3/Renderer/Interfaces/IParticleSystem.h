@@ -44,7 +44,6 @@ typedef uint64_t ProfileToken;
 
 typedef enum ParticleSystemQualitySetting
 {
-
 	PS_QUALITY_LOW = 0,
 	PS_QUALITY_MEDIUM,
 	PS_QUALITY_HIGH,
@@ -54,54 +53,50 @@ typedef enum ParticleSystemQualitySetting
 
 typedef struct ParticleSystemInitDesc
 {
-
-	Renderer* pRenderer; 
+	Renderer* pRenderer = nullptr; 
 
 } ParticleSystemInitDesc;
 
 typedef struct ParticleSystemLoadDesc
 {
+	RootSignature* pRenderingRootSignature = nullptr;
+	RootSignature* pSimulationRootSignature = nullptr;
 
-	ParticleSystemQualitySetting mQuality;
-
-	RenderTarget* pDepthBuffer;
-	RenderTarget* pRainBlockerMap;
-	RenderTarget* pScreenRenderTarget;
+	RenderTarget* pDepthBuffer = nullptr;
+	RenderTarget* pRainBlockerMap = nullptr;
+	RenderTarget* pScreenRenderTarget = nullptr;
 	
-	int32_t mSwapWidth;
-	int32_t mSwapHeight;
+	int32_t mSwapWidth = 0;
+	int32_t mSwapHeight = 0;
 
-	uint32_t mSwapColorFormat;
-	uint32_t mDepthFormat;
-	uint32_t mColorSampleQuality;
+	uint32_t mSwapColorFormat = 0;
+	uint32_t mDepthFormat = 0;
+	uint32_t mColorSampleQuality = 0;
 
-	RootSignature* pRenderingRootSignature;
-	RootSignature* pSimulationRootSignature;
+	ParticleSystemQualitySetting mQuality = ParticleSystemQualitySetting::PS_QUALITY_LOW;
 
+	bool mUseRhCoords = false;
 } ParticleSystemLoadDesc;
 
 typedef struct ParticleSystemUpdateDesc
 {
+	ParticlePerFrameConstants* pFrameConstants = nullptr;
 
-	ParticlePerFrameConstants* pFrameConstants;
-
-	float3   mViewOrigin;
-	uint32_t mFrameIndex;
+	float3   mViewOrigin = {};
+	uint32_t mFrameIndex = 0;
 
 	bool     mPreventInitStage = false;
-
 } ParticleSystemUpdateDesc;
 
 typedef struct ParticleSystemSimulateDesc
 {
+	DescriptorSet* pMeshDescriptorSet = nullptr;
 
-	DescriptorSet* pMeshDescriptorSet;
+	uint32_t*      pParticleMeshIndexCounts = nullptr;
+	uint32_t       mParticleMeshCount = 0;
 
-	uint32_t*      pParticleMeshIndexCounts;
-	uint32_t       mParticleMeshCount;
-
-	uint32_t       mFrameIndex;
-	ProfileToken   mProfileToken;
+	uint32_t       mFrameIndex = 0;
+	ProfileToken   mProfileToken = {};
 				  
 	bool           mRainBlockerCollision = false; 
 	bool           mPreventInitStage = false;
@@ -110,18 +105,16 @@ typedef struct ParticleSystemSimulateDesc
 
 typedef struct ParticleSystemDrawDesc
 {
+	RenderTarget*  pRenderTarget = nullptr; 
+	DescriptorSet* pTextureDescriptorSet = nullptr;
 
-	RenderTarget*  pRenderTarget; 
-	DescriptorSet* pTextureDescriptorSet; 
+	Geometry**     ppParticleMeshes = nullptr;
+	uint32_t       mParticleMeshCount = 0; 
 
-	Geometry**     ppParticleMeshes;
-	uint32_t       mParticleMeshCount; 
-
-	uint32_t       mFrameIndex; 
-	ProfileToken   mProfileToken;
+	uint32_t       mFrameIndex = 0; 
+	ProfileToken   mProfileToken = {};
 
 	bool           mDrawForceField = false;
-
 } ParticleSystemDrawDesc;
 
 FORGE_RENDERER_API bool initParticleSystem(ParticleSystemInitDesc* pDesc, bool isResetting = false);
@@ -150,4 +143,4 @@ FORGE_RENDERER_API void removeParticleSystemEmitter(uint64_t emitterEntity);
 
 FORGE_RENDERER_API void updateParticleSystemEmitter(EmitterData* pUpdatedData, uint64_t emitterEntity);
 
-FORGE_RENDERER_API void assignTextureToEmitterStagedForInit(uint64_t emitterEntity, uint32_t textureID);
+FORGE_RENDERER_API void updateParticleSystemEmitterPrefab(EmitterData* pUpdatedData, uint32_t prefabID);

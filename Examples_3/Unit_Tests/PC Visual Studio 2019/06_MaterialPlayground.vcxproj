@@ -39,6 +39,7 @@
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_resolve_depth.frag.fsl" />
   </ItemGroup>
   <ItemGroup>
+    <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\Particles_ShaderList.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\BRDFIntegration.comp.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\computeIrradianceMap.comp.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\computeSpecularMap.comp.fsl" />
@@ -140,6 +141,7 @@
       <Command>:: Copy Art files
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
@@ -165,7 +167,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
       <Compile>true</Compile>
-      <Language>VULKAN DIRECT3D11 DIRECT3D12</Language>
+      <Language>VULKAN DIRECT3D12</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -213,6 +215,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
       <Command>:: Copy Art files
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
@@ -238,7 +241,7 @@ xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
       <Compile>true</Compile>
-      <Language>VULKAN DIRECT3D11 DIRECT3D12</Language>
+      <Language>VULKAN DIRECT3D12</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

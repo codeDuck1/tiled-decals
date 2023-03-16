@@ -24,12 +24,14 @@
 
 #include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
-#include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
+
+#define PARTICLES_SIM_UPDATE_STAGE
+#include "sprite_sim_resources.h.fsl"
 
 #ifndef DIRECT3D11
 
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 ENABLE_WAVEOPS(WAVE_OPS_VOTE_BIT)
 #endif
 
@@ -126,14 +128,14 @@ void KillSprite(
 	if (emitter.mRenderMode == EMITTER_RENDER_MODE_RIBBON || emitter.mRenderMode == EMITTER_RENDER_MODE_BEAM)
 	{
 		uint killListIndex;
-		AtomicAdd(Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mKillCount, 1, killListIndex);
-		Get(killLists)[Get(pushConsts).mSimSection][emitterStartOffset + killListIndex] = spriteSlot;
+		AtomicAdd(Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mKillCount, 1, killListIndex);
+		Get(killLists)[KILL_LIST_OFFSET(emitterStartOffset + killListIndex)] = spriteSlot;
 	}
     else
     {
         uint deadListIndex;
-        AtomicAdd(Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mDeadCount, 1, deadListIndex);
-        Get(deadLists)[Get(pushConsts).mSimSection][emitterStartOffset + deadListIndex] = spriteSlot;
+        AtomicAdd(Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount, 1, deadListIndex);
+        Get(deadLists)[DEAD_LIST_OFFSET(emitterStartOffset + deadListIndex)] = spriteSlot;
     }
 }
 
@@ -147,13 +149,13 @@ void AdvanceSprite(
 	float dt
 )
 {
-	float smoothAgeNorm = smoothstep(0.0f, 1.0f, Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAgeNorm);
+	float smoothAgeNorm = smoothstep(0.0f, 1.0f, Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAgeNorm);
 		
 	float emitterLS = float(emitter.mLocalSpace);
 	float3 emitterPos = emitter.mPosition.xyz;
 	float3 emitterRot = emitter.mEmitterRotation.xyz;
 
-	float3 finalVelocity = Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mVelocity.xyz;
+	float3 finalVelocity = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mVelocity.xyz;
 
 	uint meshID = emitter.mParticleMeshID;
 	uint renderMode = emitter.mRenderMode;
@@ -176,7 +178,7 @@ void AdvanceSprite(
 		// Drag.
 
 		float dragK = emitter.mForceOverLife.mDragCoefficient;
-		float3 drag = -dragK * Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mVelocity.xyz;
+		float3 drag = -dragK * Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mVelocity.xyz;
 
 		// Force Fields.
 
@@ -191,7 +193,7 @@ void AdvanceSprite(
 			
 			float3 forcePos = lerp(forceFieldData.xyz, folEmitterPos + forceFieldData.xyz, folLocalSpace);
 		
-			float3 forceVec = forcePos - Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz;
+			float3 forceVec = forcePos - Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz;
 			float forceLen = length(forceVec);
 			float ratio = forceLen / forceRad;
 			float apply = when_le(forceLen, forceRad);
@@ -219,20 +221,20 @@ void AdvanceSprite(
 
 		float3 orbitalVelocity = dt * emitter.mVelocityOverLife.mOrbitalVelocity.xyz;
 		float3 orbitPos = emitterPos + emitter.mVelocityOverLife.mOrbitalOffset.xyz;
-		float3 orbitalRot = rotate_float3(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz - orbitPos, orbitalVelocity);
+		float3 orbitalRot = rotate_float3(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz - orbitPos, orbitalVelocity);
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz = lerp(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz, orbitalRot.xyz + orbitPos, useVOL);
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz = lerp(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz, orbitalRot.xyz + orbitPos, useVOL);
 	}
 	
 	// BASIC MOVEMENT
 	{
 		float useBM = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_BASIC_MOVEMENT));
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mVelocity.xyz = finalVelocity;
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz += useBM * (Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mVelocity.xyz * dt);
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mVelocity.xyz = finalVelocity;
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz += useBM * (Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mVelocity.xyz * dt);
 
-		float3 worldSpacePos = lerp(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz, emitterPos + Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mPosition.xyz, emitterLS);
-		Get(cameraDistanceBuffers)[Get(pushConsts).mSimSection][spriteSlot] = camera_distance_sq(worldSpacePos);
+		float3 worldSpacePos = lerp(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz, emitterPos + Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition.xyz, emitterLS);
+		Get(cameraDistanceBuffers)[CAM_DISTS_OFFSET(spriteSlot)] = camera_distance_sq(worldSpacePos);
 	}
 
 	// ROTATION OVER LIFE
@@ -242,62 +244,62 @@ void AdvanceSprite(
 		float3 spriteRotation = emitter.mRotationOverLifeData.xyz;
 		float speed = emitter.mRotationOverLifeData.w;
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mRotation.xyz += useROL * speed * spriteRotation * dt;
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mRotation.xyz += useROL * speed * spriteRotation * dt;
 	}
 	
 	// COLOR OVER LIFE
 	{
 		float useCOL = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_COLOR_OVER_LIFE));
 
-		float3 oldColor = unpack3PNFromFP32(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked);
+		float3 oldColor = unpack3PNFromFP32(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mColorPacked);
 		float3 newColor = SampleColorDistribution(emitter.mColorDistribution, smoothAgeNorm);
 		float3 finalColor = lerp(oldColor, newColor, useCOL); // Need to lerp using the UNPACKED colors!
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mColorPacked = pack3PNForFP32(finalColor);
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mColorPacked = pack3PNForFP32(finalColor);
 	}
 
 	// ALPHA OVER LIFE
 	{
 		float useAOL = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_ALPHA_OVER_LIFE));
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAlpha = lerp(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAlpha, SampleAlphaDistribution(emitter.mAlphaDistribution, smoothAgeNorm), useAOL);
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAlpha = lerp(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAlpha, SampleAlphaDistribution(emitter.mAlphaDistribution, smoothAgeNorm), useAOL);
 	}
 	
 	// SCALE OVER LIFE
 	{
 		float useSOL = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_SCALE_OVER_LIFE));
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mScale = lerp(Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mScale, SampleScaleDistribution(emitter.mScaleDistribution, smoothAgeNorm), useSOL); 
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mScale = lerp(Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mScale, SampleScaleDistribution(emitter.mScaleDistribution, smoothAgeNorm), useSOL); 
 	}
 
 	// PARTICLE LIFETIME DECAY
 	{
 		float usePLD = step(0.5f, float(operatorFlags & EMITTER_OPERATOR_PARTICLE_LIFETIME_DECAY));
 
-		Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAgeNorm += usePLD * (dt / emitter.mParticleLifetime); 
+		Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAgeNorm += usePLD * (dt / emitter.mParticleLifetime); 
 	}
 
 	// Increment number of sprites still alive after update. 
 	uint prevAliveCount;
-	AtomicAdd(Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mAliveCounts[currAliveList % SPRITE_ALIVE_LIST_COUNT], 1, prevAliveCount); 
-	Get(aliveLists)[currAliveList][emitterStartOffset + prevAliveCount] = spriteSlot; 
+	AtomicAdd(Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[currAliveList % SPRITE_ALIVE_LIST_COUNT], 1, prevAliveCount); 
+	Get(aliveLists)[ALIVE_LIST_OFFSET(currAliveList, (emitterStartOffset + prevAliveCount))] = spriteSlot; 
 
 	if (renderMode != EMITTER_RENDER_MODE_MESH)
 	{
-		uint spriteArgBufferIndex = Get(pushConsts).mSimSection * PARTICLE_BLEND_STATE_TOTAL_COUNT + blendState;
+		uint spriteArgBufferIndex = SPRITE_INDIRECT_DRAW_ARG_OFFSET(blendState);
 
 		// Increment instance count for indirect draw call.
 		uint prevInstanceCount;
-		AtomicAdd(Get(spriteIndirectDrawArgBuffers)[spriteArgBufferIndex][0].instanceCount, 1, prevInstanceCount);
-		Get(aliveDrawLists)[spriteArgBufferIndex][prevInstanceCount] = spriteSlot; 
+		AtomicAdd(Get(spriteIndirectDrawArgBuffers)[spriteArgBufferIndex].instanceCount, 1, prevInstanceCount);
+		Get(aliveDrawLists)[ALIVE_DRAW_LIST_OFFSET(Get(pushConsts).mSimSection, blendState, prevInstanceCount)] = spriteSlot; 
 	}
 	else
 	{
-		uint meshArgBufferIndex = (Get(pushConsts).mSimSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blendState * MAX_SPRITE_MESHES) + meshID;
+		uint meshArgBufferIndex = MESH_INDIRECT_DRAW_ARG_OFFSET(blendState, meshID);
 
 		// Increment instance count for indirect draw call.  
 		uint prevInstanceCount;
-		AtomicAdd(Get(meshIndirectDrawArgBuffers)[meshArgBufferIndex][0].instanceCount, 1, prevInstanceCount);
-		Get(meshAliveDrawLists)[meshArgBufferIndex][prevInstanceCount] = spriteSlot; 
+		AtomicAdd(Get(meshIndirectDrawArgBuffers)[meshArgBufferIndex].instanceCount, 1, prevInstanceCount);
+		Get(meshAliveDrawLists)[MESH_ALIVE_DRAW_LIST_OFFSET(Get(pushConsts).mSimSection, blendState, meshID, prevInstanceCount)] = spriteSlot; 
 	}
 	
 }
@@ -313,7 +315,7 @@ void UpdateSprite(
 	bool spriteOld
 )
 {
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (!WaveActiveAnyTrue(spriteOld))
 	{
 		AdvanceSprite(emitter, emitterId, spriteSlot, emitterStartOffset, currAliveList, operatorFlags, dt);
@@ -344,17 +346,14 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
     INIT_MAIN;
 	
 #ifndef DIRECT3D11
-
-	RESET_DISPATCH_ARGS(PARTICLE_DISPATCH_INDEX_UPDATE);
 	Get(globalSimulationData)[0].mEmittersToUpdate[Get(pushConsts).mSimSection] = 0;
-
-	uint updateArgIndex = Get(pushConsts).mSimSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_UPDATE; 
-	uint emitterId = Get(emitterIdData)[updateArgIndex][inGroupId.x];
+		
+	uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_UPDATE, inGroupId.x)];
 	bool emitterGuard = emitterId == UINT_MAX;
 
-	EmitterData emitter = Get(emitterData)[Get(pushConsts).mSimSection][emitterId];
+	EmitterData emitter = Get(emitterData)[EMITTER_DATA_OFFSET(Get(pushConsts).mSimSection, emitterId)];
 
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAnyTrue(emitterGuard))
 	{
 		if (emitterGuard)
@@ -362,14 +361,19 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
 			RETURN();
 		}
 	}
+#else
+	if (emitterGuard)
+	{
+		RETURN();
+	}
 #endif
 
 	uint pageCount = emitter.mPageCount;
 	uint totalSprites = pageCount * SPRITE_PAGE_SIZE;
 
-	bool totalSpriteGuard = Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mInitializedCount != totalSprites;
+	bool totalSpriteGuard = Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mInitializedCount != totalSprites;
 
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAnyTrue(totalSpriteGuard))
 	{
 		if (totalSpriteGuard)
@@ -377,18 +381,28 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
 			RETURN();
 		}
 	}
+#else
+	if (totalSpriteGuard)
+	{
+		RETURN();
+	}
 #endif
 
 	uint pageId = inGroupId.y;
 	bool pageGuard = pageId >= pageCount;
 
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAnyTrue(pageGuard))
 	{
 		if (pageGuard)
 		{
 			RETURN();
 		}
+	}
+#else
+	if (pageGuard)
+	{
+		RETURN();
 	}
 #endif
 	
@@ -397,8 +411,8 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
 
 	uint spriteEmitterIndex = (pageId * SPRITE_PAGE_SIZE) + (inGroupId.z * SPRITE_PAGE_GROUP_SIZE + inGroupThreadId.z);
 	
-#ifdef HT_WAVEOPS_OPTIMIZED
 	bool spriteGuard = spriteEmitterIndex >= emitter.mMaxSprites;
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAnyTrue(spriteGuard))
 	{
 		if (spriteGuard)
@@ -406,26 +420,36 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
 			RETURN();
 		}
 	}
+#else
+	if (spriteGuard)
+	{
+		RETURN();
+	}
 #endif
 
-#ifdef HT_WAVEOPS_OPTIMIZED
-	spriteGuard = spriteEmitterIndex >= Get(emitterLifeData)[Get(pushConsts).mSimSection][emitterId].mAliveCounts[prevAliveList % SPRITE_ALIVE_LIST_COUNT];
+	spriteGuard = spriteEmitterIndex >= Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[prevAliveList % SPRITE_ALIVE_LIST_COUNT];
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAnyTrue(spriteGuard))
 	{
 		if (spriteGuard)
 		{
 			RETURN();
 		}
+	}
+#else
+	if (spriteGuard)
+	{
+		RETURN();
 	}
 #endif
 	
 	uint emitterStartOffset = emitter.mPageOffset * SPRITE_PAGE_SIZE;
-	uint spriteSlot = Get(aliveLists)[prevAliveList][emitterStartOffset + spriteEmitterIndex];
+	uint spriteSlot = Get(aliveLists)[ALIVE_LIST_OFFSET(prevAliveList, (emitterStartOffset + spriteEmitterIndex))];
 	
 	float dt = Get(spriteConstants).mDeltaTime;
 
-	bool spriteAlive = (Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAliveParent & SPRITE_ALIVE_MASK) > 0;
-	bool spriteOld = Get(spriteRenderData)[Get(pushConsts).mSimSection][spriteSlot].mAgeNorm >= 0.99999f;
+	bool spriteAlive = (Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAliveParent & SPRITE_ALIVE_MASK) > 0;
+	bool spriteOld = Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAgeNorm >= 0.99999f;
 	
 	//------------------------------------------------------------------------------
 	// UPDATE
@@ -437,7 +461,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) inDispatchThreadId, SV_GroupThreadID(ui
 
 	// SPRITE UPDATES
 
-#ifdef HT_WAVEOPS_OPTIMIZED
+#ifdef PARTICLES_WAVEOPS_OPTIMIZED
 	if (WaveActiveAllTrue(spriteAlive))
 	{
 		UpdateSprite(emitter, emitterId, spriteSlot, emitterStartOffset, currAliveList, operatorFlags, dt, spriteOld);

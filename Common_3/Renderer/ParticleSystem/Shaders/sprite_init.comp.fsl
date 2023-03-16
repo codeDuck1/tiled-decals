@@ -24,8 +24,11 @@
 
 #include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_defs.h.fsl"
-#include "sprite_sim_resources.h.fsl"
 #include "sprite_helpers.h.fsl"
+
+#define PARTICLES_SIM_INIT_STAGE
+#include "sprite_sim_resources.h.fsl"
+
 
 NUM_THREADS(1, 1, SPRITE_PAGE_GROUP_SIZE)
 void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroupId, SV_DispatchThreadID(uint3) inDispatchThreadId )
@@ -36,38 +39,33 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 	
 	uint simSection = Get(pushConsts).mSimSection;
 
-	Get(initializationDispatchArgBuffers)[simSection][Get(pushConsts).mEmitterId].dispatchX = 0;
-	Get(initializationDispatchArgBuffers)[simSection][Get(pushConsts).mEmitterId].dispatchY = 0;
-	Get(initializationDispatchArgBuffers)[simSection][Get(pushConsts).mEmitterId].dispatchZ = 0;
 	Get(globalSimulationData)[0].mEmittersToInit[simSection] = 0;
-
-	uint initArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_INIT; 
-	uint emitterId = Get(emitterIdData)[initArgIndex][Get(pushConsts).mEmitterId];
+		
+	uint emitterId = Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_INIT, Get(pushConsts).mEmitterId)];
 
 	if (inDispatchThreadId.x == 0 && inDispatchThreadId.y == 0 && inDispatchThreadId.z == 0)
 	{
 		// Queue this new emitter for kickoff. 
 
 		uint kickoffListIndex;
-		uint kickoffArgIndex = simSection * PARTICLE_DISPATCH_INDEX_COUNT + PARTICLE_DISPATCH_INDEX_KICKOFF; 
 		AtomicAdd(Get(globalSimulationData)[0].mEmittersToKickoff[simSection], 1, kickoffListIndex);
-		Get(emitterIdData)[kickoffArgIndex][kickoffListIndex] = emitterId;
+		Get(emitterIdData)[EMITTER_ID_DATA_OFFSET(PARTICLE_DISPATCH_INDEX_KICKOFF, kickoffListIndex)] = emitterId;
 		        
-        Get(emitterLifeData)[simSection][emitterId].mAlive = 1;
-        Get(emitterLifeData)[simSection][emitterId].mAliveCounts[0] = 0;
-		Get(emitterLifeData)[simSection][emitterId].mAliveCounts[1] = 0;
-		Get(emitterLifeData)[simSection][emitterId].mDeadCount = Get(emitterData)[simSection][emitterId].mMaxSprites; 
-		Get(emitterLifeData)[simSection][emitterId].mKillCount = 0; 
-		Get(emitterLifeData)[simSection][emitterId].mLifetime = 0.0f; 
-		Get(emitterLifeData)[simSection][emitterId].mTimeSinceLastSpawn = 0.0f;
-		Get(emitterLifeData)[simSection][emitterId].mLastSpawnIndexCurr = SPRITE_INDEX_INVALID;
-		Get(emitterLifeData)[simSection][emitterId].mLastSpawnIndexPrev = SPRITE_INDEX_INVALID;
+        Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAlive = 1;
+        Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[0] = 0;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mAliveCounts[1] = 0;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mDeadCount = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mMaxSprites; 
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mKillCount = 0; 
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLifetime = 0.0f; 
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mTimeSinceLastSpawn = 0.0f;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexCurr = SPRITE_INDEX_INVALID;
+		Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mLastSpawnIndexPrev = SPRITE_INDEX_INVALID;
 	}
 
-	uint pageCount = Get(emitterData)[simSection][emitterId].mPageCount;
+	uint pageCount = Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageCount;
 	uint totalSprites = pageCount * SPRITE_PAGE_SIZE;
 	
-	if (Get(emitterLifeData)[simSection][emitterId].mInitializedCount == totalSprites)
+	if (Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mInitializedCount == totalSprites)
 	{
 		RETURN();
 	}
@@ -79,44 +77,30 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupThreadId, SV_GroupID(uint3) inGroup
 		RETURN();
 	}
 
-	uint spriteSlot = (Get(emitterData)[simSection][emitterId].mPageOffset * SPRITE_PAGE_SIZE) + (pageId * SPRITE_PAGE_SIZE) + ((inGroupId.z * SPRITE_PAGE_GROUP_SIZE) + inGroupThreadId.z);
+	uint spriteSlot = (Get(emitterData)[EMITTER_DATA_OFFSET(simSection, emitterId)].mPageOffset * SPRITE_PAGE_SIZE) + (pageId * SPRITE_PAGE_SIZE) + ((inGroupId.z * SPRITE_PAGE_GROUP_SIZE) + inGroupThreadId.z);
 	
-	Get(deadLists)[simSection][spriteSlot] = spriteSlot; 
-	Get(killLists)[simSection][spriteSlot] = 0xFFFFFFFF;
+	Get(deadLists)[DEAD_LIST_OFFSET(spriteSlot)] = spriteSlot; 
+	Get(killLists)[KILL_LIST_OFFSET(spriteSlot)] = 0xFFFFFFFF;
 
 	for (uint list = 0; list < SPRITE_ALIVE_LIST_COUNT; ++list)
 	{
 		uint listIndex = simSection * SPRITE_ALIVE_LIST_COUNT + list;
 
-		Get(aliveLists)[listIndex][spriteSlot] = 0xFFFFFFFF;
+		Get(aliveLists)[ALIVE_LIST_OFFSET(listIndex, spriteSlot)] = 0xFFFFFFFF;
 	}
 
-	//for (uint blend = 0; blend < PARTICLE_BLEND_STATE_TOTAL_COUNT; ++blend)
-	//{
-	//	uint spriteIndex = simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT + blend;
-	//	
-	//	Get(aliveDrawLists)[spriteIndex][spriteSlot] = 0xFFFFFFFF;
-	//
-	//	for (uint mesh = 0; mesh < MAX_SPRITE_MESHES; ++mesh)
-	//	{
-	//		uint meshIndex = (simSection * PARTICLE_BLEND_STATE_TOTAL_COUNT * MAX_SPRITE_MESHES) + (blend * MAX_SPRITE_MESHES) + mesh;
-	//		
-	//		Get(meshAliveDrawLists)[meshIndex][spriteSlot] = 0xFFFFFFFF;
-	//	}
-	//}
-
-	Get(spriteRenderData)[simSection][spriteSlot].mPosition = float4(0.0f, 0.0f, 0.0f, 0.0f);
-	Get(spriteRenderData)[simSection][spriteSlot].mVelocity = float4(0.0f, 0.0f, 0.0f, 0.0f);
-	Get(spriteRenderData)[simSection][spriteSlot].mColorPacked = 0.0f;
-	Get(spriteRenderData)[simSection][spriteSlot].mScale = float2(0.0f, 0.0f);
-	Get(spriteRenderData)[simSection][spriteSlot].mAlpha = 0.0f;
-	Get(spriteRenderData)[simSection][spriteSlot].mAgeNorm = 0.0f;
-	Get(spriteRenderData)[simSection][spriteSlot].mConnectionPrev = SPRITE_INDEX_INVALID;
-	Get(spriteRenderData)[simSection][spriteSlot].mConnectionNext = SPRITE_INDEX_INVALID;
-	Get(spriteRenderData)[simSection][spriteSlot].mAliveParent = 0;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mPosition = float4(0.0f, 0.0f, 0.0f, 0.0f);
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mVelocity = float4(0.0f, 0.0f, 0.0f, 0.0f);
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mColorPacked = 0.0f;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mScale = float2(0.0f, 0.0f);
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAlpha = 0.0f;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAgeNorm = 0.0f;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionPrev = SPRITE_INDEX_INVALID;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mConnectionNext = SPRITE_INDEX_INVALID;
+	Get(spriteRenderData)[SPRITE_RENDER_DATA_OFFSET(spriteSlot)].mAliveParent = 0;
 
 	uint prevInit;
-	AtomicAdd(Get(emitterLifeData)[simSection][emitterId].mInitializedCount, 1, prevInit);
+	AtomicAdd(Get(emitterLifeData)[EMITTER_LIFE_DATA_OFFSET(emitterId)].mInitializedCount, 1, prevInit);
 	
 #endif
 
