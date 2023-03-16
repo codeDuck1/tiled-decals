@@ -367,11 +367,11 @@ vec<T, 4> _LoadTex3D(texture3d<T, A> tex, uint3 p, uint lod)
 #define CompareTex2D(TEX, SMP, PC) (TEX).sample_compare(SMP, (PC).xy, (PC).z, level(0))
 #define CompareTex2DProj(TEX, SMP, PC) (TEX).sample_compare(SMP, (PC).xy/(PC).w, (PC).z/(PC).w, level(0))
 
-// #define GatherRedTex2D(NAME, SAMPLER, COORD) textureGather(sampler2D( (NAME), (SAMPLER) ), (COORD) ).rrrr
-#define GatherRedTex2D(NAME, SAMPLER, COORD) (NAME).gather( (SAMPLER), (COORD), int2(0) ).rrrr
+// #define GatherRedTex2D(NAME, SAMPLER, COORD) textureGather(sampler2D( (NAME), (SAMPLER) ), (COORD) )
+#define GatherRedTex2D(NAME, SAMPLER, COORD) (NAME).gather( (SAMPLER), (COORD), int2(0) )
 // Tex.gather(TexSampler, f2TexCoord, int2(0));
 
-#define GatherRedOffsetTex2D(NAME, SAMPLER, COORD, OFFSET) (NAME).gather( (SAMPLER), (COORD), OFFSET ).rrrr
+#define GatherRedOffsetTex2D(NAME, SAMPLER, COORD, OFFSET) (NAME).gather( (SAMPLER), (COORD), OFFSET )
 
 // #define BUFFER(NAME) NAME
 
