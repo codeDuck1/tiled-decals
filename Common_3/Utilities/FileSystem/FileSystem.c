@@ -41,15 +41,19 @@
 // MARK: - Minor filename manipulation
 /************************************************************************/
 
-#if defined(_WINDOWS)
-#define isDirectorySeparator(c) ((c) == '/' || (c) == '\\')
-#else
-#define isDirectorySeparator(c) ((c) == '/')
-#endif
+static inline bool isDirectorySeparator(char c)
+{
+	return (c) == '/' || (c) == '\\';
+}
 
 static inline char separatorFilter(char c, char separator)
 {
 	return isDirectorySeparator(c) ? separator : c;
+}
+
+static inline bool isDriveLetter(const char *path)
+{
+	return path[0] && path[1] == ':' && isDirectorySeparator(path[2]);
 }
 
 FORGE_API size_t fsNormalizePathContinue(
@@ -61,56 +65,71 @@ FORGE_API size_t fsNormalizePathContinue(
 
 FORGE_API bool fsIsNormalizedPath(const char* path, char separator)
 {
+	const char* cur = path;
+
+	// skip drive letter
+	if (isDriveLetter(cur))
+		cur += 2;
+
 	// Whenever we found any entry except ".."
-	bool entryFound = 0;
+	bool realEntryFound = 0;
 
-	// verify
-	for (const char* cur = path; *cur; ++cur)
+	// -1  cur is not an entry start
+	// 0   cur must be an entry start
+	// >0  number of dots in the beginning of the entry
+	int dotCounter = -1;
+
+	if (cur[0] == '.')
 	{
-		const char c = *cur;
+		if (cur[1] == 0)
+			return true;
 
-		bool isSeparator = isDirectorySeparator(c);
-		if (isSeparator && c != separator)
-			goto RETURN_FALSE;
+		dotCounter = 1;
+		++cur;
+	}
 
-		if (c != '.')
+	for (;; ++cur)
+	{
+		char c     = *cur;
+		bool isSep = isDirectorySeparator(c);
+		if (isSep || !c)
 		{
-			// Test for continious separators "//"
-			if (isSeparator && isDirectorySeparator(cur[1]))
+			switch (dotCounter)
+			{
+			case 0: // double separator "//" detected
+				if (isSep)
+					goto RETURN_FALSE;
+				break;
+			case 1: // entry "." is detected
+				goto RETURN_FALSE;
+			case 2: // entry ".." is detected
+				if (realEntryFound)
+					goto RETURN_FALSE;
+				break;
+			}
+
+			if (!c)
+				break;
+
+			// wrong separator
+			if (c != separator)
 				goto RETURN_FALSE;
 
-			entryFound = true;
-			continue;
+			dotCounter = 0;
 		}
-
-		bool nameStart = cur == path || cur[-1] == separator;
-
-		if (!nameStart)
+		else if (c == '.')
 		{
-			entryFound = true;
-			continue;
+			if (dotCounter >= 0)
+			{
+				++dotCounter;
+				if (dotCounter > 2)
+					realEntryFound = true;
+			}
 		}
-
-		const char nc  = cur[1];
-		const char nnc = cur[2];
-
-		if (nnc && isDirectorySeparator(nc))
-			goto RETURN_FALSE; // We found "./"
-
-		if (nc != '.')
-			continue;
-
-
-		if (isDirectorySeparator(nnc)) // If "../"
+		else
 		{
-			if (entryFound) // we can backlink ("prevdir/../" can be removed)
-				goto RETURN_FALSE;
-
-			// "../" is unresolvable, so we leave it as it is
-
-			// Skip only "..", so next iteration can detect '//'
-			cur += 1;
-			continue;
+			realEntryFound = true;
+			dotCounter     = -1;
 		}
 	}
 
@@ -153,11 +172,15 @@ FORGE_API size_t fsNormalizePathContinue(
 	// /../a/../b/
 	//     ^ noback
 
+	// set noback to beg (dropping const)
 	char* noback = cur - (cur - beg);
 
 	if (cur > beg)
 	{
-		if (separatorFilter(*beg, separator) == separator)
+		if (isDriveLetter(noback))
+			noback += 2;
+
+		if (separatorFilter(*noback, separator) == separator)
 			++noback;
 
 		for (; noback <= cur - 3;)
