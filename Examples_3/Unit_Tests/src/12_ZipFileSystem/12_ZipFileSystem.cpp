@@ -412,6 +412,119 @@ static bool testReadFileByIndex(
 	return noerr;
 }
 
+extern "C"
+{
+FORGE_API bool fsIsNormalizedPath(const char* path, char separator);
+
+FORGE_API size_t fsNormalizePathContinue(
+  const char* nextPath,
+  char        separator,
+  const char* beg,
+  char*       cur,
+  const char* end);
+
+static inline size_t fsNormalizePath(const char* path, char separator, char* output)
+{
+	return fsNormalizePathContinue(path, separator, output, output, (char*)UINTPTR_MAX);
+}
+
+FORGE_API bool fsMergeDirAndFileName(
+  const char* prePath,
+  const char* postPath,
+  char        separator,
+  size_t      outputSize,
+  char*       output);
+}
+
+#define TEST_CHECK(x) ASSERT(x); if (!(x)) return false
+
+static bool runFsRoutinesTests()
+{
+	struct Test0
+	{
+		const char* path;
+		char        separator;
+		bool        isNormalized;
+	};
+
+	Test0 tests0[] = {
+		{ ".\\", '\\', false },
+		{ ".", '/', true },
+		{ "1/..", '/', false },
+		{ "1/../", '/', false },
+		{ "", '/', true },
+		{ "\\", '/', false },
+		{ "/", '\\', false },
+		{ "C:/", '/', true },
+		{ "C:/..", '/', true },
+		{ "/..", '/', true },
+		{ "gg", '/', true },
+		{ "\\\\", '\\', false },
+		{ "../../../1", '/', true },
+		{ "./", '/', false },
+		{ "./.", '/', false },
+		{ "/..1/2", '/', true },
+		{ ".1./.../3/4../g/_/+/$/%/ /~~12..", '/', true },
+	};
+
+	for (size_t i = 0; i < TF_ARRAY_COUNT(tests0); ++i)
+	{
+		Test0 test = tests0[i];
+		TEST_CHECK(fsIsNormalizedPath(test.path, test.separator) == test.isNormalized);
+	}
+
+	struct Test1
+	{
+		const char* src;
+		const char* result;
+	};
+
+	Test1 tests1[] = {
+		{ ".", "." },
+		{ "./", "." },
+		{ "1/..", "." },
+		{ "1/../", "." },
+		{ "", "" },
+	};
+
+	char p[FS_MAX_PATH];
+	for (size_t i = 0; i < TF_ARRAY_COUNT(tests1); ++i)
+	{
+		Test1 test = tests1[i];
+		fsNormalizePath(test.src, '/', p);
+		TEST_CHECK(fsIsNormalizedPath(p, '/'));
+		TEST_CHECK(strcmp(p, test.result) == 0);
+	}
+
+	struct Test2
+	{
+		const char* src1;
+		const char* src2;
+		const char* result;
+		const char  separator;
+	};
+
+	Test2 tests2[] = {
+		{ "1/23sdf//.///4234", "../../43///55", "1/43/55", '/' },
+		{ "/1/2", "../../../../", "/../..", '/' },
+		{ "/1/2/", "/../../..", "\\..", '\\' },
+		{ "C:/1/2", "../../../../..", "C:\\..\\..\\..", '\\' },
+		{ "C:/1/2", "/../../../../../", "C:/../../..", '/' },
+	};
+
+	for (size_t i = 0; i < TF_ARRAY_COUNT(tests2); ++i)
+	{
+		Test2 test = tests2[i];
+		TEST_CHECK(fsMergeDirAndFileName(test.src1, test.src2, test.separator, sizeof p, p));
+		TEST_CHECK(fsIsNormalizedPath(p, test.separator));
+		TEST_CHECK(strcmp(p, test.result) == 0);
+	}
+
+	return true;
+};
+
+#undef TEST_CHECK
+
 static bool runArchiveReadTests()
 {
 	ASSERT(SIZEOF_ARR(pTestReadFiles) == SIZEOF_ARR(pReadErrors));
@@ -604,6 +717,8 @@ static bool runTests()
 		return false;
 	LOGF(eINFO, "Backward find succeded.");
 
+	if (!runFsRoutinesTests())
+		return false;
 	if (!runArchiveReadTests())
 		return false;
 	if (!runArchiveBenchmark())
