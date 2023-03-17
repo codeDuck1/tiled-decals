@@ -285,7 +285,7 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying);
 // MARK: - Non-static Function Definitions
 /****************************************************************************/
 
-bool addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRanges, float fontSize, uintptr_t* pFont)
+uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRanges, float fontSize, uintptr_t* pFont)
 {
 	ImGuiIO& io = ImGui::GetIO();
 	// Build and load the texture atlas into a texture
@@ -349,9 +349,11 @@ bool addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRa
 	endUpdateResource(&updateDesc, &token);
 
 	arrpush(pUserInterface->mFontTextures, pTexture);
-	io.Fonts->TexID = (void*)(arrlen(pUserInterface->mFontTextures) - 1);
+	
+	ptrdiff_t fontTextureIndex = arrlen(pUserInterface->mFontTextures) - 1;
+	io.Fonts->TexID = (void*)fontTextureIndex;
 
-	return true;
+	return (uint32_t)fontTextureIndex;
 }
 
 /****************************************************************************/
@@ -1979,10 +1981,10 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
 	uint32_t fontBufferSize = fntGetRawFontDataSize(pDesc->mFontID);
 	if (pFontBuffer)
 	{
-		addImguiFont(pFontBuffer, fontBufferSize, NULL, pDesc->mFontSize, &pComponent->pFont);
+		pComponent->pFontTextureIndex = addImguiFont(pFontBuffer, fontBufferSize, NULL, pDesc->mFontSize, &pComponent->pFont);
 	}
 #else
-	addImguiFont(NULL, NULL, NULL, NULL, &pComponent->pFont);
+	pComponent->pFontTextureIndex = addImguiFont(NULL, NULL, NULL, NULL, &pComponent->pFont);
 #endif
 
 	pComponent->mInitialWindowRect = { pDesc->mStartPosition.getX(), pDesc->mStartPosition.getY(), pDesc->mStartSize.getX(),
@@ -2003,18 +2005,25 @@ void uiDestroyComponent(UIComponent* pGui)
 	ASSERT(pGui);
 
 	uiDestroyAllComponentWidgets(pGui);
-	ptrdiff_t i;
-	for (i = 0; i < arrlen(pUserInterface->mComponents); ++i)
+
+	removeResource(pUserInterface->mFontTextures[pGui->pFontTextureIndex]);
+	arrdel(pUserInterface->mFontTextures, pGui->pFontTextureIndex);
+
+	ptrdiff_t componentIndex = 0;
+	for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
 	{
-		if (pUserInterface->mComponents[i] == pGui)
-			break;
+		UIComponent* pComponent = pUserInterface->mComponents[i];
+		if (pComponent == pGui)
+			componentIndex = i;
+
+		if (pComponent->pFontTextureIndex > pGui->pFontTextureIndex)
+			pComponent->pFontTextureIndex -= 1;
 	}
 
-	if (i < arrlen(pUserInterface->mComponents))
+	if (componentIndex < arrlen(pUserInterface->mComponents))
 	{
-
 		uiDestroyAllComponentWidgets(pGui);
-		arrdel(pUserInterface->mComponents, i);
+		arrdel(pUserInterface->mComponents, componentIndex);
 		arrfree(pGui->mWidgets);
 	}
 

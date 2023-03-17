@@ -416,6 +416,7 @@ typedef struct UIComponent
 	float4					mCurrentWindowRect				= float4(0.f, 0.f, 0.f, 0.f);
 	char					mTitle[MAX_TITLE_STR_LENGTH]	= {0};
 	uintptr_t				pFont							= 0;
+	uint32_t                pFontTextureIndex               = 0;
 	float					mAlpha							= 0.f;
 
 	// defaults to GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE
