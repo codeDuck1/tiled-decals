@@ -84,7 +84,9 @@ def util_shadertarget_dx(stage, features):
     level_dx = '_5_0' # dx11
     if features is not None:
         level_dx = '_5_1' # xbox/dx12 default
-        if Features.VRS in features:
+        if Features.RAYTRACING in features:
+            level_dx = '_6_5'
+        elif Features.VRS in features:
             level_dx = '_6_4'
     stage_dx = {
         Stages.VERT: 'vs',
@@ -190,7 +192,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 Stages.TESE: 'sce_ds_vs_prospero',
             }
             params += ['-profile', shader_profile[binary.stage]]
-            params += ['-I'+fsl_basepath, '-o', compiled_filepath, src]
+            params += ['-I' + fsl_basepath]
+            if Features.RAYTRACING in binary.features:
+                sdkDir = os.environ['SCE_PROSPERO_SDK_DIR']
+                params += ['-I' + sdkDir + '\\target\\include_common\\']
+                params += ['-llibScePsr.wal', '-L' + sdkDir + '\\target\\lib\\']
+            params += ['-o', compiled_filepath, src]
 
         elif platform in [Platforms.XBOX, Platforms.SCARLETT]:
             import xbox as xbox_utils

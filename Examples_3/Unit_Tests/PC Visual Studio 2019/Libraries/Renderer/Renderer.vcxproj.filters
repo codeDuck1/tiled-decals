@@ -48,9 +48,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
       <Filter>DX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11Raytracing.cpp">
-      <Filter>DX11</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
       <Filter>DX11</Filter>
     </ClCompile>

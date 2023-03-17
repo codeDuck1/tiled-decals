@@ -30,11 +30,12 @@
 
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
+#include "../../Utilities/Math/MathTypes.h"
 
 // Renderer
 #include "../Interfaces/IGraphics.h"
 #include "../Interfaces/IRay.h"
-#include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
+#include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
@@ -42,37 +43,25 @@
 
 extern VkAllocationCallbacks gVkAllocationCallbacks;
 
-struct AccelerationStructureBottom
+struct Raytracing
 {
-	Buffer*                              pVertexBuffer;
-	Buffer*                              pIndexBuffer;
-	Buffer*                              pASBuffer;
-	VkAccelerationStructureKHR           mAccelerationStructure;
-	uint64_t                             mStructureDeviceAddress; 
-	VkAccelerationStructureGeometryKHR*  pGeometryDescs;
-	VkBuildAccelerationStructureFlagsKHR mFlags;
-	VkBuffer                             mScratchBufferBottom; 
-	VkDeviceMemory                       mScratchBufferBottomMemory; 
-	uint64_t                             mScratchBufferBottomDeviceAddress;
-	uint32_t                             mDescCount;
-	uint32_t                             mPrimitiveCount;
+	Renderer*                                        pRenderer;
+	VkPhysicalDeviceRayTracingPipelinePropertiesKHR  mRayTracingPipelineProperties;
 };
 
 struct AccelerationStructure
 {
-	AccelerationStructureBottom          mBottomAS;
-	Buffer*                              pInstanceDescBuffer;
 	Buffer*                              pASBuffer;
-	VkBuffer                             mScratchBufferTop;
-	VkDeviceMemory                       mScratchBufferTopMemory;
-	uint64_t                             mScratchBufferTopDeviceAddress;
-	uint32_t                             mInstanceDescCount;
-	uint64_t                             mScratchBufferSize;
-	VkAccelerationStructureGeometryKHR   mInstanceBufferDesc;
-	VkBuildAccelerationStructureFlagsKHR mFlags;
+	uint64_t                             mASDeviceAddress;
+	Buffer*                              pScratchBuffer;
+	uint64_t                             mScratchBufferDeviceAddress;
+	Buffer*                              pInstanceDescBuffer;
+	VkAccelerationStructureGeometryKHR*  pGeometryDescs;
 	VkAccelerationStructureKHR           mAccelerationStructure;
-	uint64_t                             mStructureDeviceAddress;
 	uint32_t                             mPrimitiveCount;
+	uint32_t                             mDescCount;
+	VkBuildAccelerationStructureFlagsKHR mFlags;
+	VkAccelerationStructureTypeKHR       mType;
 };
 
 struct ShaderLocalData
@@ -124,7 +113,7 @@ extern uint32_t util_get_memory_type(
 	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, const VkMemoryPropertyFlags& properties,
 	VkBool32* memTypeFound = nullptr);
 
-uint64_t util_get_buffer_device_address(Renderer* pRenderer, Buffer* pBuffer)
+static uint64_t GetBufferDeviceAddress(Renderer* pRenderer, Buffer* pBuffer)
 {
 	VkBufferDeviceAddressInfoKHR bufferDeviceAI = {};
 	bufferDeviceAI.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
@@ -132,7 +121,14 @@ uint64_t util_get_buffer_device_address(Renderer* pRenderer, Buffer* pBuffer)
 	return vkGetBufferDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &bufferDeviceAI);
 }
 
-VkBuildAccelerationStructureFlagsKHR util_to_vk_acceleration_structure_build_flags(AccelerationStructureBuildFlags flags)
+static inline FORGE_CONSTEXPR VkAccelerationStructureTypeKHR ToVkASType(AccelerationStructureType type)
+{
+	return ACCELERATION_STRUCTURE_TYPE_BOTTOM == type ?
+		VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR :
+		VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+}
+
+static inline FORGE_CONSTEXPR VkBuildAccelerationStructureFlagsKHR ToVkBuildASFlags(AccelerationStructureBuildFlags flags)
 {
 	VkBuildAccelerationStructureFlagsKHR ret = 0;
 	if (flags & ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_COMPACTION)
@@ -175,309 +171,6 @@ VkGeometryInstanceFlagsKHR util_to_vk_instance_flags(AccelerationStructureInstan
 	return ret;
 }
 
-VkResult util_create_bottom_as(
-	Raytracing* pRaytracing, const AccelerationStructureDescTop* pDesc, uint64_t* pScratchBufferSize, AccelerationStructureBottom* pOut)
-{
-	ASSERT(pRaytracing);
-	ASSERT(pRaytracing->pRenderer);
-	ASSERT(pDesc);
-	ASSERT(pScratchBufferSize);
-	ASSERT(pDesc->mBottomASDesc);
-	
-	Renderer* pRenderer = pRaytracing->pRenderer;
-
-	uint32_t numTriangles = 0; 
-	AccelerationStructureBottom blas = {};
-
-	blas.mDescCount = pDesc->mBottomASDesc->mDescCount;
-	blas.mFlags = util_to_vk_acceleration_structure_build_flags(pDesc->mBottomASDesc->mFlags);
-	blas.pGeometryDescs = (VkAccelerationStructureGeometryKHR*)tf_calloc(blas.mDescCount, sizeof(VkAccelerationStructureGeometryKHR));
-	for (uint32_t j = 0; j < blas.mDescCount; ++j)
-	{
-		AccelerationStructureGeometryDesc*  pGeom = &pDesc->mBottomASDesc->pGeometryDescs[j];
-		VkAccelerationStructureGeometryKHR* pGeometry = &blas.pGeometryDescs[j];
-		*pGeometry = VkAccelerationStructureGeometryKHR({});
-		pGeometry->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-		pGeometry->flags = util_to_vk_geometry_flags(pGeom->mFlags);
-		pGeometry->geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-		pGeometry->geometry.triangles = VkAccelerationStructureGeometryTrianglesDataKHR{};
-		pGeometry->geometry.triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
-
-		blas.pIndexBuffer = {};
-		if (pGeom->mIndexCount > 0)
-		{
-			SyncToken tok = {};
-			BufferLoadDesc ibDesc = {};
-			ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS | DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT;
-			ibDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-			ibDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-			ibDesc.mDesc.mSize = (pGeom->mIndexType == INDEX_TYPE_UINT32 ? sizeof(uint32_t) : sizeof(uint16_t)) * pGeom->mIndexCount;
-			ibDesc.pData = pGeom->mIndexType == INDEX_TYPE_UINT32 ? (void*)pGeom->pIndices32 : (void*)pGeom->pIndices16;
-			ibDesc.ppBuffer = &blas.pIndexBuffer;
-			addResource(&ibDesc, &tok);
-			waitForToken(&tok); 
-
-			VkDeviceOrHostAddressConstKHR indexBufferDeviceAddress = {};
-			indexBufferDeviceAddress.deviceAddress = util_get_buffer_device_address(pRenderer, blas.pIndexBuffer);
-
-			pGeometry->geometry.triangles.indexData = indexBufferDeviceAddress;
-			pGeometry->geometry.triangles.indexType = (INDEX_TYPE_UINT16 == pGeom->mIndexType) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
-
-			numTriangles += pGeom->mIndexCount / 3;
-		}
-		else
-		{
-			pGeometry->geometry.triangles.indexData = VkDeviceOrHostAddressConstKHR{};
-			pGeometry->geometry.triangles.indexType = VK_INDEX_TYPE_NONE_KHR;
-
-			numTriangles += pGeom->mVertexCount - 2; 
-		}
-
-		SyncToken tok = {};
-		BufferLoadDesc vbDesc = {};
-		vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER | DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS | DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT;
-		vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		vbDesc.mDesc.mSize = sizeof(float3) * pGeom->mVertexCount;
-		vbDesc.pData = pGeom->pVertexArray;
-		vbDesc.ppBuffer = &blas.pVertexBuffer;
-		addResource(&vbDesc, &tok);
-		waitForToken(&tok); 
-
-		VkDeviceOrHostAddressConstKHR vertexBufferDeviceAddress = {}; 
-		vertexBufferDeviceAddress.deviceAddress = util_get_buffer_device_address(pRenderer, blas.pVertexBuffer);
-
-		pGeometry->geometry.triangles.vertexData = vertexBufferDeviceAddress;
-		pGeometry->geometry.triangles.maxVertex = pGeom->mVertexCount; 
-		pGeometry->geometry.triangles.vertexStride = sizeof(float3);
-		pGeometry->geometry.triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
-
-		// #TODO (LEFT OVER FROM NV RAYTRACING)
-		//if (pGeometry->geometry.triangles.vertexStride == sizeof(float))
-		//	pGeometry->geometry.triangles.vertexFormat = VK_FORMAT_R32_SFLOAT;
-		//else if (pGeometry->geometry.triangles.vertexStride == sizeof(float) * 2)
-		//	pGeometry->geometry.triangles.vertexFormat = VK_FORMAT_R32G32_SFLOAT;
-		//else if (pGeometry->geometry.triangles.vertexStride == sizeof(float) * 3)
-		//	pGeometry->geometry.triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
-		//else if (pGeometry->geometry.triangles.vertexStride == sizeof(float) * 4)
-		//	pGeometry->geometry.triangles.vertexFormat = VK_FORMAT_R32G32B32A32_SFLOAT;
-	}
-
-	// Get size info
-	VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureBuildGeometryInfo = {};
-	accelerationStructureBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
-	accelerationStructureBuildGeometryInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-	accelerationStructureBuildGeometryInfo.flags = blas.mFlags;
-	accelerationStructureBuildGeometryInfo.geometryCount = blas.mDescCount;
-	accelerationStructureBuildGeometryInfo.pGeometries = blas.pGeometryDescs;
-
-	VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
-	accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
-	vkGetAccelerationStructureBuildSizesKHR(
-		pRenderer->mVulkan.pVkDevice,
-		VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-		&accelerationStructureBuildGeometryInfo,
-		&numTriangles,
-		&accelerationStructureBuildSizesInfo);
-
-	BufferDesc bufferDesc = {};
-	bufferDesc.mDescriptors = DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE | DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS;
-	bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
-	bufferDesc.mStructStride = 0;
-	bufferDesc.mFirstElement = 0;
-	bufferDesc.mSize = accelerationStructureBuildSizesInfo.accelerationStructureSize;
-	bufferDesc.mStartState = RESOURCE_STATE_GENERIC_READ;
-	addBuffer(pRenderer, &bufferDesc, &blas.pASBuffer);
-
-	VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
-	accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-	accelerationStructureCreate_info.buffer = blas.pASBuffer->mVulkan.pVkBuffer;
-	accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
-	accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-	CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &blas.mAccelerationStructure));
-
-	VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
-	accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
-	accelerationDeviceAddressInfo.accelerationStructure = blas.mAccelerationStructure;
-	blas.mStructureDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
-
-	blas.mPrimitiveCount = numTriangles;
-
-	*pScratchBufferSize = accelerationStructureBuildSizesInfo.buildScratchSize;
-	*pOut = blas;
-
-	// Create scratch buffer
-	// NOTE: Allocating buffer explicitly to ensure device address alignment. 
-
-	// Buffer and memory
-	VkBufferCreateInfo bufferCreateInfo{};
-	bufferCreateInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-	bufferCreateInfo.size = accelerationStructureBuildSizesInfo.buildScratchSize;
-	bufferCreateInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-	CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVulkan.pVkDevice, &bufferCreateInfo, nullptr, &pOut->mScratchBufferBottom));
-
-	VkMemoryRequirements memoryRequirements{};
-	vkGetBufferMemoryRequirements(pRenderer->mVulkan.pVkDevice, pOut->mScratchBufferBottom, &memoryRequirements);
-
-	VkMemoryAllocateFlagsInfo memoryAllocateFlagsInfo{};
-	memoryAllocateFlagsInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
-	memoryAllocateFlagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT_KHR;
-
-	VkMemoryAllocateInfo memoryAllocateInfo = {};
-	memoryAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-	memoryAllocateInfo.pNext = &memoryAllocateFlagsInfo;
-	memoryAllocateInfo.allocationSize = memoryRequirements.size;
-	//memoryAllocateInfo.memoryTypeIndex = 0;
-
-	CHECK_VKRESULT(vkAllocateMemory(pRenderer->mVulkan.pVkDevice, &memoryAllocateInfo, nullptr, &pOut->mScratchBufferBottomMemory));
-	CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVulkan.pVkDevice, pOut->mScratchBufferBottom, pOut->mScratchBufferBottomMemory, 0));
-	
-	// Buffer device address
-	VkBufferDeviceAddressInfoKHR bufferDeviceAddresInfo{};
-	bufferDeviceAddresInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
-	bufferDeviceAddresInfo.buffer = pOut->mScratchBufferBottom;
-	pOut->mScratchBufferBottomDeviceAddress = vkGetBufferDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &bufferDeviceAddresInfo);
-
-	return VK_SUCCESS; 
-}
-
-VkResult util_create_top_as(
-	Raytracing* pRaytracing, const AccelerationStructureDescTop* pDesc, uint64_t* pScratchBufferSize, AccelerationStructure* pOut)
-{
-	ASSERT(pRaytracing);
-	ASSERT(pRaytracing->pRenderer);
-	ASSERT(pDesc);
-	ASSERT(pScratchBufferSize);
-	ASSERT(pOut);
-
-	Renderer* pRenderer = pRaytracing->pRenderer; 
-
-	VkTransformMatrixKHR transformMatrix = {
-		1.0f, 0.0f, 0.0f, 0.0f,
-		0.0f, 1.0f, 0.0f, 0.0f,
-		0.0f, 0.0f, 1.0f, 0.0f 
-	};
-	/************************************************************************/
-	/*  Construct buffer with instances descriptions                        */
-	/************************************************************************/
-	VkAccelerationStructureInstanceKHR* instanceDescs = NULL;
-	arrsetlen(instanceDescs, pDesc->mInstancesDescCount);
-	for (uint32_t i = 0; i < pDesc->mInstancesDescCount; ++i)
-	{
-		AccelerationStructureInstanceDesc* pInst = &pDesc->pInstanceDescs[i];
-
-		instanceDescs[i].accelerationStructureReference = pOut->mBottomAS.mStructureDeviceAddress;
-		instanceDescs[i].flags = util_to_vk_instance_flags(pInst->mFlags);
-		instanceDescs[i].transform = transformMatrix; 
-		instanceDescs[i].instanceShaderBindingTableRecordOffset = pInst->mInstanceContributionToHitGroupIndex; // NOTE(Alex): Not sure about this...
-		instanceDescs[i].instanceCustomIndex = pInst->mInstanceID;
-		instanceDescs[i].mask = pInst->mInstanceMask;
-
-		memcpy(&instanceDescs[i].transform, &transformMatrix, sizeof(VkTransformMatrixKHR)); //-V595
-	}
-
-	BufferDesc instanceDesc = {};
-	instanceDesc.mDescriptors = DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS | DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT;
-	instanceDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-	instanceDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-	instanceDesc.mSize = arrlenu(instanceDescs) * sizeof(instanceDescs[0]);
-	addBuffer(pRenderer, &instanceDesc, &pOut->pInstanceDescBuffer);
-	if (instanceDescs)
-		memcpy(pOut->pInstanceDescBuffer->pCpuMappedAddress, instanceDescs, instanceDesc.mSize);
-	arrfree(instanceDescs);
-
-	VkDeviceOrHostAddressConstKHR instanceDataDeviceAddress = {};
-	instanceDataDeviceAddress.deviceAddress = util_get_buffer_device_address(pRenderer, pOut->pInstanceDescBuffer);
-
-	VkAccelerationStructureGeometryKHR accelerationStructureGeometry = {};
-	accelerationStructureGeometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-	accelerationStructureGeometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
-	accelerationStructureGeometry.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
-	accelerationStructureGeometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
-	accelerationStructureGeometry.geometry.instances.arrayOfPointers = VK_FALSE;
-	accelerationStructureGeometry.geometry.instances.data = instanceDataDeviceAddress;
-
-	// Get size info
-	VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureBuildGeometryInfo = {};
-	accelerationStructureBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
-	accelerationStructureBuildGeometryInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
-	accelerationStructureBuildGeometryInfo.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
-	accelerationStructureBuildGeometryInfo.geometryCount = 1;
-	accelerationStructureBuildGeometryInfo.pGeometries = &accelerationStructureGeometry;
-
-	uint32_t primitive_count = 1;
-
-	VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
-	accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
-	vkGetAccelerationStructureBuildSizesKHR(
-		pRenderer->mVulkan.pVkDevice,
-		VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-		&accelerationStructureBuildGeometryInfo,
-		&primitive_count,
-		&accelerationStructureBuildSizesInfo);
-
-	BufferDesc bufferDesc = {};
-	bufferDesc.mDescriptors = DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE | DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS;
-	bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
-	bufferDesc.mStructStride = 0;
-	bufferDesc.mFirstElement = 0;
-	bufferDesc.mSize = accelerationStructureBuildSizesInfo.accelerationStructureSize;
-	bufferDesc.mStartState = RESOURCE_STATE_GENERIC_READ;
-	addBuffer(pRenderer, &bufferDesc, &pOut->pASBuffer);
-
-	VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
-	accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-	accelerationStructureCreate_info.buffer = pOut->pASBuffer->mVulkan.pVkBuffer;
-	accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
-	accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
-	CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pOut->mAccelerationStructure));
-
-	VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
-	accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
-	accelerationDeviceAddressInfo.accelerationStructure = pOut->mAccelerationStructure;
-	pOut->mStructureDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
-
-	memcpy(&pOut->mInstanceBufferDesc, &accelerationStructureGeometry, sizeof(VkAccelerationStructureGeometryKHR));
-	pOut->mPrimitiveCount = primitive_count; 
-
-	*pScratchBufferSize = accelerationStructureBuildSizesInfo.buildScratchSize;
-
-	// Create scratch buffer
-	// NOTE: Allocating buffer explicitly to ensure device address alignment. 
-
-	// Buffer and memory
-	VkBufferCreateInfo bufferCreateInfo{};
-	bufferCreateInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-	bufferCreateInfo.size = accelerationStructureBuildSizesInfo.buildScratchSize;
-	bufferCreateInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-	CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVulkan.pVkDevice, &bufferCreateInfo, nullptr, &pOut->mScratchBufferTop));
-
-	VkMemoryRequirements memoryRequirements{};
-	vkGetBufferMemoryRequirements(pRenderer->mVulkan.pVkDevice, pOut->mScratchBufferTop, &memoryRequirements);
-
-	VkMemoryAllocateFlagsInfo memoryAllocateFlagsInfo{};
-	memoryAllocateFlagsInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
-	memoryAllocateFlagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT_KHR;
-
-	VkMemoryAllocateInfo memoryAllocateInfo = {};
-	memoryAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-	memoryAllocateInfo.pNext = &memoryAllocateFlagsInfo;
-	memoryAllocateInfo.allocationSize = memoryRequirements.size;
-	//memoryAllocateInfo.memoryTypeIndex = 0;
-
-	CHECK_VKRESULT(vkAllocateMemory(pRenderer->mVulkan.pVkDevice, &memoryAllocateInfo, nullptr, &pOut->mScratchBufferTopMemory));
-	CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVulkan.pVkDevice, pOut->mScratchBufferTop, pOut->mScratchBufferTopMemory, 0));
-
-	// Buffer device address
-	VkBufferDeviceAddressInfoKHR bufferDeviceAddresInfo{};
-	bufferDeviceAddresInfo.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
-	bufferDeviceAddresInfo.buffer = pOut->mScratchBufferTop;
-	pOut->mScratchBufferTopDeviceAddress = vkGetBufferDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &bufferDeviceAddresInfo);
-
-	return VK_SUCCESS; 
-}
-
 void util_build_acceleration_structure(
 	VkCommandBuffer pCmd, uint64_t scratchBufferDeviceAddress, VkAccelerationStructureKHR pAccelerationStructure, 
 	VkAccelerationStructureTypeKHR type, VkBuildAccelerationStructureFlagsKHR flags, const VkAccelerationStructureGeometryKHR* pGeometryDescs, 
@@ -485,33 +178,7 @@ void util_build_acceleration_structure(
 {
 	ASSERT(pCmd);
 
-	VkAccelerationStructureBuildGeometryInfoKHR accelerationBuildGeometryInfo = {};
-	accelerationBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
-	accelerationBuildGeometryInfo.type = type;
-	accelerationBuildGeometryInfo.flags = flags;
-	accelerationBuildGeometryInfo.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
-	accelerationBuildGeometryInfo.dstAccelerationStructure = pAccelerationStructure;
-	accelerationBuildGeometryInfo.geometryCount = geometriesCount;
-	accelerationBuildGeometryInfo.pGeometries = pGeometryDescs;
-	accelerationBuildGeometryInfo.scratchData.deviceAddress = scratchBufferDeviceAddress;
 
-	VkAccelerationStructureBuildRangeInfoKHR accelerationStructureBuildRangeInfo = {};
-	accelerationStructureBuildRangeInfo.primitiveCount = primitiveCount;
-	accelerationStructureBuildRangeInfo.primitiveOffset = 0;
-	accelerationStructureBuildRangeInfo.firstVertex = 0;
-	accelerationStructureBuildRangeInfo.transformOffset = 0;
-	VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = { &accelerationStructureBuildRangeInfo };
-
-	vkCmdBuildAccelerationStructuresKHR(pCmd, 1, &accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos);
-
-	VkMemoryBarrier memoryBarrier;
-	memoryBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-	memoryBarrier.pNext = nullptr;
-	memoryBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-	memoryBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-	vkCmdPipelineBarrier(
-		pCmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR, 0, 1, &memoryBarrier, 0,
-		0, 0, 0);
 }
 
 void util_calculate_max_shader_record_size(const char* const* pRecords, uint32_t shaderCount, uint64_t& maxShaderTableSize) {}
@@ -556,17 +223,12 @@ void util_fill_shader_identifiers(
 	}
 }
 
-bool vk_isRaytracingSupported(Renderer* pRenderer) 
-{ 
-	return pRenderer->mVulkan.mRaytracingSupported == 1; 
-}
-
 bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing) 
 {
 	ASSERT(pRenderer);
 	ASSERT(ppRaytracing);
 
-	if (!isRaytracingSupported(pRenderer))
+	if (!pRenderer->pActiveGpuSettings->mRaytracingSupported)
 	{
 		return false;
 	}
@@ -579,13 +241,8 @@ bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	VkPhysicalDeviceProperties2KHR deviceProperties2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &rayTracingPipelineProperties };
 	vkGetPhysicalDeviceProperties2KHR(pRenderer->mVulkan.pVkActiveGPU, &deviceProperties2);
 
-	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
-	VkPhysicalDeviceFeatures2KHR deviceFeatures2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR, &accelerationStructureFeatures };
-	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &deviceFeatures2);
-
 	pRaytracing->pRenderer = pRenderer;
 	pRaytracing->mRayTracingPipelineProperties = rayTracingPipelineProperties;
-	pRaytracing->mAccelerationStructureFeatures = accelerationStructureFeatures; 
 
 	*ppRaytracing = pRaytracing;
 	return true;
@@ -599,53 +256,261 @@ void vk_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 }
 
 void vk_addAccelerationStructure(
-	Raytracing* pRaytracing, const AccelerationStructureDescTop* pDesc, AccelerationStructure** ppAccelerationStructure)
+	Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc, AccelerationStructure** ppAccelerationStructure)
 {
 	ASSERT(pRaytracing);
 	ASSERT(pRaytracing->pRenderer);
 	ASSERT(pDesc);
 	ASSERT(ppAccelerationStructure);
 
-	AccelerationStructure* pAccelerationStructure = (AccelerationStructure*)tf_calloc(1, sizeof(*pAccelerationStructure));
-	ASSERT(pAccelerationStructure);
+	Renderer* pRenderer = pRaytracing->pRenderer;
 
-	uint64_t scratchBottomBufferSize = 0;
-	CHECK_VKRESULT(util_create_bottom_as(pRaytracing, pDesc, &scratchBottomBufferSize, &pAccelerationStructure->mBottomAS));
+	size_t memSize = sizeof(AccelerationStructure);
+	if (ACCELERATION_STRUCTURE_TYPE_BOTTOM == pDesc->mType)
+	{
+		memSize += pDesc->mBottom.mDescCount * sizeof(VkAccelerationStructureGeometryKHR);
+	}
+	else
+	{
+		memSize += 1 * sizeof(VkAccelerationStructureGeometryKHR);
+	}
 
-	uint64_t scratchTopBufferSize = 0;
-	pAccelerationStructure->mInstanceDescCount = pDesc->mInstancesDescCount;
-	CHECK_VKRESULT(util_create_top_as(pRaytracing, pDesc, &scratchTopBufferSize, pAccelerationStructure));
+	AccelerationStructure* pAS = (AccelerationStructure*)tf_calloc(1, memSize);
+	ASSERT(pAS);
 
-	pAccelerationStructure->mScratchBufferSize = max(scratchBottomBufferSize, scratchTopBufferSize);
-	pAccelerationStructure->mFlags = util_to_vk_acceleration_structure_build_flags(pDesc->mFlags);
+	pAS->mFlags = ToVkBuildASFlags(pDesc->mFlags);
+	pAS->mType = ToVkASType(pDesc->mType);
+	pAS->pGeometryDescs = (VkAccelerationStructureGeometryKHR*)(pAS + 1);
 
-	*ppAccelerationStructure = pAccelerationStructure;
+	VkDeviceSize scratchBufferSize = 0;
+
+	if (ACCELERATION_STRUCTURE_TYPE_BOTTOM == pDesc->mType)
+	{
+		pAS->mDescCount = pDesc->mBottom.mDescCount;
+
+		for (uint32_t j = 0; j < pAS->mDescCount; ++j)
+		{
+			AccelerationStructureGeometryDesc* pGeom = &pDesc->mBottom.pGeometryDescs[j];
+			VkAccelerationStructureGeometryKHR* pGeometry = &pAS->pGeometryDescs[j];
+			*pGeometry = VkAccelerationStructureGeometryKHR({});
+			pGeometry->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+			pGeometry->flags = util_to_vk_geometry_flags(pGeom->mFlags);
+			pGeometry->geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+			pGeometry->geometry.triangles = VkAccelerationStructureGeometryTrianglesDataKHR{};
+			pGeometry->geometry.triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+
+			if (pGeom->mIndexCount)
+			{
+				ASSERT(pGeom->pIndexBuffer);
+
+				VkDeviceOrHostAddressConstKHR indexBufferDeviceAddress = {};
+				indexBufferDeviceAddress.deviceAddress = GetBufferDeviceAddress(pRenderer, pGeom->pIndexBuffer) + pGeom->mIndexOffset;
+
+				pGeometry->geometry.triangles.indexData = indexBufferDeviceAddress;
+				pGeometry->geometry.triangles.indexType = (INDEX_TYPE_UINT16 == pGeom->mIndexType) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
+
+				pAS->mPrimitiveCount += pGeom->mIndexCount / 3;
+			}
+			else
+			{
+				pGeometry->geometry.triangles.indexData = VkDeviceOrHostAddressConstKHR{};
+				pGeometry->geometry.triangles.indexType = VK_INDEX_TYPE_NONE_KHR;
+
+				pAS->mPrimitiveCount += pGeom->mVertexCount - 2;
+			}
+
+
+			ASSERT(pGeom->pVertexBuffer);
+			ASSERT(pGeom->mVertexCount);
+
+			VkDeviceOrHostAddressConstKHR vertexBufferDeviceAddress = {};
+			vertexBufferDeviceAddress.deviceAddress = GetBufferDeviceAddress(pRenderer, pGeom->pVertexBuffer) + pGeom->mVertexOffset;
+
+			pGeometry->geometry.triangles.vertexData = vertexBufferDeviceAddress;
+			pGeometry->geometry.triangles.maxVertex = pGeom->mVertexCount;
+			pGeometry->geometry.triangles.vertexStride = pGeom->mVertexStride;
+			pGeometry->geometry.triangles.vertexFormat = (VkFormat)TinyImageFormat_ToVkFormat(pGeom->mVertexFormat);
+		}
+
+		// Get size info
+		VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureBuildGeometryInfo = {};
+		accelerationStructureBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+		accelerationStructureBuildGeometryInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+		accelerationStructureBuildGeometryInfo.flags = pAS->mFlags;
+		accelerationStructureBuildGeometryInfo.geometryCount = pAS->mDescCount;
+		accelerationStructureBuildGeometryInfo.pGeometries = pAS->pGeometryDescs;
+
+		VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
+		accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+		vkGetAccelerationStructureBuildSizesKHR(
+			pRenderer->mVulkan.pVkDevice,
+			VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+			&accelerationStructureBuildGeometryInfo,
+			&pAS->mPrimitiveCount,
+			&accelerationStructureBuildSizesInfo);
+
+		BufferDesc bufferDesc = {};
+		bufferDesc.mDescriptors = DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE;
+		bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
+		bufferDesc.mStructStride = 0;
+		bufferDesc.mFirstElement = 0;
+		bufferDesc.mSize = accelerationStructureBuildSizesInfo.accelerationStructureSize;
+		bufferDesc.mStartState = RESOURCE_STATE_GENERIC_READ;
+		addBuffer(pRenderer, &bufferDesc, &pAS->pASBuffer);
+
+		VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
+		accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVulkan.pVkBuffer;
+		accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
+		accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
+
+		VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
+		accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
+		accelerationDeviceAddressInfo.accelerationStructure = pAS->mAccelerationStructure;
+		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
+
+		scratchBufferSize = accelerationStructureBuildSizesInfo.buildScratchSize;
+	}
+	else
+	{
+		pAS->mDescCount = pDesc->mTop.mDescCount;
+		pAS->mPrimitiveCount = 1;
+
+		VkTransformMatrixKHR transformMatrix =
+		{
+			1.0f, 0.0f, 0.0f, 0.0f,
+			0.0f, 1.0f, 0.0f, 0.0f,
+			0.0f, 0.0f, 1.0f, 0.0f
+		};
+		/************************************************************************/
+		/*  Construct buffer with instances descriptions                        */
+		/************************************************************************/
+		VkAccelerationStructureInstanceKHR* instanceDescs = NULL;
+		arrsetlen(instanceDescs, pDesc->mTop.mDescCount);
+		for (uint32_t i = 0; i < pDesc->mTop.mDescCount; ++i)
+		{
+			AccelerationStructureInstanceDesc* pInst = &pDesc->mTop.pInstanceDescs[i];
+
+			instanceDescs[i].accelerationStructureReference = pInst->pBottomAS->mASDeviceAddress;
+			instanceDescs[i].flags = util_to_vk_instance_flags(pInst->mFlags);
+			instanceDescs[i].transform = transformMatrix;
+			instanceDescs[i].instanceShaderBindingTableRecordOffset = pInst->mInstanceContributionToHitGroupIndex; // NOTE(Alex): Not sure about this...
+			instanceDescs[i].instanceCustomIndex = pInst->mInstanceID;
+			instanceDescs[i].mask = pInst->mInstanceMask;
+
+			memcpy(&instanceDescs[i].transform, &transformMatrix, sizeof(VkTransformMatrixKHR)); //-V595
+		}
+
+		BufferDesc instanceDesc = {};
+		instanceDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT | BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT;
+		instanceDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		instanceDesc.mSize = arrlenu(instanceDescs) * sizeof(instanceDescs[0]);
+		addBuffer(pRenderer, &instanceDesc, &pAS->pInstanceDescBuffer);
+		if (instanceDescs)
+		{
+			memcpy(pAS->pInstanceDescBuffer->pCpuMappedAddress, instanceDescs, instanceDesc.mSize);
+		}
+		arrfree(instanceDescs);
+
+		VkDeviceOrHostAddressConstKHR instanceDataDeviceAddress = {};
+		instanceDataDeviceAddress.deviceAddress = GetBufferDeviceAddress(pRenderer, pAS->pInstanceDescBuffer);
+
+		VkAccelerationStructureGeometryKHR accelerationStructureGeometry = {};
+		accelerationStructureGeometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+		accelerationStructureGeometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+		accelerationStructureGeometry.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
+		accelerationStructureGeometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+		accelerationStructureGeometry.geometry.instances.arrayOfPointers = VK_FALSE;
+		accelerationStructureGeometry.geometry.instances.data = instanceDataDeviceAddress;
+
+		// Get size info
+		VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureBuildGeometryInfo = {};
+		accelerationStructureBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+		accelerationStructureBuildGeometryInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+		accelerationStructureBuildGeometryInfo.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+		accelerationStructureBuildGeometryInfo.geometryCount = 1;
+		accelerationStructureBuildGeometryInfo.pGeometries = &accelerationStructureGeometry;
+
+		VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
+		accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+		vkGetAccelerationStructureBuildSizesKHR(
+			pRenderer->mVulkan.pVkDevice,
+			VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+			&accelerationStructureBuildGeometryInfo,
+			&pAS->mPrimitiveCount,
+			&accelerationStructureBuildSizesInfo);
+
+		BufferDesc bufferDesc = {};
+		bufferDesc.mDescriptors = DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE;
+		bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
+		bufferDesc.mStructStride = 0;
+		bufferDesc.mFirstElement = 0;
+		bufferDesc.mSize = accelerationStructureBuildSizesInfo.accelerationStructureSize;
+		bufferDesc.mStartState = RESOURCE_STATE_GENERIC_READ;
+		addBuffer(pRenderer, &bufferDesc, &pAS->pASBuffer);
+
+		VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
+		accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVulkan.pVkBuffer;
+		accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
+		accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
+
+		VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
+		accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
+		accelerationDeviceAddressInfo.accelerationStructure = pAS->mAccelerationStructure;
+		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
+
+		memcpy(pAS->pGeometryDescs, &accelerationStructureGeometry, sizeof(VkAccelerationStructureGeometryKHR));
+
+		scratchBufferSize = accelerationStructureBuildSizesInfo.buildScratchSize;
+	}
+
+	// Create scratch buffer
+	BufferDesc scratchBufferDesc = {};
+	scratchBufferDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
+	scratchBufferDesc.mFlags = BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+	scratchBufferDesc.mSize = scratchBufferSize;
+	scratchBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	addBuffer(pRenderer, &scratchBufferDesc, &pAS->pScratchBuffer);
+	// Buffer device address
+	pAS->mScratchBufferDeviceAddress = GetBufferDeviceAddress(pRenderer, pAS->pScratchBuffer);
+
+	*ppAccelerationStructure = pAS;
 }
 
 void vk_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc) 
 {
 	ASSERT(pDesc);
-	ASSERT(pDesc->ppAccelerationStructures);
 
-	for (unsigned i = 0; i < pDesc->mBottomASIndicesCount; ++i)
+	AccelerationStructure* as = pDesc->pAccelerationStructure;
+
+	VkAccelerationStructureBuildGeometryInfoKHR accelerationBuildGeometryInfo = {};
+	accelerationBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+	accelerationBuildGeometryInfo.type = as->mType;
+	accelerationBuildGeometryInfo.flags = as->mFlags;
+	accelerationBuildGeometryInfo.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+	accelerationBuildGeometryInfo.dstAccelerationStructure = as->mAccelerationStructure;
+	accelerationBuildGeometryInfo.geometryCount = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR == as->mType ? as->mDescCount : 1;
+	accelerationBuildGeometryInfo.pGeometries = as->pGeometryDescs;
+	accelerationBuildGeometryInfo.scratchData.deviceAddress = as->mScratchBufferDeviceAddress;
+
+	VkAccelerationStructureBuildRangeInfoKHR accelerationStructureBuildRangeInfo = {};
+	accelerationStructureBuildRangeInfo.primitiveCount = as->mPrimitiveCount;
+	accelerationStructureBuildRangeInfo.primitiveOffset = 0;
+	accelerationStructureBuildRangeInfo.firstVertex = 0;
+	accelerationStructureBuildRangeInfo.transformOffset = 0;
+	VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = { &accelerationStructureBuildRangeInfo };
+
+	vkCmdBuildAccelerationStructuresKHR(pCmd->mVulkan.pVkCmdBuf, 1, &accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos);
+
+	if (pDesc->mIssueRWBarrier)
 	{
-		uint32_t               index = pDesc->pBottomASIndices[i];
-		AccelerationStructure* pAccelerationStructure = pDesc->ppAccelerationStructures[index];
-
-		util_build_acceleration_structure(
-			pCmd->mVulkan.pVkCmdBuf, pAccelerationStructure->mBottomAS.mScratchBufferBottomDeviceAddress, pAccelerationStructure->mBottomAS.mAccelerationStructure,
-			VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, pAccelerationStructure->mBottomAS.mFlags, pAccelerationStructure->mBottomAS.pGeometryDescs,
-			pAccelerationStructure->mBottomAS.mDescCount, pAccelerationStructure->mBottomAS.mPrimitiveCount);
-	}
-
-	for (uint32_t i = 0; i < pDesc->mCount; ++i)
-	{
-		AccelerationStructure* pAccelerationStructure = pDesc->ppAccelerationStructures[i];
-
-		util_build_acceleration_structure(
-			pCmd->mVulkan.pVkCmdBuf, pAccelerationStructure->mScratchBufferTopDeviceAddress, pAccelerationStructure->mAccelerationStructure,
-			VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, pAccelerationStructure->mFlags, &pAccelerationStructure->mInstanceBufferDesc, 1, 
-			pAccelerationStructure->mPrimitiveCount);
+		BufferBarrier barrier = { as->pASBuffer, RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE, RESOURCE_STATE_ACCELERATION_STRUCTURE_READ };
+		cmdResourceBarrier(pCmd, 1, &barrier, 0, NULL, 0, NULL);
 	}
 }
 
@@ -795,7 +660,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 		pDesc->pHitGroups, pDesc->mHitGroupCount, maxShaderTableSize, pTable->pPipeline, pHitGroupMap, pRaytracing,
 		&pTable->mHitMissLocalData[1 + pDesc->mMissShaderCount], shaderHandleStorage);
 
-	vkUnmapMemory(device, pTable->mShaderTableMemory); 
+	vkUnmapMemory(device, pTable->mShaderTableMemory);
 
 	tf_free(shaderHandleStorage);
 
@@ -824,35 +689,31 @@ void vk_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructu
 	ASSERT(pAccelerationStructure);
 
 	removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->pASBuffer);
-	removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->pInstanceDescBuffer);
+	if (VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR == pAccelerationStructure->mType)
+	{
+		removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->pInstanceDescBuffer);
+	}
 
-	if (pAccelerationStructure->mBottomAS.mScratchBufferBottomMemory)
-		vkFreeMemory(pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mBottomAS.mScratchBufferBottomMemory, nullptr);
-	if (pAccelerationStructure->mBottomAS.mScratchBufferBottom)
-		vkDestroyBuffer(pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mBottomAS.mScratchBufferBottom, nullptr);
-
-	if (pAccelerationStructure->mScratchBufferTopMemory)
-		vkFreeMemory(pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mScratchBufferTopMemory, nullptr);
-	if (pAccelerationStructure->mScratchBufferTop)
-		vkDestroyBuffer(pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mScratchBufferTop, nullptr);
+	if (pAccelerationStructure->pScratchBuffer)
+	{
+		removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->pScratchBuffer);
+		pAccelerationStructure->pScratchBuffer = NULL;
+	}
 
 	vkDestroyAccelerationStructureKHR(
 		pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mAccelerationStructure, &gVkAllocationCallbacks);
 
-	removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->mBottomAS.pASBuffer);
-	removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->mBottomAS.pVertexBuffer);
-	if (pAccelerationStructure->mBottomAS.pIndexBuffer->mVulkan.pVkBuffer != VK_NULL_HANDLE)
-		removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->mBottomAS.pIndexBuffer);
-	vkDestroyAccelerationStructureKHR(
-		pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mBottomAS.mAccelerationStructure, &gVkAllocationCallbacks);
-
-	tf_free(pAccelerationStructure->mBottomAS.pGeometryDescs);
 	tf_free(pAccelerationStructure);
 }
 
 void vk_removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure) 
 {
-	// NOT IMPLEMENTED
+	if (!pAccelerationStructure->pScratchBuffer)
+	{
+		return;
+	}
+	removeBuffer(pRaytracing->pRenderer, pAccelerationStructure->pScratchBuffer);
+	pAccelerationStructure->pScratchBuffer = NULL;
 }
 
 void vk_removeRaytracingShaderTable(Raytracing* pRaytracing, RaytracingShaderTable* pTable) 
@@ -1046,36 +907,11 @@ void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStruct
 	*pOutHandle = ppAccelerationStructures->mAccelerationStructure;
 }
 
-#else
-
-bool vk_isRaytracingSupported(Renderer* pRenderer) { return false; }
-
-bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing) { return false; }
-
-void vk_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing) {}
-
-void vk_addAccelerationStructure(
-	Raytracing* pRaytracing, const AccelerationStructureDescTop* pDesc, AccelerationStructure** ppAccelerationStructure)
-{
-}
-
-void vk_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc) {}
-
-void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShaderTableDesc* pDesc, RaytracingShaderTable** ppTable) {}
-
-void vk_cmdDispatchRays(Cmd* pCmd, Raytracing* pRaytracing, const RaytracingDispatchDesc* pDesc) {}
-
-void vk_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure) {}
-
-void vk_removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure) {}
-
-void vk_removeRaytracingShaderTable(Raytracing* pRaytracing, RaytracingShaderTable* pTable) {}
-
 #endif
 
 void initVulkanRaytracingFunctions()
 {
-	isRaytracingSupported = vk_isRaytracingSupported;
+#ifdef VK_RAYTRACING_AVAILABLE
 	initRaytracing = vk_initRaytracing;
 	removeRaytracing = vk_removeRaytracing;
 	addAccelerationStructure = vk_addAccelerationStructure;
@@ -1085,5 +921,7 @@ void initVulkanRaytracingFunctions()
 	removeRaytracingShaderTable = vk_removeRaytracingShaderTable;
 	cmdBuildAccelerationStructure = vk_cmdBuildAccelerationStructure;
 	cmdDispatchRays = vk_cmdDispatchRays;
+#endif
 }
+
 #endif

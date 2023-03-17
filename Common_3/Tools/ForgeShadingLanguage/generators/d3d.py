@@ -61,7 +61,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     if Platforms.PROSPERO == platform:
         import prospero as prospero_utils
         pssl = prospero_utils
-        shader_src += prospero_utils.preamble()
+        shader_src += prospero_utils.preamble(binary)
 
     elif Platforms.ORBIS == platform:
         import orbis as orbis_utils
@@ -97,7 +97,10 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
             if getMacroName(dtype).upper() == 'SV_PRIMITIVEID':
                 passthrough_gs = True
                 fn = dst.replace('frag', 'geom')
-                pssl.gen_passthrough_gs(shader, fn)
+                if Platforms.PROSPERO == platform:
+                    pssl.gen_passthrough_gs(shader, binary, fn)
+                else:
+                    pssl.gen_passthrough_gs(shader, fn)
                 dependencies += [(Stages.GEOM, fn, os.path.basename(fn))]
 
     srt_loc = len(shader_src)+1

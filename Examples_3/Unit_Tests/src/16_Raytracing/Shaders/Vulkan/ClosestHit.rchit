@@ -61,18 +61,23 @@ layout(binding=8, set=0) uniform texture2D materialTextures[TOTAL_IMGS];
 
 layout(binding=9, set=0) uniform sampler linearSampler;
 
-layout(binding=0, set=1) uniform gSettings
+layout(binding=0, set=1, std140) uniform gSettings
 {
-    mat4 mCameraToWorld;
+	mat4 mCameraToWorld;
+	mat4 mWorldToCamera;
+	mat4 mWorldToCameraPrevious;
+	mat4 mCameraToProjection;
+	vec2 mRtInvSize;
 	vec2 mZ1PlaneSize;
 	float mProjNear;
 	float mProjFarMinusNear;
-    vec2 mLightDirectionXY;
-	float mLightDirectionZ;
 	float mRandomSeed;
-	vec2 mSubpixelJitter;
 	uint mFrameIndex;
+	vec3 mLightDirection;
 	uint mFramesSinceCameraMove;
+	vec2 mSubpixelJitter;
+	uint mWidth;
+	uint mHeight;
 };
 
 hitAttributeEXT vec2 baryCoord;
@@ -196,7 +201,7 @@ void main()
 	vec3 surfaceAlbedo = textureLod(sampler2D(materialTextures[albedoTextureIndex], linearSampler), uv, 0).rgb;
 
 	vec3 rayOrigin = position + normal * 0.001;
-	vec3 lightDir = vec3(mLightDirectionXY, mLightDirectionZ);
+	vec3 lightDir = mLightDirection;
 
     uint rayFlags 	= gl_RayFlagsNoneEXT;
     uint cullMask 	= 0xff;

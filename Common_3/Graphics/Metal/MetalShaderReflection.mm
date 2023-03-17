@@ -51,15 +51,14 @@ struct BufferStructMember
 
 struct BufferInfo
 {
-	char   name[MAX_REFLECT_STRING_LENGTH];
-	int    bufferIndex;
-	size_t sizeInBytes;
-	size_t alignment;
-	int    currentOffset;
-	bool   isUAV;
-	bool   isArgBuffer;
-
-	BufferInfo(): bufferIndex(-1), sizeInBytes(0), alignment(0), currentOffset(0), isUAV(false), isArgBuffer(false) {}
+	char   name[MAX_REFLECT_STRING_LENGTH] = {};
+	int    bufferIndex = -1;
+	size_t sizeInBytes = 0;
+	size_t alignment = 0;
+	int    currentOffset = 0;
+	bool   isUAV = false;
+	bool   isArgBuffer = false;
+	bool   isAccelerationStructure = false;
 };
 
 struct SamplerInfo
@@ -161,6 +160,11 @@ int getSizeFromDataType(MTLDataType dataType)
 		case MTLDataTypeSampler: return 0;
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 		case MTLDataTypeIndirectCommandBuffer: return 0;
+#endif
+#if defined(MTL_RAYTRACING_AVAILABLE)
+		case MTLDataTypeInstanceAccelerationStructure:
+		case MTLDataTypePrimitiveAccelerationStructure:
+			return 0;
 #endif
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFER_INHERIT_PIPELINE)
 		case MTLDataTypeRenderPipeline: return 0;
@@ -318,7 +322,7 @@ static void reflectShaderBufferArgument(ShaderReflectionInfo* info, MTLArgument*
 	}
 
 	// Reflect buffer info
-	BufferInfo bufferInfo;
+	BufferInfo bufferInfo = {};
 	strlcpy(bufferInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
 	bufferInfo.bufferIndex = (uint32_t)arg.index;
 	bufferInfo.sizeInBytes = arg.bufferDataSize;
@@ -352,6 +356,21 @@ static void reflectShaderTextureArgument(ShaderReflectionInfo* info, MTLArgument
 	arrpush(info->textures, textureInfo);
 }
 
+#if defined(MTL_RAYTRACING_AVAILABLE)
+static void reflectShaderASArgument(ShaderReflectionInfo* info, MTLArgument* arg)
+{
+	// Reflect buffer info
+	BufferInfo bufferInfo = {};
+	strlcpy(bufferInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+	bufferInfo.bufferIndex = (uint32_t)arg.index;
+	bufferInfo.sizeInBytes = 0;
+	bufferInfo.alignment = 0;
+	bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+	bufferInfo.isAccelerationStructure = true;
+	arrpush(info->buffers, bufferInfo);
+}
+#endif
+
 static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* shaderArgs)
 {
 	for (MTLArgument* arg in shaderArgs)
@@ -368,6 +387,16 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 		{
 			reflectShaderTextureArgument(info, arg);
 		}
+#if defined(MTL_RAYTRACING_AVAILABLE)
+		else if (@available(macOS 11.0, iOS 14.0, *))
+		{
+			if (arg.type == MTLArgumentTypeInstanceAccelerationStructure ||
+				arg.type == MTLArgumentTypePrimitiveAccelerationStructure)
+			{
+				reflectShaderASArgument(info, arg);
+			}
+		}
+#endif
 	}
 }
 
@@ -696,6 +725,12 @@ void mtl_createShaderReflection(
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 								case MTLDataTypeIndirectCommandBuffer: descriptorType = DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER; break;
 #endif
+#if defined(MTL_RAYTRACING_AVAILABLE)
+								case MTLDataTypeInstanceAccelerationStructure:
+								case MTLDataTypePrimitiveAccelerationStructure:
+									descriptorType = DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE;
+									break;
+#endif
 								default:
 									ASSERT(0);
 									descriptorType = DESCRIPTOR_TYPE_UNDEFINED;
@@ -719,6 +754,7 @@ void mtl_createShaderReflection(
 				{
 					DescriptorType descriptorType =
 						isDescriptorRootConstant(bufferInfo.name) ? DESCRIPTOR_TYPE_ROOT_CONSTANT : DESCRIPTOR_TYPE_BUFFER;
+					descriptorType = bufferInfo.isAccelerationStructure ? DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE : descriptorType;
 
 					addShaderResource(
 						pResources, resourceIdx, descriptorType, bufferInfo.bufferIndex, bufferInfo.sizeInBytes, bufferInfo.alignment,

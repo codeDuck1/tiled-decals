@@ -175,10 +175,13 @@ static_assert(sizeof(GeometryData) % 16 == 0, "GeometryData size must be a multi
 
 typedef enum GeometryLoadFlags
 {
+	GEOMETRY_LOAD_FLAG_NONE = 0x0,
 	/// Keep shadow copy of indices and vertices for CPU
 	GEOMETRY_LOAD_FLAG_SHADOWED = 0x1,
 	/// Use structured buffers instead of raw buffers
 	GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS = 0x2,
+	/// Geometry buffers can be used as input for ray tracing
+	GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT = 0x4,
 } GeometryLoadFlags;
 MAKE_ENUM_FLAG(uint32_t, GeometryLoadFlags)
 

@@ -183,6 +183,11 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 
 	#ifdef _GAMING_XBOX 
 		#define XBOX
+		#ifdef _GAMING_XBOX_XBOXONE
+			#ifndef XBOXONE
+				#define XBOXONE
+			#endif
+		#endif
 		#ifdef _GAMING_XBOX_SCARLETT
 			#ifndef SCARLETT
 				#define SCARLETT

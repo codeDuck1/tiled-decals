@@ -194,8 +194,9 @@ typedef enum ResourceState
 	RESOURCE_STATE_GENERIC_READ = (((((0x1 | 0x2) | 0x40) | 0x80) | 0x200) | 0x800),
 	RESOURCE_STATE_PRESENT = 0x1000,
 	RESOURCE_STATE_COMMON = 0x2000,
-	RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE = 0x4000,
-	RESOURCE_STATE_SHADING_RATE_SOURCE = 0x8000,
+	RESOURCE_STATE_ACCELERATION_STRUCTURE_READ = 0x4000,
+	RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE = 0x8000,
+	RESOURCE_STATE_SHADING_RATE_SOURCE = 0x10000,
 } ResourceState;
 MAKE_ENUM_FLAG(uint32_t, ResourceState)
 
@@ -333,20 +334,15 @@ typedef enum DescriptorType
 	DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES = (DESCRIPTOR_TYPE_RENDER_TARGET_MIP_SLICES << 1),
 	/// RTV / DSV per depth slice
 	DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES = (DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES << 1),
-	DESCRIPTOR_TYPE_RAY_TRACING = (DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES << 1),
-	DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER = (DESCRIPTOR_TYPE_RAY_TRACING << 1),
+	DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER = (DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES << 1),
+	/// Raytracing acceleration structure
+	DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE = (DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER << 1),
 #if defined(VULKAN)
 	/// Subpass input (descriptor type only available in Vulkan)
-	DESCRIPTOR_TYPE_INPUT_ATTACHMENT = (DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER << 1),
+	DESCRIPTOR_TYPE_INPUT_ATTACHMENT = (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE << 1),
 	DESCRIPTOR_TYPE_TEXEL_BUFFER = (DESCRIPTOR_TYPE_INPUT_ATTACHMENT << 1),
 	DESCRIPTOR_TYPE_RW_TEXEL_BUFFER = (DESCRIPTOR_TYPE_TEXEL_BUFFER << 1),
 	DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER = (DESCRIPTOR_TYPE_RW_TEXEL_BUFFER << 1),
-
-	/// Khronos extension ray tracing
-	DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE = (DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER << 1),
-	DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT = (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE << 1),
-	DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS = (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT << 1),
-	DESCRIPTOR_TYPE_SHADER_BINDING_TABLE = (DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS << 1),
 #endif
 } DescriptorType;
 MAKE_ENUM_FLAG(uint32_t, DescriptorType)
@@ -619,20 +615,23 @@ MAKE_ENUM_FLAG(uint32_t, ShadingRateCaps)
 typedef enum BufferCreationFlags
 {
 	/// Default flag (Buffer will use aliased memory, buffer will not be cpu accessible until mapBuffer is called)
-	BUFFER_CREATION_FLAG_NONE = 0x01,
+	BUFFER_CREATION_FLAG_NONE = 0x0,
 	/// Buffer will allocate its own memory (COMMITTED resource)
-	BUFFER_CREATION_FLAG_OWN_MEMORY_BIT = 0x02,
+	BUFFER_CREATION_FLAG_OWN_MEMORY_BIT = 0x1,
 	/// Buffer will be persistently mapped
-	BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT = 0x04,
+	BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT = 0x2,
 	/// Use ESRAM to store this buffer
-	BUFFER_CREATION_FLAG_ESRAM = 0x08,
+	BUFFER_CREATION_FLAG_ESRAM = 0x4,
 	/// Flag to specify not to allocate descriptors for the resource
-	BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION = 0x10,
+	BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION = 0x8,
 
+	BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT = 0x10,
+	BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS = 0x20,
+	BUFFER_CREATION_FLAG_SHADER_BINDING_TABLE = 0x40,
 #ifdef VULKAN
 	/* Memory Host Flags */
-	BUFFER_CREATION_FLAG_HOST_VISIBLE = 0x100,
-	BUFFER_CREATION_FLAG_HOST_COHERENT = 0x200,
+	BUFFER_CREATION_FLAG_HOST_VISIBLE = 0x80,
+	BUFFER_CREATION_FLAG_HOST_COHERENT = 0x100,
 #endif
 
 } BufferCreationFlags;
@@ -1503,8 +1502,9 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 			uint32_t             mDxCumulativeSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint16_t             mDxViewDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint16_t             mDxSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint64_t             mPadA;
-			uint64_t             mPadB;
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+			bool                 mHasRayQueryAccelerationStructure;
+#endif
 		} mD3D12;
 #endif
 #if defined(VULKAN)
@@ -1784,7 +1784,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			D3D12_GPU_DESCRIPTOR_HANDLE mBoundHeapStartHandles[2];
 
 			// Command buffer state
-			const ID3D12RootSignature* pBoundRootSignature;
+			const RootSignature*       pBoundRootSignature;
 			DescriptorSet*             pBoundDescriptorSets[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint16_t                   mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint32_t                   mNodeIndex : 4;
@@ -1809,10 +1809,13 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 #if defined(METAL)
 		struct
 		{
-			id<MTLCommandBuffer>         mtlCommandBuffer;
-			id<MTLRenderCommandEncoder>  mtlRenderEncoder;
-			id<MTLComputeCommandEncoder> mtlComputeEncoder;
-			id<MTLBlitCommandEncoder>    mtlBlitEncoder;
+			id<MTLCommandBuffer>                       mtlCommandBuffer;
+			id<MTLRenderCommandEncoder>                mtlRenderEncoder;
+			id<MTLComputeCommandEncoder>               mtlComputeEncoder;
+			id<MTLBlitCommandEncoder>                  mtlBlitEncoder;
+#if defined(MTL_RAYTRACING_AVAILABLE)
+			id<MTLAccelerationStructureCommandEncoder> mtlASEncoder API_AVAILABLE(macos(11.0), ios(14.0));
+#endif
 			// Stored in cmdBindPipeline. Used in
 			// - cmdDraw functions to check for tessellation and patch control point count
 			// - cmdDispatch functions to check for num threads per group (Metal needs to specify numThreadsPerThreadGroup explicitly)
@@ -2009,6 +2012,10 @@ typedef struct Queue
 		{
 			ID3D12CommandQueue* pDxQueue;
 			Fence*              pFence;
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+			// To silence mismatching command list on Windows 11 multi GPU
+			Renderer*           pRenderer;
+#endif
 		} mD3D12;
 #endif
 #if defined(VULKAN)
@@ -2016,7 +2023,6 @@ typedef struct Queue
 		{
 			VkQueue  pVkQueue;
 			Mutex*   pSubmitMutex;
-			uint32_t mFlags;
 			float    mTimestampPeriod;
 			uint32_t mVkQueueFamilyIndex : 5;
 			uint32_t mVkQueueIndex : 5;
@@ -2365,7 +2371,7 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #ifdef ENABLE_RAYTRACING
 			ID3D12StateObject* pDxrPipeline;
 #endif
-			ID3D12RootSignature*   pRootSignature;
+			const RootSignature*   pRootSignature;
 			PipelineType           mType;
 			D3D_PRIMITIVE_TOPOLOGY mDxPrimitiveTopology;
 		} mD3D12;
@@ -2734,6 +2740,8 @@ typedef struct RendererDesc
 	/// This results in new validation not possible during API calls on the CPU, by creating patched shaders that have validation added directly to the shader.
 	/// However, it can slow things down a lot, especially for applications with numerous PSOs. Time to see the first render frame may take several minutes
 	bool mEnableGPUBasedValidation;
+	
+	bool mPreferRaytracingGPU;
 
 	bool mD3D11Supported;
 	bool mGLESSupported;
@@ -2829,6 +2837,9 @@ typedef struct GPUSettings
 #if defined(GLES)
 	uint32_t            mMaxTextureImageUnits;
 #endif
+	uint32_t            mRaytracingSupported : 1;
+	uint32_t            mRayPipelineSupported : 1;
+	uint32_t            mRayQuerySupported : 1;
 } GPUSettings;
 typedef struct DEFINE_ALIGNED(Renderer, 64)
 {
@@ -2855,13 +2866,12 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			ID3D12Device*                            pDxDevice;
 #if defined(_WINDOWS) && defined(DRED)
 			ID3D12DeviceRemovedExtendedDataSettings* pDredSettings;
-#else
-			uint64_t mPadA;
 #endif
 #endif
 			ID3D12Debug* pDXDebug;
-#if defined(_WINDOWS)
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
 			ID3D12InfoQueue* pDxDebugValidation;
+			bool mSuppressMismatchingCommandListDuringPresent;
 #endif
 		} mD3D12;
 #endif
@@ -2883,19 +2893,13 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			VkDescriptorSetLayout  pEmptyDescriptorSetLayout;
 			VkDescriptorSet        pEmptyDescriptorSet;
 			struct VmaAllocator_T* pVmaAllocator;
-			uint32_t               mRaytracingSupported : 1;
 			uint32_t               mYCbCrExtension : 1;
-			uint32_t               mKHRSpirv14Extension : 1;
-			uint32_t               mKHRAccelerationStructureExtension : 1;
-			uint32_t               mKHRRayTracingPipelineExtension : 1;
 			uint32_t               mKHRRayQueryExtension : 1;
 			uint32_t               mAMDGCNShaderExtension : 1;
 			uint32_t               mAMDDrawIndirectCountExtension : 1;
 			uint32_t               mDescriptorIndexingExtension : 1;
 			uint32_t               mShaderSampledImageArrayDynamicIndexingSupported : 1;
-			uint32_t               mShaderFloatControlsExtension : 1;
-			uint32_t               mBufferDeviceAddressExtension : 1;
-			uint32_t               mDeferredHostOperationsExtension : 1;
+			uint32_t               mBufferDeviceAddressSupported : 1;
 			uint32_t               mDrawIndirectCountExtension : 1;
 			uint32_t               mDedicatedAllocationExtension : 1;
 			uint32_t               mExternalMemoryExtension : 1;

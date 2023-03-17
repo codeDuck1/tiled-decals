@@ -339,25 +339,30 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_DEVICE_GROUP_EXTENSION_NAME,
 #endif
 	/************************************************************************/
-	// Bindless & None Uniform access Extensions
+	// Bindless & Non Uniform access Extensions
 	/************************************************************************/
 	VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
 #if VK_KHR_maintenance3 // descriptor indexing depends on this
         VK_KHR_MAINTENANCE3_EXTENSION_NAME,
 #endif
+#if VK_KHR_buffer_device_address
+	// Required by raytracing and the new bindless descriptor API if we use it in future
+	VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
+#endif
 	/************************************************************************/
 	// Raytracing
 	/************************************************************************/
 #ifdef VK_RAYTRACING_AVAILABLE
+	VK_KHR_RAY_QUERY_EXTENSION_NAME,
+	VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
+	// Required by VK_KHR_ray_tracing_pipeline
+	VK_KHR_SPIRV_1_4_EXTENSION_NAME,
+	// Required by VK_KHR_spirv_1_4
 	VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
-	VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
-	VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
 
 	VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
-	VK_KHR_SPIRV_1_4_EXTENSION_NAME,
-	VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
-
-	VK_KHR_RAY_QUERY_EXTENSION_NAME,
+	// Required by VK_KHR_acceleration_structure
+	VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
 #endif
 	/************************************************************************/
 	// YCbCr format support
@@ -372,7 +377,7 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
 #endif
 #if VK_KHR_image_format_list
-	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME ,
+	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
 #endif
 	/************************************************************************/
 	// Multiview support
@@ -1570,7 +1575,7 @@ VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount)
 	return result;
 }
 
-VkBufferUsageFlags util_to_vk_buffer_usage(DescriptorType usage, bool typed)
+VkBufferUsageFlags util_to_vk_buffer_usage(BufferCreationFlags flags, DescriptorType usage, bool typed)
 {
 	VkBufferUsageFlags result = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 	if (usage & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
@@ -1606,15 +1611,15 @@ VkBufferUsageFlags util_to_vk_buffer_usage(DescriptorType usage, bool typed)
 	{
 		result |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
 	}
-	if (usage & DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_BUILD_INPUT)
+	if (flags & BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT)
 	{
 		result |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
 	}
-	if (usage & DESCRIPTOR_TYPE_SHADER_DEVICE_ADDRESS)
+	if (flags & BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS)
 	{
 		result |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 	}
-	if (usage & DESCRIPTOR_TYPE_SHADER_BINDING_TABLE)
+	if (flags & BUFFER_CREATION_FLAG_SHADER_BINDING_TABLE)
 	{
 		result |= VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 	}
@@ -1687,9 +1692,13 @@ VkAccessFlags util_to_vk_access_flags(ResourceState state)
 #endif
 
 #ifdef VK_RAYTRACING_AVAILABLE
-	if (state & RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE)
+	if (state & RESOURCE_STATE_ACCELERATION_STRUCTURE_READ)
 	{
-		ret |= VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+		ret |= VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+	}
+	if (state & RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE)
+	{
+		ret |= VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 	}
 #endif
 
@@ -1799,6 +1808,20 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 {
 	VkPipelineStageFlags flags = 0;
 
+#ifdef VK_RAYTRACING_AVAILABLE
+	if (pRenderer->pActiveGpuSettings->mRaytracingSupported)
+	{
+		if (accessFlags & (VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR))
+		{
+			flags |= VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
+		}
+		if (accessFlags & (VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR))
+		{
+			flags |= VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
+		}
+	}
+#endif
+
 	switch (queueType)
 	{
 		case QUEUE_TYPE_GRAPHICS:
@@ -1821,7 +1844,7 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 				}
 				flags |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
 #ifdef VK_RAYTRACING_AVAILABLE
-				if (pRenderer->mVulkan.mRaytracingSupported)
+				if (pRenderer->pActiveGpuSettings->mRayPipelineSupported)
 				{
 					flags |= VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
 				}
@@ -1954,7 +1977,7 @@ VkDescriptorType util_to_vk_descriptor_type(DescriptorType type)
 		case DESCRIPTOR_TYPE_RW_TEXEL_BUFFER: return VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER;
 		case DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 #ifdef VK_RAYTRACING_AVAILABLE
-		case DESCRIPTOR_TYPE_RAY_TRACING: return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+		case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE: return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 #endif
 		default:
 			ASSERT(false && "Invalid DescriptorInfo Type");
@@ -2025,20 +2048,20 @@ void util_find_queue_family_index(
 			break;
 		}
 		if ((queueFlags & requiredFlags) && ((queueFlags & ~requiredFlags) == 0) &&
-			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][queueFlags])
+			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
 			queueFamilyIndex = index;
-			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags];
+			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
 			break;
 		}
 		if (flagAnd && ((queueFlags - flagAnd) < minQueueFlag) && !graphicsQueue &&
-			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][queueFlags])
+			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
 			minQueueFlag = (queueFlags - flagAnd);
 			queueFamilyIndex = index;
-			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags];
+			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
 			break;
 		}
 	}
@@ -2050,11 +2073,11 @@ void util_find_queue_family_index(
 		{
 			VkQueueFlags queueFlags = queueFamilyProperties[index].queueFlags;
 			if ((queueFlags & requiredFlags) &&
-				pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][queueFlags])
+				pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
 			{
 				found = true;
 				queueFamilyIndex = index;
-				queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags];
+				queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
 				break;
 			}
 		}
@@ -2808,6 +2831,22 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	bool     externalMemoryExtension = false;
 	bool     externalMemoryWin32Extension = false;
 #endif
+#if VK_KHR_buffer_device_address
+	bool bufferDeviceAddressExtension = false;
+#endif
+#ifdef VK_RAYTRACING_AVAILABLE
+	bool accelerationStructureExtension = false;
+	bool rayTracingPipelineExtension = false;
+	bool rayQueryExtension = false;
+	bool accelerationStructureFeature = false;
+	bool rayTracingPipelineFeature = false;
+	bool rayQueryFeature = false;
+	bool bufferDeviceAddressFeature = false;
+
+	bool shaderFloatControlsExtension = false;
+	bool spirv14Extension = false;
+	bool deferredHostOperationsExtension = false;
+#endif
 	// Standalone extensions
 	{
 		const char*		layer_name = NULL;
@@ -2865,39 +2904,28 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) == 0)
 							pRenderer->mVulkan.mDescriptorIndexingExtension = true;
 #endif
-#ifdef VK_RAYTRACING_AVAILABLE
-						// KHRONOS VULKAN RAY TRACING
-						uint32_t khrRaytracingSupported = 1;
-
-						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mShaderFloatControlsExtension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mShaderFloatControlsExtension;
-
+#if VK_KHR_buffer_device_address
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mBufferDeviceAddressExtension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mBufferDeviceAddressExtension;
+							bufferDeviceAddressExtension = true;
+#endif
+#ifdef VK_RAYTRACING_AVAILABLE
+						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME) == 0)
+							shaderFloatControlsExtension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDeferredHostOperationsExtension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mDeferredHostOperationsExtension;
+							deferredHostOperationsExtension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mKHRAccelerationStructureExtension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mKHRAccelerationStructureExtension;
+							accelerationStructureExtension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SPIRV_1_4_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mKHRSpirv14Extension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mKHRSpirv14Extension;
+							spirv14Extension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mKHRRayTracingPipelineExtension = 1;
-						khrRaytracingSupported &= pRenderer->mVulkan.mKHRRayTracingPipelineExtension;
-
-						if (khrRaytracingSupported)
-							pRenderer->mVulkan.mRaytracingSupported = 1;
+							rayTracingPipelineExtension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_QUERY_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mKHRRayQueryExtension = 1;
+							rayQueryExtension = true;
 #endif
 #if VK_KHR_sampler_ycbcr_conversion
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME) == 0)
@@ -2965,37 +2993,39 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
 	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mMultiviewExtension, multiviewFeatures);
 #endif
-
-
 #if VK_KHR_buffer_device_address
-	VkPhysicalDeviceBufferDeviceAddressFeatures enabledBufferDeviceAddressFeatures = {};
-	enabledBufferDeviceAddressFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
-	enabledBufferDeviceAddressFeatures.bufferDeviceAddress = VK_TRUE;
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mBufferDeviceAddressExtension, enabledBufferDeviceAddressFeatures);
+	VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
+	ADD_TO_NEXT_CHAIN(bufferDeviceAddressExtension, bufferDeviceAddressFeatures);
 #endif
-#if VK_KHR_ray_tracing_pipeline
-	VkPhysicalDeviceRayTracingPipelineFeaturesKHR enabledRayTracingPipelineFeatures = {};
-	enabledRayTracingPipelineFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
-	enabledRayTracingPipelineFeatures.rayTracingPipeline = VK_TRUE;
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mKHRRayTracingPipelineExtension, enabledRayTracingPipelineFeatures);
-#endif
-#if VK_KHR_acceleration_structure
-	VkPhysicalDeviceAccelerationStructureFeaturesKHR enabledAccelerationStructureFeatures = {};
-	enabledAccelerationStructureFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
-	enabledAccelerationStructureFeatures.accelerationStructure = VK_TRUE;
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mKHRAccelerationStructureExtension, enabledAccelerationStructureFeatures);
-#endif
-#if VK_KHR_ray_query
-	VkPhysicalDeviceRayQueryFeaturesKHR enabledRayQueryFeatures = {};
-	enabledRayQueryFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
-	enabledRayQueryFeatures.rayQuery = VK_TRUE;
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mKHRRayQueryExtension, enabledRayQueryFeatures);
+#ifdef VK_RAYTRACING_AVAILABLE
+	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR };
+	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
+	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+	ADD_TO_NEXT_CHAIN(rayTracingPipelineExtension, rayTracingPipelineFeatures);
+	ADD_TO_NEXT_CHAIN(accelerationStructureExtension, accelerationStructureFeatures);
+	ADD_TO_NEXT_CHAIN(rayQueryExtension, rayQueryFeatures);
 #endif
 
 #ifdef NX64
 	vkGetPhysicalDeviceFeatures2(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures2);
 #else
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures2);
+#endif
+#if VK_KHR_buffer_device_address
+	bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
+	pRenderer->mVulkan.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
+#endif
+#ifdef VK_RAYTRACING_AVAILABLE
+	rayTracingPipelineFeature = rayTracingPipelineFeatures.rayTracingPipeline;
+	accelerationStructureFeature = accelerationStructureFeatures.accelerationStructure;
+	rayQueryFeature = rayQueryFeatures.rayQuery;
+
+	pRenderer->pActiveGpuSettings->mRayPipelineSupported = bufferDeviceAddressFeature &&
+		rayTracingPipelineFeature && shaderFloatControlsExtension && spirv14Extension &&
+		accelerationStructureFeature && deferredHostOperationsExtension;
+	pRenderer->pActiveGpuSettings->mRayQuerySupported = rayQueryFeature &&
+		accelerationStructureFeature && deferredHostOperationsExtension;
+	pRenderer->pActiveGpuSettings->mRaytracingSupported = pRenderer->pActiveGpuSettings->mRayPipelineSupported || pRenderer->pActiveGpuSettings->mRayQuerySupported;
 #endif
 
 	// Get queue family properties
@@ -3011,14 +3041,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	uint32_t                 queue_create_infos_count = 0;
 	VkDeviceQueueCreateInfo* queue_create_infos = (VkDeviceQueueCreateInfo*)alloca(queueFamiliesCount * sizeof(VkDeviceQueueCreateInfo));
 
-	const uint32_t maxQueueFlag =
-		VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT | VK_QUEUE_SPARSE_BINDING_BIT | VK_QUEUE_PROTECTED_BIT;
 	pRenderer->mVulkan.pAvailableQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
 	pRenderer->mVulkan.pUsedQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
 	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
 	{
-		pRenderer->mVulkan.pAvailableQueueCount[i] = (uint32_t*)tf_calloc(maxQueueFlag, sizeof(uint32_t));
-		pRenderer->mVulkan.pUsedQueueCount[i] = (uint32_t*)tf_calloc(maxQueueFlag, sizeof(uint32_t));
+		pRenderer->mVulkan.pAvailableQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
+		pRenderer->mVulkan.pUsedQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
 	}
 
 	for (uint32_t i = 0; i < queueFamiliesCount; i++)
@@ -3046,7 +3074,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 			for (uint32_t n = 0; n < pRenderer->mLinkedNodeCount; ++n)
 			{
-				pRenderer->mVulkan.pAvailableQueueCount[n][queueFamiliesProperties[i].queueFlags] = queueCount;
+				pRenderer->mVulkan.pAvailableQueueCount[n][i] = queueCount;
 			}
 		}
 	}
@@ -3146,13 +3174,19 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		LOGF(LogLevel::eINFO, "Successfully loaded Descriptor Indexing extension");
 	}
 
-	if (pRenderer->mVulkan.mRaytracingSupported)
+	if (pRenderer->pActiveGpuSettings->mRayPipelineSupported)
 	{
-		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Tracing extensions");
+		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Pipeline extensions");
 	}
 
-#ifdef _ENABLE_DEBUG_UTILS_EXTENSION
+	if (pRenderer->pActiveGpuSettings->mRayQuerySupported)
+	{
+		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Query extensions");
+	}
 
+	// #TODO: Enable this. This was incorrectly disabled before since we were using _ENABLE_DEBUG_UTILS_EXTENSION which is never defined
+	// Re-enabling causes gVkAllocationCallbacks memory leaks due to driver not cleaning up
+#if 0 //defined(ENABLE_DEBUG_UTILS_EXTENSION) && !defined(NX64)
 	pRenderer->mVulkan.mDebugMarkerSupport = (vkCmdBeginDebugUtilsLabelEXT) && (vkCmdEndDebugUtilsLabelEXT) && (vkCmdInsertDebugUtilsLabelEXT) &&
 						  (vkSetDebugUtilsObjectNameEXT);
 #endif
@@ -3394,7 +3428,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 			createInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_DEDICATED_ALLOCATION_BIT;
 		}
 
-		if (pRenderer->mVulkan.mBufferDeviceAddressExtension)
+		if (pRenderer->mVulkan.mBufferDeviceAddressSupported)
 		{
 			createInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 		}
@@ -3647,7 +3681,7 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	uint8_t                 queueIndex = UINT8_MAX;
 
 	util_find_queue_family_index(pRenderer, nodeIndex, pDesc->mType, &queueProps, &queueFamilyIndex, &queueIndex);
-	++pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueProps.queueFlags];
+	++pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFamilyIndex];
 
 	Queue* pQueue = (Queue*)tf_calloc(1, sizeof(Queue));
 	ASSERT(pQueue);
@@ -3658,7 +3692,6 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mVulkan.mVkQueueIndex = queueIndex;
 	pQueue->mVulkan.mGpuMode = pRenderer->mGpuMode;
 	pQueue->mVulkan.mTimestampPeriod = pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.timestampPeriod;
-	pQueue->mVulkan.mFlags = queueProps.queueFlags;
 	pQueue->mVulkan.pSubmitMutex = &pRenderer->pNullDescriptors->mSubmitMutex;
 
 	// override node index
@@ -3691,8 +3724,7 @@ void vk_removeQueue(Renderer* pRenderer, Queue* pQueue)
 	ASSERT(pQueue);
 
 	const uint32_t     nodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pQueue->mNodeIndex : 0;
-	const VkQueueFlags queueFlags = pQueue->mVulkan.mFlags;
-	--pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFlags];
+	--pRenderer->mVulkan.pUsedQueueCount[nodeIndex][pQueue->mVulkan.mVkQueueFamilyIndex];
 
 	SAFE_FREE(pQueue);
 }
@@ -4218,7 +4250,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	add_info.pNext = NULL;
 	add_info.flags = 0;
 	add_info.size = allocationSize;
-	add_info.usage = util_to_vk_buffer_usage(pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED);
+	add_info.usage = util_to_vk_buffer_usage(pDesc->mFlags, pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED);
 	add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	add_info.queueFamilyIndexCount = 0;
 	add_info.pQueueFamilyIndices = NULL;
@@ -5660,7 +5692,7 @@ void vk_updateDescriptorSet(
 				break;
 			}
 #ifdef VK_RAYTRACING_AVAILABLE
-			case DESCRIPTOR_TYPE_RAY_TRACING:
+			case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 			{
 				VALIDATE_DESCRIPTOR(pParam->ppAccelerationStructures, "NULL Acceleration Structure (%s)", pDesc->pName);
 

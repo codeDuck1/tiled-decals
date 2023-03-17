@@ -50,11 +50,6 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\16_Raytracing\Shaders\Shared.h">
-      <Filter>Shaders</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -64,5 +59,20 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\16_Raytracing\Shaders\Shared.h" />
+    <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h">
+      <Filter>Shaders\FSL</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

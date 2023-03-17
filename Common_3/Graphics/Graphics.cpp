@@ -144,7 +144,6 @@ setPipelineNameFn				setPipelineName;
 /************************************************************************/
 // IRay Interface
 /************************************************************************/
-isRaytracingSupportedFn			isRaytracingSupported;
 initRaytracingFn				initRaytracing;
 removeRaytracingFn				removeRaytracing;
 addAccelerationStructureFn		addAccelerationStructure;
@@ -192,7 +191,6 @@ bool        gGLESUnsupported = false;
 /************************************************************************/
 #if defined(DIRECT3D11)
 extern void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
-extern void initD3D11RaytracingFunctions();
 extern void exitD3D11Renderer(Renderer* pRenderer); 
 #endif
 
@@ -232,6 +230,7 @@ extern void exitOrbisRenderer(Renderer* pRenderer);
 
 #if defined(PROSPERO)
 extern void initProsperoRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
+extern void initProsperoRaytracingFunctions();
 extern void exitProsperoRenderer(Renderer* pRenderer);
 #endif
 
@@ -256,7 +255,6 @@ static void initRendererAPI(const char* appName, const RendererDesc* pSettings, 
 	{
 #if defined(DIRECT3D11)
 	case RENDERER_API_D3D11:
-		initD3D11RaytracingFunctions();
 		initD3D11Renderer(appName, pSettings, ppRenderer);
 		break;
 #endif
@@ -290,6 +288,7 @@ static void initRendererAPI(const char* appName, const RendererDesc* pSettings, 
 #endif
 #if defined(PROSPERO)
 	case RENDERER_API_PROSPERO:
+		initProsperoRaytracingFunctions();
 		initProsperoRenderer(appName, pSettings, ppRenderer);
 		break;
 #endif

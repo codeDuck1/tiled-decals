@@ -27,15 +27,21 @@ RWTexture2D<float4>					gOutput		: register(u0);
 
 cbuffer gSettings : register(b0, space1)
 {
-    float4x4 mCameraToWorld;
+	float4x4 mCameraToWorld;
+	float4x4 mWorldToCamera;
+	float4x4 mWorldToCameraPrevious;
+	float4x4 mCameraToProjection;
+	float2 mRtInvSize;
 	float2 mZ1PlaneSize;
 	float mProjNear;
 	float mProjFarMinusNear;
-    float3 mLightDirection;
 	float mRandomSeed;
-	float2 mSubpixelJitter;
 	uint mFrameIndex;
+	float3 mLightDirection;
 	uint mFramesSinceCameraMove;
+	float2 mSubpixelJitter;
+	uint mWidth;
+	uint mHeight;
 }
 
 struct RayPayload

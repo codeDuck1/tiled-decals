@@ -22,28 +22,39 @@
  * under the License.
 */
 
-#include <metal_stdlib>
-#include <simd/simd.h>
+#include "Shared.fsl.h"
 
-using namespace metal;
-
-#include "ShaderTypes.h"
-#include "MissShader.h"
-
-ushort MetalMissShader::subshaderCount()
+STRUCT(VSOutput)
 {
-	return 1;
-}
+	DATA(float4, position, SV_Position);
+	DATA(float4, previousPosition, TEXCOORD0);
+	DATA(float3, viewSpacePosition, TEXCOORD1);
+	DATA(float3, worldSpaceNormal, TEXCOORD2);
+};
 
-// [numthreads(64, 1, 1)]
-void MetalMissShader::shader0(uint pathIndex,
-							  constant Uniforms & uniforms,
-							  device Payload &payload,
-							  constant CSDataPerFrame& csDataPerFrame,
-							  constant CSData& csData
-							  )
+STRUCT(VsIn)
 {
-	payload.radiance += payload.throughput * float3(0.3, 0.6, 1.2);
-}
+	DATA(float3, position, POSITION);
+	DATA(float3, normal, NORMAL);
+};
 
-DEFINE_METAL_MISS_SHADER(miss, 0);
+CBUFFER(gSettings, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+{
+	DATA(ShadersConfigBlock, gSettingsData, None);
+};
+
+VSOutput VS_MAIN(VsIn In)
+{
+	INIT_MAIN;
+	
+	float3 position = In.position;
+	float3 normal = In.normal;
+	
+	VSOutput Out;
+	Out.viewSpacePosition = mul(Get(gSettingsData).mWorldToCamera, float4(position, 1)).xyz;
+	Out.worldSpaceNormal = normal;
+	Out.position = mul(Get(gSettingsData).mCameraToProjection, float4(Out.viewSpacePosition, 1));
+	Out.previousPosition = mul(Get(gSettingsData).mWorldToProjectionPrevious, float4(position, 1));
+	
+	RETURN(Out);
+}

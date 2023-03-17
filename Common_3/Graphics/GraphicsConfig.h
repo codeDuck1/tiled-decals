@@ -93,7 +93,7 @@ enum
 
 // Enable raytracing if available
 // Possible renderers: D3D12, Vulkan, Metal
-#if defined(D3D12_RAYTRACING_AVAILABLE) || defined(VK_RAYTRACING_AVAILABLE) || defined(MTL_RAYTRACING_AVAILABLE)
+#if defined(D3D12_RAYTRACING_AVAILABLE) || defined(VK_RAYTRACING_AVAILABLE) || defined(MTL_RAYTRACING_AVAILABLE) || defined(PROSPERO)
 #define ENABLE_RAYTRACING
 #endif
 
