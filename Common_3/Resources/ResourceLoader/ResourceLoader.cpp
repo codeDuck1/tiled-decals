@@ -1764,6 +1764,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 		indexBufferDesc.mDescriptors =
 			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
 				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+		indexBufferDesc.mFlags |= (pDesc->mFlags & GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT) ? (BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT) : BUFFER_CREATION_FLAG_NONE;
 		indexBufferDesc.mSize = indexBufferSize;
 		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? dstIndexStride : sizeof(uint32_t)));
 		indexBufferDesc.mStructStride = dstIndexStride;
@@ -1810,6 +1811,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 			vertexBufferDesc.mDescriptors =
 				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
 					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+			vertexBufferDesc.mFlags |= (pDesc->mFlags & GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT) ? (BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT) : BUFFER_CREATION_FLAG_NONE;
 			vertexBufferDesc.mSize = vertexBufferSize;
 			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
 			vertexBufferDesc.mStructStride = vertexStrides[i];
@@ -2282,6 +2284,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 		indexBufferDesc.mDescriptors =
 			DESCRIPTOR_TYPE_INDEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
 				: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+		indexBufferDesc.mFlags |= (pDesc->mFlags & GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT) ? (BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT) : BUFFER_CREATION_FLAG_NONE;
 		indexBufferDesc.mSize = indexBufferSize;
 		indexBufferDesc.mElementCount = (uint32_t)(indexBufferDesc.mSize / (structuredBuffers ? dstIndexStride : sizeof(uint32_t)));
 		indexBufferDesc.mStructStride = dstIndexStride;
@@ -2327,6 +2330,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 			vertexBufferDesc.mDescriptors =
 				DESCRIPTOR_TYPE_VERTEX_BUFFER | (structuredBuffers ? (DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER)
 					: (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW));
+			vertexBufferDesc.mFlags |= (pDesc->mFlags & GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT) ? (BUFFER_CREATION_FLAG_SHADER_DEVICE_ADDRESS | BUFFER_CREATION_FLAG_ACCELERATION_STRUCTURE_BUILD_INPUT) : BUFFER_CREATION_FLAG_NONE;
 			vertexBufferDesc.mSize = vertexBufferSize;
 			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? vertexStrides[i] : sizeof(uint32_t)));
 			vertexBufferDesc.mStructStride = vertexStrides[i];
@@ -4577,6 +4581,16 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	{
 		(*ppShader)->mIsMultiviewVR = bIsMultivewVR;
 		ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == bIsMultivewVR);
+	}
+#endif
+
+#if !defined(METAL)
+	if (SHADER_STAGE_COMP == binaryDesc.mStages)
+	{
+		Shader* shader = *ppShader;
+		shader->mNumThreadsPerGroup[0] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[0];
+		shader->mNumThreadsPerGroup[1] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[1];
+		shader->mNumThreadsPerGroup[2] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[2];
 	}
 #endif
 }

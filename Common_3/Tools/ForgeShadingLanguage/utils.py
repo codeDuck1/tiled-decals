@@ -673,7 +673,11 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
 
     meta_source = []
 
-    include_dirs = [f'-I{filedir}']
+    include_dirs = [f'-I{filedir}', f'-I{os.path.dirname(__file__)}/includes']
+    if Platforms.PROSPERO in platforms:
+        import prospero as prospero_utils
+        include_dirs += [prospero_utils.include_dir()]
+
     if args.includes:
         include_dirs += [ f'-I{d}' for d in args.includes ]
 

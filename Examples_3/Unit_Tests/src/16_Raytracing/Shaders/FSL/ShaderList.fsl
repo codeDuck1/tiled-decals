@@ -18,3 +18,21 @@
 #define DENOISER_ENABLED 1
 #include "DisplayTexture.vert.fsl"
 #end
+
+#frag DenoiserInputsPass.frag
+#include "DenoiserInputsPass.frag.fsl"
+#end
+
+#vert DenoiserInputsPass.vert
+#include "DenoiserInputsPass.vert.fsl"
+#end
+
+#comp FT_RAYTRACING RayQuery.comp
+#define DENOISER_ENABLED 0
+#include "RayQuery.comp.fsl"
+#end
+
+#comp FT_RAYTRACING RayQuery_USE_DENOISER.comp
+#define DENOISER_ENABLED 1
+#include "RayQuery.comp.fsl"
+#end

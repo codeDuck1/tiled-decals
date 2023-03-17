@@ -416,18 +416,20 @@ int2 GetDimensions(const texturecube<T, A> t, uint _NO_SAMPLER)
 #define ByteBuffer uint
 #define RWByteBuffer uint
 #define LoadByte(BYTE_BUFFER, ADDRESS) ((BYTE_BUFFER)[(ADDRESS)>>2])
-#define LoadByte4(BYTE_BUFFER, ADDRESS) uint4( \
-    BYTE_BUFFER[((ADDRESS)>>2)+0], \
-    BYTE_BUFFER[((ADDRESS)>>2)+1], \
-    BYTE_BUFFER[((ADDRESS)>>2)+2], \
-    BYTE_BUFFER[((ADDRESS)>>2)+3])
+#define LoadByte2(BYTE_BUFFER, ADDRESS) uint2(((BYTE_BUFFER)[((ADDRESS) >> 2) + 0]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 1]))
+#define LoadByte3(BYTE_BUFFER, ADDRESS) uint3(((BYTE_BUFFER)[((ADDRESS) >> 2) + 0]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 1]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 2]))
+#define LoadByte4(BYTE_BUFFER, ADDRESS) uint4(((BYTE_BUFFER)[((ADDRESS) >> 2) + 0]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 1]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 2]), ((BYTE_BUFFER)[((ADDRESS) >> 2) + 3]))
 
-#define StoreByte(BYTE_BUFFER, ADDRESS, VALUE) \
-    (BYTE_BUFFER)[((ADDRESS)>>2)+0] = VALUE;
+#define StoreByte(BYTE_BUFFER, ADDRESS, VALUE)  (BYTE_BUFFER)[((ADDRESS) >> 2) + 0] = VALUE;
+#define StoreByte2(BYTE_BUFFER, ADDRESS, VALUE) (BYTE_BUFFER)[((ADDRESS) >> 2) + 0] = VALUE[0]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 1] = VALUE[1];
+#define StoreByte3(BYTE_BUFFER, ADDRESS, VALUE) (BYTE_BUFFER)[((ADDRESS) >> 2) + 0] = VALUE[0]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 1] = VALUE[1]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 2] = VALUE[2];
+#define StoreByte4(BYTE_BUFFER, ADDRESS, VALUE) (BYTE_BUFFER)[((ADDRESS) >> 2) + 0] = VALUE[0]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 1] = VALUE[1]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 2] = VALUE[2]; (BYTE_BUFFER)[((ADDRESS) >> 2) + 3] = VALUE[3];
 
 // #define asfloat(X) as_type<float>(X)
-inline float4 asfloat(uint4 X) { return as_type<float4>(X); }
 inline float asfloat(uint X) { return as_type<float>(X); }
+inline float2 asfloat(uint2 X) { return as_type<float2>(X); }
+inline float3 asfloat(uint3 X) { return as_type<float3>(X); }
+inline float4 asfloat(uint4 X) { return as_type<float4>(X); }
 inline uint asuint(float X) { return as_type<uint>(X); }
 inline uint2 asuint(float2 X) { return as_type<uint2>(X); }
 inline uint3 asuint(float3 X) { return as_type<uint3>(X); }

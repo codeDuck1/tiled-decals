@@ -22,28 +22,28 @@
  * under the License.
 */
 
-#include <metal_stdlib>
-#include <simd/simd.h>
+#pragma once
 
-using namespace metal;
+#if defined(NO_FSL_DEFINITIONS)
+#define float4x4 mat4
+#define packed_float3 float3
+#endif
 
-#include "ShaderTypes.h"
-#include "MissShader.h"
-
-ushort MetalMissShader::subshaderCount()
+struct ShadersConfigBlock
 {
-	return 1;
-}
-
-// [numthreads(64, 1, 1)]
-void MetalMissShader::shader0(uint pathIndex,
-							  constant Uniforms & uniforms,
-							  device Payload &payload,
-							  constant CSDataPerFrame& csDataPerFrame,
-							  constant CSData& csData
-							  )
-{
-	payload.radiance += payload.lightSample;
-}
-
-DEFINE_METAL_MISS_SHADER(missShadow, 0);
+	float4x4 mCameraToWorld;
+	float4x4 mWorldToCamera;
+	float4x4 mCameraToProjection;
+	float4x4 mWorldToProjectionPrevious;
+	float2 mRtInvSize;
+	float2 mZ1PlaneSize;
+	float mProjNear;
+	float mProjFarMinusNear;
+	float mRandomSeed;
+	uint mFrameIndex;
+	packed_float3 mLightDirection;
+	uint mFramesSinceCameraMove;
+	float2 mSubpixelJitter;
+	uint mWidth;
+	uint mHeight;
+};

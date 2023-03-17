@@ -32,6 +32,7 @@
 #endif
 
 typedef struct Renderer Renderer;
+typedef struct Raytracing Raytracing;
 typedef struct Buffer Buffer;
 typedef struct Texture Texture;
 typedef struct Cmd Cmd;
@@ -46,6 +47,12 @@ typedef struct DescriptorData DescriptorData;
 typedef struct ID3D12Device5 ID3D12Device5;
 typedef struct ParallelPrimitives ParallelPrimitives;
 typedef struct SSVGFDenoiser SSVGFDenoiser;
+
+typedef enum AccelerationStructureType
+{
+	ACCELERATION_STRUCTURE_TYPE_BOTTOM = 0,
+	ACCELERATION_STRUCTURE_TYPE_TOP,
+} AccelerationStructureType;
 
 //Supported by DXR. Metal ignores this.
 typedef enum AccelerationStructureBuildFlags
@@ -82,28 +89,28 @@ MAKE_ENUM_FLAG(uint32_t, AccelerationStructureInstanceFlags)
 
 typedef struct AccelerationStructureInstanceDesc
 {
-	uint32_t                mAccelerationStructureIndex;
+	AccelerationStructure*              pBottomAS;
 	/// Row major affine transform for transforming the vertices in the geometry stored in pAccelerationStructure
-	float                   mTransform[12];
+	float                               mTransform[12];
 	/// User defined instanced ID which can be queried in the shader
-	uint32_t                mInstanceID;
-	uint32_t                mInstanceMask;
-	uint32_t                mInstanceContributionToHitGroupIndex;
+	uint32_t                            mInstanceID;
+	uint32_t                            mInstanceMask;
+	uint32_t                            mInstanceContributionToHitGroupIndex;
 	AccelerationStructureInstanceFlags  mFlags;
 } AccelerationStructureInstanceDesc;
 
 typedef struct AccelerationStructureGeometryDesc
 {
-	void*                               pVertexArray;
-    union
-	{
-        uint32_t*                       pIndices32;
-        uint16_t*                       pIndices16;
-    };
-	AccelerationStructureGeometryFlags  mFlags;
+	Buffer*                             pVertexBuffer;
+	Buffer*                             pIndexBuffer;
+	uint32_t                            mVertexOffset;
 	uint32_t                            mVertexCount;
+	uint32_t                            mVertexStride;
+	TinyImageFormat                     mVertexFormat;
+	uint32_t                            mIndexOffset;
 	uint32_t                            mIndexCount;
 	IndexType                           mIndexType;
+	AccelerationStructureGeometryFlags  mFlags;
 } AccelerationStructureGeometryDesc;
 /************************************************************************/
 //	  Bottom Level Structures define the geometry data such as vertex buffers, index buffers
@@ -112,7 +119,6 @@ typedef struct AccelerationStructureGeometryDesc
 /************************************************************************/
 typedef struct AccelerationStructureDescBottom
 {
-	AccelerationStructureBuildFlags         mFlags;
 	/// Number of geometries / instances in thie acceleration structure
 	uint32_t                                mDescCount;
     /// Array of geometries in the bottom level acceleration structure
@@ -121,12 +127,20 @@ typedef struct AccelerationStructureDescBottom
 
 typedef struct AccelerationStructureDescTop
 {
-    AccelerationStructureBuildFlags         mFlags;
-	uint32_t                                mInstancesDescCount;
+	uint32_t                                mDescCount;
     AccelerationStructureInstanceDesc*      pInstanceDescs;
-    AccelerationStructureDescBottom*        mBottomASDesc;
-    IndexType                               mIndexType;
 } AccelerationStructureDescTop;
+
+typedef struct AccelerationStructureDesc
+{
+	AccelerationStructureType           mType;
+	AccelerationStructureBuildFlags     mFlags;
+	union
+	{
+		AccelerationStructureDescBottom mBottom;
+		AccelerationStructureDescTop    mTop;
+	};
+} AccelerationStructureDesc;
 
 typedef struct RaytracingShaderTableDesc
 {
@@ -144,55 +158,19 @@ typedef struct RaytracingDispatchDesc
 	uint32_t                mWidth;
 	uint32_t                mHeight;
 	RaytracingShaderTable*  pShaderTable;
-#if defined(METAL)
-	AccelerationStructure*  pTopLevelAccelerationStructure;
-    DescriptorSet*          pSets[DESCRIPTOR_UPDATE_FREQ_COUNT];
-    uint32_t                pIndexes[DESCRIPTOR_UPDATE_FREQ_COUNT];
-#endif
 } RaytracingDispatchDesc;
 
 typedef struct RaytracingBuildASDesc
 {
-	AccelerationStructure** ppAccelerationStructures;
-	uint32_t                mCount;
-	uint32_t                mBottomASIndicesCount;
-	uint32_t*               pBottomASIndices;
+	AccelerationStructure* pAccelerationStructure;
+	bool                   mIssueRWBarrier;
 } RaytracingBuildASDesc;
 
-struct Raytracing
-{
-	Renderer*                    pRenderer;
-
-#ifdef DIRECT3D12
-	ID3D12Device5*               pDxrDevice;
-	uint64_t                     mDescriptorsAllocated;
-#endif
-#ifdef METAL
-    MPSRayIntersector*           pIntersector API_AVAILABLE(macos(10.14), ios(12.0));
-	
-	ParallelPrimitives*          pParallelPrimitives;
-	id <MTLComputePipelineState> mClassificationPipeline;
-	id <MTLArgumentEncoder>      mClassificationArgumentEncoder API_AVAILABLE(macos(10.13), ios(11.0));
-#endif
-#ifdef VULKAN
-#if defined(VK_KHR_RAY_TRACING_PIPELINE_SPEC_VERSION) && defined(VK_KHR_ACCELERATION_STRUCTURE_SPEC_VERSION)
-	VkPhysicalDeviceRayTracingPipelinePropertiesKHR  mRayTracingPipelineProperties;
-	VkPhysicalDeviceAccelerationStructureFeaturesKHR mAccelerationStructureFeatures;
-
-	VkPhysicalDeviceBufferDeviceAddressFeatures mEnabledBufferDeviceAddressFeatures;
-	VkPhysicalDeviceRayTracingPipelineFeaturesKHR mEnabledRayTracingPipelineFeatures;
-	VkPhysicalDeviceAccelerationStructureFeaturesKHR mEnabledAccelerationStructureFeatures;
-#endif
-#endif
-};
-
-
-DECLARE_RENDERER_FUNCTION(bool, isRaytracingSupported, Renderer* pRenderer)
 DECLARE_RENDERER_FUNCTION(bool, initRaytracing, Renderer* pRenderer, Raytracing** ppRaytracing);
 DECLARE_RENDERER_FUNCTION(void, removeRaytracing, Renderer* pRenderer, Raytracing* pRaytracing)
 
 /// pScratchBufferSize - Holds the size of scratch buffer to be passed to cmdBuildAccelerationStructure
-DECLARE_RENDERER_FUNCTION(void, addAccelerationStructure, Raytracing* pRaytracing, const AccelerationStructureDescTop* pDesc, AccelerationStructure** ppAccelerationStructure)
+DECLARE_RENDERER_FUNCTION(void, addAccelerationStructure, Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc, AccelerationStructure** ppAccelerationStructure)
 DECLARE_RENDERER_FUNCTION(void, removeAccelerationStructure, Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 /// Free the scratch memory allocated by acceleration structure after it has been built completely
 /// Does not free acceleration structure

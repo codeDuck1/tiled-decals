@@ -35,6 +35,8 @@ inline float2 f2(int x) { return float2(x, x); }
 inline float2 f2(uint x) { return float2(x, x); }
 #endif
 
+#define packed_float3 float3
+
 #define f4(X) float4(X,X,X,X)
 #define f3(X) float3(X,X,X)
 // #define f2(X) float2(X,X)
@@ -437,17 +439,20 @@ _DECL_TYPES(_DECL_AtomicStore)
 #define RWByteBuffer RWByteAddressBuffer
 #define WByteBuffer RWByteAddressBuffer
 
-inline int LoadByte(ByteBuffer buff, int address)
-{ return buff.Load(address);}
-inline int4 LoadByte4(ByteBuffer buff, int address)
-{ return buff.Load4(address);}
-inline int LoadByte(RWByteBuffer buff, int address)
-{ return buff.Load(address);}
-inline int4 LoadByte4(RWByteBuffer buff, int address)
-{ return buff.Load4(address);}
+inline uint LoadByte(ByteBuffer buff, uint address)   { return buff.Load(address);  }
+inline uint2 LoadByte2(ByteBuffer buff, uint address) { return buff.Load2(address); }
+inline uint3 LoadByte3(ByteBuffer buff, uint address) { return buff.Load3(address); }
+inline uint4 LoadByte4(ByteBuffer buff, uint address) { return buff.Load4(address); }
 
-inline void StoreByte(RWByteBuffer buff, int address, int val)
-{ buff.Store(address, val); }
+inline uint LoadByte(RWByteBuffer buff, uint address)   { return buff.Load(address);  }
+inline uint2 LoadByte2(RWByteBuffer buff, uint address) { return buff.Load2(address); }
+inline uint3 LoadByte3(RWByteBuffer buff, uint address) { return buff.Load3(address); }
+inline uint4 LoadByte4(RWByteBuffer buff, uint address) { return buff.Load4(address); }
+
+inline void StoreByte(RWByteBuffer buff, uint address, uint val)   { buff.Store(address, val);  }
+inline void StoreByte2(RWByteBuffer buff, uint address, uint2 val) { buff.Store2(address, val); }
+inline void StoreByte3(RWByteBuffer buff, uint address, uint3 val) { buff.Store3(address, val); }
+inline void StoreByte4(RWByteBuffer buff, uint address, uint4 val) { buff.Store4(address, val); }
 
 #define _DECL_SampleLvlTexCube(TYPE) \
 inline TYPE SampleLvlTexCube(TextureCube<TYPE> tex, SamplerState smp, float3 p, float l) \

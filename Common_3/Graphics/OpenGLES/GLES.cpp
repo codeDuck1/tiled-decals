@@ -4228,11 +4228,6 @@ void gl_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pN
 #endif
 }
 
-bool gl_isRaytracingSupported(Renderer* pRenderer)
-{
-	// Unavailable in OpenGL ES 2.0
-	return false;
-}
 #endif
 
 void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
@@ -4359,11 +4354,6 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	setTextureName = gl_setTextureName;
 	setRenderTargetName = gl_setRenderTargetName;
 	setPipelineName = gl_setPipelineName;
-
-	/************************************************************************/
-	// IRay Interface
-	/************************************************************************/
-	isRaytracingSupported = gl_isRaytracingSupported;
 
 	gl_initRenderer(appName, pSettings, ppRenderer);
 }

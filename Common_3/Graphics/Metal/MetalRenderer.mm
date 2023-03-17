@@ -251,11 +251,6 @@ void mtl_createShaderReflection(Renderer* pRenderer, Shader* shader, ShaderStage
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier);
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
 
-#if defined(MTL_RAYTRACING_AVAILABLE)
-void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPipeline);
-void removeRaytracingPipeline(RaytracingPipeline* pPipeline);
-#endif
-
 // GPU frame time accessor for macOS and iOS
 #define GPU_FREQUENCY 1000000.0
 
@@ -316,7 +311,8 @@ typedef struct RootDescriptorHandle
 {
 	NOREFS id pResource;
 	uint32_t  mStage : 5;
-	uint32_t  mBinding : 27;
+	uint32_t  mBinding : 26;
+	uint32_t  mAccelerationStructure : 1;
 	uint32_t  mOffset;
 } RootDescriptorHandle;
 
@@ -360,7 +356,40 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 		for (uint32_t i = 0; i < pDescriptorSet->mRootBufferCount; ++i)
 		{
 			const RootDescriptorHandle* pHandle = &pData->pBuffers[i];
-			util_bind_root_cbv(pCmd, pHandle);
+			if (pHandle->mAccelerationStructure)
+			{
+#if defined(MTL_RAYTRACING_AVAILABLE)
+				if (@available(macOS 11.0, iOS 14.0, *))
+				{
+					if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
+					{
+						[pCmd->mtlComputeEncoder setAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+					}
+					else
+					{
+#if defined(ENABLE_GFX_CMD_SET_ACCELERATION_STRUCTURE)
+						if (@available(macOS 12.0, iOS 15.0, *))
+						{
+							if (pHandle->mStage & SHADER_STAGE_VERT)
+							{
+								[pCmd->mtlRenderEncoder setVertexAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+							}
+							if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
+							{
+								[pCmd->mtlRenderEncoder setFragmentAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+							}
+						}
+#else
+						ASSERT(false);
+#endif
+					}
+				}
+#endif
+			}
+			else
+			{
+				util_bind_root_cbv(pCmd, pHandle);
+			}
 		}
 
 		for (uint32_t i = 0; i < pDescriptorSet->mRootTextureCount; ++i)
@@ -751,6 +780,8 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 
 							break;
 						}
+						case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+							break;
 						default:
 						{
 							ASSERT(false);    // unsupported descriptor type
@@ -1082,12 +1113,60 @@ void mtl_updateDescriptorSet(
 
 					break;
 				}
-				case DESCRIPTOR_TYPE_RAY_TRACING:
+#if defined(MTL_RAYTRACING_AVAILABLE)
+				case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 				{
-					// todo?
-					ASSERT(false);
+					if (@available(macOS 11.0, iOS 14.0, *))
+					{
+#if defined(ENABLE_ARGUMENT_BUFFERS)
+						if (pDesc->mIsArgumentBufferField)
+						{
+							ASSERT(pParam->ppAccelerationStructures);
+							
+							for (uint32_t j = 0; j < arrayCount; ++j)
+							{
+								ASSERT(pParam->ppAccelerationStructures[j]);
+								extern id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure*);
+								id as = getMTLAccelerationStructure(pParam->ppAccelerationStructures[j]);
+								[pDescriptorSet->mArgumentEncoder setAccelerationStructure:as
+																				   atIndex:pDesc->mHandleIndex + arrayStart + j];
+								
+								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, as);
+								extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences);
+								uint32_t bottomRefCount = 0;
+								NOREFS id* bottomRefs = NULL;
+								// Mark primitive acceleration structures as used since only the instance acceleration structure references them.
+								getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[j], &bottomRefCount, &bottomRefs);
+								for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
+								{
+									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, bottomRefs[ref]);
+								}
+							}
+						}
+						else
+#endif
+						{
+							ASSERT(arrayCount == 1 && "Array not supported");
+							extern id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure*);
+							RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[pDesc->mHandleIndex];
+							pData->mAccelerationStructure = true;
+							pData->mBinding = pDesc->mReg;
+							pData->mStage = pDesc->mUsedStages;
+							pData->pResource = getMTLAccelerationStructure(pParam->ppAccelerationStructures[0]);
+							
+							extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences);
+							uint32_t bottomRefCount = 0;
+							NOREFS id* bottomRefs = NULL;
+							getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[0], &bottomRefCount, &bottomRefs);
+							for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
+							{
+								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, bottomRefs[ref]);
+							}
+						}
+					}
 					break;
 				}
+#endif
 				default:
 				{
 					ASSERT(0);    // unsupported descriptor type
@@ -1973,6 +2052,15 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 #endif
 #endif
 	
+#if defined(MTL_RAYTRACING_AVAILABLE)
+	if (@available(macOS 11.0, iOS 14.0, *))
+	{
+		pOutSettings->mRayQuerySupported = [gpu supportsRaytracing];
+		pOutSettings->mRayPipelineSupported = false;
+		pOutSettings->mRaytracingSupported = pOutSettings->mRayQuerySupported || pOutSettings->mRayPipelineSupported;
+	}
+#endif
+	
 	gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorId, gpuVendor.mModelId, gpuVendor.mRevisionId);
 }
 
@@ -2002,8 +2090,7 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 		return false;
 	}
 
-	typedef bool (*DeviceBetterFunc)(uint32_t, uint32_t, const GpuInfo*);
-	DeviceBetterFunc isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex, const GpuInfo* gpus)
+	auto isDeviceBetter = [&settings](uint32_t testIndex, uint32_t refIndex, const GpuInfo* gpus)
 	{
 		const GPUSettings& testSettings = gpus[testIndex].mSettings;
 		const GPUSettings& refSettings = gpus[refIndex].mSettings;
@@ -2012,6 +2099,18 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 		if (testSettings.mGpuVendorPreset.mPresetLevel != refSettings.mGpuVendorPreset.mPresetLevel)
 		{
 			return testSettings.mGpuVendorPreset.mPresetLevel > refSettings.mGpuVendorPreset.mPresetLevel;
+		}
+		
+		if (settings->mPreferRaytracingGPU)
+		{
+			if (testSettings.mRaytracingSupported && !refSettings.mRaytracingSupported)
+			{
+				return true;
+			}
+			if (!testSettings.mRaytracingSupported && refSettings.mRaytracingSupported)
+			{
+				return false;
+			}
 		}
 
 		// Next test discrete vs integrated/software
@@ -3293,13 +3392,18 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 				
 				switch (pDesc->mType)
 				{
-					case DESCRIPTOR_TYPE_SAMPLER: pDesc->mHandleIndex = pRootSignature->mRootSamplerCount++; break;
+					case DESCRIPTOR_TYPE_SAMPLER:
+						pDesc->mHandleIndex = pRootSignature->mRootSamplerCount++;
+						break;
 					case DESCRIPTOR_TYPE_TEXTURE:
 					case DESCRIPTOR_TYPE_RW_TEXTURE:
 						pDesc->mHandleIndex = pRootSignature->mRootTextureCount++;
 						break;
 						// Everything else is a buffer
-					default: pDesc->mHandleIndex = pRootSignature->mRootBufferCount++; break;
+					case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+					default:
+						pDesc->mHandleIndex = pRootSignature->mRootBufferCount++;
+						break;
 				}
 			}
 
@@ -3664,13 +3768,6 @@ void mtl_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** 
 			addGraphicsPipelineImpl(pRenderer, pDesc->pName, &pDesc->mGraphicsDesc, ppPipeline);
 			break;
 		}
-#if defined(MTL_RAYTRACING_AVAILABLE)
-		case (PIPELINE_TYPE_RAYTRACING):
-		{
-			addRaytracingPipeline(&pDesc->mRaytracingDesc, ppPipeline);
-			break;
-		}
-#endif
 		default:
 			ASSERT(false);    // unknown pipeline type
 			break;
@@ -3688,13 +3785,6 @@ void mtl_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	pPipeline->mtlRenderPipelineState = nil;
 	pPipeline->mtlComputePipelineState = nil;
 	pPipeline->mtlDepthStencilState = nil;
-
-#if defined(MTL_RAYTRACING_AVAILABLE)
-	if (pPipeline->mType == PIPELINE_TYPE_RAYTRACING)
-	{
-		removeRaytracingPipeline(pPipeline->pRaytracingPipeline);
-	}
-#endif
 
 	SAFE_FREE(pPipeline);
 }
@@ -4070,16 +4160,6 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 				util_set_heaps_compute(pCmd);
 			}
 			[pCmd->mtlComputeEncoder setComputePipelineState:pPipeline->mtlComputePipelineState];
-		}
-		else if (pPipeline->mType == PIPELINE_TYPE_RAYTRACING)
-		{
-			if (!pCmd->mtlComputeEncoder)
-			{
-				util_end_current_encoders(pCmd, barrierRequired);
-				pCmd->mtlComputeEncoder = [pCmd->mtlCommandBuffer computeCommandEncoder];
-
-				util_set_heaps_compute(pCmd);
-			}
 		}
 		else
 		{
@@ -5253,6 +5333,25 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 		[pCmd->mtlBlitEncoder endEncoding];
 		pCmd->mtlBlitEncoder = nil;
 	}
+	
+#if defined(MTL_RAYTRACING_AVAILABLE)
+	if (@available(macOS 11.0, iOS 14.0, *))
+	{
+		if (pCmd->mtlASEncoder != nil)
+		{
+			ASSERT(pCmd->mtlRenderEncoder == nil && pCmd->mtlComputeEncoder == nil && pCmd->mtlBlitEncoder == nil);
+
+			if (barrierRequired || forceBarrier)
+			{
+				[pCmd->mtlASEncoder updateFence:pCmd->pQueue->mtlQueueFence];
+				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
+			}
+
+			[pCmd->mtlASEncoder endEncoding];
+			pCmd->mtlASEncoder = nil;
+		}
+	}
+#endif
 }
 
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
@@ -5262,16 +5361,30 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 	{
 		if (pCmd->pQueue->mBarrierFlags)
 		{
+			bool issuedWait = false;
 			if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
 			{
-				switch (encoderType)
+#if defined(MTL_RAYTRACING_AVAILABLE)
+				if (@available(macOS 11.0, iOS 14.0, *))
 				{
-					case QUEUE_TYPE_GRAPHICS:
-						[pCmd->mtlRenderEncoder waitForFence:pCmd->pQueue->mtlQueueFence beforeStages:MTLRenderStageFragment];
-						break;
-					case QUEUE_TYPE_COMPUTE: [pCmd->mtlComputeEncoder waitForFence:pCmd->pQueue->mtlQueueFence]; break;
-					case QUEUE_TYPE_TRANSFER: [pCmd->mtlBlitEncoder waitForFence:pCmd->pQueue->mtlQueueFence]; break;
-					default: ASSERT(false);
+					if (pCmd->mtlASEncoder != nil)
+					{
+						[pCmd->mtlASEncoder waitForFence:pCmd->pQueue->mtlQueueFence];
+						issuedWait = true;
+					}
+				}
+#endif
+				if (!issuedWait)
+				{
+					switch (encoderType)
+					{
+						case QUEUE_TYPE_GRAPHICS:
+							[pCmd->mtlRenderEncoder waitForFence:pCmd->pQueue->mtlQueueFence beforeStages:MTLRenderStageFragment];
+							break;
+						case QUEUE_TYPE_COMPUTE: [pCmd->mtlComputeEncoder waitForFence:pCmd->pQueue->mtlQueueFence]; break;
+						case QUEUE_TYPE_TRANSFER: [pCmd->mtlBlitEncoder waitForFence:pCmd->pQueue->mtlQueueFence]; break;
+						default: ASSERT(false);
+					}
 				}
 			}
 			else

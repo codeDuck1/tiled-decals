@@ -62,7 +62,7 @@
 
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
-#include "../../Utilities/RingBuffer.h"
+#include "../../Utilities/Math/MathTypes.h"
 #include "../GPUConfig.h"
 #include "../../Utilities/Math/AlgorithmsImpl.h"
 
@@ -1492,7 +1492,7 @@ D3D12_DESCRIPTOR_RANGE_TYPE util_to_dx12_descriptor_range(DescriptorType type)
 		case DESCRIPTOR_TYPE_RW_TEXTURE: return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
 		case DESCRIPTOR_TYPE_SAMPLER: return D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
 #ifdef D3D12_RAYTRACING_AVAILABLE
-		case DESCRIPTOR_TYPE_RAY_TRACING:
+		case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 #endif
 		case DESCRIPTOR_TYPE_TEXTURE:
 		case DESCRIPTOR_TYPE_BUFFER: return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
@@ -1538,7 +1538,7 @@ D3D12_RESOURCE_STATES util_to_dx12_resource_state(ResourceState state)
 	if (state & RESOURCE_STATE_PIXEL_SHADER_RESOURCE)
 		ret |= D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 #ifdef D3D12_RAYTRACING_AVAILABLE
-	if (state & RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE)
+	if (state & (RESOURCE_STATE_ACCELERATION_STRUCTURE_READ | RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE))
 		ret |= D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
 #endif
 
@@ -1679,9 +1679,69 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 }
 #endif
 
-GPUSettings util_to_GpuSettings(const GpuDesc* pGpuDesc)
+void QueryVRSTier(ID3D12Device* pDevice, GPUSettings* pGpuSettings)
 {
-	GPUSettings gpuSettings = {};
+#ifdef ENABLE_VRS
+	pGpuSettings->mShadingRates = SHADING_RATE_NOT_SUPPORTED;
+	pGpuSettings->mShadingRateCaps = SHADING_RATE_CAPS_NOT_SUPPORTED;
+	pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight = 0;
+
+	D3D12_FEATURE_DATA_D3D12_OPTIONS6 options;
+	HRESULT hres = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &options, sizeof(options));
+
+	if (SUCCEEDED(hres))
+	{
+		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_1)
+		{
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
+		}
+
+		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_2)
+		{
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_TILE;
+		}
+
+		if (pGpuSettings->mShadingRateCaps)
+		{
+			pGpuSettings->mShadingRates |= SHADING_RATE_FULL;
+			pGpuSettings->mShadingRates |= SHADING_RATE_HALF;
+			pGpuSettings->mShadingRates |= SHADING_RATE_1X2;
+			pGpuSettings->mShadingRates |= SHADING_RATE_2X1;
+
+			if (options.AdditionalShadingRatesSupported)
+			{
+				pGpuSettings->mShadingRates |= SHADING_RATE_2X4;
+				pGpuSettings->mShadingRates |= SHADING_RATE_4X2;
+				pGpuSettings->mShadingRates |= SHADING_RATE_QUARTER;
+			}
+
+			pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight =
+				options.ShadingRateImageTileSize;
+		}
+	}
+#endif
+}
+
+static void QueryRaytracingSupport(ID3D12Device* pDevice, GPUSettings* pGpuSettings)
+{
+#ifdef D3D12_RAYTRACING_AVAILABLE
+	ASSERT(pDevice);
+	D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = {};
+	HRESULT hres = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
+	if (SUCCEEDED(hres))
+	{
+		pGpuSettings->mRayPipelineSupported = (opts5.RaytracingTier != D3D12_RAYTRACING_TIER_NOT_SUPPORTED);
+		pGpuSettings->mRayQuerySupported = (opts5.RaytracingTier > D3D12_RAYTRACING_TIER_1_0);
+		pGpuSettings->mRaytracingSupported = pGpuSettings->mRayPipelineSupported || pGpuSettings->mRayQuerySupported;
+	}
+#endif
+}
+
+void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSettings* pSettings)
+{
+	GPUSettings& gpuSettings = *pSettings;
+	gpuSettings = {};
 	gpuSettings.mUniformBufferAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
 	gpuSettings.mUploadBufferTextureAlignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
 	gpuSettings.mUploadBufferTextureRowAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
@@ -1743,53 +1803,9 @@ GPUSettings util_to_GpuSettings(const GpuDesc* pGpuDesc)
 		break;
 	}
 
-	return gpuSettings;
+	QueryVRSTier(pDevice, pSettings);
+	QueryRaytracingSupport(pDevice, pSettings);
 }
-
-void util_query_variable_shading_rate_tier(Renderer* pRenderer, GPUSettings* pGpuSettings)
-{
-	pGpuSettings->mShadingRates = SHADING_RATE_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateCaps = SHADING_RATE_CAPS_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight = 0;
-
-#ifdef ENABLE_VRS
-	D3D12_FEATURE_DATA_D3D12_OPTIONS6 options;
-	HRESULT hres = pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &options, sizeof(options));
-
-	if (SUCCEEDED(hres))
-	{
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_1)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-		}
-
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_2)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_TILE;
-		}
-
-		if (pGpuSettings->mShadingRateCaps)
-		{
-			pGpuSettings->mShadingRates |= SHADING_RATE_FULL;
-			pGpuSettings->mShadingRates |= SHADING_RATE_HALF;
-			pGpuSettings->mShadingRates |= SHADING_RATE_1X2;
-			pGpuSettings->mShadingRates |= SHADING_RATE_2X1;
-
-			if (options.AdditionalShadingRatesSupported)
-			{
-				pGpuSettings->mShadingRates |= SHADING_RATE_2X4;
-				pGpuSettings->mShadingRates |= SHADING_RATE_4X2;
-				pGpuSettings->mShadingRates |= SHADING_RATE_QUARTER;
-			}
-
-			pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight =
-				options.ShadingRateImageTileSize;
-		}
-	}
-#endif
-}
-
 /************************************************************************/
 // Internal init functions
 /************************************************************************/
@@ -1825,7 +1841,7 @@ static void HANGPRINTCALLBACK(const CHAR* strLine)
 static void HANGDUMPCALLBACK(const WCHAR* strFileName) { return; }
 #endif
 
-static bool SelectBestGpu(Renderer* pRenderer, D3D_FEATURE_LEVEL* pFeatureLevel)
+static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FEATURE_LEVEL* pFeatureLevel, uint32_t* pOutGpuCount)
 {
 	// The D3D debug layer (as well as Microsoft PIX and other graphics debugger
 	// tools using an injection library) is not compatible with Nsight Aftermath.
@@ -1874,13 +1890,14 @@ static bool SelectBestGpu(Renderer* pRenderer, D3D_FEATURE_LEVEL* pFeatureLevel)
 
 	uint32_t gpuCount = 1;
 	GpuDesc  gpuDesc[1] = {};
+	GPUSettings gpuSettings[1] = {};
 	dxgiAdapter->QueryInterface(IID_ARGS(&gpuDesc[0].pGpu));
 
 	dxgiAdapter->Release();
-	typedef bool (*DeviceBetterFn)(GpuDesc * gpuDesc, uint32_t testIndex, uint32_t refIndex);
-	DeviceBetterFn isDeviceBetter = [](GpuDesc* gpuDesc, uint32_t testIndex, uint32_t refIndex) -> bool { return false; };
+	auto isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex) -> bool { return false; };
 
 	hook_fill_gpu_desc(pRenderer, D3D_FEATURE_LEVEL_12_1, &gpuDesc[0]);
+	QueryGPUSettings(pRenderer->mD3D12.pDxDevice, &gpuDesc[0], &gpuSettings[0]);
 
 #else
 	UINT flags = 0;
@@ -1906,19 +1923,44 @@ static bool SelectBestGpu(Renderer* pRenderer, D3D_FEATURE_LEVEL* pFeatureLevel)
 
 	ASSERT(gpuCount);
 	GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = {};
+	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 	gpuCount = 0;
 
 	util_enumerate_gpus(pRenderer->mD3D12.pDXGIFactory, &gpuCount, gpuDesc, NULL);
 	ASSERT(gpuCount > 0);
 
-	typedef bool (*DeviceBetterFn)(GpuDesc * gpuDesc, uint32_t testIndex, uint32_t refIndex);
-	DeviceBetterFn isDeviceBetter = [](GpuDesc* gpuDesc, uint32_t testIndex, uint32_t refIndex) -> bool {
+	for (uint32_t i = 0; i < gpuCount; ++i)
+	{
+		// Create device to query additional properties.
+		ID3D12Device* device = NULL;
+		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
+		QueryGPUSettings(device, &gpuDesc[i], &gpuSettings[i]);
+		SAFE_RELEASE(device);
+	}
+
+	auto isDeviceBetter = [&pDesc, &gpuDesc, &gpuSettings](uint32_t testIndex, uint32_t refIndex) -> bool {
 		const GpuDesc& gpu1 = gpuDesc[testIndex];
 		const GpuDesc& gpu2 = gpuDesc[refIndex];
 
-		// force to an Intel, useful sometimes for debugging
-		//		if(stricmp(gpu1.mVendorId, "0x8086") == 0 )
-		//			return true;
+		if (pDesc->mPreferRaytracingGPU)
+		{
+			if (gpuSettings[testIndex].mRaytracingSupported && !gpuSettings[refIndex].mRaytracingSupported)
+			{
+				return true;
+			}
+			if (!gpuSettings[testIndex].mRaytracingSupported && gpuSettings[refIndex].mRaytracingSupported)
+			{
+				return false;
+			}
+			if (gpuSettings[testIndex].mRayQuerySupported && !gpuSettings[refIndex].mRayQuerySupported)
+			{
+				return true;
+			}
+			if (!gpuSettings[testIndex].mRayQuerySupported && gpuSettings[refIndex].mRayQuerySupported)
+			{
+				return false;
+			}
+		}
 
 		// If shader model 6.0 or higher is requested, prefer the GPU which supports it
 		if (gpu1.pRenderer->mShaderTarget >= shader_target_6_0)
@@ -1945,18 +1987,16 @@ static bool SelectBestGpu(Renderer* pRenderer, D3D_FEATURE_LEVEL* pFeatureLevel)
 #endif
 
 	uint32_t     gpuIndex = UINT32_MAX;
-	GPUSettings* gpuSettings = (GPUSettings*)alloca(gpuCount * sizeof(GPUSettings));
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
-		gpuSettings[i] = util_to_GpuSettings(&gpuDesc[i]);
 		LOGF(
 			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Revision ID: %s, Preset: %s, GPU Name: %S", i,
 			gpuSettings[i].mGpuVendorPreset.mVendorId, gpuSettings[i].mGpuVendorPreset.mModelId, gpuSettings[i].mGpuVendorPreset.mRevisionId,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), gpuSettings[i].mGpuVendorPreset.mGpuName);
 
 		// Check that gpu supports at least graphics
-		if (gpuIndex == UINT32_MAX || isDeviceBetter(gpuDesc, i, gpuIndex))
+		if (gpuIndex == UINT32_MAX || isDeviceBetter(i, gpuIndex))
 		{
 			gpuIndex = i;
 		}
@@ -1982,6 +2022,8 @@ static bool SelectBestGpu(Renderer* pRenderer, D3D_FEATURE_LEVEL* pFeatureLevel)
 
 	if (pFeatureLevel)
 		*pFeatureLevel = gpuDesc[gpuIndex].mMaxSupportedFeatureLevel;
+
+	*pOutGpuCount = gpuCount;
 
 	return true;
 }
@@ -2010,6 +2052,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 #endif
 
 	D3D_FEATURE_LEVEL supportedFeatureLevel = (D3D_FEATURE_LEVEL)0;
+	uint32_t gpuCount = 0;
 #if !defined(XBOX)
 	if (pDesc->pContext)
 	{
@@ -2024,8 +2067,10 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	else
 #endif
 	{
-		if (!SelectBestGpu(pRenderer, &supportedFeatureLevel))
+		if (!SelectBestGpu(pRenderer, pDesc, &supportedFeatureLevel, &gpuCount))
+		{
 			return false;
+		}
 	}
 
 	// Load functions
@@ -2057,32 +2102,35 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	{
 		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
 		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
-		// D3D12_MESSAGE_ID_LOADPIPELINE_NAMENOTFOUND breaks even when it is disabled
 		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnID(D3D12_MESSAGE_ID_LOADPIPELINE_NAMENOTFOUND, false);
+
+		constexpr uint32_t maxHideMessages = 32;
+		uint32_t hideMessageCount = 0;
+		D3D12_MESSAGE_ID hideMessages[maxHideMessages] = {};
+
+#if defined(_WINDOWS)
+		// Trying to load a PSO that isn't in loaded library is expected. New PSOs will always trigger this warning.
+		hideMessages[hideMessageCount++] = D3D12_MESSAGE_ID_LOADPIPELINE_NAMENOTFOUND;
 
 		// On Windows 11 there's a bug in the DXGI debug layer that triggers a false-positive on hybrid GPU
 		// laptops during Present. The problem appears to be a race condition, so it may or may not happen.
 		// Suppressing D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE avoids this problem.
-		uint32_t gpuCount = 0;
-		util_enumerate_gpus(pRenderer->mD3D12.pDXGIFactory, &gpuCount, NULL, NULL);
 		// If we have >2 GPU's (eg. Laptop with integrated and dedicated GPU).
 		if (gpuCount >= 2)
 		{
-			D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE };
+			pRenderer->mD3D12.mSuppressMismatchingCommandListDuringPresent = true;
+		}
+#endif
+
+		if (hideMessageCount)
+		{
 			D3D12_INFO_QUEUE_FILTER filter = {};
-			filter.DenyList.NumIDs = _countof(hide);
-			filter.DenyList.pIDList = hide;
+			filter.DenyList.NumIDs = hideMessageCount;
+			filter.DenyList.pIDList = hideMessages;
 			pRenderer->mD3D12.pDxDebugValidation->AddStorageFilterEntries(&filter);
 		}
 	}
 #endif
-
-	// Query variable rate shading tier (for unlinked mode, this was already done during enumeration).
-	if (!pDesc->pContext)
-	{
-		util_query_variable_shading_rate_tier(pRenderer, pRenderer->pActiveGpuSettings);
-	}
 
 	return true;
 }
@@ -2091,7 +2139,7 @@ static void RemoveDevice(Renderer* pRenderer)
 {
 	SAFE_RELEASE(pRenderer->mD3D12.pDXGIFactory);
 	SAFE_RELEASE(pRenderer->mD3D12.pDxActiveGPU);
-#if defined(_WINDOWS)
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
 	if (pRenderer->mD3D12.pDxDebugValidation)
 	{
 		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, false);
@@ -2220,14 +2268,12 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	ASSERT(pContext->mGpuCount > 0);
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
-		pContext->mGpus[i].mSettings = util_to_GpuSettings(&gpuDesc[i]);
-		pContext->mGpus[i].mD3D12.pDxGPU = gpuDesc[i].pGpu;
-		pContext->mGpus[i].mD3D12.mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
-
 		// Create device to query additional properties.
 		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mD3D12.pDxDevice));
 
-		util_query_variable_shading_rate_tier(&fakeRenderer, &pContext->mGpus[i].mSettings);
+		QueryGPUSettings(fakeRenderer.mD3D12.pDxDevice, &gpuDesc[i], &pContext->mGpus[i].mSettings);
+		pContext->mGpus[i].mD3D12.pDxGPU = gpuDesc[i].pGpu;
+		pContext->mGpus[i].mD3D12.mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
 
 		SAFE_RELEASE(fakeRenderer.mD3D12.pDxDevice);
 	}
@@ -2572,6 +2618,9 @@ void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
 	pQueue->mType = pDesc->mType;
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+	pQueue->mD3D12.pRenderer = pRenderer;
+#endif
 
 	// override node index
 	if (pRenderer->mGpuMode == GPU_MODE_UNLINKED)
@@ -4126,6 +4175,13 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 		{
 			RootParameter param = { *pRes, pDesc };
 			arrpush(layouts[setIndex].mCbvSrvUavTable, param);
+
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+			if (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE == pDesc->mType && pipelineType != PIPELINE_TYPE_RAYTRACING)
+			{
+				pRootSignature->mD3D12.mHasRayQueryAccelerationStructure = true;
+			}
+#endif
 		}
 
 		hmput(layouts[setIndex].mDescriptorIndexMap, pDesc, i);
@@ -4459,7 +4515,7 @@ void d3d12_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 					}
 
 #ifdef D3D12_RAYTRACING_AVAILABLE
-					if (pDescInfo->mType != DESCRIPTOR_TYPE_RAY_TRACING)
+					if (pDescInfo->mType != DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE)
 #endif
 					{
 						ASSERT(srcHandle != D3D12_DESCRIPTOR_ID_NONE);
@@ -4773,7 +4829,7 @@ void d3d12_updateDescriptorSet(
 					break;
 				}
 #ifdef D3D12_RAYTRACING_AVAILABLE
-				case DESCRIPTOR_TYPE_RAY_TRACING:
+				case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppAccelerationStructures, "NULL Acceleration Structure (%s)", pDesc->pName);
 
@@ -4803,25 +4859,28 @@ void d3d12_updateDescriptorSet(
 	}
 }
 
-bool reset_root_signature(Cmd* pCmd, PipelineType type, ID3D12RootSignature* pRootSignature)
+static bool ResetRootSignature(Cmd* pCmd, PipelineType type, const RootSignature* pRootSignature)
 {
-	// Set root signature if the current one differs from pRootSignature
-	if (pCmd->mD3D12.pBoundRootSignature != pRootSignature)
+	if (pCmd->mD3D12.pBoundRootSignature && pCmd->mD3D12.pBoundRootSignature->mD3D12.pDxRootSignature == pRootSignature->mD3D12.pDxRootSignature)
 	{
-		pCmd->mD3D12.pBoundRootSignature = pRootSignature;
-		if (type == PIPELINE_TYPE_GRAPHICS)
-			pCmd->mD3D12.pDxCmdList->SetGraphicsRootSignature(pRootSignature);
-		else
-			pCmd->mD3D12.pDxCmdList->SetComputeRootSignature(pRootSignature);
-
-		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-		{
-			pCmd->mD3D12.pBoundDescriptorSets[i] = NULL;
-			pCmd->mD3D12.mBoundDescriptorSetIndices[i] = -1;
-		}
+		return false;
 	}
 
-	return false;
+	// Set root signature if the current one differs from pRootSignature
+	pCmd->mD3D12.pBoundRootSignature = pRootSignature;
+
+	if (type == PIPELINE_TYPE_GRAPHICS)
+		pCmd->mD3D12.pDxCmdList->SetGraphicsRootSignature(pRootSignature->mD3D12.pDxRootSignature);
+	else
+		pCmd->mD3D12.pDxCmdList->SetComputeRootSignature(pRootSignature->mD3D12.pDxRootSignature);
+
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
+	{
+		pCmd->mD3D12.pBoundDescriptorSets[i] = NULL;
+		pCmd->mD3D12.mBoundDescriptorSetIndices[i] = -1;
+	}
+
+	return true;
 }
 
 void d3d12_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet)
@@ -4833,7 +4892,7 @@ void d3d12_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 	const DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)pDescriptorSet->mD3D12.mUpdateFrequency;
 
 	// Set root signature if the current one differs from pRootSignature
-	reset_root_signature(pCmd, (PipelineType)pDescriptorSet->mD3D12.mPipelineType, pDescriptorSet->mD3D12.pRootSignature->mD3D12.pDxRootSignature);
+	ResetRootSignature(pCmd, (PipelineType)pDescriptorSet->mD3D12.mPipelineType, pDescriptorSet->mD3D12.pRootSignature);
 
 	if (pCmd->mD3D12.mBoundDescriptorSetIndices[pDescriptorSet->mD3D12.mUpdateFrequency] != index ||
 		pCmd->mD3D12.pBoundDescriptorSets[pDescriptorSet->mD3D12.mUpdateFrequency] != pDescriptorSet)
@@ -4889,7 +4948,7 @@ void d3d12_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32
 	ASSERT(paramIndex >= 0 && paramIndex < pRootSignature->mDescriptorCount);
 
 	// Set root signature if the current one differs from pRootSignature
-	reset_root_signature(pCmd, pRootSignature->mPipelineType, pRootSignature->mD3D12.pDxRootSignature);
+	ResetRootSignature(pCmd, pRootSignature->mPipelineType, pRootSignature);
 
 	const DescriptorInfo* pDesc = pRootSignature->pDescriptors + paramIndex;
 	ASSERT(pDesc);
@@ -4977,7 +5036,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	size_t psoRenderHash = 0;
 
 	pPipeline->mD3D12.mType = PIPELINE_TYPE_GRAPHICS;
-	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature->mD3D12.pDxRootSignature;
+	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature;
 
 	//add to gpu
 	DECLARE_ZERO(D3D12_SHADER_BYTECODE, VS);
@@ -5253,7 +5312,7 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
 	ASSERT(pPipeline);
 
 	pPipeline->mD3D12.mType = PIPELINE_TYPE_COMPUTE;
-	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature->mD3D12.pDxRootSignature;
+	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature;
 
 	//add pipeline specifying its for compute purposes
 	DECLARE_ZERO(D3D12_SHADER_BYTECODE, CS);
@@ -5358,6 +5417,7 @@ void d3d12_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 
 void d3d12_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, PipelineCache** ppPipelineCache)
 {
+#ifndef DISABLE_PIPELINE_LIBRARY
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(ppPipelineCache);
@@ -5372,7 +5432,6 @@ void d3d12_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc,
 		memcpy(pPipelineCache->mD3D12.pData, pDesc->pData, pDesc->mSize);
 	}
 
-#ifndef DISABLE_PIPELINE_LIBRARY
 	D3D12_FEATURE_DATA_SHADER_CACHE feature = {};
 	HRESULT result = pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_SHADER_CACHE, &feature, sizeof(feature));
 	if (SUCCEEDED(result))
@@ -5395,31 +5454,32 @@ void d3d12_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc,
 	{
 		LOGF(eWARNING, "Pipeline Cache Library feature is not present. Pipeline Cache will be disabled");
 	}
-#endif
 
 	*ppPipelineCache = pPipelineCache;
+#endif
 }
 
 void d3d12_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
 {
+#ifndef DISABLE_PIPELINE_LIBRARY
 	ASSERT(pRenderer);
 	ASSERT(pPipelineCache);
 
-#ifndef DISABLE_PIPELINE_LIBRARY
 	SAFE_RELEASE(pPipelineCache->mD3D12.pLibrary);
-#endif
 	SAFE_FREE(pPipelineCache->mD3D12.pData);
 	SAFE_FREE(pPipelineCache);
+#endif
 }
 
 void d3d12_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache, size_t* pSize, void* pData)
 {
-	ASSERT(pRenderer);
-	ASSERT(pPipelineCache);
 	ASSERT(pSize);
 
-#ifndef DISABLE_PIPELINE_LIBRARY
 	*pSize = 0;
+
+#ifndef DISABLE_PIPELINE_LIBRARY
+	ASSERT(pRenderer);
+	ASSERT(pPipelineCache);
 
 	if (pPipelineCache->mD3D12.pLibrary)
 	{
@@ -5664,21 +5724,21 @@ void d3d12_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 	if (pPipeline->mD3D12.mType == PIPELINE_TYPE_GRAPHICS)
 	{
 		ASSERT(pPipeline->mD3D12.pDxPipelineState);
-		reset_root_signature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
+		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
 		pCmd->mD3D12.pDxCmdList->IASetPrimitiveTopology(pPipeline->mD3D12.mDxPrimitiveTopology);
 		pCmd->mD3D12.pDxCmdList->SetPipelineState(pPipeline->mD3D12.pDxPipelineState);
 	}
 #ifdef D3D12_RAYTRACING_AVAILABLE
 	else if (pPipeline->mD3D12.mType == PIPELINE_TYPE_RAYTRACING)
 	{
-		reset_root_signature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
+		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
 		cmdBindRaytracingPipeline(pCmd, pPipeline);
 	}
 #endif
 	else
 	{
 		ASSERT(pPipeline->mD3D12.pDxPipelineState);
-		reset_root_signature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
+		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
 		pCmd->mD3D12.pDxCmdList->SetPipelineState(pPipeline->mD3D12.pDxPipelineState);
 	}
 }
@@ -5769,7 +5829,28 @@ void d3d12_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, ui
 	//dispatch given command
 	ASSERT(pCmd->mD3D12.pDxCmdList != NULL);
 
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+	// Bug in validation when using acceleration structure in compute or graphics pipeline
+	// D3D12 ERROR: ID3D12CommandList::Dispatch: Static Descriptor SRV resource dimensions (UNKNOWN (11)) differs from that expected by shader (D3D12_SRV_DIMENSION_BUFFER)
+	// UNKNOWN (11) is D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE
+	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	{
+		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH };
+		D3D12_INFO_QUEUE_FILTER filter = {};
+		filter.DenyList.NumIDs = 1;
+		filter.DenyList.pIDList = hide;
+		pCmd->pRenderer->mD3D12.pDxDebugValidation->PushStorageFilter(&filter);
+	}
+#endif
+
 	hook_dispatch(pCmd, groupCountX, groupCountY, groupCountZ);
+
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	{
+		pCmd->pRenderer->mD3D12.pDxDebugValidation->PopStorageFilter();
+	}
+#endif
 }
 
 void d3d12_cmdResourceBarrier(
@@ -5801,6 +5882,16 @@ void d3d12_cmdResourceBarrier(
 				pBarrier->UAV.pResource = pBuffer->mD3D12.pDxResource;
 				++transitionCount;
 			}
+#ifdef D3D12_RAYTRACING_AVAILABLE
+			else if ((RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE & pTransBarrier->mCurrentState) &&
+				(RESOURCE_STATE_ACCELERATION_STRUCTURE_READ & pTransBarrier->mNewState))
+			{
+				pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+				pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+				pBarrier->UAV.pResource = pBuffer->mD3D12.pDxResource;
+				++transitionCount;
+			}
+#endif
 			else
 			{
 				pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -5919,12 +6010,10 @@ void d3d12_cmdResourceBarrier(
 			pCmd->mD3D12.mDma.pDxCmdList->ResourceBarrier(transitionCount, barriers);
 		}
 		else
+#endif
 		{
 			pCmd->mD3D12.pDxCmdList->ResourceBarrier(transitionCount, barriers);
 		}
-#else
-		pCmd->mD3D12.pDxCmdList->ResourceBarrier(transitionCount, barriers);
-#endif
 	}
 }
 
@@ -6088,54 +6177,76 @@ void d3d12_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 
 void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 {
-	if (pDesc->pSwapChain)
+	if (!pDesc->pSwapChain)
 	{
-		SwapChain* pSwapChain = pDesc->pSwapChain;
-		HRESULT    hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
-		if (FAILED(hr))
-		{
-#if defined(_WINDOWS)
-			ID3D12Device* device = NULL;
-			pSwapChain->mD3D12.pDxSwapChain->GetDevice(IID_ARGS(&device));
-			HRESULT removeHr = device->GetDeviceRemovedReason();
+		return;
+	}
 
-			if (FAILED(removeHr))
-			{
-				threadSleep(5000);    // Wait for a few seconds to allow the driver to come back online before doing a reset.
-				ResetDesc resetDesc;
-				resetDesc.mType = RESET_TYPE_DEVICE_LOST;
-				requestReset(&resetDesc);
-			}
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+	decltype(pQueue->mD3D12.pRenderer->mD3D12 )* pRenderer = &pQueue->mD3D12.pRenderer->mD3D12;
+	if (pRenderer->pDxDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
+	{
+		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE };
+		D3D12_INFO_QUEUE_FILTER filter = {};
+		filter.DenyList.NumIDs = 1;
+		filter.DenyList.pIDList = hide;
+		pRenderer->pDxDebugValidation->PushStorageFilter(&filter);
+	}
+#endif
+
+	SwapChain* pSwapChain = pDesc->pSwapChain;
+	HRESULT    hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
+
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+	if (pRenderer->pDxDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
+	{
+		pRenderer->pDxDebugValidation->PopStorageFilter();
+	}
+#endif
+
+	if (FAILED(hr))
+	{
+#if defined(_WINDOWS)
+		ID3D12Device* device = NULL;
+		pSwapChain->mD3D12.pDxSwapChain->GetDevice(IID_ARGS(&device));
+		HRESULT removeHr = device->GetDeviceRemovedReason();
+
+		if (FAILED(removeHr))
+		{
+			threadSleep(5000);    // Wait for a few seconds to allow the driver to come back online before doing a reset.
+			ResetDesc resetDesc;
+			resetDesc.mType = RESET_TYPE_DEVICE_LOST;
+			requestReset(&resetDesc);
+		}
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-			// DXGI_ERROR error notification is asynchronous to the NVIDIA display
-			// driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
-			// thread some time to do its work before terminating the process.
-			sleep(3000);
+		// DXGI_ERROR error notification is asynchronous to the NVIDIA display
+		// driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
+		// thread some time to do its work before terminating the process.
+		sleep(3000);
 #endif
 
 #if defined(USE_DRED)
-			ID3D12DeviceRemovedExtendedData* pDread;
-			if (SUCCEEDED(device->QueryInterface(IID_ARGS(&pDread))))
+		ID3D12DeviceRemovedExtendedData* pDread;
+		if (SUCCEEDED(device->QueryInterface(IID_ARGS(&pDread))))
+		{
+			D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs;
+			if (SUCCEEDED(pDread->GetAutoBreadcrumbsOutput(&breadcrumbs)))
 			{
-				D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs;
-				if (SUCCEEDED(pDread->GetAutoBreadcrumbsOutput(&breadcrumbs)))
-				{
-					LOGF(LogLevel::eINFO, "Gathered auto-breadcrumbs output.");
-				}
-
-				D3D12_DRED_PAGE_FAULT_OUTPUT pageFault;
-				if (SUCCEEDED(pDread->GetPageFaultAllocationOutput(&pageFault)))
-				{
-					LOGF(LogLevel::eINFO, "Gathered page fault allocation output.");
-				}
+				LOGF(LogLevel::eINFO, "Gathered auto-breadcrumbs output.");
 			}
-			pDread->Release();
-#endif
-			device->Release();
-#endif
-			LOGF(LogLevel::eERROR, "Failed to present swapchain render target");
+
+			D3D12_DRED_PAGE_FAULT_OUTPUT pageFault;
+			if (SUCCEEDED(pDread->GetPageFaultAllocationOutput(&pageFault)))
+			{
+				LOGF(LogLevel::eINFO, "Gathered page fault allocation output.");
+			}
 		}
+		pDread->Release();
+#endif
+		device->Release();
+#endif
+		LOGF(LogLevel::eERROR, "Failed to present swapchain render target");
 	}
 }
 
@@ -6342,6 +6453,17 @@ void d3d12_cmdExecuteIndirect(
 	ASSERT(pCommandSignature);
 	ASSERT(pIndirectBuffer);
 
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	{
+		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH };
+		D3D12_INFO_QUEUE_FILTER filter = {};
+		filter.DenyList.NumIDs = 1;
+		filter.DenyList.pIDList = hide;
+		pCmd->pRenderer->mD3D12.pDxDebugValidation->PushStorageFilter(&filter);
+	}
+#endif
+
 	if (!pCounterBuffer)
 		pCmd->mD3D12.pDxCmdList->ExecuteIndirect(
 			pCommandSignature->pDxHandle, maxCommandCount, pIndirectBuffer->mD3D12.pDxResource, bufferOffset, NULL, 0);
@@ -6349,6 +6471,13 @@ void d3d12_cmdExecuteIndirect(
 		pCmd->mD3D12.pDxCmdList->ExecuteIndirect(
 			pCommandSignature->pDxHandle, maxCommandCount, pIndirectBuffer->mD3D12.pDxResource, bufferOffset,
 			pCounterBuffer->mD3D12.pDxResource, counterBufferOffset);
+
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	{
+		pCmd->pRenderer->mD3D12.pDxDebugValidation->PopStorageFilter();
+	}
+#endif
 }
 /************************************************************************/
 // Query Heap Implementation
