@@ -2810,8 +2810,8 @@ void cmdDrawUserInterface(Cmd* cmd)
 	uint32_t prevSetIndex = UINT32_MAX;
 
 	// Render command lists
-	int    vtx_offset = 0;
-	int    idx_offset = 0;
+	int globalVtxOffset = 0;
+	int globalIdxOffset = 0;
 	float2 pos = draw_data->DisplayPos;
 	for (int n = 0; n < draw_data->CmdListsCount; n++)
 	{
@@ -2877,11 +2877,11 @@ void cmdDrawUserInterface(Cmd* cmd)
 					prevSetIndex = setIndex;
 				}
 
-				cmdDrawIndexed(cmd, pcmd->ElemCount, idx_offset, vtx_offset);
+				cmdDrawIndexed(cmd, pcmd->ElemCount, pcmd->IdxOffset + globalIdxOffset, pcmd->VtxOffset + globalVtxOffset);
 			}
-			idx_offset += pcmd->ElemCount;
 		}
-		vtx_offset += (int)cmd_list->VtxBuffer.size();
+		globalIdxOffset += cmd_list->IdxBuffer.size();
+		globalVtxOffset += cmd_list->VtxBuffer.size();
 	}
 
 	pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
