@@ -341,9 +341,8 @@ void collectMonitorInfo()
 				desc.physicalSize[0] = GetDeviceCaps(dc, HORZSIZE);
 				desc.physicalSize[1] = GetDeviceCaps(dc, VERTSIZE);
 
-				const float dpi = 96.0f;
-				desc.dpi[0] = static_cast<UINT>(::GetDeviceCaps(dc, LOGPIXELSX) / dpi);
-				desc.dpi[1] = static_cast<UINT>(::GetDeviceCaps(dc, LOGPIXELSY) / dpi);
+				desc.dpi[0] = static_cast<UINT>(::GetDeviceCaps(dc, LOGPIXELSX));
+				desc.dpi[1] = static_cast<UINT>(::GetDeviceCaps(dc, LOGPIXELSY));
 
 				gMonitors[found] = (desc);
 				MonitorInfo data = {};
@@ -538,6 +537,21 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	DWORD windowStyle = PrepareStyleMask(winDesc);
 
 	AdjustWindowRect(&rect, windowStyle, FALSE);
+
+	// Due to windows style and border, the rect can end up with negative values
+	if (rect.left < 0) 
+	{
+		int32_t offset = abs(rect.left);
+		rect.left += offset;
+		rect.right += offset;
+	}
+
+	if (rect.top < 0)
+	{
+		int32_t offset = abs(rect.top);
+		rect.top += offset;
+		rect.bottom += offset;
+	}
 
 	WCHAR  app[FS_MAX_PATH] = {};
 	size_t charConverted = 0;
