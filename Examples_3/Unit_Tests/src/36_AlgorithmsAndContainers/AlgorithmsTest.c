@@ -46,7 +46,7 @@ static int testStableSortImpl(void* pArray, void* pExpected, size_t memberCount,
 	return memcmp(pArray, pExpected, memberCount * memberSize);
 }
 
-static bool intCompare(const void* pLhs, const void *pRhs, void* pUserData)
+static bool intCompare(const void* pLhs, const void* pRhs, void* pUserData)
 {
 	int lhs = *(int*)pLhs;
 	int rhs = *(int*)pRhs;
@@ -86,14 +86,14 @@ int testStableSort(void)
 
 		RUN_STABLE_SORT_TEST(arr, exp, intCompare, strBuf);
 	}
-	
+
 	{
 		int arr[] = { 1, 2 };
 		int exp[] = { 1, 2 };
 
 		RUN_STABLE_SORT_TEST(arr, exp, intCompare, strBuf);
 	}
-	
+
 	{
 		int arr[] = { 2, 1 };
 		int exp[] = { 1, 2 };

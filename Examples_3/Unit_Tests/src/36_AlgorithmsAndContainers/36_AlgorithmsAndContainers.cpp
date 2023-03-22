@@ -56,6 +56,8 @@ static const char appName[] = "36_BStringTest";
 extern "C" bool gIsBstrlibTest;
 #endif
 
+int testMatrices();
+
 class Transformations : public IApp
 {
 public:
@@ -73,6 +75,16 @@ public:
 		else
 		{
 			LOGF(eERROR, "Stable sort test failed.");
+			ASSERT(false);
+			return false;
+		}
+
+		ret = testMatrices();
+		if (ret == 0)
+			LOGF(eINFO, "Matrices test success");
+		else
+		{
+			LOGF(eERROR, "Matrices test failed.");
 			ASSERT(false);
 			return false;
 		}
@@ -123,3 +135,100 @@ public:
 };
 
 DEFINE_APPLICATION_MAIN(Transformations)
+
+// Tests
+
+int testMatrices()
+{
+	// All projection matrices map Z into [0, 1] range.
+	// That includes all LH and RH projection matrices.
+
+	// exclude PS4 and PS5 (they don't have RH functions)
+#if defined(TARGET_IOS) || defined(__ANDROID__) || defined(NX64) || defined(_WINDOWS) || defined(XBOX) || defined(__APPLE__) || defined(__linux__)
+	// float
+	{
+		Matrix4 viewLHMatrix = Matrix4::lookAtLH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, 100.0f), Vector3(0.0f, 1.0f, 0.0f));
+		Matrix4 viewRHMatrix = Matrix4::lookAtRH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, -100.0f), Vector3(0.0f, 1.0f, 0.0f));
+
+		Matrix4 orthoLHMatrix = Matrix4::orthographicLH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
+		Matrix4 orthoRHMatrix = Matrix4::orthographicRH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
+		Matrix4 perspectiveLHMatrix = Matrix4::perspectiveLH(1.0f, 1.0f, 10.0f, 1000.0f);
+		Matrix4 perspectiveRHMatrix = Matrix4::perspectiveRH(1.0f, 1.0f, 10.0f, 1000.0f);
+		Matrix4 cubeProjectionLHMatrix = Matrix4::cubeProjectionLH(10.0f, 1000.0f);
+		Matrix4 cubeProjectionRHMatrix = Matrix4::cubeProjectionRH(10.0f, 1000.0f);
+
+		Matrix4 viewOrthoLHMatrix = orthoLHMatrix * viewLHMatrix;
+		Matrix4 viewOrthoRHMatrix = orthoRHMatrix * viewRHMatrix;
+		Matrix4 viewPerspectiveLHMatrix = perspectiveLHMatrix * viewLHMatrix;
+		Matrix4 viewPerspectiveRHMatrix = perspectiveRHMatrix * viewRHMatrix;
+		Matrix4 viewCubeProjectedLHMatrix = cubeProjectionLHMatrix * viewLHMatrix;
+		Matrix4 viewCubeProjectedRHMatrix = cubeProjectionRHMatrix * viewRHMatrix;
+
+		for (int i = 0; i < 100; i++)
+		{
+			float x = randomFloat(-100.0f, 100.0f);
+			float y = randomFloat(-100.0f, 100.0f);
+			float z = randomFloat(20.0f, 100.0f);
+
+			vec4 pLH = viewOrthoLHMatrix * vec4(x, y, z, 1.0f);
+			vec4 pRH = viewOrthoRHMatrix * vec4(x, y, -z, 1.0f);
+			if (pLH != pRH)
+				return 1;
+
+			pLH = viewPerspectiveLHMatrix * vec4(x, y, z, 1.0f);
+			pRH = viewPerspectiveRHMatrix * vec4(x, y, -z, 1.0f);
+			if (pLH != pRH)
+				return 1;
+
+			pLH = viewCubeProjectedLHMatrix * vec4(x, y, z, 1.0f);
+			pRH = viewCubeProjectedRHMatrix * vec4(x, y, -z, 1.0f);
+			if (pLH != pRH)
+				return 1;
+		}
+	}
+
+	// double
+	{
+		Matrix4d viewLHMatrix = Matrix4d::lookAtLH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, 100.0f), Vector3d(0.0f, 1.0f, 0.0f));
+		Matrix4d viewRHMatrix = Matrix4d::lookAtRH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, -100.0f), Vector3d(0.0f, 1.0f, 0.0f));
+
+		Matrix4d orthoLHMatrix = Matrix4d::orthographicLH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
+		Matrix4d orthoRHMatrix = Matrix4d::orthographicRH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
+		Matrix4d perspectiveLHMatrix = Matrix4d::perspectiveLH(1.0f, 1.0f, 10.0f, 1000.0f);
+		Matrix4d perspectiveRHMatrix = Matrix4d::perspectiveRH(1.0f, 1.0f, 10.0f, 1000.0f);
+		Matrix4d cubeProjectionLHMatrix = Matrix4d::cubeProjectionLH(10.0f, 1000.0f);
+		Matrix4d cubeProjectionRHMatrix = Matrix4d::cubeProjectionRH(10.0f, 1000.0f);
+
+		Matrix4d viewOrthoLHMatrix = orthoLHMatrix * viewLHMatrix;
+		Matrix4d viewOrthoRHMatrix = orthoRHMatrix * viewRHMatrix;
+		Matrix4d viewPerspectiveLHMatrix = perspectiveLHMatrix * viewLHMatrix;
+		Matrix4d viewPerspectiveRHMatrix = perspectiveRHMatrix * viewRHMatrix;
+		Matrix4d viewCubeProjectedLHMatrix = cubeProjectionLHMatrix * viewLHMatrix;
+		Matrix4d viewCubeProjectedRHMatrix = cubeProjectionRHMatrix * viewRHMatrix;
+
+		for (int i = 0; i < 100; i++)
+		{
+			float x = randomFloat(-100.0f, 100.0f);
+			float y = randomFloat(-100.0f, 100.0f);
+			float z = randomFloat(20.0f, 100.0f);
+
+			vec4d pLH = viewOrthoLHMatrix * vec4d(x, y, z, 1.0f);
+			vec4d pRH = viewOrthoRHMatrix * vec4d(x, y, -z, 1.0f);
+			if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+				return 1;
+
+			pLH = viewPerspectiveLHMatrix * vec4d(x, y, z, 1.0f);
+			pRH = viewPerspectiveRHMatrix * vec4d(x, y, -z, 1.0f);
+			if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+				return 1;
+
+			pLH = viewCubeProjectedLHMatrix * vec4d(x, y, z, 1.0f);
+			pRH = viewCubeProjectedRHMatrix * vec4d(x, y, -z, 1.0f);
+			if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+				return 1;
+		}
+	}
+#endif
+
+	return 0;
+}

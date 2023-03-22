@@ -169,7 +169,7 @@ ProfileToken   gCurrentGpuProfileToken;
 struct UniformCamData
 {
 	CameraMatrix mProjectView;
-    CameraMatrix mInvProjectView;
+	CameraMatrix mInvProjectView;
 
 	vec3 mCamPos;
 
@@ -184,10 +184,10 @@ struct UniformCamData
 
 struct UniformCamDataShadow
 {
-    mat4 mProjectView;
-    mat4 mInvProjectView;
+	mat4 mProjectView;
+	mat4 mInvProjectView;
 
-    vec3 mCamPos;
+	vec3 mCamPos;
 };
 
 struct UniformObjData
@@ -337,19 +337,19 @@ struct UniformDataHairSimulation
 
 struct HairBuffer
 {
-	Geometry*                 pGeom = NULL;
-	GeometryData*             pGeomData = NULL;
-	Buffer*                   pBufferHairVertexPositions = NULL;
-	Buffer*                   pBufferHairVertexTangents = NULL;
-	Buffer*                   pBufferTriangleIndices = NULL;
-	Buffer*                   pBufferHairRestLenghts = NULL;
-	Buffer*                   pBufferHairGlobalRotations = NULL;
-	Buffer*                   pBufferHairRefsInLocalFrame = NULL;
-	Buffer*                   pBufferFollowHairRootOffsets = NULL;
-	Buffer*                   pBufferHairThicknessCoefficients = NULL;
-	Buffer*                   pBufferHairSimulationVertexPositions[3] = { NULL };
-	Buffer*                   pUniformBufferHairShading[gDataBufferCount] = { NULL };
-	Buffer*                   pUniformBufferHairSimulation[gDataBufferCount] = { NULL };
+	Geometry* pGeom = NULL;
+	GeometryData* pGeomData = NULL;
+	Buffer* pBufferHairVertexPositions = NULL;
+	Buffer* pBufferHairVertexTangents = NULL;
+	Buffer* pBufferTriangleIndices = NULL;
+	Buffer* pBufferHairRestLenghts = NULL;
+	Buffer* pBufferHairGlobalRotations = NULL;
+	Buffer* pBufferHairRefsInLocalFrame = NULL;
+	Buffer* pBufferFollowHairRootOffsets = NULL;
+	Buffer* pBufferHairThicknessCoefficients = NULL;
+	Buffer* pBufferHairSimulationVertexPositions[3] = { NULL };
+	Buffer* pUniformBufferHairShading[gDataBufferCount] = { NULL };
+	Buffer* pUniformBufferHairSimulation[gDataBufferCount] = { NULL };
 	UniformDataHairShading    mUniformDataHairShading = {};
 	UniformDataHairSimulation mUniformDataHairSimulation = {};
 	uint                      mIndexCountHair = 0;
@@ -415,8 +415,8 @@ struct HairTypeInfo
 //--------------------------------------------------------------------------------------------
 // RENDERING PIPELINE DATA
 //--------------------------------------------------------------------------------------------
-Renderer*  pRenderer = NULL;
-Queue*     pGraphicsQueue = NULL;
+Renderer* pRenderer = NULL;
+Queue* pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
 SwapChain* pSwapChain = NULL;
 Semaphore* pImageAcquiredSemaphore = NULL;
@@ -430,9 +430,9 @@ ICameraController* pCameraController = NULL;
 ICameraController* pLightView = NULL;
 FontDrawDesc       gFrameTimeDraw; // = TextDrawDesc(0, 0xff00ff00, 18);
 FontDrawDesc       gErrMsgDrawDesc; // = TextDrawDesc(0, 0xff0000ee, 18);
-UIComponent*      pGuiWindowMain = NULL;
-UIComponent*      pGuiWindowHairSimulation = NULL;
-UIComponent*      pGuiWindowMaterial = NULL;
+UIComponent* pGuiWindowMain = NULL;
+UIComponent* pGuiWindowHairSimulation = NULL;
+UIComponent* pGuiWindowMaterial = NULL;
 LuaManager         gLuaManager;
 
 static ThreadSystem gThreadSystem = NULL;
@@ -493,7 +493,7 @@ Material* pGroundAndNameplateMaterials = NULL; // These could be stored in indep
 
 RootSignature* ppSceneMaterialRootSignatures[SCENE_MATERIAL_TOTAL_COUNT] = { NULL };
 DescriptorSet* ppSceneMaterialDescriptorSets[SCENE_MATERIAL_TOTAL_COUNT][3] = { { NULL } };
-Pipeline*      ppSceneMaterialPipelines[SCENE_MATERIAL_TOTAL_COUNT] = { NULL };
+Pipeline* ppSceneMaterialPipelines[SCENE_MATERIAL_TOTAL_COUNT] = { NULL };
 
 //--------------------------------------------------------------------------------------------
 // SHADERS
@@ -592,12 +592,12 @@ Buffer* pBufferHairDepth = NULL;
 //--------------------------------------------------------------------------------------------
 // VERTEX BUFFERS
 //--------------------------------------------------------------------------------------------
-Buffer*     pVertexBufferSkybox = NULL;
+Buffer* pVertexBufferSkybox = NULL;
 uint32_t    gHairCount = 0;
 HairBuffer* gHair = NULL;
-Buffer*     pVertexBufferSkeletonJoint = NULL;
+Buffer* pVertexBufferSkeletonJoint = NULL;
 int         gVertexCountSkeletonJoint = 0;
-Buffer*     pVertexBufferSkeletonBone = NULL;
+Buffer* pVertexBufferSkeletonBone = NULL;
 int         gVertexCountSkeletonBone = 0;
 
 //--------------------------------------------------------------------------------------------
@@ -629,8 +629,8 @@ Buffer* pUniformBufferHairGlobal = NULL;
 //--------------------------------------------------------------------------------------------
 // TEXTURES
 //--------------------------------------------------------------------------------------------
-Texture*                pTextureSkybox = NULL;
-Texture*                pTextureBRDFIntegrationMap = NULL;
+Texture* pTextureSkybox = NULL;
+Texture* pTextureBRDFIntegrationMap = NULL;
 
 Texture* pTextureIrradianceMap = NULL;
 Texture* pTextureSpecularMap = NULL;
@@ -672,7 +672,7 @@ Capsule gFinalCapsules[HAIR_TYPE_COUNT][gCapsuleCount] = {};
 bool         gShowCapsules = false;
 uint         gHairType = 0;
 uint32_t     gHairTypeIndicesCount[HAIR_TYPE_COUNT] = { 0 };
-uint*        gHairTypeIndices[HAIR_TYPE_COUNT] = { 0 };
+uint* gHairTypeIndices[HAIR_TYPE_COUNT] = { 0 };
 HairTypeInfo gHairTypeInfo[HAIR_TYPE_COUNT];
 bool         gEnvironmentLighting = true;
 bool         gDrawSkybox = true;
@@ -981,7 +981,7 @@ void ToggleEmitters(void*)
 			addParticleSystemEmitter(&emitter, emitterEntityId);
 		}
 	};
-	
+
 	float3 colorRed(1.0f, 0.0f, 0.0f);
 	float3 colorGreen(0.0f, 1.0f, 0.0f);
 	float3 colorBlue(0.0f, 0.0f, 1.0f);
@@ -1008,9 +1008,9 @@ void ToggleEmitters(void*)
 	}
 }
 
-class MaterialPlayground: public IApp
+class MaterialPlayground : public IApp
 {
-	public:
+public:
 	MaterialPlayground() //-V832
 	{
 #ifdef TARGET_IOS
@@ -1027,9 +1027,9 @@ class MaterialPlayground: public IApp
 		};
 
 		uint32_t mModelCount;
-		char**   mModelList;
-		float*   pJointPoints;
-		float*   pBonePoints;
+		char** mModelList;
+		float* pJointPoints;
+		float* pBonePoints;
 		~StagingData()
 		{
 			for (uint32_t i = 0; i < mModelCount; ++i)
@@ -1273,7 +1273,7 @@ class MaterialPlayground: public IApp
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindowMain);
 
 		ButtonWidget screenshot;
-		UIWidget*     pScreenshot = uiCreateComponentWidget(pGuiWindowMain, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
+		UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindowMain, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
 		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
 		luaRegisterWidget(pScreenshot);
 
@@ -1293,18 +1293,18 @@ class MaterialPlayground: public IApp
 			return false;
 
 		// App Actions
-		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
+		InputActionDesc actionDesc = { DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+		actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
 			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-			if(winDesc->fullScreen)
+			if (winDesc->fullScreen)
 				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
 			else
 				setFullscreen(winDesc);
 			return true;
-		}, this};
+		}, this };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
+		actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; } };
 		addInputAction(&actionDesc);
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -1325,15 +1325,15 @@ class MaterialPlayground: public IApp
 			}
 			return true;
 		};
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL};
+		actionDesc = { DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL};
+		actionDesc = { DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL};
+		actionDesc = { DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
+		actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; } };
 		addInputAction(&actionDesc);
-		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
+		GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
@@ -1569,7 +1569,7 @@ class MaterialPlayground: public IApp
 		// UPDATE UNIFORM BUFFERS
 		//
 		// cameras
-        gTextProjView = projMat * viewMat;
+		gTextProjView = projMat * viewMat;
 		gUniformDataCamera.mProjectView = projMat * viewMat;
 		gUniformDataCamera.mInvProjectView = CameraMatrix::inverse(gUniformDataCamera.mProjectView);
 		gUniformDataCamera.mCamPos = pCameraController->getViewPosition();
@@ -1581,7 +1581,7 @@ class MaterialPlayground: public IApp
 		gUniformDataCamera.fEnvironmentLightIntensity = gEnvironmentLightingIntensity;
 
 		vec4 frustumPlanes[6];
-        CameraMatrix::extractFrustumClipPlanes(
+		CameraMatrix::extractFrustumClipPlanes(
 			gUniformDataCamera.mProjectView, frustumPlanes[0], frustumPlanes[1], frustumPlanes[2], frustumPlanes[3], frustumPlanes[4],
 			frustumPlanes[5], true);
 
@@ -1705,7 +1705,7 @@ class MaterialPlayground: public IApp
 				for (size_t i = 0; i < gHairTypeIndicesCount[hairType]; ++i)
 				{
 					uint           k = gHairTypeIndices[hairType][i];
-					HairBuffer&    hair = gHair[k];
+					HairBuffer& hair = gHair[k];
 					NamedTransform namedTransform = gTransforms[gHair[k].mTransform];
 					Transform      transform = namedTransform.mTransform;
 
@@ -1721,8 +1721,8 @@ class MaterialPlayground: public IApp
 
 					// Transform the hair to be centered around the origin in hair local space. Then transform it to follow the head.
 					hair.mUniformDataHairSimulation.mTransform = boneMatrix * mat4::rotationZYX(transform.mOrientation) *
-																 mat4::translation(transform.mPosition) *
-																 mat4::scale(vec3(transform.mScale));
+						mat4::translation(transform.mPosition) *
+						mat4::scale(vec3(transform.mScale));
 					hair.mUniformDataHairSimulation.mQuatRotation = Quat(boneRotation) * Quat(mat3::rotationZYX(transform.mOrientation));
 					hair.mUniformDataHairSimulation.mScale = transform.mScale;
 					for (uint j = 0; j < hair.mUniformDataHairSimulation.mCapsuleCount; ++j)
@@ -2038,7 +2038,7 @@ class MaterialPlayground: public IApp
 
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken); // Lighting Pass
 			}
-		
+
 			if (gMaterialType == MATERIAL_WOOD)
 			{
 				cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Lighting Pass");
@@ -2070,7 +2070,7 @@ class MaterialPlayground: public IApp
 					cmdBindDescriptorSet(cmd, descriptorIndex, ppSceneMaterialDescriptorSets[materialindex][2]);
 					cmdDrawIndexed(cmd, gMeshes[MESH_MAT_BALL]->mIndexCount, 0, 0);
 				}
-				
+
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);    // Lighting Pass
 			}
 
@@ -2243,7 +2243,7 @@ class MaterialPlayground: public IApp
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Hair rendering");
 
 			uint32_t            shadowDescriptorSetIndex[2] = { gFrameIndex * MAX_NUM_DIRECTIONAL_LIGHTS * HAIR_TYPE_COUNT,
-                                                     gFrameIndex * gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS };
+													 gFrameIndex * gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS };
 			RenderTargetBarrier rtBarriers[2] = {};
 #if defined(METAL)
 			BufferBarrier bufferBarrier[1] = {};
@@ -2302,7 +2302,7 @@ class MaterialPlayground: public IApp
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
 #ifndef METAL
-            TextureBarrier textureBarriers[2] = {};
+			TextureBarrier textureBarriers[2] = {};
 			textureBarriers[0].pTexture = pTextureHairDepth;
 			textureBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
 			textureBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
@@ -2533,18 +2533,18 @@ class MaterialPlayground: public IApp
 		const char** ppMaterialNames = NULL;
 		switch (GuiController::currentMaterialType)
 		{
-			case MATERIAL_METAL: ppMaterialNames = metalEnumNames; break;
-			case MATERIAL_WOOD:
-				ppMaterialNames = woodEnumNames;
-				break;
+		case MATERIAL_METAL: ppMaterialNames = metalEnumNames; break;
+		case MATERIAL_WOOD:
+			ppMaterialNames = woodEnumNames;
+			break;
 
-				// we don't use name plates for hair material, hairEnumNames are removed.
-				//
-				//case MATERIAL_HAIR:
-				//	ppMaterialNames = hairEnumNames;
-				//	break;
+			// we don't use name plates for hair material, hairEnumNames are removed.
+			//
+			//case MATERIAL_HAIR:
+			//	ppMaterialNames = hairEnumNames;
+			//	break;
 
-			default: ppMaterialNames = metalEnumNames; break;
+		default: ppMaterialNames = metalEnumNames; break;
 		}
 
 		if (GuiController::currentMaterialType != MATERIAL_HAIR)
@@ -2630,9 +2630,9 @@ class MaterialPlayground: public IApp
 	}
 
 	const char* GetName() override
-    {
-        return "06_MaterialPlayground";
-    }
+	{
+		return "06_MaterialPlayground";
+	}
 
 	void GetCorrectedBoneTranformation(uint rigIndex, uint boneIndex, mat4* boneMatrix, mat3* boneRotation)
 	{
@@ -2700,95 +2700,95 @@ class MaterialPlayground: public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyboxShaderDesc       = {};
+		ShaderLoadDesc skyboxShaderDesc = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyboxShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
-		skyboxShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyboxShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
-		ShaderLoadDesc shadowPassShaderDesc       = {};
+		ShaderLoadDesc shadowPassShaderDesc = {};
 		shadowPassShaderDesc.mStages[0].pFileName = "renderSceneShadows.vert";
 		shadowPassShaderDesc.mStages[1].pFileName = "renderSceneShadows.frag";
 		addShader(pRenderer, &shadowPassShaderDesc, &pShaderShadowPass);
 
-		ShaderLoadDesc hairClearShaderDesc       = {};
+		ShaderLoadDesc hairClearShaderDesc = {};
 		hairClearShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairClearShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairClearShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairClearShaderDesc.mStages[1].pFileName = "hair_short_cut_clear.frag";
-		hairClearShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairClearShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairClearShaderDesc, &pShaderHairClear);
 
-		ShaderLoadDesc hairDepthPeelingShaderDesc       = {};
+		ShaderLoadDesc hairDepthPeelingShaderDesc = {};
 		hairDepthPeelingShaderDesc.mStages[0].pFileName = "hair.vert";
-		hairDepthPeelingShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthPeelingShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairDepthPeelingShaderDesc.mStages[1].pFileName = "hair_short_cut_depth_peeling.frag";
-		hairDepthPeelingShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthPeelingShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthPeelingShaderDesc, &pShaderHairDepthPeeling);
 
-		ShaderLoadDesc hairDepthResolveShaderDesc       = {};
+		ShaderLoadDesc hairDepthResolveShaderDesc = {};
 		hairDepthResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairDepthResolveShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthResolveShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairDepthResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_depth.frag";
-		hairDepthResolveShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairDepthResolveShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthResolveShaderDesc, &pShaderHairDepthResolve);
 
-		ShaderLoadDesc hairFillColorShaderDesc       = {};
+		ShaderLoadDesc hairFillColorShaderDesc = {};
 		hairFillColorShaderDesc.mStages[0].pFileName = "hair.vert";
-		hairFillColorShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairFillColorShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairFillColorShaderDesc.mStages[1].pFileName = "hair_short_cut_fill_color.frag";
-		hairFillColorShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairFillColorShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairFillColorShaderDesc, &pShaderHairFillColors);
 
-		ShaderLoadDesc hairColorResolveShaderDesc       = {};
+		ShaderLoadDesc hairColorResolveShaderDesc = {};
 		hairColorResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairColorResolveShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairColorResolveShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairColorResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_color.frag";
-		hairColorResolveShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		hairColorResolveShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairColorResolveShaderDesc, &pShaderHairResolveColor);
 
-		ShaderLoadDesc hairShadowShaderDesc       = {};
+		ShaderLoadDesc hairShadowShaderDesc = {};
 		hairShadowShaderDesc.mStages[0].pFileName = "hair_shadow.vert";
 		hairShadowShaderDesc.mStages[1].pFileName = "hair_shadow.frag";
 		addShader(pRenderer, &hairShadowShaderDesc, &pShaderHairShadow);
 
-		ShaderLoadDesc hairIntegrateShaderDesc       = {};
+		ShaderLoadDesc hairIntegrateShaderDesc = {};
 		hairIntegrateShaderDesc.mStages[0].pFileName = "hair_integrate.comp";
 		addShader(pRenderer, &hairIntegrateShaderDesc, &pShaderHairIntegrate);
 
-		ShaderLoadDesc hairShockPropagationShaderDesc       = {};
+		ShaderLoadDesc hairShockPropagationShaderDesc = {};
 		hairShockPropagationShaderDesc.mStages[0].pFileName = "hair_shock_propagation.comp";
 		addShader(pRenderer, &hairShockPropagationShaderDesc, &pShaderHairShockPropagation);
 
-		ShaderLoadDesc hairLocalConstraintsShaderDesc       = {};
+		ShaderLoadDesc hairLocalConstraintsShaderDesc = {};
 		hairLocalConstraintsShaderDesc.mStages[0].pFileName = "hair_local_constraints.comp";
 		addShader(pRenderer, &hairLocalConstraintsShaderDesc, &pShaderHairLocalConstraints);
 
-		ShaderLoadDesc hairLengthConstraintsShaderDesc       = {};
+		ShaderLoadDesc hairLengthConstraintsShaderDesc = {};
 		hairLengthConstraintsShaderDesc.mStages[0].pFileName = "hair_length_constraints.comp";
 		addShader(pRenderer, &hairLengthConstraintsShaderDesc, &pShaderHairLengthConstraints);
 
-		ShaderLoadDesc hairUpdateFollowHairsShaderDesc       = {};
+		ShaderLoadDesc hairUpdateFollowHairsShaderDesc = {};
 		hairUpdateFollowHairsShaderDesc.mStages[0].pFileName = "hair_update_follow_hairs.comp";
 		addShader(pRenderer, &hairUpdateFollowHairsShaderDesc, &pShaderHairUpdateFollowHairs);
 
-		ShaderLoadDesc hairPreWarmShaderDesc       = {};
+		ShaderLoadDesc hairPreWarmShaderDesc = {};
 		hairPreWarmShaderDesc.mStages[0].pFileName = "hair_pre_warm.comp";
 		addShader(pRenderer, &hairPreWarmShaderDesc, &pShaderHairPreWarm);
 
-		ShaderLoadDesc showCapsulesShaderDesc       = {};
+		ShaderLoadDesc showCapsulesShaderDesc = {};
 		showCapsulesShaderDesc.mStages[0].pFileName = "showCapsules.vert";
-		showCapsulesShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		showCapsulesShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		showCapsulesShaderDesc.mStages[1].pFileName = "showCapsules.frag";
-		showCapsulesShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		showCapsulesShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &showCapsulesShaderDesc, &pShaderShowCapsules);
 
-		ShaderLoadDesc skeletonShaderDesc       = {};
+		ShaderLoadDesc skeletonShaderDesc = {};
 		skeletonShaderDesc.mStages[0].pFileName = "skeleton.vert";
-		skeletonShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skeletonShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skeletonShaderDesc.mStages[1].pFileName = "skeleton.frag";
-		skeletonShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skeletonShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skeletonShaderDesc, &pShaderSkeleton);
 	}
 
@@ -2816,7 +2816,7 @@ class MaterialPlayground: public IApp
 	void addSceneMaterials()
 	{
 		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "PointSampler" };
-		Sampler*    pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
+		Sampler* pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
 		uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
 		RootSignatureDesc brdfRootDesc = {};
@@ -2875,7 +2875,7 @@ class MaterialPlayground: public IApp
 		{
 			Shader* pMaterialShader = NULL;
 
-			if(i < SCENE_MATERIAL_MATBALL_COUNT)
+			if (i < SCENE_MATERIAL_MATBALL_COUNT)
 				getMaterialShader(pBallMaterials, i, &pMaterialShader);
 			else
 				getMaterialShader(pGroundAndNameplateMaterials, i - SCENE_MATERIAL_MATBALL_COUNT, &pMaterialShader);
@@ -3002,7 +3002,7 @@ class MaterialPlayground: public IApp
 	void addRootSignatures()
 	{
 		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "PointSampler" };
-		Sampler*    pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
+		Sampler* pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
 		uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
 		RootSignatureDesc skyboxRootDesc = { &pShaderSkybox, 1 };
@@ -3483,7 +3483,7 @@ class MaterialPlayground: public IApp
 
 			++pStagingData->mModelCount;
 			pStagingData->mModelList = (char**)tf_realloc(pStagingData->mModelList, pStagingData->mModelCount * sizeof(*pStagingData->mModelList));
-			pStagingData->mModelList[pStagingData->mModelCount-1] = copy;
+			pStagingData->mModelList[pStagingData->mModelCount - 1] = copy;
 			//this->LoadModel(filename);
 			return 0;    //return amount of arguments that we want to send back to script
 		});
@@ -3504,7 +3504,7 @@ class MaterialPlayground: public IApp
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
 			info[i].unitTest = this;
-			info[i].index    = i;
+			info[i].index = i;
 		}
 
 		if (!isResourceLoaderSingleThreaded())
@@ -3522,23 +3522,23 @@ class MaterialPlayground: public IApp
 
 	static void ComputePBRMaps()
 	{
-		Shader*        pBRDFIntegrationShader = NULL;
+		Shader* pBRDFIntegrationShader = NULL;
 		RootSignature* pBRDFIntegrationRootSignature = NULL;
-		Pipeline*      pBRDFIntegrationPipeline = NULL;
-		Shader*        pIrradianceShader = NULL;
+		Pipeline* pBRDFIntegrationPipeline = NULL;
+		Shader* pIrradianceShader = NULL;
 		RootSignature* pIrradianceRootSignature = NULL;
-		Pipeline*      pIrradiancePipeline = NULL;
-		Shader*        pSpecularShader = NULL;
+		Pipeline* pIrradiancePipeline = NULL;
+		Shader* pSpecularShader = NULL;
 		RootSignature* pSpecularRootSignature = NULL;
-		Pipeline*      pSpecularPipeline = NULL;
-		Sampler*       pSkyboxSampler = NULL;
+		Pipeline* pSpecularPipeline = NULL;
+		Sampler* pSkyboxSampler = NULL;
 		DescriptorSet* pDescriptorSetBRDF = { NULL };
 		DescriptorSet* pDescriptorSetIrradiance = { NULL };
 		DescriptorSet* pDescriptorSetSpecular[2] = { NULL };
 
 		static const int skyboxIndex = 0;
-		const char*      skyboxNames[] = {
-            "LA_Helipad.tex",
+		const char* skyboxNames[] = {
+			"LA_Helipad.tex",
 		};
 		// PBR Texture values (these values are mirrored on the shaders).
 		static const uint32_t gBRDFIntegrationSize = 512;
@@ -3639,20 +3639,20 @@ class MaterialPlayground: public IApp
 			"computeSpecularMap_SAMPLES_1024.comp"
 		};
 
-		ShaderLoadDesc brdfIntegrationShaderDesc       = {};
+		ShaderLoadDesc brdfIntegrationShaderDesc = {};
 		brdfIntegrationShaderDesc.mStages[0].pFileName = brdfIntegrationShaders[presetLevel];
 
-		ShaderLoadDesc irradianceShaderDesc       = {};
+		ShaderLoadDesc irradianceShaderDesc = {};
 		irradianceShaderDesc.mStages[0].pFileName = irradianceShaders[presetLevel];
 
-		ShaderLoadDesc specularShaderDesc       = {};
+		ShaderLoadDesc specularShaderDesc = {};
 		specularShaderDesc.mStages[0].pFileName = specularShaders[presetLevel];
 
 		addShader(pRenderer, &irradianceShaderDesc, &pIrradianceShader);
 		addShader(pRenderer, &specularShaderDesc, &pSpecularShader);
 		addShader(pRenderer, &brdfIntegrationShaderDesc, &pBRDFIntegrationShader);
 
-		const char*       pStaticSamplerNames[] = { "skyboxSampler" };
+		const char* pStaticSamplerNames[] = { "skyboxSampler" };
 		RootSignatureDesc brdfRootDesc = { &pBRDFIntegrationShader, 1 };
 		brdfRootDesc.mStaticSamplerCount = 1;
 		brdfRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
@@ -4186,7 +4186,7 @@ class MaterialPlayground: public IApp
 			{
 				//plates
 				modelmat = mat4::translation(vec3(baseX - i - offsetX * i, -5.8f, baseZ + materialPlateOffset)) *
-						   mat4::rotationX(3.1415f * 0.2f) * mat4::scale(vec3(3.0f, 0.1f, 1.0f));
+					mat4::rotationX(3.1415f * 0.2f) * mat4::scale(vec3(3.0f, 0.1f, 1.0f));
 				UniformObjData plateUniform = {};
 				plateUniform.mWorldMat = modelmat;
 				plateUniform.mMetallic = 1.0f;
@@ -4371,11 +4371,11 @@ class MaterialPlayground: public IApp
 
 		++gHairCount;
 		gHair = (HairBuffer*)tf_realloc(gHair, gHairCount * sizeof(*gHair));
-		gHair[gHairCount-1] = hairBuffer;
+		gHair[gHairCount - 1] = hairBuffer;
 
 		++gHairTypeIndicesCount[type];
 		gHairTypeIndices[type] = (uint32_t*)tf_realloc(gHairTypeIndices[type], gHairTypeIndicesCount[type] * sizeof(*gHairTypeIndices[type]));
-		gHairTypeIndices[type][gHairTypeIndicesCount[type]-1] = gHairCount - 1;
+		gHairTypeIndices[type][gHairTypeIndicesCount[type] - 1] = gHairCount - 1;
 	}
 
 	static void removeHairMeshes()
@@ -4459,13 +4459,13 @@ class MaterialPlayground: public IApp
 		rootColor[2] = clamp(rootColor[2], 0.0f, 1.0f);
 		rootColor[3] = clamp(rootColor[3], 0.0f, 1.0f);
 		hairBuffer->mUniformDataHairShading.mRootColor = uint(rootColor.getX() * 255) << 24 | uint(rootColor.getY() * 255) << 16 |
-														 uint(rootColor.getZ() * 255) << 8 | uint(rootColor.getW() * 255);
+			uint(rootColor.getZ() * 255) << 8 | uint(rootColor.getW() * 255);
 		strandColor[0] = clamp(strandColor[0], 0.0f, 1.0f);
 		strandColor[1] = clamp(strandColor[1], 0.0f, 1.0f);
 		strandColor[2] = clamp(strandColor[2], 0.0f, 1.0f);
 		strandColor[3] = clamp(strandColor[3], 0.0f, 1.0f);
 		hairBuffer->mUniformDataHairShading.mStrandColor = uint(strandColor.getX() * 255) << 24 | uint(strandColor.getY() * 255) << 16 |
-														   uint(strandColor.getZ() * 255) << 8 | uint(strandColor.getW() * 255);
+			uint(strandColor.getZ() * 255) << 8 | uint(strandColor.getW() * 255);
 		hairBuffer->mUniformDataHairShading.mKDiffuse = kDiffuse;
 		hairBuffer->mUniformDataHairShading.mKSpecular1 = kSpecular1;
 		hairBuffer->mUniformDataHairShading.mKExponent1 = kExponent1;
@@ -4869,7 +4869,7 @@ class MaterialPlayground: public IApp
 		hairDepthsTextureDesc.mClearValue.b = 1.0f;
 		hairDepthsTextureDesc.mClearValue.a = 1.0f;
 		hairDepthsTextureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
-        hairDepthsTextureDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		hairDepthsTextureDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		hairDepthsTextureDesc.pName = "Hair depths texture";
 
 		TextureLoadDesc hairDepthsTextureLoadDesc = {};
@@ -5067,9 +5067,9 @@ void GuiController::AddGui()
 		"Hair",
 	};
 
-	static const char*    diffuseReflectionNames[] = { "Lambert", "Oren-Nayar"};
+	static const char* diffuseReflectionNames[] = { "Lambert", "Oren-Nayar" };
 
-	static const char*    renderModeNames[] = { "Shaded", "Albedo", "Normals", "Roughness", "Metallic", "AO"};
+	static const char* renderModeNames[] = { "Shaded", "Albedo", "Normals", "Roughness", "Metallic", "AO" };
 
 	// SCENE GUI
 	CheckboxWidget     checkbox;
@@ -5090,7 +5090,7 @@ void GuiController::AddGui()
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Animate Camera", &checkbox, WIDGET_TYPE_CHECKBOX));
 
 	ButtonWidget ReloadScriptButton;
-	UIWidget*     pReloadScript = uiCreateComponentWidget(pGuiWindowMain, "Reload script", &ReloadScriptButton, WIDGET_TYPE_BUTTON);
+	UIWidget* pReloadScript = uiCreateComponentWidget(pGuiWindowMain, "Reload script", &ReloadScriptButton, WIDGET_TYPE_BUTTON);
 	uiSetWidgetOnDeactivatedAfterEditCallback(pReloadScript, nullptr, ReloadScriptButtonCallback);
 	luaRegisterWidget(pReloadScript);
 
@@ -5194,7 +5194,7 @@ void GuiController::AddGui()
 	ddReflModel.mCount = sizeof(diffuseReflectionNames) / sizeof(diffuseReflectionNames[0]);
 
 	uiCreateDynamicWidgets(&GuiController::materialDynamicWidgets, "Diffuse Reflection Model", &ddReflModel, WIDGET_TYPE_DROPDOWN);
-	
+
 	DropdownWidget ddRenderMode = { NULL, NULL, 0 };
 	ddRenderMode.pData = &gRenderMode;
 	ddRenderMode.pNames = renderModeNames;
@@ -5439,8 +5439,8 @@ void GuiController::AddGui()
 
 			for (size_t i = 0; i < gTransformCount; ++i)
 			{
-				Transform*	transform = &gTransforms[i].mTransform;
-				UIWidget*	pBase = &subWidgetBases[i][0];
+				Transform* transform = &gTransforms[i].mTransform;
+				UIWidget* pBase = &subWidgetBases[i][0];
 
 				SliderFloat3Widget* pPos = &positions[i];
 				*pPos = SliderFloat3Widget{};
@@ -5550,8 +5550,8 @@ void GuiController::AddGui()
 
 			for (size_t i = 0; i < gCapsulegCapsuleCount; ++i)
 			{
-				Capsule*	capsule = &gCapsules[i].mCapsule;
-				UIWidget*	pBase = &widgetBases[i][0];
+				Capsule* capsule = &gCapsules[i].mCapsule;
+				UIWidget* pBase = &widgetBases[i][0];
 
 				centers0[i].pData = &capsule->mCenter0;
 				centers0[i].mMin = float3(-10.0f);
@@ -5747,7 +5747,7 @@ void GuiController::AddGui()
 		}
 #endif
 	}
-		
+
 	DropdownWidget ddTestScripts;
 	ddTestScripts.pData = &gCurrentScriptIndex;
 	ddTestScripts.pNames = gTestScripts;
@@ -5756,7 +5756,7 @@ void GuiController::AddGui()
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
 
 	ButtonWidget bRunScript;
-	UIWidget*     pRunScript = uiCreateComponentWidget(pGuiWindowMain, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+	UIWidget* pRunScript = uiCreateComponentWidget(pGuiWindowMain, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
 	uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
 	luaRegisterWidget(pRunScript);
 
