@@ -26,7 +26,7 @@
 extern "C" {
 #endif // __cplusplus
 
-int testStableSort();
+	int testStableSort();
 
 #ifdef __cplusplus
 }

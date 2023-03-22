@@ -1344,19 +1344,6 @@ inline Matrix4::Matrix4(const Matrix4d & mat)
 	mCol3 = Vector4(mat.getCol3());
 }
 
-// PROJECTION MATRIX CONVENTION
-//----------------------------------------------------------------------------------------
-// OpenGL and DirectX maps Z coordinates into different ranges in projection matrices. 
-// The OpenGL  convention maps the Z coordinate into [-1, 1] range based on zNear and zFar.
-// The DirectX convention maps the Z coordinate into [ 0, 1] range based on zNear and zFar.
-// Read more here: http://justinctlam.com/2015/05/10/opengl-vs-directx-perspective-matrix/
-//
-// Sony uses OpenGL convention by default, i.e: RH system.
-// The Forge has both RH and LH functions.
-// The default functions are using DirectX convention for perspective and orthographic projection matrices.
-// The RH functions have RH suffix in their name.
-
-
 // The default constructor of mat4 uses the vec4 arguments as columns.
 // This macro maps the default notation like you see on paper to this constructor.
 //Remember to update the documentation when this macro name is changed
@@ -1390,7 +1377,6 @@ inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInver
 	float f, rangeInv;
 	f = tanf( (_VECTORMATH_PI_OVER_2) - (0.5f * fovxRadians) );
 
-    // LH - DirectX: Z -> [0, 1]
 	rangeInv = (1.0f / (zFar - zNear));
 
     return Matrix4(
@@ -1407,23 +1393,9 @@ inline const Matrix4 Matrix4::perspectiveRH(float fovyRadians, float aspect, flo
 inline const Matrix4 Matrix4::perspectiveRH(float fovxRadians, float aspectInverse, float zNear, float zFar)
 #endif
 {
-#if USE_VERTICAL_FIELD_OF_VIEW
-    float aspectInverse = 1.f / aspect;
-    float fovxRadians = fovyRadians * aspectInverse;
-#endif
-
-	float f, rangeInv;
-	f = tanf( (_VECTORMATH_PI_OVER_2) - (0.5f * fovxRadians) );
-
-    // RH - OpenGL: Z -> [-1, +1]
-    rangeInv = (1.0f / (zNear - zFar));
-
-    return Matrix4(
-        Vector4(f, 0.0f, 0.0f, 0.0f),
-        Vector4(0.0f, (f / aspectInverse), 0.0f, 0.0f),
-        Vector4(0.0f, 0.0f, ((zNear + zFar) * rangeInv), -1.0f),
-        Vector4(0.0f, 0.0f, (((zNear * zFar) * rangeInv) * 2.0f), 0.0f)
-    );
+	Matrix4 m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 #if USE_VERTICAL_FIELD_OF_VIEW
@@ -1449,7 +1421,6 @@ inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovxRadians, float as
 
 inline const Matrix4 Matrix4::orthographicLH(float left, float right, float bottom, float top, float zNear, float zFar)
 {
-	// LH - DirectX: Z -> [0, 1]
     return CONSTRUCT_TRANSPOSED_MAT4(
         2.0f / (right - left), 0                    , 0                    , -(right + left) / (right - left),
         0                    , 2.0f / (top - bottom), 0                    , -(top + bottom) / (top - bottom),
@@ -1458,18 +1429,9 @@ inline const Matrix4 Matrix4::orthographicLH(float left, float right, float bott
 }
 inline const Matrix4 Matrix4::orthographicRH(float left, float right, float bottom, float top, float zNear, float zFar)
 {
-    // RH - OpenGL: Z -> [-1, +1]
-    float sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf;
-    sum_rl = (right + left);
-    sum_tb = (top + bottom);
-    sum_nf = (zNear + zFar);
-    inv_rl = (1.0f / (right - left));
-    inv_tb = (1.0f / (top - bottom));
-    inv_nf = (1.0f / (zNear - zFar));
-    return Matrix4(Vector4((inv_rl + inv_rl), 0.0f, 0.0f, 0.0f),
-                    Vector4(0.0f, (inv_tb + inv_tb), 0.0f, 0.0f),
-                    Vector4(0.0f, 0.0f, (inv_nf + inv_nf), 0.0f),
-                    Vector4((-sum_rl * inv_rl), (-sum_tb * inv_tb), (sum_nf * inv_nf), 1.0f));
+	Matrix4 m = orthographicLH(left, right, bottom, top, zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 inline const Matrix4 Matrix4::orthographicLH_ReverseZ(float left, float right, float bottom, float top, float zNear, float zFar)
@@ -1486,7 +1448,6 @@ inline const Matrix4 Matrix4::orthographicLH_ReverseZ(float left, float right, f
 
 inline const Matrix4 Matrix4::cubeProjectionLH(const float zNear, const float zFar)
 {
-	// LH - DirectX
 	return CONSTRUCT_TRANSPOSED_MAT4(
 		1, 0, 0, 0,
 		0, 1, 0, 0,
@@ -1495,12 +1456,9 @@ inline const Matrix4 Matrix4::cubeProjectionLH(const float zNear, const float zF
 }
 inline const Matrix4 Matrix4::cubeProjectionRH(const float zNear, const float zFar)
 {
-    // RH - OpenGL
-    return CONSTRUCT_TRANSPOSED_MAT4(
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, (zFar + zNear) / (zFar - zNear), -(2 * zFar * zNear) / (zFar - zNear),
-        0, 0, 1, 0);
+	Matrix4 m = cubeProjectionLH(zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 inline const Matrix4 Matrix4::cubeView(const unsigned int side)
@@ -2247,19 +2205,6 @@ inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bott
 //========================================= #TheForgeMathExtensionsBegin ================================================
 // Note: If math library is updated, remember to add the below functions. search for #TheForgeMathExtensions
 
-// PROJECTION MATRIX CONVENTION
-//----------------------------------------------------------------------------------------
-// OpenGL and DirectX maps Z coordinates into different ranges in projection matrices. 
-// The OpenGL  convention maps the Z coordinate into [-1, 1] range based on zNear and zFar.
-// The DirectX convention maps the Z coordinate into [ 0, 1] range based on zNear and zFar.
-// Read more here: http://justinctlam.com/2015/05/10/opengl-vs-directx-perspective-matrix/
-//
-// Sony uses OpenGL convention by default, i.e: RH system.
-// The Forge has both RH and LH functions.
-// The default functions are using DirectX convention for perspective and orthographic projection matrices.
-// The RH functions have RH suffix in their name.
-
-
 // The default constructor of mat4 uses the vec4 arguments as columns.
 // This macro maps the default notation like you see on paper to this constructor.
 //Remember to update the documentation when this macro name is changed
@@ -2285,7 +2230,6 @@ inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectI
 	double f, rangeInv;
 	f = tan( (_VECTORMATH_PI_OVER_2_D) - (0.5 * fovxRadians) );
 
-    // LH - DirectX: Z -> [0, 1]
 	rangeInv = (1.0 / (zFar - zNear));
 
     return Matrix4d(
@@ -2302,23 +2246,9 @@ inline const Matrix4d Matrix4d::perspectiveRH(double fovyRadians, double aspect,
 inline const Matrix4d Matrix4d::perspectiveRH(double fovxRadians, double aspectInverse, double zNear, double zFar)
 #endif
 {
-#if USE_VERTICAL_FIELD_OF_VIEW
-    double aspectInverse = 1.0 / aspect;
-    double fovxRadians = fovyRadians * aspectInverse;
-#endif
-
-	double f, rangeInv;
-	f = tan( (_VECTORMATH_PI_OVER_2_D) - (0.5 * fovxRadians) );
-
-    // RH - OpenGL: Z -> [-1, +1]
-    rangeInv = (1.0 / (zNear - zFar));
-
-    return Matrix4d(
-        Vector4d(f, 0.0, 0.0, 0.0),
-        Vector4d(0.0, (f / aspectInverse), 0.0, 0.0),
-        Vector4d(0.0, 0.0, ((zNear + zFar) * rangeInv), -1.0),
-        Vector4d(0.0, 0.0, (((zNear * zFar) * rangeInv) * 2.0), 0.0)
-    );
+	Matrix4d m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 #if USE_VERTICAL_FIELD_OF_VIEW
@@ -2344,7 +2274,6 @@ inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovxRadians, doubl
 
 inline const Matrix4d Matrix4d::orthographicLH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
-	// LH - DirectX: Z -> [0, 1]
     return CONSTRUCT_TRANSPOSED_MAT4_D(
         2.0 / (right - left), 0                    , 0                    , -(right + left) / (right - left),
         0                    , 2.0 / (top - bottom), 0                    , -(top + bottom) / (top - bottom),
@@ -2353,23 +2282,13 @@ inline const Matrix4d Matrix4d::orthographicLH(double left, double right, double
 }
 inline const Matrix4d Matrix4d::orthographicRH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
-    // RH - OpenGL: Z -> [-1, +1]
-    double sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf;
-    sum_rl = (right + left);
-    sum_tb = (top + bottom);
-    sum_nf = (zNear + zFar);
-    inv_rl = (1.0 / (right - left));
-    inv_tb = (1.0 / (top - bottom));
-    inv_nf = (1.0 / (zNear - zFar));
-    return Matrix4d(Vector4d((inv_rl + inv_rl), 0.0, 0.0, 0.0),
-                    Vector4d(0.0, (inv_tb + inv_tb), 0.0, 0.0),
-                    Vector4d(0.0, 0.0, (inv_nf + inv_nf), 0.0),
-                    Vector4d((-sum_rl * inv_rl), (-sum_tb * inv_tb), (sum_nf * inv_nf), 1.0));
+	Matrix4d m = orthographicLH(left, right, bottom, top, zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 inline const Matrix4d Matrix4d::cubeProjectionLH(const double zNear, const double zFar)
 {
-	// LH - DirectX
 	return CONSTRUCT_TRANSPOSED_MAT4_D(
 		1, 0, 0, 0,
 		0, 1, 0, 0,
@@ -2378,12 +2297,9 @@ inline const Matrix4d Matrix4d::cubeProjectionLH(const double zNear, const doubl
 }
 inline const Matrix4d Matrix4d::cubeProjectionRH(const double zNear, const double zFar)
 {
-    // RH - OpenGL
-    return CONSTRUCT_TRANSPOSED_MAT4_D(
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, (zFar + zNear) / (zFar - zNear), -(2 * zFar * zNear) / (zFar - zNear),
-        0, 0, 1, 0);
+	Matrix4d m = cubeProjectionLH(zNear, zFar);
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 inline const Matrix4d Matrix4d::cubeView(const unsigned int side)
