@@ -226,13 +226,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             shader_src += [ '#define {0}\n'.format(flag.name) ]
 
     in_location = 0
-    
-    # shader_src += ['#include "includes/vulkan.h"\n\n']
-    # incPath = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'vulkan.h')
-    # dstInc = os.path.join(os.path.dirname(dst), "includes/vulkan.h")
-    # if True or not os.path.exists(dstInc):
-    #     os.makedirs(os.path.dirname(dstInc), exist_ok=True)
-    #     copyfile(incPath, dstInc)
 
     # directly embed vk header in shader
     header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'vulkan.h')
@@ -241,17 +234,12 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     # pcf output defines (inputs are identical to main)
     pcf_return_assignments = []
-    # if shader.stage == Stages.TESC and shader.pcf:
-    #     t = getMacroName(shader.pcf_returnType)
-    #     if t in shader.structs:
-    #         for t, n, s in shader.structs[t]:
-    #             pcf_return_assignments += ['ASSIGN_PCF_OUT_' + getArrayBaseName(n)]
 
     # retrieve output patch size
-    patch_size = 0
+    control_points = None
     for line in shader.lines:
         if 'OUTPUT_CONTROL_POINTS' in line:
-            patch_size = int(getMacro(line))
+            control_points = int(getMacro(line))
 
     out_location = 0
 
@@ -332,10 +320,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             if not line.endswith('\n'): line += '\n'
             shader_src += [line]
 
-            for macro, struct_declaration in struct_declarations:
-                shader_src += ['#ifdef ' + macro + '\n']
+            for struct_declaration in struct_declarations:
                 shader_src += [''.join(struct_declaration) + '\n']
-                shader_src += ['#endif\n']
             shader_src += ['#line {}\n'.format(line_index + 1)]
 
             struct_declarations = []
@@ -357,10 +343,10 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     line = get_whitespace(line) + getMacro(elem_dtype)+' '+elem_name+';\n'
 
                 basename = getArrayBaseName(elem_name)
-                macro = get_uid(basename)
-                shader_src += ['#define ', macro, '\n']
                 output_datapath = var + '_' + elem_name
                 reference = None
+
+                out_location_inc = 1
 
                 if sem == 'SV_POSITION':
                     output_datapath = 'gl_Position'
@@ -375,7 +361,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                         output_prefix = 'patch '
                         out_postfix = '[]'
                         if shader.input_patch_arg:
-                            out_postfix = '['+shader.input_patch_arg[1]+']'
+                            out_location_inc = int(shader.input_patch_arg[1])
+                            out_postfix = f'[{out_location_inc}]'
                     if flat_modifier:
                         output_prefix = 'flat '+output_prefix
                     reference = ['layout(location = ', str(out_location),') ', output_prefix, 'out(', elem_dtype, ') ', output_datapath, out_postfix, ';']
@@ -386,22 +373,19 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
                 # unroll attribute arrays
                 if isArray(elem_name):
-                    # assignment = ['for(int i=0; i<', str(getArrayLenFlat(elem_name)), ';i++) ']
-                    # assignment += [var, '_', basename, '[i] = ', var, '.', basename, '[i]']
                     assignment = [var, '_', basename, ' = ', var, '.', basename, '']
-                    
                     out_location += getArrayLen(shader.defines, elem_name)
                 else:
                     if sem != 'SV_POSITION' and sem !='SV_POINTSIZE' and sem !='SV_DEPTH' and sem != 'SV_RENDERTARGETARRAYINDEX':
-                        out_location += 1
+                        out_location += out_location_inc
                     if output_datapath == 'gl_Layer':
                         assignment = [output_datapath, ' = int(', var, '.', elem_name, ')']
                     else:
                         assignment = [output_datapath, ' = ', var, '.', elem_name]
 
                 if reference:
-                    struct_declarations += [(macro, reference)]
-                return_assignments += [(macro, assignment)]
+                    struct_declarations += [reference]
+                return_assignments += [assignment]
 
             # tesselation pcf output
             elif shader.pcf_returnType and parsing_struct in shader.pcf_returnType:
@@ -411,14 +395,12 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 sem = sem.upper()
 
                 basename = getArrayBaseName(elem_name)
-                macro = get_uid(basename)
-                shader_src += ['#define ', macro, '\n']
                 tess_var = ''
                 if sem == 'SV_TESSFACTOR':
                     tess_var = 'gl_TessLevelOuter'
                 if sem == 'SV_INSIDETESSFACTOR':
                     tess_var = 'gl_TessLevelInner'
-                pcf_return_assignments += [(macro, [tess_var, ' = ', var, '.', basename, ';'])]
+                pcf_return_assignments += [[tess_var, ' = ', var, '.', basename, ';']]
 
             # elif shader.entry_arg and parsing_struct in shader.entry_arg:
             elif is_input_struct(parsing_struct, shader):
@@ -426,14 +408,13 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 elem_dtype, elem_name, sem = getMacro(line)
                 sem = sem.upper()
                 flat_modifier = 'FLAT(' in line
+                in_location_inc = 1
                 if flat_modifier:
                     elem_dtype = getMacro(elem_dtype)
                     line = get_whitespace(line) + getMacro(elem_dtype)+' '+elem_name+';\n'
                 is_array = isArray(elem_name)
                 
                 basename = getArrayBaseName(elem_name)
-                macro = get_uid(basename)
-                shader_src += ['#define ', macro, '\n']
                 input_datapath = var + '_' + elem_name
                 
                 if sem == 'SV_POINTSIZE' or sem == 'SV_RENDERTARGETARRAYINDEX': continue
@@ -447,7 +428,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     in_prefix = ' patch'
                     in_postfix = '[]'
                     if shader.output_patch_arg:
-                        in_postfix = '['+shader.output_patch_arg[1]+']'
+                        in_location_inc = int(shader.output_patch_arg[1])
+                        in_postfix = f'[{in_location_inc}]'
 
                 if flat_modifier:
                     in_prefix = 'flat '+in_prefix
@@ -462,11 +444,11 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 var_postfix = ''
                 if shader.stage == Stages.TESC:
                     if sem == 'SV_POSITION':
-                        input_value = 'gl_in[gl_InvocationID].gl_Position'
+                        input_value = 'gl_in[ gl_InvocationID + _ii ].gl_Position'
                         reference = []
                     else:
-                        input_value = input_value + '[gl_InvocationID]'
-                    var_postfix = '[gl_InvocationID]'
+                        input_value = input_value + '[ gl_InvocationID + _ii ]'
+                    var_postfix = '[_ii]'
 
                 if shader.stage == Stages.TESE:
                     if sem == 'SV_POSITION':
@@ -499,10 +481,10 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     assignment += [';\n\t', sem]
 
                 if sem != 'SV_POSITION':
-                    in_location += 1
+                    in_location += in_location_inc
                 if reference:
-                    struct_declarations += [(macro, reference)]
-                input_assignments += [(macro, assignment)]
+                    struct_declarations += [reference]
+                input_assignments += [assignment]
 
         if (parsing_cbuffer or parsing_pushconstant) and line.strip().startswith('DATA('):
             dt, name, sem = getMacro(line)
@@ -601,9 +583,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             if shader.returnType and shader.returnType not in shader.structs:
                 shader_src += ['layout(location = 0) out(', shader.returnType, ') out_', shader.returnType, ';\n']
 
-            if shader.input_patch_arg:
-                patch_size = shader.input_patch_arg[1]
-                shader_src += ['layout(vertices = ', patch_size, ') out;\n']
+            if control_points:
+                shader_src += [f'layout(vertices = {control_points}) out;\n']
 
             shader_src += ['void main()\n']
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
@@ -619,10 +600,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     output_statement += [ws+'\tout_'+shader.returnType+' = '+output_value+';\n']
                 else:
                     output_statement += [ws+'\t'+shader.returnType+' out_'+shader.returnType+' = '+output_value+';\n']
-            for macro, assignment in return_assignments:
-                output_statement += ['#ifdef ' + macro + '\n']
+            for assignment in return_assignments:
                 output_statement += [ws+'\t' + ''.join(assignment) + ';\n']
-                output_statement += ['#endif\n']
 
             if shader.stage == Stages.TESC:
                 output_statement += ['\t\t' + shader.pcf + '();\n']
@@ -633,12 +612,14 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             continue
 
         if 'INIT_MAIN' in line:
-
+            post_init = None
             # assemble input
             for dtype, var in shader.struct_args:
                 if shader.input_patch_arg and dtype in shader.input_patch_arg[0]:
                     dtype, dim, var = shader.input_patch_arg
                     shader_src += ['\t' + dtype + ' ' + var + '[' + dim + '];\n']
+                    shader_src += [f'\tfor(int _ii=0; _ii<{dim}; ++_ii)\n\t{{\n']
+                    post_init = ['\t}\n']
                     continue
                 if shader.output_patch_arg and dtype in shader.output_patch_arg[0]:
                     dtype, dim, var = shader.output_patch_arg
@@ -646,10 +627,10 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     continue
                 shader_src += ['\t' + dtype + ' ' + var + ';\n']
                 
-            for macro, assignment in input_assignments:
-                shader_src += ['#ifdef ' + macro + '\n']
+            for assignment in input_assignments:
                 shader_src += ['\t' + ''.join(assignment) + ';\n']
-                shader_src += ['#endif\n']
+
+            if post_init: shader_src += post_init
             
             ''' additional inputs '''
             for dtype, dvar in shader.flat_args:
@@ -681,20 +662,20 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
         if pcf_returnType and 'PCF_INIT' in line:
             ws = line[:len(line)-len(line.lstrip())]
+            patch_dim = 1
             for dtype, dvar in shader.pcf_arguments:
-
                 sem = getMacroName(dtype)
                 innertype = getMacro(dtype)
-                print(innertype, sem, dvar)
                 if 'INPUT_PATCH' in sem:
                     shader_src += [ws + dtype + ' ' + dvar + ';\n']
+                    patch_dim = innertype[1]
                 else:
                     shader_src += [ws + innertype + ' ' + dvar + ' = ' + sem.upper() + ';\n']
-
-            for macro, assignment in input_assignments:
-                shader_src += ['#ifdef ' + macro + '\n']
-                shader_src += ['\t' + ''.join(assignment) + ';\n']
-                shader_src += ['#endif\n']
+            fsl_assert(patch_dim == shader.input_patch_arg[1], message='Inconsistent PCF input declaration: \"' + binary.fsl_filepath + '\"')
+            shader_src += [f'\tfor(int _ii=0; _ii<{patch_dim}; ++_ii)\n\t{{\n']
+            for assignment in input_assignments:
+                shader_src += ['\t\t' + ''.join(assignment) + ';\n']
+            shader_src += [f'\t}}\n']
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             continue
 
@@ -705,10 +686,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             output_value = getMacro(line)
             
             output_statement += [ws+'\t'+pcf_returnType+' out_'+pcf_returnType+' = '+output_value+';\n']
-            for macro, assignment in pcf_return_assignments:
-                output_statement += ['#ifdef ' + macro + '\n']
+            for assignment in pcf_return_assignments:
                 output_statement += [ws+'\t' + ''.join(assignment) + '\n']
-                output_statement += ['#endif\n']
             output_statement += [
                 ws+'\treturn;\n',
                 ws+'}\n'
