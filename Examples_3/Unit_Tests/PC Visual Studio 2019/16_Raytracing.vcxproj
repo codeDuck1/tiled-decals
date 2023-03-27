@@ -64,23 +64,25 @@
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="Examples.x64.props" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="Examples.x64.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    <IncludePath>$(SolutionDir)\..\..\..;$(VULKAN_SDK)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);;$(VULKAN_SDK)\Lib;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(SolutionDir)\..\..\..;$(IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);;;$(LibraryPath)</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    <IncludePath>$(SolutionDir)\..\..\..;$(VULKAN_SDK)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);;$(VULKAN_SDK)\Lib;$(LibraryPath);</LibraryPath>
+    <IncludePath>$(SolutionDir)\..\..\..;$(IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);;;$(LibraryPath);</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -135,7 +137,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalLibraryDirectories>$(GLFW_DIR)\lib</AdditionalLibraryDirectories>
+      
       <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
@@ -143,7 +145,7 @@
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>:: Copy Art files
+      <Command>%(Command) :: Copy Art files
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
@@ -159,7 +161,7 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
+
 
 
 set dxc="$(ProjectDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxc.exe"
@@ -170,7 +172,7 @@ set output_dir=$(OutDir)CompiledShaders
 %dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
 %dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
 
-set glslv="$(VULKAN_SDK)/bin/glslangValidator"
+set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
 %glslv% -V "%input_dir%\Vulkan\RayGen.rgen" -o "%output_dir%\VULKAN\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D WINDOWS"
 %glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
 %glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
@@ -178,7 +180,7 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
   </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>
+      <Command>%(Command) 
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>
@@ -217,7 +219,7 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalLibraryDirectories>$(GLFW_DIR)\lib</AdditionalLibraryDirectories>
+      
       <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
@@ -225,7 +227,7 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>:: Copy Art files
+      <Command>%(Command) :: Copy Art files
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
 
@@ -241,7 +243,7 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\GPUCfg\*.*" "$(OutDir)GPUCfg\"
 xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(OutDir)"
+
 
 
 set dxc="$(ProjectDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxc.exe"
@@ -252,7 +254,7 @@ set output_dir=$(OutDir)CompiledShaders
 %dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
 %dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
 
-set glslv="$(VULKAN_SDK)/bin/glslangValidator"
+set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
 %glslv% -V "%input_dir%\Vulkan\RayGen.rgen" -o "%output_dir%\VULKAN\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D WINDOWS"
 %glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
 %glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS"
@@ -260,7 +262,7 @@ set glslv="$(VULKAN_SDK)/bin/glslangValidator"
   </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>
+      <Command>%(Command) 
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>

@@ -15,7 +15,6 @@
     <ClCompile Include="..\..\src\37_PrecomputedVolumeDLUT\37_PrecomputedVolumeDLUT.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\src\37_PrecomputedVolumeDLUT\Shaders\FSL\PrecomputedDLUT.frag.fsl">

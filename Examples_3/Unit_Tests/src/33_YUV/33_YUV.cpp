@@ -72,19 +72,18 @@ FontDrawDesc			gFrameTimeDraw;
 uint32_t				gFontID										= 0;
 
 //Main parts
+Shader*					pShader										= NULL;
 Pipeline*				pSimplePipeline								= NULL; // To demonstrate the YUV image wihtout any conversion
 RootSignature*			pSimpleRootSignature						= NULL;
 Sampler*				pSimpleSampler								= NULL;
 Texture*				pSimpleTexture								= NULL;
 DescriptorSet*			pSimpleDescriptorSets_NoneFreq				= {NULL};
-Shader*					pSimpleShader								= NULL;
 
 Pipeline*				pYCbCrPipeline								= NULL;
 RootSignature*			pYCbCrRootSignature							= NULL;
 Sampler*				pYCbCrSampler								= NULL;
 Texture*				pYCbCrTexture								= NULL;
 DescriptorSet*			pYCbCrDescriptorSets_NoneFreq				= {NULL};
-Shader*					pYCbCrShader								= NULL;
 
 const char*				pSamplerName								= {"uYCbCrSampler"};
 
@@ -143,9 +142,18 @@ public:
 					FILTER_LINEAR,
 					FILTER_LINEAR,
 					MIPMAP_MODE_NEAREST,
-					ADDRESS_MODE_REPEAT,
-					ADDRESS_MODE_REPEAT,
-					ADDRESS_MODE_REPEAT,
+					ADDRESS_MODE_CLAMP_TO_EDGE,
+					ADDRESS_MODE_CLAMP_TO_EDGE,
+					ADDRESS_MODE_CLAMP_TO_EDGE,
+				};
+				samplerDesc.mSamplerConversionDesc =
+				{
+					TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM,
+					SAMPLER_MODEL_CONVERSION_RGB_IDENTITY,
+					SAMPLER_RANGE_NARROW,
+					SAMPLE_LOCATION_MIDPOINT,
+					SAMPLE_LOCATION_MIDPOINT,
+					FILTER_LINEAR,
 				};
 				addSampler(pRenderer, &samplerDesc, &pSimpleSampler);
 
@@ -178,21 +186,20 @@ public:
 				TextureLoadDesc loadDesc = {};
 				loadDesc.pFileName = "test_224x116_IYUV.tex";
 				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
+				loadDesc.pYcbcrSampler = pSimpleSampler;
 				loadDesc.ppTexture = &pSimpleTexture;
 				addResource(&loadDesc, NULL);
 
-				TextureDesc textureDesc = {};
-				textureDesc.pVkSamplerYcbcrConversionInfo = &pYCbCrSampler->mVulkan.mVkSamplerYcbcrConversionInfo;
 				loadDesc = {};
 				loadDesc.pFileName = "test_224x116_IYUV.tex";
 				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
-				loadDesc.pDesc = &textureDesc;
+				loadDesc.pYcbcrSampler = pYCbCrSampler;
 				loadDesc.ppTexture = &pYCbCrTexture;
 				addResource(&loadDesc, NULL);
 			}
-		}
 
-		waitForAllResourceLoads();
+			waitForAllResourceLoads();
+		}
 
 		// Load fonts
 		FontDesc font = {};
@@ -451,7 +458,7 @@ public:
 				LoadActionsDesc loadActions = {};
 				loadActions.mLoadActionsColor[0] = bYCbCrSupported ? LOAD_ACTION_LOAD : LOAD_ACTION_CLEAR;
 				cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
-cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
+				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
 				const float txtIndent = 8.f;
 
@@ -464,14 +471,14 @@ cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 				cmdDrawUserInterface(cmd);
 
 				cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
-			RenderTargetBarrier barriers[] =
-			{
-				{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
-cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
+				RenderTargetBarrier barriers[] =
+				{
+					{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT },
+				};
+				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+				cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			}
 		}
 		endCmd(cmd);
@@ -542,7 +549,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 	{
 		if (bYCbCrSupported)
 		{
-			Shader* shaders[] = { pSimpleShader };
+			Shader* shaders[] = { pShader };
 			RootSignatureDesc rootDesc = {};
 			rootDesc.mStaticSamplerCount = 1;
 			rootDesc.ppStaticSamplerNames = &pSamplerName;
@@ -551,11 +558,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			rootDesc.ppShaders = shaders;
 			addRootSignature(pRenderer, &rootDesc, &pSimpleRootSignature);
 
-
-			Shader* shadersYCbCr[] = { pYCbCrShader };
-
 			rootDesc.ppStaticSamplers = &pYCbCrSampler;
-			rootDesc.ppShaders = shadersYCbCr;
 			addRootSignature(pRenderer, &rootDesc, &pYCbCrRootSignature);
 		}
 	}
@@ -575,14 +578,10 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		{
 			ShaderLoadDesc shader       = {};
 			shader.mStages[0].pFileName = "basic.vert";
-			shader.mStages[1].pFileName = "basic.frag";
-			addShader(pRenderer, &shader, &pSimpleShader);
-
-			shader.mStages[0].pFileName = "basic.vert";
 			shader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			shader.mStages[1].pFileName = "basic.frag";
 			shader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			addShader(pRenderer, &shader, &pYCbCrShader);
+			addShader(pRenderer, &shader, &pShader);
 		}
 	}
 
@@ -590,8 +589,7 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 	{
 		if (bYCbCrSupported)
 		{
-			removeShader(pRenderer, pSimpleShader);
-			removeShader(pRenderer, pYCbCrShader);
+			removeShader(pRenderer, pShader);
 		}
 	}
 
@@ -615,11 +613,11 @@ cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 			graphicsPipelineDesc.pVertexLayout = NULL;
 			graphicsPipelineDesc.pRasterizerState = &rasterizerStateDesc;
 
-			graphicsPipelineDesc.pShaderProgram = pSimpleShader;
+			graphicsPipelineDesc.pShaderProgram = pShader;
 			graphicsPipelineDesc.pRootSignature = pSimpleRootSignature;
 			addPipeline(pRenderer, &pipelineDesc, &pSimplePipeline);
 
-			graphicsPipelineDesc.pShaderProgram = pYCbCrShader;
+			graphicsPipelineDesc.pShaderProgram = pShader;
 			graphicsPipelineDesc.pRootSignature = pYCbCrRootSignature;
 			addPipeline(pRenderer, &pipelineDesc, &pYCbCrPipeline);
 		}

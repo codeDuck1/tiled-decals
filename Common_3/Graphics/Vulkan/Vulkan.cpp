@@ -26,7 +26,6 @@
 
 #ifdef VULKAN
 
-#define RENDERER_IMPLEMENTATION
 #define VMA_IMPLEMENTATION
 
 /************************************************************************/
@@ -39,11 +38,6 @@
 #define stricmp(a, b) strcasecmp(a, b)
 #define vsprintf_s vsnprintf
 #define strncpy_s strncpy
-#endif
-
-#if defined(NX64)
-#include "../../../Switch/Common_3/Graphics/Vulkan/NXVulkan.h"
-#include "../GPUConfig.h"
 #endif
 
 #include "../Interfaces/IGraphics.h"
@@ -66,21 +60,6 @@
 #pragma GCC diagnostic ignored "-Wswitch"
 #endif
 
-#if defined(NX64)
-// #NOTE: NX64 VK header does not have this type
-typedef struct VkBaseInStructure
-{
-	VkStructureType                    sType;
-	const struct VkBaseInStructure*    pNext;
-} VkBaseInStructure;
-
-typedef struct VkBaseOutStructure
-{
-	VkStructureType               sType;
-	struct VkBaseOutStructure*    pNext;
-} VkBaseOutStructure;
-#endif
-
 #include "../ThirdParty/OpenSource/VulkanMemoryAllocator/VulkanMemoryAllocator.h"
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -95,7 +74,7 @@ typedef struct VkBaseOutStructure
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 #include "VulkanCapsBuilder.h"
 
-#if defined(VK_USE_DISPATCH_TABLES) && !defined(NX64)
+#if defined(VK_USE_DISPATCH_TABLES)
 #include "../../../Common_3/Graphics/ThirdParty/OpenSource/volk/volkForgeExt.h"
 #endif
 
@@ -112,10 +91,8 @@ extern RenderTarget* pFragmentDensityMask;
 extern void
 	vk_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
 
-#ifdef VK_RAYTRACING_AVAILABLE
 extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
-#endif
 
 #define VENDOR_ID_NVIDIA 0x10DE
 #define VENDOR_ID_AMD 0x1002
@@ -256,12 +233,6 @@ const char* gVkWantedInstanceExtensions[] =
 #elif defined(VK_USE_PLATFORM_VI_NN)
 	VK_NN_VI_SURFACE_EXTENSION_NAME,
 #endif
-	// Debug utils not supported on all devices yet
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-	VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
-#else
-	VK_EXT_DEBUG_REPORT_EXTENSION_NAME,
-#endif
 	VK_NV_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
 	// To legally use HDR formats
 	VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME,
@@ -273,17 +244,16 @@ const char* gVkWantedInstanceExtensions[] =
 	/************************************************************************/
 	// Multi GPU Extensions
 	/************************************************************************/
-#if VK_KHR_device_group_creation
-	  VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME,
-#endif
-#ifndef NX64
-	  /************************************************************************/
+	VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME,
+	/************************************************************************/
 	// Property querying extensions
 	/************************************************************************/
 	VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
 	/************************************************************************/
 	/************************************************************************/
-#endif
+	// Debug utils not supported on all devices yet
+	VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+	VK_EXT_DEBUG_REPORT_EXTENSION_NAME,
 };
 
 const char* gVkWantedDeviceExtensions[] =
@@ -305,21 +275,13 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_EXTERNAL_FENCE_WIN32_EXTENSION_NAME,
 #endif
 #endif
-	// Debug marker extension in case debug utils is not supported
-#ifndef ENABLE_DEBUG_UTILS_EXTENSION
-	VK_EXT_DEBUG_MARKER_EXTENSION_NAME,
-#endif
 #if defined(VK_USE_PLATFORM_GGP)
 	VK_GGP_FRAME_TOKEN_EXTENSION_NAME,
 #endif
 
-#if VK_KHR_draw_indirect_count
 	VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME,
-#endif
 	// Fragment shader interlock extension to be used for ROV type functionality in Vulkan
-#if VK_EXT_fragment_shader_interlock
 	VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME,
-#endif
 	/************************************************************************/
 	// NVIDIA Specific Extensions
 	/************************************************************************/
@@ -335,24 +297,17 @@ const char* gVkWantedDeviceExtensions[] =
 	/************************************************************************/
 	// Multi GPU Extensions
 	/************************************************************************/
-#if VK_KHR_device_group
 	VK_KHR_DEVICE_GROUP_EXTENSION_NAME,
-#endif
 	/************************************************************************/
 	// Bindless & Non Uniform access Extensions
 	/************************************************************************/
 	VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
-#if VK_KHR_maintenance3 // descriptor indexing depends on this
-        VK_KHR_MAINTENANCE3_EXTENSION_NAME,
-#endif
-#if VK_KHR_buffer_device_address
+	VK_KHR_MAINTENANCE3_EXTENSION_NAME,
 	// Required by raytracing and the new bindless descriptor API if we use it in future
 	VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
-#endif
 	/************************************************************************/
 	// Raytracing
 	/************************************************************************/
-#ifdef VK_RAYTRACING_AVAILABLE
 	VK_KHR_RAY_QUERY_EXTENSION_NAME,
 	VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
 	// Required by VK_KHR_ray_tracing_pipeline
@@ -363,22 +318,15 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
 	// Required by VK_KHR_acceleration_structure
 	VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
-#endif
 	/************************************************************************/
 	// YCbCr format support
 	/************************************************************************/
-#if VK_KHR_bind_memory2
 	// Requirement for VK_KHR_sampler_ycbcr_conversion
 	VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
-#endif
-#if VK_KHR_sampler_ycbcr_conversion
 	VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME,
 	VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
-#endif
-#if VK_KHR_image_format_list
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
-#endif
 	/************************************************************************/
 	// Multiview support
 	/************************************************************************/
@@ -394,12 +342,11 @@ const char* gVkWantedDeviceExtensions[] =
 #endif
 	/************************************************************************/
 	/************************************************************************/
+	// Debug marker extension in case debug utils is not supported. Should be last element in the array
+	VK_EXT_DEBUG_MARKER_EXTENSION_NAME,
 };
 // clang-format on
 
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-static bool gDebugUtilsExtension = false;
-#endif
 static bool gRenderDocLayerEnabled = false;
 static bool gDeviceGroupCreationExtension = false;
 
@@ -452,14 +399,6 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 /************************************************************************/
 // IMPLEMENTATION
 /************************************************************************/
-#if defined(RENDERER_IMPLEMENTATION)
-
-#if !defined(VK_USE_DISPATCH_TABLES)
-#ifdef _MSC_VER
-#pragma comment(lib, "vulkan-1.lib")
-#endif
-#endif
-
 #define SAFE_FREE(p_var)       \
 	if (p_var)                 \
 	{                          \
@@ -522,11 +461,12 @@ static void consume_descriptor_sets(VkDevice pDevice, VkDescriptorPool pPool, co
 
 /************************************************************************/
 /************************************************************************/
-VkPipelineBindPoint gPipelineBindPoint[PIPELINE_TYPE_COUNT] = { VK_PIPELINE_BIND_POINT_MAX_ENUM, VK_PIPELINE_BIND_POINT_COMPUTE,
-																VK_PIPELINE_BIND_POINT_GRAPHICS,
-#ifdef VK_RAYTRACING_AVAILABLE
-																VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR
-#endif
+VkPipelineBindPoint gPipelineBindPoint[PIPELINE_TYPE_COUNT] =
+{
+	VK_PIPELINE_BIND_POINT_MAX_ENUM,
+	VK_PIPELINE_BIND_POINT_COMPUTE,
+	VK_PIPELINE_BIND_POINT_GRAPHICS,
+	VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR
 };
 
 struct DynamicUniformData
@@ -1003,9 +943,12 @@ static void internal_log(LogLevel level, const char* msg, const char* component)
 }
 
 #if defined(ENABLE_GRAPHICS_DEBUG)
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
+// gAssertOnVkValidationError is used to work around a bug in the ovr mobile sdk.
+// There is a fence creation struct that is not initialized in the sdk.
+bool gAssertOnVkValidationError = true;
+
 // Debug callback for Vulkan layers
-static VkBool32 VKAPI_PTR internal_debug_report_callback(
+static VkBool32 VKAPI_PTR DebugUtilsCallback(
 	VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity, VkDebugUtilsMessageTypeFlagsEXT messageType,
 	const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData, void* pUserData)
 {
@@ -1056,18 +999,17 @@ static VkBool32 VKAPI_PTR internal_debug_report_callback(
 		if (!ignoreError)
 		{
 			LOGF(LogLevel::eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
-			ASSERT(false);
+			if (gAssertOnVkValidationError)
+			{
+				ASSERT(false);
+			}
 		}
 	}
 
 	return VK_FALSE;
 }
-#else
-// gAssertOnVkValidationError is used to work around a bug in the ovr mobile sdk.
-// There is a fence creation struct that is not initialized in the sdk.
-bool gAssertOnVkValidationError = true;
 
-static VKAPI_ATTR VkBool32 VKAPI_CALL internal_debug_report_callback(
+static VKAPI_ATTR VkBool32 VKAPI_CALL DebugReportCallback(
 	VkDebugReportFlagsEXT flags, VkDebugReportObjectTypeEXT objectType, uint64_t object, size_t location, int32_t messageCode,
 	const char* pLayerPrefix, const char* pMessage, void* pUserData)
 {
@@ -1094,7 +1036,6 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL internal_debug_report_callback(
 
 	return VK_FALSE;
 }
-#endif
 #endif
 /************************************************************************/
 /************************************************************************/
@@ -1606,7 +1547,6 @@ VkBufferUsageFlags util_to_vk_buffer_usage(BufferCreationFlags flags, Descriptor
 	{
 		result |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 	}
-#ifdef VK_RAYTRACING_AVAILABLE
 	if (usage & DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE)
 	{
 		result |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
@@ -1623,7 +1563,6 @@ VkBufferUsageFlags util_to_vk_buffer_usage(BufferCreationFlags flags, Descriptor
 	{
 		result |= VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 	}
-#endif
 	return result;
 }
 
@@ -1691,7 +1630,6 @@ VkAccessFlags util_to_vk_access_flags(ResourceState state)
     }
 #endif
 
-#ifdef VK_RAYTRACING_AVAILABLE
 	if (state & RESOURCE_STATE_ACCELERATION_STRUCTURE_READ)
 	{
 		ret |= VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
@@ -1700,7 +1638,6 @@ VkAccessFlags util_to_vk_access_flags(ResourceState state)
 	{
 		ret |= VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 	}
-#endif
 
 	return ret;
 }
@@ -1808,7 +1745,6 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 {
 	VkPipelineStageFlags flags = 0;
 
-#ifdef VK_RAYTRACING_AVAILABLE
 	if (pRenderer->pActiveGpuSettings->mRaytracingSupported)
 	{
 		if (accessFlags & (VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR))
@@ -1820,7 +1756,6 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 			flags |= VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
 		}
 	}
-#endif
 
 	switch (queueType)
 	{
@@ -1843,12 +1778,11 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 					flags |= VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT;
 				}
 				flags |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-#ifdef VK_RAYTRACING_AVAILABLE
+
 				if (pRenderer->pActiveGpuSettings->mRayPipelineSupported)
 				{
 					flags |= VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
 				}
-#endif
 			}
 
 			if ((accessFlags & VK_ACCESS_INPUT_ATTACHMENT_READ_BIT) != 0)
@@ -1976,9 +1910,7 @@ VkDescriptorType util_to_vk_descriptor_type(DescriptorType type)
 		case DESCRIPTOR_TYPE_TEXEL_BUFFER: return VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
 		case DESCRIPTOR_TYPE_RW_TEXEL_BUFFER: return VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER;
 		case DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-#ifdef VK_RAYTRACING_AVAILABLE
 		case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE: return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
-#endif
 		default:
 			ASSERT(false && "Invalid DescriptorInfo Type");
 			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
@@ -2002,12 +1934,10 @@ VkShaderStageFlags util_to_vk_shader_stage_flags(ShaderStage stages)
 		res |= VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
 	if (stages & SHADER_STAGE_COMP)
 		res |= VK_SHADER_STAGE_COMPUTE_BIT;
-#ifdef VK_RAYTRACING_AVAILABLE
 	if (stages & SHADER_STAGE_RAYTRACING)
 		res |=
 			(VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR |
 			 VK_SHADER_STAGE_MISS_BIT_KHR | VK_SHADER_STAGE_INTERSECTION_BIT_KHR | VK_SHADER_STAGE_CALLABLE_BIT_KHR);
-#endif
 
 	ASSERT(res != 0);
 	return res;
@@ -2103,12 +2033,10 @@ void util_find_queue_family_index(
 static VkPipelineCacheCreateFlags util_to_pipeline_cache_flags(PipelineCacheFlags flags)
 {
 	VkPipelineCacheCreateFlags ret = 0;
-#if VK_EXT_pipeline_creation_cache_control
 	if (flags & PIPELINE_CACHE_FLAG_EXTERNALLY_SYNCHRONIZED)
 	{
 		ret |= VK_PIPELINE_CACHE_CREATE_EXTERNALLY_SYNCHRONIZED_BIT_EXT;
 	}
-#endif
 
 	return ret;
 }
@@ -2148,18 +2076,12 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	// Get features
 	gpuFeatures->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR;
 
-#if VK_EXT_fragment_shader_interlock
 	VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragmentShaderInterlockFeatures =
 	{
 		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT
 	};
 	gpuFeatures->pNext = &fragmentShaderInterlockFeatures;
-#endif
-#ifndef NX64
 	vkGetPhysicalDeviceFeatures2KHR(gpu, gpuFeatures);
-#else
-	vkGetPhysicalDeviceFeatures2(gpu, gpuFeatures);
-#endif
 
 	// Get device properties
 	VkPhysicalDeviceSubgroupProperties subgroupProperties = {};
@@ -2168,11 +2090,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuProperties->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR;
 	subgroupProperties.pNext = gpuProperties->pNext;
 	gpuProperties->pNext = &subgroupProperties;
-#if defined(NX64)
-	vkGetPhysicalDeviceProperties2(gpu, gpuProperties);
-#else
 	vkGetPhysicalDeviceProperties2KHR(gpu, gpuProperties);
-#endif
 
 	// Get queue family properties
 	vkGetPhysicalDeviceQueueFamilyProperties(gpu, queueFamilyPropertyCount, NULL);
@@ -2214,9 +2132,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	if (subgroupProperties.supportedOperations & VK_SUBGROUP_FEATURE_PARTITIONED_BIT_NV)
 		gpuSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_PARTITIONED_BIT_NV;
 
-#if VK_EXT_fragment_shader_interlock
 	gpuSettings->mROVsSupported = (bool)fragmentShaderInterlockFeatures.fragmentShaderPixelInterlock;
-#endif
 	gpuSettings->mTessellationSupported = gpuFeatures->features.tessellationShader;
 	gpuSettings->mGeometryShaderSupported = gpuFeatures->features.geometryShader;
 	gpuSettings->mSamplerAnisotropySupported = gpuFeatures->features.samplerAnisotropy;
@@ -2350,10 +2266,11 @@ void CreateInstance(
 					{
 						if (strcmp(wantedInstanceExtensions[k], VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME) == 0)
 							gDeviceGroupCreationExtension = true;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 						if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
-							gDebugUtilsExtension = true;
-#endif
+							pRenderer->mVulkan.mDebugUtilsExtension = true;
+						if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_REPORT_EXTENSION_NAME) == 0)
+							pRenderer->mVulkan.mDebugReportExtension = true;
+
 						instanceExtensionCache[extension_count++] = wantedInstanceExtensions[k];
 						// clear wanted extension so we dont load it more then once
 						wantedInstanceExtensions[k] = "";
@@ -2384,10 +2301,11 @@ void CreateInstance(
 							//gVkWantedInstanceExtensions[k] = "";
 							if (strcmp(wantedInstanceExtensions[k], VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME) == 0)
 								gDeviceGroupCreationExtension = true;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 							if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
-								gDebugUtilsExtension = true;
-#endif
+								pRenderer->mVulkan.mDebugUtilsExtension = true;
+							if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_REPORT_EXTENSION_NAME) == 0)
+								pRenderer->mVulkan.mDebugReportExtension = true;
+
 							break;
 						}
 					}
@@ -2436,60 +2354,54 @@ void CreateInstance(
 		arrfree(wantedInstanceExtensions);
 	}
 
-#if defined(NX64)
-	loadExtensionsNX(pRenderer->mVulkan.pVkInstance);
-#else
 	// Load Vulkan instance functions
 	volkLoadInstance(pRenderer->mVulkan.pVkInstance);
-#endif
 
 	// Debug
 #if defined(ENABLE_GRAPHICS_DEBUG)
+	VkResult debugCallbackRes = VK_ERROR_UNKNOWN;
+	if (pRenderer->mVulkan.mDebugUtilsExtension)
 	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-		if (gDebugUtilsExtension)
-		{
-			VkDebugUtilsMessengerCreateInfoEXT create_info = {};
-			create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-			create_info.pfnUserCallback = internal_debug_report_callback;
-			create_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-			create_info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
-									  VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-			create_info.flags = 0;
-			create_info.pUserData = NULL;
-			VkResult res = vkCreateDebugUtilsMessengerEXT(
-				pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugUtilsMessenger));
-			if (VK_SUCCESS != res)
-			{
-				internal_log(
-					eERROR, "vkCreateDebugUtilsMessengerEXT failed - disabling Vulkan debug callbacks",
-					"internal_vk_init_instance");
-			}
-		}
-#else
-#if defined(__ANDROID__)
-		if (vkCreateDebugReportCallbackEXT)
-#endif
-		{
-			DECLARE_ZERO(VkDebugReportCallbackCreateInfoEXT, create_info);
-			create_info.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
-			create_info.pNext = NULL;
-			create_info.pfnCallback = internal_debug_report_callback;
-			create_info.flags = VK_DEBUG_REPORT_WARNING_BIT_EXT |
+		VkDebugUtilsMessengerCreateInfoEXT create_info = {};
+		create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+		create_info.pfnUserCallback = DebugUtilsCallback;
+		create_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+		create_info.messageType =
 #if defined(NX64) || defined(__ANDROID__)
-								VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT |    // Performance warnings are not very vaild on desktop
+			VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT |
 #endif
-								VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_DEBUG_BIT_EXT /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/;
-			VkResult res = vkCreateDebugReportCallbackEXT(
-				pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugReport));
-			if (VK_SUCCESS != res)
-			{
-				internal_log(
-					eERROR, "vkCreateDebugReportCallbackEXT failed - disabling Vulkan debug callbacks",
-					"internal_vk_init_instance");
-			}
+			VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
+		create_info.flags = 0;
+		create_info.pUserData = NULL;
+		debugCallbackRes = vkCreateDebugUtilsMessengerEXT(
+			pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugUtilsMessenger));
+		if (VK_SUCCESS != debugCallbackRes)
+		{
+			pRenderer->mVulkan.pVkDebugUtilsMessenger = NULL;
+			internal_log(
+				eERROR, "vkCreateDebugUtilsMessengerEXT failed - Attempting to use debug report callback instead",
+				"internal_vk_init_instance");
 		}
+	}
+	if (debugCallbackRes != VK_SUCCESS && pRenderer->mVulkan.mDebugReportExtension)
+	{
+		DECLARE_ZERO(VkDebugReportCallbackCreateInfoEXT, create_info);
+		create_info.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
+		create_info.pNext = NULL;
+		create_info.pfnCallback = DebugReportCallback;
+		create_info.flags = VK_DEBUG_REPORT_WARNING_BIT_EXT |
+#if defined(NX64) || defined(__ANDROID__)
+			VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT |    // Performance warnings are not very vaild on desktop
 #endif
+			VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_DEBUG_BIT_EXT /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/;
+		VkResult res = vkCreateDebugReportCallbackEXT(
+			pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugReport));
+		if (VK_SUCCESS != res)
+		{
+			internal_log(
+				eERROR, "vkCreateDebugReportCallbackEXT failed - disabling Vulkan debug callbacks",
+				"internal_vk_init_instance");
+		}
 	}
 #endif
 }
@@ -2498,19 +2410,16 @@ static void RemoveInstance(Renderer* pRenderer)
 {
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
 
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 	if (pRenderer->mVulkan.pVkDebugUtilsMessenger)
 	{
 		vkDestroyDebugUtilsMessengerEXT(pRenderer->mVulkan.pVkInstance, pRenderer->mVulkan.pVkDebugUtilsMessenger, &gVkAllocationCallbacks);
 		pRenderer->mVulkan.pVkDebugUtilsMessenger = NULL;
 	}
-#else
 	if (pRenderer->mVulkan.pVkDebugReport)
 	{
 		vkDestroyDebugReportCallbackEXT(pRenderer->mVulkan.pVkInstance, pRenderer->mVulkan.pVkDebugReport, &gVkAllocationCallbacks);
 		pRenderer->mVulkan.pVkDebugReport = NULL;
 	}
-#endif
 
 	vkDestroyInstance(pRenderer->mVulkan.pVkInstance, &gVkAllocationCallbacks);
 }
@@ -2544,14 +2453,12 @@ static bool initCommon(const char* appName, const RendererDesc* pDesc, Renderer*
 	for (uint32_t i = 0; i < (uint32_t)pDesc->mVulkan.mInstanceLayerCount; ++i)
 		instanceLayers[instanceLayerCount++] = pDesc->mVulkan.ppInstanceLayers[i];
 
-#if !defined(NX64)
 	VkResult vkRes = volkInitialize();
 	if (vkRes != VK_SUCCESS)
 	{
 		LOGF(LogLevel::eERROR, "Failed to initialize Vulkan");
 		return false;
 	}
-#endif
 
 	CreateInstance(appName, pDesc, instanceLayerCount, instanceLayers, pRenderer);
 #endif
@@ -2733,7 +2640,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	// These are the extensions that we have loaded
 	const char* deviceExtensionCache[MAX_DEVICE_EXTENSIONS] = {};
 
-#if VK_KHR_device_group_creation
 	VkDeviceGroupDeviceCreateInfoKHR   deviceGroupInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO_KHR };
 	VkPhysicalDeviceGroupPropertiesKHR props[MAX_LINKED_GPUS] = {};
 
@@ -2767,7 +2673,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			}
 		}
 	}
-#endif
 
 	if (pRenderer->mLinkedNodeCount < 2 && pRenderer->mGpuMode == GPU_MODE_LINKED)
 	{
@@ -2824,17 +2729,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	uint32_t extension_count = 0;
 	bool     dedicatedAllocationExtension = false;
 	bool     memoryReq2Extension = false;
-#if VK_EXT_fragment_shader_interlock
 	bool     fragmentShaderInterlockExtension = false;
-#endif
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 	bool     externalMemoryExtension = false;
 	bool     externalMemoryWin32Extension = false;
 #endif
-#if VK_KHR_buffer_device_address
+
 	bool bufferDeviceAddressExtension = false;
-#endif
-#ifdef VK_RAYTRACING_AVAILABLE
 	bool accelerationStructureExtension = false;
 	bool rayTracingPipelineExtension = false;
 	bool rayQueryExtension = false;
@@ -2846,11 +2747,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	bool shaderFloatControlsExtension = false;
 	bool spirv14Extension = false;
 	bool deferredHostOperationsExtension = false;
-#endif
+
 	// Standalone extensions
 	{
 		const char*		layer_name = NULL;
-		uint32_t		initialCount = sizeof(gVkWantedDeviceExtensions) / sizeof(gVkWantedDeviceExtensions[0]);
+		uint32_t		initialCount = TF_ARRAY_COUNT(gVkWantedDeviceExtensions);
+		// Dont need debug marker if we have debug utils
+		initialCount -= pRenderer->mVulkan.mDebugUtilsExtension ? 1 : 0;
 		const uint32_t	userRequestedCount = (uint32_t)pDesc->mVulkan.mDeviceExtensionCount;
 		const char**	wantedDeviceExtensions = NULL;
 		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount);
@@ -2878,10 +2781,8 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 					{
 						deviceExtensionCache[extension_count++] = wantedDeviceExtensions[k];
 
-#ifndef ENABLE_DEBUG_UTILS_EXTENSION
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEBUG_MARKER_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDebugMarkerSupport = true;
-#endif
+							pRenderer->mVulkan.mDebugMarkerExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME) == 0)
 							dedicatedAllocationExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME) == 0)
@@ -2892,53 +2793,33 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME) == 0)
 							externalMemoryWin32Extension = true;
 #endif
-#if VK_KHR_draw_indirect_count
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
 							pRenderer->mVulkan.mDrawIndirectCountExtension = true;
-#endif
 						if (strcmp(wantedDeviceExtensions[k], VK_AMD_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
 							pRenderer->mVulkan.mAMDDrawIndirectCountExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_AMD_GCN_SHADER_EXTENSION_NAME) == 0)
 							pRenderer->mVulkan.mAMDGCNShaderExtension = true;
-#if VK_EXT_descriptor_indexing
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) == 0)
 							pRenderer->mVulkan.mDescriptorIndexingExtension = true;
-#endif
-#if VK_KHR_buffer_device_address
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) == 0)
 							bufferDeviceAddressExtension = true;
-#endif
-#ifdef VK_RAYTRACING_AVAILABLE
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME) == 0)
 							shaderFloatControlsExtension = true;
-
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME) == 0)
 							deferredHostOperationsExtension = true;
-
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) == 0)
 							accelerationStructureExtension = true;
-
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SPIRV_1_4_EXTENSION_NAME) == 0)
 							spirv14Extension = true;
-
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) == 0)
 							rayTracingPipelineExtension = true;
-
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_QUERY_EXTENSION_NAME) == 0)
 							rayQueryExtension = true;
-#endif
-#if VK_KHR_sampler_ycbcr_conversion
+
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME) == 0)
-						{
 							pRenderer->mVulkan.mYCbCrExtension = true;
-						}
-#endif
-#if VK_EXT_fragment_shader_interlock
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME) == 0)
-						{
 							fragmentShaderInterlockExtension = true;
-						}
-#endif
 #if defined(QUEST_VR)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
 						{
@@ -2977,45 +2858,30 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkBaseOutStructure* base = (VkBaseOutStructure*)&gpuFeatures2; //-V1027
 
 	// Add more extensions here
-#if VK_EXT_fragment_shader_interlock
 	VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragmentShaderInterlockFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT };
 	ADD_TO_NEXT_CHAIN(fragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
-#endif
-#if VK_EXT_descriptor_indexing
 	VkPhysicalDeviceDescriptorIndexingFeaturesEXT descriptorIndexingFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT };
 	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mDescriptorIndexingExtension, descriptorIndexingFeatures);
-#endif
-#if VK_KHR_sampler_ycbcr_conversion
 	VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES };
 	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mYCbCrExtension, ycbcrFeatures);
-#endif
 #if defined(QUEST_VR)
 	VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
 	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mMultiviewExtension, multiviewFeatures);
 #endif
-#if VK_KHR_buffer_device_address
 	VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
-	ADD_TO_NEXT_CHAIN(bufferDeviceAddressExtension, bufferDeviceAddressFeatures);
-#endif
-#ifdef VK_RAYTRACING_AVAILABLE
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR };
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
 	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+	ADD_TO_NEXT_CHAIN(bufferDeviceAddressExtension, bufferDeviceAddressFeatures);
 	ADD_TO_NEXT_CHAIN(rayTracingPipelineExtension, rayTracingPipelineFeatures);
 	ADD_TO_NEXT_CHAIN(accelerationStructureExtension, accelerationStructureFeatures);
 	ADD_TO_NEXT_CHAIN(rayQueryExtension, rayQueryFeatures);
-#endif
 
-#ifdef NX64
-	vkGetPhysicalDeviceFeatures2(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures2);
-#else
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures2);
-#endif
-#if VK_KHR_buffer_device_address
+
 	bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
 	pRenderer->mVulkan.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
-#endif
-#ifdef VK_RAYTRACING_AVAILABLE
+
 	rayTracingPipelineFeature = rayTracingPipelineFeatures.rayTracingPipeline;
 	accelerationStructureFeature = accelerationStructureFeatures.accelerationStructure;
 	rayQueryFeature = rayQueryFeatures.rayQuery;
@@ -3026,7 +2892,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	pRenderer->pActiveGpuSettings->mRayQuerySupported = rayQueryFeature &&
 		accelerationStructureFeature && deferredHostOperationsExtension;
 	pRenderer->pActiveGpuSettings->mRaytracingSupported = pRenderer->pActiveGpuSettings->mRayPipelineSupported || pRenderer->pActiveGpuSettings->mRayQuerySupported;
-#endif
 
 	// Get queue family properties
 	uint32_t                 queueFamiliesCount = 0;
@@ -3121,16 +2986,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	/************************************************************************/
 	// Add Device Group Extension if requested and available
 	/************************************************************************/
-#if VK_KHR_device_group_creation
 	ADD_TO_NEXT_CHAIN(pRenderer->mGpuMode == GPU_MODE_LINKED, deviceGroupInfo);
-#endif
 	CHECK_VKRESULT(vkCreateDevice(pRenderer->mVulkan.pVkActiveGPU, &create_info, &gVkAllocationCallbacks, &pRenderer->mVulkan.pVkDevice));
 
-#if !defined(NX64)
 	// Load Vulkan device functions to bypass loader
 	if (pRenderer->mGpuMode != GPU_MODE_UNLINKED)
 		volkLoadDevice(pRenderer->mVulkan.pVkDevice);
-#endif
 #endif
 
 	pRenderer->mVulkan.mDedicatedAllocationExtension = dedicatedAllocationExtension && memoryReq2Extension;
@@ -3149,7 +3010,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		LOGF(LogLevel::eINFO, "Successfully loaded External Memory extension");
 	}
 
-#if VK_KHR_draw_indirect_count
 	if (pRenderer->mVulkan.mDrawIndirectCountExtension)
 	{
 		pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountKHR;
@@ -3157,7 +3017,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		LOGF(LogLevel::eINFO, "Successfully loaded Draw Indirect extension");
 	}
 	else if (pRenderer->mVulkan.mAMDDrawIndirectCountExtension)
-#endif
 	{
 		pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountAMD;
 		pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountAMD;
@@ -3183,13 +3042,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Query extensions");
 	}
-
-	// #TODO: Enable this. This was incorrectly disabled before since we were using _ENABLE_DEBUG_UTILS_EXTENSION which is never defined
-	// Re-enabling causes gVkAllocationCallbacks memory leaks due to driver not cleaning up
-#if 0 //defined(ENABLE_DEBUG_UTILS_EXTENSION) && !defined(NX64)
-	pRenderer->mVulkan.mDebugMarkerSupport = (vkCmdBeginDebugUtilsLabelEXT) && (vkCmdEndDebugUtilsLabelEXT) && (vkCmdInsertDebugUtilsLabelEXT) &&
-						  (vkSetDebugUtilsObjectNameEXT);
-#endif
 
 	vk_utils_caps_builder(pRenderer);
 
@@ -3252,11 +3104,8 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
 
 	pContext->mVulkan.pVkInstance = fakeRenderer.mVulkan.pVkInstance;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 	pContext->mVulkan.pVkDebugUtilsMessenger = fakeRenderer.mVulkan.pVkDebugUtilsMessenger;
-#else
 	pContext->mVulkan.pVkDebugReport = fakeRenderer.mVulkan.pVkDebugReport;
-#endif
 
 	uint32_t gpuCount = 0;
 	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVulkan.pVkInstance, &gpuCount, NULL));
@@ -3329,11 +3178,8 @@ void vk_exitRendererContext(RendererContext* pContext)
 
 	Renderer fakeRenderer = {};
 	fakeRenderer.mVulkan.pVkInstance = pContext->mVulkan.pVkInstance;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 	fakeRenderer.mVulkan.pVkDebugUtilsMessenger = pContext->mVulkan.pVkDebugUtilsMessenger;
-#else
 	fakeRenderer.mVulkan.pVkDebugReport = pContext->mVulkan.pVkDebugReport;
-#endif
 	exitCommon(&fakeRenderer);
 
 	SAFE_FREE(pContext);
@@ -3369,11 +3215,8 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 			ASSERT(pDesc->mGpuIndex < pDesc->pContext->mGpuCount);
 			pRenderer->mVulkan.pVkInstance = pDesc->pContext->mVulkan.pVkInstance;
 			pRenderer->mVulkan.mOwnInstance = false;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 			pRenderer->mVulkan.pVkDebugUtilsMessenger = pDesc->pContext->mVulkan.pVkDebugUtilsMessenger;
-#else
 			pRenderer->mVulkan.pVkDebugReport = pDesc->pContext->mVulkan.pVkDebugReport;
-#endif
 			pRenderer->mUnlinkedRendererIndex = gRendererCount;
 		}
 		else if (!initCommon(appName, pDesc, pRenderer))
@@ -3434,7 +3277,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		}
 
 		VmaVulkanFunctions vulkanFunctions = {};
-		vulkanFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
+		vulkanFunctions.vkGetInstanceProcAddr = _vkGetInstanceProcAddr;
 		vulkanFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
 		vulkanFunctions.vkAllocateMemory = vkAllocateMemory;
 		vulkanFunctions.vkBindBufferMemory = vkBindBufferMemory;
@@ -3462,11 +3305,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		vulkanFunctions.vkBindImageMemory2KHR = vkBindImageMemory2KHR;
 #endif
 #if VMA_MEMORY_BUDGET || VMA_VULKAN_VERSION >= 1001000
-#ifdef NX64
-		vulkanFunctions.vkGetPhysicalDeviceMemoryProperties2KHR = vkGetPhysicalDeviceMemoryProperties2;
-#else
-		vulkanFunctions.vkGetPhysicalDeviceMemoryProperties2KHR = vkGetPhysicalDeviceMemoryProperties2KHR;
-#endif
+		vulkanFunctions.vkGetPhysicalDeviceMemoryProperties2KHR = vkGetPhysicalDeviceMemoryProperties2KHR ? vkGetPhysicalDeviceMemoryProperties2KHR : vkGetPhysicalDeviceMemoryProperties2;
 #endif
 #if VMA_VULKAN_VERSION >= 1003000
 		/// Fetch from "vkGetDeviceBufferMemoryRequirements" on Vulkan >= 1.3, but you can also fetch it from "vkGetDeviceBufferMemoryRequirementsKHR" if you enabled extension VK_KHR_maintenance4.
@@ -3497,11 +3336,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	hmdefault(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex], NULL);
 
 	VkPhysicalDeviceFeatures2KHR gpuFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR };
-#ifdef NX64
-	vkGetPhysicalDeviceFeatures2(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures);
-#else
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures);
-#endif
 
 	pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported = (uint32_t)(gpuFeatures.features.shaderSampledImageArrayDynamicIndexing);
 	if (pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported)
@@ -4003,32 +3838,40 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	// The VK_PRESENT_MODE_FIFO_KHR mode must always be present as per spec
 	// This mode waits for the vertical blank ("v-sync")
 	VkPresentModeKHR  present_mode = VK_PRESENT_MODE_FIFO_KHR;
-	uint32_t          swapChainImageCount = 0;
+	uint32_t          presentModeCount = 0;
 	VkPresentModeKHR* modes = NULL;
 	// Get present mode count
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &swapChainImageCount, NULL));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &presentModeCount, NULL));
 
 	// Allocate and get present modes
-	modes = (VkPresentModeKHR*)alloca(swapChainImageCount * sizeof(*modes));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &swapChainImageCount, modes));
+	modes = (VkPresentModeKHR*)alloca(presentModeCount * sizeof(*modes));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &presentModeCount, modes));
 
-	const uint32_t   preferredModeCount = 4;
-	VkPresentModeKHR preferredModeList[preferredModeCount] = { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR,
-															   VK_PRESENT_MODE_FIFO_RELAXED_KHR, VK_PRESENT_MODE_FIFO_KHR };
-	uint32_t         preferredModeStartIndex = pDesc->mEnableVsync ? 2 : 0;
+	VkPresentModeKHR preferredModeList[] =
+	{
+		VK_PRESENT_MODE_IMMEDIATE_KHR,
+#if !defined(ANDROID) && !defined(NX64)
+		// Bad for thermal
+		VK_PRESENT_MODE_MAILBOX_KHR,
+#endif
+		VK_PRESENT_MODE_FIFO_RELAXED_KHR,
+		VK_PRESENT_MODE_FIFO_KHR
+	};
+	const uint32_t preferredModeCount = TF_ARRAY_COUNT(preferredModeList);
+	const uint32_t preferredModeStartIndex = pDesc->mEnableVsync ? (preferredModeCount - 2) : 0;
 
 	for (uint32_t j = preferredModeStartIndex; j < preferredModeCount; ++j)
 	{
 		VkPresentModeKHR mode = preferredModeList[j];
 		uint32_t         i = 0;
-		for (; i < swapChainImageCount; ++i)
+		for (; i < presentModeCount; ++i)
 		{
 			if (modes[i] == mode)
 			{
 				break;
 			}
 		}
-		if (i < swapChainImageCount)
+		if (i < presentModeCount)
 		{
 			present_mode = mode;
 			break;
@@ -4114,7 +3957,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		pre_transform = caps.currentTransform;
 	}
 
-	VkCompositeAlphaFlagBitsKHR compositeAlphaFlags[] = {
+	VkCompositeAlphaFlagBitsKHR compositeAlphaFlags[] =
+	{
 		VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
 		VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
 		VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
@@ -4466,12 +4310,12 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 
     uint arraySize = pDesc->mArraySize;
 #if defined(QUEST_VR)
-    if (additionalFlags == 0 && // If not a render target
-        !!(pDesc->mFlags & TEXTURE_CREATION_FLAG_VR_MULTIVIEW))
-    {
-        // Double the array size
-        arraySize *= 2;
-    }
+	if (additionalFlags == 0 && // If not a render target
+		(pDesc->mFlags & TEXTURE_CREATION_FLAG_VR_MULTIVIEW))
+	{
+		// Double the array size
+		arraySize *= 2;
+	}
 #endif
 
 	VkImageType image_type = VK_IMAGE_TYPE_MAX_ENUM;
@@ -5691,7 +5535,6 @@ void vk_updateDescriptorSet(
 
 				break;
 			}
-#ifdef VK_RAYTRACING_AVAILABLE
 			case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 			{
 				VALIDATE_DESCRIPTOR(pParam->ppAccelerationStructures, "NULL Acceleration Structure (%s)", pDesc->pName);
@@ -5717,7 +5560,6 @@ void vk_updateDescriptorSet(
 
 				break;
 			}
-#endif
 			default: break;
 		}
 	}
@@ -5986,9 +5828,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 				}
 				break;
 				case SHADER_STAGE_COMP:
-#ifdef VK_RAYTRACING_AVAILABLE
 				case SHADER_STAGE_RAYTRACING:
-#endif
 				{
 					vk_createShaderReflection(
 						(const uint8_t*)pDesc->mComp.pByteCode, (uint32_t)pDesc->mComp.mByteCodeSize, stage_mask,
@@ -6106,12 +5946,10 @@ void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 	{
 		vkDestroyShaderModule(pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[0], &gVkAllocationCallbacks);
 	}
-#ifdef VK_RAYTRACING_AVAILABLE
 	if (pShaderProgram->mStages & SHADER_STAGE_RAYTRACING)
 	{
 		vkDestroyShaderModule(pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[0], &gVkAllocationCallbacks);
 	}
-#endif
 
 	destroyPipelineReflection(pShaderProgram->pReflection);
 	SAFE_FREE(pShaderProgram);
@@ -6192,10 +6030,8 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 		if (pReflection->mShaderStages & SHADER_STAGE_COMP)
 			pipelineType = PIPELINE_TYPE_COMPUTE;
-#ifdef VK_RAYTRACING_AVAILABLE
 		else if (pReflection->mShaderStages & SHADER_STAGE_RAYTRACING)
 			pipelineType = PIPELINE_TYPE_RAYTRACING;
-#endif
 		else
 			pipelineType = PIPELINE_TYPE_GRAPHICS;
 
@@ -6918,13 +6754,11 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 			addGraphicsPipeline(pRenderer, pDesc, ppPipeline);
 			break;
 		}
-#ifdef VK_RAYTRACING_AVAILABLE
 		case (PIPELINE_TYPE_RAYTRACING):
 		{
 			vk_addRaytracingPipeline(pDesc, ppPipeline);
 			break;
 		}
-#endif
 		default:
 		{
 			ASSERT(false);
@@ -6950,9 +6784,7 @@ void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
 	ASSERT(VK_NULL_HANDLE != pPipeline->mVulkan.pVkPipeline);
 
-#ifdef VK_RAYTRACING_AVAILABLE
 	SAFE_FREE(pPipeline->mVulkan.ppShaderStageNames);
-#endif
 
 	vkDestroyPipeline(pRenderer->mVulkan.pVkDevice, pPipeline->mVulkan.pVkPipeline, &gVkAllocationCallbacks);
 
@@ -8131,15 +7963,12 @@ void vk_cmdExecuteIndirect(
 	Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
 	PFN_vkCmdDrawIndirect drawIndirect = (pCommandSignature->mDrawType == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
-#ifndef NX64
 	decltype(pfnVkCmdDrawIndirectCountKHR) drawIndirectCount = (pCommandSignature->mDrawType == INDIRECT_DRAW) ? pfnVkCmdDrawIndirectCountKHR : pfnVkCmdDrawIndexedIndirectCountKHR;
-#endif
 
 	if (pCommandSignature->mDrawType == INDIRECT_DRAW || pCommandSignature->mDrawType == INDIRECT_DRAW_INDEX)
 	{
 		if (pCmd->pRenderer->pActiveGpuSettings->mMultiDrawIndirect)
 		{
-#ifndef NX64
 			if (pCounterBuffer && drawIndirectCount)
 			{
 				drawIndirectCount(
@@ -8147,7 +7976,6 @@ void vk_cmdExecuteIndirect(
 					counterBufferOffset, maxCommandCount, pCommandSignature->mStride);
 			}
 			else
-#endif
 			{
 				drawIndirect(
 					pCmd->mVulkan.pVkCmdBuf, pIndirectBuffer->mVulkan.pVkBuffer, bufferOffset, maxCommandCount, pCommandSignature->mStride);
@@ -8302,9 +8130,8 @@ void vk_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* t
 /************************************************************************/
 void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugMarkerSupport)
+	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
 	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 		VkDebugUtilsLabelEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
 		markerInfo.color[0] = r;
@@ -8313,7 +8140,9 @@ void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pN
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pLabelName = pName;
 		vkCmdBeginDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
-#elif !defined(NX64) || !defined(ENABLE_RENDER_DOC)
+	}
+	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	{
 		VkDebugMarkerMarkerInfoEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
 		markerInfo.color[0] = r;
@@ -8322,27 +8151,25 @@ void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pN
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pMarkerName = pName;
 		vkCmdDebugMarkerBeginEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
-#endif
 	}
 }
 
 void vk_cmdEndDebugMarker(Cmd* pCmd)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugMarkerSupport)
+	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
 	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 		vkCmdEndDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf);
-#elif !defined(NX64) || !defined(ENABLE_RENDER_DOC)
+	}
+	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	{
 		vkCmdDebugMarkerEndEXT(pCmd->mVulkan.pVkCmdBuf);
-#endif
 	}
 }
 
 void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugMarkerSupport)
+	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
 	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 		VkDebugUtilsLabelEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
 		markerInfo.color[0] = r;
@@ -8351,7 +8178,9 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pLabelName = pName;
 		vkCmdInsertDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
-#else
+	}
+	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	{
 		VkDebugMarkerMarkerInfoEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
 		markerInfo.color[0] = r;
@@ -8360,7 +8189,6 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pMarkerName = pName;
 		vkCmdDebugMarkerInsertEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
-#endif
 	}
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
@@ -8378,46 +8206,41 @@ uint32_t vk_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValu
 /************************************************************************/
 // Resource Debug Naming Interface
 /************************************************************************/
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-void util_set_object_name(VkDevice pDevice, uint64_t handle, VkObjectType type, const char* pName)
+static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType type, VkDebugReportObjectTypeEXT typeExt, const char* pName)
 {
 #if defined(ENABLE_GRAPHICS_DEBUG)
-	VkDebugUtilsObjectNameInfoEXT nameInfo = {};
-	nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
-	nameInfo.objectType = type;
-	nameInfo.objectHandle = handle;
-	nameInfo.pObjectName = pName;
-	vkSetDebugUtilsObjectNameEXT(pDevice, &nameInfo);
+	// #NOTE: Some drivers dont like empty names - VK_ERROR_OUT_OF_HOST_MEMORY
+	if (!pName || !strcmp(pName, ""))
+	{
+		return;
+	}
+	if (pRenderer->mVulkan.mDebugUtilsExtension)
+	{
+		VkDebugUtilsObjectNameInfoEXT nameInfo = {};
+		nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
+		nameInfo.objectType = type;
+		nameInfo.objectHandle = handle;
+		nameInfo.pObjectName = pName;
+		vkSetDebugUtilsObjectNameEXT(pRenderer->mVulkan.pVkDevice, &nameInfo);
+	}
+	else if (pRenderer->mVulkan.mDebugMarkerExtension)
+	{
+		VkDebugMarkerObjectNameInfoEXT nameInfo = {};
+		nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT;
+		nameInfo.objectType = typeExt;
+		nameInfo.object = handle;
+		nameInfo.pObjectName = pName;
+		vkDebugMarkerSetObjectNameEXT(pRenderer->mVulkan.pVkDevice, &nameInfo);
+	}
 #endif
 }
-#else
-void util_set_object_name(VkDevice pDevice, uint64_t handle, VkDebugReportObjectTypeEXT type, const char* pName)
-{
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	VkDebugMarkerObjectNameInfoEXT nameInfo = {};
-	nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT;
-	nameInfo.objectType = type;
-	nameInfo.object = (uint64_t)handle;
-	nameInfo.pObjectName = pName;
-	vkDebugMarkerSetObjectNameEXT(pDevice, &nameInfo);
-#endif
-}
-#endif
 
 void vk_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 {
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
 	ASSERT(pName);
-
-	if (pRenderer->mVulkan.mDebugMarkerSupport)
-	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-		util_set_object_name(pRenderer->mVulkan.pVkDevice, (uint64_t)pBuffer->mVulkan.pVkBuffer, VK_OBJECT_TYPE_BUFFER, pName);
-#else
-		util_set_object_name(pRenderer->mVulkan.pVkDevice, (uint64_t)pBuffer->mVulkan.pVkBuffer, VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT, pName);
-#endif
-	}
+	SetVkObjectName(pRenderer, (uint64_t)pBuffer->mVulkan.pVkBuffer, VK_OBJECT_TYPE_BUFFER, VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT, pName);
 }
 
 void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
@@ -8425,15 +8248,7 @@ void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName
 	ASSERT(pRenderer);
 	ASSERT(pTexture);
 	ASSERT(pName);
-
-	if (pRenderer->mVulkan.mDebugMarkerSupport)
-	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-		util_set_object_name(pRenderer->mVulkan.pVkDevice, (uint64_t)pTexture->mVulkan.pVkImage, VK_OBJECT_TYPE_IMAGE, pName);
-#else
-		util_set_object_name(pRenderer->mVulkan.pVkDevice, (uint64_t)pTexture->mVulkan.pVkImage, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT, pName);
-#endif
-	}
+	SetVkObjectName(pRenderer, (uint64_t)pTexture->mVulkan.pVkImage, VK_OBJECT_TYPE_IMAGE, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT, pName);
 }
 
 void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName)
@@ -8446,19 +8261,8 @@ void vk_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pN
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
 	ASSERT(pName);
-
-	if (pRenderer->mVulkan.mDebugMarkerSupport)
-	{
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-		util_set_object_name(pRenderer->mVulkan.pVkDevice, (uint64_t)pPipeline->mVulkan.pVkPipeline, VK_OBJECT_TYPE_PIPELINE, pName);
-#else
-		util_set_object_name(
-			pRenderer->mVulkan.pVkDevice, (uint64_t)pPipeline->mVulkan.pVkPipeline, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT, pName);
-#endif
-	}
+	SetVkObjectName(pRenderer, (uint64_t)pPipeline->mVulkan.pVkPipeline, VK_OBJECT_TYPE_PIPELINE, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT, pName);
 }
-
-#endif
 
 void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
 {
@@ -8610,10 +8414,8 @@ void exitVulkanRendererContext(RendererContext* pContext)
 	vk_exitRendererContext(pContext);
 }
 
-#if !defined(NX64)
 #include "../ThirdParty/OpenSource/volk/volk.c"
 #if defined(VK_USE_DISPATCH_TABLES)
 #include "../ThirdParty/OpenSource/volk/volkForgeExt.c"
-#endif
 #endif
 #endif

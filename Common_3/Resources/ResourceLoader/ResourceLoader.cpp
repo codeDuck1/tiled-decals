@@ -51,10 +51,6 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Math/ShaderUtilities.h" // Packing functions
 
-#if defined(__ANDROID__) && defined(VULKAN)
-#include <shaderc/shaderc.h>
-#endif
-
 #if defined(GLES)
 #include "../../Graphics/OpenGLES/GLESContextCreator.h"
 #endif
@@ -1275,8 +1271,10 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			}
 
 #if defined(VULKAN)
-			if (NULL != pTextureDesc->pDesc)
-				textureDesc.pVkSamplerYcbcrConversionInfo = pTextureDesc->pDesc->pVkSamplerYcbcrConversionInfo;
+			if (pTextureDesc->pYcbcrSampler)
+			{
+				textureDesc.pVkSamplerYcbcrConversionInfo = &pTextureDesc->pYcbcrSampler->mVulkan.mVkSamplerYcbcrConversionInfo;
+			}
 #endif
 			addTexture(pRenderer, &textureDesc, pTextureDesc->ppTexture);
 
@@ -4210,26 +4208,6 @@ Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex)
 /************************************************************************/
 // Shader loading
 /************************************************************************/
-#if defined(__ANDROID__) && defined(VULKAN)
-// Translate Vulkan Shader Type to shaderc shader type
-shaderc_shader_kind getShadercShaderType(ShaderStage type)
-{
-	switch (type)
-	{
-		case ShaderStage::SHADER_STAGE_VERT: return shaderc_glsl_vertex_shader;
-		case ShaderStage::SHADER_STAGE_FRAG: return shaderc_glsl_fragment_shader;
-		case ShaderStage::SHADER_STAGE_TESC: return shaderc_glsl_tess_control_shader;
-		case ShaderStage::SHADER_STAGE_TESE: return shaderc_glsl_tess_evaluation_shader;
-		case ShaderStage::SHADER_STAGE_GEOM: return shaderc_glsl_geometry_shader;
-		case ShaderStage::SHADER_STAGE_COMP: return shaderc_glsl_compute_shader;
-		default: break;
-	}
-
-	ASSERT(false);
-	return static_cast<shaderc_shader_kind>(-1);
-}
-#endif
-
 static bool load_shader_stage_byte_code(
   Renderer*              pRenderer,
   const char*            name,

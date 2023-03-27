@@ -31,17 +31,17 @@ fsl_basepath = os.path.dirname(__file__)
 _config = {
     Platforms.DIRECT3D11:     ('FSL_COMPILER_FXC', 'fxc.exe'),
     Platforms.DIRECT3D12:     ('FSL_COMPILER_DXC', 'dxc.exe'),
-    Platforms.VULKAN:         ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.ANDROID_VULKAN: ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.SWITCH:         ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
-    Platforms.QUEST:          ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.VULKAN:         ('FSL_COMPILER_VK', 'glslangValidator.exe'),
+    Platforms.ANDROID_VULKAN: ('FSL_COMPILER_VK', 'glslangValidator.exe'),
+    Platforms.SWITCH:         ('FSL_COMPILER_VK', 'glslangValidator.exe'),
+    Platforms.QUEST:          ('FSL_COMPILER_VK', 'glslangValidator.exe'),
     Platforms.MACOS:          ('FSL_COMPILER_MACOS', 'metal.exe'),
     Platforms.IOS:            ('FSL_COMPILER_IOS', 'metal.exe'),
     Platforms.ORBIS:          ('SCE_ORBIS_SDK_DIR', 'host_tools/bin/orbis-wave-psslc.exe'),
     Platforms.PROSPERO:       ('SCE_PROSPERO_SDK_DIR', 'host_tools/bin/prospero-wave-psslc.exe'),
     Platforms.XBOX:           ('GXDKLATEST', 'bin/XboxOne/dxc.exe'),
     Platforms.SCARLETT:       ('GXDKLATEST', 'bin/Scarlett/dxc.exe'),
-    Platforms.ANDROID_GLES:   ('VULKAN_SDK', 'Bin/glslangValidator.exe'),
+    Platforms.ANDROID_GLES:   ('FSL_COMPILER_GLES', 'glslangValidator.exe'),
 }
 
 def get_available_compilers():
@@ -64,16 +64,17 @@ def get_compiler_from_env(varname, subpath = None, _assert=True):
     if os.name == 'posix' and 'metal.exe' in subpath:
         return 'xcrun'
 
-    if sys.platform == "linux" and 'VULKAN_SDK' in varname:
-        return "glslangValidator"
-
     if not varname in os.environ:
         print('WARN: {} not in env vars'.format(varname))
         if _assert: assert False
         return None
 
     compiler = os.environ[varname]
-    if subpath: compiler = os.path.join(compiler, subpath)
+    if subpath:
+        if varname == 'FSL_COMPILER_VK' and sys.platform == "linux":
+            compiler = os.environ['FSL_COMPILER_LINUX_VK']
+            subpath = subpath.replace('.exe', '')
+        compiler = os.path.join(compiler, subpath)
     if not os.path.exists(compiler):
         print('WARN: {} doesn\'t exist'.format(compiler))
         if _assert: assert False

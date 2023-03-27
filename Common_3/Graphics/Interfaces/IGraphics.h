@@ -2882,31 +2882,30 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			VkPhysicalDevice             pVkActiveGPU;
 			VkPhysicalDeviceProperties2* pVkActiveGPUProperties;
 			VkDevice                     pVkDevice;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
-			VkDebugUtilsMessengerEXT pVkDebugUtilsMessenger;
-#else
-			VkDebugReportCallbackEXT                 pVkDebugReport;
-#endif
-			uint32_t**             pAvailableQueueCount;
-			uint32_t**             pUsedQueueCount;
-			VkDescriptorPool       pEmptyDescriptorPool;
-			VkDescriptorSetLayout  pEmptyDescriptorSetLayout;
-			VkDescriptorSet        pEmptyDescriptorSet;
-			struct VmaAllocator_T* pVmaAllocator;
-			uint32_t               mYCbCrExtension : 1;
-			uint32_t               mKHRRayQueryExtension : 1;
-			uint32_t               mAMDGCNShaderExtension : 1;
-			uint32_t               mAMDDrawIndirectCountExtension : 1;
-			uint32_t               mDescriptorIndexingExtension : 1;
-			uint32_t               mShaderSampledImageArrayDynamicIndexingSupported : 1;
-			uint32_t               mBufferDeviceAddressSupported : 1;
-			uint32_t               mDrawIndirectCountExtension : 1;
-			uint32_t               mDedicatedAllocationExtension : 1;
-			uint32_t               mExternalMemoryExtension : 1;
-			uint32_t               mDebugMarkerSupport : 1;
-			uint32_t               mOwnInstance : 1;
+			VkDebugUtilsMessengerEXT     pVkDebugUtilsMessenger;
+			VkDebugReportCallbackEXT     pVkDebugReport;
+			uint32_t**                   pAvailableQueueCount;
+			uint32_t**                   pUsedQueueCount;
+			VkDescriptorPool             pEmptyDescriptorPool;
+			VkDescriptorSetLayout        pEmptyDescriptorSetLayout;
+			VkDescriptorSet              pEmptyDescriptorSet;
+			struct VmaAllocator_T*       pVmaAllocator;
+			uint32_t                     mYCbCrExtension : 1;
+			uint32_t                     mKHRRayQueryExtension : 1;
+			uint32_t                     mAMDGCNShaderExtension : 1;
+			uint32_t                     mAMDDrawIndirectCountExtension : 1;
+			uint32_t                     mDescriptorIndexingExtension : 1;
+			uint32_t                     mShaderSampledImageArrayDynamicIndexingSupported : 1;
+			uint32_t                     mBufferDeviceAddressSupported : 1;
+			uint32_t                     mDrawIndirectCountExtension : 1;
+			uint32_t                     mDedicatedAllocationExtension : 1;
+			uint32_t                     mExternalMemoryExtension : 1;
+			uint32_t                     mDebugUtilsExtension : 1;
+			uint32_t                     mDebugReportExtension : 1;
+			uint32_t                     mDebugMarkerExtension : 1;
+			uint32_t                     mOwnInstance : 1;
 #if defined(QUEST_VR)
-			uint32_t               mMultiviewExtension : 1;
+			uint32_t                     mMultiviewExtension : 1;
 #endif
 			union
 			{
@@ -3064,11 +3063,8 @@ typedef struct RendererContext
 		struct
 		{
 			VkInstance               pVkInstance;
-#ifdef ENABLE_DEBUG_UTILS_EXTENSION
 			VkDebugUtilsMessengerEXT pVkDebugUtilsMessenger;
-#else
 			VkDebugReportCallbackEXT pVkDebugReport;
-#endif
 		} mVulkan;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)

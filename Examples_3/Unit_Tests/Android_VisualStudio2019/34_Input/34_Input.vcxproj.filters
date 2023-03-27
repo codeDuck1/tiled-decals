@@ -12,7 +12,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
     <ClCompile Include="..\..\src\34_Input\34_Input.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

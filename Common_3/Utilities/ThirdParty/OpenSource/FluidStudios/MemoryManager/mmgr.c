@@ -692,6 +692,28 @@ static void dumpLeakReport()
 			memset(&fh, 0, sizeof fh);
 	}
 
+#if defined(__linux__) || defined(_WINDOWS)
+	// #VK_NOTE: Vulkan driver leak workaround
+	// When using validation layer + debug utils, some NVIDIA drivers are leaking memory which triggers leak report
+	// since we provide our allocation callbacks (which use tf_malloc) to Vulkan driver
+	// Ignore these driver leaks
+	if (stats.totalAllocUnitCount)
+	{
+		for (unsigned int i = 0; i < hashSize; i++)
+		{
+			sAllocUnit* ptr = hashTable[i];
+			while (ptr)
+			{
+				if (strstr(ptr->sourceFunc, "gVkAllocation") || strstr(ptr->sourceFunc, "gVkReallocation"))
+				{
+					--stats.totalAllocUnitCount;
+				}
+				ptr = ptr->next;
+			}
+		}
+	}
+#endif
+
 	{
 		// Header
 		time_t    t = time(NULL);

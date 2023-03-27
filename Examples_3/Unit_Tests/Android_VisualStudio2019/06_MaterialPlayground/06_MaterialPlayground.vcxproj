@@ -83,12 +83,13 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="..\AGDEVersions.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
-  <Import Project="..\Android-arm64-v8a.props" />
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Android-arm64-v8a'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Android-arm64-v8a.props" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\Android-arm64-v8a.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Android-arm64-v8a'">
@@ -111,16 +112,15 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
+      
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalOptions>-u ANativeActivity_onCreate</AdditionalOptions>
-      <AdditionalLibraryDirectories>$(VS_NdkRoot)sources\third_party\shaderc\obj\local\$(PlatformTarget);$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\AndroidVulkanValidationLayers\$(PlatformTarget)</AdditionalLibraryDirectories>
+
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <CustomBuildStep>
-      <Command>
+      <Command>%(Command) 
       </Command>
       <Message>
       </Message>
@@ -128,11 +128,11 @@
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>
+      <Command>%(Command) 
       </Command>
     </PostBuildEvent>
     <PreLinkEvent>
-      <Command>:: Copy Art files
+      <Command>%(Command) :: Copy Art files
 
 
 xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
@@ -158,13 +158,6 @@ xcopy "$(ProjectDir)..\..\..\..\Art\Particles\Textures\ktx\*.tex" "$(SolutionDir
 
 "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\..\src\$(ProjectName)\Materials" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledMaterials"</Command>
     </PreLinkEvent>
-    <PreBuildEvent />
-    <PreBuildEvent>
-      <Command>
-        RD /S /Q $(AndroidGradleBuildOutputDir)
-        xcopy $(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\AndroidVulkanValidationLayers\$(PlatformTarget)\*.* $(OutDir) /s /y /d
-      </Command>
-    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
     <ClCompile>
@@ -185,8 +178,8 @@ xcopy "$(ProjectDir)..\..\..\..\Art\Particles\Textures\ktx\*.tex" "$(SolutionDir
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalOptions>-u ANativeActivity_onCreate</AdditionalOptions>
+      
+
     </Link>
     <FxCompile>
       <EntryPointName>
@@ -196,7 +189,7 @@ xcopy "$(ProjectDir)..\..\..\..\Art\Particles\Textures\ktx\*.tex" "$(SolutionDir
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <CustomBuildStep>
-      <Command>
+      <Command>%(Command) 
       </Command>
       <Message>
       </Message>
@@ -204,11 +197,11 @@ xcopy "$(ProjectDir)..\..\..\..\Art\Particles\Textures\ktx\*.tex" "$(SolutionDir
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>
+      <Command>%(Command) 
       </Command>
     </PostBuildEvent>
     <PreLinkEvent>
-      <Command>:: Copy Art files
+      <Command>%(Command) :: Copy Art files
 
 
 xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
@@ -234,7 +227,6 @@ xcopy "$(ProjectDir)..\..\..\..\Art\Particles\Textures\ktx\*.tex" "$(SolutionDir
 
 "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\..\src\$(ProjectName)\Materials" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledMaterials"</Command>
     </PreLinkEvent>
-    <PreBuildEvent />
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

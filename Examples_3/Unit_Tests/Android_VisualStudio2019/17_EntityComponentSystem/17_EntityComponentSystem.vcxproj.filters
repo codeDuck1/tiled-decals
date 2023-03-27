@@ -29,7 +29,6 @@
     <ClCompile Include="..\..\src\17_EntityComponentSystem\17_EntityComponentSystem.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
     <ClCompile Include="..\..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.c">
       <Filter>Source Files\flecs</Filter>
     </ClCompile>

@@ -39,16 +39,13 @@
 #elif defined(__linux__) && !defined(VK_USE_PLATFORM_GGP)
 // TODO: Separate vulkan ext from choosing xlib vs xcb
 #define VK_USE_PLATFORM_XLIB_KHR    //Use Xlib or Xcb as display server, defaults to Xlib
-#endif
-
-#if defined(NX64)
+#elif defined(NX64)
 #define VK_USE_PLATFORM_VI_NN
-#include <vulkan/vulkan.h>
-#include "../../../Switch/Common_3/Graphics/Vulkan/NXVulkanExt.h"
 #else
-#include "../ThirdParty/OpenSource/volk/volk.h"
 #endif
 
+#define VOLK_VULKAN_H_PATH "../VulkanSDK/include/vulkan/vulkan.h"
+#include "../ThirdParty/OpenSource/volk/volk.h"
 
 // #define USE_EXTERNAL_MEMORY_EXTENSIONS
 #ifdef USE_EXTERNAL_MEMORY_EXTENSIONS
@@ -64,13 +61,6 @@
 /************************************************************************/
 // Uncomment this to enable render doc capture support
 //#define ENABLE_RENDER_DOC
-
-// Debug Utils Extension not present on many Android devices
-#if !defined(__ANDROID__)
-#define ENABLE_DEBUG_UTILS_EXTENSION
-#endif
-
-
 //////////////////////////////////////////////
 //// Availability macros
 //////////////////////////////////////////////
@@ -81,6 +71,10 @@
 
 #if defined(_WINDOWS) || defined(__linux__)
 #define NSIGHT_AFTERMATH_AVAILABLE
+#endif
+
+#ifndef VK_OVERRIDE_LAYER_PATH
+#define VK_OVERRIDE_LAYER_PATH 1
 #endif
 
 #define CHECK_VKRESULT(exp)                                                      \

@@ -7,7 +7,6 @@
     <ClCompile Include="..\src\Visibility_Buffer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\Geometry.h">
