@@ -1745,8 +1745,8 @@ inline const Matrix4 Matrix4::frustumLH(float left, float right, float bottom, f
     /* S/T/I Confidential Information                                  */
     /* --------------------------------------------------------------  */
     __m128 lbf, rtn;
-    __m128 diff, sum, inv_diff;
-    __m128 diagonal, column, near2;
+    __m128 diff, inv_diff;
+    __m128 diagonalXY, diagonalZ, column, near1, near2;
     __m128 zero = _mm_setzero_ps();
     SSEFloat l, f, r, n, b, t;
     l.f[0] = left;
@@ -1760,20 +1760,22 @@ inline const Matrix4 Matrix4::frustumLH(float left, float right, float bottom, f
     lbf = sseMergeH(lbf, b.m128);
     rtn = sseMergeH(rtn, t.m128);
     diff = _mm_sub_ps(rtn, lbf);
-    sum = _mm_add_ps(rtn, lbf);
     inv_diff = sseRecipf(diff);
-    near2 = sseSplat(n.m128, 0);
-    near2 = _mm_add_ps(near2, near2);
-    diagonal = _mm_mul_ps(near2, inv_diff);
-    column = _mm_mul_ps(sum, inv_diff);
+    near1 = sseSplat(n.m128, 0);
+    near2 = _mm_add_ps(near1, near1);
+    diagonalXY = _mm_mul_ps(near2, inv_diff);
+	diagonalZ = _mm_mul_ps(near1, inv_diff);
+    column = _mm_mul_ps(lbf, inv_diff);
     VECTORMATH_ALIGNED(unsigned int select_x[4]) = { 0xFFFFFFFF, 0, 0, 0 };
     VECTORMATH_ALIGNED(unsigned int select_y[4]) = { 0, 0xFFFFFFFF, 0, 0 };
     VECTORMATH_ALIGNED(unsigned int select_z[4]) = { 0, 0, 0xFFFFFFFF, 0 };
-    VECTORMATH_ALIGNED(unsigned int select_w[4]) = { 0, 0, 0, 0xFFFFFFFF };
-    return Matrix4(Vector4(sseSelect(zero, diagonal, select_x)),
-                   Vector4(sseSelect(zero, diagonal, select_y)),
-                   Vector4(sseSelect(column, _mm_set1_ps(-1.0f), select_w)),
-                   Vector4(sseSelect(zero, _mm_mul_ps(diagonal, sseSplat(f.m128, 0)), select_z)));
+	VECTORMATH_ALIGNED(unsigned int select_xyw[4]) = { 0xFFFFFFFF, 0xFFFFFFFF, 0, 0xFFFFFFFF };
+    Matrix4 m = Matrix4(Vector4(sseSelect(zero, diagonalXY, select_x)),
+                   Vector4(sseSelect(zero, diagonalXY, select_y)),
+                   Vector4(sseSelect(column, _mm_set_ps(-1.0f, INFINITY, 0.0f, 0.0f), select_xyw)),
+                   Vector4(sseSelect(zero, _mm_mul_ps(diagonalZ, sseSplat(f.m128, 0)), select_z)));
+	m.setCol2(-m.getCol2()); // so far we've constructed RH matrix, make it LH
+	return m;
 }
 
 //========================================= #TheForgeMathExtensionsBegin ================================================
@@ -1797,14 +1799,18 @@ inline const Matrix4 Matrix4::frustumLH(float left, float right, float bottom, f
 //----------------------------------------------------------------------------------------
 
 #define USE_VERTICAL_FIELD_OF_VIEW 0	// The Forge uses perspective() with horizontal field of view, defined below
-#if USE_VERTICAL_FIELD_OF_VIEW
-// this function creates a perspective matrix based on vertical field of view. 
-inline const Matrix4 Matrix4::perspectiveLH(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-// this function creates a perspective matrix based on horizontal field of view.
-// also note that the 2nd parameter aspectInverse is the inverse of the aspect ratio (height/width).
-inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+
+inline float FovHorizontalToVertical(float fovX, float aspectInverse)
+{
+	return 2.0f * atanf(tanf(fovX / 2.0f) * aspectInverse);
+}
+
+inline float FovVerticalToHorizontal(float fovY, float aspectInverse)
+{
+	return 2.0f * atanf(tanf(fovY / 2.0f) / aspectInverse);
+}
+
+inline const Matrix4 Matrix4::perspectiveLH(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
 	static const float VECTORMATH_PI_OVER_2 = 1.570796327f;
 
@@ -1813,15 +1819,14 @@ inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInver
 	__m128 col0, col1, col2, col3;
 
 #if USE_VERTICAL_FIELD_OF_VIEW
-  float aspectInverse = 1.f / aspect;
-  float fovxRadians = fovyRadians * aspectInverse;
+	fovRadians = FovVerticalToHorizontal(fovRadians, aspectInverse);
 #endif
 
 #if defined(__linux__)
 // linux build uses c++11 standard
-	f = std::tan(VECTORMATH_PI_OVER_2 - fovxRadians * 0.5f);
+	f = std::tan(VECTORMATH_PI_OVER_2 - fovRadians * 0.5f);
 #else
-	f = ::tanf(VECTORMATH_PI_OVER_2 - fovxRadians * 0.5f);
+	f = ::tanf(VECTORMATH_PI_OVER_2 - fovRadians * 0.5f);
 #endif
 
 	rangeInv = 1.0f / (zFar - zNear);
@@ -1843,40 +1848,24 @@ inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInver
 
 	return Matrix4(Vector4(col0), Vector4(col1), Vector4(col2), Vector4(col3));
 }
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4 Matrix4::perspectiveRH(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-inline const Matrix4 Matrix4::perspectiveRH(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+
+inline const Matrix4 Matrix4::perspectiveRH(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
-	Matrix4 m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	Matrix4 m = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 	m.setCol2(-m.getCol2());
 	return m;
 }
-//#endif
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-// this function creates a perspective matrix based on vertical field of view. 
-inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-// this function creates a perspective matrix based on horizontal field of view.
-// also note that the 2nd parameter aspectInverse is the inverse of the aspect ratio (height/width).
-inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
-  Matrix4 perspMatrix = 
-#if USE_VERTICAL_FIELD_OF_VIEW
-    perspectiveLH(fovyRadians, aspect, zNear, zFar);
-#else
-    perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
-#endif
-
-  const Vector4 &col2 = perspMatrix.mCol2;
-  const Vector4 &col3 = perspMatrix.mCol3;
-  perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
-  perspMatrix.mCol3.setZ(-col3.getZ());
-
-  return perspMatrix;
+	Matrix4 perspMatrix = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
+	
+	const Vector4 &col2 = perspMatrix.mCol2;
+	const Vector4 &col3 = perspMatrix.mCol3;
+	perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
+	perspMatrix.mCol3.setZ(-col3.getZ());
+	
+	return perspMatrix;
 }
 
 inline const Matrix4 Matrix4::perspectiveLH_AsymmetricFov(const float leftDegrees, const float rightDegrees, const float upDegrees, const float downDegrees, const float zNear, const float zFar)
@@ -1949,6 +1938,7 @@ inline const Matrix4 Matrix4::orthographicLH(float left, float right, float bott
 					Vector4(sseSelect(zero, diagonal, select_z)),
 					Vector4(sseSelect(column, _mm_set1_ps(1.0f), select_w)));
 }
+
 inline const Matrix4 Matrix4::orthographicRH(float left, float right, float bottom, float top, float zNear, float zFar)
 {
 	Matrix4 m = orthographicLH(left, right, bottom, top, zNear, zFar);
@@ -2918,8 +2908,8 @@ inline const Matrix4d Matrix4d::lookAtRH(const Point3 & eyePos, const Point3 & l
 inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
 	DSSEVec4 lbf, rtn;
-	DSSEVec4 diff, sum, inv_diff;
-	DSSEVec4 diagonal, column, near2;
+	DSSEVec4 diff, inv_diff;
+	DSSEVec4 diagonalXY, diagonalZ, column, near1, near2;
 	DSSEVec4 zero = dsseSetZero();
 	DSSEVec4 l, f, r, n, b, t;
 	l.d[0] = left;
@@ -2933,20 +2923,22 @@ inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bott
 	lbf = dsseMergeH(lbf, b);
 	rtn = dsseMergeH(rtn, t);
 	diff = dsseSub(rtn, lbf);
-	sum = dsseAdd(rtn, lbf);
 	inv_diff = dsseRecipf(diff);
-	near2 = dsseSplat(n, 0);
-	near2 = dsseAdd(near2, near2);
-	diagonal = dsseMul(near2, inv_diff);
-	column = dsseMul(sum, inv_diff);
+	near1 = dsseSplat(n, 0);
+	near2 = dsseAdd(near1, near1);
+	diagonalXY = dsseMul(near2, inv_diff);
+	diagonalZ = dsseMul(near1, inv_diff);
+	column = dsseMul(lbf, inv_diff);
 	VECTORMATH_ALIGNED(unsigned long long select_x[4]) = { 0xFFFFFFFFFFFFFFFF, 0, 0, 0 };
 	VECTORMATH_ALIGNED(unsigned long long select_y[4]) = { 0, 0xFFFFFFFFFFFFFFFF, 0, 0 };
 	VECTORMATH_ALIGNED(unsigned long long select_z[4]) = { 0, 0, 0xFFFFFFFFFFFFFFFF, 0 };
-	VECTORMATH_ALIGNED(unsigned long long select_w[4]) = { 0, 0, 0, 0xFFFFFFFFFFFFFFFF };
-	return Matrix4d(Vector4d(dsseSelect(zero, diagonal, select_x)),
-		Vector4d(dsseSelect(zero, diagonal, select_y)),
-		Vector4d(dsseSelect(column, dsseSet1(-1.0), select_w)),
-		Vector4d(dsseSelect(zero, dsseMul(diagonal, dsseSplat(f, 0)), select_z)));
+	VECTORMATH_ALIGNED(unsigned long long select_xyw[4]) = { 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, 0, 0xFFFFFFFFFFFFFFFF };
+	Matrix4d m = Matrix4d(Vector4d(dsseSelect(zero, diagonalXY, select_x)),
+		Vector4d(dsseSelect(zero, diagonalXY, select_y)),
+		Vector4d(dsseSelect(column, dsseSetr(0.0f, 0.0f, INFINITY, -1.0), select_xyw)),
+		Vector4d(dsseSelect(zero, dsseMul(diagonalZ, dsseSplat(f, 0)), select_z)));
+	m.setCol2(-m.getCol2()); // so far we've constructed RH matrix, make it LH
+	return m;
 }
 
 //========================================= #TheForgeMathExtensionsBegin ================================================
@@ -2959,14 +2951,18 @@ inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bott
 //----------------------------------------------------------------------------------------
 
 //#define USE_VERTICAL_FIELD_OF_VIEW 0	// The Forge uses perspective() with horizontal field of view, defined below
-#if USE_VERTICAL_FIELD_OF_VIEW
-// this function creates a perspective matrix based on vertical field of view.
-inline const Matrix4d Matrix4d::perspectiveLH(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-// this function creates a perspective matrix based on horizontal field of view.
-// also note that the 2nd parameter aspectInverse is the inverse of the aspect ratio (height/width).
-inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+
+inline double FovHorizontalToVertical(double fovX, double aspectInverse)
+{
+	return 2.0 * atan(tan(fovX / 2.0) * aspectInverse);
+}
+
+inline double FovVerticalToHorizontal(double fovY, double aspectInverse)
+{
+	return 2.0 * atan(tan(fovY / 2.0) / aspectInverse);
+}
+
+inline const Matrix4d Matrix4d::perspectiveLH(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
 	static const double VECTORMATH_PI_OVER_2 = 1.570796327;
 
@@ -2975,15 +2971,14 @@ inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectI
 	DSSEVec4 col0, col1, col2, col3;
 
 #if USE_VERTICAL_FIELD_OF_VIEW
-	double aspectInverse = 1.0 / aspect;
-	double fovxRadians = fovyRadians * aspectInverse;
+	fovRadians = FovVerticalToHorizontal(fovRadians, aspectInverse);
 #endif
 
 #if defined(__linux__)
 	// linux build uses c++11 standard
-	f = std::tan(VECTORMATH_PI_OVER_2 - fovxRadians * 0.5);
+	f = std::tan(VECTORMATH_PI_OVER_2 - fovRadians * 0.5);
 #else
-	f = ::tan(VECTORMATH_PI_OVER_2 - fovxRadians * 0.5);
+	f = ::tan(VECTORMATH_PI_OVER_2 - fovRadians * 0.5);
 #endif
 
 	rangeInv = 1.0 / (zFar - zNear);
@@ -3005,32 +3000,16 @@ inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectI
 	return Matrix4d(Vector4d(col0), Vector4d(col1), Vector4d(col2), Vector4d(col3));
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4d Matrix4d::perspectiveRH(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-inline const Matrix4d Matrix4d::perspectiveRH(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+inline const Matrix4d Matrix4d::perspectiveRH(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
-	Matrix4d m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	Matrix4d m = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 	m.setCol2(-m.getCol2());
 	return m;
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-// this function creates a perspective matrix based on vertical field of view.
-inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-// this function creates a perspective matrix based on horizontal field of view.
-// also note that the 2nd parameter aspectInverse is the inverse of the aspect ratio (height/width).
-inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
-	Matrix4d perspMatrix =
-#if USE_VERTICAL_FIELD_OF_VIEW
-		perspectiveLH(fovyRadians, aspect, zNear, zFar);
-#else
-		perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
-#endif
+	Matrix4d perspMatrix = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 
 	const Vector4d &col2 = perspMatrix.mCol2;
 	const Vector4d &col3 = perspMatrix.mCol3;
@@ -3072,6 +3051,7 @@ inline const Matrix4d Matrix4d::orthographicLH(double left, double right, double
 		Vector4d(dsseSelect(zero, diagonal, select_z)),
 		Vector4d(dsseSelect(column, dsseSet1(1.0), select_w)));
 }
+
 inline const Matrix4d Matrix4d::orthographicRH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
 	Matrix4d m = orthographicLH(left, right, bottom, top, zNear, zFar);

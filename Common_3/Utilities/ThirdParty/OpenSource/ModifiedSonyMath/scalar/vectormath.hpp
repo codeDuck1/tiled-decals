@@ -2439,11 +2439,11 @@ public:
     //
     explicit inline Matrix4(const Matrix4d & mat);
 
-    // Construct a perspective projection matrix using horizontal fov
+    // Construct a perspective projection matrix using fov
 	// 
-	static inline const Matrix4 perspectiveLH(float fovxRadians, float aspectInverse, float zNear, float zFar);
-    static inline const Matrix4 perspectiveRH(float fovxRadians, float aspectInverse, float zNear, float zFar);
-    static inline const Matrix4 perspectiveLH_ReverseZ(float fovxRadians, float aspectInverse, float zNear, float zFar);
+	static inline const Matrix4 perspectiveLH(float fovRadians, float aspectInverse, float zNear, float zFar);
+    static inline const Matrix4 perspectiveRH(float fovRadians, float aspectInverse, float zNear, float zFar);
+    static inline const Matrix4 perspectiveLH_ReverseZ(float fovRadians, float aspectInverse, float zNear, float zFar);
 
 	static inline const Matrix4 rotationYX(const float radiansY, const float radiansX);
 	static inline const Matrix4 rotationXY(const float radiansX, const float radiansY);
@@ -2987,11 +2987,11 @@ public:
     static inline const Matrix4d orthographicRH(double left, double right, double bottom, double top, double zNear, double zFar);
 
 	//========================================= #TheForgeMathExtensionsBegin ================================================
-	// Construct a perspective projection matrix using horizontal fov
+	// Construct a perspective projection matrix using fov
 	// 
-	static inline const Matrix4d perspectiveLH(double fovxRadians, double aspectInverse, double zNear, double zFar);
-    static inline const Matrix4d perspectiveRH(double fovxRadians, double aspectInverse, double zNear, double zFar);
-    static inline const Matrix4d perspectiveLH_ReverseZ(double fovxRadians, double aspectInverse, double zNear, double zFar);
+	static inline const Matrix4d perspectiveLH(double fovRadians, double aspectInverse, double zNear, double zFar);
+    static inline const Matrix4d perspectiveRH(double fovRadians, double aspectInverse, double zNear, double zFar);
+    static inline const Matrix4d perspectiveLH_ReverseZ(double fovRadians, double aspectInverse, double zNear, double zFar);
 
 	static inline const Matrix4d rotationYX(const double radiansY, const double radiansX);
 	static inline const Matrix4d rotationXY(const double radiansX, const double radiansY);
