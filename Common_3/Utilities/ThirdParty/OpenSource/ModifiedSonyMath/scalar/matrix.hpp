@@ -1318,20 +1318,21 @@ inline const Matrix4 Matrix4::lookAtRH(const Point3 & eyePos, const Point3 & loo
 
 inline const Matrix4 Matrix4::frustumLH(float left, float right, float bottom, float top, float zNear, float zFar)
 {
-    float sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf, n2;
-    sum_rl = (right + left);
-    sum_tb = (top + bottom);
-    sum_nf = (zNear + zFar);
-    inv_rl = (1.0f / (right - left));
-    inv_tb = (1.0f / (top - bottom));
-    inv_nf = (1.0f / (zNear - zFar));
-    n2 = (zNear + zNear);
-    return Matrix4(Vector4((n2 * inv_rl), 0.0f, 0.0f, 0.0f),
-                   Vector4(0.0f, (n2 * inv_tb), 0.0f, 0.0f),
-                   Vector4((sum_rl * inv_rl), (sum_tb * inv_tb), (sum_nf * inv_nf), -1.0f),
-                   Vector4(0.0f, 0.0f, ((n2 * inv_nf) * zFar), 0.0f));
+	float sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf, n2;
+	sum_rl = (right + left);
+	sum_tb = (top + bottom);
+	sum_nf = (zNear + zFar);
+	inv_rl = (1.0f / (right - left));
+	inv_tb = (1.0f / (top - bottom));
+	inv_nf = (1.0f / (zNear - zFar));
+	n2 = (zNear + zNear);
+	Matrix4 m = Matrix4(Vector4((n2 * inv_rl), 0.0f, 0.0f, 0.0f),
+		Vector4(0.0f, (n2 * inv_tb), 0.0f, 0.0f),
+		Vector4((sum_rl * inv_rl), (sum_tb * inv_tb), (zFar * inv_nf), -1.0f),
+		Vector4(0.0f, 0.0f, ((zNear * inv_nf) * zFar), 0.0f));
+	m.setCol2(-m.getCol2());
+	return m;
 }
-
 
 //========================================= #TheForgeMathExtensionsBegin ================================================
 // Note: If math library is updated, remember to add the below functions. search for #TheForgeMathExtensions
@@ -1360,22 +1361,27 @@ inline Matrix4::Matrix4(const Matrix4d & mat)
 #define POSITIVE_Z 4
 #define NEGATIVE_Z 5
 //----------------------------------------------------------------------------------------
+
 #define USE_VERTICAL_FIELD_OF_VIEW 0	// The Forge uses perspective() with horizontal field of view, defined below
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4 Matrix4::perspectiveLH(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-// perspective projection matrix using horizontal field of view as parameter instead of vertical field of view
-inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+inline float FovHorizontalToVertical(float fovX, float aspectInverse)
+{
+	return 2.0f * atanf(tanf(fovX / 2.0f) * aspectInverse);
+}
+
+inline float FovVerticalToHorizontal(float fovY, float aspectInverse)
+{
+	return 2.0f * atanf(tanf(fovY / 2.0f) / aspectInverse);
+}
+
+inline const Matrix4 Matrix4::perspectiveLH(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
 #if USE_VERTICAL_FIELD_OF_VIEW
-    float aspectInverse = 1.f / aspect;
-    float fovxRadians = fovyRadians * aspectInverse;
+	fovRadians = FovVerticalToHorizontal(fovRadians, aspectInverse);
 #endif
 
 	float f, rangeInv;
-	f = tanf( (_VECTORMATH_PI_OVER_2) - (0.5f * fovxRadians) );
+	f = tanf( (_VECTORMATH_PI_OVER_2) - (0.5f * fovRadians) );
 
 	rangeInv = (1.0f / (zFar - zNear));
 
@@ -1387,36 +1393,23 @@ inline const Matrix4 Matrix4::perspectiveLH(float fovxRadians, float aspectInver
     );
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4 Matrix4::perspectiveRH(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-inline const Matrix4 Matrix4::perspectiveRH(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+inline const Matrix4 Matrix4::perspectiveRH(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
-	Matrix4 m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	Matrix4 m = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 	m.setCol2(-m.getCol2());
 	return m;
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovyRadians, float aspect, float zNear, float zFar)
-#else
-inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovxRadians, float aspectInverse, float zNear, float zFar)
-#endif
+inline const Matrix4 Matrix4::perspectiveLH_ReverseZ(float fovRadians, float aspectInverse, float zNear, float zFar)
 {
-  Matrix4 perspMatrix =
-#if USE_VERTICAL_FIELD_OF_VIEW
-    perspectiveLH(fovyRadians, aspect, zNear, zFar);
-#else
-    perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
-#endif
-
-  const Vector4 &col2 = perspMatrix.mCol2;
-  const Vector4 &col3 = perspMatrix.mCol3;
-  perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
-  perspMatrix.mCol3.setZ(-col3.getZ());
-
-  return perspMatrix;
+	Matrix4 perspMatrix = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
+	
+	const Vector4 &col2 = perspMatrix.mCol2;
+	const Vector4 &col3 = perspMatrix.mCol3;
+	perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
+	perspMatrix.mCol3.setZ(-col3.getZ());
+	
+	return perspMatrix;
 }
 
 inline const Matrix4 Matrix4::orthographicLH(float left, float right, float bottom, float top, float zNear, float zFar)
@@ -1427,6 +1420,7 @@ inline const Matrix4 Matrix4::orthographicLH(float left, float right, float bott
         0                    , 0                    , 1.0f / (zFar - zNear), -zNear / (zFar - zNear),
         0                    , 0                    , 0                    , 1);
 }
+
 inline const Matrix4 Matrix4::orthographicRH(float left, float right, float bottom, float top, float zNear, float zFar)
 {
 	Matrix4 m = orthographicLH(left, right, bottom, top, zNear, zFar);
@@ -2187,18 +2181,20 @@ inline const Matrix4d Matrix4d::lookAtRH(const Point3 & eyePos, const Point3 & l
 
 inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
-    double sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf, n2;
-    sum_rl = (right + left);
-    sum_tb = (top + bottom);
-    sum_nf = (zNear + zFar);
-    inv_rl = (1.0 / (right - left));
-    inv_tb = (1.0 / (top - bottom));
-    inv_nf = (1.0 / (zNear - zFar));
-    n2 = (zNear + zNear);
-    return Matrix4d(Vector4d((n2 * inv_rl), 0.0, 0.0, 0.0),
-                   Vector4d(0.0, (n2 * inv_tb), 0.0, 0.0),
-                   Vector4d((sum_rl * inv_rl), (sum_tb * inv_tb), (sum_nf * inv_nf), -1.0),
-                   Vector4d(0.0, 0.0, ((n2 * inv_nf) * zFar), 0.0));
+	double sum_rl, sum_tb, sum_nf, inv_rl, inv_tb, inv_nf, n2;
+	sum_rl = (right + left);
+	sum_tb = (top + bottom);
+	sum_nf = (zNear + zFar);
+	inv_rl = (1.0 / (right - left));
+	inv_tb = (1.0 / (top - bottom));
+	inv_nf = (1.0 / (zNear - zFar));
+	n2 = (zNear + zNear);
+	Matrix4d m = Matrix4d(Vector4d((n2 * inv_rl), 0.0, 0.0, 0.0),
+		Vector4d(0.0f, (n2 * inv_tb), 0.0, 0.0),
+		Vector4d((sum_rl * inv_rl), (sum_tb * inv_tb), (zFar * inv_nf), -1.0),
+		Vector4d(0.0, 0.0, ((zNear * inv_nf) * zFar), 0.0));
+	m.setCol2(-m.getCol2());
+	return m;
 }
 
 
@@ -2215,20 +2211,25 @@ inline const Matrix4d Matrix4d::frustumLH(double left, double right, double bott
 		 Vector4d(m14,m24,m34,m44))
 
 //----------------------------------------------------------------------------------------
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4d Matrix4d::perspectiveLH(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-// perspective projection matrix using horizontal field of view as parameter instead of vertical field of view
-inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+
+inline double FovHorizontalToVertical(double fovX, double aspectInverse)
+{
+	return 2.0 * atan(tan(fovX / 2.0) * aspectInverse);
+}
+
+inline double FovVerticalToHorizontal(double fovY, double aspectInverse)
+{
+	return 2.0 * atan(tan(fovY / 2.0) / aspectInverse);
+}
+
+inline const Matrix4d Matrix4d::perspectiveLH(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
 #if USE_VERTICAL_FIELD_OF_VIEW
-    double aspectInverse = 1.0 / aspect;
-    double fovxRadians = fovyRadians * aspectInverse;
+	fovRadians = FovVerticalToHorizontal(fovRadians, aspectInverse);
 #endif
 
 	double f, rangeInv;
-	f = tan( (_VECTORMATH_PI_OVER_2_D) - (0.5 * fovxRadians) );
+	f = tan( (_VECTORMATH_PI_OVER_2_D) - (0.5 * fovRadians) );
 
 	rangeInv = (1.0 / (zFar - zNear));
 
@@ -2240,36 +2241,23 @@ inline const Matrix4d Matrix4d::perspectiveLH(double fovxRadians, double aspectI
     );
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4d Matrix4d::perspectiveRH(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-inline const Matrix4d Matrix4d::perspectiveRH(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+inline const Matrix4d Matrix4d::perspectiveRH(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
-	Matrix4d m = perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+	Matrix4d m = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 	m.setCol2(-m.getCol2());
 	return m;
 }
 
-#if USE_VERTICAL_FIELD_OF_VIEW
-inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovyRadians, double aspect, double zNear, double zFar)
-#else
-inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovxRadians, double aspectInverse, double zNear, double zFar)
-#endif
+inline const Matrix4d Matrix4d::perspectiveLH_ReverseZ(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
-  Matrix4d perspMatrix =
-#if USE_VERTICAL_FIELD_OF_VIEW
-    perspectiveLH(fovyRadians, aspect, zNear, zFar);
-#else
-    perspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
-#endif
+	Matrix4d perspMatrix = perspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 
-  const Vector4d &col2 = perspMatrix.mCol2;
-  const Vector4d &col3 = perspMatrix.mCol3;
-  perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
-  perspMatrix.mCol3.setZ(-col3.getZ());
-
-  return perspMatrix;
+	const Vector4d &col2 = perspMatrix.mCol2;
+	const Vector4d &col3 = perspMatrix.mCol3;
+	perspMatrix.mCol2.setZ(col2.getW() - col2.getZ());
+	perspMatrix.mCol3.setZ(-col3.getZ());
+	
+	return perspMatrix;
 }
 
 inline const Matrix4d Matrix4d::orthographicLH(double left, double right, double bottom, double top, double zNear, double zFar)
@@ -2280,6 +2268,7 @@ inline const Matrix4d Matrix4d::orthographicLH(double left, double right, double
         0                    , 0                    , 1.0 / (zFar - zNear), -zNear / (zFar - zNear),
         0                    , 0                    , 0                    , 1);
 }
+
 inline const Matrix4d Matrix4d::orthographicRH(double left, double right, double bottom, double top, double zNear, double zFar)
 {
 	Matrix4d m = orthographicLH(left, right, bottom, top, zNear, zFar);
