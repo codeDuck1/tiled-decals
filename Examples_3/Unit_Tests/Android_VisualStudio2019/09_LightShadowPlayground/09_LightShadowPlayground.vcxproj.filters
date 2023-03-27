@@ -18,7 +18,6 @@
     <ClCompile Include="..\..\src\09_LightShadowPlayground\Geometry.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\display.frag.fsl">

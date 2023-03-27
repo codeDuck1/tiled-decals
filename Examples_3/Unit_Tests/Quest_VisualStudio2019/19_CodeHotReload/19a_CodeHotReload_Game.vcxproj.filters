@@ -15,6 +15,5 @@
     <ClCompile Include="..\..\src\19_CodeHotReload\19_CodeHotReload_Game.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
 </Project>

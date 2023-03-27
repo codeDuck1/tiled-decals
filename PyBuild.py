@@ -1170,6 +1170,7 @@ def TestAssetPipeline():
 def TestLinuxProjects(benchmarkFrames):
 	errorOccured = False
 
+	forgeDir = os.getcwd()
 	projsToTest = GetFilesPathByExtension("./Examples_3/","workspace", False)
 	for projectPath in projsToTest:
 		#get working directory (excluding the workspace in path)
@@ -1199,7 +1200,10 @@ def TestLinuxProjects(benchmarkFrames):
 			for projIndex, proj in enumerate(ubuntuProjects):
 				leaksDetected = False
 				exePath = os.path.join(os.getcwd(),ubuntuProjectDirs[projIndex],conf,proj)
-				command = ["gdb", "-q", "-ex", "r", "-ex", "bt", "-ex", "print $_exitcode", "-batch", "-return-child-result", "--args", exePath]
+				command = ["gdb", "-q"]
+				command += ["-ex", "set env VK_LAYER_PATH=" + forgeDir + "/Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/"]
+				command += ["-ex", "set env LD_LIBRARY_PATH=" + forgeDir + "/Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/:$LD_LIBRARY_PATH"]
+				command += ["-ex", "r", "-ex", "bt", "-ex", "print $_exitcode", "-batch", "-return-child-result", "--args", exePath]
 
 				#run with benchmarking mode if specified
 				if benchmarkFrames > 0:

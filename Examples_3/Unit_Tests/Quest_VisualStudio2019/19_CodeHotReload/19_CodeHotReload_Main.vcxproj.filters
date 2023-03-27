@@ -21,7 +21,7 @@
     <ClCompile Include="..\..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.c">
       <Filter>Source Files\flecs</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
+    <ClCompile Include="$(SolutionDir)..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.h">

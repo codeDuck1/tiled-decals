@@ -82,8 +82,13 @@ typedef struct BufferLoadDesc
 typedef struct TextureLoadDesc
 {
 	Texture** ppTexture;
-	/// Load empty texture
-	TextureDesc* pDesc;
+	union
+	{
+		/// Load empty texture
+		TextureDesc* pDesc;
+		/// Ycbcr sampler to use when loading ycbcr texture from file
+		Sampler* pYcbcrSampler;
+	};
 	/// Filename without extension. Extension will be determined based on mContainer
 	const char* pFileName;
 	/// The index of the GPU in SLI/Cross-Fire that owns this texture, or the Renderer index in unlinked mode.

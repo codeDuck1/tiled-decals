@@ -39,8 +39,6 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
-#ifdef VK_RAYTRACING_AVAILABLE
-
 extern VkAllocationCallbacks gVkAllocationCallbacks;
 
 struct Raytracing
@@ -89,18 +87,6 @@ struct RaytracingShaderTable
 	uint64_t                        mHitGroupRecordSize;
 	ShaderLocalData                 mRaygenLocalData;
 	ShaderLocalData*				mHitMissLocalData;
-};
-
-//This structure is not defined in Vulkan headers but this layout is used on GPU side for
-//top level AS
-struct VkGeometryInstanceKHR
-{
-	float    transform[12];
-	uint32_t instanceCustomIndex : 24;
-	uint32_t mask : 8;
-	uint32_t instanceOffset : 24;
-	uint32_t flags : 8;
-	uint64_t accelerationStructureHandle;
 };
 
 DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
@@ -378,29 +364,28 @@ void vk_addAccelerationStructure(
 		pAS->mDescCount = pDesc->mTop.mDescCount;
 		pAS->mPrimitiveCount = 1;
 
-		VkTransformMatrixKHR transformMatrix =
-		{
-			1.0f, 0.0f, 0.0f, 0.0f,
-			0.0f, 1.0f, 0.0f, 0.0f,
-			0.0f, 0.0f, 1.0f, 0.0f
-		};
 		/************************************************************************/
 		/*  Construct buffer with instances descriptions                        */
 		/************************************************************************/
 		VkAccelerationStructureInstanceKHR* instanceDescs = NULL;
 		arrsetlen(instanceDescs, pDesc->mTop.mDescCount);
+		// Silence PVS
+		if (!instanceDescs)
+		{
+			ASSERT(false);
+			return;
+		}
+
 		for (uint32_t i = 0; i < pDesc->mTop.mDescCount; ++i)
 		{
 			AccelerationStructureInstanceDesc* pInst = &pDesc->mTop.pInstanceDescs[i];
 
 			instanceDescs[i].accelerationStructureReference = pInst->pBottomAS->mASDeviceAddress;
 			instanceDescs[i].flags = util_to_vk_instance_flags(pInst->mFlags);
-			instanceDescs[i].transform = transformMatrix;
 			instanceDescs[i].instanceShaderBindingTableRecordOffset = pInst->mInstanceContributionToHitGroupIndex; // NOTE(Alex): Not sure about this...
 			instanceDescs[i].instanceCustomIndex = pInst->mInstanceID;
 			instanceDescs[i].mask = pInst->mInstanceMask;
-
-			memcpy(&instanceDescs[i].transform, &transformMatrix, sizeof(VkTransformMatrixKHR)); //-V595
+			memcpy(&instanceDescs[i].transform.matrix, pInst->mTransform, sizeof(float[12]));
 		}
 
 		BufferDesc instanceDesc = {};
@@ -408,10 +393,7 @@ void vk_addAccelerationStructure(
 		instanceDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		instanceDesc.mSize = arrlenu(instanceDescs) * sizeof(instanceDescs[0]);
 		addBuffer(pRenderer, &instanceDesc, &pAS->pInstanceDescBuffer);
-		if (instanceDescs)
-		{
-			memcpy(pAS->pInstanceDescBuffer->pCpuMappedAddress, instanceDescs, instanceDesc.mSize);
-		}
+		memcpy(pAS->pInstanceDescBuffer->pCpuMappedAddress, instanceDescs, instanceDesc.mSize);
 		arrfree(instanceDescs);
 
 		VkDeviceOrHostAddressConstKHR instanceDataDeviceAddress = {};
@@ -595,7 +577,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	VkMemoryAllocateInfo memAlloc = {};
 	memAlloc.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
 	memAlloc.allocationSize = allocSize; 
-	memAlloc.memoryTypeIndex = util_get_memory_type(memReqs.memoryTypeBits, memProps, memoryFlags); 
+	memAlloc.memoryTypeIndex = util_get_memory_type(memReqs.memoryTypeBits, memProps, memoryFlags);
 	memAlloc.pNext = &allocFlagsInfo;
 	CHECK_VKRESULT(vkAllocateMemory(device, &memAlloc, nullptr, &pTable->mShaderTableMemory));
 
@@ -907,11 +889,8 @@ void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStruct
 	*pOutHandle = ppAccelerationStructures->mAccelerationStructure;
 }
 
-#endif
-
 void initVulkanRaytracingFunctions()
 {
-#ifdef VK_RAYTRACING_AVAILABLE
 	initRaytracing = vk_initRaytracing;
 	removeRaytracing = vk_removeRaytracing;
 	addAccelerationStructure = vk_addAccelerationStructure;
@@ -921,7 +900,6 @@ void initVulkanRaytracingFunctions()
 	removeRaytracingShaderTable = vk_removeRaytracingShaderTable;
 	cmdBuildAccelerationStructure = vk_cmdBuildAccelerationStructure;
 	cmdDispatchRays = vk_cmdDispatchRays;
-#endif
 }
 
 #endif
