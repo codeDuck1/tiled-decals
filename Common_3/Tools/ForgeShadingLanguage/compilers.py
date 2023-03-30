@@ -135,29 +135,46 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         
         compiled_filepath = os.path.join(tempfile.gettempdir(), next(tempfile._get_candidate_names()))
         params = []
+        stages = []
 
         if platform in [Platforms.VULKAN, Platforms.QUEST, Platforms.SWITCH, Platforms.ANDROID_VULKAN]:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.spv'
+
             if debug: params += ['-g']
-            # this would enable spv intermediate output
-            # compiled_filepath = dst + f'_{len(compiled_derivatives)}.spv'
             params += ['-V', src, '-o', compiled_filepath, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
             params += ['--target-env', util_spirv_target(binary.features)]
+            
+            # spirv_opt = bin.replace('glslangValidator.exe', 'spirv-opt.exe')
+            # spirv_opt_filepath = compiled_filepath + '_opt'
+            # stages += [ (spirv_opt, ['-O', '-Os', compiled_filepath , '-o', spirv_opt_filepath]) ]
+            # compiled_filepath = spirv_opt_filepath
+
+            # spirv_dis = bin.replace('glslangValidator.exe', 'spirv-dis.exe')
+            # spirv_filepath = src + f'_{len(compiled_derivatives)}.spv'
+            # stages += [ (spirv_dis, [compiled_filepath, '-o ', spirv_filepath]) ]
 
         elif platform == Platforms.DIRECT3D11:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.dxbc'
+
             if debug: params += ['/Zi']
             params += ['/T', util_shadertarget_dx(binary.stage, None)] # d3d11 doesn't support other shader targets
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.DIRECT3D12:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.dxil'
+
             if debug: params += ['/Zi', '-Qembed_debug']
             params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ORBIS:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.bsh'
+
             params = ['-DGNM']
             if debug: params += ['-Od']
             else: params += ['-O4']
+            
             params += ['-cache', '-cachedir', os.path.dirname(dst)]
             shader_profile = {
                 Stages.VERT: 'sce_vs_vs_orbis',
@@ -181,6 +198,8 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['-I'+fsl_basepath, '-o', compiled_filepath, src]
 
         elif platform == Platforms.PROSPERO:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.bsh'
+
             params = ['-DGNM']
             if debug: params += ['-Od']
             else: params += ['-O4']
@@ -201,6 +220,8 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['-o', compiled_filepath, src]
 
         elif platform in [Platforms.XBOX, Platforms.SCARLETT]:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.dxil'
+
             import xbox as xbox_utils
             params += xbox_utils.compiler_args(binary.features)
             if debug: params += ['/Zi', '-Qembed_debug']
@@ -208,11 +229,15 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ANDROID_GLES:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.glsl'
+
             params = [src, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
             shutil.copy(src, compiled_filepath)
 
         elif platform == Platforms.MACOS:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.air'
+
             if os.name == 'nt':
                 params = ['-I', fsl_basepath]
                 params += ['-dD', '-o', compiled_filepath, src]
@@ -230,6 +255,8 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                     params += ['-frecord-sources']
 
         elif platform == Platforms.IOS:
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.air'
+
             if os.name == 'nt':
                 params = ['-I', fsl_basepath]
                 params += ['-dD', '-mios-version-min=8.0', '-o', compiled_filepath, src]
@@ -249,8 +276,11 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         params += ['-D' + define for define in derivative ]
 
-        cp = subprocess.run([bin] + params, stdout=subprocess.PIPE)
-        fsl_platform_assert(platform, cp.returncode == 0, binary.fsl_filepath, message=cp.stdout.decode())
+        stages = [(bin, params)] + stages
+
+        for bin, params in stages:
+            cp = subprocess.run([bin] + params, stdout=subprocess.PIPE)
+            fsl_platform_assert(platform, cp.returncode == 0, binary.fsl_filepath, message=cp.stdout.decode())
 
         with open(compiled_filepath, 'rb') as compiled_binary:
             cd = CompiledDerivative()
