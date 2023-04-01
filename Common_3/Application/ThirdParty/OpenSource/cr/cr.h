@@ -623,7 +623,7 @@ static char*
 cr_version_path(const char* basepath, unsigned version, const char* temppath)
 {
     char version_str[32];
-    sprintf(version_str, "%u", version);
+    snprintf(version_str, 32, "%u", version);
 
     char* folder;
     char* fname;

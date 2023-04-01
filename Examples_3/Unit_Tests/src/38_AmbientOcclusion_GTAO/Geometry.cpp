@@ -45,9 +45,9 @@ static void setTextures(Scene* pScene, int index, const char* albedo, const char
 	pScene->specularMaps[index] = (char*)tf_calloc(strlen(specular) + 5, sizeof(char));
 	pScene->normalMaps[index]   = (char*)tf_calloc(strlen(normal) + 5, sizeof(char));
 
-	sprintf(pScene->textures[index], "%s.tex", albedo);
-	sprintf(pScene->specularMaps[index], "%s.tex", specular);
-	sprintf(pScene->normalMaps[index], "%s.tex", normal);
+	snprintf(pScene->textures[index], strlen(albedo) + 5, "%s.tex", albedo);
+	snprintf(pScene->specularMaps[index], strlen(specular) + 5, "%s.tex", specular);
+	snprintf(pScene->normalMaps[index], strlen(normal) + 5, "%s.tex", normal);
 }
 
 static void setDefaultTextures(Scene* pScene, int index)
