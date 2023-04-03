@@ -324,7 +324,8 @@ inline
 void
 InputManager::RemoveDevice(DeviceId deviceId)
 {
-	if (mDevices[deviceId] == NULL)
+	if (deviceId == InvalidDeviceId ||
+		mDevices.find(deviceId) == mDevices.end())
 		return;
 
 	NotifyDeviceListener(deviceId, mDevices[deviceId], false);
@@ -336,6 +337,10 @@ inline
 void
 InputManager::AddDevice(DeviceId deviceId, InputDevice* device)
 {
+	if (deviceId == InvalidDeviceId ||
+		device == NULL)
+		return;
+
 	NotifyDeviceListener(deviceId, device, true);
 	mDevices[deviceId] = device;
 }
