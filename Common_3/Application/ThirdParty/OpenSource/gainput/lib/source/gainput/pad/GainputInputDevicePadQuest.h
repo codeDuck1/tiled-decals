@@ -116,8 +116,11 @@ namespace gainput {
 				{
 					if (i == 0)
 					{
-						manager_.RemoveDevice(device_.GetDeviceId());
-						device_.OverrideDeviceId(InvalidDeviceId);
+						if (deviceState_ != InputDevice::DeviceState::DS_UNAVAILABLE)
+						{
+							manager_.RemoveDevice(device_.GetDeviceId());
+							device_.OverrideDeviceId(InvalidDeviceId);
+						}
 
 						deviceState_ = InputDevice::DeviceState::DS_UNAVAILABLE;
 					}
