@@ -322,6 +322,9 @@ void initGpuProfilers()
 
 void exitGpuProfilers()
 {
+	if (gGpuProfilerContainer == NULL)
+		return;
+
 	for (uint32_t i = 0; i < GpuProfilerContainer::MAX_GPU_PROFILERS; ++i)
 	{
 		if (gGpuProfilerContainer->mProfilers[i])
@@ -330,8 +333,9 @@ void exitGpuProfilers()
 			gGpuProfilerContainer->mProfilers[i] = NULL;
 		}
 	}
-	gGpuProfilerContainer->mSize = 0;
+
 	tf_free(gGpuProfilerContainer);
+	gGpuProfilerContainer = NULL;
 }
 
 ProfileToken addGpuProfiler(Renderer* pRenderer, Queue* pQueue, const char* pName)
