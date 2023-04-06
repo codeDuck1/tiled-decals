@@ -478,7 +478,7 @@ void mtl_createShaderReflection(
 	if (shaderStage == SHADER_STAGE_COMP)
 	{
 		MTLComputePipelineDescriptor* computePipelineDesc = [[MTLComputePipelineDescriptor alloc] init];
-		computePipelineDesc.computeFunction = shader->mtlComputeShader;
+		computePipelineDesc.computeFunction = shader->pComputeShader;
 
 		MTLComputePipelineReflection* ref;
 		id<MTLComputePipelineState>   pipelineState =
@@ -505,8 +505,8 @@ void mtl_createShaderReflection(
 	{
 		MTLRenderPipelineDescriptor* renderPipelineDesc = [[MTLRenderPipelineDescriptor alloc] init];
 
-		renderPipelineDesc.vertexFunction = shader->mtlVertexShader;
-		renderPipelineDesc.fragmentFunction = shader->mtlFragmentShader;
+		renderPipelineDesc.vertexFunction = shader->pVertexShader;
+		renderPipelineDesc.fragmentFunction = shader->pFragmentShader;
 
 		uint maxColorAttachments = MAX_RENDER_TARGET_ATTACHMENTS;
 #ifdef TARGET_IOS
@@ -524,9 +524,9 @@ void mtl_createShaderReflection(
 		// the reflection information.
 		MTLVertexDescriptor* vertexDesc = [[MTLVertexDescriptor alloc] init];
 
-		for (uint32_t i = 0; i < shader->mtlVertexShader.vertexAttributes.count; ++i)
+		for (uint32_t i = 0; i < shader->pVertexShader.vertexAttributes.count; ++i)
 		{
-			MTLVertexAttribute* attr = shader->mtlVertexShader.vertexAttributes[i];
+			MTLVertexAttribute* attr = shader->pVertexShader.vertexAttributes[i];
 			MTLDataType         type = attr.attributeType;
 			uint32_t            index = (uint32_t)attr.attributeIndex;
 
@@ -574,7 +574,7 @@ void mtl_createShaderReflection(
 #if defined(ENABLE_TESSELLATION)
 		if (@available(macOS 10.12, iOS 10.0, *))
 		{
-			vertexDesc.layouts[0].stepFunction = shader->mtlVertexShader.patchType != MTLPatchTypeNone
+			vertexDesc.layouts[0].stepFunction = shader->pVertexShader.patchType != MTLPatchTypeNone
 													 ? MTLVertexStepFunctionPerPatchControlPoint
 													 : MTLVertexStepFunctionPerVertex;
 		}
@@ -742,7 +742,7 @@ void mtl_createShaderReflection(
 								&pCurrentName, (char*)bufferMember.name);
 
 							pResources[resourceIdx].mIsArgumentBufferField = true;
-							pResources[resourceIdx].mtlArgumentDescriptors = bufferMember.descriptor;
+							pResources[resourceIdx].mArgumentDescriptor = bufferMember.descriptor;
 							pResources[resourceIdx].dim = getTextureDimFromType(bufferMember.descriptor.mTextureType);
 
 							resourceIdx++;
@@ -761,7 +761,7 @@ void mtl_createShaderReflection(
 						shaderStage, &pCurrentName, (char*)bufferInfo.name);
 
 					pResources[resourceIdx].mIsArgumentBufferField = false;
-					//pResources[resourceIdx].mtlArgumentBufferType = RESOURCE_STATE_UNDEFINED;
+					//pResources[resourceIdx].pArgumentBufferType = RESOURCE_STATE_UNDEFINED;
 
 					resourceIdxByBufferIdx[bufferInfo.bufferIndex] = resourceIdx++;
 				}
@@ -778,7 +778,7 @@ void mtl_createShaderReflection(
 
 			pResources[resourceIdx].dim = getTextureDimFromType(texInfo.type);
 			pResources[resourceIdx].mIsArgumentBufferField = false;
-			//pResources[resourceIdx].mtlArgumentBufferType = RESOURCE_STATE_UNDEFINED;
+			//pResources[resourceIdx].pArgumentBufferType = RESOURCE_STATE_UNDEFINED;
 		}
 		for (ptrdiff_t i = 0; i < arrlen(reflectionInfo.samplers); ++i, ++resourceIdx)
 		{
@@ -786,7 +786,7 @@ void mtl_createShaderReflection(
 			addShaderResource(
 				pResources, resourceIdx, DESCRIPTOR_TYPE_SAMPLER, samplerInfo.slotIndex, 0 /*samplerInfo.sizeInBytes*/, 0, shaderStage,
 				&pCurrentName, (char*)samplerInfo.name);
-			//pResources[resourceIdx].mtlArgumentBufferType = RESOURCE_STATE_UNDEFINED;
+			//pResources[resourceIdx].pArgumentBufferType = RESOURCE_STATE_UNDEFINED;
 			pResources[resourceIdx].mIsArgumentBufferField = false;
 		}
 	}

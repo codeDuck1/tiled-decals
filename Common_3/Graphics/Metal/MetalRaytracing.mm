@@ -249,7 +249,7 @@ void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStr
 			if (pGeom->mIndexCount)
 			{
 				ASSERT(pGeom->pIndexBuffer);
-				geomDesc.indexBuffer = pGeom->pIndexBuffer->mtlBuffer;
+				geomDesc.indexBuffer = pGeom->pIndexBuffer->pBuffer;
 				geomDesc.indexBufferOffset = pGeom->mIndexOffset;
 				geomDesc.indexType = (pGeom->mIndexType == INDEX_TYPE_UINT16 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32);
 				geomDesc.triangleCount = pGeom->mIndexCount / 3;
@@ -262,7 +262,7 @@ void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStr
 			ASSERT(pGeom->pVertexBuffer);
 			ASSERT(pGeom->mVertexCount);
 			
-			geomDesc.vertexBuffer = pGeom->pVertexBuffer->mtlBuffer;
+			geomDesc.vertexBuffer = pGeom->pVertexBuffer->pBuffer;
 			geomDesc.vertexBufferOffset = pGeom->mVertexOffset;
 			geomDesc.vertexStride = pGeom->mVertexStride;
 #if defined(ENABLE_ACCELERATION_STRUCTURE_VERTEX_FORMAT)
@@ -328,7 +328,7 @@ void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStr
 		}
 		
 		asDesc.instanceCount = pAS->mDescCount;
-		asDesc.instanceDescriptorBuffer = pAS->pInstanceDescBuffer->mtlBuffer;
+		asDesc.instanceDescriptorBuffer = pAS->pInstanceDescBuffer->pBuffer;
 		asDesc.instancedAccelerationStructures = primitiveASArray;
 		
 		pAS->pTopDesc = asDesc;
@@ -395,20 +395,20 @@ void mtl_removeAccelerationStructureScratch(Raytracing* pRaytracing, Acceleratio
 API_AVAILABLE(macos(11.0), ios(14.0))
 void mtl_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc)
 {
-	if (!pCmd->mtlASEncoder)
+	if (!pCmd->pASEncoder)
 	{
 		util_end_current_encoders(pCmd, true);
-		pCmd->mtlASEncoder = [pCmd->mtlCommandBuffer accelerationStructureCommandEncoder];
+		pCmd->pASEncoder = [pCmd->pCommandBuffer accelerationStructureCommandEncoder];
 	}
 	
 	AccelerationStructure* as = pDesc->pAccelerationStructure;
 	if (ACCELERATION_STRUCTURE_TYPE_BOTTOM == as->mType)
 	{
-		[pCmd->mtlASEncoder buildAccelerationStructure:as->mAS descriptor:as->pBottomDesc scratchBuffer:as->pScratchBuffer->mtlBuffer scratchBufferOffset:0];
+		[pCmd->pASEncoder buildAccelerationStructure:as->mAS descriptor:as->pBottomDesc scratchBuffer:as->pScratchBuffer->pBuffer scratchBufferOffset:0];
 	}
 	else
 	{
-		[pCmd->mtlASEncoder buildAccelerationStructure:as->mAS descriptor:as->pTopDesc scratchBuffer:as->pScratchBuffer->mtlBuffer scratchBufferOffset:0];
+		[pCmd->pASEncoder buildAccelerationStructure:as->mAS descriptor:as->pTopDesc scratchBuffer:as->pScratchBuffer->pBuffer scratchBufferOffset:0];
 	}
 	
 	if (pDesc->mIssueRWBarrier)
@@ -433,7 +433,7 @@ void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAcceler
 
 struct SSVGFDenoiser
 {
-	id mtlDenoiser; // MPSSVGFDenoiser*
+	id pDenoiser; // MPSSVGFDenoiser*
 };
 
 void mtl_addSSVGFDenoiser(Renderer* pRenderer, SSVGFDenoiser** ppDenoiser)
@@ -441,7 +441,7 @@ void mtl_addSSVGFDenoiser(Renderer* pRenderer, SSVGFDenoiser** ppDenoiser)
 	if (@available(macOS 10.15, iOS 13, *))
 	{
 		SSVGFDenoiser *denoiser = (SSVGFDenoiser*)tf_calloc(1, sizeof(SSVGFDenoiser));
-		denoiser->mtlDenoiser = [[MPSSVGFDenoiser alloc] initWithDevice:pRenderer->pDevice];
+		denoiser->pDenoiser = [[MPSSVGFDenoiser alloc] initWithDevice:pRenderer->pDevice];
 		*ppDenoiser = denoiser;
 	}
 	else
@@ -457,7 +457,7 @@ void mtl_removeSSVGFDenoiser(SSVGFDenoiser* pDenoiser)
 		return;
 	}
 	
-	pDenoiser->mtlDenoiser = nil;
+	pDenoiser->pDenoiser = nil;
 	tf_free(pDenoiser);
 }
 
@@ -467,7 +467,7 @@ void mtl_clearSSVGFDenoiserTemporalHistory(SSVGFDenoiser* pDenoiser)
 	
 	if (@available(macOS 10.15, iOS 13, *))
 	{
-		[(MPSSVGFDenoiser*)pDenoiser->mtlDenoiser clearTemporalHistory];
+		[(MPSSVGFDenoiser*)pDenoiser->pDenoiser clearTemporalHistory];
 	}
 }
 
@@ -477,16 +477,16 @@ void mtl_cmdSSVGFDenoise(Cmd* pCmd, SSVGFDenoiser* pDenoiser, Texture* pSourceTe
 	
 	if (@available(macOS 10.15, iOS 13, *))
 	{
-		if (pCmd->mtlComputeEncoder)
+		if (pCmd->pComputeEncoder)
 		{
-			[pCmd->mtlComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
+			[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
 		}
 		
 		util_end_current_encoders(pCmd, false);
 		
-		MPSSVGFDenoiser* denoiser = (MPSSVGFDenoiser*)pDenoiser->mtlDenoiser;
+		MPSSVGFDenoiser* denoiser = (MPSSVGFDenoiser*)pDenoiser->pDenoiser;
 		
-		id<MTLTexture> resultTexture = [denoiser encodeToCommandBuffer:pCmd->mtlCommandBuffer sourceTexture:pSourceTexture->mtlTexture motionVectorTexture:pMotionVectorTexture->mtlTexture depthNormalTexture:pDepthNormalTexture->mtlTexture previousDepthNormalTexture:pPreviousDepthNormalTexture->mtlTexture];
+		id<MTLTexture> resultTexture = [denoiser encodeToCommandBuffer:pCmd->pCommandBuffer sourceTexture:pSourceTexture->pTexture motionVectorTexture:pMotionVectorTexture->pTexture depthNormalTexture:pDepthNormalTexture->pTexture previousDepthNormalTexture:pPreviousDepthNormalTexture->pTexture];
 		
 		struct MetalNativeTextureHandle
 		{

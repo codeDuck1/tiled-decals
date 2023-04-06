@@ -436,7 +436,7 @@ class ExecuteIndirect: public IApp
 		/* Prepare buffers */
 
 		// initialize argument data
-		uint32_t drawArgOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		uint32_t drawArgOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		uint32_t indirectArgElementCount = drawArgOffset + 5;
 		uint32_t* indirectInit =
 			(uint32_t*)tf_calloc(gNumAsteroids * indirectArgElementCount, sizeof(uint32_t));    // For use with compute shader
@@ -449,7 +449,7 @@ class ExecuteIndirect: public IApp
 			arg->mIndexCount = 60;
 			arg->mVertexOffset = 0;
 
-			if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+			if (pRenderer->pSettings->mIndirectRootConstant)
 			{
 				indirectInit[i * indirectArgElementCount] = i;
 			}
@@ -1350,7 +1350,7 @@ class ExecuteIndirect: public IApp
 
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgDescs[2] = {};
-		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		if (pRenderer->pSettings->mIndirectRootConstant)
 		{
 			indirectArgDescs[0].mType = INDIRECT_CONSTANT;    // Root Constant
 			indirectArgDescs[0].mIndex = getDescriptorIndexFromName(pIndirectRoot, "rootConstant");
@@ -1902,7 +1902,7 @@ class ExecuteIndirect: public IApp
 			// Setup indirect draw arguments
 			uint32_t numToDraw = 0;
 
-			uint32_t drawArgOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+			uint32_t drawArgOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 			uint32_t indirectArgElementCount = drawArgOffset + 5;
 
 			BufferUpdateDesc indirectBufferUpdate = { subset.pSubsetIndirect[frameIdx] };
@@ -1922,7 +1922,7 @@ class ExecuteIndirect: public IApp
 				arg->mStartIndex = dynamicAsteroid.indexStart;
 				arg->mIndexCount = dynamicAsteroid.indexCount;
 				arg->mVertexOffset = staticAsteroid.vertexStart;
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					argData[numToDraw * indirectArgElementCount] = i;
 				}

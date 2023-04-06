@@ -474,7 +474,7 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 #endif
 
 	if (pSettings->pExtendedSettings && *ppRenderer)
-		setExtendedSettings(pSettings->pExtendedSettings, (*ppRenderer)->pActiveGpuSettings);
+		setExtendedSettings(pSettings->pExtendedSettings, (*ppRenderer)->pSettings);
 }
 
 void exitRenderer(Renderer* pRenderer)

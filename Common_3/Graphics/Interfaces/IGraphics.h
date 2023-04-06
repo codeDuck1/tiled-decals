@@ -486,16 +486,16 @@ typedef enum StencilOp
 	MAX_STENCIL_OPS,
 } StencilOp;
 
-static const int RED = 0x1;
-static const int GREEN = 0x2;
-static const int BLUE = 0x4;
-static const int ALPHA = 0x8;
-static const int ALL = (RED | GREEN | BLUE | ALPHA);
-static const int NONE = 0;
-
-static const int BS_NONE = -1;
-static const int DS_NONE = -1;
-static const int RS_NONE = -1;
+typedef enum ColorMask
+{
+	COLOR_MASK_NONE = 0x0,
+	COLOR_MASK_RED = 0x1,
+	COLOR_MASK_GREEN = 0x2,
+	COLOR_MASK_BLUE = 0x4,
+	COLOR_MASK_ALPHA = 0x8,
+	COLOR_MASK_ALL = (COLOR_MASK_RED | COLOR_MASK_GREEN | COLOR_MASK_BLUE | COLOR_MASK_ALPHA),
+} ColorMask;
+MAKE_ENUM_FLAG(uint8_t, ColorMask)
 
 // Blend states are always attached to one of the eight or more render targets that
 // are in a MRT
@@ -762,22 +762,24 @@ typedef struct QueryDesc
 
 typedef struct QueryPool
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12QueryHeap* pDxQueryHeap;
+			ID3D12QueryHeap* pQueryHeap;
 			D3D12_QUERY_TYPE mType;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkQueryPool pVkQueryPool;
+			VkQueryPool pQueryPool;
 			VkQueryType mType;
 			uint32_t    mNodeIndex;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -789,9 +791,9 @@ typedef struct QueryPool
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11Query** ppDxQueries;
+			ID3D11Query** ppQueries;
 			D3D11_QUERY   mType;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -815,7 +817,9 @@ typedef struct QueryPool
 			uint32_t          mType;
 		};
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	uint32_t mCount;
 } QueryPool;
 
@@ -844,8 +848,10 @@ typedef enum SampleLocation
 
 typedef struct ResourcePlacement
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
@@ -855,7 +861,7 @@ typedef struct ResourcePlacement
 			ID3D12Heap*               pHeap;
 			uint64_t                  mOffset;
 #endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
@@ -865,7 +871,7 @@ typedef struct ResourcePlacement
 			// Buffer::pCpuMappedAddress = placement->pCpuMappedAddress + placement->mOffset
 			void*                   pCpuMappedAddress;
 			uint64_t                mOffset;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -880,7 +886,9 @@ typedef struct ResourcePlacement
 #if defined(PROSPERO)
 		ProsperoResourcePlacement mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 } ResourcePlacement;
 
 /// Data structure holding necessary info to create a Buffer
@@ -928,57 +936,58 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
 {
 	/// CPU address of the mapped buffer (applicable to buffers created in CPU accessible heaps (CPU, CPU_TO_GPU, GPU_TO_CPU)
 	void* pCpuMappedAddress;
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 			/// GPU Address - Cache to avoid calls to ID3D12Resource::GetGpuVirtualAddress
-			D3D12_GPU_VIRTUAL_ADDRESS mDxGpuAddress;
+			D3D12_GPU_VIRTUAL_ADDRESS mGpuAddress;
 			/// Descriptor handle of the CBV in a CPU visible descriptor heap (applicable to BUFFER_USAGE_UNIFORM)
 			DxDescriptorID mDescriptors;
-			/// Offset from mDxDescriptors for srv descriptor handle
+			/// Offset from mDescriptors for srv descriptor handle
 			uint8_t mSrvDescriptorOffset;
-			/// Offset from mDxDescriptors for uav descriptor handle
+			/// Offset from mDescriptors for uav descriptor handle
 			uint8_t mUavDescriptorOffset;
 			/// Native handle of the underlying resource
-			ID3D12Resource* pDxResource;
+			ID3D12Resource* pResource;
 			/// Contains resource allocation info such as parent heap, offset in heap
-			D3D12MA::Allocation* pDxAllocation;
-		} mD3D12;
+			D3D12MA::Allocation* pAllocation;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			/// Native handle of the underlying resource
-			VkBuffer pVkBuffer;
+			VkBuffer pBuffer;
 			/// Buffer view
-			VkBufferView pVkStorageTexelView;
-			VkBufferView pVkUniformTexelView;
+			VkBufferView pStorageTexelView;
+			VkBufferView pUniformTexelView;
 			/// Contains resource allocation info such as parent heap, offset in heap
-			struct VmaAllocation_T* pVkAllocation;
+			struct VmaAllocation_T* pAllocation;
 			uint64_t                mOffset;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
 			struct VmaAllocation_T*      pAllocation;
-			id<MTLBuffer>                mtlBuffer;
-			id<MTLIndirectCommandBuffer> mtlIndirectCommandBuffer API_AVAILABLE(macos(10.14), ios(12.0));
-			uint64_t                                              mOffset;
-			uint64_t                                              mPadB;
+			id<MTLBuffer>                pBuffer;
+			id<MTLIndirectCommandBuffer> pIndirectCommandBuffer API_AVAILABLE(macos(10.14), ios(12.0));
+			uint64_t                     mOffset;
 		};
 #endif
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11Buffer*              pDxResource;
-			ID3D11ShaderResourceView*  pDxSrvHandle;
-			ID3D11UnorderedAccessView* pDxUavHandle;
+			ID3D11Buffer*              pResource;
+			ID3D11ShaderResourceView*  pSrvHandle;
+			ID3D11UnorderedAccessView* pUavHandle;
 			uint64_t                   mFlags;
 			uint64_t                   mPadA;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -994,7 +1003,9 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
 #if defined(PROSPERO)
 		ProsperoBuffer mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	uint64_t mSize : 32;
 	uint64_t mDescriptors : 20;
 	uint64_t mMemoryUsage : 3;
@@ -1017,7 +1028,7 @@ typedef struct TextureDesc
 	/// GPU indices to share this texture
 	uint32_t* pSharedNodeIndices;
 #if defined(VULKAN)
-	VkSamplerYcbcrConversionInfo* pVkSamplerYcbcrConversionInfo;
+	VkSamplerYcbcrConversionInfo* pSamplerYcbcrConversionInfo;
 #endif
 	/// Texture creation flags (decides memory allocation strategy, sharing access,...)
 	TextureCreationFlags mFlags;
@@ -1049,65 +1060,67 @@ typedef struct TextureDesc
 
 typedef struct DEFINE_ALIGNED(Texture, 64)
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 			/// Descriptor handle of the SRV in a CPU visible descriptor heap (applicable to TEXTURE_USAGE_SAMPLED_IMAGE)
 			DxDescriptorID                mDescriptors;
 			/// Native handle of the underlying resource
-			ID3D12Resource*             pDxResource;
+			ID3D12Resource*             pResource;
 			/// Contains resource allocation info such as parent heap, offset in heap
-			D3D12MA::Allocation*        pDxAllocation;
+			D3D12MA::Allocation*        pAllocation;
 			uint32_t                    mHandleCount : 24;
 			uint32_t                    mUavStartIndex;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			/// Opaque handle used by shaders for doing read/write operations on the texture
-			VkImageView pVkSRVDescriptor;
+			VkImageView pSRVDescriptor;
 			/// Opaque handle used by shaders for doing read/write operations on the texture
-			VkImageView* pVkUAVDescriptors;
+			VkImageView* pUAVDescriptors;
 			/// Opaque handle used by shaders for doing read/write operations on the texture
-			VkImageView pVkSRVStencilDescriptor;
+			VkImageView pSRVStencilDescriptor;
 			/// Native handle of the underlying resource
-			VkImage pVkImage;
+			VkImage pImage;
 			union
 			{
 				/// Contains resource allocation info such as parent heap, offset in heap
-				struct VmaAllocation_T* pVkAllocation;
-				VkDeviceMemory          pVkDeviceMemory;
+				struct VmaAllocation_T* pAllocation;
+				VkDeviceMemory          pDeviceMemory;
 			};
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
 			struct VmaAllocation_T* pAllocation;
 			/// Native handle of the underlying resource
-			id<MTLTexture> mtlTexture;
+			id<MTLTexture> pTexture;
 			union
 			{
-				id<MTLTexture> __strong* pMtlUAVDescriptors;
-				id<MTLTexture> mtlStencilTexture;
+				id<MTLTexture> __strong* pUAVDescriptors;
+				id<MTLTexture> pStencilTexture;
 			};
 			id mpsTextureAllocator;
-			uint32_t                 mtlPixelFormat;
+			uint32_t                 pPixelFormat;
 			uint32_t                 mRT : 1;
 		};
 #endif
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11Resource*             pDxResource;
-			ID3D11ShaderResourceView*   pDxSRVDescriptor;
-			ID3D11UnorderedAccessView** pDxUAVDescriptors;
+			ID3D11Resource*             pResource;
+			ID3D11ShaderResourceView*   pSRVDescriptor;
+			ID3D11UnorderedAccessView** pUAVDescriptors;
 			uint64_t                    mPadA;
 			uint64_t                    mPadB;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1127,7 +1140,9 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
 #if defined(PROSPERO)
 		ProsperoTexture mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	/// Current state of the buffer
 	uint32_t mWidth : 16;
 	uint32_t mHeight : 16;
@@ -1135,14 +1150,14 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
 	uint32_t mMipLevels : 5;
 	uint32_t mArraySizeMinusOne : 11;
 	uint32_t mFormat : 8;
-	/// Flags specifying which aspects (COLOR,DEPTH,STENCIL) are included in the pVkImageView
+	/// Flags specifying which aspects (COLOR,DEPTH,STENCIL) are included in the pImageView
 	uint32_t mAspectMask : 4;
 	uint32_t mNodeIndex : 4;
 	uint32_t mSampleCount : 5;
 	uint32_t mUav : 1;
 	/// This value will be false if the underlying resource is not owned by the texture (swapchain textures,...)
 	uint32_t mOwnsImage : 1;
-	// Only applies to Vulkan but kept here as adding it inside mVulkan block increases the size of the struct and triggers assert below
+	// Only applies to Vulkan but kept here as adding it inside mVk block increases the size of the struct and triggers assert below
 	uint32_t mLazilyAllocated : 1;
 } Texture;
 // One cache line
@@ -1190,27 +1205,23 @@ typedef struct RenderTargetDesc
 typedef struct DEFINE_ALIGNED(RenderTarget, 64)
 {
 	Texture* pTexture;
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 			DxDescriptorID              mDescriptors;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkImageView   pVkDescriptor;
-			VkImageView*  pVkSliceDescriptors;
+			VkImageView   pDescriptor;
+			VkImageView*  pSliceDescriptors;
 			uint32_t      mId;
-		} mVulkan;
-#endif
-#if defined(METAL)
-		struct
-		{
-			uint64_t mPad;
-		};
+		} mVk;
 #endif
 #if defined(DIRECT3D11)
 		struct
@@ -1218,17 +1229,16 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
 			union
 			{
 				/// Resources
-				ID3D11RenderTargetView* pDxRtvDescriptor;
-				ID3D11DepthStencilView* pDxDsvDescriptor;
+				ID3D11RenderTargetView* pRtvDescriptor;
+				ID3D11DepthStencilView* pDsvDescriptor;
 			};
 			union
 			{
 				/// Resources
-				ID3D11RenderTargetView** pDxRtvSliceDescriptors;
-				ID3D11DepthStencilView** pDxDsvSliceDescriptors;
+				ID3D11RenderTargetView** pRtvSliceDescriptors;
+				ID3D11DepthStencilView** pDsvSliceDescriptors;
 			};
-			uint64_t mPadA;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1253,7 +1263,9 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
 			Texture*             pFragMask;
 		};
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 	RenderTarget*   pResolveAttachment;
 #endif
@@ -1315,8 +1327,10 @@ typedef struct SamplerDesc
 
 typedef struct DEFINE_ALIGNED(Sampler, 16)
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
@@ -1324,22 +1338,22 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
 			D3D12_SAMPLER_DESC mDesc;
 			/// Descriptor handle of the Sampler in a CPU visible descriptor heap
 			DxDescriptorID     mDescriptor;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			/// Native handle of the underlying resource
-			VkSampler                    pVkSampler;
-			VkSamplerYcbcrConversion     pVkSamplerYcbcrConversion;
-			VkSamplerYcbcrConversionInfo mVkSamplerYcbcrConversionInfo;
-		} mVulkan;
+			VkSampler                    pSampler;
+			VkSamplerYcbcrConversion     pSamplerYcbcrConversion;
+			VkSamplerYcbcrConversionInfo mSamplerYcbcrConversionInfo;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
 			/// Native handle of the underlying resource
-			id<MTLSamplerState> mtlSamplerState;
+			id<MTLSamplerState> pSamplerState;
 		};
 #endif
 #if defined(DIRECT3D11)
@@ -1347,7 +1361,7 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
 		{
 			/// Native handle of the underlying resource
 			ID3D11SamplerState* pSamplerState;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1366,7 +1380,9 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
 #if defined(PROSPERO)
 		ProsperoSampler mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 } Sampler;
 #if defined(DIRECT3D12)
 COMPILE_ASSERT(sizeof(Sampler) == 8 * sizeof(uint64_t));
@@ -1403,26 +1419,28 @@ typedef struct DEFINE_ALIGNED(DescriptorInfo, 16)
 	uint32_t    mUpdateFrequency : 3;
 	uint32_t    mSize;
 	uint32_t    mHandleIndex;
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 			uint64_t mPadA;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			uint32_t mVkType;
+			uint32_t mType;
 			uint32_t mReg : 20;
-			uint32_t mVkStages : 8;
-		} mVulkan;
+			uint32_t mStages : 8;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			id<MTLSamplerState> mtlStaticSampler;
+			id<MTLSamplerState> pStaticSampler;
 			uint32_t            mUsedStages : 6;
 			uint32_t            mReg : 10;
 			uint32_t            mIsArgumentBufferField : 1;
@@ -1436,7 +1454,7 @@ typedef struct DEFINE_ALIGNED(DescriptorInfo, 16)
 			uint32_t mUsedStages : 6;
 			uint32_t mReg : 20;
 			uint32_t mPadA;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1449,7 +1467,9 @@ typedef struct DEFINE_ALIGNED(DescriptorInfo, 16)
 			};
 		} mGLES;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 #endif
 } DescriptorInfo;
 #if defined(METAL)
@@ -1490,34 +1510,36 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 	DescriptorInfo* pDescriptors;
 	/// Translates hash of descriptor name to descriptor index in pDescriptors array
 	DescriptorIndexMap* pDescriptorNameToIndexMap;
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12RootSignature* pDxRootSignature;
-			uint8_t              mDxViewDescriptorTableRootIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint8_t              mDxSamplerDescriptorTableRootIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint32_t             mDxCumulativeViewDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint32_t             mDxCumulativeSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint16_t             mDxViewDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint16_t             mDxSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			ID3D12RootSignature* pRootSignature;
+			uint8_t              mViewDescriptorTableRootIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t              mSamplerDescriptorTableRootIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint32_t             mCumulativeViewDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint32_t             mCumulativeSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint16_t             mViewDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint16_t             mSamplerDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
 			bool                 mHasRayQueryAccelerationStructure;
 #endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			VkPipelineLayout            pPipelineLayout;
-			VkDescriptorSetLayout       mVkDescriptorSetLayouts[DESCRIPTOR_UPDATE_FREQ_COUNT];
-			uint8_t                     mVkDynamicDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			VkDescriptorSetLayout       mDescriptorSetLayouts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t                     mDynamicDescriptorCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			VkDescriptorPoolSize        mPoolSizes[DESCRIPTOR_UPDATE_FREQ_COUNT][MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT];
 			uint8_t                     mPoolSizeCount[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			VkDescriptorPool            pEmptyDescriptorPool[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			VkDescriptorSet             pEmptyDescriptorSet[DESCRIPTOR_UPDATE_FREQ_COUNT];
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -1541,8 +1563,7 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 			uint32_t             mCbvCount : 10;
 			uint32_t             mSamplerCount : 10;
 			uint32_t             mDynamicCbvCount : 10;
-			uint32_t             mPadA;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1561,7 +1582,9 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 #if defined(PROSPERO)
 		ProsperoRootSignature mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 
 #ifdef ENABLE_DEPENDENCY_TRACKER
 	ShaderDependencyNode* pShaderDependencies;
@@ -1640,8 +1663,10 @@ typedef struct DescriptorData
 
 typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
@@ -1660,7 +1685,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 			uint32_t                   mCbvSrvUavRootIndex : 4;
 			uint32_t                   mSamplerRootIndex : 4;
 			uint32_t                   mPipelineType : 3;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
@@ -1673,8 +1698,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 			uint8_t                      mDynamicOffsetCount;
 			uint8_t                      mUpdateFrequency;
 			uint8_t                      mNodeIndex;
-			uint8_t                      mPadA;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -1702,7 +1726,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 			struct DescriptorDataArray* pHandles;
 			const RootSignature*        pRootSignature;
 			uint16_t                    mMaxSets;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1719,7 +1743,9 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 #if defined(PROSPERO)
 		ProsperoDescriptorSet mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 } DescriptorSet;
 
 typedef struct CmdPoolDesc
@@ -1735,10 +1761,10 @@ typedef struct CmdPool
 	{
 #endif
 #if defined(DIRECT3D12)
-		ID3D12CommandAllocator* pDxCmdAlloc;
+		ID3D12CommandAllocator* pCmdAlloc;
 #endif
 #if defined(VULKAN)
-		VkCommandPool pVkCmdPool;
+		VkCommandPool pCmdPool;
 #endif
 #if defined(GLES)
 		struct CmdCache* pCmdCache;
@@ -1769,15 +1795,17 @@ typedef enum MarkerType
 
 typedef struct DEFINE_ALIGNED(Cmd, 64)
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 #if defined(XBOX)
 			DmaCmd mDma;
 #endif
-			ID3D12GraphicsCommandList* pDxCmdList;
+			ID3D12GraphicsCommandList* pCmdList;
 
 			// Cached in beginCmd to avoid fetching them during rendering
 			struct DescriptorHeap*      pBoundHeaps[2];
@@ -1790,31 +1818,28 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			uint32_t                   mNodeIndex : 4;
 			uint32_t                   mType : 3;
 			CmdPool*                   pCmdPool;
-#if !defined(XBOX)
-			uint64_t mPadB;
-#endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkCommandBuffer  pVkCmdBuf;
-			VkRenderPass     pVkActiveRenderPass;
+			VkCommandBuffer  pCmdBuf;
+			VkRenderPass     pActiveRenderPass;
 			VkPipelineLayout pBoundPipelineLayout;
 			CmdPool*         pCmdPool;
 			uint32_t         mNodeIndex : 4;
 			uint32_t         mType : 3;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			id<MTLCommandBuffer>                       mtlCommandBuffer;
-			id<MTLRenderCommandEncoder>                mtlRenderEncoder;
-			id<MTLComputeCommandEncoder>               mtlComputeEncoder;
-			id<MTLBlitCommandEncoder>                  mtlBlitEncoder;
+			id<MTLCommandBuffer>                       pCommandBuffer;
+			id<MTLRenderCommandEncoder>                pRenderEncoder;
+			id<MTLComputeCommandEncoder>               pComputeEncoder;
+			id<MTLBlitCommandEncoder>                  pBlitEncoder;
 #if defined(MTL_RAYTRACING_AVAILABLE)
-			id<MTLAccelerationStructureCommandEncoder> mtlASEncoder API_AVAILABLE(macos(11.0), ios(14.0));
+			id<MTLAccelerationStructureCommandEncoder> pASEncoder API_AVAILABLE(macos(11.0), ios(14.0));
 #endif
 			// Stored in cmdBindPipeline. Used in
 			// - cmdDraw functions to check for tessellation and patch control point count
@@ -1847,8 +1872,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 		struct
 		{
 			ID3D11Buffer* pRootConstantBuffer;
-			uint64_t      mPadB[10];
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1862,7 +1886,9 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 #if defined(PROSPERO)
 		ProsperoCmd mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	Renderer* pRenderer;
 	Queue*    pQueue;
 } Cmd;
@@ -1877,35 +1903,30 @@ typedef enum FenceStatus
 
 typedef struct Fence
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12Fence* pDxFence;
-			HANDLE       pDxWaitIdleFenceEvent;
+			ID3D12Fence* pFence;
+			HANDLE       pWaitIdleFenceEvent;
 			uint64_t     mFenceValue;
-			uint64_t     mPadA;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkFence  pVkFence;
+			VkFence  pFence;
 			uint32_t mSubmitted : 1;
-			uint32_t mPadA;
-			uint64_t mPadB;
-			uint64_t mPadC;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			dispatch_semaphore_t pMtlSemaphore;
+			dispatch_semaphore_t pSemaphore;
 			uint32_t             mSubmitted : 1;
-			uint32_t             mPadA;
-			uint64_t             mPadB;
-			uint64_t             mPadC;
 		};
 #endif
 #if defined(DIRECT3D11)
@@ -1913,10 +1934,7 @@ typedef struct Fence
 		{
 			ID3D11Query* pDX11Query;
 			uint32_t     mSubmitted : 1;
-			uint32_t     mPadA;
-			uint64_t     mPadB;
-			uint64_t     mPadC;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -1930,13 +1948,17 @@ typedef struct Fence
 #if defined(PROSPERO)
 		ProsperoFence mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 } Fence;
 
 typedef struct Semaphore
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		// DirectX12 does not have a concept of semaphores
 		// All synchronization is done using fences
@@ -1955,29 +1977,25 @@ typedef struct Semaphore
 		// already does the synchronization in this case
 		struct
 		{
-			ID3D12Fence* pDxFence;
-			HANDLE       pDxWaitIdleFenceEvent;
+			ID3D12Fence* pFence;
+			HANDLE       pWaitIdleFenceEvent;
 			uint64_t     mFenceValue;
-			uint64_t     mPadA;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkSemaphore pVkSemaphore;
+			VkSemaphore pSemaphore;
 			uint32_t    mCurrentNodeIndex : 5;
 			uint32_t    mSignaled : 1;
-			uint32_t    mPadA;
-			uint64_t    mPadB;
-			uint64_t    mPadC;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			id<MTLEvent> pMtlSemaphore API_AVAILABLE(macos(10.14), ios(12.0));
-			uint64_t                   mValue : 63;
-			uint64_t                   mSignaled : 1;
+			id<MTLEvent> pSemaphore API_AVAILABLE(macos(10.14), ios(12.0));
+			uint64_t     mValue : 63;
+			uint64_t     mSignaled : 1;
 		};
 #endif
 #if defined(GLES)
@@ -1992,7 +2010,9 @@ typedef struct Semaphore
 #if defined(PROSPERO)
 		ProsperoSemaphore mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 } Semaphore;
 
 typedef struct QueueDesc
@@ -2005,29 +2025,31 @@ typedef struct QueueDesc
 
 typedef struct Queue
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12CommandQueue* pDxQueue;
+			ID3D12CommandQueue* pQueue;
 			Fence*              pFence;
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
 			// To silence mismatching command list on Windows 11 multi GPU
 			Renderer*           pRenderer;
 #endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkQueue  pVkQueue;
+			VkQueue  pQueue;
 			Mutex*   pSubmitMutex;
 			float    mTimestampPeriod;
-			uint32_t mVkQueueFamilyIndex : 5;
-			uint32_t mVkQueueIndex : 5;
+			uint32_t mQueueFamilyIndex : 5;
+			uint32_t mQueueIndex : 5;
 			uint32_t mGpuMode : 3;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(GLES)
 		struct
@@ -2038,19 +2060,18 @@ typedef struct Queue
 #if defined(METAL)
 		struct
 		{
-			id<MTLCommandQueue> mtlCommandQueue;
-			id<MTLFence> mtlQueueFence API_AVAILABLE(macos(10.13), ios(10.0));
+			id<MTLCommandQueue> pCommandQueue;
+			id<MTLFence> pQueueFence API_AVAILABLE(macos(10.13), ios(10.0));
 			uint32_t                   mBarrierFlags;
-			uint32_t                   mPadB;
 		};
 #endif
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11Device*        pDxDevice;
-			ID3D11DeviceContext* pDxContext;
+			ID3D11Device*        pDevice;
+			ID3D11DeviceContext* pContext;
 			Fence*               pFence;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(ORBIS)
 		OrbisQueue mStruct;
@@ -2058,7 +2079,9 @@ typedef struct Queue
 #if defined(PROSPERO)
 		ProsperoQueue mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	uint32_t mType : 3;
 	uint32_t mNodeIndex : 4;
 } Queue;
@@ -2109,14 +2132,16 @@ typedef struct Shader
 	ShaderStage mStages : 31;
     bool        mIsMultiviewVR : 1;
 	uint32_t    mNumThreadsPerGroup[3];
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 			IDxcBlobEncoding** pShaderBlobs;
 			LPCWSTR*           pEntryNames;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
@@ -2124,15 +2149,15 @@ typedef struct Shader
 			VkShaderModule*       pShaderModules;
 			char**                pEntryNames;
 			VkSpecializationInfo* pSpecializationInfo;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			id<MTLFunction> mtlVertexShader;
-			id<MTLFunction> mtlFragmentShader;
-			id<MTLFunction> mtlComputeShader;
-			id<MTLLibrary>  mtlLibrary;
+			id<MTLFunction> pVertexShader;
+			id<MTLFunction> pFragmentShader;
+			id<MTLFunction> pComputeShader;
+			id<MTLLibrary>  pLibrary;
 			char**          pEntryNames;
 			uint32_t        mTessellation : 1;
 		};
@@ -2144,16 +2169,16 @@ typedef struct Shader
 			{
 				struct
 				{
-					ID3D11VertexShader*   pDxVertexShader;
-					ID3D11PixelShader*    pDxPixelShader;
-					ID3D11GeometryShader* pDxGeometryShader;
-					ID3D11DomainShader*   pDxDomainShader;
-					ID3D11HullShader*     pDxHullShader;
+					ID3D11VertexShader*   pVertexShader;
+					ID3D11PixelShader*    pPixelShader;
+					ID3D11GeometryShader* pGeometryShader;
+					ID3D11DomainShader*   pDomainShader;
+					ID3D11HullShader*     pHullShader;
 				};
-				ID3D11ComputeShader* pDxComputeShader;
+				ID3D11ComputeShader* pComputeShader;
 			};
-			ID3DBlob* pDxInputSignature;
-		} mD3D11;
+			ID3DBlob* pInputSignature;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -2167,7 +2192,9 @@ typedef struct Shader
 #if defined(PROSPERO)
 		ProsperoShader mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 	PipelineReflection* pReflection;
 
 #ifdef ENABLE_DEPENDENCY_TRACKER
@@ -2191,7 +2218,7 @@ typedef struct BlendStateDesc
 	/// Alpha blend mode per render target.
 	BlendMode mBlendAlphaModes[MAX_RENDER_TARGET_ATTACHMENTS];
 	/// Write mask per render target.
-	int32_t mMasks[MAX_RENDER_TARGET_ATTACHMENTS];
+	ColorMask mColorWriteMasks[MAX_RENDER_TARGET_ATTACHMENTS];
 	/// Mask that identifies the render targets affected by the blend state.
 	BlendStateTargets mRenderTargetMask;
 	/// Set whether alpha to coverage should be enabled.
@@ -2362,38 +2389,39 @@ typedef struct RaytracingPipeline RaytracingPipeline;
 
 typedef struct DEFINE_ALIGNED(Pipeline, 64)
 {
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12PipelineState* pDxPipelineState;
+			ID3D12PipelineState* pPipelineState;
 #ifdef ENABLE_RAYTRACING
 			ID3D12StateObject* pDxrPipeline;
 #endif
 			const RootSignature*   pRootSignature;
 			PipelineType           mType;
-			D3D_PRIMITIVE_TOPOLOGY mDxPrimitiveTopology;
-		} mD3D12;
+			D3D_PRIMITIVE_TOPOLOGY mPrimitiveTopology;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkPipeline   pVkPipeline;
+			VkPipeline   pPipeline;
 			PipelineType mType;
 			uint32_t     mShaderStageCount;
 			//In DX12 this information is stored in ID3D12StateObject.
 			//But for Vulkan we need to store it manually
 			const char** ppShaderStageNames;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
 		{
-			id<MTLRenderPipelineState>  mtlRenderPipelineState;
-			id<MTLComputePipelineState> mtlComputePipelineState;
-			id<MTLDepthStencilState>    mtlDepthStencilState;
-			RaytracingPipeline*         pRaytracingPipeline;
+			id<MTLRenderPipelineState>  pRenderPipelineState;
+			id<MTLComputePipelineState> pComputePipelineState;
+			id<MTLDepthStencilState>    pDepthStencilState;
 			union
 			{
 				// Graphics
@@ -2403,7 +2431,7 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 					uint32_t            mFillMode : 3;
 					uint32_t            mWinding : 3;
 					uint32_t            mDepthClipMode : 1;
-					uint32_t            mMtlPrimitiveType : 4;
+					uint32_t            mPrimitiveType : 4;
 					// Between 0-32
 					uint32_t            mPatchControlPointCount : 6;
 					uint32_t            mTessellation : 1;
@@ -2422,19 +2450,19 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11VertexShader*      pDxVertexShader;
-			ID3D11PixelShader*       pDxPixelShader;
-			ID3D11GeometryShader*    pDxGeometryShader;
-			ID3D11DomainShader*      pDxDomainShader;
-			ID3D11HullShader*        pDxHullShader;
-			ID3D11ComputeShader*     pDxComputeShader;
-			ID3D11InputLayout*       pDxInputLayout;
+			ID3D11VertexShader*      pVertexShader;
+			ID3D11PixelShader*       pPixelShader;
+			ID3D11GeometryShader*    pGeometryShader;
+			ID3D11DomainShader*      pDomainShader;
+			ID3D11HullShader*        pHullShader;
+			ID3D11ComputeShader*     pComputeShader;
+			ID3D11InputLayout*       pInputLayout;
 			ID3D11BlendState*        pBlendState;
 			ID3D11DepthStencilState* pDepthState;
 			ID3D11RasterizerState*   pRasterizerState;
 			PipelineType             mType;
-			D3D_PRIMITIVE_TOPOLOGY   mDxPrimitiveTopology;
-		} mD3D11;
+			D3D_PRIMITIVE_TOPOLOGY   mPrimitiveTopology;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -2459,7 +2487,9 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #if defined(PROSPERO)
 		ProsperoPipeline mStruct;
 #endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
 
 #ifdef ENABLE_DEPENDENCY_TRACKER
 	RootSignatureDependencyNode* pRootSignatureDependencies;
@@ -2506,13 +2536,13 @@ typedef struct PipelineCache
 		{
 			ID3D12PipelineLibrary* pLibrary;
 			void*                  pData;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			VkPipelineCache pCache;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -2556,31 +2586,30 @@ typedef struct SwapChain
 {
 	/// Render targets created from the swapchain back buffers
 	RenderTarget** ppRenderTargets;
+#if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
+#endif
 #if defined(DIRECT3D12)
 		struct
 		{
 #if defined(XBOX)
 			uint64_t mFramePipelineToken;
 			/// Sync interval to specify how interval for vsync
-			uint32_t mDxSyncInterval : 3;
+			uint32_t mSyncInterval : 3;
 			uint32_t mFlags : 10;
 			uint32_t mIndex;
 			void*    pWindow;
 			Queue*   pPresentQueue;
-			uint64_t mPadB[5];
 #else
 			/// Use IDXGISwapChain3 for now since IDXGISwapChain4
 			/// isn't supported by older devices.
-			IDXGISwapChain3* pDxSwapChain;
+			IDXGISwapChain3* pSwapChain;
 			/// Sync interval to specify how interval for vsync
-			uint32_t                                 mDxSyncInterval : 3;
+			uint32_t                                 mSyncInterval : 3;
 			uint32_t                                 mFlags : 10;
-			uint32_t                                 mPadA;
-			uint64_t                                 mPadB[5];
 #endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
@@ -2588,11 +2617,10 @@ typedef struct SwapChain
 			/// Present queue if one exists (queuePresent will use this queue if the hardware has a dedicated present queue)
 			VkQueue        pPresentQueue;
 			VkSwapchainKHR pSwapChain;
-			VkSurfaceKHR   pVkSurface;
+			VkSurfaceKHR   pSurface;
 			SwapChainDesc* pDesc;
 			uint32_t       mPresentQueueFamilyIndex : 5;
-			uint32_t       mPadA;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -2605,7 +2633,6 @@ typedef struct SwapChain
 			id<CAMetalDrawable>  mMTKDrawable;
 			id<MTLCommandBuffer> presentCommandBuffer;
 			uint32_t             mIndex;
-			uint64_t             mPadB[4];
 		};
 #endif
 #if defined(DIRECT3D11)
@@ -2613,15 +2640,13 @@ typedef struct SwapChain
 		{
 			/// Use IDXGISwapChain3 for now since IDXGISwapChain4
 			/// isn't supported by older devices.
-			IDXGISwapChain* pDxSwapChain;
+			IDXGISwapChain* pSwapChain;
 			/// Sync interval to specify how interval for vsync
-			uint32_t         mDxSyncInterval : 3;
+			uint32_t         mSyncInterval : 3;
 			uint32_t         mFlags : 10;
 			uint32_t         mImageIndex : 3;
 			DXGI_SWAP_EFFECT mSwapEffect;
-			uint32_t         mPadA;
-			uint64_t         mPadB[5];
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -2635,16 +2660,18 @@ typedef struct SwapChain
 #if defined(PROSPERO)
 		ProsperoSwapChain mStruct;
 #endif
-	};
 #if defined(QUEST_VR)
-    struct
-    {
-        struct ovrTextureSwapChain* pSwapChain;
-        VkExtent2D* pFragmentDensityTextureSizes;
-        RenderTarget** ppFragmentDensityMasks;
-    } mVR;
+	struct
+	{
+		struct ovrTextureSwapChain* pSwapChain;
+		VkExtent2D* pFragmentDensityTextureSizes;
+		RenderTarget** ppFragmentDensityMasks;
+	} mVR;
 #endif
-	uint32_t mImageCount : 3;
+#if defined(USE_MULTIPLE_RENDER_APIS)
+	};
+#endif
+	uint32_t mImageCount : 8;
 	uint32_t mEnableVsync : 1;
 } SwapChain;
 
@@ -2652,15 +2679,15 @@ typedef enum ShaderTarget
 {
 // We only need SM 5.0 for supporting D3D11 fallback
 #if defined(DIRECT3D11)
-	shader_target_5_0,
+	SHADER_TARGET_5_0,
 #endif
 	// 5.1 is supported on all DX12 hardware
-	shader_target_5_1,
-	shader_target_6_0,
-	shader_target_6_1,
-	shader_target_6_2,
-	shader_target_6_3,    //required for Raytracing
-	shader_target_6_4,    //required for VRS
+	SHADER_TARGET_5_1,
+	SHADER_TARGET_6_0,
+	SHADER_TARGET_6_1,
+	SHADER_TARGET_6_2,
+	SHADER_TARGET_6_3,    //required for Raytracing
+	SHADER_TARGET_6_4,    //required for VRS
 } ShaderTarget;
 
 typedef enum GpuMode
@@ -2684,7 +2711,7 @@ typedef struct RendererDesc
 	{
 #endif
 #if defined(DIRECT3D12)
-		D3D_FEATURE_LEVEL mDxFeatureLevel;
+		D3D_FEATURE_LEVEL mFeatureLevel;
 #endif
 #if defined(VULKAN)
 		struct
@@ -2698,7 +2725,7 @@ typedef struct RendererDesc
 			/// Flag to specify whether to request all queues from the gpu or just one of each type
 			/// This will affect memory usage - Around 200 MB more used if all queues are requested
 			bool mRequestAllAvailableQueues;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(DIRECT3D11)
 		struct
@@ -2707,7 +2734,7 @@ typedef struct RendererDesc
 			bool mUseDx10;
 			/// Set whether to pick the first valid GPU or use our GpuConfig
 			bool mUseDefaultGpu;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -2764,10 +2791,10 @@ typedef struct GPUVendorPreset
 
 typedef struct GPUCapBits
 {
-	bool canShaderSampleLinear[TinyImageFormat_Count];
-	bool canShaderReadFrom[TinyImageFormat_Count];
-	bool canShaderWriteTo[TinyImageFormat_Count];
-	bool canRenderTargetWriteTo[TinyImageFormat_Count];
+	bool mCanShaderSampleLinear[TinyImageFormat_Count];
+	bool mCanShaderReadFrom[TinyImageFormat_Count];
+	bool mCanShaderWriteTo[TinyImageFormat_Count];
+	bool mCanRenderTargetWriteTo[TinyImageFormat_Count];
 } GPUCapBits;
 
 typedef enum DefaultResourceAlignment
@@ -2841,6 +2868,7 @@ typedef struct GPUSettings
 	uint32_t            mRayPipelineSupported : 1;
 	uint32_t            mRayQuerySupported : 1;
 } GPUSettings;
+
 typedef struct DEFINE_ALIGNED(Renderer, 64)
 {
 #if defined(USE_MULTIPLE_RENDER_APIS)
@@ -2857,33 +2885,33 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			class D3D12MA::Allocator* pResourceAllocator;
 #if defined(XBOX)
 			IDXGIFactory2* pDXGIFactory;
-			IDXGIAdapter*  pDxActiveGPU;
-			ID3D12Device*  pDxDevice;
+			IDXGIAdapter*  pGpu;
+			ID3D12Device*  pDevice;
 			EsramManager*  pESRAMManager;
 #elif defined(DIRECT3D12)
 			IDXGIFactory6*                           pDXGIFactory;
-			IDXGIAdapter4*                           pDxActiveGPU;
-			ID3D12Device*                            pDxDevice;
+			IDXGIAdapter4*                           pGpu;
+			ID3D12Device*                            pDevice;
 #if defined(_WINDOWS) && defined(DRED)
 			ID3D12DeviceRemovedExtendedDataSettings* pDredSettings;
 #endif
 #endif
 			ID3D12Debug* pDXDebug;
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-			ID3D12InfoQueue* pDxDebugValidation;
+			ID3D12InfoQueue* pDebugValidation;
 			bool mSuppressMismatchingCommandListDuringPresent;
 #endif
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkInstance                   pVkInstance;
-			VkPhysicalDevice             pVkActiveGPU;
-			VkPhysicalDeviceProperties2* pVkActiveGPUProperties;
-			VkDevice                     pVkDevice;
-			VkDebugUtilsMessengerEXT     pVkDebugUtilsMessenger;
-			VkDebugReportCallbackEXT     pVkDebugReport;
+			VkInstance                   pInstance;
+			VkPhysicalDevice             pGpu;
+			VkPhysicalDeviceProperties2* pGpuProperties;
+			VkDevice                     pDevice;
+			VkDebugUtilsMessengerEXT     pDebugUtilsMessenger;
+			VkDebugReportCallbackEXT     pDebugReport;
 			uint32_t**                   pAvailableQueueCount;
 			uint32_t**                   pUsedQueueCount;
 			VkDescriptorPool             pEmptyDescriptorPool;
@@ -2917,7 +2945,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 				};
 				uint8_t mQueueFamilyIndices[3];
 			};
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(METAL)
 		struct
@@ -2929,17 +2957,16 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			uint32_t                   mHeapCapacity;
 			// To synchronize resource allocation done through automatic heaps
 			Mutex*   pHeapMutex;
-			uint64_t mPadA[3];
 		};
 #endif
 #if defined(DIRECT3D11)
 		struct
 		{
 			IDXGIFactory1*           pDXGIFactory;
-			IDXGIAdapter1*           pDxActiveGPU;
-			ID3D11Device*            pDxDevice;
-			ID3D11DeviceContext*     pDxContext;
-			ID3D11DeviceContext1*    pDxContext1;
+			IDXGIAdapter1*           pGpu;
+			ID3D11Device*            pDevice;
+			ID3D11DeviceContext*     pContext;
+			ID3D11DeviceContext1*    pContext1;
 			ID3D11BlendState*        pDefaultBlendState;
 			ID3D11DepthStencilState* pDefaultDepthState;
 			ID3D11RasterizerState*   pDefaultRasterizerState;
@@ -2947,11 +2974,8 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			D3D_FEATURE_LEVEL        mFeatureLevel;
 #if defined(ENABLE_PERFORMANCE_MARKER)
 			ID3DUserDefinedAnnotation* pUserDefinedAnnotation;
-#else
-			uint64_t                                 mPadB;
 #endif
-			uint32_t mPadA;
-		} mD3D11;
+		} mDx11;
 #endif
 #if defined(GLES)
 		struct
@@ -2959,13 +2983,6 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			GLContext pContext;
 			GLConfig  pConfig;
 		} mGLES;
-#endif
-#if defined(ORBIS)
-		struct
-		{
-			uint64_t mPadA;
-			uint64_t mPadB;
-		};
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -2980,7 +2997,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #endif
 	struct NullDescriptors* pNullDescriptors;
 	char*                   pName;
-	GPUSettings*            pActiveGpuSettings;
+	GPUSettings*            pSettings;
 	GPUCapBits*             pCapBits;
 	uint32_t                mLinkedNodeCount : 4;
 	uint32_t                mUnlinkedRendererIndex : 4;
@@ -2999,7 +3016,7 @@ typedef struct RendererContextDesc
 	{
 #endif
 #if defined(DIRECT3D12)
-		D3D_FEATURE_LEVEL mDxFeatureLevel;
+		D3D_FEATURE_LEVEL mFeatureLevel;
 #endif
 #if defined(VULKAN)
 		struct
@@ -3008,7 +3025,7 @@ typedef struct RendererContextDesc
 			const char** ppInstanceExtensions;
 			uint32_t     mInstanceLayerCount;
 			uint32_t     mInstanceExtensionCount;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -3025,16 +3042,16 @@ typedef struct GpuInfo
 #if defined (DIRECT3D12) && defined(_WINDOWS)
 		struct
 		{
-			IDXGIAdapter4*               pDxGPU;
+			IDXGIAdapter4*               pGPU;
 			D3D_FEATURE_LEVEL            mMaxSupportedFeatureLevel;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			VkPhysicalDevice             pGPU;
 			VkPhysicalDeviceProperties2  mGPUProperties;
-		} mVulkan;
+		} mVk;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -3057,15 +3074,15 @@ typedef struct RendererContext
 		{
 			IDXGIFactory6* pDXGIFactory;
 			ID3D12Debug*   pDXDebug;
-		} mD3D12;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkInstance               pVkInstance;
-			VkDebugUtilsMessengerEXT pVkDebugUtilsMessenger;
-			VkDebugReportCallbackEXT pVkDebugReport;
-		} mVulkan;
+			VkInstance               pInstance;
+			VkDebugUtilsMessengerEXT pDebugUtilsMessenger;
+			VkDebugReportCallbackEXT pDebugReport;
+		} mVk;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -3100,7 +3117,7 @@ typedef struct CommandSignatureDesc
 typedef struct CommandSignature
 {
 #if defined(DIRECT3D12)
-	ID3D12CommandSignature* pDxHandle;
+	ID3D12CommandSignature* pHandle;
 #endif
 	IndirectArgumentType    mDrawType;
 	uint32_t                mStride;

@@ -41,7 +41,7 @@ static bool ShaderResourceCmp(ShaderResource* a, ShaderResource* b)
 	isSame = isSame && (a->reg == b->reg);
 
 #ifdef METAL
-    isSame = isSame && (a->mtlArgumentDescriptors.mArgumentIndex == b->mtlArgumentDescriptors.mArgumentIndex);
+    isSame = isSame && (a->mArgumentDescriptor.mArgumentIndex == b->mArgumentDescriptor.mArgumentIndex);
 #endif
     
 #ifdef RESOURCE_NAME_CHECK

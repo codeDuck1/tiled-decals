@@ -118,8 +118,8 @@ void mapRenderTarget(
 		copy.imageExtent.height = height;
 		copy.imageExtent.depth = depth;
 		vkCmdCopyImageToBuffer(
-			pCmd->mVulkan.pVkCmdBuf, pRenderTarget->pTexture->mVulkan.pVkImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-			buffer->mVulkan.pVkBuffer, 1, &copy);
+			pCmd->mVk.pCmdBuf, pRenderTarget->pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+			buffer->mVk.pBuffer, 1, &copy);
 
 		srcBarrier = { pRenderTarget, RESOURCE_STATE_COPY_SOURCE, currentResourceState };
 		cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
@@ -148,16 +148,16 @@ void mapRenderTarget(
 		ID3D11Texture2D* pNewTexture = NULL;
 
 		D3D11_TEXTURE2D_DESC description = {};
-		((ID3D11Texture2D*)pRenderTarget->pTexture->mD3D11.pDxResource)->GetDesc(&description);
+		((ID3D11Texture2D*)pRenderTarget->pTexture->mDx11.pResource)->GetDesc(&description);
 		description.BindFlags = 0;
 		description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 		description.Usage = D3D11_USAGE_STAGING;
 
-		pRenderer->mD3D11.pDxDevice->CreateTexture2D(&description, NULL, &pNewTexture);
+		pRenderer->mDx11.pDevice->CreateTexture2D(&description, NULL, &pNewTexture);
 
 		beginCmd(pCmd);
 
-		pRenderer->mD3D11.pDxContext->CopyResource(pNewTexture, pRenderTarget->pTexture->mD3D11.pDxResource);
+		pRenderer->mDx11.pContext->CopyResource(pNewTexture, pRenderTarget->pTexture->mDx11.pResource);
 
 		endCmd(pCmd);
 
@@ -174,7 +174,7 @@ void mapRenderTarget(
 		// Map texture for copy.
 		D3D11_MAPPED_SUBRESOURCE resource = {};
 		unsigned int             subresource = D3D11CalcSubresource(0, 0, 0);
-		pRenderer->mD3D11.pDxContext->Map(pNewTexture, subresource, D3D11_MAP_READ, 0, &resource);
+		pRenderer->mDx11.pContext->Map(pNewTexture, subresource, D3D11_MAP_READ, 0, &resource);
 
 		// Copy to CPU memory.
 		uint16_t formatByteWidth = TinyImageFormat_BitSizeOfBlock(pRenderTarget->mFormat) / 8;
@@ -195,12 +195,12 @@ void mapRenderTarget(
 		DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
 
 		// Calculate the size of buffer required for copying the src texture.
-		D3D12_RESOURCE_DESC                resourceDesc = pRenderTarget->pTexture->mD3D12.pDxResource->GetDesc();
+		D3D12_RESOURCE_DESC                resourceDesc = pRenderTarget->pTexture->mDx.pResource->GetDesc();
 		uint64_t                           padded_size = 0;
 		uint64_t                           row_size = 0;
 		uint32_t                           num_rows = 0;
 		D3D12_PLACED_SUBRESOURCE_FOOTPRINT imageLayout = {};
-		pRenderer->mD3D12.pDxDevice->GetCopyableFootprints(&resourceDesc, 0, 1, 0, &imageLayout, &num_rows, &row_size, &padded_size);
+		pRenderer->mDx.pDevice->GetCopyableFootprints(&resourceDesc, 0, 1, 0, &imageLayout, &num_rows, &row_size, &padded_size);
 
 		// Add a staging buffer.
 		uint16_t   formatByteWidth = TinyImageFormat_BitSizeOfBlock(pRenderTarget->mFormat) / 8;
@@ -226,14 +226,14 @@ void mapRenderTarget(
 		D3D12_TEXTURE_COPY_LOCATION dst = {};
 
 		src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-		src.pResource = pRenderTarget->pTexture->mD3D12.pDxResource;
+		src.pResource = pRenderTarget->pTexture->mDx.pResource;
 		src.SubresourceIndex = subresource;
 
 		dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-		dst.pResource = buffer->mD3D12.pDxResource;
-		pCmd->pRenderer->mD3D12.pDxDevice->GetCopyableFootprints(&resourceDesc, 0, 1, 0, &dst.PlacedFootprint, NULL, NULL, NULL);
+		dst.pResource = buffer->mDx.pResource;
+		pCmd->pRenderer->mDx.pDevice->GetCopyableFootprints(&resourceDesc, 0, 1, 0, &dst.PlacedFootprint, NULL, NULL, NULL);
 
-		pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		pCmd->mDx.pCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
 
 		// Transition layout to original state.
 		srcBarrier = { pRenderTarget, RESOURCE_STATE_COPY_SOURCE, currentResourceState };
@@ -288,18 +288,18 @@ void mapRenderTarget(
 	RenderTargetBarrier srcBarrier = { pRenderTarget, currentResourceState, RESOURCE_STATE_COPY_SOURCE };
 	cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
 
-	if (!pCmd->mtlBlitEncoder)
+	if (!pCmd->pBlitEncoder)
 	{
-		pCmd->mtlBlitEncoder = [pCmd->mtlCommandBuffer blitCommandEncoder];
+		pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
 	}
 
 	// Copy to staging buffer.
-	[pCmd->mtlBlitEncoder copyFromTexture:pRenderTarget->pTexture->mtlTexture
+	[pCmd->pBlitEncoder copyFromTexture:pRenderTarget->pTexture->pTexture
 							  sourceSlice:0
 							  sourceLevel:0
 							 sourceOrigin:MTLOriginMake(0, 0, 0)
 							   sourceSize:MTLSizeMake(pRenderTarget->mWidth, pRenderTarget->mHeight, pRenderTarget->mDepth)
-								 toBuffer:buffer->mtlBuffer
+								 toBuffer:buffer->pBuffer
 						destinationOffset:0
 				   destinationBytesPerRow:pRenderTarget->mWidth * formatByteWidth
 				 destinationBytesPerImage:bufferDesc.mSize];

@@ -90,7 +90,7 @@ D3D12_RAYTRACING_INSTANCE_FLAGS                     util_to_dx_instance_flags(Ac
 struct Raytracing
 {
 	Renderer*                    pRenderer;
-	ID3D12Device5*               pDxrDevice;
+	ID3D12Device5*               prDevice;
 	D3D12_RAYTRACING_TIER        mTier;
 };
 
@@ -132,7 +132,7 @@ bool d3d12_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	ASSERT(pRenderer);
 	ASSERT(ppRaytracing);
 
-	if (!pRenderer->pActiveGpuSettings->mRaytracingSupported)
+	if (!pRenderer->pSettings->mRaytracingSupported)
 	{
 		return false;
 	}
@@ -141,10 +141,10 @@ bool d3d12_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	ASSERT(pRaytracing);
 
 	pRaytracing->pRenderer = pRenderer;
-	pRenderer->mD3D12.pDxDevice->QueryInterface(IID_ARGS(&pRaytracing->pDxrDevice));
+	pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&pRaytracing->prDevice));
 
 	D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = {};
-	HRESULT hres = pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
+	HRESULT hres = pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
 	pRaytracing->mTier = opts5.RaytracingTier;
 
 	*ppRaytracing = pRaytracing;
@@ -156,8 +156,8 @@ void d3d12_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 	ASSERT(pRenderer);
 	ASSERT(pRaytracing);
 
-	if (pRaytracing->pDxrDevice)
-		pRaytracing->pDxrDevice->Release();
+	if (pRaytracing->prDevice)
+		pRaytracing->prDevice->Release();
 
 	tf_free(pRaytracing);
 }
@@ -204,7 +204,7 @@ void d3d12_addAccelerationStructure(
 			if (pGeom->mIndexCount)
 			{
 				ASSERT(pGeom->pIndexBuffer);
-				pGeomD3D12->Triangles.IndexBuffer = pGeom->pIndexBuffer->mD3D12.mDxGpuAddress + pGeom->mIndexOffset;
+				pGeomD3D12->Triangles.IndexBuffer = pGeom->pIndexBuffer->mDx.mGpuAddress + pGeom->mIndexOffset;
 				pGeomD3D12->Triangles.IndexCount = pGeom->mIndexCount;
 				pGeomD3D12->Triangles.IndexFormat = (pGeom->mIndexType == INDEX_TYPE_UINT16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT);
 			}
@@ -212,7 +212,7 @@ void d3d12_addAccelerationStructure(
 			ASSERT(pGeom->pVertexBuffer);
 			ASSERT(pGeom->mVertexCount);
 
-			pGeomD3D12->Triangles.VertexBuffer.StartAddress = pGeom->pVertexBuffer->mD3D12.mDxGpuAddress + pGeom->mVertexOffset;
+			pGeomD3D12->Triangles.VertexBuffer.StartAddress = pGeom->pVertexBuffer->mDx.mGpuAddress + pGeom->mVertexOffset;
 			pGeomD3D12->Triangles.VertexBuffer.StrideInBytes = pGeom->mVertexStride;
 			pGeomD3D12->Triangles.VertexCount = pGeom->mVertexCount;
 			pGeomD3D12->Triangles.VertexFormat = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pGeom->mVertexFormat);
@@ -262,7 +262,7 @@ void d3d12_addAccelerationStructure(
 		prebuildDesc.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
 
 		D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {};
-		pRaytracing->pDxrDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
+		pRaytracing->prDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
 
 		/************************************************************************/
 		// Allocate Acceleration Structure Buffer
@@ -296,7 +296,7 @@ void d3d12_addAccelerationStructure(
 		prebuildDesc.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
 
 		D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {};
-		pRaytracing->pDxrDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
+		pRaytracing->prDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
 
 		/************************************************************************/
 		/*  Construct buffer with instances descriptions                        */
@@ -309,7 +309,7 @@ void d3d12_addAccelerationStructure(
 			ASSERT(pInst->pBottomAS);
 
 			const Buffer* pASBuffer = pInst->pBottomAS->pASBuffer;
-			instanceDescs[i].AccelerationStructure = pASBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+			instanceDescs[i].AccelerationStructure = pASBuffer->mDx.pResource->GetGPUVirtualAddress();
 			instanceDescs[i].Flags = util_to_dx_instance_flags(pInst->mFlags);
 			instanceDescs[i].InstanceContributionToHitGroupIndex = pInst->mInstanceContributionToHitGroupIndex;
 			instanceDescs[i].InstanceID = pInst->mInstanceID;
@@ -348,8 +348,8 @@ void d3d12_addAccelerationStructure(
 		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE;
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-		srvDesc.RaytracingAccelerationStructure.Location = pAS->pASBuffer->mD3D12.mDxGpuAddress;
-		DxDescriptorID srv = pAS->pASBuffer->mD3D12.mDescriptors + pAS->pASBuffer->mD3D12.mSrvDescriptorOffset;
+		srvDesc.RaytracingAccelerationStructure.Location = pAS->pASBuffer->mDx.mGpuAddress;
+		DxDescriptorID srv = pAS->pASBuffer->mDx.mDescriptors + pAS->pASBuffer->mDx.mSrvDescriptorOffset;
 		AddSrv(pRaytracing->pRenderer, NULL, NULL, &srvDesc, &srv);
 
 		scratchBufferSize = (UINT)info.ScratchDataSizeInBytes;
@@ -446,7 +446,7 @@ void FillShaderIdentifiers(
 		//	eastl::string_hash_map<const DescriptorData*>::iterator it = data.find(pDesc->mDesc.name);
 		//	const DescriptorData* pData = it->second;
 
-		//	switch (pDesc->mDxType)
+		//	switch (pDesc->mType)
 		//	{
 		//	case D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS:
 		//	{
@@ -461,7 +461,7 @@ void FillShaderIdentifiers(
 		//		// Root Descriptors need to be aligned to 8 byte address
 		//		currentPosition = round_up_64(currentPosition, gLocalRootDescriptorSize);
 		//		uint64_t offset = pData->pOffsets ? pData->pOffsets[0] : 0;
-		//		D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = pData->ppBuffers[0]->pDxResource->GetGPUVirtualAddress() + offset;
+		//		D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = pData->ppBuffers[0]->pResource->GetGPUVirtualAddress() + offset;
 		//		memcpy((uint8_t*)pTable->pBuffer->pCpuMappedAddress + currentPosition, &cbvAddress, sizeof(D3D12_GPU_VIRTUAL_ADDRESS));
 		//		currentPosition += gLocalRootDescriptorSize;
 		//		break;
@@ -487,7 +487,7 @@ void d3d12_CalculateMaxShaderRecordSize(const char* const* pRecords, uint32_t sh
 	//		const DescriptorInfo* pDesc = get_descriptor(pRecord->pRootSignature, pRecord->pRootData[desc].pName, &descIndex);
 	//		ASSERT(pDesc);
 
-	//		switch (pDesc->mDxType)
+	//		switch (pDesc->mType)
 	//		{
 	//		case D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS:
 	//			shaderSize += pDesc->mDesc.size * gLocalRootConstantSize;
@@ -500,8 +500,8 @@ void d3d12_CalculateMaxShaderRecordSize(const char* const* pRecords, uint32_t sh
 	//		case D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE:
 	//		{
 	//			const uint32_t rootIndex = pDesc->mDesc.type == DESCRIPTOR_TYPE_SAMPLER ?
-	//				pRecord->pRootSignature->mDxSamplerDescriptorTableRootIndices[pDesc->mUpdateFrquency] :
-	//				pRecord->pRootSignature->mDxViewDescriptorTableRootIndices[pDesc->mUpdateFrquency];
+	//				pRecord->pRootSignature->mSamplerDescriptorTableRootIndices[pDesc->mUpdateFrquency] :
+	//				pRecord->pRootSignature->mViewDescriptorTableRootIndices[pDesc->mUpdateFrquency];
 	//			if (addedTables.find(rootIndex) == addedTables.end())
 	//				shaderSize += gLocalRootDescriptorTableSize;
 	//			else
@@ -558,7 +558,7 @@ void d3d12_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingSha
 	// Copy shader identifiers into the buffer
 	/************************************************************************/
 	ID3D12StateObjectProperties* pRtsoProps = NULL;
-	pDesc->pPipeline->mD3D12.pDxrPipeline->QueryInterface(IID_ARGS(&pRtsoProps));
+	pDesc->pPipeline->mDx.pDxrPipeline->QueryInterface(IID_ARGS(&pRtsoProps));
 
 	uint32_t index = 0;
 	FillShaderIdentifiers(&pDesc->pRayGenShader, 1, pRtsoProps, maxShaderTableSize, index, pTable, pRaytracing);
@@ -595,9 +595,9 @@ void d3d12_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Ray
 {
 	ASSERT(pDesc);
 
-	ID3D12GraphicsCommandList4* pDxrCmd = NULL;
-	pCmd->mD3D12.pDxCmdList->QueryInterface(IID_ARGS(&pDxrCmd));
-	ASSERT(pDxrCmd);
+	ID3D12GraphicsCommandList4* dxrCmd = NULL;
+	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&dxrCmd));
+	ASSERT(dxrCmd);
 
 	AccelerationStructure* as = pDesc->pAccelerationStructure;
 	const D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE type = as->mType;
@@ -605,7 +605,7 @@ void d3d12_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Ray
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc = {};
 	buildDesc.Inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
 	buildDesc.Inputs.Type = type;
-	buildDesc.DestAccelerationStructureData = as->pASBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+	buildDesc.DestAccelerationStructureData = as->pASBuffer->mDx.pResource->GetGPUVirtualAddress();
 	buildDesc.Inputs.Flags = as->mFlags;
 	buildDesc.Inputs.pGeometryDescs = NULL;
 
@@ -615,13 +615,13 @@ void d3d12_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Ray
 	}
 	else if (type == D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL)
 	{
-		buildDesc.Inputs.InstanceDescs = as->pInstanceDescBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+		buildDesc.Inputs.InstanceDescs = as->pInstanceDescBuffer->mDx.pResource->GetGPUVirtualAddress();
 	}
 
 	buildDesc.Inputs.NumDescs = as->mDescCount;
-	buildDesc.ScratchAccelerationStructureData = as->pScratchBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+	buildDesc.ScratchAccelerationStructureData = as->pScratchBuffer->mDx.pResource->GetGPUVirtualAddress();
 
-	pDxrCmd->BuildRaytracingAccelerationStructure(&buildDesc, 0, NULL);
+	dxrCmd->BuildRaytracingAccelerationStructure(&buildDesc, 0, NULL);
 
 	if (pDesc->mIssueRWBarrier)
 	{
@@ -629,7 +629,7 @@ void d3d12_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Ray
 		cmdResourceBarrier(pCmd, 1, &barrier, 0, NULL, 0, NULL);
 	}
 
-	pDxrCmd->Release();
+	dxrCmd->Release();
 }
 
 void d3d12_cmdDispatchRays(Cmd* pCmd, Raytracing* pRaytracing, const RaytracingDispatchDesc* pDesc)
@@ -639,7 +639,7 @@ void d3d12_cmdDispatchRays(Cmd* pCmd, Raytracing* pRaytracing, const RaytracingD
 	// Compute shader table GPU addresses
 	// #TODO: Support for different offsets into the shader table
 	/************************************************************************/
-	D3D12_GPU_VIRTUAL_ADDRESS startAddress = pDesc->pShaderTable->pBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+	D3D12_GPU_VIRTUAL_ADDRESS startAddress = pDesc->pShaderTable->pBuffer->mDx.pResource->GetGPUVirtualAddress();
 
 	D3D12_GPU_VIRTUAL_ADDRESS_RANGE rayGenShaderRecord = {};
 	rayGenShaderRecord.SizeInBytes = pShaderTable->mMaxEntrySize;
@@ -664,11 +664,10 @@ void d3d12_cmdDispatchRays(Cmd* pCmd, Raytracing* pRaytracing, const RaytracingD
 	dispatchDesc.MissShaderTable = missShaderTable;
 	dispatchDesc.HitGroupTable = hitGroupTable;
 
-	ID3D12GraphicsCommandList4* pDxrCmd = NULL;
-	pCmd->mD3D12.pDxCmdList->QueryInterface(IID_ARGS(&pDxrCmd));
-	pDxrCmd->SetPipelineState1(pShaderTable->pPipeline->mD3D12.pDxrPipeline);
-	pDxrCmd->DispatchRays(&dispatchDesc);
-	pDxrCmd->Release();
+	ID3D12GraphicsCommandList4* dxrCmd = NULL;
+	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&dxrCmd));
+	dxrCmd->DispatchRays(&dispatchDesc);
+	dxrCmd->Release();
 }
 /************************************************************************/
 // Utility Functions Implementation
@@ -727,8 +726,8 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 	Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 	ASSERT(pPipeline);
 
-	pPipeline->mD3D12.mType = PIPELINE_TYPE_RAYTRACING;
-	pPipeline->mD3D12.pRootSignature = pDesc->pGlobalRootSignature;
+	pPipeline->mDx.mType = PIPELINE_TYPE_RAYTRACING;
+	pPipeline->mDx.pRootSignature = pDesc->pGlobalRootSignature;
 	/************************************************************************/
 	// Pipeline Creation
 	/************************************************************************/
@@ -753,10 +752,10 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 	D3D12_EXPORT_DESC       rayGenExportDesc = {};
 	rayGenExportDesc.ExportToRename = NULL;
 	rayGenExportDesc.Flags = D3D12_EXPORT_FLAG_NONE;
-	rayGenExportDesc.Name = pDesc->pRayGenShader->mD3D12.pEntryNames[0];
+	rayGenExportDesc.Name = pDesc->pRayGenShader->mDx.pEntryNames[0];
 
-	rayGenDesc.DXILLibrary.BytecodeLength = pDesc->pRayGenShader->mD3D12.pShaderBlobs[0]->GetBufferSize();
-	rayGenDesc.DXILLibrary.pShaderBytecode = pDesc->pRayGenShader->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+	rayGenDesc.DXILLibrary.BytecodeLength = pDesc->pRayGenShader->mDx.pShaderBlobs[0]->GetBufferSize();
+	rayGenDesc.DXILLibrary.pShaderBytecode = pDesc->pRayGenShader->mDx.pShaderBlobs[0]->GetBufferPointer();
 	rayGenDesc.NumExports = 1;
 	rayGenDesc.pExports = &rayGenExportDesc;
 
@@ -770,12 +769,12 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 		pMissExportDesc->ExportToRename = NULL;
 		pMissExportDesc->Flags = D3D12_EXPORT_FLAG_NONE;
 
-		pMissExportDesc->Name = pDesc->ppMissShaders[i]->mD3D12.pEntryNames[0];
+		pMissExportDesc->Name = pDesc->ppMissShaders[i]->mDx.pEntryNames[0];
 		missShadersEntries[i] = pMissExportDesc->Name;
 
 		D3D12_DXIL_LIBRARY_DESC missDesc = {};
-		missDesc.DXILLibrary.BytecodeLength = pDesc->ppMissShaders[i]->mD3D12.pShaderBlobs[0]->GetBufferSize();
-		missDesc.DXILLibrary.pShaderBytecode = pDesc->ppMissShaders[i]->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+		missDesc.DXILLibrary.BytecodeLength = pDesc->ppMissShaders[i]->mDx.pShaderBlobs[0]->GetBufferSize();
+		missDesc.DXILLibrary.pShaderBytecode = pDesc->ppMissShaders[i]->mDx.pShaderBlobs[0]->GetBufferPointer();
 		missDesc.NumExports = 1;
 		missDesc.pExports = pMissExportDesc;
 
@@ -798,13 +797,13 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 			D3D12_EXPORT_DESC* pIntersectionExportDesc = (D3D12_EXPORT_DESC*)tf_calloc(1, sizeof(*pIntersectionExportDesc));
 			pIntersectionExportDesc->ExportToRename = NULL;
 			pIntersectionExportDesc->Flags = D3D12_EXPORT_FLAG_NONE;
-			pIntersectionExportDesc->Name = pDesc->pHitGroups[i].pIntersectionShader->mD3D12.pEntryNames[0];
+			pIntersectionExportDesc->Name = pDesc->pHitGroups[i].pIntersectionShader->mDx.pEntryNames[0];
 			hitGroupsIntersectionsEntries[i] = pIntersectionExportDesc->Name;
 
 			D3D12_DXIL_LIBRARY_DESC intersectionDesc = {};
-			intersectionDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pIntersectionShader->mD3D12.pShaderBlobs[0]->GetBufferSize();
+			intersectionDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pIntersectionShader->mDx.pShaderBlobs[0]->GetBufferSize();
 			intersectionDesc.DXILLibrary.pShaderBytecode =
-				pDesc->pHitGroups[i].pIntersectionShader->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+				pDesc->pHitGroups[i].pIntersectionShader->mDx.pShaderBlobs[0]->GetBufferPointer();
 			intersectionDesc.NumExports = 1;
 			intersectionDesc.pExports = pIntersectionExportDesc;
 
@@ -816,12 +815,12 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 			D3D12_EXPORT_DESC* pAnyHitExportDesc = (D3D12_EXPORT_DESC*)tf_calloc(1, sizeof(*pAnyHitExportDesc));
 			pAnyHitExportDesc->ExportToRename = NULL;
 			pAnyHitExportDesc->Flags = D3D12_EXPORT_FLAG_NONE;
-			pAnyHitExportDesc->Name = pDesc->pHitGroups[i].pAnyHitShader->mD3D12.pEntryNames[0];
+			pAnyHitExportDesc->Name = pDesc->pHitGroups[i].pAnyHitShader->mDx.pEntryNames[0];
 			hitGroupsAnyHitEntries[i] = pAnyHitExportDesc->Name;
 
 			D3D12_DXIL_LIBRARY_DESC anyHitDesc = {};
-			anyHitDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pAnyHitShader->mD3D12.pShaderBlobs[0]->GetBufferSize();
-			anyHitDesc.DXILLibrary.pShaderBytecode = pDesc->pHitGroups[i].pAnyHitShader->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+			anyHitDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pAnyHitShader->mDx.pShaderBlobs[0]->GetBufferSize();
+			anyHitDesc.DXILLibrary.pShaderBytecode = pDesc->pHitGroups[i].pAnyHitShader->mDx.pShaderBlobs[0]->GetBufferPointer();
 			anyHitDesc.NumExports = 1;
 			anyHitDesc.pExports = pAnyHitExportDesc;
 
@@ -833,12 +832,12 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 			D3D12_EXPORT_DESC* pClosestHitExportDesc = (D3D12_EXPORT_DESC*)tf_calloc(1, sizeof(*pClosestHitExportDesc));
 			pClosestHitExportDesc->ExportToRename = NULL;
 			pClosestHitExportDesc->Flags = D3D12_EXPORT_FLAG_NONE;
-			pClosestHitExportDesc->Name = pDesc->pHitGroups[i].pClosestHitShader->mD3D12.pEntryNames[0];
+			pClosestHitExportDesc->Name = pDesc->pHitGroups[i].pClosestHitShader->mDx.pEntryNames[0];
 			hitGroupsClosestHitEntries[i] = pClosestHitExportDesc->Name;
 
 			D3D12_DXIL_LIBRARY_DESC closestHitDesc = {};
-			closestHitDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pClosestHitShader->mD3D12.pShaderBlobs[0]->GetBufferSize();
-			closestHitDesc.DXILLibrary.pShaderBytecode = pDesc->pHitGroups[i].pClosestHitShader->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+			closestHitDesc.DXILLibrary.BytecodeLength = pDesc->pHitGroups[i].pClosestHitShader->mDx.pShaderBlobs[0]->GetBufferSize();
+			closestHitDesc.DXILLibrary.pShaderBytecode = pDesc->pHitGroups[i].pClosestHitShader->mDx.pShaderBlobs[0]->GetBufferPointer();
 			closestHitDesc.NumExports = 1;
 			closestHitDesc.pExports = pClosestHitExportDesc;
 
@@ -907,7 +906,7 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 	// Step 5 - Global Root Signature
 	/************************************************************************/
 	tmpSubobject = { D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE,
-					 pDesc->pGlobalRootSignature ? &pDesc->pGlobalRootSignature->mD3D12.pDxRootSignature : NULL };
+					 pDesc->pGlobalRootSignature ? &pDesc->pGlobalRootSignature->mDx.pRootSignature : NULL };
 	arrpush(subobjects, tmpSubobject);
 	/************************************************************************/
 	// Step 6 - Local Root Signatures
@@ -917,7 +916,7 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 	D3D12_LOCAL_ROOT_SIGNATURE             rayGenRSdesc = {};
 	if (pDesc->pRayGenRootSignature)
 	{
-		rayGenRSdesc.pLocalRootSignature = pDesc->pRayGenRootSignature->mD3D12.pDxRootSignature;
+		rayGenRSdesc.pLocalRootSignature = pDesc->pRayGenRootSignature->mDx.pRootSignature;
 		tmpSubobject = { D3D12_STATE_SUBOBJECT_TYPE_LOCAL_ROOT_SIGNATURE, &rayGenRSdesc };
 		arrpush(subobjects, tmpSubobject);
 
@@ -942,7 +941,7 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 		if (pDesc->ppMissRootSignatures && pDesc->ppMissRootSignatures[i])
 		{
 			missRootSignatures[i].Type = D3D12_STATE_SUBOBJECT_TYPE_LOCAL_ROOT_SIGNATURE;
-			mMissShaderRSDescs[i].pLocalRootSignature = pDesc->ppMissRootSignatures[i]->mD3D12.pDxRootSignature;
+			mMissShaderRSDescs[i].pLocalRootSignature = pDesc->ppMissRootSignatures[i]->mDx.pRootSignature;
 			missRootSignatures[i].pDesc = &mMissShaderRSDescs[i];
 			arrpush(subobjects, missRootSignatures[i]);
 
@@ -969,9 +968,9 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 		{
 			hitGroupRootSignatures[i].Type = D3D12_STATE_SUBOBJECT_TYPE_LOCAL_ROOT_SIGNATURE;
 			if (pDesc->pHitGroups[i].pRootSignature)
-				hitGroupRSDescs[i].pLocalRootSignature = pDesc->pHitGroups[i].pRootSignature->mD3D12.pDxRootSignature;
+				hitGroupRSDescs[i].pLocalRootSignature = pDesc->pHitGroups[i].pRootSignature->mDx.pRootSignature;
 			else
-				hitGroupRSDescs[i].pLocalRootSignature = pDesc->pEmptyRootSignature->mD3D12.pDxRootSignature;
+				hitGroupRSDescs[i].pLocalRootSignature = pDesc->pEmptyRootSignature->mDx.pRootSignature;
 			hitGroupRootSignatures[i].pDesc = &hitGroupRSDescs[i];
 			arrpush(subobjects, hitGroupRootSignatures[i]);
 
@@ -1018,7 +1017,7 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 	pipelineDesc.pSubobjects = subobjects;
 
 	// Create the state object.
-	CHECK_HRESULT(pRaytracing->pDxrDevice->CreateStateObject(&pipelineDesc, IID_ARGS(&pPipeline->mD3D12.pDxrPipeline)));
+	CHECK_HRESULT(pRaytracing->prDevice->CreateStateObject(&pipelineDesc, IID_ARGS(&pPipeline->mDx.pDxrPipeline)));
 	/************************************************************************/
 	// Clean up
 	/************************************************************************/
@@ -1051,16 +1050,16 @@ void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPip
 
 void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationStructure, DxDescriptorID* pOutId)
 {
-	*pOutId = pAccelerationStructure->pASBuffer->mD3D12.mDescriptors + pAccelerationStructure->pASBuffer->mD3D12.mSrvDescriptorOffset;
+	*pOutId = pAccelerationStructure->pASBuffer->mDx.mDescriptors + pAccelerationStructure->pASBuffer->mDx.mSrvDescriptorOffset;
 }
 
 void cmdBindRaytracingPipeline(Cmd* pCmd, Pipeline* pPipeline)
 {
-	ASSERT(pPipeline->mD3D12.pDxrPipeline);
-	ID3D12GraphicsCommandList4* pDxrCmd = NULL;
-	pCmd->mD3D12.pDxCmdList->QueryInterface(IID_ARGS(&pDxrCmd));
-	pDxrCmd->SetPipelineState1(pPipeline->mD3D12.pDxrPipeline);
-	pDxrCmd->Release();
+	ASSERT(pPipeline->mDx.pDxrPipeline);
+	ID3D12GraphicsCommandList4* dxrCmd = NULL;
+	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&dxrCmd));
+	dxrCmd->SetPipelineState1(pPipeline->mDx.pDxrPipeline);
+	dxrCmd->Release();
 }
 
 #endif

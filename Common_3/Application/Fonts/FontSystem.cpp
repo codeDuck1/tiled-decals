@@ -404,7 +404,7 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
 		blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
 		blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
 		blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-		blendStateDesc.mMasks[0] = ALL;
+		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
 		blendStateDesc.mIndependentBlend = false;
 

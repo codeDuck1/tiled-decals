@@ -48,9 +48,9 @@ void hook_enable_debug_layer(Renderer* pRenderer)
 {
 	UNREF_PARAM(pRenderer);
 #if defined(ENABLE_GRAPHICS_DEBUG)
-	pRenderer->mD3D12.pDXDebug->EnableDebugLayer();
+	pRenderer->mDx.pDXDebug->EnableDebugLayer();
 	ID3D12Debug1* pDebug1 = NULL;
-	if (SUCCEEDED(pRenderer->mD3D12.pDXDebug->QueryInterface(IID_PPV_ARGS(&pDebug1))))
+	if (SUCCEEDED(pRenderer->mDx.pDXDebug->QueryInterface(IID_PPV_ARGS(&pDebug1))))
 	{
 		pDebug1->SetEnableGPUBasedValidation(pRenderer->mEnableGpuBasedValidation);
 		pDebug1->Release();
@@ -70,15 +70,15 @@ HRESULT hook_create_command_queue(ID3D12Device* pDevice, const D3D12_COMMAND_QUE
 
 HRESULT hook_create_copy_cmd(ID3D12Device* pDevice, uint32_t nodeMask, ID3D12CommandAllocator* pAlloc, Cmd* pCmd)
 {
-	return pDevice->CreateCommandList(nodeMask, D3D12_COMMAND_LIST_TYPE_COPY, pAlloc, NULL, IID_PPV_ARGS(&pCmd->mD3D12.pDxCmdList));
+	return pDevice->CreateCommandList(nodeMask, D3D12_COMMAND_LIST_TYPE_COPY, pAlloc, NULL, IID_PPV_ARGS(&pCmd->mDx.pCmdList));
 }
 
 void hook_remove_copy_cmd(Cmd* pCmd)
 {
-	if (pCmd->mD3D12.pDxCmdList)
+	if (pCmd->mDx.pCmdList)
 	{
-		pCmd->mD3D12.pDxCmdList->Release();
-		pCmd->mD3D12.pDxCmdList = NULL;
+		pCmd->mDx.pCmdList->Release();
+		pCmd->mDx.pCmdList = NULL;
 	}
 }
 
@@ -111,8 +111,8 @@ HRESULT hook_create_placed_resource(
 	D3D12_RESOURCE_STATES startState,
 	ID3D12Resource** ppOutResource)
 {
-	const decltype(pPlacement->mD3D12)* placement = &pPlacement->mD3D12;
-	return pRenderer->mD3D12.pDxDevice->CreatePlacedResource(placement->pHeap, placement->mOffset,
+	const decltype(pPlacement->mDx)* placement = &pPlacement->mDx;
+	return pRenderer->mDx.pDevice->CreatePlacedResource(placement->pHeap, placement->mOffset,
 		pDesc, startState, pClearValue, IID_PPV_ARGS(ppOutResource));
 }
 
@@ -126,7 +126,7 @@ TinyImageFormat hook_get_recommended_swapchain_format(bool hintHDR, bool hintSRG
 
 uint32_t hook_get_swapchain_image_index(SwapChain* pSwapChain)
 {
-	return pSwapChain->mD3D12.pDxSwapChain->GetCurrentBackBufferIndex();
+	return pSwapChain->mDx.pSwapChain->GetCurrentBackBufferIndex();
 }
 
 HRESULT hook_acquire_next_image(ID3D12Device*, SwapChain*)
@@ -136,17 +136,17 @@ HRESULT hook_acquire_next_image(ID3D12Device*, SwapChain*)
 
 HRESULT hook_queue_present(Queue*, SwapChain* pSwapChain, uint32_t)
 {
-	return pSwapChain->mD3D12.pDxSwapChain->Present(pSwapChain->mD3D12.mDxSyncInterval, pSwapChain->mD3D12.mFlags);
+	return pSwapChain->mDx.pSwapChain->Present(pSwapChain->mDx.mSyncInterval, pSwapChain->mDx.mFlags);
 }
 
 void hook_dispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
 {
-	pCmd->mD3D12.pDxCmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
+	pCmd->mDx.pCmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
 }
 
-HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pDxFence, uint64_t fenceValue)
+HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
 {
-	return pQueue->mD3D12.pDxQueue->Signal(pDxFence, fenceValue);
+	return pQueue->mDx.pQueue->Signal(pFence, fenceValue);
 }
 
 extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc)
@@ -155,9 +155,9 @@ extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLev
 	D3D12_FEATURE_DATA_D3D12_OPTIONS  featureData = {};
 	D3D12_FEATURE_DATA_D3D12_OPTIONS1 featureData1 = {};
 	// Query the level of support of Wave Intrinsics.
-	pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(
+	pRenderer->mDx.pDevice->CheckFeatureSupport(
 		(D3D12_FEATURE)D3D12_FEATURE_D3D12_OPTIONS, &featureData, sizeof(featureData));
-	pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(
+	pRenderer->mDx.pDevice->CheckFeatureSupport(
 		(D3D12_FEATURE)D3D12_FEATURE_D3D12_OPTIONS1, &featureData1, sizeof(featureData1));
 
 	GpuDesc& gpuDesc = *pInOutDesc;

@@ -350,7 +350,7 @@ static uint32_t SupportedSortShaderVariants(Renderer* pRenderer)
 {
 	COMPILE_ASSERT(TF_ARRAY_COUNT(gSortShaderVariantGroupSizes) == SORT_SHADER_VARIANTS);
 
-	const uint32_t groupLocalSizeX = gParticlesPrivate.pRenderer->pActiveGpuSettings->mMaxComputeThreads[0];
+	const uint32_t groupLocalSizeX = gParticlesPrivate.pRenderer->pSettings->mMaxComputeThreads[0];
 	ASSERT(groupLocalSizeX >= 1 && "We won't be able to select any of the sort compute shaders");
 
 	for (uint32_t i = 0; i < SORT_SHADER_VARIANTS; ++i)
@@ -1884,7 +1884,7 @@ void Particles_AddShaders(ParticleSystemLoadDesc* pDesc)
 	const char* waveopsOptimizedShaderSuffix = "";
 
 	// The optimized version uses waveops instructions to select fast paths, we can only load it if the GPU supports it
-	if (gParticlesPrivate.pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT)
+	if (gParticlesPrivate.pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT)
 	{
 		LOGF(eINFO, "GPU supports WAVE_OPS_VOTE_BIT, loading optimized particles compute shaders.");
 		waveopsOptimizedShaderSuffix = "_optimized";
@@ -2125,7 +2125,7 @@ void Particles_AddRootSignatures()
 	alphaBlendState.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
 	alphaBlendState.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
 	alphaBlendState.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-	alphaBlendState.mMasks[0] = ALL;
+	alphaBlendState.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	alphaBlendState.mRenderTargetMask = BLEND_STATE_TARGET_0;
 	alphaBlendState.mIndependentBlend = false;
 
@@ -2136,7 +2136,7 @@ void Particles_AddRootSignatures()
 	alphaAddState.mSrcAlphaFactors[0] = BC_ONE;
 	alphaAddState.mDstFactors[0] = BC_ONE;
 	alphaAddState.mDstAlphaFactors[0] = BC_ONE;
-	alphaAddState.mMasks[0] = ALL;
+	alphaAddState.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	alphaAddState.mRenderTargetMask = BLEND_STATE_TARGET_0;
 	alphaAddState.mIndependentBlend = false;
 
@@ -2147,7 +2147,7 @@ void Particles_AddRootSignatures()
 	alphaCutoutState.mSrcAlphaFactors[0] = BC_ONE;
 	alphaCutoutState.mDstFactors[0] = BC_ZERO;
 	alphaCutoutState.mDstAlphaFactors[0] = BC_ZERO;
-	alphaCutoutState.mMasks[0] = ALL;
+	alphaCutoutState.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	alphaCutoutState.mRenderTargetMask = BLEND_STATE_TARGET_0;
 	alphaCutoutState.mIndependentBlend = false;
 

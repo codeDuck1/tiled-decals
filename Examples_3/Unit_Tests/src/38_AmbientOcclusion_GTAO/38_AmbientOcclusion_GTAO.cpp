@@ -260,7 +260,7 @@ public:
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
-		settings.mShaderTarget = shader_target_6_0;
+		settings.mShaderTarget = SHADER_TARGET_6_0;
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
 		if (!pRenderer)
@@ -1170,7 +1170,7 @@ public:
 		/************************************************************************/
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		if (pRenderer->pSettings->mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSigVisibilityBuffer, "indirectRootConstant");
@@ -1680,7 +1680,7 @@ public:
 		uint32_t indirectArgsDwords[MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = {};
 
 		uint32_t iAlpha = 0, iNoAlpha = 0;
-		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
@@ -1690,7 +1690,7 @@ public:
 			{
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = iAlpha;
 				}
@@ -1708,7 +1708,7 @@ public:
 			{
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsNoAlphaDwords[iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsNoAlphaDwords[iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = iNoAlpha;
 				}

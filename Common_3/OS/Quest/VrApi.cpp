@@ -108,7 +108,7 @@ void hook_poll_events(bool appResumed, bool windowReady, ANativeWindow* nativeWi
         if (!pQuest->pOvr)
         {
             ovrModeParmsVulkan parms =
-                vrapi_DefaultModeParmsVulkan(&pQuest->mJava, (unsigned long long)pSynchronisationQueue->mVulkan.pVkQueue);
+                vrapi_DefaultModeParmsVulkan(&pQuest->mJava, (unsigned long long)pSynchronisationQueue->mVk.pQueue);
             parms.ModeParms.Flags &= ~VRAPI_MODE_FLAG_RESET_WINDOW_FULLSCREEN;
             parms.ModeParms.Flags |= VRAPI_MODE_FLAG_NATIVE_WINDOW;
 			if(pQuest->isSrgb)

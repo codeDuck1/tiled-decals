@@ -37,14 +37,14 @@ inline void vk_utils_caps_builder(Renderer* pRenderer)
 		VkFormat fmt = (VkFormat) TinyImageFormat_ToVkFormat((TinyImageFormat)i);
 		if(fmt == VK_FORMAT_UNDEFINED) continue;
 
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, fmt, &formatSupport);
-		pRenderer->pCapBits->canShaderSampleLinear[i] =
+		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, fmt, &formatSupport);
+		pRenderer->pCapBits->mCanShaderSampleLinear[i] =
 			(formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
-		pRenderer->pCapBits->canShaderReadFrom[i] =
+		pRenderer->pCapBits->mCanShaderReadFrom[i] =
 				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
-		pRenderer->pCapBits->canShaderWriteTo[i] =
+		pRenderer->pCapBits->mCanShaderWriteTo[i] =
 				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
-		pRenderer->pCapBits->canRenderTargetWriteTo[i] =
+		pRenderer->pCapBits->mCanRenderTargetWriteTo[i] =
 				(formatSupport.optimalTilingFeatures & 
 					(VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) != 0;
 	}

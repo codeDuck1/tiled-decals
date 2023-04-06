@@ -607,6 +607,87 @@ inline const float4& operator*=(float4&a, float4& b) { return a = a * b; }
 inline const float4& operator/=(float4&a, const float4& b) { return a = a / b; }
 inline const float4& operator/=(float4& a, float b) { return a = a / b; }
 
+inline float length(const float2& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return sqrtf(result);
+}
+
+inline float length(const float3& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 3; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return sqrtf(result);
+}
+
+inline float length(const float4& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 4; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return sqrtf(result);
+}
+
+inline float lengthSqr(const float2& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return result;
+}
+
+inline float lengthSqr(const float3& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 3; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return result;
+}
+
+inline float lengthSqr(const float4& vec)
+{
+	float result = 0.0f;
+	for (uint32_t i = 0; i < 4; ++i)
+	{
+		result += vec[i] * vec[i];
+	}
+	return result;
+}
+
+inline float2 normalize(const float2& x)
+{
+	const float len = length(x);
+	const float lenInv = (1.0f / len);
+	return float2((x.x * lenInv), (x.y * lenInv));
+}
+
+inline float3 normalize(const float3& x)
+{
+	const float len = length(x);
+	const float lenInv = (1.0f / len);
+	return float3((x.x * lenInv), (x.y * lenInv), (x.z * lenInv));
+}
+
+inline float4 normalize(const float4& x)
+{
+	const float len = length(x);
+	const float lenInv = (1.0f / len);
+	return float4((x.x * lenInv), (x.y * lenInv), (x.z * lenInv), (x.w * lenInv));
+}
+
 
 
 //----------------------------------------------------------------------------
@@ -978,7 +1059,7 @@ constexpr float2 min<>(const float2 &x, const float2 &y) { return { min(x.x, y.x
 template <>
 constexpr float2 max<>(const float2 &x, const float2 &y) { return { max(x.x, y.x), max(x.y, y.y) }; }
 inline float2 min(const float2 &x, const float2& y) { return { min(x.x, y.x), min(x.y, y.y) }; }
-inline float2 max(const float2 &x, const float2& y) { return { max(x.x, y.x), max(x.y, y.y) }; }
+inline float2 max(const float2& x, const float2& y) { return { max(x.x, y.x), max(x.y, y.y) }; }
 
 inline Vector3 min(const Vector3 &a, const Vector3 &b)
 {

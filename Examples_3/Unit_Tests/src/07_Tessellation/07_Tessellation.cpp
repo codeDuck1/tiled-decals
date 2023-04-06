@@ -256,9 +256,9 @@ class Tessellation: public IApp
 		if (!pRenderer)
 			return false;
 
-        gTessellationSupported = pRenderer->pActiveGpuSettings->mTessellationSupported;
+        gTessellationSupported = pRenderer->pSettings->mTessellationSupported;
 #if defined(METAL)
-        gTessellationSupported &= pRenderer->pActiveGpuSettings->mTessellationIndirectDrawSupported;
+        gTessellationSupported &= pRenderer->pSettings->mTessellationIndirectDrawSupported;
 #endif
 
 		QueueDesc queueDesc = {};

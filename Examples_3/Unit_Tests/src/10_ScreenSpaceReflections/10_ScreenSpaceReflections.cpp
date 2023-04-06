@@ -642,16 +642,16 @@ class ScreenSpaceReflections: public IApp
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
 		settings.pExtendedSettings = &extendedSettings;
-		settings.mShaderTarget = shader_target_6_0;
+		settings.mShaderTarget = SHADER_TARGET_6_0;
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
 		if (!pRenderer)
 			return false;
 
-		gSSSRSupported = (pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
+		gSSSRSupported = (pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
 
 		gLastReflectionType = gReflectionType = gSSSRSupported ? SSS_REFLECTION : PP_REFLECTION;
 
@@ -1472,7 +1472,7 @@ class ScreenSpaceReflections: public IApp
 		brdfIntegrationLoadDesc.ppTexture = &pBRDFIntegrationMap;
 		addResource(&brdfIntegrationLoadDesc, NULL);
 
-		GPUPresetLevel presetLevel = pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel;
+		GPUPresetLevel presetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
 
 		const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
 			"BRDFIntegration_SAMPLES_0.comp",

@@ -340,7 +340,7 @@ void exitGpuProfilers()
 
 ProfileToken addGpuProfiler(Renderer* pRenderer, Queue* pQueue, const char* pName)
 {
-	if (!pRenderer->pActiveGpuSettings->mTimestampQueries)
+	if (!pRenderer->pSettings->mTimestampQueries)
 	{
 		LOGF(LogLevel::eWARNING, "GPU timestamp queries not supported");
 		return PROFILE_INVALID_TOKEN;
