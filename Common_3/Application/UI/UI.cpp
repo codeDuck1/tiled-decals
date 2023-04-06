@@ -2644,7 +2644,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 		blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
 		blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
 		blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-		blendStateDesc.mMasks[0] = ALL;
+		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
 		blendStateDesc.mIndependentBlend = false;
 
@@ -2828,7 +2828,7 @@ void cmdDrawUserInterface(Cmd* cmd)
 			{
 				// Apply scissor/clipping rectangle
 				//const D3D12_RECT r = { (LONG)(pcmd->ClipRect.x - pos.x), (LONG)(pcmd->ClipRect.y - pos.y), (LONG)(pcmd->ClipRect.z - pos.x), (LONG)(pcmd->ClipRect.w - pos.y) };
-				//pCmd->pDxCmdList->RSSetScissorRects(1, &r);
+				//pCmd->pCmdList->RSSetScissorRects(1, &r);
 
 				uint32_t scissorX = (uint32_t)(pcmd->ClipRect.x - pos.x);
 				uint32_t scissorY = (uint32_t)(pcmd->ClipRect.y - pos.y);

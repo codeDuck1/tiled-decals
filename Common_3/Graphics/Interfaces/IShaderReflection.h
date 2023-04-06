@@ -102,7 +102,7 @@ struct ShaderResource
 #if defined(METAL)
     uint32_t            alignment;
     bool                mIsArgumentBufferField;
-    ArgumentDescriptor  mtlArgumentDescriptors;
+    ArgumentDescriptor  mArgumentDescriptor;
 #endif
 };
 

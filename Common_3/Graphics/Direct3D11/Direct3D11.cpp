@@ -526,7 +526,7 @@ static void add_rtv(
 		default: break;
 	}
 
-	pRenderer->mD3D11.pDxDevice->CreateRenderTargetView(pResource, &rtvDesc, pHandle);
+	pRenderer->mDx11.pDevice->CreateRenderTargetView(pResource, &rtvDesc, pHandle);
 }
 
 static void add_dsv(
@@ -621,7 +621,7 @@ static void add_dsv(
 		default: break;
 	}
 
-	pRenderer->mD3D11.pDxDevice->CreateDepthStencilView(pResource, &dsvDesc, pHandle);
+	pRenderer->mDx11.pDevice->CreateDepthStencilView(pResource, &dsvDesc, pHandle);
 }
 /************************************************************************/
 // Functions not exposed in IRenderer but still need to be exported in dll
@@ -643,10 +643,10 @@ void d3d11_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffe
 	ASSERT(pCmd);
 	ASSERT(pSrcBuffer);
 	ASSERT(pBuffer);
-	ASSERT(pBuffer->mD3D11.pDxResource);
+	ASSERT(pBuffer->mDx11.pResource);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	D3D11_MAPPED_SUBRESOURCE sub = {};
 	D3D11_BOX                dstBox = { (UINT)dstOffset, 0, 0, (UINT)(dstOffset + size), 1, 1 };
@@ -654,18 +654,18 @@ void d3d11_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffe
 	// Not persistently mapped buffer.
 	if (!pSrcBuffer->pCpuMappedAddress)
 	{
-		pContext->Map(pSrcBuffer->mD3D11.pDxResource, 0, D3D11_MAP_READ, 0, &sub);
+		pContext->Map(pSrcBuffer->mDx11.pResource, 0, D3D11_MAP_READ, 0, &sub);
 	}
 	else
 	{
 		sub = { pSrcBuffer->pCpuMappedAddress, 0, 0 };
 	}
 
-	pContext->UpdateSubresource(pBuffer->mD3D11.pDxResource, 0, &dstBox, (uint8_t*)sub.pData + srcOffset, (UINT)size, 0);
+	pContext->UpdateSubresource(pBuffer->mDx11.pResource, 0, &dstBox, (uint8_t*)sub.pData + srcOffset, (UINT)size, 0);
 
 	if (!pSrcBuffer->pCpuMappedAddress)
 	{
-		pContext->Unmap(pSrcBuffer->mD3D11.pDxResource, 0);
+		pContext->Unmap(pSrcBuffer->mDx11.pResource, 0);
 	}
 }
 
@@ -683,17 +683,17 @@ void d3d11_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 	ASSERT(pCmd);
 	ASSERT(pSubresourceDesc);
 	ASSERT(pSrcBuffer);
-	ASSERT(pTexture->mD3D11.pDxResource);
+	ASSERT(pTexture->mDx11.pResource);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	D3D11_MAPPED_SUBRESOURCE sub = {};
 	UINT subresource = D3D11CalcSubresource(pSubresourceDesc->mMipLevel, pSubresourceDesc->mArrayLayer, (uint32_t)pTexture->mMipLevels);
 
 	if (!pSrcBuffer->pCpuMappedAddress)
 	{
-		pContext->Map(pSrcBuffer->mD3D11.pDxResource, 0, D3D11_MAP_READ, 0, &sub);
+		pContext->Map(pSrcBuffer->mDx11.pResource, 0, D3D11_MAP_READ, 0, &sub);
 	}
 	else
 	{
@@ -701,12 +701,12 @@ void d3d11_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 	}
 
 	pContext->UpdateSubresource(
-		pTexture->mD3D11.pDxResource, subresource, NULL, (uint8_t*)sub.pData + pSubresourceDesc->mSrcOffset, pSubresourceDesc->mRowPitch,
+		pTexture->mDx11.pResource, subresource, NULL, (uint8_t*)sub.pData + pSubresourceDesc->mSrcOffset, pSubresourceDesc->mRowPitch,
 		pSubresourceDesc->mSlicePitch);
 
 	if (!pSrcBuffer->pCpuMappedAddress)
 	{
-		pContext->Unmap(pSrcBuffer->mD3D11.pDxResource, 0);
+		pContext->Unmap(pSrcBuffer->mDx11.pResource, 0);
 	}
 }
 /************************************************************************/
@@ -714,7 +714,7 @@ void d3d11_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 /************************************************************************/
 static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 {
-	int               levelIndex = pDesc->mD3D11.mUseDx10 ? 2 : 0;
+	int               levelIndex = pDesc->mDx11.mUseDx10 ? 2 : 0;
 	D3D_FEATURE_LEVEL featureLevels[] = {
 		D3D_FEATURE_LEVEL_11_1,
 		D3D_FEATURE_LEVEL_11_0,
@@ -727,12 +727,12 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	IDXGIAdapter1* dxgiAdapter = NULL;
 
-	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pRenderer->mD3D11.pDXGIFactory)))
+	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pRenderer->mDx11.pDXGIFactory)))
 	{
 		LOGF(LogLevel::eERROR, "Could not create DXGI factory.");
 		return false;
 	}
-	ASSERT(pRenderer->mD3D11.pDXGIFactory);
+	ASSERT(pRenderer->mDx11.pDXGIFactory);
 
 	// Enumerate all adapters
 	typedef struct GpuDesc
@@ -756,7 +756,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	IDXGIAdapter1* adapter = NULL;
 	bool           foundSoftwareAdapter = false;
 
-	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mD3D11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
+	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
 	{
 		DECLARE_ZERO(DXGI_ADAPTER_DESC1, desc);
 		adapter->GetDesc1(&desc);
@@ -806,7 +806,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	memset(gpuDesc, 0, gpuCount * sizeof(GpuDesc));
 	gpuCount = 0;
 
-	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mD3D11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
+	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
 	{
 		DECLARE_ZERO(DXGI_ADAPTER_DESC1, desc);
 		adapter->GetDesc1(&desc);
@@ -833,16 +833,16 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 				{
 					hr = D3D11CreateDevice(
 						adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION,
-						&pRenderer->mD3D11.pDxDevice, &featLevelOut, NULL);
+						&pRenderer->mDx11.pDevice, &featLevelOut, NULL);
 
 					if (E_INVALIDARG == hr)
 					{
 						hr = D3D11CreateDevice(
 							adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
-							D3D11_SDK_VERSION, &pRenderer->mD3D11.pDxDevice, &featLevelOut, NULL);
+							D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice, &featLevelOut, NULL);
 					}
 
-					if (!pRenderer->mD3D11.pDxDevice)
+					if (!pRenderer->mDx11.pDevice)
 					{
 						LOGF(eERROR, "Device creation failed for adapter %s with code %u", gpuDesc[gpuCount].mName, (uint32_t)hr);
 						++gpuCount;
@@ -850,13 +850,13 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 					}
 
 					D3D11_FEATURE_DATA_D3D11_OPTIONS featureData = {};
-					hr = pRenderer->mD3D11.pDxDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &featureData, sizeof(featureData));
+					hr = pRenderer->mDx11.pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &featureData, sizeof(featureData));
 					if (FAILED(hr))
 						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS error 0x%x", hr);
 #if WINVER > _WIN32_WINNT_WINBLUE
 					D3D11_FEATURE_DATA_D3D11_OPTIONS2 featureData2 = {};
 					hr =
-						pRenderer->mD3D11.pDxDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS2, &featureData2, sizeof(featureData2));
+						pRenderer->mDx11.pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS2, &featureData2, sizeof(featureData2));
 					if (FAILED(hr))
 						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS2 error 0x%x", hr);
 
@@ -884,10 +884,10 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 					//char sName[MAX_PATH];
 					wcstombs(gpuDesc[gpuCount].mName, desc.Description, FS_MAX_PATH);
 					++gpuCount;
-					SAFE_RELEASE(pRenderer->mD3D11.pDxDevice);
+					SAFE_RELEASE(pRenderer->mDx11.pDevice);
 
 					// Default GPU is the first GPU received in EnumAdapters
-					if (pDesc->mD3D11.mUseDefaultGpu)
+					if (pDesc->mDx11.mUseDefaultGpu)
 					{
 						break;
 					}
@@ -988,12 +988,12 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 
 	// Get the latest and greatest feature level gpu
-	gpuDesc[gpuIndex].pGpu->QueryInterface(&pRenderer->mD3D11.pDxActiveGPU);
-	ASSERT(pRenderer->mD3D11.pDxActiveGPU != NULL);
-	pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pActiveGpuSettings = gpuSettings[gpuIndex];
+	gpuDesc[gpuIndex].pGpu->QueryInterface(&pRenderer->mDx11.pGpu);
+	ASSERT(pRenderer->mDx11.pGpu != NULL);
+	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+	*pRenderer->pSettings = gpuSettings[gpuIndex];
 	pRenderer->mLinkedNodeCount = 1;
-	pRenderer->mD3D11.mPartialUpdateConstantBufferSupported = gpuDesc[gpuIndex].mFeatureDataOptions.ConstantBufferPartialUpdate;
+	pRenderer->mDx11.mPartialUpdateConstantBufferSupported = gpuDesc[gpuIndex].mFeatureDataOptions.ConstantBufferPartialUpdate;
 
 	//char driverVer[MAX_GPU_VENDOR_STRING_LENGTH];
 	//char driverDate[MAX_GPU_VENDOR_STRING_LENGTH];
@@ -1001,14 +1001,14 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	//print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mRevisionId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel));
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 
-	pRenderer->pActiveGpuSettings->mGpuVendorPreset.mGpuDriverVersion[0] = 0;
-	pRenderer->pActiveGpuSettings->mGpuVendorPreset.mGpuDriverDate[0] = 0;
+	pRenderer->pSettings->mGpuVendorPreset.mGpuDriverVersion[0] = 0;
+	pRenderer->pSettings->mGpuVendorPreset.mGpuDriverDate[0] = 0;
 
 	// Create the actual device
 	DWORD deviceFlags = 0;
@@ -1028,31 +1028,31 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	D3D_FEATURE_LEVEL featureLevel;
 	hr = D3D11CreateDevice(
-		pRenderer->mD3D11.pDxActiveGPU, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex], featureLevelCount,
-		D3D11_SDK_VERSION, &pRenderer->mD3D11.pDxDevice,
+		pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex], featureLevelCount,
+		D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 		&featureLevel,    // max feature level
-		&pRenderer->mD3D11.pDxContext);
+		&pRenderer->mDx11.pContext);
 
 	if (E_INVALIDARG == hr)
 	{
 		hr = D3D11CreateDevice(
-			pRenderer->mD3D11.pDxActiveGPU, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex + 1],
-			featureLevelCount - 1, D3D11_SDK_VERSION, &pRenderer->mD3D11.pDxDevice,
+			pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex + 1],
+			featureLevelCount - 1, D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 			&featureLevel,    // max feature level
-			&pRenderer->mD3D11.pDxContext);
+			&pRenderer->mDx11.pContext);
 	}
 	ASSERT(SUCCEEDED(hr));
 	if (FAILED(hr))
 		LOGF(LogLevel::eERROR, "Failed to create D3D11 device and context.");
 
-	hr = pRenderer->mD3D11.pDxContext->QueryInterface(&pRenderer->mD3D11.pDxContext1);
+	hr = pRenderer->mDx11.pContext->QueryInterface(&pRenderer->mDx11.pContext1);
 	if (SUCCEEDED(hr))
 	{
 		LOGF(LogLevel::eINFO, "Device supports ID3D11DeviceContext1.");
 	}
 	else
 	{
-		pRenderer->mD3D11.pDxContext1 = NULL;
+		pRenderer->mDx11.pContext1 = NULL;
 	}
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
@@ -1060,15 +1060,15 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		SAFE_RELEASE(gpuDesc[i].pGpu);
 	}
 
-	pRenderer->mD3D11.mFeatureLevel = featureLevel;
+	pRenderer->mDx11.mFeatureLevel = featureLevel;
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-	SetAftermathDevice(pRenderer->mD3D11.pDxDevice);
+	SetAftermathDevice(pRenderer->mDx11.pDevice);
 #endif
 
 #if defined(ENABLE_PERFORMANCE_MARKER)
-	hr = pRenderer->mD3D11.pDxContext->QueryInterface(
-		__uuidof(pRenderer->mD3D11.pUserDefinedAnnotation), (void**)(&pRenderer->mD3D11.pUserDefinedAnnotation));
+	hr = pRenderer->mDx11.pContext->QueryInterface(
+		__uuidof(pRenderer->mDx11.pUserDefinedAnnotation), (void**)(&pRenderer->mDx11.pUserDefinedAnnotation));
 	if (FAILED(hr))
 		LOGF(LogLevel::eERROR, "Failed to query interface ID3DUserDefinedAnnotation.");
 #endif
@@ -1078,15 +1078,15 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mD3D11.pDXGIFactory);
-	SAFE_RELEASE(pRenderer->mD3D11.pDxActiveGPU);
+	SAFE_RELEASE(pRenderer->mDx11.pDXGIFactory);
+	SAFE_RELEASE(pRenderer->mDx11.pGpu);
 
-	SAFE_RELEASE(pRenderer->mD3D11.pDxContext1);
-	SAFE_RELEASE(pRenderer->mD3D11.pDxContext);
+	SAFE_RELEASE(pRenderer->mDx11.pContext1);
+	SAFE_RELEASE(pRenderer->mDx11.pContext);
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
 	ID3D11Debug* pDebugDevice = NULL;
-	pRenderer->mD3D11.pDxDevice->QueryInterface(&pDebugDevice);
-	SAFE_RELEASE(pRenderer->mD3D11.pDxDevice);
+	pRenderer->mDx11.pDevice->QueryInterface(&pDebugDevice);
+	SAFE_RELEASE(pRenderer->mDx11.pDevice);
 
 	if (pDebugDevice)
 	{
@@ -1100,9 +1100,9 @@ static void RemoveDevice(Renderer* pRenderer)
 #endif
 	}
 #else
-	SAFE_RELEASE(pRenderer->mD3D11.pDxDevice);
+	SAFE_RELEASE(pRenderer->mDx11.pDevice);
 #endif
-	SAFE_FREE(pRenderer->pActiveGpuSettings);
+	SAFE_FREE(pRenderer->pSettings);
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	DestroyAftermathTracker(&pRenderer->mAftermathTracker);
@@ -1111,6 +1111,29 @@ static void RemoveDevice(Renderer* pRenderer)
 /************************************************************************/
 // Pipeline State Functions
 /************************************************************************/
+static inline FORGE_CONSTEXPR uint8_t ToColorWriteMask(ColorMask mask)
+{
+	uint8_t ret = 0;
+	if (mask & COLOR_MASK_RED)
+	{
+		ret |= D3D11_COLOR_WRITE_ENABLE_RED;
+	}
+	if (mask & COLOR_MASK_GREEN)
+	{
+		ret |= D3D11_COLOR_WRITE_ENABLE_GREEN;
+	}
+	if (mask & COLOR_MASK_BLUE)
+	{
+		ret |= D3D11_COLOR_WRITE_ENABLE_BLUE;
+	}
+	if (mask & COLOR_MASK_ALPHA)
+	{
+		ret |= D3D11_COLOR_WRITE_ENABLE_ALPHA;
+	}
+
+	return ret;
+}
+
 static ID3D11BlendState* util_to_blend_state(Renderer* pRenderer, const BlendStateDesc* pDesc)
 {
 	UNREF_PARAM(pRenderer);
@@ -1152,7 +1175,7 @@ static ID3D11BlendState* util_to_blend_state(Renderer* pRenderer, const BlendSta
 				 gBlendConstantTranslator[pDesc->mDstAlphaFactors[blendDescIndex]] != D3D11_BLEND_ZERO);
 
 			desc.RenderTarget[i].BlendEnable = blendEnable;
-			desc.RenderTarget[i].RenderTargetWriteMask = (UINT8)pDesc->mMasks[blendDescIndex];
+			desc.RenderTarget[i].RenderTargetWriteMask = ToColorWriteMask(pDesc->mColorWriteMasks[blendDescIndex]);
 			desc.RenderTarget[i].BlendOp = gBlendOpTranslator[pDesc->mBlendModes[blendDescIndex]];
 			desc.RenderTarget[i].SrcBlend = gBlendConstantTranslator[pDesc->mSrcFactors[blendDescIndex]];
 			desc.RenderTarget[i].DestBlend = gBlendConstantTranslator[pDesc->mDstFactors[blendDescIndex]];
@@ -1166,7 +1189,7 @@ static ID3D11BlendState* util_to_blend_state(Renderer* pRenderer, const BlendSta
 	}
 
 	ID3D11BlendState* out = NULL;
-	if (FAILED(pRenderer->mD3D11.pDxDevice->CreateBlendState(&desc, &out)))
+	if (FAILED(pRenderer->mDx11.pDevice->CreateBlendState(&desc, &out)))
 		LOGF(LogLevel::eERROR, "Failed to create blend state.");
 
 	return out;
@@ -1203,7 +1226,7 @@ static ID3D11DepthStencilState* util_to_depth_state(Renderer* pRenderer, const D
 	desc.FrontFace.StencilPassOp = gStencilOpTranslator[pDesc->mStencilFrontPass];
 
 	ID3D11DepthStencilState* out = NULL;
-	if (FAILED(pRenderer->mD3D11.pDxDevice->CreateDepthStencilState(&desc, &out)))
+	if (FAILED(pRenderer->mDx11.pDevice->CreateDepthStencilState(&desc, &out)))
 		LOGF(LogLevel::eERROR, "Failed to create depth state.");
 
 	return out;
@@ -1230,7 +1253,7 @@ static ID3D11RasterizerState* util_to_rasterizer_state(Renderer* pRenderer, cons
 	desc.ScissorEnable = pDesc->mScissor;
 
 	ID3D11RasterizerState* out = NULL;
-	if (FAILED(pRenderer->mD3D11.pDxDevice->CreateRasterizerState(&desc, &out)))
+	if (FAILED(pRenderer->mDx11.pDevice->CreateRasterizerState(&desc, &out)))
 		LOGF(LogLevel::eERROR, "Failed to create depth state.");
 
 	return out;
@@ -1243,10 +1266,10 @@ static void add_default_resources(Renderer* pRenderer)
 	blendStateDesc.mDstFactors[0] = BC_ZERO;
 	blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
 	blendStateDesc.mSrcFactors[0] = BC_ONE;
-	blendStateDesc.mMasks[0] = ALL;
+	blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
 	blendStateDesc.mIndependentBlend = false;
-	pRenderer->mD3D11.pDefaultBlendState = util_to_blend_state(pRenderer, &blendStateDesc);
+	pRenderer->mDx11.pDefaultBlendState = util_to_blend_state(pRenderer, &blendStateDesc);
 
 	DepthStateDesc depthStateDesc = {};
 	depthStateDesc.mDepthFunc = CMP_LEQUAL;
@@ -1256,18 +1279,18 @@ static void add_default_resources(Renderer* pRenderer)
 	depthStateDesc.mStencilFrontFunc = CMP_ALWAYS;
 	depthStateDesc.mStencilReadMask = 0xFF;
 	depthStateDesc.mStencilWriteMask = 0xFF;
-	pRenderer->mD3D11.pDefaultDepthState = util_to_depth_state(pRenderer, &depthStateDesc);
+	pRenderer->mDx11.pDefaultDepthState = util_to_depth_state(pRenderer, &depthStateDesc);
 
 	RasterizerStateDesc rasterizerStateDesc = {};
 	rasterizerStateDesc.mCullMode = CULL_MODE_BACK;
-	pRenderer->mD3D11.pDefaultRasterizerState = util_to_rasterizer_state(pRenderer, &rasterizerStateDesc);
+	pRenderer->mDx11.pDefaultRasterizerState = util_to_rasterizer_state(pRenderer, &rasterizerStateDesc);
 }
 
 static void remove_default_resources(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mD3D11.pDefaultBlendState);
-	SAFE_RELEASE(pRenderer->mD3D11.pDefaultDepthState);
-	SAFE_RELEASE(pRenderer->mD3D11.pDefaultRasterizerState);
+	SAFE_RELEASE(pRenderer->mDx11.pDefaultBlendState);
+	SAFE_RELEASE(pRenderer->mDx11.pDefaultDepthState);
+	SAFE_RELEASE(pRenderer->mDx11.pDefaultRasterizerState);
 }
 /************************************************************************/
 // Renderer Init Remove
@@ -1276,13 +1299,13 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
 {
 	ASSERT(ppRenderer);
 	ASSERT(settings);
-	ASSERT(settings->mShaderTarget <= shader_target_5_0);
+	ASSERT(settings->mShaderTarget <= SHADER_TARGET_5_0);
 
 	Renderer* pRenderer = (Renderer*)tf_calloc_memalign(1, alignof(Renderer), sizeof(Renderer));
 	ASSERT(pRenderer);
 
 	pRenderer->mGpuMode = settings->mGpuMode;
-	pRenderer->mShaderTarget = shader_target_5_0;
+	pRenderer->mShaderTarget = SHADER_TARGET_5_0;
 	pRenderer->mEnableGpuBasedValidation = settings->mEnableGPUBasedValidation;
 
 	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
@@ -1297,11 +1320,11 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
 		}
 
 		//anything below LOW preset is not supported and we will exit
-		if (pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
 			//have the condition in the assert as well so its cleared when the assert message box appears
 
-			ASSERT(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
+			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
 
 			SAFE_FREE(pRenderer->pName);
 
@@ -1357,9 +1380,9 @@ void d3d11_addFence(Renderer* pRenderer, Fence** ppFence)
 	D3D11_QUERY_DESC desc = {};
 	desc.Query = D3D11_QUERY_EVENT;
 
-	CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateQuery(&desc, &pFence->mD3D11.pDX11Query));
+	CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateQuery(&desc, &pFence->mDx11.pDX11Query));
 
-	pFence->mD3D11.mSubmitted = false;
+	pFence->mDx11.mSubmitted = false;
 
 	*ppFence = pFence;
 }
@@ -1371,7 +1394,7 @@ void d3d11_removeFence(Renderer* pRenderer, Fence* pFence)
 	//ASSERT that given fence to remove is valid
 	ASSERT(pFence);
 
-	SAFE_RELEASE(pFence->mD3D11.pDX11Query);
+	SAFE_RELEASE(pFence->mDx11.pDX11Query);
 
 	SAFE_FREE(pFence);
 }
@@ -1407,10 +1430,10 @@ void d3d11_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	// Provided description for queue creation.
 	// Note these don't really mean much w/ DX11 but we can use it for debugging
 	// what the client is intending to do.
-	pQueue->mD3D11.pDxContext = pRenderer->mD3D11.pDxContext;
+	pQueue->mDx11.pContext = pRenderer->mDx11.pContext;
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
 	pQueue->mType = pDesc->mType;
-	pQueue->mD3D11.pDxDevice = pRenderer->mD3D11.pDxDevice;
+	pQueue->mDx11.pDevice = pRenderer->mDx11.pDevice;
 	//eastl::string queueType = "DUMMY QUEUE FOR DX11 BACKEND";
 
 	*ppQueue = pQueue;
@@ -1421,7 +1444,7 @@ void d3d11_removeQueue(Renderer* pRenderer, Queue* pQueue)
 	ASSERT(pRenderer);
 	ASSERT(pQueue);
 
-	pQueue->mD3D11.pDxContext = NULL;
+	pQueue->mDx11.pContext = NULL;
 
 	SAFE_FREE(pQueue);
 }
@@ -1436,7 +1459,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + pDesc->mImageCount * sizeof(RenderTarget*));
 	ASSERT(pSwapChain);
 
-	pSwapChain->mD3D11.mDxSyncInterval = pDesc->mEnableVsync ? 1 : 0;
+	pSwapChain->mDx11.mSyncInterval = pDesc->mEnableVsync ? 1 : 0;
 	pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
 	ASSERT(pSwapChain->ppRenderTargets);
 
@@ -1473,10 +1496,10 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	for (; i < swapEffectsCount; ++i)
 	{
 		desc.SwapEffect = swapEffects[i];
-		hres = pRenderer->mD3D11.pDXGIFactory->CreateSwapChain(pRenderer->mD3D11.pDxDevice, &desc, &swapchain);
+		hres = pRenderer->mDx11.pDXGIFactory->CreateSwapChain(pRenderer->mDx11.pDevice, &desc, &swapchain);
 		if (SUCCEEDED(hres))
 		{
-			pSwapChain->mD3D11.mSwapEffect = swapEffects[i];
+			pSwapChain->mDx11.mSwapEffect = swapEffects[i];
 			LOGF(eINFO, "Swapchain creation SUCCEEDED with SwapEffect %d", swapEffects[i]);
 			break;
 		}
@@ -1487,9 +1510,9 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 		ASSERT(false);
 	}
 
-	CHECK_HRESULT(pRenderer->mD3D11.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
+	CHECK_HRESULT(pRenderer->mDx11.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
 
-	CHECK_HRESULT(swapchain->QueryInterface(__uuidof(pSwapChain->mD3D11.pDxSwapChain), (void**)&(pSwapChain->mD3D11.pDxSwapChain)));
+	CHECK_HRESULT(swapchain->QueryInterface(__uuidof(pSwapChain->mDx11.pSwapChain), (void**)&(pSwapChain->mDx11.pSwapChain)));
 	swapchain->Release();
 
 	ID3D11Resource** buffers = (ID3D11Resource**)alloca(pDesc->mImageCount * sizeof(ID3D11Resource*));
@@ -1497,7 +1520,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	// Create rendertargets from swapchain
 	for (uint32_t i = 0; i < pDesc->mImageCount; ++i)
 	{
-		CHECK_HRESULT(pSwapChain->mD3D11.pDxSwapChain->GetBuffer(0, IID_ARGS(&buffers[i])));
+		CHECK_HRESULT(pSwapChain->mDx11.pSwapChain->GetBuffer(0, IID_ARGS(&buffers[i])));
 	}
 
 	RenderTargetDesc descColor = {};
@@ -1518,7 +1541,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	}
 
 	pSwapChain->mImageCount = pDesc->mImageCount;
-	pSwapChain->mD3D11.mImageIndex = 0;
+	pSwapChain->mDx11.mImageIndex = 0;
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
 
 	*ppSwapChain = pSwapChain;
@@ -1528,12 +1551,12 @@ void d3d11_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 {
 	for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
 	{
-		ID3D11Resource* resource = pSwapChain->ppRenderTargets[i]->pTexture->mD3D11.pDxResource;
+		ID3D11Resource* resource = pSwapChain->ppRenderTargets[i]->pTexture->mDx11.pResource;
 		removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
 		SAFE_RELEASE(resource);
 	}
 
-	SAFE_RELEASE(pSwapChain->mD3D11.pDxSwapChain);
+	SAFE_RELEASE(pSwapChain->mDx11.pSwapChain);
 	SAFE_FREE(pSwapChain);
 }
 /************************************************************************/
@@ -1589,7 +1612,7 @@ void d3d11_removeCmd(Renderer* pRenderer, Cmd* pCmd)
 	ASSERT(pRenderer);
 	ASSERT(pCmd);
 
-	SAFE_RELEASE(pCmd->mD3D11.pRootConstantBuffer);
+	SAFE_RELEASE(pCmd->mDx11.pRootConstantBuffer);
 	SAFE_FREE(pCmd);
 }
 
@@ -1653,9 +1676,9 @@ void d3d11_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 	ASSERT(pRenderTarget);
 
 	if (isDepth)
-		pRenderTarget->mD3D11.pDxDsvSliceDescriptors = (ID3D11DepthStencilView**)(pRenderTarget + 1);
+		pRenderTarget->mDx11.pDsvSliceDescriptors = (ID3D11DepthStencilView**)(pRenderTarget + 1);
 	else
-		pRenderTarget->mD3D11.pDxRtvSliceDescriptors = (ID3D11RenderTargetView**)(pRenderTarget + 1);
+		pRenderTarget->mDx11.pRtvSliceDescriptors = (ID3D11RenderTargetView**)(pRenderTarget + 1);
 
 	//add to gpu
 	DXGI_FORMAT dxFormat = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
@@ -1694,9 +1717,9 @@ void d3d11_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 	addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
 	if (isDepth)
-		add_dsv(pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D11.pDxDsvDescriptor);
+		add_dsv(pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, 0, -1, &pRenderTarget->mDx11.pDsvDescriptor);
 	else
-		add_rtv(pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D11.pDxRtvDescriptor);
+		add_rtv(pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, 0, -1, &pRenderTarget->mDx11.pRtvDescriptor);
 
 	for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
 	{
@@ -1708,24 +1731,24 @@ void d3d11_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 			{
 				if (isDepth)
 					add_dsv(
-						pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, i, j,
-						&pRenderTarget->mD3D11.pDxDsvSliceDescriptors[i * depthOrArraySize + j]);
+						pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, i, j,
+						&pRenderTarget->mDx11.pDsvSliceDescriptors[i * depthOrArraySize + j]);
 				else
 					add_rtv(
-						pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, i, j,
-						&pRenderTarget->mD3D11.pDxRtvSliceDescriptors[i * depthOrArraySize + j]);
+						pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, i, j,
+						&pRenderTarget->mDx11.pRtvSliceDescriptors[i * depthOrArraySize + j]);
 			}
 		}
 		else
 		{
 			if (isDepth)
 				add_dsv(
-					pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, i, -1,
-					&pRenderTarget->mD3D11.pDxDsvSliceDescriptors[i]);
+					pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, i, -1,
+					&pRenderTarget->mDx11.pDsvSliceDescriptors[i]);
 			else
 				add_rtv(
-					pRenderer, pRenderTarget->pTexture->mD3D11.pDxResource, dxFormat, i, -1,
-					&pRenderTarget->mD3D11.pDxRtvSliceDescriptors[i]);
+					pRenderer, pRenderTarget->pTexture->mDx11.pResource, dxFormat, i, -1,
+					&pRenderTarget->mDx11.pRtvSliceDescriptors[i]);
 		}
 	}
 
@@ -1751,11 +1774,11 @@ void d3d11_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 
 	if (isDepth)
 	{
-		SAFE_RELEASE(pRenderTarget->mD3D11.pDxDsvDescriptor);
+		SAFE_RELEASE(pRenderTarget->mDx11.pDsvDescriptor);
 	}
 	else
 	{
-		SAFE_RELEASE(pRenderTarget->mD3D11.pDxRtvDescriptor);
+		SAFE_RELEASE(pRenderTarget->mDx11.pRtvDescriptor);
 	}
 
 	const uint32_t depthOrArraySize = pRenderTarget->mArraySize * pRenderTarget->mDepth;
@@ -1768,11 +1791,11 @@ void d3d11_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 			{
 				if (isDepth)
 				{
-					SAFE_RELEASE(pRenderTarget->mD3D11.pDxDsvSliceDescriptors[i * depthOrArraySize + j]);
+					SAFE_RELEASE(pRenderTarget->mDx11.pDsvSliceDescriptors[i * depthOrArraySize + j]);
 				}
 				else
 				{
-					SAFE_RELEASE(pRenderTarget->mD3D11.pDxRtvSliceDescriptors[i * depthOrArraySize + j]);
+					SAFE_RELEASE(pRenderTarget->mDx11.pRtvSliceDescriptors[i * depthOrArraySize + j]);
 				}
 			}
 		}
@@ -1783,11 +1806,11 @@ void d3d11_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 		{
 			if (isDepth)
 			{
-				SAFE_RELEASE(pRenderTarget->mD3D11.pDxDsvSliceDescriptors[i]);
+				SAFE_RELEASE(pRenderTarget->mDx11.pDsvSliceDescriptors[i]);
 			}
 			else
 			{
-				SAFE_RELEASE(pRenderTarget->mD3D11.pDxRtvSliceDescriptors[i]);
+				SAFE_RELEASE(pRenderTarget->mDx11.pRtvSliceDescriptors[i]);
 			}
 		}
 	}
@@ -1798,7 +1821,7 @@ void d3d11_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 void d3d11_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
 {
 	ASSERT(pRenderer);
-	ASSERT(pRenderer->mD3D11.pDxDevice);
+	ASSERT(pRenderer->mDx11.pDevice);
 	ASSERT(pDesc->mCompareFunc < MAX_COMPARE_MODES);
 	ASSERT(ppSampler);
 
@@ -1835,7 +1858,7 @@ void d3d11_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p
 	desc.MinLOD = minSamplerLod;
 	desc.MaxLOD = maxSamplerLod;
 
-	if (FAILED(pRenderer->mD3D11.pDxDevice->CreateSamplerState(&desc, &pSampler->mD3D11.pSamplerState)))
+	if (FAILED(pRenderer->mDx11.pDevice->CreateSamplerState(&desc, &pSampler->mDx11.pSamplerState)))
 		LOGF(LogLevel::eERROR, "Failed to create sampler state.");
 
 	*ppSampler = pSampler;
@@ -1846,7 +1869,7 @@ void d3d11_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 	ASSERT(pRenderer);
 	ASSERT(pSampler);
 
-	SAFE_RELEASE(pSampler->mD3D11.pSamplerState);
+	SAFE_RELEASE(pSampler->mDx11.pSamplerState);
 	SAFE_FREE(pSampler);
 }
 
@@ -1879,45 +1902,45 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 				case SHADER_STAGE_VERT:
 				{
 					pStage = &pDesc->mVert;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateVertexShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxVertexShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateVertexShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pVertexShader));
 					CHECK_HRESULT(
-						D3DGetInputSignatureBlob(pStage->pByteCode, pStage->mByteCodeSize, &pShaderProgram->mD3D11.pDxInputSignature));
+						D3DGetInputSignatureBlob(pStage->pByteCode, pStage->mByteCodeSize, &pShaderProgram->mDx11.pInputSignature));
 				}
 				break;
 				case SHADER_STAGE_HULL:
 				{
 					pStage = &pDesc->mHull;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateHullShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxHullShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateHullShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pHullShader));
 				}
 				break;
 				case SHADER_STAGE_DOMN:
 				{
 					pStage = &pDesc->mDomain;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateDomainShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxDomainShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateDomainShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pDomainShader));
 				}
 				break;
 				case SHADER_STAGE_GEOM:
 				{
 					pStage = &pDesc->mGeom;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateGeometryShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxGeometryShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateGeometryShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pGeometryShader));
 				}
 				break;
 				case SHADER_STAGE_FRAG:
 				{
 					pStage = &pDesc->mFrag;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreatePixelShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxPixelShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreatePixelShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pPixelShader));
 				}
 				break;
 				case SHADER_STAGE_COMP:
 				{
 					pStage = &pDesc->mComp;
-					CHECK_HRESULT(pRenderer->mD3D11.pDxDevice->CreateComputeShader(
-						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mD3D11.pDxComputeShader));
+					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateComputeShader(
+						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pComputeShader));
 				}
 				break;
 				default:
@@ -1953,16 +1976,16 @@ void d3d11_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 
 	if (pShaderProgram->mStages & SHADER_STAGE_COMP)
 	{
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxComputeShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pComputeShader);
 	}
 	else
 	{
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxVertexShader);
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxPixelShader);
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxGeometryShader);
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxDomainShader);
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxHullShader);
-		SAFE_RELEASE(pShaderProgram->mD3D11.pDxInputSignature);
+		SAFE_RELEASE(pShaderProgram->mDx11.pVertexShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pPixelShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pGeometryShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pDomainShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pHullShader);
+		SAFE_RELEASE(pShaderProgram->mDx11.pInputSignature);
 	}
 
 	SAFE_FREE(pShaderProgram);
@@ -2061,7 +2084,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	// Align the buffer size to multiples of 256
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
 	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pActiveGpuSettings->mUniformBufferAlignment);
+		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
 	}
 
 	D3D11_BUFFER_DESC desc = {};
@@ -2083,7 +2106,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 			~(D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_CONSTANT_BUFFER | D3D11_BIND_STREAM_OUTPUT |
 			  D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL);
 	}
-	CHECK_HRESULT_DEVICE(pRenderer->mD3D11.pDxDevice, pRenderer->mD3D11.pDxDevice->CreateBuffer(&desc, NULL, &pBuffer->mD3D11.pDxResource));
+	CHECK_HRESULT_DEVICE(pRenderer->mDx11.pDevice, pRenderer->mDx11.pDevice->CreateBuffer(&desc, NULL, &pBuffer->mDx11.pResource));
 
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER) && !(pDesc->mFlags & BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION))
 	{
@@ -2109,7 +2132,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 			srvDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
 		}
 
-		pRenderer->mD3D11.pDxDevice->CreateShaderResourceView(pBuffer->mD3D11.pDxResource, &srvDesc, &pBuffer->mD3D11.pDxSrvHandle);
+		pRenderer->mDx11.pDevice->CreateShaderResourceView(pBuffer->mDx11.pResource, &srvDesc, &pBuffer->mDx11.pSrvHandle);
 	}
 
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER) && !(pDesc->mFlags & BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION))
@@ -2132,7 +2155,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 			uavDesc.Format = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
 		}
 
-		pRenderer->mD3D11.pDxDevice->CreateUnorderedAccessView(pBuffer->mD3D11.pDxResource, &uavDesc, &pBuffer->mD3D11.pDxUavHandle);
+		pRenderer->mDx11.pDevice->CreateUnorderedAccessView(pBuffer->mDx11.pResource, &uavDesc, &pBuffer->mDx11.pUavHandle);
 	}
 
 	if (pDesc->pName)
@@ -2144,7 +2167,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	pBuffer->mMemoryUsage = pDesc->mMemoryUsage;
 	pBuffer->mNodeIndex = pDesc->mNodeIndex;
 	pBuffer->mDescriptors = pDesc->mDescriptors;
-	pBuffer->mD3D11.mFlags = pDesc->mFlags;
+	pBuffer->mDx11.mFlags = pDesc->mFlags;
 
 	*ppBuffer = pBuffer;
 }
@@ -2155,9 +2178,9 @@ void d3d11_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
 
-	SAFE_RELEASE(pBuffer->mD3D11.pDxSrvHandle);
-	SAFE_RELEASE(pBuffer->mD3D11.pDxUavHandle);
-	SAFE_RELEASE(pBuffer->mD3D11.pDxResource);
+	SAFE_RELEASE(pBuffer->mDx11.pSrvHandle);
+	SAFE_RELEASE(pBuffer->mDx11.pUavHandle);
+	SAFE_RELEASE(pBuffer->mDx11.pResource);
 	SAFE_FREE(pBuffer);
 }
 
@@ -2180,7 +2203,7 @@ void d3d11_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 			{
 				if (pRange == NULL)
 					mapType = D3D11_MAP_WRITE_DISCARD;
-				else if (pRenderer->mD3D11.mPartialUpdateConstantBufferSupported)
+				else if (pRenderer->mDx11.mPartialUpdateConstantBufferSupported)
 					mapType = D3D11_MAP_WRITE_NO_OVERWRITE;
 				else
 					LOGF(LogLevel::eERROR, "Device doesn't support partial uniform buffer updates");
@@ -2194,13 +2217,13 @@ void d3d11_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 		default: break;
 	}
 	D3D11_MAPPED_SUBRESOURCE sub = {};
-	CHECK_HRESULT_DEVICE(pRenderer->mD3D11.pDxDevice, pRenderer->mD3D11.pDxContext->Map(pBuffer->mD3D11.pDxResource, 0, mapType, 0, &sub));
+	CHECK_HRESULT_DEVICE(pRenderer->mDx11.pDevice, pRenderer->mDx11.pContext->Map(pBuffer->mDx11.pResource, 0, mapType, 0, &sub));
 	pBuffer->pCpuMappedAddress = sub.pData;
 }
 
 void d3d11_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
-	pRenderer->mD3D11.pDxContext->Unmap(pBuffer->mD3D11.pDxResource, 0);
+	pRenderer->mDx11.pContext->Unmap(pBuffer->mDx11.pResource, 0);
 	pBuffer->pCpuMappedAddress = nullptr;
 }
 
@@ -2226,12 +2249,12 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	ASSERT(pTexture);
 
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
-		pTexture->mD3D11.pDxUAVDescriptors = (ID3D11UnorderedAccessView**)(pTexture + 1);
+		pTexture->mDx11.pUAVDescriptors = (ID3D11UnorderedAccessView**)(pTexture + 1);
 
 	if (pDesc->pNativeHandle)
 	{
 		pTexture->mOwnsImage = false;
-		pTexture->mD3D11.pDxResource = (ID3D11Resource*)pDesc->pNativeHandle;
+		pTexture->mDx11.pResource = (ID3D11Resource*)pDesc->pNativeHandle;
 	}
 	else
 	{
@@ -2243,7 +2266,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	DescriptorType           descriptors = pDesc->mDescriptors;
 	D3D11_RESOURCE_DIMENSION res_dim = {};
 
-	bool featureLevel11 = pRenderer->mD3D11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
+	bool featureLevel11 = pRenderer->mDx11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
 
 	if (!featureLevel11)
 	{
@@ -2276,7 +2299,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 	ASSERT(DXGI_FORMAT_UNKNOWN != dxFormat);
 
-	if (NULL == pTexture->mD3D11.pDxResource)
+	if (NULL == pTexture->mDx11.pResource)
 	{
 		switch (res_dim)
 		{
@@ -2293,8 +2316,8 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 				desc.MiscFlags = util_determine_dx_resource_misc_flags(pDesc->mDescriptors, pDesc->mFormat);
 				desc.Usage = util_to_dx_usage(RESOURCE_MEMORY_USAGE_GPU_ONLY);
 				desc.Width = pDesc->mWidth;
-				CHECK_HRESULT_DEVICE(pRenderer->mD3D11.pDxDevice, pRenderer->mD3D11.pDxDevice->CreateTexture1D(&desc, NULL, &pTex1D));
-				pTexture->mD3D11.pDxResource = pTex1D;
+				CHECK_HRESULT_DEVICE(pRenderer->mDx11.pDevice, pRenderer->mDx11.pDevice->CreateTexture1D(&desc, NULL, &pTex1D));
+				pTexture->mDx11.pResource = pTex1D;
 				break;
 			}
 			case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
@@ -2313,8 +2336,8 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 				desc.SampleDesc.Quality = pDesc->mSampleQuality;
 				desc.Usage = util_to_dx_usage(RESOURCE_MEMORY_USAGE_GPU_ONLY);
 				desc.Width = pDesc->mWidth;
-				CHECK_HRESULT_DEVICE(pRenderer->mD3D11.pDxDevice, pRenderer->mD3D11.pDxDevice->CreateTexture2D(&desc, NULL, &pTex2D));
-				pTexture->mD3D11.pDxResource = pTex2D;
+				CHECK_HRESULT_DEVICE(pRenderer->mDx11.pDevice, pRenderer->mDx11.pDevice->CreateTexture2D(&desc, NULL, &pTex2D));
+				pTexture->mDx11.pResource = pTex2D;
 				break;
 			}
 			case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
@@ -2333,8 +2356,8 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 					desc.MiscFlags |= D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
 				desc.Usage = util_to_dx_usage(RESOURCE_MEMORY_USAGE_GPU_ONLY);
 				desc.Width = pDesc->mWidth;
-				CHECK_HRESULT_DEVICE(pRenderer->mD3D11.pDxDevice, pRenderer->mD3D11.pDxDevice->CreateTexture3D(&desc, NULL, &pTex3D));
-				pTexture->mD3D11.pDxResource = pTex3D;
+				CHECK_HRESULT_DEVICE(pRenderer->mDx11.pDevice, pRenderer->mDx11.pDevice->CreateTexture3D(&desc, NULL, &pTex3D));
+				pTexture->mDx11.pResource = pTex3D;
 				break;
 			}
 			default: break;
@@ -2343,27 +2366,27 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	else
 	{
 		D3D11_RESOURCE_DIMENSION type = {};
-		pTexture->mD3D11.pDxResource->GetType(&type);
+		pTexture->mDx11.pResource->GetType(&type);
 		switch (type)
 		{
 			case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 			{
 				D3D11_TEXTURE1D_DESC desc = {};
-				((ID3D11Texture1D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+				((ID3D11Texture1D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 				dxFormat = desc.Format;
 				break;
 			}
 			case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 			{
 				D3D11_TEXTURE2D_DESC desc = {};
-				((ID3D11Texture2D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+				((ID3D11Texture2D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 				dxFormat = desc.Format;
 				break;
 			}
 			case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 			{
 				D3D11_TEXTURE3D_DESC desc = {};
-				((ID3D11Texture3D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+				((ID3D11Texture3D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 				dxFormat = desc.Format;
 				break;
 			}
@@ -2375,14 +2398,14 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	D3D11_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
 
 	D3D11_RESOURCE_DIMENSION type = {};
-	pTexture->mD3D11.pDxResource->GetType(&type);
+	pTexture->mDx11.pResource->GetType(&type);
 
 	switch (type)
 	{
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 		{
 			D3D11_TEXTURE1D_DESC desc = {};
-			((ID3D11Texture1D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+			((ID3D11Texture1D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 
 			if (desc.ArraySize > 1)
 			{
@@ -2413,7 +2436,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 		{
 			D3D11_TEXTURE2D_DESC desc = {};
-			((ID3D11Texture2D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+			((ID3D11Texture2D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 			if (DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE))
 			{
 				ASSERT(desc.ArraySize % 6 == 0);
@@ -2493,7 +2516,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 		{
 			D3D11_TEXTURE3D_DESC desc = {};
-			((ID3D11Texture3D*)pTexture->mD3D11.pDxResource)->GetDesc(&desc);
+			((ID3D11Texture3D*)pTexture->mDx11.pResource)->GetDesc(&desc);
 
 			srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE3D;
 			uavDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
@@ -2514,7 +2537,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		ASSERT(srvDesc.ViewDimension != D3D11_SRV_DIMENSION_UNKNOWN);
 
 		srvDesc.Format = util_to_dx11_srv_format(dxFormat);
-		pRenderer->mD3D11.pDxDevice->CreateShaderResourceView(pTexture->mD3D11.pDxResource, &srvDesc, &pTexture->mD3D11.pDxSRVDescriptor);
+		pRenderer->mDx11.pDevice->CreateShaderResourceView(pTexture->mDx11.pResource, &srvDesc, &pTexture->mDx11.pSRVDescriptor);
 	}
 
 	if (descriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -2523,8 +2546,8 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
 		{
 			uavDesc.Texture1DArray.MipSlice = i;
-			pRenderer->mD3D11.pDxDevice->CreateUnorderedAccessView(
-				pTexture->mD3D11.pDxResource, &uavDesc, &pTexture->mD3D11.pDxUAVDescriptors[i]);
+			pRenderer->mDx11.pDevice->CreateUnorderedAccessView(
+				pTexture->mDx11.pResource, &uavDesc, &pTexture->mDx11.pUAVDescriptors[i]);
 		}
 	}
 
@@ -2550,15 +2573,15 @@ void d3d11_removeTexture(Renderer* pRenderer, Texture* pTexture)
 	ASSERT(pRenderer);
 	ASSERT(pTexture);
 
-	SAFE_RELEASE(pTexture->mD3D11.pDxSRVDescriptor);
-	if (pTexture->mD3D11.pDxUAVDescriptors)
+	SAFE_RELEASE(pTexture->mDx11.pSRVDescriptor);
+	if (pTexture->mDx11.pUAVDescriptors)
 	{
 		for (uint32_t i = 0; i < pTexture->mMipLevels; ++i)
-			SAFE_RELEASE(pTexture->mD3D11.pDxUAVDescriptors[i]);
+			SAFE_RELEASE(pTexture->mDx11.pUAVDescriptors[i]);
 	}
 
 	if (pTexture->mOwnsImage)
-		SAFE_RELEASE(pTexture->mD3D11.pDxResource);
+		SAFE_RELEASE(pTexture->mDx11.pResource);
 
 	SAFE_FREE(pTexture);
 }
@@ -2728,10 +2751,10 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 		DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)setIndex;
 
-		pDesc->mD3D11.mReg = pRes->reg;
+		pDesc->mDx11.mReg = pRes->reg;
 		pDesc->mSize = pRes->size;
 		pDesc->mType = pRes->type;
-		pDesc->mD3D11.mUsedStages = pRes->used_stages;
+		pDesc->mDx11.mUsedStages = pRes->used_stages;
 		pDesc->mUpdateFrequency = updateFreq;
 		pDesc->pName = pRes->name;
 		pDesc->mHandleIndex = 0;
@@ -2789,23 +2812,23 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 			pDesc->mHandleIndex = cbvCount++;
 	}
 
-	pRootSignature->mD3D11.mSrvCount = srvCount;
-	pRootSignature->mD3D11.mUavCount = uavCount;
-	pRootSignature->mD3D11.mCbvCount = cbvCount;
-	pRootSignature->mD3D11.mSamplerCount = samplerCount;
-	pRootSignature->mD3D11.mDynamicCbvCount = dynamicCbvCount;
+	pRootSignature->mDx11.mSrvCount = srvCount;
+	pRootSignature->mDx11.mUavCount = uavCount;
+	pRootSignature->mDx11.mCbvCount = cbvCount;
+	pRootSignature->mDx11.mSamplerCount = samplerCount;
+	pRootSignature->mDx11.mDynamicCbvCount = dynamicCbvCount;
 
-	pRootSignature->mD3D11.mStaticSamplerCount = (uint32_t)arrlenu(staticSamplers);
-	if (pRootSignature->mD3D11.mStaticSamplerCount)
+	pRootSignature->mDx11.mStaticSamplerCount = (uint32_t)arrlenu(staticSamplers);
+	if (pRootSignature->mDx11.mStaticSamplerCount)
 	{
-		pRootSignature->mD3D11.ppStaticSamplers = (ID3D11SamplerState**)tf_calloc(arrlenu(staticSamplers), sizeof(ID3D11SamplerState*));
-		pRootSignature->mD3D11.pStaticSamplerStages = (ShaderStage*)tf_calloc(arrlenu(staticSamplers), sizeof(ShaderStage));
-		pRootSignature->mD3D11.pStaticSamplerSlots = (uint32_t*)tf_calloc(arrlenu(staticSamplers), sizeof(uint32_t));
-		for (uint32_t i = 0; i < pRootSignature->mD3D11.mStaticSamplerCount; ++i)
+		pRootSignature->mDx11.ppStaticSamplers = (ID3D11SamplerState**)tf_calloc(arrlenu(staticSamplers), sizeof(ID3D11SamplerState*));
+		pRootSignature->mDx11.pStaticSamplerStages = (ShaderStage*)tf_calloc(arrlenu(staticSamplers), sizeof(ShaderStage));
+		pRootSignature->mDx11.pStaticSamplerSlots = (uint32_t*)tf_calloc(arrlenu(staticSamplers), sizeof(uint32_t));
+		for (uint32_t i = 0; i < pRootSignature->mDx11.mStaticSamplerCount; ++i)
 		{
-			pRootSignature->mD3D11.ppStaticSamplers[i] = staticSamplers[i].pSampler->mD3D11.pSamplerState;
-			pRootSignature->mD3D11.pStaticSamplerStages[i] = (ShaderStage)staticSamplers[i].pDescriptorInfo->mD3D11.mUsedStages;
-			pRootSignature->mD3D11.pStaticSamplerSlots[i] = staticSamplers[i].pDescriptorInfo->mD3D11.mReg;
+			pRootSignature->mDx11.ppStaticSamplers[i] = staticSamplers[i].pSampler->mDx11.pSamplerState;
+			pRootSignature->mDx11.pStaticSamplerStages[i] = (ShaderStage)staticSamplers[i].pDescriptorInfo->mDx11.mUsedStages;
+			pRootSignature->mDx11.pStaticSamplerSlots[i] = staticSamplers[i].pDescriptorInfo->mDx11.mReg;
 		}
 	}
 
@@ -2827,9 +2850,9 @@ void d3d11_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignatur
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 
-	SAFE_FREE(pRootSignature->mD3D11.ppStaticSamplers);
-	SAFE_FREE(pRootSignature->mD3D11.pStaticSamplerStages);
-	SAFE_FREE(pRootSignature->mD3D11.pStaticSamplerSlots);
+	SAFE_FREE(pRootSignature->mDx11.ppStaticSamplers);
+	SAFE_FREE(pRootSignature->mDx11.pStaticSamplerStages);
+	SAFE_FREE(pRootSignature->mDx11.pStaticSamplerSlots);
 	tf_free(pRootSignature);
 }
 
@@ -2847,28 +2870,28 @@ void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc,
 	Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 	ASSERT(pPipeline);
 
-	pPipeline->mD3D11.mType = PIPELINE_TYPE_GRAPHICS;
+	pPipeline->mDx11.mType = PIPELINE_TYPE_GRAPHICS;
 
 	//add to gpu
 	if (pShaderProgram->mStages & SHADER_STAGE_VERT)
 	{
-		pPipeline->mD3D11.pDxVertexShader = pShaderProgram->mD3D11.pDxVertexShader;
+		pPipeline->mDx11.pVertexShader = pShaderProgram->mDx11.pVertexShader;
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
 	{
-		pPipeline->mD3D11.pDxPixelShader = pShaderProgram->mD3D11.pDxPixelShader;
+		pPipeline->mDx11.pPixelShader = pShaderProgram->mDx11.pPixelShader;
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_HULL)
 	{
-		pPipeline->mD3D11.pDxHullShader = pShaderProgram->mD3D11.pDxHullShader;
+		pPipeline->mDx11.pHullShader = pShaderProgram->mDx11.pHullShader;
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_DOMN)
 	{
-		pPipeline->mD3D11.pDxDomainShader = pShaderProgram->mD3D11.pDxDomainShader;
+		pPipeline->mDx11.pDomainShader = pShaderProgram->mDx11.pDomainShader;
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
 	{
-		pPipeline->mD3D11.pDxGeometryShader = pShaderProgram->mD3D11.pDxGeometryShader;
+		pPipeline->mDx11.pGeometryShader = pShaderProgram->mDx11.pGeometryShader;
 	}
 
 	uint32_t input_elementCount = 0;
@@ -2956,25 +2979,25 @@ void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc,
 	}
 	if (input_elementCount)
 	{
-		pRenderer->mD3D11.pDxDevice->CreateInputLayout(
-			input_elements, input_elementCount, pDesc->pShaderProgram->mD3D11.pDxInputSignature->GetBufferPointer(),
-			pDesc->pShaderProgram->mD3D11.pDxInputSignature->GetBufferSize(), &pPipeline->mD3D11.pDxInputLayout);
+		pRenderer->mDx11.pDevice->CreateInputLayout(
+			input_elements, input_elementCount, pDesc->pShaderProgram->mDx11.pInputSignature->GetBufferPointer(),
+			pDesc->pShaderProgram->mDx11.pInputSignature->GetBufferSize(), &pPipeline->mDx11.pInputLayout);
 	}
 
 	if (pDesc->pRasterizerState)
-		pPipeline->mD3D11.pRasterizerState = util_to_rasterizer_state(pRenderer, pDesc->pRasterizerState);
+		pPipeline->mDx11.pRasterizerState = util_to_rasterizer_state(pRenderer, pDesc->pRasterizerState);
 	else
-		pRenderer->mD3D11.pDefaultRasterizerState->QueryInterface(&pPipeline->mD3D11.pRasterizerState);
+		pRenderer->mDx11.pDefaultRasterizerState->QueryInterface(&pPipeline->mDx11.pRasterizerState);
 
 	if (pDesc->pDepthState)
-		pPipeline->mD3D11.pDepthState = util_to_depth_state(pRenderer, pDesc->pDepthState);
+		pPipeline->mDx11.pDepthState = util_to_depth_state(pRenderer, pDesc->pDepthState);
 	else
-		pRenderer->mD3D11.pDefaultDepthState->QueryInterface(&pPipeline->mD3D11.pDepthState);
+		pRenderer->mDx11.pDefaultDepthState->QueryInterface(&pPipeline->mDx11.pDepthState);
 
 	if (pDesc->pBlendState)
-		pPipeline->mD3D11.pBlendState = util_to_blend_state(pRenderer, pDesc->pBlendState);
+		pPipeline->mDx11.pBlendState = util_to_blend_state(pRenderer, pDesc->pBlendState);
 	else
-		pRenderer->mD3D11.pDefaultBlendState->QueryInterface(&pPipeline->mD3D11.pBlendState);
+		pRenderer->mDx11.pDefaultBlendState->QueryInterface(&pPipeline->mDx11.pBlendState);
 
 	D3D_PRIMITIVE_TOPOLOGY topology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
 	switch (pDesc->mPrimitiveTopo)
@@ -2995,7 +3018,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc,
 		default: break;
 	}
 	ASSERT(D3D_PRIMITIVE_TOPOLOGY_UNDEFINED != topology);
-	pPipeline->mD3D11.mDxPrimitiveTopology = topology;
+	pPipeline->mDx11.mPrimitiveTopology = topology;
 
 	*ppPipeline = pPipeline;
 }
@@ -3015,8 +3038,8 @@ void d3d11_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 
 			Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 			ASSERT(ppPipeline);
-			pPipeline->mD3D11.mType = PIPELINE_TYPE_COMPUTE;
-			pPipeline->mD3D11.pDxComputeShader = pDesc->mComputeDesc.pShaderProgram->mD3D11.pDxComputeShader;
+			pPipeline->mDx11.mType = PIPELINE_TYPE_COMPUTE;
+			pPipeline->mDx11.pComputeShader = pDesc->mComputeDesc.pShaderProgram->mDx11.pComputeShader;
 			*ppPipeline = pPipeline;
 			break;
 		}
@@ -3045,10 +3068,10 @@ void d3d11_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	removePipelineDependencies(pPipeline);
 
 	//delete pipeline from device
-	SAFE_RELEASE(pPipeline->mD3D11.pDxInputLayout);
-	SAFE_RELEASE(pPipeline->mD3D11.pBlendState);
-	SAFE_RELEASE(pPipeline->mD3D11.pDepthState);
-	SAFE_RELEASE(pPipeline->mD3D11.pRasterizerState);
+	SAFE_RELEASE(pPipeline->mDx11.pInputLayout);
+	SAFE_RELEASE(pPipeline->mDx11.pBlendState);
+	SAFE_RELEASE(pPipeline->mDx11.pDepthState);
+	SAFE_RELEASE(pPipeline->mDx11.pRasterizerState);
 	SAFE_FREE(pPipeline);
 }
 
@@ -3109,32 +3132,32 @@ void d3d11_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 
 	size_t totalSize = sizeof(DescriptorSet);
 	totalSize += pDesc->mMaxSets * sizeof(DescriptorDataArray);
-	totalSize += pDesc->mMaxSets * pRootSignature->mD3D11.mSrvCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mD3D11.mUavCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mD3D11.mSamplerCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mD3D11.mCbvCount * sizeof(CBV);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSrvCount * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mUavCount * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSamplerCount * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mCbvCount * sizeof(CBV);
 
 	DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
-	pDescriptorSet->mD3D11.mMaxSets = pDesc->mMaxSets;
-	pDescriptorSet->mD3D11.pRootSignature = pRootSignature;
+	pDescriptorSet->mDx11.mMaxSets = pDesc->mMaxSets;
+	pDescriptorSet->mDx11.pRootSignature = pRootSignature;
 
-	pDescriptorSet->mD3D11.pHandles = (DescriptorDataArray*)(pDescriptorSet + 1);    //-V1027
+	pDescriptorSet->mDx11.pHandles = (DescriptorDataArray*)(pDescriptorSet + 1);    //-V1027
 
-	uint8_t* mem = (uint8_t*)(pDescriptorSet->mD3D11.pHandles + pDesc->mMaxSets);
+	uint8_t* mem = (uint8_t*)(pDescriptorSet->mDx11.pHandles + pDesc->mMaxSets);
 
 	for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
 	{
-		pDescriptorSet->mD3D11.pHandles[i].pSRVs = (DescriptorHandle*)mem;
-		mem += pRootSignature->mD3D11.mSrvCount * sizeof(DescriptorHandle);
+		pDescriptorSet->mDx11.pHandles[i].pSRVs = (DescriptorHandle*)mem;
+		mem += pRootSignature->mDx11.mSrvCount * sizeof(DescriptorHandle);
 
-		pDescriptorSet->mD3D11.pHandles[i].pUAVs = (DescriptorHandle*)mem;
-		mem += pRootSignature->mD3D11.mUavCount * sizeof(DescriptorHandle);
+		pDescriptorSet->mDx11.pHandles[i].pUAVs = (DescriptorHandle*)mem;
+		mem += pRootSignature->mDx11.mUavCount * sizeof(DescriptorHandle);
 
-		pDescriptorSet->mD3D11.pHandles[i].pSamplers = (DescriptorHandle*)mem;
-		mem += pRootSignature->mD3D11.mSamplerCount * sizeof(DescriptorHandle);
+		pDescriptorSet->mDx11.pHandles[i].pSamplers = (DescriptorHandle*)mem;
+		mem += pRootSignature->mDx11.mSamplerCount * sizeof(DescriptorHandle);
 
-		pDescriptorSet->mD3D11.pHandles[i].pCBVs = (CBV*)mem;
-		mem += pRootSignature->mD3D11.mCbvCount * sizeof(CBV);
+		pDescriptorSet->mDx11.pHandles[i].pCBVs = (CBV*)mem;
+		mem += pRootSignature->mDx11.mCbvCount * sizeof(CBV);
 	}
 
 	*ppDescriptorSet = pDescriptorSet;
@@ -3162,9 +3185,9 @@ void d3d11_updateDescriptorSet(
 {
 	ASSERT(pRenderer);
 	ASSERT(pDescriptorSet);
-	ASSERT(index < pDescriptorSet->mD3D11.mMaxSets);
+	ASSERT(index < pDescriptorSet->mDx11.mMaxSets);
 
-	const RootSignature* pRootSignature = pDescriptorSet->mD3D11.pRootSignature;
+	const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
 
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -3201,8 +3224,8 @@ void d3d11_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppSamplers[arr], "NULL Sampler (%s [%u] )", pDesc->pName, arr);
 
-					pDescriptorSet->mD3D11.pHandles[index].pSamplers[paramIndex + arrayStart + arr] = (DescriptorHandle{
-						pParam->ppSamplers[arr]->mD3D11.pSamplerState, (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg + arrayStart + arr });
+					pDescriptorSet->mDx11.pHandles[index].pSamplers[paramIndex + arrayStart + arr] = (DescriptorHandle{
+						pParam->ppSamplers[arr]->mDx11.pSamplerState, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg + arrayStart + arr });
 				}
 				break;
 			}
@@ -3214,9 +3237,9 @@ void d3d11_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL Texture (%s [%u] )", pDesc->pName, arr);
 
-					pDescriptorSet->mD3D11.pHandles[index].pSRVs[paramIndex + arrayStart + arr] =
-						(DescriptorHandle{ pParam->ppTextures[arr]->mD3D11.pDxSRVDescriptor, (ShaderStage)pDesc->mD3D11.mUsedStages,
-										   pDesc->mD3D11.mReg + arrayStart + arr });
+					pDescriptorSet->mDx11.pHandles[index].pSRVs[paramIndex + arrayStart + arr] =
+						(DescriptorHandle{ pParam->ppTextures[arr]->mDx11.pSRVDescriptor, (ShaderStage)pDesc->mDx11.mUsedStages,
+										   pDesc->mDx11.mReg + arrayStart + arr });
 				}
 				break;
 			}
@@ -3232,9 +3255,9 @@ void d3d11_updateDescriptorSet(
 						mipSlice < pParam->ppTextures[arr]->mMipLevels, "Descriptor : (%s [%u] ) Mip Slice (%u) exceeds mip levels (%u)",
 						pDesc->pName, arr, mipSlice, pParam->ppTextures[arr]->mMipLevels);
 
-					pDescriptorSet->mD3D11.pHandles[index].pUAVs[paramIndex + arrayStart + arr] =
-						(DescriptorHandle{ pParam->ppTextures[arr]->mD3D11.pDxUAVDescriptors[pParam->mUAVMipSlice],
-										   (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg + arrayStart + arr });
+					pDescriptorSet->mDx11.pHandles[index].pUAVs[paramIndex + arrayStart + arr] =
+						(DescriptorHandle{ pParam->ppTextures[arr]->mDx11.pUAVDescriptors[pParam->mUAVMipSlice],
+										   (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg + arrayStart + arr });
 				}
 				break;
 			}
@@ -3247,8 +3270,8 @@ void d3d11_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
 
-					pDescriptorSet->mD3D11.pHandles[index].pSRVs[paramIndex + arrayStart + arr] = (DescriptorHandle{
-						pParam->ppBuffers[arr]->mD3D11.pDxSrvHandle, (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg + arrayStart + arr });
+					pDescriptorSet->mDx11.pHandles[index].pSRVs[paramIndex + arrayStart + arr] = (DescriptorHandle{
+						pParam->ppBuffers[arr]->mDx11.pSrvHandle, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg + arrayStart + arr });
 				}
 				break;
 			}
@@ -3261,8 +3284,8 @@ void d3d11_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
 
-					pDescriptorSet->mD3D11.pHandles[index].pUAVs[paramIndex + arrayStart + arr] = (DescriptorHandle{
-						pParam->ppBuffers[arr]->mD3D11.pDxUavHandle, (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg + arrayStart + arr });
+					pDescriptorSet->mDx11.pHandles[index].pUAVs[paramIndex + arrayStart + arr] = (DescriptorHandle{
+						pParam->ppBuffers[arr]->mDx11.pUavHandle, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg + arrayStart + arr });
 				}
 				break;
 			}
@@ -3291,12 +3314,12 @@ void d3d11_updateDescriptorSet(
 								pDesc->pName, arr, range.mSize, D3D11_REQ_CONSTANT_BUFFER_SIZE);
 						}
 
-						pDescriptorSet->mD3D11.pHandles[index].pCBVs[paramIndex + arrayStart + arr] = (CBV{
-							pParam->ppBuffers[arr]->mD3D11.pDxResource,
+						pDescriptorSet->mDx11.pHandles[index].pCBVs[paramIndex + arrayStart + arr] = (CBV{
+							pParam->ppBuffers[arr]->mDx11.pResource,
 							pParam->pRanges ? (uint32_t)pParam->pRanges[arr].mOffset : 0U,
 							pParam->pRanges ? (uint32_t)pParam->pRanges[arr].mSize : 0U,
-							(ShaderStage)pDesc->mD3D11.mUsedStages,
-							pDesc->mD3D11.mReg + arrayStart + arr,
+							(ShaderStage)pDesc->mDx11.mUsedStages,
+							pDesc->mDx11.mReg + arrayStart + arr,
 						});
 					}
 				}
@@ -3365,7 +3388,7 @@ void d3d11_cmdBindRenderTargets(
 		return;
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	// Reset any shader settings left from previous render passes.
 	reset_shader_resources(pContext);
@@ -3374,14 +3397,14 @@ void d3d11_cmdBindRenderTargets(
 	static ID3D11RenderTargetView* pNullRTV[MAX_RENDER_TARGET_ATTACHMENTS] = { NULL };
 	pContext->OMSetRenderTargets(MAX_RENDER_TARGET_ATTACHMENTS, pNullRTV, NULL);
 
-	ID3D11RenderTargetView* ppDxTargets[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
+	ID3D11RenderTargetView* ppTargets[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
 
 	// Make a list of d3d11 rendertargets to bind.
 	for (uint32_t i = 0; i < renderTargetCount; ++i)
 	{
 		if (!pColorMipSlices && !pColorArraySlices)
 		{
-			ppDxTargets[i] = ppRenderTargets[i]->mD3D11.pDxRtvDescriptor;
+			ppTargets[i] = ppRenderTargets[i]->mDx11.pRtvDescriptor;
 		}
 		else
 		{
@@ -3402,18 +3425,18 @@ void d3d11_cmdBindRenderTargets(
 				handle = pColorArraySlices[i];
 			}
 
-			ppDxTargets[i] = ppRenderTargets[i]->mD3D11.pDxRtvSliceDescriptors[handle];
+			ppTargets[i] = ppRenderTargets[i]->mDx11.pRtvSliceDescriptors[handle];
 		}
 	}
 
 	// Get the d3d11 depth/stencil target to bind.
-	ID3D11DepthStencilView* pDxDepthStencilTarget = 0;
+	ID3D11DepthStencilView* pDepthStencilTarget = 0;
 
 	if (pDepthStencil)
 	{
 		if (-1 == depthMipSlice && -1 == depthArraySlice)
 		{
-			pDxDepthStencilTarget = pDepthStencil->mD3D11.pDxDsvDescriptor;
+			pDepthStencilTarget = pDepthStencil->mDx11.pDsvDescriptor;
 		}
 		else
 		{
@@ -3429,12 +3452,12 @@ void d3d11_cmdBindRenderTargets(
 			{
 				handle = depthArraySlice;
 			}
-			pDxDepthStencilTarget = pDepthStencil->mD3D11.pDxDsvSliceDescriptors[handle];
+			pDepthStencilTarget = pDepthStencil->mDx11.pDsvSliceDescriptors[handle];
 		}
 	}
 
 	// Bind the render targets and the depth-stencil target.
-	pContext->OMSetRenderTargets(renderTargetCount, ppDxTargets, pDxDepthStencilTarget);
+	pContext->OMSetRenderTargets(renderTargetCount, ppTargets, pDepthStencilTarget);
 
 	// Clear RTs and Depth-Stencil views bound to the render pass.
 	LoadActionsDesc targetLoadActions = {};
@@ -3451,11 +3474,11 @@ void d3d11_cmdBindRenderTargets(
 			FLOAT clear[4] = { targetLoadActions.mClearColorValues[i].r, targetLoadActions.mClearColorValues[i].g,
 							   targetLoadActions.mClearColorValues[i].b, targetLoadActions.mClearColorValues[i].a };
 
-			pContext->ClearRenderTargetView(ppDxTargets[i], clear);
+			pContext->ClearRenderTargetView(ppTargets[i], clear);
 		}
 	}
 
-	if (pDxDepthStencilTarget &&
+	if (pDepthStencilTarget &&
 		(targetLoadActions.mLoadActionDepth == LOAD_ACTION_CLEAR || targetLoadActions.mLoadActionStencil == LOAD_ACTION_CLEAR))
 	{
 		uint32_t clearFlag = 0;
@@ -3464,7 +3487,7 @@ void d3d11_cmdBindRenderTargets(
 		if (targetLoadActions.mLoadActionStencil == LOAD_ACTION_CLEAR)
 			clearFlag |= D3D11_CLEAR_STENCIL;
 		pContext->ClearDepthStencilView(
-			pDxDepthStencilTarget, clearFlag, targetLoadActions.mClearDepth.depth, targetLoadActions.mClearDepth.stencil);
+			pDepthStencilTarget, clearFlag, targetLoadActions.mClearDepth.depth, targetLoadActions.mClearDepth.stencil);
 	}
 }
 
@@ -3478,7 +3501,7 @@ void d3d11_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	D3D11_VIEWPORT viewport = {};
 	viewport.Width = width;
@@ -3495,7 +3518,7 @@ void d3d11_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	D3D11_RECT scissor = {};
 	scissor.left = x;
@@ -3510,7 +3533,7 @@ void d3d11_cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	ID3D11DepthStencilState* pDepth = NULL;
 	uint32_t                 value = 0;
@@ -3532,30 +3555,30 @@ void d3d11_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 	ASSERT(pPipeline);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	static const float dummyClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-	if (pCmd->pRenderer->mD3D11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0)
+	if (pCmd->pRenderer->mDx11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0)
 	{
 		reset_uavs(pContext);
 	}
 
-	if (pPipeline->mD3D11.mType == PIPELINE_TYPE_GRAPHICS)
+	if (pPipeline->mDx11.mType == PIPELINE_TYPE_GRAPHICS)
 	{
 		// Set InputAssembly, Raster and Output state settings.
-		pContext->IASetPrimitiveTopology(pPipeline->mD3D11.mDxPrimitiveTopology);
-		pContext->IASetInputLayout(pPipeline->mD3D11.pDxInputLayout);
-		pContext->RSSetState(pPipeline->mD3D11.pRasterizerState);
-		pContext->OMSetDepthStencilState(pPipeline->mD3D11.pDepthState, 0);
-		pContext->OMSetBlendState(pPipeline->mD3D11.pBlendState, dummyClearColor, ~0);
+		pContext->IASetPrimitiveTopology(pPipeline->mDx11.mPrimitiveTopology);
+		pContext->IASetInputLayout(pPipeline->mDx11.pInputLayout);
+		pContext->RSSetState(pPipeline->mDx11.pRasterizerState);
+		pContext->OMSetDepthStencilState(pPipeline->mDx11.pDepthState, 0);
+		pContext->OMSetBlendState(pPipeline->mDx11.pBlendState, dummyClearColor, ~0);
 
 		// Set shaders.
-		pContext->VSSetShader(pPipeline->mD3D11.pDxVertexShader, NULL, 0);
-		pContext->PSSetShader(pPipeline->mD3D11.pDxPixelShader, NULL, 0);
-		pContext->GSSetShader(pPipeline->mD3D11.pDxGeometryShader, NULL, 0);
-		pContext->DSSetShader(pPipeline->mD3D11.pDxDomainShader, NULL, 0);
-		pContext->HSSetShader(pPipeline->mD3D11.pDxHullShader, NULL, 0);
+		pContext->VSSetShader(pPipeline->mDx11.pVertexShader, NULL, 0);
+		pContext->PSSetShader(pPipeline->mDx11.pPixelShader, NULL, 0);
+		pContext->GSSetShader(pPipeline->mDx11.pGeometryShader, NULL, 0);
+		pContext->DSSetShader(pPipeline->mDx11.pDomainShader, NULL, 0);
+		pContext->HSSetShader(pPipeline->mDx11.pHullShader, NULL, 0);
 	}
 	else
 	{
@@ -3563,7 +3586,7 @@ void d3d11_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 		pContext->OMSetDepthStencilState(NULL, 0);
 		pContext->OMSetBlendState(NULL, dummyClearColor, ~0);
 		reset_shader_resources(pContext);
-		pContext->CSSetShader(pPipeline->mD3D11.pDxComputeShader, NULL, 0);
+		pContext->CSSetShader(pPipeline->mDx11.pComputeShader, NULL, 0);
 	}
 }
 
@@ -3625,42 +3648,42 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 {
 	ASSERT(pCmd);
 	ASSERT(pDescriptorSet);
-	ASSERT(index < pDescriptorSet->mD3D11.mMaxSets);
+	ASSERT(index < pDescriptorSet->mDx11.mMaxSets);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
-	ID3D11DeviceContext1* pContext1 = pRenderer->mD3D11.pDxContext1;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
+	ID3D11DeviceContext1* pContext1 = pRenderer->mDx11.pContext1;
 
-	const RootSignature* pRootSignature = pDescriptorSet->mD3D11.pRootSignature;
+	const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
 
 	// Texture samplers.
-	for (uint32_t i = 0; i < pRootSignature->mD3D11.mStaticSamplerCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mStaticSamplerCount; ++i)
 	{
 		set_samplers(
-			pContext, pRootSignature->mD3D11.pStaticSamplerStages[i], pRootSignature->mD3D11.pStaticSamplerSlots[i], 1,
-			&pRootSignature->mD3D11.ppStaticSamplers[i]);
+			pContext, pRootSignature->mDx11.pStaticSamplerStages[i], pRootSignature->mDx11.pStaticSamplerSlots[i], 1,
+			&pRootSignature->mDx11.ppStaticSamplers[i]);
 	}
 
 	// Shader resources.
-	for (uint32_t i = 0; i < pRootSignature->mD3D11.mSrvCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mSrvCount; ++i)
 	{
-		DescriptorHandle* pHandle = &pDescriptorSet->mD3D11.pHandles[index].pSRVs[i];
+		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSRVs[i];
 		if (pHandle->pHandle)
 			set_shader_resources(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11ShaderResourceView**)&pHandle->pHandle);
 	}
 
 	// UAVs
-	for (uint32_t i = 0; i < pRootSignature->mD3D11.mUavCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mUavCount; ++i)
 	{
-		DescriptorHandle* pHandle = &pDescriptorSet->mD3D11.pHandles[index].pUAVs[i];
+		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pUAVs[i];
 		if (pHandle->pHandle)
 			pContext->CSSetUnorderedAccessViews(pHandle->mBinding, 1, (ID3D11UnorderedAccessView**)&pHandle->pHandle, NULL);
 	}
 
 	// Constant buffers(Uniform buffers)
-	for (uint32_t i = 0; i < pRootSignature->mD3D11.mCbvCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mCbvCount; ++i)
 	{
-		CBV* pHandle = &pDescriptorSet->mD3D11.pHandles[index].pCBVs[i];
+		CBV* pHandle = &pDescriptorSet->mDx11.pHandles[index].pCBVs[i];
 		if (pHandle->pHandle)
 		{
 			if (pHandle->mOffset || pHandle->mSize)
@@ -3675,9 +3698,9 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 		}
 	}
 
-	for (uint32_t i = 0; i < pRootSignature->mD3D11.mSamplerCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mSamplerCount; ++i)
 	{
-		DescriptorHandle* pHandle = &pDescriptorSet->mD3D11.pHandles[index].pSamplers[i];
+		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSamplers[i];
 		if (pHandle->pHandle)
 			set_samplers(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11SamplerState**)&pHandle->pHandle);
 	}
@@ -3691,9 +3714,9 @@ void d3d11_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32
 	ASSERT(paramIndex >= 0 && paramIndex < pRootSignature->mDescriptorCount);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
-	if (!pCmd->mD3D11.pRootConstantBuffer)
+	if (!pCmd->mDx11.pRootConstantBuffer)
 	{
 		Buffer*    buffer = {};
 		BufferDesc bufDesc = {};
@@ -3701,17 +3724,17 @@ void d3d11_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32
 		bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		bufDesc.mSize = 256;
 		addBuffer(pCmd->pRenderer, &bufDesc, &buffer);
-		pCmd->mD3D11.pRootConstantBuffer = buffer->mD3D11.pDxResource;
+		pCmd->mDx11.pRootConstantBuffer = buffer->mDx11.pResource;
 		SAFE_FREE(buffer);
 	}
 
 	D3D11_MAPPED_SUBRESOURCE sub = {};
 	const DescriptorInfo*    pDesc = pRootSignature->pDescriptors + paramIndex;
 
-	pContext->Map(pCmd->mD3D11.pRootConstantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &sub);
+	pContext->Map(pCmd->mDx11.pRootConstantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &sub);
 	memcpy(sub.pData, pConstants, pDesc->mSize * sizeof(uint32_t));
-	pContext->Unmap(pCmd->mD3D11.pRootConstantBuffer, 0);
-	set_constant_buffers(pContext, (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg, 1, &pCmd->mD3D11.pRootConstantBuffer);
+	pContext->Unmap(pCmd->mDx11.pRootConstantBuffer, 0);
+	set_constant_buffers(pContext, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg, 1, &pCmd->mDx11.pRootConstantBuffer);
 }
 
 void d3d11_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
@@ -3722,8 +3745,8 @@ void d3d11_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, Descripto
 
 	d3d11_cmdBindDescriptorSet(pCmd, index, pDescriptorSet);
 
-	const RootSignature* pRootSignature = pDescriptorSet->mD3D11.pRootSignature;
-	ID3D11DeviceContext1* pContext1 = pCmd->pRenderer->mD3D11.pDxContext1;
+	const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
+	ID3D11DeviceContext1* pContext1 = pCmd->pRenderer->mDx11.pContext1;
 	ASSERT(pContext1);
 
 	for (uint32_t i = 0; i < count; ++i)
@@ -3749,21 +3772,21 @@ void d3d11_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, Descripto
 			range.mSize <= D3D11_REQ_CONSTANT_BUFFER_SIZE, "Descriptor (%s) - pRange->mSize is %u which exceeds max size %u",
 			pDesc->pName, range.mSize, D3D11_REQ_CONSTANT_BUFFER_SIZE);
 
-		set_constant_buffer_offset(pContext1, (ShaderStage)pDesc->mD3D11.mUsedStages, pDesc->mD3D11.mReg,
-			range.mOffset, range.mSize, pParam->ppBuffers[0]->mD3D11.pDxResource);
+		set_constant_buffer_offset(pContext1, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg,
+			range.mOffset, range.mSize, pParam->ppBuffers[0]->mDx11.pResource);
 	}
 }
 
 void d3d11_cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
 {
 	ASSERT(pCmd);
-	ASSERT(pBuffer->mD3D11.pDxResource);
+	ASSERT(pBuffer->mDx11.pResource);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->IASetIndexBuffer(
-		(ID3D11Buffer*)pBuffer->mD3D11.pDxResource, INDEX_TYPE_UINT16 == indexType ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT,
+		(ID3D11Buffer*)pBuffer->mDx11.pResource, INDEX_TYPE_UINT16 == indexType ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT,
 		(uint32_t)offset);
 }
 
@@ -3775,14 +3798,14 @@ void d3d11_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffe
 	ASSERT(pStrides);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	ID3D11Buffer* buffers[MAX_VERTEX_BINDINGS] = {};
 	uint32_t offsets[MAX_VERTEX_BINDINGS] = {};
 
 	for (uint32_t i = 0; i < bufferCount; ++i)
 	{
-		buffers[i] = ppBuffers[i]->mD3D11.pDxResource;
+		buffers[i] = ppBuffers[i]->mDx11.pResource;
 		offsets[i] = (uint32_t)(pOffsets ? pOffsets[i] : 0);
 	}
 
@@ -3794,7 +3817,7 @@ void d3d11_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->Draw(vertexCount, firstVertex);
 }
@@ -3804,7 +3827,7 @@ void d3d11_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVerte
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
 }
@@ -3814,7 +3837,7 @@ void d3d11_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, u
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->DrawIndexed(indexCount, firstIndex, firstVertex);
 }
@@ -3825,7 +3848,7 @@ void d3d11_cmdDrawIndexedInstanced(
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->DrawIndexedInstanced(indexCount, instanceCount, firstIndex, firstVertex, firstInstance);
 }
@@ -3835,7 +3858,7 @@ void d3d11_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, ui
 	ASSERT(pCmd);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	pContext->Dispatch(groupCountX, groupCountY, groupCountZ);
 }
@@ -3855,33 +3878,33 @@ void d3d11_acquireNextImage(
 	Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSignalSemaphore, Fence* pFence, uint32_t* pSwapChainImageIndex)
 {
 	// We only have read/write access to the first buffer.
-	pSwapChain->mD3D11.mImageIndex = 0;
-	*pSwapChainImageIndex = pSwapChain->mD3D11.mImageIndex;
+	pSwapChain->mDx11.mImageIndex = 0;
+	*pSwapChainImageIndex = pSwapChain->mDx11.mImageIndex;
 }
 
-static void util_wait_for_fence(ID3D11DeviceContext* pDxContext, Fence* pFence)
+static void util_wait_for_fence(ID3D11DeviceContext* pContext, Fence* pFence)
 {
 	HRESULT hres = S_FALSE;
-	while (hres != S_OK && pFence->mD3D11.mSubmitted)
+	while (hres != S_OK && pFence->mDx11.mSubmitted)
 	{
-		hres = pDxContext->GetData(pFence->mD3D11.pDX11Query, NULL, 0, 0);
+		hres = pContext->GetData(pFence->mDx11.pDX11Query, NULL, 0, 0);
 		threadSleep(0);
 	}
-	pFence->mD3D11.mSubmitted = false;
+	pFence->mDx11.mSubmitted = false;
 }
 
 void d3d11_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 {
 	Fence* pFence = pDesc->pSignalFence;
 	Cmd**  ppCmds = pDesc->ppCmds;
-	pQueue->mD3D11.pFence = pFence;
-	ID3D11DeviceContext* pContext = ppCmds[0]->pRenderer->mD3D11.pDxContext;
+	pQueue->mDx11.pFence = pFence;
+	ID3D11DeviceContext* pContext = ppCmds[0]->pRenderer->mDx11.pContext;
 
 	if (pFence)
 	{
 		util_wait_for_fence(pContext, pFence);
-		pFence->mD3D11.mSubmitted = true;
-		pContext->End(pFence->mD3D11.pDX11Query);
+		pFence->mDx11.mSubmitted = true;
+		pContext->End(pFence->mDx11.pDX11Query);
 	}
 }
 
@@ -3889,17 +3912,17 @@ void d3d11_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 {
 	if (pDesc->pSwapChain)
 	{
-		HRESULT hr = pDesc->pSwapChain->mD3D11.pDxSwapChain->Present(pDesc->pSwapChain->mD3D11.mDxSyncInterval, 0);
+		HRESULT hr = pDesc->pSwapChain->mDx11.pSwapChain->Present(pDesc->pSwapChain->mDx11.mSyncInterval, 0);
 		if (!SUCCEEDED(hr))
 		{
 			LOGF(
-				eERROR, "%s: FAILED with HRESULT: %u", "pDesc->pSwapChain->pDxSwapChain->Present(pDesc->pSwapChain->mDxSyncInterval, 0)",
+				eERROR, "%s: FAILED with HRESULT: %u", "pDesc->pSwapChain->pSwapChain->Present(pDesc->pSwapChain->mSyncInterval, 0)",
 				(uint32_t)hr);
 
 #if defined(_WINDOWS)
 			if (hr == DXGI_ERROR_DEVICE_REMOVED)
 			{
-				LOGF(eERROR, "ERROR_DEVICE_REMOVED: %u", (uint32_t)pQueue->mD3D11.pDxDevice->GetDeviceRemovedReason());
+				LOGF(eERROR, "ERROR_DEVICE_REMOVED: %u", (uint32_t)pQueue->mDx11.pDevice->GetDeviceRemovedReason());
 				threadSleep(5000);    // Wait for a few seconds to allow the driver to come back online before doing a reset.
 				ResetDesc resetDescriptor;
 				resetDescriptor.mType = RESET_TYPE_DEVICE_LOST;
@@ -3923,12 +3946,12 @@ void d3d11_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenc
 {
 	UNREF_PARAM(pRenderer);
 
-	if (pFence->mD3D11.mSubmitted)
+	if (pFence->mDx11.mSubmitted)
 	{
-		HRESULT hres = pRenderer->mD3D11.pDxContext->GetData(pFence->mD3D11.pDX11Query, NULL, 0, 0);
+		HRESULT hres = pRenderer->mDx11.pContext->GetData(pFence->mDx11.pDX11Query, NULL, 0, 0);
 		if (hres == S_OK)
 		{
-			pFence->mD3D11.mSubmitted = false;
+			pFence->mDx11.mSubmitted = false;
 			*pFenceStatus = FENCE_STATUS_COMPLETE;
 		}
 		else
@@ -3946,15 +3969,15 @@ void d3d11_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFen
 {
 	for (uint32_t i = 0; i < fenceCount; ++i)
 	{
-		util_wait_for_fence(pRenderer->mD3D11.pDxContext, ppFences[i]);
+		util_wait_for_fence(pRenderer->mDx11.pContext, ppFences[i]);
 	}
 }
 
 void d3d11_waitQueueIdle(Queue* pQueue)
 {
-	if (pQueue && pQueue->mD3D11.pFence && pQueue->mD3D11.pFence->mD3D11.mSubmitted)
+	if (pQueue && pQueue->mDx11.pFence && pQueue->mDx11.pFence->mDx11.mSubmitted)
 	{
-		util_wait_for_fence(pQueue->mD3D11.pDxContext, pQueue->mD3D11.pFence);
+		util_wait_for_fence(pQueue->mDx11.pContext, pQueue->mDx11.pFence);
 	}
 }
 
@@ -3966,7 +3989,7 @@ void d3d11_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 	(*ppSwapChain)->mEnableVsync = !(*ppSwapChain)->mEnableVsync;
 
 	//toggle vsync present flag (this can go up to 4 but we don't need to refresh on nth vertical sync)
-	(*ppSwapChain)->mD3D11.mDxSyncInterval = ((*ppSwapChain)->mD3D11.mDxSyncInterval + 1) % 2;
+	(*ppSwapChain)->mDx11.mSyncInterval = ((*ppSwapChain)->mDx11.mSyncInterval + 1) % 2;
 }
 /************************************************************************/
 // Utility functions
@@ -4013,7 +4036,7 @@ D3D11_QUERY util_to_dx_query(QueryType type)
 
 void d3d11_getTimestampFrequency(Queue* pQueue, double* pFrequency)
 {
-	ID3D11DeviceContext* pContext = pQueue->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pQueue->mDx11.pContext;
 	ID3D11Device*        pDevice = NULL;
 	ID3D11Query*         pDisjointQuery = NULL;
 	D3D11_QUERY_DESC     desc = {};
@@ -4044,9 +4067,9 @@ void d3d11_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 	ASSERT(pQueryPool);
 
 	pQueryPool->mCount = pDesc->mQueryCount;
-	pQueryPool->mD3D11.mType = util_to_dx_query(pDesc->mType);
+	pQueryPool->mDx11.mType = util_to_dx_query(pDesc->mType);
 
-	pQueryPool->mD3D11.ppDxQueries = (ID3D11Query**)(pQueryPool + 1);
+	pQueryPool->mDx11.ppQueries = (ID3D11Query**)(pQueryPool + 1);
 
 	D3D11_QUERY_DESC desc = {};
 	desc.MiscFlags = 0;
@@ -4054,7 +4077,7 @@ void d3d11_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 
 	for (uint32_t i = 0; i < pDesc->mQueryCount; ++i)
 	{
-		pRenderer->mD3D11.pDxDevice->CreateQuery(&desc, &pQueryPool->mD3D11.ppDxQueries[i]);
+		pRenderer->mDx11.pDevice->CreateQuery(&desc, &pQueryPool->mDx11.ppQueries[i]);
 	}
 
 	*ppQueryPool = pQueryPool;
@@ -4065,7 +4088,7 @@ void d3d11_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	UNREF_PARAM(pRenderer);
 	for (uint32_t i = 0; i < pQueryPool->mCount; ++i)
 	{
-		SAFE_RELEASE(pQueryPool->mD3D11.ppDxQueries[i]);
+		SAFE_RELEASE(pQueryPool->mDx11.ppQueries[i]);
 	}
 	SAFE_FREE(pQueryPool);
 }
@@ -4076,9 +4099,9 @@ void d3d11_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 	ASSERT(pQuery);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
-	pContext->End(pQueryPool->mD3D11.ppDxQueries[pQuery->mIndex]);
+	pContext->End(pQueryPool->mDx11.ppQueries[pQuery->mIndex]);
 }
 
 void d3d11_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)    //-V524
@@ -4087,9 +4110,9 @@ void d3d11_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)    /
 	ASSERT(pQuery);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
-	pContext->End(pQueryPool->mD3D11.ppDxQueries[pQuery->mIndex]);
+	pContext->End(pQueryPool->mDx11.ppQueries[pQuery->mIndex]);
 }
 
 void d3d11_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
@@ -4098,21 +4121,21 @@ void d3d11_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBu
 	ASSERT(pReadbackBuffer);
 
 	Renderer*            pRenderer = pCmd->pRenderer;
-	ID3D11DeviceContext* pContext = pRenderer->mD3D11.pDxContext;
+	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
 	if (queryCount)
 	{
 		D3D11_MAPPED_SUBRESOURCE sub = {};
-		pContext->Map(pReadbackBuffer->mD3D11.pDxResource, 0, D3D11_MAP_READ, 0, &sub);
+		pContext->Map(pReadbackBuffer->mDx11.pResource, 0, D3D11_MAP_READ, 0, &sub);
 		uint64_t* pResults = (uint64_t*)sub.pData;
 
 		for (uint32_t i = startQuery; i < startQuery + queryCount; ++i)
 		{
-			while (pContext->GetData(pQueryPool->mD3D11.ppDxQueries[i], &pResults[i], sizeof(uint64_t), 0) != S_OK)
+			while (pContext->GetData(pQueryPool->mDx11.ppQueries[i], &pResults[i], sizeof(uint64_t), 0) != S_OK)
 				threadSleep(0);
 		}
 
-		pContext->Unmap(pReadbackBuffer->mD3D11.pDxResource, 0);
+		pContext->Unmap(pReadbackBuffer->mDx11.pResource, 0);
 	}
 }
 /************************************************************************/
@@ -4132,14 +4155,14 @@ void d3d11_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char*
 	wchar_t markerName[256] = { 0 };
 	int     nameLen = int(strlen(pName));
 	MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
-	pCmd->pRenderer->mD3D11.pUserDefinedAnnotation->BeginEvent(markerName);
+	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->BeginEvent(markerName);
 #endif
 }
 
 void d3d11_cmdEndDebugMarker(Cmd* pCmd)
 {
 #if defined(ENABLE_PERFORMANCE_MARKER)
-	pCmd->pRenderer->mD3D11.pUserDefinedAnnotation->EndEvent();
+	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->EndEvent();
 #endif
 }
 
@@ -4149,11 +4172,11 @@ void d3d11_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* p
 	wchar_t markerName[256] = { 0 };
 	int     nameLen = int(strlen(pName));
 	MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
-	pCmd->pRenderer->mD3D11.pUserDefinedAnnotation->SetMarker(markerName);
+	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->SetMarker(markerName);
 #endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-	SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->pRenderer->mD3D11.pDxContext, pName);
+	SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->pRenderer->mDx11.pContext, pName);
 #endif
 }
 
@@ -4172,7 +4195,7 @@ void d3d11_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName
 	ASSERT(pName);
 
 	UNREF_PARAM(pRenderer);
-	pBuffer->mD3D11.pDxResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1, pName);
+	pBuffer->mDx11.pResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1, pName);
 #endif
 }
 
@@ -4184,7 +4207,7 @@ void d3d11_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pN
 	ASSERT(pName);
 
 	UNREF_PARAM(pRenderer);
-	pTexture->mD3D11.pDxResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1u, pName);
+	pTexture->mDx11.pResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1u, pName);
 #endif
 }
 

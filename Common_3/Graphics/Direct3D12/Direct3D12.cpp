@@ -554,6 +554,29 @@ constexpr D3D12_DEPTH_STENCIL_DESC util_to_depth_desc(const DepthStateDesc* pDes
 	return ret;
 }
 
+static inline FORGE_CONSTEXPR uint8_t ToColorWriteMask(ColorMask mask)
+{
+	uint8_t ret = 0;
+	if (mask & COLOR_MASK_RED)
+	{
+		ret |= D3D12_COLOR_WRITE_ENABLE_RED;
+	}
+	if (mask & COLOR_MASK_GREEN)
+	{
+		ret |= D3D12_COLOR_WRITE_ENABLE_GREEN;
+	}
+	if (mask & COLOR_MASK_BLUE)
+	{
+		ret |= D3D12_COLOR_WRITE_ENABLE_BLUE;
+	}
+	if (mask & COLOR_MASK_ALPHA)
+	{
+		ret |= D3D12_COLOR_WRITE_ENABLE_ALPHA;
+	}
+
+	return ret;
+}
+
 constexpr D3D12_BLEND_DESC util_to_blend_desc(const BlendStateDesc* pDesc)
 {
 	int blendDescIndex = 0;
@@ -592,7 +615,7 @@ constexpr D3D12_BLEND_DESC util_to_blend_desc(const BlendStateDesc* pDesc)
 				 gDx12BlendConstantTranslator[pDesc->mDstAlphaFactors[blendDescIndex]] != D3D12_BLEND_ZERO);
 
 			ret.RenderTarget[i].BlendEnable = blendEnable;
-			ret.RenderTarget[i].RenderTargetWriteMask = (UINT8)pDesc->mMasks[blendDescIndex];
+			ret.RenderTarget[i].RenderTargetWriteMask = ToColorWriteMask(pDesc->mColorWriteMasks[blendDescIndex]);
 			ret.RenderTarget[i].BlendOp = gDx12BlendOpTranslator[pDesc->mBlendModes[blendDescIndex]];
 			ret.RenderTarget[i].SrcBlend = gDx12BlendConstantTranslator[pDesc->mSrcFactors[blendDescIndex]];
 			ret.RenderTarget[i].DestBlend = gDx12BlendConstantTranslator[pDesc->mDstFactors[blendDescIndex]];
@@ -664,12 +687,12 @@ static void internal_log(LogLevel level, const char* msg, const char* component)
 void AddSrv(
 	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, const D3D12_SHADER_RESOURCE_VIEW_DESC* pSrvDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
 	}
-	pRenderer->mD3D12.pDxDevice->CreateShaderResourceView(pResource, pSrvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateShaderResourceView(pResource, pSrvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 static void AddBufferSrv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, bool raw, uint32_t firstElement, uint32_t elementCount, uint32_t stride, DxDescriptorID* pOutSrv)
@@ -711,12 +734,12 @@ static void AddUav(
 	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, ID3D12Resource* pCounterResource,
 	const D3D12_UNORDERED_ACCESS_VIEW_DESC* pUavDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
 	}
-	pRenderer->mD3D12.pDxDevice->CreateUnorderedAccessView(pResource, pCounterResource, pUavDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateUnorderedAccessView(pResource, pCounterResource, pUavDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 static void AddBufferUav(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pBuffer, ID3D12Resource* pCounterBuffer, uint32_t counterOffset, bool raw, uint32_t firstElement, uint32_t elementCount, uint32_t stride, DxDescriptorID* pOutUav)
@@ -752,7 +775,7 @@ static void AddTypedBufferUav(Renderer* pRenderer, DescriptorHeap* pOptionalHeap
 	D3D12_FEATURE_DATA_FORMAT_SUPPORT FormatSupport = { uavDesc.Format, D3D12_FORMAT_SUPPORT1_NONE,
 														D3D12_FORMAT_SUPPORT2_NONE };
 	HRESULT                           hr =
-		pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &FormatSupport, sizeof(FormatSupport));
+		pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &FormatSupport, sizeof(FormatSupport));
 	if (!SUCCEEDED(hr) || !(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_LOAD) ||
 		!(FormatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE))
 	{
@@ -766,19 +789,19 @@ static void AddTypedBufferUav(Renderer* pRenderer, DescriptorHeap* pOptionalHeap
 
 static void AddCbv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, const D3D12_CONSTANT_BUFFER_VIEW_DESC* pCbvDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
 	}
-	pRenderer->mD3D12.pDxDevice->CreateConstantBufferView(pCbvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateConstantBufferView(pCbvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 static void AddRtv(
 	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
 	DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -873,14 +896,14 @@ static void AddRtv(
 		default: break;
 	}
 
-	pRenderer->mD3D12.pDxDevice->CreateRenderTargetView(pResource, &rtvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateRenderTargetView(pResource, &rtvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 static void AddDsv(
 	Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
 	DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
@@ -964,17 +987,17 @@ static void AddDsv(
 		default: break;
 	}
 
-	pRenderer->mD3D12.pDxDevice->CreateDepthStencilView(pResource, &dsvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateDepthStencilView(pResource, &dsvDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 static void AddSampler(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, const D3D12_SAMPLER_DESC* pSamplerDesc, DxDescriptorID* pInOutId)
 {
-	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
+	DescriptorHeap* heap = pOptionalHeap ? pOptionalHeap : pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
 	if (D3D12_DESCRIPTOR_ID_NONE == *pInOutId)
 	{
 		*pInOutId = consume_descriptor_handles(heap, 1);
 	}
-	pRenderer->mD3D12.pDxDevice->CreateSampler(pSamplerDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
+	pRenderer->mDx.pDevice->CreateSampler(pSamplerDesc, descriptor_id_to_cpu_handle(heap, *pInOutId));
 }
 
 D3D12_DEPTH_STENCIL_DESC gDefaultDepthDesc = {};
@@ -1045,7 +1068,7 @@ static void add_default_resources(Renderer* pRenderer)
 	blendStateDesc.mDstFactors[0] = BC_ZERO;
 	blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
 	blendStateDesc.mSrcFactors[0] = BC_ONE;
-	blendStateDesc.mMasks[0] = ALL;
+	blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
 	blendStateDesc.mIndependentBlend = false;
 	gDefaultBlendDesc = util_to_blend_desc(&blendStateDesc);
@@ -1067,9 +1090,9 @@ static void add_default_resources(Renderer* pRenderer)
 
 static void remove_default_resources(Renderer* pRenderer)
 {
-	return_descriptor_handles(pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pRenderer->pNullDescriptors->mNullSampler, 1);
+	return_descriptor_handles(pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pRenderer->pNullDescriptors->mNullSampler, 1);
 
-	DescriptorHeap* heap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* heap = pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	for (uint32_t i = 0; i < TEXTURE_DIM_COUNT; ++i)
 	{
 		return_descriptor_handles(heap, pRenderer->pNullDescriptors->mNullTextureSRV[i], 1);
@@ -1646,12 +1669,12 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 						if (gpuDesc)
 						{
 							Renderer renderer = {};
-							D3D12CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&renderer.mD3D12.pDxDevice));
+							D3D12CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&renderer.mDx.pDevice));
 							hook_fill_gpu_desc(&renderer, feature_levels[level], pGpuDesc);
 							//get preset for current gpu description
 							pGpuDesc->mPreset =
 								getGPUPresetLevel(pGpuDesc->mVendorId, pGpuDesc->mDeviceId, pGpuDesc->mRevisionId);
-							SAFE_RELEASE(renderer.mD3D12.pDxDevice);
+							SAFE_RELEASE(renderer.mDx.pDevice);
 						}
 						else
 						{
@@ -1848,7 +1871,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	// If Aftermath detects that any of these tools are present it will fail initialization.
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
 	//add debug layer if in debug mode
-	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mD3D12.pDXDebug), (void**)&(pRenderer->mD3D12.pDXDebug))))
+	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
 	{
 		hook_enable_debug_layer(pRenderer);
 	}
@@ -1870,23 +1893,23 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 
 #if defined(XBOX)
 	// Create the DX12 API device object.
-	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, &pRenderer->mD3D12.pDxDevice));
+	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, &pRenderer->mDx.pDevice));
 
 #if defined(ENABLE_GRAPHICS_DEBUG)
 	//Sets the callback functions to invoke when the GPU hangs
-	//pRenderer->mD3D12.pDxDevice->SetHangCallbacksX(HANGBEGINCALLBACK, HANGPRINTCALLBACK, NULL);
+	//pRenderer->mDx.pDevice->SetHangCallbacksX(HANGBEGINCALLBACK, HANGPRINTCALLBACK, NULL);
 #endif
 
 	// First, retrieve the underlying DXGI device from the D3D device.
 	IDXGIDevice1* dxgiDevice;
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->QueryInterface(IID_ARGS(&dxgiDevice)));
+	CHECK_HRESULT(pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&dxgiDevice)));
 
 	// Identify the physical adapter (GPU or card) this device is running on.
 	IDXGIAdapter* dxgiAdapter;
 	CHECK_HRESULT(dxgiDevice->GetAdapter(&dxgiAdapter));
 
 	// And obtain the factory object that created it.
-	CHECK_HRESULT(dxgiAdapter->GetParent(IID_ARGS(&pRenderer->mD3D12.pDXGIFactory)));
+	CHECK_HRESULT(dxgiAdapter->GetParent(IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
 
 	uint32_t gpuCount = 1;
 	GpuDesc  gpuDesc[1] = {};
@@ -1897,7 +1920,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	auto isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex) -> bool { return false; };
 
 	hook_fill_gpu_desc(pRenderer, D3D_FEATURE_LEVEL_12_1, &gpuDesc[0]);
-	QueryGPUSettings(pRenderer->mD3D12.pDxDevice, &gpuDesc[0], &gpuSettings[0]);
+	QueryGPUSettings(pRenderer->mDx.pDevice, &gpuDesc[0], &gpuSettings[0]);
 
 #else
 	UINT flags = 0;
@@ -1905,13 +1928,13 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mD3D12.pDXGIFactory)));
+	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
 
 	uint32_t       gpuCount = 0;
 	bool           foundSoftwareAdapter = false;
 
 	// Find number of usable GPUs
-	util_enumerate_gpus(pRenderer->mD3D12.pDXGIFactory, &gpuCount, NULL, &foundSoftwareAdapter);
+	util_enumerate_gpus(pRenderer->mDx.pDXGIFactory, &gpuCount, NULL, &foundSoftwareAdapter);
 
 	// If the only adapter we found is a software adapter, log error message for QA
 	if (!gpuCount && foundSoftwareAdapter)
@@ -1926,7 +1949,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 	gpuCount = 0;
 
-	util_enumerate_gpus(pRenderer->mD3D12.pDXGIFactory, &gpuCount, gpuDesc, NULL);
+	util_enumerate_gpus(pRenderer->mDx.pDXGIFactory, &gpuCount, gpuDesc, NULL);
 	ASSERT(gpuCount > 0);
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
@@ -1963,7 +1986,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 		}
 
 		// If shader model 6.0 or higher is requested, prefer the GPU which supports it
-		if (gpu1.pRenderer->mShaderTarget >= shader_target_6_0)
+		if (gpu1.pRenderer->mShaderTarget >= SHADER_TARGET_6_0)
 		{
 			if (gpu1.mFeatureDataOptions1.WaveOps != gpu2.mFeatureDataOptions1.WaveOps)
 				return gpu1.mFeatureDataOptions1.WaveOps;
@@ -2002,10 +2025,10 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 		}
 	}
 	// Get the latest and greatest feature level gpu
-	CHECK_HRESULT(gpuDesc[gpuIndex].pGpu->QueryInterface(IID_ARGS(&pRenderer->mD3D12.pDxActiveGPU)));
-	ASSERT(pRenderer->mD3D12.pDxActiveGPU != NULL);
-	pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pActiveGpuSettings = gpuSettings[gpuIndex];
+	CHECK_HRESULT(gpuDesc[gpuIndex].pGpu->QueryInterface(IID_ARGS(&pRenderer->mDx.pGpu)));
+	ASSERT(pRenderer->mDx.pGpu != NULL);
+	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+	*pRenderer->pSettings = gpuSettings[gpuIndex];
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
@@ -2014,11 +2037,11 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 
 	// Print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mRevisionId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel));
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 
 	if (pFeatureLevel)
 		*pFeatureLevel = gpuDesc[gpuIndex].mMaxSupportedFeatureLevel;
@@ -2031,9 +2054,9 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 {
 #if !defined(XBOX)
-	if (pDesc->pContext && pDesc->pContext->mD3D12.pDXDebug)
+	if (pDesc->pContext && pDesc->pContext->mDx.pDXDebug)
 	{
-		pDesc->pContext->mD3D12.pDXDebug->QueryInterface(IID_ARGS(&pRenderer->mD3D12.pDXDebug));
+		pDesc->pContext->mDx.pDXDebug->QueryInterface(IID_ARGS(&pRenderer->mDx.pDXDebug));
 	}
 #endif
 
@@ -2058,11 +2081,11 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	{
 		ASSERT(pDesc->mGpuIndex < pDesc->pContext->mGpuCount);
 
-		CHECK_HRESULT(pDesc->pContext->mD3D12.pDXGIFactory->QueryInterface(IID_ARGS(&pRenderer->mD3D12.pDXGIFactory)));
-		CHECK_HRESULT(pDesc->pContext->mGpus[pDesc->mGpuIndex].mD3D12.pDxGPU->QueryInterface(IID_ARGS(&pRenderer->mD3D12.pDxActiveGPU)));
-		pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-		*pRenderer->pActiveGpuSettings = pDesc->pContext->mGpus[pDesc->mGpuIndex].mSettings;
-		supportedFeatureLevel = pDesc->pContext->mGpus[pDesc->mGpuIndex].mD3D12.mMaxSupportedFeatureLevel;
+		CHECK_HRESULT(pDesc->pContext->mDx.pDXGIFactory->QueryInterface(IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
+		CHECK_HRESULT(pDesc->pContext->mGpus[pDesc->mGpuIndex].mDx.pGPU->QueryInterface(IID_ARGS(&pRenderer->mDx.pGpu)));
+		pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+		*pRenderer->pSettings = pDesc->pContext->mGpus[pDesc->mGpuIndex].mSettings;
+		supportedFeatureLevel = pDesc->pContext->mGpus[pDesc->mGpuIndex].mDx.mMaxSupportedFeatureLevel;
 	}
 	else
 #endif
@@ -2089,20 +2112,20 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 #if !defined(XBOX)
 	CHECK_HRESULT(D3D12CreateDevice(
-		pRenderer->mD3D12.pDxActiveGPU, supportedFeatureLevel, IID_ARGS(&pRenderer->mD3D12.pDxDevice)));
+		pRenderer->mDx.pGpu, supportedFeatureLevel, IID_ARGS(&pRenderer->mDx.pDevice)));
 #endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-	SetAftermathDevice(pRenderer->mD3D12.pDxDevice);
+	SetAftermathDevice(pRenderer->mDx.pDevice);
 #endif
 
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	HRESULT hr = pRenderer->mD3D12.pDxDevice->QueryInterface(IID_ARGS(&pRenderer->mD3D12.pDxDebugValidation));
+	HRESULT hr = pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&pRenderer->mDx.pDebugValidation));
 	if (SUCCEEDED(hr))
 	{
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
 
 		constexpr uint32_t maxHideMessages = 32;
 		uint32_t hideMessageCount = 0;
@@ -2118,7 +2141,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		// If we have >2 GPU's (eg. Laptop with integrated and dedicated GPU).
 		if (gpuCount >= 2)
 		{
-			pRenderer->mD3D12.mSuppressMismatchingCommandListDuringPresent = true;
+			pRenderer->mDx.mSuppressMismatchingCommandListDuringPresent = true;
 		}
 #endif
 
@@ -2127,7 +2150,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			D3D12_INFO_QUEUE_FILTER filter = {};
 			filter.DenyList.NumIDs = hideMessageCount;
 			filter.DenyList.pIDList = hideMessages;
-			pRenderer->mD3D12.pDxDebugValidation->AddStorageFilterEntries(&filter);
+			pRenderer->mDx.pDebugValidation->AddStorageFilterEntries(&filter);
 		}
 	}
 #endif
@@ -2137,27 +2160,27 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mD3D12.pDXGIFactory);
-	SAFE_RELEASE(pRenderer->mD3D12.pDxActiveGPU);
+	SAFE_RELEASE(pRenderer->mDx.pDXGIFactory);
+	SAFE_RELEASE(pRenderer->mDx.pGpu);
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	if (pRenderer->mD3D12.pDxDebugValidation)
+	if (pRenderer->mDx.pDebugValidation)
 	{
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, false);
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, false);
-		pRenderer->mD3D12.pDxDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
-		SAFE_RELEASE(pRenderer->mD3D12.pDxDebugValidation);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, false);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, false);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
+		SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
 	}
 #endif
 
 #if defined(XBOX)
 	extern void hook_remove_device(ID3D12Device * pDevice);
-	hook_remove_device(pRenderer->mD3D12.pDxDevice);
+	hook_remove_device(pRenderer->mDx.pDevice);
 #elif defined(ENABLE_GRAPHICS_DEBUG)
 	ID3D12DebugDevice* pDebugDevice = NULL;
-	pRenderer->mD3D12.pDxDevice->QueryInterface(&pDebugDevice);
+	pRenderer->mDx.pDevice->QueryInterface(&pDebugDevice);
 
-	SAFE_RELEASE(pRenderer->mD3D12.pDXDebug);
-	SAFE_RELEASE(pRenderer->mD3D12.pDxDevice);
+	SAFE_RELEASE(pRenderer->mDx.pDXDebug);
+	SAFE_RELEASE(pRenderer->mDx.pDevice);
 
 	if (pDebugDevice)
 	{
@@ -2166,7 +2189,7 @@ static void RemoveDevice(Renderer* pRenderer)
 		pDebugDevice->Release();
 	}
 #else
-	SAFE_RELEASE(pRenderer->mD3D12.pDxDevice);
+	SAFE_RELEASE(pRenderer->mDx.pDevice);
 #endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
@@ -2197,7 +2220,7 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	// If Aftermath detects that any of these tools are present it will fail initialization.
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(USE_NSIGHT_AFTERMATH)
 	//add debug layer if in debug mode
-	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mD3D12.pDXDebug), (void**)&(pRenderer->mD3D12.pDXDebug))))
+	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
 	{
 		hook_enable_debug_layer(pRenderer);
 	}
@@ -2209,7 +2232,7 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mD3D12.pDXGIFactory)));
+	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
 #endif
 
 	pRenderer->mUnlinkedRendererIndex = 0;
@@ -2217,7 +2240,7 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 
 void ExitCommon(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mD3D12.pDXGIFactory);
+	SAFE_RELEASE(pRenderer->mDx.pDXGIFactory);
 
 	nvapiExit();
 	agsExit();
@@ -2237,7 +2260,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	ASSERT(gRendererCount == 0);
 
 	RendererDesc fakeDesc = {};
-	fakeDesc.mDxFeatureLevel = pDesc->mDxFeatureLevel;
+	fakeDesc.mFeatureLevel = pDesc->mFeatureLevel;
 	fakeDesc.mEnableGPUBasedValidation = pDesc->mEnableGPUBasedValidation;
 
 	Renderer fakeRenderer = {};
@@ -2245,13 +2268,13 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	InitCommon(&fakeDesc, &fakeRenderer);
 
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
-	pContext->mD3D12.pDXGIFactory = fakeRenderer.mD3D12.pDXGIFactory;
-	pContext->mD3D12.pDXDebug = fakeRenderer.mD3D12.pDXDebug;
+	pContext->mDx.pDXGIFactory = fakeRenderer.mDx.pDXGIFactory;
+	pContext->mDx.pDXDebug = fakeRenderer.mDx.pDXDebug;
 
 	bool           foundSoftwareAdapter = false;
 
 	// Find number of usable GPUs
-	util_enumerate_gpus(pContext->mD3D12.pDXGIFactory, &pContext->mGpuCount, NULL, &foundSoftwareAdapter);
+	util_enumerate_gpus(pContext->mDx.pDXGIFactory, &pContext->mGpuCount, NULL, &foundSoftwareAdapter);
 
 	// If the only adapter we found is a software adapter, log error message for QA
 	if (!pContext->mGpuCount && foundSoftwareAdapter)
@@ -2264,18 +2287,18 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	ASSERT(pContext->mGpuCount);
 	GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = {};
 
-	util_enumerate_gpus(pContext->mD3D12.pDXGIFactory, &pContext->mGpuCount, gpuDesc, NULL);
+	util_enumerate_gpus(pContext->mDx.pDXGIFactory, &pContext->mGpuCount, gpuDesc, NULL);
 	ASSERT(pContext->mGpuCount > 0);
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
 		// Create device to query additional properties.
-		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mD3D12.pDxDevice));
+		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mDx.pDevice));
 
-		QueryGPUSettings(fakeRenderer.mD3D12.pDxDevice, &gpuDesc[i], &pContext->mGpus[i].mSettings);
-		pContext->mGpus[i].mD3D12.pDxGPU = gpuDesc[i].pGpu;
-		pContext->mGpus[i].mD3D12.mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+		QueryGPUSettings(fakeRenderer.mDx.pDevice, &gpuDesc[i], &pContext->mGpus[i].mSettings);
+		pContext->mGpus[i].mDx.pGPU = gpuDesc[i].pGpu;
+		pContext->mGpus[i].mDx.mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
 
-		SAFE_RELEASE(fakeRenderer.mD3D12.pDxDevice);
+		SAFE_RELEASE(fakeRenderer.mDx.pDevice);
 	}
 
 	*ppContext = pContext;
@@ -2287,16 +2310,16 @@ void d3d12_exitRendererContext(RendererContext* pContext)
 #if !defined(XBOX)
 	ASSERT(pContext);
 
-	SAFE_RELEASE(pContext->mD3D12.pDXDebug);
+	SAFE_RELEASE(pContext->mDx.pDXDebug);
 
 	Renderer fakeRenderer = {};
 
-	fakeRenderer.mD3D12.pDXGIFactory = pContext->mD3D12.pDXGIFactory;
+	fakeRenderer.mDx.pDXGIFactory = pContext->mDx.pDXGIFactory;
 	ExitCommon(&fakeRenderer);
 
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
-		SAFE_RELEASE(pContext->mGpus[i].mD3D12.pDxGPU);
+		SAFE_RELEASE(pContext->mGpus[i].mDx.pGPU);
 	}
 	SAFE_FREE(pContext);
 #endif
@@ -2339,11 +2362,11 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 
 #if !defined(XBOX)
 		//anything below LOW preset is not supported and we will exit
-		if (pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
 			//have the condition in the assert as well so its cleared when the assert message box appears
 
-			ASSERT(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
+			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
 
 			SAFE_FREE(pRenderer->pName);
 
@@ -2362,18 +2385,18 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 
 		d3d12_utils_caps_builder(pRenderer);
 
-		if (pRenderer->mShaderTarget >= shader_target_6_0)
+		if (pRenderer->mShaderTarget >= SHADER_TARGET_6_0)
 		{
 			// Query the level of support of Shader Model.
 			D3D12_FEATURE_DATA_SHADER_MODEL   shaderModelSupport = { D3D_SHADER_MODEL_6_0 };
 			D3D12_FEATURE_DATA_D3D12_OPTIONS1 waveIntrinsicsSupport = {};
-			if (!SUCCEEDED(pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(
+			if (!SUCCEEDED(pRenderer->mDx.pDevice->CheckFeatureSupport(
 					(D3D12_FEATURE)D3D12_FEATURE_SHADER_MODEL, &shaderModelSupport, sizeof(shaderModelSupport))))
 			{
 				return;
 			}
 			// Query the level of support of Wave Intrinsics.
-			if (!SUCCEEDED(pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(
+			if (!SUCCEEDED(pRenderer->mDx.pDevice->CheckFeatureSupport(
 					(D3D12_FEATURE)D3D12_FEATURE_D3D12_OPTIONS1, &waveIntrinsicsSupport, sizeof(waveIntrinsicsSupport))))
 			{
 				return;
@@ -2417,16 +2440,16 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 		/************************************************************************/
 		// Multi GPU - SLI Node Count
 		/************************************************************************/
-		uint32_t gpuCount = pRenderer->mD3D12.pDxDevice->GetNodeCount();
+		uint32_t gpuCount = pRenderer->mDx.pDevice->GetNodeCount();
 		pRenderer->mLinkedNodeCount = (pRenderer->mGpuMode == GPU_MODE_LINKED) ? gpuCount : 1;
 		if (pRenderer->mGpuMode == GPU_MODE_LINKED && pRenderer->mLinkedNodeCount < 2)
 			pRenderer->mGpuMode = GPU_MODE_SINGLE;
 		/************************************************************************/
 		// Descriptor heaps
 		/************************************************************************/
-		pRenderer->mD3D12.pCPUDescriptorHeaps = (DescriptorHeap**)tf_malloc(D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES * sizeof(DescriptorHeap*));
-		pRenderer->mD3D12.pCbvSrvUavHeaps = (DescriptorHeap**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(DescriptorHeap*));
-		pRenderer->mD3D12.pSamplerHeaps = (DescriptorHeap**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(DescriptorHeap*));
+		pRenderer->mDx.pCPUDescriptorHeaps = (DescriptorHeap**)tf_malloc(D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES * sizeof(DescriptorHeap*));
+		pRenderer->mDx.pCbvSrvUavHeaps = (DescriptorHeap**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(DescriptorHeap*));
+		pRenderer->mDx.pSamplerHeaps = (DescriptorHeap**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(DescriptorHeap*));
 
 		for (uint32_t i = 0; i < D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES; ++i)
 		{
@@ -2435,7 +2458,7 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 			desc.NodeMask = 0;    // CPU Descriptor Heap - Node mask is irrelevant
 			desc.NumDescriptors = gCpuDescriptorHeapProperties[i].mMaxDescriptors;
 			desc.Type = (D3D12_DESCRIPTOR_HEAP_TYPE)i;
-			add_descriptor_heap(pRenderer->mD3D12.pDxDevice, &desc, &pRenderer->mD3D12.pCPUDescriptorHeaps[i]);
+			add_descriptor_heap(pRenderer->mDx.pDevice, &desc, &pRenderer->mDx.pCPUDescriptorHeaps[i]);
 		}
 
 		// One shader visible heap for each linked node
@@ -2447,26 +2470,26 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 
 			desc.NumDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1;
 			desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-			add_descriptor_heap(pRenderer->mD3D12.pDxDevice, &desc, &pRenderer->mD3D12.pCbvSrvUavHeaps[i]);
+			add_descriptor_heap(pRenderer->mDx.pDevice, &desc, &pRenderer->mDx.pCbvSrvUavHeaps[i]);
 
 			// Max sampler descriptor count
 			desc.NumDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE;
 			desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
-			add_descriptor_heap(pRenderer->mD3D12.pDxDevice, &desc, &pRenderer->mD3D12.pSamplerHeaps[i]);
+			add_descriptor_heap(pRenderer->mDx.pDevice, &desc, &pRenderer->mDx.pSamplerHeaps[i]);
 		}
 		/************************************************************************/
 		// Memory allocator
 		/************************************************************************/
 		D3D12MA::ALLOCATOR_DESC desc = {};
 		desc.Flags = D3D12MA::ALLOCATOR_FLAG_NONE;
-		desc.pDevice = pRenderer->mD3D12.pDxDevice;
-		desc.pAdapter = pRenderer->mD3D12.pDxActiveGPU;
+		desc.pDevice = pRenderer->mDx.pDevice;
+		desc.pAdapter = pRenderer->mDx.pGpu;
 
 		D3D12MA::ALLOCATION_CALLBACKS allocationCallbacks = {};
 		allocationCallbacks.pAllocate = [](size_t size, size_t alignment, void*) { return tf_memalign(alignment, size); };
 		allocationCallbacks.pFree = [](void* ptr, void*) { tf_free(ptr); };
 		desc.pAllocationCallbacks = &allocationCallbacks;
-		CHECK_HRESULT(D3D12MA::CreateAllocator(&desc, &pRenderer->mD3D12.pResourceAllocator));
+		CHECK_HRESULT(D3D12MA::CreateAllocator(&desc, &pRenderer->mDx.pResourceAllocator));
 	}
 	/************************************************************************/
 	/************************************************************************/
@@ -2491,16 +2514,16 @@ void d3d12_exitRenderer(Renderer* pRenderer)
 	// Destroy the Direct3D12 bits
 	for (uint32_t i = 0; i < D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES; ++i)
 	{
-		remove_descriptor_heap(pRenderer->mD3D12.pCPUDescriptorHeaps[i]);
+		remove_descriptor_heap(pRenderer->mDx.pCPUDescriptorHeaps[i]);
 	}
 
 	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
 	{
-		remove_descriptor_heap(pRenderer->mD3D12.pCbvSrvUavHeaps[i]);
-		remove_descriptor_heap(pRenderer->mD3D12.pSamplerHeaps[i]);
+		remove_descriptor_heap(pRenderer->mDx.pCbvSrvUavHeaps[i]);
+		remove_descriptor_heap(pRenderer->mDx.pSamplerHeaps[i]);
 	}
 
-	SAFE_RELEASE(pRenderer->mD3D12.pResourceAllocator);
+	SAFE_RELEASE(pRenderer->mDx.pResourceAllocator);
 
 	RemoveDevice(pRenderer);
 
@@ -2510,11 +2533,11 @@ void d3d12_exitRenderer(Renderer* pRenderer)
 		ExitCommon(pRenderer);
 
 	// Free all the renderer components
-	SAFE_FREE(pRenderer->mD3D12.pCPUDescriptorHeaps);
-	SAFE_FREE(pRenderer->mD3D12.pCbvSrvUavHeaps);
-	SAFE_FREE(pRenderer->mD3D12.pSamplerHeaps);
+	SAFE_FREE(pRenderer->mDx.pCPUDescriptorHeaps);
+	SAFE_FREE(pRenderer->mDx.pCbvSrvUavHeaps);
+	SAFE_FREE(pRenderer->mDx.pSamplerHeaps);
 	SAFE_FREE(pRenderer->pCapBits);
-	SAFE_FREE(pRenderer->pActiveGpuSettings);
+	SAFE_FREE(pRenderer->pSettings);
 	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
 }
@@ -2531,10 +2554,10 @@ void d3d12_addFence(Renderer* pRenderer, Fence** ppFence)
 	Fence* pFence = (Fence*)tf_calloc(1, sizeof(Fence));
 	ASSERT(pFence);
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pFence->mD3D12.pDxFence)));
-	pFence->mD3D12.mFenceValue = 0;
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pFence->mDx.pFence)));
+	pFence->mDx.mFenceValue = 0;
 
-	pFence->mD3D12.pDxWaitIdleFenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
+	pFence->mDx.pWaitIdleFenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
 
 	*ppFence = pFence;
 }
@@ -2546,8 +2569,8 @@ void d3d12_removeFence(Renderer* pRenderer, Fence* pFence)
 	//ASSERT that given fence to remove is valid
 	ASSERT(pFence);
 
-	SAFE_RELEASE(pFence->mD3D12.pDxFence);
-	CloseHandle(pFence->mD3D12.pDxWaitIdleFenceEvent);
+	SAFE_RELEASE(pFence->mDx.pFence);
+	CloseHandle(pFence->mDx.pWaitIdleFenceEvent);
 
 	SAFE_FREE(pFence);
 }
@@ -2562,8 +2585,8 @@ void d3d12_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 	Semaphore* pSemaphore = (Semaphore*)tf_calloc(1, sizeof(Semaphore));
 	ASSERT(pSemaphore);
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pSemaphore->mD3D12.pDxFence)));
-	pSemaphore->mD3D12.mFenceValue = 0;
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ARGS(&pSemaphore->mDx.pFence)));
+	pSemaphore->mDx.mFenceValue = 0;
 
 	*ppSemaphore = pSemaphore;
 }
@@ -2575,7 +2598,7 @@ void d3d12_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 	//ASSERT that given fence to remove is valid
 	ASSERT(pSemaphore);
 
-	SAFE_RELEASE(pSemaphore->mD3D12.pDxFence);
+	SAFE_RELEASE(pSemaphore->mDx.pFence);
 	SAFE_FREE(pSemaphore);
 }
 
@@ -2601,7 +2624,7 @@ void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	queueDesc.Priority = gDx12QueuePriorityTranslator[pDesc->mPriority];
 	queueDesc.NodeMask = util_calculate_node_mask(pRenderer, nodeIndex);
 
-	CHECK_HRESULT(hook_create_command_queue(pRenderer->mD3D12.pDxDevice, &queueDesc, &pQueue->mD3D12.pDxQueue));
+	CHECK_HRESULT(hook_create_command_queue(pRenderer->mDx.pDevice, &queueDesc, &pQueue->mDx.pQueue));
 
 	wchar_t  queueTypeBuffer[32] = {};
 	const wchar_t* queueType = NULL;
@@ -2614,12 +2637,12 @@ void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	}
 
 	swprintf(queueTypeBuffer, L"%ls %u", queueType, pDesc->mNodeIndex);
-	pQueue->mD3D12.pDxQueue->SetName(queueTypeBuffer);
+	pQueue->mDx.pQueue->SetName(queueTypeBuffer);
 
 	pQueue->mType = pDesc->mType;
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	pQueue->mD3D12.pRenderer = pRenderer;
+	pQueue->mDx.pRenderer = pRenderer;
 #endif
 
 	// override node index
@@ -2627,7 +2650,7 @@ void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 		pQueue->mNodeIndex = pRenderer->mUnlinkedRendererIndex;
 
 	// Add queue fence. This fence will make sure we finish all GPU works before releasing the queue
-	addFence(pRenderer, &pQueue->mD3D12.pFence);
+	addFence(pRenderer, &pQueue->mDx.pFence);
 
 	*ppQueue = pQueue;
 }
@@ -2639,9 +2662,9 @@ void d3d12_removeQueue(Renderer* pRenderer, Queue* pQueue)
 	// Make sure we finished all GPU works before we remove the queue
 	waitQueueIdle(pQueue);
 
-	removeFence(pRenderer, pQueue->mD3D12.pFence);
+	removeFence(pRenderer, pQueue->mDx.pFence);
 
-	SAFE_RELEASE(pQueue->mD3D12.pDxQueue);
+	SAFE_RELEASE(pQueue->mDx.pQueue);
 
 	SAFE_FREE(pQueue);
 }
@@ -2657,8 +2680,8 @@ void d3d12_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** p
 	CmdPool* pCmdPool = (CmdPool*)tf_calloc(1, sizeof(CmdPool));
 	ASSERT(pCmdPool);
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateCommandAllocator(
-		gDx12CmdTypeTranslator[pDesc->pQueue->mType], IID_ARGS(&pCmdPool->pDxCmdAlloc)));
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandAllocator(
+		gDx12CmdTypeTranslator[pDesc->pQueue->mType], IID_ARGS(&pCmdPool->pCmdAlloc)));
 
 	pCmdPool->pQueue = pDesc->pQueue;
 
@@ -2671,7 +2694,7 @@ void d3d12_removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 	ASSERT(pRenderer);
 	ASSERT(pCmdPool);
 
-	SAFE_RELEASE(pCmdPool->pDxCmdAlloc);
+	SAFE_RELEASE(pCmdPool->pCmdAlloc);
 	SAFE_FREE(pCmdPool);
 }
 
@@ -2687,33 +2710,33 @@ void d3d12_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 	ASSERT(pCmd);
 
 	//set command pool of new command
-	pCmd->mD3D12.mNodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pDesc->pPool->pQueue->mNodeIndex : 0;
-	pCmd->mD3D12.mType = pDesc->pPool->pQueue->mType;
+	pCmd->mDx.mNodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pDesc->pPool->pQueue->mNodeIndex : 0;
+	pCmd->mDx.mType = pDesc->pPool->pQueue->mType;
 	pCmd->pQueue = pDesc->pPool->pQueue;
 	pCmd->pRenderer = pRenderer;
 
-	pCmd->mD3D12.pBoundHeaps[0] = pRenderer->mD3D12.pCbvSrvUavHeaps[pCmd->mD3D12.mNodeIndex];
-	pCmd->mD3D12.pBoundHeaps[1] = pRenderer->mD3D12.pSamplerHeaps[pCmd->mD3D12.mNodeIndex];
+	pCmd->mDx.pBoundHeaps[0] = pRenderer->mDx.pCbvSrvUavHeaps[pCmd->mDx.mNodeIndex];
+	pCmd->mDx.pBoundHeaps[1] = pRenderer->mDx.pSamplerHeaps[pCmd->mDx.mNodeIndex];
 
-	pCmd->mD3D12.pCmdPool = pDesc->pPool;
+	pCmd->mDx.pCmdPool = pDesc->pPool;
 
-	uint32_t nodeMask = util_calculate_node_mask(pRenderer, pCmd->mD3D12.mNodeIndex);
+	uint32_t nodeMask = util_calculate_node_mask(pRenderer, pCmd->mDx.mNodeIndex);
 
 	if (QUEUE_TYPE_TRANSFER == pDesc->pPool->pQueue->mType)
 	{
-		CHECK_HRESULT(hook_create_copy_cmd(pRenderer->mD3D12.pDxDevice, nodeMask, pDesc->pPool->pDxCmdAlloc, pCmd));
+		CHECK_HRESULT(hook_create_copy_cmd(pRenderer->mDx.pDevice, nodeMask, pDesc->pPool->pCmdAlloc, pCmd));
 	}
 	else
 	{
 		ID3D12PipelineState* initialState = NULL;
-		CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateCommandList(
-			nodeMask, gDx12CmdTypeTranslator[pCmd->mD3D12.mType], pDesc->pPool->pDxCmdAlloc, initialState,
-			__uuidof(pCmd->mD3D12.pDxCmdList), (void**)&(pCmd->mD3D12.pDxCmdList)));
+		CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandList(
+			nodeMask, gDx12CmdTypeTranslator[pCmd->mDx.mType], pDesc->pPool->pCmdAlloc, initialState,
+			__uuidof(pCmd->mDx.pCmdList), (void**)&(pCmd->mDx.pCmdList)));
 	}
 
 	// Command lists are addd in the recording state, but there is nothing
 	// to record yet. The main loop expects it to be closed, so close it now.
-	CHECK_HRESULT(pCmd->mD3D12.pDxCmdList->Close());
+	CHECK_HRESULT(pCmd->mDx.pCmdList->Close());
 
 	*ppCmd = pCmd;
 }
@@ -2724,13 +2747,13 @@ void d3d12_removeCmd(Renderer* pRenderer, Cmd* pCmd)
 	ASSERT(pRenderer);
 	ASSERT(pCmd);
 
-	if (QUEUE_TYPE_TRANSFER == pCmd->mD3D12.mType)
+	if (QUEUE_TYPE_TRANSFER == pCmd->mDx.mType)
 	{
 		hook_remove_copy_cmd(pCmd);
 	}
 	else
 	{
-		SAFE_RELEASE(pCmd->mD3D12.pDxCmdList);
+		SAFE_RELEASE(pCmd->mDx.pCmdList);
 	}
 
 	SAFE_FREE(pCmd);
@@ -2781,16 +2804,16 @@ void d3d12_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 #if !defined(XBOX)
 	if (!pSwapChain->mEnableVsync)
 	{
-		pSwapChain->mD3D12.mFlags |= DXGI_PRESENT_ALLOW_TEARING;
+		pSwapChain->mDx.mFlags |= DXGI_PRESENT_ALLOW_TEARING;
 	}
 	else
 	{
-		pSwapChain->mD3D12.mFlags &= ~DXGI_PRESENT_ALLOW_TEARING;
+		pSwapChain->mDx.mFlags &= ~DXGI_PRESENT_ALLOW_TEARING;
 	}
 #endif
 
 	//toggle vsync present flag (this can go up to 4 but we don't need to refresh on nth vertical sync)
-	pSwapChain->mD3D12.mDxSyncInterval = (pSwapChain->mD3D12.mDxSyncInterval + 1) % 2;
+	pSwapChain->mDx.mSyncInterval = (pSwapChain->mDx.mSyncInterval + 1) % 2;
 }
 
 void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
@@ -2806,7 +2829,7 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	ASSERT(pSwapChain->ppRenderTargets);
 
 #if !defined(XBOX)
-	pSwapChain->mD3D12.mDxSyncInterval = pDesc->mEnableVsync ? 1 : 0;
+	pSwapChain->mDx.mSyncInterval = pDesc->mEnableVsync ? 1 : 0;
 
 	DXGI_SWAP_CHAIN_DESC1 desc = {};
 	desc.Width = pDesc->mWidth;
@@ -2823,21 +2846,21 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	desc.Flags = 0;
 
 	BOOL allowTearing = FALSE;
-	pRenderer->mD3D12.pDXGIFactory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
+	pRenderer->mDx.pDXGIFactory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
 	desc.Flags |= allowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
 
-	pSwapChain->mD3D12.mFlags |= (!pDesc->mEnableVsync && allowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+	pSwapChain->mDx.mFlags |= (!pDesc->mEnableVsync && allowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
 
 	IDXGISwapChain1* swapchain;
 
 	HWND hwnd = (HWND)pDesc->mWindowHandle.window;
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDXGIFactory->CreateSwapChainForHwnd(
-		pDesc->ppPresentQueues[0]->mD3D12.pDxQueue, hwnd, &desc, NULL, NULL, &swapchain));
+	CHECK_HRESULT(pRenderer->mDx.pDXGIFactory->CreateSwapChainForHwnd(
+		pDesc->ppPresentQueues[0]->mDx.pQueue, hwnd, &desc, NULL, NULL, &swapchain));
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
+	CHECK_HRESULT(pRenderer->mDx.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
 
-	CHECK_HRESULT(swapchain->QueryInterface(IID_ARGS(&pSwapChain->mD3D12.pDxSwapChain)));
+	CHECK_HRESULT(swapchain->QueryInterface(IID_ARGS(&pSwapChain->mDx.pSwapChain)));
 	swapchain->Release();
 
 	// Allowing multiple command queues to present for applications like Alternate Frame Rendering
@@ -2847,11 +2870,11 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 		UINT*      pCreationMasks = (UINT*)alloca(pDesc->mPresentQueueCount * sizeof(UINT));
 		for (uint32_t i = 0; i < pDesc->mPresentQueueCount; ++i)
 		{
-			ppQueues[i] = pDesc->ppPresentQueues[i]->mD3D12.pDxQueue;
+			ppQueues[i] = pDesc->ppPresentQueues[i]->mDx.pQueue;
 			pCreationMasks[i] = (1 << pDesc->ppPresentQueues[i]->mNodeIndex);
 		}
 
-		pSwapChain->mD3D12.pDxSwapChain->ResizeBuffers1(
+		pSwapChain->mDx.pSwapChain->ResizeBuffers1(
 			desc.BufferCount, desc.Width, desc.Height, desc.Format, desc.Flags, pCreationMasks, ppQueues);
 	}
 
@@ -2860,7 +2883,7 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	// Create rendertargets from swapchain
 	for (uint32_t i = 0; i < pDesc->mImageCount; ++i)
 	{
-		CHECK_HRESULT(pSwapChain->mD3D12.pDxSwapChain->GetBuffer(i, IID_ARGS(&buffers[i])));
+		CHECK_HRESULT(pSwapChain->mDx.pSwapChain->GetBuffer(i, IID_ARGS(&buffers[i])));
 	}
 
 #endif
@@ -2879,7 +2902,7 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	descColor.mStartState = RESOURCE_STATE_PRESENT;
 #if defined(XBOX)
 	descColor.mFlags |= TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
-	pSwapChain->mD3D12.pPresentQueue = pDesc->mPresentQueueCount ? pDesc->ppPresentQueues[0] : NULL;
+	pSwapChain->mDx.pPresentQueue = pDesc->mPresentQueueCount ? pDesc->ppPresentQueues[0] : NULL;
 #endif
 
 	for (uint32_t i = 0; i < pDesc->mImageCount; ++i)
@@ -2899,12 +2922,12 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 void d3d12_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 {
 #if defined(XBOX)
-	hook_queue_present(pSwapChain->mD3D12.pPresentQueue, NULL, 0);
+	hook_queue_present(pSwapChain->mDx.pPresentQueue, NULL, 0);
 #endif
 
 	for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
 	{
-		ID3D12Resource* resource = pSwapChain->ppRenderTargets[i]->pTexture->mD3D12.pDxResource;
+		ID3D12Resource* resource = pSwapChain->ppRenderTargets[i]->pTexture->mDx.pResource;
 		removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
 #if !defined(XBOX)
 		SAFE_RELEASE(resource);
@@ -2912,7 +2935,7 @@ void d3d12_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 	}
 
 #if !defined(XBOX)
-	SAFE_RELEASE(pSwapChain->mD3D12.pDxSwapChain);
+	SAFE_RELEASE(pSwapChain->mDx.pSwapChain);
 #endif
 	SAFE_FREE(pSwapChain);
 }
@@ -2929,7 +2952,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 
 	// initialize to zero
 	Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, alignof(Buffer), sizeof(Buffer));
-	pBuffer->mD3D12.mDescriptors = D3D12_DESCRIPTOR_ID_NONE;
+	pBuffer->mDx.mDescriptors = D3D12_DESCRIPTOR_ID_NONE;
 	ASSERT(ppBuffer);
 
 	//add to renderer
@@ -2938,7 +2961,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	// Align the buffer size to multiples of 256
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
 	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pActiveGpuSettings->mUniformBufferAlignment);
+		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
 	}
 
 	DECLARE_ZERO(D3D12_RESOURCE_DESC, desc);
@@ -2965,7 +2988,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 
 	// Adjust for padding
 	UINT64 padded_size = 0;
-	pRenderer->mD3D12.pDxDevice->GetCopyableFootprints(&desc, 0, 1, 0, NULL, NULL, NULL, &padded_size);
+	pRenderer->mDx.pDevice->GetCopyableFootprints(&desc, 0, 1, 0, NULL, NULL, NULL, &padded_size);
 	allocationSize = (uint64_t)padded_size;
 	desc.Width = padded_size;
 
@@ -3028,7 +3051,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	hook_modify_heap_flags(pDesc->mDescriptors, &alloc_desc.ExtraHeapFlags);
 
 	// Create resource
-	if (SUCCEEDED(hook_create_special_resource(pRenderer, &desc, NULL, res_states, pDesc->mFlags, &pBuffer->mD3D12.pDxResource)))
+	if (SUCCEEDED(hook_create_special_resource(pRenderer, &desc, NULL, res_states, pDesc->mFlags, &pBuffer->mDx.pResource)))
 	{
 		LOGF(LogLevel::eINFO, "Allocated memory in special platform-specific RAM");
 	}
@@ -3044,82 +3067,82 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 		heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
 		heapProps.VisibleNodeMask = alloc_desc.VisibleNodeMask;
 		heapProps.CreationNodeMask = alloc_desc.CreationNodeMask;
-		CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateCommittedResource(
-			&heapProps, alloc_desc.ExtraHeapFlags, &desc, res_states, NULL, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
+		CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommittedResource(
+			&heapProps, alloc_desc.ExtraHeapFlags, &desc, res_states, NULL, IID_ARGS(&pBuffer->mDx.pResource)));
 	}
 	else
 	{
 		if (pDesc->pPlacement)
 		{
-			CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, NULL, res_states, &pBuffer->mD3D12.pDxResource));
+			CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, NULL, res_states, &pBuffer->mDx.pResource));
 		}
 		else
 		{
-			CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-				&alloc_desc, &desc, res_states, NULL, &pBuffer->mD3D12.pDxAllocation, IID_ARGS(&pBuffer->mD3D12.pDxResource)));
+			CHECK_HRESULT(pRenderer->mDx.pResourceAllocator->CreateResource(
+				&alloc_desc, &desc, res_states, NULL, &pBuffer->mDx.pAllocation, IID_ARGS(&pBuffer->mDx.pResource)));
 
 			// Set name
 #if defined(ENABLE_GRAPHICS_DEBUG)
-			pBuffer->mD3D12.pDxAllocation->SetName(debugName);
+			pBuffer->mDx.pAllocation->SetName(debugName);
 #endif
 		}
 	}
 
 	if (pDesc->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && pDesc->mFlags & BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT)
 	{
-		pBuffer->mD3D12.pDxResource->Map(0, NULL, &pBuffer->pCpuMappedAddress);
+		pBuffer->mDx.pResource->Map(0, NULL, &pBuffer->pCpuMappedAddress);
 	}
 
-	pBuffer->mD3D12.mDxGpuAddress = pBuffer->mD3D12.pDxResource->GetGPUVirtualAddress();
+	pBuffer->mDx.mGpuAddress = pBuffer->mDx.pResource->GetGPUVirtualAddress();
 #if defined(XBOX)
-	pBuffer->pCpuMappedAddress = (void*)pBuffer->mD3D12.mDxGpuAddress;
+	pBuffer->pCpuMappedAddress = (void*)pBuffer->mDx.mGpuAddress;
 #endif
 
 	if (!(pDesc->mFlags & BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION))
 	{
-		DescriptorHeap* pHeap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+		DescriptorHeap* pHeap = pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 		uint32_t        handleCount = ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER) ? 1 : 0) +
 							   ((pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER) ? 1 : 0) +
 							   ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER) ? 1 : 0);
-		pBuffer->mD3D12.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
+		pBuffer->mDx.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
 
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
 		{
-			pBuffer->mD3D12.mSrvDescriptorOffset = 1;
+			pBuffer->mDx.mSrvDescriptorOffset = 1;
 
 			D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc = {};
-			cbvDesc.BufferLocation = pBuffer->mD3D12.mDxGpuAddress;
+			cbvDesc.BufferLocation = pBuffer->mDx.mGpuAddress;
 			cbvDesc.SizeInBytes = (UINT)allocationSize;
-			AddCbv(pRenderer, NULL, &cbvDesc, &pBuffer->mD3D12.mDescriptors);
+			AddCbv(pRenderer, NULL, &cbvDesc, &pBuffer->mDx.mDescriptors);
 		}
 
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER)
 		{
-			DxDescriptorID srv = pBuffer->mD3D12.mDescriptors + pBuffer->mD3D12.mSrvDescriptorOffset;
-			pBuffer->mD3D12.mUavDescriptorOffset = pBuffer->mD3D12.mSrvDescriptorOffset + 1;
+			DxDescriptorID srv = pBuffer->mDx.mDescriptors + pBuffer->mDx.mSrvDescriptorOffset;
+			pBuffer->mDx.mUavDescriptorOffset = pBuffer->mDx.mSrvDescriptorOffset + 1;
 			if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
 			{
-				AddTypedBufferSrv(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &srv);
+				AddTypedBufferSrv(pRenderer, NULL, pBuffer->mDx.pResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &srv);
 			}
 			else
 			{
 				const bool raw = DESCRIPTOR_TYPE_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER_RAW);
-				AddBufferSrv(pRenderer, NULL, pBuffer->mD3D12.pDxResource, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &srv);
+				AddBufferSrv(pRenderer, NULL, pBuffer->mDx.pResource, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &srv);
 			}
 		}
 
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER)
 		{
-			DxDescriptorID uav = pBuffer->mD3D12.mDescriptors + pBuffer->mD3D12.mUavDescriptorOffset;
+			DxDescriptorID uav = pBuffer->mDx.mDescriptors + pBuffer->mDx.mUavDescriptorOffset;
 			if (pDesc->mFormat != TinyImageFormat_UNDEFINED)
 			{
-				AddTypedBufferUav(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &uav);
+				AddTypedBufferUav(pRenderer, NULL, pBuffer->mDx.pResource, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mFormat, &uav);
 			}
 			else
 			{
 				const bool raw = DESCRIPTOR_TYPE_RW_BUFFER_RAW == (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER_RAW);
-				ID3D12Resource* pCounterBuffer = pDesc->pCounterBuffer ? pDesc->pCounterBuffer->mD3D12.pDxResource : NULL;
-				AddBufferUav(pRenderer, NULL, pBuffer->mD3D12.pDxResource, pCounterBuffer, 0, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &uav);
+				ID3D12Resource* pCounterBuffer = pDesc->pCounterBuffer ? pDesc->pCounterBuffer->mDx.pResource : NULL;
+				AddBufferUav(pRenderer, NULL, pBuffer->mDx.pResource, pCounterBuffer, 0, raw, pDesc->mFirstElement, pDesc->mElementCount, pDesc->mStructStride, &uav);
 			}
 		}
 	}
@@ -3128,7 +3151,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	if (pDesc->pName)
 	{
 		// Set name
-		pBuffer->mD3D12.pDxResource->SetName(debugName);
+		pBuffer->mDx.pResource->SetName(debugName);
 	}
 #endif
 
@@ -3146,18 +3169,18 @@ void d3d12_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
 
-	if (pBuffer->mD3D12.mDescriptors != D3D12_DESCRIPTOR_ID_NONE)
+	if (pBuffer->mDx.mDescriptors != D3D12_DESCRIPTOR_ID_NONE)
 	{
 		uint32_t handleCount = ((pBuffer->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER) ? 1 : 0) +
 							   ((pBuffer->mDescriptors & DESCRIPTOR_TYPE_BUFFER) ? 1 : 0) +
 							   ((pBuffer->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER) ? 1 : 0);
 		return_descriptor_handles(
-			pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pBuffer->mD3D12.mDescriptors,
+			pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pBuffer->mDx.mDescriptors,
 			handleCount);
 	}
 
-	SAFE_RELEASE(pBuffer->mD3D12.pDxAllocation);
-	SAFE_RELEASE(pBuffer->mD3D12.pDxResource);
+	SAFE_RELEASE(pBuffer->mDx.pAllocation);
+	SAFE_RELEASE(pBuffer->mDx.pResource);
 
 	SAFE_FREE(pBuffer);
 }
@@ -3174,7 +3197,7 @@ void d3d12_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 		range.End = range.Begin + pRange->mSize;
 	}
 
-	CHECK_HRESULT(pBuffer->mD3D12.pDxResource->Map(0, &range, &pBuffer->pCpuMappedAddress));
+	CHECK_HRESULT(pBuffer->mDx.pResource->Map(0, &range, &pBuffer->pCpuMappedAddress));
 }
 
 void d3d12_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
@@ -3182,7 +3205,7 @@ void d3d12_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 	UNREF_PARAM(pRenderer);
 	ASSERT(pBuffer->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && "Trying to unmap non-cpu accessible resource");
 
-	pBuffer->mD3D12.pDxResource->Unmap(0, NULL);
+	pBuffer->mDx.pResource->Unmap(0, NULL);
 	pBuffer->pCpuMappedAddress = NULL;
 }
 
@@ -3200,13 +3223,13 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 	//allocate new texture
 	Texture* pTexture = (Texture*)tf_calloc_memalign(1, alignof(Texture), sizeof(Texture));
-	pTexture->mD3D12.mDescriptors = D3D12_DESCRIPTOR_ID_NONE;
+	pTexture->mDx.mDescriptors = D3D12_DESCRIPTOR_ID_NONE;
 	ASSERT(pTexture);
 
 	if (pDesc->pNativeHandle)
 	{
 		pTexture->mOwnsImage = false;
-		pTexture->mD3D12.pDxResource = (ID3D12Resource*)pDesc->pNativeHandle;
+		pTexture->mDx.pResource = (ID3D12Resource*)pDesc->pNativeHandle;
 	}
 	else
 	{
@@ -3230,7 +3253,7 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 	ASSERT(DXGI_FORMAT_UNKNOWN != dxFormat);
 
-	if (NULL == pTexture->mD3D12.pDxResource)
+	if (NULL == pTexture->mDx.pResource)
 	{
 		D3D12_RESOURCE_DIMENSION res_dim = D3D12_RESOURCE_DIMENSION_UNKNOWN;
 		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
@@ -3276,14 +3299,14 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		data.Format = desc.Format;
 		data.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
 		data.SampleCount = desc.SampleDesc.Count;
-		pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
+		pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
 		while (data.NumQualityLevels == 0 && data.SampleCount > 0)
 		{
 			LOGF(
 				LogLevel::eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", data.SampleCount,
 				data.SampleCount / 2);
 			data.SampleCount = desc.SampleDesc.Count / 2;
-			pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
+			pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
 		}
 		desc.SampleDesc.Count = data.SampleCount;
 
@@ -3377,7 +3400,7 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 		// Create resource
 		if (SUCCEEDED(
-				hook_create_special_resource(pRenderer, &desc, pClearValue, res_states, pDesc->mFlags, &pTexture->mD3D12.pDxResource)))
+				hook_create_special_resource(pRenderer, &desc, pClearValue, res_states, pDesc->mFlags, &pTexture->mDx.pResource)))
 		{
 			LOGF(LogLevel::eINFO, "Allocated memory in special platform-specific RAM");
 		}
@@ -3385,22 +3408,22 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		{
 			if (pDesc->pPlacement)
 			{
-				CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, pClearValue, res_states, &pTexture->mD3D12.pDxResource));
+				CHECK_HRESULT(hook_create_placed_resource(pRenderer, pDesc->pPlacement, &desc, pClearValue, res_states, &pTexture->mDx.pResource));
 			}
 			else
 			{
-				CHECK_HRESULT(pRenderer->mD3D12.pResourceAllocator->CreateResource(
-					&alloc_desc, &desc, res_states, pClearValue, &pTexture->mD3D12.pDxAllocation, IID_ARGS(&pTexture->mD3D12.pDxResource)));
+				CHECK_HRESULT(pRenderer->mDx.pResourceAllocator->CreateResource(
+					&alloc_desc, &desc, res_states, pClearValue, &pTexture->mDx.pAllocation, IID_ARGS(&pTexture->mDx.pResource)));
 #if defined(ENABLE_GRAPHICS_DEBUG)
 				// Set name
-				pTexture->mD3D12.pDxAllocation->SetName(debugName);
+				pTexture->mDx.pAllocation->SetName(debugName);
 #endif
 			}
 		}
 	}
 	else
 	{
-		desc = pTexture->mD3D12.pDxResource->GetDesc();
+		desc = pTexture->mDx.pResource->GetDesc();
 		dxFormat = desc.Format;
 	}
 
@@ -3536,10 +3559,10 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		default: break;
 	}
 
-	DescriptorHeap* pHeap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+	DescriptorHeap* pHeap = pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
 	uint32_t        handleCount = (descriptors & DESCRIPTOR_TYPE_TEXTURE) ? 1 : 0;
 	handleCount += (descriptors & DESCRIPTOR_TYPE_RW_TEXTURE) ? pDesc->mMipLevels : 0;
-	pTexture->mD3D12.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
+	pTexture->mDx.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
 
 	if (descriptors & DESCRIPTOR_TYPE_TEXTURE)
 	{
@@ -3547,8 +3570,8 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 		srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 		srvDesc.Format = util_to_dx12_srv_format(dxFormat);
-		AddSrv(pRenderer, NULL, pTexture->mD3D12.pDxResource, &srvDesc, &pTexture->mD3D12.mDescriptors);
-		++pTexture->mD3D12.mUavStartIndex;
+		AddSrv(pRenderer, NULL, pTexture->mDx.pResource, &srvDesc, &pTexture->mDx.mDescriptors);
+		++pTexture->mDx.mUavStartIndex;
 	}
 
 	if (descriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -3556,12 +3579,12 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		uavDesc.Format = util_to_dx12_uav_format(dxFormat);
 		for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
 		{
-			DxDescriptorID handle = pTexture->mD3D12.mDescriptors + i + pTexture->mD3D12.mUavStartIndex;
+			DxDescriptorID handle = pTexture->mDx.mDescriptors + i + pTexture->mDx.mUavStartIndex;
 
 			uavDesc.Texture1DArray.MipSlice = i;
 			if (desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D)
 				uavDesc.Texture3D.WSize = desc.DepthOrArraySize / (UINT)pow(2.0, int(i));
-			AddUav(pRenderer, NULL, pTexture->mD3D12.pDxResource, NULL, &uavDesc, &handle);
+			AddUav(pRenderer, NULL, pTexture->mDx.pResource, NULL, &uavDesc, &handle);
 		}
 	}
 
@@ -3569,12 +3592,12 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	if (pDesc->pName)
 	{
 		// Set name
-		pTexture->mD3D12.pDxResource->SetName(debugName);
+		pTexture->mDx.pResource->SetName(debugName);
 	}
 #endif
 
 	pTexture->mNodeIndex = pDesc->mNodeIndex;
-	pTexture->mD3D12.mHandleCount = handleCount;
+	pTexture->mDx.mHandleCount = handleCount;
 	pTexture->mMipLevels = pDesc->mMipLevels;
 	pTexture->mWidth = pDesc->mWidth;
 	pTexture->mHeight = pDesc->mHeight;
@@ -3593,17 +3616,17 @@ void d3d12_removeTexture(Renderer* pRenderer, Texture* pTexture)
 	ASSERT(pTexture);
 
 	// return texture descriptors
-	if (pTexture->mD3D12.mDescriptors != D3D12_DESCRIPTOR_ID_NONE)
+	if (pTexture->mDx.mDescriptors != D3D12_DESCRIPTOR_ID_NONE)
 	{
 		return_descriptor_handles(
-			pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pTexture->mD3D12.mDescriptors,
-			pTexture->mD3D12.mHandleCount);
+			pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pTexture->mDx.mDescriptors,
+			pTexture->mDx.mHandleCount);
 	}
 
 	if (pTexture->mOwnsImage)
 	{
-		SAFE_RELEASE(pTexture->mD3D12.pDxAllocation);
-		SAFE_RELEASE(pTexture->mD3D12.pDxResource);
+		SAFE_RELEASE(pTexture->mDx.pAllocation);
+		SAFE_RELEASE(pTexture->mDx.pResource);
 	}
 
 	SAFE_FREE(pTexture);
@@ -3662,7 +3685,7 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 
 	addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
-	D3D12_RESOURCE_DESC desc = pRenderTarget->pTexture->mD3D12.pDxResource->GetDesc();
+	D3D12_RESOURCE_DESC desc = pRenderTarget->pTexture->mDx.pResource->GetDesc();
 
 	uint32_t handleCount = desc.MipLevels;
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
@@ -3670,14 +3693,14 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 		handleCount *= desc.DepthOrArraySize;
 	handleCount += 1;
 
-	DescriptorHeap* pHeap = isDepth ? pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV]
-									: pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
-	pRenderTarget->mD3D12.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
+	DescriptorHeap* pHeap = isDepth ? pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV]
+									: pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV];
+	pRenderTarget->mDx.mDescriptors = consume_descriptor_handles(pHeap, handleCount);
 
 	if (isDepth)
-		AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
+		AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, 0, -1, &pRenderTarget->mDx.mDescriptors);
 	else
-		AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, 0, -1, &pRenderTarget->mD3D12.mDescriptors);
+		AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, 0, -1, &pRenderTarget->mDx.mDescriptors);
 
 	for (uint32_t i = 0; i < desc.MipLevels; ++i)
 	{
@@ -3686,22 +3709,22 @@ void d3d12_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, R
 		{
 			for (uint32_t j = 0; j < desc.DepthOrArraySize; ++j)
 			{
-				DxDescriptorID handle = pRenderTarget->mD3D12.mDescriptors + (1 + i * desc.DepthOrArraySize + j);
+				DxDescriptorID handle = pRenderTarget->mDx.mDescriptors + (1 + i * desc.DepthOrArraySize + j);
 
 				if (isDepth)
-					AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
+					AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, i, j, &handle);
 				else
-					AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, j, &handle);
+					AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, i, j, &handle);
 			}
 		}
 		else
 		{
-			DxDescriptorID handle = pRenderTarget->mD3D12.mDescriptors + 1 + i;
+			DxDescriptorID handle = pRenderTarget->mDx.mDescriptors + 1 + i;
 
 			if (isDepth)
-				AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
+				AddDsv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, i, -1, &handle);
 			else
-				AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mD3D12.pDxResource, dxFormat, i, -1, &handle);
+				AddRtv(pRenderer, NULL, pRenderTarget->pTexture->mDx.pResource, dxFormat, i, -1, &handle);
 		}
 	}
 
@@ -3734,9 +3757,9 @@ void d3d12_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 
 	!isDepth
 		? return_descriptor_handles(
-			  pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV], pRenderTarget->mD3D12.mDescriptors, handleCount)
+			  pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV], pRenderTarget->mDx.mDescriptors, handleCount)
 		: return_descriptor_handles(
-			  pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV], pRenderTarget->mD3D12.mDescriptors, handleCount);
+			  pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV], pRenderTarget->mDx.mDescriptors, handleCount);
 
 	SAFE_FREE(pRenderTarget);
 }
@@ -3744,13 +3767,13 @@ void d3d12_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 void d3d12_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
 {
 	ASSERT(pRenderer);
-	ASSERT(pRenderer->mD3D12.pDxDevice);
+	ASSERT(pRenderer->mDx.pDevice);
 	ASSERT(ppSampler);
 	ASSERT(pDesc->mCompareFunc < MAX_COMPARE_MODES);
 
 	// initialize to zero
 	Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, alignof(Sampler), sizeof(Sampler));
-	pSampler->mD3D12.mDescriptor = D3D12_DESCRIPTOR_ID_NONE;
+	pSampler->mDx.mDescriptor = D3D12_DESCRIPTOR_ID_NONE;
 	ASSERT(pSampler);
 
 	//default sampler lod values
@@ -3782,8 +3805,8 @@ void d3d12_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p
 	desc.MinLOD = minSamplerLod;
 	desc.MaxLOD = maxSamplerLod;
 
-	pSampler->mD3D12.mDesc = desc;
-	AddSampler(pRenderer, NULL, &pSampler->mD3D12.mDesc, &pSampler->mD3D12.mDescriptor);
+	pSampler->mDx.mDesc = desc;
+	AddSampler(pRenderer, NULL, &pSampler->mDx.mDesc, &pSampler->mDx.mDescriptor);
 
 	*ppSampler = pSampler;
 }
@@ -3794,7 +3817,7 @@ void d3d12_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 	ASSERT(pSampler);
 
 	// Nop op
-	return_descriptor_handles(pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pSampler->mD3D12.mDescriptor, 1);
+	return_descriptor_handles(pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pSampler->mDx.mDescriptor, 1);
 
 	SAFE_FREE(pSampler);
 }
@@ -3842,11 +3865,11 @@ void d3d12_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 	ASSERT(pShaderProgram);
 
 	pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);    //-V1027
-	pShaderProgram->mD3D12.pShaderBlobs = (IDxcBlobEncoding**)(pShaderProgram->pReflection + 1);
-	pShaderProgram->mD3D12.pEntryNames = (LPCWSTR*)(pShaderProgram->mD3D12.pShaderBlobs + reflectionCount);
+	pShaderProgram->mDx.pShaderBlobs = (IDxcBlobEncoding**)(pShaderProgram->pReflection + 1);
+	pShaderProgram->mDx.pEntryNames = (LPCWSTR*)(pShaderProgram->mDx.pShaderBlobs + reflectionCount);
 	pShaderProgram->mStages = pDesc->mStages;
 
-	uint8_t* mem = (uint8_t*)(pShaderProgram->mD3D12.pEntryNames + reflectionCount);
+	uint8_t* mem = (uint8_t*)(pShaderProgram->mDx.pEntryNames + reflectionCount);
 
 	reflectionCount = 0;
 
@@ -3875,17 +3898,17 @@ void d3d12_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 			IDxcUtils* pUtils;
 			CHECK_HRESULT(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&pUtils)));
 			pUtils->CreateBlob(
-				pStage->pByteCode, pStage->mByteCodeSize, DXC_CP_ACP, &pShaderProgram->mD3D12.pShaderBlobs[reflectionCount]);    //-V522
+				pStage->pByteCode, pStage->mByteCodeSize, DXC_CP_ACP, &pShaderProgram->mDx.pShaderBlobs[reflectionCount]);    //-V522
 			pUtils->Release();
 
 			d3d12_createShaderReflection(
-				(uint8_t*)(pShaderProgram->mD3D12.pShaderBlobs[reflectionCount]->GetBufferPointer()),
-				(uint32_t)pShaderProgram->mD3D12.pShaderBlobs[reflectionCount]->GetBufferSize(), stage_mask,
+				(uint8_t*)(pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferPointer()),
+				(uint32_t)pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferSize(), stage_mask,
 				&pShaderProgram->pReflection->mStageReflections[reflectionCount]);
 
 			WCHAR* entryPointName = (WCHAR*)mem;
 			mbstowcs((WCHAR*)entryPointName, pStage->pEntryPoint, strlen(pStage->pEntryPoint));
-			pShaderProgram->mD3D12.pEntryNames[reflectionCount] = entryPointName;
+			pShaderProgram->mDx.pEntryNames[reflectionCount] = entryPointName;
 			mem += (strlen(pStage->pEntryPoint) + 1) * sizeof(WCHAR);
 
 			reflectionCount++;
@@ -3908,7 +3931,7 @@ void d3d12_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 	//remove given shader
 	for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
 	{
-		SAFE_RELEASE(pShaderProgram->mD3D12.pShaderBlobs[i]);
+		SAFE_RELEASE(pShaderProgram->mDx.pShaderBlobs[i]);
 	}
 	destroyPipelineReflection(pShaderProgram->pReflection);
 
@@ -3919,7 +3942,7 @@ void d3d12_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 /************************************************************************/
 void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
 {
-	ASSERT(pRenderer->pActiveGpuSettings->mMaxRootSignatureDWORDS > 0);
+	ASSERT(pRenderer->pSettings->mMaxRootSignatureDWORDS > 0);
 	ASSERT(ppRootSignature);
 
 	typedef struct StaticSampler
@@ -4179,7 +4202,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
 			if (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE == pDesc->mType && pipelineType != PIPELINE_TYPE_RAYTRACING)
 			{
-				pRootSignature->mD3D12.mHasRayQueryAccelerationStructure = true;
+				pRootSignature->mDx.mHasRayQueryAccelerationStructure = true;
 			}
 #endif
 		}
@@ -4188,7 +4211,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 	}
 
 	// We should never reach inside this if statement. If we do, something got messed up
-	if (pRenderer->pActiveGpuSettings->mMaxRootSignatureDWORDS < calculate_root_signature_size(layouts, kMaxLayoutCount))
+	if (pRenderer->pSettings->mMaxRootSignatureDWORDS < calculate_root_signature_size(layouts, kMaxLayoutCount))
 	{
 		LOGF(LogLevel::eWARNING, "Root Signature size greater than the specified max size");
 		ASSERT(false);
@@ -4210,7 +4233,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 		for (uint32_t i = 0; i < staticSamplerCount; ++i)
 		{
-			D3D12_SAMPLER_DESC& desc = staticSamplers[i].pSampler->mD3D12.mDesc;
+			D3D12_SAMPLER_DESC& desc = staticSamplers[i].pSampler->mDx.mDesc;
 			staticSamplerDescs[i].Filter = desc.Filter;
 			staticSamplerDescs[i].AddressU = desc.AddressU;
 			staticSamplerDescs[i].AddressV = desc.AddressV;
@@ -4337,8 +4360,8 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 			// Store some of the binding info which will be required later when binding the descriptor table
 			// We need the root index when calling SetRootDescriptorTable
-			pRootSignature->mD3D12.mDxViewDescriptorTableRootIndices[i] = rootParamCount;
-			pRootSignature->mD3D12.mDxViewDescriptorCounts[i] = (uint32_t)arrlenu(layout.mCbvSrvUavTable);
+			pRootSignature->mDx.mViewDescriptorTableRootIndices[i] = rootParamCount;
+			pRootSignature->mDx.mViewDescriptorCounts[i] = (uint32_t)arrlenu(layout.mCbvSrvUavTable);
 
 			for (ptrdiff_t descIndex = 0; descIndex < arrlen(layout.mCbvSrvUavTable); ++descIndex)
 			{
@@ -4346,11 +4369,11 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 				// Store the d3d12 related info in the descriptor to avoid constantly calling the util_to_dx mapping functions
 				pDesc->mRootDescriptor = 0;
-				pDesc->mHandleIndex = pRootSignature->mD3D12.mDxCumulativeViewDescriptorCounts[i];
+				pDesc->mHandleIndex = pRootSignature->mDx.mCumulativeViewDescriptorCounts[i];
 
 				// Store the cumulative descriptor count so we can just fetch this value later when allocating descriptor handles
 				// This avoids unnecessary loops in the future to find the unfolded number of descriptors (includes shader resource arrays) in the descriptor table
-				pRootSignature->mD3D12.mDxCumulativeViewDescriptorCounts[i] += pDesc->mSize;
+				pRootSignature->mDx.mCumulativeViewDescriptorCounts[i] += pDesc->mSize;
 			}
 
 			rootParams[rootParamCount++] = rootParam;
@@ -4364,8 +4387,8 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 			// Store some of the binding info which will be required later when binding the descriptor table
 			// We need the root index when calling SetRootDescriptorTable
-			pRootSignature->mD3D12.mDxSamplerDescriptorTableRootIndices[i] = rootParamCount;
-			pRootSignature->mD3D12.mDxSamplerDescriptorCounts[i] = (uint32_t)arrlenu(layout.mSamplerTable);
+			pRootSignature->mDx.mSamplerDescriptorTableRootIndices[i] = rootParamCount;
+			pRootSignature->mDx.mSamplerDescriptorCounts[i] = (uint32_t)arrlenu(layout.mSamplerTable);
 			//table.pDescriptorIndices = (uint32_t*)tf_calloc(table.mDescriptorCount, sizeof(uint32_t));
 
 			for (ptrdiff_t descIndex = 0; descIndex < arrlen(layout.mSamplerTable); ++descIndex)
@@ -4374,11 +4397,11 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 				// Store the d3d12 related info in the descriptor to avoid constantly calling the util_to_dx mapping functions
 				pDesc->mRootDescriptor = 0;
-				pDesc->mHandleIndex = pRootSignature->mD3D12.mDxCumulativeSamplerDescriptorCounts[i];
+				pDesc->mHandleIndex = pRootSignature->mDx.mCumulativeSamplerDescriptorCounts[i];
 
 				// Store the cumulative descriptor count so we can just fetch this value later when allocating descriptor handles
 				// This avoids unnecessary loops in the future to find the unfolded number of descriptors (includes shader resource arrays) in the descriptor table
-				pRootSignature->mD3D12.mDxCumulativeSamplerDescriptorCounts[i] += pDesc->mSize;
+				pRootSignature->mDx.mCumulativeSamplerDescriptorCounts[i] += pDesc->mSize;
 			}
 
 			rootParams[rootParamCount++] = rootParam;
@@ -4425,9 +4448,9 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 	// If running Linked Mode (SLI) create root signature for all nodes
 	// #NOTE : In non SLI mode, mNodeCount will be 0 which sets nodeMask to default value
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateRootSignature(
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateRootSignature(
 		util_calculate_shared_node_mask(pRenderer), rootSignatureString->GetBufferPointer(), rootSignatureString->GetBufferSize(),
-		IID_ARGS(&pRootSignature->mD3D12.pDxRootSignature)));
+		IID_ARGS(&pRootSignature->mDx.pRootSignature)));
 
 	SAFE_RELEASE(error);
 	SAFE_RELEASE(rootSignatureString);
@@ -4456,7 +4479,7 @@ void d3d12_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignatur
 	removeRootSignatureDependencies(pRootSignature);
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
-	SAFE_RELEASE(pRootSignature->mD3D12.pDxRootSignature);
+	SAFE_RELEASE(pRootSignature->mDx.pRootSignature);
 
 	SAFE_FREE(pRootSignature);
 }
@@ -4472,30 +4495,30 @@ void d3d12_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 	const RootSignature*            pRootSignature = pDesc->pRootSignature;
 	const DescriptorUpdateFrequency updateFreq = pDesc->mUpdateFrequency;
 	const uint32_t                  nodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pDesc->mNodeIndex : 0;
-	const uint32_t                  cbvSrvUavDescCount = pRootSignature->mD3D12.mDxCumulativeViewDescriptorCounts[updateFreq];
-	const uint32_t                  samplerDescCount = pRootSignature->mD3D12.mDxCumulativeSamplerDescriptorCounts[updateFreq];
+	const uint32_t                  cbvSrvUavDescCount = pRootSignature->mDx.mCumulativeViewDescriptorCounts[updateFreq];
+	const uint32_t                  samplerDescCount = pRootSignature->mDx.mCumulativeSamplerDescriptorCounts[updateFreq];
 
 	DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), sizeof(DescriptorSet));
 	ASSERT(pDescriptorSet);
 
-	pDescriptorSet->mD3D12.pRootSignature = pRootSignature;
-	pDescriptorSet->mD3D12.mUpdateFrequency = updateFreq;
-	pDescriptorSet->mD3D12.mNodeIndex = nodeIndex;
-	pDescriptorSet->mD3D12.mMaxSets = pDesc->mMaxSets;
-	pDescriptorSet->mD3D12.mCbvSrvUavRootIndex = pRootSignature->mD3D12.mDxViewDescriptorTableRootIndices[updateFreq];
-	pDescriptorSet->mD3D12.mSamplerRootIndex = pRootSignature->mD3D12.mDxSamplerDescriptorTableRootIndices[updateFreq];
-	pDescriptorSet->mD3D12.mCbvSrvUavHandle = D3D12_DESCRIPTOR_ID_NONE;
-	pDescriptorSet->mD3D12.mSamplerHandle = D3D12_DESCRIPTOR_ID_NONE;
-	pDescriptorSet->mD3D12.mPipelineType = pRootSignature->mPipelineType;
+	pDescriptorSet->mDx.pRootSignature = pRootSignature;
+	pDescriptorSet->mDx.mUpdateFrequency = updateFreq;
+	pDescriptorSet->mDx.mNodeIndex = nodeIndex;
+	pDescriptorSet->mDx.mMaxSets = pDesc->mMaxSets;
+	pDescriptorSet->mDx.mCbvSrvUavRootIndex = pRootSignature->mDx.mViewDescriptorTableRootIndices[updateFreq];
+	pDescriptorSet->mDx.mSamplerRootIndex = pRootSignature->mDx.mSamplerDescriptorTableRootIndices[updateFreq];
+	pDescriptorSet->mDx.mCbvSrvUavHandle = D3D12_DESCRIPTOR_ID_NONE;
+	pDescriptorSet->mDx.mSamplerHandle = D3D12_DESCRIPTOR_ID_NONE;
+	pDescriptorSet->mDx.mPipelineType = pRootSignature->mPipelineType;
 
 	if (cbvSrvUavDescCount || samplerDescCount)
 	{
 		if (cbvSrvUavDescCount)
 		{
-			DescriptorHeap*                  pSrcHeap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
-			DescriptorHeap*                  pHeap = pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex];
-			pDescriptorSet->mD3D12.mCbvSrvUavHandle = consume_descriptor_handles(pHeap, cbvSrvUavDescCount * pDesc->mMaxSets);
-			pDescriptorSet->mD3D12.mCbvSrvUavStride = cbvSrvUavDescCount;
+			DescriptorHeap*                  pSrcHeap = pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV];
+			DescriptorHeap*                  pHeap = pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex];
+			pDescriptorSet->mDx.mCbvSrvUavHandle = consume_descriptor_handles(pHeap, cbvSrvUavDescCount * pDesc->mMaxSets);
+			pDescriptorSet->mDx.mCbvSrvUavStride = cbvSrvUavDescCount;
 
 			for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
 			{
@@ -4524,23 +4547,23 @@ void d3d12_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 							for (uint32_t j = 0; j < pDescInfo->mSize; ++j)
 								copy_descriptor_handle(
 									pSrcHeap, srcHandle,
-									pHeap, pDescriptorSet->mD3D12.mCbvSrvUavHandle + s * pDescriptorSet->mD3D12.mCbvSrvUavStride + pDescInfo->mHandleIndex + j);
+									pHeap, pDescriptorSet->mDx.mCbvSrvUavHandle + s * pDescriptorSet->mDx.mCbvSrvUavStride + pDescInfo->mHandleIndex + j);
 					}
 				}
 			}
 		}
 		if (samplerDescCount)
 		{
-			DescriptorHeap*                  pSrcHeap = pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
-			DescriptorHeap*                  pHeap = pRenderer->mD3D12.pSamplerHeaps[nodeIndex];
-			pDescriptorSet->mD3D12.mSamplerHandle = consume_descriptor_handles(pHeap, samplerDescCount * pDesc->mMaxSets);
-			pDescriptorSet->mD3D12.mSamplerStride = samplerDescCount;
+			DescriptorHeap*                  pSrcHeap = pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER];
+			DescriptorHeap*                  pHeap = pRenderer->mDx.pSamplerHeaps[nodeIndex];
+			pDescriptorSet->mDx.mSamplerHandle = consume_descriptor_handles(pHeap, samplerDescCount * pDesc->mMaxSets);
+			pDescriptorSet->mDx.mSamplerStride = samplerDescCount;
 			for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
 			{
 				for (uint32_t j = 0; j < samplerDescCount; ++j)
 					copy_descriptor_handle(
 						pSrcHeap, pRenderer->pNullDescriptors->mNullSampler,
-						pHeap, pDescriptorSet->mD3D12.mSamplerHandle + i * pDescriptorSet->mD3D12.mSamplerStride + j);
+						pHeap, pDescriptorSet->mDx.mSamplerHandle + i * pDescriptorSet->mDx.mSamplerStride + j);
 			}
 		}
 	}
@@ -4553,20 +4576,20 @@ void d3d12_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSe
 	ASSERT(pRenderer);
 	ASSERT(pDescriptorSet);
 
-	if (pDescriptorSet->mD3D12.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
+	if (pDescriptorSet->mDx.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
 	{
-		return_descriptor_handles(pRenderer->mD3D12.pCbvSrvUavHeaps[pDescriptorSet->mD3D12.mNodeIndex],
-			pDescriptorSet->mD3D12.mCbvSrvUavHandle, pDescriptorSet->mD3D12.mCbvSrvUavStride * pDescriptorSet->mD3D12.mMaxSets);
+		return_descriptor_handles(pRenderer->mDx.pCbvSrvUavHeaps[pDescriptorSet->mDx.mNodeIndex],
+			pDescriptorSet->mDx.mCbvSrvUavHandle, pDescriptorSet->mDx.mCbvSrvUavStride * pDescriptorSet->mDx.mMaxSets);
 	}
 
-	if (pDescriptorSet->mD3D12.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
+	if (pDescriptorSet->mDx.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
 	{
-		return_descriptor_handles(pRenderer->mD3D12.pSamplerHeaps[pDescriptorSet->mD3D12.mNodeIndex],
-			pDescriptorSet->mD3D12.mSamplerHandle, pDescriptorSet->mD3D12.mSamplerStride * pDescriptorSet->mD3D12.mMaxSets);
+		return_descriptor_handles(pRenderer->mDx.pSamplerHeaps[pDescriptorSet->mDx.mNodeIndex],
+			pDescriptorSet->mDx.mSamplerHandle, pDescriptorSet->mDx.mSamplerStride * pDescriptorSet->mDx.mMaxSets);
 	}
 
-	pDescriptorSet->mD3D12.mCbvSrvUavHandle = D3D12_DESCRIPTOR_ID_NONE;
-	pDescriptorSet->mD3D12.mSamplerHandle = D3D12_DESCRIPTOR_ID_NONE;
+	pDescriptorSet->mDx.mCbvSrvUavHandle = D3D12_DESCRIPTOR_ID_NONE;
+	pDescriptorSet->mDx.mSamplerHandle = D3D12_DESCRIPTOR_ID_NONE;
 
 	SAFE_FREE(pDescriptorSet);
 }
@@ -4588,11 +4611,11 @@ void d3d12_updateDescriptorSet(
 {
 	ASSERT(pRenderer);
 	ASSERT(pDescriptorSet);
-	ASSERT(index < pDescriptorSet->mD3D12.mMaxSets);
+	ASSERT(index < pDescriptorSet->mDx.mMaxSets);
 
-	const RootSignature*            pRootSignature = pDescriptorSet->mD3D12.pRootSignature;
-	const DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)pDescriptorSet->mD3D12.mUpdateFrequency;
-	const uint32_t                  nodeIndex = pDescriptorSet->mD3D12.mNodeIndex;
+	const RootSignature*            pRootSignature = pDescriptorSet->mDx.pRootSignature;
+	const DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)pDescriptorSet->mDx.mUpdateFrequency;
+	const uint32_t                  nodeIndex = pDescriptorSet->mDx.mNodeIndex;
 
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -4642,9 +4665,9 @@ void d3d12_updateDescriptorSet(
 					(uintptr_t)pParam->ppSamplers[arr] != D3D12_GPU_VIRTUAL_ADDRESS_NULL, "NULL Sampler (%s [%u] )", pDesc->pName, arr);
 
 				copy_descriptor_handle(
-					pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pParam->ppSamplers[arr]->mD3D12.mDescriptor,
-					pRenderer->mD3D12.pSamplerHeaps[nodeIndex],
-					pDescriptorSet->mD3D12.mSamplerHandle + index * pDescriptorSet->mD3D12.mSamplerStride + pDesc->mHandleIndex + arrayStart + arr);
+					pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER], pParam->ppSamplers[arr]->mDx.mDescriptor,
+					pRenderer->mDx.pSamplerHeaps[nodeIndex],
+					pDescriptorSet->mDx.mSamplerHandle + index * pDescriptorSet->mDx.mSamplerStride + pDesc->mHandleIndex + arrayStart + arr);
 			}
 		}
 		else
@@ -4660,9 +4683,9 @@ void d3d12_updateDescriptorSet(
 						VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL Texture (%s [%u] )", pDesc->pName, arr);
 
 						copy_descriptor_handle(
-							pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pParam->ppTextures[arr]->mD3D12.mDescriptors,
-							pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-							pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+							pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pParam->ppTextures[arr]->mDx.mDescriptors,
+							pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+							pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 							pDesc->mHandleIndex + arrayStart + arr);
 					}
 					break;
@@ -4676,12 +4699,12 @@ void d3d12_updateDescriptorSet(
 						VALIDATE_DESCRIPTOR(pParam->ppTextures[0], "NULL RW Texture (%s)", pDesc->pName);
 						for (uint32_t arr = 0; arr < pParam->ppTextures[0]->mMipLevels; ++arr)
 						{
-							DxDescriptorID srcId = pParam->ppTextures[0]->mD3D12.mDescriptors + arr + pParam->ppTextures[0]->mD3D12.mUavStartIndex;
+							DxDescriptorID srcId = pParam->ppTextures[0]->mDx.mDescriptors + arr + pParam->ppTextures[0]->mDx.mUavStartIndex;
 
 							copy_descriptor_handle(
-								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 								pDesc->mHandleIndex + arrayStart + arr);
 						}
 					}
@@ -4691,13 +4714,13 @@ void d3d12_updateDescriptorSet(
 						{
 							VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL RW Texture (%s [%u] )", pDesc->pName, arr);
 
-							DxDescriptorID srcId = pParam->ppTextures[arr]->mD3D12.mDescriptors +
-								pParam->mUAVMipSlice + pParam->ppTextures[arr]->mD3D12.mUavStartIndex;
+							DxDescriptorID srcId = pParam->ppTextures[arr]->mDx.mDescriptors +
+								pParam->mUAVMipSlice + pParam->ppTextures[arr]->mDx.mUavStartIndex;
 
 							copy_descriptor_handle(
-								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 								pDesc->mHandleIndex + arrayStart + arr);
 						}
 					}
@@ -4720,11 +4743,11 @@ void d3d12_updateDescriptorSet(
 							{
 								VALIDATE_DESCRIPTOR(range.mStructStride > 0, "Descriptor (%s) - pRanges[%u].mStructStride is zero", pDesc->pName, arr);
 							}
-							const uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
+							const uint32_t setStart = index * pDescriptorSet->mDx.mCbvSrvUavStride;
 							const uint32_t stride = raw ? sizeof(uint32_t) : range.mStructStride;
-							DxDescriptorID srv = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
-							AddBufferSrv(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pParam->ppBuffers[arr]->mD3D12.pDxResource, raw,
+							DxDescriptorID srv = pDescriptorSet->mDx.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
+							AddBufferSrv(pRenderer, pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pParam->ppBuffers[arr]->mDx.pResource, raw,
 								range.mOffset / stride, range.mSize / stride, stride, &srv);
 						}
 					}
@@ -4734,12 +4757,12 @@ void d3d12_updateDescriptorSet(
 						{
 							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
 
-							DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mSrvDescriptorOffset;
+							DxDescriptorID srcId = pParam->ppBuffers[arr]->mDx.mDescriptors + pParam->ppBuffers[arr]->mDx.mSrvDescriptorOffset;
 
 							copy_descriptor_handle(
-								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 								pDesc->mHandleIndex + arrayStart + arr);
 						}
 					}
@@ -4762,11 +4785,11 @@ void d3d12_updateDescriptorSet(
 							{
 								VALIDATE_DESCRIPTOR(range.mStructStride > 0, "Descriptor (%s) - pRanges[%u].mStructStride is zero", pDesc->pName, arr);
 							}
-							const uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
+							const uint32_t setStart = index * pDescriptorSet->mDx.mCbvSrvUavStride;
 							const uint32_t stride = raw ? sizeof(uint32_t) : range.mStructStride;
-							DxDescriptorID uav = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
-							AddBufferUav(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pParam->ppBuffers[arr]->mD3D12.pDxResource, NULL, 0, raw,
+							DxDescriptorID uav = pDescriptorSet->mDx.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
+							AddBufferUav(pRenderer, pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pParam->ppBuffers[arr]->mDx.pResource, NULL, 0, raw,
 								range.mOffset / stride, range.mSize / stride, stride, &uav);
 						}
 					}
@@ -4776,12 +4799,12 @@ void d3d12_updateDescriptorSet(
 						{
 							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL RW Buffer (%s [%u] )", pDesc->pName, arr);
 
-							DxDescriptorID srcId = pParam->ppBuffers[arr]->mD3D12.mDescriptors + pParam->ppBuffers[arr]->mD3D12.mUavDescriptorOffset;
+							DxDescriptorID srcId = pParam->ppBuffers[arr]->mDx.mDescriptors + pParam->ppBuffers[arr]->mDx.mUavDescriptorOffset;
 
 							copy_descriptor_handle(
-								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
-								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], srcId,
+								pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 								pDesc->mHandleIndex + arrayStart + arr);
 						}
 					}
@@ -4803,11 +4826,11 @@ void d3d12_updateDescriptorSet(
 								pDesc->pName, arr, range.mSize, D3D12_REQ_CONSTANT_BUFFER_SIZE);
 
 							D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc = {};
-							cbvDesc.BufferLocation = pParam->ppBuffers[arr]->mD3D12.mDxGpuAddress + range.mOffset;
+							cbvDesc.BufferLocation = pParam->ppBuffers[arr]->mDx.mGpuAddress + range.mOffset;
 							cbvDesc.SizeInBytes = range.mSize;
-							uint32_t setStart = index * pDescriptorSet->mD3D12.mCbvSrvUavStride;
-							DxDescriptorID cbv = pDescriptorSet->mD3D12.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
-							AddCbv(pRenderer, pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex], &cbvDesc, &cbv);
+							uint32_t setStart = index * pDescriptorSet->mDx.mCbvSrvUavStride;
+							DxDescriptorID cbv = pDescriptorSet->mDx.mCbvSrvUavHandle + setStart + (pDesc->mHandleIndex + arrayStart + arr);
+							AddCbv(pRenderer, pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex], &cbvDesc, &cbv);
 						}
 					}
 					else
@@ -4820,9 +4843,9 @@ void d3d12_updateDescriptorSet(
 								arr, pParam->ppBuffers[arr]->mSize, D3D12_REQ_CONSTANT_BUFFER_SIZE);
 
 							copy_descriptor_handle(
-								pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pParam->ppBuffers[arr]->mD3D12.mDescriptors,
-								pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-								pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+								pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], pParam->ppBuffers[arr]->mDx.mDescriptors,
+								pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+								pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 								pDesc->mHandleIndex + arrayStart + arr);
 						}
 					}
@@ -4845,9 +4868,9 @@ void d3d12_updateDescriptorSet(
 							arr);
 
 						copy_descriptor_handle(
-							pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], handle,
-							pRenderer->mD3D12.pCbvSrvUavHeaps[nodeIndex],
-							pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride +
+							pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV], handle,
+							pRenderer->mDx.pCbvSrvUavHeaps[nodeIndex],
+							pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride +
 							pDesc->mHandleIndex + arrayStart + arr);
 					}
 					break;
@@ -4861,23 +4884,23 @@ void d3d12_updateDescriptorSet(
 
 static bool ResetRootSignature(Cmd* pCmd, PipelineType type, const RootSignature* pRootSignature)
 {
-	if (pCmd->mD3D12.pBoundRootSignature && pCmd->mD3D12.pBoundRootSignature->mD3D12.pDxRootSignature == pRootSignature->mD3D12.pDxRootSignature)
+	if (pCmd->mDx.pBoundRootSignature && pCmd->mDx.pBoundRootSignature->mDx.pRootSignature == pRootSignature->mDx.pRootSignature)
 	{
 		return false;
 	}
 
 	// Set root signature if the current one differs from pRootSignature
-	pCmd->mD3D12.pBoundRootSignature = pRootSignature;
+	pCmd->mDx.pBoundRootSignature = pRootSignature;
 
 	if (type == PIPELINE_TYPE_GRAPHICS)
-		pCmd->mD3D12.pDxCmdList->SetGraphicsRootSignature(pRootSignature->mD3D12.pDxRootSignature);
+		pCmd->mDx.pCmdList->SetGraphicsRootSignature(pRootSignature->mDx.pRootSignature);
 	else
-		pCmd->mD3D12.pDxCmdList->SetComputeRootSignature(pRootSignature->mD3D12.pDxRootSignature);
+		pCmd->mDx.pCmdList->SetComputeRootSignature(pRootSignature->mDx.pRootSignature);
 
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		pCmd->mD3D12.pBoundDescriptorSets[i] = NULL;
-		pCmd->mD3D12.mBoundDescriptorSetIndices[i] = -1;
+		pCmd->mDx.pBoundDescriptorSets[i] = NULL;
+		pCmd->mDx.mBoundDescriptorSetIndices[i] = -1;
 	}
 
 	return true;
@@ -4887,54 +4910,54 @@ void d3d12_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 {
 	ASSERT(pCmd);
 	ASSERT(pDescriptorSet);
-	ASSERT(index < pDescriptorSet->mD3D12.mMaxSets);
+	ASSERT(index < pDescriptorSet->mDx.mMaxSets);
 
-	const DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)pDescriptorSet->mD3D12.mUpdateFrequency;
+	const DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)pDescriptorSet->mDx.mUpdateFrequency;
 
 	// Set root signature if the current one differs from pRootSignature
-	ResetRootSignature(pCmd, (PipelineType)pDescriptorSet->mD3D12.mPipelineType, pDescriptorSet->mD3D12.pRootSignature);
+	ResetRootSignature(pCmd, (PipelineType)pDescriptorSet->mDx.mPipelineType, pDescriptorSet->mDx.pRootSignature);
 
-	if (pCmd->mD3D12.mBoundDescriptorSetIndices[pDescriptorSet->mD3D12.mUpdateFrequency] != index ||
-		pCmd->mD3D12.pBoundDescriptorSets[pDescriptorSet->mD3D12.mUpdateFrequency] != pDescriptorSet)
+	if (pCmd->mDx.mBoundDescriptorSetIndices[pDescriptorSet->mDx.mUpdateFrequency] != index ||
+		pCmd->mDx.pBoundDescriptorSets[pDescriptorSet->mDx.mUpdateFrequency] != pDescriptorSet)
 	{
-		pCmd->mD3D12.pBoundDescriptorSets[pDescriptorSet->mD3D12.mUpdateFrequency] = pDescriptorSet;
-		pCmd->mD3D12.mBoundDescriptorSetIndices[pDescriptorSet->mD3D12.mUpdateFrequency] = index;
+		pCmd->mDx.pBoundDescriptorSets[pDescriptorSet->mDx.mUpdateFrequency] = pDescriptorSet;
+		pCmd->mDx.mBoundDescriptorSetIndices[pDescriptorSet->mDx.mUpdateFrequency] = index;
 
 		// Bind the descriptor tables associated with this DescriptorSet
-		if (pDescriptorSet->mD3D12.mPipelineType == PIPELINE_TYPE_GRAPHICS)
+		if (pDescriptorSet->mDx.mPipelineType == PIPELINE_TYPE_GRAPHICS)
 		{
-			if (pDescriptorSet->mD3D12.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
+			if (pDescriptorSet->mDx.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
 			{
-				pCmd->mD3D12.pDxCmdList->SetGraphicsRootDescriptorTable(
-					pDescriptorSet->mD3D12.mCbvSrvUavRootIndex,
-					descriptor_id_to_gpu_handle(pCmd->mD3D12.pBoundHeaps[0],
-						pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride));
+				pCmd->mDx.pCmdList->SetGraphicsRootDescriptorTable(
+					pDescriptorSet->mDx.mCbvSrvUavRootIndex,
+					descriptor_id_to_gpu_handle(pCmd->mDx.pBoundHeaps[0],
+						pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride));
 			}
 
-			if (pDescriptorSet->mD3D12.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
+			if (pDescriptorSet->mDx.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
 			{
-				pCmd->mD3D12.pDxCmdList->SetGraphicsRootDescriptorTable(
-					pDescriptorSet->mD3D12.mSamplerRootIndex,
-					descriptor_id_to_gpu_handle(pCmd->mD3D12.pBoundHeaps[1],
-						pDescriptorSet->mD3D12.mSamplerHandle + index * pDescriptorSet->mD3D12.mSamplerStride));
+				pCmd->mDx.pCmdList->SetGraphicsRootDescriptorTable(
+					pDescriptorSet->mDx.mSamplerRootIndex,
+					descriptor_id_to_gpu_handle(pCmd->mDx.pBoundHeaps[1],
+						pDescriptorSet->mDx.mSamplerHandle + index * pDescriptorSet->mDx.mSamplerStride));
 			}
 		}
 		else
 		{
-			if (pDescriptorSet->mD3D12.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
+			if (pDescriptorSet->mDx.mCbvSrvUavHandle != D3D12_DESCRIPTOR_ID_NONE)
 			{
-				pCmd->mD3D12.pDxCmdList->SetComputeRootDescriptorTable(
-					pDescriptorSet->mD3D12.mCbvSrvUavRootIndex,
-					descriptor_id_to_gpu_handle(pCmd->mD3D12.pBoundHeaps[0],
-						pDescriptorSet->mD3D12.mCbvSrvUavHandle + index * pDescriptorSet->mD3D12.mCbvSrvUavStride));
+				pCmd->mDx.pCmdList->SetComputeRootDescriptorTable(
+					pDescriptorSet->mDx.mCbvSrvUavRootIndex,
+					descriptor_id_to_gpu_handle(pCmd->mDx.pBoundHeaps[0],
+						pDescriptorSet->mDx.mCbvSrvUavHandle + index * pDescriptorSet->mDx.mCbvSrvUavStride));
 			}
 
-			if (pDescriptorSet->mD3D12.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
+			if (pDescriptorSet->mDx.mSamplerHandle != D3D12_DESCRIPTOR_ID_NONE)
 			{
-				pCmd->mD3D12.pDxCmdList->SetComputeRootDescriptorTable(
-					pDescriptorSet->mD3D12.mSamplerRootIndex,
-					descriptor_id_to_gpu_handle(pCmd->mD3D12.pBoundHeaps[1],
-						pDescriptorSet->mD3D12.mSamplerHandle + index * pDescriptorSet->mD3D12.mSamplerStride));
+				pCmd->mDx.pCmdList->SetComputeRootDescriptorTable(
+					pDescriptorSet->mDx.mSamplerRootIndex,
+					descriptor_id_to_gpu_handle(pCmd->mDx.pBoundHeaps[1],
+						pDescriptorSet->mDx.mSamplerHandle + index * pDescriptorSet->mDx.mSamplerStride));
 			}
 		}
 	}
@@ -4955,9 +4978,9 @@ void d3d12_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32
 	ASSERT(DESCRIPTOR_TYPE_ROOT_CONSTANT == pDesc->mType);
 
 	if (pRootSignature->mPipelineType == PIPELINE_TYPE_GRAPHICS)
-		pCmd->mD3D12.pDxCmdList->SetGraphicsRoot32BitConstants(pDesc->mHandleIndex, pDesc->mSize, pConstants, 0);
+		pCmd->mDx.pCmdList->SetGraphicsRoot32BitConstants(pDesc->mHandleIndex, pDesc->mSize, pConstants, 0);
 	else
-		pCmd->mD3D12.pDxCmdList->SetComputeRoot32BitConstants(pDesc->mHandleIndex, pDesc->mSize, pConstants, 0);
+		pCmd->mDx.pCmdList->SetComputeRoot32BitConstants(pDesc->mHandleIndex, pDesc->mSize, pConstants, 0);
 }
 
 void d3d12_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
@@ -4968,7 +4991,7 @@ void d3d12_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, Descripto
 
 	d3d12_cmdBindDescriptorSet(pCmd, index, pDescriptorSet);
 
-	const RootSignature* pRootSignature = pDescriptorSet->mD3D12.pRootSignature;
+	const RootSignature* pRootSignature = pDescriptorSet->mDx.pRootSignature;
 
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -4991,7 +5014,7 @@ void d3d12_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, Descripto
 		VALIDATE_DESCRIPTOR(pParam->pRanges, "Descriptor (%s) - pRanges must be provided for cmdBindDescriptorSetWithRootCbvs", pDesc->pName);
 
 		DescriptorDataRange range = pParam->pRanges[0];
-		D3D12_GPU_VIRTUAL_ADDRESS address = pParam->ppBuffers[0]->mD3D12.mDxGpuAddress + range.mOffset;
+		D3D12_GPU_VIRTUAL_ADDRESS address = pParam->ppBuffers[0]->mDx.mGpuAddress + range.mOffset;
 
 		VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRanges->mSize is zero", pDesc->pName);
 		VALIDATE_DESCRIPTOR(range.mSize <= D3D12_REQ_CONSTANT_BUFFER_SIZE, "Descriptor (%s) - pRanges->mSize is %u which exceeds max %u",
@@ -4999,11 +5022,11 @@ void d3d12_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, Descripto
 
 		if (pRootSignature->mPipelineType == PIPELINE_TYPE_GRAPHICS)
 		{
-			pCmd->mD3D12.pDxCmdList->SetGraphicsRootConstantBufferView(pDesc->mHandleIndex, address);    //-V522
+			pCmd->mDx.pCmdList->SetGraphicsRootConstantBufferView(pDesc->mHandleIndex, address);    //-V522
 		}
 		else
 		{
-			pCmd->mD3D12.pDxCmdList->SetComputeRootConstantBufferView(pDesc->mHandleIndex, address);    //-V522
+			pCmd->mDx.pCmdList->SetComputeRootConstantBufferView(pDesc->mHandleIndex, address);    //-V522
 		}
 	}
 }
@@ -5029,14 +5052,14 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	const VertexLayout* pVertexLayout = pDesc->pVertexLayout;
 
 #ifndef DISABLE_PIPELINE_LIBRARY
-	ID3D12PipelineLibrary* psoCache = pMainDesc->pCache ? pMainDesc->pCache->mD3D12.pLibrary : NULL;
+	ID3D12PipelineLibrary* psoCache = pMainDesc->pCache ? pMainDesc->pCache->mDx.pLibrary : NULL;
 #endif
 
 	size_t psoShaderHash = 0;
 	size_t psoRenderHash = 0;
 
-	pPipeline->mD3D12.mType = PIPELINE_TYPE_GRAPHICS;
-	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature;
+	pPipeline->mDx.mType = PIPELINE_TYPE_GRAPHICS;
+	pPipeline->mDx.pRootSignature = pDesc->pRootSignature;
 
 	//add to gpu
 	DECLARE_ZERO(D3D12_SHADER_BYTECODE, VS);
@@ -5046,28 +5069,28 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	DECLARE_ZERO(D3D12_SHADER_BYTECODE, GS);
 	if (pShaderProgram->mStages & SHADER_STAGE_VERT)
 	{
-		VS.BytecodeLength = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferSize();
-		VS.pShaderBytecode = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferPointer();
+		VS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferSize();
+		VS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferPointer();
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
 	{
-		PS.BytecodeLength = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferSize();
-		PS.pShaderBytecode = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferPointer();
+		PS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferSize();
+		PS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferPointer();
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_HULL)
 	{
-		HS.BytecodeLength = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferSize();
-		HS.pShaderBytecode = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferPointer();
+		HS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferSize();
+		HS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferPointer();
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_DOMN)
 	{
-		DS.BytecodeLength = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferSize();
-		DS.pShaderBytecode = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferPointer();
+		DS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferSize();
+		DS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferPointer();
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
 	{
-		GS.BytecodeLength = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferSize();
-		GS.pShaderBytecode = pShaderProgram->mD3D12.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferPointer();
+		GS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferSize();
+		GS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferPointer();
 	}
 
 	DECLARE_ZERO(D3D12_STREAM_OUTPUT_DESC, stream_output_desc);
@@ -5194,7 +5217,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	cached_pso_desc.CachedBlobSizeInBytes = 0;
 
 	DECLARE_ZERO(D3D12_GRAPHICS_PIPELINE_STATE_DESC, pipeline_state_desc);
-	pipeline_state_desc.pRootSignature = pDesc->pRootSignature->mD3D12.pDxRootSignature;
+	pipeline_state_desc.pRootSignature = pDesc->pRootSignature->mDx.pRootSignature;
 	pipeline_state_desc.VS = VS;
 	pipeline_state_desc.PS = PS;
 	pipeline_state_desc.DS = DS;
@@ -5252,20 +5275,20 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 		psoRenderHash = tf_mem_hash<uint8_t>((uint8_t*)&pipeline_state_desc.NodeMask, sizeof(UINT), psoRenderHash);
 
 		swprintf(pipelineName, L"%S_S%zuR%zu", (pMainDesc->pName ? pMainDesc->pName : "GRAPHICSPSO"), psoShaderHash, psoRenderHash);
-		result = psoCache->LoadGraphicsPipeline(pipelineName, &pipeline_state_desc, IID_ARGS(&pPipeline->mD3D12.pDxPipelineState));
+		result = psoCache->LoadGraphicsPipeline(pipelineName, &pipeline_state_desc, IID_ARGS(&pPipeline->mDx.pPipelineState));
 	}
 #endif
 
 	if (!SUCCEEDED(result))
 	{
 		CHECK_HRESULT(hook_create_graphics_pipeline_state(
-			pRenderer->mD3D12.pDxDevice, &pipeline_state_desc, pMainDesc->pPipelineExtensions, pMainDesc->mExtensionCount,
-			&pPipeline->mD3D12.pDxPipelineState));
+			pRenderer->mDx.pDevice, &pipeline_state_desc, pMainDesc->pPipelineExtensions, pMainDesc->mExtensionCount,
+			&pPipeline->mDx.pPipelineState));
 
 #ifndef DISABLE_PIPELINE_LIBRARY
 		if (psoCache)
 		{
-			CHECK_HRESULT(psoCache->StorePipeline(pipelineName, pPipeline->mD3D12.pDxPipelineState));
+			CHECK_HRESULT(psoCache->StorePipeline(pipelineName, pPipeline->mDx.pPipelineState));
 		}
 #endif
 	}
@@ -5290,7 +5313,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 	}
 
 	ASSERT(D3D_PRIMITIVE_TOPOLOGY_UNDEFINED != topology);
-	pPipeline->mD3D12.mDxPrimitiveTopology = topology;
+	pPipeline->mDx.mPrimitiveTopology = topology;
 
 	*ppPipeline = pPipeline;
 }
@@ -5305,26 +5328,26 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
 
 	ASSERT(pDesc->pShaderProgram);
 	ASSERT(pDesc->pRootSignature);
-	ASSERT(pDesc->pShaderProgram->mD3D12.pShaderBlobs[0]);
+	ASSERT(pDesc->pShaderProgram->mDx.pShaderBlobs[0]);
 
 	//allocate new pipeline
 	Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 	ASSERT(pPipeline);
 
-	pPipeline->mD3D12.mType = PIPELINE_TYPE_COMPUTE;
-	pPipeline->mD3D12.pRootSignature = pDesc->pRootSignature;
+	pPipeline->mDx.mType = PIPELINE_TYPE_COMPUTE;
+	pPipeline->mDx.pRootSignature = pDesc->pRootSignature;
 
 	//add pipeline specifying its for compute purposes
 	DECLARE_ZERO(D3D12_SHADER_BYTECODE, CS);
-	CS.BytecodeLength = pDesc->pShaderProgram->mD3D12.pShaderBlobs[0]->GetBufferSize();
-	CS.pShaderBytecode = pDesc->pShaderProgram->mD3D12.pShaderBlobs[0]->GetBufferPointer();
+	CS.BytecodeLength = pDesc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferSize();
+	CS.pShaderBytecode = pDesc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferPointer();
 
 	DECLARE_ZERO(D3D12_CACHED_PIPELINE_STATE, cached_pso_desc);
 	cached_pso_desc.pCachedBlob = NULL;
 	cached_pso_desc.CachedBlobSizeInBytes = 0;
 
 	DECLARE_ZERO(D3D12_COMPUTE_PIPELINE_STATE_DESC, pipeline_state_desc);
-	pipeline_state_desc.pRootSignature = pDesc->pRootSignature->mD3D12.pDxRootSignature;
+	pipeline_state_desc.pRootSignature = pDesc->pRootSignature->mDx.pRootSignature;
 	pipeline_state_desc.CS = CS;
 	pipeline_state_desc.CachedPSO = cached_pso_desc;
 #if !defined(XBOX)
@@ -5337,7 +5360,7 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
 
 	HRESULT result = E_FAIL;
 #ifndef DISABLE_PIPELINE_LIBRARY
-	ID3D12PipelineLibrary* psoCache = pMainDesc->pCache ? pMainDesc->pCache->mD3D12.pLibrary : NULL;
+	ID3D12PipelineLibrary* psoCache = pMainDesc->pCache ? pMainDesc->pCache->mDx.pLibrary : NULL;
 	wchar_t                pipelineName[MAX_DEBUG_NAME_LENGTH + 32] = {};
 
 	if (psoCache)
@@ -5346,20 +5369,20 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
 		psoShaderHash = tf_mem_hash<uint8_t>((uint8_t*)CS.pShaderBytecode, CS.BytecodeLength, psoShaderHash);
 
 		swprintf(pipelineName, L"%S_S%zu", (pMainDesc->pName ? pMainDesc->pName : "COMPUTEPSO"), psoShaderHash);
-		result = psoCache->LoadComputePipeline(pipelineName, &pipeline_state_desc, IID_ARGS(&pPipeline->mD3D12.pDxPipelineState));
+		result = psoCache->LoadComputePipeline(pipelineName, &pipeline_state_desc, IID_ARGS(&pPipeline->mDx.pPipelineState));
 	}
 #endif
 
 	if (!SUCCEEDED(result))
 	{
 		CHECK_HRESULT(hook_create_compute_pipeline_state(
-			pRenderer->mD3D12.pDxDevice, &pipeline_state_desc, pMainDesc->pPipelineExtensions, pMainDesc->mExtensionCount,
-			&pPipeline->mD3D12.pDxPipelineState));
+			pRenderer->mDx.pDevice, &pipeline_state_desc, pMainDesc->pPipelineExtensions, pMainDesc->mExtensionCount,
+			&pPipeline->mDx.pPipelineState));
 
 #ifndef DISABLE_PIPELINE_LIBRARY
 		if (psoCache)
 		{
-			CHECK_HRESULT(psoCache->StorePipeline(pipelineName, pPipeline->mD3D12.pDxPipelineState));
+			CHECK_HRESULT(psoCache->StorePipeline(pipelineName, pPipeline->mDx.pPipelineState));
 		}
 #endif
 	}
@@ -5407,9 +5430,9 @@ void d3d12_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	ASSERT(pPipeline);
 
 	//delete pipeline from device
-	SAFE_RELEASE(pPipeline->mD3D12.pDxPipelineState);
+	SAFE_RELEASE(pPipeline->mDx.pPipelineState);
 #ifdef D3D12_RAYTRACING_AVAILABLE
-	SAFE_RELEASE(pPipeline->mD3D12.pDxrPipeline);
+	SAFE_RELEASE(pPipeline->mDx.pDxrPipeline);
 #endif
 
 	SAFE_FREE(pPipeline);
@@ -5428,23 +5451,23 @@ void d3d12_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc,
 	if (pDesc->mSize)
 	{
 		// D3D12 does not copy pipeline cache data. We have to keep it around until the cache is alive
-		pPipelineCache->mD3D12.pData = tf_malloc(pDesc->mSize);
-		memcpy(pPipelineCache->mD3D12.pData, pDesc->pData, pDesc->mSize);
+		pPipelineCache->mDx.pData = tf_malloc(pDesc->mSize);
+		memcpy(pPipelineCache->mDx.pData, pDesc->pData, pDesc->mSize);
 	}
 
 	D3D12_FEATURE_DATA_SHADER_CACHE feature = {};
-	HRESULT result = pRenderer->mD3D12.pDxDevice->CheckFeatureSupport(D3D12_FEATURE_SHADER_CACHE, &feature, sizeof(feature));
+	HRESULT result = pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_SHADER_CACHE, &feature, sizeof(feature));
 	if (SUCCEEDED(result))
 	{
 		result = E_NOTIMPL;
 		if (feature.SupportFlags & D3D12_SHADER_CACHE_SUPPORT_LIBRARY)
 		{
 			ID3D12Device1* device1 = NULL;
-			result = pRenderer->mD3D12.pDxDevice->QueryInterface(IID_ARGS(&device1));
+			result = pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&device1));
 			if (SUCCEEDED(result))
 			{
 				result =
-					device1->CreatePipelineLibrary(pPipelineCache->mD3D12.pData, pDesc->mSize, IID_ARGS(&pPipelineCache->mD3D12.pLibrary));
+					device1->CreatePipelineLibrary(pPipelineCache->mDx.pData, pDesc->mSize, IID_ARGS(&pPipelineCache->mDx.pLibrary));
 			}
 			SAFE_RELEASE(device1);
 		}
@@ -5465,8 +5488,8 @@ void d3d12_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCach
 	ASSERT(pRenderer);
 	ASSERT(pPipelineCache);
 
-	SAFE_RELEASE(pPipelineCache->mD3D12.pLibrary);
-	SAFE_FREE(pPipelineCache->mD3D12.pData);
+	SAFE_RELEASE(pPipelineCache->mDx.pLibrary);
+	SAFE_FREE(pPipelineCache->mDx.pData);
 	SAFE_FREE(pPipelineCache);
 #endif
 }
@@ -5481,12 +5504,12 @@ void d3d12_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCac
 	ASSERT(pRenderer);
 	ASSERT(pPipelineCache);
 
-	if (pPipelineCache->mD3D12.pLibrary)
+	if (pPipelineCache->mDx.pLibrary)
 	{
-		*pSize = pPipelineCache->mD3D12.pLibrary->GetSerializedSize();
+		*pSize = pPipelineCache->mDx.pLibrary->GetSerializedSize();
 		if (pData)
 		{
-			CHECK_HRESULT(pPipelineCache->mD3D12.pLibrary->Serialize(pData, *pSize));
+			CHECK_HRESULT(pPipelineCache->mDx.pLibrary->Serialize(pData, *pSize));
 		}
 	}
 #endif
@@ -5499,44 +5522,44 @@ void d3d12_resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 	ASSERT(pRenderer);
 	ASSERT(pCmdPool);
 
-	CHECK_HRESULT(pCmdPool->pDxCmdAlloc->Reset());
+	CHECK_HRESULT(pCmdPool->pCmdAlloc->Reset());
 }
 
 void d3d12_beginCmd(Cmd* pCmd)
 {
 	ASSERT(pCmd);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	CHECK_HRESULT(pCmd->mD3D12.pDxCmdList->Reset(pCmd->mD3D12.pCmdPool->pDxCmdAlloc, NULL));
+	CHECK_HRESULT(pCmd->mDx.pCmdList->Reset(pCmd->mDx.pCmdPool->pCmdAlloc, NULL));
 
-	if (pCmd->mD3D12.mType != QUEUE_TYPE_TRANSFER)
+	if (pCmd->mDx.mType != QUEUE_TYPE_TRANSFER)
 	{
 		ID3D12DescriptorHeap* heaps[] =
 		{
-			pCmd->mD3D12.pBoundHeaps[0]->pHeap,
-			pCmd->mD3D12.pBoundHeaps[1]->pHeap,
+			pCmd->mDx.pBoundHeaps[0]->pHeap,
+			pCmd->mDx.pBoundHeaps[1]->pHeap,
 		};
-		pCmd->mD3D12.pDxCmdList->SetDescriptorHeaps(2, heaps);
+		pCmd->mDx.pCmdList->SetDescriptorHeaps(2, heaps);
 
-		pCmd->mD3D12.mBoundHeapStartHandles[0] = pCmd->mD3D12.pBoundHeaps[0]->pHeap->GetGPUDescriptorHandleForHeapStart();
-		pCmd->mD3D12.mBoundHeapStartHandles[1] = pCmd->mD3D12.pBoundHeaps[1]->pHeap->GetGPUDescriptorHandleForHeapStart();
+		pCmd->mDx.mBoundHeapStartHandles[0] = pCmd->mDx.pBoundHeaps[0]->pHeap->GetGPUDescriptorHandleForHeapStart();
+		pCmd->mDx.mBoundHeapStartHandles[1] = pCmd->mDx.pBoundHeaps[1]->pHeap->GetGPUDescriptorHandleForHeapStart();
 	}
 
 	// Reset CPU side data
-	pCmd->mD3D12.pBoundRootSignature = NULL;
+	pCmd->mDx.pBoundRootSignature = NULL;
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		pCmd->mD3D12.pBoundDescriptorSets[i] = NULL;
-		pCmd->mD3D12.mBoundDescriptorSetIndices[i] = -1;
+		pCmd->mDx.pBoundDescriptorSets[i] = NULL;
+		pCmd->mDx.mBoundDescriptorSetIndices[i] = -1;
 	}
 }
 
 void d3d12_endCmd(Cmd* pCmd)
 {
 	ASSERT(pCmd);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	CHECK_HRESULT(pCmd->mD3D12.pDxCmdList->Close());
+	CHECK_HRESULT(pCmd->mDx.pCmdList->Close());
 }
 
 void d3d12_cmdBindRenderTargets(
@@ -5545,7 +5568,7 @@ void d3d12_cmdBindRenderTargets(
 	uint32_t depthMipSlice)
 {
 	ASSERT(pCmd);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
 	if (!renderTargetCount && !pDepthStencil)
 		return;
@@ -5558,8 +5581,8 @@ void d3d12_cmdBindRenderTargets(
 		if (!pColorMipSlices && !pColorArraySlices)
 		{
 			rtvs[i] = descriptor_id_to_cpu_handle(
-				pCmd->pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
-				pRenderTargets[i]->mD3D12.mDescriptors);
+				pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
+				pRenderTargets[i]->mDx.mDescriptors);
 		}
 		else
 		{
@@ -5577,8 +5600,8 @@ void d3d12_cmdBindRenderTargets(
 			}
 
 			rtvs[i] = descriptor_id_to_cpu_handle(
-				pCmd->pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
-				pRenderTargets[i]->mD3D12.mDescriptors + handle);
+				pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
+				pRenderTargets[i]->mDx.mDescriptors + handle);
 		}
 	}
 
@@ -5587,8 +5610,8 @@ void d3d12_cmdBindRenderTargets(
 		if (-1 == depthMipSlice && -1 == depthArraySlice)
 		{
 			dsv = descriptor_id_to_cpu_handle(
-				pCmd->pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
-				pDepthStencil->mD3D12.mDescriptors);
+				pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
+				pDepthStencil->mDx.mDescriptors);
 		}
 		else
 		{
@@ -5606,12 +5629,12 @@ void d3d12_cmdBindRenderTargets(
 			}
 
 			dsv = descriptor_id_to_cpu_handle(
-				pCmd->pRenderer->mD3D12.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
-				pDepthStencil->mD3D12.mDescriptors + handle);
+				pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
+				pDepthStencil->mDx.mDescriptors + handle);
 		}
 	}
 
-	pCmd->mD3D12.pDxCmdList->OMSetRenderTargets(
+	pCmd->mDx.pCmdList->OMSetRenderTargets(
 		renderTargetCount, rtvs, FALSE, dsv.ptr != D3D12_GPU_VIRTUAL_ADDRESS_NULL ? &dsv : NULL);
 
 	// process clear actions (clear color/depth)
@@ -5629,7 +5652,7 @@ void d3d12_cmdBindRenderTargets(
 					pLoadActions->mClearColorValues[i].a,
 				};
 
-				pCmd->mD3D12.pDxCmdList->ClearRenderTargetView(rtvs[i], color_rgba, 0, NULL);
+				pCmd->mDx.pCmdList->ClearRenderTargetView(rtvs[i], color_rgba, 0, NULL);
 			}
 		}
 		if (pDepthStencil && (pLoadActions->mLoadActionDepth == LOAD_ACTION_CLEAR || pLoadActions->mLoadActionStencil == LOAD_ACTION_CLEAR))
@@ -5642,7 +5665,7 @@ void d3d12_cmdBindRenderTargets(
 			if (pLoadActions->mLoadActionStencil == LOAD_ACTION_CLEAR)
 				flags |= D3D12_CLEAR_FLAG_STENCIL;
 			ASSERT(flags > 0);
-			pCmd->mD3D12.pDxCmdList->ClearDepthStencilView(
+			pCmd->mDx.pCmdList->ClearDepthStencilView(
 				dsv, flags, pLoadActions->mClearDepth.depth, (UINT8)pLoadActions->mClearDepth.stencil, 0, NULL);
 		}
 	}
@@ -5652,21 +5675,21 @@ void d3d12_cmdSetShadingRate(
 	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
 {
 #ifdef ENABLE_VRS
-	ASSERT(pCmd->pRenderer->pActiveGpuSettings->mShadingRateCaps);
+	ASSERT(pCmd->pRenderer->pSettings->mShadingRateCaps);
 	ASSERT(pCmd);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	if (pCmd->pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW)
+	if (pCmd->pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW)
 	{
 		D3D12_SHADING_RATE_COMBINER combiners[2] = { util_to_dx_shading_rate_combiner(postRasterizerRate),
 													 util_to_dx_shading_rate_combiner(finalRate) };
-		((ID3D12GraphicsCommandList5*)pCmd->mD3D12.pDxCmdList)->RSSetShadingRate(util_to_dx_shading_rate(shadingRate), combiners);
+		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRate(util_to_dx_shading_rate(shadingRate), combiners);
 	}
 
-	if (pCmd->pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+	if (pCmd->pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 	{
-		ID3D12Resource* resource = pTexture ? pTexture->mD3D12.pDxResource : NULL;
-		((ID3D12GraphicsCommandList5*)pCmd->mD3D12.pDxCmdList)->RSSetShadingRateImage(resource);
+		ID3D12Resource* resource = pTexture ? pTexture->mDx.pResource : NULL;
+		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRateImage(resource);
 	}
 #endif
 }
@@ -5676,7 +5699,7 @@ void d3d12_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height
 	ASSERT(pCmd);
 
 	//set new viewport
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
 	D3D12_VIEWPORT viewport;
 	viewport.TopLeftX = x;
@@ -5686,7 +5709,7 @@ void d3d12_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height
 	viewport.MinDepth = minDepth;
 	viewport.MaxDepth = maxDepth;
 
-	pCmd->mD3D12.pDxCmdList->RSSetViewports(1, &viewport);
+	pCmd->mDx.pCmdList->RSSetViewports(1, &viewport);
 }
 
 void d3d12_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
@@ -5694,7 +5717,7 @@ void d3d12_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint
 	ASSERT(pCmd);
 
 	//set new scissor values
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
 	D3D12_RECT scissor;
 	scissor.left = x;
@@ -5702,15 +5725,15 @@ void d3d12_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint
 	scissor.right = x + width;
 	scissor.bottom = y + height;
 
-	pCmd->mD3D12.pDxCmdList->RSSetScissorRects(1, &scissor);
+	pCmd->mDx.pCmdList->RSSetScissorRects(1, &scissor);
 }
 
 void d3d12_cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
 {
 	ASSERT(pCmd);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	pCmd->mD3D12.pDxCmdList->OMSetStencilRef(val);
+	pCmd->mDx.pCmdList->OMSetStencilRef(val);
 }
 
 void d3d12_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
@@ -5719,27 +5742,27 @@ void d3d12_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 	ASSERT(pPipeline);
 
 	//bind given pipeline
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	if (pPipeline->mD3D12.mType == PIPELINE_TYPE_GRAPHICS)
+	if (pPipeline->mDx.mType == PIPELINE_TYPE_GRAPHICS)
 	{
-		ASSERT(pPipeline->mD3D12.pDxPipelineState);
-		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
-		pCmd->mD3D12.pDxCmdList->IASetPrimitiveTopology(pPipeline->mD3D12.mDxPrimitiveTopology);
-		pCmd->mD3D12.pDxCmdList->SetPipelineState(pPipeline->mD3D12.pDxPipelineState);
+		ASSERT(pPipeline->mDx.pPipelineState);
+		ResetRootSignature(pCmd, pPipeline->mDx.mType, pPipeline->mDx.pRootSignature);
+		pCmd->mDx.pCmdList->IASetPrimitiveTopology(pPipeline->mDx.mPrimitiveTopology);
+		pCmd->mDx.pCmdList->SetPipelineState(pPipeline->mDx.pPipelineState);
 	}
 #ifdef D3D12_RAYTRACING_AVAILABLE
-	else if (pPipeline->mD3D12.mType == PIPELINE_TYPE_RAYTRACING)
+	else if (pPipeline->mDx.mType == PIPELINE_TYPE_RAYTRACING)
 	{
-		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
+		ResetRootSignature(pCmd, pPipeline->mDx.mType, pPipeline->mDx.pRootSignature);
 		cmdBindRaytracingPipeline(pCmd, pPipeline);
 	}
 #endif
 	else
 	{
-		ASSERT(pPipeline->mD3D12.pDxPipelineState);
-		ResetRootSignature(pCmd, pPipeline->mD3D12.mType, pPipeline->mD3D12.pRootSignature);
-		pCmd->mD3D12.pDxCmdList->SetPipelineState(pPipeline->mD3D12.pDxPipelineState);
+		ASSERT(pPipeline->mDx.pPipelineState);
+		ResetRootSignature(pCmd, pPipeline->mDx.mType, pPipeline->mDx.pRootSignature);
+		pCmd->mDx.pCmdList->SetPipelineState(pPipeline->mDx.pPipelineState);
 	}
 }
 
@@ -5747,16 +5770,16 @@ void d3d12_cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, ui
 {
 	ASSERT(pCmd);
 	ASSERT(pBuffer);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
-	ASSERT(D3D12_GPU_VIRTUAL_ADDRESS_NULL != pBuffer->mD3D12.mDxGpuAddress);
+	ASSERT(pCmd->mDx.pCmdList);
+	ASSERT(D3D12_GPU_VIRTUAL_ADDRESS_NULL != pBuffer->mDx.mGpuAddress);
 
 	D3D12_INDEX_BUFFER_VIEW ibView = {};
-	ibView.BufferLocation = pBuffer->mD3D12.mDxGpuAddress + offset;
+	ibView.BufferLocation = pBuffer->mDx.mGpuAddress + offset;
 	ibView.Format = (INDEX_TYPE_UINT16 == indexType) ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
 	ibView.SizeInBytes = (UINT)(pBuffer->mSize - offset);
 
 	//bind given index buffer
-	pCmd->mD3D12.pDxCmdList->IASetIndexBuffer(&ibView);
+	pCmd->mDx.pCmdList->IASetIndexBuffer(&ibView);
 }
 
 void d3d12_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, const uint32_t* pStrides, const uint64_t* pOffsets)
@@ -5764,20 +5787,20 @@ void d3d12_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffe
 	ASSERT(pCmd);
 	ASSERT(0 != bufferCount);
 	ASSERT(ppBuffers);
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 	//bind given vertex buffer
 
 	DECLARE_ZERO(D3D12_VERTEX_BUFFER_VIEW, views[MAX_VERTEX_ATTRIBS]);
 	for (uint32_t i = 0; i < bufferCount; ++i)
 	{
-		ASSERT(D3D12_GPU_VIRTUAL_ADDRESS_NULL != ppBuffers[i]->mD3D12.mDxGpuAddress);
+		ASSERT(D3D12_GPU_VIRTUAL_ADDRESS_NULL != ppBuffers[i]->mDx.mGpuAddress);
 
-		views[i].BufferLocation = (ppBuffers[i]->mD3D12.mDxGpuAddress + (pOffsets ? pOffsets[i] : 0));
+		views[i].BufferLocation = (ppBuffers[i]->mDx.mGpuAddress + (pOffsets ? pOffsets[i] : 0));
 		views[i].SizeInBytes = (UINT)(ppBuffers[i]->mSize - (pOffsets ? pOffsets[i] : 0));
 		views[i].StrideInBytes = (UINT)pStrides[i];
 	}
 
-	pCmd->mD3D12.pDxCmdList->IASetVertexBuffers(0, bufferCount, views);
+	pCmd->mDx.pCmdList->IASetVertexBuffers(0, bufferCount, views);
 }
 
 void d3d12_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
@@ -5785,9 +5808,9 @@ void d3d12_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 	ASSERT(pCmd);
 
 	//draw given vertices
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	pCmd->mD3D12.pDxCmdList->DrawInstanced((UINT)vertexCount, (UINT)1, (UINT)firstVertex, (UINT)0);
+	pCmd->mDx.pCmdList->DrawInstanced((UINT)vertexCount, (UINT)1, (UINT)firstVertex, (UINT)0);
 }
 
 void d3d12_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
@@ -5795,9 +5818,9 @@ void d3d12_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVerte
 	ASSERT(pCmd);
 
 	//draw given vertices
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	pCmd->mD3D12.pDxCmdList->DrawInstanced((UINT)vertexCount, (UINT)instanceCount, (UINT)firstVertex, (UINT)firstInstance);
+	pCmd->mDx.pCmdList->DrawInstanced((UINT)vertexCount, (UINT)instanceCount, (UINT)firstVertex, (UINT)firstInstance);
 }
 
 void d3d12_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t firstVertex)
@@ -5805,9 +5828,9 @@ void d3d12_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, u
 	ASSERT(pCmd);
 
 	//draw indexed mesh
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	pCmd->mD3D12.pDxCmdList->DrawIndexedInstanced((UINT)indexCount, (UINT)1, (UINT)firstIndex, (UINT)firstVertex, (UINT)0);
+	pCmd->mDx.pCmdList->DrawIndexedInstanced((UINT)indexCount, (UINT)1, (UINT)firstIndex, (UINT)firstVertex, (UINT)0);
 }
 
 void d3d12_cmdDrawIndexedInstanced(
@@ -5816,9 +5839,9 @@ void d3d12_cmdDrawIndexedInstanced(
 	ASSERT(pCmd);
 
 	//draw indexed mesh
-	ASSERT(pCmd->mD3D12.pDxCmdList);
+	ASSERT(pCmd->mDx.pCmdList);
 
-	pCmd->mD3D12.pDxCmdList->DrawIndexedInstanced(
+	pCmd->mDx.pCmdList->DrawIndexedInstanced(
 		(UINT)indexCount, (UINT)instanceCount, (UINT)firstIndex, (UINT)firstVertex, (UINT)firstInstance);
 }
 
@@ -5827,28 +5850,28 @@ void d3d12_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, ui
 	ASSERT(pCmd);
 
 	//dispatch given command
-	ASSERT(pCmd->mD3D12.pDxCmdList != NULL);
+	ASSERT(pCmd->mDx.pCmdList != NULL);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
 	// Bug in validation when using acceleration structure in compute or graphics pipeline
 	// D3D12 ERROR: ID3D12CommandList::Dispatch: Static Descriptor SRV resource dimensions (UNKNOWN (11)) differs from that expected by shader (D3D12_SRV_DIMENSION_BUFFER)
 	// UNKNOWN (11) is D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE
-	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
 	{
 		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH };
 		D3D12_INFO_QUEUE_FILTER filter = {};
 		filter.DenyList.NumIDs = 1;
 		filter.DenyList.pIDList = hide;
-		pCmd->pRenderer->mD3D12.pDxDebugValidation->PushStorageFilter(&filter);
+		pCmd->pRenderer->mDx.pDebugValidation->PushStorageFilter(&filter);
 	}
 #endif
 
 	hook_dispatch(pCmd, groupCountX, groupCountY, groupCountZ);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
-	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
 	{
-		pCmd->pRenderer->mD3D12.pDxDebugValidation->PopStorageFilter();
+		pCmd->pRenderer->mDx.pDebugValidation->PopStorageFilter();
 	}
 #endif
 }
@@ -5879,7 +5902,7 @@ void d3d12_cmdResourceBarrier(
 			{
 				pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 				pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-				pBarrier->UAV.pResource = pBuffer->mD3D12.pDxResource;
+				pBarrier->UAV.pResource = pBuffer->mDx.pResource;
 				++transitionCount;
 			}
 #ifdef D3D12_RAYTRACING_AVAILABLE
@@ -5888,7 +5911,7 @@ void d3d12_cmdResourceBarrier(
 			{
 				pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 				pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-				pBarrier->UAV.pResource = pBuffer->mD3D12.pDxResource;
+				pBarrier->UAV.pResource = pBuffer->mDx.pResource;
 				++transitionCount;
 			}
 #endif
@@ -5904,7 +5927,7 @@ void d3d12_cmdResourceBarrier(
 				{
 					pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_END_ONLY;
 				}
-				pBarrier->Transition.pResource = pBuffer->mD3D12.pDxResource;
+				pBarrier->Transition.pResource = pBuffer->mDx.pResource;
 				pBarrier->Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 				pBarrier->Transition.StateBefore = util_to_dx12_resource_state(pTransBarrier->mCurrentState);
 				pBarrier->Transition.StateAfter = util_to_dx12_resource_state(pTransBarrier->mNewState);
@@ -5924,7 +5947,7 @@ void d3d12_cmdResourceBarrier(
 		{
 			pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 			pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-			pBarrier->UAV.pResource = pTexture->mD3D12.pDxResource;
+			pBarrier->UAV.pResource = pTexture->mDx.pResource;
 			++transitionCount;
 		}
 		else
@@ -5939,7 +5962,7 @@ void d3d12_cmdResourceBarrier(
 			{
 				pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_END_ONLY;
 			}
-			pBarrier->Transition.pResource = pTexture->mD3D12.pDxResource;
+			pBarrier->Transition.pResource = pTexture->mDx.pResource;
 			pBarrier->Transition.Subresource = pTrans->mSubresourceBarrier ? CALC_SUBRESOURCE_INDEX(
 																				 pTrans->mMipLevel, pTrans->mArrayLayer, 0,
 																				 pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1)
@@ -5968,7 +5991,7 @@ void d3d12_cmdResourceBarrier(
 		{
 			pBarrier->Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 			pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-			pBarrier->UAV.pResource = pTexture->mD3D12.pDxResource;
+			pBarrier->UAV.pResource = pTexture->mDx.pResource;
 			++transitionCount;
 		}
 		else
@@ -5983,7 +6006,7 @@ void d3d12_cmdResourceBarrier(
 			{
 				pBarrier->Flags = D3D12_RESOURCE_BARRIER_FLAG_END_ONLY;
 			}
-			pBarrier->Transition.pResource = pTexture->mD3D12.pDxResource;
+			pBarrier->Transition.pResource = pTexture->mDx.pResource;
 			pBarrier->Transition.Subresource = pTrans->mSubresourceBarrier ? CALC_SUBRESOURCE_INDEX(
 																				 pTrans->mMipLevel, pTrans->mArrayLayer, 0,
 																				 pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1)
@@ -6005,14 +6028,14 @@ void d3d12_cmdResourceBarrier(
 	if (transitionCount)
 	{
 #if defined(XBOX)
-		if (pCmd->mD3D12.mDma.pDxCmdList)
+		if (pCmd->mDx.mDma.pCmdList)
 		{
-			pCmd->mD3D12.mDma.pDxCmdList->ResourceBarrier(transitionCount, barriers);
+			pCmd->mDx.mDma.pCmdList->ResourceBarrier(transitionCount, barriers);
 		}
 		else
 #endif
 		{
-			pCmd->mD3D12.pDxCmdList->ResourceBarrier(transitionCount, barriers);
+			pCmd->mDx.pCmdList->ResourceBarrier(transitionCount, barriers);
 		}
 	}
 }
@@ -6021,19 +6044,19 @@ void d3d12_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffe
 {
 	ASSERT(pCmd);
 	ASSERT(pSrcBuffer);
-	ASSERT(pSrcBuffer->mD3D12.pDxResource);
+	ASSERT(pSrcBuffer->mDx.pResource);
 	ASSERT(pBuffer);
-	ASSERT(pBuffer->mD3D12.pDxResource);
+	ASSERT(pBuffer->mDx.pResource);
 
 #if defined(XBOX)
-	if (pCmd->mD3D12.mDma.pDxCmdList)
+	if (pCmd->mDx.mDma.pCmdList)
 	{
-		pCmd->mD3D12.mDma.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
+		pCmd->mDx.mDma.pCmdList->CopyBufferRegion(pBuffer->mDx.pResource, dstOffset, pSrcBuffer->mDx.pResource, srcOffset, size);
 	}
 	else
 #endif
 	{
-		pCmd->mD3D12.pDxCmdList->CopyBufferRegion(pBuffer->mD3D12.pDxResource, dstOffset, pSrcBuffer->mD3D12.pDxResource, srcOffset, size);
+		pCmd->mDx.pCmdList->CopyBufferRegion(pBuffer->mDx.pResource, dstOffset, pSrcBuffer->mDx.pResource, srcOffset, size);
 	}
 }
 
@@ -6048,27 +6071,27 @@ void d3d12_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 {
 	uint32_t subresource =
 		CALC_SUBRESOURCE_INDEX(pDesc->mMipLevel, pDesc->mArrayLayer, 0, pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1);
-	D3D12_RESOURCE_DESC resourceDesc = pTexture->mD3D12.pDxResource->GetDesc();
+	D3D12_RESOURCE_DESC resourceDesc = pTexture->mDx.pResource->GetDesc();
 
 	D3D12_TEXTURE_COPY_LOCATION src = {};
 	D3D12_TEXTURE_COPY_LOCATION dst = {};
 	src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-	src.pResource = pSrcBuffer->mD3D12.pDxResource;
-	pCmd->pRenderer->mD3D12.pDxDevice->GetCopyableFootprints(
+	src.pResource = pSrcBuffer->mDx.pResource;
+	pCmd->pRenderer->mDx.pDevice->GetCopyableFootprints(
 		&resourceDesc, subresource, 1, pDesc->mSrcOffset, &src.PlacedFootprint, NULL, NULL, NULL);
 	src.PlacedFootprint.Offset = pDesc->mSrcOffset;
 	dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-	dst.pResource = pTexture->mD3D12.pDxResource;
+	dst.pResource = pTexture->mDx.pResource;
 	dst.SubresourceIndex = subresource;
 #if defined(XBOX)
-	if (pCmd->mD3D12.mDma.pDxCmdList)
+	if (pCmd->mDx.mDma.pCmdList)
 	{
-		pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		pCmd->mDx.mDma.pCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
 	}
 	else
 #endif
 	{
-		pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		pCmd->mDx.pCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
 	}
 }
 
@@ -6076,27 +6099,27 @@ void d3d12_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, 
 {
 	uint32_t subresource =
 		CALC_SUBRESOURCE_INDEX(pDesc->mMipLevel, pDesc->mArrayLayer, 0, pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1);
-	D3D12_RESOURCE_DESC resourceDesc = pTexture->mD3D12.pDxResource->GetDesc();
+	D3D12_RESOURCE_DESC resourceDesc = pTexture->mDx.pResource->GetDesc();
 
 	D3D12_TEXTURE_COPY_LOCATION src = {};
 	D3D12_TEXTURE_COPY_LOCATION dst = {};
 	src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-	src.pResource = pTexture->mD3D12.pDxResource;
+	src.pResource = pTexture->mDx.pResource;
 	src.SubresourceIndex = subresource;
 	dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-	dst.pResource = pDstBuffer->mD3D12.pDxResource;
-	pCmd->pRenderer->mD3D12.pDxDevice->GetCopyableFootprints(
+	dst.pResource = pDstBuffer->mDx.pResource;
+	pCmd->pRenderer->mDx.pDevice->GetCopyableFootprints(
 		&resourceDesc, subresource, 1, pDesc->mSrcOffset, &dst.PlacedFootprint, NULL, NULL, NULL);
 	dst.PlacedFootprint.Offset = pDesc->mSrcOffset;
 #if defined(XBOX)
-	if (pCmd->mD3D12.mDma.pDxCmdList)
+	if (pCmd->mDx.mDma.pCmdList)
 	{
-		pCmd->mD3D12.mDma.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		pCmd->mDx.mDma.pCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
 	}
 	else
 #endif
 	{
-		pCmd->mD3D12.pDxCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		pCmd->mDx.pCmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
 	}
 }
 
@@ -6112,7 +6135,7 @@ void d3d12_acquireNextImage(
 	ASSERT(pSwapChainImageIndex);
 
 	//get latest backbuffer image
-	HRESULT hr = hook_acquire_next_image(pRenderer->mD3D12.pDxDevice, pSwapChain);
+	HRESULT hr = hook_acquire_next_image(pRenderer->mDx.pDevice, pSwapChain);
 	if (FAILED(hr))
 	{
 		LOGF(LogLevel::eERROR, "Failed to acquire next image");
@@ -6149,29 +6172,29 @@ void d3d12_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	}
 
 	//execute given command list
-	ASSERT(pQueue->mD3D12.pDxQueue);
+	ASSERT(pQueue->mDx.pQueue);
 
 	ID3D12CommandList** cmds = (ID3D12CommandList**)alloca(cmdCount * sizeof(ID3D12CommandList*));
 	for (uint32_t i = 0; i < cmdCount; ++i)
 	{
-		cmds[i] = pCmds[i]->mD3D12.pDxCmdList;
+		cmds[i] = pCmds[i]->mDx.pCmdList;
 	}
 
 	for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
 	{
-		CHECK_HRESULT(pQueue->mD3D12.pDxQueue->Wait(ppWaitSemaphores[i]->mD3D12.pDxFence, ppWaitSemaphores[i]->mD3D12.mFenceValue));
+		CHECK_HRESULT(pQueue->mDx.pQueue->Wait(ppWaitSemaphores[i]->mDx.pFence, ppWaitSemaphores[i]->mDx.mFenceValue));
 	}
 
-	pQueue->mD3D12.pDxQueue->ExecuteCommandLists(cmdCount, cmds);
+	pQueue->mDx.pQueue->ExecuteCommandLists(cmdCount, cmds);
 
 	if (pFence)
 	{
-		CHECK_HRESULT(hook_signal(pQueue, pFence->mD3D12.pDxFence, ++pFence->mD3D12.mFenceValue));
+		CHECK_HRESULT(hook_signal(pQueue, pFence->mDx.pFence, ++pFence->mDx.mFenceValue));
 	}
 
 	for (uint32_t i = 0; i < signalSemaphoreCount; ++i)
 	{
-		CHECK_HRESULT(hook_signal(pQueue, ppSignalSemaphores[i]->mD3D12.pDxFence, ++ppSignalSemaphores[i]->mD3D12.mFenceValue));
+		CHECK_HRESULT(hook_signal(pQueue, ppSignalSemaphores[i]->mDx.pFence, ++ppSignalSemaphores[i]->mDx.mFenceValue));
 	}
 }
 
@@ -6183,14 +6206,14 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	}
 
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	decltype(pQueue->mD3D12.pRenderer->mD3D12 )* pRenderer = &pQueue->mD3D12.pRenderer->mD3D12;
-	if (pRenderer->pDxDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
+	decltype(pQueue->mDx.pRenderer->mDx )* pRenderer = &pQueue->mDx.pRenderer->mDx;
+	if (pRenderer->pDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
 	{
 		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE };
 		D3D12_INFO_QUEUE_FILTER filter = {};
 		filter.DenyList.NumIDs = 1;
 		filter.DenyList.pIDList = hide;
-		pRenderer->pDxDebugValidation->PushStorageFilter(&filter);
+		pRenderer->pDebugValidation->PushStorageFilter(&filter);
 	}
 #endif
 
@@ -6198,9 +6221,9 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	HRESULT    hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
 
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	if (pRenderer->pDxDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
+	if (pRenderer->pDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
 	{
-		pRenderer->pDxDebugValidation->PopStorageFilter();
+		pRenderer->pDebugValidation->PopStorageFilter();
 	}
 #endif
 
@@ -6208,7 +6231,7 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	{
 #if defined(_WINDOWS)
 		ID3D12Device* device = NULL;
-		pSwapChain->mD3D12.pDxSwapChain->GetDevice(IID_ARGS(&device));
+		pSwapChain->mDx.pSwapChain->GetDevice(IID_ARGS(&device));
 		HRESULT removeHr = device->GetDeviceRemovedReason();
 
 		if (FAILED(removeHr))
@@ -6252,11 +6275,11 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
 static inline void GetFenceStatus(Fence* pFence, FenceStatus* pFenceStatus)
 {
-	if (!pFence->mD3D12.mFenceValue)
+	if (!pFence->mDx.mFenceValue)
 	{
 		*pFenceStatus = FENCE_STATUS_NOTSUBMITTED;
 	}
-	else if (pFence->mD3D12.pDxFence->GetCompletedValue() < pFence->mD3D12.mFenceValue)
+	else if (pFence->mDx.pFence->GetCompletedValue() < pFence->mDx.mFenceValue)
 	{
 		*pFenceStatus = FENCE_STATUS_INCOMPLETE;
 	}
@@ -6273,11 +6296,11 @@ static void WaitForFences(uint32_t fenceCount, Fence** ppFences)
 	{
 		FenceStatus fenceStatus;
 		GetFenceStatus(ppFences[i], &fenceStatus);
-		uint64_t fenceValue = ppFences[i]->mD3D12.mFenceValue;
+		uint64_t fenceValue = ppFences[i]->mDx.mFenceValue;
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 		{
-			ppFences[i]->mD3D12.pDxFence->SetEventOnCompletion(fenceValue, ppFences[i]->mD3D12.pDxWaitIdleFenceEvent);
-			WaitForSingleObject(ppFences[i]->mD3D12.pDxWaitIdleFenceEvent, INFINITE);
+			ppFences[i]->mDx.pFence->SetEventOnCompletion(fenceValue, ppFences[i]->mDx.pWaitIdleFenceEvent);
+			WaitForSingleObject(ppFences[i]->mDx.pWaitIdleFenceEvent, INFINITE);
 		}
 	}
 }
@@ -6294,8 +6317,8 @@ void d3d12_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFen
 
 void d3d12_waitQueueIdle(Queue* pQueue)
 {
-	hook_signal(pQueue, pQueue->mD3D12.pFence->mD3D12.pDxFence, ++pQueue->mD3D12.pFence->mD3D12.mFenceValue);
-	WaitForFences(1, &pQueue->mD3D12.pFence);
+	hook_signal(pQueue, pQueue->mDx.pFence->mDx.pFence, ++pQueue->mDx.pFence->mDx.mFenceValue);
+	WaitForFences(1, &pQueue->mDx.pFence);
 }
 /************************************************************************/
 // Utility functions
@@ -6431,8 +6454,8 @@ void d3d12_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatu
 		hook_modify_command_signature_desc(&commandSignatureDesc, alignedStride - commandStride);
 	}
 
-	CHECK_HRESULT(pRenderer->mD3D12.pDxDevice->CreateCommandSignature(
-		&commandSignatureDesc, needRootSignature ? pDesc->pRootSignature->mD3D12.pDxRootSignature : NULL, IID_ARGS(&pCommandSignature->pDxHandle)));
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandSignature(
+		&commandSignatureDesc, needRootSignature ? pDesc->pRootSignature->mDx.pRootSignature : NULL, IID_ARGS(&pCommandSignature->pHandle)));
 	pCommandSignature->mStride = commandSignatureDesc.ByteStride;
 	pCommandSignature->mDrawType = drawType;
 
@@ -6442,7 +6465,7 @@ void d3d12_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatu
 void d3d12_removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
 {
 	UNREF_PARAM(pRenderer);
-	SAFE_RELEASE(pCommandSignature->pDxHandle);
+	SAFE_RELEASE(pCommandSignature->pHandle);
 	SAFE_FREE(pCommandSignature);
 }
 
@@ -6454,28 +6477,28 @@ void d3d12_cmdExecuteIndirect(
 	ASSERT(pIndirectBuffer);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
-	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
 	{
 		D3D12_MESSAGE_ID hide[] = { D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH };
 		D3D12_INFO_QUEUE_FILTER filter = {};
 		filter.DenyList.NumIDs = 1;
 		filter.DenyList.pIDList = hide;
-		pCmd->pRenderer->mD3D12.pDxDebugValidation->PushStorageFilter(&filter);
+		pCmd->pRenderer->mDx.pDebugValidation->PushStorageFilter(&filter);
 	}
 #endif
 
 	if (!pCounterBuffer)
-		pCmd->mD3D12.pDxCmdList->ExecuteIndirect(
-			pCommandSignature->pDxHandle, maxCommandCount, pIndirectBuffer->mD3D12.pDxResource, bufferOffset, NULL, 0);
+		pCmd->mDx.pCmdList->ExecuteIndirect(
+			pCommandSignature->pHandle, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset, NULL, 0);
 	else
-		pCmd->mD3D12.pDxCmdList->ExecuteIndirect(
-			pCommandSignature->pDxHandle, maxCommandCount, pIndirectBuffer->mD3D12.pDxResource, bufferOffset,
-			pCounterBuffer->mD3D12.pDxResource, counterBufferOffset);
+		pCmd->mDx.pCmdList->ExecuteIndirect(
+			pCommandSignature->pHandle, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset,
+			pCounterBuffer->mDx.pResource, counterBufferOffset);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
-	if (pCmd->pRenderer->mD3D12.pDxDebugValidation && pCmd->mD3D12.pBoundRootSignature->mD3D12.mHasRayQueryAccelerationStructure)
+	if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
 	{
-		pCmd->pRenderer->mD3D12.pDxDebugValidation->PopStorageFilter();
+		pCmd->pRenderer->mDx.pDebugValidation->PopStorageFilter();
 	}
 #endif
 }
@@ -6488,7 +6511,7 @@ void d3d12_getTimestampFrequency(Queue* pQueue, double* pFrequency)
 	ASSERT(pFrequency);
 
 	UINT64 freq = 0;
-	pQueue->mD3D12.pDxQueue->GetTimestampFrequency(&freq);
+	pQueue->mDx.pQueue->GetTimestampFrequency(&freq);
 	*pFrequency = (double)freq;
 }
 
@@ -6501,14 +6524,14 @@ void d3d12_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(pQueryPool);
 
-	pQueryPool->mD3D12.mType = util_to_dx12_query_type(pDesc->mType);
+	pQueryPool->mDx.mType = util_to_dx12_query_type(pDesc->mType);
 	pQueryPool->mCount = pDesc->mQueryCount;
 
 	D3D12_QUERY_HEAP_DESC desc = {};
 	desc.Count = pDesc->mQueryCount;
 	desc.NodeMask = util_calculate_node_mask(pRenderer, pDesc->mNodeIndex);
 	desc.Type = util_to_dx12_query_heap_type(pDesc->mType);
-	pRenderer->mD3D12.pDxDevice->CreateQueryHeap(&desc, IID_ARGS(&pQueryPool->mD3D12.pDxQueryHeap));
+	pRenderer->mDx.pDevice->CreateQueryHeap(&desc, IID_ARGS(&pQueryPool->mDx.pQueryHeap));
 
 	*ppQueryPool = pQueryPool;
 }
@@ -6516,19 +6539,19 @@ void d3d12_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 void d3d12_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
 	UNREF_PARAM(pRenderer);
-	SAFE_RELEASE(pQueryPool->mD3D12.pDxQueryHeap);
+	SAFE_RELEASE(pQueryPool->mDx.pQueryHeap);
 
 	SAFE_FREE(pQueryPool);
 }
 
 void d3d12_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	D3D12_QUERY_TYPE type = pQueryPool->mD3D12.mType;
+	D3D12_QUERY_TYPE type = pQueryPool->mDx.mType;
 	switch (type)
 	{
 		case D3D12_QUERY_TYPE_OCCLUSION: break;
 		case D3D12_QUERY_TYPE_BINARY_OCCLUSION: break;
-		case D3D12_QUERY_TYPE_TIMESTAMP: pCmd->mD3D12.pDxCmdList->EndQuery(pQueryPool->mD3D12.pDxQueryHeap, type, pQuery->mIndex); break;
+		case D3D12_QUERY_TYPE_TIMESTAMP: pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, pQuery->mIndex); break;
 		case D3D12_QUERY_TYPE_PIPELINE_STATISTICS: break;
 		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM0: break;
 		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM1: break;
@@ -6542,8 +6565,8 @@ void d3d12_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) { cm
 
 void d3d12_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
 {
-	pCmd->mD3D12.pDxCmdList->ResolveQueryData(
-		pQueryPool->mD3D12.pDxQueryHeap, pQueryPool->mD3D12.mType, startQuery, queryCount, pReadbackBuffer->mD3D12.pDxResource,
+	pCmd->mDx.pCmdList->ResolveQueryData(
+		pQueryPool->mDx.pQueryHeap, pQueryPool->mDx.mType, startQuery, queryCount, pReadbackBuffer->mDx.pResource,
 		startQuery * 8);
 }
 /************************************************************************/
@@ -6552,16 +6575,16 @@ void d3d12_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBu
 void d3d12_calculateMemoryStats(Renderer* pRenderer, char** stats)
 {
 	WCHAR* wstats = NULL;
-	pRenderer->mD3D12.pResourceAllocator->BuildStatsString(&wstats, TRUE);
+	pRenderer->mDx.pResourceAllocator->BuildStatsString(&wstats, TRUE);
 	*stats = (char*)tf_malloc(wcslen(wstats) * sizeof(char));
 	wcstombs(*stats, wstats, wcslen(wstats));
-	pRenderer->mD3D12.pResourceAllocator->FreeStatsString(wstats);
+	pRenderer->mDx.pResourceAllocator->FreeStatsString(wstats);
 }
 
 void d3d12_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
 	D3D12MA::TotalStatistics stats;
-	pRenderer->mD3D12.pResourceAllocator->CalculateStatistics(&stats);
+	pRenderer->mDx.pResourceAllocator->CalculateStatistics(&stats);
 	*usedBytes = stats.Total.Stats.BlockBytes;
 	*totalAllocatedBytes = stats.Total.Stats.AllocationBytes;
 }
@@ -6576,14 +6599,14 @@ void d3d12_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char*
 	// is not installed, or a variety of other reasons. It should be a separate #ifdef flag?
 #if defined(USE_PIX)
 	//color is in B8G8R8X8 format where X is padding
-	PIXBeginEvent(pCmd->mD3D12.pDxCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
+	PIXBeginEvent(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
 #endif
 }
 
 void d3d12_cmdEndDebugMarker(Cmd* pCmd)
 {
 #if defined(USE_PIX)
-	PIXEndEvent(pCmd->mD3D12.pDxCmdList);
+	PIXEndEvent(pCmd->mDx.pCmdList);
 #endif
 }
 
@@ -6591,16 +6614,16 @@ void d3d12_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* p
 {
 #if defined(USE_PIX)
 	//color is in B8G8R8X8 format where X is padding
-	PIXSetMarker(pCmd->mD3D12.pDxCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
+	PIXSetMarker(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
 #endif
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-	SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->mD3D12.pDxCmdList, pName);
+	SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->mDx.pCmdList, pName);
 #endif
 }
 
 uint32_t d3d12_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValue, Buffer* pBuffer, size_t offset, bool useAutoFlags)
 {
-	D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = pBuffer->mD3D12.mDxGpuAddress + offset * sizeof(uint32_t);
+	D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = pBuffer->mDx.mGpuAddress + offset * sizeof(uint32_t);
 
 	uint                                 count = MARKER_TYPE_IN_OUT == markerType ? 2 : 1;
 	D3D12_WRITEBUFFERIMMEDIATE_PARAMETER wbParam[2];
@@ -6622,7 +6645,7 @@ uint32_t d3d12_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerV
 		wbMode[0] = (D3D12_WRITEBUFFERIMMEDIATE_MODE)markerType;
 	}
 
-	((ID3D12GraphicsCommandList2*)pCmd->mD3D12.pDxCmdList)->WriteBufferImmediate(count, wbParam, wbMode);
+	((ID3D12GraphicsCommandList2*)pCmd->mDx.pCmdList)->WriteBufferImmediate(count, wbParam, wbMode);
 
 	return markerValue;
 }
@@ -6639,7 +6662,7 @@ void d3d12_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName
 	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
 	size_t  numConverted = 0;
 	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pBuffer->mD3D12.pDxResource->SetName(wName);
+	pBuffer->mDx.pResource->SetName(wName);
 #endif
 }
 
@@ -6653,7 +6676,7 @@ void d3d12_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pN
 	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
 	size_t  numConverted = 0;
 	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pTexture->mD3D12.pDxResource->SetName(wName);
+	pTexture->mDx.pResource->SetName(wName);
 #endif
 }
 
@@ -6672,7 +6695,7 @@ void d3d12_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char*
 	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
 	size_t  numConverted = 0;
 	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pPipeline->mD3D12.pDxPipelineState->SetName(wName);
+	pPipeline->mDx.pPipelineState->SetName(wName);
 #endif
 }
 

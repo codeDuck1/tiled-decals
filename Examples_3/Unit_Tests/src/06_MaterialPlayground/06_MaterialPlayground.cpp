@@ -1074,7 +1074,7 @@ public:
 		if (!pRenderer)
 			return false;
 
-		gGPUPresetLevel = pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel;
+		gGPUPresetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -3610,7 +3610,7 @@ public:
 		brdfIntegrationLoadDesc.ppTexture = &pTextureBRDFIntegrationMap;
 		addResource(&brdfIntegrationLoadDesc, &token);
 
-		GPUPresetLevel presetLevel = pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel;
+		GPUPresetLevel presetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
 
 		const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
 			"BRDFIntegration_SAMPLES_0.comp",
@@ -4595,7 +4595,7 @@ public:
 		blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateDesc.mDstAlphaFactors[0] = BC_ZERO;
 		blendStateDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateDesc.mMasks[0] = ALL;
+		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateDesc.mIndependentBlend = false;
 
@@ -4606,7 +4606,7 @@ public:
 		blendStateDepthPeelingDesc.mSrcAlphaFactors[0] = BC_ZERO;
 		blendStateDepthPeelingDesc.mDstAlphaFactors[0] = BC_SRC_ALPHA;
 		blendStateDepthPeelingDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateDepthPeelingDesc.mMasks[0] = RED;
+		blendStateDepthPeelingDesc.mColorWriteMasks[0] = COLOR_MASK_RED;
 		blendStateDepthPeelingDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateDepthPeelingDesc.mIndependentBlend = false;
 
@@ -4617,7 +4617,7 @@ public:
 		blendStateAddDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateAddDesc.mDstAlphaFactors[0] = BC_ONE;
 		blendStateAddDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateAddDesc.mMasks[0] = ALL;
+		blendStateAddDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateAddDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateAddDesc.mIndependentBlend = false;
 
@@ -4628,7 +4628,7 @@ public:
 		blendStateColorResolveDesc.mSrcAlphaFactors[0] = BC_ZERO;
 		blendStateColorResolveDesc.mDstAlphaFactors[0] = BC_ZERO;
 		blendStateColorResolveDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateColorResolveDesc.mMasks[0] = ALL;
+		blendStateColorResolveDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateColorResolveDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateColorResolveDesc.mIndependentBlend = false;
 

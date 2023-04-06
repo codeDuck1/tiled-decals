@@ -154,17 +154,17 @@ class WaveIntrinsics: public IApp
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
-		settings.mShaderTarget = shader_target_6_0;
+		settings.mShaderTarget = SHADER_TARGET_6_0;
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
 		if (!pRenderer)
 			return false;
 
-		gWaveOpsSupported = (pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
-			(pRenderer->pActiveGpuSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
+		gWaveOpsSupported = (pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
+			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -446,7 +446,7 @@ class WaveIntrinsics: public IApp
 
 		float aspectRatio = (float)mSettings.mWidth / mSettings.mHeight;
 		gSceneData.orthProjMatrix = mat4::orthographicLH(-1.0f * aspectRatio, 1.0f * aspectRatio, -1.0f, 1.0f, 0.0f, 1.0f);
-		gSceneData.laneSize = pRenderer->pActiveGpuSettings->mWaveLaneCount;
+		gSceneData.laneSize = pRenderer->pSettings->mWaveLaneCount;
 		gSceneData.time = currentTime;
 		gSceneData.resolution.x = (float)(mSettings.mWidth);
 		gSceneData.resolution.y = (float)(mSettings.mHeight);

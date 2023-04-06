@@ -594,13 +594,13 @@ public:
 		// 01 Init Raytracing
 		/************************************************************************/
 		RendererDesc settings = {};
-		settings.mShaderTarget = shader_target_6_3;
+		settings.mShaderTarget = SHADER_TARGET_6_3;
 		settings.mPreferRaytracingGPU = true;
 		initRenderer(GetName(), &settings, &pRenderer);
 
-		gRaytracingSupported = pRenderer->pActiveGpuSettings->mRaytracingSupported;
-		gRayQuerySupported = pRenderer->pActiveGpuSettings->mRayQuerySupported;
-		gRayPipelineSupported = pRenderer->pActiveGpuSettings->mRayPipelineSupported;
+		gRaytracingSupported = pRenderer->pSettings->mRaytracingSupported;
+		gRayQuerySupported = pRenderer->pSettings->mRayQuerySupported;
+		gRayPipelineSupported = pRenderer->pSettings->mRayPipelineSupported;
 
 		initResourceLoaderInterface(pRenderer);
 

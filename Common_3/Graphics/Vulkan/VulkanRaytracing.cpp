@@ -103,8 +103,8 @@ static uint64_t GetBufferDeviceAddress(Renderer* pRenderer, Buffer* pBuffer)
 {
 	VkBufferDeviceAddressInfoKHR bufferDeviceAI = {};
 	bufferDeviceAI.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
-	bufferDeviceAI.buffer = pBuffer->mVulkan.pVkBuffer;
-	return vkGetBufferDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &bufferDeviceAI);
+	bufferDeviceAI.buffer = pBuffer->mVk.pBuffer;
+	return vkGetBufferDeviceAddressKHR(pRenderer->mVk.pDevice, &bufferDeviceAI);
 }
 
 static inline FORGE_CONSTEXPR VkAccelerationStructureTypeKHR ToVkASType(AccelerationStructureType type)
@@ -179,8 +179,8 @@ void util_fill_shader_identifiers(
 		uint32_t      index = -1;
 		const char* nameStr = pRecords[idx];
 		ASSERT(nameStr != NULL);
-		const char** it = pTablePipeline->mVulkan.ppShaderStageNames;
-		const char* const* pEnd = pTablePipeline->mVulkan.ppShaderStageNames + pTablePipeline->mVulkan.mShaderStageCount;
+		const char** it = pTablePipeline->mVk.ppShaderStageNames;
+		const char* const* pEnd = pTablePipeline->mVk.ppShaderStageNames + pTablePipeline->mVk.mShaderStageCount;
 		for (;it != pEnd; ++it)
 		{
 			if (strcmp(*it, nameStr) == 0)
@@ -188,7 +188,7 @@ void util_fill_shader_identifiers(
 		}
 		if (it != pEnd)
 		{
-			index = (uint32_t)(it - pTablePipeline->mVulkan.ppShaderStageNames);
+			index = (uint32_t)(it - pTablePipeline->mVk.ppShaderStageNames);
 		}
 		else
 		{
@@ -214,7 +214,7 @@ bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	ASSERT(pRenderer);
 	ASSERT(ppRaytracing);
 
-	if (!pRenderer->pActiveGpuSettings->mRaytracingSupported)
+	if (!pRenderer->pSettings->mRaytracingSupported)
 	{
 		return false;
 	}
@@ -225,7 +225,7 @@ bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	// Get properties and features
 	VkPhysicalDeviceRayTracingPipelinePropertiesKHR rayTracingPipelineProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR };
 	VkPhysicalDeviceProperties2KHR deviceProperties2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &rayTracingPipelineProperties };
-	vkGetPhysicalDeviceProperties2KHR(pRenderer->mVulkan.pVkActiveGPU, &deviceProperties2);
+	vkGetPhysicalDeviceProperties2KHR(pRenderer->mVk.pGpu, &deviceProperties2);
 
 	pRaytracing->pRenderer = pRenderer;
 	pRaytracing->mRayTracingPipelineProperties = rayTracingPipelineProperties;
@@ -329,7 +329,7 @@ void vk_addAccelerationStructure(
 		VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
 		accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
 		vkGetAccelerationStructureBuildSizesKHR(
-			pRenderer->mVulkan.pVkDevice,
+			pRenderer->mVk.pDevice,
 			VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
 			&accelerationStructureBuildGeometryInfo,
 			&pAS->mPrimitiveCount,
@@ -347,15 +347,15 @@ void vk_addAccelerationStructure(
 
 		VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
 		accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVulkan.pVkBuffer;
+		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVk.pBuffer;
 		accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
 		accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
+		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVk.pDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
 
 		VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
 		accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
 		accelerationDeviceAddressInfo.accelerationStructure = pAS->mAccelerationStructure;
-		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
+		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVk.pDevice, &accelerationDeviceAddressInfo);
 
 		scratchBufferSize = accelerationStructureBuildSizesInfo.buildScratchSize;
 	}
@@ -418,7 +418,7 @@ void vk_addAccelerationStructure(
 		VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo = {};
 		accelerationStructureBuildSizesInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
 		vkGetAccelerationStructureBuildSizesKHR(
-			pRenderer->mVulkan.pVkDevice,
+			pRenderer->mVk.pDevice,
 			VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
 			&accelerationStructureBuildGeometryInfo,
 			&pAS->mPrimitiveCount,
@@ -436,15 +436,15 @@ void vk_addAccelerationStructure(
 
 		VkAccelerationStructureCreateInfoKHR accelerationStructureCreate_info = {};
 		accelerationStructureCreate_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVulkan.pVkBuffer;
+		accelerationStructureCreate_info.buffer = pAS->pASBuffer->mVk.pBuffer;
 		accelerationStructureCreate_info.size = accelerationStructureBuildSizesInfo.accelerationStructureSize;
 		accelerationStructureCreate_info.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
-		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVulkan.pVkDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
+		CHECK_VKRESULT(vkCreateAccelerationStructureKHR(pRenderer->mVk.pDevice, &accelerationStructureCreate_info, &gVkAllocationCallbacks, &pAS->mAccelerationStructure));
 
 		VkAccelerationStructureDeviceAddressInfoKHR accelerationDeviceAddressInfo = {};
 		accelerationDeviceAddressInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
 		accelerationDeviceAddressInfo.accelerationStructure = pAS->mAccelerationStructure;
-		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVulkan.pVkDevice, &accelerationDeviceAddressInfo);
+		pAS->mASDeviceAddress = vkGetAccelerationStructureDeviceAddressKHR(pRenderer->mVk.pDevice, &accelerationDeviceAddressInfo);
 
 		memcpy(pAS->pGeometryDescs, &accelerationStructureGeometry, sizeof(VkAccelerationStructureGeometryKHR));
 
@@ -487,7 +487,7 @@ void vk_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytra
 	accelerationStructureBuildRangeInfo.transformOffset = 0;
 	VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = { &accelerationStructureBuildRangeInfo };
 
-	vkCmdBuildAccelerationStructuresKHR(pCmd->mVulkan.pVkCmdBuf, 1, &accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos);
+	vkCmdBuildAccelerationStructuresKHR(pCmd->mVk.pCmdBuf, 1, &accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos);
 
 	if (pDesc->mIssueRWBarrier)
 	{
@@ -540,7 +540,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	// NOTE: We allocate these buffers explicitly to ensure that shader table buffer device addresses
 	// are properly aligned on AMD GPUs. 
 
-	VkDevice device = pRenderer->mVulkan.pVkDevice;
+	VkDevice device = pRenderer->mVk.pDevice;
 
 	VkBufferUsageFlags usageFlags = VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 	VkMemoryPropertyFlags memoryFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -568,7 +568,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	uint64_t allocSize = raygenSize + missSize + hitSize;
 
 	VkPhysicalDeviceMemoryProperties memProps = {};
-	vkGetPhysicalDeviceMemoryProperties(pRenderer->mVulkan.pVkActiveGPU, &memProps);
+	vkGetPhysicalDeviceMemoryProperties(pRenderer->mVk.pGpu, &memProps);
 
 	VkMemoryAllocateFlagsInfoKHR allocFlagsInfo = {};
 	allocFlagsInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
@@ -617,7 +617,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	// Copy shader identifiers into the buffer
 	/************************************************************************/
 
-	uint32_t groupCount = (uint32_t)pDesc->pPipeline->mVulkan.mShaderStageCount;
+	uint32_t groupCount = (uint32_t)pDesc->pPipeline->mVk.mShaderStageCount;
 	uint8_t* shaderHandleStorage = (uint8_t*)tf_calloc(groupCount, sizeof(uint8_t) * groupHandleSize);
 
 	uint8_t* pRaygenMap   = (uint8_t*)pTable->pShaderTableMemoryMap;
@@ -625,7 +625,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	uint8_t* pHitGroupMap = (uint8_t*)pTable->pShaderTableMemoryMap + raygenSize + missSize;
 
 	vkGetRayTracingShaderGroupHandlesKHR(
-		pRaytracing->pRenderer->mVulkan.pVkDevice, pDesc->pPipeline->mVulkan.pVkPipeline, 0, groupCount, groupHandleSize * groupCount,
+		pRaytracing->pRenderer->mVk.pDevice, pDesc->pPipeline->mVk.pPipeline, 0, groupCount, groupHandleSize * groupCount,
 		shaderHandleStorage);
 
 	arrsetlen(pTable->mHitMissLocalData, pDesc->mMissShaderCount + pDesc->mHitGroupCount + 1);
@@ -654,7 +654,7 @@ void vk_cmdDispatchRays(Cmd* pCmd, Raytracing* pRaytracing, const RaytracingDisp
 	RaytracingShaderTable* pTable = pDesc->pShaderTable;
 
 	vkCmdTraceRaysKHR(
-		pCmd->mVulkan.pVkCmdBuf,
+		pCmd->mVk.pCmdBuf,
 		&pTable->mRaygenShaderEntry,
 		&pTable->mMissShaderEntry,
 		&pTable->mHitGroupShaderEntry,
@@ -683,7 +683,7 @@ void vk_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructu
 	}
 
 	vkDestroyAccelerationStructureKHR(
-		pRaytracing->pRenderer->mVulkan.pVkDevice, pAccelerationStructure->mAccelerationStructure, &gVkAllocationCallbacks);
+		pRaytracing->pRenderer->mVk.pDevice, pAccelerationStructure->mAccelerationStructure, &gVkAllocationCallbacks);
 
 	tf_free(pAccelerationStructure);
 }
@@ -703,7 +703,7 @@ void vk_removeRaytracingShaderTable(Raytracing* pRaytracing, RaytracingShaderTab
 	ASSERT(pRaytracing);
 	ASSERT(pTable);
 
-	VkDevice device = pRaytracing->pRenderer->mVulkan.pVkDevice;
+	VkDevice device = pRaytracing->pRenderer->mVk.pDevice;
 
 	vkDestroyBuffer(device, pTable->pRaygenTableBuffer, nullptr);
 	vkDestroyBuffer(device, pTable->pMissTableBuffer, nullptr);
@@ -718,12 +718,12 @@ void vk_removeRaytracingShaderTable(Raytracing* pRaytracing, RaytracingShaderTab
 void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeline) 
 {
 	const RaytracingPipelineDesc* pDesc = &pMainDesc->mRaytracingDesc;
-	VkPipelineCache               psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVulkan.pCache : VK_NULL_HANDLE;
+	VkPipelineCache               psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVk.pCache : VK_NULL_HANDLE;
 
 	Pipeline* pResult = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 	ASSERT(pResult);
 
-	pResult->mVulkan.mType = PIPELINE_TYPE_RAYTRACING;
+	pResult->mVk.mType = PIPELINE_TYPE_RAYTRACING;
 	VkPipelineShaderStageCreateInfo*		stages = NULL;
 	VkRayTracingShaderGroupCreateInfoKHR*	groups = NULL;
 	/************************************************************************/
@@ -731,8 +731,8 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 	/************************************************************************/
 	arrsetcap(stages, 1 + pDesc->mMissShaderCount + pDesc->mHitGroupCount);
 	arrsetcap(groups, 1 + pDesc->mMissShaderCount + pDesc->mHitGroupCount);
-	pResult->mVulkan.mShaderStageCount = 0;
-	pResult->mVulkan.ppShaderStageNames = (const char**)tf_calloc(1 + pDesc->mMissShaderCount + pDesc->mHitGroupCount * 3, sizeof(char*));
+	pResult->mVk.mShaderStageCount = 0;
+	pResult->mVk.ppShaderStageNames = (const char**)tf_calloc(1 + pDesc->mMissShaderCount + pDesc->mHitGroupCount * 3, sizeof(char*));
 
 	//////////////////////////////////////////////////////////////////////////
 	//1. Ray-gen shader
@@ -741,14 +741,14 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 		stageCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
 		stageCreateInfo.pNext = nullptr;
 		stageCreateInfo.stage = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
-		stageCreateInfo.module = pDesc->pRayGenShader->mVulkan.pShaderModules[0];
+		stageCreateInfo.module = pDesc->pRayGenShader->mVk.pShaderModules[0];
 		stageCreateInfo.pName = "main";
 		stageCreateInfo.flags = 0;
-		stageCreateInfo.pSpecializationInfo = pDesc->pRayGenShader->mVulkan.pSpecializationInfo;
+		stageCreateInfo.pSpecializationInfo = pDesc->pRayGenShader->mVk.pSpecializationInfo;
 		arrpush(stages, stageCreateInfo);
 
-		pResult->mVulkan.ppShaderStageNames[pResult->mVulkan.mShaderStageCount] = pDesc->pRayGenShader->mVulkan.pEntryNames[0];
-		pResult->mVulkan.mShaderStageCount += 1;
+		pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pRayGenShader->mVk.pEntryNames[0];
+		pResult->mVk.mShaderStageCount += 1;
 
 		VkRayTracingShaderGroupCreateInfoKHR groupInfo = {};
 		groupInfo.sType = VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
@@ -782,12 +782,12 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 		groupInfo.intersectionShader = VK_SHADER_UNUSED_KHR;
 		for (uint32_t i = 0; i < pDesc->mMissShaderCount; ++i)
 		{
-			stageCreateInfo.module = pDesc->ppMissShaders[i]->mVulkan.pShaderModules[0];
-			stageCreateInfo.pSpecializationInfo = pDesc->ppMissShaders[i]->mVulkan.pSpecializationInfo;
+			stageCreateInfo.module = pDesc->ppMissShaders[i]->mVk.pShaderModules[0];
+			stageCreateInfo.pSpecializationInfo = pDesc->ppMissShaders[i]->mVk.pSpecializationInfo;
 			arrpush(stages, stageCreateInfo);
 
-			pResult->mVulkan.ppShaderStageNames[pResult->mVulkan.mShaderStageCount] = pDesc->ppMissShaders[i]->mVulkan.pEntryNames[0];
-			pResult->mVulkan.mShaderStageCount += 1;
+			pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->ppMissShaders[i]->mVk.pEntryNames[0];
+			pResult->mVk.mShaderStageCount += 1;
 
 			groupInfo.generalShader = (uint32_t)arrlen(stages) - 1;
 			arrpush(groups, groupInfo);
@@ -820,11 +820,11 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 			if (pDesc->pHitGroups[i].pIntersectionShader)
 			{
 				stageCreateInfo.stage = VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
-				stageCreateInfo.module = pDesc->pHitGroups[i].pIntersectionShader->mVulkan.pShaderModules[0];
-				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pIntersectionShader->mVulkan.pSpecializationInfo;
+				stageCreateInfo.module = pDesc->pHitGroups[i].pIntersectionShader->mVk.pShaderModules[0];
+				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pIntersectionShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVulkan.ppShaderStageNames[pResult->mVulkan.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVulkan.mShaderStageCount += 1;
+				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
+				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
 				groupInfo.intersectionShader = (uint32_t)arrlen(stages) - 1;
@@ -832,11 +832,11 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 			if (pDesc->pHitGroups[i].pAnyHitShader)
 			{
 				stageCreateInfo.stage = VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
-				stageCreateInfo.module = pDesc->pHitGroups[i].pAnyHitShader->mVulkan.pShaderModules[0];
-				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pAnyHitShader->mVulkan.pSpecializationInfo;
+				stageCreateInfo.module = pDesc->pHitGroups[i].pAnyHitShader->mVk.pShaderModules[0];
+				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pAnyHitShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVulkan.ppShaderStageNames[pResult->mVulkan.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVulkan.mShaderStageCount += 1;
+				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
+				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
 				groupInfo.anyHitShader = (uint32_t)arrlen(stages) - 1;
@@ -844,11 +844,11 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 			if (pDesc->pHitGroups[i].pClosestHitShader)
 			{
 				stageCreateInfo.stage = VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
-				stageCreateInfo.module = pDesc->pHitGroups[i].pClosestHitShader->mVulkan.pShaderModules[0];
-				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pClosestHitShader->mVulkan.pSpecializationInfo;
+				stageCreateInfo.module = pDesc->pHitGroups[i].pClosestHitShader->mVk.pShaderModules[0];
+				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pClosestHitShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVulkan.ppShaderStageNames[pResult->mVulkan.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVulkan.mShaderStageCount += 1;
+				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
+				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
 				groupInfo.closestHitShader = (uint32_t)arrlen(stages) - 1;
@@ -870,13 +870,13 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 	createInfo.groupCount = (uint32_t)arrlen(groups);    //ray-gen groups
 	createInfo.pGroups = groups;
 	createInfo.maxPipelineRayRecursionDepth = maxRecursionDepth;
-	createInfo.layout = pDesc->pGlobalRootSignature->mVulkan.pPipelineLayout;
+	createInfo.layout = pDesc->pGlobalRootSignature->mVk.pPipelineLayout;
 	createInfo.basePipelineHandle = VK_NULL_HANDLE;
 	createInfo.basePipelineIndex = 0;
 
 	CHECK_VKRESULT(vkCreateRayTracingPipelinesKHR(
-		pDesc->pRaytracing->pRenderer->mVulkan.pVkDevice, VK_NULL_HANDLE, psoCache, 1, &createInfo, &gVkAllocationCallbacks,
-		&pResult->mVulkan.pVkPipeline));
+		pDesc->pRaytracing->pRenderer->mVk.pDevice, VK_NULL_HANDLE, psoCache, 1, &createInfo, &gVkAllocationCallbacks,
+		&pResult->mVk.pPipeline));
 
 	arrfree(stages);
 	arrfree(groups);

@@ -657,7 +657,7 @@ public:
 		blendStateAlphaDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateAlphaDesc.mDstAlphaFactors[0] = BC_ZERO;
 		blendStateAlphaDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateAlphaDesc.mMasks[0] = ALL;
+		blendStateAlphaDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateAlphaDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateAlphaDesc.mIndependentBlend = false;
 

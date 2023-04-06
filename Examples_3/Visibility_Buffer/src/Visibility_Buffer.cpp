@@ -44,9 +44,9 @@
 #if defined(XBOX)
 #include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
 #include "../../../Xbox/Common_3/Graphics/IESRAMManager.h"
-#define BEGINALLOCATION(X, O) esramBeginAllocation(pRenderer->mD3D12.pESRAMManager, X, O)
-#define ALLOCATIONOFFSET() esramGetCurrentOffset(pRenderer->mD3D12.pESRAMManager)
-#define ENDALLOCATION(X) esramEndAllocation(pRenderer->mD3D12.pESRAMManager)
+#define BEGINALLOCATION(X, O) esramBeginAllocation(pRenderer->mDx.pESRAMManager, X, O)
+#define ALLOCATIONOFFSET() esramGetCurrentOffset(pRenderer->mDx.pESRAMManager)
+#define ENDALLOCATION(X) esramEndAllocation(pRenderer->mDx.pESRAMManager)
 #else
 #define BEGINALLOCATION(X, O)
 #define ALLOCATIONOFFSET() 0u
@@ -736,10 +736,10 @@ public:
 		}
 
 		UINT colorSpaceSupport = 0;
-		if (SUCCEEDED(pSwapChain->mD3D12.pDxSwapChain->CheckColorSpaceSupport(colorSpace, &colorSpaceSupport)) &&
+		if (SUCCEEDED(pSwapChain->mDx.pSwapChain->CheckColorSpaceSupport(colorSpace, &colorSpaceSupport)) &&
 			((colorSpaceSupport & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT))
 		{
-			pSwapChain->mD3D12.pDxSwapChain->SetColorSpace1(colorSpace);
+			pSwapChain->mDx.pSwapChain->SetColorSpace1(colorSpace);
 		}
 #endif
 #endif
@@ -1127,7 +1127,7 @@ public:
 		/************************************************************************/
 		// DirectX 12 Only
 #if defined(DIRECT3D12)
-		if ( pRenderer->pActiveGpuSettings->mHDRSupported )
+		if ( pRenderer->pSettings->mHDRSupported )
 		{
 			static const char*      outputModeNames[] = { "SDR", "HDR10" };
 
@@ -1507,7 +1507,7 @@ public:
 		/*
 		 #ifdef _DEBUG
 		 ID3D12DebugDevice *pDebugDevice = NULL;
-		 pRenderer->pDxDevice->QueryInterface(&pDebugDevice);
+		 pRenderer->pDevice->QueryInterface(&pDebugDevice);
 
 		 pDebugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_IGNORE_INTERNAL);
 		 pDebugDevice->Release();
@@ -1609,7 +1609,7 @@ public:
 			}
 
 #if defined(XBOX)
-			esramResetAllocations(pRenderer->mD3D12.pESRAMManager);
+			esramResetAllocations(pRenderer->mDx.pESRAMManager);
 #endif
 		}
 
@@ -2142,7 +2142,7 @@ public:
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
 				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+				if (pRenderer->pSettings->mIndirectCommandBuffer)
 				{
 					// Required to generate ICB (to bind index buffer)
 					compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
@@ -2765,7 +2765,7 @@ public:
 		// Setup indirect command signatures
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		if (pRenderer->pSettings->mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
@@ -2953,11 +2953,11 @@ public:
 		}
 
 		// Triangle culling compute shader
-		triangleCulling.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
+		triangleCulling.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
-		batchCompaction.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
+		batchCompaction.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
 		// Clear buffers compute shader
-		clearBuffer.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
+		clearBuffer.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
 		// Clear light clusters compute shader
 		clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
 		// Cluster lights compute shader
@@ -3111,7 +3111,7 @@ public:
 		blendStateDesc.mDstAlphaFactors[0] = BC_ZERO;
 		blendStateDesc.mSrcFactors[0] = BC_ONE;
 		blendStateDesc.mDstFactors[0] = BC_ONE;
-		blendStateDesc.mMasks[0] = ALL;
+		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateDesc.mIndependentBlend = false;
 
@@ -3125,7 +3125,7 @@ public:
 		blendStateSkyBoxDesc.mSrcAlphaFactors[0] = BC_ZERO;
 		blendStateSkyBoxDesc.mDstAlphaFactors[0] = BC_ONE;
 
-		blendStateSkyBoxDesc.mMasks[0] = ALL;
+		blendStateSkyBoxDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateSkyBoxDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateSkyBoxDesc.mIndependentBlend = false;
 
@@ -3646,7 +3646,7 @@ public:
 		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 
 		uint32_t iAlpha = 0, iNoAlpha = 0;
-		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
@@ -3658,7 +3658,7 @@ public:
 
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iAlpha;
 				}
@@ -3679,7 +3679,7 @@ public:
 
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iNoAlpha;
 				}

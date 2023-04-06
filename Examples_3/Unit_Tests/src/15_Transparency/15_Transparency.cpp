@@ -2237,7 +2237,7 @@ public:
 #endif
 
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			// AOIT shade shader
 			ShaderLoadDesc aoitShadeShaderDesc = {};
@@ -2284,7 +2284,7 @@ public:
 		removeShader(pRenderer, pShaderPTGenMips);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			removeShader(pRenderer, pShaderAOITShade);
 			removeShader(pRenderer, pShaderAOITComposite);
@@ -2411,7 +2411,7 @@ public:
 		gMipSizeRootConstantIndex = getDescriptorIndexFromName(pRootSignaturePTGenMips, "RootConstant");
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			// AOIT shade root signature
 			RootSignatureDesc aoitShadeRootSignatureDesc = {};
@@ -2464,7 +2464,7 @@ public:
 		removeRootSignature(pRenderer, pRootSignaturePTGenMips);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			removeRootSignature(pRenderer, pRootSignatureAOITShade);
 			removeRootSignature(pRenderer, pRootSignatureAOITComposite);
@@ -2510,7 +2510,7 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPTDownsample);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			// AOIT Clear
 			setDesc = { pRootSignatureAOITClear, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
@@ -2543,7 +2543,7 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetPTDownsample);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITClear);
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITShade[0]);
@@ -2630,7 +2630,7 @@ public:
 #endif
 			updateDescriptorSet(pRenderer, SHADE_PT, pDescriptorSetShade, updateCount + 1, params);
 #if AOIT_ENABLE
-			if (pRenderer->pActiveGpuSettings->mROVsSupported)
+			if (pRenderer->pSettings->mROVsSupported)
 			{
 				params[updateCount].pName = "AOITClearMaskUAV";
 				params[updateCount].ppTextures = &pTextureAOITClearMask;
@@ -2676,7 +2676,7 @@ public:
 				updateDescriptorSet(pRenderer, UNIFORM_SET(i, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms, 5, params);
 
 #if AOIT_ENABLE
-				if (pRenderer->pActiveGpuSettings->mROVsSupported)
+				if (pRenderer->pSettings->mROVsSupported)
 					// AOIT
 					updateDescriptorSet(pRenderer, i, pDescriptorSetAOITShade[1], 4, params);
 #endif
@@ -2749,7 +2749,7 @@ public:
 #endif
 		// AOIT
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			DescriptorData clearParams[1] = {};
 			clearParams[0].pName = "AOITClearMaskUAV";
@@ -3215,7 +3215,7 @@ public:
 		}
 
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			// Create AOIT resources
 			TextureDesc aoitClearMaskTextureDesc = {};
@@ -3271,7 +3271,7 @@ public:
 	void removeRenderTargets()
 	{
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			removeResource(pTextureAOITClearMask);
 #if AOIT_NODE_COUNT != 2
@@ -3339,7 +3339,7 @@ public:
 		blendStateAlphaDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateAlphaDesc.mDstAlphaFactors[0] = BC_ZERO;
 		blendStateAlphaDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateAlphaDesc.mMasks[0] = ALL;
+		blendStateAlphaDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateAlphaDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateAlphaDesc.mIndependentBlend = false;
 
@@ -3350,14 +3350,14 @@ public:
 		blendStateWBOITShadeDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateWBOITShadeDesc.mDstAlphaFactors[0] = BC_ONE;
 		blendStateWBOITShadeDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateWBOITShadeDesc.mMasks[0] = ALL;
+		blendStateWBOITShadeDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateWBOITShadeDesc.mSrcFactors[1] = BC_ZERO;
 		blendStateWBOITShadeDesc.mDstFactors[1] = BC_ONE_MINUS_SRC_COLOR;
 		blendStateWBOITShadeDesc.mBlendModes[1] = BM_ADD;
 		blendStateWBOITShadeDesc.mSrcAlphaFactors[1] = BC_ZERO;
 		blendStateWBOITShadeDesc.mDstAlphaFactors[1] = BC_ONE_MINUS_SRC_ALPHA;
 		blendStateWBOITShadeDesc.mBlendAlphaModes[1] = BM_ADD;
-		blendStateWBOITShadeDesc.mMasks[1] = RED;
+		blendStateWBOITShadeDesc.mColorWriteMasks[1] = COLOR_MASK_RED;
 		blendStateWBOITShadeDesc.mRenderTargetMask = BLEND_STATE_TARGET_0 | BLEND_STATE_TARGET_1;
 		blendStateWBOITShadeDesc.mIndependentBlend = true;
 
@@ -3368,14 +3368,14 @@ public:
 		blendStateWBOITVolitionShadeDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateWBOITVolitionShadeDesc.mDstAlphaFactors[0] = BC_ONE;
 		blendStateWBOITVolitionShadeDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateWBOITVolitionShadeDesc.mMasks[0] = ALL;
+		blendStateWBOITVolitionShadeDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateWBOITVolitionShadeDesc.mSrcFactors[1] = BC_ZERO;
 		blendStateWBOITVolitionShadeDesc.mDstFactors[1] = BC_ONE_MINUS_SRC_COLOR;
 		blendStateWBOITVolitionShadeDesc.mBlendModes[1] = BM_ADD;
 		blendStateWBOITVolitionShadeDesc.mSrcAlphaFactors[1] = BC_ONE;
 		blendStateWBOITVolitionShadeDesc.mDstAlphaFactors[1] = BC_ONE;
 		blendStateWBOITVolitionShadeDesc.mBlendAlphaModes[1] = BM_ADD;
-		blendStateWBOITVolitionShadeDesc.mMasks[1] = RED | ALPHA;
+		blendStateWBOITVolitionShadeDesc.mColorWriteMasks[1] = COLOR_MASK_RED | COLOR_MASK_ALPHA;
 		blendStateWBOITVolitionShadeDesc.mRenderTargetMask = BLEND_STATE_TARGET_0 | BLEND_STATE_TARGET_1;
 		blendStateWBOITVolitionShadeDesc.mIndependentBlend = true;
 
@@ -3386,14 +3386,14 @@ public:
 		blendStatePTShadeDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStatePTShadeDesc.mDstAlphaFactors[0] = BC_ONE;
 		blendStatePTShadeDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStatePTShadeDesc.mMasks[0] = ALL;
+		blendStatePTShadeDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStatePTShadeDesc.mSrcFactors[1] = BC_ZERO;
 		blendStatePTShadeDesc.mDstFactors[1] = BC_ONE_MINUS_SRC_COLOR;
 		blendStatePTShadeDesc.mBlendModes[1] = BM_ADD;
 		blendStatePTShadeDesc.mSrcAlphaFactors[1] = BC_ONE;
 		blendStatePTShadeDesc.mDstAlphaFactors[1] = BC_ONE;
 		blendStatePTShadeDesc.mBlendAlphaModes[1] = BM_ADD;
-		blendStatePTShadeDesc.mMasks[1] = ALL;
+		blendStatePTShadeDesc.mColorWriteMasks[1] = COLOR_MASK_ALL;
 #if PT_USE_REFRACTION != 0
 		blendStatePTShadeDesc.mSrcFactors[2] = BC_ONE;
 		blendStatePTShadeDesc.mDstFactors[2] = BC_ONE;
@@ -3401,7 +3401,7 @@ public:
 		blendStatePTShadeDesc.mSrcAlphaFactors[2] = BC_ONE;
 		blendStatePTShadeDesc.mDstAlphaFactors[2] = BC_ONE;
 		blendStatePTShadeDesc.mBlendAlphaModes[2] = BM_ADD;
-		blendStatePTShadeDesc.mMasks[2] = RED | GREEN;
+		blendStatePTShadeDesc.mColorWriteMasks[2] = COLOR_MASK_RED | COLOR_MASK_GREEN;
 		blendStatePTShadeDesc.mRenderTargetMask = BLEND_STATE_TARGET_2;
 #endif
 		blendStatePTShadeDesc.mRenderTargetMask |= BLEND_STATE_TARGET_0 | BLEND_STATE_TARGET_1;
@@ -3415,7 +3415,7 @@ public:
 		blendStateAOITShadeaDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStateAOITShadeaDesc.mDstAlphaFactors[0] = BC_SRC_ALPHA;
 		blendStateAOITShadeaDesc.mBlendAlphaModes[0] = BM_ADD;
-		blendStateAOITShadeaDesc.mMasks[0] = ALL;
+		blendStateAOITShadeaDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateAOITShadeaDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateAOITShadeaDesc.mIndependentBlend = false;
 #endif
@@ -3486,7 +3486,7 @@ public:
 		blendStatePTMinDesc.mSrcAlphaFactors[0] = BC_ONE;
 		blendStatePTMinDesc.mDstAlphaFactors[0] = BC_ONE;
 		blendStatePTMinDesc.mBlendAlphaModes[0] = BM_MIN;
-		blendStatePTMinDesc.mMasks[0] = RED | GREEN;
+		blendStatePTMinDesc.mColorWriteMasks[0] = COLOR_MASK_RED | COLOR_MASK_GREEN;
 		blendStatePTMinDesc.mRenderTargetMask = BLEND_STATE_TARGET_0 | BLEND_STATE_TARGET_1 | BLEND_STATE_TARGET_2;
 		blendStatePTMinDesc.mIndependentBlend = false;
 
@@ -3709,7 +3709,7 @@ public:
 		addPipeline(pRenderer, &desc, &pPipelinePTGenMips);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			// AOIT shading pipeline
 			desc.mType = PIPELINE_TYPE_GRAPHICS;
@@ -3792,7 +3792,7 @@ public:
 		removePipeline(pRenderer, pPipelinePTGenMips);
 #endif
 #if AOIT_ENABLE
-		if (pRenderer->pActiveGpuSettings->mROVsSupported)
+		if (pRenderer->pSettings->mROVsSupported)
 		{
 			removePipeline(pRenderer, pPipelineAOITShade);
 			removePipeline(pRenderer, pPipelineAOITComposite);
@@ -3990,7 +3990,7 @@ void GuiController::AddGui()
 		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_PHENOMENOLOGICAL;
 	}
 #if AOIT_ENABLE
-	else if (gTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT && pRenderer->pActiveGpuSettings->mROVsSupported)
+	else if (gTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT && pRenderer->pSettings->mROVsSupported)
 	{
 		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_ADAPTIVE_OIT;
 	}

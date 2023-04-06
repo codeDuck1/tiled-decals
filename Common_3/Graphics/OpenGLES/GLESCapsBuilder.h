@@ -86,12 +86,12 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 				renderTargetResult = supportFloatColorBuffer;
 			}
 
-			pRenderer->pCapBits->canShaderSampleLinear[i] = supportSampleFloatLinear;
+			pRenderer->pCapBits->mCanShaderSampleLinear[i] = supportSampleFloatLinear;
 
 		}
 		else
 		{
-			pRenderer->pCapBits->canShaderSampleLinear[i] = true;
+			pRenderer->pCapBits->mCanShaderSampleLinear[i] = true;
 		}
 
 		if (imgFormat == TinyImageFormat_D32_SFLOAT && !supportDepth32)
@@ -101,10 +101,10 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 			renderTargetResult = 0;
 		}
 
-		pRenderer->pCapBits->canShaderReadFrom[i] = shaderResult;
-		pRenderer->pCapBits->canShaderWriteTo[i] = shaderResult;
+		pRenderer->pCapBits->mCanShaderReadFrom[i] = shaderResult;
+		pRenderer->pCapBits->mCanShaderWriteTo[i] = shaderResult;
 
-		pRenderer->pCapBits->canRenderTargetWriteTo[i] = renderTargetResult;
+		pRenderer->pCapBits->mCanRenderTargetWriteTo[i] = renderTargetResult;
 	}
 
 	tf_free(pCompressedTextureSupport);

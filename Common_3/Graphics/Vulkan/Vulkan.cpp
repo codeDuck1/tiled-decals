@@ -445,7 +445,7 @@ static void add_descriptor_pool(
 	poolCreateInfo.flags = flags;
 	poolCreateInfo.maxSets = numDescriptorSets;
 
-	CHECK_VKRESULT(vkCreateDescriptorPool(pRenderer->mVulkan.pVkDevice, &poolCreateInfo, &gVkAllocationCallbacks, pPool));
+	CHECK_VKRESULT(vkCreateDescriptorPool(pRenderer->mVk.pDevice, &poolCreateInfo, &gVkAllocationCallbacks, pPool));
 }
 
 static void consume_descriptor_sets(VkDevice pDevice, VkDescriptorPool pPool, const VkDescriptorSetLayout* pLayouts, uint32_t numDescriptorSets, VkDescriptorSet** pSets)
@@ -710,12 +710,12 @@ static void add_render_pass(Renderer* pRenderer, const RenderPassDesc* pDesc, Re
 	}
 #endif
 
-	CHECK_VKRESULT(vkCreateRenderPass(pRenderer->mVulkan.pVkDevice, &createInfo, &gVkAllocationCallbacks, &(pRenderPass->pRenderPass)));
+	CHECK_VKRESULT(vkCreateRenderPass(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &(pRenderPass->pRenderPass)));
 }
 
 static void remove_render_pass(Renderer* pRenderer, RenderPass* pRenderPass)
 {
-	vkDestroyRenderPass(pRenderer->mVulkan.pVkDevice, pRenderPass->pRenderPass, &gVkAllocationCallbacks);
+	vkDestroyRenderPass(pRenderer->mVk.pDevice, pRenderPass->pRenderPass, &gVkAllocationCallbacks);
 }
 
 static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, FrameBuffer* pFrameBuffer)
@@ -765,13 +765,13 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 	{
 		if (!pDesc->pColorMipSlices && !pDesc->pColorArraySlices)
 		{
-			*iterViews = pDesc->ppRenderTargets[i]->mVulkan.pVkDescriptor;
+			*iterViews = pDesc->ppRenderTargets[i]->mVk.pDescriptor;
 			++iterViews;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 			if (IsStoreActionResolve(pDesc->pRenderTargetResolveActions[i]))
 			{
-				*iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVulkan.pVkDescriptor;
+				*iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVk.pDescriptor;
 				++iterViews;
 			}
 #endif
@@ -790,13 +790,13 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 			{
 				handle = pDesc->pColorArraySlices[i];
 			}
-			*iterViews = pDesc->ppRenderTargets[i]->mVulkan.pVkSliceDescriptors[handle];
+			*iterViews = pDesc->ppRenderTargets[i]->mVk.pSliceDescriptors[handle];
 			++iterViews;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 			if (IsStoreActionResolve(pDesc->pRenderTargetResolveActions[i]))
 			{
-				*iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVulkan.pVkSliceDescriptors[handle];
+				*iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVk.pSliceDescriptors[handle];
 				++iterViews;
 			}
 #endif
@@ -807,7 +807,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 	{
 		if (UINT32_MAX == pDesc->mDepthMipSlice && UINT32_MAX == pDesc->mDepthArraySlice)
 		{
-			*iterViews = pDesc->pDepthStencil->mVulkan.pVkDescriptor;
+			*iterViews = pDesc->pDepthStencil->mVk.pDescriptor;
 			++iterViews;
 		}
 		else
@@ -824,7 +824,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 			{
 				handle = pDesc->mDepthArraySlice;
 			}
-			*iterViews = pDesc->pDepthStencil->mVulkan.pVkSliceDescriptors[handle];
+			*iterViews = pDesc->pDepthStencil->mVk.pSliceDescriptors[handle];
 			++iterViews;
 		}
 	}
@@ -832,7 +832,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 #if defined(QUEST_VR)
 	if (pDesc->mVRFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
 	{
-		*iterViews = pFragmentDensityMask->mVulkan.pVkDescriptor;
+		*iterViews = pFragmentDensityMask->mVk.pDescriptor;
 		++iterViews;
 	}
 #endif
@@ -847,7 +847,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 	createInfo.width = pFrameBuffer->mWidth;
 	createInfo.height = pFrameBuffer->mHeight;
 	createInfo.layers = pFrameBuffer->mArraySize;
-	CHECK_VKRESULT(vkCreateFramebuffer(pRenderer->mVulkan.pVkDevice, &createInfo, &gVkAllocationCallbacks, &(pFrameBuffer->pFramebuffer)));
+	CHECK_VKRESULT(vkCreateFramebuffer(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &(pFrameBuffer->pFramebuffer)));
 	/************************************************************************/
 	/************************************************************************/
 }
@@ -857,7 +857,7 @@ static void remove_framebuffer(Renderer* pRenderer, FrameBuffer* pFrameBuffer)
 	ASSERT(pRenderer);
 	ASSERT(pFrameBuffer);
 
-	vkDestroyFramebuffer(pRenderer->mVulkan.pVkDevice, pFrameBuffer->pFramebuffer, &gVkAllocationCallbacks);
+	vkDestroyFramebuffer(pRenderer->mVk.pDevice, pFrameBuffer->pFramebuffer, &gVkAllocationCallbacks);
 }
 /************************************************************************/
 // Per Thread Render Pass synchronization logic
@@ -1039,6 +1039,29 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL DebugReportCallback(
 #endif
 /************************************************************************/
 /************************************************************************/
+static inline FORGE_CONSTEXPR VkColorComponentFlags ToColorComponentFlags(ColorMask mask)
+{
+	VkColorComponentFlags ret = 0;
+	if (mask & COLOR_MASK_RED)
+	{
+		ret |= VK_COLOR_COMPONENT_R_BIT;
+	}
+	if (mask & COLOR_MASK_GREEN)
+	{
+		ret |= VK_COLOR_COMPONENT_G_BIT;
+	}
+	if (mask & COLOR_MASK_BLUE)
+	{
+		ret |= VK_COLOR_COMPONENT_B_BIT;
+	}
+	if (mask & COLOR_MASK_ALPHA)
+	{
+		ret |= VK_COLOR_COMPONENT_A_BIT;
+	}
+
+	return ret;
+}
+
 static inline VkPipelineColorBlendStateCreateInfo
 	util_to_blend_desc(const BlendStateDesc* pDesc, VkPipelineColorBlendAttachmentState* pAttachments)
 {
@@ -1075,7 +1098,7 @@ static inline VkPipelineColorBlendStateCreateInfo
 				 gVkBlendConstantTranslator[pDesc->mDstAlphaFactors[blendDescIndex]] != VK_BLEND_FACTOR_ZERO);
 
 			pAttachments[i].blendEnable = blendEnable;
-			pAttachments[i].colorWriteMask = pDesc->mMasks[blendDescIndex];
+			pAttachments[i].colorWriteMask = ToColorComponentFlags(pDesc->mColorWriteMasks[blendDescIndex]);
 			pAttachments[i].srcColorBlendFactor = gVkBlendConstantTranslator[pDesc->mSrcFactors[blendDescIndex]];
 			pAttachments[i].dstColorBlendFactor = gVkBlendConstantTranslator[pDesc->mDstFactors[blendDescIndex]];
 			pAttachments[i].colorBlendOp = gVkBlendOpTranslator[pDesc->mBlendModes[blendDescIndex]];
@@ -1218,12 +1241,12 @@ static void TransitionInitialLayout(Renderer* pRenderer, Texture* pTexture, Reso
 
 static void ResetQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
-	const uint32_t nodeIndex = GPU_MODE_LINKED == pRenderer->mGpuMode ? pQueryPool->mVulkan.mNodeIndex : 0;
+	const uint32_t nodeIndex = GPU_MODE_LINKED == pRenderer->mGpuMode ? pQueryPool->mVk.mNodeIndex : 0;
 	acquireMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
 	Cmd* cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
 	resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
 	beginCmd(cmd);
-	vkCmdResetQueryPool(cmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, 0, pQueryPool->mCount);
+	vkCmdResetQueryPool(cmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, 0, pQueryPool->mCount);
 	endCmd(cmd);
 	QueueSubmitDesc submitDesc = {};
 	submitDesc.mCmdCount = 1;
@@ -1332,7 +1355,7 @@ static void add_default_resources(Renderer* pRenderer)
 	blendStateDesc.mDstFactors[0] = BC_ZERO;
 	blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
 	blendStateDesc.mSrcFactors[0] = BC_ONE;
-	blendStateDesc.mMasks[0] = ALL;
+	blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 	blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
 	blendStateDesc.mIndependentBlend = false;
 	gDefaultBlendDesc = util_to_blend_desc(&blendStateDesc, gDefaultBlendAttachments);
@@ -1745,7 +1768,7 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 {
 	VkPipelineStageFlags flags = 0;
 
-	if (pRenderer->pActiveGpuSettings->mRaytracingSupported)
+	if (pRenderer->pSettings->mRaytracingSupported)
 	{
 		if (accessFlags & (VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR))
 		{
@@ -1768,18 +1791,18 @@ VkPipelineStageFlags util_determine_pipeline_stage_flags(Renderer* pRenderer, Vk
 			{
 				flags |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT;
 				flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-				if (pRenderer->pActiveGpuSettings->mGeometryShaderSupported)
+				if (pRenderer->pSettings->mGeometryShaderSupported)
 				{
 					flags |= VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT;
 				}
-				if (pRenderer->pActiveGpuSettings->mTessellationSupported)
+				if (pRenderer->pSettings->mTessellationSupported)
 				{
 					flags |= VK_PIPELINE_STAGE_TESSELLATION_CONTROL_SHADER_BIT;
 					flags |= VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT;
 				}
 				flags |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
 
-				if (pRenderer->pActiveGpuSettings->mRayPipelineSupported)
+				if (pRenderer->pSettings->mRayPipelineSupported)
 				{
 					flags |= VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
 				}
@@ -1958,9 +1981,9 @@ void util_find_queue_family_index(
 	// Get queue family properties
 	uint32_t                 queueFamilyPropertyCount = 0;
 	VkQueueFamilyProperties* queueFamilyProperties = NULL;
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamilyPropertyCount, NULL);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamilyPropertyCount, NULL);
 	queueFamilyProperties = (VkQueueFamilyProperties*)alloca(queueFamilyPropertyCount * sizeof(VkQueueFamilyProperties));
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamilyPropertyCount, queueFamilyProperties);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
 
 	uint32_t minQueueFlag = UINT32_MAX;
 
@@ -1978,20 +2001,20 @@ void util_find_queue_family_index(
 			break;
 		}
 		if ((queueFlags & requiredFlags) && ((queueFlags & ~requiredFlags) == 0) &&
-			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
+			pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
 			queueFamilyIndex = index;
-			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
+			queueIndex = pRenderer->mVk.pUsedQueueCount[nodeIndex][index];
 			break;
 		}
 		if (flagAnd && ((queueFlags - flagAnd) < minQueueFlag) && !graphicsQueue &&
-			pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
+			pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
 			minQueueFlag = (queueFlags - flagAnd);
 			queueFamilyIndex = index;
-			queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
+			queueIndex = pRenderer->mVk.pUsedQueueCount[nodeIndex][index];
 			break;
 		}
 	}
@@ -2003,11 +2026,11 @@ void util_find_queue_family_index(
 		{
 			VkQueueFlags queueFlags = queueFamilyProperties[index].queueFlags;
 			if ((queueFlags & requiredFlags) &&
-				pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index] < pRenderer->mVulkan.pAvailableQueueCount[nodeIndex][index])
+				pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
 			{
 				found = true;
 				queueFamilyIndex = index;
-				queueIndex = pRenderer->mVulkan.pUsedQueueCount[nodeIndex][index];
+				queueIndex = pRenderer->mVk.pUsedQueueCount[nodeIndex][index];
 				break;
 			}
 		}
@@ -2237,7 +2260,7 @@ void CreateInstance(
 
 		uint32_t                   extension_count = 0;
 		const uint32_t             initialCount = sizeof(gVkWantedInstanceExtensions) / sizeof(gVkWantedInstanceExtensions[0]);
-		const uint32_t             userRequestedCount = (uint32_t)pDesc->mVulkan.mInstanceExtensionCount;
+		const uint32_t             userRequestedCount = (uint32_t)pDesc->mVk.mInstanceExtensionCount;
 		const char** wantedInstanceExtensions = NULL;
 		arrsetlen(wantedInstanceExtensions, initialCount + userRequestedCount);
 		for (uint32_t i = 0; i < initialCount; ++i)
@@ -2246,7 +2269,7 @@ void CreateInstance(
 		}
 		for (uint32_t i = 0; i < userRequestedCount; ++i)
 		{
-			wantedInstanceExtensions[initialCount + i] = pDesc->mVulkan.ppInstanceExtensions[i];
+			wantedInstanceExtensions[initialCount + i] = pDesc->mVk.ppInstanceExtensions[i];
 		}
 		const uint32_t wanted_extension_count = (uint32_t)arrlen(wantedInstanceExtensions);
 		// Layer extensions
@@ -2267,9 +2290,9 @@ void CreateInstance(
 						if (strcmp(wantedInstanceExtensions[k], VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME) == 0)
 							gDeviceGroupCreationExtension = true;
 						if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDebugUtilsExtension = true;
+							pRenderer->mVk.mDebugUtilsExtension = true;
 						if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_REPORT_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDebugReportExtension = true;
+							pRenderer->mVk.mDebugReportExtension = true;
 
 						instanceExtensionCache[extension_count++] = wantedInstanceExtensions[k];
 						// clear wanted extension so we dont load it more then once
@@ -2302,9 +2325,9 @@ void CreateInstance(
 							if (strcmp(wantedInstanceExtensions[k], VK_KHR_DEVICE_GROUP_CREATION_EXTENSION_NAME) == 0)
 								gDeviceGroupCreationExtension = true;
 							if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
-								pRenderer->mVulkan.mDebugUtilsExtension = true;
+								pRenderer->mVk.mDebugUtilsExtension = true;
 							if (strcmp(wantedInstanceExtensions[k], VK_EXT_DEBUG_REPORT_EXTENSION_NAME) == 0)
-								pRenderer->mVulkan.mDebugReportExtension = true;
+								pRenderer->mVk.mDebugReportExtension = true;
 
 							break;
 						}
@@ -2349,18 +2372,18 @@ void CreateInstance(
 		for (int i = 0; i < arrlen(layerTemp); i++)
 			LOGF(eINFO, "\tLayer %i: %s", i, layerTemp[i]);
 
-		CHECK_VKRESULT(vkCreateInstance(&create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkInstance)));
+		CHECK_VKRESULT(vkCreateInstance(&create_info, &gVkAllocationCallbacks, &(pRenderer->mVk.pInstance)));
 		arrfree(layerTemp);
 		arrfree(wantedInstanceExtensions);
 	}
 
 	// Load Vulkan instance functions
-	volkLoadInstance(pRenderer->mVulkan.pVkInstance);
+	volkLoadInstance(pRenderer->mVk.pInstance);
 
 	// Debug
 #if defined(ENABLE_GRAPHICS_DEBUG)
 	VkResult debugCallbackRes = VK_ERROR_UNKNOWN;
-	if (pRenderer->mVulkan.mDebugUtilsExtension)
+	if (pRenderer->mVk.mDebugUtilsExtension)
 	{
 		VkDebugUtilsMessengerCreateInfoEXT create_info = {};
 		create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -2374,16 +2397,16 @@ void CreateInstance(
 		create_info.flags = 0;
 		create_info.pUserData = NULL;
 		debugCallbackRes = vkCreateDebugUtilsMessengerEXT(
-			pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugUtilsMessenger));
+			pRenderer->mVk.pInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVk.pDebugUtilsMessenger));
 		if (VK_SUCCESS != debugCallbackRes)
 		{
-			pRenderer->mVulkan.pVkDebugUtilsMessenger = NULL;
+			pRenderer->mVk.pDebugUtilsMessenger = NULL;
 			internal_log(
 				eERROR, "vkCreateDebugUtilsMessengerEXT failed - Attempting to use debug report callback instead",
 				"internal_vk_init_instance");
 		}
 	}
-	if (debugCallbackRes != VK_SUCCESS && pRenderer->mVulkan.mDebugReportExtension)
+	if (debugCallbackRes != VK_SUCCESS && pRenderer->mVk.mDebugReportExtension)
 	{
 		DECLARE_ZERO(VkDebugReportCallbackCreateInfoEXT, create_info);
 		create_info.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
@@ -2395,7 +2418,7 @@ void CreateInstance(
 #endif
 			VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_DEBUG_BIT_EXT /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/;
 		VkResult res = vkCreateDebugReportCallbackEXT(
-			pRenderer->mVulkan.pVkInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVulkan.pVkDebugReport));
+			pRenderer->mVk.pInstance, &create_info, &gVkAllocationCallbacks, &(pRenderer->mVk.pDebugReport));
 		if (VK_SUCCESS != res)
 		{
 			internal_log(
@@ -2408,20 +2431,20 @@ void CreateInstance(
 
 static void RemoveInstance(Renderer* pRenderer)
 {
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pInstance);
 
-	if (pRenderer->mVulkan.pVkDebugUtilsMessenger)
+	if (pRenderer->mVk.pDebugUtilsMessenger)
 	{
-		vkDestroyDebugUtilsMessengerEXT(pRenderer->mVulkan.pVkInstance, pRenderer->mVulkan.pVkDebugUtilsMessenger, &gVkAllocationCallbacks);
-		pRenderer->mVulkan.pVkDebugUtilsMessenger = NULL;
+		vkDestroyDebugUtilsMessengerEXT(pRenderer->mVk.pInstance, pRenderer->mVk.pDebugUtilsMessenger, &gVkAllocationCallbacks);
+		pRenderer->mVk.pDebugUtilsMessenger = NULL;
 	}
-	if (pRenderer->mVulkan.pVkDebugReport)
+	if (pRenderer->mVk.pDebugReport)
 	{
-		vkDestroyDebugReportCallbackEXT(pRenderer->mVulkan.pVkInstance, pRenderer->mVulkan.pVkDebugReport, &gVkAllocationCallbacks);
-		pRenderer->mVulkan.pVkDebugReport = NULL;
+		vkDestroyDebugReportCallbackEXT(pRenderer->mVk.pInstance, pRenderer->mVk.pDebugReport, &gVkAllocationCallbacks);
+		pRenderer->mVk.pDebugReport = NULL;
 	}
 
-	vkDestroyInstance(pRenderer->mVulkan.pVkInstance, &gVkAllocationCallbacks);
+	vkDestroyInstance(pRenderer->mVk.pInstance, &gVkAllocationCallbacks);
 }
 
 static bool initCommon(const char* appName, const RendererDesc* pDesc, Renderer* pRenderer)
@@ -2436,7 +2459,7 @@ static bool initCommon(const char* appName, const RendererDesc* pDesc, Renderer*
 		return false;
 	}
 #else
-		const char** instanceLayers = (const char**)alloca((2 + pDesc->mVulkan.mInstanceLayerCount) * sizeof(char*));
+		const char** instanceLayers = (const char**)alloca((2 + pDesc->mVk.mInstanceLayerCount) * sizeof(char*));
 		uint32_t     instanceLayerCount = 0;
 
 #if defined(ENABLE_GRAPHICS_DEBUG)
@@ -2450,8 +2473,8 @@ static bool initCommon(const char* appName, const RendererDesc* pDesc, Renderer*
 #endif
 
 	// Add user specified instance layers for instance creation
-	for (uint32_t i = 0; i < (uint32_t)pDesc->mVulkan.mInstanceLayerCount; ++i)
-		instanceLayers[instanceLayerCount++] = pDesc->mVulkan.ppInstanceLayers[i];
+	for (uint32_t i = 0; i < (uint32_t)pDesc->mVk.mInstanceLayerCount; ++i)
+		instanceLayers[instanceLayerCount++] = pDesc->mVk.ppInstanceLayers[i];
 
 	VkResult vkRes = volkInitialize();
 	if (vkRes != VK_SUCCESS)
@@ -2464,7 +2487,7 @@ static bool initCommon(const char* appName, const RendererDesc* pDesc, Renderer*
 #endif
 
 	pRenderer->mUnlinkedRendererIndex = 0;
-	pRenderer->mVulkan.mOwnInstance = true;
+	pRenderer->mVk.mOwnInstance = true;
 	return true;
 }
 
@@ -2478,11 +2501,11 @@ static void exitCommon(Renderer* pRenderer)
 
 static bool SelectBestGpu(Renderer* pRenderer)
 {
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pInstance);
 
 	uint32_t gpuCount = 0;
 
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->mVulkan.pVkInstance, &gpuCount, NULL));
+	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->mVk.pInstance, &gpuCount, NULL));
 
 	if (gpuCount < 1)
 	{
@@ -2499,7 +2522,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	VkQueueFamilyProperties**     queueFamilyProperties = (VkQueueFamilyProperties**)alloca(gpuCount * sizeof(VkQueueFamilyProperties*));
 	uint32_t*                     queueFamilyPropertyCount = (uint32_t*)alloca(gpuCount * sizeof(uint32_t));
 
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->mVulkan.pVkInstance, &gpuCount, gpus));
+	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->mVk.pInstance, &gpuCount, gpus));
 	/************************************************************************/
 	// Select discrete gpus first
 	// If we have multiple discrete gpus prefer with bigger VRAM size
@@ -2598,7 +2621,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	gpuIndex = UINT32_MAX;
 	for (uint32_t i = 0; i < gpuCount; i++)
 	{
-		if (gpus[i] == pRenderer->mVulkan.pVkActiveGPU)
+		if (gpus[i] == pRenderer->mVk.pGpu)
 		{
 			gpuIndex = i;
 		}
@@ -2613,19 +2636,19 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	}
 
 	ASSERT(gpuIndex != UINT32_MAX);
-	pRenderer->mVulkan.pVkActiveGPU = gpus[gpuIndex];
-	pRenderer->mVulkan.pVkActiveGPUProperties = (VkPhysicalDeviceProperties2*)tf_malloc(sizeof(VkPhysicalDeviceProperties2));
-	pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->mVulkan.pVkActiveGPUProperties = gpuProperties[gpuIndex];
-	pRenderer->mVulkan.pVkActiveGPUProperties->pNext = NULL;
-	*pRenderer->pActiveGpuSettings = gpuSettings[gpuIndex];
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkActiveGPU);
+	pRenderer->mVk.pGpu = gpus[gpuIndex];
+	pRenderer->mVk.pGpuProperties = (VkPhysicalDeviceProperties2*)tf_malloc(sizeof(VkPhysicalDeviceProperties2));
+	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+	*pRenderer->mVk.pGpuProperties = gpuProperties[gpuIndex];
+	pRenderer->mVk.pGpuProperties->pNext = NULL;
+	*pRenderer->pSettings = gpuSettings[gpuIndex];
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pGpu);
 
 	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pActiveGpuSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel));
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 		SAFE_FREE(queueFamilyProperties[i]);
@@ -2635,7 +2658,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 
 static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 {
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pInstance);
 
 	// These are the extensions that we have loaded
 	const char* deviceExtensionCache[MAX_DEVICE_EXTENSIONS] = {};
@@ -2650,7 +2673,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		uint32_t deviceGroupCount = 0;
 
 		// Query the number of device groups
-		vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->mVulkan.pVkInstance, &deviceGroupCount, NULL);
+		vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->mVk.pInstance, &deviceGroupCount, NULL);
 
 		// Allocate and initialize structures to query the device groups
 		for (uint32_t i = 0; i < deviceGroupCount; ++i)
@@ -2658,7 +2681,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			props[i].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GROUP_PROPERTIES_KHR;
 			props[i].pNext = NULL;
 		}
-		CHECK_VKRESULT(vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->mVulkan.pVkInstance, &deviceGroupCount, props));
+		CHECK_VKRESULT(vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->mVk.pInstance, &deviceGroupCount, props));
 
 		// If the first device group has more than one physical device. create
 		// a logical device using all of the physical devices.
@@ -2688,25 +2711,25 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	{
 		ASSERT(pDesc->mGpuIndex < pDesc->pContext->mGpuCount);
 
-		pRenderer->mVulkan.pVkActiveGPU = pDesc->pContext->mGpus[pDesc->mGpuIndex].mVulkan.pGPU;
-		pRenderer->mVulkan.pVkActiveGPUProperties = (VkPhysicalDeviceProperties2*)tf_malloc(sizeof(VkPhysicalDeviceProperties2));
-		pRenderer->pActiveGpuSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-		*pRenderer->mVulkan.pVkActiveGPUProperties = pDesc->pContext->mGpus[pDesc->mGpuIndex].mVulkan.mGPUProperties;
-		pRenderer->mVulkan.pVkActiveGPUProperties->pNext = NULL;
-		*pRenderer->pActiveGpuSettings = pDesc->pContext->mGpus[pDesc->mGpuIndex].mSettings;
+		pRenderer->mVk.pGpu = pDesc->pContext->mGpus[pDesc->mGpuIndex].mVk.pGPU;
+		pRenderer->mVk.pGpuProperties = (VkPhysicalDeviceProperties2*)tf_malloc(sizeof(VkPhysicalDeviceProperties2));
+		pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
+		*pRenderer->mVk.pGpuProperties = pDesc->pContext->mGpus[pDesc->mGpuIndex].mVk.mGPUProperties;
+		pRenderer->mVk.pGpuProperties->pNext = NULL;
+		*pRenderer->pSettings = pDesc->pContext->mGpus[pDesc->mGpuIndex].mSettings;
 	}
 
 
 	uint32_t layerCount = 0;
 	uint32_t extCount = 0;
-	vkEnumerateDeviceLayerProperties(pRenderer->mVulkan.pVkActiveGPU, &layerCount, NULL);
-	vkEnumerateDeviceExtensionProperties(pRenderer->mVulkan.pVkActiveGPU, NULL, &extCount, NULL);
+	vkEnumerateDeviceLayerProperties(pRenderer->mVk.pGpu, &layerCount, NULL);
+	vkEnumerateDeviceExtensionProperties(pRenderer->mVk.pGpu, NULL, &extCount, NULL);
 
 	VkLayerProperties* layers = (VkLayerProperties*)alloca(sizeof(VkLayerProperties) * layerCount);
-	vkEnumerateDeviceLayerProperties(pRenderer->mVulkan.pVkActiveGPU, &layerCount, layers);
+	vkEnumerateDeviceLayerProperties(pRenderer->mVk.pGpu, &layerCount, layers);
 
 	VkExtensionProperties* exts = (VkExtensionProperties*)alloca(sizeof(VkExtensionProperties) * extCount);
-	vkEnumerateDeviceExtensionProperties(pRenderer->mVulkan.pVkActiveGPU, NULL, &extCount, exts);
+	vkEnumerateDeviceExtensionProperties(pRenderer->mVk.pGpu, NULL, &extCount, exts);
 
 	for (uint32_t i = 0; i < layerCount; ++i)
 	{
@@ -2753,8 +2776,8 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		const char*		layer_name = NULL;
 		uint32_t		initialCount = TF_ARRAY_COUNT(gVkWantedDeviceExtensions);
 		// Dont need debug marker if we have debug utils
-		initialCount -= pRenderer->mVulkan.mDebugUtilsExtension ? 1 : 0;
-		const uint32_t	userRequestedCount = (uint32_t)pDesc->mVulkan.mDeviceExtensionCount;
+		initialCount -= pRenderer->mVk.mDebugUtilsExtension ? 1 : 0;
+		const uint32_t	userRequestedCount = (uint32_t)pDesc->mVk.mDeviceExtensionCount;
 		const char**	wantedDeviceExtensions = NULL;
 		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount);
 		for (uint32_t i = 0; i < initialCount; ++i)
@@ -2763,16 +2786,16 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		}
 		for (uint32_t i = 0; i < userRequestedCount; ++i)
 		{
-			wantedDeviceExtensions[initialCount + i] = pDesc->mVulkan.ppDeviceExtensions[i];
+			wantedDeviceExtensions[initialCount + i] = pDesc->mVk.ppDeviceExtensions[i];
 		}
 		const uint32_t wanted_extension_count = (uint32_t)arrlen(wantedDeviceExtensions);
 		uint32_t       count = 0;
-		vkEnumerateDeviceExtensionProperties(pRenderer->mVulkan.pVkActiveGPU, layer_name, &count, NULL);
+		vkEnumerateDeviceExtensionProperties(pRenderer->mVk.pGpu, layer_name, &count, NULL);
 		if (count > 0)
 		{
 			VkExtensionProperties* properties = (VkExtensionProperties*)tf_calloc(count, sizeof(*properties));
 			ASSERT(properties != NULL);
-			vkEnumerateDeviceExtensionProperties(pRenderer->mVulkan.pVkActiveGPU, layer_name, &count, properties);
+			vkEnumerateDeviceExtensionProperties(pRenderer->mVk.pGpu, layer_name, &count, properties);
 			for (uint32_t j = 0; j < count; ++j)
 			{
 				for (uint32_t k = 0; k < wanted_extension_count; ++k)
@@ -2782,7 +2805,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 						deviceExtensionCache[extension_count++] = wantedDeviceExtensions[k];
 
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEBUG_MARKER_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDebugMarkerExtension = true;
+							pRenderer->mVk.mDebugMarkerExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME) == 0)
 							dedicatedAllocationExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME) == 0)
@@ -2794,13 +2817,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 							externalMemoryWin32Extension = true;
 #endif
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDrawIndirectCountExtension = true;
+							pRenderer->mVk.mDrawIndirectCountExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_AMD_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mAMDDrawIndirectCountExtension = true;
+							pRenderer->mVk.mAMDDrawIndirectCountExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_AMD_GCN_SHADER_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mAMDGCNShaderExtension = true;
+							pRenderer->mVk.mAMDGCNShaderExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mDescriptorIndexingExtension = true;
+							pRenderer->mVk.mDescriptorIndexingExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) == 0)
 							bufferDeviceAddressExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME) == 0)
@@ -2817,13 +2840,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 							rayQueryExtension = true;
 
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME) == 0)
-							pRenderer->mVulkan.mYCbCrExtension = true;
+							pRenderer->mVk.mYCbCrExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME) == 0)
 							fragmentShaderInterlockExtension = true;
 #if defined(QUEST_VR)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
 						{
-							pRenderer->mVulkan.mMultiviewExtension = true;
+							pRenderer->mVk.mMultiviewExtension = true;
 						}
 #endif
 #ifdef ENABLE_NSIGHT_AFTERMATH
@@ -2861,12 +2884,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragmentShaderInterlockFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT };
 	ADD_TO_NEXT_CHAIN(fragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
 	VkPhysicalDeviceDescriptorIndexingFeaturesEXT descriptorIndexingFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT };
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mDescriptorIndexingExtension, descriptorIndexingFeatures);
+	ADD_TO_NEXT_CHAIN(pRenderer->mVk.mDescriptorIndexingExtension, descriptorIndexingFeatures);
 	VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES };
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mYCbCrExtension, ycbcrFeatures);
+	ADD_TO_NEXT_CHAIN(pRenderer->mVk.mYCbCrExtension, ycbcrFeatures);
 #if defined(QUEST_VR)
 	VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
-	ADD_TO_NEXT_CHAIN(pRenderer->mVulkan.mMultiviewExtension, multiviewFeatures);
+	ADD_TO_NEXT_CHAIN(pRenderer->mVk.mMultiviewExtension, multiviewFeatures);
 #endif
 	VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR };
@@ -2877,27 +2900,27 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	ADD_TO_NEXT_CHAIN(accelerationStructureExtension, accelerationStructureFeatures);
 	ADD_TO_NEXT_CHAIN(rayQueryExtension, rayQueryFeatures);
 
-	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures2);
+	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVk.pGpu, &gpuFeatures2);
 
 	bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
-	pRenderer->mVulkan.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
+	pRenderer->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
 
 	rayTracingPipelineFeature = rayTracingPipelineFeatures.rayTracingPipeline;
 	accelerationStructureFeature = accelerationStructureFeatures.accelerationStructure;
 	rayQueryFeature = rayQueryFeatures.rayQuery;
 
-	pRenderer->pActiveGpuSettings->mRayPipelineSupported = bufferDeviceAddressFeature &&
+	pRenderer->pSettings->mRayPipelineSupported = bufferDeviceAddressFeature &&
 		rayTracingPipelineFeature && shaderFloatControlsExtension && spirv14Extension &&
 		accelerationStructureFeature && deferredHostOperationsExtension;
-	pRenderer->pActiveGpuSettings->mRayQuerySupported = rayQueryFeature &&
+	pRenderer->pSettings->mRayQuerySupported = rayQueryFeature &&
 		accelerationStructureFeature && deferredHostOperationsExtension;
-	pRenderer->pActiveGpuSettings->mRaytracingSupported = pRenderer->pActiveGpuSettings->mRayPipelineSupported || pRenderer->pActiveGpuSettings->mRayQuerySupported;
+	pRenderer->pSettings->mRaytracingSupported = pRenderer->pSettings->mRayPipelineSupported || pRenderer->pSettings->mRayQuerySupported;
 
 	// Get queue family properties
 	uint32_t                 queueFamiliesCount = 0;
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamiliesCount, NULL);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamiliesCount, NULL);
 	VkQueueFamilyProperties* queueFamiliesProperties = (VkQueueFamilyProperties*)alloca(queueFamiliesCount * sizeof(VkQueueFamilyProperties));
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamiliesCount, queueFamiliesProperties);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamiliesCount, queueFamiliesProperties);
 
 	// need a queue_priority for each queue in the queue family we create
 	constexpr uint32_t       kMaxQueueFamilies = 16;
@@ -2906,12 +2929,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	uint32_t                 queue_create_infos_count = 0;
 	VkDeviceQueueCreateInfo* queue_create_infos = (VkDeviceQueueCreateInfo*)alloca(queueFamiliesCount * sizeof(VkDeviceQueueCreateInfo));
 
-	pRenderer->mVulkan.pAvailableQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
-	pRenderer->mVulkan.pUsedQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
+	pRenderer->mVk.pAvailableQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
+	pRenderer->mVk.pUsedQueueCount = (uint32_t**)tf_malloc(pRenderer->mLinkedNodeCount * sizeof(uint32_t*));
 	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
 	{
-		pRenderer->mVulkan.pAvailableQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
-		pRenderer->mVulkan.pUsedQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
+		pRenderer->mVk.pAvailableQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
+		pRenderer->mVk.pUsedQueueCount[i] = (uint32_t*)tf_calloc(queueFamiliesCount, sizeof(uint32_t));
 	}
 
 	for (uint32_t i = 0; i < queueFamiliesCount; i++)
@@ -2920,7 +2943,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		if (queueCount > 0)
 		{
 			// Request only one queue of each type if mRequestAllAvailableQueues is not set to true
-			if (queueCount > 1 && !pDesc->mVulkan.mRequestAllAvailableQueues)
+			if (queueCount > 1 && !pDesc->mVk.mRequestAllAvailableQueues)
 			{
 				queueCount = 1;
 			}
@@ -2939,7 +2962,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 			for (uint32_t n = 0; n < pRenderer->mLinkedNodeCount; ++n)
 			{
-				pRenderer->mVulkan.pAvailableQueueCount[n][i] = queueCount;
+				pRenderer->mVk.pAvailableQueueCount[n][i] = queueCount;
 			}
 		}
 	}
@@ -2987,58 +3010,58 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	// Add Device Group Extension if requested and available
 	/************************************************************************/
 	ADD_TO_NEXT_CHAIN(pRenderer->mGpuMode == GPU_MODE_LINKED, deviceGroupInfo);
-	CHECK_VKRESULT(vkCreateDevice(pRenderer->mVulkan.pVkActiveGPU, &create_info, &gVkAllocationCallbacks, &pRenderer->mVulkan.pVkDevice));
+	CHECK_VKRESULT(vkCreateDevice(pRenderer->mVk.pGpu, &create_info, &gVkAllocationCallbacks, &pRenderer->mVk.pDevice));
 
 	// Load Vulkan device functions to bypass loader
 	if (pRenderer->mGpuMode != GPU_MODE_UNLINKED)
-		volkLoadDevice(pRenderer->mVulkan.pVkDevice);
+		volkLoadDevice(pRenderer->mVk.pDevice);
 #endif
 
-	pRenderer->mVulkan.mDedicatedAllocationExtension = dedicatedAllocationExtension && memoryReq2Extension;
+	pRenderer->mVk.mDedicatedAllocationExtension = dedicatedAllocationExtension && memoryReq2Extension;
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-	pRenderer->mVulkan.mExternalMemoryExtension = externalMemoryExtension && externalMemoryWin32Extension;
+	pRenderer->mVk.mExternalMemoryExtension = externalMemoryExtension && externalMemoryWin32Extension;
 #endif
 
-	if (pRenderer->mVulkan.mDedicatedAllocationExtension)
+	if (pRenderer->mVk.mDedicatedAllocationExtension)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Dedicated Allocation extension");
 	}
 
-	if (pRenderer->mVulkan.mExternalMemoryExtension)
+	if (pRenderer->mVk.mExternalMemoryExtension)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded External Memory extension");
 	}
 
-	if (pRenderer->mVulkan.mDrawIndirectCountExtension)
+	if (pRenderer->mVk.mDrawIndirectCountExtension)
 	{
 		pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountKHR;
 		pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountKHR;
 		LOGF(LogLevel::eINFO, "Successfully loaded Draw Indirect extension");
 	}
-	else if (pRenderer->mVulkan.mAMDDrawIndirectCountExtension)
+	else if (pRenderer->mVk.mAMDDrawIndirectCountExtension)
 	{
 		pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountAMD;
 		pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountAMD;
 		LOGF(LogLevel::eINFO, "Successfully loaded AMD Draw Indirect extension");
 	}
 
-	if (pRenderer->mVulkan.mAMDGCNShaderExtension)
+	if (pRenderer->mVk.mAMDGCNShaderExtension)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded AMD GCN Shader extension");
 	}
 
-	if (pRenderer->mVulkan.mDescriptorIndexingExtension)
+	if (pRenderer->mVk.mDescriptorIndexingExtension)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Descriptor Indexing extension");
 	}
 
-	if (pRenderer->pActiveGpuSettings->mRayPipelineSupported)
+	if (pRenderer->pSettings->mRayPipelineSupported)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Pipeline extensions");
 	}
 
-	if (pRenderer->pActiveGpuSettings->mRayQuerySupported)
+	if (pRenderer->pSettings->mRayQuerySupported)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Query extensions");
 	}
@@ -3050,11 +3073,11 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-	vkDestroyDescriptorSetLayout(pRenderer->mVulkan.pVkDevice, pRenderer->mVulkan.pEmptyDescriptorSetLayout, &gVkAllocationCallbacks);
-	vkDestroyDescriptorPool(pRenderer->mVulkan.pVkDevice, pRenderer->mVulkan.pEmptyDescriptorPool, &gVkAllocationCallbacks);
-	vkDestroyDevice(pRenderer->mVulkan.pVkDevice, &gVkAllocationCallbacks);
-	SAFE_FREE(pRenderer->pActiveGpuSettings);
-	SAFE_FREE(pRenderer->mVulkan.pVkActiveGPUProperties);
+	vkDestroyDescriptorSetLayout(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorSetLayout, &gVkAllocationCallbacks);
+	vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &gVkAllocationCallbacks);
+	vkDestroyDevice(pRenderer->mVk.pDevice, &gVkAllocationCallbacks);
+	SAFE_FREE(pRenderer->pSettings);
+	SAFE_FREE(pRenderer->mVk.pGpuProperties);
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	if (pRenderer->mAftermathSupport)
@@ -3067,14 +3090,14 @@ static void RemoveDevice(Renderer* pRenderer)
 VkDeviceMemory get_vk_device_memory(Renderer* pRenderer, Buffer* pBuffer)
 {
 	VmaAllocationInfo allocInfo = {};
-	vmaGetAllocationInfo(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkAllocation, &allocInfo);
+	vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
 	return allocInfo.deviceMemory;
 }
 
 uint64_t get_vk_device_memory_offset(Renderer* pRenderer, Buffer* pBuffer)
 {
 	VmaAllocationInfo allocInfo = {};
-	vmaGetAllocationInfo(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkAllocation, &allocInfo);
+	vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
 	return (uint64_t)allocInfo.offset;
 }
 /************************************************************************/
@@ -3090,10 +3113,10 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 	ASSERT(gRendererCount == 0);
 
 	RendererDesc fakeDesc = {};
-	fakeDesc.mVulkan.mInstanceExtensionCount = pDesc->mVulkan.mInstanceExtensionCount;
-	fakeDesc.mVulkan.mInstanceLayerCount = pDesc->mVulkan.mInstanceLayerCount;
-	fakeDesc.mVulkan.ppInstanceExtensions = pDesc->mVulkan.ppInstanceExtensions;
-	fakeDesc.mVulkan.ppInstanceLayers = pDesc->mVulkan.ppInstanceLayers;
+	fakeDesc.mVk.mInstanceExtensionCount = pDesc->mVk.mInstanceExtensionCount;
+	fakeDesc.mVk.mInstanceLayerCount = pDesc->mVk.mInstanceLayerCount;
+	fakeDesc.mVk.ppInstanceExtensions = pDesc->mVk.ppInstanceExtensions;
+	fakeDesc.mVk.ppInstanceLayers = pDesc->mVk.ppInstanceLayers;
 	fakeDesc.mEnableGPUBasedValidation = pDesc->mEnableGPUBasedValidation;
 
 	Renderer fakeRenderer = {};
@@ -3103,12 +3126,12 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
 
-	pContext->mVulkan.pVkInstance = fakeRenderer.mVulkan.pVkInstance;
-	pContext->mVulkan.pVkDebugUtilsMessenger = fakeRenderer.mVulkan.pVkDebugUtilsMessenger;
-	pContext->mVulkan.pVkDebugReport = fakeRenderer.mVulkan.pVkDebugReport;
+	pContext->mVk.pInstance = fakeRenderer.mVk.pInstance;
+	pContext->mVk.pDebugUtilsMessenger = fakeRenderer.mVk.pDebugUtilsMessenger;
+	pContext->mVk.pDebugReport = fakeRenderer.mVk.pDebugReport;
 
 	uint32_t gpuCount = 0;
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVulkan.pVkInstance, &gpuCount, NULL));
+	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, NULL));
 	gpuCount = min((uint32_t)MAX_MULTIPLE_GPUS, gpuCount);
 
 	VkPhysicalDevice gpus[MAX_MULTIPLE_GPUS] = {};
@@ -3116,7 +3139,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 	VkPhysicalDeviceMemoryProperties gpuMemoryProperties[MAX_MULTIPLE_GPUS] = {};
 	VkPhysicalDeviceFeatures2KHR gpuFeatures[MAX_MULTIPLE_GPUS] = {};
 
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVulkan.pVkInstance, &gpuCount, gpus));
+	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, gpus));
 
 	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 	bool gpuValid[MAX_MULTIPLE_GPUS] = {};
@@ -3157,9 +3180,9 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 			continue;
 
 		pContext->mGpus[realGpu].mSettings = gpuSettings[i];
-		pContext->mGpus[realGpu].mVulkan.pGPU = gpus[i];
-		pContext->mGpus[realGpu].mVulkan.mGPUProperties = gpuProperties[i];
-		pContext->mGpus[realGpu].mVulkan.mGPUProperties.pNext = NULL;
+		pContext->mGpus[realGpu].mVk.pGPU = gpus[i];
+		pContext->mGpus[realGpu].mVk.mGPUProperties = gpuProperties[i];
+		pContext->mGpus[realGpu].mVk.mGPUProperties.pNext = NULL;
 
 		LOGF(LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", realGpu,
 			gpuSettings[i].mGpuVendorPreset.mVendorId,
@@ -3177,9 +3200,9 @@ void vk_exitRendererContext(RendererContext* pContext)
 	ASSERT(gRendererCount == 0);
 
 	Renderer fakeRenderer = {};
-	fakeRenderer.mVulkan.pVkInstance = pContext->mVulkan.pVkInstance;
-	fakeRenderer.mVulkan.pVkDebugUtilsMessenger = pContext->mVulkan.pVkDebugUtilsMessenger;
-	fakeRenderer.mVulkan.pVkDebugReport = pContext->mVulkan.pVkDebugReport;
+	fakeRenderer.mVk.pInstance = pContext->mVk.pInstance;
+	fakeRenderer.mVk.pDebugUtilsMessenger = pContext->mVk.pDebugUtilsMessenger;
+	fakeRenderer.mVk.pDebugReport = pContext->mVk.pDebugReport;
 	exitCommon(&fakeRenderer);
 
 	SAFE_FREE(pContext);
@@ -3213,10 +3236,10 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		if (pDesc->pContext)
 		{
 			ASSERT(pDesc->mGpuIndex < pDesc->pContext->mGpuCount);
-			pRenderer->mVulkan.pVkInstance = pDesc->pContext->mVulkan.pVkInstance;
-			pRenderer->mVulkan.mOwnInstance = false;
-			pRenderer->mVulkan.pVkDebugUtilsMessenger = pDesc->pContext->mVulkan.pVkDebugUtilsMessenger;
-			pRenderer->mVulkan.pVkDebugReport = pDesc->pContext->mVulkan.pVkDebugReport;
+			pRenderer->mVk.pInstance = pDesc->pContext->mVk.pInstance;
+			pRenderer->mVk.mOwnInstance = false;
+			pRenderer->mVk.pDebugUtilsMessenger = pDesc->pContext->mVk.pDebugUtilsMessenger;
+			pRenderer->mVk.pDebugReport = pDesc->pContext->mVk.pDebugReport;
 			pRenderer->mUnlinkedRendererIndex = gRendererCount;
 		}
 		else if (!initCommon(appName, pDesc, pRenderer))
@@ -3228,7 +3251,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 
 		if (!AddDevice(pDesc, pRenderer))
 		{
-			if (pRenderer->mVulkan.mOwnInstance)
+			if (pRenderer->mVk.mOwnInstance)
 				exitCommon(pRenderer);
 			SAFE_FREE(pRenderer->pName);
 			SAFE_FREE(pRenderer);
@@ -3236,18 +3259,18 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		}
 
 		//anything below LOW preset is not supported and we will exit
-		if (pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
 			//have the condition in the assert as well so its cleared when the assert message box appears
 
-			ASSERT(pRenderer->pActiveGpuSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
+			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
 
 			SAFE_FREE(pRenderer->pName);
 
 			//remove device and any memory we allocated in just above as this is the first function called
 			//when initializing the forge
 			RemoveDevice(pRenderer);
-			if (pRenderer->mVulkan.mOwnInstance)
+			if (pRenderer->mVk.mOwnInstance)
 				exitCommon(pRenderer);
 			SAFE_FREE(pRenderer);
 			LOGF(LogLevel::eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
@@ -3262,16 +3285,16 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		// Memory allocator
 		/************************************************************************/
 		VmaAllocatorCreateInfo createInfo = { 0 };
-		createInfo.device = pRenderer->mVulkan.pVkDevice;
-		createInfo.physicalDevice = pRenderer->mVulkan.pVkActiveGPU;
-		createInfo.instance = pRenderer->mVulkan.pVkInstance;
+		createInfo.device = pRenderer->mVk.pDevice;
+		createInfo.physicalDevice = pRenderer->mVk.pGpu;
+		createInfo.instance = pRenderer->mVk.pInstance;
 
-		if (pRenderer->mVulkan.mDedicatedAllocationExtension)
+		if (pRenderer->mVk.mDedicatedAllocationExtension)
 		{
 			createInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_DEDICATED_ALLOCATION_BIT;
 		}
 
-		if (pRenderer->mVulkan.mBufferDeviceAddressSupported)
+		if (pRenderer->mVk.mBufferDeviceAddressSupported)
 		{
 			createInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 		}
@@ -3316,18 +3339,18 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 
 		createInfo.pVulkanFunctions = &vulkanFunctions;
 		createInfo.pAllocationCallbacks = &gVkAllocationCallbacks;
-		vmaCreateAllocator(&createInfo, &pRenderer->mVulkan.pVmaAllocator);
+		vmaCreateAllocator(&createInfo, &pRenderer->mVk.pVmaAllocator);
 	}
 
 	// Empty descriptor set for filling in gaps when example: set 1 is used but set 0 is not used in the shader.
 	// We still need to bind empty descriptor set here to keep some drivers happy
 	VkDescriptorPoolSize descriptorPoolSizes[1] = { { VK_DESCRIPTOR_TYPE_SAMPLER, 1 } };
-	add_descriptor_pool(pRenderer, 1, 0, descriptorPoolSizes, 1, &pRenderer->mVulkan.pEmptyDescriptorPool);
+	add_descriptor_pool(pRenderer, 1, 0, descriptorPoolSizes, 1, &pRenderer->mVk.pEmptyDescriptorPool);
 	VkDescriptorSetLayoutCreateInfo layoutCreateInfo = {};
-	VkDescriptorSet* emptySets[] = { &pRenderer->mVulkan.pEmptyDescriptorSet };
+	VkDescriptorSet* emptySets[] = { &pRenderer->mVk.pEmptyDescriptorSet };
 	layoutCreateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-	CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVulkan.pVkDevice, &layoutCreateInfo, &gVkAllocationCallbacks, &pRenderer->mVulkan.pEmptyDescriptorSetLayout));
-	consume_descriptor_sets(pRenderer->mVulkan.pVkDevice, pRenderer->mVulkan.pEmptyDescriptorPool, &pRenderer->mVulkan.pEmptyDescriptorSetLayout, 1, emptySets);
+	CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo, &gVkAllocationCallbacks, &pRenderer->mVk.pEmptyDescriptorSetLayout));
+	consume_descriptor_sets(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
 
 	initMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
 	gRenderPassMap[pRenderer->mUnlinkedRendererIndex] = NULL;
@@ -3336,26 +3359,26 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	hmdefault(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex], NULL);
 
 	VkPhysicalDeviceFeatures2KHR gpuFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR };
-	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVulkan.pVkActiveGPU, &gpuFeatures);
+	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVk.pGpu, &gpuFeatures);
 
-	pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported = (uint32_t)(gpuFeatures.features.shaderSampledImageArrayDynamicIndexing);
-	if (pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported)
+	pRenderer->mVk.mShaderSampledImageArrayDynamicIndexingSupported = (uint32_t)(gpuFeatures.features.shaderSampledImageArrayDynamicIndexing);
+	if (pRenderer->mVk.mShaderSampledImageArrayDynamicIndexingSupported)
 	{
 		LOGF(LogLevel::eINFO, "GPU supports texture array dynamic indexing");
 	}
 
-	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_GRAPHICS, NULL, &pRenderer->mVulkan.mGraphicsQueueFamilyIndex, NULL);
-	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_COMPUTE, NULL, &pRenderer->mVulkan.mComputeQueueFamilyIndex, NULL);
-	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_TRANSFER, NULL, &pRenderer->mVulkan.mTransferQueueFamilyIndex, NULL);
+	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_GRAPHICS, NULL, &pRenderer->mVk.mGraphicsQueueFamilyIndex, NULL);
+	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_COMPUTE, NULL, &pRenderer->mVk.mComputeQueueFamilyIndex, NULL);
+	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_TRANSFER, NULL, &pRenderer->mVk.mTransferQueueFamilyIndex, NULL);
 
 	add_default_resources(pRenderer);
 
 #if defined(QUEST_VR)
-    if (!hook_post_init_renderer(pRenderer->mVulkan.pVkInstance,
-        pRenderer->mVulkan.pVkActiveGPU,
-        pRenderer->mVulkan.pVkDevice))
+    if (!hook_post_init_renderer(pRenderer->mVk.pInstance,
+        pRenderer->mVk.pGpu,
+        pRenderer->mVk.pDevice))
     {
-        vmaDestroyAllocator(pRenderer->mVulkan.pVmaAllocator);
+        vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
         SAFE_FREE(pRenderer->pName);
 #if !defined(VK_USE_DISPATCH_TABLES)
         RemoveDevice(pRenderer);
@@ -3411,13 +3434,13 @@ void vk_exitRenderer(Renderer* pRenderer)
 #endif
 
 	// Destroy the Vulkan bits
-	vmaDestroyAllocator(pRenderer->mVulkan.pVmaAllocator);
+	vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
 
 #if defined(VK_USE_DISPATCH_TABLES)
 #else
 	RemoveDevice(pRenderer);
 #endif
-	if (pRenderer->mVulkan.mOwnInstance)
+	if (pRenderer->mVk.mOwnInstance)
 		exitCommon(pRenderer);
 
 	destroyMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
@@ -3427,13 +3450,13 @@ void vk_exitRenderer(Renderer* pRenderer)
 
 	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
 	{
-		SAFE_FREE(pRenderer->mVulkan.pAvailableQueueCount[i]);
-		SAFE_FREE(pRenderer->mVulkan.pUsedQueueCount[i]);
+		SAFE_FREE(pRenderer->mVk.pAvailableQueueCount[i]);
+		SAFE_FREE(pRenderer->mVk.pUsedQueueCount[i]);
 	}
 
 	// Free all the renderer components!
-	SAFE_FREE(pRenderer->mVulkan.pAvailableQueueCount);
-	SAFE_FREE(pRenderer->mVulkan.pUsedQueueCount);
+	SAFE_FREE(pRenderer->mVk.pAvailableQueueCount);
+	SAFE_FREE(pRenderer->mVk.pUsedQueueCount);
 	SAFE_FREE(pRenderer->pCapBits);
 	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
@@ -3445,7 +3468,7 @@ void vk_addFence(Renderer* pRenderer, Fence** ppFence)
 {
 	ASSERT(pRenderer);
 	ASSERT(ppFence);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 	Fence* pFence = (Fence*)tf_calloc(1, sizeof(Fence));
 	ASSERT(pFence);
@@ -3454,9 +3477,9 @@ void vk_addFence(Renderer* pRenderer, Fence** ppFence)
 	add_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 	add_info.pNext = NULL;
 	add_info.flags = 0;
-	CHECK_VKRESULT(vkCreateFence(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pFence->mVulkan.pVkFence));
+	CHECK_VKRESULT(vkCreateFence(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pFence->mVk.pFence));
 
-	pFence->mVulkan.mSubmitted = false;
+	pFence->mVk.mSubmitted = false;
 
 	*ppFence = pFence;
 }
@@ -3465,10 +3488,10 @@ void vk_removeFence(Renderer* pRenderer, Fence* pFence)
 {
 	ASSERT(pRenderer);
 	ASSERT(pFence);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pFence->mVulkan.pVkFence);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pFence->mVk.pFence);
 
-	vkDestroyFence(pRenderer->mVulkan.pVkDevice, pFence->mVulkan.pVkFence, &gVkAllocationCallbacks);
+	vkDestroyFence(pRenderer->mVk.pDevice, pFence->mVk.pFence, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pFence);
 }
@@ -3477,7 +3500,7 @@ void vk_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 {
 	ASSERT(pRenderer);
 	ASSERT(ppSemaphore);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 	Semaphore* pSemaphore = (Semaphore*)tf_calloc(1, sizeof(Semaphore));
 	ASSERT(pSemaphore);
@@ -3487,9 +3510,9 @@ void vk_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 	add_info.pNext = NULL;
 	add_info.flags = 0;
 	CHECK_VKRESULT(
-		vkCreateSemaphore(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &(pSemaphore->mVulkan.pVkSemaphore)));
+		vkCreateSemaphore(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pSemaphore->mVk.pSemaphore)));
 	// Set signal initial state.
-	pSemaphore->mVulkan.mSignaled = false;
+	pSemaphore->mVk.mSignaled = false;
 
 	*ppSemaphore = pSemaphore;
 }
@@ -3498,10 +3521,10 @@ void vk_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
 	ASSERT(pRenderer);
 	ASSERT(pSemaphore);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pSemaphore->mVulkan.pVkSemaphore);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pSemaphore->mVk.pSemaphore);
 
-	vkDestroySemaphore(pRenderer->mVulkan.pVkDevice, pSemaphore->mVulkan.pVkSemaphore, &gVkAllocationCallbacks);
+	vkDestroySemaphore(pRenderer->mVk.pDevice, pSemaphore->mVk.pSemaphore, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pSemaphore);
 }
@@ -3516,18 +3539,18 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	uint8_t                 queueIndex = UINT8_MAX;
 
 	util_find_queue_family_index(pRenderer, nodeIndex, pDesc->mType, &queueProps, &queueFamilyIndex, &queueIndex);
-	++pRenderer->mVulkan.pUsedQueueCount[nodeIndex][queueFamilyIndex];
+	++pRenderer->mVk.pUsedQueueCount[nodeIndex][queueFamilyIndex];
 
 	Queue* pQueue = (Queue*)tf_calloc(1, sizeof(Queue));
 	ASSERT(pQueue);
 
-	pQueue->mVulkan.mVkQueueFamilyIndex = queueFamilyIndex;
+	pQueue->mVk.mQueueFamilyIndex = queueFamilyIndex;
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
 	pQueue->mType = pDesc->mType;
-	pQueue->mVulkan.mVkQueueIndex = queueIndex;
-	pQueue->mVulkan.mGpuMode = pRenderer->mGpuMode;
-	pQueue->mVulkan.mTimestampPeriod = pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.timestampPeriod;
-	pQueue->mVulkan.pSubmitMutex = &pRenderer->pNullDescriptors->mSubmitMutex;
+	pQueue->mVk.mQueueIndex = queueIndex;
+	pQueue->mVk.mGpuMode = pRenderer->mGpuMode;
+	pQueue->mVk.mTimestampPeriod = pRenderer->mVk.pGpuProperties->properties.limits.timestampPeriod;
+	pQueue->mVk.pSubmitMutex = &pRenderer->pNullDescriptors->mSubmitMutex;
 
 	// override node index
 	if (pRenderer->mGpuMode == GPU_MODE_UNLINKED)
@@ -3535,8 +3558,8 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
 	// Get queue handle
 	vkGetDeviceQueue(
-		pRenderer->mVulkan.pVkDevice, pQueue->mVulkan.mVkQueueFamilyIndex, pQueue->mVulkan.mVkQueueIndex, &pQueue->mVulkan.pVkQueue);
-	ASSERT(VK_NULL_HANDLE != pQueue->mVulkan.pVkQueue);
+		pRenderer->mVk.pDevice, pQueue->mVk.mQueueFamilyIndex, pQueue->mVk.mQueueIndex, &pQueue->mVk.pQueue);
+	ASSERT(VK_NULL_HANDLE != pQueue->mVk.pQueue);
 
 	*ppQueue = pQueue;
 
@@ -3559,7 +3582,7 @@ void vk_removeQueue(Renderer* pRenderer, Queue* pQueue)
 	ASSERT(pQueue);
 
 	const uint32_t     nodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pQueue->mNodeIndex : 0;
-	--pRenderer->mVulkan.pUsedQueueCount[nodeIndex][pQueue->mVulkan.mVkQueueFamilyIndex];
+	--pRenderer->mVk.pUsedQueueCount[nodeIndex][pQueue->mVk.mQueueFamilyIndex];
 
 	SAFE_FREE(pQueue);
 }
@@ -3567,7 +3590,7 @@ void vk_removeQueue(Renderer* pRenderer, Queue* pQueue)
 void vk_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
 {
 	ASSERT(pRenderer);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	ASSERT(ppCmdPool);
 
 	CmdPool* pCmdPool = (CmdPool*)tf_calloc(1, sizeof(CmdPool));
@@ -3579,13 +3602,13 @@ void vk_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCm
 	add_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
 	add_info.pNext = NULL;
 	add_info.flags = 0;
-	add_info.queueFamilyIndex = pDesc->pQueue->mVulkan.mVkQueueFamilyIndex;
+	add_info.queueFamilyIndex = pDesc->pQueue->mVk.mQueueFamilyIndex;
 	if (pDesc->mTransient)
 	{
 		add_info.flags |= VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
 	}
 
-	CHECK_VKRESULT(vkCreateCommandPool(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &(pCmdPool->pVkCmdPool)));
+	CHECK_VKRESULT(vkCreateCommandPool(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pCmdPool->pCmdPool)));
 
 	*ppCmdPool = pCmdPool;
 }
@@ -3594,10 +3617,10 @@ void vk_removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
 	ASSERT(pRenderer);
 	ASSERT(pCmdPool);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pCmdPool->pVkCmdPool);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pCmdPool->pCmdPool);
 
-	vkDestroyCommandPool(pRenderer->mVulkan.pVkDevice, pCmdPool->pVkCmdPool, &gVkAllocationCallbacks);
+	vkDestroyCommandPool(pRenderer->mVk.pDevice, pCmdPool->pCmdPool, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pCmdPool);
 }
@@ -3613,17 +3636,17 @@ void vk_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 
 	pCmd->pRenderer = pRenderer;
 	pCmd->pQueue = pDesc->pPool->pQueue;
-	pCmd->mVulkan.pCmdPool = pDesc->pPool;
-	pCmd->mVulkan.mType = pDesc->pPool->pQueue->mType;
-	pCmd->mVulkan.mNodeIndex = pDesc->pPool->pQueue->mNodeIndex;
+	pCmd->mVk.pCmdPool = pDesc->pPool;
+	pCmd->mVk.mType = pDesc->pPool->pQueue->mType;
+	pCmd->mVk.mNodeIndex = pDesc->pPool->pQueue->mNodeIndex;
 
 	DECLARE_ZERO(VkCommandBufferAllocateInfo, alloc_info);
 	alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
 	alloc_info.pNext = NULL;
-	alloc_info.commandPool = pDesc->pPool->pVkCmdPool;
+	alloc_info.commandPool = pDesc->pPool->pCmdPool;
 	alloc_info.level = pDesc->mSecondary ? VK_COMMAND_BUFFER_LEVEL_SECONDARY : VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 	alloc_info.commandBufferCount = 1;
-	CHECK_VKRESULT(vkAllocateCommandBuffers(pRenderer->mVulkan.pVkDevice, &alloc_info, &(pCmd->mVulkan.pVkCmdBuf)));
+	CHECK_VKRESULT(vkAllocateCommandBuffers(pRenderer->mVk.pDevice, &alloc_info, &(pCmd->mVk.pCmdBuf)));
 
 	*ppCmd = pCmd;
 }
@@ -3632,10 +3655,10 @@ void vk_removeCmd(Renderer* pRenderer, Cmd* pCmd)
 {
 	ASSERT(pRenderer);
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	vkFreeCommandBuffers(pRenderer->mVulkan.pVkDevice, pCmd->mVulkan.pCmdPool->pVkCmdPool, 1, &(pCmd->mVulkan.pVkCmdBuf));
+	vkFreeCommandBuffers(pRenderer->mVk.pDevice, pCmd->mVk.pCmdPool->pCmdPool, 1, &(pCmd->mVk.pCmdBuf));
 
 	SAFE_FREE(pCmd);
 }
@@ -3679,10 +3702,10 @@ void vk_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 	SwapChain* pSwapChain = *ppSwapChain;
 
 	Queue queue = {};
-	queue.mVulkan.mVkQueueFamilyIndex = pSwapChain->mVulkan.mPresentQueueFamilyIndex;
+	queue.mVk.mQueueFamilyIndex = pSwapChain->mVk.mPresentQueueFamilyIndex;
 	Queue* queues[] = { &queue };
 
-	SwapChainDesc desc = *pSwapChain->mVulkan.pDesc;
+	SwapChainDesc desc = *pSwapChain->mVk.pDesc;
 	desc.mEnableVsync = !desc.mEnableVsync;
 	desc.mPresentQueueCount = 1;
 	desc.ppPresentQueues = queues;
@@ -3702,7 +3725,7 @@ static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfa
 	add_info.flags = 0;
 	add_info.hinstance = ::GetModuleHandle(NULL);
 	add_info.hwnd = (HWND)hwnd.window;
-	CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+	CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 #elif defined(VK_USE_PLATFORM_XLIB_KHR)
 	DECLARE_ZERO(VkXlibSurfaceCreateInfoKHR, add_info);
 	add_info.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
@@ -3710,7 +3733,7 @@ static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfa
 	add_info.flags = 0;
 	add_info.dpy = hwnd.display;      //TODO
 	add_info.window = hwnd.window;    //TODO
-	CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+	CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 #elif defined(VK_USE_PLATFORM_XCB_KHR)
 	DECLARE_ZERO(VkXcbSurfaceCreateInfoKHR, add_info);
 	add_info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
@@ -3718,7 +3741,7 @@ static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfa
 	add_info.flags = 0;
 	add_info.connection = hwnd.connection;    //TODO
 	add_info.window = hwnd.window;            //TODO
-	CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+	CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 #elif defined(VK_USE_PLATFORM_IOS_MVK)
 	// Add IOS support here
 #elif defined(VK_USE_PLATFORM_MACOS_MVK)
@@ -3729,13 +3752,13 @@ static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfa
 	add_info.pNext = NULL;
 	add_info.flags = 0;
 	add_info.window = hwnd.window;
-	CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->mVulkan.pVkInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+	CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 #elif defined(VK_USE_PLATFORM_GGP)
 	extern VkResult ggpCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(ggpCreateSurface(pRenderer->pVkInstance, outSurface));
+	CHECK_VKRESULT(ggpCreateSurface(pRenderer->pInstance, outSurface));
 #elif defined(VK_USE_PLATFORM_VI_NN)
 	extern VkResult nxCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(nxCreateSurface(pRenderer->mVulkan.pVkInstance, outSurface));
+	CHECK_VKRESULT(nxCreateSurface(pRenderer->mVk.pInstance, outSurface));
 #else
 #error PLATFORM NOT SUPPORTED
 #endif
@@ -3756,13 +3779,13 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	/************************************************************************/
 	// Create surface
 	/************************************************************************/
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkInstance);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pInstance);
 	VkSurfaceKHR vkSurface;
 	CreateSurface(pRenderer, pDesc->mWindowHandle, &vkSurface);
 	/************************************************************************/
 	// Create swap chain
 	/************************************************************************/
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkActiveGPU);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pGpu);
 
 	// Image count
 	if (0 == pDesc->mImageCount)
@@ -3771,7 +3794,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	}
 
 	DECLARE_ZERO(VkSurfaceCapabilitiesKHR, caps);
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &caps));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVk.pGpu, vkSurface, &caps));
 
 	if ((caps.maxImageCount > 0) && (pDesc->mImageCount > caps.maxImageCount))
 	{
@@ -3797,11 +3820,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	VkSurfaceFormatKHR* formats = NULL;
 
 	// Get surface formats count
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &surfaceFormatCount, NULL));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
 
 	// Allocate and get surface formats
 	formats = (VkSurfaceFormatKHR*)tf_calloc(surfaceFormatCount, sizeof(*formats));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &surfaceFormatCount, formats));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
 
 	if ((1 == surfaceFormatCount) && (VK_FORMAT_UNDEFINED == formats[0].format))
 	{
@@ -3841,11 +3864,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	uint32_t          presentModeCount = 0;
 	VkPresentModeKHR* modes = NULL;
 	// Get present mode count
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &presentModeCount, NULL));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVk.pGpu, vkSurface, &presentModeCount, NULL));
 
 	// Allocate and get present modes
 	modes = (VkPresentModeKHR*)alloca(presentModeCount * sizeof(*modes));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVulkan.pVkActiveGPU, vkSurface, &presentModeCount, modes));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->mVk.pGpu, vkSurface, &presentModeCount, modes));
 
 	VkPresentModeKHR preferredModeList[] =
 	{
@@ -3885,15 +3908,15 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 
 	VkSharingMode sharing_mode = VK_SHARING_MODE_EXCLUSIVE;
 	uint32_t      queue_family_index_count = 0;
-	uint32_t      queue_family_indices[2] = { pDesc->ppPresentQueues[0]->mVulkan.mVkQueueFamilyIndex, 0 };
+	uint32_t      queue_family_indices[2] = { pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex, 0 };
 	uint32_t      presentQueueFamilyIndex = -1;
 
 	// Get queue family properties
 	uint32_t                 queueFamilyPropertyCount = 0;
 	VkQueueFamilyProperties* queueFamilyProperties = NULL;
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamilyPropertyCount, NULL);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamilyPropertyCount, NULL);
 	queueFamilyProperties = (VkQueueFamilyProperties*)alloca(queueFamilyPropertyCount * sizeof(VkQueueFamilyProperties));
-	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVulkan.pVkActiveGPU, &queueFamilyPropertyCount, queueFamilyProperties);
+	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
 
 	// Check if hardware provides dedicated present queue
 	if (queueFamilyPropertyCount)
@@ -3901,8 +3924,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
 		{
 			VkBool32 supports_present = VK_FALSE;
-			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->mVulkan.pVkActiveGPU, index, vkSurface, &supports_present);
-			if ((VK_SUCCESS == res) && (VK_TRUE == supports_present) && pDesc->ppPresentQueues[0]->mVulkan.mVkQueueFamilyIndex != index)
+			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->mVk.pGpu, index, vkSurface, &supports_present);
+			if ((VK_SUCCESS == res) && (VK_TRUE == supports_present) && pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex != index)
 			{
 				presentQueueFamilyIndex = index;
 				break;
@@ -3915,7 +3938,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 			for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
 			{
 				VkBool32 supports_present = VK_FALSE;
-				VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->mVulkan.pVkActiveGPU, index, vkSurface, &supports_present);
+				VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->mVk.pGpu, index, vkSurface, &supports_present);
 				if ((VK_SUCCESS == res) && (VK_TRUE == supports_present))
 				{
 					presentQueueFamilyIndex = index;
@@ -3936,7 +3959,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	if (presentQueueFamilyIndex != UINT32_MAX && queue_family_indices[0] != presentQueueFamilyIndex)
 	{
 		queue_family_indices[0] = presentQueueFamilyIndex;
-		vkGetDeviceQueue(pRenderer->mVulkan.pVkDevice, queue_family_indices[0], 0, &presentQueue);
+		vkGetDeviceQueue(pRenderer->mVk.pDevice, queue_family_indices[0], 0, &presentQueue);
 		queue_family_index_count = 1;
 		finalPresentQueueFamilyIndex = presentQueueFamilyIndex;
 	}
@@ -3996,23 +4019,23 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	swapChainCreateInfo.presentMode = present_mode;
 	swapChainCreateInfo.clipped = VK_TRUE;
 	swapChainCreateInfo.oldSwapchain = 0;
-	CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVulkan.pVkDevice, &swapChainCreateInfo, &gVkAllocationCallbacks, &vkSwapchain));
+	CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, &gVkAllocationCallbacks, &vkSwapchain));
 
 	((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surface_format.format);
 
 	// Create rendertargets from swapchain
 	uint32_t imageCount = 0;
-	CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVulkan.pVkDevice, vkSwapchain, &imageCount, NULL));
+	CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVk.pDevice, vkSwapchain, &imageCount, NULL));
 
 	ASSERT(imageCount >= pDesc->mImageCount);
 
 	VkImage* images = (VkImage*)alloca(imageCount * sizeof(VkImage));
 
-	CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVulkan.pVkDevice, vkSwapchain, &imageCount, images));
+	CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVk.pDevice, vkSwapchain, &imageCount, images));
 
 	SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + imageCount * sizeof(RenderTarget*) + sizeof(SwapChainDesc));
 	pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
-	pSwapChain->mVulkan.pDesc = (SwapChainDesc*)(pSwapChain->ppRenderTargets + imageCount);
+	pSwapChain->mVk.pDesc = (SwapChainDesc*)(pSwapChain->ppRenderTargets + imageCount);
 	ASSERT(pSwapChain);
 
 	RenderTargetDesc descColor = {};
@@ -4038,13 +4061,13 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	}
 	/************************************************************************/
 	/************************************************************************/
-	*pSwapChain->mVulkan.pDesc = *pDesc;
+	*pSwapChain->mVk.pDesc = *pDesc;
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
 	pSwapChain->mImageCount = imageCount;
-	pSwapChain->mVulkan.pVkSurface = vkSurface;
-	pSwapChain->mVulkan.mPresentQueueFamilyIndex = finalPresentQueueFamilyIndex;
-	pSwapChain->mVulkan.pPresentQueue = presentQueue;
-	pSwapChain->mVulkan.pSwapChain = vkSwapchain;
+	pSwapChain->mVk.pSurface = vkSurface;
+	pSwapChain->mVk.mPresentQueueFamilyIndex = finalPresentQueueFamilyIndex;
+	pSwapChain->mVk.pPresentQueue = presentQueue;
+	pSwapChain->mVk.pSwapChain = vkSwapchain;
 
 	*ppSwapChain = pSwapChain;
 }
@@ -4064,8 +4087,8 @@ void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 		removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
 	}
 
-	vkDestroySwapchainKHR(pRenderer->mVulkan.pVkDevice, pSwapChain->mVulkan.pSwapChain, &gVkAllocationCallbacks);
-	vkDestroySurfaceKHR(pRenderer->mVulkan.pVkInstance, pSwapChain->mVulkan.pVkSurface, &gVkAllocationCallbacks);
+	vkDestroySwapchainKHR(pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, &gVkAllocationCallbacks);
+	vkDestroySurfaceKHR(pRenderer->mVk.pInstance, pSwapChain->mVk.pSurface, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pSwapChain);
 }
@@ -4075,7 +4098,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(pDesc->mSize > 0);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
 
 	Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, alignof(Buffer), sizeof(Buffer));
@@ -4085,7 +4108,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
 	{
-		uint64_t minAlignment = pRenderer->pActiveGpuSettings->mUniformBufferAlignment;
+		uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
 		allocationSize = round_up_64(allocationSize, minAlignment);
 	}
 
@@ -4130,16 +4153,16 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	VmaAllocationInfo alloc_info = {};
 	if (pDesc->pPlacement)
 	{
-		decltype(pDesc->pPlacement->mVulkan)* placement = &pDesc->pPlacement->mVulkan;
-		CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVulkan.pVkBuffer));
-		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkBuffer, placement->pMemory, placement->mOffset));
+		decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
+		CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVk.pBuffer));
+		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, placement->pMemory, placement->mOffset));
 		alloc_info.deviceMemory = placement->pMemory;
 		alloc_info.pMappedData = placement->pCpuMappedAddress ? ((uint8_t*)placement->pCpuMappedAddress + placement->mOffset) : NULL;
 	}
 	else
 	{
 		CHECK_VKRESULT(vmaCreateBuffer(
-			pRenderer->mVulkan.pVmaAllocator, &add_info, &vma_mem_reqs, &pBuffer->mVulkan.pVkBuffer, &pBuffer->mVulkan.pVkAllocation,
+			pRenderer->mVk.pVmaAllocator, &add_info, &vma_mem_reqs, &pBuffer->mVk.pBuffer, &pBuffer->mVk.pAllocation,
 			&alloc_info));
 	}
 
@@ -4150,7 +4173,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	if (linkedMultiGpu)
 	{
 		VmaAllocationInfo allocInfo = {};
-		vmaGetAllocationInfo(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkAllocation, &allocInfo);
+		vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
 		/************************************************************************/
 		// Set all the device indices to the index of the device where we will create the buffer
 		/************************************************************************/
@@ -4163,11 +4186,11 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 		VkBindBufferMemoryDeviceGroupInfoKHR bindDeviceGroup = { VK_STRUCTURE_TYPE_BIND_BUFFER_MEMORY_DEVICE_GROUP_INFO_KHR };
 		bindDeviceGroup.deviceIndexCount = pRenderer->mLinkedNodeCount;
 		bindDeviceGroup.pDeviceIndices = pIndices;
-		bindInfo.buffer = pBuffer->mVulkan.pVkBuffer;
+		bindInfo.buffer = pBuffer->mVk.pBuffer;
 		bindInfo.memory = allocInfo.deviceMemory;
 		bindInfo.memoryOffset = allocInfo.offset;
 		bindInfo.pNext = &bindDeviceGroup;
-		CHECK_VKRESULT(vkBindBufferMemory2KHR(pRenderer->mVulkan.pVkDevice, 1, &bindInfo));
+		CHECK_VKRESULT(vkBindBufferMemory2KHR(pRenderer->mVk.pDevice, 1, &bindInfo));
 		/************************************************************************/
 		/************************************************************************/
 	}
@@ -4179,20 +4202,20 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	{
 		if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_BUFFER) || (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER))
 		{
-			pBuffer->mVulkan.mOffset = pDesc->mStructStride * pDesc->mFirstElement;
+			pBuffer->mVk.mOffset = pDesc->mStructStride * pDesc->mFirstElement;
 		}
 	}
 
 	if (add_info.usage & VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT)
 	{
 		VkBufferViewCreateInfo viewInfo = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL };
-		viewInfo.buffer = pBuffer->mVulkan.pVkBuffer;
+		viewInfo.buffer = pBuffer->mVk.pBuffer;
 		viewInfo.flags = 0;
 		viewInfo.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
 		viewInfo.offset = pDesc->mFirstElement * pDesc->mStructStride;
 		viewInfo.range = pDesc->mElementCount * pDesc->mStructStride;
 		VkFormatProperties formatProps = {};
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, viewInfo.format, &formatProps);
+		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, viewInfo.format, &formatProps);
 		if (!(formatProps.bufferFeatures & VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT))
 		{
 			LOGF(LogLevel::eWARNING, "Failed to create uniform texel buffer view for format %u", (uint32_t)pDesc->mFormat);
@@ -4200,19 +4223,19 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 		else
 		{
 			CHECK_VKRESULT(vkCreateBufferView(
-				pRenderer->mVulkan.pVkDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVulkan.pVkUniformTexelView));
+				pRenderer->mVk.pDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVk.pUniformTexelView));
 		}
 	}
 	if (add_info.usage & VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT)
 	{
 		VkBufferViewCreateInfo viewInfo = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL };
-		viewInfo.buffer = pBuffer->mVulkan.pVkBuffer;
+		viewInfo.buffer = pBuffer->mVk.pBuffer;
 		viewInfo.flags = 0;
 		viewInfo.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
 		viewInfo.offset = pDesc->mFirstElement * pDesc->mStructStride;
 		viewInfo.range = pDesc->mElementCount * pDesc->mStructStride;
 		VkFormatProperties formatProps = {};
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, viewInfo.format, &formatProps);
+		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, viewInfo.format, &formatProps);
 		if (!(formatProps.bufferFeatures & VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT))
 		{
 			LOGF(LogLevel::eWARNING, "Failed to create storage texel buffer view for format %u", (uint32_t)pDesc->mFormat);
@@ -4220,7 +4243,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 		else
 		{
 			CHECK_VKRESULT(vkCreateBufferView(
-				pRenderer->mVulkan.pVkDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVulkan.pVkStorageTexelView));
+				pRenderer->mVk.pDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVk.pStorageTexelView));
 		}
 	}
 
@@ -4245,28 +4268,28 @@ void vk_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pBuffer->mVulkan.pVkBuffer);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pBuffer->mVk.pBuffer);
 
-	if (pBuffer->mVulkan.pVkUniformTexelView)
+	if (pBuffer->mVk.pUniformTexelView)
 	{
-		vkDestroyBufferView(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkUniformTexelView, &gVkAllocationCallbacks);
-		pBuffer->mVulkan.pVkUniformTexelView = VK_NULL_HANDLE;
+		vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pUniformTexelView, &gVkAllocationCallbacks);
+		pBuffer->mVk.pUniformTexelView = VK_NULL_HANDLE;
 	}
-	if (pBuffer->mVulkan.pVkStorageTexelView)
+	if (pBuffer->mVk.pStorageTexelView)
 	{
-		vkDestroyBufferView(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkStorageTexelView, &gVkAllocationCallbacks);
-		pBuffer->mVulkan.pVkStorageTexelView = VK_NULL_HANDLE;
+		vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pStorageTexelView, &gVkAllocationCallbacks);
+		pBuffer->mVk.pStorageTexelView = VK_NULL_HANDLE;
 	}
 
-	if (pBuffer->mVulkan.pVkAllocation)
+	if (pBuffer->mVk.pAllocation)
 	{
-		vmaDestroyBuffer(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkBuffer, pBuffer->mVulkan.pVkAllocation);
+		vmaDestroyBuffer(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pBuffer, pBuffer->mVk.pAllocation);
 	}
 	else
 	{
-		vkDestroyBuffer(pRenderer->mVulkan.pVkDevice, pBuffer->mVulkan.pVkBuffer, &gVkAllocationCallbacks);
-		pBuffer->mVulkan.pVkBuffer = VK_NULL_HANDLE;
+		vkDestroyBuffer(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, &gVkAllocationCallbacks);
+		pBuffer->mVk.pBuffer = VK_NULL_HANDLE;
 	}
 
 	SAFE_FREE(pBuffer);
@@ -4290,12 +4313,12 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	ASSERT(pTexture);
 
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
-		pTexture->mVulkan.pVkUAVDescriptors = (VkImageView*)(pTexture + 1);
+		pTexture->mVk.pUAVDescriptors = (VkImageView*)(pTexture + 1);
 
 	if (pDesc->pNativeHandle && !(pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT))
 	{
 		pTexture->mOwnsImage = false;
-		pTexture->mVulkan.pVkImage = (VkImage)pDesc->pNativeHandle;
+		pTexture->mVk.pImage = (VkImage)pDesc->pNativeHandle;
 	}
 	else
 	{
@@ -4352,7 +4375,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	if (image_type == VK_IMAGE_TYPE_3D)
 		arrayRequired = true;
 
-	if (VK_NULL_HANDLE == pTexture->mVulkan.pVkImage)
+	if (VK_NULL_HANDLE == pTexture->mVk.pImage)
 	{
 		DECLARE_ZERO(VkImageCreateInfo, add_info);
 		add_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -4380,7 +4403,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			add_info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT_KHR;
 
 		DECLARE_ZERO(VkFormatProperties, format_props);
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, add_info.format, &format_props);
+		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, add_info.format, &format_props);
 		if (isPlanarFormat)    // multi-planar formats must have each plane separately bound to memory, rather than having a single memory binding for the whole image
 		{
 			ASSERT(format_props.optimalTilingFeatures & VK_FORMAT_FEATURE_DISJOINT_BIT);
@@ -4393,7 +4416,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			add_info.usage |= (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 		}
 
-		ASSERT(pRenderer->pCapBits->canShaderReadFrom[pDesc->mFormat] && "GPU shader can't' read from this format");
+		ASSERT(pRenderer->pCapBits->mCanShaderReadFrom[pDesc->mFormat] && "GPU shader can't' read from this format");
 
 		// Verify that GPU supports this format
 		VkFormatFeatureFlags format_features = util_vk_image_usage_to_format_features(add_info.usage);
@@ -4417,7 +4440,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 #endif
 		VkExportMemoryAllocateInfoKHR exportMemoryInfo = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO_KHR, NULL };
 
-		if (pRenderer->mVulkan.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
+		if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
 		{
 			add_info.pNext = &externalInfo;
 
@@ -4439,7 +4462,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 #endif
 		}
-		else if (pRenderer->mVulkan.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
+		else if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
 		{
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 			exportMemoryInfo.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_KHR;
@@ -4458,7 +4481,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			uint32_t memoryTypeIndex = 0;
 			VmaAllocationCreateInfo lazyMemReqs = mem_reqs;
 			lazyMemReqs.usage = VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED;
-			VkResult result = vmaFindMemoryTypeIndex(pRenderer->mVulkan.pVmaAllocator, UINT32_MAX, &lazyMemReqs, &memoryTypeIndex);
+			VkResult result = vmaFindMemoryTypeIndex(pRenderer->mVk.pVmaAllocator, UINT32_MAX, &lazyMemReqs, &memoryTypeIndex);
 			if (VK_SUCCESS == result)
 			{
 				mem_reqs = lazyMemReqs;
@@ -4475,14 +4498,14 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 		{
 			if (pDesc->pPlacement)
 			{
-				decltype(pDesc->pPlacement->mVulkan)* placement = &pDesc->pPlacement->mVulkan;
-				CHECK_VKRESULT(vkCreateImage(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkImage));
-				CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, placement->pMemory, placement->mOffset));
+				decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
+				CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
+				CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, placement->pMemory, placement->mOffset));
 			}
 			else
 			{
 				CHECK_VKRESULT(vmaCreateImage(
-					pRenderer->mVulkan.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVulkan.pVkImage, &pTexture->mVulkan.pVkAllocation, NULL));
+					pRenderer->mVk.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVk.pImage, &pTexture->mVk.pAllocation, NULL));
 			}
 		}
 		else    // Multi-planar formats
@@ -4505,21 +4528,21 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			add_info.pNext = &formatList;    //-V506
 
 			// Create Image
-			CHECK_VKRESULT(vkCreateImage(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkImage));
+			CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
 
 			VkMemoryRequirements vkMemReq = {};
 			uint64_t             planesOffsets[MAX_PLANE_COUNT] = { 0 };
 			util_get_planar_vk_image_memory_requirement(
-				pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, numOfPlanes, &vkMemReq, planesOffsets);
+				pRenderer->mVk.pDevice, pTexture->mVk.pImage, numOfPlanes, &vkMemReq, planesOffsets);
 
 			// Allocate image memory
 			VkMemoryAllocateInfo mem_alloc_info = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
 			mem_alloc_info.allocationSize = vkMemReq.size;
 			VkPhysicalDeviceMemoryProperties memProps = {};
-			vkGetPhysicalDeviceMemoryProperties(pRenderer->mVulkan.pVkActiveGPU, &memProps);
+			vkGetPhysicalDeviceMemoryProperties(pRenderer->mVk.pGpu, &memProps);
 			mem_alloc_info.memoryTypeIndex = util_get_memory_type(vkMemReq.memoryTypeBits, memProps, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 			CHECK_VKRESULT(vkAllocateMemory(
-				pRenderer->mVulkan.pVkDevice, &mem_alloc_info, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkDeviceMemory));
+				pRenderer->mVk.pDevice, &mem_alloc_info, &gVkAllocationCallbacks, &pTexture->mVk.pDeviceMemory));
 
 			// Bind planes to their memories
 			VkBindImageMemoryInfo      bindImagesMemoryInfo[MAX_PLANE_COUNT];
@@ -4534,12 +4557,12 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 				VkBindImageMemoryInfo& bindImageMemoryInfo = bindImagesMemoryInfo[i];
 				bindImageMemoryInfo.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_INFO;
 				bindImageMemoryInfo.pNext = &bindImagePlaneMemoryInfo;
-				bindImageMemoryInfo.image = pTexture->mVulkan.pVkImage;
-				bindImageMemoryInfo.memory = pTexture->mVulkan.pVkDeviceMemory;
+				bindImageMemoryInfo.image = pTexture->mVk.pImage;
+				bindImageMemoryInfo.memory = pTexture->mVk.pDeviceMemory;
 				bindImageMemoryInfo.memoryOffset = planesOffsets[i];
 			}
 
-			CHECK_VKRESULT(vkBindImageMemory2(pRenderer->mVulkan.pVkDevice, numOfPlanes, bindImagesMemoryInfo));
+			CHECK_VKRESULT(vkBindImageMemory2(pRenderer->mVk.pDevice, numOfPlanes, bindImagesMemoryInfo));
 		}
 
 		/************************************************************************/
@@ -4548,7 +4571,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 		if (linkedMultiGpu)
 		{
 			VmaAllocationInfo allocInfo = {};
-			vmaGetAllocationInfo(pRenderer->mVulkan.pVmaAllocator, pTexture->mVulkan.pVkAllocation, &allocInfo);
+			vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation, &allocInfo);
 			/************************************************************************/
 			// Set all the device indices to the index of the device where we will create the texture
 			/************************************************************************/
@@ -4561,11 +4584,11 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			VkBindImageMemoryDeviceGroupInfoKHR bindDeviceGroup = { VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_DEVICE_GROUP_INFO_KHR };
 			bindDeviceGroup.deviceIndexCount = pRenderer->mLinkedNodeCount;
 			bindDeviceGroup.pDeviceIndices = pIndices;
-			bindInfo.image = pTexture->mVulkan.pVkImage;
+			bindInfo.image = pTexture->mVk.pImage;
 			bindInfo.memory = allocInfo.deviceMemory;
 			bindInfo.memoryOffset = allocInfo.offset;
 			bindInfo.pNext = &bindDeviceGroup;
-			CHECK_VKRESULT(vkBindImageMemory2KHR(pRenderer->mVulkan.pVkDevice, 1, &bindInfo));
+			CHECK_VKRESULT(vkBindImageMemory2KHR(pRenderer->mVk.pDevice, 1, &bindInfo));
 			/************************************************************************/
 			/************************************************************************/
 		}
@@ -4601,7 +4624,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	srvDesc.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 	srvDesc.pNext = NULL;
 	srvDesc.flags = 0;
-	srvDesc.image = pTexture->mVulkan.pVkImage;
+	srvDesc.image = pTexture->mVk.pImage;
 	srvDesc.viewType = view_type;
 	srvDesc.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
 	srvDesc.components.r = VK_COMPONENT_SWIZZLE_R;
@@ -4615,15 +4638,15 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	srvDesc.subresourceRange.layerCount = arraySize;
 	pTexture->mAspectMask = util_vk_determine_aspect_mask(srvDesc.format, true);
 
-	if (pDesc->pVkSamplerYcbcrConversionInfo)
+	if (pDesc->pSamplerYcbcrConversionInfo)
 	{
-		srvDesc.pNext = pDesc->pVkSamplerYcbcrConversionInfo;
+		srvDesc.pNext = pDesc->pSamplerYcbcrConversionInfo;
 	}
 
 	if (descriptors & DESCRIPTOR_TYPE_TEXTURE)
 	{
 		CHECK_VKRESULT(
-			vkCreateImageView(pRenderer->mVulkan.pVkDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkSRVDescriptor));
+			vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVk.pSRVDescriptor));
 	}
 
 	// SRV stencil
@@ -4631,7 +4654,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	{
 		srvDesc.subresourceRange.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
 		CHECK_VKRESULT(
-			vkCreateImageView(pRenderer->mVulkan.pVkDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkSRVStencilDescriptor));
+			vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVk.pSRVStencilDescriptor));
 	}
 
 	// UAV
@@ -4647,7 +4670,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 		{
 			uavDesc.subresourceRange.baseMipLevel = i;
 			CHECK_VKRESULT(vkCreateImageView(
-				pRenderer->mVulkan.pVkDevice, &uavDesc, &gVkAllocationCallbacks, &pTexture->mVulkan.pVkUAVDescriptors[i]));
+				pRenderer->mVk.pDevice, &uavDesc, &gVkAllocationCallbacks, &pTexture->mVk.pUAVDescriptors[i]));
 		}
 	}
 	/************************************************************************/
@@ -4676,8 +4699,8 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
 {
 	ASSERT(pRenderer);
 	ASSERT(pTexture);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pTexture->mVulkan.pVkImage);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pTexture->mVk.pImage);
 
 	if (pTexture->mOwnsImage)
 	{
@@ -4685,37 +4708,37 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
 		const bool            isSinglePlane = TinyImageFormat_IsSinglePlane(fmt);
 		if (isSinglePlane)
 		{
-			if (pTexture->mVulkan.pVkAllocation)
+			if (pTexture->mVk.pAllocation)
 			{
-				vmaDestroyImage(pRenderer->mVulkan.pVmaAllocator, pTexture->mVulkan.pVkImage, pTexture->mVulkan.pVkAllocation);
+				vmaDestroyImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, pTexture->mVk.pAllocation);
 			}
 			else
 			{
-				vkDestroyImage(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, &gVkAllocationCallbacks);
+				vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, &gVkAllocationCallbacks);
 			}
 		}
 		else
 		{
-			vkDestroyImage(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkImage, &gVkAllocationCallbacks);
-			vkFreeMemory(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkDeviceMemory, &gVkAllocationCallbacks);
+			vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, &gVkAllocationCallbacks);
+			vkFreeMemory(pRenderer->mVk.pDevice, pTexture->mVk.pDeviceMemory, &gVkAllocationCallbacks);
 		}
 	}
 
-	if (VK_NULL_HANDLE != pTexture->mVulkan.pVkSRVDescriptor)
+	if (VK_NULL_HANDLE != pTexture->mVk.pSRVDescriptor)
 	{
-		vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkSRVDescriptor, &gVkAllocationCallbacks);
+		vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVDescriptor, &gVkAllocationCallbacks);
 	}
 
-	if (VK_NULL_HANDLE != pTexture->mVulkan.pVkSRVStencilDescriptor)
+	if (VK_NULL_HANDLE != pTexture->mVk.pSRVStencilDescriptor)
 	{
-		vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkSRVStencilDescriptor, &gVkAllocationCallbacks);
+		vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVStencilDescriptor, &gVkAllocationCallbacks);
 	}
 
-	if (pTexture->mVulkan.pVkUAVDescriptors)
+	if (pTexture->mVk.pUAVDescriptors)
 	{
 		for (uint32_t i = 0; i < pTexture->mMipLevels; ++i)
 		{
-			vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pTexture->mVulkan.pVkUAVDescriptors[i], &gVkAllocationCallbacks);
+			vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pUAVDescriptors[i], &gVkAllocationCallbacks);
 		}
 	}
 
@@ -4754,10 +4777,10 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	RenderTarget* pRenderTarget = (RenderTarget*)tf_calloc_memalign(1, alignof(RenderTarget), totalSize);
 	ASSERT(pRenderTarget);
 
-	pRenderTarget->mVulkan.pVkSliceDescriptors = (VkImageView*)(pRenderTarget + 1);
+	pRenderTarget->mVk.pSliceDescriptors = (VkImageView*)(pRenderTarget + 1);
 
 	// Monotonically increasing thread safe id generation
-	pRenderTarget->mVulkan.mId = tfrg_atomic32_add_relaxed(&gRenderTargetIds, 1);
+	pRenderTarget->mVk.mId = tfrg_atomic32_add_relaxed(&gRenderTargetIds, 1);
 
 	TextureDesc textureDesc = {};
 	textureDesc.mArraySize = arraySize;
@@ -4806,7 +4829,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 		{
 			DECLARE_ZERO(VkImageFormatProperties, properties);
 			VkResult vk_res = vkGetPhysicalDeviceImageFormatProperties(
-				pRenderer->mVulkan.pVkActiveGPU, vk_depth_stencil_format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+				pRenderer->mVk.pGpu, vk_depth_stencil_format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
 				VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, 0, &properties);
 			// Fall back to something that's guaranteed to work
 			if (VK_SUCCESS != vk_res)
@@ -4834,7 +4857,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 
 	VkImageViewCreateInfo rtvDesc = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL };
 	rtvDesc.flags = 0;
-	rtvDesc.image = pRenderTarget->pTexture->mVulkan.pVkImage;
+	rtvDesc.image = pRenderTarget->pTexture->mVk.pImage;
 	rtvDesc.viewType = viewType;
 	rtvDesc.format = (VkFormat)TinyImageFormat_ToVkFormat(textureDesc.mFormat);
 	rtvDesc.components.r = VK_COMPONENT_SWIZZLE_R;
@@ -4848,7 +4871,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	rtvDesc.subresourceRange.layerCount = depthOrArraySize;
 
 	CHECK_VKRESULT(
-		vkCreateImageView(pRenderer->mVulkan.pVkDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVulkan.pVkDescriptor));
+		vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVk.pDescriptor));
 
 	for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
 	{
@@ -4861,14 +4884,14 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 				rtvDesc.subresourceRange.layerCount = 1;
 				rtvDesc.subresourceRange.baseArrayLayer = j;
 				CHECK_VKRESULT(vkCreateImageView(
-					pRenderer->mVulkan.pVkDevice, &rtvDesc, &gVkAllocationCallbacks,
-					&pRenderTarget->mVulkan.pVkSliceDescriptors[i * depthOrArraySize + j]));
+					pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks,
+					&pRenderTarget->mVk.pSliceDescriptors[i * depthOrArraySize + j]));
 			}
 		}
 		else
 		{
 			CHECK_VKRESULT(vkCreateImageView(
-				pRenderer->mVulkan.pVkDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVulkan.pVkSliceDescriptors[i]));
+				pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVk.pSliceDescriptors[i]));
 		}
 	}
 
@@ -4907,7 +4930,7 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
 	::removeTexture(pRenderer, pRenderTarget->pTexture);
 
-	vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pRenderTarget->mVulkan.pVkDescriptor, &gVkAllocationCallbacks);
+	vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pDescriptor, &gVkAllocationCallbacks);
 
 	const uint32_t depthOrArraySize = pRenderTarget->mArraySize * pRenderTarget->mDepth;
 	if ((pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
@@ -4916,13 +4939,13 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 		for (uint32_t i = 0; i < pRenderTarget->mMipLevels; ++i)
 			for (uint32_t j = 0; j < depthOrArraySize; ++j)
 				vkDestroyImageView(
-					pRenderer->mVulkan.pVkDevice, pRenderTarget->mVulkan.pVkSliceDescriptors[i * depthOrArraySize + j],
+					pRenderer->mVk.pDevice, pRenderTarget->mVk.pSliceDescriptors[i * depthOrArraySize + j],
 					&gVkAllocationCallbacks);
 	}
 	else
 	{
 		for (uint32_t i = 0; i < pRenderTarget->mMipLevels; ++i)
-			vkDestroyImageView(pRenderer->mVulkan.pVkDevice, pRenderTarget->mVulkan.pVkSliceDescriptors[i], &gVkAllocationCallbacks);
+			vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pSliceDescriptors[i], &gVkAllocationCallbacks);
 	}
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
@@ -4938,7 +4961,7 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
 {
 	ASSERT(pRenderer);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	ASSERT(pDesc->mCompareFunc < MAX_COMPARE_MODES);
 	ASSERT(ppSampler);
 
@@ -4967,7 +4990,7 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
 	add_info.addressModeV = util_to_vk_address_mode(pDesc->mAddressV);
 	add_info.addressModeW = util_to_vk_address_mode(pDesc->mAddressW);
 	add_info.mipLodBias = pDesc->mMipLodBias;
-	add_info.anisotropyEnable = pRenderer->pActiveGpuSettings->mSamplerAnisotropySupported && (pDesc->mMaxAnisotropy > 0.0f) ? VK_TRUE : VK_FALSE;
+	add_info.anisotropyEnable = pRenderer->pSettings->mSamplerAnisotropySupported && (pDesc->mMaxAnisotropy > 0.0f) ? VK_TRUE : VK_FALSE;
 	add_info.maxAnisotropy = pDesc->mMaxAnisotropy;
 	add_info.compareEnable = (gVkComparisonFuncTranslator[pDesc->mCompareFunc] != VK_COMPARE_OP_NEVER) ? VK_TRUE : VK_FALSE;
 	add_info.compareOp = gVkComparisonFuncTranslator[pDesc->mCompareFunc];
@@ -4983,10 +5006,10 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
 
 		// Check format props
 		{
-			ASSERT((uint32_t)pRenderer->mVulkan.mYCbCrExtension);
+			ASSERT((uint32_t)pRenderer->mVk.mYCbCrExtension);
 
 			DECLARE_ZERO(VkFormatProperties, format_props);
-			vkGetPhysicalDeviceFormatProperties(pRenderer->mVulkan.pVkActiveGPU, format, &format_props);
+			vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, format, &format_props);
 			if (conversionDesc.mChromaOffsetX == SAMPLE_LOCATION_MIDPOINT)
 			{
 				ASSERT(format_props.optimalTilingFeatures & VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT);
@@ -5010,16 +5033,16 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
 		conversion_info.chromaFilter = util_to_vk_filter(conversionDesc.mChromaFilter);
 		conversion_info.forceExplicitReconstruction = conversionDesc.mForceExplicitReconstruction ? VK_TRUE : VK_FALSE;
 		CHECK_VKRESULT(vkCreateSamplerYcbcrConversion(
-			pRenderer->mVulkan.pVkDevice, &conversion_info, &gVkAllocationCallbacks, &pSampler->mVulkan.pVkSamplerYcbcrConversion));
+			pRenderer->mVk.pDevice, &conversion_info, &gVkAllocationCallbacks, &pSampler->mVk.pSamplerYcbcrConversion));
 
-		pSampler->mVulkan.mVkSamplerYcbcrConversionInfo = {};
-		pSampler->mVulkan.mVkSamplerYcbcrConversionInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO;
-		pSampler->mVulkan.mVkSamplerYcbcrConversionInfo.pNext = NULL;
-		pSampler->mVulkan.mVkSamplerYcbcrConversionInfo.conversion = pSampler->mVulkan.pVkSamplerYcbcrConversion;
-		add_info.pNext = &pSampler->mVulkan.mVkSamplerYcbcrConversionInfo;
+		pSampler->mVk.mSamplerYcbcrConversionInfo = {};
+		pSampler->mVk.mSamplerYcbcrConversionInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO;
+		pSampler->mVk.mSamplerYcbcrConversionInfo.pNext = NULL;
+		pSampler->mVk.mSamplerYcbcrConversionInfo.conversion = pSampler->mVk.pSamplerYcbcrConversion;
+		add_info.pNext = &pSampler->mVk.mSamplerYcbcrConversionInfo;
 	}
 
-	CHECK_VKRESULT(vkCreateSampler(pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &(pSampler->mVulkan.pVkSampler)));
+	CHECK_VKRESULT(vkCreateSampler(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pSampler->mVk.pSampler)));
 
 	*ppSampler = pSampler;
 }
@@ -5028,14 +5051,14 @@ void vk_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 {
 	ASSERT(pRenderer);
 	ASSERT(pSampler);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pSampler->mVulkan.pVkSampler);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pSampler->mVk.pSampler);
 
-	vkDestroySampler(pRenderer->mVulkan.pVkDevice, pSampler->mVulkan.pVkSampler, &gVkAllocationCallbacks);
+	vkDestroySampler(pRenderer->mVk.pDevice, pSampler->mVk.pSampler, &gVkAllocationCallbacks);
 
-	if (NULL != pSampler->mVulkan.pVkSamplerYcbcrConversion)
+	if (NULL != pSampler->mVk.pSamplerYcbcrConversion)
 	{
-		vkDestroySamplerYcbcrConversion(pRenderer->mVulkan.pVkDevice, pSampler->mVulkan.pVkSamplerYcbcrConversion, &gVkAllocationCallbacks);
+		vkDestroySamplerYcbcrConversion(pRenderer->mVk.pDevice, pSampler->mVk.pSamplerYcbcrConversion, &gVkAllocationCallbacks);
 	}
 
 	SAFE_FREE(pSampler);
@@ -5048,7 +5071,7 @@ void vk_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 {
 	ASSERT(pBuffer->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && "Trying to map non-cpu accessible resource");
 
-	CHECK_VKRESULT(vmaMapMemory(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkAllocation, &pBuffer->pCpuMappedAddress));
+	CHECK_VKRESULT(vmaMapMemory(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &pBuffer->pCpuMappedAddress));
 
 	if (pRange)
 	{
@@ -5060,7 +5083,7 @@ void vk_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
 	ASSERT(pBuffer->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && "Trying to unmap non-cpu accessible resource");
 
-	vmaUnmapMemory(pRenderer->mVulkan.pVmaAllocator, pBuffer->mVulkan.pVkAllocation);
+	vmaUnmapMemory(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation);
 	pBuffer->pCpuMappedAddress = NULL;
 }
 /************************************************************************/
@@ -5075,11 +5098,11 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 	const RootSignature*            pRootSignature = pDesc->pRootSignature;
 	const DescriptorUpdateFrequency updateFreq = pDesc->mUpdateFrequency;
 	const uint32_t                  nodeIndex = pRenderer->mGpuMode == GPU_MODE_LINKED ? pDesc->mNodeIndex : 0;
-	const uint32_t                  dynamicOffsetCount = pRootSignature->mVulkan.mVkDynamicDescriptorCounts[updateFreq];
+	const uint32_t                  dynamicOffsetCount = pRootSignature->mVk.mDynamicDescriptorCounts[updateFreq];
 
 	uint32_t totalSize = sizeof(DescriptorSet);
 
-	if (VK_NULL_HANDLE != pRootSignature->mVulkan.mVkDescriptorSetLayouts[updateFreq])
+	if (VK_NULL_HANDLE != pRootSignature->mVk.mDescriptorSetLayouts[updateFreq])
 	{
 		totalSize += pDesc->mMaxSets * sizeof(VkDescriptorSet);
 	}
@@ -5088,37 +5111,37 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 
 	DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
 
-	pDescriptorSet->mVulkan.pRootSignature = pRootSignature;
-	pDescriptorSet->mVulkan.mUpdateFrequency = updateFreq;
-	pDescriptorSet->mVulkan.mDynamicOffsetCount = dynamicOffsetCount;
-	pDescriptorSet->mVulkan.mNodeIndex = nodeIndex;
-	pDescriptorSet->mVulkan.mMaxSets = pDesc->mMaxSets;
+	pDescriptorSet->mVk.pRootSignature = pRootSignature;
+	pDescriptorSet->mVk.mUpdateFrequency = updateFreq;
+	pDescriptorSet->mVk.mDynamicOffsetCount = dynamicOffsetCount;
+	pDescriptorSet->mVk.mNodeIndex = nodeIndex;
+	pDescriptorSet->mVk.mMaxSets = pDesc->mMaxSets;
 
 	uint8_t* pMem = (uint8_t*)(pDescriptorSet + 1);
-	pDescriptorSet->mVulkan.pHandles = (VkDescriptorSet*)pMem;
+	pDescriptorSet->mVk.pHandles = (VkDescriptorSet*)pMem;
 	pMem += pDesc->mMaxSets * sizeof(VkDescriptorSet);
 
-	if (VK_NULL_HANDLE != pRootSignature->mVulkan.mVkDescriptorSetLayouts[updateFreq])
+	if (VK_NULL_HANDLE != pRootSignature->mVk.mDescriptorSetLayouts[updateFreq])
 	{
 		VkDescriptorSetLayout* pLayouts = (VkDescriptorSetLayout*)alloca(pDesc->mMaxSets * sizeof(VkDescriptorSetLayout));
 		VkDescriptorSet**      pHandles = (VkDescriptorSet**)alloca(pDesc->mMaxSets * sizeof(VkDescriptorSet*));
 
 		for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
 		{
-			pLayouts[i] = pRootSignature->mVulkan.mVkDescriptorSetLayouts[updateFreq];
-			pHandles[i] = &pDescriptorSet->mVulkan.pHandles[i];
+			pLayouts[i] = pRootSignature->mVk.mDescriptorSetLayouts[updateFreq];
+			pHandles[i] = &pDescriptorSet->mVk.pHandles[i];
 		}
 
 		VkDescriptorPoolSize poolSizes[MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT] = {};
-		for (uint32_t i = 0; i < pRootSignature->mVulkan.mPoolSizeCount[updateFreq]; ++i)
+		for (uint32_t i = 0; i < pRootSignature->mVk.mPoolSizeCount[updateFreq]; ++i)
 		{
-			poolSizes[i] = pRootSignature->mVulkan.mPoolSizes[updateFreq][i];
+			poolSizes[i] = pRootSignature->mVk.mPoolSizes[updateFreq][i];
 			poolSizes[i].descriptorCount *= pDesc->mMaxSets;
 		}
 		add_descriptor_pool(pRenderer, pDesc->mMaxSets, 0,
-			poolSizes, pRootSignature->mVulkan.mPoolSizeCount[updateFreq],
-			&pDescriptorSet->mVulkan.pDescriptorPool);
-		consume_descriptor_sets(pRenderer->mVulkan.pVkDevice, pDescriptorSet->mVulkan.pDescriptorPool, pLayouts, pDesc->mMaxSets, pHandles);
+			poolSizes, pRootSignature->mVk.mPoolSizeCount[updateFreq],
+			&pDescriptorSet->mVk.pDescriptorPool);
+		consume_descriptor_sets(pRenderer->mVk.pDevice, pDescriptorSet->mVk.pDescriptorPool, pLayouts, pDesc->mMaxSets, pHandles);
 
 		for (uint32_t descIndex = 0; descIndex < pRootSignature->mDescriptorCount; ++descIndex)
 		{
@@ -5134,24 +5157,24 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 			writeSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			writeSet.pNext = NULL;
 			writeSet.descriptorCount = 1;
-			writeSet.descriptorType = (VkDescriptorType)descInfo->mVulkan.mVkType;
+			writeSet.descriptorType = (VkDescriptorType)descInfo->mVk.mType;
 			writeSet.dstArrayElement = 0;
-			writeSet.dstBinding = descInfo->mVulkan.mReg;
+			writeSet.dstBinding = descInfo->mVk.mReg;
 
 			for (uint32_t index = 0; index < pDesc->mMaxSets; ++index)
 			{
-				writeSet.dstSet = pDescriptorSet->mVulkan.pHandles[index];
+				writeSet.dstSet = pDescriptorSet->mVk.pHandles[index];
 
 				switch (type)
 				{
 				case DESCRIPTOR_TYPE_SAMPLER:
 				{
-					VkDescriptorImageInfo updateData = { pRenderer->pNullDescriptors->pDefaultSampler->mVulkan.pVkSampler, VK_NULL_HANDLE };
+					VkDescriptorImageInfo updateData = { pRenderer->pNullDescriptors->pDefaultSampler->mVk.pSampler, VK_NULL_HANDLE };
 					writeSet.pImageInfo = &updateData;
 					for (uint32_t arr = 0; arr < descInfo->mSize; ++arr)
 					{
 						writeSet.dstArrayElement = arr;
-						vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, 1, &writeSet, 0, NULL);
+						vkUpdateDescriptorSets(pRenderer->mVk.pDevice, 1, &writeSet, 0, NULL);
 					}
 					writeSet.pImageInfo = NULL;
 					break;
@@ -5160,15 +5183,15 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 				case DESCRIPTOR_TYPE_RW_TEXTURE:
 				{
 					VkImageView srcView = (type == DESCRIPTOR_TYPE_RW_TEXTURE) ?
-						pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][descInfo->mDim]->mVulkan.pVkUAVDescriptors[0] :
-						pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][descInfo->mDim]->mVulkan.pVkSRVDescriptor;
+						pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][descInfo->mDim]->mVk.pUAVDescriptors[0] :
+						pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][descInfo->mDim]->mVk.pSRVDescriptor;
 					VkImageLayout layout = (type == DESCRIPTOR_TYPE_RW_TEXTURE) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 					VkDescriptorImageInfo updateData = { VK_NULL_HANDLE, srcView, layout };
 					writeSet.pImageInfo = &updateData;
 					for (uint32_t arr = 0; arr < descInfo->mSize; ++arr)
 					{
 						writeSet.dstArrayElement = arr;
-						vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, 1, &writeSet, 0, NULL);
+						vkUpdateDescriptorSets(pRenderer->mVk.pDevice, 1, &writeSet, 0, NULL);
 					}
 					writeSet.pImageInfo = NULL;
 					break;
@@ -5179,12 +5202,12 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 				case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
 				case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
 				{
-					VkDescriptorBufferInfo updateData = { pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]->mVulkan.pVkBuffer, 0, VK_WHOLE_SIZE };
+					VkDescriptorBufferInfo updateData = { pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]->mVk.pBuffer, 0, VK_WHOLE_SIZE };
 					writeSet.pBufferInfo = &updateData;
 					for (uint32_t arr = 0; arr < descInfo->mSize; ++arr)
 					{
 						writeSet.dstArrayElement = arr;
-						vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, 1, &writeSet, 0, NULL);
+						vkUpdateDescriptorSets(pRenderer->mVk.pDevice, 1, &writeSet, 0, NULL);
 					}
 					writeSet.pBufferInfo = NULL;
 					break;
@@ -5193,13 +5216,13 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 				case DESCRIPTOR_TYPE_RW_TEXEL_BUFFER:
 				{
 					VkBufferView updateData = (type == DESCRIPTOR_TYPE_RW_TEXEL_BUFFER) ?
-						pRenderer->pNullDescriptors->pDefaultBufferUAV[nodeIndex]->mVulkan.pVkStorageTexelView :
-						pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]->mVulkan.pVkUniformTexelView;
+						pRenderer->pNullDescriptors->pDefaultBufferUAV[nodeIndex]->mVk.pStorageTexelView :
+						pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]->mVk.pUniformTexelView;
 					writeSet.pTexelBufferView = &updateData;
 					for (uint32_t arr = 0; arr < descInfo->mSize; ++arr)
 					{
 						writeSet.dstArrayElement = arr;
-						vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, 1, &writeSet, 0, NULL);
+						vkUpdateDescriptorSets(pRenderer->mVk.pDevice, 1, &writeSet, 0, NULL);
 					}
 					writeSet.pTexelBufferView = NULL;
 					break;
@@ -5216,10 +5239,10 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 		ASSERT(false && "NULL Descriptor Set Layout for update frequency. Cannot allocate descriptor set");
 	}
 
-	if (pDescriptorSet->mVulkan.mDynamicOffsetCount)
+	if (pDescriptorSet->mVk.mDynamicOffsetCount)
 	{
-		pDescriptorSet->mVulkan.pDynamicUniformData = (DynamicUniformData*)pMem;
-		pMem += pDescriptorSet->mVulkan.mMaxSets * pDescriptorSet->mVulkan.mDynamicOffsetCount * sizeof(DynamicUniformData);
+		pDescriptorSet->mVk.pDynamicUniformData = (DynamicUniformData*)pMem;
+		pMem += pDescriptorSet->mVk.mMaxSets * pDescriptorSet->mVk.mDynamicOffsetCount * sizeof(DynamicUniformData);
 	}
 
 	*ppDescriptorSet = pDescriptorSet;
@@ -5230,7 +5253,7 @@ void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 	ASSERT(pRenderer);
 	ASSERT(pDescriptorSet);
 
-	vkDestroyDescriptorPool(pRenderer->mVulkan.pVkDevice, pDescriptorSet->mVulkan.pDescriptorPool, &gVkAllocationCallbacks);
+	vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pDescriptorSet->mVk.pDescriptorPool, &gVkAllocationCallbacks);
 	SAFE_FREE(pDescriptorSet);
 }
 
@@ -5253,13 +5276,13 @@ void vk_updateDescriptorSet(
 {
 	ASSERT(pRenderer);
 	ASSERT(pDescriptorSet);
-	ASSERT(pDescriptorSet->mVulkan.pHandles);
-	ASSERT(index < pDescriptorSet->mVulkan.mMaxSets);
+	ASSERT(pDescriptorSet->mVk.pHandles);
+	ASSERT(index < pDescriptorSet->mVk.mMaxSets);
 
 	const uint32_t maxWriteSets = 256;
 	// #NOTE - Should be good enough to avoid splitting most of the update calls other than edge cases having huge update sizes
 	const uint32_t maxDescriptorInfoByteSize = sizeof(VkDescriptorImageInfo) * 1024;
-	const RootSignature*      pRootSignature = pDescriptorSet->mVulkan.pRootSignature;
+	const RootSignature*      pRootSignature = pDescriptorSet->mVk.pRootSignature;
 	VkWriteDescriptorSet      writeSetArray[maxWriteSets] = {};
 	uint8_t                   descriptorUpdateDataStart[maxDescriptorInfoByteSize] = {};
 	const uint8_t*            descriptorUpdateDataEnd = &descriptorUpdateDataStart[maxDescriptorInfoByteSize - 1];
@@ -5271,7 +5294,7 @@ void vk_updateDescriptorSet(
 	if (descriptorUpdateData + sizeof(type) >= descriptorUpdateDataEnd)                               \
 	{                                                                                                 \
 		writeSet->descriptorCount = arr - lastArrayIndexStart;                                        \
-		vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, writeSetCount, writeSetArray, 0, NULL);  \
+		vkUpdateDescriptorSets(pRenderer->mVk.pDevice, writeSetCount, writeSetArray, 0, NULL);  \
 		/* All previous write sets flushed. Start from zero */                                        \
 		writeSetCount = 1;                                                                            \
 		writeSetArray[0] = *writeSet;                                                                 \
@@ -5311,7 +5334,7 @@ void vk_updateDescriptorSet(
 		// #NOTE - Flush the update if we go above the max write set limit
 		if (writeSetCount >= maxWriteSets)
 		{
-			vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, writeSetCount, writeSetArray, 0, NULL);
+			vkUpdateDescriptorSets(pRenderer->mVk.pDevice, writeSetCount, writeSetArray, 0, NULL);
 			writeSetCount = 0;
 			descriptorUpdateData = descriptorUpdateDataStart;
 		}
@@ -5320,13 +5343,13 @@ void vk_updateDescriptorSet(
 		writeSet->sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 		writeSet->pNext = NULL;
 		writeSet->descriptorCount = arrayCount;
-		writeSet->descriptorType = (VkDescriptorType)pDesc->mVulkan.mVkType;
+		writeSet->descriptorType = (VkDescriptorType)pDesc->mVk.mType;
 		writeSet->dstArrayElement = arrayStart;
-		writeSet->dstBinding = pDesc->mVulkan.mReg;
-		writeSet->dstSet = pDescriptorSet->mVulkan.pHandles[index];
+		writeSet->dstBinding = pDesc->mVk.mReg;
+		writeSet->dstSet = pDescriptorSet->mVk.pHandles[index];
 
 		VALIDATE_DESCRIPTOR(
-			pDesc->mUpdateFrequency == pDescriptorSet->mVulkan.mUpdateFrequency, "Descriptor (%s) - Mismatching update frequency and set index", pDesc->pName);
+			pDesc->mUpdateFrequency == pDescriptorSet->mVk.mUpdateFrequency, "Descriptor (%s) - Mismatching update frequency and set index", pDesc->pName);
 
 		uint32_t lastArrayIndexStart = 0;
 
@@ -5349,7 +5372,7 @@ void vk_updateDescriptorSet(
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppSamplers[arr], "NULL Sampler (%s [%u] )", pDesc->pName, arr);
 					FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount) //-V1032
-					*currUpdateData = { pParam->ppSamplers[arr]->mVulkan.pVkSampler, VK_NULL_HANDLE };
+					*currUpdateData = { pParam->ppSamplers[arr]->mVk.pSampler, VK_NULL_HANDLE };
 				}
 				break;
 			}
@@ -5375,7 +5398,7 @@ void vk_updateDescriptorSet(
 					*currUpdateData =
 					{
 						NULL,                                                 // Sampler
-						pParam->ppTextures[arr]->mVulkan.pVkSRVDescriptor,    // Image View
+						pParam->ppTextures[arr]->mVk.pSRVDescriptor,    // Image View
 						VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL              // Image Layout
 					};
 				}
@@ -5396,7 +5419,7 @@ void vk_updateDescriptorSet(
 						*currUpdateData =
 						{
 							VK_NULL_HANDLE,                                       // Sampler
-							pParam->ppTextures[arr]->mVulkan.pVkSRVDescriptor,    // Image View
+							pParam->ppTextures[arr]->mVk.pSRVDescriptor,    // Image View
 							VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL              // Image Layout
 						};
 					}
@@ -5410,7 +5433,7 @@ void vk_updateDescriptorSet(
 						*currUpdateData =
 						{
 							VK_NULL_HANDLE,                                              // Sampler
-							pParam->ppTextures[arr]->mVulkan.pVkSRVStencilDescriptor,    // Image View
+							pParam->ppTextures[arr]->mVk.pSRVStencilDescriptor,    // Image View
 							VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL                     // Image Layout
 						};
 					}
@@ -5436,7 +5459,7 @@ void vk_updateDescriptorSet(
 						*currUpdateData =
 						{
 							VK_NULL_HANDLE,                                           // Sampler
-							pParam->ppTextures[0]->mVulkan.pVkUAVDescriptors[arr],    // Image View
+							pParam->ppTextures[0]->mVk.pUAVDescriptors[arr],    // Image View
 							VK_IMAGE_LAYOUT_GENERAL                                   // Image Layout
 						};
 					}
@@ -5457,7 +5480,7 @@ void vk_updateDescriptorSet(
 						*currUpdateData =
 						{
 							VK_NULL_HANDLE,                                                  // Sampler
-							pParam->ppTextures[arr]->mVulkan.pVkUAVDescriptors[mipSlice],    // Image View
+							pParam->ppTextures[arr]->mVk.pUAVDescriptors[mipSlice],    // Image View
 							VK_IMAGE_LAYOUT_GENERAL                                          // Image Layout
 						};
 					}
@@ -5490,8 +5513,8 @@ void vk_updateDescriptorSet(
 						FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorBufferInfo, pBufferInfo, arrayCount)
 						*currUpdateData =
 						{
-							pParam->ppBuffers[arr]->mVulkan.pVkBuffer,
-							pParam->ppBuffers[arr]->mVulkan.mOffset,
+							pParam->ppBuffers[arr]->mVk.pBuffer,
+							pParam->ppBuffers[arr]->mVk.mOffset,
 							VK_WHOLE_SIZE
 						};
 
@@ -5500,8 +5523,8 @@ void vk_updateDescriptorSet(
 							DescriptorDataRange range = pParam->pRanges[arr];
 #if defined(ENABLE_GRAPHICS_DEBUG)
 							uint32_t maxRange = DESCRIPTOR_TYPE_UNIFORM_BUFFER == type ?
-								pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.maxUniformBufferRange :
-								pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.maxStorageBufferRange;
+								pRenderer->mVk.pGpuProperties->properties.limits.maxUniformBufferRange :
+								pRenderer->mVk.pGpuProperties->properties.limits.maxStorageBufferRange;
 #endif
 
 							VALIDATE_DESCRIPTOR(range.mSize, "Descriptor (%s) - pRanges[%u].mSize is zero", pDesc->pName, arr);
@@ -5529,8 +5552,8 @@ void vk_updateDescriptorSet(
 					VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Texel Buffer (%s [%u] )", pDesc->pName, arr);
 					FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkBufferView, pTexelBufferView, arrayCount)
 					*currUpdateData = DESCRIPTOR_TYPE_TEXEL_BUFFER == type ?
-						pParam->ppBuffers[arr]->mVulkan.pVkUniformTexelView :
-						pParam->ppBuffers[arr]->mVulkan.pVkStorageTexelView;
+						pParam->ppBuffers[arr]->mVk.pUniformTexelView :
+						pParam->ppBuffers[arr]->mVk.pStorageTexelView;
 				}
 
 				break;
@@ -5550,7 +5573,7 @@ void vk_updateDescriptorSet(
 				{
 					vk_FillRaytracingDescriptorData(pParam->ppAccelerationStructures[arr], &currUpdateData);
 					writeSetKHR.pAccelerationStructures = &currUpdateData;
-					vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, 1, writeSet, 0, NULL);
+					vkUpdateDescriptorSets(pRenderer->mVk.pDevice, 1, writeSet, 0, NULL);
 					++writeSet->dstArrayElement;
 				}
 
@@ -5564,7 +5587,7 @@ void vk_updateDescriptorSet(
 		}
 	}
 
-	vkUpdateDescriptorSets(pRenderer->mVulkan.pVkDevice, writeSetCount, writeSetArray, 0, NULL);
+	vkUpdateDescriptorSets(pRenderer->mVk.pDevice, writeSetCount, writeSetArray, 0, NULL);
 }
 
 static const uint32_t VK_MAX_ROOT_DESCRIPTORS = 32;
@@ -5573,24 +5596,24 @@ void vk_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescript
 {
 	ASSERT(pCmd);
 	ASSERT(pDescriptorSet);
-	ASSERT(pDescriptorSet->mVulkan.pHandles);
-	ASSERT(index < pDescriptorSet->mVulkan.mMaxSets);
+	ASSERT(pDescriptorSet->mVk.pHandles);
+	ASSERT(index < pDescriptorSet->mVk.mMaxSets);
 
-	const RootSignature* pRootSignature = pDescriptorSet->mVulkan.pRootSignature;
+	const RootSignature* pRootSignature = pDescriptorSet->mVk.pRootSignature;
 
-	if (pCmd->mVulkan.pBoundPipelineLayout != pRootSignature->mVulkan.pPipelineLayout)
+	if (pCmd->mVk.pBoundPipelineLayout != pRootSignature->mVk.pPipelineLayout)
 	{
-		pCmd->mVulkan.pBoundPipelineLayout = pRootSignature->mVulkan.pPipelineLayout;
+		pCmd->mVk.pBoundPipelineLayout = pRootSignature->mVk.pPipelineLayout;
 
 		// Vulkan requires to bind all descriptor sets upto the highest set number even if they are empty
 		// Example: If shader uses only set 2, we still have to bind empty sets for set=0 and set=1
 		for (uint32_t setIndex = 0; setIndex < DESCRIPTOR_UPDATE_FREQ_COUNT; ++setIndex)
 		{
-			if (pRootSignature->mVulkan.pEmptyDescriptorSet[setIndex] != VK_NULL_HANDLE)
+			if (pRootSignature->mVk.pEmptyDescriptorSet[setIndex] != VK_NULL_HANDLE)
 			{
 				vkCmdBindDescriptorSets(
-					pCmd->mVulkan.pVkCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVulkan.pPipelineLayout,
-					setIndex, 1, &pRootSignature->mVulkan.pEmptyDescriptorSet[setIndex], 0, NULL);
+					pCmd->mVk.pCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVk.pPipelineLayout,
+					setIndex, 1, &pRootSignature->mVk.pEmptyDescriptorSet[setIndex], 0, NULL);
 			}
 		}
 	}
@@ -5598,9 +5621,9 @@ void vk_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescript
 	static uint32_t offsets[VK_MAX_ROOT_DESCRIPTORS] = {};
 
 	vkCmdBindDescriptorSets(
-		pCmd->mVulkan.pVkCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVulkan.pPipelineLayout,
-		pDescriptorSet->mVulkan.mUpdateFrequency, 1, &pDescriptorSet->mVulkan.pHandles[index],
-		pDescriptorSet->mVulkan.mDynamicOffsetCount, offsets);
+		pCmd->mVk.pCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVk.pPipelineLayout,
+		pDescriptorSet->mVk.mUpdateFrequency, 1, &pDescriptorSet->mVk.pHandles[index],
+		pDescriptorSet->mVk.mDynamicOffsetCount, offsets);
 }
 
 void vk_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
@@ -5615,7 +5638,7 @@ void vk_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t 
 	ASSERT(DESCRIPTOR_TYPE_ROOT_CONSTANT == pDesc->mType);
 
 	vkCmdPushConstants(
-		pCmd->mVulkan.pVkCmdBuf, pRootSignature->mVulkan.pPipelineLayout, pDesc->mVulkan.mVkStages, 0, pDesc->mSize, pConstants);
+		pCmd->mVk.pCmdBuf, pRootSignature->mVk.pPipelineLayout, pDesc->mVk.mStages, 0, pDesc->mSize, pConstants);
 }
 
 void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
@@ -5624,7 +5647,7 @@ void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSe
 	ASSERT(pDescriptorSet);
 	ASSERT(pParams);
 
-	const RootSignature* pRootSignature = pDescriptorSet->mVulkan.pRootSignature;
+	const RootSignature* pRootSignature = pDescriptorSet->mVk.pRootSignature;
 	uint32_t offsets[VK_MAX_ROOT_DESCRIPTORS] = {};
 
 	for (uint32_t i = 0; i < count; ++i)
@@ -5645,8 +5668,8 @@ void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSe
 
 #if defined(ENABLE_GRAPHICS_DEBUG)
 		const uint32_t maxRange = DESCRIPTOR_TYPE_UNIFORM_BUFFER == pDesc->mType ?    //-V522
-			pCmd->pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.maxUniformBufferRange :
-			pCmd->pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.maxStorageBufferRange;
+			pCmd->pRenderer->mVk.pGpuProperties->properties.limits.maxUniformBufferRange :
+			pCmd->pRenderer->mVk.pGpuProperties->properties.limits.maxStorageBufferRange;
 #endif
 
 		VALIDATE_DESCRIPTOR(pDesc->mRootDescriptor, "Descriptor (%s) - must be a root cbv", pDesc->pName);
@@ -5661,29 +5684,29 @@ void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSe
 			maxRange);
 
 		offsets[pDesc->mHandleIndex] = range.mOffset; //-V522
-		DynamicUniformData* pData = &pDescriptorSet->mVulkan.pDynamicUniformData[index * pDescriptorSet->mVulkan.mDynamicOffsetCount + pDesc->mHandleIndex];
-		if (pData->pBuffer != pParam->ppBuffers[0]->mVulkan.pVkBuffer || range.mSize != pData->mSize)
+		DynamicUniformData* pData = &pDescriptorSet->mVk.pDynamicUniformData[index * pDescriptorSet->mVk.mDynamicOffsetCount + pDesc->mHandleIndex];
+		if (pData->pBuffer != pParam->ppBuffers[0]->mVk.pBuffer || range.mSize != pData->mSize)
 		{
-			*pData = { pParam->ppBuffers[0]->mVulkan.pVkBuffer, 0, range.mSize };
+			*pData = { pParam->ppBuffers[0]->mVk.pBuffer, 0, range.mSize };
 
 			VkDescriptorBufferInfo bufferInfo = { pData->pBuffer, 0, (VkDeviceSize)pData->mSize };
 			VkWriteDescriptorSet writeSet = {};
 			writeSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			writeSet.pNext = NULL;
 			writeSet.descriptorCount = 1;
-			writeSet.descriptorType = (VkDescriptorType)pDesc->mVulkan.mVkType;
+			writeSet.descriptorType = (VkDescriptorType)pDesc->mVk.mType;
 			writeSet.dstArrayElement = 0;
-			writeSet.dstBinding = pDesc->mVulkan.mReg;
-			writeSet.dstSet = pDescriptorSet->mVulkan.pHandles[index];
+			writeSet.dstBinding = pDesc->mVk.mReg;
+			writeSet.dstSet = pDescriptorSet->mVk.pHandles[index];
 			writeSet.pBufferInfo = &bufferInfo;
-			vkUpdateDescriptorSets(pCmd->pRenderer->mVulkan.pVkDevice, 1, &writeSet, 0, NULL);
+			vkUpdateDescriptorSets(pCmd->pRenderer->mVk.pDevice, 1, &writeSet, 0, NULL);
 		}
 	}
 
 	vkCmdBindDescriptorSets(
-		pCmd->mVulkan.pVkCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVulkan.pPipelineLayout,
-		pDescriptorSet->mVulkan.mUpdateFrequency, 1, &pDescriptorSet->mVulkan.pHandles[index],
-		pDescriptorSet->mVulkan.mDynamicOffsetCount, offsets);
+		pCmd->mVk.pCmdBuf, gPipelineBindPoint[pRootSignature->mPipelineType], pRootSignature->mVk.pPipelineLayout,
+		pDescriptorSet->mVk.mUpdateFrequency, 1, &pDescriptorSet->mVk.pHandles[index],
+		pDescriptorSet->mVk.mDynamicOffsetCount, offsets);
 }
 /************************************************************************/
 // Shader Functions
@@ -5693,7 +5716,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(ppShaderProgram);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 	uint32_t counter = 0;
 
@@ -5736,11 +5759,11 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 	Shader* pShaderProgram = (Shader*)tf_calloc(1, totalSize);
 	pShaderProgram->mStages = pDesc->mStages;
 	pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);    //-V1027
-	pShaderProgram->mVulkan.pShaderModules = (VkShaderModule*)(pShaderProgram->pReflection + 1);
-	pShaderProgram->mVulkan.pEntryNames = (char**)(pShaderProgram->mVulkan.pShaderModules + counter);
-	pShaderProgram->mVulkan.pSpecializationInfo = NULL;
+	pShaderProgram->mVk.pShaderModules = (VkShaderModule*)(pShaderProgram->pReflection + 1);
+	pShaderProgram->mVk.pEntryNames = (char**)(pShaderProgram->mVk.pShaderModules + counter);
+	pShaderProgram->mVk.pSpecializationInfo = NULL;
 
-	uint8_t* mem = (uint8_t*)(pShaderProgram->mVulkan.pEntryNames + counter);
+	uint8_t* mem = (uint8_t*)(pShaderProgram->mVk.pEntryNames + counter);
 	counter = 0;
 	ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
 
@@ -5767,8 +5790,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mVert.pByteCode;
 					pStageDesc = &pDesc->mVert;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				case SHADER_STAGE_TESC:
@@ -5781,8 +5804,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mHull.pByteCode;
 					pStageDesc = &pDesc->mHull;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				case SHADER_STAGE_TESE:
@@ -5795,8 +5818,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mDomain.pByteCode;
 					pStageDesc = &pDesc->mDomain;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				case SHADER_STAGE_GEOM:
@@ -5809,8 +5832,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mGeom.pByteCode;
 					pStageDesc = &pDesc->mGeom;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				case SHADER_STAGE_FRAG:
@@ -5823,8 +5846,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mFrag.pByteCode;
 					pStageDesc = &pDesc->mFrag;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				case SHADER_STAGE_COMP:
@@ -5838,16 +5861,16 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					create_info.pCode = (const uint32_t*)pDesc->mComp.pByteCode;
 					pStageDesc = &pDesc->mComp;
 					CHECK_VKRESULT(vkCreateShaderModule(
-						pRenderer->mVulkan.pVkDevice, &create_info, &gVkAllocationCallbacks,
-						&(pShaderProgram->mVulkan.pShaderModules[counter])));
+						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+						&(pShaderProgram->mVk.pShaderModules[counter])));
 				}
 				break;
 				default: ASSERT(false && "Shader Stage not supported!"); break;
 			}
 
-			pShaderProgram->mVulkan.pEntryNames[counter] = (char*)mem;
+			pShaderProgram->mVk.pEntryNames[counter] = (char*)mem;
 			mem += (strlen(pStageDesc->pEntryPoint) + 1) * sizeof(char);    //-V522
-			strcpy(pShaderProgram->mVulkan.pEntryNames[counter], pStageDesc->pEntryPoint);
+			strcpy(pShaderProgram->mVk.pEntryNames[counter], pStageDesc->pEntryPoint);
 			++counter;
 		}
 	}
@@ -5855,7 +5878,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 	// Fill specialization constant entries
 	if (pDesc->mConstantCount)
 	{
-		pShaderProgram->mVulkan.pSpecializationInfo = (VkSpecializationInfo*)mem;
+		pShaderProgram->mVk.pSpecializationInfo = (VkSpecializationInfo*)mem;
 		mem += sizeof(VkSpecializationInfo);
 
 		VkSpecializationMapEntry* mapEntries = (VkSpecializationMapEntry*)mem;
@@ -5885,7 +5908,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 			offset += size;
 		}
 
-		VkSpecializationInfo* specializationInfo = pShaderProgram->mVulkan.pSpecializationInfo;
+		VkSpecializationInfo* specializationInfo = pShaderProgram->mVk.pSpecializationInfo;
 		specializationInfo->dataSize = offset;
 		specializationInfo->mapEntryCount = pDesc->mConstantCount;
 		specializationInfo->pData = data;
@@ -5905,50 +5928,50 @@ void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 
 	ASSERT(pRenderer);
 
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 	if (pShaderProgram->mStages & SHADER_STAGE_VERT)
 	{
 		vkDestroyShaderModule(
-			pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex],
+			pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex],
 			&gVkAllocationCallbacks);
 	}
 
 	if (pShaderProgram->mStages & SHADER_STAGE_TESC)
 	{
 		vkDestroyShaderModule(
-			pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mHullStageIndex],
+			pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex],
 			&gVkAllocationCallbacks);
 	}
 
 	if (pShaderProgram->mStages & SHADER_STAGE_TESE)
 	{
 		vkDestroyShaderModule(
-			pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex],
+			pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex],
 			&gVkAllocationCallbacks);
 	}
 
 	if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
 	{
 		vkDestroyShaderModule(
-			pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex],
+			pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex],
 			&gVkAllocationCallbacks);
 	}
 
 	if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
 	{
 		vkDestroyShaderModule(
-			pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex],
+			pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex],
 			&gVkAllocationCallbacks);
 	}
 
 	if (pShaderProgram->mStages & SHADER_STAGE_COMP)
 	{
-		vkDestroyShaderModule(pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[0], &gVkAllocationCallbacks);
+		vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0], &gVkAllocationCallbacks);
 	}
 	if (pShaderProgram->mStages & SHADER_STAGE_RAYTRACING)
 	{
-		vkDestroyShaderModule(pRenderer->mVulkan.pVkDevice, pShaderProgram->mVulkan.pShaderModules[0], &gVkAllocationCallbacks);
+		vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0], &gVkAllocationCallbacks);
 	}
 
 	destroyPipelineReflection(pShaderProgram->pReflection);
@@ -5980,7 +6003,7 @@ static bool compareDescriptorSetLayoutBinding(const VkDescriptorSetLayoutBinding
 typedef DescriptorInfo* PDescriptorInfo;
 static bool comparePDescriptorInfo(const PDescriptorInfo* pLhs, const PDescriptorInfo* pRhs)
 {
-	return (*pLhs)->mVulkan.mReg < (*pRhs)->mVulkan.mReg;
+	return (*pLhs)->mVk.mReg < (*pRhs)->mVk.mReg;
 }
 
 DEFINE_SIMPLE_SORT_FUNCTION(static, simpleSortVkDescriptorSetLayoutBinding, VkDescriptorSetLayoutBinding, compareDescriptorSetLayoutBinding)
@@ -6147,7 +6170,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)setIndex;
 
 		// Copy the binding information generated from the shader reflection into the descriptor
-		pDesc->mVulkan.mReg = pRes->reg;
+		pDesc->mVk.mReg = pRes->reg;
 		pDesc->mSize = pRes->size;
 		pDesc->mType = pRes->type;
 		pDesc->pName = pRes->name;
@@ -6166,7 +6189,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 				binding.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
 			{
 				perStageDescriptorSampledImages += binding.descriptorCount;
-				ASSERT(perStageDescriptorSampledImages <= pRenderer->pActiveGpuSettings->mMaxPerStageDescriptorSampledImages);
+				ASSERT(perStageDescriptorSampledImages <= pRenderer->pSettings->mMaxPerStageDescriptorSampledImages);
 			}
 
 			// If a user specified a uniform buffer to be used as a dynamic uniform buffer change its type to VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC
@@ -6189,8 +6212,8 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			binding.stageFlags = util_to_vk_shader_stage_flags(pRes->used_stages);
 
 			// Store the vulkan related info in the descriptor to avoid constantly calling the util_to_vk mapping functions
-			pDesc->mVulkan.mVkType = binding.descriptorType;
-			pDesc->mVulkan.mVkStages = binding.stageFlags;
+			pDesc->mVk.mType = binding.descriptorType;
+			pDesc->mVk.mStages = binding.stageFlags;
 			pDesc->mUpdateFrequency = updateFreq;
 
 			// Find if the given descriptor is a static sampler
@@ -6198,7 +6221,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			if (it)
 			{
 				LOGF(LogLevel::eINFO, "Descriptor (%s) : User specified Static Sampler", pDesc->pName);
-				binding.pImmutableSamplers = &it->value->mVulkan.pVkSampler;
+				binding.pImmutableSamplers = &it->value->mVk.pSampler;
 			}
 
 			// Set the index to an invalid value so we can use this later for error checking if user tries to update a static sampler
@@ -6225,15 +6248,15 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			VkDescriptorPoolSize* poolSize = NULL;
 			for (uint32_t i = 0; i < MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT; ++i)
 			{
-				if (binding.descriptorType == pRootSignature->mVulkan.mPoolSizes[setIndex][i].type && pRootSignature->mVulkan.mPoolSizes[setIndex][i].descriptorCount)
+				if (binding.descriptorType == pRootSignature->mVk.mPoolSizes[setIndex][i].type && pRootSignature->mVk.mPoolSizes[setIndex][i].descriptorCount)
 				{
-					poolSize = &pRootSignature->mVulkan.mPoolSizes[setIndex][i];
+					poolSize = &pRootSignature->mVk.mPoolSizes[setIndex][i];
 					break;
 				}
 			}
 			if (!poolSize)
 			{
-				poolSize = &pRootSignature->mVulkan.mPoolSizes[setIndex][pRootSignature->mVulkan.mPoolSizeCount[setIndex]++];
+				poolSize = &pRootSignature->mVk.mPoolSizes[setIndex][pRootSignature->mVk.mPoolSizeCount[setIndex]++];
 				poolSize->type = binding.descriptorType;
 			}
 
@@ -6245,14 +6268,14 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			LOGF(LogLevel::eINFO, "Descriptor (%s) : User specified Push Constant", pDesc->pName);
 
 			pDesc->mRootDescriptor = true;
-			pDesc->mVulkan.mVkStages = util_to_vk_shader_stage_flags(pRes->used_stages);
+			pDesc->mVk.mStages = util_to_vk_shader_stage_flags(pRes->used_stages);
 			setIndex = 0;
 			pDesc->mHandleIndex = pushConstantCount++;
 
 			pushConstants[pDesc->mHandleIndex] = {};
 			pushConstants[pDesc->mHandleIndex].offset = 0;
 			pushConstants[pDesc->mHandleIndex].size = pDesc->mSize;
-			pushConstants[pDesc->mHandleIndex].stageFlags = pDesc->mVulkan.mVkStages;
+			pushConstants[pDesc->mHandleIndex].stageFlags = pDesc->mVk.mStages;
 		}
 	}
 
@@ -6273,7 +6296,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		// Example: set = 0 is used, set = 2 is used. In this case, set = 1 needs to exist even if it is empty
 		if (!createLayout && layoutIndex < kMaxLayoutCount - 1)
 		{
-			createLayout = pRootSignature->mVulkan.mVkDescriptorSetLayouts[layoutIndex + 1] != VK_NULL_HANDLE;
+			createLayout = pRootSignature->mVk.mDescriptorSetLayouts[layoutIndex + 1] != VK_NULL_HANDLE;
 		}
 
 		if (createLayout)
@@ -6288,11 +6311,11 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 				layoutInfo.flags = 0;
 
 				CHECK_VKRESULT(vkCreateDescriptorSetLayout(
-					pRenderer->mVulkan.pVkDevice, &layoutInfo, &gVkAllocationCallbacks, &pRootSignature->mVulkan.mVkDescriptorSetLayouts[layoutIndex]));
+					pRenderer->mVk.pDevice, &layoutInfo, &gVkAllocationCallbacks, &pRootSignature->mVk.mDescriptorSetLayouts[layoutIndex]));
 			}
 			else
 			{
-				pRootSignature->mVulkan.mVkDescriptorSetLayouts[layoutIndex] = pRenderer->mVulkan.pEmptyDescriptorSetLayout;
+				pRootSignature->mVk.mDescriptorSetLayouts[layoutIndex] = pRenderer->mVk.pEmptyDescriptorSetLayout;
 			}
 		}
 
@@ -6318,7 +6341,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			// vkCmdBindDescriptorSets - pDynamicOffsets - entries are ordered by the binding numbers in the descriptor set layouts
 			stableSortPDescriptorInfo(layout.mDynamicDescriptors, arrlenu(layout.mDynamicDescriptors));
 
-			pRootSignature->mVulkan.mVkDynamicDescriptorCounts[layoutIndex] = (uint32_t)arrlen(layout.mDynamicDescriptors);
+			pRootSignature->mVk.mDynamicDescriptorCounts[layoutIndex] = (uint32_t)arrlen(layout.mDynamicDescriptors);
 			for (uint32_t descIndex = 0; descIndex < (uint32_t)arrlen(layout.mDynamicDescriptors); ++descIndex)
 			{
 				DescriptorInfo* pDesc = layout.mDynamicDescriptors[descIndex];
@@ -6333,9 +6356,9 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 	uint32_t              descriptorSetLayoutCount = 0;
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		if (pRootSignature->mVulkan.mVkDescriptorSetLayouts[i])
+		if (pRootSignature->mVk.mDescriptorSetLayouts[i])
 		{
-			descriptorSetLayouts[descriptorSetLayoutCount++] = pRootSignature->mVulkan.mVkDescriptorSetLayouts[i];
+			descriptorSetLayouts[descriptorSetLayoutCount++] = pRootSignature->mVk.mDescriptorSetLayouts[i];
 		}
 	}
 
@@ -6348,7 +6371,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 	add_info.pushConstantRangeCount = pushConstantCount;
 	add_info.pPushConstantRanges = pushConstants;
 	CHECK_VKRESULT(vkCreatePipelineLayout(
-		pRenderer->mVulkan.pVkDevice, &add_info, &gVkAllocationCallbacks, &(pRootSignature->mVulkan.pPipelineLayout)));
+		pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pRootSignature->mVk.pPipelineLayout)));
 	/************************************************************************/
 	// Update templates
 	/************************************************************************/
@@ -6356,17 +6379,17 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 	{
 		const UpdateFrequencyLayoutInfo& layout = layouts[setIndex];
 
-		if (!arrlen(layout.mDescriptors) && pRootSignature->mVulkan.mVkDescriptorSetLayouts[setIndex] != VK_NULL_HANDLE)
+		if (!arrlen(layout.mDescriptors) && pRootSignature->mVk.mDescriptorSetLayouts[setIndex] != VK_NULL_HANDLE)
 		{
-			pRootSignature->mVulkan.pEmptyDescriptorSet[setIndex] = pRenderer->mVulkan.pEmptyDescriptorSet;
-			if (pRootSignature->mVulkan.mVkDescriptorSetLayouts[setIndex] != pRenderer->mVulkan.pEmptyDescriptorSetLayout)
+			pRootSignature->mVk.pEmptyDescriptorSet[setIndex] = pRenderer->mVk.pEmptyDescriptorSet;
+			if (pRootSignature->mVk.mDescriptorSetLayouts[setIndex] != pRenderer->mVk.pEmptyDescriptorSetLayout)
 			{
 				add_descriptor_pool(pRenderer, 1, 0,
-					pRootSignature->mVulkan.mPoolSizes[setIndex], pRootSignature->mVulkan.mPoolSizeCount[setIndex],
-					&pRootSignature->mVulkan.pEmptyDescriptorPool[setIndex]);
-				VkDescriptorSet* emptySet[] = { &pRootSignature->mVulkan.pEmptyDescriptorSet[setIndex] };
-				consume_descriptor_sets(pRenderer->mVulkan.pVkDevice, pRootSignature->mVulkan.pEmptyDescriptorPool[setIndex],
-					&pRootSignature->mVulkan.mVkDescriptorSetLayouts[setIndex],
+					pRootSignature->mVk.mPoolSizes[setIndex], pRootSignature->mVk.mPoolSizeCount[setIndex],
+					&pRootSignature->mVk.pEmptyDescriptorPool[setIndex]);
+				VkDescriptorSet* emptySet[] = { &pRootSignature->mVk.pEmptyDescriptorSet[setIndex] };
+				consume_descriptor_sets(pRenderer->mVk.pDevice, pRootSignature->mVk.pEmptyDescriptorPool[setIndex],
+					&pRootSignature->mVk.mDescriptorSetLayouts[setIndex],
 					1, emptySet);
 			}
 		}
@@ -6391,21 +6414,21 @@ void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		if (pRootSignature->mVulkan.mVkDescriptorSetLayouts[i] != pRenderer->mVulkan.pEmptyDescriptorSetLayout)
+		if (pRootSignature->mVk.mDescriptorSetLayouts[i] != pRenderer->mVk.pEmptyDescriptorSetLayout)
 		{
 			vkDestroyDescriptorSetLayout(
-				pRenderer->mVulkan.pVkDevice, pRootSignature->mVulkan.mVkDescriptorSetLayouts[i], &gVkAllocationCallbacks);
+				pRenderer->mVk.pDevice, pRootSignature->mVk.mDescriptorSetLayouts[i], &gVkAllocationCallbacks);
 		}
-		if (VK_NULL_HANDLE != pRootSignature->mVulkan.pEmptyDescriptorPool[i])
+		if (VK_NULL_HANDLE != pRootSignature->mVk.pEmptyDescriptorPool[i])
 		{
 			vkDestroyDescriptorPool(
-				pRenderer->mVulkan.pVkDevice, pRootSignature->mVulkan.pEmptyDescriptorPool[i], &gVkAllocationCallbacks);
+				pRenderer->mVk.pDevice, pRootSignature->mVk.pEmptyDescriptorPool[i], &gVkAllocationCallbacks);
 		}
 	}
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 
-	vkDestroyPipelineLayout(pRenderer->mVulkan.pVkDevice, pRootSignature->mVulkan.pPipelineLayout, &gVkAllocationCallbacks);
+	vkDestroyPipelineLayout(pRenderer->mVk.pDevice, pRootSignature->mVk.pPipelineLayout, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pRootSignature);
 }
@@ -6419,7 +6442,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 	ASSERT(pMainDesc);
 
 	const GraphicsPipelineDesc* pDesc = &pMainDesc->mGraphicsDesc;
-	VkPipelineCache             psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVulkan.pCache : VK_NULL_HANDLE;
+	VkPipelineCache             psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVk.pCache : VK_NULL_HANDLE;
 
 	ASSERT(pDesc->pShaderProgram);
 	ASSERT(pDesc->pRootSignature);
@@ -6430,7 +6453,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 	const Shader*       pShaderProgram = pDesc->pShaderProgram;
 	const VertexLayout* pVertexLayout = pDesc->pVertexLayout;
 
-	pPipeline->mVulkan.mType = PIPELINE_TYPE_GRAPHICS;
+	pPipeline->mVk.mType = PIPELINE_TYPE_GRAPHICS;
 
 	// Create tempporary renderpass for pipeline creation
 	RenderPassDesc renderPassDesc = {};
@@ -6453,11 +6476,11 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 	renderPassDesc.mStoreActionStencil = gDefaultStoreActions[1];
 	add_render_pass(pRenderer, &renderPassDesc, &renderPass);
 
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-		ASSERT(VK_NULL_HANDLE != pShaderProgram->mVulkan.pShaderModules[i]);
+		ASSERT(VK_NULL_HANDLE != pShaderProgram->mVk.pShaderModules[i]);
 
-	const VkSpecializationInfo* specializationInfo = pShaderProgram->mVulkan.pSpecializationInfo;
+	const VkSpecializationInfo* specializationInfo = pShaderProgram->mVk.pSpecializationInfo;
 
 	// Pipeline
 	{
@@ -6479,7 +6502,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 						stages[stage_count].pName =
 							pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mVertexStageIndex].pEntryPoint;
 						stages[stage_count].stage = VK_SHADER_STAGE_VERTEX_BIT;
-						stages[stage_count].module = pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex];
+						stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex];
 					}
 					break;
 					case SHADER_STAGE_TESC:
@@ -6487,7 +6510,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 						stages[stage_count].pName =
 							pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mHullStageIndex].pEntryPoint;
 						stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
-						stages[stage_count].module = pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mHullStageIndex];
+						stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex];
 					}
 					break;
 					case SHADER_STAGE_TESE:
@@ -6495,7 +6518,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 						stages[stage_count].pName =
 							pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mDomainStageIndex].pEntryPoint;
 						stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-						stages[stage_count].module = pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex];
+						stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex];
 					}
 					break;
 					case SHADER_STAGE_GEOM:
@@ -6504,7 +6527,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 							pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mGeometryStageIndex].pEntryPoint;
 						stages[stage_count].stage = VK_SHADER_STAGE_GEOMETRY_BIT;
 						stages[stage_count].module =
-							pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex];
+							pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex];
 					}
 					break;
 					case SHADER_STAGE_FRAG:
@@ -6512,7 +6535,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 						stages[stage_count].pName =
 							pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mPixelStageIndex].pEntryPoint;
 						stages[stage_count].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-						stages[stage_count].module = pShaderProgram->mVulkan.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex];
+						stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex];
 					}
 					break;
 					default: ASSERT(false && "Shader Stage not supported!"); break;
@@ -6682,13 +6705,13 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		add_info.pDepthStencilState = &ds;
 		add_info.pColorBlendState = &cb;
 		add_info.pDynamicState = &dy;
-		add_info.layout = pDesc->pRootSignature->mVulkan.pPipelineLayout;
+		add_info.layout = pDesc->pRootSignature->mVk.pPipelineLayout;
 		add_info.renderPass = renderPass.pRenderPass;
 		add_info.subpass = 0;
 		add_info.basePipelineHandle = VK_NULL_HANDLE;
 		add_info.basePipelineIndex = -1;
 		CHECK_VKRESULT(vkCreateGraphicsPipelines(
-			pRenderer->mVulkan.pVkDevice, psoCache, 1, &add_info, &gVkAllocationCallbacks, &(pPipeline->mVulkan.pVkPipeline)));
+			pRenderer->mVk.pDevice, psoCache, 1, &add_info, &gVkAllocationCallbacks, &(pPipeline->mVk.pPipeline)));
 
 		remove_render_pass(pRenderer, &renderPass);
 	}
@@ -6703,16 +6726,16 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
 	ASSERT(pMainDesc);
 
 	const ComputePipelineDesc* pDesc = &pMainDesc->mComputeDesc;
-	VkPipelineCache            psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVulkan.pCache : VK_NULL_HANDLE;
+	VkPipelineCache            psoCache = pMainDesc->pCache ? pMainDesc->pCache->mVk.pCache : VK_NULL_HANDLE;
 
 	ASSERT(pDesc->pShaderProgram);
 	ASSERT(pDesc->pRootSignature);
-	ASSERT(pRenderer->mVulkan.pVkDevice != VK_NULL_HANDLE);
-	ASSERT(pDesc->pShaderProgram->mVulkan.pShaderModules[0] != VK_NULL_HANDLE);
+	ASSERT(pRenderer->mVk.pDevice != VK_NULL_HANDLE);
+	ASSERT(pDesc->pShaderProgram->mVk.pShaderModules[0] != VK_NULL_HANDLE);
 
 	Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
 	ASSERT(pPipeline);
-	pPipeline->mVulkan.mType = PIPELINE_TYPE_COMPUTE;
+	pPipeline->mVk.mType = PIPELINE_TYPE_COMPUTE;
 
 	// Pipeline
 	{
@@ -6721,20 +6744,20 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
 		stage.pNext = NULL;
 		stage.flags = 0;
 		stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-		stage.module = pDesc->pShaderProgram->mVulkan.pShaderModules[0];
+		stage.module = pDesc->pShaderProgram->mVk.pShaderModules[0];
 		stage.pName = pDesc->pShaderProgram->pReflection->mStageReflections[0].pEntryPoint;
-		stage.pSpecializationInfo = pDesc->pShaderProgram->mVulkan.pSpecializationInfo;
+		stage.pSpecializationInfo = pDesc->pShaderProgram->mVk.pSpecializationInfo;
 
 		DECLARE_ZERO(VkComputePipelineCreateInfo, create_info);
 		create_info.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
 		create_info.pNext = NULL;
 		create_info.flags = 0;
 		create_info.stage = stage;
-		create_info.layout = pDesc->pRootSignature->mVulkan.pPipelineLayout;
+		create_info.layout = pDesc->pRootSignature->mVk.pPipelineLayout;
 		create_info.basePipelineHandle = 0;
 		create_info.basePipelineIndex = 0;
 		CHECK_VKRESULT(vkCreateComputePipelines(
-			pRenderer->mVulkan.pVkDevice, psoCache, 1, &create_info, &gVkAllocationCallbacks, &(pPipeline->mVulkan.pVkPipeline)));
+			pRenderer->mVk.pDevice, psoCache, 1, &create_info, &gVkAllocationCallbacks, &(pPipeline->mVk.pPipeline)));
 	}
 
 	*ppPipeline = pPipeline;
@@ -6781,12 +6804,12 @@ void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
-	ASSERT(VK_NULL_HANDLE != pPipeline->mVulkan.pVkPipeline);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+	ASSERT(VK_NULL_HANDLE != pPipeline->mVk.pPipeline);
 
-	SAFE_FREE(pPipeline->mVulkan.ppShaderStageNames);
+	SAFE_FREE(pPipeline->mVk.ppShaderStageNames);
 
-	vkDestroyPipeline(pRenderer->mVulkan.pVkDevice, pPipeline->mVulkan.pVkPipeline, &gVkAllocationCallbacks);
+	vkDestroyPipeline(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pPipeline);
 }
@@ -6805,7 +6828,7 @@ void vk_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, Pi
 	psoCacheCreateInfo.pInitialData = pDesc->pData;
 	psoCacheCreateInfo.flags = util_to_pipeline_cache_flags(pDesc->mFlags);
 	CHECK_VKRESULT(
-		vkCreatePipelineCache(pRenderer->mVulkan.pVkDevice, &psoCacheCreateInfo, &gVkAllocationCallbacks, &pPipelineCache->mVulkan.pCache));
+		vkCreatePipelineCache(pRenderer->mVk.pDevice, &psoCacheCreateInfo, &gVkAllocationCallbacks, &pPipelineCache->mVk.pCache));
 
 	*ppPipelineCache = pPipelineCache;
 }
@@ -6815,9 +6838,9 @@ void vk_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
 	ASSERT(pRenderer);
 	ASSERT(pPipelineCache);
 
-	if (pPipelineCache->mVulkan.pCache)
+	if (pPipelineCache->mVk.pCache)
 	{
-		vkDestroyPipelineCache(pRenderer->mVulkan.pVkDevice, pPipelineCache->mVulkan.pCache, &gVkAllocationCallbacks);
+		vkDestroyPipelineCache(pRenderer->mVk.pDevice, pPipelineCache->mVk.pCache, &gVkAllocationCallbacks);
 	}
 
 	SAFE_FREE(pPipelineCache);
@@ -6829,9 +6852,9 @@ void vk_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache,
 	ASSERT(pPipelineCache);
 	ASSERT(pSize);
 
-	if (pPipelineCache->mVulkan.pCache)
+	if (pPipelineCache->mVk.pCache)
 	{
-		CHECK_VKRESULT(vkGetPipelineCacheData(pRenderer->mVulkan.pVkDevice, pPipelineCache->mVulkan.pCache, pSize, pData));
+		CHECK_VKRESULT(vkGetPipelineCacheData(pRenderer->mVk.pDevice, pPipelineCache->mVk.pCache, pSize, pData));
 	}
 }
 /************************************************************************/
@@ -6842,13 +6865,13 @@ void vk_resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 	ASSERT(pRenderer);
 	ASSERT(pCmdPool);
 
-	CHECK_VKRESULT(vkResetCommandPool(pRenderer->mVulkan.pVkDevice, pCmdPool->pVkCmdPool, 0));
+	CHECK_VKRESULT(vkResetCommandPool(pRenderer->mVk.pDevice, pCmdPool->pCmdPool, 0));
 }
 
 void vk_beginCmd(Cmd* pCmd)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
 	DECLARE_ZERO(VkCommandBufferBeginInfo, begin_info);
 	begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -6860,29 +6883,29 @@ void vk_beginCmd(Cmd* pCmd)
 	deviceGroupBeginInfo.pNext = NULL;
 	if (pCmd->pRenderer->mGpuMode == GPU_MODE_LINKED)
 	{
-		deviceGroupBeginInfo.deviceMask = (1 << pCmd->mVulkan.mNodeIndex);
+		deviceGroupBeginInfo.deviceMask = (1 << pCmd->mVk.mNodeIndex);
 		begin_info.pNext = &deviceGroupBeginInfo;
 	}
 
-	CHECK_VKRESULT(vkBeginCommandBuffer(pCmd->mVulkan.pVkCmdBuf, &begin_info));
+	CHECK_VKRESULT(vkBeginCommandBuffer(pCmd->mVk.pCmdBuf, &begin_info));
 
 	// Reset CPU side data
-	pCmd->mVulkan.pBoundPipelineLayout = NULL;
+	pCmd->mVk.pBoundPipelineLayout = NULL;
 }
 
 void vk_endCmd(Cmd* pCmd)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	if (pCmd->mVulkan.pVkActiveRenderPass)
+	if (pCmd->mVk.pActiveRenderPass)
 	{
-		vkCmdEndRenderPass(pCmd->mVulkan.pVkCmdBuf);
+		vkCmdEndRenderPass(pCmd->mVk.pCmdBuf);
 	}
 
-	pCmd->mVulkan.pVkActiveRenderPass = VK_NULL_HANDLE;
+	pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
 
-	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVulkan.pVkCmdBuf));
+	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
 }
 
 void vk_cmdBindRenderTargets(
@@ -6891,12 +6914,12 @@ void vk_cmdBindRenderTargets(
 	uint32_t depthMipSlice)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	if (pCmd->mVulkan.pVkActiveRenderPass)
+	if (pCmd->mVk.pActiveRenderPass)
 	{
-		vkCmdEndRenderPass(pCmd->mVulkan.pVkCmdBuf);
-		pCmd->mVulkan.pVkActiveRenderPass = VK_NULL_HANDLE;
+		vkCmdEndRenderPass(pCmd->mVk.pCmdBuf);
+		pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
 	}
 
 	if (!renderTargetCount && !pDepthStencil)
@@ -6940,9 +6963,9 @@ void vk_cmdBindRenderTargets(
 		};
 		uint32_t frameBufferHashValues[] =
 		{
-			ppRenderTargets[i]->mVulkan.mId,
+			ppRenderTargets[i]->mVk.mId,
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-			resolveAttachment ? ppRenderTargets[i]->pResolveAttachment->mVulkan.mId : 0
+			resolveAttachment ? ppRenderTargets[i]->pResolveAttachment->mVk.mId : 0
 #endif
 		};
 		renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
@@ -6976,7 +6999,7 @@ void vk_cmdBindRenderTargets(
 			(uint32_t)stencilStoreAction,
 		};
 		renderPassHash = tf_mem_hash<uint32_t>(hashValues, 6, renderPassHash);
-		frameBufferHash = tf_mem_hash<uint32_t>(&pDepthStencil->mVulkan.mId, 1, frameBufferHash);
+		frameBufferHash = tf_mem_hash<uint32_t>(&pDepthStencil->mVk.mId, 1, frameBufferHash);
 		vrFoveatedRendering |= pDepthStencil->mVRFoveatedRendering;
 	}
 	if (pColorArraySlices)
@@ -7101,8 +7124,8 @@ void vk_cmdBindRenderTargets(
 	begin_info.clearValueCount = clearValueCount;
 	begin_info.pClearValues = clearValues;
 
-	vkCmdBeginRenderPass(pCmd->mVulkan.pVkCmdBuf, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
-	pCmd->mVulkan.pVkActiveRenderPass = pRenderPass->pRenderPass;
+	vkCmdBeginRenderPass(pCmd->mVk.pCmdBuf, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
+	pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
 }
 
 void vk_cmdSetShadingRate(
@@ -7113,7 +7136,7 @@ void vk_cmdSetShadingRate(
 void vk_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
 	DECLARE_ZERO(VkViewport, viewport);
 	viewport.x = x;
@@ -7122,47 +7145,47 @@ void vk_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, f
     viewport.height = -height;
 	viewport.minDepth = minDepth;
 	viewport.maxDepth = maxDepth;
-	vkCmdSetViewport(pCmd->mVulkan.pVkCmdBuf, 0, 1, &viewport);
+	vkCmdSetViewport(pCmd->mVk.pCmdBuf, 0, 1, &viewport);
 }
 
 void vk_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
 	DECLARE_ZERO(VkRect2D, rect);
 	rect.offset.x = x;
 	rect.offset.y = y;
 	rect.extent.width = width;
 	rect.extent.height = height;
-	vkCmdSetScissor(pCmd->mVulkan.pVkCmdBuf, 0, 1, &rect);
+	vkCmdSetScissor(pCmd->mVk.pCmdBuf, 0, 1, &rect);
 }
 
 void vk_cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
 {
 	ASSERT(pCmd);
 
-	vkCmdSetStencilReference(pCmd->mVulkan.pVkCmdBuf, VK_STENCIL_FRONT_AND_BACK, val);
+	vkCmdSetStencilReference(pCmd->mVk.pCmdBuf, VK_STENCIL_FRONT_AND_BACK, val);
 }
 
 void vk_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 {
 	ASSERT(pCmd);
 	ASSERT(pPipeline);
-	ASSERT(pCmd->mVulkan.pVkCmdBuf != VK_NULL_HANDLE);
+	ASSERT(pCmd->mVk.pCmdBuf != VK_NULL_HANDLE);
 
-	VkPipelineBindPoint pipeline_bind_point = gPipelineBindPoint[pPipeline->mVulkan.mType];
-	vkCmdBindPipeline(pCmd->mVulkan.pVkCmdBuf, pipeline_bind_point, pPipeline->mVulkan.pVkPipeline);
+	VkPipelineBindPoint pipeline_bind_point = gPipelineBindPoint[pPipeline->mVk.mType];
+	vkCmdBindPipeline(pCmd->mVk.pCmdBuf, pipeline_bind_point, pPipeline->mVk.pPipeline);
 }
 
 void vk_cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
 {
 	ASSERT(pCmd);
 	ASSERT(pBuffer);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
 	VkIndexType vk_index_type = (INDEX_TYPE_UINT16 == indexType) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
-	vkCmdBindIndexBuffer(pCmd->mVulkan.pVkCmdBuf, pBuffer->mVulkan.pVkBuffer, offset, vk_index_type);
+	vkCmdBindIndexBuffer(pCmd->mVk.pCmdBuf, pBuffer->mVk.pBuffer, offset, vk_index_type);
 }
 
 void vk_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, const uint32_t* pStrides, const uint64_t* pOffsets)
@@ -7172,10 +7195,10 @@ void vk_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers,
 	ASSERT(pCmd);
 	ASSERT(0 != bufferCount);
 	ASSERT(ppBuffers);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 	ASSERT(pStrides);
 
-	const uint32_t max_buffers = pCmd->pRenderer->mVulkan.pVkActiveGPUProperties->properties.limits.maxVertexInputBindings;
+	const uint32_t max_buffers = pCmd->pRenderer->mVk.pGpuProperties->properties.limits.maxVertexInputBindings;
 	uint32_t       capped_buffer_count = bufferCount > max_buffers ? max_buffers : bufferCount;
 
 	// No upper bound for this, so use 64 for now
@@ -7186,52 +7209,52 @@ void vk_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers,
 
 	for (uint32_t i = 0; i < capped_buffer_count; ++i)
 	{
-		buffers[i] = ppBuffers[i]->mVulkan.pVkBuffer;
+		buffers[i] = ppBuffers[i]->mVk.pBuffer;
 		offsets[i] = (pOffsets ? pOffsets[i] : 0);
 	}
 
-	vkCmdBindVertexBuffers(pCmd->mVulkan.pVkCmdBuf, 0, capped_buffer_count, buffers, offsets);
+	vkCmdBindVertexBuffers(pCmd->mVk.pCmdBuf, 0, capped_buffer_count, buffers, offsets);
 }
 
 void vk_cmdDraw(Cmd* pCmd, uint32_t vertex_count, uint32_t first_vertex)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	vkCmdDraw(pCmd->mVulkan.pVkCmdBuf, vertex_count, 1, first_vertex, 0);
+	vkCmdDraw(pCmd->mVk.pCmdBuf, vertex_count, 1, first_vertex, 0);
 }
 
 void vk_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	vkCmdDraw(pCmd->mVulkan.pVkCmdBuf, vertexCount, instanceCount, firstVertex, firstInstance);
+	vkCmdDraw(pCmd->mVk.pCmdBuf, vertexCount, instanceCount, firstVertex, firstInstance);
 }
 
 void vk_cmdDrawIndexed(Cmd* pCmd, uint32_t index_count, uint32_t first_index, uint32_t first_vertex)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	vkCmdDrawIndexed(pCmd->mVulkan.pVkCmdBuf, index_count, 1, first_index, first_vertex, 0);
+	vkCmdDrawIndexed(pCmd->mVk.pCmdBuf, index_count, 1, first_index, first_vertex, 0);
 }
 
 void vk_cmdDrawIndexedInstanced(
 	Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
 {
 	ASSERT(pCmd);
-	ASSERT(VK_NULL_HANDLE != pCmd->mVulkan.pVkCmdBuf);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	vkCmdDrawIndexed(pCmd->mVulkan.pVkCmdBuf, indexCount, instanceCount, firstIndex, firstVertex, firstInstance);
+	vkCmdDrawIndexed(pCmd->mVk.pCmdBuf, indexCount, instanceCount, firstIndex, firstVertex, firstInstance);
 }
 
 void vk_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
 {
 	ASSERT(pCmd);
-	ASSERT(pCmd->mVulkan.pVkCmdBuf != VK_NULL_HANDLE);
+	ASSERT(pCmd->mVk.pCmdBuf != VK_NULL_HANDLE);
 
-	vkCmdDispatch(pCmd->mVulkan.pVkCmdBuf, groupCountX, groupCountY, groupCountZ);
+	vkCmdDispatch(pCmd->mVk.pCmdBuf, groupCountX, groupCountY, groupCountZ);
 }
 
 void vk_cmdResourceBarrier(
@@ -7300,7 +7323,7 @@ void vk_cmdResourceBarrier(
 
 		if (pImageBarrier)
 		{
-			pImageBarrier->image = pTexture->mVulkan.pVkImage;
+			pImageBarrier->image = pTexture->mVk.pImage;
 			pImageBarrier->subresourceRange.aspectMask = (VkImageAspectFlags)pTexture->mAspectMask;
 			pImageBarrier->subresourceRange.baseMipLevel = pTrans->mSubresourceBarrier ? pTrans->mMipLevel : 0;
 			pImageBarrier->subresourceRange.levelCount = pTrans->mSubresourceBarrier ? 1 : VK_REMAINING_MIP_LEVELS;
@@ -7309,13 +7332,13 @@ void vk_cmdResourceBarrier(
 
 			if (pTrans->mAcquire && pTrans->mCurrentState != RESOURCE_STATE_UNDEFINED)
 			{
-				pImageBarrier->srcQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
-				pImageBarrier->dstQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
+				pImageBarrier->srcQueueFamilyIndex = pCmd->pRenderer->mVk.mQueueFamilyIndices[pTrans->mQueueType];
+				pImageBarrier->dstQueueFamilyIndex = pCmd->pQueue->mVk.mQueueFamilyIndex;
 			}
 			else if (pTrans->mRelease && pTrans->mCurrentState != RESOURCE_STATE_UNDEFINED)
 			{
-				pImageBarrier->srcQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
-				pImageBarrier->dstQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
+				pImageBarrier->srcQueueFamilyIndex = pCmd->pQueue->mVk.mQueueFamilyIndex;
+				pImageBarrier->dstQueueFamilyIndex = pCmd->pRenderer->mVk.mQueueFamilyIndices[pTrans->mQueueType];
 			}
 			else
 			{
@@ -7360,7 +7383,7 @@ void vk_cmdResourceBarrier(
 
 		if (pImageBarrier)
 		{
-			pImageBarrier->image = pTexture->mVulkan.pVkImage;
+			pImageBarrier->image = pTexture->mVk.pImage;
 			pImageBarrier->subresourceRange.aspectMask = (VkImageAspectFlags)pTexture->mAspectMask;
 			pImageBarrier->subresourceRange.baseMipLevel = pTrans->mSubresourceBarrier ? pTrans->mMipLevel : 0;
 			pImageBarrier->subresourceRange.levelCount = pTrans->mSubresourceBarrier ? 1 : VK_REMAINING_MIP_LEVELS;
@@ -7369,13 +7392,13 @@ void vk_cmdResourceBarrier(
 
 			if (pTrans->mAcquire && pTrans->mCurrentState != RESOURCE_STATE_UNDEFINED)
 			{
-				pImageBarrier->srcQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
-				pImageBarrier->dstQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
+				pImageBarrier->srcQueueFamilyIndex = pCmd->pRenderer->mVk.mQueueFamilyIndices[pTrans->mQueueType];
+				pImageBarrier->dstQueueFamilyIndex = pCmd->pQueue->mVk.mQueueFamilyIndex;
 			}
 			else if (pTrans->mRelease && pTrans->mCurrentState != RESOURCE_STATE_UNDEFINED)
 			{
-				pImageBarrier->srcQueueFamilyIndex = pCmd->pQueue->mVulkan.mVkQueueFamilyIndex;
-				pImageBarrier->dstQueueFamilyIndex = pCmd->pRenderer->mVulkan.mQueueFamilyIndices[pTrans->mQueueType];
+				pImageBarrier->srcQueueFamilyIndex = pCmd->pQueue->mVk.mQueueFamilyIndex;
+				pImageBarrier->dstQueueFamilyIndex = pCmd->pRenderer->mVk.mQueueFamilyIndices[pTrans->mQueueType];
 			}
 			else
 			{
@@ -7389,14 +7412,14 @@ void vk_cmdResourceBarrier(
 	}
 
 	VkPipelineStageFlags srcStageMask =
-		util_determine_pipeline_stage_flags(pCmd->pRenderer, srcAccessFlags, (QueueType)pCmd->mVulkan.mType);
+		util_determine_pipeline_stage_flags(pCmd->pRenderer, srcAccessFlags, (QueueType)pCmd->mVk.mType);
 	VkPipelineStageFlags dstStageMask =
-		util_determine_pipeline_stage_flags(pCmd->pRenderer, dstAccessFlags, (QueueType)pCmd->mVulkan.mType);
+		util_determine_pipeline_stage_flags(pCmd->pRenderer, dstAccessFlags, (QueueType)pCmd->mVk.mType);
 
 	if (srcAccessFlags || dstAccessFlags)
 	{
 		vkCmdPipelineBarrier(
-			pCmd->mVulkan.pVkCmdBuf, srcStageMask, dstStageMask, 0,
+			pCmd->mVk.pCmdBuf, srcStageMask, dstStageMask, 0,
 			memoryBarrier.srcAccessMask ? 1 : 0, memoryBarrier.srcAccessMask ? &memoryBarrier : NULL,
 			0, NULL,
 			imageBarrierCount, imageBarriers);
@@ -7407,9 +7430,9 @@ void vk_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* 
 {
 	ASSERT(pCmd);
 	ASSERT(pSrcBuffer);
-	ASSERT(pSrcBuffer->mVulkan.pVkBuffer);
+	ASSERT(pSrcBuffer->mVk.pBuffer);
 	ASSERT(pBuffer);
-	ASSERT(pBuffer->mVulkan.pVkBuffer);
+	ASSERT(pBuffer->mVk.pBuffer);
 	ASSERT(srcOffset + size <= pSrcBuffer->mSize);
 	ASSERT(dstOffset + size <= pBuffer->mSize);
 
@@ -7417,7 +7440,7 @@ void vk_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* 
 	region.srcOffset = srcOffset;
 	region.dstOffset = dstOffset;
 	region.size = (VkDeviceSize)size;
-	vkCmdCopyBuffer(pCmd->mVulkan.pVkCmdBuf, pSrcBuffer->mVulkan.pVkBuffer, pBuffer->mVulkan.pVkBuffer, 1, &region);
+	vkCmdCopyBuffer(pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pBuffer->mVk.pBuffer, 1, &region);
 }
 
 typedef struct SubresourceDataDesc
@@ -7458,7 +7481,7 @@ void vk_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, c
 		copy.imageExtent.depth = depth;
 
 		vkCmdCopyBufferToImage(
-			pCmd->mVulkan.pVkCmdBuf, pSrcBuffer->mVulkan.pVkBuffer, pTexture->mVulkan.pVkImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+			pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
 			&copy);
 	}
 	else
@@ -7491,7 +7514,7 @@ void vk_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, c
 		}
 
 		vkCmdCopyBufferToImage(
-			pCmd->mVulkan.pVkCmdBuf, pSrcBuffer->mVulkan.pVkBuffer, pTexture->mVulkan.pVkImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+			pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 			numOfPlanes, bufferImagesCopy);
 	}
 }
@@ -7525,7 +7548,7 @@ void vk_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, con
 		copy.imageExtent.depth = depth;
 
 		vkCmdCopyImageToBuffer(
-			pCmd->mVulkan.pVkCmdBuf, pTexture->mVulkan.pVkImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pDstBuffer->mVulkan.pVkBuffer, 1,
+			pCmd->mVk.pCmdBuf, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pDstBuffer->mVk.pBuffer, 1,
 			&copy);
 	}
 	else
@@ -7558,7 +7581,7 @@ void vk_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, con
 		}
 
 		vkCmdCopyImageToBuffer(
-			pCmd->mVulkan.pVkCmdBuf, pTexture->mVulkan.pVkImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pDstBuffer->mVulkan.pVkBuffer,
+			pCmd->mVk.pCmdBuf, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pDstBuffer->mVk.pBuffer,
 			numOfPlanes, bufferImagesCopy);
 	}
 }
@@ -7568,7 +7591,7 @@ void vk_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, con
 void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSignalSemaphore, Fence* pFence, uint32_t* pImageIndex)
 {
 	ASSERT(pRenderer);
-	ASSERT(VK_NULL_HANDLE != pRenderer->mVulkan.pVkDevice);
+	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	ASSERT(pSignalSemaphore || pFence);
 
 #if defined(QUEST_VR)
@@ -7576,7 +7599,7 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
     hook_acquire_next_image(pSwapChain, pImageIndex);
     return;
 #else
-    ASSERT(VK_NULL_HANDLE != pSwapChain->mVulkan.pSwapChain);
+    ASSERT(VK_NULL_HANDLE != pSwapChain->mVk.pSwapChain);
 #endif
 
 	VkResult vk_res = {};
@@ -7584,31 +7607,31 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 	if (pFence != NULL)
 	{
 		vk_res = vkAcquireNextImageKHR(
-			pRenderer->mVulkan.pVkDevice, pSwapChain->mVulkan.pSwapChain, UINT64_MAX, VK_NULL_HANDLE, pFence->mVulkan.pVkFence,
+			pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, UINT64_MAX, VK_NULL_HANDLE, pFence->mVk.pFence,
 			pImageIndex);
 
 		// If swapchain is out of date, let caller know by setting image index to -1
 		if (vk_res == VK_ERROR_OUT_OF_DATE_KHR)
 		{
 			*pImageIndex = -1;
-			vkResetFences(pRenderer->mVulkan.pVkDevice, 1, &pFence->mVulkan.pVkFence);
-			pFence->mVulkan.mSubmitted = false;
+			vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence);
+			pFence->mVk.mSubmitted = false;
 			return;
 		}
 
-		pFence->mVulkan.mSubmitted = true;
+		pFence->mVk.mSubmitted = true;
 	}
 	else
 	{
 		vk_res = vkAcquireNextImageKHR(
-			pRenderer->mVulkan.pVkDevice, pSwapChain->mVulkan.pSwapChain, UINT64_MAX, pSignalSemaphore->mVulkan.pVkSemaphore,
+			pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, UINT64_MAX, pSignalSemaphore->mVk.pSemaphore,
 			VK_NULL_HANDLE, pImageIndex);    //-V522
 
 		// If swapchain is out of date, let caller know by setting image index to -1
 		if (vk_res == VK_ERROR_OUT_OF_DATE_KHR)
 		{
 			*pImageIndex = -1;
-			pSignalSemaphore->mVulkan.mSignaled = false;
+			pSignalSemaphore->mVk.mSignaled = false;
 			return;
 		}
 
@@ -7618,12 +7641,12 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 		if (vk_res == VK_SUBOPTIMAL_KHR)
 		{
 			LOGF(LogLevel::eINFO, "vkAcquireNextImageKHR returned VK_SUBOPTIMAL_KHR. If window was just resized, ignore this message.");
-			pSignalSemaphore->mVulkan.mSignaled = true;
+			pSignalSemaphore->mVk.mSignaled = true;
 			return;
 		}
 
 		CHECK_VKRESULT(vk_res);
-		pSignalSemaphore->mVulkan.mSignaled = true;
+		pSignalSemaphore->mVk.mSignaled = true;
 	}
 }
 
@@ -7651,12 +7674,12 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		ASSERT(ppSignalSemaphores);
 	}
 
-	ASSERT(VK_NULL_HANDLE != pQueue->mVulkan.pVkQueue);
+	ASSERT(VK_NULL_HANDLE != pQueue->mVk.pQueue);
 
 	VkCommandBuffer* cmds = (VkCommandBuffer*)alloca(cmdCount * sizeof(VkCommandBuffer));
 	for (uint32_t i = 0; i < cmdCount; ++i)
 	{
-		cmds[i] = ppCmds[i]->mVulkan.pVkCmdBuf;
+		cmds[i] = ppCmds[i]->mVk.pCmdBuf;
 	}
 
 	VkSemaphore*          wait_semaphores = waitSemaphoreCount ? (VkSemaphore*)alloca(waitSemaphoreCount * sizeof(VkSemaphore)) : NULL;
@@ -7664,13 +7687,13 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	uint32_t              waitCount = 0;
 	for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
 	{
-		if (ppWaitSemaphores[i]->mVulkan.mSignaled)
+		if (ppWaitSemaphores[i]->mVk.mSignaled)
 		{
-			wait_semaphores[waitCount] = ppWaitSemaphores[i]->mVulkan.pVkSemaphore;    //-V522
+			wait_semaphores[waitCount] = ppWaitSemaphores[i]->mVk.pSemaphore;    //-V522
 			wait_masks[waitCount] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 			++waitCount;
 
-			ppWaitSemaphores[i]->mVulkan.mSignaled = false;
+			ppWaitSemaphores[i]->mVk.mSignaled = false;
 		}
 	}
 
@@ -7678,11 +7701,11 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	uint32_t     signalCount = 0;
 	for (uint32_t i = 0; i < signalSemaphoreCount; ++i)
 	{
-		if (!ppSignalSemaphores[i]->mVulkan.mSignaled)
+		if (!ppSignalSemaphores[i]->mVk.mSignaled)
 		{
-			signal_semaphores[signalCount] = ppSignalSemaphores[i]->mVulkan.pVkSemaphore;    //-V522
-			ppSignalSemaphores[i]->mVulkan.mCurrentNodeIndex = pQueue->mNodeIndex;
-			ppSignalSemaphores[i]->mVulkan.mSignaled = true;
+			signal_semaphores[signalCount] = ppSignalSemaphores[i]->mVk.pSemaphore;    //-V522
+			ppSignalSemaphores[i]->mVk.mCurrentNodeIndex = pQueue->mNodeIndex;
+			ppSignalSemaphores[i]->mVk.mSignaled = true;
 			++signalCount;
 		}
 	}
@@ -7699,9 +7722,9 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	submit_info.pSignalSemaphores = signal_semaphores;
 
 	VkDeviceGroupSubmitInfo deviceGroupSubmitInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_SUBMIT_INFO_KHR };
-	if (pQueue->mVulkan.mGpuMode == GPU_MODE_LINKED)
+	if (pQueue->mVk.mGpuMode == GPU_MODE_LINKED)
 	{
-		uint32_t* pVkDeviceMasks = NULL;
+		uint32_t* pDeviceMasks = NULL;
 		uint32_t* pSignalIndices = NULL;
 		uint32_t* pWaitIndices = NULL;
 		deviceGroupSubmitInfo.pNext = NULL;
@@ -7709,13 +7732,13 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		deviceGroupSubmitInfo.signalSemaphoreCount = submit_info.signalSemaphoreCount;
 		deviceGroupSubmitInfo.waitSemaphoreCount = submit_info.waitSemaphoreCount;
 
-		pVkDeviceMasks = (uint32_t*)alloca(deviceGroupSubmitInfo.commandBufferCount * sizeof(uint32_t));
+		pDeviceMasks = (uint32_t*)alloca(deviceGroupSubmitInfo.commandBufferCount * sizeof(uint32_t));
 		pSignalIndices = (uint32_t*)alloca(deviceGroupSubmitInfo.signalSemaphoreCount * sizeof(uint32_t));
 		pWaitIndices = (uint32_t*)alloca(deviceGroupSubmitInfo.waitSemaphoreCount * sizeof(uint32_t));
 
 		for (uint32_t i = 0; i < deviceGroupSubmitInfo.commandBufferCount; ++i)
 		{
-			pVkDeviceMasks[i] = (1 << ppCmds[i]->mVulkan.mNodeIndex);
+			pDeviceMasks[i] = (1 << ppCmds[i]->mVk.mNodeIndex);
 		}
 		for (uint32_t i = 0; i < deviceGroupSubmitInfo.signalSemaphoreCount; ++i)
 		{
@@ -7723,10 +7746,10 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		}
 		for (uint32_t i = 0; i < deviceGroupSubmitInfo.waitSemaphoreCount; ++i)
 		{
-			pWaitIndices[i] = ppWaitSemaphores[i]->mVulkan.mCurrentNodeIndex;
+			pWaitIndices[i] = ppWaitSemaphores[i]->mVk.mCurrentNodeIndex;
 		}
 
-		deviceGroupSubmitInfo.pCommandBufferDeviceMasks = pVkDeviceMasks;
+		deviceGroupSubmitInfo.pCommandBufferDeviceMasks = pDeviceMasks;
 		deviceGroupSubmitInfo.pSignalSemaphoreDeviceIndices = pSignalIndices;
 		deviceGroupSubmitInfo.pWaitSemaphoreDeviceIndices = pWaitIndices;
 		submit_info.pNext = &deviceGroupSubmitInfo;
@@ -7735,11 +7758,11 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	// Lightweight lock to make sure multiple threads dont use the same queue simultaneously
 	// Many setups have just one queue family and one queue. In this case, async compute, async transfer doesn't exist and we end up using
 	// the same queue for all three operations
-	MutexLock lock(*pQueue->mVulkan.pSubmitMutex);
-	CHECK_VKRESULT(vkQueueSubmit(pQueue->mVulkan.pVkQueue, 1, &submit_info, pFence ? pFence->mVulkan.pVkFence : VK_NULL_HANDLE));
+	MutexLock lock(*pQueue->mVk.pSubmitMutex);
+	CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
 
 	if (pFence)
-		pFence->mVulkan.mSubmitted = true;
+		pFence->mVk.mSubmitted = true;
 }
 
 void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
@@ -7764,16 +7787,16 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 			ASSERT(ppWaitSemaphores);
 		}
 
-		ASSERT(VK_NULL_HANDLE != pQueue->mVulkan.pVkQueue);
+		ASSERT(VK_NULL_HANDLE != pQueue->mVk.pQueue);
 
 		VkSemaphore* wait_semaphores = waitSemaphoreCount ? (VkSemaphore*)alloca(waitSemaphoreCount * sizeof(VkSemaphore)) : NULL;
 		uint32_t     waitCount = 0;
 		for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
 		{
-			if (ppWaitSemaphores[i]->mVulkan.mSignaled)
+			if (ppWaitSemaphores[i]->mVk.mSignaled)
 			{
-				wait_semaphores[waitCount] = ppWaitSemaphores[i]->mVulkan.pVkSemaphore;    //-V522
-				ppWaitSemaphores[i]->mVulkan.mSignaled = false;
+				wait_semaphores[waitCount] = ppWaitSemaphores[i]->mVk.pSemaphore;    //-V522
+				ppWaitSemaphores[i]->mVk.mSignaled = false;
 				++waitCount;
 			}
 		}
@@ -7786,14 +7809,14 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 		present_info.waitSemaphoreCount = waitCount;
 		present_info.pWaitSemaphores = wait_semaphores;
 		present_info.swapchainCount = 1;
-		present_info.pSwapchains = &(pSwapChain->mVulkan.pSwapChain);
+		present_info.pSwapchains = &(pSwapChain->mVk.pSwapChain);
 		present_info.pImageIndices = &(presentIndex);
 		present_info.pResults = NULL;
 
 		// Lightweight lock to make sure multiple threads dont use the same queue simultaneously
-		MutexLock lock(*pQueue->mVulkan.pSubmitMutex);
+		MutexLock lock(*pQueue->mVk.pSubmitMutex);
 		VkResult  vk_res = vkQueuePresentKHR(
-            pSwapChain->mVulkan.pPresentQueue ? pSwapChain->mVulkan.pPresentQueue : pQueue->mVulkan.pVkQueue, &present_info);
+            pSwapChain->mVk.pPresentQueue ? pSwapChain->mVk.pPresentQueue : pQueue->mVk.pQueue, &present_info);
 
 		if (vk_res == VK_ERROR_DEVICE_LOST)
 		{
@@ -7826,14 +7849,14 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 	uint32_t numValidFences = 0;
 	for (uint32_t i = 0; i < fenceCount; ++i)
 	{
-		if (ppFences[i]->mVulkan.mSubmitted)
-			fences[numValidFences++] = ppFences[i]->mVulkan.pVkFence;
+		if (ppFences[i]->mVk.mSubmitted)
+			fences[numValidFences++] = ppFences[i]->mVk.pFence;
 	}
 
 	if (numValidFences)
 	{
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-		VkResult result = vkWaitForFences(pRenderer->mVulkan.pVkDevice, numValidFences, fences, VK_TRUE, UINT64_MAX);
+		VkResult result = vkWaitForFences(pRenderer->mVk.pDevice, numValidFences, fences, VK_TRUE, UINT64_MAX);
 		if (pRenderer->mAftermathSupport)
 		{
 			if (VK_ERROR_DEVICE_LOST == result)
@@ -7845,31 +7868,31 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 			}
 		}
 #else
-		CHECK_VKRESULT(vkWaitForFences(pRenderer->mVulkan.pVkDevice, numValidFences, fences, VK_TRUE, UINT64_MAX));
+		CHECK_VKRESULT(vkWaitForFences(pRenderer->mVk.pDevice, numValidFences, fences, VK_TRUE, UINT64_MAX));
 #endif
-		CHECK_VKRESULT(vkResetFences(pRenderer->mVulkan.pVkDevice, numValidFences, fences));
+		CHECK_VKRESULT(vkResetFences(pRenderer->mVk.pDevice, numValidFences, fences));
 	}
 
 	for (uint32_t i = 0; i < fenceCount; ++i)
-		ppFences[i]->mVulkan.mSubmitted = false;
+		ppFences[i]->mVk.mSubmitted = false;
 }
 
 void vk_waitQueueIdle(Queue* pQueue)
 {
-	CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVulkan.pVkQueue));
+	CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVk.pQueue));
 }
 
 void vk_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
 {
 	*pFenceStatus = FENCE_STATUS_COMPLETE;
 
-	if (pFence->mVulkan.mSubmitted)
+	if (pFence->mVk.mSubmitted)
 	{
-		VkResult vkRes = vkGetFenceStatus(pRenderer->mVulkan.pVkDevice, pFence->mVulkan.pVkFence);
+		VkResult vkRes = vkGetFenceStatus(pRenderer->mVk.pDevice, pFence->mVk.pFence);
 		if (vkRes == VK_SUCCESS)
 		{
-			vkResetFences(pRenderer->mVulkan.pVkDevice, 1, &pFence->mVulkan.pVkFence);
-			pFence->mVulkan.mSubmitted = false;
+			vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence);
+			pFence->mVk.mSubmitted = false;
 		}
 
 		*pFenceStatus = vkRes == VK_SUCCESS ? FENCE_STATUS_COMPLETE : FENCE_STATUS_INCOMPLETE;
@@ -7908,9 +7931,9 @@ uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowH
 	VkSurfaceKHR surface;
 	CreateSurface(pRenderer, *hwnd, &surface);
 	VkSurfaceCapabilitiesKHR surfaceCaps = {};
-	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVulkan.pVkActiveGPU, surface, &surfaceCaps);
+	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVk.pGpu, surface, &surfaceCaps);
 	uint32_t imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, surfaceCaps.minImageCount + 1);
-	vkDestroySurfaceKHR(pRenderer->mVulkan.pVkInstance, surface, &gVkAllocationCallbacks);
+	vkDestroySurfaceKHR(pRenderer->mVk.pInstance, surface, &gVkAllocationCallbacks);
 	return imageCount;
 #endif
 }
@@ -7967,18 +7990,18 @@ void vk_cmdExecuteIndirect(
 
 	if (pCommandSignature->mDrawType == INDIRECT_DRAW || pCommandSignature->mDrawType == INDIRECT_DRAW_INDEX)
 	{
-		if (pCmd->pRenderer->pActiveGpuSettings->mMultiDrawIndirect)
+		if (pCmd->pRenderer->pSettings->mMultiDrawIndirect)
 		{
 			if (pCounterBuffer && drawIndirectCount)
 			{
 				drawIndirectCount(
-					pCmd->mVulkan.pVkCmdBuf, pIndirectBuffer->mVulkan.pVkBuffer, bufferOffset, pCounterBuffer->mVulkan.pVkBuffer,
+					pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset, pCounterBuffer->mVk.pBuffer,
 					counterBufferOffset, maxCommandCount, pCommandSignature->mStride);
 			}
 			else
 			{
 				drawIndirect(
-					pCmd->mVulkan.pVkCmdBuf, pIndirectBuffer->mVulkan.pVkBuffer, bufferOffset, maxCommandCount, pCommandSignature->mStride);
+					pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset, maxCommandCount, pCommandSignature->mStride);
 			}
 		}
 		else
@@ -7987,7 +8010,7 @@ void vk_cmdExecuteIndirect(
 			for (uint32_t cmd = 0; cmd < maxCommandCount; ++cmd)
 			{
 				drawIndirect(
-					pCmd->mVulkan.pVkCmdBuf, pIndirectBuffer->mVulkan.pVkBuffer, bufferOffset + cmd * pCommandSignature->mStride, 1, pCommandSignature->mStride);
+					pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + cmd * pCommandSignature->mStride, 1, pCommandSignature->mStride);
 			}
 		}
 	}
@@ -7995,7 +8018,7 @@ void vk_cmdExecuteIndirect(
 	{
 		for (uint32_t i = 0; i < maxCommandCount; ++i)
 		{
-			vkCmdDispatchIndirect(pCmd->mVulkan.pVkCmdBuf, pIndirectBuffer->mVulkan.pVkBuffer, bufferOffset + i * pCommandSignature->mStride);
+			vkCmdDispatchIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + i * pCommandSignature->mStride);
 		}
 	}
 }
@@ -8022,7 +8045,7 @@ void vk_getTimestampFrequency(Queue* pQueue, double* pFrequency)
 	// Handle the conversion logic here.
 	*pFrequency =
 		1.0f /
-		((double)pQueue->mVulkan.mTimestampPeriod /*ns/tick number of nanoseconds required for a timestamp query to be incremented by 1*/
+		((double)pQueue->mVk.mTimestampPeriod /*ns/tick number of nanoseconds required for a timestamp query to be incremented by 1*/
 		 * 1e-9);                                 // convert to ticks/sec (DX12 standard)
 }
 
@@ -8035,9 +8058,9 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(ppQueryPool);
 
-	pQueryPool->mVulkan.mType = util_to_vk_query_type(pDesc->mType);
+	pQueryPool->mVk.mType = util_to_vk_query_type(pDesc->mType);
 	pQueryPool->mCount = pDesc->mQueryCount;
-	pQueryPool->mVulkan.mNodeIndex = pDesc->mNodeIndex;
+	pQueryPool->mVk.mNodeIndex = pDesc->mNodeIndex;
 
 	VkQueryPoolCreateInfo createInfo = {};
 	createInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
@@ -8047,7 +8070,7 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	createInfo.flags = 0;
 	createInfo.pipelineStatistics = 0;
 	CHECK_VKRESULT(
-		vkCreateQueryPool(pRenderer->mVulkan.pVkDevice, &createInfo, &gVkAllocationCallbacks, &pQueryPool->mVulkan.pVkQueryPool));
+		vkCreateQueryPool(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &pQueryPool->mVk.pQueryPool));
 	ResetQueryPool(pRenderer, pQueryPool);
 
 	*ppQueryPool = pQueryPool;
@@ -8057,19 +8080,19 @@ void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
 	ASSERT(pRenderer);
 	ASSERT(pQueryPool);
-	vkDestroyQueryPool(pRenderer->mVulkan.pVkDevice, pQueryPool->mVulkan.pVkQueryPool, &gVkAllocationCallbacks);
+	vkDestroyQueryPool(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool, &gVkAllocationCallbacks);
 
 	SAFE_FREE(pQueryPool);
 }
 
 void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	VkQueryType type = pQueryPool->mVulkan.mType;
+	VkQueryType type = pQueryPool->mVk.mType;
 	switch (type)
 	{
 		case VK_QUERY_TYPE_TIMESTAMP:
 			vkCmdWriteTimestamp(
-				pCmd->mVulkan.pVkCmdBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pQueryPool->mVulkan.pVkQueryPool, pQuery->mIndex);
+				pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, pQuery->mIndex);
 			break;
 		case VK_QUERY_TYPE_PIPELINE_STATISTICS: break;
 		case VK_QUERY_TYPE_OCCLUSION: break;
@@ -8079,12 +8102,12 @@ void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 
 void vk_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	VkQueryType type = pQueryPool->mVulkan.mType;
+	VkQueryType type = pQueryPool->mVk.mType;
 	switch (type)
 	{
 	case VK_QUERY_TYPE_TIMESTAMP:
 		vkCmdWriteTimestamp(
-			pCmd->mVulkan.pVkCmdBuf, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pQueryPool->mVulkan.pVkQueryPool, pQuery->mIndex);
+			pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, pQuery->mIndex);
 		break;
 	case VK_QUERY_TYPE_PIPELINE_STATISTICS: break;
 	case VK_QUERY_TYPE_OCCLUSION: break;
@@ -8101,27 +8124,27 @@ void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffe
 
 	VkQueryResultFlags flags = VK_QUERY_RESULT_64_BIT;
 	vkCmdCopyQueryPoolResults(
-		pCmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, startQuery, queryCount, pReadbackBuffer->mVulkan.pVkBuffer, 0,
+		pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery, queryCount, pReadbackBuffer->mVk.pBuffer, 0,
 		sizeof(uint64_t), flags);
-	vkCmdResetQueryPool(pCmd->mVulkan.pVkCmdBuf, pQueryPool->mVulkan.pVkQueryPool, startQuery, queryCount);
+	vkCmdResetQueryPool(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery, queryCount);
 }
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
 void vk_calculateMemoryStats(Renderer* pRenderer, char** stats)
 {
-	vmaBuildStatsString(pRenderer->mVulkan.pVmaAllocator, stats, VK_TRUE);
+	vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE);
 }
 
 void vk_freeMemoryStats(Renderer* pRenderer, char* stats)
 {
-	vmaFreeStatsString(pRenderer->mVulkan.pVmaAllocator, stats);
+	vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats);
 }
 
 void vk_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
 	VmaTotalStatistics stats = {};
-	vmaCalculateStatistics(pRenderer->mVulkan.pVmaAllocator, &stats);
+	vmaCalculateStatistics(pRenderer->mVk.pVmaAllocator, &stats);
 	*usedBytes = stats.total.statistics.allocationBytes;
 	*totalAllocatedBytes = stats.total.statistics.blockBytes;
 }
@@ -8130,7 +8153,7 @@ void vk_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* t
 /************************************************************************/
 void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
+	if (pCmd->pRenderer->mVk.mDebugUtilsExtension)
 	{
 		VkDebugUtilsLabelEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
@@ -8139,9 +8162,9 @@ void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pN
 		markerInfo.color[2] = b;
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pLabelName = pName;
-		vkCmdBeginDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
+		vkCmdBeginDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf, &markerInfo);
 	}
-	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	else if (pCmd->pRenderer->mVk.mDebugMarkerExtension)
 	{
 		VkDebugMarkerMarkerInfoEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
@@ -8150,25 +8173,25 @@ void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pN
 		markerInfo.color[2] = b;
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pMarkerName = pName;
-		vkCmdDebugMarkerBeginEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
+		vkCmdDebugMarkerBeginEXT(pCmd->mVk.pCmdBuf, &markerInfo);
 	}
 }
 
 void vk_cmdEndDebugMarker(Cmd* pCmd)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
+	if (pCmd->pRenderer->mVk.mDebugUtilsExtension)
 	{
-		vkCmdEndDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf);
+		vkCmdEndDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf);
 	}
-	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	else if (pCmd->pRenderer->mVk.mDebugMarkerExtension)
 	{
-		vkCmdDebugMarkerEndEXT(pCmd->mVulkan.pVkCmdBuf);
+		vkCmdDebugMarkerEndEXT(pCmd->mVk.pCmdBuf);
 	}
 }
 
 void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-	if (pCmd->pRenderer->mVulkan.mDebugUtilsExtension)
+	if (pCmd->pRenderer->mVk.mDebugUtilsExtension)
 	{
 		VkDebugUtilsLabelEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
@@ -8177,9 +8200,9 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 		markerInfo.color[2] = b;
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pLabelName = pName;
-		vkCmdInsertDebugUtilsLabelEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
+		vkCmdInsertDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf, &markerInfo);
 	}
-	else if (pCmd->pRenderer->mVulkan.mDebugMarkerExtension)
+	else if (pCmd->pRenderer->mVk.mDebugMarkerExtension)
 	{
 		VkDebugMarkerMarkerInfoEXT markerInfo = {};
 		markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
@@ -8188,13 +8211,13 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 		markerInfo.color[2] = b;
 		markerInfo.color[3] = 1.0f;
 		markerInfo.pMarkerName = pName;
-		vkCmdDebugMarkerInsertEXT(pCmd->mVulkan.pVkCmdBuf, &markerInfo);
+		vkCmdDebugMarkerInsertEXT(pCmd->mVk.pCmdBuf, &markerInfo);
 	}
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	if (pCmd->pRenderer->mAftermathSupport)
 	{
-		vkCmdSetCheckpointNV(pCmd->pVkCmdBuf, pName);
+		vkCmdSetCheckpointNV(pCmd->pCmdBuf, pName);
 	}
 #endif
 }
@@ -8214,23 +8237,23 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
 	{
 		return;
 	}
-	if (pRenderer->mVulkan.mDebugUtilsExtension)
+	if (pRenderer->mVk.mDebugUtilsExtension)
 	{
 		VkDebugUtilsObjectNameInfoEXT nameInfo = {};
 		nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
 		nameInfo.objectType = type;
 		nameInfo.objectHandle = handle;
 		nameInfo.pObjectName = pName;
-		vkSetDebugUtilsObjectNameEXT(pRenderer->mVulkan.pVkDevice, &nameInfo);
+		vkSetDebugUtilsObjectNameEXT(pRenderer->mVk.pDevice, &nameInfo);
 	}
-	else if (pRenderer->mVulkan.mDebugMarkerExtension)
+	else if (pRenderer->mVk.mDebugMarkerExtension)
 	{
 		VkDebugMarkerObjectNameInfoEXT nameInfo = {};
 		nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT;
 		nameInfo.objectType = typeExt;
 		nameInfo.object = handle;
 		nameInfo.pObjectName = pName;
-		vkDebugMarkerSetObjectNameEXT(pRenderer->mVulkan.pVkDevice, &nameInfo);
+		vkDebugMarkerSetObjectNameEXT(pRenderer->mVk.pDevice, &nameInfo);
 	}
 #endif
 }
@@ -8240,7 +8263,7 @@ void vk_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
 	ASSERT(pName);
-	SetVkObjectName(pRenderer, (uint64_t)pBuffer->mVulkan.pVkBuffer, VK_OBJECT_TYPE_BUFFER, VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT, pName);
+	SetVkObjectName(pRenderer, (uint64_t)pBuffer->mVk.pBuffer, VK_OBJECT_TYPE_BUFFER, VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT, pName);
 }
 
 void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
@@ -8248,7 +8271,7 @@ void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName
 	ASSERT(pRenderer);
 	ASSERT(pTexture);
 	ASSERT(pName);
-	SetVkObjectName(pRenderer, (uint64_t)pTexture->mVulkan.pVkImage, VK_OBJECT_TYPE_IMAGE, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT, pName);
+	SetVkObjectName(pRenderer, (uint64_t)pTexture->mVk.pImage, VK_OBJECT_TYPE_IMAGE, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT, pName);
 }
 
 void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName)
@@ -8261,7 +8284,7 @@ void vk_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pN
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
 	ASSERT(pName);
-	SetVkObjectName(pRenderer, (uint64_t)pPipeline->mVulkan.pVkPipeline, VK_OBJECT_TYPE_PIPELINE, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT, pName);
+	SetVkObjectName(pRenderer, (uint64_t)pPipeline->mVk.pPipeline, VK_OBJECT_TYPE_PIPELINE, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT, pName);
 }
 
 void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)

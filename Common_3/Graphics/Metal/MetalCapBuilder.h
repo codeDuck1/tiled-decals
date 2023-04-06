@@ -87,20 +87,20 @@ inline void utils_caps_builder(Renderer* pRenderer)
 		if(mtlFmt != TIF_MTLPixelFormatInvalid)
 		{
 #ifndef TARGET_IOS
-			pRenderer->pCapBits->canShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
-			pRenderer->pCapBits->canShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pRenderer->pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pRenderer->pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
 #else
-			pRenderer->pCapBits->canShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
-			pRenderer->pCapBits->canShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pRenderer->pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pRenderer->pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
 #endif
 		}
 		else
 		{
-			pRenderer->pCapBits->canShaderReadFrom[i] = false;
+			pRenderer->pCapBits->mCanShaderReadFrom[i] = false;
 		}
 	}
-#define CAN_SHADER_WRITE(x) pRenderer->pCapBits->canShaderWriteTo[TinyImageFormat_##x] = true;
-#define CAN_RENDER_TARGET_WRITE(x) pRenderer->pCapBits->canRenderTargetWriteTo[TinyImageFormat_##x] = true;
+#define CAN_SHADER_WRITE(x) pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_##x] = true;
+#define CAN_RENDER_TARGET_WRITE(x) pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_##x] = true;
 
 #if defined(ENABLE_TEXTURE_READ_WRITE)
 	if (@available(macOS 10.13, iOS 11.0, *))
@@ -206,12 +206,12 @@ inline void utils_caps_builder(Renderer* pRenderer)
     
     bool depth24Stencil8Supported = [pRenderer->pDevice isDepth24Stencil8PixelFormatSupported];
     
-    pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pRenderer->pCapBits->canShaderWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->canShaderWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pRenderer->pCapBits->canRenderTargetWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->canRenderTargetWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
     
 #else // iOS
 	uint32_t familyTier = 0;
@@ -240,34 +240,34 @@ inline void utils_caps_builder(Renderer* pRenderer)
     if (familyTier == 1)
 	{
 		// this is a tier 1 decide so no astc and XR
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_4x4_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_4x4_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_5x4_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_5x4_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_5x5_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_5x5_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_6x5_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_6x5_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_6x6_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_6x6_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x5_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x5_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x6_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x6_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x8_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_8x8_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x5_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x5_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x6_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x6_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x8_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x8_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x10_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_10x10_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_12x10_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_12x10_SRGB] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_12x12_UNORM] = false;
-		pRenderer->pCapBits->canShaderReadFrom[TinyImageFormat_ASTC_12x12_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_SRGB] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_UNORM] = false;
+		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_SRGB] = false;
 
 		// TODO when TinyImageFormat supports XR formats exclude them here for tier 1
 	}
@@ -326,8 +326,8 @@ inline void utils_caps_builder(Renderer* pRenderer)
 
 	if (@available(iOS 13, *))
 	{
-		pRenderer->pCapBits->canShaderWriteTo[TinyImageFormat_D16_UNORM] = true;
-		pRenderer->pCapBits->canRenderTargetWriteTo[TinyImageFormat_D16_UNORM] = true;
+		pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_D16_UNORM] = true;
+		pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D16_UNORM] = true;
 	}
 
 #endif

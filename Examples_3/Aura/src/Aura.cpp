@@ -518,8 +518,8 @@ public:
 		RendererDesc settings = {};
 #ifdef VULKAN
 		const char* rtIndexVSExtension = VK_EXT_SHADER_VIEWPORT_INDEX_LAYER_EXTENSION_NAME;
-		settings.mVulkan.mDeviceExtensionCount = 1;
-		settings.mVulkan.ppDeviceExtensions = &rtIndexVSExtension;
+		settings.mVk.mDeviceExtensionCount = 1;
+		settings.mVk.ppDeviceExtensions = &rtIndexVSExtension;
 #endif
 		initRenderer(GetName(), &settings, &pRenderer);
 		//check for init success
@@ -1134,7 +1134,7 @@ public:
 #endif
 
 #if defined(XBOX)
-				esramResetAllocations(pRenderer->mD3D12.pESRAMManager);
+				esramResetAllocations(pRenderer->mDx.pESRAMManager);
 #endif
 			}
 		}
@@ -1625,7 +1625,7 @@ public:
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
 				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectCommandBuffer)
+				if (pRenderer->pSettings->mIndirectCommandBuffer)
 				{
 					// Required to generate ICB (to bind index buffer)
 					compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
@@ -1983,7 +1983,7 @@ public:
 		/************************************************************************/
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+		if (pRenderer->pSettings->mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
@@ -2071,11 +2071,11 @@ public:
 			}
 		}
 		// Triangle culling compute shader
-		triangleCulling.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
+		triangleCulling.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
-		batchCompaction.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
+		batchCompaction.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
 		// Clear buffers compute shader
-		clearBuffer.mStages[0].pFileName = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
+		clearBuffer.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
 		// Clear light clusters compute shader
 		clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
 		// Cluster lights compute shader
@@ -2131,9 +2131,8 @@ public:
 
 	void addPipelines()
 	{
-		aura::addPipelines(pPipelineCache, (aura::TinyImageFormat)pSwapChain->ppRenderTargets[0]->mFormat, (aura::TinyImageFormat)pDepthBuffer->mFormat,
-			(aura::SampleCount)pSwapChain->ppRenderTargets[0]->mSampleCount, pSwapChain->ppRenderTargets[0]->mSampleQuality);
-
+		aura::addPipelines(pPipelineCache, pSwapChain->ppRenderTargets[0]->mFormat, pDepthBuffer->mFormat,
+			pSwapChain->ppRenderTargets[0]->mSampleCount, pSwapChain->ppRenderTargets[0]->mSampleQuality);
 		/************************************************************************/
 		// Setup compute pipelines for triangle filtering
 		/************************************************************************/
@@ -2241,7 +2240,7 @@ public:
 		blendStateSkyBoxDesc.mSrcAlphaFactors[0] = BC_ZERO;
 		blendStateSkyBoxDesc.mDstAlphaFactors[0] = BC_ONE;
 
-		blendStateSkyBoxDesc.mMasks[0] = ALL;
+		blendStateSkyBoxDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateSkyBoxDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 
 		// Setup pipeline settings
@@ -2492,7 +2491,7 @@ public:
 		uint32_t materialIDPerDrawCall[INSTANCE_BUFFER_SIZE] = {};
 		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 		uint32_t iAlpha = 0, iNoAlpha = 0;
-		const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
@@ -2503,7 +2502,7 @@ public:
 				uint32_t indirectArgsDwordsIndex = GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iAlpha;
 				}
@@ -2522,7 +2521,7 @@ public:
 				uint32_t indirectArgsDwordsIndex = GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iNoAlpha;
 				}

@@ -670,13 +670,13 @@ static ResourceLoader* pResourceLoader = NULL;
 
 static uint32_t util_get_texture_row_alignment(Renderer* pRenderer)
 {
-	return max(1u, pRenderer->pActiveGpuSettings->mUploadBufferTextureRowAlignment);
+	return max(1u, pRenderer->pSettings->mUploadBufferTextureRowAlignment);
 }
 
 static uint32_t util_get_texture_subresource_alignment(Renderer* pRenderer, TinyImageFormat fmt = TinyImageFormat_UNDEFINED)
 {
 	uint32_t blockSize = max(1u, TinyImageFormat_BitSizeOfBlock(fmt) >> 3);
-	uint32_t alignment = round_up(pRenderer->pActiveGpuSettings->mUploadBufferTextureAlignment, blockSize);
+	uint32_t alignment = round_up(pRenderer->pSettings->mUploadBufferTextureAlignment, blockSize);
 	return round_up(alignment, util_get_texture_row_alignment(pRenderer));
 }
 
@@ -1273,7 +1273,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 #if defined(VULKAN)
 			if (pTextureDesc->pYcbcrSampler)
 			{
-				textureDesc.pVkSamplerYcbcrConversionInfo = &pTextureDesc->pYcbcrSampler->mVulkan.mVkSamplerYcbcrConversionInfo;
+				textureDesc.pSamplerYcbcrConversionInfo = &pTextureDesc->pYcbcrSampler->mVk.mSamplerYcbcrConversionInfo;
 			}
 #endif
 			addTexture(pRenderer, &textureDesc, pTextureDesc->ppTexture);
@@ -4295,8 +4295,8 @@ static bool load_shader_stage_byte_code(
 		{
 			// Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
 			derivativeHash =
-				(uint64_t)pRenderer->mVulkan.mShaderSampledImageArrayDynamicIndexingSupported |
-				(uint64_t)pRenderer->mVulkan.mDescriptorIndexingExtension << 1;
+				(uint64_t)pRenderer->mVk.mShaderSampledImageArrayDynamicIndexingSupported |
+				(uint64_t)pRenderer->mVk.mDescriptorIndexingExtension << 1;
 		}
 #endif
 

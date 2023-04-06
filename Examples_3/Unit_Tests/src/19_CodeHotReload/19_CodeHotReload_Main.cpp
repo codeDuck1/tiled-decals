@@ -1070,7 +1070,7 @@ class CodeHotReload : public IApp
 		blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
 		blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
 		blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-		blendStateDesc.mMasks[0] = ALL;
+		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateDesc.mIndependentBlend = false;
 

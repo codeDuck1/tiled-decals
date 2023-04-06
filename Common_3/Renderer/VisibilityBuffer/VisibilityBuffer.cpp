@@ -622,9 +622,9 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	ASSERT(pDesc->mNumBuffers > 0);
 
 	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
-	gVBSettings.mUseIndirectCommandBuffer = pRenderer->pActiveGpuSettings->mIndirectCommandBuffer;
-	gVBSettings.mUseIndirectRootConstant = pRenderer->pActiveGpuSettings->mIndirectRootConstant;
-	gVBSettings.mUniformBufferAlignment = pRenderer->pActiveGpuSettings->mUniformBufferAlignment;
+	gVBSettings.mUseIndirectCommandBuffer = pRenderer->pSettings->mIndirectCommandBuffer;
+	gVBSettings.mUseIndirectRootConstant = pRenderer->pSettings->mIndirectRootConstant;
+	gVBSettings.mUniformBufferAlignment = pRenderer->pSettings->mUniformBufferAlignment;
 	gVBSettings.mNumGeomSets = pDesc->mNumGeometrySets;
 	gVBSettings.mNumViews = pDesc->mNumViews;
 	gVBSettings.mFilterBatchCount = pDesc->mFilterBatchCount;
@@ -658,7 +658,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	// Create indirect argument buffers
 	pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers);
 	const uint32_t indirectArgumentsBufferElementCount = gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount * gVBSettings.mNumGeomSets * gVBSettings.mNumViews;
-	const uint32_t argOffset = pRenderer->pActiveGpuSettings->mIndirectRootConstant ? 1 : 0;
+	const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 	uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(indirectArgumentsBufferElementCount * sizeof(uint32_t));
 	memset(indirectArgsDwords, 0, indirectArgumentsBufferElementCount * sizeof(uint32_t));
 	for (uint32_t view = 0; view < gVBSettings.mNumViews; ++view)
@@ -669,7 +669,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 			{
 				uint32_t indirectArgsDwordsIndex = ((view * gVBSettings.mNumGeomSets) + geomset) * gVBSettings.mMaxDrawsIndirect * pDesc->mIndirectElementCount + draw * pDesc->mIndirectElementCount + argOffset;
 				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-				if (pRenderer->pActiveGpuSettings->mIndirectRootConstant)
+				if (pRenderer->pSettings->mIndirectRootConstant)
 				{
 					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
 				}

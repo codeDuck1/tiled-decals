@@ -202,7 +202,7 @@ void hook_add_swap_chain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCh
     pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
     pSwapChain->mVR.ppFragmentDensityMasks = (RenderTarget**)(pSwapChain->ppRenderTargets + imageCount);
     pSwapChain->mVR.pFragmentDensityTextureSizes = (VkExtent2D*)(pSwapChain->mVR.ppFragmentDensityMasks + imageCount);
-    pSwapChain->mVulkan.pDesc = (SwapChainDesc*)(pSwapChain->mVR.pFragmentDensityTextureSizes + imageCount);
+    pSwapChain->mVk.pDesc = (SwapChainDesc*)(pSwapChain->mVR.pFragmentDensityTextureSizes + imageCount);
     ASSERT(pSwapChain);
 
     VkImage* images = (VkImage*)alloca(imageCount * 2 * sizeof(VkImage));
@@ -261,13 +261,13 @@ void hook_add_swap_chain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCh
 
     /************************************************************************/
     /************************************************************************/
-    *pSwapChain->mVulkan.pDesc = *pDesc;
+    *pSwapChain->mVk.pDesc = *pDesc;
     pSwapChain->mEnableVsync = pDesc->mEnableVsync;
     pSwapChain->mImageCount = imageCount;
-    pSwapChain->mVulkan.pVkSurface = NULL;
-    pSwapChain->mVulkan.mPresentQueueFamilyIndex = 0;
-    pSwapChain->mVulkan.pPresentQueue = NULL;
-    pSwapChain->mVulkan.pSwapChain = NULL;
+    pSwapChain->mVk.pSurface = NULL;
+    pSwapChain->mVk.mPresentQueueFamilyIndex = 0;
+    pSwapChain->mVk.pPresentQueue = NULL;
+    pSwapChain->mVk.pSwapChain = NULL;
 
     pSwapChain->mVR.pSwapChain = swapChainTexture;
 

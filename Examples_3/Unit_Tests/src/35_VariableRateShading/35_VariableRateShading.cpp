@@ -156,7 +156,7 @@ public:
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
-		settings.mShaderTarget = shader_target_6_4;
+		settings.mShaderTarget = SHADER_TARGET_6_4;
 		initRenderer(GetName(), &settings, &pRenderer);
 		// check for init success
 		if (!pRenderer)
@@ -232,7 +232,7 @@ public:
 			addCube(0.4f, 0.4f, 0.4f);
 		}
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			if (!addShadingRateTexture())
 				return false;
@@ -275,7 +275,7 @@ public:
 		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
 		luaRegisterWidget(pScreenshot);
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps)
+		if (pRenderer->pSettings->mShadingRateCaps)
 		{
 			CheckboxWidget toggleVRSCheckbox;
 			toggleVRSCheckbox.pData = &bToggleVRS;
@@ -294,7 +294,7 @@ public:
 			// Shading Rates dropdown
 			{
 #if defined(DIRECT3D12)
-				if (pRenderer->pActiveGpuSettings->mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
+				if (pRenderer->pSettings->mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
 				{
 					const uint32_t count = 7;
 					static const char* names[count] = {
@@ -430,7 +430,7 @@ public:
 			removeResource(pUniformBuffer[i]);
 		}
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			removeResource(pShadingRateTexture);
 		}
@@ -568,7 +568,7 @@ public:
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps)
+		if (pRenderer->pSettings->mShadingRateCaps)
 		{
 			// Update uniform buffers
 			BufferUpdateDesc uniformBuffer = { pUniformBuffer[gFrameIndex] };
@@ -591,10 +591,10 @@ public:
 		};
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps)
+		if (pRenderer->pSettings->mShadingRateCaps)
 		{
 			// Generate the shading rate image
-			if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+			if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 			{
 				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate the shading rate image");
 
@@ -618,7 +618,7 @@ public:
 
 			// Draw
 			{
-				if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+				if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 				{
 					TextureBarrier textureBarriers[] =
 					{
@@ -650,7 +650,7 @@ public:
 
 					cmdBindPushConstants(cmd, pRootSignature, gDebugViewRootConstantIndex, &toggleDebugView);
 
-					if (bToggleVRS && (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE))
+					if (bToggleVRS && (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE))
 					{
 						// Binding shading rate texture and using a override combiner to make sure our texture is affecting the final shaidng rate
 						cmdSetShadingRate(cmd, SHADING_RATE_FULL, pShadingRateTexture, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_OVERRIDE);
@@ -673,12 +673,12 @@ public:
 					static uint32_t stride = sizeof(float) * 8;
 					cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
 
-					if (bToggleVRS && (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW))
+					if (bToggleVRS && (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW))
 						cmdSetShadingRate(cmd, pShadingRates[gCubesShadingRateIndex], NULL, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_PASSTHROUGH);
 
 					cmdDrawInstanced(cmd, gCuboidVertexCount, 0, CUBES_COUNT, 0);
 
-					if (bToggleVRS && pRenderer->pActiveGpuSettings->mShadingRateCaps)
+					if (bToggleVRS && pRenderer->pSettings->mShadingRateCaps)
 						cmdSetShadingRate(cmd, SHADING_RATE_FULL, NULL, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_PASSTHROUGH);
 
 					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
@@ -709,7 +709,7 @@ public:
 		// UI and Other Overlays
 		{
 			LoadActionsDesc loadActions = {};
-			loadActions.mLoadActionsColor[0] = pRenderer->pActiveGpuSettings->mShadingRateCaps ? LOAD_ACTION_LOAD : LOAD_ACTION_CLEAR;
+			loadActions.mLoadActionsColor[0] = pRenderer->pSettings->mShadingRateCaps ? LOAD_ACTION_LOAD : LOAD_ACTION_CLEAR;
 			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 			cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 			cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
@@ -801,8 +801,8 @@ public:
 		texture.mMipLevels = 1;
 		texture.mDepth = 1;
 		texture.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-		texture.mWidth	= uint32_t(ceil(float(mSettings.mWidth)  / float(max(1, int32_t(pRenderer->pActiveGpuSettings->mShadingRateTexelWidth)))));
-		texture.mHeight	= uint32_t(ceil(float(mSettings.mHeight) / float(max(1, int32_t(pRenderer->pActiveGpuSettings->mShadingRateTexelHeight)))));
+		texture.mWidth	= uint32_t(ceil(float(mSettings.mWidth)  / float(max(1, int32_t(pRenderer->pSettings->mShadingRateTexelWidth)))));
+		texture.mHeight	= uint32_t(ceil(float(mSettings.mHeight) / float(max(1, int32_t(pRenderer->pSettings->mShadingRateTexelHeight)))));
 		texture.mSampleCount = SAMPLE_COUNT_1;
 		texture.mFormat = TinyImageFormat_R8_UINT;
 		texture.mStartState = RESOURCE_STATE_SHADING_RATE_SOURCE;
@@ -841,7 +841,7 @@ public:
 
 	void addDescriptorSets()
 	{
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			DescriptorSetDesc desc = { pShadingRateRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 			addDescriptorSet(pRenderer, &desc, &pShadingRateDescriptorSet_PerFrame);
@@ -861,7 +861,7 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSet_PerFrame);
 		removeDescriptorSet(pRenderer, pResolveDescriptorSet_NonFreq);
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			removeDescriptorSet(pRenderer, pShadingRateDescriptorSet_PerFrame);
 		}
@@ -869,7 +869,7 @@ public:
 
 	void addRootSignatures()
 	{
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			Shader* shaders[] = { pShadingRateShader };
 			RootSignatureDesc rootDesc = {};
@@ -897,7 +897,7 @@ public:
 	{
 		removeRootSignature(pRenderer, pRootSignature);
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			removeRootSignature(pRenderer, pShadingRateRootSignature);
 		}
@@ -905,10 +905,10 @@ public:
 
 	void addShaders()
 	{
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			ShaderLoadDesc shader = {};
-			if (pRenderer->pActiveGpuSettings->mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
+			if (pRenderer->pSettings->mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
 			{
 				shader.mStages[0].pFileName = "compShadingRate_ADDITIONAL_SUPPORT.comp";
 			}
@@ -940,7 +940,7 @@ public:
 		removeShader(pRenderer, pCubeShader);
 
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			removeShader(pRenderer, pShadingRateShader);
 		}
@@ -948,7 +948,7 @@ public:
 
 	void addPipelines()
 	{
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			PipelineDesc pipelineDesc = {};
 			pipelineDesc.pName = "Shading Rate Pipeline";
@@ -1017,7 +1017,7 @@ public:
 
 	void removePipelines()
 	{
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			removePipeline(pRenderer, pShadingRatePipeline);
 		}
@@ -1031,7 +1031,7 @@ public:
 	{
 		DescriptorData params[2] = {};
 
-		if (pRenderer->pActiveGpuSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		if (pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 		{
 			// Prepare descriptor sets
 			params[0].pName = "uTexture";
