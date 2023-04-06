@@ -320,7 +320,13 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
 	uint64_t len = arrlenu(t->tasks);
 
 	if (t->tasksQueued > len)
-		arrsetlen(t->tasks, len * 2);
+	{
+		// Resize the task array to a multiple of OPTIMAL_TASK_SLOTS_COUNT that is large enough to contain all of the requested tasks.
+		uint64_t newTasksLength = t->tasksQueued / OPTIMAL_TASK_SLOTS_COUNT;
+		newTasksLength += (t->tasksQueued % OPTIMAL_TASK_SLOTS_COUNT) == 0 ? 0 : 1;
+		newTasksLength *= OPTIMAL_TASK_SLOTS_COUNT;
+		arrsetlen(t->tasks, newTasksLength);
+	}
 
 	for (uint64_t ti = 0; ti < count; ++ti)
 	{
