@@ -2919,6 +2919,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			VkDescriptorSet              pEmptyDescriptorSet;
 			struct VmaAllocator_T*       pVmaAllocator;
 			uint32_t                     mYCbCrExtension : 1;
+			uint32_t                     mFillModeNonSolid : 1;
 			uint32_t                     mKHRRayQueryExtension : 1;
 			uint32_t                     mAMDGCNShaderExtension : 1;
 			uint32_t                     mAMDDrawIndirectCountExtension : 1;
