@@ -1796,6 +1796,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 		break;
 	case GPU_VENDOR_INTEL:
 		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSHigh;
+		break;
 	default:
 		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
 		break;
