@@ -142,8 +142,5 @@
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\Particles_ShaderList.fsl">
-      <Filter>Shaders</Filter>
-    </FSLShader>
   </ItemGroup>
 </Project>

@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Project Name="Renderer" InternalType="Library" Version="11000">
-  <VirtualDirectory Name="ParticleSystem">
-    <File Name="../../../../Common_3/Renderer/ParticleSystem/ParticleSystem.cpp"/>
-  </VirtualDirectory>
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00010001N0005Debug000000000000]]>
     </Plugin>
   </Plugins>
   <VirtualDirectory Name="Interfaces">
-    <File Name="../../../../Common_3/Renderer/Interfaces/IParticleSystem.h"/>
     <File Name="../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"/>
   </VirtualDirectory>
   <VirtualDirectory Name="VisibilityBuffer">

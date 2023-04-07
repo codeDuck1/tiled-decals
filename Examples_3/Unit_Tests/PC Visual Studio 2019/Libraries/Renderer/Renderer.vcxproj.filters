@@ -37,12 +37,6 @@
     <Filter Include="Renderer\Interfaces">
       <UniqueIdentifier>{68b255f5-fc15-4e31-8743-6ee5c2996b60}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\ParticleSystem">
-      <UniqueIdentifier>{d52b0f32-ad48-4762-ab3e-f9b752a2e9f2}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Renderer\ParticleSystem\Shaders">
-      <UniqueIdentifier>{5830f21c-0cc8-4036-bc18-f2dfe65008da}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
@@ -105,9 +99,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
       <Filter>Renderer\VisibilityBuffer</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\ParticleSystem.cpp">
-      <Filter>Renderer\ParticleSystem</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
@@ -158,9 +149,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer.h">
       <Filter>Renderer\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IParticleSystem.h">
-      <Filter>Renderer\Interfaces</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
@@ -183,66 +171,6 @@
     </None>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\Particles_ShaderList.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite.frag.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite.vert.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_collision.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_emit.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_exit.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_finish.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_helpers.h.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_init.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_kickoff.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_kill.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_mesh.vert.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_render_resources.h.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_sim_resources.h.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_sort.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_update.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear_emit_disp_args.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
-    </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear_init_disp_args.comp.fsl">
-      <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
   </ItemGroup>
 </Project>

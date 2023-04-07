@@ -19,9 +19,6 @@
     <Filter Include="Dependencies\meshoptimizer">
       <UniqueIdentifier>{ddbddaed-c9c0-47c2-9a1b-46f0ad877239}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\ParticleSystem">
-      <UniqueIdentifier>{60795473-adad-4887-a53a-e0b40a6a6f5e}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
@@ -62,9 +59,6 @@
       <Filter>Renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\ParticleSystem.cpp">
-      <Filter>Renderer\ParticleSystem</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
