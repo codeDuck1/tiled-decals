@@ -1919,7 +1919,6 @@ typedef struct Fence
 		struct
 		{
 			VkFence  pFence;
-			uint32_t mSubmitted : 1;
 		} mVk;
 #endif
 #if defined(METAL)

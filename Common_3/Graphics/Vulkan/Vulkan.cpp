@@ -3461,10 +3461,8 @@ void vk_addFence(Renderer* pRenderer, Fence** ppFence)
 	DECLARE_ZERO(VkFenceCreateInfo, add_info);
 	add_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 	add_info.pNext = NULL;
-	add_info.flags = 0;
+	add_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 	CHECK_VKRESULT(vkCreateFence(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pFence->mVk.pFence));
-
-	pFence->mVk.mSubmitted = false;
 
 	*ppFence = pFence;
 }
@@ -7600,11 +7598,8 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 		{
 			*pImageIndex = -1;
 			vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence);
-			pFence->mVk.mSubmitted = false;
 			return;
 		}
-
-		pFence->mVk.mSubmitted = true;
 	}
 	else
 	{
@@ -7740,14 +7735,19 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		submit_info.pNext = &deviceGroupSubmitInfo;
 	}
 
-	// Lightweight lock to make sure multiple threads dont use the same queue simultaneously
+	// Lock to make sure multiple threads dont use the same queue simultaneously
 	// Many setups have just one queue family and one queue. In this case, async compute, async transfer doesn't exist and we end up using
 	// the same queue for all three operations
 	MutexLock lock(*pQueue->mVk.pSubmitMutex);
-	CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
 
 	if (pFence)
-		pFence->mVk.mSubmitted = true;
+	{
+		// Validate that fence is not pending before we submit it
+		CHECK_VKRESULT(vkGetFenceStatus(ppCmds[0]->pRenderer->mVk.pDevice, pFence->mVk.pFence));
+		CHECK_VKRESULT(vkResetFences(ppCmds[0]->pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence));
+	}
+
+	CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
 }
 
 void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
@@ -7834,8 +7834,7 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 	uint32_t numValidFences = 0;
 	for (uint32_t i = 0; i < fenceCount; ++i)
 	{
-		if (ppFences[i]->mVk.mSubmitted)
-			fences[numValidFences++] = ppFences[i]->mVk.pFence;
+		fences[numValidFences++] = ppFences[i]->mVk.pFence;
 	}
 
 	if (numValidFences)
@@ -7855,11 +7854,7 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 #else
 		CHECK_VKRESULT(vkWaitForFences(pRenderer->mVk.pDevice, numValidFences, fences, VK_TRUE, UINT64_MAX));
 #endif
-		CHECK_VKRESULT(vkResetFences(pRenderer->mVk.pDevice, numValidFences, fences));
 	}
-
-	for (uint32_t i = 0; i < fenceCount; ++i)
-		ppFences[i]->mVk.mSubmitted = false;
 }
 
 void vk_waitQueueIdle(Queue* pQueue)
@@ -7869,23 +7864,8 @@ void vk_waitQueueIdle(Queue* pQueue)
 
 void vk_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
 {
-	*pFenceStatus = FENCE_STATUS_COMPLETE;
-
-	if (pFence->mVk.mSubmitted)
-	{
-		VkResult vkRes = vkGetFenceStatus(pRenderer->mVk.pDevice, pFence->mVk.pFence);
-		if (vkRes == VK_SUCCESS)
-		{
-			vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence);
-			pFence->mVk.mSubmitted = false;
-		}
-
-		*pFenceStatus = vkRes == VK_SUCCESS ? FENCE_STATUS_COMPLETE : FENCE_STATUS_INCOMPLETE;
-	}
-	else
-	{
-		*pFenceStatus = FENCE_STATUS_NOTSUBMITTED;
-	}
+	VkResult vkRes = vkGetFenceStatus(pRenderer->mVk.pDevice, pFence->mVk.pFence);
+	*pFenceStatus = vkRes == VK_SUCCESS ? FENCE_STATUS_COMPLETE : FENCE_STATUS_INCOMPLETE;
 }
 /************************************************************************/
 // Utility functions
