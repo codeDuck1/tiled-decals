@@ -24,7 +24,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\ParticleSystem.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp" />
@@ -48,31 +47,10 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator\VulkanMemoryAllocator.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IParticleSystem.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\Particles_ShaderList.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite.frag.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite.vert.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear_emit_disp_args.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_clear_init_disp_args.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_collision.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_emit.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_exit.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_finish.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_helpers.h.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_init.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_kickoff.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_kill.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_mesh.vert.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_render_resources.h.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_sim_resources.h.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_sort.comp.fsl" />
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\sprite_update.comp.fsl" />
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl" />
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl" />
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl" />

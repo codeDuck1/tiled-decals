@@ -39,7 +39,6 @@
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
-#include "../../../../Common_3/Renderer/Interfaces/IParticleSystem.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -74,8 +73,6 @@
 // when set, all the textures are a 2x2 white image
 // and the BRDF shader won't sample those textures
 #define SKIP_LOADING_TEXTURES 0
-
-static bool gToggleParticleEmitters = false;
 
 //--------------------------------------------------------------------------------------------
 // MATERIAL DEFINTIONS
@@ -716,48 +713,6 @@ bool gTakeScreenshot = false;
 
 #define OUT_OF_POSITION float3(100000.0f, 100000.0f, 100000.0f)
 
-DescriptorSet* pParticleTextureDescriptorSet = NULL;
-Texture* ppParticleTextures[2] = { NULL };
-
-DescriptorSet* pParticleMeshDescriptorSet = NULL;
-Geometry* ppParticleMeshes[2] = { NULL };
-uint32_t  pParticleMeshIndexCounts[2] = { 0 };
-
-inline float Pack3PNForFP32(float3 const& channel)
-{
-	// prevent unnormalized values from bleeding between channels
-	//channel = saturate(channel);
-
-	// layout of a 32-bit fp register
-	// SEEEEEEEEMMMMMMMMMMMMMMMMMMMMMMM
-	// 1 sign bit; 8 bits for the exponent and 23 bits for the mantissa
-	uint uValue;
-	//	uint uEncodedb;
-
-	// pack x
-	uValue = (uint(channel.x * 65535.0f + 0.5f)); // goes from bit 0 to 7
-
-	// pack y in EMMMMMMM
-	uValue |= (uint(channel.y * 255.0f + 0.5f)) << 16; // goes from bit 16 to 23
-
-	// pack z in SEEEEEEE
-	// the last E will never be 1b because the upper value is 254
-	// max value is 11111110 == 254
-	// this prevents the bits of the exponents to become all 1
-	// range is 1.. 254
-	// to prevent an exponent that is 0 we can check
-	// check if SEEEEEEE is all 0
-	// only check the highest 7-bit 0111 1111 0000 0000 0000 0000 0000 0000 == 0x7F000000
-	// to prevent all 7-bits from going zero we add 0000 0001 0000 0000 0000 0000 because we assume that
-	// all are zero :-;
-	uValue |= (uint(channel.z * 253.0f + 1.5f)) << 24; // goes from bit 24 to 31
-
-	float ret;
-	memcpy(&ret, &uValue, sizeof(float));
-
-	return ret;
-}
-
 void takeScreenshot(void* pUserData)
 {
 	if (!gTakeScreenshot)
@@ -803,8 +758,6 @@ struct GuiController
 	static DynamicUIWidgets hairShadingDynamicWidgets;
 	static DynamicUIWidgets hairSimulationDynamicWidgets;
 
-	static DynamicUIWidgets toggleEmittersWidget;
-
 	static DynamicUIWidgets materialDynamicWidgets;
 
 	static MaterialType currentMaterialType;
@@ -814,7 +767,6 @@ GuiController::HairDynamicWidgets GuiController::hairDynamicWidgets[HAIR_TYPE_CO
 DynamicUIWidgets                                 GuiController::hairShadingDynamicWidgets;
 DynamicUIWidgets                                 GuiController::hairSimulationDynamicWidgets;
 DynamicUIWidgets                                 GuiController::materialDynamicWidgets;
-DynamicUIWidgets                                 GuiController::toggleEmittersWidget;
 MaterialType                                     GuiController::currentMaterialType;
 uint                                             GuiController::currentHairType = 0;
 
@@ -834,180 +786,6 @@ void RunScript(void* pUserData)
 	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
 	luaQueueScriptToRun(&runDesc);
 }
-
-void ToggleEmitters(void*)
-{
-	struct Utils
-	{
-		static void AddStandardEmitter(uint64_t emitterEntityId, float4 const& position, float3* color = nullptr)
-		{
-			EmitterData emitter = {};
-			emitter.mPosition = position;
-			emitter.mEmitterLifetime = FLT_MAX;
-			emitter.mSpawnRate = 100.0f;
-			emitter.mMaxSprites = 4096;
-
-			emitter.mTextureID = 1;
-			emitter.mRenderMode = EMITTER_RENDER_MODE_BILLBOARD;
-			emitter.mSpriteSheetDimensions = uint2(1, 1);
-			emitter.mParticleMeshID = 0;
-
-			emitter.mShape = EMITTER_SHAPE_MESH;
-			emitter.mShapeDisplacement = float2(1.0f, 1.0f);
-			emitter.mEmitMeshID = 1;
-
-			emitter.mOperatorFlags = EMITTER_OPERATOR_BASIC_MOVEMENT;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_COLOR_OVER_LIFE;
-			emitter.mColorDistribution.mColors[0] = Pack3PNForFP32(color ? *color : float3(1.0f, 0.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[0] = 0.0f;
-			emitter.mColorDistribution.mColors[1] = Pack3PNForFP32(float3(0.0f, 0.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[1] = 0.2f;
-			emitter.mColorDistribution.mColors[2] = Pack3PNForFP32(float3(1.0f, 1.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[2] = 0.7f;
-			emitter.mColorDistribution.mColors[3] = Pack3PNForFP32(float3(1.0f, 1.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[3] = 1.0f;
-			emitter.mColorDistribution.mCount = 4;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_ALPHA_OVER_LIFE;
-			emitter.mAlphaDistribution.mAlphas[0] = 1.0f;
-			emitter.mAlphaDistribution.mDeltas[0] = 0.0f;
-			emitter.mAlphaDistribution.mAlphas[1] = 0.0f;
-			emitter.mAlphaDistribution.mDeltas[1] = 1.0f;
-			emitter.mAlphaDistribution.mCount = 2;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_SCALE_OVER_LIFE;
-			emitter.mScaleDistribution.mScales[0] = float2(0.1f, 0.1f);
-			emitter.mScaleDistribution.mDeltas[0] = 0.0f;
-			emitter.mScaleDistribution.mScales[1] = float2(0.0f, 0.0f);
-			emitter.mScaleDistribution.mDeltas[1] = 1.0f;
-			emitter.mScaleDistribution.mCount = 2;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_VELOCITY_OVER_LIFE;
-			emitter.mVelocityOverLife.mLinearVelocity = float4(0.0f, 0.0f, 0.0f, 1.0f);
-			emitter.mVelocityOverLife.mOrbitalVelocity = float4(0.0f, 0.0f, 0.0f, 1.0f);
-			emitter.mVelocityOverLife.mOrbitalOffset = float4(0.0f, 0.0f, 0.0f, 1.0f);
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_FORCE_OVER_LIFE;
-			emitter.mForceOverLife.mGravity = float4(0.0f, -10.0f, 0.0f, 0.0f);
-			emitter.mForceOverLife.mForceFields[0] = float4(OUT_OF_POSITION, 15.0f);
-			emitter.mForceOverLife.mForceFields[1] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFields[2] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFields[3] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFieldMultiplier = 4.0f;
-			emitter.mForceOverLife.mDragCoefficient = 0.5f;
-			emitter.mForceOverLife.mLocalSpace = 0.0f;
-
-			emitter.mCollisionEnabled = 1.0f;
-			emitter.mCollisionRestitution = 0.25f;
-
-			addParticleSystemEmitter(&emitter, emitterEntityId);
-		}
-
-		static void AddBeamEmitter(uint64_t emitterEntityId)
-		{
-			EmitterData emitter = {};
-			emitter.mPosition = float4(0.f, 0.f, 0.f, 1.f);
-			emitter.mEmitterLifetime = FLT_MAX;
-			emitter.mSpawnRate = 10.0f;
-			emitter.mMaxSprites = 8 * 2048;
-
-			emitter.mTextureID = 1;
-			emitter.mRenderMode = EMITTER_RENDER_MODE_BILLBOARD;
-			emitter.mSpriteSheetDimensions = uint2(1, 1);
-			emitter.mParticleMeshID = 0;
-
-			emitter.mBeamInfo.mParticlesPerBeam = 20;
-			emitter.mBeamInfo.mSource = float4(0.0f, 15.0f, 0.0f, 1.0f);
-			emitter.mBeamInfo.mSourceControl = float4(-10.0f, 15.0f, -10.0f, 1.0f);
-			emitter.mBeamInfo.mTargetControl = float4(10.0f, 15.0f, -10.0f, 1.0f);
-			emitter.mBeamInfo.mTarget = float4(0.0f, 15.0f, 0.0f, 1.0f);
-			emitter.mBeamInfo.mRandomness = 0.33f;
-
-			emitter.mShape = EMITTER_SHAPE_MESH;
-			emitter.mShapeDisplacement = float2(1.0f, 1.0f);
-			emitter.mEmitMeshID = 1;
-
-			emitter.mInitializerFlags = EMITTER_INITIALIZER_BEAM;
-
-			emitter.mOperatorFlags = EMITTER_OPERATOR_BASIC_MOVEMENT;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_PARTICLE_LIFETIME_DECAY;
-			emitter.mParticleLifetime = 5.0f;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_COLOR_OVER_LIFE;
-			emitter.mColorDistribution.mColors[0] = Pack3PNForFP32(float3(1.0f, 0.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[0] = 0.0f;
-			emitter.mColorDistribution.mColors[1] = Pack3PNForFP32(float3(0.0f, 0.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[1] = 0.2f;
-			emitter.mColorDistribution.mColors[2] = Pack3PNForFP32(float3(1.0f, 1.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[2] = 0.7f;
-			emitter.mColorDistribution.mColors[3] = Pack3PNForFP32(float3(1.0f, 1.0f, 1.0f));
-			emitter.mColorDistribution.mDeltas[3] = 1.0f;
-			emitter.mColorDistribution.mCount = 4;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_ALPHA_OVER_LIFE;
-			emitter.mAlphaDistribution.mAlphas[0] = 1.0f;
-			emitter.mAlphaDistribution.mDeltas[0] = 0.0f;
-			emitter.mAlphaDistribution.mAlphas[1] = 0.0f;
-			emitter.mAlphaDistribution.mDeltas[1] = 1.0f;
-			emitter.mAlphaDistribution.mCount = 2;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_SCALE_OVER_LIFE;
-			emitter.mScaleDistribution.mScales[0] = float2(0.4f, 0.4f);
-			emitter.mScaleDistribution.mDeltas[0] = 0.0f;
-			emitter.mScaleDistribution.mScales[1] = float2(0.1f, 0.1f);
-			emitter.mScaleDistribution.mDeltas[1] = 1.0f;
-			emitter.mScaleDistribution.mCount = 2;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_FORCE_OVER_LIFE;
-			emitter.mForceOverLife.mGravity = float4(0.0f, -10.0f, 0.0f, 0.0f);
-			emitter.mForceOverLife.mForceFields[0] = float4(OUT_OF_POSITION, 15.0f);
-			emitter.mForceOverLife.mForceFields[1] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFields[2] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFields[3] = float4(OUT_OF_POSITION, 3.0f);
-			emitter.mForceOverLife.mForceFieldMultiplier = 4.0f;
-			emitter.mForceOverLife.mDragCoefficient = 0.8f;
-			emitter.mForceOverLife.mLocalSpace = 0.0f;
-
-			emitter.mOperatorFlags |= EMITTER_OPERATOR_VELOCITY_OVER_LIFE;
-			emitter.mVelocityOverLife.mLinearVelocity = float4(0.0f, 0.0f, 0.0f, 1.0f);
-			emitter.mVelocityOverLife.mOrbitalVelocity = float4(0.0f, 0.0f, 5.0f, 1.0f);
-			emitter.mVelocityOverLife.mOrbitalOffset = float4(1.f, 1.0f, 1.0f, 1.0f);
-
-			emitter.mCollisionEnabled = 1.0f;
-			emitter.mCollisionRestitution = 0.8f;
-
-			addParticleSystemEmitter(&emitter, emitterEntityId);
-		}
-	};
-
-	float3 colorRed(1.0f, 0.0f, 0.0f);
-	float3 colorGreen(0.0f, 1.0f, 0.0f);
-	float3 colorBlue(0.0f, 0.0f, 1.0f);
-	float3 colorYellow(1.0f, 1.0f, 0.0f);
-	float3 colorOrange(1.0f, 0.5f, 0.0f);
-
-	if (gToggleParticleEmitters)
-	{
-		Utils::AddStandardEmitter(123, float4(10.0f, 5.0f, 12.0f, 1.0f), &colorRed);
-		Utils::AddStandardEmitter(124, float4(5.0f, 5.0f, 12.0f, 1.0f), &colorGreen);
-		Utils::AddStandardEmitter(125, float4(0.0f, 5.0f, 12.0f, 1.0f), &colorBlue);
-		Utils::AddStandardEmitter(126, float4(-5.0f, 5.0f, 12.0f, 1.0f), &colorYellow);
-		Utils::AddStandardEmitter(127, float4(-10.0f, 5.0f, 12.0f, 1.0f), &colorOrange);
-		Utils::AddBeamEmitter(128);
-	}
-	else
-	{
-		removeParticleSystemEmitter(123);
-		removeParticleSystemEmitter(124);
-		removeParticleSystemEmitter(125);
-		removeParticleSystemEmitter(126);
-		removeParticleSystemEmitter(127);
-		removeParticleSystemEmitter(128);
-	}
-}
-
 class MaterialPlayground : public IApp
 {
 public:
@@ -1216,40 +994,6 @@ public:
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
-		// Init particle system. 
-		ParticleSystemInitDesc particleDesc = {};
-		particleDesc.pRenderer = pRenderer;
-		initParticleSystem(&particleDesc);
-
-		TextureLoadDesc particleTexDesc = {};
-		particleTexDesc.pFileName = "White.tex";
-		particleTexDesc.ppTexture = &ppParticleTextures[0];
-		addResource(&particleTexDesc, NULL);
-
-		particleTexDesc.pFileName = "circle.tex";
-		particleTexDesc.ppTexture = &ppParticleTextures[1];
-		addResource(&particleTexDesc, NULL);
-
-		VertexLayout layout = {};
-		layout.mBindingCount = 1;
-		layout.mAttribCount = 1;
-		layout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		layout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		layout.mAttribs[0].mBinding = 0;
-		layout.mAttribs[0].mLocation = 0;
-		layout.mAttribs[0].mOffset = 0;
-
-		GeometryLoadDesc geom = {};
-		geom.pFileName = "cube.bin";
-		geom.ppGeometry = &ppParticleMeshes[0];
-		geom.pVertexLayout = &layout;
-		addResource(&geom, nullptr);
-
-		geom.pFileName = "sphere.bin";
-		geom.ppGeometry = &ppParticleMeshes[1];
-		geom.pVertexLayout = &layout;
-		addResource(&geom, nullptr);
-
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
@@ -1390,76 +1134,13 @@ public:
 		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		removeQueue(pRenderer, pGraphicsQueue);
-
-		removeResource(ppParticleTextures[0]);
-		removeResource(ppParticleTextures[1]);
-		removeResource(ppParticleMeshes[0]);
-		removeResource(ppParticleMeshes[1]);
-
-		exitParticleSystem();
-
+		
 		// Remove resource loader and renderer
 		exitResourceLoaderInterface(pRenderer);
 		exitScreenshotInterface();
 
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
-	}
-
-	void setupParticles(ReloadDesc* pReloadDesc)
-	{
-		ParticleSystemLoadDesc particleLoad = {};
-		particleLoad.pDepthBuffer = pRenderTargetDepth;
-		particleLoad.pRainBlockerMap = pRenderTargetDepth;
-		particleLoad.pScreenRenderTarget = particleLoad.pDepthBuffer;
-		particleLoad.mSwapWidth = pSwapChain->ppRenderTargets[0]->mWidth;
-		particleLoad.mSwapHeight = pSwapChain->ppRenderTargets[0]->mHeight;
-		particleLoad.mSwapColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
-		particleLoad.mDepthFormat = pRenderTargetDepth->mFormat;
-		particleLoad.mColorSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		loadParticleSystem(&particleLoad, pReloadDesc);
-
-		ASSERT(particleLoad.pRenderingRootSignature);
-		DescriptorSetDesc descriptorSetDesc = { particleLoad.pRenderingRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, 1 };
-		addDescriptorSet(pRenderer, &descriptorSetDesc, &pParticleTextureDescriptorSet);
-
-		DescriptorData particleTexParams[1] = {};
-		particleTexParams[0].pName = "spriteTextures";
-		particleTexParams[0].mCount = 2;
-		particleTexParams[0].ppTextures = ppParticleTextures;
-		updateDescriptorSet(pRenderer, 0, pParticleTextureDescriptorSet, 1, particleTexParams);
-
-		uint32_t meshPositionBufferCount = 0;
-		uint32_t meshIndexBufferCount = 0;
-
-		Buffer* meshPositionBuffers[2] = {};
-		Buffer* meshIndexBuffers[2] = {};
-
-		for (uint32_t mesh = 0; mesh < 2; ++mesh)
-		{
-			if (ppParticleMeshes[mesh])
-			{
-				meshPositionBuffers[meshPositionBufferCount++] = ppParticleMeshes[mesh]->pVertexBuffers[0];
-				meshIndexBuffers[meshIndexBufferCount++] = ppParticleMeshes[mesh]->pIndexBuffer;
-				pParticleMeshIndexCounts[mesh] = ppParticleMeshes[mesh]->mIndexCount;
-			}
-		}
-
-		ASSERT(particleLoad.pSimulationRootSignature);
-		descriptorSetDesc = { particleLoad.pSimulationRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, 1 };
-		addDescriptorSet(pRenderer, &descriptorSetDesc, &pParticleMeshDescriptorSet);
-
-		DescriptorData particleMeshParams[2] = {};
-		particleMeshParams[0].pName = "vertexPositionBuffers";
-		particleMeshParams[0].ppBuffers = meshPositionBuffers;
-		particleMeshParams[0].mCount = meshPositionBufferCount;
-		particleMeshParams[1].pName = "indexDataBuffers";
-		particleMeshParams[1].ppBuffers = meshIndexBuffers;
-		particleMeshParams[1].mCount = meshIndexBufferCount;
-		updateDescriptorSet(pRenderer, 0, pParticleMeshDescriptorSet, 2, particleMeshParams);
-
-		if (gToggleParticleEmitters)
-			ToggleEmitters(nullptr);
 	}
 
 	bool Load(ReloadDesc* pReloadDesc) override
@@ -1485,8 +1166,6 @@ public:
 			prepareSceneMaterialDescriptorSets();
 
 			addPipelines();
-
-			setupParticles(pReloadDesc);
 		}
 
 		waitForAllResourceLoads();
@@ -1514,8 +1193,7 @@ public:
 	void Unload(ReloadDesc* pReloadDesc) override
 	{
 		waitQueueIdle(pGraphicsQueue);
-
-		unloadParticleSystem(pReloadDesc);
+		
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
 
@@ -1538,16 +1216,11 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
-
-		removeDescriptorSet(pRenderer, pParticleTextureDescriptorSet);
-		removeDescriptorSet(pRenderer, pParticleMeshDescriptorSet);
 	}
 
 	void Update(float deltaTime) override
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
-
-		updateParticleSystem(deltaTime);
 
 		// UPDATE UI & CAMERA
 		//
@@ -1854,41 +1527,7 @@ public:
 			gSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
 			gSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 		}
-
-
-		const uint32_t width = mSettings.mWidth;
-		const uint32_t height = mSettings.mHeight;
-		const float    aspectRatioInv = (float)height / width;
-		const float horizontal_fov = PI / 3.0f;
-		CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectRatioInv, 0.1f, 1000.0f);
-
-		mat4 cameraModel = mat4::identity();
-		mat4 cameraView = pCameraController->getViewMatrix();
-		mat4 cameraProj = projMat.getPrimaryMatrix();
-		float3 camPos = v3ToF3(pCameraController->getViewPosition());
-
-		ParticlePerFrameConstants particleConstants = {};
-		particleConstants.camPos = float4(camPos.x, camPos.y, camPos.z, 1.0f);
-		particleConstants.viewOrigin = float4(0.0f, 0.0f, 0.0f, 1.0f);
-		particleConstants.cullingViewports[PARTICLE_VIEW_CAMERA].sampleCount = SAMPLE_COUNT_1;
-		particleConstants.cullingViewports[PARTICLE_VIEW_CAMERA].windowSize = { (float)width, (float)height };
-		particleConstants.CameraPlane = { 0.1f, 1000.0f };
-
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].vp = cameraProj * cameraView;
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].invVP = inverse(particleConstants.transform[PARTICLE_VIEW_CAMERA].vp);
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].projection = cameraProj;
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].view = cameraView;
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].model = cameraModel;
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].mvp = particleConstants.transform[PARTICLE_VIEW_CAMERA].vp * cameraModel;
-		particleConstants.transform[PARTICLE_VIEW_CAMERA].cameraPlane = { 0.1f, 1000.0f };
-
-		ParticleSystemUpdateDesc particleUpdate = {};
-		particleUpdate.mFrameIndex = gFrameIndex;
-		particleUpdate.mViewOrigin = camPos;
-		particleUpdate.pFrameConstants = &particleConstants;
-		updateParticleSystemUniformBuffers(&particleUpdate);
-
-
+		
 		// Draw
 		Cmd* allCmds[2];
 
@@ -2074,27 +1713,7 @@ public:
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);    // Lighting Pass
 			}
 
-
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-
-			ParticleSystemSimulateDesc particleSim = {};
-			particleSim.pMeshDescriptorSet = pParticleMeshDescriptorSet;
-			particleSim.pParticleMeshIndexCounts = pParticleMeshIndexCounts;
-			particleSim.mParticleMeshCount = 2;
-			particleSim.mFrameIndex = gFrameIndex;
-			particleSim.mProfileToken = gCurrentGpuProfileToken;
-			particleSim.mRainBlockerCollision = false;
-			cmdSimulateParticleSystem(cmd, &particleSim);
-
-			ParticleSystemDrawDesc particleDraw = {};
-			particleDraw.pRenderTarget = pRenderTarget;
-			particleDraw.pTextureDescriptorSet = pParticleTextureDescriptorSet;
-			particleDraw.ppParticleMeshes = ppParticleMeshes;
-			particleDraw.mParticleMeshCount = 2;
-			particleDraw.mFrameIndex = gFrameIndex;
-			particleDraw.mProfileToken = gCurrentGpuProfileToken;
-			cmdDrawParticleSystem(cmd, &particleDraw);
-
 		}
 		// Draw hair
 		else    // gMaterialType == MATERIAL_HAIR
@@ -5014,7 +4633,6 @@ void GuiController::UpdateDynamicUI()
 {
 	if (gMaterialType != GuiController::currentMaterialType)
 	{
-		uiHideDynamicWidgets(&GuiController::toggleEmittersWidget, pGuiWindowMain);
 		gDiffuseReflectionModel = gMaterialLightingModelMap[gMaterialType];
 
 		if (gMaterialType != MATERIAL_HAIR)
@@ -5024,8 +4642,6 @@ void GuiController::UpdateDynamicUI()
 
 			uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
 			uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
-
-			uiShowDynamicWidgets(&GuiController::toggleEmittersWidget, pGuiWindowMain);
 		}
 
 		if (gMaterialType == MATERIAL_HAIR)
@@ -5180,12 +4796,6 @@ void GuiController::AddGui()
 	sunLightHeader.mWidgetsCount = SUN_LIGHT_MAX;
 
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Lighting Options", &sunLightHeader, WIDGET_TYPE_COLLAPSING_HEADER));
-
-	// PARTICLES PROPERTIES
-	CheckboxWidget cbToggleEmitters = {};
-	cbToggleEmitters.pData = &gToggleParticleEmitters;
-	UIWidget* cbToggleEmittersWidget = uiCreateDynamicWidgets(&GuiController::toggleEmittersWidget, "Toggle Particle Emitters", &cbToggleEmitters, WIDGET_TYPE_CHECKBOX);
-	uiSetWidgetOnEditedCallback(cbToggleEmittersWidget, nullptr, ToggleEmitters);
 
 	// MATERIAL PROPERTIES GUI
 	DropdownWidget ddReflModel = { NULL, NULL, 0 };
@@ -5768,10 +5378,6 @@ void GuiController::AddGui()
 		uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
 		uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
 	}
-	else
-	{
-		uiShowDynamicWidgets(&GuiController::toggleEmittersWidget, pGuiWindowMain);
-	}
 }
 
 void GuiController::Exit()
@@ -5779,7 +5385,6 @@ void GuiController::Exit()
 	uiDestroyDynamicWidgets(&hairShadingDynamicWidgets);
 	uiDestroyDynamicWidgets(&hairSimulationDynamicWidgets);
 	uiDestroyDynamicWidgets(&materialDynamicWidgets);
-	uiDestroyDynamicWidgets(&toggleEmittersWidget);
 	for (HairDynamicWidgets& w : hairDynamicWidgets)
 	{
 		uiDestroyDynamicWidgets(&w.hairShading);
