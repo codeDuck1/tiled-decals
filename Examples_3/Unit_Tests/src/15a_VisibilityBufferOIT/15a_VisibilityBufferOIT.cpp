@@ -741,12 +741,12 @@ void RunScript(void* pUserData)
 //
 #if defined(ANDROID)
 // #TODO: Solve this properly with correct upscaling, ...
-#define RES_LIMIT_WIDTH  1920
-#define RES_LIMIT_HEIGHT 1080
+#define RES_LIMIT_WIDTH  1024
 #else
 #define RES_LIMIT_WIDTH  16384
-#define RES_LIMIT_HEIGHT 16384
 #endif
+static uint32_t gSceneWidth = 0;
+static uint32_t gSceneHeight = 0;
 
 class VisibilityBufferOIT : public IApp
 {
@@ -894,11 +894,23 @@ public:
 			requestShutdown();
 		}
 
+		if (mSettings.mWidth > RES_LIMIT_WIDTH)
+		{
+			float aspect = (float)mSettings.mHeight / mSettings.mWidth;
+			gSceneWidth = RES_LIMIT_WIDTH;
+			gSceneHeight = (uint32_t)(gSceneWidth * aspect);
+		}
+		else
+		{
+			gSceneWidth = mSettings.mWidth;
+			gSceneHeight = mSettings.mHeight;
+		}
+
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
-		profiler.mWidthUI = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		profiler.mHeightUI = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		profiler.mWidthUI = gSceneWidth;
+		profiler.mHeightUI = gSceneHeight;
 		initProfiler(&profiler);
 
 		gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
@@ -1649,8 +1661,8 @@ public:
 
 		prepareDescriptorSets();
 
-		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		const uint32_t width = gSceneWidth;
+		const uint32_t height = gSceneHeight;
 
 		UserInterfaceLoadDesc uiLoad = {};
 		uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
@@ -2579,8 +2591,8 @@ public:
 
 	void addOrderIndependentTransparencyResources()
 	{
-		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		const uint32_t width = gSceneWidth;
+		const uint32_t height = gSceneHeight;
 
 		const uint32_t maxNodeCountOIT = OIT_MAX_FRAG_COUNT * width * height;
 
@@ -2642,8 +2654,8 @@ public:
 		swapChainDesc.mWindowHandle = pWindow->handle;
 		swapChainDesc.mPresentQueueCount = 1;
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
-		swapChainDesc.mWidth = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		swapChainDesc.mHeight = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		swapChainDesc.mWidth = gSceneWidth;
+		swapChainDesc.mHeight = gSceneHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
 			swapChainDesc.mColorFormat = TinyImageFormat_R10G10B10A2_UNORM;
@@ -2659,8 +2671,8 @@ public:
 
 	void addRenderTargets()
 	{
-		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		const uint32_t width = gSceneWidth;
+		const uint32_t height = gSceneHeight;
 
 		/************************************************************************/
 		/************************************************************************/
@@ -4165,8 +4177,8 @@ public:
 	// This includes transform matrices, render target resolution and global information about the scene.
 	void updateUniformData(uint currentFrameIdx)
 	{
-		const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-		const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+		const uint32_t width = gSceneWidth;
+		const uint32_t height = gSceneHeight;
 		const float    aspectRatioInv = (float)height / width;
 		const uint32_t frameIdx = currentFrameIdx;
 		PerFrameData*  currentFrame = &gPerFrame[frameIdx];
@@ -4391,8 +4403,8 @@ public:
 				unloadFontSystem(RELOAD_TYPE_RENDERTARGET);
 				unloadUserInterface(RELOAD_TYPE_RENDERTARGET);
 
-				const uint32_t width = min(mSettings.mWidth, RES_LIMIT_WIDTH);
-				const uint32_t height = min(mSettings.mHeight, RES_LIMIT_HEIGHT);
+				const uint32_t width = gSceneWidth;
+				const uint32_t height = gSceneHeight;
 
 				UserInterfaceLoadDesc uiLoad = {};
 				uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;

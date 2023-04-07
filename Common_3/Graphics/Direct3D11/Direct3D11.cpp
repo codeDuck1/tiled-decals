@@ -383,40 +383,6 @@ typedef struct DescriptorIndexMap
 /************************************************************************/
 // Logging functions
 /************************************************************************/
-// Proxy log callback
-static void internal_log(LogLevel level, const char* msg, const char* component)
-{
-	LOGF(level, "%s ( %s )", component, msg);
-}
-
-typedef enum GpuVendor
-{
-	GPU_VENDOR_NVIDIA,
-	GPU_VENDOR_AMD,
-	GPU_VENDOR_INTEL,
-	GPU_VENDOR_UNKNOWN,
-	GPU_VENDOR_COUNT,
-} GpuVendor;
-
-#define VENDOR_ID_NVIDIA 0x10DE
-#define VENDOR_ID_AMD 0x1002
-#define VENDOR_ID_AMD_1 0x1022
-#define VENDOR_ID_INTEL 0x163C
-#define VENDOR_ID_INTEL_1 0x8086
-#define VENDOR_ID_INTEL_2 0x8087
-
-static GpuVendor util_to_internal_gpu_vendor(UINT vendorId)
-{
-	if (vendorId == VENDOR_ID_NVIDIA)
-		return GPU_VENDOR_NVIDIA;
-	else if (vendorId == VENDOR_ID_AMD || vendorId == VENDOR_ID_AMD_1)
-		return GPU_VENDOR_AMD;
-	else if (vendorId == VENDOR_ID_INTEL || vendorId == VENDOR_ID_INTEL_1 || vendorId == VENDOR_ID_INTEL_2)
-		return GPU_VENDOR_INTEL;
-	else
-		return GPU_VENDOR_UNKNOWN;
-}
-
 static void add_rtv(
 	Renderer* pRenderer, ID3D11Resource* pResource, DXGI_FORMAT format, uint32_t mipSlice, uint32_t arraySlice,
 	ID3D11RenderTargetView** pHandle)
@@ -865,7 +831,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 					gpuDesc[gpuCount].mMaxSupportedFeatureLevel = featLevelOut;
 					gpuDesc[gpuCount].mDedicatedVideoMemory = desc.DedicatedVideoMemory;
 					gpuDesc[gpuCount].mFeatureDataOptions = featureData;
-					gpuDesc[gpuCount].mVendor = util_to_internal_gpu_vendor(desc.VendorId);
+					gpuDesc[gpuCount].mVendor = getGPUVendor(desc.VendorId);
 
 					//save vendor and model Id as string
 					//char hexChar[10];

@@ -1105,40 +1105,13 @@ static void remove_default_resources(Renderer* pRenderer)
 	SAFE_FREE(pRenderer->pNullDescriptors);
 }
 
-typedef enum GpuVendor
+static uint32_t gRootSignatureDWORDS[GpuVendor::GPU_VENDOR_COUNT] =
 {
-	GPU_VENDOR_NVIDIA,
-	GPU_VENDOR_AMD,
-	GPU_VENDOR_INTEL,
-	GPU_VENDOR_UNKNOWN,
-	GPU_VENDOR_COUNT,
-} GpuVendor;
-
-static uint32_t gRootSignatureDWORDS[GpuVendor::GPU_VENDOR_COUNT] = {
 	64U,
 	13U,
 	64U,
 	64U,
 };
-
-#define VENDOR_ID_NVIDIA 0x10DE
-#define VENDOR_ID_AMD 0x1002
-#define VENDOR_ID_AMD_1 0x1022
-#define VENDOR_ID_INTEL 0x163C
-#define VENDOR_ID_INTEL_1 0x8086
-#define VENDOR_ID_INTEL_2 0x8087
-
-static GpuVendor util_to_internal_gpu_vendor(UINT vendorId)
-{
-	if (vendorId == VENDOR_ID_NVIDIA)
-		return GPU_VENDOR_NVIDIA;
-	else if (vendorId == VENDOR_ID_AMD || vendorId == VENDOR_ID_AMD_1)
-		return GPU_VENDOR_AMD;
-	else if (vendorId == VENDOR_ID_INTEL || vendorId == VENDOR_ID_INTEL_1 || vendorId == VENDOR_ID_INTEL_2)
-		return GPU_VENDOR_INTEL;
-	else
-		return GPU_VENDOR_UNKNOWN;
-}
 /************************************************************************/
 // Internal Root Signature Functions
 /************************************************************************/
@@ -1799,17 +1772,21 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mMaxComputeThreads[1] = D3D12_CS_THREAD_GROUP_MAX_Y;
 	gpuSettings.mMaxComputeThreads[2] = D3D12_CS_THREAD_GROUP_MAX_Z;
 
+
 	// Determine root signature size for this gpu driver
 	DXGI_ADAPTER_DESC adapterDesc;
 	pGpuDesc->pGpu->GetDesc(&adapterDesc);
-	gpuSettings.mMaxRootSignatureDWORDS = gRootSignatureDWORDS[util_to_internal_gpu_vendor(adapterDesc.VendorId)];
+	GpuVendor vendor = getGPUVendor(adapterDesc.VendorId);
+
+	gpuSettings.mMaxRootSignatureDWORDS = gRootSignatureDWORDS[vendor];
 
 	//fill in driver info
-	switch ( util_to_internal_gpu_vendor( adapterDesc.VendorId ) )
+	switch (vendor)
 	{
 	case GPU_VENDOR_NVIDIA:
 #if defined(NVAPI)
-		if ( NvAPI_Status::NVAPI_OK == gNvStatus ) {
+		if ( NvAPI_Status::NVAPI_OK == gNvStatus )
+		{
 			snprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
 		}
 #endif

@@ -429,27 +429,6 @@ inline const char* util_get_enum_string(GLenum value)
 	}
 }
 
-inline const char* util_get_vendor_id(const char* vendor)
-{
-	if (strcmp(vendor, "Qualcomm") == 0)
-		return "0x5143";
-	if (strcmp(vendor, "AMD") == 0)
-		return "0x1002";
-	if (strcmp(vendor, "Imagination Technologies") == 0)
-		return "0x1010";
-	if (strcmp(vendor, "NVIDIA") == 0)
-		return "0x10DE";
-	if (strcmp(vendor, "ARM") == 0)
-		return "0x13B5";
-	if (strcmp(vendor, "INTEL") == 0)
-		return "0x8086";
-
-	return "0x0000";
-}
-
-#if defined(_WINDOWS)
-#pragma comment(lib, "opengl32.lib")
-#endif
 #define SAFE_FREE(p_var) \
 	if (p_var)           \
 	{                    \
@@ -842,15 +821,6 @@ static bool verifyGPU()
 		return false;
 	}
 
-	VkPhysicalDeviceProperties properties;
-
-	vkGetPhysicalDeviceProperties(device, &properties);
-	char vendorID[11];
-	char deviceID[11];
-
-	snprintf(vendorID, 11, "0x%x", properties.vendorID);
-	snprintf(deviceID, 11, "0x%x", properties.deviceID);
-
 	vkDestroyInstance(instance, &gVkAllocationCallbacks);
 	return true;
 }
@@ -977,8 +947,9 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		return false;
 	}
 
+	uint32_t vendorId = getVendorID(glVendor);
 	GPUVendorPreset& gpuVendorPresets = pRenderer->pSettings->mGpuVendorPreset;
-	strncpy(gpuVendorPresets.mVendorId, glVendor,MAX_GPU_VENDOR_STRING_LENGTH);
+	snprintf(gpuVendorPresets.mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", vendorId);
 	strncpy(gpuVendorPresets.mGpuName, glRenderer, MAX_GPU_VENDOR_STRING_LENGTH);
 	strncpy(gpuVendorPresets.mGpuDriverVersion, glVersion, MAX_GPU_VENDOR_STRING_LENGTH);
 	gpuVendorPresets.mPresetLevel = GPUPresetLevel::GPU_PRESET_LOW; // Default

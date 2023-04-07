@@ -94,37 +94,9 @@ extern void
 extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
 
-#define VENDOR_ID_NVIDIA 0x10DE
-#define VENDOR_ID_AMD 0x1002
-#define VENDOR_ID_AMD_1 0x1022
-#define VENDOR_ID_INTEL 0x163C
-#define VENDOR_ID_INTEL_1 0x8086
-#define VENDOR_ID_INTEL_2 0x8087
-
-typedef enum GpuVendor
-{
-	GPU_VENDOR_NVIDIA,
-	GPU_VENDOR_AMD,
-	GPU_VENDOR_INTEL,
-	GPU_VENDOR_UNKNOWN,
-	GPU_VENDOR_COUNT,
-} GpuVendor;
-
 #define VK_FORMAT_VERSION( version, outVersionString )                     \
 	ASSERT( VK_MAX_DESCRIPTION_SIZE == TF_ARRAY_COUNT( outVersionString ) ); \
 	snprintf( outVersionString, 256, "%u.%u.%u", VK_VERSION_MAJOR( version ), VK_VERSION_MINOR( version ), VK_VERSION_PATCH( version ) );
-
-static GpuVendor util_to_internal_gpu_vendor( uint32_t vendorId )
-{
-	if ( vendorId == VENDOR_ID_NVIDIA )
-		return GPU_VENDOR_NVIDIA;
-	else if ( vendorId == VENDOR_ID_AMD || vendorId == VENDOR_ID_AMD_1 )
-		return GPU_VENDOR_AMD;
-	else if ( vendorId == VENDOR_ID_INTEL || vendorId == VENDOR_ID_INTEL_1 || vendorId == VENDOR_ID_INTEL_2 )
-		return GPU_VENDOR_INTEL;
-	else
-		return GPU_VENDOR_UNKNOWN;
-}
 
 // clang-format off
 VkBlendOp gVkBlendOpTranslator[BlendMode::MAX_BLEND_MODES] =
@@ -1170,7 +1142,7 @@ static inline VkPipelineDepthStencilStateCreateInfo util_to_depth_desc(const Dep
 	return ds;
 }
 
-static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(const RasterizerStateDesc* pDesc)
+static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Renderer* pRenderer, const RasterizerStateDesc* pDesc)
 {
 	ASSERT(pDesc->mFillMode < FillMode::MAX_FILL_MODES);
 	ASSERT(pDesc->mCullMode < CullMode::MAX_CULL_MODES);
@@ -1183,6 +1155,11 @@ static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(con
 	rs.depthClampEnable = pDesc->mDepthClampEnable ? VK_TRUE : VK_FALSE;
 	rs.rasterizerDiscardEnable = VK_FALSE;
 	rs.polygonMode = gVkFillModeTranslator[pDesc->mFillMode];
+	if (!pRenderer->mVk.mFillModeNonSolid && VK_POLYGON_MODE_FILL != rs.polygonMode)
+	{
+		LOGF(eWARNING, "VkPolygonMode %u not supported on this device. VK_POLYGON_MODE_FILL is the only supported polygon mode. Falling back to that", rs.polygonMode);
+		rs.polygonMode = VK_POLYGON_MODE_FILL;
+	}
 	rs.cullMode = gVkCullModeTranslator[pDesc->mCullMode];
 	rs.frontFace = gVkFrontFaceTranslator[pDesc->mFrontFace];
 	rs.depthBiasEnable = (pDesc->mDepthBias != 0) ? VK_TRUE : VK_FALSE;
@@ -1372,7 +1349,7 @@ static void add_default_resources(Renderer* pRenderer)
 
 	RasterizerStateDesc rasterizerStateDesc = {};
 	rasterizerStateDesc.mCullMode = CULL_MODE_BACK;
-	gDefaultRasterizerDesc = util_to_rasterizer_desc(&rasterizerStateDesc);
+	gDefaultRasterizerDesc = util_to_rasterizer_desc(pRenderer, &rasterizerStateDesc);
 
 	// Create command buffer to transition resources to the correct state
 	initMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
@@ -2172,20 +2149,27 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 		gpuSettings->mGpuVendorPreset.mRevisionId);
 
 	//fill in driver info
-    uint32_t major, minor, secondaryBranch, tertiaryBranch;
-	switch ( util_to_internal_gpu_vendor( gpuProperties->properties.vendorID ) )
+	uint32_t major, minor, secondaryBranch, tertiaryBranch;
+	GpuVendor vendor = getGPUVendor(gpuProperties->properties.vendorID);
+	switch (vendor)
 	{
 	case GPU_VENDOR_NVIDIA:
-        major = (gpuProperties->properties.driverVersion >> 22) & 0x3ff;
-        minor = (gpuProperties->properties.driverVersion >> 14) & 0x0ff;
-        secondaryBranch = (gpuProperties->properties.driverVersion >> 6) & 0x0ff;
-        tertiaryBranch = (gpuProperties->properties.driverVersion) & 0x003f;
+		major = (gpuProperties->properties.driverVersion >> 22) & 0x3ff;
+		minor = (gpuProperties->properties.driverVersion >> 14) & 0x0ff;
+		secondaryBranch = (gpuProperties->properties.driverVersion >> 6) & 0x0ff;
+		tertiaryBranch = (gpuProperties->properties.driverVersion) & 0x003f;
 
-        snprintf( gpuSettings->mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u.%u.%u", major,minor,secondaryBranch,tertiaryBranch);
+		snprintf(gpuSettings->mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u.%u.%u", major, minor, secondaryBranch, tertiaryBranch);
 		break;
 	default:
 		VK_FORMAT_VERSION(gpuProperties->properties.driverVersion, gpuSettings->mGpuVendorPreset.mGpuDriverVersion);
 		break;
+	}
+
+	// #ANDROID_NOTE: Lot of driver issues on Mali with tessellation. Best to disable it
+	if (GPU_VENDOR_ARM == vendor)
+	{
+		gpuSettings->mTessellationSupported = false;
 	}
 
 	gpuFeatures->pNext = NULL;
@@ -3366,6 +3350,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	{
 		LOGF(LogLevel::eINFO, "GPU supports texture array dynamic indexing");
 	}
+	pRenderer->mVk.mFillModeNonSolid = gpuFeatures.features.fillModeNonSolid;
 
 	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_GRAPHICS, NULL, &pRenderer->mVk.mGraphicsQueueFamilyIndex, NULL);
 	util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_COMPUTE, NULL, &pRenderer->mVk.mComputeQueueFamilyIndex, NULL);
@@ -6659,7 +6644,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		ms.alphaToOneEnable = VK_FALSE;
 
 		DECLARE_ZERO(VkPipelineRasterizationStateCreateInfo, rs);
-		rs = pDesc->pRasterizerState ? util_to_rasterizer_desc(pDesc->pRasterizerState) : gDefaultRasterizerDesc;
+		rs = pDesc->pRasterizerState ? util_to_rasterizer_desc(pRenderer, pDesc->pRasterizerState) : gDefaultRasterizerDesc;
 
 		/// TODO: Dont create depth state if no depth stencil bound
 		DECLARE_ZERO(VkPipelineDepthStencilStateCreateInfo, ds);
