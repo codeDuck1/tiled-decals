@@ -1104,14 +1104,6 @@ static void remove_default_resources(Renderer* pRenderer)
 
 	SAFE_FREE(pRenderer->pNullDescriptors);
 }
-
-static uint32_t gRootSignatureDWORDS[GpuVendor::GPU_VENDOR_COUNT] =
-{
-	64U,
-	13U,
-	64U,
-	64U,
-};
 /************************************************************************/
 // Internal Root Signature Functions
 /************************************************************************/
@@ -1772,34 +1764,40 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mMaxComputeThreads[1] = D3D12_CS_THREAD_GROUP_MAX_Y;
 	gpuSettings.mMaxComputeThreads[2] = D3D12_CS_THREAD_GROUP_MAX_Z;
 
-
 	// Determine root signature size for this gpu driver
 	DXGI_ADAPTER_DESC adapterDesc;
 	pGpuDesc->pGpu->GetDesc(&adapterDesc);
 	GpuVendor vendor = getGPUVendor(adapterDesc.VendorId);
 
-	gpuSettings.mMaxRootSignatureDWORDS = gRootSignatureDWORDS[vendor];
+	static constexpr uint32_t rootSignatureDWORDSHigh = 64;
+	static constexpr uint32_t rootSignatureDWORDSLow = 13;
 
 	//fill in driver info
 	switch (vendor)
 	{
 	case GPU_VENDOR_NVIDIA:
 #if defined(NVAPI)
-		if ( NvAPI_Status::NVAPI_OK == gNvStatus )
+		if (NvAPI_Status::NVAPI_OK == gNvStatus)
 		{
-			snprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
+			snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
 		}
 #endif
+		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSHigh;
 		break;
 	case GPU_VENDOR_AMD:
 #if defined(AMDAGS)
 		//populating driver info
-		if ( AGSReturnCode::AGS_SUCCESS == gAgsStatus ) {
-			snprintf( gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", gAgsGpuInfo.driverVersion );
+		if (AGSReturnCode::AGS_SUCCESS == gAgsStatus)
+		{
+			snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", gAgsGpuInfo.driverVersion);
 		}
 #endif
+		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
 		break;
+	case GPU_VENDOR_INTEL:
+		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSHigh;
 	default:
+		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
 		break;
 	}
 
