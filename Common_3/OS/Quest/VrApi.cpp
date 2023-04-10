@@ -120,13 +120,19 @@ void hook_poll_events(bool appResumed, bool windowReady, ANativeWindow* nativeWi
 
             LOGF(eINFO, "vrapi_EnterVrMode()");
 
+#if defined(ENABLE_GRAPHICS_DEBUG)
             // gAssertOnVkValidationError is used to work around a bug in the ovr mobile sdk.
             // There is a fence creation struct that is not initialized in the sdk.
             // We temporarily disable asserts for this specific ovr mobile sdk function.
             extern bool gAssertOnVkValidationError;
             gAssertOnVkValidationError = false;
+#endif
+
             pQuest->pOvr = vrapi_EnterVrMode((ovrModeParms*)&parms);
+
+#if defined(ENABLE_GRAPHICS_DEBUG)
             gAssertOnVkValidationError = true;
+#endif
 
             vrapi_SetTrackingSpace(pQuest->pOvr, VRAPI_TRACKING_SPACE_LOCAL);
         }

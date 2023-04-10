@@ -1,4 +1,4 @@
-#frag FT_MULTIVIEW Graph.frag
+#frag Graph.frag
 #include "Graph.frag.fsl"
 #end
 
