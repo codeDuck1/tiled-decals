@@ -2800,10 +2800,14 @@ def CheckCopyright(directory_path):
 
 	def FileContainsAny(path : str, lines : list):
 		with open(path, 'r', encoding='utf8') as file:
-			content = file.read()
-			for line in lines:
-				if line in content:
-					return True
+			try:
+				content = file.read()
+				for line in lines:
+					if line in content:
+						return True
+			except Exception as ex:
+				print("Couldn't parse file '{}'".format(path))
+				print("    Exception: {}".format(ex))
 		return False
 
 	def FindFilesWithoutLine(dir_path, extensions, lines, exclude = [], recursive = True) -> list:
