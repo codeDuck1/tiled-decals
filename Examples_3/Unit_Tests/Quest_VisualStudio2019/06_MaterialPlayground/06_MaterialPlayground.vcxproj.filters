@@ -133,6 +133,6 @@
     <ClCompile Include="..\..\src\06_MaterialPlayground\06_MaterialPlayground.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
+    <ClCompile Include="$(SolutionDir)..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
 </Project>
