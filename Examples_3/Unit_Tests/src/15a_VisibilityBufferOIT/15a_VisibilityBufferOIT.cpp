@@ -894,18 +894,6 @@ public:
 			requestShutdown();
 		}
 
-		if (mSettings.mWidth > RES_LIMIT_WIDTH)
-		{
-			float aspect = (float)mSettings.mHeight / mSettings.mWidth;
-			gSceneWidth = RES_LIMIT_WIDTH;
-			gSceneHeight = (uint32_t)(gSceneWidth * aspect);
-		}
-		else
-		{
-			gSceneWidth = mSettings.mWidth;
-			gSceneHeight = mSettings.mHeight;
-		}
-
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;
@@ -1615,6 +1603,18 @@ public:
 	// loaded later by the shade step to reconstruct interpolated triangle data per pixel.
 	bool Load(ReloadDesc* pReloadDesc)
 	{
+		if (mSettings.mWidth > RES_LIMIT_WIDTH)
+		{
+			float aspect = (float)mSettings.mHeight / mSettings.mWidth;
+			gSceneWidth = RES_LIMIT_WIDTH;
+			gSceneHeight = (uint32_t)(gSceneWidth * aspect);
+		}
+		else
+		{
+			gSceneWidth = mSettings.mWidth;
+			gSceneHeight = mSettings.mHeight;
+		}
+
 		gFrameCount = 0;
 
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -3278,6 +3278,8 @@ public:
 		depthStateDesc.mDepthTest = true;
 		depthStateDesc.mDepthWrite = true;
 		depthStateDesc.mDepthFunc = CMP_GEQUAL;
+		DepthStateDesc depthStateNoWriteDesc = depthStateDesc;
+		depthStateNoWriteDesc.mDepthWrite = false;
 		DepthStateDesc depthStateDisableDesc = {};
 
 		RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
@@ -3701,7 +3703,7 @@ public:
 		pipelineSettings.mSampleCount = pDepthBuffer->mSampleCount;
 		pipelineSettings.mSampleQuality = pDepthBuffer->mSampleQuality;
 		pipelineSettings.pRasterizerState = &rasterizerStateCullBackDesc;
-		pipelineSettings.pDepthState = &depthStateDesc;
+		pipelineSettings.pDepthState = &depthStateNoWriteDesc;
 		pipelineSettings.pRootSignature = pRootSignatureSkyboxTri;
 		pipelineSettings.pShaderProgram = pShaderSkyboxTri;
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineSkyboxTri);
@@ -4397,30 +4399,9 @@ public:
 			if (gPrevEnableGodRay != gAppSettings.mEnableGodray)
 			{
 				gPrevEnableGodRay = gAppSettings.mEnableGodray;
-				waitQueueIdle(pGraphicsQueue);
-				waitQueueIdle(pComputeQueue);
-
-				unloadFontSystem(RELOAD_TYPE_RENDERTARGET);
-				unloadUserInterface(RELOAD_TYPE_RENDERTARGET);
-
-				const uint32_t width = gSceneWidth;
-				const uint32_t height = gSceneHeight;
-
-				UserInterfaceLoadDesc uiLoad = {};
-				uiLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
-				uiLoad.mDisplayHeight = mSettings.mHeight;
-				uiLoad.mDisplayWidth = mSettings.mWidth;
-				uiLoad.mHeight = height;
-				uiLoad.mWidth = width;
-				uiLoad.mLoadType = RELOAD_TYPE_RENDERTARGET;
-				loadUserInterface(&uiLoad);
-
-				FontSystemLoadDesc fontLoad = {};
-				fontLoad.mColorFormat = gAppSettings.mEnableGodray ? pSwapChain->ppRenderTargets[0]->mFormat : pIntermediateRenderTarget->mFormat;
-				fontLoad.mHeight = mSettings.mHeight;
-				fontLoad.mWidth = mSettings.mWidth;
-				fontLoad.mLoadType = RELOAD_TYPE_RENDERTARGET;
-				loadFontSystem(&fontLoad);
+				ReloadDesc reload = { RELOAD_TYPE_RENDERTARGET };
+				Unload(&reload);
+				Load(&reload);
 			}
 		}
 
@@ -4944,6 +4925,7 @@ public:
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 		loadActions.mClearColorValues[0] = pRenderTargetSun->mClearValue;
+		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
 
 		cmdBindRenderTargets(cmd, 1, &pRenderTargetSun, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetSun->mWidth, (float)pRenderTargetSun->mHeight, 0.0f, 1.0f);
