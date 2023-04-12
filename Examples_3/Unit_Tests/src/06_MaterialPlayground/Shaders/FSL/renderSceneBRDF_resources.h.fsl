@@ -63,6 +63,7 @@ RES(Tex2D(float4), shadowMap, UPDATE_FREQ_NONE, t12, binding = 12);
 
 RES(SamplerState, bilinearSampler, UPDATE_FREQ_NONE, s12, binding = 13);
 RES(SamplerState, bilinearClampedSampler, UPDATE_FREQ_NONE, s6, binding = 14);
+RES(SamplerState, pointSampler, UPDATE_FREQ_NONE, s1, binding = 15);
 
 // UPDATE_FREQ_PER_FRAME
 CBUFFER(cbCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)

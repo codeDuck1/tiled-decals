@@ -262,10 +262,10 @@ float ShadowTest(float4 Pl, float2 shadowMapDimensions)
 		for (int y = -rowHalfSize; y <= rowHalfSize; ++y)
 		{
 			float2 texelOffset = float2(x, y) * texelSize;
-			float closestDepthInLSpace = SampleLvlTex2D(Get(shadowMap), Get(bilinearSampler), shadowTexCoords + texelOffset, 0).x;	// TODO point sampler
+			float closestDepthInLSpace = SampleLvlTex2D(Get(shadowMap), Get(pointSampler), shadowTexCoords + texelOffset, 0).x;
 
 			// depth check
-			shadow += (pxDepthInLSpace - BIAS < closestDepthInLSpace) ? 1.0f : 0.0f;
+			shadow += (pxDepthInLSpace + BIAS < closestDepthInLSpace) ? 1.0f : 0.0f;
 		}
 	}
 
