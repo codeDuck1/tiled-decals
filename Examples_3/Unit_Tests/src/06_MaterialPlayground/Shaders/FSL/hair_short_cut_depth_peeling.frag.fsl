@@ -84,11 +84,11 @@ float PS_MAIN( VSOutput In )
 	};
 #endif
 
-	AtomicMin3D(Get(DepthsTexture), coords[0], depth, prevDepths[0]);
-	depth = (alpha > 0.98f) ? depth : max(depth, prevDepths[0]);
-	AtomicMin3D(Get(DepthsTexture), coords[1], depth, prevDepths[1]);
-	depth = (alpha > 0.98f) ? depth : max(depth, prevDepths[1]);
-	AtomicMin3D(Get(DepthsTexture), coords[2], depth, prevDepths[2]);
+	AtomicMax3D(Get(DepthsTexture), coords[0], depth, prevDepths[0]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[0]);
+	AtomicMax3D(Get(DepthsTexture), coords[1], depth, prevDepths[1]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[1]);
+	AtomicMax3D(Get(DepthsTexture), coords[2], depth, prevDepths[2]);
 
 	Coverage = 1.0f - alpha;
 	RETURN(Coverage);

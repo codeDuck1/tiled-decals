@@ -302,6 +302,9 @@ void AtomicAdd(device uint& DEST, threadgroup atomic_uint& VALUE, threadgroup at
 #define AtomicMin3D( DST, COORD, VALUE, ORIGINAL_VALUE ) \
 { (ORIGINAL_VALUE) = atomic_fetch_min_explicit( ((device atomic_uint*)&(DST)[uint(COORD)]) , (VALUE), memory_order_relaxed ); }
 
+#define AtomicMax3D( DST, COORD, VALUE, ORIGINAL_VALUE ) \
+{ (ORIGINAL_VALUE) = atomic_fetch_max_explicit( ((device atomic_uint*)&(DST)[uint(COORD)]) , (VALUE), memory_order_relaxed ); }
+
 inline void AtomicMax( device uint& DST, uint VAL)
 {
     atomic_fetch_max_explicit((device atomic_uint*)&DST, VAL, memory_order_relaxed);
