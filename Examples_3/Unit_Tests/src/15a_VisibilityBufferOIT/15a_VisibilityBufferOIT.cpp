@@ -61,7 +61,8 @@
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported, 1) \
 	X(DisableGodRays, 0) \
-	X(MSAASampleCount, 2)
+	X(MSAASampleCount, 2) \
+	X(AddGeometryPassThrough, 0)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -651,6 +652,9 @@ Buffer*  pDeferredLinkedListBufferOIT = NULL;
 
 const char* pPipelineCacheName = "PipelineCache.cache";
 PipelineCache* pPipelineCache = NULL;
+
+// Graphics.cpp
+extern RendererApi gSelectedRendererApi;
 
 /************************************************************************/
 // App implementation
@@ -3074,19 +3078,31 @@ public:
 		vbPassAlpha.mStages[0] = { "visibilityBuffer_pass_alpha.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
 		vbPassAlpha.mStages[1] = { "visibilityBuffer_pass_alpha.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
 
-#if defined(ORBIS) || defined(PROSPERO)
-		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-		// a passthrough gs
-		vbPass.mStages[2] = { "visibilityBuffer_pass.geom" };
-		vbPassAlpha.mStages[2] = { "visibilityBuffer_pass_alpha.geom" };
-
-		vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_ret.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassTrans.mStages[2] = { "visibilityBuffer_pass_transparent_ret.geom" };
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && gSelectedRendererApi == RENDERER_API_VULKAN;
 #else
-		vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_void.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		bool addGeometryPassThrough = false;
 #endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+
+		if (addGeometryPassThrough)
+		{
+			// a passthrough gs
+			vbPass.mStages[2] = { "visibilityBuffer_pass.geom" };
+			vbPassAlpha.mStages[2] = { "visibilityBuffer_pass_alpha.geom" };
+
+			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_ret.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+			vbPassTrans.mStages[2] = { "visibilityBuffer_pass_transparent_ret.geom" };
+		}
+		else {
+			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_void.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		}
 
 		deferredPass.mStages[0] = { "deferred_pass.vert" };
 		deferredPass.mStages[1] = { "deferred_pass.frag" };

@@ -564,9 +564,8 @@ UniformPlaneInfoData gUniformDataPlaneInfo;
 Shader*   pShaderPostProc = NULL;
 Pipeline* pPipelinePostProc = NULL;
 
+Sampler* pDefaultSampler = NULL;
 Sampler* pSamplerBilinear = NULL;
-Sampler* pSamplerLinear = NULL;
-
 Sampler* pSamplerNearest = NULL;
 
 uint32_t gFrameIndex = 0;
@@ -712,9 +711,36 @@ class ScreenSpaceReflections: public IApp
 
 		ComputePBRMaps();
 
-		SamplerDesc samplerDesc = { FILTER_LINEAR,       FILTER_LINEAR,       MIPMAP_MODE_LINEAR,
-					ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
+		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
+		// albedo texture use TinyImageFormat_DXBC1_RGBA_UNORM, might need an other sampler
+		bool supportLinearFiltering = true;
+		if (pRenderer->pCapBits) {
+			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+			supportLinearFiltering &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
+		}
+		
+		SamplerDesc samplerDesc = {};
+		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMagFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMipMapMode = supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST;
+		samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
 		addSampler(pRenderer, &samplerDesc, &pSamplerBilinear);
+
+		supportLinearFiltering = true;
+		if (pRenderer->pCapBits) {
+			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_DXBC1_RGBA_UNORM];
+		}
+
+		samplerDesc = {};
+		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMagFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMipMapMode = supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST;
+		samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
+		addSampler(pRenderer, &samplerDesc, &pDefaultSampler);
 
 		SamplerDesc nearstSamplerDesc = { FILTER_NEAREST,      FILTER_NEAREST,      MIPMAP_MODE_NEAREST,
 						ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
@@ -1370,6 +1396,7 @@ class ScreenSpaceReflections: public IApp
 		exitFontSystem();
 
 		removeSampler(pRenderer, pSamplerBilinear);
+		removeSampler(pRenderer, pDefaultSampler);
 		removeSampler(pRenderer, pSamplerNearest);
 
 		// Remove commands and command pool
@@ -1410,9 +1437,25 @@ class ScreenSpaceReflections: public IApp
 		static const uint32_t gSpecularSize = 128;
 		static const uint32_t gSpecularMips = (uint)log2(gSpecularSize) + 1;
 
-		SamplerDesc samplerDesc = {
-			FILTER_LINEAR, FILTER_LINEAR, MIPMAP_MODE_LINEAR, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, 0, false, 0.0f, 0.0f, 16
-		};
+		// Some texture format are not well covered on android devices (R32G32_SFLOAT, D32_SFLOAT, R32G32B32A32_SFLOAT)
+		bool supportLinearFiltering = true;
+		if (pRenderer->pCapBits) {
+			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+		}
+
+		SamplerDesc samplerDesc = {};
+		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMagFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+		samplerDesc.mMipMapMode = supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST;
+		samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
+		samplerDesc.mMipLodBias = 0.0f;
+		samplerDesc.mSetLodRange = false;
+		samplerDesc.mMinLod = 0.0f;
+		samplerDesc.mMaxLod = 0.0f;
+		samplerDesc.mMaxAnisotropy = 16.0f;
+
 		addSampler(pRenderer, &samplerDesc, &pSkyboxSampler);
 
 		// Load the skybox panorama texture.
@@ -2931,7 +2974,10 @@ class ScreenSpaceReflections: public IApp
 	{
 		// GBuffer
 		const char* pStaticSamplerNames[] = { "defaultSampler" };
-		Sampler*    pStaticSamplers[] = { pSamplerBilinear };
+		Sampler*    pStaticSamplers[] = { pDefaultSampler };
+
+		const char* pPPRSamplerNames[] = { "defaultSampler", "depthSampler"};
+		Sampler* pPPRSamplers[] = { pDefaultSampler, pSamplerBilinear };
 
 		RootSignatureDesc gBuffersRootDesc = { &pShaderGbuffers, 1 };
 		gBuffersRootDesc.mStaticSamplerCount = 1;
@@ -2964,16 +3010,16 @@ class ScreenSpaceReflections: public IApp
 
 		//PPR_Projection
 		RootSignatureDesc PPR_PRootDesc = { &pPPR_ProjectionShader, 1 };
-		PPR_PRootDesc.mStaticSamplerCount = 1;
-		PPR_PRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
-		PPR_PRootDesc.ppStaticSamplers = pStaticSamplers;
+		PPR_PRootDesc.mStaticSamplerCount = 2;
+		PPR_PRootDesc.ppStaticSamplerNames = pPPRSamplerNames;
+		PPR_PRootDesc.ppStaticSamplers = pPPRSamplers;
 		addRootSignature(pRenderer, &PPR_PRootDesc, &pPPR_ProjectionRootSignature);
 
 		//PPR_Reflection
 		RootSignatureDesc PPR_RRootDesc = { &pPPR_ReflectionShader, 1 };
-		PPR_RRootDesc.mStaticSamplerCount = 1;
-		PPR_RRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
-		PPR_RRootDesc.ppStaticSamplers = pStaticSamplers;
+		PPR_RRootDesc.mStaticSamplerCount = 2;
+		PPR_RRootDesc.ppStaticSamplerNames = pPPRSamplerNames;
+		PPR_RRootDesc.ppStaticSamplers = pPPRSamplers;
 		addRootSignature(pRenderer, &PPR_RRootDesc, &pPPR_ReflectionRootSignature);
 
 		//PPR_HolePatching

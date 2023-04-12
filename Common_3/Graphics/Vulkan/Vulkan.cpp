@@ -1678,35 +1678,6 @@ VkImageLayout util_to_vk_image_layout(ResourceState usage)
 	return VK_IMAGE_LAYOUT_UNDEFINED;
 }
 
-void util_get_planar_vk_image_memory_requirement(
-	VkDevice device, VkImage image, uint32_t planesCount, VkMemoryRequirements* outVkMemReq, uint64_t* outPlanesOffsets)
-{
-	outVkMemReq->size = 0;
-	outVkMemReq->alignment = 0;
-	outVkMemReq->memoryTypeBits = 0;
-
-	VkImagePlaneMemoryRequirementsInfo imagePlaneMemReqInfo = { VK_STRUCTURE_TYPE_IMAGE_PLANE_MEMORY_REQUIREMENTS_INFO, NULL };
-
-	VkImageMemoryRequirementsInfo2 imagePlaneMemReqInfo2 = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2 };
-	imagePlaneMemReqInfo2.pNext = &imagePlaneMemReqInfo;
-	imagePlaneMemReqInfo2.image = image;
-
-	VkMemoryDedicatedRequirements memDedicatedReq = { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS, NULL };
-	VkMemoryRequirements2         memReq2 = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
-	memReq2.pNext = &memDedicatedReq;
-
-	for (uint32_t i = 0; i < planesCount; ++i)
-	{
-		imagePlaneMemReqInfo.planeAspect = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
-		vkGetImageMemoryRequirements2(device, &imagePlaneMemReqInfo2, &memReq2);
-
-		outPlanesOffsets[i] += outVkMemReq->size;
-		outVkMemReq->alignment = max(memReq2.memoryRequirements.alignment, outVkMemReq->alignment);
-		outVkMemReq->size += round_up_64(memReq2.memoryRequirements.size, memReq2.memoryRequirements.alignment);
-		outVkMemReq->memoryTypeBits |= memReq2.memoryRequirements.memoryTypeBits;
-	}
-}
-
 uint32_t util_get_memory_type(
 	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, const VkMemoryPropertyFlags& properties,
 	VkBool32* memTypeFound = nullptr)
@@ -4348,7 +4319,8 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	bool           cubemapRequired = (DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE));
 	bool           arrayRequired = false;
 
-	const bool     isPlanarFormat = TinyImageFormat_IsPlanar(pDesc->mFormat);
+	// planar texture do not need special allocator via VK_FORMAT_FEATURE_DISJOINT_BIT
+	// this flag is only usefull for custom allocator or if the texture are already on the gpu
 	const uint32_t numOfPlanes = TinyImageFormat_NumOfPlanes(pDesc->mFormat);
 	const bool     isSinglePlane = TinyImageFormat_IsSinglePlane(pDesc->mFormat);
 	ASSERT(
@@ -4387,11 +4359,6 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 
 		DECLARE_ZERO(VkFormatProperties, format_props);
 		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, add_info.format, &format_props);
-		if (isPlanarFormat)    // multi-planar formats must have each plane separately bound to memory, rather than having a single memory binding for the whole image
-		{
-			ASSERT(format_props.optimalTilingFeatures & VK_FORMAT_FEATURE_DISJOINT_BIT);
-			add_info.flags |= VK_IMAGE_CREATE_DISJOINT_BIT;
-		}
 
 		if ((VK_IMAGE_USAGE_SAMPLED_BIT & add_info.usage) || (VK_IMAGE_USAGE_STORAGE_BIT & add_info.usage))
 		{
@@ -4477,75 +4444,16 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 			}
 		}
 
-		if (isSinglePlane)
+		if (pDesc->pPlacement)
 		{
-			if (pDesc->pPlacement)
-			{
-				decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
-				CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
-				CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, placement->pMemory, placement->mOffset));
-			}
-			else
-			{
-				CHECK_VKRESULT(vmaCreateImage(
-					pRenderer->mVk.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVk.pImage, &pTexture->mVk.pAllocation, NULL));
-			}
-		}
-		else    // Multi-planar formats
-		{
-			// #TODO: Add if needed
-			ASSERT(!pDesc->pPlacement);
-
-			// Create info requires the mutable format flag set for multi planar images
-			// Also pass the format list for mutable formats as per recommendation from the spec
-			// Might help to keep DCC enabled if we ever use this as a output format
-			// DCC gets disabled when we pass mutable format bit to the create info. Passing the format list helps the driver to enable it
-			VkFormat                       planarFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
-			VkImageFormatListCreateInfoKHR formatList = {};
-			formatList.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO_KHR;
-			formatList.pNext = NULL;
-			formatList.pViewFormats = &planarFormat;
-			formatList.viewFormatCount = 1;
-
-			add_info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
-			add_info.pNext = &formatList;    //-V506
-
-			// Create Image
+			decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
 			CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
-
-			VkMemoryRequirements vkMemReq = {};
-			uint64_t             planesOffsets[MAX_PLANE_COUNT] = { 0 };
-			util_get_planar_vk_image_memory_requirement(
-				pRenderer->mVk.pDevice, pTexture->mVk.pImage, numOfPlanes, &vkMemReq, planesOffsets);
-
-			// Allocate image memory
-			VkMemoryAllocateInfo mem_alloc_info = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
-			mem_alloc_info.allocationSize = vkMemReq.size;
-			VkPhysicalDeviceMemoryProperties memProps = {};
-			vkGetPhysicalDeviceMemoryProperties(pRenderer->mVk.pGpu, &memProps);
-			mem_alloc_info.memoryTypeIndex = util_get_memory_type(vkMemReq.memoryTypeBits, memProps, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-			CHECK_VKRESULT(vkAllocateMemory(
-				pRenderer->mVk.pDevice, &mem_alloc_info, &gVkAllocationCallbacks, &pTexture->mVk.pDeviceMemory));
-
-			// Bind planes to their memories
-			VkBindImageMemoryInfo      bindImagesMemoryInfo[MAX_PLANE_COUNT];
-			VkBindImagePlaneMemoryInfo bindImagePlanesMemoryInfo[MAX_PLANE_COUNT];
-			for (uint32_t i = 0; i < numOfPlanes; ++i)
-			{
-				VkBindImagePlaneMemoryInfo& bindImagePlaneMemoryInfo = bindImagePlanesMemoryInfo[i];
-				bindImagePlaneMemoryInfo.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO;
-				bindImagePlaneMemoryInfo.pNext = NULL;
-				bindImagePlaneMemoryInfo.planeAspect = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
-
-				VkBindImageMemoryInfo& bindImageMemoryInfo = bindImagesMemoryInfo[i];
-				bindImageMemoryInfo.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_INFO;
-				bindImageMemoryInfo.pNext = &bindImagePlaneMemoryInfo;
-				bindImageMemoryInfo.image = pTexture->mVk.pImage;
-				bindImageMemoryInfo.memory = pTexture->mVk.pDeviceMemory;
-				bindImageMemoryInfo.memoryOffset = planesOffsets[i];
-			}
-
-			CHECK_VKRESULT(vkBindImageMemory2(pRenderer->mVk.pDevice, numOfPlanes, bindImagesMemoryInfo));
+			CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, placement->pMemory, placement->mOffset));
+		}
+		else
+		{
+			CHECK_VKRESULT(vmaCreateImage(
+				pRenderer->mVk.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVk.pImage, &pTexture->mVk.pAllocation, NULL));
 		}
 
 		/************************************************************************/
@@ -4687,23 +4595,13 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
 
 	if (pTexture->mOwnsImage)
 	{
-		const TinyImageFormat fmt = (TinyImageFormat)pTexture->mFormat;
-		const bool            isSinglePlane = TinyImageFormat_IsSinglePlane(fmt);
-		if (isSinglePlane)
+		if (pTexture->mVk.pAllocation)
 		{
-			if (pTexture->mVk.pAllocation)
-			{
-				vmaDestroyImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, pTexture->mVk.pAllocation);
-			}
-			else
-			{
-				vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, &gVkAllocationCallbacks);
-			}
+			vmaDestroyImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, pTexture->mVk.pAllocation);
 		}
 		else
 		{
 			vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, &gVkAllocationCallbacks);
-			vkFreeMemory(pRenderer->mVk.pDevice, pTexture->mVk.pDeviceMemory, &gVkAllocationCallbacks);
 		}
 	}
 
@@ -7897,7 +7795,8 @@ uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowH
 	CreateSurface(pRenderer, *hwnd, &surface);
 	VkSurfaceCapabilitiesKHR surfaceCaps = {};
 	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->mVk.pGpu, surface, &surfaceCaps);
-	uint32_t imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, surfaceCaps.minImageCount + 1);
+	uint32_t imageCount = min(surfaceCaps.minImageCount + 1, (uint32_t)MAX_SWAPCHAIN_IMAGES);
+	imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, imageCount);
 	vkDestroySurfaceKHR(pRenderer->mVk.pInstance, surface, &gVkAllocationCallbacks);
 	return imageCount;
 #endif

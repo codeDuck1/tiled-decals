@@ -42,6 +42,30 @@
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+#define FOREACH_SETTING(X) \
+	X(AddGeometryPassThrough, 0)
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/wind.h.fsl"
 
@@ -448,6 +472,9 @@ PipelineCache* pPipelineCache = NULL;
 
 class AuraApp* pAuraApp = NULL;
 
+// Graphics.cpp
+extern RendererApi gSelectedRendererApi;
+
 /************************************************************************/
 // App implementation
 /************************************************************************/
@@ -514,8 +541,13 @@ public:
 		/************************************************************************/
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
 
 		RendererDesc settings = {};
+		settings.pExtendedSettings = &extendedSettings;
 #ifdef VULKAN
 		const char* rtIndexVSExtension = VK_EXT_SHADER_VIEWPORT_INDEX_LAYER_EXTENSION_NAME;
 		settings.mVk.mDeviceExtensionCount = 1;
@@ -2033,6 +2065,17 @@ public:
 		ShaderLoadDesc fillRSM = {};
 		ShaderLoadDesc fillRSMAlpha = {};
 
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && gSelectedRendererApi == RENDERER_API_VULKAN;
+#else
+		bool addGeometryPassThrough = false;
+#endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+
 		shadowPass.mStages[0].pFileName      = "shadow_pass.vert";
 		shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
 		shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
@@ -2045,12 +2088,11 @@ public:
 		vbPassAlpha.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 		vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
 		vbPassAlpha.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
-#if defined(ORBIS) || defined(PROSPERO)
-		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-		// a passthrough gs
-		vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
-		vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
-#endif
+
+		if (addGeometryPassThrough) {
+			vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
+			vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+		}
 
 		const char* vbShadeShaderNames[] =
 		{

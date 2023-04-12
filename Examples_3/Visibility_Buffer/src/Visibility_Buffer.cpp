@@ -59,7 +59,8 @@
 	X(BindlessSupported, 1) \
 	X(DisableHDAO, 0) \
 	X(DisableGodRays, 0) \
-	X(MSAASampleCount, 2)
+	X(MSAASampleCount, 2) \
+	X(AddGeometryPassThrough, 0)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -621,6 +622,9 @@ static ResolutionData gGuiResolution = { NULL, NULL };
 
 const char* pPipelineCacheName = "PipelineCache.cache";
 PipelineCache* pPipelineCache = NULL;
+
+// Graphics.cpp
+extern RendererApi gSelectedRendererApi;
 
 /************************************************************************/
 // App implementation
@@ -2841,12 +2845,21 @@ public:
 		vbPassAlpha.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 		vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
 		vbPassAlpha.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
-#if defined(ORBIS) || defined(PROSPERO)
-		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-		// a passthrough gs
-		vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
-		vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && gSelectedRendererApi == RENDERER_API_VULKAN;
+#else
+		bool addGeometryPassThrough = false;
 #endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+		if (addGeometryPassThrough) {
+			vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
+			vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+		}
 
 		deferredPass.mStages[0].pFileName      = "deferred_pass.vert";
 		deferredPass.mStages[1].pFileName      = "deferred_pass.frag";

@@ -79,7 +79,8 @@
 
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported , 1) \
-	X(MSAASampleCount, 2)
+	X(MSAASampleCount, 2) \
+	X(AddGeometryPassThrough, 0)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -1041,6 +1042,9 @@ SwapChain* pSwapChain = NULL;
 Semaphore* pImageAcquiredSemaphore = NULL;
 
 uint32_t gCurrentShadowType = SHADOW_TYPE_ASM;
+
+// Graphics.cpp
+extern RendererApi gSelectedRendererApi;
 
 static void setRenderTarget(
 	Cmd* cmd, uint32_t count, RenderTarget** pDestinationRenderTargets, RenderTarget* pDepthStencilTarget, LoadActionsDesc* loadActions,
@@ -8346,6 +8350,17 @@ class LightShadowPlayground: public IApp
 		ASMGenerateDEMShaderDesc.mStages[1].pFileName = "generateAsmDEM.frag";
 		addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
 
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && gSelectedRendererApi == RENDERER_API_VULKAN;
+#else
+		bool addGeometryPassThrough = false;
+#endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+
 		ShaderLoadDesc visibilityBufferPassShaderDesc       = {};
 		visibilityBufferPassShaderDesc.mStages[0].pFileName = "visibilityBufferPass.vert";
 		visibilityBufferPassShaderDesc.mStages[0].mFlags =
@@ -8353,11 +8368,10 @@ class LightShadowPlayground: public IApp
 		visibilityBufferPassShaderDesc.mStages[1].pFileName = "visibilityBufferPass.frag";
 		visibilityBufferPassShaderDesc.mStages[1].mFlags =
 		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-#if defined(ORBIS) || defined(PROSPERO)
-		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-		// a passthrough gs
-		visibilityBufferPassShaderDesc.mStages[2].pFileName = "visibilityBufferPass.geom";
-#endif
+		if (addGeometryPassThrough) {
+			// a passthrough gs
+			visibilityBufferPassShaderDesc.mStages[2].pFileName = "visibilityBufferPass.geom";
+		}
 		addShader(pRenderer, &visibilityBufferPassShaderDesc, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
 		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc       = {};
@@ -8367,11 +8381,10 @@ class LightShadowPlayground: public IApp
 		visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
 		visibilityBufferPassAlphaShaderDesc.mStages[1].mFlags =
 		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-#if defined(ORBIS) || defined(PROSPERO)
-		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-		// a passthrough gs
-		visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
-#endif
+		if (addGeometryPassThrough) {
+			// a passthrough gs
+			visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
+		}
 		addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
 		ShaderLoadDesc clearBuffersShaderDesc = {};

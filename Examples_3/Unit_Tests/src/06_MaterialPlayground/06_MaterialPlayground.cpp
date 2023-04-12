@@ -1160,11 +1160,14 @@ public:
 			addRenderTargets();
 		}
 
-		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
 			addSceneMaterials();
+		}
+		
+		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+		{
 			prepareSceneMaterialDescriptorSets();
-
 			addPipelines();
 		}
 
@@ -1197,10 +1200,13 @@ public:
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
 
-		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
 			removeSceneMaterials();
-
+		}
+		
+		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+		{
 			removePipelines();
 		}
 
@@ -2282,22 +2288,44 @@ public:
 	//--------------------------------------------------------------------------------------------
 	void addSamplers()
 	{
+		// Some texture format are not well covered on android devices (R32G32_SFLOAT, D32_SFLOAT)
+		bool supportLinearSampling = true;
+		if (pRenderer->pCapBits) {
+			supportLinearSampling = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
+			supportLinearSampling &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_D32_SFLOAT];
+			supportLinearSampling &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+		}
+
 		SamplerDesc bilinearSamplerDesc = {};
-		bilinearSamplerDesc.mMinFilter = FILTER_LINEAR;
-		bilinearSamplerDesc.mMagFilter = FILTER_LINEAR;
-		bilinearSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
 		bilinearSamplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
 		bilinearSamplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
 		bilinearSamplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
-		addSampler(pRenderer, &bilinearSamplerDesc, &pSamplerBilinear);
 
 		SamplerDesc bilinearClampedSamplerDesc = {};
-		bilinearClampedSamplerDesc.mMinFilter = FILTER_LINEAR;
-		bilinearClampedSamplerDesc.mMagFilter = FILTER_LINEAR;
-		bilinearClampedSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
 		bilinearClampedSamplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_EDGE;
 		bilinearClampedSamplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_EDGE;
 		bilinearClampedSamplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
+
+		if (supportLinearSampling)
+		{
+			bilinearSamplerDesc.mMinFilter = FILTER_LINEAR;
+			bilinearSamplerDesc.mMagFilter = FILTER_LINEAR;
+			bilinearSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
+			bilinearClampedSamplerDesc.mMinFilter = FILTER_LINEAR;
+			bilinearClampedSamplerDesc.mMagFilter = FILTER_LINEAR;
+			bilinearClampedSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
+		}
+		else 
+		{
+			bilinearSamplerDesc.mMinFilter = FILTER_NEAREST;
+			bilinearSamplerDesc.mMagFilter = FILTER_NEAREST;
+			bilinearSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+			bilinearClampedSamplerDesc.mMinFilter = FILTER_NEAREST;
+			bilinearClampedSamplerDesc.mMagFilter = FILTER_NEAREST;
+			bilinearClampedSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+		}
+
+		addSampler(pRenderer, &bilinearSamplerDesc, &pSamplerBilinear);
 		addSampler(pRenderer, &bilinearClampedSamplerDesc, &pSamplerBilinearClamped);
 
 		SamplerDesc pointSamplerDesc = {};

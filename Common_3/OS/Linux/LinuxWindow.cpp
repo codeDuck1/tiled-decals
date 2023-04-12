@@ -921,22 +921,13 @@ uint32_t getMonitorCount()
 
 uint32_t getActiveMonitorIdx()
 {
-	int32_t monitorCount;
-	XRRMonitorInfo *info = XRRGetMonitors(gDefaultDisplay, gWindow.handle.window, true, &monitorCount);
-	
-	for(int32_t i = 0; i < monitorCount; ++i)
+	for(uint32_t i = 0; i < gMonitorCount; ++i)
 	{
-		RectDesc rect = {};
-		rect.left = info[i].x;
-		rect.right = info[i].width;
-		rect.top = info[i].y;
-		rect.bottom = info[i].height;
-		
+        RectDesc rect = gMonitors[i].monitorRect;
 		const int wndCenterX = gWindow.mWndX + (gWindow.mWndW / 2);      
 		const int wndCenterY = gWindow.mWndY + (gWindow.mWndH / 2);
 		if (IsPointInsideRect(wndCenterX, wndCenterY, rect))
 		{
-			XFree(info);
 			return i;
 		}
 	}

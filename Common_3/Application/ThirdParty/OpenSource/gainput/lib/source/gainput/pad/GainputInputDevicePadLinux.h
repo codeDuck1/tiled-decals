@@ -263,7 +263,10 @@ private:
 			buttonDialect_[15] = PadButtonX;
 			buttonDialect_[16] = PadButtonHome;
 		}
-		else if (strcmp(name, "Microsoft X-Box 360 pad") == 0)
+		// The-Forge's modification
+		// On steam deck, inside the device lists (System Settings->Input Devices->Game Controller) 
+		// The first entry is: Microsoft X-Box 360 pad 0   
+		else if (strstr(name, "Microsoft X-Box 360 pad") != NULL)
 		{
 #ifdef GAINPUT_DEBUG
 			GAINPUT_LOG("  --> known controller\n");
