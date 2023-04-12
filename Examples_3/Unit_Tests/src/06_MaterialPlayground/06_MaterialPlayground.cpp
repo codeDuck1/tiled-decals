@@ -2462,7 +2462,7 @@ public:
 
 	void addSceneMaterials()
 	{
-		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "PointSampler" };
+		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "pointSampler" };
 		Sampler* pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
 		uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
@@ -2597,7 +2597,7 @@ public:
 				params[0].pName = "cbCamera";
 				params[0].ppBuffers = &pUniformBufferCamera[f];
 				params[1].pName = "cbDirectionalLights";
-				params[1].ppBuffers = pUniformBufferDirectionalLights;
+				params[1].ppBuffers = &pUniformBufferDirectionalLights[f];
 				updateDescriptorSet(pRenderer, f, ppSceneMaterialDescriptorSets[i][1], 2, params);
 
 				for (uint32_t j = 0; j < MATERIAL_INSTANCE_COUNT; ++j)
