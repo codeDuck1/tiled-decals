@@ -3826,18 +3826,6 @@ void GuiController::UpdateDynamicUI()
 
 void GuiController::AddGui()
 {
-	static const char* transparencyTypeNames[] = {
-		"Alpha blended",
-		"(WBOIT) Weighted blended order independent transparency",
-		"(WBOIT) Weighted blended order independent transparency - Volition",
-		"(PT) Phenomenological transparency",
-#if AOIT_ENABLE
-		"(AOIT) Adaptive order independent transparency"
-#endif
-	};
-
-	uint32_t dropDownCount = sizeof(transparencyTypeNames) / sizeof(transparencyTypeNames[0]);
-
 	DropdownWidget ddTestScripts;
 	ddTestScripts.pData = &gCurrentScriptIndex;
 	ddTestScripts.pNames = gTestScripts;
@@ -3850,11 +3838,23 @@ void GuiController::AddGui()
 	luaRegisterWidget(pRunScript);
 
 	DropdownWidget ddTransparency;
-	ddTransparency.pData = &gTransparencyType;
-	ddTransparency.pNames = transparencyTypeNames;
-	ddTransparency.mCount = dropDownCount;
-	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparency Type", &ddTransparency, WIDGET_TYPE_DROPDOWN));
+	static const char* transparencyOptionNames[] = {
+		"Alpha blended",
+		"(WBOIT) Weighted blended order independent transparency",
+		"(WBOIT) Weighted blended order independent transparency - Volition",
+		"(PT) Phenomenological transparency",
+		"(AOIT) Adaptive order independent transparency"
+	};
 
+	ddTransparency.pData = &gTransparencyType;
+	ddTransparency.pNames = transparencyOptionNames;
+	ddTransparency.mCount = TF_ARRAY_COUNT(transparencyOptionNames) - 1;
+#if defined(AOIT_ENABLE)
+	if(pRenderer->pSettings->mROVsSupported)
+		ddTransparency.mCount = TF_ARRAY_COUNT(transparencyOptionNames);
+#endif
+
+	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparency Type", &ddTransparency, WIDGET_TYPE_DROPDOWN));
 	// TRANSPARENCY_TYPE_ALPHA_BLEND Widgets
 	{
 		LabelWidget blendLabel;

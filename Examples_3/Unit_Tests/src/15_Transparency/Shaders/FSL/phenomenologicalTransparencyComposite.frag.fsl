@@ -99,19 +99,19 @@ float4 PS_MAIN( VSOutput In )
 			mipLevel = 0.0f;
 
 		float2 offset = pow(2.0f, mipLevel) / float2(backgroundSize);
-		background += SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.5f;
-		background += SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta - offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(offset.x, -offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(-offset.x, offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.5f;
+		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta - offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(offset.x, -offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(-offset.x, offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
 	}
 	else
 	{
 #endif
 #if PT_USE_REFRACTION != 0
-	background = SampleLvlTex3D(Get(BackgroundTexture), Get(LinearSampler), float3(clamp(delta + In.UV.xy, 0.001f, 0.999f), VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
+	background = SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(clamp(delta + In.UV.xy, 0.001f, 0.999f), VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
 #else
-	background = SampleLvlTex3D(Get(BackgroundTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
+	background = SampleLvlTex2DArray(Get(BackgroundTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
 #endif
 #if PT_USE_DIFFUSION != 0
 	}

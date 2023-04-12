@@ -180,6 +180,33 @@ def declare_rw_texture(fsl_declaration):
         access, ' uniform ', tex_type, ' ', tex_name, ';\n'
     ]
 
+def gen_passthrough_gs(shader, dst):
+    gs = getHeader(dst)
+    gs += ['// generated pass-through gs\n']
+    gs += ['#version 450\n']
+    gs += ['#extension GL_GOOGLE_include_directive : require\n']
+    gs += ['#include "includes/vulkan.h"\n']
+    gs += ['layout (triangles) in;\n']
+    gs += ['layout (triangle_strip, max_vertices = 3) out;\n']
+
+    ll = 0
+    assignment = []
+    for struct, _ in shader.struct_args:
+        for e in shader.structs[struct]:
+            sem = e[2].upper()
+            if sem in {'SV_POSITION', 'SV_POINTSIZE', 'SV_DEPTH', 'SV_RENDERTARGETARRAYINDEX'}:
+                continue
+            gs += [f'layout(location = {ll}) in {e[0]} in_{e[1]}[];\n']
+            gs += [f'layout(location = {ll}) out {e[0]} out_{e[1]};\n']
+            assignment += [f'\t\tout_{e[1]} = in_{e[1]}[i];\n']
+            ll += 1
+    gs += ['\nvoid main()\n{\n\tfor(int i = 0; i < 3; i++)\n\t{\n']
+    gs += ['\t\tgl_Position = gl_in[i].gl_Position;\n']
+    gs += ['\t\tgl_PrimitiveID = gl_PrimitiveIDIn;\n']
+    gs += assignment
+    gs += ['\t\tEmitVertex();\n\t}\n}\n']
+    open(dst, 'w').writelines(gs)
+
 def quest(*args):
     return glsl(Platforms.QUEST, *args)
 
@@ -197,6 +224,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     binary.derivatives[platform] = [['VK_EXT_DESCRIPTOR_INDEXING_ENABLED=0', 'VK_FEATURE_TEXTURE_ARRAY_DYNAMIC_INDEXING_ENABLED=0']]
 
     shader = getShader(platform, binary.fsl_filepath, binary.preprocessed_srcs[platform], dst)
+
+    dependencies = []
 
     shader_src = getHeader(binary.preprocessed_srcs[platform])
     version = 450
@@ -224,6 +253,14 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
         for flag in shader.waveops_flags:
             shader_src += [ '#define {0}\n'.format(flag.name) ]
+
+    
+    if Features.PRIM_ID in binary.features and binary.stage == Stages.FRAG:
+        #  generate pass-through gs
+        fn = dst.replace('frag', 'geom')
+
+        gen_passthrough_gs(shader, fn)
+        dependencies += [(Stages.GEOM, fn, os.path.basename(fn))]
 
     in_location = 0
 
@@ -702,4 +739,4 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
         shader_src += [line]
 
     open(dst, 'w').writelines(shader_src)
-    return 0, []
+    return 0, dependencies

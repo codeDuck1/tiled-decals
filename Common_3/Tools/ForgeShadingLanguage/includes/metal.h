@@ -328,8 +328,11 @@ inline void AtomicMin( device uint& DST, uint VAL)
 
 #define SampleLvlTexCube(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
 #define SampleLvlTex3D(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
+#define SampleLvlTex2DArray(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
 
 #define SampleTexCube(NAME, SAMPLER, COORD) (NAME).sample( (SAMPLER), (COORD) )
+#define SampleUTexCube(NAME, SAMPLER, COORD) (NAME).sample( (SAMPLER), (COORD) )
+#define SampleITexCube(NAME, SAMPLER, COORD) (NAME).sample( (SAMPLER), (COORD) )
 
 #define SamplerState sampler
 #define SamplerComparisonState sampler

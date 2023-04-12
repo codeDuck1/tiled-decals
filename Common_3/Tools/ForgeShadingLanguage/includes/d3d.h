@@ -476,6 +476,11 @@ inline TYPE SampleLvlTex3D(Texture3D<TYPE> tex, SamplerState smp, float3 p, floa
 { return tex.SampleLevel(smp, p, l); }
 _DECL_FLOAT_TYPES(_DECL_SampleLvlTex3D)
 
+#define _DECL_SampleLvlTex2DArray(TYPE) \
+inline TYPE SampleLvlTex2DArray(Texture3D<TYPE> tex, SamplerState smp, float3 p, float l) \
+{ return tex.SampleLevel(smp, p, l); }
+_DECL_FLOAT_TYPES(_DECL_SampleLvlTex2DArray)
+
 // #define SampleLvlOffsetTex2D(NAME, SAMPLER, COORD, LEVEL, OFFSET) NAME.SampleLevel(SAMPLER, COORD, LEVEL, OFFSET)
 #define SampleLvlOffsetTex3D(NAME, SAMPLER, COORD, LEVEL, OFFSET) NAME.SampleLevel(SAMPLER, COORD, LEVEL, OFFSET)
 
@@ -561,6 +566,16 @@ inline TYPE SampleTexCube(TextureCube<TYPE> tex, SamplerState smp, float3 p) \
 { return tex.Sample(smp, p); }
 _DECL_FLOAT_TYPES(_DECL_SampleTexCube)
 
+#define _DECL_SampleUTexCube(TYPE) \
+inline TYPE SampleUTexCube(TextureCube<TYPE> tex, SamplerState smp, float3 p) \
+{ return tex.Sample(smp, p); }
+_DECL_FLOAT_TYPES(_DECL_SampleUTexCube)
+
+#define _DECL_SampleITexCube(TYPE) \
+inline TYPE SampleITexCube(TextureCube<TYPE> tex, SamplerState smp, float3 p) \
+{ return tex.Sample(smp, p); }
+_DECL_FLOAT_TYPES(_DECL_SampleITexCube)
+
 #define _DECL_SampleTex2D(TYPE) \
 inline TYPE SampleTex2D(Texture2D<TYPE> tex, SamplerState smp, float2 p) \
 { return tex.Sample(smp, p); }
@@ -627,17 +642,9 @@ _DECL_TYPES(_DECL_Write3D)
 #define Load3D(TEX, P) (TEX[(P)])
 
 
-
 // #define _DECL_Load2D(TYPE) \
 // inline TYPE Load2D(Texture2D<TYPE> tex,   SamplerState smp, int2 p) { return tex[p]; }
 // _DECL_TYPES(_DECL_Load2D)
-
-#define residency_status uint
-
-// the 0 in Sample() is an optional offset
-#define SampleClampedSparseTex2D(TEX, SMP, P, L, RC) ((TEX).Sample((SMP), (P), 0, L, RC))
-#define CalculateLvlTex2D(TEX, SMP, P) ((TEX).CalculateLevelOfDetailUnclamped(SMP, P) )
-#define IsFullyMapped(RC) CheckAccessFullyMapped(RC)
 
 // void Write2D(RWTexture2D<float>  dst, int2 coord, float4 val) { dst[coord] = val.x;    }
 // void Write2D(RWTexture2D<float2> dst, int2 coord, float4 val) { dst[coord] = val.xy;   }

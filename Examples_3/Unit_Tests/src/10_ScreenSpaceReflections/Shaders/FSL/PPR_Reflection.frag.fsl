@@ -75,7 +75,7 @@ CBUFFER(cbProperties, UPDATE_FREQ_PER_FRAME, b5, binding = 5)
 };
 
 RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s6, binding = 6);
-
+RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s7, binding = 7);
 
 bool intersectPlane(in(uint) index, in(float3) worldPos, in(float2) fragUV, out(float4) hitPos, out(float2) relfectedUVonPlanar) 
 {
@@ -131,7 +131,7 @@ bool intersectPlane(in(uint) index, in(float3) worldPos, in(float2) fragUV, out(
 
 			reflectedPos.xy = float2( (reflectedPos.x + 1.0) * 0.5, (1.0 - reflectedPos.y) * 0.5);
 
-			float depth = SampleTex2D(Get(DepthTexture), Get(defaultSampler), reflectedPos.xy).r;
+			float depth = SampleTex2D(Get(DepthTexture), Get(depthSampler), reflectedPos.xy).r;
 
 			if(depth <= reflectedPos.z)
 				return false;
@@ -248,7 +248,7 @@ float4 PS_MAIN( VSOutput In )
 	uint CoordSys;
 	float2 offset = unPacked( bufferInfo , Get(viewPortSize).xy, CoordSys).xy;
 
-	float depth =  SampleTex2D(Get(DepthTexture), Get(defaultSampler), In.uv).r;
+	float depth =  SampleTex2D(Get(DepthTexture), Get(depthSampler), In.uv).r;
 
 	float4 worldPos = getWorldPosition(In.uv, depth);
 

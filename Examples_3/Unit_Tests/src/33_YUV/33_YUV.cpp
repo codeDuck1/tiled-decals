@@ -113,7 +113,8 @@ public:
 				return false;
 
 			bYCbCrSupported = pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM];
-
+			bYCbCrSupported &= pRenderer->mVk.mYCbCrExtension;
+			
 			QueueDesc queueDesc = {};
 			queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 			queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -137,65 +138,69 @@ public:
 
 			// Create the samplers
 			{
-				SamplerDesc samplerDesc =
+				SamplerDesc firstSamplerDesc =
 				{
-					FILTER_LINEAR,
-					FILTER_LINEAR,
+					FILTER_NEAREST,
+					FILTER_NEAREST,
 					MIPMAP_MODE_NEAREST,
 					ADDRESS_MODE_CLAMP_TO_EDGE,
 					ADDRESS_MODE_CLAMP_TO_EDGE,
-					ADDRESS_MODE_CLAMP_TO_EDGE,
+					ADDRESS_MODE_CLAMP_TO_EDGE
 				};
-				samplerDesc.mSamplerConversionDesc =
+				
+				// specifies that the input values to the conversion are unmodified.
+				firstSamplerDesc.mSamplerConversionDesc =
 				{
 					TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM,
 					SAMPLER_MODEL_CONVERSION_RGB_IDENTITY,
 					SAMPLER_RANGE_NARROW,
 					SAMPLE_LOCATION_MIDPOINT,
 					SAMPLE_LOCATION_MIDPOINT,
-					FILTER_LINEAR,
+					FILTER_NEAREST
 				};
-				addSampler(pRenderer, &samplerDesc, &pSimpleSampler);
-
-
+				
+				addSampler(pRenderer, &firstSamplerDesc, &pSimpleSampler);
+				
 				// YCbCr conversion
-				samplerDesc =
+				SamplerDesc secondSamplerDesc =
 				{
-					FILTER_LINEAR,
-					FILTER_LINEAR,
+					FILTER_NEAREST,
+					FILTER_NEAREST,
 					MIPMAP_MODE_NEAREST,
 					ADDRESS_MODE_CLAMP_TO_EDGE,
 					ADDRESS_MODE_CLAMP_TO_EDGE,
 					ADDRESS_MODE_CLAMP_TO_EDGE,
 				};
-				samplerDesc.mSamplerConversionDesc =
+				
+				secondSamplerDesc.mSamplerConversionDesc =
 				{
 					TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM,
 					SAMPLER_MODEL_CONVERSION_YCBCR_709,
 					SAMPLER_RANGE_NARROW,
 					SAMPLE_LOCATION_MIDPOINT,
 					SAMPLE_LOCATION_MIDPOINT,
-					FILTER_LINEAR,
-					false,
+					FILTER_NEAREST,
+					false
 				};
-				addSampler(pRenderer, &samplerDesc, &pYCbCrSampler);
+
+				addSampler(pRenderer, &secondSamplerDesc, &pYCbCrSampler);
 			}
 
 			// Create the textures
 			{
-				TextureLoadDesc loadDesc = {};
-				loadDesc.pFileName = "test_224x116_IYUV.tex";
-				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
-				loadDesc.pYcbcrSampler = pSimpleSampler;
-				loadDesc.ppTexture = &pSimpleTexture;
-				addResource(&loadDesc, NULL);
+				TextureLoadDesc firstTexture = {};
+				firstTexture.pFileName = "test_224x116_IYUV.tex";
+				firstTexture.mContainer = TEXTURE_CONTAINER_DDS;
+				firstTexture.pYcbcrSampler = pSimpleSampler;
+				firstTexture.ppTexture = &pSimpleTexture;
+				addResource(&firstTexture, NULL);
 
-				loadDesc = {};
-				loadDesc.pFileName = "test_224x116_IYUV.tex";
-				loadDesc.mContainer = TEXTURE_CONTAINER_DDS;
-				loadDesc.pYcbcrSampler = pYCbCrSampler;
-				loadDesc.ppTexture = &pYCbCrTexture;
-				addResource(&loadDesc, NULL);
+				TextureLoadDesc secondTexture = {};
+				secondTexture.pFileName = "test_224x116_IYUV.tex";
+				secondTexture.mContainer = TEXTURE_CONTAINER_DDS;
+				secondTexture.pYcbcrSampler = pYCbCrSampler;
+				secondTexture.ppTexture = &pYCbCrTexture;
+				addResource(&secondTexture, NULL);
 			}
 
 			waitForAllResourceLoads();

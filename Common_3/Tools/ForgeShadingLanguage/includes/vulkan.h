@@ -209,14 +209,14 @@ vec3 mul(vec3 a, float b) { return a * b; }
 
 #define RES(TYPE, NAME, FREQ, REG, BINDING) layout(FREQ, BINDING) uniform TYPE NAME
 
-vec4 SampleLvlTex2D( texture2D NAME, sampler SAMPLER, vec2 COORD, float LEVEL )
-{ return textureLod(sampler2D(NAME, SAMPLER), COORD, LEVEL); }
-vec4 SampleLvlTex3D( texture3D NAME, sampler SAMPLER, vec3 COORD, float LEVEL )
-{ return textureLod(sampler3D(NAME, SAMPLER), COORD, LEVEL); }
-vec4 SampleLvlTex3D( texture2DArray NAME, sampler SAMPLER, vec3 COORD, float LEVEL )
-{ return textureLod(sampler2DArray(NAME, SAMPLER), COORD, LEVEL); }
-vec4 SampleLvlTexCube( textureCube NAME, sampler SAMPLER, vec3 COORD, float LEVEL )
-{ return textureLod(samplerCube(NAME, SAMPLER), COORD, LEVEL); }
+#define SampleLvlTex2D(NAME, SAMPLER, COORD, LEVEL) \
+textureLod(sampler2D(NAME, SAMPLER), COORD, LEVEL)
+#define SampleLvlTex3D(NAME, SAMPLER, COORD, LEVEL) \
+textureLod(sampler3D(NAME, SAMPLER), COORD, LEVEL)
+#define SampleLvlTex2DArray(NAME, SAMPLER, COORD, LEVEL ) \
+textureLod(sampler2DArray(NAME, SAMPLER), COORD, LEVEL)
+#define SampleLvlTexCube(NAME, SAMPLER, COORD, LEVEL ) \
+textureLod(samplerCube(NAME, SAMPLER), COORD, LEVEL)
 
 // vec4 SampleLvlOffsetTex2D( texture2D NAME, sampler SAMPLER, vec2 COORD, float LEVEL, const in(ivec2) OFFSET )
 // { return textureLodOffset(sampler2D(NAME, SAMPLER), COORD, LEVEL, OFFSET); }
@@ -316,9 +316,8 @@ vec4 _LoadTex2DArrayMS(texture2DMSArray TEX, sampler SMP, ivec3 P, int S) { retu
 vec4 _LoadTex2DArrayMS(texture2DMSArray TEX, uint _NO_SAMPLER, ivec3 P, int S) { return texelFetch(TEX, P, S); }
 #endif
 
-#define SampleGradTex2D(TEX, SMP, P, DX, DY) _SampleGradTex2D((TEX), (SMP), vec2((P).xy), vec2((DX).xy), vec2((DY).xy))
-vec4 _SampleGradTex2D(texture2D TEX, sampler SMP, vec2 P, vec2 DX, vec2 DY)
-{ return textureGrad(sampler2D(TEX, SMP), P, DX, DY); }
+#define SampleGradTex2D(TEX, SMP, P, DX, DY) \
+textureGrad(sampler2D(TEX, SMP), P, DX, DY)
 
 #define GatherRedTex2D(TEX, SMP, P) _GatherRedTex2D((TEX), (SMP), vec2(P.xy))
 vec4 _GatherRedTex2D(texture2D TEX, sampler SMP, vec2 P) { return textureGather(sampler2D(TEX, SMP), P, 0 ); }
@@ -326,27 +325,36 @@ vec4 _GatherRedTex2D(texture2D TEX, sampler SMP, vec2 P) { return textureGather(
 #define GatherRedOffsetTex2D(TEX, SMP, P, O) _GatherRedOffsetTex2D((TEX), (SMP), vec2(P.xy), ivec2(O))
 vec4 _GatherRedOffsetTex2D(texture2D TEX, sampler SMP, vec2 P, ivec2 O) { return textureGatherOffset(sampler2D(TEX, SMP), P, O, 0 ); }
 
-#define SampleTexCube(TEX, SMP, P) _SampleTexCube((TEX), (SMP), vec3((P).xyz))
- vec4 _SampleTexCube( textureCube TEX, sampler SMP, vec3 P) { return texture( samplerCube(TEX, SMP), P);}
-uvec4 _SampleTexCube(utextureCube TEX, sampler SMP, vec3 P) { return texture(usamplerCube(TEX, SMP), P);}
-ivec4 _SampleTexCube(itextureCube TEX, sampler SMP, vec3 P) { return texture(isamplerCube(TEX, SMP), P);}
+#define SampleTexCube(TEX, SMP, P) \
+texture(samplerCube(TEX, SMP), P)
+#define SampleUTexCube(TEX, SMP, P) \
+texture(usamplerCube(TEX, SMP), P)
+#define SampleITexCube(TEX, SMP, P) \
+texture(isamplerCube(TEX, SMP), P)
 
-#define SampleTex1D(TEX, SMP, P)            _SampleTex1D((TEX), (SMP), float((P).x) )
-vec4 _SampleTex1D(texture1D TEX, sampler SMP, float P) { return texture(sampler1D(TEX, SMP), P);}
+#define SampleTex1D(TEX, SMP, P) \
+texture(sampler1D(TEX, SMP), P)
 
-#define SampleTex2D(TEX, SMP, P)            _SampleTex2D((TEX), (SMP), vec2((P).xy) )
-vec4 _SampleTex2D(texture2D TEX, sampler SMP, vec2 P) { return texture(sampler2D(TEX, SMP), P);}
+#define SampleTex2D(TEX, SMP, P) \
+texture(sampler2D(TEX, SMP), P)
 
-#define SampleTex2DArray(TEX, SMP, P) _SampleTex2DArray((TEX), (SMP), vec3((P).xyz))
-vec4 _SampleTex2DArray(texture2DArray TEX, sampler SMP, vec3 P) { return texture(sampler2DArray(TEX, SMP), P); }
+#define SampleTex2DArray(TEX, SMP, P) \
+texture(sampler2DArray(TEX, SMP), P)
 
-#define SampleTex2DProj(TEX, SMP, P)       _SampleTex2DProj((TEX), (SMP), vec4(P.xyzw))
-vec4 _SampleTex2DProj(texture2D TEX, sampler SMP, vec4 P) { return textureProj(sampler2D(TEX, SMP), P); }
+#define SampleTex2DProj(TEX, SMP, P) \
+textureProj(sampler2D(TEX, SMP), P)
 
 // #define SampleTex3D(NAME, SAMPLER, COORD)            texture(_getSampler(NAME, SAMPLER), COORD)
-#define SampleTex3D(TEX, SMP, P)            _SampleTex3D((TEX), (SMP), vec3((P).xyz) )
-vec4 _SampleTex3D(texture3D TEX, sampler SMP, vec3 P)
-{ return texture(sampler3D(TEX, SMP), P);}
+#define SampleTex3D(TEX, SMP, P) \
+texture(sampler3D(TEX, SMP), P)
+
+/* Doesn't work on steam deck, 09_LightShadowPlayground
+#define SampleCmp2D(TEX, SMP, PC) \
+texture(sampler2DShadow(TEX, SMP), PC)
+#define CompareTex2D(TEX, SMP, PC) \
+textureLod(sampler2DShadow(TEX, SMP), PC, 0.0f)
+#define CompareTex2DProj(TEX, SMP, PC) \
+textureProj(sampler2DShadow(TEX, SMP), PC)*/
 
 #define SampleCmp2D(TEX, SMP, PC) _SampleCmp2D((TEX), (SMP), vec3((PC).xyz))
 float _SampleCmp2D(texture2D TEX, sampler SMP, vec3 PC)
@@ -359,24 +367,6 @@ float _CompareTex2D(texture2D TEX, sampler SMP, vec3 PC)
 #define CompareTex2DProj(TEX, SMP, PC) _CompareTex2DProj((TEX), (SMP), vec4((PC).xyzw))
 float _CompareTex2DProj(texture2D TEX, sampler SMP, vec4 PC)
 { return textureProj(sampler2DShadow(TEX, SMP), PC); }
-
-#ifdef STAGE_FRAG // only available in ps
-    #define CalculateLvlTex2D(TEX, SMP, P) _CalculateLvlTex2D((TEX), (SMP), vec2((P).xy))
-    float _CalculateLvlTex2D(texture2D TEX, sampler SMP, vec2 P)
-    { return textureQueryLod(sampler2D(TEX, SMP), P).y; }
-
-#define residency_status int
-
-#extension GL_ARB_sparse_texture2 : enable
-#extension GL_ARB_sparse_texture_clamp : enable
-#define SampleClampedSparseTex2D(TEX, SMP, P, L, RC) \
-    _SampleClampedSparseTex2D((TEX), (SMP), vec2((P).xy), (L), (RC))
-vec4 _SampleClampedSparseTex2D(texture2D TEX, sampler SMP, vec2 P, float L, out(residency_status) RC)
-{ vec4 texel; RC = sparseTextureClampARB(sampler2D(TEX, SMP), P, L, texel); return texel; }
-
-#define IsFullyMapped(RC) sparseTexelsResidentARB(RC)
-#endif
-
 
 #define SHADER_CONSTANT(INDEX, TYPE, NAME, VALUE) layout (constant_id = INDEX) const TYPE NAME = VALUE
 
