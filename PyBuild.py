@@ -41,6 +41,7 @@ import json
 import base64
 import io
 import zipfile
+import traceback  # Used to capture callstacks and detect nested calls to ShouldRunStep()
 
 successfulBuilds = [] #holds all successfull builds
 failedBuilds = [] #holds all failed builds
@@ -59,6 +60,33 @@ sanitizer_UTs = {
 	"Aura",
 	"Ephemeris"
 }
+
+lastStepRan = None
+uniqueStepIds = set()  # Detect duplicate steps and error out
+def ShouldRunStep(uniqueStepId):
+	global lastStepRan
+	
+	if (arguments.printsteps or arguments.runstep != ""):
+		if uniqueStepId in uniqueStepIds:
+			raise Exception(f'PyBuild: Duplicate "unique" step id "{uniqueStepId}" detected! This code path is not compatible with --printsteps or --runstep!')
+		
+		uniqueStepIds.add(uniqueStepId)
+
+		if arguments.printsteps:
+			print(f'PyBuild: Recording step: "{uniqueStepId}"', file=sys.stderr)
+			print(uniqueStepId, file=sys.stdout)
+			return False
+		elif arguments.runstep != "":
+			if arguments.runstep == uniqueStepId:
+				# print(f'PyBuild: Matched step specified with --runstep: "{uniqueStepId}"', file=sys.stderr)
+				lastStepRan = uniqueStepId
+				return True
+			else:
+				# print(f'PyBuild: Skipping step due to mismatch with --runstep: "{uniqueStepId}"', file=sys.stderr)
+				return False
+	
+	# Neither --printsteps or --runstep were specified, so run everything
+	return True
 
 config_file_args = [
 	('memtracking', 'ENABLE_MEMORY_TRACKING'),
@@ -238,35 +266,41 @@ def RemoveConfigOptions(configPath, options):
 
 
 def AddTestingPreProcessor(enabledGpuSelection):
+	if not ShouldRunStep("AddTestingPreProcessor"):
+		return
+
 	if setDefines == True:
-		print("Adding Automated testing preprocessor defines")
+		print("Adding Automated testing preprocessor defines", file = sys.stderr)
 		macro = "#define AUTOMATED_TESTING 1"
 		if enabledGpuSelection:
 			macro += "\n#define ACTIVE_TESTING_GPU 1"
 		AddPreprocessorToFile("Common_3/Application/Config.h", macro + "\n", "#pragma")
 
 	if config_file_options:
-		print('Adding config options preprocessor defines')
+		print('Adding config options preprocessor defines', file = sys.stderr)
 		AddConfigOptions("Common_3/Application/Config.h", config_file_options)
 
 
 def RemoveTestingPreProcessor():
+	if not ShouldRunStep("RemoveTestingPreProcessor"):
+		return
+
 	testingDefines = ["#define AUTOMATED_TESTING", "#define ACTIVE_TESTING_GPU"]
 	memTrackingDefines = ["#define USE_MEMORY_TRACKING"]
 	if setDefines == True:
-		print("Removing automated testing preprocessor defines")
+		print("Removing automated testing preprocessor defines", file = sys.stderr)
 		RemovePreprocessorFromFile("Common_3/Application/Config.h", testingDefines)
 
 	if config_file_options:
-		print('Removing config options preprocessor defines')
+		print('Removing config options preprocessor defines', file = sys.stderr)
 		RemoveConfigOptions("Common_3/Application/Config.h", config_file_options)
 
 def ExecuteTimedCommand(cmdList, printStdout: bool):
 	try:
 		if isinstance(cmdList, list):
-			print("Executing Timed command: " + ' '.join(cmdList))
+			print("Executing Timed command: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Executing Timed command: " + cmdList)
+			print("Executing Timed command: " + cmdList, file = sys.stderr)
 
 		captureOutput = (printStdout == False)
 
@@ -275,98 +309,98 @@ def ExecuteTimedCommand(cmdList, printStdout: bool):
 
 		return (proc.returncode, proc.stderr, proc.stdout)
 	except subprocess.TimeoutExpired as timeout:
-		print(timeout)
-		print("App hanged and was forcibly closed.")
+		print(timeout, file = sys.stderr)
+		print("App hanged and was forcibly closed.", file = sys.stderr)
 		return (-1, "Command killed due to Timeout".encode(encoding='utf8'), "".encode(encoding='utf8')) # error return code
 	except Exception as ex:
-		print("-------------------------------------")
+		print("-------------------------------------", file = sys.stderr)
 		if isinstance(cmdList, list):
-			print("Failed Executing Timed command: " + ' '.join(cmdList))
+			print("Failed Executing Timed command: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Failed Executing Timed command: " + cmdList)
-		print(ex)
-		print("-------------------------------------")
+			print("Failed Executing Timed command: " + cmdList, file = sys.stderr)
+		print(ex, file = sys.stderr)
+		print("-------------------------------------", file = sys.stderr)
 		return (-1, f"{ex}".encode(encoding='utf8'), "".encode(encoding='utf8')) # error return code
 
 def ExecuteCommandWOutput(cmdList, printException = True):
 	try:
-		print("")
-		print("Executing command: " + ' '.join(cmdList))
-		print("")
+		print("", file = sys.stderr)
+		print("Executing command: " + ' '.join(cmdList), file = sys.stderr)
+		print("", file = sys.stderr)
 		ls_lines = subprocess.check_output(cmdList).splitlines()
 		return ls_lines
 	except Exception as ex:
 		if printException == True:
-			print("-------------------------------------")
-			print("Failed executing command: " + ' '.join(cmdList))
-			print(ex)
-			print("-------------------------------------")
+			print("-------------------------------------", file = sys.stderr)
+			print("Failed executing command: " + ' '.join(cmdList), file = sys.stderr)
+			print(ex, file = sys.stderr)
+			print("-------------------------------------", file = sys.stderr)
 		return ""  #return error
 
 	return ""
 
 def XBoxCommand(cmdList, verbose=True):
 	if verbose:
-		print("Executing command: " + ' '.join(cmdList))
+		print("Executing command: " + ' '.join(cmdList), file = sys.stderr)
 	try:
 		ls_lines = subprocess.check_output(cmdList).splitlines()
 		return [ line.decode('utf-8') for line in ls_lines]
 	except Exception as ex:
-		print("-------------------------------------")
-		print("Failed Executing command: " + ' '.join(cmdList))
-		print(ex)
-		print("-------------------------------------")
+		print("-------------------------------------", file = sys.stderr)
+		print("Failed Executing command: " + ' '.join(cmdList), file = sys.stderr)
+		print(ex, file = sys.stderr)
+		print("-------------------------------------", file = sys.stderr)
 		return [""]
 
 def ExecuteCommand(cmdList,outStream):
 	try:
-		print("")
+		print("", file = sys.stderr)
 		if isinstance(cmdList, list):
-			print("Executing command: " + ' '.join(cmdList))
+			print("Executing command: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Executing command: " + cmdList)
-		print("")
+			print("Executing command: " + cmdList, file = sys.stderr)
+		print("", file = sys.stderr)
 		proc = subprocess.Popen(cmdList, stdout=outStream)
 		proc.wait()
 
 		return (proc.returncode, proc.stderr, proc.stdout)
 	except Exception as ex:
-		print("-------------------------------------")
+		print("-------------------------------------", file = sys.stderr)
 		if isinstance(cmdList, list):
-			print("Failed Executing command: " + ' '.join(cmdList))
+			print("Failed Executing command: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Failed Executing command: " + cmdList)
-		print(ex)
-		print("-------------------------------------")
+			print("Failed Executing command: " + cmdList, file = sys.stderr)
+		print(ex, file = sys.stderr)
+		print("-------------------------------------", file = sys.stderr)
 		return (-1, f"{ex}".encode(encoding='utf8'), "".encode(encoding='utf8')) # error return code
 
 def SilentExecuteCommand(cmdList):
 	try:
-		print("")
+		print("", file = sys.stderr)
 		if isinstance(cmdList, list):
-			print("Executing command with no output: " + ' '.join(cmdList))
+			print("Executing command with no output: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Executing command with no output: " + cmdList)
-		print("")
+			print("Executing command with no output: " + cmdList, file = sys.stderr)
+		print("", file = sys.stderr)
 		proc = subprocess.Popen(cmdList, stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 		proc.wait()
 
 		return (proc.returncode, proc.stderr, proc.stdout)
 	except Exception as ex:
-		print("-------------------------------------")
+		print("-------------------------------------", file = sys.stderr)
 		if isinstance(cmdList, list):
-			print("Failed Executing command: " + ' '.join(cmdList))
+			print("Failed Executing command: " + ' '.join(cmdList), file = sys.stderr)
 		else:
-			print("Failed Executing command: " + cmdList)
-		print(ex)
-		print("-------------------------------------")
+			print("Failed Executing command: " + cmdList, file = sys.stderr)
+		print(ex, file = sys.stderr)
+		print("-------------------------------------", file = sys.stderr)
 		return (-1, f"{ex}".encode(encoding='utf8'), "".encode(encoding='utf8')) # error return code
 
 def ExecuteCommandErrorOnly(cmdList):
 	try:
-		print("")
-		print("Executing command: " + ' '.join(cmdList))
-		print("")
+		print("", file = sys.stderr)
+		print("Executing command: " + ' '.join(cmdList), file = sys.stderr)
+		print("", file = sys.stderr)
 		DEVNULL = open(os.devnull, 'w')
 		proc = subprocess.Popen(cmdList, stdout=DEVNULL, stderr=subprocess.STDOUT)
 		proc.wait()
@@ -374,10 +408,10 @@ def ExecuteCommandErrorOnly(cmdList):
 		if proc.returncode != 0:
 			return proc.returncode
 	except Exception as ex:
-		print("-------------------------------------")
-		print("Failed executing command: " + ' '.join(cmdList))
-		print(ex)
-		print("-------------------------------------")
+		print("-------------------------------------", file = sys.stderr)
+		print("Failed executing command: " + ' '.join(cmdList), file = sys.stderr)
+		print(ex, file = sys.stderr)
+		print("-------------------------------------", file = sys.stderr)
 		return -1  #error return code
 
 	return 0 #success error code
@@ -456,9 +490,9 @@ def ExecuteTest(cmdList, fileName, regularCommand, gpuLine = "", printStdout: bo
 		returnCode = CheckTest(cmdResult, fileName, gpuLine, check_ub_error, is_iOS, elapsedTime)
 
 	if returnCode == 0:
-		print("Success")
+		print("Success", file=sys.stderr)
 	else:
-		print("Failure, error: failed Testing the project with non-zero status code")
+		print("Failure, error: failed Testing the project with non-zero status code", file=sys.stderr)
 
 	return returnCode
 
@@ -684,6 +718,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 		#get working directory (excluding the xcodeproj in path)
 		rootPath = os.sep.join(app.split(os.sep)[0:-1])
 		filename = app.split(os.sep)[-1].split(os.extsep)[0]
+		if not ShouldRunStep(filename):
+			continue
 
 		#save current work dir
 		currDir = os.getcwd()
@@ -928,14 +964,17 @@ def BuildXcodeProjects(args):
 			#canot remove ios / macos for now
 
 			for scheme in schemesList:
-				command = CreateXcodeBuildCommand(args.skipmacosbuild,args.skipiosbuild,args.skipioscodesigning,filenameWExt,scheme,conf,isWorkspace,DDpath,args.printbuildoutput,args.ubsan,args.asan,args.tsan)
-
 				if scheme == "BuildAll" or scheme == "SanitizerPass":
 					platformName = "macOS/iOS"
 				elif "iOS" in scheme:
 					platformName = "iOS"
 				else:
 					platformName = "macOS"
+					
+				if not ShouldRunStep(f'{filename}|{conf}|{platformName}|{scheme}'):
+					continue
+
+				command = CreateXcodeBuildCommand(args.skipmacosbuild,args.skipiosbuild,args.skipioscodesigning,filenameWExt,scheme,conf,isWorkspace,DDpath,args.printbuildoutput,args.ubsan,args.asan,args.tsan)
 
 				sucess = ExecuteBuild(command, filename, conf, platformName)
 
@@ -991,6 +1030,9 @@ def BuildLinuxProjects(args):
 						ubuntuProjects.append(child.attrib["Name"])
 
 			for proj in ubuntuProjects:
+				if not ShouldRunStep(f'{filename}|{proj}|{conf}'):
+					continue
+
 				command = ["codelite-make","-w",filename,"-p", proj,"-c",conf, "--settings="+buildSettings]
 				#sucess = ExecuteBuild(command, filename+"/"+proj,conf, "Ubuntu")
 				sucess = SilentExecuteCommand(command)[0]
@@ -1016,10 +1058,10 @@ def BuildLinuxProjects(args):
 def MakeDir(path, dirName):
 	try:
 		os.makedirs(path, exist_ok = True)
-		print(f"Directory {dirName} created successfully")
+		print(f"Directory {dirName} created successfully", file=sys.stderr)
 	except OSError as error:
-		print(f"Directory {dirName} can not be created")
-		print(error)
+		print(f"Directory {dirName} can not be created", file=sys.stderr)
+		print(error, file=sys.stderr)
 
 def TestAssetPipeline():
 
@@ -1090,20 +1132,21 @@ def TestAssetPipeline():
 		"Skybox_back6",
 	]
 
-	MakeDir(os.path.join(examplesAbsoluteProcessedPath, "Textures", "Skybox"), "Skybox")
-	skyboxTexturesDestPath = os.path.join(examplesAbsoluteProcessedPath, "Textures", "Skybox")
-	for skyboxTexture in skyboxTextures:
-		dstTexturePath = os.path.join(examplesAbsoluteResourcePath, "Textures", skyboxTexture)
-		srcTexturePath = os.path.join(examplesAbsoluteResourcePath, "Textures")
-		try:
-			print(f"Copying Skybox texture: {srcTexturePath} to {dstTexturePath}")
-			dstFilename = os.path.join(skyboxTexturesDestPath, skyboxTexture)
-			shutil.copyfile(os.path.join(srcTexturePath, "dds", skyboxTexture + ".tex"), dstFilename + ".dds")
-			shutil.copyfile(os.path.join(srcTexturePath, "ktx", skyboxTexture + ".tex"), dstFilename + ".ktx")
-		except Exception as ex:
-			print(f"Error Copying {srcTexturePath} to {dstTexturePath}")
-			print(ex)
-			errorOccured = True
+	if ShouldRunStep(f'TestAssetPipeline|CopySkyboxTextures'):
+		MakeDir(os.path.join(examplesAbsoluteProcessedPath, "Textures", "Skybox"), "Skybox")
+		skyboxTexturesDestPath = os.path.join(examplesAbsoluteProcessedPath, "Textures", "Skybox")
+		for skyboxTexture in skyboxTextures:
+			dstTexturePath = os.path.join(examplesAbsoluteResourcePath, "Textures", skyboxTexture)
+			srcTexturePath = os.path.join(examplesAbsoluteResourcePath, "Textures")
+			try:
+				print(f"Copying Skybox texture: {srcTexturePath} to {dstTexturePath}", file=sys.stderr)
+				dstFilename = os.path.join(skyboxTexturesDestPath, skyboxTexture)
+				shutil.copyfile(os.path.join(srcTexturePath, "dds", skyboxTexture + ".tex"), dstFilename + ".dds")
+				shutil.copyfile(os.path.join(srcTexturePath, "ktx", skyboxTexture + ".tex"), dstFilename + ".ktx")
+			except Exception as ex:
+				print(f"Error Copying {srcTexturePath} to {dstTexturePath}", file=sys.stderr)
+				print(ex, file=sys.stderr)
+				errorOccured = True
 
 	allCommands = [
 		{"Command":processAnimations,"Label":"Process Animations"},
@@ -1121,6 +1164,9 @@ def TestAssetPipeline():
 	logFile = f"AssetPipeline.log"
 
 	for command in allCommands:
+		if not ShouldRunStep(f'TestAssetPipeline|{command["Label"]}'):
+			continue
+
 		leaksDetected = False
 
 		#save current work dir
@@ -1149,16 +1195,17 @@ def TestAssetPipeline():
 		os.chdir(currDir)
 
 	# Copy stormtrooper animation to the Animations folder so that we test it when running UT28_Skinning
-	try:
-		src = os.path.join(examplesAbsoluteProcessedPath, "Animation", "stormtrooper")
-		dst = os.path.join(examplesAbsoluteResourcePath, "Animation", "stormtrooper")
-		print("Copying cooked stormtrooper animation files: ", src, " -> ", dst)
-		shutil.copytree(src, dst, dirs_exist_ok = True)
-	except Exception as ex:
-		print(f"Couldn't copy stormtrooper converted files to test UT28_Skinning")
-		print(ex)
-		failedTests.append({'name':'CopyProcessedAnimationFiles', 'gpu':'', 'reason':"shutil.copytree failed", 'time':0})
-		errorOccured = True
+	if ShouldRunStep(f'TestAssetPipeline|CopyCookedStormtrooper'):
+		try:
+			src = os.path.join(examplesAbsoluteProcessedPath, "Animation", "stormtrooper")
+			dst = os.path.join(examplesAbsoluteResourcePath, "Animation", "stormtrooper")
+			print("Copying cooked stormtrooper animation files: ", src, " -> ", dst, file=sys.stderr)
+			shutil.copytree(src, dst, dirs_exist_ok = True)
+		except Exception as ex:
+			print(f"Couldn't copy stormtrooper converted files to test UT28_Skinning", file=sys.stderr)
+			print(ex, file=sys.stderr)
+			failedTests.append({'name':'CopyProcessedAnimationFiles', 'gpu':'', 'reason':"shutil.copytree failed", 'time':0})
+			errorOccured = True
 
 	if errorOccured == True:
 		return -1
@@ -1209,6 +1256,9 @@ def TestLinuxProjects(benchmarkFrames):
 				if benchmarkFrames > 0:
 					command.append("-b")
 					command.append(str(benchmarkFrames))
+
+				if not ShouldRunStep(f'{proj}|{conf}'):
+					continue
 
 				retCode = ExecuteTest(command, proj, False, "", True)
 
@@ -1274,6 +1324,9 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			fileList.append(proj)
 
 	for proj in fileList:
+		if not ShouldRunStep(proj):
+			continue
+
 		leaksDetected = False
 		#get current path for sln file
 		#strip the . from ./ in the path
@@ -1382,11 +1435,11 @@ def TestXboxProjects(benchmarkFrames):
 	for line in applist:
 		if isDashboard == True and "Dashboard" in line and "Application" in line:
 			homePackageName = line.strip()
-			print(line)
+			print(line, file=sys.stderr)
 			break
 		elif isDashboard == False and "DevHome" in line and "Application" in line:
 			homePackageName = line.strip()
-			print(line)
+			print(line, file=sys.stderr)
 			break
 
 	#Cleanup the shared folders before launching the test
@@ -1401,24 +1454,15 @@ def TestXboxProjects(benchmarkFrames):
 				shutil.rmtree(fullDir)
 			os.makedirs(fullDir)
 
-	cleanupSharedFiles()
+	if ShouldRunStep(f'SetupXbox'):
+		cleanupSharedFiles()
 
-	command = [gdkDir+'xbconfig','EnableKernelDebugging=true',"/X"+consoleIP]
-	subprocess.run(command, check=True)
+		command = [gdkDir+'xbconfig','EnableKernelDebugging=true',"/X"+consoleIP]
+		subprocess.run(command, check=True)
 
-	#Set console setting to genereate crash dumps
-	command = [gdkDir+'xbconfig','CrashDumpType=mini',"/X"+consoleIP]
-	subprocess.run(command, check=True)
-	crashDumpCount = 0
-	try:
-		#Get count of existing crash dumps
-		command = ["cmd", "/c", "dir", crashdump_path]
-		output    = subprocess.check_output(command)
-		output = output.split(b'.exe')
-		crashDumpCount = len(output) - 1
-	except Exception as ex:
-		print(ex)
-		crashDumpCount = 0
+		#Set console setting to genereate crash dumps
+		command = [gdkDir+'xbconfig','CrashDumpType=mini',"/X"+consoleIP]
+		subprocess.run(command, check=True)
 
 	#get paths for exe in Loose folder
 	projects = GetFilesPathByExtension("Xbox/Examples_3", "exe", False)
@@ -1432,13 +1476,14 @@ def TestXboxProjects(benchmarkFrames):
 				filename = filename[len(filename)-1]
 				filenameList.append(filename)
 
-	#Register Loose folders and store app names
-	appRootList = []
-	appNameList = []
-	for filename in fileList:
+	#Launch the registered apps
+	for filename, appRoot in zip(filenameList, fileList):
+		if not ShouldRunStep(f'TestXboxApp|{filename}'):
+			continue
+
 		#register app on xbox
-		print ("Registering Network Share: " + filename)
-		command = [gdkDir+'xbapp', "registernetworkshare",filename]
+		print ("Registering Network Share: " + appRoot)
+		command = [gdkDir+'xbapp', "registernetworkshare",appRoot]
 		output = XBoxCommand(command, False)
 
 		#Extract App Name from output
@@ -1446,17 +1491,15 @@ def TestXboxProjects(benchmarkFrames):
 		for item in output:
 			if "Game" in item:
 				appName = item.strip()
-				appNameList.append(appName)
-				appRootList.append(filename)
 				print ("Successfully registered: " + appName)
 		if appName == "InvalidAppName":
-			print ("Failed to register network share: " + filename)
+			print ("Failed to register network share: " + appRoot)
 			failedTests.append({'name':filename, 'gpu':"", 'reason':"Invalid app name", 'time':0.0})
 			errorOccured = True
+			continue
+
 		print ("")
 
-	#Launch the registered apps
-	for filename, appRoot, appName in zip(filenameList, appRootList, appNameList):
 		filenameWithoutExe = filename.split('.exe')[0]
 
 		#wait for home to run. something is probably wrong by that point
@@ -1478,6 +1521,17 @@ def TestXboxProjects(benchmarkFrames):
 			print("Aborting test as it will fail.")
 			return -1
 		print("Dashboard running")
+
+		#Get count of existing crash dumps
+		crashDumpCount = 0
+		try:
+			command = ["cmd", "/c", "dir", crashdump_path]
+			output    = subprocess.check_output(command)
+			output = output.split(b'.exe')
+			crashDumpCount = len(output) - 1
+		except Exception as ex:
+			print(ex, file=sys.stderr)
+			crashDumpCount = 0
 
 		command = [gdkDir+'xbapp',"launch","/X"+consoleIP, appName]
 
@@ -1604,16 +1658,17 @@ def TestXboxProjects(benchmarkFrames):
 		cleanupSharedFiles()
 
 	#Copy crash dumps to PC and delete shared folders from the console
-	try:
-		command = ["xcopy", crashdump_path, "C:\\dumptemp\\", "/s", "/e"]
-		subprocess.run(command, check=True)
-		copy_tree("C:\\dumptemp", "C:\\XboxOneCrashDumps")
-		shutil.rmtree("C:\\dumptemp")
-		shutil.rmtree(crashdump_path)
-		os.makedirs(crashdump_path)
-	except Exception as ex:
-		print("Error ocurred copying crash dumps back to C:\\dumptemp")
-		print(ex)
+	if ShouldRunStep("CopyXboxDumpsToPC"):
+		try:
+			command = ["xcopy", crashdump_path, "C:\\dumptemp\\", "/s", "/e"]
+			subprocess.run(command, check=True)
+			copy_tree("C:\\dumptemp", "C:\\XboxOneCrashDumps")
+			shutil.rmtree("C:\\dumptemp")
+			shutil.rmtree(crashdump_path)
+			os.makedirs(crashdump_path)
+		except Exception as ex:
+			print("Error ocurred copying crash dumps back to C:\\dumptemp")
+			print(ex)
 	FNULL.close()
 
 	if errorOccured == True:
@@ -1641,9 +1696,13 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 
 	#Launch the deployed apps
 	for proj in fileList:
-		readLogProc = subprocess.Popen([controlTargetExe, "read-log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 		filename = proj.split(os.path.sep)[-1]
+
+		if not ShouldRunStep(filename):
+			continue
+
+		readLogProc = subprocess.Popen([controlTargetExe, "read-log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 		#Get Contents Dir as this where we output stuff
 		outputDir = os.path.dirname(os.path.dirname(proj))+f"{os.path.sep}Contents"
@@ -1657,6 +1716,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 			filename = "Debug_"+filename
 		else:
 			filename = "Release_"+filename
+
 		retCode = ExecuteTest(command, filename, False, check_ub_error=True)
 
 		command = [controlTargetExe, "terminate"]
@@ -1724,9 +1784,12 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 		if "PS4 Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
 
-	for filename in fileList:
+	for filename in fileList:		
 		workingDir = os.path.dirname(filename)
 		appName = os.path.splitext(os.path.basename(filename))[0]
+		if not ShouldRunStep(appName):
+			continue
+
 		memleakFile = os.path.join(workingDir, appName + ".memleaks")
 		logFilePath = os.path.join(workingDir, appName + ".log")
 		# delete the memory leak file before execute the app
@@ -1745,12 +1808,13 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 		retCode = ExecuteTest(command, appName, False)
 
 		logFileData = ""
-		try:
-			with open(logFilePath) as f:
-				logFileData = f.read()
-				print(logFileData)
-		except Exception as e:
-			print(f"Failed to load log file due to {e}")
+		if not arguments.printsteps:
+			try:
+				with open(logFilePath) as f:
+					logFileData = f.read()
+					print(logFileData)
+			except Exception as e:
+				print(f"Failed to load log file due to {e}")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
 		if retCode == 0 and leaksDetected == True:
@@ -1830,6 +1894,9 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	for filename in fileList:
 		workingDir = os.path.dirname(filename)
 		appName = os.path.splitext(os.path.basename(filename))[0]
+		if not ShouldRunStep(appName):
+			continue
+
 		memleakFile = os.path.join(workingDir, appName + ".memleaks")
 		logFilePath = os.path.join(workingDir, appName + ".log")
 		elfName = appName + ".elf"
@@ -1844,12 +1911,13 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 		retCode = ExecuteTest(command, appName, False)
 
 		logFileData = ""
-		try:
-			with open(logFilePath) as f:
-				logFileData = f.read()
-				print(logFileData)
-		except Exception as e:
-			print(f"Failed to load log file due to {e}")
+		if not arguments.printsteps:
+			try:
+				with open(logFilePath) as f:
+					logFileData = f.read()
+					print(logFileData)
+			except Exception as e:
+				print(f"Failed to load log file due to {e}")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
 		if retCode == 0 and leaksDetected == True:
@@ -2073,6 +2141,9 @@ def TestAndroidProjects(benchmarkFrames, quest):
 
 		apkName = proj.split(os.sep)[-1]
 		filenameNoExt = apkName.split('.')[0]
+		if not ShouldRunStep(filenameNoExt):
+			continue
+
 		#change working directory to sln file
 		os.chdir(rootPath)
 
@@ -2196,22 +2267,25 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		#strip extension
 		filename = proj.split(os.sep)[-1]
 
+		retCode = 0
 		for platform in androidPlatform:
 			if ".sln" in proj:
 				for conf in androidConfigurations:
 					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
 					#print(command)
-					retCode = ExecuteBuild(command, filename, conf, platform)
+					if ShouldRunStep(f'{proj}|{platform}|{conf}'):
+						retCode = ExecuteBuild(command, filename, conf, platform)
 			elif ".buildproj" in proj:
 				command = [msBuildPath, filename, "/p:Platform=" + platform, "/m","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
-				retCode = ExecuteBuild(command, filename, "All Configurations", platform)
+				if ShouldRunStep(f'{proj}|{platform}'):
+					retCode = ExecuteBuild(command, filename, "All Configurations", platform)
 
 		if retCode != 0:
 			errorOccured = True
 
 		os.chdir(currDir)
 
-	if errorOccured == False:
+	if errorOccured == False and ShouldRunStep("ValidateAPKs"):
 		# Verify APKs
 		print("Validating APKs...")
 		apks = GetFilesPathByExtension(solutionPath,"apk",False)
@@ -2230,6 +2304,9 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	return 0
 
 def FilterSolutionProjects(UT_solution):
+	if not ShouldRunStep("FilterSolutionProjects"):
+		return
+
 	dependencies_filter = {
 		"OS",
 		"gainputstatic",
@@ -2280,6 +2357,9 @@ def FilterSolutionProjects(UT_solution):
 	f.close()
 
 def RemoveSanitizerSolution(arguments):
+	if not ShouldRunStep("RemoveSanitizersFromSolution"):
+		return
+	
 	if arguments.orbis:
 		solutions = GetFilesPathByExtension("./PS4/Examples_3/Unit_Tests","sln",False)
 	elif arguments.prospero:
@@ -2422,6 +2502,7 @@ def BuildWindowsProjects(args):
 			currPlatform = pcPlatform
 
 		#for conf in configurations:
+		retCode = 0
 		if ".sln" in filename:
 			for conf in configurations:
 				if args.switchNX:
@@ -2431,15 +2512,19 @@ def BuildWindowsProjects(args):
 
 				if isWindows7:
 					command.append("/p:WindowsTargetPlatformVersion=8.1")
-				retCode = ExecuteBuild(command, filename,conf, currPlatform)
+
+				if ShouldRunStep(f'{filename}|{currPlatform}|{conf}'):
+					retCode = ExecuteBuild(command, filename,conf, currPlatform)
 		else:
 			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
 
 			if isWindows7:
 				command.append("/p:WindowsTargetPlatformVersion=8.1")
-			retCode = ExecuteBuild(command, filename,"All Configurations", currPlatform)
 
-		if retCode != 0:
+			if ShouldRunStep(f'{filename}|{currPlatform}'):
+				retCode = ExecuteBuild(command, filename,"All Configurations", currPlatform)
+
+		if not args.printsteps and retCode != 0:
 			errorOccured = True
 
 		os.chdir(currDir)
@@ -2523,13 +2608,16 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 			configurations = ["Debug", "Release"]
 
 		#for conf in configurations:
+		retCode = 0
 		if ".sln" in filename:
 			for conf in configurations:
 				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
-				retCode = ExecuteBuild(command, filename,conf, platform)
+				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
+					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
 			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
-			retCode = ExecuteBuild(command, filename,"All Configurations", platform)
+			if ShouldRunStep(f'{filename}|{platform}'):
+				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 
 		if retCode != 0:
 			errorOccured = True
@@ -2541,6 +2629,9 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 	return 0
 
 def AddSanitizers(vcxprojects, ubsan, asan, isSwitch = False, isOrbis = False):
+	if not ShouldRunStep("AddSanitizersToProjects"):
+		return
+
 	sanitizer_flags = ""
 
 	if ubsan and asan:
@@ -2578,6 +2669,9 @@ def AddSanitizers(vcxprojects, ubsan, asan, isSwitch = False, isOrbis = False):
 		f.close()
 
 def RemoveSanitizers(arguments):
+	if not ShouldRunStep("RemoveSanitizersFromProjects"):
+		return
+
 	vcxprojects = None
 
 	if arguments.orbis:
@@ -2683,13 +2777,16 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 			configurations = ["Debug", "Release"]
 
 		#for conf in configurations:
+		retCode = 0
 		if ".sln" in filename:
 			for conf in configurations:
 				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=false","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
-				retCode = ExecuteBuild(command, filename,conf, platform)
+				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
+					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
 			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
-			retCode = ExecuteBuild(command, filename,"All Configurations", platform)
+			if ShouldRunStep(f'{filename}|{platform}'):
+				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 
 		if retCode != 0:
 			errorOccured = True
@@ -2706,6 +2803,9 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 #then returns True
 #otherwise if no leaks found or the file doesn't exist return false
 def FindMemoryLeaks(memLeakLog):
+	if arguments.printsteps:
+		return False
+
 	if not os.path.exists(memLeakLog):
 		print("Could not find the memory leak log file.")
 		print(memLeakLog)
@@ -2879,7 +2979,6 @@ def CleanupHandler(signum, frame):
 
 	if setDefines == True or setMemTracker == True:
 		#Remove all defines for automated testing
-		print("Removing defines that got added for automated testing")
 		RemoveTestingPreProcessor()
 
 	if sanitizers_cleanup:
@@ -2966,6 +3065,8 @@ def MainLogic():
 	parser.add_argument("--tsan", action="store_true", help='Enable the Thread sanitizer. Can be paired with --ubsan only.')
 	parser.add_argument('--benchmark',type=int, default="-1", help='Specify number of frames to benchmark. Default value is -1 which means no benchmarking.')
 	parser.add_argument("--assetpipeline", action="store_true", default=False, help='Build the asset pipeline exclusively, on macos, windows and manjaro')
+	parser.add_argument("--printsteps", action="store_true", default=False, help='Prints the individual steps that can be run with --runstep')
+	parser.add_argument("--runstep", type=str, default="", help='Specifies a specific step to run. List stages with --printsteps')
 
 	AddConfigFileArgs(parser)
 
@@ -3139,12 +3240,14 @@ def MainLogic():
 
 	#Clean up
 	if arguments.defines:
-		print("Removing defines that got added for automated testing")
 		RemoveTestingPreProcessor()
 
 	if sanitizers_cleanup:
 		RemoveSanitizers(arguments)
 		RemoveSanitizerSolution(arguments)
+
+	if arguments.runstep != "" and not lastStepRan:
+		raise Exception(f'Unknown step id "{arguments.runstep}"!')
 
 	#return for jenkins
 	sys.exit(returnCode)
