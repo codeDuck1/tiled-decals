@@ -71,7 +71,7 @@ typedef struct BufferLoadDesc
 	Buffer**    ppBuffer;
 	const void* pData;
 	BufferDesc  mDesc;
-	/// Force Reset buffer to NULL
+	/// MemZero buffer
 	bool        mForceReset;
 
 	// Optional (if user provides staging buffer memory)
@@ -85,7 +85,12 @@ typedef struct TextureLoadDesc
 	union
 	{
 		/// Load empty texture
-		TextureDesc* pDesc;
+		struct
+		{
+			TextureDesc* pDesc;
+			/// MemZero texture
+			bool         mForceReset;
+		};
 		/// Ycbcr sampler to use when loading ycbcr texture from file
 		Sampler* pYcbcrSampler;
 	};
@@ -314,6 +319,7 @@ typedef struct TextureUpdateDesc
 	struct
 	{
 		MappedMemoryRange mMappedRange;
+		bool mSkipBarrier;
 	} mInternal;
 } TextureUpdateDesc;
 
@@ -432,7 +438,7 @@ typedef struct FlushUploadQueueDesc
 	Semaphore** ppWaitSemaphores;
 	Fence**     ppOutFence;
 	Semaphore** ppOutSubmittedSemaphore;
-	bool        mWaitForNextSet;
+	bool        mWaitAfterSubmit;
 } FlushUploadQueueDesc;
 FORGE_RENDERER_API void flushUploadQueue(FlushUploadQueueDesc* pDesc);
 

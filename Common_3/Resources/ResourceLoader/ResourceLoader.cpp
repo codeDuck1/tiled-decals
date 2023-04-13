@@ -428,10 +428,14 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 /************************************************************************/
 /************************************************************************/
 
+#if !(defined(XBOX) || defined(ORBIS) || defined(PROSPERO))
+#define GFX_DRIVER_MANAGED_VIDEO_MEMORY
+#endif
+
 // Xbox, Orbis, Prospero, iOS have unified memory
 // so we dont need a command buffer to upload linear data
 // A simple memcpy suffices since the GPU memory is marked as CPU write combine
-#if defined(XBOX) || defined(ORBIS) || defined(PROSPERO) || defined(NX64)
+#if !defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY) || defined(NX64)
 static FORGE_CONSTEXPR const bool gUma = true;
 #elif defined(ANDROID)
 #if defined(USE_MULTIPLE_RENDER_APIS)
@@ -546,6 +550,7 @@ typedef struct TextureUpdateDescInternal
 	uint32_t          mLayerCount;
 	PreMipStepFn      pPreMipFunc;
 	bool              mMipsAfterSlice;
+	bool              mSkipBarrier;
 } TextureUpdateDescInternal;
 
 typedef struct CopyResourceSet
@@ -992,7 +997,7 @@ static UploadFunctionResult
 
 #if defined(VULKAN)
 	TextureBarrier barrier;
-	if (gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (!texUpdateDesc.mSkipBarrier && gSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -1112,7 +1117,7 @@ static UploadFunctionResult
 	}
 
 #if defined(VULKAN)
-	if (gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (!texUpdateDesc.mSkipBarrier && gSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		barrier = { texture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -3855,8 +3860,78 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 	{
 		ASSERT(pTextureDesc->pDesc->mStartState);
 
+		TextureDesc textureDesc = *pTextureDesc->pDesc;
+#if defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY)
+		if (pTextureDesc->mForceReset)
+		{
+			// If we are going to mem zero using staging buffer set start state to copy dest to avoid one barrier in the beginning
+			textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+		}
+#endif
 		// If texture is supposed to be filled later (UAV / Update later / ...) proceed with the mStartState provided by the user in the texture description
-		addTexture(pResourceLoader->ppRenderers[pTextureDesc->mNodeIndex], pTextureDesc->pDesc, pTextureDesc->ppTexture);
+		addTexture(pResourceLoader->ppRenderers[pTextureDesc->mNodeIndex], &textureDesc, pTextureDesc->ppTexture);
+
+		if (pTextureDesc->mForceReset)
+		{
+			Texture* texture = *pTextureDesc->ppTexture;
+#if !defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY)
+#if defined(ORBIS)
+			void* ptr = texture->mStruct.mSrvDescriptor.getBaseAddress();
+			uint64_t size = texture->mStruct.mSrvDescriptor.getSizeAlign().m_size;
+#elif defined(PROSPERO)
+			void* ptr = texture->mStruct.mSrv.getDataAddress();
+			uint64_t size = PROSPERO_RENDERER_NAMESPACE::getSize(&texture->mStruct.mSrv).m_size;
+#elif defined(XBOX)
+			void* ptr = (void*)texture->mDx.pResource->GetGPUVirtualAddress();
+			D3D12_RESOURCE_DESC desc = texture->mDx.pResource->GetDesc();
+			uint64_t size = 0;
+			pResourceLoader->ppRenderers[pTextureDesc->mNodeIndex]->mDx.pDevice->GetCopyableFootprints(&desc, 0, desc.MipLevels * desc.DepthOrArraySize, 0, NULL, NULL, NULL, &size);
+#else
+#error: Not implemented
+#endif
+			memset(ptr, 0, size);
+#else
+			MutexLock lock(pResourceLoader->mUploadEngineMutex);
+			const uint32_t nodeIndex = texture->mNodeIndex;
+			CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+			const uint32_t activeSet = pResourceLoader->mUploadEngineSet[nodeIndex];
+			Cmd* cmd = acquireCmd(pCopyEngine, activeSet);
+#if defined(VULKAN)
+			// Vulkan requires initial layout transition as API provides no way in vkCreateImage
+			if (gSelectedRendererApi == RENDERER_API_VULKAN)
+			{
+				TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
+				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+			}
+#endif
+			// Zero out all subresources
+			for (uint32_t mip = 0; mip < texture->mMipLevels; ++mip)
+			{
+				for (uint32_t layer = 0; layer < texture->mArraySizeMinusOne + 1u; ++layer)
+				{
+					TextureUpdateDesc updateDesc = {};
+					updateDesc.mArrayLayer = layer;
+					updateDesc.mMipLevel = mip;
+					// Use upload queue to avoid copy queue barrier mess
+					updateDesc.mUseUploadQueue = true;
+					updateDesc.pTexture = texture;
+					updateDesc.mInternal.mSkipBarrier = true;
+					beginUpdateResource(&updateDesc);
+					memset(updateDesc.pMappedData, 0, updateDesc.mInternal.mMappedRange.mSize);
+					endUpdateResource(&updateDesc, NULL);
+				}
+			}
+			if (pTextureDesc->pDesc->mStartState != RESOURCE_STATE_COPY_DEST)
+			{
+				TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, pTextureDesc->pDesc->mStartState };
+				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+			}
+			FlushUploadQueueDesc flushDesc = {};
+			flushDesc.mWaitAfterSubmit = true;
+			flushUploadQueue(&flushDesc);
+#endif
+			return;
+		}
 
 		// Transition texture to desired state for Vulkan since all Vulkan resources are created in undefined state
 #if defined(VULKAN)
@@ -4018,11 +4093,6 @@ void endUpdateResource(BufferUpdateDesc* pBufferUpdate, SyncToken* token)
 			MutexLock lock(pResourceLoader->mUploadEngineMutex);
 			CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
 			updateBuffer(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], *pBufferUpdate);
-			if (pBufferUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
-			{
-				CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]];
-				arrpush(resourceSet.mTempBuffers, pBufferUpdate->mInternal.mMappedRange.pBuffer);
-			}
 		}
 		else
 		{
@@ -4094,17 +4164,13 @@ void endUpdateResource(TextureUpdateDesc* pTextureUpdate, SyncToken* token)
 	desc.mMipLevels = 1;
 	desc.mBaseArrayLayer = pTextureUpdate->mArrayLayer;
 	desc.mLayerCount = 1;
+	desc.mSkipBarrier = pTextureUpdate->mInternal.mSkipBarrier;
 	if (pTextureUpdate->mUseUploadQueue)
 	{
 		MutexLock lock(pResourceLoader->mUploadEngineMutex);
 		const uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
 		CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
 		updateTexture(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], desc);
-		if (pTextureUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
-		{
-			CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]];
-			arrpush(resourceSet.mTempBuffers, pTextureUpdate->mInternal.mMappedRange.pBuffer);
-		}
 	}
 	else
 	{
@@ -4143,27 +4209,32 @@ void flushUploadQueue(FlushUploadQueueDesc* pDesc)
 {
 	MutexLock lock(pResourceLoader->mUploadEngineMutex);
 
-	const uint32_t nodeIndex = pDesc->mNodeIndex;
+	FlushUploadQueueDesc desc = pDesc ? *pDesc : FlushUploadQueueDesc{};
+	const uint32_t nodeIndex = desc.mNodeIndex;
 	CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-	for (uint32_t i = 0; i < pDesc->mWaitSemaphoreCount; ++i)
+	if (!pCopyEngine->isRecording)
 	{
-		arrpush(pCopyEngine->mWaitSemaphores, pDesc->ppWaitSemaphores[i]);
+		return;
+	}
+	for (uint32_t i = 0; i < desc.mWaitSemaphoreCount; ++i)
+	{
+		arrpush(pCopyEngine->mWaitSemaphores, desc.ppWaitSemaphores[i]);
 	}
 	streamerFlush(pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex]);
-	if (pDesc->ppOutSubmittedSemaphore)
-	{
-		*pDesc->ppOutSubmittedSemaphore = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pSemaphore;
-	}
-	if (pDesc->ppOutFence)
-	{
-		*pDesc->ppOutFence = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pFence;
-	}
-	pResourceLoader->mUploadEngineSet[nodeIndex] = (pResourceLoader->mUploadEngineSet[nodeIndex] + 1) % pCopyEngine->bufferCount;
-
-	if (pDesc->mWaitForNextSet)
+	if (desc.mWaitAfterSubmit)
 	{
 		waitCopyEngineSet(pResourceLoader->ppRenderers[nodeIndex], &pResourceLoader->pUploadEngines[nodeIndex], pResourceLoader->mUploadEngineSet[nodeIndex], true);
 	}
+	if (desc.ppOutSubmittedSemaphore)
+	{
+		*desc.ppOutSubmittedSemaphore = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pSemaphore;
+	}
+	if (desc.ppOutFence)
+	{
+		*desc.ppOutFence = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pFence;
+	}
+	pResourceLoader->mUploadEngineSet[nodeIndex] = (pResourceLoader->mUploadEngineSet[nodeIndex] + 1) % pCopyEngine->bufferCount;
+
 	resetCopyEngineSet(pResourceLoader->ppRenderers[nodeIndex], &pResourceLoader->pUploadEngines[nodeIndex], pResourceLoader->mUploadEngineSet[nodeIndex]);
 }
 

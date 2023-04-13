@@ -67,6 +67,7 @@ void genTextures(uint32_t texture_count, Texture** pOutTexture)
 	desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 	desc.mStartState = RESOURCE_STATE_COMMON;
 	TextureLoadDesc textureDesc = {};
+	textureDesc.mForceReset = true;
 	textureDesc.pDesc = &desc;
 	textureDesc.ppTexture = pOutTexture;
 	addResource(&textureDesc, NULL);
