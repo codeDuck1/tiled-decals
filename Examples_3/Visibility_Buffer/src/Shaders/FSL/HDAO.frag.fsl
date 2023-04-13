@@ -265,7 +265,7 @@ FSOutput PS_MAIN( PsIn In )
 
             f4Diff = -f4(fCenterZ) + f4SampledZ[1];
             f4Compare[1] = saturate((f4(Get(g_fHDAORejectRadius)) - f4Diff) * (1.0f/Get(g_fHDAORejectRadius)));
-            f4Compare[0] *= lerp(f4(0), f4(1), float4(GreaterThan( f4Diff, f4(Get(g_fHDAOAcceptRadius)) )));
+            f4Compare[1] *= lerp(f4(0), f4(1), float4(GreaterThan( f4Diff, f4(Get(g_fHDAOAcceptRadius)) )));
 
             f4Occlusion.xyzw += ( g_f4HDAORingWeight[iGather].xyzw * ( f4Compare[0].xyzw * f4Compare[1].zwxy ) );
         }
