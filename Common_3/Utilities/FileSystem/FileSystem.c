@@ -861,7 +861,7 @@ bool fsOpenStreamFromPath(
 	IFileSystem* io = gResourceDirectories[resourceDir].pIO;
 	if (!io)
 	{
-		LOGF(eERROR, "Trying to get an unset resource directory '%d', make sure the resourceDirectory is set on start of the application", resourceDir);
+		LOGF(eERROR, "Trying to get an unset resource directory '%d' to open stream for '%s', make sure the resourceDirectory is set on start of the application", resourceDir, fileName ? fileName : "<NULL>");
 		return false;
 	}
 
