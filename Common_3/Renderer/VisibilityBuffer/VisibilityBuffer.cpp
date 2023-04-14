@@ -58,11 +58,22 @@ typedef struct VisibilityBufferSettings
 	uint32_t mUniformBufferAlignment;
 	uint32_t mUseIndirectCommandBuffer : 1;
 	uint32_t mUseIndirectRootConstant : 1;
+
+	bool mEnablePreSkinPass;
+	uint32_t mPreSkinBatchSize;
+	uint32_t mPreSkinBatchCount;
+	uint32_t mNumPreSkinBatchChunks;
 } VisibilityBufferSettings;
 
 VisibilityBufferSettings gVBSettings;
 
-BufferBarrier* pVBBarrier;
+/************************************************************************/
+// Pre skin vertexes data
+/************************************************************************/
+typedef struct PreSkinBatchChunk
+{
+	uint32_t mCurrentBatchCount;
+} PreSkinBatchChunk;
 
 /************************************************************************/
 // Triangle filtering data
@@ -70,11 +81,10 @@ BufferBarrier* pVBBarrier;
 typedef struct FilterBatchChunk
 {
 	uint32_t mCurrentBatchCount;
-	uint32_t mCurrentDrawCallCount;
 } FilterBatchChunk;
 
-FilterBatchChunk** ppFilterBatchChunk = NULL;
 GPURingBuffer      gFilterBatchDataBuffer = {};
+GPURingBuffer      gPreSkinBatchDataBuffer = {};
 
 typedef struct Cluster
 {
@@ -108,13 +118,128 @@ bool cullCluster(const Cluster* cluster, vec3* pViewPositions, uint32_t numViews
 	return false;
 }
 
-
-static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetTriangleFiltering, GPURingBufferOffset* ringBufferOffset, uint32_t batchDataOffset)
+static void DispatchPreSkinVertexes(Cmd* pCmd, PreSkinBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetPreSkinVertexes, GPURingBufferOffset* ringBufferOffset, uint32_t batchDataOffsetBytes)
 {
 	ASSERT(pBatchChunk->mCurrentBatchCount > 0);
 	ASSERT(ringBufferOffset);
 
-	DescriptorDataRange range = { (uint32_t)ringBufferOffset->mOffset + batchDataOffset, gVBSettings.mFilterBatchCount * (uint32_t)sizeof(FilterBatchData) };
+	DescriptorDataRange range = { (uint32_t)ringBufferOffset->mOffset + batchDataOffsetBytes, gVBSettings.mPreSkinBatchCount  * (uint32_t)sizeof(PreSkinBatchData) };
+	DescriptorData params[1] = {};
+	params[0].pName = "batchData_rootcbv";
+	params[0].pRanges = &range;
+	params[0].ppBuffers = &ringBufferOffset->pBuffer;
+	cmdBindDescriptorSetWithRootCbvs(pCmd, 0, pDescriptorSetPreSkinVertexes, 1, params);
+	cmdDispatch(pCmd, pBatchChunk->mCurrentBatchCount, 1, 1);
+
+	// Reset batch chunk to start adding vertexes to it
+	pBatchChunk->mCurrentBatchCount = 0;
+}
+
+PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, PreSkinVertexesPassDesc* pDesc)
+{
+	PreSkinVertexesStats stats = { };
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Pre Skin Vertexes Resource States");
+
+	BufferBarrier* barrier = (BufferBarrier*)alloca(sizeof(BufferBarrier) * pDesc->mPreSkinOutputVertexBufferCount);
+
+	uint32_t barrierIndex = 0;
+	for (uint32_t i = 0; i < pDesc->mPreSkinOutputVertexBufferCount; ++i)
+	{
+		barrier[barrierIndex++] = { pDesc->ppPreSkinOutputVertexBuffers[i], RESOURCE_STATE_COMMON, RESOURCE_STATE_UNORDERED_ACCESS };
+	}
+	cmdResourceBarrier(pCmd, barrierIndex, barrier, 0, nullptr, 0, nullptr);
+
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Pre Skin Vertexes");
+
+	cmdBindPipeline(pCmd, pDesc->pPipelinePreSkinVertexes);
+	cmdBindDescriptorSet(pCmd, 0, pDesc->pDescriptorSetPreSkinVertexes);
+	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetPreSkinVertexesPerFrame);
+
+	PreSkinBatchChunk batchChunk = {};
+	batchChunk.mCurrentBatchCount = 0;
+
+	PreSkinBatchData skinBatchData = {};
+
+	const uint32_t maxTotalPreSkinBatches = gVBSettings.mPreSkinBatchCount * gVBSettings.mNumPreSkinBatchChunks;
+	const uint64_t size = maxTotalPreSkinBatches * sizeof(PreSkinBatchData);
+	GPURingBufferOffset offset = getGPURingBufferOffset(&gFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
+	BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
+	beginUpdateResource(&updateDesc);
+
+	PreSkinBatchData* batches = (PreSkinBatchData*)updateDesc.pMappedData;
+	PreSkinBatchData* origin = batches;
+
+	for (uint32_t container = 0; container < pDesc->mPreSkinContainerCount; ++container)
+	{
+		const PreSkinContainer* pPreSkinContainer = &pDesc->pPreSkinContainers[container];
+
+		const uint32_t batchCount = (pPreSkinContainer->mVertexCount + gVBSettings.mPreSkinBatchSize - 1) / gVBSettings.mPreSkinBatchSize;
+		stats.mTotalVertexBatches += batchCount;
+
+		for (uint32_t batch = 0; batch < batchCount; ++batch)
+		{
+			const uint32_t firstVertex = batch * gVBSettings.mFilterBatchSize;
+			const uint32_t lastVertex = min(firstVertex + gVBSettings.mPreSkinBatchSize, pPreSkinContainer->mVertexCount);
+			const uint32_t vertexesInBatch = lastVertex - firstVertex;
+			stats.mTotalVertexes += vertexesInBatch;
+
+			skinBatchData.outputVertexOffset = pPreSkinContainer->mOutputVertexOffset + firstVertex;
+			skinBatchData.vertexCount = vertexesInBatch;
+			skinBatchData.vertexPositionOffset = pPreSkinContainer->mVertexPositionOffset + firstVertex;
+			skinBatchData.vertexJointsOffset = pPreSkinContainer->mJointOffset + firstVertex;
+			skinBatchData.jointMatrixOffset = pPreSkinContainer->mJointMatrixOffset;
+
+			memcpy(&batches[batchChunk.mCurrentBatchCount++], &skinBatchData, sizeof(skinBatchData));
+
+			// If batcher are full dispatch and start a new one
+			if (batchChunk.mCurrentBatchCount >= gVBSettings.mPreSkinBatchCount)
+			{
+				stats.mTotalShaderDispatches++;
+
+				const uint32_t batchDataOffset = (uint32_t)(batches - origin);
+				ASSERT(batchDataOffset + batchChunk.mCurrentBatchCount <= maxTotalPreSkinBatches);
+				DispatchPreSkinVertexes(pCmd, &batchChunk, pDesc->pDescriptorSetPreSkinVertexes, &offset, batchDataOffset * sizeof(PreSkinBatchData));
+
+				ASSERT(round_up(batchChunk.mCurrentBatchCount, gVBSettings.mUniformBufferAlignment) == batchChunk.mCurrentBatchCount && "batches pointer will end up with wrong alignment expected by the GPU");
+				batches += batchChunk.mCurrentBatchCount;
+			}
+		}
+	}
+
+	if (batchChunk.mCurrentBatchCount > 0)
+	{
+		stats.mTotalShaderDispatches++;
+
+		const uint32_t batchDataOffset = (uint32_t)(batches - origin);
+		ASSERT(batchDataOffset + batchChunk.mCurrentBatchCount <= maxTotalPreSkinBatches);
+		DispatchPreSkinVertexes(pCmd, &batchChunk, pDesc->pDescriptorSetPreSkinVertexes, &offset, batchDataOffset * sizeof(PreSkinBatchData));
+	}
+
+	endUpdateResource(&updateDesc, NULL);
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Pre Skin Vertexes Synchronization");
+
+	barrierIndex = 0;
+	for (uint32_t i = 0; i < pDesc->mPreSkinOutputVertexBufferCount; ++i)
+	{
+		barrier[barrierIndex++] = { pDesc->ppPreSkinOutputVertexBuffers[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_COMMON };
+	}
+	cmdResourceBarrier(pCmd, barrierIndex, barrier, 0, nullptr, 0, nullptr);
+
+	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
+
+	return stats;
+}
+
+static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, DescriptorSet* pDescriptorSetTriangleFiltering, GPURingBufferOffset* ringBufferOffset, uint32_t batchDataOffsetBytes)
+{
+	ASSERT(pBatchChunk->mCurrentBatchCount > 0);
+	ASSERT(ringBufferOffset);
+
+	DescriptorDataRange range = { (uint32_t)ringBufferOffset->mOffset + batchDataOffsetBytes, gVBSettings.mFilterBatchCount * (uint32_t)sizeof(FilterBatchData) };
 	DescriptorData params[1] = {};
 	params[0].pName = "batchData_rootcbv";
 	params[0].pRanges = &range;
@@ -124,7 +249,6 @@ static void DispatchFilterTriangles(Cmd* pCmd, FilterBatchChunk* pBatchChunk, De
 
 	// Reset batch chunk to start adding triangles to it
 	pBatchChunk->mCurrentBatchCount = 0;
-	pBatchChunk->mCurrentDrawCallCount = 0;
 }
 
 // Executes the compute shader that performs triangle filtering on the GPU.
@@ -150,16 +274,15 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	}
 
 	FilterPassStats stats = {};
-	stats.mTotalBatches = 0;
-	stats.mCulledBatches = 0;
-	stats.mDrawCount = 0;
+
+	BufferBarrier barrier[2] = {};
 
 	/************************************************************************/
 	// Barriers to transition uncompacted draw buffer to uav
 	/************************************************************************/
 	uint32_t bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, bufferIndex, barrier, 0, nullptr, 0, nullptr);
 	/************************************************************************/
 	// Clear previous indirect arguments
 	/************************************************************************/
@@ -175,9 +298,9 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	/************************************************************************/
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers Synchronization");
 	bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+	cmdResourceBarrier(pCmd, bufferIndex, barrier, 0, nullptr, 0, nullptr);
 
 	cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
 
@@ -189,29 +312,30 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	cmdBindDescriptorSet(pCmd, 0, pDesc->pDescriptorSetTriangleFiltering);
 	cmdBindDescriptorSet(pCmd, pDesc->mFrameIndex, pDesc->pDescriptorSetTriangleFilteringPerFrame);
 
-	uint64_t size = gVBSettings.mFilterBatchCount * sizeof(FilterBatchData) * gVBSettings.mNumFilterBatchChunks;
+	const uint32_t maxTotalFilterBatches = gVBSettings.mFilterBatchCount * gVBSettings.mNumFilterBatchChunks;
+	const uint64_t size = maxTotalFilterBatches * sizeof(FilterBatchData);
 	GPURingBufferOffset offset = getGPURingBufferOffset(&gFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
 	BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
 	beginUpdateResource(&updateDesc);
 
-
 	FilterBatchData* batches = (FilterBatchData*)updateDesc.pMappedData;
 	FilterBatchData* origin = batches;
 
-	uint32_t currentFilterBatchChunk = 0;
 	uint32_t accumNumTriangles = 0;
 	uint32_t accumNumTrianglesAtStartOfBatch = 0;
 	uint32_t accumNumTrianglesOnBatch = 0;
 	uint32_t batchStart = 0;
 
+	FilterBatchChunk batchChunk = {};
+	FilterBatchData filterBatchData = {};
+
 	for (uint32_t i = 0; i < pDesc->mNumContainers; ++i)
 	{
-		FilterBatchChunk* pBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];	
 		FilterContainer* pFilterContainer = pDesc->ppFilterContainers[i];
 
 		for (uint32_t batch = 0; batch < pFilterContainer->mFilterBatchCount; ++batch)
 		{
-			++stats.mTotalBatches;
+			++stats.mTotalProcessedTriangleBatches;
 
 			const uint32_t firstTriangle = batch * gVBSettings.mFilterBatchSize;
 			const uint32_t lastTriangle = min(firstTriangle + gVBSettings.mFilterBatchSize, pFilterContainer->mTriangleCount);
@@ -220,28 +344,31 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 			if (pFilterContainer->mType == FILTER_CONTAINER_TYPE_CLUSTER)
 			{
 				ASSERT(pFilterContainer->pClusters);
+				++stats.mProcessedTriangleClusters;
 				if (pDesc->mCullClusters && cullCluster(&pFilterContainer->pClusters[batch], pDesc->pViewportObjectSpace, pDesc->mNumCullingViewports))
 				{
-					++stats.mCulledBatches;
+					++stats.mCulledTriangleClusters;
 					continue;
 				}
 			}
 
+			++stats.mTotalSubmittedTriangleBatches;
+
 			// Fill GPU filter batch data
-			FilterBatchData* filterBatchData = &batches[pBatchChunk->mCurrentBatchCount++];
-			filterBatchData->accumDrawIndex = stats.mDrawCount;
-			filterBatchData->faceCount = trianglesInBatch;
-			filterBatchData->meshIndex = pFilterContainer->mMeshIndex;
-			filterBatchData->geometrySet = pFilterContainer->mGeometrySet;
-			filterBatchData->instanceDataIndex = pFilterContainer->mInstanceIndex;
+			filterBatchData.accumDrawIndex = stats.mTotalDrawCount;
+			filterBatchData.faceCount = trianglesInBatch;
+			filterBatchData.meshIndex = pFilterContainer->mMeshIndex;
+			filterBatchData.geometrySet = pFilterContainer->mGeometrySet;
+			filterBatchData.instanceDataIndex = pFilterContainer->mInstanceIndex;
 
 			// Offset relative to the start of the mesh
-			filterBatchData->indexOffset = firstTriangle * 3;
-			filterBatchData->outputIndexOffset = accumNumTrianglesAtStartOfBatch * 3;
-			filterBatchData->drawBatchStart = batchStart;
+			filterBatchData.indexOffset = firstTriangle * 3;
+			filterBatchData.outputIndexOffset = accumNumTrianglesAtStartOfBatch * 3;
+			filterBatchData.drawBatchStart = batchStart;
+
+			memcpy(&batches[batchChunk.mCurrentBatchCount++], &filterBatchData, sizeof(FilterBatchData));
 
 			accumNumTriangles += trianglesInBatch;
-
 			accumNumTrianglesOnBatch += trianglesInBatch;
 
 			// Check to see if we filled the batch, two options for filled batch:
@@ -249,16 +376,23 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 			//    - We filled enough triangles that if we put more into this dispatch we won't be able to store their PrimitiveID in the 
 			//      Visibility Buffer because we don't have enough bits to represent them. PrimitiveID would be clamped and geometry would flicker
 			//      because we would access incorrect primitive data during the shading stage.
-			if (pBatchChunk->mCurrentBatchCount >= gVBSettings.mFilterBatchCount || accumNumTrianglesOnBatch + gVBSettings.mFilterBatchSize > gVBSettings.mMaxPrimitivesPerDrawIndirect)
+			if (batchChunk.mCurrentBatchCount >= gVBSettings.mFilterBatchCount || accumNumTrianglesOnBatch + gVBSettings.mFilterBatchSize > gVBSettings.mMaxPrimitivesPerDrawIndirect)
 			{
-				uint32_t batchCount = pBatchChunk->mCurrentBatchCount;
-				++stats.mDrawCount;
+				++stats.mTotalDrawCount;
+
+				ASSERT(pFilterContainer->mGeometrySet < TF_ARRAY_COUNT(stats.mGeomsetDrawCounts));
+				++stats.mGeomsetDrawCounts[pFilterContainer->mGeometrySet];
+
+				uint32_t batchCount = batchChunk.mCurrentBatchCount;
 
 				// run the triangle filtering and switch to the next small batch chunk
-				if (pBatchChunk->mCurrentBatchCount > 0)
+				if (batchChunk.mCurrentBatchCount > 0)
 				{
-					const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
-					DispatchFilterTriangles(pCmd, pBatchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset);
+					stats.mTotalShaderDispatches++;
+
+					const uint32_t batchDataOffset = (uint32_t)(batches - origin);
+					ASSERT(batchDataOffset + batchChunk.mCurrentBatchCount <= maxTotalFilterBatches);
+					DispatchFilterTriangles(pCmd, &batchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset * sizeof(FilterBatchData));
 
 					accumNumTrianglesOnBatch = 0;
 				}
@@ -268,30 +402,31 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 				const uint32_t alignedBatchCount = round_up(batchCount, gVBSettings.mUniformBufferAlignment >= sizeof(FilterBatchData) ?gVBSettings.mUniformBufferAlignment / (uint32_t)sizeof(FilterBatchData) : 1);
 				batches += alignedBatchCount;
 
-				currentFilterBatchChunk = (currentFilterBatchChunk + 1) % gVBSettings.mNumFilterBatchChunks;
-				pBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
-
 				batchStart = 0;
 				accumNumTrianglesAtStartOfBatch = accumNumTriangles;
 			}
 		}
 
 		// end of that mesh, set it up so we can add the next mesh to this culling batch
-		if (pBatchChunk->mCurrentBatchCount > 0)
+		if (batchChunk.mCurrentBatchCount > 0)
 		{
-			FilterBatchChunk* pBatchChunk2 = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
-			++stats.mDrawCount;
+			++stats.mTotalDrawCount;
 
-			batchStart = pBatchChunk2->mCurrentBatchCount;
+			ASSERT(pFilterContainer->mGeometrySet < TF_ARRAY_COUNT(stats.mGeomsetDrawCounts));
+			++stats.mGeomsetDrawCounts[pFilterContainer->mGeometrySet];
+
+			batchStart = batchChunk.mCurrentBatchCount;
 			accumNumTrianglesAtStartOfBatch = accumNumTriangles;
 		}
 	}
 
-	FilterBatchChunk* pLastBatchChunk = &ppFilterBatchChunk[pDesc->mFrameIndex][currentFilterBatchChunk];
-	if (pLastBatchChunk->mCurrentBatchCount > 0)
+	if (batchChunk.mCurrentBatchCount > 0)
 	{
-		const uint32_t batchDataOffset = (uint32_t)((batches - origin) * sizeof(FilterBatchData));
-		DispatchFilterTriangles(pCmd, pLastBatchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset);
+		stats.mTotalShaderDispatches++;
+
+		const uint32_t batchDataOffset = (uint32_t)(batches - origin);
+		ASSERT(batchDataOffset + batchChunk.mCurrentBatchCount <= maxTotalFilterBatches);
+		DispatchFilterTriangles(pCmd, &batchChunk, pDesc->pDescriptorSetTriangleFiltering, &offset, batchDataOffset * sizeof(FilterBatchData));
 	}
 
 	endUpdateResource(&updateDesc, nullptr);
@@ -302,10 +437,10 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Synchronization
 	/************************************************************************/
 	bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_COMMON, RESOURCE_STATE_UNORDERED_ACCESS };
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_COMMON, RESOURCE_STATE_UNORDERED_ACCESS };
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 
-	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	cmdResourceBarrier(pCmd, bufferIndex, barrier, 0, nullptr, 0, nullptr);
 
 	/************************************************************************/
 	// Batch compaction
@@ -321,8 +456,8 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 	// Synchronization
 	/************************************************************************/
 	bufferIndex = 0;
-	pVBBarrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_COMMON };
-	cmdResourceBarrier(pCmd, bufferIndex, pVBBarrier, 0, nullptr, 0, nullptr);
+	barrier[bufferIndex++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[pDesc->mBuffersIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_COMMON };
+	cmdResourceBarrier(pCmd, bufferIndex, barrier, 0, nullptr, 0, nullptr);
 
 	/************************************************************************/
 	/************************************************************************/
@@ -578,6 +713,7 @@ void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** pp
 	ASSERT(ppContainer);
 	ASSERT(pDesc->mIndexCount > 0);
 	ASSERT(gVBSettings.mFilterBatchSize > 0 && "Visibility Buffer not initialized yet!");
+	ASSERT(pDesc->mGeometrySet < gVBSettings.mNumGeomSets);
 
 	FilterContainer* pContainer = (FilterContainer*)tf_malloc(sizeof(FilterContainer));
 	pContainer->mType = pDesc->mType;
@@ -608,6 +744,154 @@ void removeVBFilterContainer(FilterContainer* pContainer)
 	pContainer = NULL;
 }
 
+static BufferLoadDesc MainVertexBufferLoadDesc(PreSkinACVertexBuffersDesc* pDesc, uint32_t structStride)
+{
+	BufferLoadDesc vertexBufferDesc = {};
+	vertexBufferDesc.mDesc.mDescriptors =
+		DESCRIPTOR_TYPE_VERTEX_BUFFER | (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW);
+	vertexBufferDesc.mDesc.mSize = (pDesc->mMaxStaticVertexCount + pDesc->mMaxPreSkinnedVertexCountPerFrame * pDesc->mNumBuffers) * structStride;
+	vertexBufferDesc.mDesc.mElementCount = (uint32_t)(vertexBufferDesc.mDesc.mSize / sizeof(uint32_t));
+	vertexBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	vertexBufferDesc.mDesc.mStructStride = structStride;
+	return vertexBufferDesc;
+}
+
+static void addPreSkinACAliasedBuffer(Renderer* pRenderer, PreSkinACVertexBuffersDesc* pDesc, 
+	ResourceHeap* pHeap, uint64_t heapOffset, uint64_t vbSize,
+	PreSkinACAliasedBuffer* pOut,
+	uint32_t attrStride, const char* pPreSkinBufferName)
+{
+	// Placement for the VertexBuffers
+	pOut->mVBSize = vbSize;
+	pOut->mVBPlacement.pHeap = pHeap;
+	pOut->mVBPlacement.mOffset = heapOffset;
+
+	// Aliased Pre-Skin Output Buffers span the entire Vertex Buffer, this makes code simpler and we just have to bind one buffer in the shader
+	ResourcePlacement preSkinnedVertexPlacement = {};
+	preSkinnedVertexPlacement.pHeap = pHeap;
+	preSkinnedVertexPlacement.mOffset = heapOffset;
+
+	BufferLoadDesc bufferDesc = {};
+	bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
+	bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	bufferDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+	bufferDesc.mDesc.mElementCount = (uint32_t)(vbSize / sizeof(uint32_t));
+	bufferDesc.mDesc.mSize = vbSize;
+	bufferDesc.mDesc.mStructStride = attrStride;
+	bufferDesc.mDesc.pName = pPreSkinBufferName;
+	bufferDesc.mDesc.pPlacement = &preSkinnedVertexPlacement;
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		bufferDesc.ppBuffer = &pOut->pPreSkinBuffers[i];
+		addResource(&bufferDesc, NULL);
+
+		const uint64_t shaderOffsetBytes = attrStride * (pDesc->mMaxStaticVertexCount + pDesc->mMaxPreSkinnedVertexCountPerFrame * i);
+
+		// We'll need to reserver this memory in the BufferChunkAllocator so that it's not used for meshes
+		{
+			if (i == 0)
+				pOut->mOutputMemoryStartOffset = shaderOffsetBytes;
+
+			const uint64_t thisBufferOutputMemorySize = shaderOffsetBytes + pDesc->mMaxPreSkinnedVertexCountPerFrame * attrStride;
+			pOut->mOutputMemorySize = thisBufferOutputMemorySize - pOut->mOutputMemoryStartOffset;
+			ASSERT(pOut->mOutputMemoryStartOffset + pOut->mOutputMemorySize <= vbSize);
+		}
+	}
+}
+
+static void removePreSkinACAliasedBuffer(Renderer* pRenderer, PreSkinACAliasedBuffer* pBuffers)
+{
+	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
+		removeResource(pBuffers->pPreSkinBuffers[i]);
+}
+
+void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertexBuffersDesc* pDesc, PreSkinACVertexBuffers** pOut)
+{
+	ASSERT(pDesc);
+	ASSERT(pOut);
+	ASSERT(pDesc->mNumBuffers > 0);
+	ASSERT(pDesc->mMaxStaticVertexCount > 0);
+	ASSERT(pDesc->mMaxPreSkinnedVertexCountPerFrame > 0);
+
+	PreSkinACVertexBuffers* pBuffers = (PreSkinACVertexBuffers*)tf_calloc(1, sizeof(PreSkinACVertexBuffers));
+
+	ResourceSizeAlign sizeAligns[3] = {};
+
+	// Create Heap to store all the main Vertex Buffers for skinned attributes.
+	// This memory includes extra memory for pre-skinned vertex output.
+	{
+		// Make sure we allocate enoough memory to hold the VB for all atributes with correct alignments
+		const BufferLoadDesc VBDescs[] =
+		{
+			MainVertexBufferLoadDesc(pDesc, sizeof(float3)),   // Position
+			MainVertexBufferLoadDesc(pDesc, sizeof(uint32_t)), // Normal
+			MainVertexBufferLoadDesc(pDesc, sizeof(uint32_t))  // Tangent
+		};
+
+		getResourceSizeAlign(&VBDescs[0], &sizeAligns[0]);
+		getResourceSizeAlign(&VBDescs[1], &sizeAligns[1]);
+		getResourceSizeAlign(&VBDescs[2], &sizeAligns[2]);
+
+		const uint64_t totalRequiredSize = sizeAligns[0].mSize + sizeAligns[0].mAlignment +
+			sizeAligns[1].mAlignment + sizeAligns[1].mSize +
+			sizeAligns[2].mAlignment + sizeAligns[2].mSize;
+
+		ResourceHeapDesc desc = {};
+		desc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		desc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | (DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW);
+		desc.mFlags = RESOURCE_HEAP_FLAG_ALLOW_ONLY_BUFFERS;
+
+		desc.mAlignment = sizeAligns[0].mAlignment; // Align it to the alignment of the first vertex buffer
+		desc.mSize = totalRequiredSize;
+		desc.pName = "Skinned VertexBuffer Heap";
+		addResourceHeap(pRenderer, &desc, &pBuffers->pHeap);
+	}
+
+	const uint64_t posOffset = 0; // Heap is already aligned to the alignment of this vertex buffer
+	const uint64_t normalOffset = round_up_64(posOffset + sizeAligns[0].mSize, sizeAligns[1].mAlignment);
+	const uint64_t tangentOffset = round_up_64(normalOffset + sizeAligns[1].mSize, sizeAligns[2].mAlignment);
+
+	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, posOffset, sizeAligns[0].mSize, &pBuffers->mPositions, sizeof(float3), "PreSkinBuffer Positions");
+	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, normalOffset, sizeAligns[1].mSize, &pBuffers->mNormals, sizeof(uint32_t), "PreSkinBuffer Normals");
+	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, tangentOffset, sizeAligns[2].mSize, &pBuffers->mTangents, sizeof(uint32_t), "PreSkinBuffer Tangents");
+
+	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
+	{
+		PreSkinBufferOffsets offsets = {};
+		offsets.vertexOffset = pDesc->mMaxStaticVertexCount + pDesc->mMaxPreSkinnedVertexCountPerFrame * i;
+
+		BufferLoadDesc desc = {};
+		desc.pData = &offsets;
+		desc.ppBuffer = &pBuffers->pShaderOffsets[i];
+		desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		desc.mDesc.mElementCount = 1;
+		desc.mDesc.mStructStride = sizeof(PreSkinBufferOffsets);
+		desc.mDesc.mSize = desc.mDesc.mElementCount * desc.mDesc.mStructStride;
+		desc.mDesc.pName = "PreSkinACShaderBufferOffsets";
+		addResource(&desc, NULL);
+	}
+
+	*pOut = pBuffers;
+}
+
+void exitVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertexBuffers* pBuffers)
+{
+	ASSERT(pRenderer);
+	ASSERT(pBuffers);
+
+	for (uint32_t i = 0; i < gVBSettings.mNumBuffers; ++i)
+		removeResource(pBuffers->pShaderOffsets[i]);
+
+	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mPositions);
+	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mNormals);
+	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mTangents);
+
+	removeResourceHeap(pRenderer, pBuffers->pHeap);
+
+	tf_free(pBuffers);
+}
+
 //************************************************************************/
 // 
 //************************************************************************/
@@ -620,6 +904,11 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	ASSERT(pDesc->mMaxDrawsIndirect > 0);
 	ASSERT(pDesc->mNumFrames > 0);
 	ASSERT(pDesc->mNumBuffers > 0);
+	ASSERT(pDesc->mNumGeometrySets > 0);
+	ASSERT(pDesc->mNumGeometrySets <= VISIBILITY_BUFFER_MAX_GEOMETRY_SETS && "Please update the configuration macro named VISIBILITY_BUFFER_MAX_GEOMETRY_SETS to be of the proper value");
+	ASSERT(pDesc->mNumViews > 0);
+	ASSERT(pDesc->mFilterBatchCount > 0);
+	ASSERT(pDesc->mIndirectElementCount > 0);
 
 	VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
 	gVBSettings.mUseIndirectCommandBuffer = pRenderer->pSettings->mIndirectCommandBuffer;
@@ -635,7 +924,17 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	gVBSettings.mNumBuffers = pDesc->mNumBuffers;
 	gVBSettings.mFilterBatchSize = pDesc->mFilterBatchSize;
 	gVBSettings.mNumFilterBatchChunks = max(1U, 512U / pDesc->mFilterBatchSize) * 16U; // number of batch chunks for triangle filtering
-	pVBBarrier = (BufferBarrier*)tf_calloc(2, sizeof(BufferBarrier));
+
+	if (pDesc->mEnablePreSkinPass)
+	{
+		ASSERT(pDesc->mPreSkinBatchSize > 0);
+		ASSERT(pDesc->mPreSkinBatchCount > 0);
+
+		gVBSettings.mEnablePreSkinPass = pDesc->mEnablePreSkinPass;
+		gVBSettings.mPreSkinBatchSize = pDesc->mPreSkinBatchSize;
+		gVBSettings.mPreSkinBatchCount = pDesc->mPreSkinBatchCount;
+		gVBSettings.mNumPreSkinBatchChunks = max(1U, 512U / pDesc->mPreSkinBatchSize) * 16U; // number of batch chunks for vertex pre skinning
+	}
 
 	// Create uncompacted draw argument buffers
 	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers);
@@ -740,22 +1039,16 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 		addResource(&indirectDataDesc, NULL);
 	}
 
-	/************************************************************************/
-	// Triangle filtering buffers
-	/************************************************************************/
-	// Create buffers to store the list of filtered triangles. These buffers
-	// contain the triangle IDs of the triangles that passed the culling tests.
-	// One buffer per back buffer image is created for triple buffering.
-	ppFilterBatchChunk = (FilterBatchChunk**)tf_malloc(sizeof(FilterBatchChunk*) * pDesc->mNumFrames);
-	for (uint32_t i = 0; i < pDesc->mNumFrames; ++i)
-	{
-		ppFilterBatchChunk[i] = (FilterBatchChunk*)tf_calloc(gVBSettings.mNumFilterBatchChunks, sizeof(FilterBatchChunk));
-	}
-
 	// Take into account alignment because otherwise the ring buffer will wrap around if it cannot align the memory at the correct address,
 	// using just pDesc->mNumFrames-1 instead of pDesc->mNumFrames as requested.
-	const uint32_t ringBufferSizeTotal = pDesc->mNumFrames * (gVBSettings.mUniformBufferAlignment + gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData));
-	addUniformGPURingBuffer(pRenderer, ringBufferSizeTotal, &gFilterBatchDataBuffer);
+	const uint32_t filterBatchRingBufferSizeTotal = pDesc->mNumFrames * (gVBSettings.mUniformBufferAlignment + gVBSettings.mNumFilterBatchChunks * pDesc->mFilterBatchCount * sizeof(FilterBatchData));
+	addUniformGPURingBuffer(pRenderer, filterBatchRingBufferSizeTotal, &gFilterBatchDataBuffer);
+
+	if (pDesc->mEnablePreSkinPass)
+	{
+		const uint32_t skinBatchRingBufferSizeTotal = pDesc->mNumFrames * (gVBSettings.mUniformBufferAlignment + gVBSettings.mNumPreSkinBatchChunks * pDesc->mPreSkinBatchCount * sizeof(PreSkinBatchData));
+		addUniformGPURingBuffer(pRenderer, skinBatchRingBufferSizeTotal, &gPreSkinBatchDataBuffer);
+	}
 
 	*ppVisibilityBuffer = pVisibilityBuffer;
 	return true;
@@ -777,18 +1070,12 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
 		}
 	}
 
-	/************************************************************************/
-	// Triangle filtering buffers
-	/************************************************************************/
-	// Create buffers to store the list of filtered triangles. These buffers
-	// contain the triangle IDs of the triangles that passed the culling tests.
-	// One buffer per back buffer image is created for triple buffering.
-	for (uint32_t i = 0; i < gVBSettings.mNumFrames; ++i)
-	{
-		tf_free(ppFilterBatchChunk[i]);
-	}
 	removeGPURingBuffer(&gFilterBatchDataBuffer);
-	tf_free(ppFilterBatchChunk);
+
+	if (gVBSettings.mEnablePreSkinPass)
+	{
+		removeGPURingBuffer(&gPreSkinBatchDataBuffer);
+	}
 
 	tf_free(pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer);
 	pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer = NULL;
@@ -798,8 +1085,6 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
 	pVisibilityBuffer->ppFilteredIndexBuffer = NULL;
 	tf_free(pVisibilityBuffer->ppIndirectDataIndexBuffer);
 	pVisibilityBuffer->ppIndirectDataIndexBuffer = NULL;
-
-	tf_free(pVBBarrier);
 
 	tf_free(pVisibilityBuffer);
 	pVisibilityBuffer = NULL;

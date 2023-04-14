@@ -103,15 +103,6 @@ Pipeline*         pPipelineSkinning = NULL;
 DescriptorSet*    pDescriptorSet = NULL;
 DescriptorSet*    pDescriptorSetSkinning[2] = { NULL };
 
-struct Vertex
-{
-	float3 mPosition;
-	float3 mNormal;
-	float2 mUV;
-	float4 mBoneWeights;
-	uint4  mBoneIndices;
-};
-
 struct UniformDataBones
 {
 	mat4 mBoneMatrix[MAX_NUM_BONES];

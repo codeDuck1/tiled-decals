@@ -38,6 +38,10 @@ removeQueueFn					removeQueue;
 addSwapChainFn					addSwapChain;
 removeSwapChainFn				removeSwapChain;
 
+// memory functions
+addResourceHeapFn               addResourceHeap;
+removeResourceHeapFn            removeResourceHeap;
+
 // command pool functions
 addCmdPoolFn					addCmdPool;
 removeCmdPoolFn					removeCmdPool;
@@ -169,6 +173,8 @@ cmdSSVGFDenoiseFn					cmdSSVGFDenoise;
 typedef ret(FORGE_CALLCONV *name##Fn)(__VA_ARGS__); \
 name##Fn name; \
 
+DECLARE_INTERNAL_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+DECLARE_INTERNAL_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_INTERNAL_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 DECLARE_INTERNAL_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
 DECLARE_INTERNAL_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)

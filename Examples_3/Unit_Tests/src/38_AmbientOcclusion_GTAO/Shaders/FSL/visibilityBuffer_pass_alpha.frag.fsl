@@ -24,41 +24,13 @@
 
 #include "shader_defs.h"
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
-
-#if defined(INDIRECT_ROOT_CONSTANT)
-	PUSH_CONSTANT(indirectRootConstant, b1)
-	{
-		DATA(uint, indirectDrawId, None);
-	};
-	#define getDrawID() Get(indirectDrawId)
-#else
-    #define getDrawID() In.drawId
-#endif
-
-RES(SamplerState, textureFilter, UPDATE_FREQ_NONE, s0, binding = 2);
-RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_NONE, t1, binding = 4);
-RES(Tex2D(float4), diffuseMaps[MATERIAL_BUFFER_SIZE], UPDATE_FREQ_NONE, t2, binding = 3);
-
-STRUCT(PsInAlphaTested)
-{
-	DATA(float4, position, SV_Position);
-	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
-
-uint calculateOutputVBID(bool opaque, uint drawID, uint primitiveID)
-{
-    uint drawID_primID = ((drawID << 23) & 0x7F800000) | (primitiveID & 0x007FFFFF);
-    return (opaque) ? drawID_primID : (1 << 31) | drawID_primID;
-}
+#include "vb_resources.h.fsl"
 
 float4 PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
 {
     INIT_MAIN;
     float4 Out;
-    uint matBaseSlot = BaseMaterialBuffer(true, 0); //0 is camera view, 1 is shadow map view
+    uint matBaseSlot = BaseMaterialBuffer(VIEW_CAMERA, GEOMSET_ALPHA_CUTOUT);
     uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
     float alpha = 0.0f;
@@ -68,6 +40,6 @@ float4 PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
     
     //clip(texColor.a < 0.9 ? -1 : 1);
     clip(alpha - 0.5f);
-    Out = unpackUnorm4x8(calculateOutputVBID(false, getDrawID(), primitiveId));
+    Out = unpackUnorm4x8(GET_ALPHA_OUTPUT_VB_ID(getDrawID(), primitiveId));
     RETURN(Out);
 }

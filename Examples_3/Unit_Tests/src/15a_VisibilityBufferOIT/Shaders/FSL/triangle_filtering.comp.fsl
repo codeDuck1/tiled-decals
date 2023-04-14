@@ -43,10 +43,11 @@
  * under the License.
 */
 
-// Confetti changes
+// TheForge changes
 // Culling triangles that intersect the near plane
 // Small primitive culling now supports MSAA
 // Multi-viewport culling
+// Mesh Instances: reuse the same mesh with different world transforms
 
 #include "shader_defs.h.fsl"
 
@@ -87,6 +88,17 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	uint batchInputIndexOffset = (Get(meshConstantsBuffer)[batchMeshIndex].indexOffset + Get(filterBatchDataBuffer)[groupId.x].indexOffset);
 	uint vertexOffset = Get(meshConstantsBuffer)[batchMeshIndex].vertexOffset;
 	bool twoSided = (Get(meshConstantsBuffer)[batchMeshIndex].flags & MESH_CONSTANT_FLAG_TWO_SIDED) != 0;
+
+	if (batchInstanceDataIndex != INSTANCE_INDEX_NONE)
+	{
+		uint preSkinnedVtxOffset = Get(instanceData)[batchInstanceDataIndex].preSkinnedVertexOffset;
+		if (preSkinnedVtxOffset != PRE_SKINNED_VERTEX_OFFSET_NONE)
+		{
+			// If this is an animated instance we don't use the offset in MeshConstants, that offset points to the mesh
+			// in bind-pose, we need to use the pre-transformed vertexes stored at offset InstanceData::animatedAttrVertexOffset
+			vertexOffset = preSkinnedVtxOffset;
+		}
+	}
 
 	float4x4 mvp[NUM_CULLING_VIEWPORTS];
 
@@ -152,9 +164,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		if (!cull[j])
 		{
             uint index = AtomicLoad(workGroupOutputSlot[j]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 0) << 2, indices[0]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 1) << 2, indices[1]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 2) << 2, indices[2]);
+
+			// We store indexes without vertexOffset because the offset is then stored in indirectDrawArgs and applied by the draw call
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 0) << 2, indices[0] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 1) << 2, indices[1] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 2) << 2, indices[2] - vertexOffset);
 		}
 	}
 
@@ -167,6 +181,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		{
 		    uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex);
             Get(uncompactedDrawArgsRW)[uncompactIndex].startIndex = outIndexOffset;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].vertexOffset = vertexOffset;
             Get(uncompactedDrawArgsRW)[uncompactIndex].geometrySet = batchGeomSet;
             Get(uncompactedDrawArgsRW)[uncompactIndex].instanceDataIndex = 
 				((batchInstanceDataIndex << INSTANCE_INDEX_LOW_BIT) & INSTANCE_INDEX_MASK) | 

@@ -241,9 +241,26 @@ static inline FORGE_CONSTEXPR MTLStoreAction util_to_mtl_store_action(const Stor
 	}
 }
 
+
+static inline MemoryType util_to_memory_type(ResourceMemoryUsage usage)
+{
+	MemoryType memoryType = MEMORY_TYPE_GPU_ONLY;
+	if (RESOURCE_MEMORY_USAGE_CPU_TO_GPU == usage)
+	{
+		memoryType = MEMORY_TYPE_CPU_TO_GPU;
+	}
+	else if (RESOURCE_MEMORY_USAGE_CPU_ONLY == usage || RESOURCE_MEMORY_USAGE_GPU_TO_CPU == usage)
+	{
+		memoryType = MEMORY_TYPE_GPU_TO_CPU;
+	}
+
+	return memoryType;
+}
+
 void util_set_heaps_graphics(Cmd* pCmd);
 void util_set_heaps_compute(Cmd* pCmd);
 
+void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, const bool isRT, uint32_t pixelFormat, MTLTextureDescriptor* textureDesc);
 void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture, const bool isRT);
 
 void mtl_createShaderReflection(Renderer* pRenderer, Shader* shader, ShaderStage shaderStage, ShaderReflection* pOutReflection);
@@ -254,6 +271,8 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
 // GPU frame time accessor for macOS and iOS
 #define GPU_FREQUENCY 1000000.0
 
+DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
 DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
@@ -1921,6 +1940,8 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mIndirectCommandBuffer = false;
 #endif
 
+	pOutSettings->mAllowBufferTextureInSameHeap = true;
+
 	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
 	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
 	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
@@ -2692,6 +2713,110 @@ void mtl_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 	SAFE_FREE(pSwapChain);
 }
 
+
+void mtl_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(ppHeap);
+	
+#if defined(ENABLE_HEAPS)
+	if(!pRenderer->pSettings->mPlacementHeaps)
+	{
+		return;
+	}
+	
+	if (@available(macOS 10.13, iOS 10.0, *))
+	{
+		VmaAllocationCreateInfo vma_mem_reqs = {};
+		vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
+		vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+
+		VkMemoryRequirements vkMemReq = {};
+		vkMemReq.size = pDesc->mSize;
+		vkMemReq.alignment = pDesc->mAlignment;
+		vkMemReq.memoryTypeBits = UINT32_MAX;
+
+		VmaAllocationInfo alloc_info = {};
+		VmaAllocation alloc = {};
+		
+		VkResult res = vmaAllocateMemory(pRenderer->pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info);
+		ASSERT(VK_SUCCESS == res);
+		if (VK_SUCCESS != res)
+		{
+			LOGF(eERROR, "Failed to allocate memory for ResourceHeap");
+			return;
+		}
+		
+		ASSERT(alloc_info.size >= pDesc->mSize);
+		ASSERT(alloc_info.offset == 0);
+		
+		ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
+		pHeap->pAllocation = alloc;
+		pHeap->pHeap = alloc_info.deviceMemory->pHeap;
+		pHeap->mSize = pDesc->mSize;
+		*ppHeap = pHeap;
+	}
+#endif
+}
+
+void mtl_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
+{
+#if defined(ENABLE_HEAPS)
+	if (pHeap->pAllocation)
+	{
+		vmaFreeMemory(pRenderer->pVmaAllocator, pHeap->pAllocation);
+	}
+
+	SAFE_FREE(pHeap);
+#endif
+}
+
+void mtl_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+	
+	if (@available(macOS 10.13, iOS 10.0, *))
+	{
+		uint64_t allocationSize = pDesc->mSize;
+		// Align the buffer size to multiples of the dynamic uniform buffer minimum size
+		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+		{
+			const uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
+			allocationSize = round_up_64(allocationSize, minAlignment);
+		}
+
+		const MemoryType   memoryType = util_to_memory_type(pDesc->mMemoryUsage);
+		MTLResourceOptions resourceOptions = gMemoryOptions[memoryType];
+		MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapBufferSizeAndAlignWithLength:allocationSize options:resourceOptions];
+		pOut->mSize = sizeAlign.size;
+		pOut->mAlignment = sizeAlign.align;
+	}
+}
+
+void mtl_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+
+	if (@available(macOS 10.13, iOS 10.0, *))
+	{
+		const uint32_t pixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
+
+		MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
+		initialize_texture_desc(pRenderer, pDesc, false, pixelFormat, textureDesc);
+
+		const MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapTextureSizeAndAlignWithDescriptor:textureDesc];
+		pOut->mSize = sizeAlign.size;
+		pOut->mAlignment = sizeAlign.align;
+	}
+}
+
 void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
 {
 	ASSERT(pRenderer);
@@ -2704,15 +2829,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	ASSERT(pBuffer);
 
 	uint64_t           allocationSize = pDesc->mSize;
-	MemoryType         memoryType = MEMORY_TYPE_GPU_ONLY;
-	if (RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pDesc->mMemoryUsage)
-	{
-		memoryType = MEMORY_TYPE_CPU_TO_GPU;
-	}
-	else if (RESOURCE_MEMORY_USAGE_CPU_ONLY == pDesc->mMemoryUsage || RESOURCE_MEMORY_USAGE_GPU_TO_CPU == pDesc->mMemoryUsage)
-	{
-		memoryType = MEMORY_TYPE_GPU_TO_CPU;
-	}
+	const MemoryType   memoryType = util_to_memory_type(pDesc->mMemoryUsage);
 	MTLResourceOptions resourceOptions = gMemoryOptions[memoryType];
 	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
@@ -2765,7 +2882,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	{
 		if (@available(macOS 10.15, iOS 13.0, *))
 		{
-			pBuffer->pBuffer = [pDesc->pPlacement->pHeap newBufferWithLength:allocationSize options:resourceOptions offset:pDesc->pPlacement->mOffset];
+			pBuffer->pBuffer = [pDesc->pPlacement->pHeap->pHeap newBufferWithLength:allocationSize options:resourceOptions offset:pDesc->pPlacement->mOffset];
 		}
 	}
 
@@ -5464,9 +5581,149 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 #endif
 }
 
+void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, const bool isRT, uint32_t pixelFormat, MTLTextureDescriptor* textureDesc)
+{
+	const MemoryType memoryType = isRT ? MEMORY_TYPE_GPU_ONLY_COLOR_RTS : MEMORY_TYPE_GPU_ONLY;
+	const bool isDepthBuffer = TinyImageFormat_HasDepth(pDesc->mFormat) || TinyImageFormat_HasStencil(pDesc->mFormat);
+
+	uint32_t mipLevels = pDesc->mMipLevels;
+	if (!(pDesc->mFlags & (TEXTURE_CREATION_FLAG_FORCE_2D | TEXTURE_CREATION_FLAG_FORCE_3D) ) && pDesc->mHeight == 1)
+		mipLevels = 1;
+
+	textureDesc.pixelFormat = (MTLPixelFormat)pixelFormat;
+	textureDesc.width = pDesc->mWidth;
+	textureDesc.height = pDesc->mHeight;
+	textureDesc.depth = pDesc->mDepth;
+	textureDesc.mipmapLevelCount = mipLevels;
+	textureDesc.sampleCount = pDesc->mSampleCount;
+	textureDesc.arrayLength = pDesc->mArraySize;
+	textureDesc.storageMode = gMemoryStorageModes[memoryType];
+	textureDesc.cpuCacheMode = gMemoryCacheModes[memoryType];
+	textureDesc.resourceOptions = gMemoryOptions[memoryType];
+// Simulator doesn't support shared depth/stencil textures
+#ifdef TARGET_IOS_SIMULATOR
+	if (isDepthBuffer)
+	{
+		textureDesc.storageMode = MTLStorageModePrivate;
+		textureDesc.resourceOptions = MTLResourceStorageModePrivate;
+	}
+#endif
+
+	MTLTextureType textureType = {};
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
+	{
+		ASSERT(pDesc->mDepth == 1);
+		textureType = MTLTextureType2D;
+	}
+	else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
+	{
+		textureType = MTLTextureType3D;
+	}
+	else
+	{
+		if (pDesc->mDepth > 1)
+			textureType = MTLTextureType3D;
+		else if (pDesc->mHeight > 1)
+			textureType = MTLTextureType2D;
+		else
+			textureType = MTLTextureType1D;
+	}
+
+	switch (textureType)
+	{
+		case MTLTextureType3D:
+		{
+			textureDesc.textureType = MTLTextureType3D;
+			break;
+		}
+		case MTLTextureType2D:
+		{
+			if (DESCRIPTOR_TYPE_TEXTURE_CUBE == (pDesc->mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE))
+			{
+				if (pDesc->mArraySize == 6)
+				{
+					textureDesc.textureType = MTLTextureTypeCube;
+					textureDesc.arrayLength = 1;
+				}
+#ifndef TARGET_IOS
+				else
+				{
+					textureDesc.textureType = MTLTextureTypeCubeArray;
+					textureDesc.arrayLength /= 6;
+				}
+#else
+				else if (@available(iOS 11.0, *))
+				{
+#if defined(ENABLE_TEXTURE_CUBE_ARRAYS)
+					if ([pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v1])
+					{
+						textureDesc.textureType = MTLTextureTypeCubeArray;
+						textureDesc.arrayLength /= 6;
+					}
+					else
+#endif
+					{
+						internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
+					}
+				}
+				else
+				{
+					internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
+				}
+#endif
+			}
+			else
+			{
+				if (pDesc->mArraySize > 1)
+					textureDesc.textureType = MTLTextureType2DArray;
+				else if (pDesc->mSampleCount > SAMPLE_COUNT_1)
+					textureDesc.textureType = MTLTextureType2DMultisample;
+				else
+					textureDesc.textureType = MTLTextureType2D;
+			}
+
+			break;
+		}
+		case MTLTextureType1D:
+		{
+			if (pDesc->mArraySize > 1)
+				textureDesc.textureType = MTLTextureType1DArray;
+			else
+				textureDesc.textureType = MTLTextureType1D;
+
+			break;
+		}
+		default: break;
+	}
+
+	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_TEXTURE) != 0)
+	{
+		textureDesc.usage |= MTLTextureUsageShaderRead;
+		if(TinyImageFormat_IsDepthAndStencil(pDesc->mFormat))
+		{
+			textureDesc.usage |= MTLTextureUsagePixelFormatView;
+		}
+	}
+
+	if (isRT || isDepthBuffer)
+	{
+		textureDesc.usage |= MTLTextureUsageRenderTarget;
+	}
+
+	// RW texture flags
+	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE) != 0)
+	{
+		textureDesc.usage |= MTLTextureUsagePixelFormatView;
+		textureDesc.usage |= MTLTextureUsageShaderWrite;
+	}
+}
+
 void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture, const bool isRT)
 {
 	ASSERT(ppTexture);
+	
+	if (!(pDesc->mFlags & (TEXTURE_CREATION_FLAG_FORCE_2D | TEXTURE_CREATION_FLAG_FORCE_3D) ) && pDesc->mHeight == 1)
+		((TextureDesc*)pDesc)->mMipLevels = 1;
 
 	size_t totalSize = sizeof(Texture);
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -5476,15 +5733,11 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 	ASSERT(pTexture);
 
 	void* mem = (pTexture + 1);
+	
+	const MemoryType memoryType = isRT ? MEMORY_TYPE_GPU_ONLY_COLOR_RTS : MEMORY_TYPE_GPU_ONLY;
 
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
 		pTexture->pUAVDescriptors = (id<MTLTexture> __strong*)mem;
-
-	if (!(pDesc->mFlags & (TEXTURE_CREATION_FLAG_FORCE_2D | TEXTURE_CREATION_FLAG_FORCE_3D) ) && pDesc->mHeight == 1)
-
-		((TextureDesc*)pDesc)->mMipLevels = 1;
-
-	bool isDepthBuffer = TinyImageFormat_HasDepth(pDesc->mFormat) || TinyImageFormat_HasStencil(pDesc->mFormat);
 
 	pTexture->pPixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
 
@@ -5532,134 +5785,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 
 		// Create a MTLTextureDescriptor that matches our requirements.
 		MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
-		const MemoryType memoryType = isRT ? MEMORY_TYPE_GPU_ONLY_COLOR_RTS : MEMORY_TYPE_GPU_ONLY;
-
-		textureDesc.pixelFormat = (MTLPixelFormat)pTexture->pPixelFormat;
-		textureDesc.width = pDesc->mWidth;
-		textureDesc.height = pDesc->mHeight;
-		textureDesc.depth = pDesc->mDepth;
-		textureDesc.mipmapLevelCount = pDesc->mMipLevels;
-		textureDesc.sampleCount = pDesc->mSampleCount;
-		textureDesc.arrayLength = pDesc->mArraySize;
-		textureDesc.storageMode = gMemoryStorageModes[memoryType];
-		textureDesc.cpuCacheMode = gMemoryCacheModes[memoryType];
-		textureDesc.resourceOptions = gMemoryOptions[memoryType];
-// Simulator doesn't support shared depth/stencil textures
-#ifdef TARGET_IOS_SIMULATOR
-		if (isDepthBuffer)
-		{
-			textureDesc.storageMode = MTLStorageModePrivate;
-			textureDesc.resourceOptions = MTLResourceStorageModePrivate;
-		}
-#endif
-
-		MTLTextureType textureType = {};
-		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
-		{
-			ASSERT(pDesc->mDepth == 1);
-			textureType = MTLTextureType2D;
-		}
-		else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
-		{
-			textureType = MTLTextureType3D;
-		}
-		else
-		{
-			if (pDesc->mDepth > 1)
-				textureType = MTLTextureType3D;
-			else if (pDesc->mHeight > 1)
-				textureType = MTLTextureType2D;
-			else
-				textureType = MTLTextureType1D;
-		}
-
-		switch (textureType)
-		{
-			case MTLTextureType3D:
-			{
-				textureDesc.textureType = MTLTextureType3D;
-				break;
-			}
-			case MTLTextureType2D:
-			{
-				if (DESCRIPTOR_TYPE_TEXTURE_CUBE == (pDesc->mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE))
-				{
-					if (pDesc->mArraySize == 6)
-					{
-						textureDesc.textureType = MTLTextureTypeCube;
-						textureDesc.arrayLength = 1;
-					}
-#ifndef TARGET_IOS
-					else
-					{
-						textureDesc.textureType = MTLTextureTypeCubeArray;
-						textureDesc.arrayLength /= 6;
-					}
-#else
-					else if (@available(iOS 11.0, *))
-					{
-#if defined(ENABLE_TEXTURE_CUBE_ARRAYS)
-						if ([pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v1])
-						{
-							textureDesc.textureType = MTLTextureTypeCubeArray;
-							textureDesc.arrayLength /= 6;
-						}
-						else
-#endif
-						{
-							internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
-						}
-					}
-					else
-					{
-						internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
-					}
-#endif
-				}
-				else
-				{
-					if (pDesc->mArraySize > 1)
-						textureDesc.textureType = MTLTextureType2DArray;
-					else if (pDesc->mSampleCount > SAMPLE_COUNT_1)
-						textureDesc.textureType = MTLTextureType2DMultisample;
-					else
-						textureDesc.textureType = MTLTextureType2D;
-				}
-
-				break;
-			}
-			case MTLTextureType1D:
-			{
-				if (pDesc->mArraySize > 1)
-					textureDesc.textureType = MTLTextureType1DArray;
-				else
-					textureDesc.textureType = MTLTextureType1D;
-
-				break;
-			}
-			default: break;
-		}
-
-		if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_TEXTURE) != 0)
-		{
-			textureDesc.usage |= MTLTextureUsageShaderRead;
-			if(TinyImageFormat_IsDepthAndStencil(pDesc->mFormat))
-			{
-				textureDesc.usage |= MTLTextureUsagePixelFormatView;
-			}
-		}
-
-		if (isRT || isDepthBuffer)
-		{
-			textureDesc.usage |= MTLTextureUsageRenderTarget;
-		}
-
-		// RW texture flags
-		if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE) != 0)
-		{
-			textureDesc.usage |= MTLTextureUsagePixelFormatView;
-			textureDesc.usage |= MTLTextureUsageShaderWrite;
-		}
+		initialize_texture_desc(pRenderer, pDesc, isRT, pTexture->pPixelFormat, textureDesc);
 
 		// For memoryless textures, we dont need any backing memory
 #if defined(ENABLE_MEMORYLESS_TEXTURES)
@@ -5683,7 +5809,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 		{
 			if (@available(macOS 10.15, iOS 13.0, *))
 			{
-				pTexture->pTexture = [pDesc->pPlacement->pHeap newTextureWithDescriptor:textureDesc offset:pDesc->pPlacement->mOffset];
+				pTexture->pTexture = [pDesc->pPlacement->pHeap->pHeap newTextureWithDescriptor:textureDesc offset:pDesc->pPlacement->mOffset];
 			}
 		}
 		
@@ -5829,6 +5955,10 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	removeSampler = mtl_removeSampler;
 
 	// Resource Load functions
+	addResourceHeap = mtl_addResourceHeap;
+	removeResourceHeap = mtl_removeResourceHeap;
+	getBufferSizeAlign = mtl_getBufferSizeAlign;
+	getTextureSizeAlign = mtl_getTextureSizeAlign;
 	addBuffer = mtl_addBuffer;
 	removeBuffer = mtl_removeBuffer;
 	mapBuffer = mtl_mapBuffer;

@@ -6,6 +6,15 @@
 #include "clear_buffers.comp.fsl"
 #end
 
+#comp pre_skin_vertexes.comp
+#include "pre_skin_vertexes.comp.fsl"
+#end
+
+#comp pre_skin_vertexes_async.comp
+#define PRE_SKIN_ASYNC_COMPUTE
+#include "pre_skin_vertexes.comp.fsl"
+#end
+
 #comp triangle_filtering.comp
 #include "triangle_filtering.comp.fsl"
 #end

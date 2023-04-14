@@ -93,15 +93,8 @@ RES(ByteBuffer, lightClusters,      UPDATE_FREQ_PER_FRAME, t21, binding=13);
 RES(SamplerState, textureSampler, UPDATE_FREQ_NONE, s0, binding = 7);
 RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
 
-float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, uint triangleID, uint trans1_opaque0, uint alpha1_opaque0)
+float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, uint triangleID, uint geomSet)
 {
-	// TODO: Inefficient
-	uint geomSet = GEOMSET_OPAQUE;
-	if (alpha1_opaque0 == 1)
-		geomSet = GEOMSET_ALPHA_CUTOUT;
-	if (trans1_opaque0 == 1)
-		geomSet = GEOMSET_ALPHA_BLEND;
-
 	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
@@ -118,35 +111,58 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	uint drawIndex = geomSetBaseSlot + drawID; // Index into indirect buffers at which data for this specific draw is stored
 
 	// This is the start vertex of the current draw batch
-	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint vertexOffsetOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 3;
+	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET;
+	uint vertexOffsetOffset = INDIRECT_DRAW_ARGUMENTS_VERTEX_OFFSET_OFFSET;
 	// View is always 0, since only CAMERA_VIEW sets are stored
     uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, geomSet, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
 	uint vertexOffsetIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, geomSet, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + vertexOffsetOffset);
 	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
-	uint vertexOffset = Get(indirectDrawArgs)[vertexOffsetIndex];
+	uint drawVertexOffset = Get(indirectDrawArgs)[vertexOffsetIndex]; // vertexOffset written in the indirect draw arguments
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
 	uint triIdx2 = (triangleID * 3 + 2) + startIndex;
 
-	uint index0 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
-	uint index1 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
-	uint index2 = vertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
-
-	// Load vertex data of the 3 vertices
-	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), index0 * 12)).xyz;
-	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), index1 * 12)).xyz;
-	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), index2 * 12)).xyz;
-
 	float4x4 mvp = Get(transform)[VIEW_CAMERA].mvp;
 
 	// If this triangle comes from an instance of an object we need to include model matrix
+	uint meshIndex = (Get(indirectInstanceIndexBuffer)[drawIndex] & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
 	uint instanceIndex = (Get(indirectInstanceIndexBuffer)[drawIndex] & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+	
+	// If triangle belongs to an animated instance: drawVertexOffset contains the offset to the animated attributes, 
+	// we need a different offset to access the constant data.
+	// If triangle is not animated: drawVertexOffset contains the offset to the normal mesh, same as meshConstantsBuffer[meshIndex].vertexOffset
+	uint constAttrVertexOffset = drawVertexOffset;
+	uint animatedAttrVertexOffset = drawVertexOffset;
+
 	if (instanceIndex != INSTANCE_INDEX_NONE)
 	{
 		mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
+
+		uint preSkinnedVtxOffset = Get(instanceData)[instanceIndex].preSkinnedVertexOffset;
+		if (preSkinnedVtxOffset != PRE_SKINNED_VERTEX_OFFSET_NONE)
+		{
+			// Note: drawVertexOffset (used to initialize animatedAttrVertexOffset) should be the same as preSkinnedVtxOffset, 
+			//       therefore we don't need thi assignment.
+			//animatedAttrVertexOffset = preSkinnedVtxOffset;
+
+			// Read constant attributes from the main mesh data
+			constAttrVertexOffset = Get(meshConstantsBuffer)[meshIndex].vertexOffset;
+		}
 	}
+
+	uint constIndex0 = constAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
+	uint constIndex1 = constAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
+	uint constIndex2 = constAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
+
+	uint animIndex0 = animatedAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
+	uint animIndex1 = animatedAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
+	uint animIndex2 = animatedAttrVertexOffset + LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
+
+	// Load vertex data of the 3 vertices
+	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), animIndex0 * 12)).xyz;
+	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), animIndex1 * 12)).xyz;
+	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), animIndex2 * 12)).xyz;
 
 	// Transform positions to clip space
 	float4 pos0 = mul(mvp, float4(v0pos, 1.0f));
@@ -173,9 +189,9 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 
 	// TEXTURE COORD INTERPOLATION
 	f3x2 texCoords = make_f3x2_cols(
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index0 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index1 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index2 << 2)) 
+			unpack2Floats(LoadByte(Get(vertexTexCoord), constIndex0 << 2)) ,
+			unpack2Floats(LoadByte(Get(vertexTexCoord), constIndex1 << 2)) ,
+			unpack2Floats(LoadByte(Get(vertexTexCoord), constIndex2 << 2)) 
 	);
 #if defined(USE_RAY_DIFFERENTIALS)
 	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP, pos0);
@@ -200,7 +216,6 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	// 0 - 299 - shadow alpha
 	// 300 - 599 - shadow no alpha
 	// 600 - 899 - camera alpha
-	uint meshIndex = (Get(indirectInstanceIndexBuffer)[drawIndex] & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
 	uint materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
 
 	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES
@@ -225,26 +240,25 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	// TANGENT INTERPOLATION
 	// Apply perspective division to tangents
 	float3x3 tangents = make_f3x3_rows(
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))),
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2)))
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), animIndex0 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), animIndex1 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), animIndex2 << 2)))
 	);
 	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut, tangents));
 
 	// NORMAL INTERPOLATION
 	float3x3 normals = make_f3x3_rows(
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index0 << 2))) ,
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index1 << 2))) ,
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2))) 
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), animIndex0 << 2))) ,
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), animIndex1 << 2))) ,
+		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), animIndex2 << 2)))
 	);
 	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));
 
 	if (instanceIndex != INSTANCE_INDEX_NONE)
 	{
-		float3x3 adj = adjoint(Get(instanceData)[instanceIndex].modelMtx);
-		normal = normalize(mul(adj, normal));
-		
-		tangent = normalize(mul(Get(instanceData)[instanceIndex].modelMtx, float4(tangent, 0.f)).xyz);
+		float4x4 modelMtx = Get(instanceData)[instanceIndex].modelMtx;
+		normal = normalize(mul(adjoint(modelMtx), normal));
+		tangent = normalize(mul(modelMtx, float4(tangent, 0.f)).xyz);
 	}
 
 	// Calculate vertex binormal from normal and tangent
@@ -261,7 +275,7 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 
 	float ao = 1.0f;
 
-	bool isTwoSided = (alpha1_opaque0 == 1 || trans1_opaque0 == 1) && bool(Get(meshConstantsBuffer)[meshIndex].flags & MESH_CONSTANT_FLAG_TWO_SIDED);
+	bool isTwoSided = (geomSet != GEOMSET_OPAQUE) && bool(Get(meshConstantsBuffer)[meshIndex].flags & MESH_CONSTANT_FLAG_TWO_SIDED);
 	bool isBackFace = false;
 
 	float3 ViewVec = normalize(Get(camPos).xyz - position.xyz);
@@ -378,8 +392,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		uint drawID = (alphaBit_transBit_drawID_triID & DRAW_ID_MASK) >> DRAW_ID_LOW_BIT;
 		uint triangleID = (alphaBit_transBit_drawID_triID & PRIM_ID_MASK) >> PRIM_ID_LOW_BIT;
 		uint alpha1_opaque0 = (alphaBit_transBit_drawID_triID & ALPH_IS_MASK) >> ALPH_IS_LOW_BIT;
-		
-		float4 VisColor = tri_data_to_frag_color(In.position, In.screenPos, drawID, triangleID, 0, alpha1_opaque0);
+		uint geomSet = alpha1_opaque0; // GEOMSET_OPAQUE == 0, GEOMSET_ALPHA_CUTOUT == 1
+
+		float4 VisColor = tri_data_to_frag_color(In.position, In.screenPos, drawID, triangleID, geomSet);
 		OutColor = VisColor.xyz;
 		VisDepth = VisColor.w;
 
@@ -413,7 +428,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 			uint nodeDrawID = (nodeTriangleData & DRAW_ID_MASK) >> DRAW_ID_LOW_BIT;
 			uint nodeTriangleID = (nodeTriangleData & PRIM_ID_MASK) >> PRIM_ID_LOW_BIT;
-			float4 nodeColorData = tri_data_to_frag_color(In.position, In.screenPos, nodeDrawID, nodeTriangleID, 1, 0);
+			float4 nodeColorData = tri_data_to_frag_color(In.position, In.screenPos, nodeDrawID, nodeTriangleID, GEOMSET_ALPHA_BLEND);
 
 			// Manual visbuf depth test
 			if (nodeColorData.w > VisDepth)

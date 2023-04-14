@@ -62,6 +62,8 @@ RES(RWBuffer(GeometryCountOIT), geometryCountBuffer, UPDATE_FREQ_NONE, u50, bind
 
 STRUCT(VsInAlphaTested)
 {
+    // TODO (Animations): This is problematic for animated meshes, position is pre-transformed but texture coord isn't (we take the one from the mesh).
+    //                   Currently we'll get correct position here (index we store points to the index of the pre-transformed mesh), but texture coord will read garbage
     DATA(float3, position, POSITION);
     DATA(uint, texCoord, TEXCOORD);
 };

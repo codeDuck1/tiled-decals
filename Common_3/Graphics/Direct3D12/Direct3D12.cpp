@@ -107,6 +107,8 @@ extern void cmdBindRaytracingPipeline(Cmd* pCmd, Pipeline* pPipeline);
 #define USE_DRED 1
 #endif
 
+DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
 DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
@@ -1243,6 +1245,57 @@ D3D12_FILTER
 	return (D3D12_FILTER)(baseFilter + filter);
 }
 
+D3D12_HEAP_TYPE util_to_heap_type(ResourceMemoryUsage memoryUsage)
+{
+	switch (memoryUsage)
+	{
+	case RESOURCE_MEMORY_USAGE_GPU_ONLY:
+		return D3D12_HEAP_TYPE_DEFAULT;
+	case RESOURCE_MEMORY_USAGE_CPU_ONLY:
+	case RESOURCE_MEMORY_USAGE_CPU_TO_GPU:
+		return D3D12_HEAP_TYPE_UPLOAD;
+	case RESOURCE_MEMORY_USAGE_GPU_TO_CPU:
+		return D3D12_HEAP_TYPE_READBACK;
+	default:
+		ASSERT(false);
+		break;
+	}
+
+	return D3D12_HEAP_TYPE_DEFAULT;
+}
+
+D3D12_HEAP_FLAGS util_to_heap_flags(ResourceHeapCreationFlags flags)
+{
+	D3D12_HEAP_FLAGS outFlags = D3D12_HEAP_FLAG_NONE;
+
+	if (flags & RESOURCE_HEAP_FLAG_SHARED)
+		outFlags |= D3D12_HEAP_FLAG_SHARED;
+	if(flags & RESOURCE_HEAP_FLAG_DENY_BUFFERS)
+		outFlags |= D3D12_HEAP_FLAG_DENY_BUFFERS;
+	if(flags & RESOURCE_HEAP_FLAG_ALLOW_DISPLAY)
+		outFlags |= D3D12_HEAP_FLAG_ALLOW_DISPLAY;
+	if(flags & RESOURCE_HEAP_FLAG_SHARED_CROSS_ADAPTER)
+		outFlags |= D3D12_HEAP_FLAG_SHARED_CROSS_ADAPTER;
+	if(flags & RESOURCE_HEAP_FLAG_DENY_RT_DS_TEXTURES)
+		outFlags |= D3D12_HEAP_FLAG_DENY_RT_DS_TEXTURES;
+	if(flags & RESOURCE_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES)
+		outFlags |= D3D12_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES;
+	if(flags & RESOURCE_HEAP_FLAG_HARDWARE_PROTECTED)
+		outFlags |= D3D12_HEAP_FLAG_HARDWARE_PROTECTED;
+	if(flags & RESOURCE_HEAP_FLAG_ALLOW_WRITE_WATCH)
+		outFlags |= D3D12_HEAP_FLAG_ALLOW_WRITE_WATCH;
+
+#if !defined(XBOX)
+	if(flags & RESOURCE_HEAP_FLAG_ALLOW_SHADER_ATOMICS)
+		outFlags |= D3D12_HEAP_FLAG_ALLOW_SHADER_ATOMICS;
+#endif
+
+	if (flags == RESOURCE_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES)
+		outFlags = D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES;
+
+	return outFlags;
+}
+
 D3D12_TEXTURE_ADDRESS_MODE util_to_dx12_texture_address_mode(AddressMode addressMode)
 {
 	switch (addressMode)
@@ -1758,6 +1811,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mIndirectRootConstant = true;
 	gpuSettings.mBuiltinDrawID = false;
 	gpuSettings.mTimestampQueries = true;
+	gpuSettings.mAllowBufferTextureInSameHeap = pGpuDesc->mFeatureDataOptions.ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2;
 	// compute shader group count
 	gpuSettings.mMaxTotalComputeThreads = D3D12_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
 	gpuSettings.mMaxComputeThreads[0] = D3D12_CS_THREAD_GROUP_MAX_X;
@@ -1805,6 +1859,207 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	QueryVRSTier(pDevice, pSettings);
 	QueryRaytracingSupport(pDevice, pSettings);
 }
+
+void util_query_variable_shading_rate_tier(Renderer* pRenderer, GPUSettings* pGpuSettings)
+{
+	pGpuSettings->mShadingRates = SHADING_RATE_NOT_SUPPORTED;
+	pGpuSettings->mShadingRateCaps = SHADING_RATE_CAPS_NOT_SUPPORTED;
+	pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight = 0;
+
+#ifdef ENABLE_VRS
+	D3D12_FEATURE_DATA_D3D12_OPTIONS6 options;
+	HRESULT hres = pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &options, sizeof(options));
+
+	if (SUCCEEDED(hres))
+	{
+		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_1)
+		{
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
+		}
+
+		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_2)
+		{
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
+			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_TILE;
+		}
+
+		if (pGpuSettings->mShadingRateCaps)
+		{
+			pGpuSettings->mShadingRates |= SHADING_RATE_FULL;
+			pGpuSettings->mShadingRates |= SHADING_RATE_HALF;
+			pGpuSettings->mShadingRates |= SHADING_RATE_1X2;
+			pGpuSettings->mShadingRates |= SHADING_RATE_2X1;
+
+			if (options.AdditionalShadingRatesSupported)
+			{
+				pGpuSettings->mShadingRates |= SHADING_RATE_2X4;
+				pGpuSettings->mShadingRates |= SHADING_RATE_4X2;
+				pGpuSettings->mShadingRates |= SHADING_RATE_QUARTER;
+			}
+
+			pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight =
+				options.ShadingRateImageTileSize;
+		}
+	}
+#endif
+}
+
+static void InitializeBufferDesc(Renderer* pRenderer, const BufferDesc* pDesc, D3D12_RESOURCE_DESC* desc)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(desc);
+
+	uint64_t allocationSize = pDesc->mSize;
+	// Align the buffer size to multiples of 256
+	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
+	{
+		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+	}
+
+	desc->Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+	//Alignment must be 64KB (D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT) or 0, which is effectively 64KB.
+	//https://msdn.microsoft.com/en-us/library/windows/desktop/dn903813(v=vs.85).aspx
+	desc->Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+	desc->Width = allocationSize;
+	desc->Height = 1;
+	desc->DepthOrArraySize = 1;
+	desc->MipLevels = 1;
+	desc->Format = DXGI_FORMAT_UNKNOWN;
+	desc->SampleDesc.Count = 1;
+	desc->SampleDesc.Quality = 0;
+	desc->Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	desc->Flags = D3D12_RESOURCE_FLAG_NONE;
+
+	hook_modify_buffer_resource_desc(pDesc, desc);
+
+	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+	}
+
+	// Adjust for padding
+	UINT64 padded_size = 0;
+	pRenderer->mDx.pDevice->GetCopyableFootprints(desc, 0, 1, 0, NULL, NULL, NULL, &padded_size);
+	allocationSize = (uint64_t)padded_size;
+	desc->Width = allocationSize;
+
+	if (RESOURCE_MEMORY_USAGE_GPU_TO_CPU == pDesc->mMemoryUsage)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+	}
+}
+
+static void InitializeTextureDesc(Renderer* pRenderer, const TextureDesc* pDesc, D3D12_RESOURCE_DESC* desc, ResourceState* pStartResourceState)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(desc);
+
+	D3D12_RESOURCE_DIMENSION res_dim = D3D12_RESOURCE_DIMENSION_UNKNOWN;
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
+	{
+		ASSERT(pDesc->mDepth == 1);
+		res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	}
+	else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
+	{
+		res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+	}
+	else
+	{
+		if (pDesc->mDepth > 1)
+			res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+		else if (pDesc->mHeight > 1)
+			res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+		else
+			res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE1D;
+	}
+
+	DXGI_FORMAT dxFormat = (DXGI_FORMAT)TinyImageFormat_ToDXGI_FORMAT(pDesc->mFormat);
+
+	desc->Dimension = res_dim;
+	//On PC, If Alignment is set to 0, the runtime will use 4MB for MSAA textures and 64KB for everything else.
+	//On XBox, We have to explicitlly assign D3D12_DEFAULT_MSAA_RESOURCE_PLACEMENT_ALIGNMENT if MSAA is used
+	desc->Alignment = (UINT)pDesc->mSampleCount > 1 ? D3D12_DEFAULT_MSAA_RESOURCE_PLACEMENT_ALIGNMENT : 0;
+	desc->Width = pDesc->mWidth;
+	desc->Height = pDesc->mHeight;
+	desc->DepthOrArraySize = (UINT16)(pDesc->mArraySize != 1 ? pDesc->mArraySize : pDesc->mDepth);
+	desc->MipLevels = (UINT16)pDesc->mMipLevels;
+	desc->Format = (DXGI_FORMAT)TinyImageFormat_DXGI_FORMATToTypeless((TinyImageFormat_DXGI_FORMAT)dxFormat);
+	desc->SampleDesc.Count = (UINT)pDesc->mSampleCount;
+	desc->SampleDesc.Quality = (UINT)pDesc->mSampleQuality;
+	desc->Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+	desc->Flags = D3D12_RESOURCE_FLAG_NONE;
+
+	// VRS enforces the format
+	if (pDesc->mStartState == RESOURCE_STATE_SHADING_RATE_SOURCE)
+	{
+		desc->Format = dxFormat;
+	}
+
+	D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS data;
+	data.Format = desc->Format;
+	data.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
+	data.SampleCount = desc->SampleDesc.Count;
+	pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
+	while (data.NumQualityLevels == 0 && data.SampleCount > 0)
+	{
+		LOGF(
+			LogLevel::eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", data.SampleCount,
+			data.SampleCount / 2);
+		data.SampleCount = desc->SampleDesc.Count / 2;
+		pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
+	}
+	desc->SampleDesc.Count = data.SampleCount;
+
+	ResourceState actualStartState = pDesc->mStartState;
+
+	// Decide UAV flags
+	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+	}
+
+	// Decide render target flags
+	if (pDesc->mStartState & RESOURCE_STATE_RENDER_TARGET)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+		actualStartState = (pDesc->mStartState > RESOURCE_STATE_RENDER_TARGET)
+			? (pDesc->mStartState & (ResourceState)~RESOURCE_STATE_RENDER_TARGET)
+			: RESOURCE_STATE_RENDER_TARGET;
+	}
+	else if (pDesc->mStartState & RESOURCE_STATE_DEPTH_WRITE)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+		actualStartState = (pDesc->mStartState > RESOURCE_STATE_DEPTH_WRITE)
+			? (pDesc->mStartState & (ResourceState)~RESOURCE_STATE_DEPTH_WRITE)
+			: RESOURCE_STATE_DEPTH_WRITE;
+	}
+
+	// Decide sharing flags
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_ADAPTER_BIT)
+	{
+		desc->Flags |= D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
+		desc->Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	}
+
+#if defined(XBOX)
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ALLOW_DISPLAY_TARGET)
+	{
+		desc->Format = dxFormat;
+	}
+#endif
+
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ALLOW_DISPLAY_TARGET)
+	{
+		actualStartState = RESOURCE_STATE_PRESENT;
+	}
+
+	if (pStartResourceState)
+		*pStartResourceState = actualStartState;
+}
+
 /************************************************************************/
 // Internal init functions
 /************************************************************************/
@@ -2128,6 +2383,17 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			filter.DenyList.pIDList = hideMessages;
 			pRenderer->mDx.pDebugValidation->AddStorageFilterEntries(&filter);
 		}
+
+		D3D12_MESSAGE_ID hide[] =
+		{
+			// Required when we want to Alias the same meory from multiple buffers and use them at the same time
+			// (we know from the App that we don't read/write on the same memory at the same time)
+			D3D12_MESSAGE_ID_HEAP_ADDRESS_RANGE_INTERSECTS_MULTIPLE_BUFFERS,
+		};
+		D3D12_INFO_QUEUE_FILTER filter = {};
+		filter.DenyList.NumIDs = _countof(hide);
+		filter.DenyList.pIDList = hide;
+		pRenderer->mDx.pDebugValidation->AddStorageFilterEntries(&filter);
 	}
 #endif
 
@@ -2916,6 +3182,136 @@ void d3d12_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 	SAFE_FREE(pSwapChain);
 }
 
+void d3d12_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(ppHeap);
+
+	uint64_t allocationSize = pDesc->mSize;
+
+	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
+	{
+		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+	}
+
+	D3D12_HEAP_DESC heapDesc = {};
+	heapDesc.SizeInBytes = allocationSize;
+	heapDesc.Alignment = pDesc->mAlignment;
+	heapDesc.Properties.Type = util_to_heap_type(pDesc->mMemoryUsage);
+	heapDesc.Flags = util_to_heap_flags(pDesc->mFlags);
+
+	// Multi GPU
+	if (pRenderer->mGpuMode == GPU_MODE_LINKED)
+	{
+		heapDesc.Properties.CreationNodeMask = (1 << pDesc->mNodeIndex);
+		heapDesc.Properties.VisibleNodeMask = heapDesc.Properties.CreationNodeMask;
+		for (uint32_t i = 0; i < pDesc->mSharedNodeIndexCount; ++i)
+			heapDesc.Properties.VisibleNodeMask |= (1 << pDesc->pSharedNodeIndices[i]);
+	}
+	else
+	{
+		heapDesc.Properties.CreationNodeMask = 1;
+		heapDesc.Properties.VisibleNodeMask = heapDesc.Properties.CreationNodeMask;
+	}
+
+#if defined(ENABLE_GRAPHICS_DEBUG)
+	wchar_t debugName[MAX_DEBUG_NAME_LENGTH] = {};
+	if (pDesc->pName)
+	{
+		mbstowcs(debugName, pDesc->pName, MAX_DEBUG_NAME_LENGTH);
+	}
+#endif
+
+	// Special heap flags
+	hook_modify_heap_flags(pDesc->mDescriptors, &heapDesc.Flags);
+
+	ID3D12Heap* pDxHeap = NULL;
+	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateHeap(&heapDesc, D3D12MA_IID_PPV_ARGS(&pDxHeap)));
+	ASSERT(pDxHeap);
+
+	ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
+	pHeap->mDx.pHeap = pDxHeap;
+	pHeap->mSize = pDesc->mSize;
+
+#if defined(XBOX)
+	{
+		D3D12_RESOURCE_DESC resDesc = {};
+		resDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		resDesc.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+		resDesc.Width = 16;
+		resDesc.Height = 1;
+		resDesc.DepthOrArraySize = 1;
+		resDesc.MipLevels = 1;
+		resDesc.Format = DXGI_FORMAT_UNKNOWN;
+		resDesc.SampleDesc.Count = 1;
+		resDesc.SampleDesc.Quality = 0;
+		resDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		resDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
+
+		ID3D12Resource* resource = NULL;
+		CHECK_HRESULT(pRenderer->mDx.pDevice->CreatePlacedResource(
+			pDxHeap,
+			0, // AllocationLocalOffset
+			&resDesc,
+			D3D12_RESOURCE_STATE_COMMON,
+			NULL, // pOptimizedClearValue
+			IID_ARGS(&resource)));
+
+		ASSERT(resource);
+		pHeap->mDx.mPtr = resource->GetGPUVirtualAddress();
+
+		// We just needed to create this resource to get the address to the memory
+		resource->Release();
+	}
+#endif
+
+	*ppHeap = pHeap;
+}
+
+void d3d12_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
+{
+	UNREF_PARAM(pRenderer);
+
+	SAFE_FREE(pHeap);
+}
+
+void d3d12_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+	ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
+
+	DECLARE_ZERO(D3D12_RESOURCE_DESC, desc);
+	InitializeBufferDesc(pRenderer, pDesc, &desc);
+
+	const UINT visibleMask = (1 << pDesc->mNodeIndex);
+	const D3D12_RESOURCE_ALLOCATION_INFO  allocInfo = pRenderer->mDx.pDevice->GetResourceAllocationInfo(visibleMask, 1, &desc);
+
+	pOut->mSize = allocInfo.SizeInBytes;
+	pOut->mAlignment = allocInfo.Alignment;
+}
+
+void d3d12_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+	ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
+
+	DECLARE_ZERO(D3D12_RESOURCE_DESC, desc);
+	InitializeTextureDesc(pRenderer, pDesc, &desc, NULL);
+
+	const UINT visibleMask = (1 << pDesc->mNodeIndex);
+	const D3D12_RESOURCE_ALLOCATION_INFO  allocInfo = pRenderer->mDx.pDevice->GetResourceAllocationInfo(visibleMask, 1, &desc);
+
+	pOut->mSize = allocInfo.SizeInBytes;
+	pOut->mAlignment = allocInfo.Alignment;
+}
+
 void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
 {
 	//verify renderer validity
@@ -2933,68 +3329,11 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 
 	//add to renderer
 
-	uint64_t allocationSize = pDesc->mSize;
-	// Align the buffer size to multiples of 256
-	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
-	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
-	}
-
 	DECLARE_ZERO(D3D12_RESOURCE_DESC, desc);
-	desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-	//Alignment must be 64KB (D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT) or 0, which is effectively 64KB.
-	//https://msdn.microsoft.com/en-us/library/windows/desktop/dn903813(v=vs.85).aspx
-	desc.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
-	desc.Width = allocationSize;
-	desc.Height = 1;
-	desc.DepthOrArraySize = 1;
-	desc.MipLevels = 1;
-	desc.Format = DXGI_FORMAT_UNKNOWN;
-	desc.SampleDesc.Count = 1;
-	desc.SampleDesc.Quality = 0;
-	desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	desc.Flags = D3D12_RESOURCE_FLAG_NONE;
-
-	hook_modify_buffer_resource_desc(pDesc, &desc);
-
-	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_BUFFER)
-	{
-		desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-	}
-
-	// Adjust for padding
-	UINT64 padded_size = 0;
-	pRenderer->mDx.pDevice->GetCopyableFootprints(&desc, 0, 1, 0, NULL, NULL, NULL, &padded_size);
-	allocationSize = (uint64_t)padded_size;
-	desc.Width = padded_size;
-
-	ResourceState start_state = pDesc->mStartState;
-	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_TO_GPU || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_ONLY)
-	{
-		start_state = RESOURCE_STATE_GENERIC_READ;
-	}
-	else if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU)
-	{
-		start_state = RESOURCE_STATE_COPY_DEST;
-	}
-
-	D3D12_RESOURCE_STATES res_states = util_to_dx12_resource_state(start_state);
+	InitializeBufferDesc(pRenderer, pDesc, &desc);
 
 	D3D12MA::ALLOCATION_DESC alloc_desc = {};
-
-	if (RESOURCE_MEMORY_USAGE_CPU_ONLY == pDesc->mMemoryUsage || RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pDesc->mMemoryUsage)
-	{
-		alloc_desc.HeapType = D3D12_HEAP_TYPE_UPLOAD;
-	}
-	else if (RESOURCE_MEMORY_USAGE_GPU_TO_CPU == pDesc->mMemoryUsage)
-	{
-		alloc_desc.HeapType = D3D12_HEAP_TYPE_READBACK;
-		desc.Flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
-	}
-	else
-	{
-		alloc_desc.HeapType = D3D12_HEAP_TYPE_DEFAULT;
-	}
+	alloc_desc.HeapType = util_to_heap_type(pDesc->mMemoryUsage);
 
 	if (pDesc->mFlags & BUFFER_CREATION_FLAG_OWN_MEMORY_BIT)
 	{
@@ -3025,6 +3364,18 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 
 	// Special heap flags
 	hook_modify_heap_flags(pDesc->mDescriptors, &alloc_desc.ExtraHeapFlags);
+
+	ResourceState start_state = pDesc->mStartState;
+	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_TO_GPU || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_ONLY)
+	{
+		start_state = RESOURCE_STATE_GENERIC_READ;
+	}
+	else if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU)
+	{
+		start_state = RESOURCE_STATE_COPY_DEST;
+	}
+
+	D3D12_RESOURCE_STATES res_states = util_to_dx12_resource_state(start_state);
 
 	// Create resource
 	if (SUCCEEDED(hook_create_special_resource(pRenderer, &desc, NULL, res_states, pDesc->mFlags, &pBuffer->mDx.pResource)))
@@ -3088,7 +3439,7 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 
 			D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc = {};
 			cbvDesc.BufferLocation = pBuffer->mDx.mGpuAddress;
-			cbvDesc.SizeInBytes = (UINT)allocationSize;
+			cbvDesc.SizeInBytes = (UINT)desc.Width;
 			AddCbv(pRenderer, NULL, &cbvDesc, &pBuffer->mDx.mDescriptors);
 		}
 
@@ -3231,96 +3582,8 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 	if (NULL == pTexture->mDx.pResource)
 	{
-		D3D12_RESOURCE_DIMENSION res_dim = D3D12_RESOURCE_DIMENSION_UNKNOWN;
-		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
-		{
-			ASSERT(pDesc->mDepth == 1);
-			res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-		}
-		else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
-		{
-			res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
-		}
-		else
-		{
-			if (pDesc->mDepth > 1)
-				res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
-			else if (pDesc->mHeight > 1)
-				res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-			else
-				res_dim = D3D12_RESOURCE_DIMENSION_TEXTURE1D;
-		}
-
-		desc.Dimension = res_dim;
-		//On PC, If Alignment is set to 0, the runtime will use 4MB for MSAA textures and 64KB for everything else.
-		//On XBox, We have to explicitlly assign D3D12_DEFAULT_MSAA_RESOURCE_PLACEMENT_ALIGNMENT if MSAA is used
-		desc.Alignment = (UINT)pDesc->mSampleCount > 1 ? D3D12_DEFAULT_MSAA_RESOURCE_PLACEMENT_ALIGNMENT : 0;
-		desc.Width = pDesc->mWidth;
-		desc.Height = pDesc->mHeight;
-		desc.DepthOrArraySize = (UINT16)(pDesc->mArraySize != 1 ? pDesc->mArraySize : pDesc->mDepth);
-		desc.MipLevels = (UINT16)pDesc->mMipLevels;
-		desc.Format = (DXGI_FORMAT)TinyImageFormat_DXGI_FORMATToTypeless((TinyImageFormat_DXGI_FORMAT)dxFormat);
-		desc.SampleDesc.Count = (UINT)pDesc->mSampleCount;
-		desc.SampleDesc.Quality = (UINT)pDesc->mSampleQuality;
-		desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-		desc.Flags = D3D12_RESOURCE_FLAG_NONE;
-
-		// VRS enforces the format
-		if (pDesc->mStartState == RESOURCE_STATE_SHADING_RATE_SOURCE)
-		{
-			desc.Format = dxFormat;
-		}
-
-		D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS data;
-		data.Format = desc.Format;
-		data.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
-		data.SampleCount = desc.SampleDesc.Count;
-		pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
-		while (data.NumQualityLevels == 0 && data.SampleCount > 0)
-		{
-			LOGF(
-				LogLevel::eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", data.SampleCount,
-				data.SampleCount / 2);
-			data.SampleCount = desc.SampleDesc.Count / 2;
-			pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &data, sizeof(data));
-		}
-		desc.SampleDesc.Count = data.SampleCount;
-
 		ResourceState actualStartState = pDesc->mStartState;
-
-		// Decide UAV flags
-		if (descriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
-		{
-			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-		}
-
-		// Decide render target flags
-		if (pDesc->mStartState & RESOURCE_STATE_RENDER_TARGET)
-		{
-			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-			actualStartState = (pDesc->mStartState > RESOURCE_STATE_RENDER_TARGET)
-								   ? (pDesc->mStartState & (ResourceState)~RESOURCE_STATE_RENDER_TARGET)
-								   : RESOURCE_STATE_RENDER_TARGET;
-		}
-		else if (pDesc->mStartState & RESOURCE_STATE_DEPTH_WRITE)
-		{
-			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-			actualStartState = (pDesc->mStartState > RESOURCE_STATE_DEPTH_WRITE)
-								   ? (pDesc->mStartState & (ResourceState)~RESOURCE_STATE_DEPTH_WRITE)
-								   : RESOURCE_STATE_DEPTH_WRITE;
-		}
-
-		// Decide sharing flags
-		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_ADAPTER_BIT)
-		{
-			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
-			desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		}
-
-		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ALLOW_DISPLAY_TARGET)
-		{
-			actualStartState = RESOURCE_STATE_PRESENT;
-		}
+		InitializeTextureDesc(pRenderer, pDesc, &desc, &actualStartState);
 
 		hook_modify_texture_resource_flags(pDesc->mFlags, &desc.Flags);
 
@@ -3356,7 +3619,6 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ALLOW_DISPLAY_TARGET)
 		{
 			alloc_desc.ExtraHeapFlags |= D3D12_HEAP_FLAG_ALLOW_DISPLAY;
-			desc.Format = dxFormat;
 		}
 #endif
 
@@ -6703,6 +6965,10 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	removeSampler = d3d12_removeSampler;
 
 	// Resource Load functions
+	addResourceHeap = d3d12_addResourceHeap;
+	removeResourceHeap = d3d12_removeResourceHeap;
+	getBufferSizeAlign = d3d12_getBufferSizeAlign;
+	getTextureSizeAlign = d3d12_getTextureSizeAlign;
 	addBuffer = d3d12_addBuffer;
 	removeBuffer = d3d12_removeBuffer;
 	mapBuffer = d3d12_mapBuffer;

@@ -42,6 +42,13 @@
 
 #include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/AnimatedObject.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/Animation.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/Clip.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/ClipController.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/Rig.h"
+
 #include "Geometry.h"
 
 #if defined(XBOX)
@@ -67,6 +74,7 @@
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
 #define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
 
 typedef enum ESettings
 {
@@ -193,11 +201,14 @@ struct DisplayChromacities
 	float WhiteY;
 };
 
+//--------------------------------------------------------------------------------------------
+// STATIC MESH DATA
+//--------------------------------------------------------------------------------------------
+
 struct StaticMeshInstance
 {
 	// Initialization data, cannot be changed after Init/Load
 	const uint32_t mGeomSet;
-	const uint32_t mMeshIndex;
 
 	float mRotationSpeedYDeg;
 
@@ -207,20 +218,68 @@ struct StaticMeshInstance
 	Quat mRotation;
 };
 
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t gDataBufferCount = 2;
+
+//--------------------------------------------------------------------------------------------
+// ANIMATION DATA
+//--------------------------------------------------------------------------------------------
+
+// Filenames
+const char* gAnimatedMeshFile = "stormtrooper/riggedMesh.bin"; // Also used for instances
+const char* gSkeletonFile = "stormtrooper/skeleton.ozz";
+const char* gClipFile = "stormtrooper/dance.ozz";
+
+struct AnimatedMeshInstance
+{
+	const uint32_t mGeomSet;
+	const float mPlaybackSpeed;
+
+	// Instance dynamic data
+	vec3 mTranslation;
+	vec3 mScale;
+	Quat mRotation;
+
+	AnimatedObject mAnimObject;
+	Animation mAnimation;
+	ClipController mClipController;
+
+	const GeometryData* pGeomData;
+	mat4* pBoneMatrixes; // Size of this array is the size of Rig::mNumJoints
+
+	uint32_t mJointMatrixOffset;
+	uint32_t mPreSkinnedVertexOffset; // Relative to the first pre-skinned vertex in the buffer
+};
+
+Clip gClip;
+Rig gRig;
+
+GeometryData* pAnimatedMeshGeomData;
+
+// For now instances are hardcoded
 StaticMeshInstance gStaticMeshInstances[] =
 {
 	// 218 is the index for stormtrooper, the main scene has 218 meshes (index 217 contains the last mesh), stormtrooper mesh is placed afterwards
-	{ GEOMSET_OPAQUE, 218, 40.f, vec3(0.f, 2.3f, 9.f), vec3(0.5f), Quat::identity() },
-	{ GEOMSET_OPAQUE, 218, -50.f, vec3(0.f, 2.3f, 11.f), vec3(0.5f), Quat::identity() },
-	{ GEOMSET_OPAQUE, 218, -60.f, vec3(-4.f, 2.3f, 8.5f), vec3(0.5f), Quat::identity() },
-	{ GEOMSET_OPAQUE, 218, 30.f, vec3(-4.f, 2.3f, 12.f), vec3(0.5f), Quat::identity() },
-	{ GEOMSET_OPAQUE, 218, -25.f, vec3(3.f, 2.3f, 9.f), vec3(0.5f), Quat::identity() },
-	{ GEOMSET_OPAQUE, 218, 60.f, vec3(3.f, 2.3f, 11.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 30.f, vec3(6.5f, 2.3f, 1.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, -50.f, vec3(8.f, 2.4f, 0.f), vec3(0.5f), Quat::identity() },
+	{ GEOMSET_OPAQUE, 60.f, vec3(4.f, 2.4f, 0.f), vec3(0.5f), Quat::identity() },
 };
 
-// For now instances are hardcoded
-const uint32_t gMaxMeshInstances = TF_ARRAY_COUNT(gStaticMeshInstances);
-const uint32_t gStaticMeshInstanceCount = gMaxMeshInstances;
+AnimatedMeshInstance gAnimatedMeshInstances[]
+{
+	{ GEOMSET_OPAQUE, 2.f, vec3(5.f, 2.3f, 1.f), vec3(0.5f), Quat::rotationY(degToRad(80.f)) },
+	{ GEOMSET_OPAQUE, 1.f, vec3(9.f, 2.3f, 2.f), vec3(0.5f), Quat::rotationY(degToRad(270.f)) },
+	{ GEOMSET_OPAQUE, 0.5f, vec3(9.f, 2.3f, 4.f), vec3(0.5f), Quat::rotationY(degToRad(240.f)) }
+};
+
+const uint32_t gStaticMeshInstanceCount = TF_ARRAY_COUNT(gStaticMeshInstances);
+const uint32_t gAnimatedMeshInstanceCount = TF_ARRAY_COUNT(gAnimatedMeshInstances);
+const uint32_t gMaxAnimatedInstances = gAnimatedMeshInstanceCount;
+const uint32_t gMaxMeshInstances = TF_ARRAY_COUNT(gStaticMeshInstances) + gMaxAnimatedInstances;
+const uint32_t gMaxJointMatrixes = gAnimatedMeshInstanceCount * 128; // Assume a max of 128 joints per animated instance (stormtrooper has just 70)
+
+uint32_t gPreSkinnedVertexCountPerFrame = 0;
+uint32_t gPreSkinnedVertexStartOffset = 0;
 
 //Camera Walking
 static float          gCameraWalkingTime = 0.0f;
@@ -237,6 +296,12 @@ float gTotalElpasedTime;
 #define MSAA_LEVELS_COUNT 2U
 #endif
 
+#if defined(ANDROID) || defined(NX64)
+#define DEFAULT_ASYNC_COMPUTE false
+#else
+#define DEFAULT_ASYNC_COMPUTE true
+#endif
+
 typedef struct AppSettings
 {
 	OutputMode mOutputMode = OUTPUT_MODE_SDR;
@@ -245,6 +310,8 @@ typedef struct AppSettings
 	RenderMode mRenderMode = RENDERMODE_VISBUFF;
 
 	LightingMode mLightingMode = LIGHTING_PBR;
+
+	bool mUpdateSimulation = true;
 
 	// Set this variable to true to bypass triangle filtering calculations, holding and representing the last filtered data.
 	// This is useful for inspecting filtered geometry for debugging purposes.
@@ -255,7 +322,7 @@ typedef struct AppSettings
 	// Turns off cluster culling by default
 	// Cluster culling increases CPU time and does not provide enough benefit in terms of culling results to keep it enabled by default
 	bool mClusterCulling = false;
-	bool mAsyncCompute = true;
+	bool mAsyncCompute = DEFAULT_ASYNC_COMPUTE;
 	// toggle rendering of local point lights
 	bool mRenderLocalLights = false;
 
@@ -323,9 +390,6 @@ typedef struct AppSettings
 const char* gSceneName = "SanMiguel.bin";
 const char* gSunName = "sun.bin";
 
-// #NOTE: Two sets of resources (one in flight and one being used on CPU)
-const uint32_t gDataBufferCount = 2;
-
 // Constants
 const uint32_t gShadowMapSize = 1024;
 const uint32_t gNumViews = NUM_CULLING_VIEWPORTS;
@@ -364,7 +428,8 @@ struct PerFrameData
 	UniformDataSunMatrices gUniformDataSunMatrices;
 	GodrayInfo        gGodrayInfo = {};
 
-	InstanceData gInstanceData[gMaxMeshInstances];
+	InstanceData gInstanceData[gMaxMeshInstances] = {};
+	mat4 gJointMatrixes[gMaxJointMatrixes] = {};
 
 	// These are just used for statistical information
 	uint32_t gTotalClusters = 0;
@@ -407,6 +472,16 @@ Shader*           pShaderClearBuffers = nullptr;
 Pipeline*         pPipelineClearBuffers = nullptr;
 DescriptorSet*    pDescriptorSetClearBuffers = NULL;
 RootSignature*    pRootSignatureClearBuffers = NULL;
+/************************************************************************/
+// Pre Skin Vertexes
+/************************************************************************/
+// Two of each resource for Sync and Async triangle filtering
+const uint32_t PRE_SKIN_SYNC = 0;
+const uint32_t PRE_SKIN_ASYNC = 1;
+Shader* pShaderPreSkinVertexes[2] = { NULL };
+Pipeline* pPipelinePreSkinVertexes[2] = { NULL };
+DescriptorSet* pDescriptorSetPreSkinVertexes[2][2] = { { NULL }  };
+RootSignature* pRootSignaturePreSkinVertexes[2] = { NULL };
 /************************************************************************/
 // Triangle filtering pipeline
 /************************************************************************/
@@ -569,7 +644,13 @@ Texture** gSpecularMapsStorage = NULL;
 /************************************************************************/
 // Vertex buffers for the scene
 /************************************************************************/
-Geometry* pVisBuffGeometry = NULL;
+static GeometryBuffer*  pGeometryBuffer  = NULL;
+static Geometry*        gGeometry[2]     = {};
+static Geometry*&       pSanMiguelGeometry = gGeometry[0];
+static Geometry*&       pTroopGeometry   = gGeometry[1];
+static GeometryBufferLayoutDesc gGeometryLayout = {};
+#define GET_GEOMETRY_VERTEX_BINDING(semantic) (gGeometryLayout.mSemanticBindings[semantic])
+#define GET_GEOMETRY_VERTEX_BUFFER(semantic) (pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(semantic)].pBuffer)
 /************************************************************************/
 // Indirect buffers
 /************************************************************************/
@@ -587,6 +668,10 @@ Buffer* pIndirectDrawArgumentsBufferAll = NULL;
 Buffer* pIndirectDataIndexBufferAll = NULL;
 Buffer* pMeshConstantsBuffer = NULL;
 Buffer* pInstanceDataBuffer[gDataBufferCount] = { NULL };
+Buffer* pJointMatrixBuffer[gDataBufferCount] = { NULL };
+Buffer* pPreSkinBufferOffsets = NULL; // Offsets when not using AsyncCompute
+
+PreSkinACVertexBuffers* pAsyncComputeVertexBuffers = NULL;
 
 /************************************************************************/
 // Other buffers for lighting, point lights,...
@@ -601,16 +686,20 @@ Buffer*       pUniformBufferSun[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSkyTri[gDataBufferCount] = { NULL };
 uint64_t      gFrameCount = 0;
-FilterContainer** ppMeshes = NULL;
+FilterContainer** ppFilterContainers = NULL;
 uint32_t      gFilterContainerMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
+PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
+BufferChunk gPreSkinGeometryChunks[3] = {}; // Position, Normal, Tangent
 uint32_t      gMaxMeshCount = 0;             // gMainSceneMeshCount + gMaxMeshInstances
-uint32_t      gMaterialCount = 0;            // mainSceneMaterialCount + meshInstanceMaterialCount
-uint32_t      gMainSceneMeshCount = 0;
-uint32_t      mainSceneMaterialCount = 0;
+uint32_t      gMaterialCount = 0;
 UIComponent* pGuiWindow = NULL;
 UIComponent* pDebugTexturesWindow = NULL;
 FontDrawDesc  gFrameTimeDraw;
 uint32_t      gFontID = 0;
+
+
+Semaphore* gPrevGraphicsSemaphore = NULL;
+Semaphore* gComputeSemaphores[gDataBufferCount] = {};
 
 /************************************************************************/
 ICameraController* pCameraController = NULL;
@@ -652,6 +741,12 @@ Buffer*  pDeferredLinkedListBufferOIT = NULL;
 
 const char* pPipelineCacheName = "PipelineCache.cache";
 PipelineCache* pPipelineCache = NULL;
+
+static FORGE_CONSTEXPR inline uint32_t IndexTypeToSize(uint32_t type)
+{
+	ASSERT(type == INDEX_TYPE_UINT16 || type == INDEX_TYPE_UINT32);
+	return type == INDEX_TYPE_UINT32 ? sizeof(uint32_t) : sizeof(uint16_t);
+}
 
 // Graphics.cpp
 extern RendererApi gSelectedRendererApi;
@@ -703,15 +798,25 @@ void SetupDebugTexturesWindow()
 	}
 }
 
-void AddVisBuffFilterContainer(Geometry* pAllGeom, uint32_t index, FilterContainerType containerType, uint32_t geomSet, uint32_t instanceIndex, bool twoSided, FilterContainer** pOut, const float3* pPositions = nullptr, const uint32_t* pIndices = nullptr)
+static void AddVisBuffFilterContainer(
+  Geometry*           geom,
+  uint32_t            drawArgIndex,
+  uint32_t            meshIndex,
+  FilterContainerType containerType,
+  uint32_t            geomSet,
+  uint32_t            instanceIndex,
+  bool                twoSided,
+  FilterContainer**   pOut,
+  const float3*       pPositions = nullptr,
+  const uint32_t*     pIndices   = nullptr)
 {
 	FilterContainerDescriptor desc = {};
 	desc.mType = containerType;
-	desc.mBaseIndex = (pAllGeom->pDrawArgs + index)->mStartIndex;
+	desc.mBaseIndex = geom->mIndexBufferChunk.mOffset / IndexTypeToSize(geom->mIndexType) + (geom->pDrawArgs + drawArgIndex)->mStartIndex;
 	desc.mInstanceIndex = instanceIndex;
 
-	desc.mIndexCount = (pAllGeom->pDrawArgs + index)->mIndexCount;
-	desc.mMeshIndex = index;
+	desc.mIndexCount = (geom->pDrawArgs + drawArgIndex)->mIndexCount;
+	desc.mMeshIndex = meshIndex;
 
 	desc.mGeometrySet = geomSet;
 
@@ -743,7 +848,10 @@ void RunScript(void* pUserData)
 
 // LIMIT RESOLUTION FOR THIS EXAMPLE
 //
-#if defined(ANDROID)
+#if defined(NX64)
+#define RES_LIMIT_WIDTH  1280
+#define RES_LIMIT_HEIGHT 720
+#elif defined(ANDROID)
 // #TODO: Solve this properly with correct upscaling, ...
 #define RES_LIMIT_WIDTH  1024
 #else
@@ -784,7 +892,12 @@ public:
 
 	bool Init()
 	{
+		// When we change RenderAPI we need to reset these because otherwise we won't populate the PreSkin data in the vertex buffers buffers
+		gAppSettings.mUpdateSimulation = true;
+		gAppSettings.mHoldFilteredResults = false;
+
 		// FILE PATHS
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_ANIMATIONS, "Animations");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_PIPELINE_CACHE, "PipelineCaches");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
@@ -804,7 +917,6 @@ public:
 
 		gCameraPoints = (uint)29084 / 2;
 		gTotalElpasedTime = (float)gCameraPoints * 0.00833f;
-
 
 		/************************************************************************/
 		// Initialize the Forge renderer with the appropriate parameters.
@@ -907,6 +1019,7 @@ public:
 
 		gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 		gComputeProfileToken = addGpuProfiler(pRenderer, pComputeQueue, "Compute");
+
 		/************************************************************************/
 		// Start timing the scene load
 		/************************************************************************/
@@ -964,23 +1077,119 @@ public:
 		//       This shouldn't be part of the App, the geometry should be packed by the AssetPipeline and generate a
 		//       manifest with this information so that then we can load it and allocate the memory based on that.
 		//       This would make the App data driven instead of hardcoding these values.
-		const uint32_t visbuffMaxDrawArgCount = 219;
-		const uint32_t visbuffMaxIndexCount = 7901148;
-		const uint32_t visbuffMaxVertexCount = 2929901;
+		const uint32_t mainSceneIndexCount = 7881594;
+		const uint32_t mainSceneVertexCount = 2924717;
+
+		const uint32_t stormtrooperIndexCount = 19554;
+		const uint32_t stormtrooperVertexCount = 5184;
+
+		const uint32_t visbuffMaxIndexCount = mainSceneIndexCount + stormtrooperIndexCount;
+
+		const uint32_t visbuffMaxStaticVertexCount = mainSceneVertexCount + stormtrooperVertexCount;
+		const uint32_t visBuffAnimatedVertexCount = stormtrooperVertexCount;
+		gPreSkinnedVertexCountPerFrame = stormtrooperVertexCount * gMaxAnimatedInstances;
 
 		// We need to create a geometry object that will contain all the data for all the geometry in the scene.
-		// This includes Static geometry whose vertexes are already in world space and object instances whose 
+		// This includes Static geometry whose vertexes are already in world space and object instances whose
 		// vertexes are in model space and we'll multiply by the model matrix in the shader.
-		
-		GeometryLoadBigBuffers geometryLoadBigBuffers = {};
-		geometryLoadBigBuffers.ppGeometry = &pVisBuffGeometry;
-		geometryLoadBigBuffers.mIndexBufferSize = sizeof(uint32_t) * visbuffMaxIndexCount;
-		geometryLoadBigBuffers.mVertexBufferSizes[0] = sizeof(float3) * visbuffMaxVertexCount;
-		geometryLoadBigBuffers.mVertexBufferSizes[1] = sizeof(uint32_t) * visbuffMaxVertexCount;
-		geometryLoadBigBuffers.mVertexBufferSizes[2] = sizeof(uint32_t) * visbuffMaxVertexCount;
-		geometryLoadBigBuffers.mVertexBufferSizes[3] = sizeof(uint32_t) * visbuffMaxVertexCount;
-		geometryLoadBigBuffers.mDrawArgsMaxSize = visbuffMaxDrawArgCount;
-		COMPILE_ASSERT(TF_ARRAY_COUNT(geometryLoadBigBuffers.mVertexBufferSizes) == TF_ARRAY_COUNT(pVisBuffGeometry->pVertexBuffers));
+
+		// Allocate PreSkin vertex buffers, this includes a ResourceHeap for skinned geometry and aliased PreSkin ouput buffers
+		// to be able to run AsyncCompute. If an App doesn't use AsyncCompute triangle filtering this step can be skipped.
+		{
+			PreSkinACVertexBuffersDesc preSkinDesc = {};
+			preSkinDesc.mNumBuffers = gDataBufferCount;
+			preSkinDesc.mMaxStaticVertexCount = visbuffMaxStaticVertexCount;
+			preSkinDesc.mMaxPreSkinnedVertexCountPerFrame = gPreSkinnedVertexCountPerFrame;
+
+			initVBAsyncComputePreSkinVertexBuffers(pRenderer, &preSkinDesc, &pAsyncComputeVertexBuffers);
+		}
+
+		// Allocate the GeometryBuffer object that will contain all the geometry in the scene and additional space to store
+		// pre-skinned vertex attributes
+		{
+			gGeometryLayout.mSemanticBindings[SEMANTIC_POSITION] = 0;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_TEXCOORD0] = 1;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_NORMAL] = 2;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_TANGENT] = 3;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_WEIGHTS] = 4;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_JOINTS] = 5;
+
+			gGeometryLayout.mVerticesStrides[0] = sizeof(float3);
+			gGeometryLayout.mVerticesStrides[1] = sizeof(uint32_t);
+			gGeometryLayout.mVerticesStrides[2] = sizeof(uint32_t);
+			gGeometryLayout.mVerticesStrides[3] = sizeof(uint32_t);
+			gGeometryLayout.mVerticesStrides[4] = sizeof(float4);
+			gGeometryLayout.mVerticesStrides[5] = sizeof(uint16_t[4]);
+
+			GeometryBufferLoadDesc geometryBufferLoadDesc = {};
+			geometryBufferLoadDesc.mStartState = RESOURCE_STATE_COMMON;
+			geometryBufferLoadDesc.pOutGeometryBuffer = &pGeometryBuffer;
+
+			geometryBufferLoadDesc.mIndicesSize = sizeof(uint32_t) * visbuffMaxIndexCount;
+			geometryBufferLoadDesc.mVerticesSizes[0] = (uint32_t)pAsyncComputeVertexBuffers->mPositions.mVBSize;  // Position
+			geometryBufferLoadDesc.mVerticesSizes[1] = sizeof(uint32_t) * visbuffMaxStaticVertexCount;            // UV
+			geometryBufferLoadDesc.mVerticesSizes[2] = (uint32_t)pAsyncComputeVertexBuffers->mNormals.mVBSize;    // Normal
+			geometryBufferLoadDesc.mVerticesSizes[3] = (uint32_t)pAsyncComputeVertexBuffers->mTangents.mVBSize;   // Tangent
+			geometryBufferLoadDesc.mVerticesSizes[4] = sizeof(float4) * visBuffAnimatedVertexCount;               // Weights
+			geometryBufferLoadDesc.mVerticesSizes[5] = sizeof(uint16_t[4]) * visBuffAnimatedVertexCount;          // Joints
+
+			geometryBufferLoadDesc.pNameIndexBuffer = "Geometry Indices";
+			geometryBufferLoadDesc.pNamesVertexBuffers[0] = "Geometry Positions";
+			geometryBufferLoadDesc.pNamesVertexBuffers[1] = "Geometry UVs";
+			geometryBufferLoadDesc.pNamesVertexBuffers[2] = "Geometry Normals";
+			geometryBufferLoadDesc.pNamesVertexBuffers[3] = "Geometry Tangents";
+			geometryBufferLoadDesc.pNamesVertexBuffers[4] = "Geometry Weights";
+			geometryBufferLoadDesc.pNamesVertexBuffers[5] = "Geometry Joints";
+
+			// Skinned Atrributes need to be allocated in the PreSkinACVertexBuffers
+			geometryBufferLoadDesc.pVerticesPlacements[0] = &pAsyncComputeVertexBuffers->mPositions.mVBPlacement;
+			geometryBufferLoadDesc.pVerticesPlacements[2] = &pAsyncComputeVertexBuffers->mNormals.mVBPlacement;
+			geometryBufferLoadDesc.pVerticesPlacements[3] = &pAsyncComputeVertexBuffers->mTangents.mVBPlacement;
+
+			addGeometryBuffer(&geometryBufferLoadDesc);
+		}
+
+		// Allocate buffer parts for preskinned data, this lets the BufferChunkAllocator know we are using this memory
+		// TODO: We need to make sure this matches with the Aliased Buffers we allocate in addVBAsyncComputePreSkinVertexBuffers
+		// TODO: Move this to internal VisibilityBuffer interface?
+		{
+			const uint32_t preSkinRequiredVertexes = gPreSkinnedVertexCountPerFrame * gDataBufferCount;
+
+			BufferChunk requestedChunk = { (uint32_t)pAsyncComputeVertexBuffers->mPositions.mOutputMemoryStartOffset, (uint32_t)pAsyncComputeVertexBuffers->mPositions.mOutputMemorySize };
+			uint32_t binding = gGeometryLayout.mSemanticBindings[SEMANTIC_POSITION];
+			uint32_t vertexStride = gGeometryLayout.mVerticesStrides[binding];
+			addGeometryBufferPart(&pGeometryBuffer->mVertex[binding], preSkinRequiredVertexes * vertexStride, vertexStride, &gPreSkinGeometryChunks[0], &requestedChunk);
+
+			requestedChunk = { (uint32_t)pAsyncComputeVertexBuffers->mNormals.mOutputMemoryStartOffset, (uint32_t)pAsyncComputeVertexBuffers->mNormals.mOutputMemorySize };
+			binding = gGeometryLayout.mSemanticBindings[SEMANTIC_NORMAL];
+			vertexStride = gGeometryLayout.mVerticesStrides[binding];
+			addGeometryBufferPart(&pGeometryBuffer->mVertex[binding], preSkinRequiredVertexes * vertexStride, vertexStride, &gPreSkinGeometryChunks[1], &requestedChunk);
+
+			requestedChunk = { (uint32_t)pAsyncComputeVertexBuffers->mTangents.mOutputMemoryStartOffset, (uint32_t)pAsyncComputeVertexBuffers->mTangents.mOutputMemorySize };
+			binding = gGeometryLayout.mSemanticBindings[SEMANTIC_TANGENT];
+			vertexStride = gGeometryLayout.mVerticesStrides[binding];
+			addGeometryBufferPart(&pGeometryBuffer->mVertex[binding], preSkinRequiredVertexes * vertexStride, vertexStride, &gPreSkinGeometryChunks[2], &requestedChunk);
+
+			// Write memory for Pre-Skinned vertexes starts after main scene memory
+			gPreSkinnedVertexStartOffset = gPreSkinGeometryChunks[0].mOffset / gGeometryLayout.mVerticesStrides[0];
+			ASSERT(gPreSkinnedVertexStartOffset == (gPreSkinGeometryChunks[1].mOffset / gGeometryLayout.mVerticesStrides[1])
+				&& gPreSkinnedVertexStartOffset == (gPreSkinGeometryChunks[2].mOffset / gGeometryLayout.mVerticesStrides[2])
+				&& "PreSkin output vertex offset needs to be the same for all attributes: Position, Normal, Tangent");
+
+			PreSkinBufferOffsets offsets = {};
+			offsets.vertexOffset = (uint32_t)gPreSkinnedVertexStartOffset;
+
+			BufferLoadDesc desc = {};
+			desc.pData = &offsets;
+			desc.ppBuffer = &pPreSkinBufferOffsets;
+			desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+			desc.mDesc.mElementCount = 1;
+			desc.mDesc.mStructStride = sizeof(PreSkinBufferOffsets);
+			desc.mDesc.mSize = desc.mDesc.mElementCount * desc.mDesc.mStructStride;
+			desc.mDesc.pName = "PreSkinShaderBufferOffsets";
+			addResource(&desc, NULL);
+		}
 
 		VertexLayout vertexLayout = {};
 		vertexLayout.mAttribCount = 4;
@@ -1002,29 +1211,59 @@ public:
 		vertexLayout.mAttribs[3].mLocation = 3;
 
 		// Main Scene
-		Scene* pScene = loadScene(gSceneName, 50.0f, -20.0f, 0.0f, 0.0f, &vertexLayout, &geometryLoadBigBuffers);
+		GeometryLoadDesc sceneLoadDesc = {};
+		sceneLoadDesc.pFileName = gSceneName;
+		sceneLoadDesc.pVertexLayout = &vertexLayout;
+		sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
+		sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
+		Scene* pScene = loadScene(50.0f, -20.0f, 0.0f, 0.0f, &sceneLoadDesc);
 		if (!pScene)
 			return false;
 
-		pVisBuffGeometry = pScene->geom;
+		pSanMiguelGeometry = pScene->geom;
 
 		LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
-		gMainSceneMeshCount = pScene->geom->mDrawArgCount;
-		gMaxMeshCount = gMainSceneMeshCount + gMaxMeshInstances;
-		const uint32_t mainSceneIndexCount = pScene->geom->mIndexCount;
+		gMaxMeshCount = pSanMiguelGeometry->mDrawArgCount + gMaxMeshInstances + gMaxAnimatedInstances;
 
-		const uint32_t mainSceneMaterialCount = pScene->geom->mDrawArgCount;
+		const uint32_t mainSceneMaterialCount = pScene->materialCount;
 		gMaterialCount = mainSceneMaterialCount + 1; // +1 to store the stormtrooper material too
 		ASSERT(MAX_TEXTURE_UNITS >= gMaterialCount && "Not enough textures slots in the shader to bind all materials");
 
-		vertexLayout.mAttribCount = 3; // Stormtrooper doesn't have tangent data
+		// Load Instance/Animated Mesh
+		vertexLayout.mAttribCount = 6;
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 1;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[2].mBinding = 2;
+		vertexLayout.mAttribs[2].mLocation = 2;
+		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
+		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[3].mBinding = 3;
+		vertexLayout.mAttribs[3].mLocation = 3;
+		vertexLayout.mAttribs[4].mSemantic = SEMANTIC_WEIGHTS;
+		vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[4].mBinding = 4;
+		vertexLayout.mAttribs[4].mLocation = 4;
+		vertexLayout.mAttribs[5].mSemantic = SEMANTIC_JOINTS;
+		vertexLayout.mAttribs[5].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+		vertexLayout.mAttribs[5].mBinding = 5;
+		vertexLayout.mAttribs[5].mLocation = 5;
 
-		// Load Instance Mesh
 		GeometryLoadDesc instancedMeshDesc = {};
-		instancedMeshDesc.pFileName = "stormtrooper/riggedMesh.bin";
+		instancedMeshDesc.pFileName = gAnimatedMeshFile;
+		instancedMeshDesc.ppGeometryData = &pAnimatedMeshGeomData;
 		instancedMeshDesc.pVertexLayout = &vertexLayout;
-		instancedMeshDesc.pBigBuffers = &geometryLoadBigBuffers;
+		instancedMeshDesc.ppGeometry = &pTroopGeometry;
+		instancedMeshDesc.pGeometryBuffer = pGeometryBuffer;
+		instancedMeshDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
 		addResource(&instancedMeshDesc, &token);
 
 		waitForToken(&token);
@@ -1074,7 +1313,7 @@ public:
 			addResource(&desc, NULL);
 			desc = {};
 
-			desc.pFileName = pNormalFilename; // We don't have a 
+			desc.pFileName = pNormalFilename; // We don't have a
 			desc.ppTexture = &gNormalMapsStorage[materialID];
 			addResource(&desc, NULL);
 			desc = {};
@@ -1088,13 +1327,13 @@ public:
 		// Cluster creation
 		/************************************************************************/
 
-		// We need to allocate enough indices for the entire static scene + mesh instances
-		uint32_t visibilityBufferFilteredIndexCount = mainSceneIndexCount;
-		for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
-		{
-			ASSERT(gStaticMeshInstances[i].mMeshIndex < pVisBuffGeometry->mDrawArgCount);
-			visibilityBufferFilteredIndexCount += (pVisBuffGeometry->pDrawArgs + gStaticMeshInstances[i].mMeshIndex)->mIndexCount;
-		}
+		// We need to allocate enough indices for the entire static scene + mesh instances + animated instances
+		uint32_t visibilityBufferFilteredIndexCount = 0;
+		for (size_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
+			visibilityBufferFilteredIndexCount += pSanMiguelGeometry->pDrawArgs[i].mIndexCount;
+
+		visibilityBufferFilteredIndexCount +=
+		  (gAnimatedMeshInstanceCount + gStaticMeshInstanceCount) * pTroopGeometry->pDrawArgs[0].mIndexCount;
 
 		// Init visibility buffer
 		VisibilityBufferDesc vbDesc = {};
@@ -1109,45 +1348,122 @@ public:
 		vbDesc.mIndexCount = visibilityBufferFilteredIndexCount;
 		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
 		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
+		// PreSkin Pass
+		vbDesc.mEnablePreSkinPass = true;
+		vbDesc.mPreSkinBatchSize = SKIN_BATCH_SIZE;
+		vbDesc.mPreSkinBatchCount = SKIN_BATCH_COUNT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-		ppMeshes = (FilterContainer**)tf_calloc(gMaxMeshCount, sizeof(FilterContainer*));
+		ppFilterContainers = (FilterContainer**)tf_calloc(gMaxMeshCount, sizeof(FilterContainer*));
 
 		HiresTimer clusterTimer;
 		initHiresTimer(&clusterTimer);
 
 		// Calculate clusters
-		for (uint32_t i = 0; i < gMainSceneMeshCount; ++i)
+		uint32_t meshIndex = 0;
+		for (uint32_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
 		{
 			const Material* material = pScene->materials + i;
 
 			uint32_t geomSet = GEOMSET_OPAQUE;
 			if (material->alphaTested) geomSet = GEOMSET_ALPHA_CUTOUT;
 			if (material->transparent) geomSet = GEOMSET_ALPHA_BLEND;
-			
+
 			const bool twoSided = pScene->materials[i].twoSided;
 			const float3* pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			const uint32_t* pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
-			AddVisBuffFilterContainer(pVisBuffGeometry, i, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &ppMeshes[i], pPositions, pIndices);
+			AddVisBuffFilterContainer(pSanMiguelGeometry, i, meshIndex++, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &ppFilterContainers[i], pPositions, pIndices);
 		}
-		gFilterContainerMeshCount = gMainSceneMeshCount;
+		gFilterContainerMeshCount = pSanMiguelGeometry->mDrawArgCount;
 
 		// Add  dynamic instances
 		for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
 		{
 			const uint32_t instanceIndex = i;
 			const uint32_t geomSet = gStaticMeshInstances[i].mGeomSet;
-			const uint32_t meshIndex = gStaticMeshInstances[i].mMeshIndex;
 			const bool twoSided = false;
 
 			// We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
 			// static meshes are stored in model space, not world.
-			AddVisBuffFilterContainer(pVisBuffGeometry, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppMeshes[gFilterContainerMeshCount++]);
+			AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppFilterContainers[gFilterContainerMeshCount++]);
 		}
 		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
 
 		removeGeometryShadowData(pScene->geomData);
 		LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
+
+		/************************************************************************/
+		// Load animation data
+		/************************************************************************/
+		gRig.Initialize(RD_ANIMATIONS, gSkeletonFile);
+
+		gClip.Initialize(RD_ANIMATIONS, gClipFile, &gRig);
+
+		uint32_t currJointMatrixOffset = 0;
+		uint32_t currPreSkinnedOutputVertex = 0;
+		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
+		{
+			AnimatedMeshInstance* am = &gAnimatedMeshInstances[i];
+
+			const GeometryData* pMeshGeomData = pAnimatedMeshGeomData;
+
+			// Instance initialization
+			{
+				am->mClipController.Initialize(gClip.GetDuration());
+				am->mClipController.mPlaybackSpeed = am->mPlaybackSpeed;
+
+				AnimationDesc animationDesc{};
+				animationDesc.mRig = &gRig;
+				animationDesc.mNumLayers = 1;
+				animationDesc.mLayerProperties[0].mClip = &gClip;
+				animationDesc.mLayerProperties[0].mClipController = &am->mClipController;
+				am->mAnimation.Initialize(animationDesc);
+				am->mAnimObject.Initialize(&gRig, &am->mAnimation);
+
+				am->pGeomData = pMeshGeomData;
+				am->pBoneMatrixes = (mat4*)tf_calloc(pMeshGeomData->mJointCount, sizeof(mat4));
+
+				am->mJointMatrixOffset = currJointMatrixOffset;
+
+				am->mPreSkinnedVertexOffset = currPreSkinnedOutputVertex;
+			}
+
+			// Pre skin container (input to vertex pre skinning stage)
+			{
+				// We fill PreSkinContainers on Init because our scene is constant (we don't add/remove objects from the scene)
+				// In a dynamic scenario these containers could be filled/updated per frame
+				gPreSkinContainers[i].mVertexCount = pTroopGeometry->mVertexCount;
+
+				const uint32_t posBinding = GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_POSITION);
+				const uint32_t jointBinding = GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_JOINTS);
+				gPreSkinContainers[i].mVertexPositionOffset = pTroopGeometry->mVertexBufferChunks[posBinding].mOffset / pTroopGeometry->mVertexStrides[posBinding];
+				gPreSkinContainers[i].mJointOffset = pTroopGeometry->mVertexBufferChunks[jointBinding].mOffset / pTroopGeometry->mVertexStrides[jointBinding];
+				gPreSkinContainers[i].mJointMatrixOffset = currJointMatrixOffset;
+
+				gPreSkinContainers[i].mOutputVertexOffset = currPreSkinnedOutputVertex;
+			}
+
+			// Create filter container (input to triangle filtering stage)
+			{
+				// TODO: If we want to support AlphaCutout and AlphaBlend we need to modify the shaders to get the correct UVs.
+				//            We have the problem of needing texture UVs that are not animated, currently Shadow shaders take Position and UVs as input,
+				//            this is fine as long as the mesh is animated because index of position is the same as UVs, but with animated objects
+				//            the animated positions are stored at a different index than the UVs.
+				ASSERT(gAnimatedMeshInstances[i].mGeomSet == GEOMSET_OPAQUE);
+				const uint32_t geomSet = gAnimatedMeshInstances[i].mGeomSet;
+				const bool twoSided = false;
+
+				const uint32_t instanceIndex = gStaticMeshInstanceCount + i;
+
+				// We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
+				// static meshes are stored in model space, not world.
+				AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppFilterContainers[gFilterContainerMeshCount++]);
+			}
+
+			currPreSkinnedOutputVertex += pTroopGeometry->mVertexCount;
+			currJointMatrixOffset += pMeshGeomData->mJointCount;
+		}
+		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
 
 		// Create geometry for light rendering
 		createCubeBuffers(pRenderer, &pVertexBufferCube, &pIndexBufferCube);
@@ -1217,7 +1533,6 @@ public:
 		gAppSettings.mAsyncCompute = false;
 		// High fill rate features are also disabled by default for performance.
 		gAppSettings.mEnableGodray = false;
-		gAppSettings.mEnableHDAO = false;
 #endif
 
 		/************************************************************************/
@@ -1238,6 +1553,9 @@ public:
 		luaRegisterWidget(msaaWidget);
 
 		CheckboxWidget checkbox;
+		checkbox.pData = &gAppSettings.mUpdateSimulation;
+		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Update Simulation", &checkbox, WIDGET_TYPE_CHECKBOX));
+
 		checkbox.pData = &gAppSettings.mHoldFilteredResults;
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Hold filtered results", &checkbox, WIDGET_TYPE_CHECKBOX));
 
@@ -1443,7 +1761,7 @@ public:
 
 		HiresTimer setupBuffersTimer;
 		initHiresTimer(&setupBuffersTimer);
-		addTriangleFilteringBuffers(pScene, pVisBuffGeometry);
+		addTriangleFilteringBuffers(pScene);
 
 		LOGF(LogLevel::eINFO, "Setup buffers : %f ms", getHiresTimerUSec(&setupBuffersTimer, true) / 1000.0f);
 
@@ -1451,12 +1769,12 @@ public:
 
 		removeResource(pScene->geomData);
 		removeScene(pScene);
-		
+
 		/************************************************************************/
 		// Setup the fps camera for navigating through the scene
 		/************************************************************************/
-		vec3                   startPosition(600.0f, 490.0f, 70.0f);
-		vec3                   startLookAt = startPosition + vec3(-1.0f - 0.0f, 0.1f, 0.0f);
+		vec3                   startPosition(664, 194, 114);
+		vec3                   startLookAt = startPosition + vec3(-1.0f, 0.2f, 0.0f);
 		CameraMotionParameters camParams;
 		camParams.acceleration = 1300 * 2.5f;
 		camParams.braking = 1300 * 2.5f;
@@ -1538,16 +1856,47 @@ public:
 		// Remove loaded scene
 		/************************************************************************/
 		// Destroy scene buffers
-		removeResource(pVisBuffGeometry);
-		pVisBuffGeometry = nullptr;
+		removeResource(pSanMiguelGeometry);
+		pSanMiguelGeometry = nullptr;
+
+		removeResource(pTroopGeometry);
+		pTroopGeometry = nullptr;
+
+		exitVBAsyncComputePreSkinVertexBuffers(pRenderer, pAsyncComputeVertexBuffers);
+
+		removeResource(pAnimatedMeshGeomData);
+		pAnimatedMeshGeomData = nullptr;
+
+		removeResource(pPreSkinBufferOffsets);
+
+		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_POSITION)], &gPreSkinGeometryChunks[0]);
+		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_NORMAL)], &gPreSkinGeometryChunks[1]);
+		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_TANGENT)], &gPreSkinGeometryChunks[2]);
+
+		removeGeometryBuffer(pGeometryBuffer);
+		pGeometryBuffer = nullptr;
 
 		removeResource(pSun);
 		pSun = nullptr;
 
+
+		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
+		{
+			AnimatedMeshInstance* am = &gAnimatedMeshInstances[i];
+
+			am->mAnimObject.Exit();
+			am->mAnimation.Exit();
+			tf_free(am->pBoneMatrixes);
+			am->pBoneMatrixes = nullptr;
+		}
+
+		gClip.Exit();
+		gRig.Exit();
+
 		// Destroy clusters
 		for (uint32_t i = 0; i < gFilterContainerMeshCount; ++i)
 		{
-			removeVBFilterContainer(ppMeshes[i]);
+			removeVBFilterContainer(ppFilterContainers[i]);
 		}
 		// Remove Textures
 		for (uint32_t i = 0; i < gMaterialCount; ++i)
@@ -1560,7 +1909,7 @@ public:
 		tf_free(gDiffuseMapsStorage);
 		tf_free(gNormalMapsStorage);
 		tf_free(gSpecularMapsStorage);
-		tf_free(ppMeshes);
+		tf_free(ppFilterContainers);
 
 		/************************************************************************/
 		/************************************************************************/
@@ -1788,15 +2137,40 @@ public:
 
 		updateDynamicUIElements();
 
-		// We don't update the matrix if we are holding the filtered results because the meshes would keep moving leaving culled triangles visible to 
+		// We don't update the matrix if we are holding the filtered results because the meshes would keep moving leaving culled triangles visible to
 		// the screen, because the triangles where filtered with an older modelMtx
-		if (!gAppSettings.mHoldFilteredResults)
+		if (gAppSettings.mUpdateSimulation)
 		{
 			// Instances update
 			for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
 			{
 				StaticMeshInstance* instance = &gStaticMeshInstances[i];
 				instance->mRotation *= Quat::rotationY(degToRad(instance->mRotationSpeedYDeg) * deltaTime);
+			}
+
+			// Animation update
+			for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
+			{
+				AnimatedMeshInstance* am = &gAnimatedMeshInstances[i];
+				AnimatedObject* pAnimObject = &am->mAnimObject;
+
+				pAnimObject->Update(deltaTime);
+				pAnimObject->ComputePose(pAnimObject->mRootTransform);
+			}
+		}
+
+		// We have to update bone matrixes always because if we do it in the if(gAppSettings.mUpdateSimulation) above each frameIdx will have 
+		// different values for these matrixes when gAppSettings.mUpdateSimulation == false
+		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
+		{
+			AnimatedMeshInstance* am = &gAnimatedMeshInstances[i];
+			const GeometryData* pGeomData = am->pGeomData;
+			AnimatedObject* pAnimObject = &am->mAnimObject;
+			mat4* pBoneMatrixes = am->pBoneMatrixes;
+
+			for (uint32_t j = 0; j < pGeomData->mJointCount; ++j)
+			{
+				pBoneMatrixes[j] = pAnimObject->mJointWorldMats[pGeomData->pJointRemaps[j]] * pGeomData->pInverseBindPoses[j];
 			}
 		}
 
@@ -1813,12 +2187,10 @@ public:
 
 		uint32_t presentIndex = 0;
 		uint32_t frameIdx = gFrameCount % gDataBufferCount;
-		static Semaphore* prevGraphicsSemaphore = NULL;
-		static Semaphore* computeSemaphores[gDataBufferCount] = {};
 		/************************************************************************/
 		// Async compute pass
 		/************************************************************************/
-		if (gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
+		if (gAppSettings.mAsyncCompute && (gAppSettings.mFilterTriangles || gAppSettings.mUpdateSimulation))
 		{
 			GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
 
@@ -1830,10 +2202,14 @@ public:
 			/************************************************************************/
 			// Update uniform buffer to gpu
 			/************************************************************************/
-			BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
-			beginUpdateResource(&update);
-			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-			endUpdateResource(&update, NULL);
+			if (!gAppSettings.mHoldFilteredResults)
+			{
+				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
+				beginUpdateResource(&update);
+				memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+				endUpdateResource(&update, NULL);
+			}
+
 			/************************************************************************/
 			// Triangle filtering async compute pass
 			/************************************************************************/
@@ -1843,8 +2219,28 @@ public:
 			beginCmd(computeCmd);
 			cmdBeginGpuFrameProfile(computeCmd, gComputeProfileToken);
 
+			PreSkinVertexesPassDesc preSkinDesc = {};
+			preSkinDesc.pPreSkinContainers = gPreSkinContainers;
+			preSkinDesc.mPreSkinContainerCount = gAnimatedMeshInstanceCount;
+			preSkinDesc.pPipelinePreSkinVertexes = pPipelinePreSkinVertexes[PRE_SKIN_ASYNC];
+			preSkinDesc.pDescriptorSetPreSkinVertexes = pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][0];
+			preSkinDesc.pDescriptorSetPreSkinVertexesPerFrame = pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1];
+
+			Buffer* pPreSkinnedVertexBuffers[] =
+			{ 
+				pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[frameIdx],
+				pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[frameIdx],
+				pAsyncComputeVertexBuffers->mTangents.pPreSkinBuffers[frameIdx],
+			};
+			preSkinDesc.ppPreSkinOutputVertexBuffers = pPreSkinnedVertexBuffers;
+			preSkinDesc.mPreSkinOutputVertexBufferCount = TF_ARRAY_COUNT(pPreSkinnedVertexBuffers);
+
+			preSkinDesc.mFrameIndex = frameIdx;
+			preSkinDesc.mGpuProfileToken = gComputeProfileToken;
+			cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, computeCmd, &preSkinDesc);
+
 			TriangleFilteringPassDesc triangleFilteringDesc = {};
-			triangleFilteringDesc.ppFilterContainers = ppMeshes;
+			triangleFilteringDesc.ppFilterContainers = ppFilterContainers;
 			triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 			triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
@@ -1864,13 +2260,13 @@ public:
 			triangleFilteringDesc.mBuffersIndex = frameIdx;
 			triangleFilteringDesc.mGpuProfileToken = gComputeProfileToken;
 			triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
+
 			FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, computeCmd, &triangleFilteringDesc);
 
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mDrawCount;
-			gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * NUM_GEOMETRY_SETS;
-			gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * 2;
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
+			gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 
 			cmdBeginGpuTimestampQuery(computeCmd, gComputeProfileToken, "Clear Light Clusters");
 			clearLightClusters(computeCmd, frameIdx);
@@ -1892,7 +2288,7 @@ public:
 			cmdEndGpuFrameProfile(computeCmd, gComputeProfileToken);
 			endCmd(computeCmd);
 
-			Semaphore* waitSemaphores[] = { gFrameCount > 1 ? prevGraphicsSemaphore : NULL };
+			Semaphore* waitSemaphores[] = { gFrameCount > 1 ? gPrevGraphicsSemaphore : NULL };
 
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
@@ -1905,7 +2301,7 @@ public:
 			submitDesc.mSubmitDone = (gFrameCount < 1);
 			queueSubmit(pComputeQueue, &submitDesc);
 
-			computeSemaphores[frameIdx] = computeElem.pSemaphore;
+			gComputeSemaphores[frameIdx] = computeElem.pSemaphore;
 			/************************************************************************/
 			/************************************************************************/
 		}
@@ -1928,7 +2324,7 @@ public:
 			/************************************************************************/
 			// Update uniform buffer to gpu
 			/************************************************************************/
-			if (!gAppSettings.mAsyncCompute)
+			if (!gAppSettings.mAsyncCompute && !gAppSettings.mHoldFilteredResults)
 			{
 				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
 				beginUpdateResource(&update);
@@ -1963,13 +2359,21 @@ public:
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSunMatrices, sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices));
 			endUpdateResource(&update, NULL);
-			
+
 			// Update InstanceData
 			update = { pInstanceDataBuffer[frameIdx] };
 			update.mSize = sizeof(InstanceData) * gMaxMeshInstances;
 			COMPILE_ASSERT(sizeof(InstanceData) * gMaxMeshInstances == sizeof(gPerFrame[frameIdx].gInstanceData));
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, gPerFrame[frameIdx].gInstanceData, sizeof(gPerFrame[frameIdx].gInstanceData));
+			endUpdateResource(&update, NULL);
+
+			// Update Joint matrixes
+			update = { pJointMatrixBuffer[frameIdx] };
+			update.mSize = sizeof(gPerFrame[frameIdx].gJointMatrixes);
+			COMPILE_ASSERT(sizeof(mat4)* gMaxJointMatrixes == sizeof(gPerFrame[frameIdx].gJointMatrixes));
+			beginUpdateResource(&update);
+			memcpy(update.pMappedData, gPerFrame[frameIdx].gJointMatrixes, sizeof(gPerFrame[frameIdx].gJointMatrixes));
 			endUpdateResource(&update, NULL);
 
 			/************************************************************************/
@@ -1982,10 +2386,32 @@ public:
 
 			cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
 
-			if (!gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
+			if (!gAppSettings.mAsyncCompute && (gAppSettings.mFilterTriangles || gAppSettings.mUpdateSimulation))
 			{
+				// We need to keep running PreSkinVertexesPass when FilterTriangles is disabled to update animations
+				PreSkinVertexesPassDesc preSkinDesc = {};
+				preSkinDesc.pPreSkinContainers = gPreSkinContainers;
+				preSkinDesc.mPreSkinContainerCount = gAnimatedMeshInstanceCount;
+				preSkinDesc.pPipelinePreSkinVertexes = pPipelinePreSkinVertexes[PRE_SKIN_SYNC];
+				preSkinDesc.pDescriptorSetPreSkinVertexes = pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0];
+				preSkinDesc.pDescriptorSetPreSkinVertexesPerFrame = pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][1];
+				// When we do Sync Triangle Filtering we can use the same buffers as we use for rendering on the PreSkin vertexes stage
+				// because there is no conflict on the ResourceState
+				Buffer* pPreSkinOutputVtxBuffers[] =
+				{
+					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION),
+					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL),
+					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT)
+				};
+				preSkinDesc.ppPreSkinOutputVertexBuffers = pPreSkinOutputVtxBuffers;
+				preSkinDesc.mPreSkinOutputVertexBufferCount = TF_ARRAY_COUNT(pPreSkinOutputVtxBuffers);
+
+				preSkinDesc.mFrameIndex = frameIdx;
+				preSkinDesc.mGpuProfileToken = gGraphicsProfileToken;
+				cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, graphicsCmd, &preSkinDesc);
+
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
-				triangleFilteringDesc.ppFilterContainers = ppMeshes;
+				triangleFilteringDesc.ppFilterContainers = ppFilterContainers;
 				triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 				triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
@@ -2005,12 +2431,13 @@ public:
 				triangleFilteringDesc.mBuffersIndex = frameIdx;
 				triangleFilteringDesc.mGpuProfileToken = gGraphicsProfileToken;
 				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
+
 				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
 
-				gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
-				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
-				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mDrawCount;
-				gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * NUM_GEOMETRY_SETS;
+				gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
+				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			}
 
 			if (!gAppSettings.mAsyncCompute || !gAppSettings.mFilterTriangles)
@@ -2106,7 +2533,7 @@ public:
 			endCmd(graphicsCmd);
 
 			// Submit all the work to the GPU and present
-			Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, computeSemaphores[frameIdx] };
+			Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, gComputeSemaphores[frameIdx] };
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = 1;
@@ -2114,10 +2541,10 @@ public:
 			submitDesc.ppSignalSemaphores = &graphicsElem.pSemaphore;
 			submitDesc.pSignalFence = graphicsElem.pFence;
 			submitDesc.ppWaitSemaphores = waitSemaphores;
-			submitDesc.mWaitSemaphoreCount = gAppSettings.mAsyncCompute ? TF_ARRAY_COUNT(waitSemaphores) : 1;
+			submitDesc.mWaitSemaphoreCount = (gAppSettings.mAsyncCompute && gComputeSemaphores[frameIdx]) ? TF_ARRAY_COUNT(waitSemaphores) : 1;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 
-			prevGraphicsSemaphore = graphicsElem.pSemaphore;
+			gPrevGraphicsSemaphore = graphicsElem.pSemaphore;
 
 			QueuePresentDesc presentDesc = {};
 			presentDesc.mIndex = presentIndex;
@@ -2139,6 +2566,17 @@ public:
 		// Clear buffers
 		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
+		// Pre Skin Vertexes
+		setDesc = { pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC], DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0]);
+		setDesc = { pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][1]);
+
+		setDesc = { pRootSignaturePreSkinVertexes[PRE_SKIN_ASYNC], DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][0]);
+		setDesc = { pRootSignaturePreSkinVertexes[PRE_SKIN_ASYNC], DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1]);
+
 		// Triangle Filtering
 		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
@@ -2227,6 +2665,10 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetLightClusters[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
+		removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
@@ -2247,13 +2689,50 @@ public:
 				updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
 			}
 		}
+		// Pre Skin Triangles
+		{
+			DescriptorData filterParams[5] = {};
+			filterParams[0].pName = "vertexWeightsBuffer";
+			filterParams[0].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
+			filterParams[1].pName = "vertexJointsBuffer";
+			filterParams[1].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_JOINTS);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][0], 2, filterParams);
+
+			filterParams[2].pName = "vertexPositionBuffer";
+			filterParams[2].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
+			filterParams[3].pName = "vertexNormalBuffer";
+			filterParams[3].ppBuffers =  &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
+			filterParams[4].pName = "vertexTangentBuffer";
+			filterParams[4].ppBuffers =  &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0], 5, filterParams);
+			memset(filterParams, 0, sizeof(filterParams));
+
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				filterParams[0].pName = "jointMatrixes";
+				filterParams[0].ppBuffers = &pJointMatrixBuffer[i];
+				filterParams[1].pName = "outputBufferOffsets";
+				filterParams[1].ppBuffers = &pPreSkinBufferOffsets;
+				updateDescriptorSet(pRenderer, i, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][1], 2, filterParams);
+
+				filterParams[1].pName = "outputBufferOffsets";
+				filterParams[1].ppBuffers = &pAsyncComputeVertexBuffers->pShaderOffsets[i];
+				filterParams[2].pName = "vertexPositionBuffer";
+				filterParams[2].ppBuffers = &pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[i];
+				filterParams[3].pName = "vertexNormalBuffer";
+				filterParams[3].ppBuffers = &pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[i];
+				filterParams[4].pName = "vertexTangentBuffer";
+				filterParams[4].ppBuffers = &pAsyncComputeVertexBuffers->mTangents.pPreSkinBuffers[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1], 5, filterParams);
+			}
+		}
 		// Triangle Filtering
 		{
 			DescriptorData filterParams[4] = {};
 			filterParams[0].pName = "vertexPositionBuffer";
-			filterParams[0].ppBuffers = &pVisBuffGeometry->pVertexBuffers[0];
+			filterParams[0].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
 			filterParams[1].pName = "indexDataBuffer";
-			filterParams[1].ppBuffers = &pVisBuffGeometry->pIndexBuffer;
+			filterParams[1].ppBuffers = &pGeometryBuffer->mIndex.pBuffer;
 			filterParams[2].pName = "meshConstantsBuffer";
 			filterParams[2].ppBuffers = &pMeshConstantsBuffer;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 3, filterParams);
@@ -2377,13 +2856,13 @@ public:
 			vbShadeParams[3].mCount = gMaterialCount;
 			vbShadeParams[3].ppTextures = gSpecularMapsStorage;
 			vbShadeParams[4].pName = "vertexPos";
-			vbShadeParams[4].ppBuffers = &pVisBuffGeometry->pVertexBuffers[0];
+			vbShadeParams[4].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
 			vbShadeParams[5].pName = "vertexTexCoord";
-			vbShadeParams[5].ppBuffers = &pVisBuffGeometry->pVertexBuffers[1];
+			vbShadeParams[5].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0);
 			vbShadeParams[6].pName = "vertexNormal";
-			vbShadeParams[6].ppBuffers = &pVisBuffGeometry->pVertexBuffers[2];
+			vbShadeParams[6].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
 			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &pVisBuffGeometry->pVertexBuffers[3];
+			vbShadeParams[7].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT);
 			vbShadeParams[8].pName = "lights";
 			vbShadeParams[8].ppBuffers = &pLightsBuffer;
 			vbShadeParams[9].pName = "shadowMap";
@@ -2418,7 +2897,7 @@ public:
 					vbShadeParamsPerFrame[5].ppBuffers =
 						j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectDataIndexBufferAll;
 					vbShadeParamsPerFrame[6].pName = "filteredIndexBuffer";
-					vbShadeParamsPerFrame[6].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : &pVisBuffGeometry->pIndexBuffer;
+					vbShadeParamsPerFrame[6].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : &pGeometryBuffer->mIndex.pBuffer;
 					vbShadeParamsPerFrame[7].pName = "indirectDrawArgs";
 					vbShadeParamsPerFrame[7].pRanges = j == 0 ? &dataRange : NULL;
 					vbShadeParamsPerFrame[7].ppBuffers = j == 0 ? &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[i] : &pIndirectDrawArgumentsBufferAll;
@@ -2428,7 +2907,7 @@ public:
 		}
 		// Deferred Pass
 		{
-			DescriptorData params[7] = {};
+			DescriptorData params[8] = {};
 			params[0].pName = "diffuseMaps";
 			params[0].mCount = gMaterialCount;
 			params[0].ppTextures = gDiffuseMapsStorage;
@@ -2446,7 +2925,9 @@ public:
 			params[5].ppBuffers = &pHeadIndexBufferOIT;
 			params[6].pName = "defDepthLinkedListUAV";
 			params[6].ppBuffers = &pDeferredLinkedListBufferOIT;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], 7, params);
+			params[7].pName = "vertexTexCoord";
+			params[7].ppBuffers = &pGeometryBuffer->mVertex[1].pBuffer;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], 8, params);
 			memset(params, 0, sizeof(params));
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -2949,6 +3430,12 @@ public:
 		RootSignatureDesc resolveRootDesc = { pShaderResolve, MSAA_LEVELS_COUNT };
 		addRootSignature(pRenderer, &resolveRootDesc, &pRootSignatureResolve);
 
+		RootSignatureDesc preSkinVertexesRootDesc = { &pShaderPreSkinVertexes[PRE_SKIN_SYNC], 1 };
+		addRootSignature(pRenderer, &preSkinVertexesRootDesc, &pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC]);
+
+		preSkinVertexesRootDesc = { &pShaderPreSkinVertexes[PRE_SKIN_ASYNC], 1 };
+		addRootSignature(pRenderer, &preSkinVertexesRootDesc, &pRootSignaturePreSkinVertexes[PRE_SKIN_ASYNC]);
+
 		// Triangle filtering root signatures
 		RootSignatureDesc triangleFilteringRootDesc = { &pShaderTriangleFiltering,1 };
 		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
@@ -3028,6 +3515,8 @@ public:
 		removeRootSignature(pRenderer, pRootSigPresentPass);
 
 		removeRootSignature(pRenderer, pRootSignatureLightClusters);
+		removeRootSignature(pRenderer, pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC]);
+		removeRootSignature(pRenderer, pRootSignaturePreSkinVertexes[PRE_SKIN_ASYNC]);
 		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
 		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
 		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
@@ -3059,6 +3548,8 @@ public:
 		ShaderLoadDesc resolvePass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolveGodrayPass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc clearBuffer = {};
+		ShaderLoadDesc preSkinVertexes = {};
+		ShaderLoadDesc preSkinVertexesAsync = {};
 		ShaderLoadDesc triangleCulling = {};
 		ShaderLoadDesc batchCompaction = {};
 		ShaderLoadDesc clearLights = {};
@@ -3174,6 +3665,9 @@ public:
 			resolveGodrayPass[i].mStages[1].pFileName = resolveGodray[i];
 		}
 
+		preSkinVertexes.mStages[0].pFileName = "pre_skin_vertexes.comp";
+		preSkinVertexesAsync.mStages[0].pFileName = "pre_skin_vertexes_async.comp";
+
 		// Triangle culling compute shader
 		triangleCulling.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
@@ -3232,6 +3726,8 @@ public:
 		for (uint32_t i = 0; i < 2 * MSAA_LEVELS_COUNT; ++i)
 			addShader(pRenderer, &vbShade[i], &pShaderVisibilityBufferShade[i]);
 		addShader(pRenderer, &clearBuffer, &pShaderClearBuffers);
+		addShader(pRenderer, &preSkinVertexes, &pShaderPreSkinVertexes[PRE_SKIN_SYNC]);
+		addShader(pRenderer, &preSkinVertexesAsync, &pShaderPreSkinVertexes[PRE_SKIN_ASYNC]);
 		addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
 		addShader(pRenderer, &clearLights, &pShaderClearLightClusters);
 		addShader(pRenderer, &clusterLights, &pShaderClusterLights);
@@ -3264,6 +3760,8 @@ public:
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 			removeShader(pRenderer, pShaderDeferredShadePointLight[i]);
 
+		removeShader(pRenderer, pShaderPreSkinVertexes[PRE_SKIN_SYNC]);
+		removeShader(pRenderer, pShaderPreSkinVertexes[PRE_SKIN_ASYNC]);
 		removeShader(pRenderer, pShaderTriangleFiltering);
 		removeShader(pRenderer, pShaderBatchCompaction);
 		removeShader(pRenderer, pShaderClearBuffers);
@@ -3375,6 +3873,15 @@ public:
 		computePipelineSettings.pShaderProgram = pShaderClearBuffers;
 		computePipelineSettings.pRootSignature = pRootSignatureClearBuffers;
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
+
+		// Pre Skin Vertexes
+		computePipelineSettings.pShaderProgram = pShaderPreSkinVertexes[PRE_SKIN_SYNC];
+		computePipelineSettings.pRootSignature = pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC];
+		addPipeline(pRenderer, &pipelineDesc, &pPipelinePreSkinVertexes[PRE_SKIN_SYNC]);
+
+		computePipelineSettings.pShaderProgram = pShaderPreSkinVertexes[PRE_SKIN_ASYNC];
+		computePipelineSettings.pRootSignature = pRootSignaturePreSkinVertexes[PRE_SKIN_ASYNC];
+		addPipeline(pRenderer, &pipelineDesc, &pPipelinePreSkinVertexes[PRE_SKIN_ASYNC]);
 
 		// Create the compute pipeline for GPU triangle filtering
 		computePipelineSettings.pShaderProgram = pShaderTriangleFiltering;
@@ -3838,14 +4345,22 @@ public:
 
 		removePipeline(pRenderer, pPipelineClusterLights);
 		removePipeline(pRenderer, pPipelineClearLightClusters);
+		removePipeline(pRenderer, pPipelinePreSkinVertexes[PRE_SKIN_SYNC]);
+		removePipeline(pRenderer, pPipelinePreSkinVertexes[PRE_SKIN_ASYNC]);
 		removePipeline(pRenderer, pPipelineTriangleFiltering);
 		removePipeline(pRenderer, pPipelineBatchCompaction);
 		removePipeline(pRenderer, pPipelineClearBuffers);
 	}
 
-	void addIndirectArgumentsForDraw(Geometry* pAllGeometry,
-		uint32_t* indirectInstanceDataPerDrawCall, uint32_t* indirectArgsDwords, uint32_t* geomsetDrawIndex,
-		uint32_t geomSet, uint32_t meshIndex, uint32_t instanceDataIndex)
+	IndirectDrawIndexArguments* addIndirectArgumentsForDraw(
+	  Geometry* geom,
+	  uint32_t* indirectInstanceDataPerDrawCall,
+	  uint32_t* indirectArgsDwords,
+	  uint32_t* geomsetDrawIndex,
+	  uint32_t  geomSet,
+	  uint32_t  drawArgIndex,
+	  uint32_t  meshIndex,
+	  uint32_t  instanceDataIndex)
 	{
 		const uint32_t draw = geomsetDrawIndex[geomSet];
 		geomsetDrawIndex[geomSet]++;
@@ -3854,7 +4369,11 @@ public:
 		uint32_t indirectArgsDwordsIndex = geomSet * MAX_DRAWS_INDIRECT_ELEMENTS + (draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset);
 
 		IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-		*arg = pAllGeometry->pDrawArgs[meshIndex];
+		*arg = geom->pDrawArgs[drawArgIndex];
+
+		arg->mStartIndex += geom->mIndexBufferChunk.mOffset / IndexTypeToSize(geom->mIndexType);
+		arg->mVertexOffset += geom->mVertexBufferChunks[0].mOffset / geom->mVertexStrides[0];
+
 		if (pRenderer->pSettings->mIndirectRootConstant)
 		{
 			indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
@@ -3871,12 +4390,14 @@ public:
 				((instanceDataIndex << INSTANCE_INDEX_LOW_BIT) & INSTANCE_INDEX_MASK) |
 				((meshIndex << INSTANCE_MESH_LOW_BIT) & INSTANCE_MESH_MASK);
 		}
+
+		return arg;
 	}
 
 	// This method sets the contents of the buffers to indicate the rendering pass that
 	// the whole scene triangles must be rendered (no cluster / triangle filtering).
 	// This is useful for testing purposes to compare visual / performance results.
-	void addTriangleFilteringBuffers(Scene* pScene, Geometry* pAllGeometry)
+	void addTriangleFilteringBuffers(Scene* pScene)
 	{
 		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
@@ -3885,17 +4406,15 @@ public:
 		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 
-		uint32_t geomsetDrawIndex[NUM_GEOMETRY_SETS] = {};
-		for (uint32_t i = 0; i < (uint32_t)gMainSceneMeshCount; ++i)
-		{
-			// In our setup meshIndex is the same as materialID, but this could not be the case,
-			// we could have multiple meshes share the same material.
-			const uint32_t meshIndex = i;
+		uint32_t meshIndex = 0;
 
+		uint32_t geomsetDrawIndex[NUM_GEOMETRY_SETS] = {};
+		for (uint32_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
+		{
 			// Static objects don't have instance data, their positions are already in world space
 			const uint32_t instanceDataIndex = INSTANCE_INDEX_NONE;
 
-			Material* mat = &pScene->materials[meshIndex];
+			Material* mat = &pScene->materials[i];
 			uint32_t geomSet = GEOMSET_OPAQUE;
 			if (mat->alphaTested)
 				geomSet = GEOMSET_ALPHA_CUTOUT;
@@ -3904,24 +4423,39 @@ public:
 			else
 				geomSet = GEOMSET_OPAQUE;
 
-			addIndirectArgumentsForDraw(pVisBuffGeometry, indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex, 
-				geomSet, meshIndex, instanceDataIndex);
+			addIndirectArgumentsForDraw(pSanMiguelGeometry,
+				indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex,
+				geomSet, i, meshIndex++, instanceDataIndex);
 		}
 
 		// Setup the draw call for our custom instances, one per instance
 		for(uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
 		{
 			const uint32_t instanceIndex = i;
-			const uint32_t meshIndex = gStaticMeshInstances[i].mMeshIndex;
 			const uint32_t geomSet = gStaticMeshInstances[i].mGeomSet;
 
-			addIndirectArgumentsForDraw(pVisBuffGeometry, indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex,
-				geomSet, meshIndex, instanceIndex);
+			addIndirectArgumentsForDraw(pTroopGeometry,
+				indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex,
+				geomSet, 0, meshIndex, instanceIndex);
 		}
 
-		indirectArgsDwords[GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_OPAQUE];
-		indirectArgsDwords[GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
-		indirectArgsDwords[GEOMSET_ALPHA_BLEND * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
+		// Setup the draw call for our animated instances, one per instance
+		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
+		{
+			const uint32_t instanceIndex = gStaticMeshInstanceCount + i;
+			const uint32_t geomSet = gAnimatedMeshInstances[i].mGeomSet;
+
+			IndirectDrawIndexArguments* arg = addIndirectArgumentsForDraw(pTroopGeometry,
+				indirectInstanceDataPerDrawCall, indirectArgsDwords, geomsetDrawIndex,
+				geomSet, 0, meshIndex, instanceIndex);
+
+			// Each animated instance has it's own pre-skinned vertexes
+			arg->mVertexOffset = gPreSkinnedVertexStartOffset + gAnimatedMeshInstances[i].mPreSkinnedVertexOffset;
+		}
+
+		indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_OPAQUE, DRAW_COUNTER_SLOT_POS)] = geomsetDrawIndex[GEOMSET_OPAQUE];
+		indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_ALPHA_CUTOUT, DRAW_COUNTER_SLOT_POS)] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
+		indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_ALPHA_BLEND, DRAW_COUNTER_SLOT_POS)] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 
 		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
@@ -3929,8 +4463,6 @@ public:
 			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
 			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 		}
-
-		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
 
 		// Setup uniform data for draw batch data
 		BufferLoadDesc indirectBufferDesc = {};
@@ -3961,22 +4493,34 @@ public:
 		// Mesh constants
 		/************************************************************************/
 		// create mesh constants buffer
-		const uint32_t meshCount = pAllGeometry->mDrawArgCount;
+		uint32_t meshCount = 0;
+		for (size_t pi = 0; pi < TF_ARRAY_COUNT(gGeometry); ++pi)
+		{
+			meshCount += gGeometry[pi]->mDrawArgCount;
+		}
+
 		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(meshCount * sizeof(MeshConstants));
 
-		for (uint32_t i = 0; i < pAllGeometry->mDrawArgCount; ++i)
+		meshCount = 0;
+		for (size_t pi = 0; pi < TF_ARRAY_COUNT(gGeometry); ++pi)
 		{
-			meshConstants[i].faceCount = pAllGeometry->pDrawArgs[i].mIndexCount / 3;
-			meshConstants[i].indexOffset = pAllGeometry->pDrawArgs[i].mStartIndex;
-			meshConstants[i].vertexOffset = pAllGeometry->pDrawArgs[i].mVertexOffset;
-			meshConstants[i].materialID = i;
-			meshConstants[i].flags = 0;
+		    Geometry* part = gGeometry[pi];
 
-			// In pDrawArgs first we store the arguments to draw pScene, therefore we take the material from there
-			if(i < gMainSceneMeshCount)
-				meshConstants[i].flags |= pScene->materials[i].twoSided ? MESH_CONSTANT_FLAG_TWO_SIDED : 0;
-			else // This is an static mesh, we currently don't have any mesh that uses two sided meshes
-				meshConstants[i].flags = 0;
+			for (uint32_t di = 0; di < part->mDrawArgCount; ++di)
+			{
+				meshConstants[meshCount].indexOffset = part->mIndexBufferChunk.mOffset / IndexTypeToSize(part->mIndexType) + part->pDrawArgs[di].mStartIndex;
+				meshConstants[meshCount].vertexOffset = part->mVertexBufferChunks[0].mOffset / part->mVertexStrides[0] + part->pDrawArgs[di].mVertexOffset;
+				meshConstants[meshCount].materialID = meshCount;
+				meshConstants[meshCount].flags = 0;
+
+				// In pDrawArgs first we store the arguments to draw pScene, therefore we take the material from there
+				if(pi == 0)
+					meshConstants[meshCount].flags |= pScene->materials[meshCount].twoSided ? MESH_CONSTANT_FLAG_TWO_SIDED : 0;
+				else // This is an static mesh, we currently don't have any mesh that uses two sided meshes
+					meshConstants[meshCount].flags = 0;
+
+				++meshCount;
+			}
 		}
 
 		BufferLoadDesc meshConstantDesc = {};
@@ -4007,6 +4551,22 @@ public:
 		{
 			instanceDataDesc.ppBuffer = &pInstanceDataBuffer[i];
 			addResource(&instanceDataDesc, NULL);
+		}
+
+		/************************************************************************/
+		// InstanceData
+		/************************************************************************/
+		BufferLoadDesc jointMatrixDesc = {};
+		jointMatrixDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+		jointMatrixDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		jointMatrixDesc.mDesc.mElementCount = gMaxJointMatrixes;
+		jointMatrixDesc.mDesc.mStructStride = sizeof(mat4);
+		jointMatrixDesc.mDesc.mSize = jointMatrixDesc.mDesc.mElementCount * jointMatrixDesc.mDesc.mStructStride;
+		jointMatrixDesc.mDesc.pName = "Joint Matrix Buffer";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			jointMatrixDesc.ppBuffer = &pJointMatrixBuffer[i];
+			addResource(&jointMatrixDesc, NULL);
 		}
 
 		/************************************************************************/
@@ -4142,7 +4702,6 @@ public:
 		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
-		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
 		removeResource(pIndirectDrawArgumentsBufferAll);
 
 		removeResource(pIndirectDataIndexBufferAll);
@@ -4153,11 +4712,12 @@ public:
 		removeResource(pMeshConstantsBuffer);
 
 		/************************************************************************/
-		// InstanceData
+		// InstanceData and JointMatrix
 		/************************************************************************/
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pInstanceDataBuffer[i]);
+			removeResource(pJointMatrixBuffer[i]);
 		}
 
 		/************************************************************************/
@@ -4327,6 +4887,41 @@ public:
 			ASSERT(i < TF_ARRAY_COUNT(currentFrame->gInstanceData));
 			InstanceData* instanceData = &currentFrame->gInstanceData[i];
 			instanceData->modelMtx = mat4::translation(sm->mTranslation) * mat4::rotation(sm->mRotation) * mat4::scale(sm->mScale);
+			instanceData->preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
+		}
+
+		/************************************************************************/
+		// Animation Data
+		/************************************************************************/
+		
+		// When we use Async Compute we need one PreSkinned buffer per frame, this is the offset to the first pre-skinned
+		// vertex for the current frame we are rendering.
+		// If we don't use Async Compute we don't need different offsets, just use one buffer and write to it every frame
+		const uint32_t preSkinnedVertexStartOffsetInUnifiedBuffer = 
+			(gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles)
+			? gPreSkinnedVertexStartOffset + gPreSkinnedVertexCountPerFrame * frameIdx 
+			: gPreSkinnedVertexStartOffset;
+
+		for (uint32_t i = 0; i < gMaxAnimatedInstances; ++i)
+		{
+			const AnimatedMeshInstance* am = &gAnimatedMeshInstances[i];
+
+			{
+				const mat4* src = am->pBoneMatrixes;
+				mat4* dst = currentFrame->gJointMatrixes + am->mJointMatrixOffset;
+				// Cast to void* to suppress warning due to doing memcpy on a class that has an assignment operator
+				memcpy((void*)dst, (void*)src, sizeof(mat4) * am->pGeomData->mJointCount);
+			}
+
+			// Instance Data
+			{
+				const uint32_t instanceDataIdx = gStaticMeshInstanceCount + i;
+				ASSERT(i < TF_ARRAY_COUNT(currentFrame->gInstanceData));
+
+				InstanceData* instanceData = &currentFrame->gInstanceData[instanceDataIdx];
+				instanceData->modelMtx = mat4::translation(am->mTranslation) * mat4::rotation(am->mRotation) * mat4::scale(am->mScale);
+				instanceData->preSkinnedVertexOffset = preSkinnedVertexStartOffsetInUnifiedBuffer + am->mPreSkinnedVertexOffset;
+			}
 		}
 	}
 	/************************************************************************/
@@ -4432,6 +5027,8 @@ public:
 				waitQueueIdle(pGraphicsQueue);
 				waitQueueIdle(pComputeQueue);
 				gFrameCount = 0;
+				gPrevGraphicsSemaphore = NULL;
+				memset(gComputeSemaphores, 0, sizeof(gComputeSemaphores));
 			}
 		}
 
@@ -4461,7 +5058,7 @@ public:
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetShadow->mWidth, (float)pRenderTargetShadow->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetShadow->mWidth, pRenderTargetShadow->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_SHADOW] : pVisBuffGeometry->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_SHADOW] : pGeometryBuffer->mIndex.pBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
         const char* profileNames[NUM_GEOMETRY_SETS] = { "SM Opaque", "SM Alpha", "SM Transparent" };
@@ -4474,13 +5071,13 @@ public:
 
 			if (i == GEOMSET_OPAQUE)
 			{
-				Buffer* pVertexBuffersPositionOnly[] = { pVisBuffGeometry->pVertexBuffers[0] };
-				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionOnly), pVertexBuffersPositionOnly, pVisBuffGeometry->mVertexStrides, NULL);
+				Buffer* pVertexBuffersPositionOnly[] = { GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION) };
+				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionOnly), pVertexBuffersPositionOnly, pSanMiguelGeometry->mVertexStrides, NULL);
 			}
 			else
 			{
-				Buffer* pVertexBuffersPositionAndTextureCoord[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1] };
-				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionAndTextureCoord), pVertexBuffersPositionAndTextureCoord, pVisBuffGeometry->mVertexStrides, NULL);
+				Buffer* pVertexBuffersPositionAndTextureCoord[] = { GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION), GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0) };
+				cmdBindVertexBuffer(cmd, TF_ARRAY_COUNT(pVertexBuffersPositionAndTextureCoord), pVertexBuffersPositionAndTextureCoord, pSanMiguelGeometry->mVertexStrides, NULL);
 			}
 
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
@@ -4545,7 +5142,7 @@ public:
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pVisBuffGeometry->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pGeometryBuffer->mIndex.pBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
 		const char* profileNames[NUM_GEOMETRY_SETS] = { "VB Opaque", "VB Alpha", "VB Transparent" };
@@ -4562,9 +5159,9 @@ public:
 			cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
 
 			cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-			
-			Buffer* pVertexBuffers[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1] };
-			cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pVisBuffGeometry->mVertexStrides, NULL);
+
+			Buffer* pVertexBuffers[] = { GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION), GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0) };
+			cmdBindVertexBuffer(cmd, 2, pVertexBuffers, pSanMiguelGeometry->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBPass[1]);
@@ -4668,7 +5265,7 @@ public:
 			1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0]->mWidth, pRenderTargetDeferredPass[0]->mHeight);
 
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pVisBuffGeometry->pIndexBuffer;
+		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pGeometryBuffer->mIndex.pBuffer;
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
 		const char* profileNames[NUM_GEOMETRY_SETS] = { "DP Opaque", "DP Alpha", "DP Transparent" };
@@ -4686,8 +5283,13 @@ public:
 
 			cmdBindPipeline(cmd, pPipelineDeferredPass[i]);
 
-			Buffer* pVertexBuffers[] = { pVisBuffGeometry->pVertexBuffers[0], pVisBuffGeometry->pVertexBuffers[1], pVisBuffGeometry->pVertexBuffers[2], pVisBuffGeometry->pVertexBuffers[3] };
-			cmdBindVertexBuffer(cmd, 4, pVertexBuffers, pVisBuffGeometry->mVertexStrides, NULL);
+			Buffer* pVertexBuffers[] = {
+				GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION),
+				GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0),
+				GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL),
+				GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT),
+			};
+			cmdBindVertexBuffer(cmd, 4, pVertexBuffers, pSanMiguelGeometry->mVertexStrides, NULL);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetDeferredPass[0]);
 
 			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetDeferredPass[1]);
@@ -5109,7 +5711,7 @@ public:
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
         if (gAppSettings.mAsyncCompute)
         {
-            if (gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
+            if ((gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults) || gAppSettings.mUpdateSimulation)
             {
                 cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gComputeProfileToken, &gFrameTimeDraw);
                 cmdDrawGpuProfile(cmd, float2(8.0f, 425.0f), gGraphicsProfileToken, &gFrameTimeDraw);

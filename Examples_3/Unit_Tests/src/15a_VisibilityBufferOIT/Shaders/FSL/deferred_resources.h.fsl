@@ -30,6 +30,9 @@ STRUCT(GeometryCountOIT)
 	DATA(uint, count, None);
 };
 
+// Needed when processing animated instances
+RES(ByteBuffer, vertexTexCoord, UPDATE_FREQ_NONE, t4, binding = 12);
+
 RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 7);
 RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
 RES(SamplerState, textureFilter, UPDATE_FREQ_NONE, s0, binding = 2);
@@ -120,6 +123,52 @@ float4x4 GetModelViewProjAndMeshIndex(uint geomSet, uint view, uint drawId, out(
         mvp = mul(mvp, Get(instanceData)[instanceIndex].modelMtx);
 	
 	return mvp;
+}
+
+struct DeferredVertexParams
+{
+	float4x4 mvp;
+    float4x4 modelMtx;
+    uint isInstance;
+    uint meshIndex;
+    uint TexCoord;
+};
+
+DeferredVertexParams GetDeferredVertexParams(uint geomSet, uint view, uint drawId, uint vertexId, VsIn attrs)
+{
+    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
+    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
+    uint instanceIndex = (instanceIndexPacked & INSTANCE_INDEX_MASK) >> INSTANCE_INDEX_LOW_BIT;
+    
+    DeferredVertexParams result;
+    result.meshIndex = (instanceIndexPacked & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
+    result.mvp = Get(transform)[view].mvp;
+	result.TexCoord = attrs.TexCoord;
+
+    if (instanceIndex != INSTANCE_INDEX_NONE)
+    {
+        result.isInstance = 1;
+        result.modelMtx = Get(instanceData)[instanceIndex].modelMtx;
+        result.mvp = mul(result.mvp, Get(instanceData)[instanceIndex].modelMtx);
+
+        if (Get(instanceData)[instanceIndex].preSkinnedVertexOffset != PRE_SKINNED_VERTEX_OFFSET_NONE)
+        {
+            // We are processing an animated instance, the indirectDrawArgs.vertexOffset for this instance is offsetting to the animated
+            // vertexes, but there are some attributes we don't pre skin (like texture corrdinates), therefore the GPU won't load these attributes.
+            // We need to read the attributes that we don't pre-skin from the main mesh.
+#if VERTEX_ID_RELATIVE_TO_DRAW
+			uint vertexOffset = Get(meshConstantsBuffer)[result.meshIndex].vertexOffset + vertexId;
+#else
+			vertexId = vertexId - Get(instanceData)[instanceIndex].preSkinnedVertexOffset;
+			uint vertexOffset = Get(meshConstantsBuffer)[result.meshIndex].vertexOffset + vertexId;
+#endif
+            result.TexCoord = LoadByte(Get(vertexTexCoord), vertexOffset << 2);
+        }
+    }
+    else
+        result.isInstance = 0;
+
+    return result;
 }
 
 #endif /* resources_h */

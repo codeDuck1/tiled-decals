@@ -48,14 +48,10 @@
 
 STRUCT(MeshConstants)
 {
-	DATA(uint, faceCount, None);
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
 	DATA(uint, materialID, None);
 	DATA(uint, flags, None); // combination of MESH_CONSTANT_FLAG_*
-	DATA(uint, pad0, None);
-	DATA(uint, pad1, None);
-	DATA(uint, pad2, None);
 };
 
 STRUCT(InstanceData)
@@ -72,6 +68,12 @@ STRUCT(InstanceData)
 	// the vertex data would be reused (same faceCount and indexOffset in MeshConstants) but each MeshConstants entry
 	// would have a different materialID. So we don't need to store materialID here either.
 	// DATA(uint, materialID);
+
+
+	DATA(uint, preSkinnedVertexOffset, None);
+	DATA(uint, pad0, None);
+	DATA(uint, pad1, None);
+	DATA(uint, pad2, None);
 };
 
 // We use the 'uint instanceDataIndex' varialbe to encode two variables:

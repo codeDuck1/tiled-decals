@@ -26,19 +26,25 @@
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "deferred_resources.h.fsl"
 
-PsIn VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId )
+PsIn VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId, SV_VertexID(uint) vertexId)
 {
     INIT_MAIN;
 
-    uint meshIndex;
-    float4x4 mvp = GetModelViewProjAndMeshIndex(GEOMSET_OPAQUE, VIEW_CAMERA, getDrawID(), meshIndex);
+    DeferredVertexParams params = GetDeferredVertexParams(GEOMSET_OPAQUE, VIEW_CAMERA, getDrawID(), vertexId, In);
 
     PsIn Out;
-    Out.Position = mul(mvp, float4(In.Position, 1.0f));
-    Out.TexCoord = unpack2Floats(In.TexCoord);
+    Out.Position = mul(params.mvp, float4(In.Position, 1.0f));
+    Out.TexCoord = unpack2Floats(params.TexCoord);
     Out.Normal = decodeDir(unpackUnorm2x16(In.Normal));
     Out.Tangent = decodeDir(unpackUnorm2x16(In.Tangent));
-    Out.MeshIndex = meshIndex;
+    Out.MeshIndex = params.meshIndex;
+
+    if (params.isInstance != 0)
+    {
+        Out.Normal = mul(adjoint(params.modelMtx), Out.Normal);
+        Out.Tangent = mul(params.modelMtx, float4(Out.Tangent, 0.f)).xyz;
+    }
+
     SET_DRAW_ID(Out, drawId, instanceId);
     RETURN(Out);
 }
