@@ -31,31 +31,11 @@
 
 // This defines the amount of viewports that are going to be culled in parallel.
 #define NUM_CULLING_VIEWPORTS 1
+#define VIEW_CAMERA 0
 
-#if defined(DIRECT3D12)
-#define INDIRECT_ROOT_CONSTANT 1
-#define SET_DRAW_ID(o, drawId, instanceId)
-#else
-#define SET_DRAW_ID(o, drawId, instanceId) o.drawId = instanceId
-#endif
-
-#if defined(ORBIS)
-#define INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS 5
-#else
-#define INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS 8
-#endif
-#if defined(INDIRECT_ROOT_CONSTANT)
-#define INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET   1
-#else
-#define INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET   0
-#endif
-
-// The following values point to the position in the indirect draw buffer that holds the
-// number of draw calls to draw after triangle filtering and batch compaction.
-// This value number is stored in the last position of the indirect draw buffer.
-// So it depends on MAX_DRAWS_INDIRECT
-#define DRAW_COUNTER_SLOT_POS ((MAX_DRAWS_INDIRECT - 1) * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS)
-#define DRAW_COUNTER_SLOT_OFFSET_IN_BYTES (DRAW_COUNTER_SLOT_POS * sizeof(uint))
+#define NUM_GEOMETRY_SETS 2
+#define GEOMSET_OPAQUE 0
+#define GEOMSET_ALPHA_CUTOUT 1
 
 // Size for the material buffer assuming each draw call uses one material index.
 // The 4 values here stands for the 4 types of rendering passes used in the demo:
@@ -64,4 +44,8 @@
 
 // This function is used to get the offset of the current material base index depending
 // on the type of geometry and on the culling view.
-#define BaseMaterialBuffer(alpha, viewID) (((viewID) * 2 + ((alpha) ? 0 : 1)) * MAX_DRAWS_INDIRECT)
+#define BaseMaterialBuffer(VIEW, GEOM) (((VIEW) * NUM_GEOMETRY_SETS + (GEOM)) * MAX_DRAWS_INDIRECT)
+
+#include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
+
+

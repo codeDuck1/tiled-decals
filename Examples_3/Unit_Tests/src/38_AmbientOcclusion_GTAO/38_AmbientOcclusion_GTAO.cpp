@@ -118,7 +118,7 @@ Pipeline*         pPipelineVisibilityBuffer[gNumGeometrySets] = { NULL };
 RootSignature*    pRootSigVisibilityBuffer = NULL;
 CommandSignature* pCmdSignatureVisibilityBuffer = NULL;
 DescriptorSet*    pDescriptorSetVisibilityBuffer[3] = { NULL };
-Buffer*           pIndirectDrawArgumentsBuffer[2] = { NULL };
+Buffer*           pIndirectDrawArgumentsBuffer = { NULL };
 Buffer*			  pIndirectMaterialBufferAll = NULL;
 
 Shader*        pFillFSQShader = NULL;
@@ -488,8 +488,7 @@ public:
 		exitProfiler();
 
 		removeResource(pSanMiguelUniformBuffer);
-		removeResource(pIndirectDrawArgumentsBuffer[0]);
-		removeResource(pIndirectDrawArgumentsBuffer[1]);
+		removeResource(pIndirectDrawArgumentsBuffer);
 		removeResource(pIndirectMaterialBufferAll);
 		removeResource(pIsTwoSidedMaterialBuffer);
 
@@ -732,7 +731,7 @@ public:
 		if (dataLoaded)
 		{
 			Geometry& sanMiguelMesh = *pGeom;
-			for (uint32_t i = 0; i < gNumGeometrySets; ++i) // 2 geometry sets
+			for (uint32_t i = 0; i < gNumGeometrySets; ++i)
 			{
 				cmdBindPipeline(cmd, pPipelineVisibilityBuffer[i]);
 				cmdBindIndexBuffer(cmd, sanMiguelMesh.pIndexBuffer, sanMiguelMesh.mIndexType, 0);
@@ -740,11 +739,14 @@ public:
 				cmdBindVertexBuffer(cmd, 2, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSetVisibilityBuffer[0]);
 				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVisibilityBuffer[1]);
-				if (i == 1)
+				if (i == GEOMSET_ALPHA_CUTOUT) // Bind diffuse textures
 					cmdBindDescriptorSet(cmd, 0, pDescriptorSetVisibilityBuffer[2]);
 
-				cmdExecuteIndirect(cmd, pCmdSignatureVisibilityBuffer, gDrawCount[i], pIndirectDrawArgumentsBuffer[i], 0, pIndirectDrawArgumentsBuffer[i],
-					DRAW_COUNTER_SLOT_OFFSET_IN_BYTES);
+				const uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
+				const uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+				cmdExecuteIndirect(cmd, pCmdSignatureVisibilityBuffer, gDrawCount[i],
+					pIndirectDrawArgumentsBuffer, indirectBufferByteOffset, 
+					pIndirectDrawArgumentsBuffer, indirectBufferCounterByteOffset);
 			}
 		}
 
@@ -1506,7 +1508,7 @@ public:
 			}
 
 			{
-				DescriptorData params[16] = {};
+				DescriptorData params[15] = {};
 
 				// GTAO
 				params[0].pName = "cbGTAOConsts";
@@ -1525,23 +1527,21 @@ public:
 				params[6].ppBuffers = &pGeom->pVertexBuffers[2];
 				params[7].pName = "g_vertexPositions";
 				params[7].ppBuffers = &pGeom->pVertexBuffers[0];
-				params[8].pName = "g_drawArgs_opaque";
-				params[8].ppBuffers = &pIndirectDrawArgumentsBuffer[0];
-				params[9].pName = "g_drawArgs_alphatest";
-				params[9].ppBuffers = &pIndirectDrawArgumentsBuffer[1];
-				params[10].pName = "cbObject";
-				params[10].ppBuffers = &pSanMiguelUniformBuffer;
-				params[11].pName = "g_indirectMaterialBuffer";
-				params[11].ppBuffers = &pIndirectMaterialBufferAll;
-				params[12].pName = "g_isTwoSidedMaterialBuffer";
-				params[12].ppBuffers = &pIsTwoSidedMaterialBuffer;
-				params[13].pName = "g_outDebugViewspacePositions";
-				params[13].ppTextures = &pDebugViewspacePositions;
-				params[14].pName = "g_outDebugViewNormals";
-				params[14].ppTextures = &pDebugViewNormals;
-				params[15].pName = "g_outDebugViewNormalsNegated";
-				params[15].ppTextures = &pDebugViewNormalsNegated;
-				updateDescriptorSet(pRenderer, 0, pDescriptorSetGTAO[0], 16, params);
+				params[8].pName = "g_drawArgs";
+				params[8].ppBuffers = &pIndirectDrawArgumentsBuffer;
+				params[9].pName = "cbObject";
+				params[9].ppBuffers = &pSanMiguelUniformBuffer;
+				params[10].pName = "g_indirectMaterialBuffer";
+				params[10].ppBuffers = &pIndirectMaterialBufferAll;
+				params[11].pName = "g_isTwoSidedMaterialBuffer";
+				params[11].ppBuffers = &pIsTwoSidedMaterialBuffer;
+				params[12].pName = "g_outDebugViewspacePositions";
+				params[12].ppTextures = &pDebugViewspacePositions;
+				params[13].pName = "g_outDebugViewNormals";
+				params[13].ppTextures = &pDebugViewNormals;
+				params[14].pName = "g_outDebugViewNormalsNegated";
+				params[14].ppTextures = &pDebugViewNormalsNegated;
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetGTAO[0], 15, params);
 			}
 
 			{
@@ -1676,75 +1676,60 @@ public:
 		/************************************************************************/
 		const uint32_t numBatches = pGeom->mDrawArgCount;
 		uint32_t materialIDPerDrawCall[MATERIAL_BUFFER_SIZE] = {};
-		uint32_t indirectArgsNoAlphaDwords[MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = {};
-		uint32_t indirectArgsDwords[MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = {};
+		uint32_t indirectArgsDwords[NUM_GEOMETRY_SETS * MAX_DRAWS_INDIRECT_ELEMENTS] = {};
 
-		uint32_t iAlpha = 0, iNoAlpha = 0;
+		uint32_t geomsetDrawCounts[NUM_GEOMETRY_SETS] = {};
 		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
 			Material* mat = &pScene->materials[matID];
 
-			if (mat->alphaTested)
-			{
-				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset];
-				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pSettings->mIndirectRootConstant)
-				{
-					indirectArgsDwords[iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = iAlpha;
-				}
-				else
-				{
-					// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-					arg->mStartInstance = iAlpha;
-				}
+			const uint32_t geomset = mat->alphaTested ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+			const uint32_t draw = geomsetDrawCounts[geomset];
+			
+			uint32_t indirectArgsDwordsIndex = geomset * MAX_DRAWS_INDIRECT_ELEMENTS + draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
 
-				for (uint32_t j = 0; j < gNumViews; ++j)
-					materialIDPerDrawCall[BaseMaterialBuffer(true, j) + iAlpha] = matID;
-				iAlpha++;
-				}
+			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
+			*arg = pScene->geom->pDrawArgs[i];
+			if (pRenderer->pSettings->mIndirectRootConstant)
+			{
+				indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
+			}
 			else
 			{
-				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsNoAlphaDwords[iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset];
-				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pSettings->mIndirectRootConstant)
-				{
-					indirectArgsNoAlphaDwords[iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS] = iNoAlpha;
-				}
-				else
-				{
-					// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-					arg->mStartInstance = iNoAlpha;
-				}
+				// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
+				arg->mStartInstance = draw;
+			}
 
-				for (uint32_t j = 0; j < gNumViews; ++j)
-					materialIDPerDrawCall[BaseMaterialBuffer(false, j) + iNoAlpha] = matID;
-				iNoAlpha++;
+			for (uint32_t j = 0; j < gNumViews; ++j)
+				materialIDPerDrawCall[BaseInstanceBuffer(geomset, j) + draw] = matID;
+
+			geomsetDrawCounts[geomset]++;
+		}
+
+		for(uint32_t geomset = 0; geomset < NUM_GEOMETRY_SETS; ++geomset)
+		{
+			indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, geomset, DRAW_COUNTER_SLOT_POS)] = geomsetDrawCounts[geomset];
+
+			for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+			{
+				gDrawCount[geomset] = geomsetDrawCounts[geomset];
 			}
 		}
-		indirectArgsDwords[DRAW_COUNTER_SLOT_POS] = iAlpha;
-		indirectArgsNoAlphaDwords[DRAW_COUNTER_SLOT_POS] = iNoAlpha;
 
-		gDrawCount[0] = iNoAlpha;
-		gDrawCount[1] = iAlpha;
-
-		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
-		for (uint32_t i = 0; i < gNumGeometrySets; ++i)
-		{
-			// Setup uniform data for draw batch data
-			BufferLoadDesc indirectBufferDesc = {};
-			indirectBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDIRECT_BUFFER | DESCRIPTOR_TYPE_BUFFER;
-			indirectBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-			indirectBufferDesc.mDesc.mElementCount = MAX_DRAWS_INDIRECT * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
-			indirectBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
-			indirectBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT;
-			indirectBufferDesc.mDesc.mSize = indirectBufferDesc.mDesc.mElementCount * indirectBufferDesc.mDesc.mStructStride;
-			indirectBufferDesc.pData = i == 0 ? indirectArgsNoAlphaDwords : indirectArgsDwords;
-			indirectBufferDesc.ppBuffer = &pIndirectDrawArgumentsBuffer[i];
-			indirectBufferDesc.mDesc.pName = "Indirect Buffer Desc";
-			addResource(&indirectBufferDesc, NULL);
-		}
+		// Setup uniform data for draw batch data
+		BufferLoadDesc indirectBufferDesc = {};
+		indirectBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDIRECT_BUFFER | DESCRIPTOR_TYPE_BUFFER;
+		indirectBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		indirectBufferDesc.mDesc.mElementCount = MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS;
+		indirectBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+		indirectBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_INDIRECT_ARGUMENT;
+		indirectBufferDesc.mDesc.mSize = indirectBufferDesc.mDesc.mElementCount * indirectBufferDesc.mDesc.mStructStride;
+		indirectBufferDesc.pData = indirectArgsDwords;
+		indirectBufferDesc.ppBuffer = &pIndirectDrawArgumentsBuffer;
+		indirectBufferDesc.mDesc.pName = "Indirect Buffer Desc";
+		addResource(&indirectBufferDesc, NULL);
 
 		BufferLoadDesc indirectDesc = {};
 		indirectDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;

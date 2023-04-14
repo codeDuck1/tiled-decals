@@ -111,8 +111,7 @@ HRESULT hook_create_placed_resource(
 	D3D12_RESOURCE_STATES startState,
 	ID3D12Resource** ppOutResource)
 {
-	const decltype(pPlacement->mDx)* placement = &pPlacement->mDx;
-	return pRenderer->mDx.pDevice->CreatePlacedResource(placement->pHeap, placement->mOffset,
+	return pRenderer->mDx.pDevice->CreatePlacedResource(pPlacement->pHeap->mDx.pHeap, pPlacement->mOffset,
 		pDesc, startState, pClearValue, IID_PPV_ARGS(ppOutResource));
 }
 

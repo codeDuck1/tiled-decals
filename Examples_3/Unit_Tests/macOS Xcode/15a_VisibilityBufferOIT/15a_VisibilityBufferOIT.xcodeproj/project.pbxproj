@@ -13,6 +13,8 @@
 		B235DC8020EC387C00592362 /* ModelIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7F20EC387C00592362 /* ModelIO.framework */; };
 		B2660C8B27B3435C00D6F447 /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C19CA627B340E4002A446D /* libThe-Forge.a */; };
 		B273DE1F280F2A83008E05BB /* deferred_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B273DE16280F2A83008E05BB /* deferred_resources.h.fsl */; };
+		B2AE336D29AE10470039BEC0 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE335E29AE101D0039BEC0 /* ozz_animation.a */; };
+		B2AE336E29AE10470039BEC0 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE336029AE101D0039BEC0 /* ozz_base.a */; };
 		B2C19CD727B3418C002A446D /* light_cull_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CAF27B3418B002A446D /* light_cull_resources.h.fsl */; };
 		B2C19CE127B3418C002A446D /* vb_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CB927B3418B002A446D /* vb_resources.h.fsl */; };
 		B2C19CF727B3418C002A446D /* shader_defs.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CCF27B3418C002A446D /* shader_defs.h.fsl */; };
@@ -30,6 +32,62 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		B2AE335B29AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 88DF3489E6364B89869CC71D;
+			remoteInfo = json;
+		};
+		B2AE335D29AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = AD14F53CA01347BBA91C7F42;
+			remoteInfo = ozz_animation;
+		};
+		B2AE335F29AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = A69A1ECFEC9145D3A46BAA96;
+			remoteInfo = ozz_base;
+		};
+		B2AE336129AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = D0796ACD211ED7370028AFFD;
+			remoteInfo = ozz_animation_IOS;
+		};
+		B2AE336329AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = D0796ADE211ED7430028AFFD;
+			remoteInfo = ozz_base_IOS;
+		};
+		B2AE336529AE101D0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = B28C6EEE21B209AA00FBA1BF;
+			remoteInfo = "ozz_animation offline";
+		};
+		B2AE336829AE102A0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = B578F05FA1304339B5CEB8AB;
+			remoteInfo = ozz_animation;
+		};
+		B2AE336A29AE102A0039BEC0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = ECEC0611C3BB4CAF82DAF102;
+			remoteInfo = ozz_base;
+		};
 		B2C19CA527B340E4002A446D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */;
@@ -68,6 +126,8 @@
 		B273DE19280F2A83008E05BB /* deferred_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass.frag.fsl; sourceTree = "<group>"; };
 		B273DE1A280F2A83008E05BB /* deferred_shade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_shade.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_shade.vert.fsl; sourceTree = "<group>"; };
 		B273DE1B280F2A83008E05BB /* deferred_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass_alpha.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass_alpha.frag.fsl; sourceTree = "<group>"; };
+		B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
+		B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = pre_skin_vertexes.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/pre_skin_vertexes.comp.fsl; sourceTree = "<group>"; };
 		B2C19CAA27B3418B002A446D /* CurveConversion.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = CurveConversion.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/CurveConversion.frag.fsl; sourceTree = "<group>"; };
 		B2C19CAB27B3418B002A446D /* sun.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = sun.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/sun.vert.fsl; sourceTree = "<group>"; };
 		B2C19CAC27B3418B002A446D /* visibilityBuffer_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass_alpha.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_pass_alpha.frag.fsl; sourceTree = "<group>"; };
@@ -136,6 +196,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B2AE336D29AE10470039BEC0 /* ozz_animation.a in Frameworks */,
+				B2AE336E29AE10470039BEC0 /* ozz_base.a in Frameworks */,
 				B2660C8B27B3435C00D6F447 /* libThe-Forge.a in Frameworks */,
 				651017B522253A5E009A1174 /* MetalPerformanceShaders.framework in Frameworks */,
 				B235DC8020EC387C00592362 /* ModelIO.framework in Frameworks */,
@@ -152,6 +214,19 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		B2AE335329AE101D0039BEC0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B2AE335C29AE101D0039BEC0 /* json_d.a */,
+				B2AE335E29AE101D0039BEC0 /* ozz_animation.a */,
+				B2AE336029AE101D0039BEC0 /* ozz_base.a */,
+				B2AE336229AE101D0039BEC0 /* ozz_animation_IOS.a */,
+				B2AE336429AE101D0039BEC0 /* ozz_base_IOS.a */,
+				B2AE336629AE101D0039BEC0 /* ozz_animation offline.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		B2C19CA127B340E4002A446D /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -176,6 +251,7 @@
 		D2C8A3D21F13CD650099B68D /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */,
 				09D4FF4F2821FDD9000E3229 /* ShaderList.fsl */,
 				B273DE1B280F2A83008E05BB /* deferred_pass_alpha.frag.fsl */,
 				B273DE12280F2A82008E05BB /* deferred_pass_transparent.frag.fsl */,
@@ -243,6 +319,7 @@
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
+				B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */,
 				D2D30A171F4772740086ED2E /* Fonts */,
 				D2D307F01F475F720086ED2E /* Meshes */,
 				D2C8A3D21F13CD650099B68D /* Shaders */,
@@ -314,6 +391,8 @@
 			buildRules = (
 			);
 			dependencies = (
+				B2AE336929AE102A0039BEC0 /* PBXTargetDependency */,
+				B2AE336B29AE102A0039BEC0 /* PBXTargetDependency */,
 				B2C19D0227B341DF002A446D /* PBXTargetDependency */,
 			);
 			name = 15a_VisibilityBufferOIT;
@@ -349,6 +428,10 @@
 			projectDirPath = "";
 			projectReferences = (
 				{
+					ProductGroup = B2AE335329AE101D0039BEC0 /* Products */;
+					ProjectRef = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
+				},
+				{
 					ProductGroup = B2C19CA127B340E4002A446D /* Products */;
 					ProjectRef = E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */;
 				},
@@ -361,6 +444,48 @@
 /* End PBXProject section */
 
 /* Begin PBXReferenceProxy section */
+		B2AE335C29AE101D0039BEC0 /* json_d.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = json_d.a;
+			remoteRef = B2AE335B29AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B2AE335E29AE101D0039BEC0 /* ozz_animation.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = ozz_animation.a;
+			remoteRef = B2AE335D29AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B2AE336029AE101D0039BEC0 /* ozz_base.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = ozz_base.a;
+			remoteRef = B2AE335F29AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B2AE336229AE101D0039BEC0 /* ozz_animation_IOS.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = ozz_animation_IOS.a;
+			remoteRef = B2AE336129AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B2AE336429AE101D0039BEC0 /* ozz_base_IOS.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = ozz_base_IOS.a;
+			remoteRef = B2AE336329AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B2AE336629AE101D0039BEC0 /* ozz_animation offline.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = "ozz_animation offline.a";
+			remoteRef = B2AE336529AE101D0039BEC0 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		B2C19CA627B340E4002A446D /* libThe-Forge.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
@@ -448,6 +573,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		B2AE336929AE102A0039BEC0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ozz_animation;
+			targetProxy = B2AE336829AE102A0039BEC0 /* PBXContainerItemProxy */;
+		};
+		B2AE336B29AE102A0039BEC0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ozz_base;
+			targetProxy = B2AE336A29AE102A0039BEC0 /* PBXContainerItemProxy */;
+		};
 		B2C19D0227B341DF002A446D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = "The-Forge";

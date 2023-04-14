@@ -1747,9 +1747,9 @@ public:
 			triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 			FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, computeCmd, &triangleFilteringDesc);
 
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
-			gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * NUM_GEOMETRY_SETS;
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+			gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			//triangleFilteringPass(computeCmd, gComputeProfileToken, frameIdx);
 
 			cmdBeginGpuTimestampQuery(computeCmd, gComputeProfileToken, "Clear Light Clusters");
@@ -1875,9 +1875,9 @@ public:
 				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
 
-				gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
-				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
-				gPerFrame[frameIdx].gTotalDrawCount = stats.mDrawCount * NUM_GEOMETRY_SETS;
+				gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			}
 
 			if (!gAppSettings.mAsyncCompute || !gAppSettings.mFilterTriangles)
@@ -3658,67 +3658,46 @@ public:
 		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 
-		uint32_t iAlpha = 0, iNoAlpha = 0;
+		uint32_t geomsetDrawCounts[NUM_GEOMETRY_SETS] = {};
 		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
 			Material* mat = &pScene->materials[matID];
 
-			if (mat->alphaTested)
+			const uint32_t geomset = mat->alphaTested ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+			const uint32_t draw = geomsetDrawCounts[geomset];
+			
+			uint32_t indirectArgsDwordsIndex = geomset * MAX_DRAWS_INDIRECT_ELEMENTS + draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
+
+			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
+			*arg = pScene->geom->pDrawArgs[i];
+			if (pRenderer->pSettings->mIndirectRootConstant)
 			{
-				uint32_t indirectArgsDwordsIndex = GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + iAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
-
-				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pSettings->mIndirectRootConstant)
-				{
-					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iAlpha;
-				}
-				else
-				{
-					// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-					arg->mStartInstance = iAlpha;
-				}
-
-				for (uint32_t j = 0; j < gNumViews; ++j)
-					materialIDPerDrawCall[BaseInstanceBuffer(true, j) + iAlpha] = matID;
-
-				iAlpha++;
+				indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
 			}
 			else
 			{
-				uint32_t indirectArgsDwordsIndex = GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + iNoAlpha * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
+				// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
+				arg->mStartInstance = draw;
+			}
 
-				IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
-				*arg = pScene->geom->pDrawArgs[i];
-				if (pRenderer->pSettings->mIndirectRootConstant)
-				{
-					indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = iNoAlpha;
-				}
-				else
-				{
-					// No drawId or gl_DrawId but instance id works as expected so use that as the draw id
-					arg->mStartInstance = iNoAlpha;
-				}
+			for (uint32_t j = 0; j < gNumViews; ++j)
+				materialIDPerDrawCall[BaseInstanceBuffer(geomset, j) + draw] = matID;
 
-				for (uint32_t j = 0; j < gNumViews; ++j)
-					materialIDPerDrawCall[BaseInstanceBuffer(false, j) + iNoAlpha] = matID;
+			geomsetDrawCounts[geomset]++;
+		}
 
-				iNoAlpha++;
+		for(uint32_t geomset = 0; geomset < NUM_GEOMETRY_SETS; ++geomset)
+		{
+			indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, geomset, DRAW_COUNTER_SLOT_POS)] = geomsetDrawCounts[geomset];
+
+			for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+			{
+				gPerFrame[frameIdx].gDrawCount[geomset] = geomsetDrawCounts[geomset];
 			}
 		}
 
-		indirectArgsDwords[GEOMSET_OPAQUE * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iNoAlpha;
-		indirectArgsDwords[GEOMSET_ALPHA_CUTOUT * MAX_DRAWS_INDIRECT_ELEMENTS + DRAW_COUNTER_SLOT_POS] = iAlpha;
-
-		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-		{
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
-		}
-
-		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
 		// Setup uniform data for draw batch data
 		BufferLoadDesc indirectBufferDesc = {};
 		indirectBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDIRECT_BUFFER | DESCRIPTOR_TYPE_BUFFER;
@@ -3896,7 +3875,6 @@ public:
 		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
-		// DX12 / Vulkan needs two indirect buffers since ExecuteIndirect is not called per mesh but per geometry set (ALPHA_TEST and OPAQUE)
 		removeResource(pIndirectDrawArgumentsBufferAll);
 
 		removeResource(pIndirectMaterialBufferAll);

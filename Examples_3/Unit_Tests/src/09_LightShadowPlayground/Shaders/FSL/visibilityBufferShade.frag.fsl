@@ -463,7 +463,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	uint alpha1_opaque0 = (alphaBitDrawIDTriID >> ALPH_IS_LOW_BIT);
 
 	//this is the start vertex of the current draw batch
-	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
+	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET;
 	// View is always 0, since only CAMERA_VIEW sets are stored
     uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, alpha1_opaque0, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
 	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];

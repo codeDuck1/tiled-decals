@@ -24,37 +24,12 @@
 
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h"
-
-CBUFFER(cbCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
-{
-	DATA(float4x4, view, None);
-	DATA(float4x4, projView, None);
-	DATA(float4x4, prevProjView, None);
-    DATA(float4x4, proj, None);
-    DATA(float4x4, invProjView, None);
-	DATA(float4, camPos, None);
-    DATA(float, zNear, None);
-    DATA(float, zFar, None);
-};
-
-CBUFFER(cbObject, UPDATE_FREQ_PER_DRAW, b1, binding = 0)
-{
-	DATA(float4x4, worldMat, None);
-};
+#include "vb_resources.h.fsl"
 
 STRUCT(VsInAlphaTested)
 {
     DATA(float3, position, POSITION);
     DATA(uint, texCoord, TEXCOORD);
-};
-
-STRUCT(PsInAlphaTested)
-{
-	DATA(float4, position, SV_Position);
-	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
 };
 
 PsInAlphaTested VS_MAIN( VsInAlphaTested In, SV_InstanceID(uint) instanceId )

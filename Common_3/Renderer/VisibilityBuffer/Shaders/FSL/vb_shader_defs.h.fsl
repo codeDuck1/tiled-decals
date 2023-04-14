@@ -35,6 +35,17 @@
 #define MAX_TEXTURE_UNITS 256U
 #endif
 
+// Ammount of vertexes that will be processed in parallel by the compute shader in
+// the pre skin geometry step, transforming all vertexes by skinning matrixes and leaving them
+// ready to be processed by the triangle filtering stage.
+// Should be a multiple of the wavefront size
+#define SKIN_BATCH_SIZE 256
+
+// Limits the amount of skinning batches we can process on the GPU.
+// It depends on the amoutnt of data we need to store in the constant buffers, since
+// the max constant buffer size is 64KB -> sizeof(PreSkinBatchData) * 2048 = 64KB
+#define SKIN_BATCH_COUNT 2048
+
 // This defines the amount of triangles that will be processed in parallel by the
 // compute shader in the triangle filtering process.
 // Should be a multiple of the wavefront size
@@ -42,8 +53,9 @@
 
 // FILTER_BATCH_COUNT limits the amount of triangle batches we can process on the GPU.
 // It depends on the amoutnt of data we need to store in the constant buffers, since
-// the max constant buffer size is 64KB - sizeof(FilterBatchData) * 2048 = 64KB
+// the max constant buffer size is 64KB -> sizeof(FilterBatchData) * 2048 = 64KB
 #define FILTER_BATCH_COUNT 2048
+
 
 // This defines the amount of viewports that are going to be culled in parallel.
 #ifndef NUM_CULLING_VIEWPORTS
@@ -146,6 +158,25 @@
 #define INSTANCE_INDEX_NONE uint(-1)
 #endif
 
+#ifndef PRE_SKINNED_VERTEX_OFFSET_NONE
+#define PRE_SKINNED_VERTEX_OFFSET_NONE uint(-1)
+#endif
+
+/*
+typedef struct IndirectDrawIndexArguments
+{
+	uint32_t mIndexCount;
+	uint32_t mInstanceCount;
+	uint32_t mStartIndex;
+	uint32_t mVertexOffset;
+	uint32_t mStartInstance;
+} IndirectDrawIndexArguments;
+*/
+#define INDIRECT_DRAW_ARGUMENTS_INDEX_COUNT_OFFSET (INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 0)
+#define INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET (INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2)
+#define INDIRECT_DRAW_ARGUMENTS_VERTEX_OFFSET_OFFSET (INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 3)
+#define INDIRECT_DRAW_ARGUMENTS_START_INSTANCE_OFFSET (INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 4)
+
 // This function is used to get the offset of the IndirectDrawArgsBuffer index depending
 // on the type of geometry and on the culling view.
 #define GET_INDIRECT_DRAW_ELEM_INDEX(VIEW, GEOM, ELEM) (((((VIEW) * NUM_GEOMETRY_SETS) + (GEOM)) * MAX_DRAWS_INDIRECT_ELEMENTS)  + (ELEM))
@@ -154,6 +185,16 @@
 
 // Size for the IndirectDrawArgsBuffer
 #define INDIRECT_DRAW_ARGS_BUFFER_SIZE (MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * NUM_CULLING_VIEWPORTS)
+
+
+// While processing animated instances we sometimes need to access VertexID, DirectX12 treats vertexID differently to other APIs
+#if defined(DIRECT3D12)
+// VertexID starts at 0 from the first drawn vertex, no matter the offset. If vertexOffset=X first VertexID=0
+#define VERTEX_ID_RELATIVE_TO_DRAW 1
+#else
+// VertexID is always the ID of the vertex in the entire mesh. If vertexOffset=X first VertexID=X
+#define VERTEX_ID_RELATIVE_TO_DRAW 0
+#endif
 
 CBUFFER(PerFrameVBConstants, UPDATE_FREQ_PER_FRAME, b1, binding = 1)
 {

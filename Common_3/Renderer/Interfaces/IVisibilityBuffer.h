@@ -26,14 +26,7 @@
 
 #include "../../Application/Config.h"
 #include "../../Utilities/Math/MathTypes.h"
-
-typedef struct Renderer Renderer;
-typedef struct Pipeline Pipeline;
-typedef struct DescriptorSet DescriptorSet;
-typedef struct Cmd Cmd;
-typedef struct IndirectDrawIndexArguments IndirectDrawIndexArguments;
-
-typedef struct Buffer Buffer;
+#include "../../Graphics/Interfaces/IGraphics.h"
 
 typedef enum FilterContainerType
 {
@@ -52,7 +45,6 @@ typedef struct FilterContainer
 	uint32_t mFilterBatchCount;
 	uint32_t mTriangleCount;
 	Cluster* pClusters;  // if valid points to an array of exactly mFilterBatchCount elements
-
 } FilterContainer;
 
 typedef struct FilterContainerDescriptor
@@ -74,6 +66,72 @@ typedef struct FilterContainerDescriptor
 
 FORGE_RENDERER_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer);
 FORGE_RENDERER_API void removeVBFilterContainer(FilterContainer* pContainer);
+
+// In order to be able to use Async Compute with Animations we need to use Buffer Aliasing, which means we need to allocate the Heaps
+// for the vertex buffers upfront and then use these to create the aliased buffers.
+typedef struct PreSkinACVertexBuffersDesc
+{
+	uint32_t mNumBuffers;
+
+	uint32_t mMaxStaticVertexCount;
+	uint32_t mMaxPreSkinnedVertexCountPerFrame;
+} PreSkinACVertexBuffersDesc;
+
+// Buffer that alias memory in the main Vertex Buffer.
+// This Buffer is used as input/output buffer during Pre-Skin pass on Async Compute queue.
+// The reason we need this is because we cannot write to the main VertexBuffer that's used in the Graphics queue in parallel.
+typedef struct PreSkinACAliasedBuffer
+{
+	uint64_t mVBSize;               // Size for the main VB for this attribute (static geometry + pre-skin geometry)
+	ResourcePlacement mVBPlacement; // Placement that allocates all memory used by the main Vertex Buffer
+	
+	uint64_t mOutputMemoryStartOffset; // Offset where the pre-skin data starts
+	uint64_t mOutputMemorySize;        // Total size used by the pre-skin data, for all dataBuffers
+
+	// Values filled of the array are [0, VisibilityBufferDesc::mNumBuffers)
+	// Index i contains the buffers to be used when using dataBuffer i for rendering
+	Buffer* pPreSkinBuffers[VISIBILITY_BUFFER_MAX_NUM_BUFFERS];
+} PreSkinACAliasedBuffer;
+
+typedef struct PreSkinACVertexBuffers
+{
+	// One Heap for all vertex buffers that contain animated attributes
+	ResourceHeap* pHeap;
+
+	PreSkinACAliasedBuffer mPositions;
+	PreSkinACAliasedBuffer mNormals;
+	PreSkinACAliasedBuffer mTangents;
+
+	// Buffers contain offsets to the first PreSkinned vertex (see outputBufferOffsets in pre_skin_vertexes.h.fsl)
+	Buffer* pShaderOffsets[VISIBILITY_BUFFER_MAX_NUM_BUFFERS];
+} PreSkinACVertexBuffers;
+
+FORGE_RENDERER_API void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertexBuffersDesc* pDesc, PreSkinACVertexBuffers** pOut);
+FORGE_RENDERER_API void exitVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertexBuffers* pBuffers);
+
+struct PreSkinContainer
+{
+	/**********************************/
+	// Per mesh variables
+	/**********************************/
+	uint32_t mVertexCount;
+	// Offset into the positions vertex buffer where positions for this mesh are stored
+	uint32_t mVertexPositionOffset;
+	// Offset into the joints/weights vertex buffers where joint/weight data is stored for this mesh.
+	// This offset can be different to mVertexPositionOffset since all meshes in the scene have positions but not all have joints, 
+	// therefore the joints buffer is smaller.
+	uint32_t mJointOffset;
+
+	/**********************************/
+	// Per instance variables
+	/**********************************/
+	// Offset into the matrix buffer that contains all matrixes for all animated objects, 
+	// jointIndex data read from the jointsBuffer will determine how far on this buffer we access
+	uint32_t mJointMatrixOffset;
+	// Base offset where to write skinned data,
+	// output will be stored in the range [mOutputVertexOffset, mOutputVertexOffset + mVertexCount)
+	uint32_t mOutputVertexOffset;
+};
 
 // Visibility buffer
 typedef struct VisibilityBuffer
@@ -107,10 +165,39 @@ typedef struct VisibilityBufferDesc
 	uint32_t mNumGeometrySets;
 	uint32_t mNumViews;
 
+	bool mEnablePreSkinPass;
+	uint32_t mPreSkinBatchSize;
+	uint32_t mPreSkinBatchCount;
+
 } VisibilityBufferDesc;
 
 FORGE_RENDERER_API  bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc, VisibilityBuffer** ppVisibilityBuffer);
 FORGE_RENDERER_API  void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer);
+
+typedef struct PreSkinVertexesPassDesc
+{
+	uint64_t mGpuProfileToken;
+
+	Pipeline* pPipelinePreSkinVertexes;
+	DescriptorSet* pDescriptorSetPreSkinVertexes;
+	DescriptorSet* pDescriptorSetPreSkinVertexesPerFrame;
+	
+	Buffer** ppPreSkinOutputVertexBuffers;
+	const PreSkinContainer* pPreSkinContainers;
+	uint32_t mPreSkinOutputVertexBufferCount;
+	uint32_t mPreSkinContainerCount;
+
+	uint32_t mFrameIndex;
+} PreSkinVertexesPassDesc;
+
+typedef struct PreSkinVertexesStats
+{
+	uint32_t mTotalVertexes;
+	uint32_t mTotalVertexBatches;
+	uint32_t mTotalShaderDispatches;
+} PreSkinVertexesStats;
+
+FORGE_RENDERER_API PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, PreSkinVertexesPassDesc* pDesc);
 
 // TODO: reduce required items
 typedef struct TriangleFilteringPassDesc
@@ -140,9 +227,15 @@ typedef struct TriangleFilteringPassDesc
 
 typedef struct FilteringStats
 {
-	uint32_t mTotalBatches;
-	uint32_t mCulledBatches;
-	uint32_t mDrawCount;
+	uint32_t mProcessedTriangleClusters; // Number of FilterContainers that used FILTER_CONTAINER_TYPE_CLUSTER
+	uint32_t mCulledTriangleClusters;    // Number of clusters that were not sent to the GPU due to ClusterCulling. Always (mCulledTriangleClusters <= mProcessedTriangleClusters)
+
+	uint32_t mTotalProcessedTriangleBatches;  // Total processed triangle batches
+	uint32_t mTotalSubmittedTriangleBatches;  // Number of batches submitted to the GPU -> (mTotalProcessedTriangleBatches - mCulledTriangleClusters)
+	uint32_t mTotalShaderDispatches;          // Number of triangle_filtering shader dispatches
+
+	uint32_t mGeomsetDrawCounts[VISIBILITY_BUFFER_MAX_GEOMETRY_SETS];     // DrawCount per geometry set
+	uint32_t mTotalDrawCount;         // Summed draw count for all elements in mGeomsetDrawCounts
 } FilterPassStats;
 
 FORGE_RENDERER_API  FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, TriangleFilteringPassDesc* pDesc);

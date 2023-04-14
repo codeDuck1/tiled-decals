@@ -57,7 +57,7 @@ typedef struct Scene
 	uint32_t                           materialCount;
 } Scene;
 
-Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ, VertexLayout* pVertexLayout, GeometryLoadBigBuffers* pBigBuffers);
+Scene* loadScene(float scale, float offsetX, float offsetY, float offsetZ, const GeometryLoadDesc* pTemplate);
 void   removeScene(Scene* scene);
 
 void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);

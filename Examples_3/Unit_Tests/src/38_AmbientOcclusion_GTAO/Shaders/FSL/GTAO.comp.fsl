@@ -92,13 +92,12 @@ RES(Tex2D(float4), g_vbTex, UPDATE_FREQ_NONE, t1, binding = 7);
 RES(ByteBuffer, g_indices, UPDATE_FREQ_NONE, t2, binding = 8);
 RES(ByteBuffer, g_vertexNormals, UPDATE_FREQ_NONE, t3, binding = 9);
 RES(ByteBuffer, g_vertexPositions, UPDATE_FREQ_NONE, t4, binding = 10);
-RES(Buffer(uint), g_drawArgs_opaque, UPDATE_FREQ_NONE, t5, binding = 11);
-RES(Buffer(uint), g_drawArgs_alphatest, UPDATE_FREQ_NONE, t6, binding = 12);
-RES(Buffer(uint), g_indirectMaterialBuffer, UPDATE_FREQ_NONE, t7, binding = 13);
-RES(Buffer(uint), g_isTwoSidedMaterialBuffer, UPDATE_FREQ_NONE, t8, binding = 14);
+RES(Buffer(uint), g_drawArgs, UPDATE_FREQ_NONE, t5, binding = 11);
+RES(Buffer(uint), g_indirectMaterialBuffer, UPDATE_FREQ_NONE, t7, binding = 12);
+RES(Buffer(uint), g_isTwoSidedMaterialBuffer, UPDATE_FREQ_NONE, t8, binding = 13);
 
-RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s0, binding = 15);
-RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s1, binding = 16);
+RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s0, binding = 14);
+RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s1, binding = 15);
 
 float4 XeGTAO_CalculateEdges( const float centerZ, const float leftZ, const float rightZ, const float topZ, const float bottomZ )
 {
@@ -414,11 +413,13 @@ float3 GetViewspaceNormal(uint2 samplePos, float2 screenPos)
 	uint triangleID = (alphaBit_drawID_triID & 0x007FFFFF);
 	uint alpha1_opaque0 = (alphaBit_drawID_triID >> 31);
 
+    uint geomSet = alpha1_opaque0; // GEOMSET_OPAQUE = 0, GEOMSET_ALPHA_CUTOUT = 1 (we don't have alpha blend in UT38)
+
 	// This is the start vertex of the current draw batch
-	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
-	uint startIndex = alpha1_opaque0 == 0 ? 
-		Get(g_drawArgs_opaque)[drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset] :
-		Get(g_drawArgs_alphatest)[drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset];
+	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET;
+
+    uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, geomSet, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
+    uint startIndex = Get(g_drawArgs)[indirectStartElemIndex];
 
 	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
 	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
@@ -493,7 +494,7 @@ float3 GetViewspaceNormal(uint2 samplePos, float2 screenPos)
 #endif
 	float3 normal =  normalize(InterpolateWithDeriv(derivativesOut, normals));
 
-	uint materialBaseSlot = BaseMaterialBuffer(alpha1_opaque0 == 1, 0);
+	uint materialBaseSlot = BaseMaterialBuffer(VIEW_CAMERA, geomSet);
 
 	uint materialID = Get(g_indirectMaterialBuffer)[materialBaseSlot + drawID];
 

@@ -25,7 +25,6 @@
     <Project Name="SpirVTools"/>
     <Project Name="gainput"/>
     <Project Name="ozz_base"/>
-    <Project Name="ozz_animation_offline"/>
     <Project Name="ozz_animation"/>
   </Dependencies>
   <Dependencies Name="Release">
@@ -35,7 +34,6 @@
     <Project Name="Renderer"/>
     <Project Name="ozz_base"/>
     <Project Name="ozz_animation"/>
-    <Project Name="ozz_animation_offline"/>
   </Dependencies>
   <Settings Type="Executable">
     <GlobalSettings>
@@ -55,7 +53,6 @@
         <LibraryPath Value="$(ProjectPath)/../gainput/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Debug/"/>
-        <LibraryPath Value="$(ProjectPath)/../ozz_animation_offline/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../Renderer/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../SpirVTools/Debug/"/>
@@ -135,7 +132,6 @@ shaders:&#xD;
         <LibraryPath Value="$(ProjectPath)/../gainput/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Release/"/>
-        <LibraryPath Value="$(ProjectPath)/../ozz_animation_offline/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../Renderer/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../SpirVTools/Release/"/>

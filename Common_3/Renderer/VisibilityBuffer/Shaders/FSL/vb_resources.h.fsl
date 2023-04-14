@@ -54,4 +54,11 @@ CBUFFER(batchData_rootcbv, UPDATE_FREQ_USER, b2, binding = 2)
 };
 #endif
 
+#ifdef _VB_PRE_SKIN_VERTEXES_H
+CBUFFER(batchData_rootcbv, UPDATE_FREQ_USER, b2, binding = 0)
+{
+    DATA(PreSkinBatchData, skinBatchDataBuffer[SKIN_BATCH_COUNT], None);
+};
+#endif
+
 #endif

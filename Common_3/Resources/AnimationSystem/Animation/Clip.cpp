@@ -55,7 +55,7 @@ bool Clip::LoadClip(const ResourceDirectory resourceDir, const char* fileName)
 	FileStream file = {};
 	if (!fsOpenStreamFromPath(resourceDir, fileName, FM_READ, &file))
 	{
-		LOGF(eERROR, "Cannot open skeleton file");
+		LOGF(eERROR, "Cannot open clip file '%s'", fileName);
 		return false;
 	}
 
@@ -73,7 +73,7 @@ bool Clip::LoadClip(const ResourceDirectory resourceDir, const char* fileName)
 	ozz::io::IArchive archive(&memStream);
 	if (!archive.TestTag<ozz::animation::Animation>())
 	{
-		LOGF(eERROR, "Archive doesn't contain the expected object type.");
+		LOGF(eERROR, "Archive doesn't contain the expected object type. '%s'", fileName);
 		return false;
 	}
 

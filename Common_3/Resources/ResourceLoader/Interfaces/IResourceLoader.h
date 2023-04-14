@@ -104,15 +104,53 @@ typedef struct TextureLoadDesc
 	TextureContainerType mContainer;
 } TextureLoadDesc;
 
+typedef struct BufferChunk
+{
+	uint32_t mOffset;
+	uint32_t mSize;
+} BufferChunk;
+
+// Structure used to sub-allocate chunks on a buffer, keeps track of free memory to handle new requests.
+// Interface to add/remove this allocator is currently private, could be made public if needed.
+typedef struct BufferChunkAllocator
+{
+	Buffer*             pBuffer;
+	uint32_t            mUsedChunkCount;
+	uint32_t            mSize;
+	BufferChunk*        mUnusedChunks;
+} BufferChunkAllocator;
+
+// Stores huge buffers that are then used to sub-allocate memory for each of the loaded meshes.
+// GeometryBuffer can be provided to GeometryLoadDesc::pGeometryBuffer when loading a mesh, sub-chunks will be allocated
+// by mIndex and mVertex allocators and return the BufferChunk(s) that where used in Geometry::mIndexBufferChunk and
+// Geometry::mVertexBufferChunks
+typedef struct GeometryBuffer
+{
+	BufferChunkAllocator mIndex;
+	BufferChunkAllocator mVertex[MAX_VERTEX_BINDINGS];
+} GeometryBuffer;
 
 FORGE_CONSTEXPR const char GEOMETRY_FILE_MAGIC_STR[] = { 'G', 'e', 'o', 'm', 'e', 't', 'r', 'y', 'T', 'F' };
 
 typedef struct Geometry
 {
-	/// Index buffer to bind when drawing this geometry
-	Buffer* pIndexBuffer;
-	/// The array of vertex buffers to bind when drawing this geometry
-	Buffer* pVertexBuffers[MAX_VERTEX_BINDINGS];
+	union
+	{
+		struct
+		{
+			/// Index buffer to bind when drawing this geometry
+			Buffer* pIndexBuffer;
+			/// The array of vertex buffers to bind when drawing this geometry
+			Buffer* pVertexBuffers[MAX_VERTEX_BINDINGS];
+		};
+		struct
+		{
+			/// Used when Geometry is loaded to unified GeometryBuffer object (when GeometryLoadDesc::pGeometryBuffer is valid)
+			BufferChunk mIndexBufferChunk;
+			BufferChunk mVertexBufferChunks[MAX_VERTEX_BINDINGS];
+		};
+	};
+
 	/// The array of traditional draw arguments to draw each subset in this geometry
 	IndirectDrawIndexArguments* pDrawArgs;
 
@@ -130,12 +168,13 @@ typedef struct Geometry
 	/// Number of vertices in the geometry
 	uint32_t mVertexCount;
 
-	/// Used when loading meshes from multiple files into the same Geometry object
-	uint64_t mIndexDstOffset;
-	uint64_t mVertexDstOffset[MAX_VERTEX_BINDINGS];
+	// If present, data is stored in pGeometryBuffer
+	GeometryBuffer* pGeometryBuffer;
 
-	uint32_t mPad[3];
+	uint32_t mPad[34];
 } Geometry;
+
+static_assert(sizeof(Geometry) == 352, "If Geometry size changes we need to rebuild all custom binary meshes");
 static_assert(sizeof(Geometry) % 16 == 0, "Geometry size must be a multiple of 16");
 
 // Outputs data that's only needed in the CPU side, OTOH the Geometry object holds GPU related information and buffers
@@ -159,7 +198,7 @@ typedef struct GeometryData
 		// If the data readed from the file in pAttributes is already packed then ShadowData::mVertexStrides[i] == Geometry::mVertexStrides[i]
 		uint32_t mVertexStrides[MAX_VERTEX_ATTRIBS];
 
-		// TODO: Consider if we want to store here mIndexStride to access ShadowData::pIndices, 
+		// TODO: Consider if we want to store here mIndexStride to access ShadowData::pIndices,
 		//       right now it depends on the number of vertexes in the mesh (uint16_t if mVertexCount < 64k otherwise uint32_t)
 		uint32_t mPad; // Pad because MAX_VERTEX_ATTRIBS is 15
 	};
@@ -209,21 +248,30 @@ typedef enum MeshOptimizerFlags
 } MeshOptimizerFlags;
 MAKE_ENUM_FLAG(uint32_t, MeshOptimizerFlags)
 
-// Allows to load Geometry into existing big GPU buffers rather than creating new ones on each call.
-// If the buffers don't exist yet they'll be created with the size specified here.
-typedef struct GeometryLoadBigBuffers
+typedef struct GeometryBufferLoadDesc
 {
-	// In/Out parameter, this object will be nullptr for the first call, ResourceLoader will create the buffers,
-	// calls made afterwards will reuse the existing buffers
-	Geometry** ppGeometry;
+	ResourceState      mStartState;
+	
+	const char*        pNameIndexBuffer;
+	const char*        pNamesVertexBuffers[MAX_VERTEX_BINDINGS];
+	
+	uint32_t           mIndicesSize;
+	uint32_t           mVerticesSizes[MAX_VERTEX_BINDINGS];
 
-	/// Max size in bytes for the index buffer
-	uint32_t mIndexBufferSize;
-	/// Max size inf bytes for each of the vertex buffers
-	uint32_t mVertexBufferSizes[MAX_VERTEX_BINDINGS];
+	ResourcePlacement* pIndicesPlacement;
+	ResourcePlacement* pVerticesPlacements[MAX_VERTEX_BINDINGS];
 
-	uint32_t mDrawArgsMaxSize;
-} GeometryLoadBigBuffers;
+	GeometryBuffer**   pOutGeometryBuffer;
+} GeometryBufferLoadDesc;
+
+typedef struct GeometryBufferLayoutDesc
+{
+	IndexType         mIndexType;
+	uint32_t          mVerticesStrides[MAX_VERTEX_BINDINGS];
+	// Vertex buffer/binding idx for each semantic.
+	// Used to locate attributes inside specific buffers for loaded Geometry.
+	uint32_t          mSemanticBindings[SEMANTIC_TEXCOORD9 + 1];
+} GeometryBufferLayoutDesc;
 
 typedef struct GeometryLoadDesc
 {
@@ -241,11 +289,14 @@ typedef struct GeometryLoadDesc
 	uint32_t mNodeIndex;
 	/// Specifies how to arrange the vertex data loaded from the file into GPU memory
 	VertexLayout* pVertexLayout;
-	/// Optional, if valid the data will be loaded into the buffers specified instead of creating new ones.
-	/// When this parameter is specified ppGeometry.pIndexBuffer and ppGeometry.pVertexBuffers will be nullptr,
-	/// the rest of the data will be outputed the same way as if pAppend was nullptr.
-	/// TODO: Ideally this should be hidden inside the ResourceLoader
-	GeometryLoadBigBuffers* pBigBuffers;
+
+	/// Optional preallocated unified buffer for geometry.
+	/// When this parameter is specified, Geometry::pDrawArgs values are going
+	/// to be shifted according to index/vertex location within BufferChunkAllocator.
+	GeometryBuffer* pGeometryBuffer;
+
+	/// Used to convert data to desired state inside GeometryBuffer.
+	GeometryBufferLayoutDesc *pGeometryBufferLayoutDesc;
 } GeometryLoadDesc;
 
 typedef struct BufferUpdateDesc
@@ -415,6 +466,9 @@ FORGE_RENDERER_API void getMaterialTextures(Material* pMaterial, uint32_t materi
 
 // MARK: addResource and updateResource
 
+FORGE_RENDERER_API void getResourceSizeAlign(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut);
+FORGE_RENDERER_API void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut);
+
 /// Adding and updating resources can be done using a addResource or
 /// beginUpdateResource/endUpdateResource pair.
 /// if addResource(BufferLoadDesc) is called with a data size larger than the ResourceLoader's staging buffer, the ResourceLoader
@@ -425,11 +479,24 @@ FORGE_RENDERER_API void getMaterialTextures(Material* pMaterial, uint32_t materi
 FORGE_RENDERER_API void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token);
 FORGE_RENDERER_API void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token);
 FORGE_RENDERER_API void addResource(GeometryLoadDesc* pGeomDesc, SyncToken* token);
+FORGE_RENDERER_API void addGeometryBuffer(GeometryBufferLoadDesc* pDesc);
 
 FORGE_RENDERER_API void beginUpdateResource(BufferUpdateDesc* pBufferDesc);
 FORGE_RENDERER_API void beginUpdateResource(TextureUpdateDesc* pTextureDesc);
 FORGE_RENDERER_API void endUpdateResource(BufferUpdateDesc* pBuffer, SyncToken* token);
 FORGE_RENDERER_API void endUpdateResource(TextureUpdateDesc* pTexture, SyncToken* token);
+
+/// This function is used to acquire geometry buffer location.
+/// It can be used on index or vertex buffer
+/// When there are no continious chunk with enough size, output chunk contains 0 size.
+/// Use releaseGeometryBufferPart to release chunk.
+/// Make sure all chunks are released before removeGeometryBuffer.
+FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint32_t size, uint32_t alignment, BufferChunk* pOut, BufferChunk* pPreferredChunk = NULL);
+
+/// Release previously claimed chunk to buffer.
+/// Buffer must be the one passed to claimGeometryBufferPart for this chunk.
+FORGE_RENDERER_API void removeGeometryBufferPart(BufferChunkAllocator* buffer, BufferChunk* chunk);
+
 
 typedef struct FlushUploadQueueDesc
 {
@@ -453,6 +520,7 @@ FORGE_RENDERER_API void removeResource(Buffer* pBuffer);
 FORGE_RENDERER_API void removeResource(Texture* pTexture);
 FORGE_RENDERER_API void removeResource(Geometry* pGeom);
 FORGE_RENDERER_API void removeResource(GeometryData* pGeom);
+FORGE_RENDERER_API void removeGeometryBuffer(GeometryBuffer* pGeomBuffer);
 // Frees pGeom->pShadow in case it was requested with GEOMETRY_LOAD_FLAG_SHADOWED and you are already done with it
 FORGE_RENDERER_API void removeGeometryShadowData(GeometryData* pGeom);
 

@@ -389,6 +389,8 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 // Internal utility functions (may become external one day)
 VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount);
 
+DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
 DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
@@ -1576,6 +1578,57 @@ VkImageUsageFlags util_to_vk_image_usage(DescriptorType usage)
 	return result;
 }
 
+VkImageType util_to_vk_image_type(const TextureDesc* pDesc)
+{
+	VkImageType image_type = VK_IMAGE_TYPE_MAX_ENUM;
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
+	{
+		ASSERT(pDesc->mDepth == 1);
+		image_type = VK_IMAGE_TYPE_2D;
+	}
+	else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
+	{
+		image_type = VK_IMAGE_TYPE_3D;
+	}
+	else
+	{
+		if (pDesc->mDepth > 1)
+			image_type = VK_IMAGE_TYPE_3D;
+		else if (pDesc->mHeight > 1)
+			image_type = VK_IMAGE_TYPE_2D;
+		else
+			image_type = VK_IMAGE_TYPE_1D;
+	}
+
+	return image_type;
+}
+
+VkImageUsageFlags util_to_vk_image_usage_flags(ResourceState startState)
+{
+	VkImageUsageFlags usageFlags = 0;
+	if (startState & RESOURCE_STATE_RENDER_TARGET)
+		usageFlags |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+	else if (startState & RESOURCE_STATE_DEPTH_WRITE)
+		usageFlags |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+	return usageFlags;
+}
+
+uint32_t util_vk_image_array_size(const TextureDesc* pDesc, VkImageUsageFlags usageFlags)
+{
+	uint arraySize = pDesc->mArraySize;
+#if defined(QUEST_VR)
+	const VkImageUsageFlags renderTargetUsageFlags = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+	if ((usageFlags & renderTargetUsageFlags) == 0 && // If not a render target
+		!!(pDesc->mFlags & TEXTURE_CREATION_FLAG_VR_MULTIVIEW))
+	{
+		// Double the array size
+		arraySize *= 2;
+	}
+#endif
+
+	return arraySize;
+}
+
 VkAccessFlags util_to_vk_access_flags(ResourceState state)
 {
 	VkAccessFlags ret = 0;
@@ -2081,6 +2134,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuSettings->mIndirectRootConstant = false;
 	gpuSettings->mBuiltinDrawID = true;
 	gpuSettings->mTimestampQueries = gpuProperties->properties.limits.timestampPeriod > 0 && gpuProperties->properties.limits.timestampComputeAndGraphics;
+	gpuSettings->mAllowBufferTextureInSameHeap = true;
 
 	gpuSettings->mWaveLaneCount = subgroupProperties.subgroupSize;
 	gpuSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
@@ -2145,6 +2199,206 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 
 	gpuFeatures->pNext = NULL;
 	gpuProperties->pNext = NULL;
+}
+
+void InitializeBufferCreateInfo(Renderer* pRenderer, const BufferDesc* pDesc, VkBufferCreateInfo* pOutInfo)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOutInfo);
+
+	uint64_t allocationSize = pDesc->mSize;
+	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
+	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+	{
+		uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
+		allocationSize = round_up_64(allocationSize, minAlignment);
+	}
+
+	DECLARE_ZERO(VkBufferCreateInfo, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.size = allocationSize;
+	add_info.usage = util_to_vk_buffer_usage(pDesc->mFlags, pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED);
+	add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+	add_info.queueFamilyIndexCount = 0;
+	add_info.pQueueFamilyIndices = NULL;
+
+	// Buffer can be used as dest in a transfer command (Uploading data to a storage buffer, Readback query data)
+	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU)
+		add_info.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+
+	*pOutInfo = add_info;
+}
+
+// Holds variables that might be pointed by VkImageCreateInfo::pNext and additional output from InitializeImageCreateInfo
+struct ImageCreateInfoExtras
+{
+	VmaAllocationCreateInfo mMemReq;
+
+	// VkImageCreateInfo::pNext might point to these, make sure this structure lives as long as VkImageCreateInfo
+	VkExternalMemoryImageCreateInfoKHR mExternalInfo;
+	VkImageFormatListCreateInfoKHR mFormatListInfo;
+	VkExportMemoryAllocateInfoKHR mExportMemoryInfo;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+	VkImportMemoryWin32HandleInfoKHR mImportMemoryInfo;
+#endif
+	VkFormat mPlanarFormat;
+
+	bool mLazilyAllocated;
+};
+
+void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, VkImageCreateInfo* pOutInfo, ImageCreateInfoExtras* pExtras)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOutInfo);
+	ASSERT(pExtras);
+
+	const DescriptorType descriptors = pDesc->mDescriptors;
+
+	const VkImageUsageFlags additionalFlags = util_to_vk_image_usage_flags(pDesc->mStartState);
+	const uint arraySize = util_vk_image_array_size(pDesc, additionalFlags);
+	const VkImageType image_type = util_to_vk_image_type(pDesc);
+
+	const uint32_t numOfPlanes = TinyImageFormat_NumOfPlanes(pDesc->mFormat);
+	const bool     isSinglePlane = TinyImageFormat_IsSinglePlane(pDesc->mFormat);
+	ASSERT(
+		((isSinglePlane && numOfPlanes == 1) || (!isSinglePlane && numOfPlanes > 1 && numOfPlanes <= MAX_PLANE_COUNT)) &&
+		"Number of planes for multi-planar formats must be 2 or 3 and for single-planar formats it must be 1.");
+
+	bool arrayRequired = false;
+	if (image_type == VK_IMAGE_TYPE_3D)
+		arrayRequired = true;
+
+	DECLARE_ZERO(VkImageCreateInfo, add_info);
+	add_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+	add_info.pNext = NULL;
+	add_info.flags = 0;
+	add_info.imageType = image_type;
+	add_info.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
+	add_info.extent.width = pDesc->mWidth;
+	add_info.extent.height = pDesc->mHeight;
+	add_info.extent.depth = pDesc->mDepth;
+	add_info.mipLevels = pDesc->mMipLevels;
+	add_info.arrayLayers = arraySize;
+	add_info.samples = util_to_vk_sample_count(pDesc->mSampleCount);
+	add_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+	add_info.usage = util_to_vk_image_usage(descriptors);
+	add_info.usage |= additionalFlags;
+	add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+	add_info.queueFamilyIndexCount = 0;
+	add_info.pQueueFamilyIndices = NULL;
+	add_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+	if ((DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE)))
+		add_info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
+	if (arrayRequired)
+		add_info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT_KHR;
+
+	if ((VK_IMAGE_USAGE_SAMPLED_BIT & add_info.usage) || (VK_IMAGE_USAGE_STORAGE_BIT & add_info.usage))
+	{
+		// Make it easy to copy to and from textures
+		add_info.usage |= (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+	}
+
+	ASSERT(pRenderer->pCapBits->mCanShaderReadFrom[pDesc->mFormat] && "GPU shader can't' read from this format");
+
+	DECLARE_ZERO(VkFormatProperties, format_props);
+	vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, add_info.format, &format_props);
+
+	// Verify that GPU supports this format
+	VkFormatFeatureFlags format_features = util_vk_image_usage_to_format_features(add_info.usage);
+	VkFormatFeatureFlags flags = format_props.optimalTilingFeatures & format_features;
+	ASSERT((0 != flags) && "Format is not supported for GPU local images (i.e. not host visible images)");
+
+	const bool linkedMultiGpu = (pRenderer->mGpuMode == GPU_MODE_LINKED) && (pDesc->pSharedNodeIndices || pDesc->mNodeIndex);
+
+	VmaAllocationCreateInfo mem_reqs = { 0 };
+	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT)
+		mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+	if (linkedMultiGpu)
+		mem_reqs.flags |= VMA_ALLOCATION_CREATE_DONT_BIND_BIT;
+	mem_reqs.usage = (VmaMemoryUsage)VMA_MEMORY_USAGE_GPU_ONLY;
+
+	if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
+	{
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+		struct ImportHandleInfo
+		{
+			void* pHandle;
+			VkExternalMemoryHandleTypeFlagBitsKHR mHandleType;
+		};
+;
+		ImportHandleInfo* pHandleInfo = (ImportHandleInfo*)pDesc->pNativeHandle;
+
+		pExtras->mExternalInfo.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO_KHR;
+		pExtras->mExternalInfo.pNext = NULL;
+		pExtras->mExternalInfo.handleTypes = pHandleInfo->mHandleType;
+		add_info.pNext = &pExtras->mExternalInfo;
+
+		pExtras->mImportMemoryInfo.handle = pHandleInfo->pHandle;
+		pExtras->mImportMemoryInfo.handleType = pHandleInfo->mHandleType;
+		mem_reqs.pUserData = &pExtras->mImportMemoryInfo;
+		// Allocate external (importable / exportable) memory as dedicated memory to avoid adding unnecessary complexity to the Vulkan Memory Allocator
+		mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+#endif
+	}
+	else if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
+	{
+		pExtras->mExportMemoryInfo.sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO_KHR;
+		pExtras->mExportMemoryInfo.pNext = NULL;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+		pExtras->mExportMemoryInfo.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_KHR;
+#endif
+
+		mem_reqs.pUserData = &pExtras->mExportMemoryInfo;
+		// Allocate external (importable / exportable) memory as dedicated memory to avoid adding unnecessary complexity to the Vulkan Memory Allocator
+		mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+	}
+
+
+	// If lazy allocation is requested, check that the hardware supports it
+	bool lazyAllocation = pDesc->mFlags & TEXTURE_CREATION_FLAG_ON_TILE;
+	if (lazyAllocation)
+	{
+		uint32_t memoryTypeIndex = 0;
+		VmaAllocationCreateInfo lazyMemReqs = mem_reqs;
+		lazyMemReqs.usage = VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED;
+		VkResult result = vmaFindMemoryTypeIndex(pRenderer->mVk.pVmaAllocator, UINT32_MAX, &lazyMemReqs, &memoryTypeIndex);
+		if (VK_SUCCESS == result)
+		{
+			mem_reqs = lazyMemReqs;
+			add_info.usage |= VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+			// The Vulkan spec states: If usage includes VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT,
+			// then bits other than VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+			// and VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT must not be set
+			add_info.usage &= (VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT);
+			
+			pExtras->mLazilyAllocated = true;
+		}
+	}
+
+	if (!isSinglePlane)
+	{
+		// Create info requires the mutable format flag set for multi planar images
+		// Also pass the format list for mutable formats as per recommendation from the spec
+		// Might help to keep DCC enabled if we ever use this as a output format
+		// DCC gets disabled when we pass mutable format bit to the create info. Passing the format list helps the driver to enable it
+		pExtras->mPlanarFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
+		pExtras->mFormatListInfo.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO_KHR;
+		pExtras->mFormatListInfo.pNext = NULL;
+		pExtras->mFormatListInfo.pViewFormats = &pExtras->mPlanarFormat;
+		pExtras->mFormatListInfo.viewFormatCount = 1;
+
+		add_info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+		add_info.pNext = &pExtras->mFormatListInfo;    //-V506
+	}
+
+	*pOutInfo = add_info;
+	pExtras->mMemReq = mem_reqs;
 }
 
 /************************************************************************/
@@ -4047,6 +4301,89 @@ void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 	SAFE_FREE(pSwapChain);
 }
 
+void vk_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
+{
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(ppHeap);
+	ASSERT(pDesc->mAlignment != 0);
+
+	VmaAllocationCreateInfo vma_mem_reqs = {};
+	vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
+	vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+
+	VkMemoryRequirements vkMemReq = {};
+	vkMemReq.size = pDesc->mSize;
+	vkMemReq.alignment = pDesc->mAlignment;
+	vkMemReq.memoryTypeBits = UINT32_MAX;
+
+	VmaAllocationInfo alloc_info = {};
+	VmaAllocation alloc = {};
+	CHECK_VKRESULT(vmaAllocateMemory(pRenderer->mVk.pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info));
+	
+	ASSERT(alloc_info.size >= pDesc->mSize);
+	ASSERT(alloc_info.offset == 0);
+
+	ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
+	pHeap->mVk.pAllocation = alloc;
+	pHeap->mVk.pMemory = alloc_info.deviceMemory;
+	pHeap->mVk.pCpuMappedAddress = alloc_info.pMappedData;
+	pHeap->mSize = pDesc->mSize;
+	*ppHeap = pHeap;
+}
+
+void vk_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
+{
+	vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pHeap->mVk.pAllocation);
+
+	tf_free(pHeap);
+}
+
+void vk_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+
+	DECLARE_ZERO(VkBufferCreateInfo, bufferInfo);
+	InitializeBufferCreateInfo(pRenderer, pDesc, &bufferInfo);
+
+	VkBuffer buffer = VK_NULL_HANDLE;
+	CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &bufferInfo, &gVkAllocationCallbacks, &buffer));
+
+	VkMemoryRequirements vkMemReq = {};
+	vkGetBufferMemoryRequirements(pRenderer->mVk.pDevice, buffer, &vkMemReq);
+
+	vkDestroyBuffer(pRenderer->mVk.pDevice, buffer, &gVkAllocationCallbacks);
+
+	pOut->mSize = vkMemReq.size;
+	pOut->mAlignment = vkMemReq.alignment;
+}
+
+void vk_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
+{
+	UNREF_PARAM(pRenderer);
+	ASSERT(pRenderer);
+	ASSERT(pDesc);
+	ASSERT(pOut);
+
+	DECLARE_ZERO(ImageCreateInfoExtras, imageCreateInfoExtras);
+	DECLARE_ZERO(VkImageCreateInfo, add_info);
+	InitializeImageCreateInfo(pRenderer, pDesc, &add_info, &imageCreateInfoExtras);
+
+	VkImage image = VK_NULL_HANDLE;
+	vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &image);
+
+	VkMemoryRequirements vkMemReq = {};
+	vkGetImageMemoryRequirements(pRenderer->mVk.pDevice, image, &vkMemReq);
+
+	vkDestroyImage(pRenderer->mVk.pDevice, image, &gVkAllocationCallbacks);
+
+	pOut->mSize = vkMemReq.size;
+	pOut->mAlignment = vkMemReq.alignment;
+}
+
 void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
 {
 	ASSERT(pRenderer);
@@ -4058,27 +4395,8 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, alignof(Buffer), sizeof(Buffer));
 	ASSERT(ppBuffer);
 
-	uint64_t allocationSize = pDesc->mSize;
-	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
-	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
-	{
-		uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
-		allocationSize = round_up_64(allocationSize, minAlignment);
-	}
-
 	DECLARE_ZERO(VkBufferCreateInfo, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.size = allocationSize;
-	add_info.usage = util_to_vk_buffer_usage(pDesc->mFlags, pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED);
-	add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-	add_info.queueFamilyIndexCount = 0;
-	add_info.pQueueFamilyIndices = NULL;
-
-	// Buffer can be used as dest in a transfer command (Uploading data to a storage buffer, Readback query data)
-	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU)
-		add_info.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+	InitializeBufferCreateInfo(pRenderer, pDesc, &add_info);
 
 	const bool linkedMultiGpu = (pRenderer->mGpuMode == GPU_MODE_LINKED && (pDesc->pSharedNodeIndices || pDesc->mNodeIndex));
 
@@ -4107,11 +4425,14 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 	VmaAllocationInfo alloc_info = {};
 	if (pDesc->pPlacement)
 	{
-		decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
+		ResourceHeap* pHeap = pDesc->pPlacement->pHeap;
+		const uint64_t placementOffset = pDesc->pPlacement->mOffset;
+		ASSERT(pHeap);
+		
 		CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVk.pBuffer));
-		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, placement->pMemory, placement->mOffset));
-		alloc_info.deviceMemory = placement->pMemory;
-		alloc_info.pMappedData = placement->pCpuMappedAddress ? ((uint8_t*)placement->pCpuMappedAddress + placement->mOffset) : NULL;
+		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, pHeap->mVk.pMemory, placementOffset));
+		alloc_info.deviceMemory = pHeap->mVk.pMemory;
+		alloc_info.pMappedData = pHeap->mVk.pCpuMappedAddress ? ((uint8_t*)pHeap->mVk.pCpuMappedAddress + placementOffset) : NULL;
 	}
 	else
 	{
@@ -4279,45 +4600,12 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 		pTexture->mOwnsImage = true;
 	}
 
-	VkImageUsageFlags additionalFlags = 0;
-	if (pDesc->mStartState & RESOURCE_STATE_RENDER_TARGET)
-		additionalFlags |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-	else if (pDesc->mStartState & RESOURCE_STATE_DEPTH_WRITE)
-		additionalFlags |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+	const VkImageUsageFlags additionalFlags = util_to_vk_image_usage_flags(pDesc->mStartState);
+    const uint arraySize = util_vk_image_array_size(pDesc, additionalFlags);
+	const VkImageType image_type = util_to_vk_image_type(pDesc);
 
-    uint arraySize = pDesc->mArraySize;
-#if defined(QUEST_VR)
-	if (additionalFlags == 0 && // If not a render target
-		(pDesc->mFlags & TEXTURE_CREATION_FLAG_VR_MULTIVIEW))
-	{
-		// Double the array size
-		arraySize *= 2;
-	}
-#endif
-
-	VkImageType image_type = VK_IMAGE_TYPE_MAX_ENUM;
-	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_2D)
-	{
-		ASSERT(pDesc->mDepth == 1);
-		image_type = VK_IMAGE_TYPE_2D;
-	}
-	else if (pDesc->mFlags & TEXTURE_CREATION_FLAG_FORCE_3D)
-	{
-		image_type = VK_IMAGE_TYPE_3D;
-	}
-	else
-	{
-		if (pDesc->mDepth > 1)
-			image_type = VK_IMAGE_TYPE_3D;
-		else if (pDesc->mHeight > 1)
-			image_type = VK_IMAGE_TYPE_2D;
-		else
-			image_type = VK_IMAGE_TYPE_1D;
-	}
-
-	DescriptorType descriptors = pDesc->mDescriptors;
-	bool           cubemapRequired = (DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE));
-	bool           arrayRequired = false;
+	const DescriptorType descriptors = pDesc->mDescriptors;
+	const bool           cubemapRequired = (DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE));
 
 	// planar texture do not need special allocator via VK_FORMAT_FEATURE_DISJOINT_BIT
 	// this flag is only usefull for custom allocator or if the texture are already on the gpu
@@ -4327,128 +4615,23 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 		((isSinglePlane && numOfPlanes == 1) || (!isSinglePlane && numOfPlanes > 1 && numOfPlanes <= MAX_PLANE_COUNT)) &&
 		"Number of planes for multi-planar formats must be 2 or 3 and for single-planar formats it must be 1.");
 
-	if (image_type == VK_IMAGE_TYPE_3D)
-		arrayRequired = true;
+	const bool linkedMultiGpu = (pRenderer->mGpuMode == GPU_MODE_LINKED) && (pDesc->pSharedNodeIndices || pDesc->mNodeIndex);
 
 	if (VK_NULL_HANDLE == pTexture->mVk.pImage)
 	{
+		DECLARE_ZERO(ImageCreateInfoExtras, imageCreateInfoExtras);
 		DECLARE_ZERO(VkImageCreateInfo, add_info);
-		add_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-		add_info.pNext = NULL;
-		add_info.flags = 0;
-		add_info.imageType = image_type;
-		add_info.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
-		add_info.extent.width = pDesc->mWidth;
-		add_info.extent.height = pDesc->mHeight;
-		add_info.extent.depth = pDesc->mDepth;
-		add_info.mipLevels = pDesc->mMipLevels;
-		add_info.arrayLayers = arraySize;
-		add_info.samples = util_to_vk_sample_count(pDesc->mSampleCount);
-		add_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-		add_info.usage = util_to_vk_image_usage(descriptors);
-		add_info.usage |= additionalFlags;
-		add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-		add_info.queueFamilyIndexCount = 0;
-		add_info.pQueueFamilyIndices = NULL;
-		add_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		InitializeImageCreateInfo(pRenderer, pDesc, &add_info, &imageCreateInfoExtras);
+		pTexture->mLazilyAllocated = imageCreateInfoExtras.mLazilyAllocated;
 
-		if (cubemapRequired)
-			add_info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-		if (arrayRequired)
-			add_info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT_KHR;
-
-		DECLARE_ZERO(VkFormatProperties, format_props);
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, add_info.format, &format_props);
-
-		if ((VK_IMAGE_USAGE_SAMPLED_BIT & add_info.usage) || (VK_IMAGE_USAGE_STORAGE_BIT & add_info.usage))
-		{
-			// Make it easy to copy to and from textures
-			add_info.usage |= (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-		}
-
-		ASSERT(pRenderer->pCapBits->mCanShaderReadFrom[pDesc->mFormat] && "GPU shader can't' read from this format");
-
-		// Verify that GPU supports this format
-		VkFormatFeatureFlags format_features = util_vk_image_usage_to_format_features(add_info.usage);
-
-		VkFormatFeatureFlags flags = format_props.optimalTilingFeatures & format_features;
-		ASSERT((0 != flags) && "Format is not supported for GPU local images (i.e. not host visible images)");
-
-		const bool linkedMultiGpu = (pRenderer->mGpuMode == GPU_MODE_LINKED) && (pDesc->pSharedNodeIndices || pDesc->mNodeIndex);
-
-		VmaAllocationCreateInfo mem_reqs = { 0 };
-		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT)
-			mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
-		if (linkedMultiGpu)
-			mem_reqs.flags |= VMA_ALLOCATION_CREATE_DONT_BIND_BIT;
-		mem_reqs.usage = (VmaMemoryUsage)VMA_MEMORY_USAGE_GPU_ONLY;
-
-		VkExternalMemoryImageCreateInfoKHR externalInfo = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO_KHR, NULL };
-
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-		VkImportMemoryWin32HandleInfoKHR importInfo = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_WIN32_HANDLE_INFO_KHR, NULL };
-#endif
-		VkExportMemoryAllocateInfoKHR exportMemoryInfo = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO_KHR, NULL };
-
-		if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
-		{
-			add_info.pNext = &externalInfo;
-
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-			struct ImportHandleInfo
-			{
-				void*                                 pHandle;
-				VkExternalMemoryHandleTypeFlagBitsKHR mHandleType;
-			};
-
-			ImportHandleInfo* pHandleInfo = (ImportHandleInfo*)pDesc->pNativeHandle;
-			importInfo.handle = pHandleInfo->pHandle;
-			importInfo.handleType = pHandleInfo->mHandleType;
-
-			externalInfo.handleTypes = pHandleInfo->mHandleType;
-
-			mem_reqs.pUserData = &importInfo;
-			// Allocate external (importable / exportable) memory as dedicated memory to avoid adding unnecessary complexity to the Vulkan Memory Allocator
-			mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
-#endif
-		}
-		else if (pRenderer->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
-		{
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-			exportMemoryInfo.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_KHR;
-#endif
-
-			mem_reqs.pUserData = &exportMemoryInfo;
-			// Allocate external (importable / exportable) memory as dedicated memory to avoid adding unnecessary complexity to the Vulkan Memory Allocator
-			mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
-		}
-
-
-		// If lazy allocation is requested, check that the hardware supports it
-		bool lazyAllocation = pDesc->mFlags & TEXTURE_CREATION_FLAG_ON_TILE;
-		if (lazyAllocation)
-		{
-			uint32_t memoryTypeIndex = 0;
-			VmaAllocationCreateInfo lazyMemReqs = mem_reqs;
-			lazyMemReqs.usage = VMA_MEMORY_USAGE_GPU_LAZILY_ALLOCATED;
-			VkResult result = vmaFindMemoryTypeIndex(pRenderer->mVk.pVmaAllocator, UINT32_MAX, &lazyMemReqs, &memoryTypeIndex);
-			if (VK_SUCCESS == result)
-			{
-				mem_reqs = lazyMemReqs;
-				add_info.usage |= VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
-				// The Vulkan spec states: If usage includes VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT,
-				// then bits other than VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-				// and VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT must not be set
-				add_info.usage &= (VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT);
-				pTexture->mLazilyAllocated = true;
-			}
-		}
+		const VmaAllocationCreateInfo mem_reqs = imageCreateInfoExtras.mMemReq;
 
 		if (pDesc->pPlacement)
 		{
-			decltype(pDesc->pPlacement->mVk)* placement = &pDesc->pPlacement->mVk;
+			ResourceHeap* pHeap = pDesc->pPlacement->pHeap;
+			ASSERT(pHeap);
 			CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
-			CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, placement->pMemory, placement->mOffset));
+			CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, pHeap->mVk.pMemory, pDesc->pPlacement->mOffset));
 		}
 		else
 		{
@@ -8177,6 +8360,10 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	removeSampler = vk_removeSampler;
 
 	// Resource Load functions
+	addResourceHeap = vk_addResourceHeap;
+	removeResourceHeap = vk_removeResourceHeap;
+	getBufferSizeAlign = vk_getBufferSizeAlign;
+	getTextureSizeAlign = vk_getTextureSizeAlign;
 	addBuffer = vk_addBuffer;
 	removeBuffer = vk_removeBuffer;
 	mapBuffer = vk_mapBuffer;

@@ -24,35 +24,11 @@
 
 #include "shader_defs.h"
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
-
-CBUFFER(cbCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
-{
-	DATA(float4x4, view, None);
-	DATA(float4x4, projView, None);
-	DATA(float4x4, prevProjView, None);
-    DATA(float4x4, proj, None);
-    DATA(float4x4, invProjView, None);
-	DATA(float4, camPos, None);
-    DATA(float, zNear, None);
-    DATA(float, zFar, None);
-};
-
-CBUFFER(cbObject, UPDATE_FREQ_PER_DRAW, b1, binding = 0)
-{
-	DATA(float4x4, worldMat, None);
-};
+#include "vb_resources.h.fsl"
 
 STRUCT(VsInOpaque)
 {
     DATA(float3, position, POSITION);
-};
-
-STRUCT(PsInOpaque)
-{
-	DATA(float4, position, SV_Position);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
 };
 
 PsInOpaque VS_MAIN( VsInOpaque In, SV_InstanceID(uint) instanceId )

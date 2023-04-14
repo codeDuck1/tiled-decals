@@ -29,14 +29,23 @@
 // Define FSL_SHADER_LIB when including this file from a shader
 #if defined(FSL_SHADER_LIB)
 #define inline
+#define CONST_REF(T) T
 #else
 #include "MathTypes.h"
+
+// PVS-Studio reports 'error V813: Decreased performance.' when passing parameters bigger than 8 bytes by value
+#define CONST_REF(T) const T&
 
 #define float4x4 mat4
 #define float3x3 mat3
 #define to_f3x3(M) mat3(M.getUpper3x3())
 
-inline float3 saturate(float3 f) //-V813
+inline float2 saturate(float2 f)
+{
+	return float2(saturate(f.x), saturate(f.y));
+}
+
+inline float3 saturate(CONST_REF(float3) f)
 {
 	return float3(saturate(f.x), saturate(f.y), saturate(f.z));
 }
@@ -44,7 +53,7 @@ inline float3 saturate(float3 f) //-V813
 #endif
 
 // Source: Inigo Quilez - https://www.shadertoy.com/view/Wsc3z2
-inline float3x3 adjoint(float3x3 m) //-V813
+inline float3x3 adjoint(CONST_REF(float3x3) m)
 {
 	// Computes the lower 3x3 part of the adjoint.
 	// Use to transform normals with arbitrary 
@@ -59,7 +68,7 @@ inline float3x3 adjoint(float3x3 m) //-V813
 
 // Utility to transform normals from model to world.
 // Adjoint matrix is the same as transpose(inverse(m)) as long as the model matrix doesn't have shears.
-inline float3x3 adjoint(float4x4 m) //-V813
+inline float3x3 adjoint(CONST_REF(float4x4) m)
 {
 	return adjoint(to_f3x3(m));
 }
@@ -118,7 +127,7 @@ inline uint float2ToUnorm2x16(float x, float y)
 	return (uint(0x0000FFFF) & xx) | ((yy << 16) & uint(0xFFFF0000));
 }
 
-inline uint packFloat3DirectionToHalf2(float3 dir) //-V813
+inline uint packFloat3DirectionToHalf2(CONST_REF(float3) dir)
 {
 	float absLength = abs(dir.x) + abs(dir.y) + abs(dir.z);
 	if (absLength != 0.f)
@@ -227,6 +236,89 @@ inline float3 unpack3PNFromFP32(float fFloatFromFP32)
 	return float3(a, b, c);
 }
 
+inline uint packUintFromUint2x16(uint2 v)
+{
+	return (uint(0x0000FFFF) & v.x) | ((v.y << 16) & uint(0xFFFF0000));
+}
+
+inline uint2 unpackUint2x16FromUint32(uint v)
+{
+	return uint2(
+		v & uint(0x0000FFFF),
+		(v >> 16) & uint(0x0000FFFF)
+	);
+}
+
+inline uint2 packUint4x16FromUint2x32(CONST_REF(uint4) v)
+{
+	return uint2(
+		(uint(0x0000FFFF) & v.x) | ((v.y << 16) & uint(0xFFFF0000)),
+		(uint(0x0000FFFF) & v.z) | ((v.w << 16) & uint(0xFFFF0000)));
+}
+
+inline uint4 unpackUint4x16FromUint2x32(uint2 v)
+{
+	return uint4(
+		uint(0x0000FFFF) & v.x, (v.x >> 16) & uint(0x0000FFFF),
+		uint(0x0000FFFF) & v.y, (v.y >> 16) & uint(0x0000FFFF));
+}
+
+// Functions that have their own implementation on Graphics/ShaderUtilities.h.fsl because they use shader intrinsics
+// Implementation here is just to expose them to C++
+#if !defined(FSL_SHADER_LIB)
+uint packSnorm2x16(float2 v)
+{
+	uint2 SNorm = uint2(
+		(uint)round(clamp(v.x, -1.f, 1.f) * 32767.0f), 
+		(uint)round(clamp(v.y, -1.f, 1.f) * 32767.0f));
+	return (0x0000FFFF & SNorm.x) | ((SNorm.y << 16) & 0xFFFF0000);
+}
+
+float2 unpackSnorm2x16(uint p)
+{
+	float2 ret = float2(
+		clamp((0x0000FFFF & p) / 32767.0f, -1.f, 1.f),
+		clamp(((0xFFFF0000 & p) >> 16) / 32767.0f, -1.f, 1.f)
+	);
+
+	return ret;
+}
+
+uint packUnorm2x16(float2 v)
+{
+	uint2 UNorm = uint2(
+		(uint)round(saturate(v.x) * 65535.0f), 
+		(uint)round(saturate(v.y) * 65535.0f));
+	return (0x0000FFFF & UNorm.x) | ((UNorm.y << 16) & 0xFFFF0000);
+}
+
+float2 unpackUnorm2x16(uint p)
+{
+	float2 ret;
+	ret.x = saturate((0x0000FFFF & p) / 65535.0f);
+	ret.y = saturate(((0xFFFF0000 & p) >> 16) / 65535.0f);
+	return ret;
+}
+
+uint packUnorm4x8(CONST_REF(float4) v)
+{
+	uint4 UNorm = uint4(
+		(uint)round(saturate(v.x) * 255.0f),
+		(uint)round(saturate(v.y) * 255.0f),
+		(uint)round(saturate(v.z) * 255.0f),
+		(uint)round(saturate(v.w) * 255.0f));
+	return (0x000000FF & UNorm.x) | ((UNorm.y << 8) & 0x0000FF00) | ((UNorm.z << 16) & 0x00FF0000) | ((UNorm.w << 24) & 0xFF000000);
+}
+
+float4 unpackUnorm4x8(uint p)
+{
+	return float4(float(p & 0x000000FF) / 255.0f,
+		float((p & 0x0000FF00) >> 8) / 255.0f,
+		float((p & 0x00FF0000) >> 16) / 255.0f,
+		float((p & 0xFF000000) >> 24) / 255.0f);
+}
+#endif
+
 // Functions only supported in c++
 #if !defined(FSL_SHADER_LIB)
 
@@ -288,7 +380,10 @@ inline uint32_t packFloat2ToHalf2(float2 f)
 #ifdef FSL_SHADER_LIB
 #undef inline
 #else
+#undef float4x4
 #undef float3x3
 #undef to_f3x3
 #endif
+
+#undef CONST_REF
 

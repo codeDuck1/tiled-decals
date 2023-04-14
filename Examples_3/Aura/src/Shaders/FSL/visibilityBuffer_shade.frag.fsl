@@ -89,7 +89,7 @@ float4 PS_MAIN(PsIn In)
 	uint alpha1_opaque0 = (alphaBit_drawID_triID >> 31);
 
 	// This is the start vertex of the current draw batch
-	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_STRUCT_OFFSET + 2;
+	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET;
     uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, alpha1_opaque0, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
 	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
 

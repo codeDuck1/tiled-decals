@@ -733,7 +733,7 @@ static void SetMaterials(Scene* pScene)
 	const size_t defaultAlbedoSize = strlen(DEFAULT_ALBEDO) + 1;
 	const size_t defaultNormalSize = strlen(DEFAULT_NORMAL) + 1;
 	const size_t defaultSpecSize = strlen(DEFAULT_SPEC) + 1;
-	for (uint32_t i = index; i < pScene->geom->mDrawArgCount; i++)
+	for (uint32_t i = index; i < pScene->materialCount; i++)
 	{
 		Material& m = pScene->materials[i];
 		m.twoSided = true;
@@ -752,24 +752,20 @@ static void SetMaterials(Scene* pScene)
 }
 
 // Loads a scene and returns a Scene object with scene information
-Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ, VertexLayout* pVertexLayout, GeometryLoadBigBuffers* pBigBuffers)
+Scene* loadScene(float scale, float offsetX, float offsetY, float offsetZ, const GeometryLoadDesc* pTemplate)
 {
 	Scene* scene = (Scene*)tf_calloc(1, sizeof(Scene));
-	
-	GeometryLoadDesc loadDesc = {};
-	loadDesc.pFileName = pFileName;
-	loadDesc.ppGeometryData = &scene->geomData;
-	loadDesc.pVertexLayout = pVertexLayout;
-	loadDesc.pBigBuffers = pBigBuffers;
-	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+
+	GeometryLoadDesc loadDesc = *pTemplate;
+
+	loadDesc.ppGeometryData  = &scene->geomData;
+	loadDesc.ppGeometry      = &scene->geom;
+	loadDesc.mFlags          = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 
 	SyncToken token = {};
 	addResource(&loadDesc, &token);
 
 	waitForToken(&token);
-
-	// Scene data is loaded into the geometry object containing all data in the scene
-	scene->geom = *loadDesc.pBigBuffers->ppGeometry;
 
 	scene->materialCount = scene->geom->mDrawArgCount;
 	scene->materials = (Material*)tf_calloc(scene->materialCount, sizeof(Material));

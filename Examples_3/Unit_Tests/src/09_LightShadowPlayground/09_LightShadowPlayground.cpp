@@ -7006,8 +7006,8 @@ class LightShadowPlayground: public IApp
 				triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
 				FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
 
-				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE] = stats.mDrawCount;
-				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mDrawCount;
+				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
 			}
 			{
 				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 4;

@@ -63,12 +63,16 @@
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
     <Project Name="gainput"/>
+    <Project Name="ozz_base"/>
+    <Project Name="ozz_animation"/>
   </Dependencies>
   <Dependencies Name="Release">
     <Project Name="OS"/>
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
     <Project Name="gainput"/>
+    <Project Name="ozz_base"/>
+    <Project Name="ozz_animation"/>
   </Dependencies>
   <Settings Type="Executable">
     <GlobalSettings>
@@ -86,6 +90,8 @@
       </Compiler>
       <Linker Options="-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../gainput/Debug/"/>
+        <LibraryPath Value="$(ProjectPath)/../ozz_base/Debug/"/>
+        <LibraryPath Value="$(ProjectPath)/../ozz_animation/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../Renderer/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../SpirVTools/Debug/"/>
@@ -96,6 +102,8 @@
         <Library Value="libvulkan.so"/>
         <Library Value="libgainput.a"/>
         <Library Value="libudev.so"/>
+        <Library Value="libozz_animation.a"/>
+        <Library Value="libozz_base.a"/>
       </Linker>
       <ResourceCompiler Options="" Required="no"/>
       <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Debug" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>
@@ -172,6 +180,8 @@ shaders:&#xD;
       </Compiler>
       <Linker Options="-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../gainput/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../ozz_base/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../ozz_animation/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../Renderer/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../SpirVTools/Release/"/>
@@ -181,6 +191,8 @@ shaders:&#xD;
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
         <Library Value="libgainput.a"/>
+        <Library Value="libozz_animation.a"/>
+        <Library Value="libozz_base.a"/>
         <Library Value="libudev.so"/>
       </Linker>
       <ResourceCompiler Options="" Required="no"/>

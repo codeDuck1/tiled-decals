@@ -846,7 +846,42 @@ typedef enum SampleLocation
 } SampleLocation;
 #endif
 
-typedef struct ResourcePlacement
+typedef enum ResourceHeapCreationFlags
+{
+	RESOURCE_HEAP_FLAG_NONE = 0,
+	RESOURCE_HEAP_FLAG_SHARED = 0x1,
+	RESOURCE_HEAP_FLAG_DENY_BUFFERS = 0x2,
+	RESOURCE_HEAP_FLAG_ALLOW_DISPLAY = 0x4,
+	RESOURCE_HEAP_FLAG_SHARED_CROSS_ADAPTER = 0x8,
+	RESOURCE_HEAP_FLAG_DENY_RT_DS_TEXTURES = 0x10,
+	RESOURCE_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES = 0x20,
+	RESOURCE_HEAP_FLAG_HARDWARE_PROTECTED = 0x40,
+	RESOURCE_HEAP_FLAG_ALLOW_WRITE_WATCH = 0x80,
+	RESOURCE_HEAP_FLAG_ALLOW_SHADER_ATOMICS = 0x100,
+
+	// These are convenience aliases to manage resource heap tier restrictions. They cannot be bitwise OR'ed together cleanly.
+	RESOURCE_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES = 0x200,
+	RESOURCE_HEAP_FLAG_ALLOW_ONLY_BUFFERS = RESOURCE_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES | RESOURCE_HEAP_FLAG_DENY_RT_DS_TEXTURES,
+	RESOURCE_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES = RESOURCE_HEAP_FLAG_DENY_BUFFERS | RESOURCE_HEAP_FLAG_DENY_RT_DS_TEXTURES,
+	RESOURCE_HEAP_FLAG_ALLOW_ONLY_RT_DS_TEXTURES = RESOURCE_HEAP_FLAG_DENY_BUFFERS | RESOURCE_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES,
+} ResourceHeapCreationFlags;
+
+typedef struct ResourceHeapDesc
+{
+	uint64_t mSize;
+	uint64_t mAlignment;
+
+	ResourceMemoryUsage mMemoryUsage;
+	DescriptorType mDescriptors;
+	ResourceHeapCreationFlags mFlags;
+
+	uint32_t mNodeIndex;
+	uint32_t mSharedNodeIndexCount;
+	uint32_t* pSharedNodeIndices;
+	const char* pName;
+} ResourceHeapDesc;
+
+typedef struct DEFINE_ALIGNED(ResourceHeap, 64)
 {
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	union
@@ -855,20 +890,18 @@ typedef struct ResourcePlacement
 #if defined(DIRECT3D12)
 		struct
 		{
+			ID3D12Heap* pHeap;
+
 #if defined(XBOX)
 			D3D12_GPU_VIRTUAL_ADDRESS mPtr;
-#else
-			ID3D12Heap*               pHeap;
-			uint64_t                  mOffset;
 #endif
 		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
+			struct VmaAllocation_T* pAllocation;
 			VkDeviceMemory          pMemory;
-			// Optional: Specify if buffer needs to have CPU mapped access
-			// Buffer::pCpuMappedAddress = placement->pCpuMappedAddress + placement->mOffset
 			void*                   pCpuMappedAddress;
 			uint64_t                mOffset;
 		} mVk;
@@ -876,18 +909,39 @@ typedef struct ResourcePlacement
 #if defined(METAL)
 		struct
 		{
-			NOREFS id<MTLHeap>      pHeap API_AVAILABLE(macos(10.13), ios(10.0));
-			uint64_t                mOffset;
+			struct VmaAllocation_T*   pAllocation;
+			NOREFS id<MTLHeap>        pHeap API_AVAILABLE(macos(10.13), ios(10.0));
 		};
 #endif
 #if defined(ORBIS)
-		OrbisResourcePlacement mStruct;
+		OrbisResourceHeap mStruct;
 #endif
 #if defined(PROSPERO)
-		ProsperoResourcePlacement mStruct;
+		ProsperoResourceHeap mStruct;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
+#endif
+
+	uint64_t mSize;
+} ResourceHeap;
+
+typedef struct ResourceSizeAlign
+{
+	uint64_t mSize;
+	uint64_t mAlignment;
+} ResourceSizeAlign;
+
+typedef struct ResourcePlacement
+{
+	ResourceHeap* pHeap;
+	uint64_t mOffset;
+
+#if defined(ORBIS)
+	OrbisResourcePlacement mStruct;
+#endif
+#if defined(PROSPERO)
+	ProsperoResourcePlacement mStruct;
 #endif
 } ResourcePlacement;
 
@@ -2846,6 +2900,7 @@ typedef struct GPUSettings
 	uint32_t            mGpuBreadcrumbs : 1;
 	uint32_t            mHDRSupported : 1;
 	uint32_t            mTimestampQueries : 1;
+	uint32_t            mAllowBufferTextureInSameHeap : 1;
 #ifdef VULKAN
 	uint32_t            mSamplerAnisotropySupported : 1;
 	uint32_t            mMaxPerStageDescriptorSampledImages;
@@ -3204,6 +3259,10 @@ DECLARE_RENDERER_FUNCTION(void, removeQueue, Renderer* pRenderer, Queue* pQueue)
 
 DECLARE_RENDERER_FUNCTION(void, addSwapChain, Renderer* pRenderer, const SwapChainDesc* p_desc, SwapChain** p_swap_chain)
 DECLARE_RENDERER_FUNCTION(void, removeSwapChain, Renderer* pRenderer, SwapChain* p_swap_chain)
+
+// memory functions
+DECLARE_RENDERER_FUNCTION(void, addResourceHeap, Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
+DECLARE_RENDERER_FUNCTION(void, removeResourceHeap, Renderer* pRenderer, ResourceHeap* pHeap)
 
 // command pool functions
 DECLARE_RENDERER_FUNCTION(void, addCmdPool, Renderer* pRenderer, const CmdPoolDesc* p_desc, CmdPool** p_cmd_pool)
