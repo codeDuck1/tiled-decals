@@ -25,7 +25,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
-    <ClInclude Include="..\src\16_Raytracing\Shaders\Shared.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl" />

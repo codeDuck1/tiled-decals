@@ -232,7 +232,6 @@
     <ClInclude Include="..\..\lib\source\gainput\hid\hidparsers\HIDParserSwitchController.h" />
     <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadHID.h" />
     <ClInclude Include="..\..\lib\source\gainput\pad\GainputInputDevicePadWinMsgHandler.h" />
-    <ClInclude Include="..\..\lib\source\gainput\touch\gainputinputdevicetouchwin.h" />
     <ClInclude Include="..\..\lib\source\hidapi\hidapi.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

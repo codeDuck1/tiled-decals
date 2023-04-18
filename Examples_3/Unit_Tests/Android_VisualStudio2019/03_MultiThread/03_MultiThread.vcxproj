@@ -23,7 +23,7 @@
     <FSLShader Include="..\..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\resources.h" />
+    <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\resources.h.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

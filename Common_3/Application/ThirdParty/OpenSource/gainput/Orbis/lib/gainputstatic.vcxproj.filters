@@ -1,62 +1,97 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cxx;cc;s;asm</Extensions>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput">
+      <UniqueIdentifier>{7eed46d8-75bc-4bb3-96a3-fde836164eb1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hpp</Extensions>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source">
+      <UniqueIdentifier>{daa02af5-7b5f-47ff-9b21-4c44dc04078e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib">
+      <UniqueIdentifier>{d8ee8cdf-3eb6-4159-a6f4-a48c7284a4e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput">
+      <UniqueIdentifier>{e3d03163-d955-4d06-a264-a64d785374fc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource">
+      <UniqueIdentifier>{8634d2e8-2598-4e0e-b025-91a30db91b3d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty">
+      <UniqueIdentifier>{01fe135e-455e-4413-98fa-111c2e92fa5d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application">
+      <UniqueIdentifier>{ff6d194a-abb2-4ec5-9ff7-61bd5b845b6d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3">
+      <UniqueIdentifier>{64ed641f-8cd2-418b-a08a-b0474d3d322e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard">
+      <UniqueIdentifier>{8190cab9-f16a-4466-a8ae-61fc088c056d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse">
+      <UniqueIdentifier>{fa9963a2-38d3-4401-a443-c6a1582a9e38}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad">
+      <UniqueIdentifier>{2a6a3fa6-fc6c-433d-bbc7-53efa058579b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch">
+      <UniqueIdentifier>{2c1eb901-f9c0-49e7-8301-39ff09ab998f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PS4\Common_3\Application">
+      <UniqueIdentifier>{ce037468-0cd3-4050-813d-d3425a2da604}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PS4\Common_3">
+      <UniqueIdentifier>{9acd0f6b-aaff-44ea-8d41-b850b86267ff}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PS4">
+      <UniqueIdentifier>{5c73419f-89fe-4444-aee8-03f39ec8cfbc}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\lib\source\gainput\gainput.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputAllocator.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputDeltaState.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputDevice.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputManager.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputMap.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputState.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputMapFilters.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\source\gainput\pad\GainputInputDevicePad.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\keyboard\GainputInputDeviceKeyboard.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\lib\source\gainput\pad\GainputInputDevicePad.cpp">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h">
+      <Filter>PS4\Common_3\Application</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h">
-      <Filter>Header Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

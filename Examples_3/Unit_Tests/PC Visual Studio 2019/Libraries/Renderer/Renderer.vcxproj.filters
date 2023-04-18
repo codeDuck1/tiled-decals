@@ -1,159 +1,182 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Include">
-      <UniqueIdentifier>{acc36d91-72a7-44d0-b064-d77a2e35499b}</UniqueIdentifier>
+    <Filter Include="Graphics">
+      <UniqueIdentifier>{bbe65c2b-4c19-4b25-a6b2-44dd24a64803}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source">
-      <UniqueIdentifier>{1d01c70c-711c-4036-b5ba-c11d90e0c26b}</UniqueIdentifier>
+    <Filter Include="Graphics\Direct3D11">
+      <UniqueIdentifier>{54a318b5-440b-466a-9492-c0a205ad581f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Vulkan">
-      <UniqueIdentifier>{9cae43d5-b54a-4120-a180-d09f7231e923}</UniqueIdentifier>
+    <Filter Include="Graphics\Direct3D12">
+      <UniqueIdentifier>{1a5f6b1c-c780-4453-91c3-090d41f6819a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="DX11">
-      <UniqueIdentifier>{183c3448-c44a-4e25-a371-a4810c278609}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="DX12">
-      <UniqueIdentifier>{4348911b-3cd5-4e42-826f-31c53b96a240}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Dependencies">
-      <UniqueIdentifier>{e5de0586-b567-4247-b45f-c70ab59df620}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Dependencies\meshoptimizer">
-      <UniqueIdentifier>{36caf935-8427-474e-b939-bcf0bd6b981a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Renderer">
-      <UniqueIdentifier>{e54f1672-a52f-4a40-b679-41bb637dbd4e}</UniqueIdentifier>
+    <Filter Include="Graphics\Vulkan">
+      <UniqueIdentifier>{812cc3a5-aab2-42f6-b1d8-82ab4c16cef7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Renderer\VisibilityBuffer">
       <UniqueIdentifier>{a7b826e6-b691-446a-beb8-602d92d3416e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\VisibilityBuffer\Shaders">
-      <UniqueIdentifier>{cdbed282-cd5c-4176-bf4a-1a617a600ee6}</UniqueIdentifier>
+    <Filter Include="Renderer">
+      <UniqueIdentifier>{e54f1672-a52f-4a40-b679-41bb637dbd4e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\VisibilityBuffer\Shaders\FSL">
-      <UniqueIdentifier>{07f8b7d0-1946-40aa-91f8-4d43d5c0ba59}</UniqueIdentifier>
+    <Filter Include="Resources\ResourceLoader">
+      <UniqueIdentifier>{288ebe25-9d17-4b7d-9e68-404d7cc31e34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources">
+      <UniqueIdentifier>{fada182c-3c20-4d5c-aed2-d56d0ce4180e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src">
+      <UniqueIdentifier>{63a2cf29-58be-4741-8ce0-b66e650e9aaf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer">
+      <UniqueIdentifier>{516a0fb3-b281-47b8-9fed-7b0ae3cd77b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource">
+      <UniqueIdentifier>{020373de-7ca4-423b-b47a-43a65ea33948}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty">
+      <UniqueIdentifier>{5b54e135-fce6-4b4e-901c-9550be5694cd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\Interfaces">
+      <UniqueIdentifier>{30c490e4-aa55-4620-800d-9ae607301f9d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\ThirdParty\OpenSource\ags">
+      <UniqueIdentifier>{d5180583-31ae-4056-88a0-b7902c1ff551}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\ThirdParty\OpenSource">
+      <UniqueIdentifier>{a04a9320-74b7-4d48-a268-a67b80d2b5e2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\ThirdParty">
+      <UniqueIdentifier>{b0193e30-5424-4a17-8029-b58f6bd6b04f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\ThirdParty\OpenSource\nvapi">
+      <UniqueIdentifier>{198c19e5-1ec6-4af4-a8ac-c43e744d072a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator">
+      <UniqueIdentifier>{1894ed84-87c3-43b7-9e7d-63ea1e219567}</UniqueIdentifier>
     </Filter>
     <Filter Include="Renderer\Interfaces">
       <UniqueIdentifier>{68b255f5-fc15-4e31-8743-6ee5c2996b60}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resources\ResourceLoader\Interfaces">
+      <UniqueIdentifier>{442a9b52-4095-49f7-a462-6aa6c24443c1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renderer\VisibilityBuffer\Shaders\FSL">
+      <UniqueIdentifier>{07f8b7d0-1946-40aa-91f8-4d43d5c0ba59}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renderer\VisibilityBuffer\Shaders">
+      <UniqueIdentifier>{cdbed282-cd5c-4176-bf4a-1a617a600ee6}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
-      <Filter>DX11</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
-      <Filter>DX11</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
-      <Filter>DX12</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Hooks.cpp">
-      <Filter>DX12</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Raytracing.cpp">
-      <Filter>DX12</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12ShaderReflection.cpp">
-      <Filter>DX12</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
-      <Filter>Source</Filter>
+      <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp">
-      <Filter>Source</Filter>
+      <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Graphics.cpp">
-      <Filter>Source</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
+      <Filter>Graphics\Direct3D11</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
-      <Filter>Source</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
+      <Filter>Graphics\Direct3D11</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
-      <Filter>Vulkan</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
+      <Filter>Graphics\Direct3D12</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
-      <Filter>Vulkan</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Hooks.cpp">
+      <Filter>Graphics\Direct3D12</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
-      <Filter>Vulkan</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Raytracing.cpp">
+      <Filter>Graphics\Direct3D12</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12ShaderReflection.cpp">
+      <Filter>Graphics\Direct3D12</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp">
-      <Filter>Source</Filter>
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Graphics.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
+      <Filter>Graphics\Vulkan</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
       <Filter>Renderer\VisibilityBuffer</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
+      <Filter>Resources\ResourceLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
-      <Filter>DX11</Filter>
+      <Filter>Graphics\Direct3D11</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11Config.h">
-      <Filter>DX11</Filter>
+      <Filter>Graphics\Direct3D11</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12CapBuilder.h">
-      <Filter>DX12</Filter>
+      <Filter>Graphics\Direct3D12</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Config.h">
-      <Filter>DX12</Filter>
+      <Filter>Graphics\Direct3D12</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Hooks.h">
-      <Filter>DX12</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\ags\AgsHelper.h">
-      <Filter>Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\nvapi\NvApiHelper.h">
-      <Filter>Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IGraphics.h">
-      <Filter>Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IRay.h">
-      <Filter>Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IShaderReflection.h">
-      <Filter>Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
-      <Filter>Include</Filter>
+      <Filter>Graphics\Direct3D12</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GraphicsConfig.h">
-      <Filter>Include</Filter>
+      <Filter>Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
-      <Filter>Vulkan</Filter>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IGraphics.h">
+      <Filter>Graphics\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h">
-      <Filter>Vulkan</Filter>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IRay.h">
+      <Filter>Graphics\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IShaderReflection.h">
+      <Filter>Graphics\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\ags\AgsHelper.h">
+      <Filter>Graphics\ThirdParty\OpenSource\ags</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\nvapi\NvApiHelper.h">
+      <Filter>Graphics\ThirdParty\OpenSource\nvapi</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator\VulkanMemoryAllocator.h">
-      <Filter>Include</Filter>
+      <Filter>Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h">
+      <Filter>Graphics\Vulkan</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer.h">
       <Filter>Renderer\Interfaces</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
-      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
-    </None>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
+      <Filter>Resources\ResourceLoader\Interfaces</Filter>
+    </ClInclude>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
@@ -166,10 +189,13 @@
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_resources.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
   </ItemGroup>

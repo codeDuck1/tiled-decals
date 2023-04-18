@@ -1,25 +1,17 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{34e31d51-b38e-4810-b67f-d256440fe5ab}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{79ac5505-fe40-4745-885f-ebd2f4a369ad}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{3e033a6d-0b03-40f3-ad8c-7c590bd51f89}</UniqueIdentifier>
+      <UniqueIdentifier>{b2f84058-9265-40b8-a599-66a54eddd6c5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{5ab36618-292a-4fa3-aa46-32f7ae32b15a}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\Geometry.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp" />
+    <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\Geometry.cpp" />
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Geometry.h" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\batch_compaction.comp.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -92,10 +84,10 @@
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolveGodray.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\shader_defs.h.fsl">
+    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\ShaderList.fsl">
+    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\shader_defs.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\shading.h.fsl">
@@ -164,10 +156,5 @@
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Geometry.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
   </ItemGroup>
 </Project>

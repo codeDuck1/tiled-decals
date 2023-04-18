@@ -119,7 +119,7 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\skinning.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\28_Skinning\Shaders\FSL\skinning.h" />
+    <ClInclude Include="..\..\src\28_Skinning\Shaders\FSL\skinning.h.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\Common_3\Resources\AnimationSystem\ThirdParty\OpenSource\ozz-animation\AndroidVisualStudio2019\src\animation\runtime\ozz_animation\ozz_animation.vcxproj">

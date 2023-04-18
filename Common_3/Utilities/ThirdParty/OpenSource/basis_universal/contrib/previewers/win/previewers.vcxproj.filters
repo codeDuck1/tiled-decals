@@ -1,41 +1,34 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="inc">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    <Filter Include="win">
+      <UniqueIdentifier>{1f45bd43-5a51-4848-bdbd-dcaee274f08c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="src">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="lib">
+      <UniqueIdentifier>{0d04fb50-137e-4879-a2b9-de37f76d4f84}</UniqueIdentifier>
     </Filter>
-    <Filter Include="res">
-      <UniqueIdentifier>{f4f72237-4818-48a4-9192-33d12efece22}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="basisthumbprovider.h">
-      <Filter>inc</Filter>
-    </ClInclude>
-    <ClInclude Include="helpers.h">
-      <Filter>inc</Filter>
-    </ClInclude>
-    <ClInclude Include="..\lib\basisu_transcoder.h">
-      <Filter>inc</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="basisthumbprovider.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="previewers.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="helpers.cpp">
-      <Filter>src</Filter>
+      <Filter>win</Filter>
     </ClCompile>
     <ClCompile Include="..\lib\basisu_transcoder.cpp">
-      <Filter>src</Filter>
+      <Filter>lib</Filter>
     </ClCompile>
+    <ClCompile Include="helpers.cpp">
+      <Filter>win</Filter>
+    </ClCompile>
+    <ClCompile Include="previewers.cpp">
+      <Filter>win</Filter>
+    </ClCompile>
+    <ClInclude Include="basisthumbprovider.h">
+      <Filter>win</Filter>
+    </ClInclude>
+    <ClInclude Include="..\lib\basisu_transcoder.h">
+      <Filter>lib</Filter>
+    </ClInclude>
+    <ClInclude Include="helpers.h">
+      <Filter>win</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

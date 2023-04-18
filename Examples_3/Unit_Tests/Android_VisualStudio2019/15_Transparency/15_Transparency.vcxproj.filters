@@ -1,31 +1,27 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{34e31d51-b38e-4810-b67f-d256440fe5ab}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{79ac5505-fe40-4745-885f-ebd2f4a369ad}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{3e033a6d-0b03-40f3-ad8c-7c590bd51f89}</UniqueIdentifier>
+      <UniqueIdentifier>{1175089c-0251-4724-8c4c-b7bf1626cf19}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{34082a49-b255-45dc-b226-31dd04ddf814}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\AOIT.h">
+    <ClCompile Include="..\..\src\15_Transparency\15_Transparency.cpp" />
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\AOIT.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shaderDefs.h">
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shaderDefs.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shading.h">
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shading.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\varianceShadowMapping.h">
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\varianceShadowMapping.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\AdaptiveOIT.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -50,6 +46,9 @@
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\fullscreen.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\fullscreenMultiView.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\gaussianBlur.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -60,6 +59,9 @@
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\phenomenologicalTransparencyComposite.frag.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\shadow.frag.fsl">
@@ -89,16 +91,5 @@
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\weightedBlendedOITVolitionComposite.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\fullscreenMultiView.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="..\..\src\15_Transparency\15_Transparency.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
 </Project>

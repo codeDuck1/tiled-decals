@@ -85,7 +85,7 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h" />
+    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h" />
     <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h" />
     <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h" />
   </ItemGroup>
