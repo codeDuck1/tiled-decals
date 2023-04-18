@@ -1,75 +1,91 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Renderer">
-      <UniqueIdentifier>{cb9abde3-fc61-410f-94cf-fcf129a3156d}</UniqueIdentifier>
+    <Filter Include="Graphics">
+      <UniqueIdentifier>{975e765a-72ed-49b0-a13d-506b8beb52c2}</UniqueIdentifier>
     </Filter>
-    <Filter Include="GLES">
-      <UniqueIdentifier>{8650f21d-a38c-4313-b060-0a685a81135f}</UniqueIdentifier>
+    <Filter Include="Graphics\Quest">
+      <UniqueIdentifier>{634cfb96-ab28-4deb-84ee-e85d019ff60e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Vulkan">
-      <UniqueIdentifier>{3379387e-faa9-461e-bd78-c6a8f3ba38f7}</UniqueIdentifier>
+    <Filter Include="Graphics\Vulkan">
+      <UniqueIdentifier>{35b05cf3-6777-4f3c-b5fe-2b3d0ef89507}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Include">
-      <UniqueIdentifier>{a8641ccb-03da-49d6-9fee-bac081e4cf42}</UniqueIdentifier>
+    <Filter Include="Resources\ResourceLoader">
+      <UniqueIdentifier>{b66fbc2b-b94b-42c2-a3bd-46fcbbe772eb}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies">
-      <UniqueIdentifier>{b6461f62-f67b-48f1-95a0-c420526ebb33}</UniqueIdentifier>
+    <Filter Include="Resources">
+      <UniqueIdentifier>{2473f081-29b4-414e-82a5-cc7fa0148492}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies\meshoptimizer">
-      <UniqueIdentifier>{ddbddaed-c9c0-47c2-9a1b-46f0ad877239}</UniqueIdentifier>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src">
+      <UniqueIdentifier>{e05fa981-f5b2-4c2d-96d9-62d6730d1889}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer">
+      <UniqueIdentifier>{e50aaa84-ac25-4ad6-8af8-43433338b140}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource">
+      <UniqueIdentifier>{e6b79daa-a330-4b7d-ace8-0c1474f6fa04}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\ResourceLoader\ThirdParty">
+      <UniqueIdentifier>{eba427fa-d371-4634-9c91-5ecf809c5e81}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics\Interfaces">
+      <UniqueIdentifier>{d4b4c524-73f1-4ddc-9a4b-ec953b0e2fb4}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
-      <Filter>Renderer</Filter>
+      <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
-      <Filter>Renderer</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp">
+      <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
-      <Filter>Dependencies\meshoptimizer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
-      <Filter>Vulkan</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
-      <Filter>Vulkan</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
-      <Filter>Vulkan</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp">
+      <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Graphics.cpp">
-      <Filter>Renderer</Filter>
+      <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp">
-      <Filter>Renderer</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.cpp">
+      <Filter>Graphics\Quest</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
-      <Filter>Vulkan</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.h" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
+      <Filter>Graphics\Vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
+      <Filter>Resources\ResourceLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
+      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.h">
-      <Filter>Include</Filter>
+      <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IGraphics.h">
-      <Filter>Include</Filter>
+      <Filter>Graphics\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.h">
+      <Filter>Graphics\Quest</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
+      <Filter>Graphics\Vulkan</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

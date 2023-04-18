@@ -73,13 +73,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\include\ozz\base\endianness.h" />
-    <ClInclude Include="..\..\..\include\ozz\base\gtest_helper.h" />
     <ClInclude Include="..\..\..\include\ozz\base\memory\allocator.h" />
     <ClCompile Include="..\..\..\src\base\memory\allocator.cc" />
     <ClInclude Include="..\..\..\include\ozz\base\platform.h" />
     <ClCompile Include="..\..\..\src\base\platform.cc" />
-    <ClInclude Include="..\..\..\include\ozz\base\containers\map.h" />
-    <ClInclude Include="..\..\..\include\ozz\base\containers\set.h" />
     <ClInclude Include="..\..\..\include\ozz\base\containers\string.h" />
     <ClInclude Include="..\..\..\include\ozz\base\containers\string_archive.h" />
     <ClCompile Include="..\..\..\src\base\containers\string_archive.cc" />
@@ -88,8 +85,6 @@
     <ClInclude Include="..\..\..\include\ozz\base\io\archive.h" />
     <ClCompile Include="..\..\..\src\base\io\archive.cc" />
     <ClInclude Include="..\..\..\include\ozz\base\io\archive_traits.h" />
-    <ClInclude Include="..\..\..\include\ozz\base\io\stream.h" />
-    <ClInclude Include="..\..\..\include\ozz\base\maths\gtest_math_helper.h" />
     <ClInclude Include="..\..\..\include\ozz\base\maths\math_ex.h" />
     <ClInclude Include="..\..\..\include\ozz\base\maths\math_constant.h" />
     <ClInclude Include="..\..\..\include\ozz\base\maths\math_archive.h" />

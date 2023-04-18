@@ -94,7 +94,6 @@
     <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_sampling_job.h" />
     <ClCompile Include="..\..\..\..\src\animation\runtime\track_sampling_job.cc" />
     <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_triggering_job.h" />
-    <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_triggering_job_stl.h" />
     <ClCompile Include="..\..\..\..\src\animation\runtime\track_triggering_job.cc" />
   </ItemGroup>
   <Import Condition="'$(ConfigurationType)' == 'Makefile' and Exists('$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets')" Project="$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets" />

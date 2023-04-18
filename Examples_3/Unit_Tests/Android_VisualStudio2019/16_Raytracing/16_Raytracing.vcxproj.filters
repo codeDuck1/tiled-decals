@@ -1,45 +1,39 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{899360c9-6d4b-40cb-895c-97998d84cb14}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{c623bd60-b2cb-4c6c-bf7c-b6afcb2d7405}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{85499b51-592c-4343-a10e-eb0608cba541}</UniqueIdentifier>
+      <UniqueIdentifier>{5cd518e7-eec1-4675-ad8b-810a894633bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{6dd63af9-0e86-4db2-a417-ed45cfc97def}</UniqueIdentifier>
     </Filter>
     <Filter Include="Shaders\Vulkan">
-      <UniqueIdentifier>{358b7946-2617-4315-9379-a0d450213f4c}</UniqueIdentifier>
+      <UniqueIdentifier>{a91b1ecb-d569-4de5-94ef-efff34fdc86a}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\src\16_Raytracing\16_Raytracing.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl">
+    <ClCompile Include="..\..\src\16_Raytracing\16_Raytracing.cpp" />
+    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h">
       <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
+    </ClInclude>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-  </ItemGroup>
-  <ItemGroup>
+    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\ClosestHit.rchit">
       <Filter>Shaders\Vulkan</Filter>
     </None>
@@ -52,10 +46,5 @@
     <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\RayGen.rgen">
       <Filter>Shaders\Vulkan</Filter>
     </None>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
   </ItemGroup>
 </Project>

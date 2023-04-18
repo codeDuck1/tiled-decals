@@ -1,296 +1,319 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{cc5d90ed-4ba6-4267-9d86-ee9bc9170f0f}</UniqueIdentifier>
+    <Filter Include="Custom-Middleware\Aura\LightPropagation">
+      <UniqueIdentifier>{6a165d1b-5d94-40fb-999a-75d5e1b12f96}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{17d773b7-f852-40da-a0b0-e5321940b196}</UniqueIdentifier>
+    <Filter Include="Custom-Middleware\Aura">
+      <UniqueIdentifier>{42276abd-3ac2-4f72-9c9a-ab67360259c8}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddlewareImpl">
-      <UniqueIdentifier>{6691a50b-e254-4fb3-9cbb-9e6cdf0be281}</UniqueIdentifier>
+    <Filter Include="Custom-Middleware">
+      <UniqueIdentifier>{3f6311cc-a0c6-4e00-a086-67336837d95b}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware">
-      <UniqueIdentifier>{2a81fb0b-6f45-4a8a-ae3d-23a5a580a005}</UniqueIdentifier>
+    <Filter Include="Custom-Middleware\Aura\Math">
+      <UniqueIdentifier>{721a27ad-e809-44be-8a38-f9d85be802c4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Interfaces">
-      <UniqueIdentifier>{8da48ac7-7773-48dd-a348-c07f92899ee9}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source">
+      <UniqueIdentifier>{e3475779-7f2c-4ebc-9f57-e637ffc33d7a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Aura">
-      <UniqueIdentifier>{fdfad997-4540-4db6-9d72-7715105f3764}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler">
+      <UniqueIdentifier>{b034e1f7-d578-42a2-817a-00e80c2da900}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Math">
-      <UniqueIdentifier>{0f77bec9-8ac8-43c0-988e-147735f606a6}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler">
+      <UniqueIdentifier>{5ade4222-ceee-408a-ae84-65119ea0e4fd}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Shaders">
-      <UniqueIdentifier>{232599d9-6446-42c1-9151-469c418c098c}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource">
+      <UniqueIdentifier>{0538856f-df2d-45bd-8d79-56ad069b832a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Config">
-      <UniqueIdentifier>{d9f34806-2f00-4d78-a000-1f0cf6f3d930}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities\ThirdParty">
+      <UniqueIdentifier>{7a626739-7a5c-4b82-ae54-1a7b5937ade3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies">
-      <UniqueIdentifier>{cdbaf17c-72ff-4ed5-9f65-2a803d0790f2}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3\Utilities">
+      <UniqueIdentifier>{06f9a416-1de9-4028-bf42-7a841b3cb6d1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Dependencies\TaskScheduler">
-      <UniqueIdentifier>{10cbdd32-fe58-4d90-b27b-ced39a8911d5}</UniqueIdentifier>
+    <Filter Include="The-Forge\Common_3">
+      <UniqueIdentifier>{503c02d7-d08e-435e-ba54-8b9b36c4ee06}</UniqueIdentifier>
     </Filter>
-    <Filter Include="AuraMiddleware\Shaders\FSL">
-      <UniqueIdentifier>{d4308d0c-cca7-4656-bbf8-e92cfe626dee}</UniqueIdentifier>
+    <Filter Include="The-Forge">
+      <UniqueIdentifier>{847e333a-2e1e-4da0-bd4a-1aa8e4ecdef3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{89b57394-3d57-49e2-a3d0-7ae235175e45}</UniqueIdentifier>
+    <Filter Include="The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl">
+      <UniqueIdentifier>{35ae1889-be36-4b38-b239-a3b182adfd80}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3\Aura\src">
+      <UniqueIdentifier>{de96d27e-7232-4be8-81e5-702bcae49797}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3\Aura">
+      <UniqueIdentifier>{33e9d981-fb9a-4a31-87ba-a5ecef4293bf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3">
+      <UniqueIdentifier>{bd149d48-d4ac-49c2-b5a5-3e5c143e8468}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Custom-Middleware\Aura\Config">
+      <UniqueIdentifier>{6d726682-2444-4579-bd18-c613b4a4edd0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Custom-Middleware\Aura\Interfaces">
+      <UniqueIdentifier>{a6cce383-47b2-4bf2-af46-7f1ea4f0d34e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Custom-Middleware\Aura\Shaders\FSL">
+      <UniqueIdentifier>{aeba9435-2bb2-4fc7-bda5-f4494b736637}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Custom-Middleware\Aura\Shaders">
+      <UniqueIdentifier>{919764d5-8f21-4422-897a-2b89d1eb7df0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3\Aura\src\Shaders\FSL">
+      <UniqueIdentifier>{9ccc2484-941d-411d-88ab-0e117ebf7f83}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3\Aura\src\Shaders">
+      <UniqueIdentifier>{eeaa32be-f91d-43d4-b6b2-76b853149ebc}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\Geometry.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraMemoryManagerImpl.cpp">
-      <Filter>AuraMiddlewareImpl</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraTaskManagerImpl.cpp">
-      <Filter>AuraMiddlewareImpl</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraRendererImpl.cpp">
-      <Filter>AuraMiddlewareImpl</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\Aura.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationVolume.cpp">
-      <Filter>AuraMiddleware\Aura</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraVector.cpp">
-      <Filter>AuraMiddleware\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\AuraMiddlewareImpl\TaskManager.cpp">
-      <Filter>AuraMiddlewareImpl</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\Shadows.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationCascade.cpp">
-      <Filter>AuraMiddleware\Aura</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationGrid.cpp">
-      <Filter>AuraMiddleware\Aura</Filter>
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationCPUContext.cpp">
-      <Filter>AuraMiddleware\Aura</Filter>
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationGrid.cpp">
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationVolume.cpp">
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraVector.cpp">
+      <Filter>Custom-Middleware\Aura\Math</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source\MTDefaultAppInterop.cpp">
-      <Filter>Dependencies\TaskScheduler</Filter>
+      <Filter>The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source\MTFiberContext.cpp">
-      <Filter>Dependencies\TaskScheduler</Filter>
+      <Filter>The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source\MTScheduler.cpp">
-      <Filter>Dependencies\TaskScheduler</Filter>
+      <Filter>The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source\MTThreadContext.cpp">
-      <Filter>Dependencies\TaskScheduler</Filter>
+      <Filter>The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\src\Geometry.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationVolume.h">
-      <Filter>AuraMiddleware\Aura</Filter>
-    </ClInclude>
+    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraMemoryManagerImpl.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraRendererImpl.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraTaskManagerImpl.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\AuraMiddlewareImpl\TaskManager.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\Geometry.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\Aura.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\Shadows.cpp">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Config\AuraConfig.h">
-      <Filter>AuraMiddleware\Config</Filter>
+      <Filter>Custom-Middleware\Aura\Config</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Config\AuraParams.h">
-      <Filter>AuraMiddleware\Config</Filter>
+      <Filter>Custom-Middleware\Aura\Config</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraMemoryManager.h">
-      <Filter>AuraMiddleware\Interfaces</Filter>
+      <Filter>Custom-Middleware\Aura\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraRenderer.h">
-      <Filter>AuraMiddleware\Interfaces</Filter>
+      <Filter>Custom-Middleware\Aura\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraTaskManager.h">
-      <Filter>AuraMiddleware\Interfaces</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraMath.h">
-      <Filter>AuraMiddleware\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraVector.h">
-      <Filter>AuraMiddleware\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\AuraMiddlewareImpl\TaskManager.h">
-      <Filter>AuraMiddlewareImpl</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Camera.hpp">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shadows.hpp">
-      <Filter>Source Files</Filter>
+      <Filter>Custom-Middleware\Aura\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationCascade.h">
-      <Filter>AuraMiddleware\Aura</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationGrid.h">
-      <Filter>AuraMiddleware\Aura</Filter>
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationCPUContext.h">
-      <Filter>AuraMiddleware\Aura</Filter>
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationGrid.h">
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationVolume.h">
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraMath.h">
+      <Filter>Custom-Middleware\Aura\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Math\AuraVector.h">
+      <Filter>Custom-Middleware\Aura\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lightPropagation.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvCommon.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvCSLightPropagateFunctions.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateFunctions.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvSHMaths.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvVisualizeCommon.h">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\wind.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\lpvLightApply.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\lpvCommon_example.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\lightPropagation_example.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\lpvSHMaths_example.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\vb_rsm_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\Shared.h">
-      <Filter>AuraMiddleware\Shaders</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvVisualize.vert.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvVisualize.frag.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.comp.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightCopy.comp.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.comp.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\triangle_filtering.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\clear_light_clusters.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\cluster_lights.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\fill_rsm.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\fill_rsm.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\fill_rsm_alpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\fill_rsm_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvInjectRSMLight.vert.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+    <ClInclude Include="..\src\AuraMiddlewareImpl\TaskManager.h">
+      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Camera.hpp">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Geometry.h">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\lightPropagation_example.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\lpvCommon_example.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\lpvLightApply.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\lpvSHMaths_example.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\vb_rsm_resources.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\wind.h.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shadows.hpp">
+      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    </ClInclude>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\Aura_ShaderList.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvInjectRSMLight.frag.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.vert.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvInjectRSMLight.vert.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.frag.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.vert.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.frag.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightCopy.vert.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightCopy.comp.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightCopy.frag.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightCopy.vert.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.comp.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.frag.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagate1.vert.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.comp.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.frag.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvLightPropagateN.vert.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvVisualize.frag.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\lpvVisualize.vert.fsl">
+      <Filter>Custom-Middleware\Aura\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\clear_light_clusters.comp.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\cluster_lights.comp.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\fill_rsm.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\fill_rsm.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\fill_rsm_alpha.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\fill_rsm_alpha.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\Custom-Middleware\Aura\Shaders\FSL\Aura_ShaderList.fsl">
-      <Filter>AuraMiddleware\Shaders\FSL</Filter>
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\skybox.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\skybox.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\triangle_filtering.comp.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.frag.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
+      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

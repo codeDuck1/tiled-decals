@@ -1,25 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{d43a1b5a-067c-4cac-ac4d-a00278bd4442}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{54a6f0c2-fccb-4c24-9e4d-158aab1e4a27}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{bc2dac30-01d6-4138-8747-a6fb3a3a2821}</UniqueIdentifier>
+      <UniqueIdentifier>{0ef0118d-d870-4e5a-a358-fffa03fabf43}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{a17971a4-7a79-444f-88bc-879c06f539df}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\35_VariableRateShading\35_VariableRateShading.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\cube.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
+    <ClCompile Include="..\src\35_VariableRateShading\35_VariableRateShading.cpp" />
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\basic.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -32,8 +22,11 @@
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\cube.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\cube.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders</Filter>
+      <Filter>Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

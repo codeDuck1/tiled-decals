@@ -14,10 +14,10 @@
     <ClCompile Include="..\..\src\15_Transparency\15_Transparency.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\AOIT.h" />
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shaderDefs.h" />
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shading.h" />
-    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\varianceShadowMapping.h" />
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\AOIT.h.fsl" />
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shaderDefs.h.fsl" />
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\shading.h.fsl" />
+    <ClInclude Include="..\..\src\15_Transparency\Shaders\FSL\varianceShadowMapping.h.fsl" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\AdaptiveOIT.frag.fsl" />

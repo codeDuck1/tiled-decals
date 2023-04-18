@@ -14,12 +14,12 @@
     <ClCompile Include="..\src\06_MaterialPlayground\06_MaterialPlayground.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\06_MaterialPlayground\loadGroundTextures.lua" />
-    <None Include="..\src\06_MaterialPlayground\loadModels.lua" />
-    <None Include="..\src\06_MaterialPlayground\loadTextures.lua" />
+    <None Include="..\src\06_MaterialPlayground\Scripts\loadGroundTextures.lua" />
+    <None Include="..\src\06_MaterialPlayground\Scripts\loadModels.lua" />
+    <None Include="..\src\06_MaterialPlayground\Scripts\loadTextures.lua" />
     <None Include="..\src\06_MaterialPlayground\Materials\ball.fmat" />
     <None Include="..\src\06_MaterialPlayground\Materials\ground_and_nameplate.fmat" />
-    <None Include="..\src\06_MaterialPlayground\updateCamera.lua" />
+    <None Include="..\src\06_MaterialPlayground\Scripts\updateCamera.lua" />
   </ItemGroup>
   <ItemGroup Condition="!$(Configuration.EndsWith('Dx11'))">
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_length_constraints.comp.fsl" />

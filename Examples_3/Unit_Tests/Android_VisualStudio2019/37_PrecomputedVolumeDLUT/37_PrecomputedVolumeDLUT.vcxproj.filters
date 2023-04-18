@@ -1,22 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{64b8e6a0-a5a1-4bc2-b14a-ba425bc341e6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{77fbe15c-5117-4577-9345-2b49677bbe5a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{7bc67ed6-4ca6-4e4f-a9da-b8ae3cc5df69}</UniqueIdentifier>
+      <UniqueIdentifier>{7d9fbc2b-6e35-4fb7-991c-d7ab8ad95e58}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{52c00d7e-ad60-4fa2-bc3a-dedc4e284936}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\src\37_PrecomputedVolumeDLUT\37_PrecomputedVolumeDLUT.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <ClCompile Include="..\..\src\37_PrecomputedVolumeDLUT\37_PrecomputedVolumeDLUT.cpp" />
     <FSLShader Include="..\..\src\37_PrecomputedVolumeDLUT\Shaders\FSL\PrecomputedDLUT.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -24,7 +17,7 @@
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\37_PrecomputedVolumeDLUT\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders</Filter>
+      <Filter>Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

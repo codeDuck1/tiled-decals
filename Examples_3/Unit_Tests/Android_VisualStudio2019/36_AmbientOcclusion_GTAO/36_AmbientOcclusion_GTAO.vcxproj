@@ -11,25 +11,25 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\src\36_AmbientOcclusion_GTAO\36_AmbientOcclusion_GTAO.cpp" />
+    <ClCompile Include="..\..\src\38_AmbientOcclusion_GTAO\38_AmbientOcclusion_GTAO.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\denoiseAO.comp.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\fillFSQ.frag.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\fillFSQ.vert.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\generateMips.comp.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\GTAO.comp.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\prefilterDepths.comp.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\TemporalAA.frag.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\Triangular.vert.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass.frag.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass.vert.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl" />
-    <FSLShader Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\denoiseAO.comp.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\fillFSQ.frag.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\fillFSQ.vert.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\generateMips.comp.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\GTAO.comp.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\prefilterDepths.comp.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\TemporalAA.frag.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\Triangular.vert.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass.frag.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass.vert.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl" />
+    <FSLShader Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h" />
-    <ClInclude Include="..\..\src\36_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h" />
+    <ClInclude Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h" />
+    <ClInclude Include="..\..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

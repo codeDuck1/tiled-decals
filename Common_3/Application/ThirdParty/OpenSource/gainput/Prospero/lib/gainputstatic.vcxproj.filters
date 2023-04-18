@@ -1,62 +1,97 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cxx;cc;s;asm</Extensions>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput">
+      <UniqueIdentifier>{c58e52f4-ad95-4409-9d80-51fbc113a453}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hpp</Extensions>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source">
+      <UniqueIdentifier>{8ae089b3-df4e-4b01-a836-b6f108d5be64}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib">
+      <UniqueIdentifier>{5d029510-a5e8-4177-8a3b-803e4066ae6e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput">
+      <UniqueIdentifier>{062b836f-a9dc-4c50-82ee-eeda3a402a02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource">
+      <UniqueIdentifier>{e78e3855-0bdd-4627-aa4d-45142eec803e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty">
+      <UniqueIdentifier>{c474668a-648d-4253-b615-c2d43e0c2556}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application">
+      <UniqueIdentifier>{6cbc636f-2a6d-40ee-aa92-cd8ce1ec6aa0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3">
+      <UniqueIdentifier>{dfe44c19-7c1d-4a31-ac97-b959ddccb9ab}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard">
+      <UniqueIdentifier>{7a4190b3-5175-446c-80b2-d0a3524be9f1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse">
+      <UniqueIdentifier>{37f1dbce-e5eb-4d08-8c94-8431016f3302}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad">
+      <UniqueIdentifier>{edf390e0-487b-4057-aa88-5870f3b537c7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch">
+      <UniqueIdentifier>{89782c81-5d2f-4556-aab4-b13b61add2a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Prospero\Common_3\Application">
+      <UniqueIdentifier>{8a5fc662-de28-4bd3-9335-9d7a4fcbe245}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Prospero\Common_3">
+      <UniqueIdentifier>{fcbe5803-80cd-4d38-848c-41439393cfa9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Prospero">
+      <UniqueIdentifier>{6af97fc6-c504-4f80-aa15-2e4fe2dfa7c1}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\lib\source\gainput\gainput.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputAllocator.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputDeltaState.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputDevice.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputManager.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputMap.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputInputState.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\GainputMapFilters.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\source\gainput\pad\GainputInputDevicePad.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\keyboard\GainputInputDeviceKeyboard.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\lib\source\gainput\pad\GainputInputDevicePad.cpp">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad</Filter>
     </ClCompile>
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h">
+      <Filter>Prospero\Common_3\Application</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h">
-      <Filter>Source Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h">
-      <Filter>Header Files</Filter>
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -105,7 +105,6 @@
     <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_sampling_job.h" />
     <ClCompile Include="..\..\..\..\src\animation\runtime\track_sampling_job.cc" />
     <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_triggering_job.h" />
-    <ClInclude Include="..\..\..\..\include\ozz\animation\runtime\track_triggering_job_stl.h" />
     <ClCompile Include="..\..\..\..\src\animation\runtime\track_triggering_job.cc" />
   </ItemGroup>
   <ItemGroup>

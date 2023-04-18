@@ -1,171 +1,196 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{62ebea71-f591-47a8-95bd-9e4e04981d7f}</UniqueIdentifier>
+    <Filter Include="source\gainput\builtin">
+      <UniqueIdentifier>{570c43c2-9d5d-4c3d-9932-87bbfdb68809}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput">
+      <UniqueIdentifier>{55fc4bfd-a6f5-496f-a113-6fcdf286a1b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source">
+      <UniqueIdentifier>{77c22110-99e9-4d20-841c-99920270a8e9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput\dev">
+      <UniqueIdentifier>{d9f4ef7a-2055-4925-bc05-591ea8d5005b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput\keyboard">
+      <UniqueIdentifier>{1c4dd137-d7f2-4405-8b02-2ddbc49f5c4f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput\mouse">
+      <UniqueIdentifier>{a0f41eec-83ef-4a04-bef6-1140ec82783c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput\pad">
+      <UniqueIdentifier>{a2f33039-b850-4423-9525-501c8c436518}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\gainput\touch">
+      <UniqueIdentifier>{c4375bff-4f08-4cc2-bef9-2c4de0e77374}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\gainput">
+      <UniqueIdentifier>{f3009a3c-4b2f-4019-9950-d334ac225e76}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include">
+      <UniqueIdentifier>{bf950141-fa6a-4468-9850-0e7dfc1fd3dd}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\gainput.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputAllocator.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputDeltaState.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputDevice.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputManager.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputMap.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputState.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputMapFilters.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltIn.cpp">
+      <Filter>source\gainput\builtin</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputDev.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltIn.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboard.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePad.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\dev</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputMemoryStream.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\dev</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputHelpersEvdev.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\gainput.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputAllocator.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputDeltaState.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputDevice.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputManager.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputMap.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputInputState.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputMapFilters.cpp">
+      <Filter>source\gainput</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboard.cpp">
+      <Filter>source\gainput\keyboard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp">
+      <Filter>source\gainput\mouse</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePad.cpp">
+      <Filter>source\gainput\pad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.cpp">
+      <Filter>source\gainput\touch</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
+      <Filter>source\gainput\touch</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\gainput.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputAllocator.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputContainers.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputDebugRenderer.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputHelpers.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDeltaState.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDevice.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDeviceBuiltIn.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDeviceKeyboard.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDeviceMouse.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDevicePad.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputDeviceTouch.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputListener.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputManager.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputMap.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputState.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputIos.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputLog.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputMapFilters.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputDev.h">
-      <Filter>Source Files</Filter>
+      <Filter>include\gainput</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInAndroid.h">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\builtin</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInImpl.h">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\builtin</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInNull.h">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\builtin</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardAndroid.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardImpl.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardNull.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchAndroid.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchImpl.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchNull.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputTouchInfo.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadAndroid.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadImpl.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadNull.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputKeyboardKeyNames.h">
-      <Filter>Source Files</Filter>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputDev.h">
+      <Filter>source\gainput\dev</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputMemoryStream.h">
-      <Filter>Source Files</Filter>
+      <Filter>source\gainput\dev</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputHelpersEvdev.h">
+      <Filter>source\gainput</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardAndroid.h">
+      <Filter>source\gainput\keyboard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardImpl.h">
+      <Filter>source\gainput\keyboard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardNull.h">
+      <Filter>source\gainput\keyboard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputKeyboardKeyNames.h">
+      <Filter>source\gainput\keyboard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadAndroid.h">
+      <Filter>source\gainput\pad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadImpl.h">
+      <Filter>source\gainput\pad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadNull.h">
+      <Filter>source\gainput\pad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.h">
+      <Filter>source\gainput\touch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchAndroid.h">
+      <Filter>source\gainput\touch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchImpl.h">
+      <Filter>source\gainput\touch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchNull.h">
+      <Filter>source\gainput\touch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputTouchInfo.h">
+      <Filter>source\gainput\touch</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

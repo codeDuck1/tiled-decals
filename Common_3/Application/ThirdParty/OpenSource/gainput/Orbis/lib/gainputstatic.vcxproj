@@ -86,7 +86,7 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h" />
+    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h" />
     <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h" />
     <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h" />
   </ItemGroup>

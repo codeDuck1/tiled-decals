@@ -1,17 +1,17 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="..\src\Geometry.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\Visibility_Buffer.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
+    <Filter Include="Shaders\FSL">
+      <UniqueIdentifier>{b43b33bc-c6de-4cff-ba8b-3d2170161340}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shaders">
+      <UniqueIdentifier>{5b86c801-b383-4a3b-85ae-bb1f4a2152b7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\Geometry.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
+    <ClCompile Include="..\src\Geometry.cpp" />
+    <ClCompile Include="..\src\Visibility_Buffer.cpp" />
+    <ClInclude Include="..\src\Geometry.h" />
     <ClInclude Include="..\src\Shaders\FSL\deferred_resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
@@ -27,19 +27,12 @@
     <ClInclude Include="..\src\Shaders\FSL\vb_resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{bf5a700d-2455-46d7-97e8-9da032819921}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{d99956da-02f9-46e2-90ef-a1bab065934f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{c35607d0-49cb-40d0-a770-90e3a689c1c7}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
-  <ItemGroup>
+    <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\clear_light_clusters.comp.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -94,6 +87,9 @@
     <FSLShader Include="..\src\Shaders\FSL\resolveGodray.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
@@ -134,15 +130,6 @@
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>

@@ -23,7 +23,7 @@
     <ClInclude Include="..\..\..\..\Middleware_3\PaniniProjection\Shaders\FSL\resources.h" />
     <ClInclude Include="..\..\src\04_ExecuteIndirect\AsteroidSim.h" />
     <ClInclude Include="..\..\src\04_ExecuteIndirect\NoiseOctaves.h" />
-    <ClInclude Include="..\..\src\04_ExecuteIndirect\Shaders\FSL\shaderDefs.h" />
+    <ClInclude Include="..\..\src\04_ExecuteIndirect\Shaders\FSL\shaderDefs.h.fsl" />
     <ClInclude Include="..\..\src\04_ExecuteIndirect\simplexnoise1234.h" />
     <ClInclude Include="..\..\src\04_ExecuteIndirect\TextureGen.h" />
   </ItemGroup>
