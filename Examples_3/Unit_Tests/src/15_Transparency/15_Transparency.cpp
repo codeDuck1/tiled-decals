@@ -48,6 +48,30 @@
 
 #include "Shaders/Shared.h"
 
+#define FOREACH_SETTING(X) \
+	X(EnableAOIT, 0) 
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
 
@@ -255,11 +279,10 @@ Shader* pShaderPTComposite = NULL;
 Shader* pShaderPTCopyDepth = NULL;
 Shader* pShaderPTGenMips = NULL;
 #endif
-#if AOIT_ENABLE
 Shader* pShaderAOITShade = NULL;
 Shader* pShaderAOITComposite = NULL;
 Shader* pShaderAOITClear = NULL;
-#endif
+
 /************************************************************************/
 // Root signature
 /************************************************************************/
@@ -280,11 +303,10 @@ RootSignature* pRootSignaturePTCopyDepth = NULL;
 RootSignature* pRootSignaturePTGenMips = NULL;
 uint32_t       gMipSizeRootConstantIndex = 0;
 #endif
-#if AOIT_ENABLE
 RootSignature* pRootSignatureAOITShade = NULL;
 RootSignature* pRootSignatureAOITComposite = NULL;
 RootSignature* pRootSignatureAOITClear = NULL;
-#endif
+
 /************************************************************************/
 // Descriptor sets
 /************************************************************************/
@@ -310,11 +332,10 @@ DescriptorSet* pDescriptorSetPTComposite = { NULL };
 DescriptorSet* pDescriptorSetPTCopyShadowDepth = { NULL };
 DescriptorSet* pDescriptorSetPTDownsample = { NULL };
 #endif
-#if AOIT_ENABLE
 DescriptorSet* pDescriptorSetAOITClear = { NULL };
 DescriptorSet* pDescriptorSetAOITShade[2] = { NULL };
 DescriptorSet* pDescriptorSetAOITComposite = { NULL };
-#endif
+
 /************************************************************************/
 // Pipelines
 /************************************************************************/
@@ -341,11 +362,9 @@ Pipeline* pPipelinePTComposite = NULL;
 Pipeline* pPipelinePTCopyDepth = NULL;
 Pipeline* pPipelinePTGenMips = NULL;
 #endif
-#if AOIT_ENABLE
 Pipeline* pPipelineAOITShade = NULL;
 Pipeline* pPipelineAOITComposite = NULL;
 Pipeline* pPipelineAOITClear = NULL;
-#endif
 
 /************************************************************************/
 // Render targets
@@ -369,11 +388,9 @@ RenderTarget* pRenderTargetPTShadowFinal[2][3] = { { NULL } };
 /************************************************************************/
 // AOIT Resources
 /************************************************************************/
-#if AOIT_ENABLE
 Texture* pTextureAOITClearMask;
 Buffer*  pBufferAOITDepthData;
 Buffer*  pBufferAOITColorData;
-#endif
 /************************************************************************/
 // Samplers
 /************************************************************************/
@@ -408,9 +425,7 @@ typedef enum TransparencyType
 	TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT,
 	TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION,
 	TRANSPARENCY_TYPE_PHENOMENOLOGICAL,
-#if AOIT_ENABLE
 	TRANSPARENCY_TYPE_ADAPTIVE_OIT,
-#endif
 	TRANSPARENCY_TYPE_COUNT
 } TransparencyType;
 
@@ -649,12 +664,14 @@ struct GuiController
 	static DynamicUIWidgets alphaBlendDynamicWidgets;
 	static DynamicUIWidgets weightedBlendedOitDynamicWidgets;
 	static DynamicUIWidgets weightedBlendedOitVolitionDynamicWidgets;
+	static DynamicUIWidgets AOITNotSupportedDynamicWidgets;
 
 	static TransparencyType currentTransparencyType;
 };
 DynamicUIWidgets GuiController::alphaBlendDynamicWidgets;
 DynamicUIWidgets GuiController::weightedBlendedOitDynamicWidgets;
 DynamicUIWidgets GuiController::weightedBlendedOitVolitionDynamicWidgets;
+DynamicUIWidgets GuiController::AOITNotSupportedDynamicWidgets;
 TransparencyType  GuiController::currentTransparencyType;
 
 //////////////////////////////////////////////////////////////
@@ -684,8 +701,14 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
+
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
+		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
 
 		QueueDesc queueDesc = {};
@@ -1153,7 +1176,7 @@ public:
 				const Object* pObj = &gScene.mObjects[i];
 				if (pObj->mMaterial.mColor.getW() == 1.0f)
 				{
-					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)pObj->mMesh, (float)i };
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
 				}
 			}
@@ -1162,7 +1185,7 @@ public:
 				const Object* pObj = &gScene.mParticleSystems[i].mObject;
 				if (pObj->mMaterial.mColor.getW() == 1.0f)
 				{
-					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)pObj->mMesh, (float)i };
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
 				}
 			}
@@ -1188,7 +1211,7 @@ public:
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
 				{
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
-					sortedArray[++sortedCount] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
 				}
 			}
 			for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
@@ -1197,7 +1220,7 @@ public:
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
 				{
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
-					sortedArray[++sortedCount] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)distSqr(Point3(camPos), Point3(pObj->mPosition)) - (float)pow(maxElem(pObj->mScale), 2), (float)pObj->mMesh, (float)i };
 				}
 			}
 
@@ -1219,7 +1242,7 @@ public:
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
 				{
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
-					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)pObj->mMesh, (float)i };
 				}
 			}
 			for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
@@ -1228,7 +1251,7 @@ public:
 				if (pObj->mMaterial.mColor.getW() < 1.0f)
 				{
 					ASSERT(sortedCount < MAX_NUM_OBJECTS);
-					sortedArray[++sortedCount] = { (float)pObj->mMesh, (float)i };
+					sortedArray[sortedCount++] = { (float)pObj->mMesh, (float)i };
 				}
 			}
 
@@ -1814,11 +1837,15 @@ public:
 		cmdEndDebugMarker(pCmd);
 	}
 
-#if AOIT_ENABLE
 	void AdaptiveOrderIndependentTransparency(Cmd* pCmd)
 	{
+		if (!gGpuSettings.mEnableAOIT)
+		{
+			return;
+		}
+
 		TextureBarrier textureBarrier = { pTextureAOITClearMask, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-		BufferBarrier bufferBarriers[2] = {
+		BufferBarrier bufferBarriers[] = {
 			{ pBufferAOITColorData, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
 #if AOIT_NODE_COUNT != 2
 			{ pBufferAOITDepthData, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
@@ -1896,7 +1923,6 @@ public:
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
 		cmdEndDebugMarker(pCmd);
 	}
-#endif
 
 	void Draw() override
 	{
@@ -2002,10 +2028,8 @@ public:
 			WeightedBlendedOrderIndependentTransparencyPass(pCmd, true);
 		else if (gTransparencyType == TRANSPARENCY_TYPE_PHENOMENOLOGICAL)
 			PhenomenologicalTransparencyPass(pCmd);
-#if AOIT_ENABLE
 		else if (gTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT)
 			AdaptiveOrderIndependentTransparency(pCmd);
-#endif
 		else
 			ASSERT(false && "Not implemented.");
 
@@ -2236,8 +2260,7 @@ public:
 		addShader(pRenderer, &ptGenMipsShaderDesc, &pShaderPTGenMips);
 #endif
 
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			// AOIT shade shader
 			ShaderLoadDesc aoitShadeShaderDesc = {};
@@ -2257,7 +2280,6 @@ public:
 			aoitClearShaderDesc.mStages[1]     = { "AdaptiveOITClear.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			addShader(pRenderer, &aoitClearShaderDesc, &pShaderAOITClear);
 		}
-#endif
 	}
 
 	void removeShaders()
@@ -2283,14 +2305,13 @@ public:
 		removeShader(pRenderer, pShaderPTCopyDepth);
 		removeShader(pRenderer, pShaderPTGenMips);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+
+		if (gGpuSettings.mEnableAOIT)
 		{
 			removeShader(pRenderer, pShaderAOITShade);
 			removeShader(pRenderer, pShaderAOITComposite);
 			removeShader(pRenderer, pShaderAOITClear);
 		}
-#endif
 	}
 
 	void addRootSignatures()
@@ -2410,8 +2431,8 @@ public:
 		addRootSignature(pRenderer, &ptGenMipsRootSignatureDesc, &pRootSignaturePTGenMips);
 		gMipSizeRootConstantIndex = getDescriptorIndexFromName(pRootSignaturePTGenMips, "RootConstant");
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+
+		if (gGpuSettings.mEnableAOIT)
 		{
 			// AOIT shade root signature
 			RootSignatureDesc aoitShadeRootSignatureDesc = {};
@@ -2443,7 +2464,6 @@ public:
 			aoitClearRootSignatureDesc.mMaxBindlessTextures = TEXTURE_COUNT;
 			addRootSignature(pRenderer, &aoitClearRootSignatureDesc, &pRootSignatureAOITClear);
 		}
-#endif
 	}
 
 	void removeRootSignatures()
@@ -2463,14 +2483,12 @@ public:
 		removeRootSignature(pRenderer, pRootSignaturePTCopyDepth);
 		removeRootSignature(pRenderer, pRootSignaturePTGenMips);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			removeRootSignature(pRenderer, pRootSignatureAOITShade);
 			removeRootSignature(pRenderer, pRootSignatureAOITComposite);
 			removeRootSignature(pRenderer, pRootSignatureAOITClear);
 		}
-#endif
 	}
 
 	void addDescriptorSets()
@@ -2509,8 +2527,7 @@ public:
 		setDesc = { pRootSignaturePTDownsample, DESCRIPTOR_UPDATE_FREQ_NONE, 3 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPTDownsample);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			// AOIT Clear
 			setDesc = { pRootSignatureAOITClear, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
@@ -2524,7 +2541,6 @@ public:
 			setDesc = { pRootSignatureAOITComposite, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetAOITComposite);
 		}
-#endif
 	}
 
 	void removeDescriptorSets()
@@ -2542,15 +2558,13 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetPTCopyShadowDepth);
 		removeDescriptorSet(pRenderer, pDescriptorSetPTDownsample);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITClear);
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITShade[0]);
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITShade[1]);
 			removeDescriptorSet(pRenderer, pDescriptorSetAOITComposite);
 		}
-#endif
 	}
 
 	void prepareDescriptorSets()
@@ -2629,8 +2643,8 @@ public:
 			params[updateCount].ppTextures = &pRenderTargetPTDepthCopy->pTexture;
 #endif
 			updateDescriptorSet(pRenderer, SHADE_PT, pDescriptorSetShade, updateCount + 1, params);
-#if AOIT_ENABLE
-			if (pRenderer->pSettings->mROVsSupported)
+
+			if (gGpuSettings.mEnableAOIT)
 			{
 				params[updateCount].pName = "AOITClearMaskUAV";
 				params[updateCount].ppTextures = &pTextureAOITClearMask;
@@ -2645,7 +2659,6 @@ public:
 
 				updateDescriptorSet(pRenderer, 0, pDescriptorSetAOITShade[0], updateCount, params);
 			}
-#endif
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
@@ -2675,11 +2688,11 @@ public:
 				params[0].ppBuffers = &pBufferTransparentObjectTransforms[i];
 				updateDescriptorSet(pRenderer, UNIFORM_SET(i, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms, 5, params);
 
-#if AOIT_ENABLE
-				if (pRenderer->pSettings->mROVsSupported)
+				if (gGpuSettings.mEnableAOIT)
+				{
 					// AOIT
 					updateDescriptorSet(pRenderer, i, pDescriptorSetAOITShade[1], 4, params);
-#endif
+				}
 			}
 		}
 		// Gen Mips
@@ -2748,8 +2761,7 @@ public:
 		}
 #endif
 		// AOIT
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			DescriptorData clearParams[1] = {};
 			clearParams[0].pName = "AOITClearMaskUAV";
@@ -2763,7 +2775,6 @@ public:
 			compositeParams[1].ppBuffers = &pBufferAOITColorData;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetAOITComposite, 2, compositeParams);
 		}
-#endif
 	}
 
 	void addResources()
@@ -3214,8 +3225,7 @@ public:
 			addRenderTarget(pRenderer, &renderTargetDesc, &pRenderTargetPTBackground);
 		}
 
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			// Create AOIT resources
 			TextureDesc aoitClearMaskTextureDesc = {};
@@ -3263,15 +3273,13 @@ public:
 			aoitColorDataLoadDesc.ppBuffer = &pBufferAOITColorData;
 			addResource(&aoitColorDataLoadDesc, NULL);
 		}
-#endif
 
 		return true;
 	}
 
 	void removeRenderTargets()
 	{
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			removeResource(pTextureAOITClearMask);
 #if AOIT_NODE_COUNT != 2
@@ -3279,7 +3287,6 @@ public:
 #endif
 			removeResource(pBufferAOITColorData);
 		}
-#endif
 
 		removeRenderTarget(pRenderer, pRenderTargetDepth);
 #if PT_USE_DIFFUSION != 0
@@ -3407,7 +3414,6 @@ public:
 		blendStatePTShadeDesc.mRenderTargetMask |= BLEND_STATE_TARGET_0 | BLEND_STATE_TARGET_1;
 		blendStatePTShadeDesc.mIndependentBlend = true;
 
-#if AOIT_ENABLE
 		BlendStateDesc blendStateAOITShadeaDesc = {};
 		blendStateAOITShadeaDesc.mSrcFactors[0] = BC_ONE;
 		blendStateAOITShadeaDesc.mDstFactors[0] = BC_SRC_ALPHA;
@@ -3418,7 +3424,6 @@ public:
 		blendStateAOITShadeaDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
 		blendStateAOITShadeaDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateAOITShadeaDesc.mIndependentBlend = false;
-#endif
 
 		// Skybox pipeline
 		PipelineDesc desc = {};
@@ -3708,8 +3713,7 @@ public:
 		ptGenMipsPipelineDesc.pRootSignature = pRootSignaturePTGenMips;
 		addPipeline(pRenderer, &desc, &pPipelinePTGenMips);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			// AOIT shading pipeline
 			desc.mType = PIPELINE_TYPE_GRAPHICS;
@@ -3763,7 +3767,6 @@ public:
 			aoitClearPipelineDesc.pBlendState = NULL;
 			addPipeline(pRenderer, &desc, &pPipelineAOITClear);
 		}
-#endif
 	}
 
 	void removePipelines()
@@ -3791,14 +3794,12 @@ public:
 		removePipeline(pRenderer, pPipelinePTCopyDepth);
 		removePipeline(pRenderer, pPipelinePTGenMips);
 #endif
-#if AOIT_ENABLE
-		if (pRenderer->pSettings->mROVsSupported)
+		if (gGpuSettings.mEnableAOIT)
 		{
 			removePipeline(pRenderer, pPipelineAOITShade);
 			removePipeline(pRenderer, pPipelineAOITComposite);
 			removePipeline(pRenderer, pPipelineAOITClear);
 		}
-#endif
 	}
 };
 
@@ -3812,6 +3813,8 @@ void GuiController::UpdateDynamicUI()
 			uiHideDynamicWidgets(&GuiController::weightedBlendedOitDynamicWidgets, pGuiWindow);
 		else if (GuiController::currentTransparencyType == TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION)
 			uiHideDynamicWidgets(&GuiController::weightedBlendedOitVolitionDynamicWidgets, pGuiWindow);
+		else if (GuiController::currentTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT)
+			uiHideDynamicWidgets(&GuiController::AOITNotSupportedDynamicWidgets, pGuiWindow);
 
 		if (gTransparencyType == TRANSPARENCY_TYPE_ALPHA_BLEND)
 			uiShowDynamicWidgets(&GuiController::alphaBlendDynamicWidgets, pGuiWindow);
@@ -3819,6 +3822,8 @@ void GuiController::UpdateDynamicUI()
 			uiShowDynamicWidgets(&GuiController::weightedBlendedOitDynamicWidgets, pGuiWindow);
 		else if (gTransparencyType == TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION)
 			uiShowDynamicWidgets(&GuiController::weightedBlendedOitVolitionDynamicWidgets, pGuiWindow);
+		if (gTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT && !gGpuSettings.mEnableAOIT)
+			uiShowDynamicWidgets(&GuiController::AOITNotSupportedDynamicWidgets, pGuiWindow);
 
 		GuiController::currentTransparencyType = (TransparencyType)gTransparencyType;
 	}
@@ -3826,6 +3831,16 @@ void GuiController::UpdateDynamicUI()
 
 void GuiController::AddGui()
 {
+	static const char* transparencyTypeNames[] = {
+	"Alpha blended",
+	"(WBOIT) Weighted blended order independent transparency",
+	"(WBOIT) Weighted blended order independent transparency - Volition",
+	"(PT) Phenomenological transparency",
+	"(AOIT) Adaptive order independent transparency"
+	};
+
+	uint32_t dropDownCount = sizeof(transparencyTypeNames) / sizeof(transparencyTypeNames[0]);
+
 	DropdownWidget ddTestScripts;
 	ddTestScripts.pData = &gCurrentScriptIndex;
 	ddTestScripts.pNames = gTestScripts;
@@ -3837,23 +3852,17 @@ void GuiController::AddGui()
 	uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
 	luaRegisterWidget(pRunScript);
 
+	// TRANSPARENCY_TYPE_ADAPTIVE_OIT support widget
+	{
+		ColorLabelWidget notSupportedLabel;
+		notSupportedLabel.mColor = float4(1.0f, 0.0f, 0.0f, 1.0f);
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::AOITNotSupportedDynamicWidgets, "GPU and API configuration does not support AOIT.", &notSupportedLabel, WIDGET_TYPE_COLOR_LABEL));
+	}
+
 	DropdownWidget ddTransparency;
-	static const char* transparencyOptionNames[] = {
-		"Alpha blended",
-		"(WBOIT) Weighted blended order independent transparency",
-		"(WBOIT) Weighted blended order independent transparency - Volition",
-		"(PT) Phenomenological transparency",
-		"(AOIT) Adaptive order independent transparency"
-	};
-
 	ddTransparency.pData = &gTransparencyType;
-	ddTransparency.pNames = transparencyOptionNames;
-	ddTransparency.mCount = TF_ARRAY_COUNT(transparencyOptionNames) - 1;
-#if defined(AOIT_ENABLE)
-	if(pRenderer->pSettings->mROVsSupported)
-		ddTransparency.mCount = TF_ARRAY_COUNT(transparencyOptionNames);
-#endif
-
+	ddTransparency.pNames = transparencyTypeNames;
+	ddTransparency.mCount = dropDownCount;
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparency Type", &ddTransparency, WIDGET_TYPE_DROPDOWN));
 	// TRANSPARENCY_TYPE_ALPHA_BLEND Widgets
 	{
@@ -3970,31 +3979,8 @@ void GuiController::AddGui()
 	lightPosSlider.mStep = float3(0.1f);
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Light Position", &lightPosSlider, WIDGET_TYPE_SLIDER_FLOAT3));
 
-	if (gTransparencyType == TRANSPARENCY_TYPE_ALPHA_BLEND)
-	{
-		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_ALPHA_BLEND;
-		uiShowDynamicWidgets(&GuiController::alphaBlendDynamicWidgets, pGuiWindow);
-	}
-	else if (gTransparencyType == TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT)
-	{
-		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT;
-		uiShowDynamicWidgets(&GuiController::weightedBlendedOitDynamicWidgets, pGuiWindow);
-	}
-	else if (gTransparencyType == TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION)
-	{
-		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION;
-		uiShowDynamicWidgets(&GuiController::weightedBlendedOitVolitionDynamicWidgets, pGuiWindow);
-	}
-	else if (gTransparencyType == TRANSPARENCY_TYPE_PHENOMENOLOGICAL)
-	{
-		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_PHENOMENOLOGICAL;
-	}
-#if AOIT_ENABLE
-	else if (gTransparencyType == TRANSPARENCY_TYPE_ADAPTIVE_OIT && pRenderer->pSettings->mROVsSupported)
-	{
-		GuiController::currentTransparencyType = TRANSPARENCY_TYPE_ADAPTIVE_OIT;
-	}
-#endif
+	GuiController::currentTransparencyType = TRANSPARENCY_TYPE_ALPHA_BLEND;
+	uiShowDynamicWidgets(&GuiController::alphaBlendDynamicWidgets, pGuiWindow);
 }
 
 void GuiController::RemoveGui()
@@ -4002,6 +3988,7 @@ void GuiController::RemoveGui()
 	uiDestroyDynamicWidgets(&alphaBlendDynamicWidgets);
 	uiDestroyDynamicWidgets(&weightedBlendedOitDynamicWidgets);
 	uiDestroyDynamicWidgets(&weightedBlendedOitVolitionDynamicWidgets);
+	uiDestroyDynamicWidgets(&AOITNotSupportedDynamicWidgets);
 }
 
 DEFINE_APPLICATION_MAIN(Transparency)

@@ -1,4 +1,4 @@
---loader.SetTransparencyType(4)      -- Not handled on every platform if not supported
+loader.SetTransparencyType(4)
 
 math.randomseed( os.time() )
 
