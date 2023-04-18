@@ -446,6 +446,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 		CWBackPixel | CWBorderPixel | CWEventMask | CWColormap, &windowAttributes);
 	winDesc->clientRect = winDesc->windowedRect;
 	ASSERT(winDesc->handle.window);
+	XFree(visualInfo);
 
 	//Added
 	//set window title name
