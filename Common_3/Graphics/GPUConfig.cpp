@@ -35,6 +35,7 @@ typedef enum Field
 	VRAM,
 	VendorID, DeviceID,
 	TessellationSupport,
+	RasterOrderViewSupport,
 	ArgBufferMaxTextures,
 	Metal,
 	iOS,
@@ -169,16 +170,17 @@ GPUPresetLevel stringToPresetLevel(const char* presetLevel)
 // --- Interpreting Helpers --- //
 Field stringToField(const char* str)
 {
-	if (strcmp(str, "vram") == 0)								return Field::VRAM;
-	if (strcmp(str, "vendorid") == 0)							return Field::VendorID;
-	if (strcmp(str, "deviceid") == 0)							return Field::DeviceID;
-	if (strcmp(str, "tessellationsupport") == 0)				return Field::TessellationSupport;
-	if (strcmp(str, "argbuffermaxtextures") == 0)				return Field::ArgBufferMaxTextures;
-	if (strcmp(str, "metal") == 0)								return Field::Metal;
-	if (strcmp(str, "ios") == 0)								return Field::iOS;
-	if (strcmp(str, "xbox") == 0)								return Field::XBox;
-	if (strcmp(str, "android") == 0)							return Field::Android;
-	if (strcmp(str, "maxperstagedescriptorsampledimages") == 0)	return Field::MaxPerStageDescriptorSampledImages;
+	if (stricmp(str, "vram") == 0)                               return Field::VRAM;
+	if (stricmp(str, "vendorid") == 0)                           return Field::VendorID;
+	if (stricmp(str, "deviceid") == 0)                           return Field::DeviceID;
+	if (stricmp(str, "tessellationsupport") == 0)                return Field::TessellationSupport;
+	if (stricmp(str, "rasterorderviewsupport") == 0)             return Field::RasterOrderViewSupport;
+	if (stricmp(str, "argbuffermaxtextures") == 0)               return Field::ArgBufferMaxTextures;
+	if (stricmp(str, "metal") == 0)                              return Field::Metal;
+	if (stricmp(str, "ios") == 0)                                return Field::iOS;
+	if (stricmp(str, "xbox") == 0)                               return Field::XBox;
+	if (stricmp(str, "android") == 0)                            return Field::Android;
+	if (stricmp(str, "maxperstagedescriptorsampledimages") == 0) return Field::MaxPerStageDescriptorSampledImages;
 
 	return Field::Invalid;
 }
@@ -198,6 +200,9 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 
 	case Field::TessellationSupport:
 		return pSettings->mTessellationSupported;
+
+	case Field::RasterOrderViewSupport:
+		return pSettings->mROVsSupported;
 
 #ifdef METAL
 	case Field::Metal:
