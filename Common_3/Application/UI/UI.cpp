@@ -2826,25 +2826,21 @@ void cmdDrawUserInterface(Cmd* cmd)
 			}
 			else
 			{
-				// Apply scissor/clipping rectangle
-				//const D3D12_RECT r = { (LONG)(pcmd->ClipRect.x - pos.x), (LONG)(pcmd->ClipRect.y - pos.y), (LONG)(pcmd->ClipRect.z - pos.x), (LONG)(pcmd->ClipRect.w - pos.y) };
-				//pCmd->pCmdList->RSSetScissorRects(1, &r);
-
-				uint32_t scissorX = (uint32_t)(pcmd->ClipRect.x - pos.x);
-				uint32_t scissorY = (uint32_t)(pcmd->ClipRect.y - pos.y);
-				uint32_t scissorWidth = (uint32_t)(pcmd->ClipRect.z - pcmd->ClipRect.x);
-				uint32_t scissorHeight = (uint32_t)(pcmd->ClipRect.w - pcmd->ClipRect.y);
-
-				// Special case for dimmed fullscreen background window
-				if (pcmd->ClipRect.x == -1 && pcmd->ClipRect.y == -1)
+				// Clamp to viewport as cmdSetScissor() won't accept values that are off bounds
+				float2 clipMin = { clamp(pcmd->ClipRect.x - pos.x, 0.0f, draw_data->DisplaySize.x), clamp(pcmd->ClipRect.y - pos.y, 0.0f, draw_data->DisplaySize.y) };
+				float2 clipMax = { clamp(pcmd->ClipRect.z - pos.x, 0.0f, draw_data->DisplaySize.x), clamp(pcmd->ClipRect.w - pos.y, 0.0f, draw_data->DisplaySize.y) };
+				if (clipMax.x <= clipMin.x || clipMax.y <= clipMin.y)
 				{
-					scissorX += 1;
-					scissorY += 1;
-					scissorWidth -= 1;
-					scissorHeight -= 1;
+					continue;
+				}
+				if (!pcmd->ElemCount)
+				{
+					continue;
 				}
 
-				cmdSetScissor(cmd, scissorX, scissorY, scissorWidth, scissorHeight);
+				uint2 offset = { (uint32_t)clipMin.x, (uint32_t)clipMin.y };
+				uint2 ext = { (uint32_t)(clipMax.x - clipMin.x), (uint32_t)(clipMax.y - clipMin.y) };
+				cmdSetScissor(cmd, offset.x, offset.y, ext.x, ext.y);
 
 				ptrdiff_t id = (ptrdiff_t)pcmd->TextureId;
 				uint32_t setIndex = (uint32_t)id;
