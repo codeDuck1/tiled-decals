@@ -880,31 +880,29 @@ class Skinning: public IApp
 		{
 			gUniformDataPlane.capsules_count = 8;
 			//head
-			gUniformDataPlane.capsules[0] = generate_cap(getBonePos(19), getBonePos(76), 0.2f);
+			gUniformDataPlane.capsules[0] = generate_cap(getBonePos("mixamorig:Neck"), getBonePos("mixamorig:HeadTop_End"), 0.2f);
 
 			//spine
-			gUniformDataPlane.capsules[1] = generate_cap(getBonePos(1), getBonePos(19), 0.2f);
+			gUniformDataPlane.capsules[1] = generate_cap(getBonePos("mixamorig:Hips"), getBonePos("mixamorig:Spine2"), 0.2f);
 
 			//upleg
-			gUniformDataPlane.capsules[2] = generate_cap(getBonePos(2), getBonePos(5), 0.15f);
-			gUniformDataPlane.capsules[3] = generate_cap(getBonePos(3), getBonePos(10), 0.15f);
+			gUniformDataPlane.capsules[2] = generate_cap(getBonePos("mixamorig:LeftUpLeg"), getBonePos("mixamorig:LeftLeg"), 0.15f);
+			gUniformDataPlane.capsules[3] = generate_cap(getBonePos("mixamorig:RightUpLeg"), getBonePos("mixamorig:RightLeg"), 0.15f);
 
 			//leg
-			gUniformDataPlane.capsules[4] = generate_cap(getBonePos(5), getBonePos(6), 0.1f);
-			gUniformDataPlane.capsules[5] = generate_cap(getBonePos(10), getBonePos(11), 0.1f);
-
+			gUniformDataPlane.capsules[4] = generate_cap(getBonePos("mixamorig:LeftLeg"), getBonePos("mixamorig:LeftFoot"), 0.1f);
+			gUniformDataPlane.capsules[5] = generate_cap(getBonePos("mixamorig:RightLeg"), getBonePos("mixamorig:RightFoot"), 0.1f);
 			//foot
-			gUniformDataPlane.capsules[6] = generate_cap(getBonePos(6), getBonePos(8), 0.1f);
-			gUniformDataPlane.capsules[7] = generate_cap(getBonePos(11), getBonePos(13), 0.1f);
+			gUniformDataPlane.capsules[6] = generate_cap(getBonePos("mixamorig:LeftFoot"), getBonePos("mixamorig:LeftToeBase"), 0.1f);
+			gUniformDataPlane.capsules[7] = generate_cap(getBonePos("mixamorig:RightFoot"), getBonePos("mixamorig:RightToeBase"), 0.1f);
 
 			//looks better without the arms as capsules look weird when they align with light vector
 			////arm
-			//gUniformDataPlane.capsules[8] = generate_cap(getBonePos(20), getBonePos(21), 0.08f);
-			//gUniformDataPlane.capsules[9] = generate_cap(getBonePos(48), getBonePos(49), 0.08f);
-
+			//gUniformDataPlane.capsules[8] = generate_cap(getBonePos("mixamorig:LeftArm"), getBonePos("mixamorig:LeftForeArm"), 0.08f);
+			//gUniformDataPlane.capsules[9] = generate_cap(getBonePos("mixamorig:RightArm"), getBonePos("mixamorig:RightForeArm"), 0.08f);
 			////forearm
-			//gUniformDataPlane.capsules[8] = generate_cap(getBonePos(21), getBonePos(22), 0.08f);
-			//gUniformDataPlane.capsules[9] = generate_cap(getBonePos(49), getBonePos(50), 0.08f);
+			//gUniformDataPlane.capsules[10] = generate_cap(getBonePos("mixamorig:LeftForeArm"), getBonePos("mixamorig:LeftHand"), 0.08f);
+			//gUniformDataPlane.capsules[11] = generate_cap(getBonePos("mixamorig:RightForeArm"), getBonePos("mixamorig:RightHand"), 0.08f);
 		}
 		else
 		{
@@ -922,7 +920,25 @@ class Skinning: public IApp
 	Vector3 getBonePos(uint i)
 	{
 		return gStickFigureAnimObject.mJointWorldMats[i].getCol3().getXYZ();
-	};
+	}
+
+	Vector3 getBonePos(const char* jointName)
+	{
+		auto jointNames = gStickFigureAnimObject.mAnimation->mRig->mSkeleton.joint_names();
+
+		uint32_t index = UINT32_MAX;
+		for (uint32_t i = 0 ; i < jointNames.size(); ++i)
+		{
+			if (strcmp(jointName, jointNames[i]) == 0)
+			{
+				index = i;
+				break;
+			}
+		}
+
+		ASSERT(index != UINT32_MAX);
+		return getBonePos(index);
+	}
 
 	void Draw()
 	{

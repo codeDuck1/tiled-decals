@@ -1081,7 +1081,7 @@ public:
 		const uint32_t mainSceneVertexCount = 2924717;
 
 		const uint32_t stormtrooperIndexCount = 19554;
-		const uint32_t stormtrooperVertexCount = 5184;
+		const uint32_t stormtrooperVertexCount = 5860;
 
 		const uint32_t visbuffMaxIndexCount = mainSceneIndexCount + stormtrooperIndexCount;
 

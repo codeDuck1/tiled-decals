@@ -1095,7 +1095,8 @@ def TestAssetPipeline():
 	exeLoc = "./" + filename
 
 	#relative paths
-	examplesRelativeResourcePath = "../../../../../../Examples_3/Unit_Tests/UnitTestResources"
+	artSubmoduleRelativePath = os.path.normpath("../../../../../../Art")
+	examplesRelativeResourcePath = os.path.normpath("../../../../../../Examples_3/Unit_Tests/UnitTestResources")
 	examplesRelativeProcessedPath = os.path.join(examplesRelativeResourcePath, "ProcessedFiles")
 
 	#absolute paths
@@ -1112,9 +1113,9 @@ def TestAssetPipeline():
 	MakeDir(os.path.join(f"{examplesAbsoluteResourcePath}/ZipFiles") , "ZipFiles")
 
 	# cook commands
-	processAnimations = [exeLoc, "-pa", "--input", os.path.join(examplesRelativeResourcePath, os.path.normpath("Animation/")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
+	processAnimations = [exeLoc, "-pa", "--input", os.path.join(artSubmoduleRelativePath, os.path.normpath("Meshes/GLTF/stormtrooper")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
 	processTextures = [exeLoc, "-pt", "--input", os.path.join(examplesRelativeResourcePath,"Textures"), "--output", os.path.join(examplesRelativeProcessedPath,"Textures"), "--force"] + textureArgs
-	processGltf = [exeLoc, "-pgltf", "--input", os.path.join(examplesRelativeResourcePath,"Meshes"), "--output", os.path.join(examplesRelativeProcessedPath,"Meshes"), "--force"]
+	processGltf = [exeLoc, "-pgltf", "--input", os.path.join(artSubmoduleRelativePath, "Meshes", "GLTF"), "--output", os.path.join(examplesRelativeProcessedPath,"Meshes"), "--force", "--recursive"]
 	processWriteZipAll = [exeLoc, "-pwza", "--input", examplesRelativeProcessedPath, "--output", os.path.join(examplesRelativeResourcePath,"ZipFiles"), "--name", "28-ArchiveFileSystem.buny", "--force"]
 
 	# Temporal untill we can process all textures at once
