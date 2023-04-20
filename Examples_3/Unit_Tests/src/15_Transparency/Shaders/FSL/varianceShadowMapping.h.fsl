@@ -44,9 +44,13 @@ float ChebyshevUpperBound(float2 moments, float t)
 	return max(p, pMax);
 }
 
-float3 ShadowContribution(float2 shadowMapPos, float distanceToLight)
+float3 ShadowContribution(float2 shadowMapPos, float distanceToLight, uint ViewID)
 {
+#if FT_MULTIVIEW
+	float2 moments = SampleTex2DArray(Get(VSM), Get(VSMSampler), float3(shadowMapPos, ViewID)).xy;
+#else
 	float2 moments = SampleTex2D(Get(VSM), Get(VSMSampler), shadowMapPos).xy;
+#endif
 	float3 shadow = f3(ChebyshevUpperBound(moments, distanceToLight));
 
 #if PT_USE_CAUSTICS != 0

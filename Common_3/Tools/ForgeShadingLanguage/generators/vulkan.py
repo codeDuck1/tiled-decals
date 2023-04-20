@@ -238,16 +238,21 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             'GL_EXT_ray_flags_primitive_culling',
         ]
 
+    if Platforms.QUEST == platform:
+        if Features.MULTIVIEW in binary.features:
+            extensions += [
+                "GL_OVR_multiview2"
+            ]
+
     shader_src += [f'#version {version} core\n']
     for ext in extensions:
         shader_src += [f'#extension {ext} : require\n']
 
     shader_src += [ 'precision highp float;\nprecision highp int;\n\n']
     shader_src += ['#define STAGE_', shader.stage.name, '\n']
+
     if Platforms.QUEST == platform:
         shader_src += ['#define TARGET_QUEST\n']
-        if Features.MULTIVIEW in binary.features:
-            shader_src += ['#define VR_MULTIVIEW_ENABLED 1\n']
 
     if len(shader.waveops_flags) > 0:
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']

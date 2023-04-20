@@ -5983,6 +5983,10 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 
 	addShaderDependencies(pShaderProgram, pDesc);
 
+#if defined(QUEST_VR)
+	pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
+#endif
+
 	*ppShaderProgram = pShaderProgram;
 }
 

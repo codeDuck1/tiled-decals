@@ -1,4 +1,4 @@
-#frag FT_MULTIVIEW basic.frag
+#frag basic.frag
 #include "basic.frag.fsl"
 #end
 
@@ -6,7 +6,7 @@
 #include "basic.vert.fsl"
 #end
 
-#frag FT_MULTIVIEW plane.frag
+#frag plane.frag
 #include "plane.frag.fsl"
 #end
 

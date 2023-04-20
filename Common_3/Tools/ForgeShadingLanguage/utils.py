@@ -715,6 +715,9 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             for flag in [ f[3:] for f in decl if f.startswith('FT_')]:
                 if flag in Features._member_names_:
                     binary.features += [Features[flag]]
+                    # Implicetly embed fsl_ext.h when multiview is requested
+                    if Features.MULTIVIEW == Features[flag]:
+                        meta_source += [ b'#include "fsl_ext.h"\n' ]
                     
             binary_macro = abs(hash(binary))
             if binary_macro not in binary_identifiers:
@@ -775,9 +778,6 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                     cmd += [ f'-DFT_{ft.name}']
 
             binary.derivatives[platform] = [[]]
-            
-            if Platforms.QUEST == platform and Features.MULTIVIEW in binary.features:
-                cmd += ['-DVR_MULTIVIEW_ENABLED']
 
             deps_filepath = os.path.join( tempfile.gettempdir(), next(tempfile._get_candidate_names()) )
             if args.incremental:
@@ -840,7 +840,7 @@ def preprocessed_from_file(filepath, line_directives, files_seen=None):
     if filepath in files_seen: return []
     filepath = fixpath(filepath)
     files_seen += [filepath]
-    
+
     dirname = os.path.dirname(filepath)
     lines = open(filepath).readlines()
     result = []

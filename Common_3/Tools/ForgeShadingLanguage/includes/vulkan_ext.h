@@ -78,3 +78,24 @@ rayQueryProceedEXT(hit);
 #define RayQueryPrimitiveIndex(hit) (rayQueryGetIntersectionPrimitiveIndexEXT(hit, true))
 
 #endif
+
+#if FT_MULTIVIEW
+
+#if defined(STAGE_VERT)
+    #define VR_VIEW_ID (gl_ViewID_OVR)
+#else
+    #define VR_VIEW_ID(VID) VID
+#endif
+    #define VR_MULTIVIEW_COUNT 2
+
+#else
+
+    #if defined(STAGE_VERT)
+        #define VR_VIEW_ID 0
+    #else
+        #define VR_VIEW_ID(VID) (0)
+    #endif
+
+    #define VR_MULTIVIEW_COUNT 1
+
+#endif

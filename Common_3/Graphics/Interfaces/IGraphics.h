@@ -2178,6 +2178,9 @@ typedef struct BinaryShaderDesc
 	BinaryShaderStageDesc mComp;
 	const ShaderConstant* pConstants;
 	uint32_t              mConstantCount;
+#if defined(QUEST_VR)
+	bool				  mIsMultiviewVR : 1;
+#endif
 } BinaryShaderDesc;
 
 typedef struct Shader

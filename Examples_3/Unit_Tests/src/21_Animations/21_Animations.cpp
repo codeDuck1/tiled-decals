@@ -2990,12 +2990,10 @@ public:
 		planeShader.mStages[0].pFileName = "plane.vert";
 		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		planeShader.mStages[1].pFileName = "plane.frag";
-		planeShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		ShaderLoadDesc basicShader       = {};
 		basicShader.mStages[0].pFileName = "basic.vert";
 		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		basicShader.mStages[1].pFileName = "basic.frag";
-		basicShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);
 		addShader(pRenderer, &basicShader, &pSkeletonShader);

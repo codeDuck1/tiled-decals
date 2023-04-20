@@ -90,7 +90,7 @@ PSOutput PS_MAIN( VSOutput In )
 
 	float3 transmission = Get(Materials)[In.MatID].Transmission.xyz;
 	float collimation = Get(Materials)[In.MatID].Collimation;
-	float4 finalColor = Shade(In.MatID, In.UV.xy, In.WorldPosition.xyz, normalize(In.Normal.xyz));
+	float4 finalColor = Shade(In.MatID, In.UV.xy, In.WorldPosition.xyz, normalize(In.Normal.xyz), VR_VIEW_ID(In.ViewID));
 
 	float d = In.Position.z / In.Position.w;
 	float4 premultipliedColor = float4(finalColor.rgb * finalColor.a, finalColor.a);

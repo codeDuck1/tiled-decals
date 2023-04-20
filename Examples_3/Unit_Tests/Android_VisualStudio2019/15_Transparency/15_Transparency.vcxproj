@@ -28,7 +28,6 @@
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\forward.frag.fsl" />
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\forward.vert.fsl" />
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\fullscreen.vert.fsl" />
-    <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\fullscreenMultiView.vert.fsl" />
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\gaussianBlur.frag.fsl" />
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\generateMips.comp.fsl" />
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\phenomenologicalTransparency.frag.fsl" />
@@ -97,9 +96,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -153,8 +150,6 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>

@@ -421,6 +421,10 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 			pBinaryShaderStage->pEntryPoint = defaultShaderEntryName;
 #endif
 			load_shader_stage_byte_code(pRenderer, pMaterialDesc->pShaderNames[shaderIds[i]], pStages[i], pBinaryShaderStage, pShaderBytecodeBuffer, &metadata);
+
+#if defined(QUEST_VR)
+			pBinaryShaderDesc->mIsMultiviewVR |= metadata.mUseMultiView;
+#endif
 		}
 	}
 }
@@ -4663,10 +4667,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	shaderByteCodeBuffer.pStackMemory = bytecodeStack;
 #endif
 
-#if defined(QUEST_VR)
-	bool bIsMultivewVR = false;
-#endif
-
 	ShaderStage stages = SHADER_STAGE_NONE;
 	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
 	{
@@ -4707,7 +4707,7 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 		binaryDesc.mStages |= stage;
 
 #if defined(QUEST_VR)
-		bIsMultivewVR |= metadata.mUseMultiView;
+		binaryDesc.mIsMultiviewVR |= metadata.mUseMultiView;
 
 		// TODO: remove this assert after testing on Quest
 		ASSERT(((pDesc->mStages[i].mFlags& SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == metadata.mUseMultiView);
@@ -4745,11 +4745,7 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
 
 #if defined(QUEST_VR)
-	if (ppShader)
-	{
-		(*ppShader)->mIsMultiviewVR = bIsMultivewVR;
-		ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == bIsMultivewVR);
-	}
+	ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == binaryDesc.mIsMultiviewVR);
 #endif
 
 #if !defined(METAL)

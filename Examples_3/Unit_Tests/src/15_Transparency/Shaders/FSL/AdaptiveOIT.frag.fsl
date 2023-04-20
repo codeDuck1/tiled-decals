@@ -44,7 +44,7 @@ EARLY_FRAGMENT_TESTS
 void PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
-	float4 finalColor = Shade(In.MatID, In.UV.xy, In.WorldPosition.xyz, normalize(In.Normal.xyz));
+	float4 finalColor = Shade(In.MatID, In.UV.xy, In.WorldPosition.xyz, normalize(In.Normal.xyz), VR_VIEW_ID(In.ViewID));
 
     BeginPSInterlock();
 
