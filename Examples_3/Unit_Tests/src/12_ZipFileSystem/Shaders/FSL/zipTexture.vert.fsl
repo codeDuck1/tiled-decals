@@ -22,7 +22,6 @@
  * under the License.
 */
 
-
 STRUCT(VSInput)
 {
     DATA(float3, Position, POSITION);

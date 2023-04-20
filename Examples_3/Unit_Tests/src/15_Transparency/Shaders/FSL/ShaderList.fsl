@@ -28,15 +28,11 @@
 #include "forward.vert.fsl"
 #end
 
-#vert FT_MULTIVIEW fullscreenMultiView.vert
-#include "fullscreenMultiView.vert.fsl"
-#end
-
-#vert fullscreen.vert
+#vert FT_MULTIVIEW fullscreen.vert
 #include "fullscreen.vert.fsl"
 #end
 
-#frag gaussianBlur.frag
+#frag FT_MULTIVIEW gaussianBlur.frag
 #include "gaussianBlur.frag.fsl"
 #end
 
@@ -52,15 +48,15 @@
 #include "phenomenologicalTransparencyComposite.frag.fsl"
 #end
 
-#frag shadow.frag
+#frag FT_MULTIVIEW shadow.frag
 #include "shadow.frag.fsl"
 #end
 
-#vert shadow.vert
+#vert FT_MULTIVIEW shadow.vert
 #include "shadow.vert.fsl"
 #end
 
-#frag FT_MULTIVIEW skybox.frag
+#frag skybox.frag
 #include "skybox.frag.fsl"
 #end
 

@@ -183,7 +183,7 @@ static void fonsImplementationRenderText(
 
 	if (draw->mText3D)
 	{
-		mat4 mvp = (draw->mProjView * draw->mWorldMat).getPrimaryMatrix();
+		CameraMatrix mvp = (draw->mProjView * draw->mWorldMat);
 		data.color = color;
 		data.scaleBias.x = -data.scaleBias.x;
 

@@ -31,11 +31,6 @@ RES(Tex2D(float4), BackText, UPDATE_FREQ_NONE, t5, binding = 6);
 
 RES(SamplerState, SkySampler, UPDATE_FREQ_NONE, s0, binding = 7);
 
-CBUFFER(SkyboxUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
-{
-    DATA(float4x4, vp, None);
-};
-
 STRUCT(VSOutput)
 {
     DATA(float4, Position, SV_Position);

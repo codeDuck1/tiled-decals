@@ -32,10 +32,6 @@
 	#extension GL_EXT_nonuniform_qualifier : enable
 #endif
 
-#if FT_MULTIVIEW && defined(STAGE_VERT)
-    #extension GL_OVR_multiview2 : require
-#endif
-
 #define f4(X) vec4(X)
 #define f3(X) vec3(X)
 #define f2(X) vec2(X)
@@ -840,20 +836,5 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 #define SET_OUTPUT_FORMAT(FMT)
 #define PS_ZORDER_EARLYZ()
 
-#if FT_MULTIVIEW
-    #ifndef STAGE_VERT
-        #define VR_VIEW_ID(VID) VID
-    #else
-        #define VR_VIEW_ID (gl_ViewID_OVR)
-    #endif
-    #define VR_MULTIVIEW_COUNT 2
-#else
-    #ifndef STAGE_VERT
-        #define VR_VIEW_ID(VID) (0)
-    #else
-        #define VR_VIEW_ID 0
-    #endif
-    #define VR_MULTIVIEW_COUNT 1
-#endif
 
 #endif // _VULKAN_H

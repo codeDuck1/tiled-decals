@@ -2160,20 +2160,23 @@ public:
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
 		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
-		skyboxShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
 #if USE_SHADOWS != 0
 		// Shadow mapping shader
 		ShaderLoadDesc shadowShaderDesc       = {};
 		shadowShaderDesc.mStages[0].pFileName = "shadow.vert";
+		shadowShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		shadowShaderDesc.mStages[1].pFileName = "shadow.frag";
+		shadowShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &shadowShaderDesc, &pShaderShadow);
 
 		// Gaussian blur shader
 		ShaderLoadDesc blurShaderDesc       = {};
 		blurShaderDesc.mStages[0].pFileName = "fullscreen.vert";
+		blurShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		blurShaderDesc.mStages[1].pFileName = "gaussianBlur.frag";
+		blurShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &blurShaderDesc, &pShaderGaussianBlur);
 
 #if PT_USE_CAUSTICS != 0
@@ -2187,7 +2190,7 @@ public:
 
 		// Downsample shader
 		ShaderLoadDesc downsampleShaderDesc       = {};
-		downsampleShaderDesc.mStages[0].pFileName = "fullscreenMultiView.vert";
+		downsampleShaderDesc.mStages[0].pFileName = "fullscreen.vert";
 		downsampleShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		downsampleShaderDesc.mStages[1].pFileName = "downsample.frag";
 		downsampleShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
@@ -2195,7 +2198,7 @@ public:
 
 		// Shadow map copy shader
 		ShaderLoadDesc copyShadowDepthShaderDesc = {};
-		copyShadowDepthShaderDesc.mStages[0].pFileName = { "fullscreenMultiView.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		copyShadowDepthShaderDesc.mStages[0].pFileName = { "fullscreen.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		copyShadowDepthShaderDesc.mStages[1].pFileName = { "copy.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		addShader(pRenderer, &copyShadowDepthShaderDesc, &pShaderPTCopyShadowDepth);
 #endif
@@ -2219,7 +2222,7 @@ public:
 
 		// WBOIT composite shader
 		ShaderLoadDesc wboitCompositeShaderDesc = {};
-		wboitCompositeShaderDesc.mStages[0] = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		wboitCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		wboitCompositeShaderDesc.mStages[1] = { "weightedBlendedOITComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		addShader(pRenderer, &wboitCompositeShaderDesc, &pShaderWBOITComposite);
 
@@ -2231,7 +2234,7 @@ public:
 
 		// WBOIT Volition composite shader
 		ShaderLoadDesc wboitVolitionCompositeShaderDesc = {};
-		wboitVolitionCompositeShaderDesc.mStages[0] = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		wboitVolitionCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		wboitVolitionCompositeShaderDesc.mStages[1] = { "weightedBlendedOITVolitionComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		addShader(pRenderer, &wboitVolitionCompositeShaderDesc, &pShaderWBOITVComposite);
 
@@ -2243,14 +2246,14 @@ public:
 
 		// PT composite shader
 		ShaderLoadDesc ptCompositeShaderDesc = {};
-		ptCompositeShaderDesc.mStages[0] = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		ptCompositeShaderDesc.mStages[1] = { "phenomenologicalTransparencyComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		addShader(pRenderer, &ptCompositeShaderDesc, &pShaderPTComposite);
 
 #if PT_USE_DIFFUSION != 0
 		// PT copy depth shader
 		ShaderLoadDesc ptCopyShaderDesc = {};
-		ptCopyShaderDesc.mStages[0] = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptCopyShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		ptCopyShaderDesc.mStages[1] = { "copy.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 		addShader(pRenderer, &ptCopyShaderDesc, &pShaderPTCopyDepth);
 
@@ -2270,13 +2273,13 @@ public:
 
 			// AOIT composite shader
 			ShaderLoadDesc aoitCompositeShaderDesc = {};
-			aoitCompositeShaderDesc.mStages[0]     = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			aoitCompositeShaderDesc.mStages[0]     = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			aoitCompositeShaderDesc.mStages[1]     = { "AdaptiveOITComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			addShader(pRenderer, &aoitCompositeShaderDesc, &pShaderAOITComposite);
 
 			// AOIT clear shader
 			ShaderLoadDesc aoitClearShaderDesc = {};
-			aoitClearShaderDesc.mStages[0]     = { "fullscreenMultiView.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			aoitClearShaderDesc.mStages[0]     = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			aoitClearShaderDesc.mStages[1]     = { "AdaptiveOITClear.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
 			addShader(pRenderer, &aoitClearShaderDesc, &pShaderAOITClear);
 		}
@@ -2830,6 +2833,7 @@ public:
 		renderTargetDesc.mHeight = shadowMapResolution;
 		renderTargetDesc.mSampleCount = SAMPLE_COUNT_1;
 		renderTargetDesc.mSampleQuality = 0;
+		renderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		renderTargetDesc.pName = "Shadow variance RT";
 		for (uint32_t i = 0; i < 2; ++i)
 		{
@@ -2845,6 +2849,7 @@ public:
 		shadowRT.mWidth = shadowMapResolution;
 		shadowRT.mHeight = shadowMapResolution;
 		shadowRT.mSampleCount = SAMPLE_COUNT_1;
+		shadowRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		shadowRT.mSampleQuality = 0;
 		shadowRT.pName = "Shadow depth RT";
 		addRenderTarget(pRenderer, &shadowRT, &pRenderTargetShadowDepth);
