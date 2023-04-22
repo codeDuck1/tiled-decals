@@ -65,11 +65,11 @@ lastStepRan = None
 uniqueStepIds = set()  # Detect duplicate steps and error out
 def ShouldRunStep(uniqueStepId):
 	global lastStepRan
-	
+
 	if (arguments.printsteps or arguments.runstep != ""):
 		if uniqueStepId in uniqueStepIds:
 			raise Exception(f'PyBuild: Duplicate "unique" step id "{uniqueStepId}" detected! This code path is not compatible with --printsteps or --runstep!')
-		
+
 		uniqueStepIds.add(uniqueStepId)
 
 		if arguments.printsteps:
@@ -84,7 +84,7 @@ def ShouldRunStep(uniqueStepId):
 			else:
 				# print(f'PyBuild: Skipping step due to mismatch with --runstep: "{uniqueStepId}"', file=sys.stderr)
 				return False
-	
+
 	# Neither --printsteps or --runstep were specified, so run everything
 	return True
 
@@ -970,7 +970,7 @@ def BuildXcodeProjects(args):
 					platformName = "iOS"
 				else:
 					platformName = "macOS"
-					
+
 				if not ShouldRunStep(f'{filename}|{conf}|{platformName}|{scheme}'):
 					continue
 
@@ -1785,7 +1785,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 		if "PS4 Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
 
-	for filename in fileList:		
+	for filename in fileList:
 		workingDir = os.path.dirname(filename)
 		appName = os.path.splitext(os.path.basename(filename))[0]
 		if not ShouldRunStep(appName):
@@ -2016,9 +2016,10 @@ class AndroidTester:
 		for line in logcat:
 			msg = line['message']
 			if gracefulMsg in msg:
-				return
+				return True
 
-		raise Exception(f"FAILURE of {self.UNIT_TEST_NAME}: Couldn't find '{gracefulMsg}' in logcat output, despite exit code 0!")
+		# Didn't find "Success terminating application" in this set of logcat messages
+		return False
 
 	def __PullFolderTo(self, driver, folderToPull:str, targetDir:str) -> None:
 		pulledZip64 = driver.pull_folder(folderToPull)
@@ -2081,8 +2082,16 @@ class AndroidTester:
 			WebDriverWait(driver, timeout=MAX_WAIT_TIME, poll_frequency=1).until(waitExitCode,
 				f'Timed out after waiting {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} exit code to show up in logcat!')
 
-			print('Checking for graceful exit message...')
-			self.__EnsureGracefulExitMsg(logcatOutput)
+			print(f'Waiting for {self.PACKAGE_NAME} to print the graceful exit message...')
+			MAX_WAIT_TIME = 10
+			def waitGracefulExitMessage(s) -> bool:
+				nonlocal logcatOutput
+				nonlocal self
+				newLogcatOutput = driver.get_log('logcat')
+				logcatOutput += newLogcatOutput
+				return self.__EnsureGracefulExitMsg(logcatOutput)
+			WebDriverWait(driver, timeout=MAX_WAIT_TIME, poll_frequency=1).until(waitGracefulExitMessage,
+				f'Timed out after waiting {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} to print the graceful exit message to logcat!')
 
 		finally:
 			if driver:
@@ -2226,7 +2235,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	if msBuildPath == "":
 		print("Could not find MSBuild 17, Is Visual Studio 17 installed ?")
 		sys.exit(-1)
-		
+
 	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2019" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2019"
 	platformName = "Android" if not quest else "Quest"
 
@@ -2360,7 +2369,7 @@ def FilterSolutionProjects(UT_solution):
 def RemoveSanitizerSolution(arguments):
 	if not ShouldRunStep("RemoveSanitizersFromSolution"):
 		return
-	
+
 	if arguments.orbis:
 		solutions = GetFilesPathByExtension("./PS4/Examples_3/Unit_Tests","sln",False)
 	elif arguments.prospero:
@@ -2924,7 +2933,7 @@ def CheckCopyright(directory_path):
 					result += [ path ]
 			elif os.path.isdir(path) and recursive:
 				result += FindFilesWithoutLine(path, extensions, lines, exclude, recursive)
-		
+
 		return result
 
 	# Please don't just put this line in the file, put the entire copyright notice copied from some file
@@ -2939,11 +2948,11 @@ def CheckCopyright(directory_path):
 		'ShaderList.fsl',
 		'android_native_app_glue.c',
 		'licenseheaders',
-		
+
 		# Copyright - Kostas Anagnostou
 		'09a_HybridRaytracing',
 		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
-		
+
 		# Sony files
 		os.path.join('Prospero', 'Common_3', 'OS', 'Prospero', 'user_malloc.c'),
 		os.path.join('PS4', 'Common_3', 'OS', 'Orbis', 'user_malloc.c'),
@@ -2959,7 +2968,7 @@ def CheckCopyright(directory_path):
 	]
 
 	files = FindFilesWithoutLine(directory_path, extensions, copyright_lines, exclude)
-	
+
 	if len(files) > 0:
 		for file_path in files:
 			print(file_path)
