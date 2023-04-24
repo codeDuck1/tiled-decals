@@ -1540,11 +1540,13 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 
 	if (pDesc->pGeometryBuffer)
 	{
-		addGeometryBufferPart(&pDesc->pGeometryBuffer->mIndex, indexBufferSize, *indexStride, &geom->mIndexBufferChunk);
 		if (pDesc->pGeometryBufferLayoutDesc)
 		{
 			*indexStride = pDesc->pGeometryBufferLayoutDesc->mIndexType == INDEX_TYPE_UINT16 ? sizeof(uint16_t) : sizeof(uint32_t);
+			indexBufferSize = *indexStride * geom->mIndexCount;
 		}
+
+		addGeometryBufferPart(&pDesc->pGeometryBuffer->mIndex, indexBufferSize, *indexStride, &geom->mIndexBufferChunk);
 
 		indexUpdateDesc->pBuffer    = pDesc->pGeometryBuffer->mIndex.pBuffer;
 		indexUpdateDesc->mDstOffset = geom->mIndexBufferChunk.mOffset;
