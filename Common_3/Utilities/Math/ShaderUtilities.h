@@ -266,7 +266,7 @@ inline uint4 unpackUint4x16FromUint2x32(uint2 v)
 // Functions that have their own implementation on Graphics/ShaderUtilities.h.fsl because they use shader intrinsics
 // Implementation here is just to expose them to C++
 #if !defined(FSL_SHADER_LIB)
-uint packSnorm2x16(float2 v)
+inline uint packSnorm2x16(float2 v)
 {
 	uint2 SNorm = uint2(
 		(uint)round(clamp(v.x, -1.f, 1.f) * 32767.0f), 
@@ -274,7 +274,7 @@ uint packSnorm2x16(float2 v)
 	return (0x0000FFFF & SNorm.x) | ((SNorm.y << 16) & 0xFFFF0000);
 }
 
-float2 unpackSnorm2x16(uint p)
+inline float2 unpackSnorm2x16(uint p)
 {
 	float2 ret = float2(
 		clamp((0x0000FFFF & p) / 32767.0f, -1.f, 1.f),
@@ -284,7 +284,7 @@ float2 unpackSnorm2x16(uint p)
 	return ret;
 }
 
-uint packUnorm2x16(float2 v)
+inline uint packUnorm2x16(float2 v)
 {
 	uint2 UNorm = uint2(
 		(uint)round(saturate(v.x) * 65535.0f), 
@@ -292,7 +292,7 @@ uint packUnorm2x16(float2 v)
 	return (0x0000FFFF & UNorm.x) | ((UNorm.y << 16) & 0xFFFF0000);
 }
 
-float2 unpackUnorm2x16(uint p)
+inline float2 unpackUnorm2x16(uint p)
 {
 	float2 ret;
 	ret.x = saturate((0x0000FFFF & p) / 65535.0f);
@@ -300,7 +300,7 @@ float2 unpackUnorm2x16(uint p)
 	return ret;
 }
 
-uint packUnorm4x8(CONST_REF(float4) v)
+inline uint packUnorm4x8(CONST_REF(float4) v)
 {
 	uint4 UNorm = uint4(
 		(uint)round(saturate(v.x) * 255.0f),
@@ -310,7 +310,7 @@ uint packUnorm4x8(CONST_REF(float4) v)
 	return (0x000000FF & UNorm.x) | ((UNorm.y << 8) & 0x0000FF00) | ((UNorm.z << 16) & 0x00FF0000) | ((UNorm.w << 24) & 0xFF000000);
 }
 
-float4 unpackUnorm4x8(uint p)
+inline float4 unpackUnorm4x8(uint p)
 {
 	return float4(float(p & 0x000000FF) / 255.0f,
 		float((p & 0x0000FF00) >> 8) / 255.0f,
