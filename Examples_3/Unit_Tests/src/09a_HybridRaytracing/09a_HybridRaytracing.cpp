@@ -1393,7 +1393,7 @@ public:
 			{
 				RenderTargetDesc depthRT = {};
 				depthRT.mArraySize = 1;
-				depthRT.mClearValue = { {1.0f, 0} };
+				depthRT.mClearValue = { {0.0f, 0} };
 				depthRT.mDepth = 1;
 				depthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 				depthRT.mFormat = TinyImageFormat_D32_SFLOAT;
