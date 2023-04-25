@@ -702,8 +702,8 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 
 	if (colorAttachmentCount)
 	{
-		pFrameBuffer->mWidth = pDesc->ppRenderTargets[0]->mWidth;
-		pFrameBuffer->mHeight = pDesc->ppRenderTargets[0]->mHeight;
+		pFrameBuffer->mWidth = pDesc->pColorMipSlices ? (pDesc->ppRenderTargets[0]->mWidth >> pDesc->pColorMipSlices[0]) : pDesc->ppRenderTargets[0]->mWidth;
+		pFrameBuffer->mHeight = pDesc->pColorMipSlices ? (pDesc->ppRenderTargets[0]->mHeight >> pDesc->pColorMipSlices[0]) : pDesc->ppRenderTargets[0]->mHeight;
 		if (pDesc->pColorArraySlices)
 			pFrameBuffer->mArraySize = 1;
 		else
@@ -711,8 +711,8 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
 	}
 	else if (depthAttachmentCount)
 	{
-		pFrameBuffer->mWidth = pDesc->pDepthStencil->mWidth;
-		pFrameBuffer->mHeight = pDesc->pDepthStencil->mHeight;
+		pFrameBuffer->mWidth = (pDesc->mDepthMipSlice != UINT32_MAX) ? (pDesc->pDepthStencil->mWidth >> pDesc->mDepthMipSlice) : pDesc->pDepthStencil->mWidth;
+		pFrameBuffer->mHeight = (pDesc->mDepthMipSlice != UINT32_MAX) ? (pDesc->pDepthStencil->mHeight >> pDesc->mDepthMipSlice) : pDesc->pDepthStencil->mHeight;
 		if (pDesc->mDepthArraySlice != UINT32_MAX)
 			pFrameBuffer->mArraySize = 1;
 		else
@@ -3759,10 +3759,14 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mVk.mGpuMode = pRenderer->mGpuMode;
 	pQueue->mVk.mTimestampPeriod = pRenderer->mVk.pGpuProperties->properties.limits.timestampPeriod;
 	pQueue->mVk.pSubmitMutex = &pRenderer->pNullDescriptors->mSubmitMutex;
-
+#if defined(_WINDOWS)
+	pQueue->mVk.pDevice = pRenderer->mVk.pDevice;;
+#endif
 	// override node index
 	if (pRenderer->mGpuMode == GPU_MODE_UNLINKED)
+	{
 		pQueue->mNodeIndex = pRenderer->mUnlinkedRendererIndex;
+	}
 
 	// Get queue handle
 	vkGetDeviceQueue(
@@ -3772,9 +3776,11 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	*ppQueue = pQueue;
 
 #if defined(QUEST_VR)
-    extern Queue* pSynchronisationQueue;
-    if(pDesc->mType == QUEUE_TYPE_GRAPHICS)
-        pSynchronisationQueue = pQueue;
+	extern Queue* pSynchronisationQueue;
+	if (pDesc->mType == QUEUE_TYPE_GRAPHICS)
+	{
+		pSynchronisationQueue = pQueue;
+	}
 #endif
 }
 
@@ -7945,6 +7951,12 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 void vk_waitQueueIdle(Queue* pQueue)
 {
 	CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVk.pQueue));
+#if defined(_WINDOWS)
+	if (GPU_MODE_UNLINKED == pQueue->mVk.mGpuMode)
+	{
+		CHECK_VKRESULT(vkDeviceWaitIdle(pQueue->mVk.pDevice));
+	}
+#endif
 }
 
 void vk_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)

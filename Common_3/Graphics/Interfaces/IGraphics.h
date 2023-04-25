@@ -2097,6 +2097,11 @@ typedef struct Queue
 		struct
 		{
 			VkQueue  pQueue;
+#if defined(_WINDOWS)
+			// #NOTE: In unlinked mode, vkQueueWaitIdle is not enough to ensure GPU idle.
+			// vkDeviceWaitIdle call is needed otherwise validation complains about objects in flight being destroyed
+			VkDevice pDevice;
+#endif
 			Mutex*   pSubmitMutex;
 			float    mTimestampPeriod;
 			uint32_t mQueueFamilyIndex : 5;
