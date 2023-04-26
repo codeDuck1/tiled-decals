@@ -418,7 +418,6 @@ static void add_descriptor_pool(
 	poolCreateInfo.pPoolSizes = pPoolSizes;
 	poolCreateInfo.flags = flags;
 	poolCreateInfo.maxSets = numDescriptorSets;
-
 	CHECK_VKRESULT(vkCreateDescriptorPool(pRenderer->mVk.pDevice, &poolCreateInfo, &gVkAllocationCallbacks, pPool));
 }
 
@@ -6291,17 +6290,17 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			pDesc->mUpdateFrequency = updateFreq;
 
 			// Find if the given descriptor is a static sampler
-			StaticSamplerNode* it = shgetp_null(staticSamplerMap, pDesc->pName);
-			if (it)
+			StaticSamplerNode* staticSamplerMapIter = shgetp_null(staticSamplerMap, pDesc->pName);
+			if (staticSamplerMapIter)
 			{
 				LOGF(LogLevel::eINFO, "Descriptor (%s) : User specified Static Sampler", pDesc->pName);
-				binding.pImmutableSamplers = &it->value->mVk.pSampler;
+				binding.pImmutableSamplers = &staticSamplerMapIter->value->mVk.pSampler;
 			}
 
 			// Set the index to an invalid value so we can use this later for error checking if user tries to update a static sampler
 			// In case of Combined Image Samplers, skip invalidating the index
 			// because we do not to introduce new ways to update the descriptor in the Interface
-			if (it && pDesc->mType != DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+			if (staticSamplerMapIter && pDesc->mType != DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
 			{
 				pDesc->mStaticSampler = true;
 			}
@@ -6335,6 +6334,12 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 			}
 
 			poolSize->descriptorCount += binding.descriptorCount;
+
+			// Treat combined image samplers with ycbcr as 2 when calculating pool sizes.
+			if (staticSamplerMapIter && binding.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER && staticSamplerMapIter->value->mVk.pSamplerYcbcrConversion)
+			{
+				poolSize->descriptorCount += binding.descriptorCount;
+			}
 		}
 		// If descriptor is a root constant, add it to the root constant array
 		else
