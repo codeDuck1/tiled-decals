@@ -686,7 +686,7 @@ Buffer*       pUniformBufferSun[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSkyTri[gDataBufferCount] = { NULL };
 uint64_t      gFrameCount = 0;
-FilterContainer** ppFilterContainers = NULL;
+FilterContainer* pFilterContainers = NULL;
 uint32_t      gFilterContainerMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
 PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
 BufferChunk gPreSkinGeometryChunks[3] = {}; // Position, Normal, Tangent
@@ -806,7 +806,7 @@ static void AddVisBuffFilterContainer(
   uint32_t            geomSet,
   uint32_t            instanceIndex,
   bool                twoSided,
-  FilterContainer**   pOut,
+  FilterContainer*    pOut,
   const float3*       pPositions = nullptr,
   const uint32_t*     pIndices   = nullptr)
 {
@@ -1354,7 +1354,7 @@ public:
 		vbDesc.mPreSkinBatchCount = SKIN_BATCH_COUNT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-		ppFilterContainers = (FilterContainer**)tf_calloc(gMaxMeshCount, sizeof(FilterContainer*));
+		pFilterContainers = (FilterContainer*)tf_calloc(gMaxMeshCount, sizeof(FilterContainer));
 
 		HiresTimer clusterTimer;
 		initHiresTimer(&clusterTimer);
@@ -1372,7 +1372,7 @@ public:
 			const bool twoSided = pScene->materials[i].twoSided;
 			const float3* pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			const uint32_t* pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
-			AddVisBuffFilterContainer(pSanMiguelGeometry, i, meshIndex++, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &ppFilterContainers[i], pPositions, pIndices);
+			AddVisBuffFilterContainer(pSanMiguelGeometry, i, meshIndex++, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &pFilterContainers[i], pPositions, pIndices);
 		}
 		gFilterContainerMeshCount = pSanMiguelGeometry->mDrawArgCount;
 
@@ -1385,7 +1385,7 @@ public:
 
 			// We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
 			// static meshes are stored in model space, not world.
-			AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppFilterContainers[gFilterContainerMeshCount++]);
+			AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &pFilterContainers[gFilterContainerMeshCount++]);
 		}
 		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
 
@@ -1457,7 +1457,7 @@ public:
 
 				// We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
 				// static meshes are stored in model space, not world.
-				AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &ppFilterContainers[gFilterContainerMeshCount++]);
+				AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided, &pFilterContainers[gFilterContainerMeshCount++]);
 			}
 
 			currPreSkinnedOutputVertex += pTroopGeometry->mVertexCount;
@@ -1896,7 +1896,7 @@ public:
 		// Destroy clusters
 		for (uint32_t i = 0; i < gFilterContainerMeshCount; ++i)
 		{
-			removeVBFilterContainer(ppFilterContainers[i]);
+			removeVBFilterContainer(&pFilterContainers[i]);
 		}
 		// Remove Textures
 		for (uint32_t i = 0; i < gMaterialCount; ++i)
@@ -1909,7 +1909,7 @@ public:
 		tf_free(gDiffuseMapsStorage);
 		tf_free(gNormalMapsStorage);
 		tf_free(gSpecularMapsStorage);
-		tf_free(ppFilterContainers);
+		tf_free(pFilterContainers);
 
 		/************************************************************************/
 		/************************************************************************/
@@ -2240,7 +2240,7 @@ public:
 			cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, computeCmd, &preSkinDesc);
 
 			TriangleFilteringPassDesc triangleFilteringDesc = {};
-			triangleFilteringDesc.ppFilterContainers = ppFilterContainers;
+			triangleFilteringDesc.pFilterContainers = pFilterContainers;
 			triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 			triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 
@@ -2411,7 +2411,7 @@ public:
 				cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, graphicsCmd, &preSkinDesc);
 
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
-				triangleFilteringDesc.ppFilterContainers = ppFilterContainers;
+				triangleFilteringDesc.pFilterContainers = pFilterContainers;
 				triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
 				triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
 

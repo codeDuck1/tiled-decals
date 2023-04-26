@@ -1018,7 +1018,7 @@ vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 ICameraController* pCameraController = NULL;
 ICameraController* pLightView = NULL;
 
-FilterContainer** ppMeshes = NULL;
+FilterContainer* pFilterContainers = NULL;
 Geometry*     pGeom = NULL;
 uint32_t      gMeshCount = 0;
 uint32_t      gMaterialCount = 0;
@@ -5557,7 +5557,7 @@ class LightShadowPlayground: public IApp
 
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
-		ppMeshes = (FilterContainer**)tf_calloc(gMeshCount, sizeof(FilterContainer*));
+		pFilterContainers = (FilterContainer*)tf_calloc(gMeshCount, sizeof(FilterContainer));
 		pGeom = pScene->geom;
 
 		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
@@ -5620,7 +5620,7 @@ class LightShadowPlayground: public IApp
 			desc.mIsTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
 			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
-			addVBFilterContainer(&desc, &ppMeshes[i]);
+			addVBFilterContainer(&desc, &pFilterContainers[i]);
 		}
 
 		removeResource(pScene->geomData);
@@ -6039,9 +6039,9 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			removeVBFilterContainer(ppMeshes[i]);
+			removeVBFilterContainer(&pFilterContainers[i]);
 		}
-		tf_free(ppMeshes);
+		tf_free(pFilterContainers);
 
 		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
@@ -6984,7 +6984,7 @@ class LightShadowPlayground: public IApp
 			if (!gAppSettings.mHoldFilteredTriangles)
 			{
 				TriangleFilteringPassDesc triangleFilteringDesc = {};
-				triangleFilteringDesc.ppFilterContainers = ppMeshes;
+				triangleFilteringDesc.pFilterContainers = pFilterContainers;
 				triangleFilteringDesc.mNumContainers = gMeshCount;
 				triangleFilteringDesc.mCullClusters = false;
 

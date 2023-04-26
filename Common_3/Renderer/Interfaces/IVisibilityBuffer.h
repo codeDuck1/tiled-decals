@@ -32,15 +32,17 @@ typedef enum FilterContainerType
 {
 	FILTER_CONTAINER_TYPE_CLUSTER, // Clusters will be generated for this container type, which are able to be culled before triangle filter pass
 	FILTER_CONTAINER_TYPE_LIST,
+
+	FILTER_CONTAINER_TYPE_MAX
 } FilterContainerType;
 
 typedef struct Cluster Cluster;
 
 typedef struct FilterContainer
 {
-	FilterContainerType mType;
-	uint32_t mGeometrySet;
-	uint32_t mMeshIndex;
+	uint32_t mType : 1;
+	uint32_t mGeometrySet : VISIBILITY_BUFFER_GEOMETRY_SET_BITS;
+	uint32_t mMeshIndex : (32 - (1 + VISIBILITY_BUFFER_GEOMETRY_SET_BITS));
 	uint32_t mInstanceIndex;
 	uint32_t mFilterBatchCount;
 	uint32_t mTriangleCount;
@@ -64,7 +66,7 @@ typedef struct FilterContainerDescriptor
 
 } FilterContainerDescriptor;
 
-FORGE_RENDERER_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer);
+FORGE_RENDERER_API void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer* pContainer);
 FORGE_RENDERER_API void removeVBFilterContainer(FilterContainer* pContainer);
 
 // In order to be able to use Async Compute with Animations we need to use Buffer Aliasing, which means we need to allocate the Heaps
@@ -203,7 +205,7 @@ FORGE_RENDERER_API PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(V
 typedef struct TriangleFilteringPassDesc
 {
 	uint32_t mNumContainers;
-	FilterContainer** ppFilterContainers;
+	FilterContainer* pFilterContainers;
 	bool mCullClusters;
 	uint32_t mNumCullingViewports;
 	vec3* pViewportObjectSpace;
