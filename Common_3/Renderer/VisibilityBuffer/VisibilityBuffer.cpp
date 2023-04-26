@@ -331,7 +331,7 @@ FilteringStats cmdVisibilityBufferTriangleFilteringPass(VisibilityBuffer* pVisib
 
 	for (uint32_t i = 0; i < pDesc->mNumContainers; ++i)
 	{
-		FilterContainer* pFilterContainer = pDesc->ppFilterContainers[i];
+		FilterContainer* pFilterContainer = &pDesc->pFilterContainers[i];
 
 		for (uint32_t batch = 0; batch < pFilterContainer->mFilterBatchCount; ++batch)
 		{
@@ -707,15 +707,16 @@ void createClusters(FilterContainer* pContainer, FilterContainerDescriptor* pDes
 	tf_free(triangleCache);
 }
 
-void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** ppContainer)
+void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer* pContainer)
 {
 	ASSERT(pDesc);
-	ASSERT(ppContainer);
+	ASSERT(pContainer);
 	ASSERT(pDesc->mIndexCount > 0);
 	ASSERT(gVBSettings.mFilterBatchSize > 0 && "Visibility Buffer not initialized yet!");
 	ASSERT(pDesc->mGeometrySet < gVBSettings.mNumGeomSets);
 
-	FilterContainer* pContainer = (FilterContainer*)tf_malloc(sizeof(FilterContainer));
+	COMPILE_ASSERT(FILTER_CONTAINER_TYPE_MAX == 2 && "Make sure to update bits used for FilterContainer::mType and other fields when adding a new FilterContainerType");
+
 	pContainer->mType = pDesc->mType;
 	pContainer->mGeometrySet = pDesc->mGeometrySet;
 	pContainer->mMeshIndex = pDesc->mMeshIndex;
@@ -728,8 +729,6 @@ void addVBFilterContainer(FilterContainerDescriptor* pDesc, FilterContainer** pp
 	{
 		createClusters(pContainer, pDesc);
 	}
-
-	*ppContainer = pContainer;
 }
 
 void removeVBFilterContainer(FilterContainer* pContainer)
@@ -739,9 +738,6 @@ void removeVBFilterContainer(FilterContainer* pContainer)
 		tf_free(pContainer->pClusters);
 		pContainer->pClusters = NULL;
 	}
-
-	tf_free(pContainer);
-	pContainer = NULL;
 }
 
 static BufferLoadDesc MainVertexBufferLoadDesc(PreSkinACVertexBuffersDesc* pDesc, uint32_t structStride)
@@ -901,6 +897,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	ASSERT(pDesc);
 	ASSERT(pDesc->mMaxPrimitivesPerDrawIndirect > 0);
 	ASSERT(pDesc->mFilterBatchSize > 0);
+	ASSERT(pDesc->mMaxPrimitivesPerDrawIndirect >= pDesc->mFilterBatchSize);
 	ASSERT(pDesc->mMaxDrawsIndirect > 0);
 	ASSERT(pDesc->mNumFrames > 0);
 	ASSERT(pDesc->mNumBuffers > 0);
