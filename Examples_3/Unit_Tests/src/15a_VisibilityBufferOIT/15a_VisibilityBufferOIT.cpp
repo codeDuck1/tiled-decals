@@ -833,9 +833,9 @@ static void AddVisBuffFilterContainer(
 }
 
 #if defined(_WINDOWS)
-const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
+const char* gTestScripts[] = { "Test_RenderMode.lua", "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
 #else
-const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua" };
+const char* gTestScripts[] = { "Test_RenderMode.lua", "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua" };
 #endif
 
 uint32_t gCurrentScriptIndex = 0;
