@@ -63,15 +63,9 @@ void _OutputDebugString(const char* str, ...)
 
 void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
-	if (!gIsInteractiveMode)
-	{
-		writeLog(eERROR, file, line, statement);
-		return;
-	}
+	writeLog(eERROR, file, line, "Assert failed: %s", statement);
 
-	static bool debug = true;
-
-	if (debug)
+	if (gIsInteractiveMode)
 	{
 		__builtin_debugtrap();
 	}

@@ -49,7 +49,7 @@ bool _IsInteractiveMode(void)
 void _OutputDebugStringV(const char* str, va_list args)
 {
 #if defined(FORGE_DEBUG)
-	__android_log_vprint(ANDROID_LOG_INFO, "The-Forge", str, args);
+	while (0 > __android_log_vprint(ANDROID_LOG_INFO, "The-Forge", str, args));
 #endif
 }
 
@@ -58,26 +58,23 @@ void _OutputDebugString(const char* str, ...)
 #if defined(FORGE_DEBUG)
 	va_list arglist;
 	va_start(arglist, str);
-	__android_log_vprint(ANDROID_LOG_INFO, "The-Forge", str, arglist);
+	while (0 > __android_log_vprint(ANDROID_LOG_INFO, "The-Forge", str, arglist));
 	va_end(arglist);
 #endif
 }
 
 void _FailedAssertImpl(const char* file, int line, const char* statement)
 {
-#ifdef FORGE_DEBUG
-	if (!gIsInteractiveMode)
-	{
-		writeLog(eERROR, file, line, statement);
-		return;
-	}
+	writeLog(eERROR, file, line, "Assert failed: %s", statement);
 
-	 raise(SIGTRAP);
-#endif
+	if (gIsInteractiveMode)
+	{
+	 	raise(SIGTRAP);
+	}
 }
 
 void _PrintUnicode(const char* str, bool error)
 {
-	__android_log_write(error ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO, "The-Forge", str);
+	while (0 > __android_log_write(error ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO, "The-Forge", str));
 }
 #endif    // ifdef __ANDROID__
