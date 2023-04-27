@@ -55,6 +55,7 @@ struct AccelerationStructure
 	uint64_t                             mScratchBufferDeviceAddress;
 	Buffer*                              pInstanceDescBuffer;
 	VkAccelerationStructureGeometryKHR*  pGeometryDescs;
+	uint32_t*                            pMaxPrimitiveCountPerGeometry;
 	VkAccelerationStructureKHR           mAccelerationStructure;
 	uint32_t                             mPrimitiveCount;
 	uint32_t                             mDescCount;
@@ -149,6 +150,8 @@ VkGeometryInstanceFlagsKHR util_to_vk_instance_flags(AccelerationStructureInstan
 	VkGeometryInstanceFlagsKHR ret = 0;
 	if (flags & ACCELERATION_STRUCTURE_INSTANCE_FLAG_FORCE_OPAQUE)
 		ret |= VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR;
+	if (flags & ACCELERATION_STRUCTURE_INSTANCE_FLAG_FORCE_NON_OPAQUE)
+		ret |= VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
 	if (flags & ACCELERATION_STRUCTURE_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE)
 		ret |= VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 	if (flags & ACCELERATION_STRUCTURE_INSTANCE_FLAG_TRIANGLE_FRONT_COUNTERCLOCKWISE)
@@ -255,10 +258,12 @@ void vk_addAccelerationStructure(
 	if (ACCELERATION_STRUCTURE_TYPE_BOTTOM == pDesc->mType)
 	{
 		memSize += pDesc->mBottom.mDescCount * sizeof(VkAccelerationStructureGeometryKHR);
+		memSize += pDesc->mBottom.mDescCount * sizeof(uint32_t);
 	}
 	else
 	{
 		memSize += 1 * sizeof(VkAccelerationStructureGeometryKHR);
+		memSize += 1 * sizeof(uint32_t);
 	}
 
 	AccelerationStructure* pAS = (AccelerationStructure*)tf_calloc(1, memSize);
@@ -267,6 +272,10 @@ void vk_addAccelerationStructure(
 	pAS->mFlags = ToVkBuildASFlags(pDesc->mFlags);
 	pAS->mType = ToVkASType(pDesc->mType);
 	pAS->pGeometryDescs = (VkAccelerationStructureGeometryKHR*)(pAS + 1);
+	pAS->mPrimitiveCount = 0;
+	// TODO these would ideally be freed as soon as the AS is built. Right now they stay alive until the AS is removed.
+	pAS->pGeometryDescs = (VkAccelerationStructureGeometryKHR*)(pAS + 1);
+	pAS->pMaxPrimitiveCountPerGeometry = (uint32_t*)(pAS->pGeometryDescs + pDesc->mBottom.mDescCount);
 
 	VkDeviceSize scratchBufferSize = 0;
 
@@ -285,6 +294,8 @@ void vk_addAccelerationStructure(
 			pGeometry->geometry.triangles = VkAccelerationStructureGeometryTrianglesDataKHR{};
 			pGeometry->geometry.triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
 
+			uint32_t primitiveCount = 0;
+
 			if (pGeom->mIndexCount)
 			{
 				ASSERT(pGeom->pIndexBuffer);
@@ -295,19 +306,21 @@ void vk_addAccelerationStructure(
 				pGeometry->geometry.triangles.indexData = indexBufferDeviceAddress;
 				pGeometry->geometry.triangles.indexType = (INDEX_TYPE_UINT16 == pGeom->mIndexType) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
 
-				pAS->mPrimitiveCount += pGeom->mIndexCount / 3;
+				primitiveCount = pGeom->mIndexCount / 3;
 			}
 			else
 			{
 				pGeometry->geometry.triangles.indexData = VkDeviceOrHostAddressConstKHR{};
 				pGeometry->geometry.triangles.indexType = VK_INDEX_TYPE_NONE_KHR;
 
-				pAS->mPrimitiveCount += pGeom->mVertexCount - 2;
+				// read 3 vertices at a time.
+				primitiveCount = pGeom->mVertexCount / 3;
 			}
 
 
 			ASSERT(pGeom->pVertexBuffer);
 			ASSERT(pGeom->mVertexCount);
+			ASSERT(primitiveCount);
 
 			VkDeviceOrHostAddressConstKHR vertexBufferDeviceAddress = {};
 			vertexBufferDeviceAddress.deviceAddress = GetBufferDeviceAddress(pRenderer, pGeom->pVertexBuffer) + pGeom->mVertexOffset;
@@ -316,12 +329,16 @@ void vk_addAccelerationStructure(
 			pGeometry->geometry.triangles.maxVertex = pGeom->mVertexCount;
 			pGeometry->geometry.triangles.vertexStride = pGeom->mVertexStride;
 			pGeometry->geometry.triangles.vertexFormat = (VkFormat)TinyImageFormat_ToVkFormat(pGeom->mVertexFormat);
+
+			pAS->mPrimitiveCount += primitiveCount;
+			pAS->pMaxPrimitiveCountPerGeometry[j] = primitiveCount;
 		}
 
 		// Get size info
 		VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureBuildGeometryInfo = {};
 		accelerationStructureBuildGeometryInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
 		accelerationStructureBuildGeometryInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+		accelerationStructureBuildGeometryInfo.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
 		accelerationStructureBuildGeometryInfo.flags = pAS->mFlags;
 		accelerationStructureBuildGeometryInfo.geometryCount = pAS->mDescCount;
 		accelerationStructureBuildGeometryInfo.pGeometries = pAS->pGeometryDescs;
@@ -332,7 +349,7 @@ void vk_addAccelerationStructure(
 			pRenderer->mVk.pDevice,
 			VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
 			&accelerationStructureBuildGeometryInfo,
-			&pAS->mPrimitiveCount,
+			pAS->pMaxPrimitiveCountPerGeometry,
 			&accelerationStructureBuildSizesInfo);
 
 		BufferDesc bufferDesc = {};
@@ -361,9 +378,10 @@ void vk_addAccelerationStructure(
 	}
 	else
 	{
-		pAS->mDescCount = pDesc->mTop.mDescCount;
-		pAS->mPrimitiveCount = 1;
-
+		// This naming is a bit confusing now, since on the TLAS, the blases are the primitives.
+		pAS->mDescCount = 1;
+		pAS->mPrimitiveCount = pDesc->mTop.mDescCount;
+		pAS->pMaxPrimitiveCountPerGeometry[0] = pAS->mPrimitiveCount;
 		/************************************************************************/
 		/*  Construct buffer with instances descriptions                        */
 		/************************************************************************/
@@ -480,12 +498,18 @@ void vk_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytra
 	accelerationBuildGeometryInfo.pGeometries = as->pGeometryDescs;
 	accelerationBuildGeometryInfo.scratchData.deviceAddress = as->mScratchBufferDeviceAddress;
 
-	VkAccelerationStructureBuildRangeInfoKHR accelerationStructureBuildRangeInfo = {};
-	accelerationStructureBuildRangeInfo.primitiveCount = as->mPrimitiveCount;
-	accelerationStructureBuildRangeInfo.primitiveOffset = 0;
-	accelerationStructureBuildRangeInfo.firstVertex = 0;
-	accelerationStructureBuildRangeInfo.transformOffset = 0;
-	VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = { &accelerationStructureBuildRangeInfo };
+	VkAccelerationStructureBuildRangeInfoKHR* accelerationStructureBuildRangeInfos = (VkAccelerationStructureBuildRangeInfoKHR*)alloca(as->mDescCount * sizeof(VkAccelerationStructureBuildRangeInfoKHR));
+	for (uint32_t i = 0; i < as->mDescCount; i++)
+	{
+		VkAccelerationStructureBuildRangeInfoKHR& accelerationStructureBuildRangeInfo = accelerationStructureBuildRangeInfos[i];
+		accelerationStructureBuildRangeInfo = {};
+		accelerationStructureBuildRangeInfo.primitiveCount = as->pMaxPrimitiveCountPerGeometry[i];
+		accelerationStructureBuildRangeInfo.primitiveOffset = 0;
+		accelerationStructureBuildRangeInfo.firstVertex = 0;
+		accelerationStructureBuildRangeInfo.transformOffset = 0;
+	}
+
+	VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = { accelerationStructureBuildRangeInfos };
 
 	vkCmdBuildAccelerationStructuresKHR(pCmd->mVk.pCmdBuf, 1, &accelerationBuildGeometryInfo, accelerationBuildStructureRangeInfos);
 
@@ -617,7 +641,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	// Copy shader identifiers into the buffer
 	/************************************************************************/
 
-	uint32_t groupCount = (uint32_t)pDesc->pPipeline->mVk.mShaderStageCount;
+	const uint32_t groupCount = 1 + pDesc->mMissShaderCount + pDesc->mHitGroupCount;
 	uint8_t* shaderHandleStorage = (uint8_t*)tf_calloc(groupCount, sizeof(uint8_t) * groupHandleSize);
 
 	uint8_t* pRaygenMap   = (uint8_t*)pTable->pShaderTableMemoryMap;
