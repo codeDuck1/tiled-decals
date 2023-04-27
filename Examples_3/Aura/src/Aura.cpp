@@ -2606,8 +2606,8 @@ public:
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			meshConstants[i].faceCount = pScene->geom->pDrawArgs[i].mIndexCount / 3;
 			meshConstants[i].indexOffset = pScene->geom->pDrawArgs[i].mStartIndex;
+			meshConstants[i].vertexOffset = pScene->geom->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
 			meshConstants[i].twoSided = pScene->materials[i].twoSided ? 1 : 0;
 		}

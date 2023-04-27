@@ -46,10 +46,10 @@ STRUCT(RootConstant)
 
 STRUCT(MeshConstants)
 {
-	DATA(uint, faceCount, None);
 	DATA(uint, indexOffset, None);
+	DATA(uint, vertexOffset, None);
 	DATA(uint, materialID, None);
-	uint twoSided; //0 or 1
+	DATA(uint, twoSided, None); //0 or 1
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
