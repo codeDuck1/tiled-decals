@@ -228,7 +228,7 @@ typedef struct SliderIntWidget
 
 typedef struct SliderUintWidget
 {
-	char       mFormat[MAX_FORMAT_STR_LENGTH]	= { "%d" };
+	char       mFormat[MAX_FORMAT_STR_LENGTH]	= { "%u" };
 	uint32_t*  pData							= NULL;
 	uint32_t   mMin								= 0;
 	uint32_t   mMax								= 0;
