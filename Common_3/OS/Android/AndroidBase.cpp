@@ -391,7 +391,7 @@ int AndroidMain(void* param, IApp* app)
 
 	if (!initMemAlloc(app->GetName()))
 	{
-		__android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Error starting application");
+		while (0 > __android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Error starting application"));
 		return EXIT_FAILURE;
 	}
 
@@ -400,7 +400,7 @@ int AndroidMain(void* param, IApp* app)
 	fsDesc.pAppName = app->GetName();
 	if (!initFileSystem(&fsDesc))
 	{
-		__android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Error starting application");
+		while (0 > __android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Error starting application"));
 		return EXIT_FAILURE;
 	}
 
@@ -645,7 +645,7 @@ int AndroidMain(void* param, IApp* app)
 	exitMemAlloc();
 
 #ifdef AUTOMATED_TESTING
-	__android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application");
+	while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
 #endif
 
 	exit(0);

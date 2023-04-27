@@ -2070,8 +2070,8 @@ class AndroidTester:
 
 			print(f'{self.PACKAGE_NAME} PID = {pid}')
 
-			print(f'Waiting for {self.PACKAGE_NAME} to close...')
-			MAX_WAIT_TIME = 1024
+			MAX_WAIT_TIME = arguments.timeout
+			print(f'Waiting up to {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} to close...')
 			def waitExitCode(s) -> bool:
 				nonlocal logcatOutput
 				nonlocal pid

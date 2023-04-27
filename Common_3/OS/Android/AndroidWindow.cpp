@@ -335,7 +335,7 @@ void handle_cmd(android_app* app, int32_t cmd)
 	{
 		case APP_CMD_INIT_WINDOW:
 		{
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "init window");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "init window"));
 
 #if !defined(QUEST_VR)
 			int32_t screenWidth = ANativeWindow_getWidth(app->window);
@@ -371,7 +371,7 @@ void handle_cmd(android_app* app, int32_t cmd)
 		}
 		case APP_CMD_TERM_WINDOW:
 		{
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "term window");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "term window"));
 
 			windowReady = false;
 
@@ -402,44 +402,44 @@ void handle_cmd(android_app* app, int32_t cmd)
 		}
 		case APP_CMD_START:
 		{
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "start app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "start app"));
 			break;
 		}
 		case APP_CMD_GAINED_FOCUS:
 		{
 			isActive = true;
 			onFocusChanged(true);
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "resume app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "resume app"));
 			break;
 		}
 		case APP_CMD_LOST_FOCUS:
 		{
 			isActive = false;
 			onFocusChanged(false);
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "pause app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "pause app"));
 			break;
 		}
 		case APP_CMD_PAUSE:
 		{
 			isActive = false;
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "pause app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "pause app"));
 			break;
 		}
 		case APP_CMD_RESUME:
 		{
 			isActive = true;
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "resume app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "resume app"));
 			break;
 		}
 		case APP_CMD_STOP:
 		{
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "stop app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "stop app"));
 			break;
 		}
 		case APP_CMD_DESTROY:
 		{
 			// Activity is destroyed and waiting app to clean up. Request app to shut down.
-			__android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "shutting down app");
+			while (0 > __android_log_print(ANDROID_LOG_VERBOSE, "the-forge-app", "shutting down app"));
 		}
 		default:
 		{

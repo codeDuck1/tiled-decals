@@ -1212,6 +1212,8 @@ void gl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	ASSERT(ppSwapChain);
 	ASSERT(pDesc->mImageCount <= MAX_SWAPCHAIN_IMAGES);
 
+	LOGF(LogLevel::eINFO, "Adding GLES swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
+
 	SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + sizeof(RenderTarget*));
 	ASSERT(pSwapChain);
 
