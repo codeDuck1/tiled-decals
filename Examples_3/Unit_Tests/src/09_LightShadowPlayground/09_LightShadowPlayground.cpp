@@ -5632,8 +5632,8 @@ class LightShadowPlayground: public IApp
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			meshConstants[i].faceCount = pGeom->pDrawArgs[i].mIndexCount / 3;
 			meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
+			meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
 			meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
 		}

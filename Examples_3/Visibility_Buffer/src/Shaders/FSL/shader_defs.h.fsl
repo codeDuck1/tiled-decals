@@ -51,8 +51,8 @@
 
 STRUCT(MeshConstants)
 {
-	DATA(uint, faceCount, None);
 	DATA(uint, indexOffset, None);
+	DATA(uint, vertexOffset, None);
 	DATA(uint, materialID, None);
 	DATA(uint, twoSided, None); //0 or 1
 };

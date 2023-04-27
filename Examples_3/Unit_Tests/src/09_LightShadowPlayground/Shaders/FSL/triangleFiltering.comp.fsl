@@ -80,14 +80,15 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 
 	uint batchMeshIndex = Get(filterBatchDataBuffer)[groupId.x].meshIndex;
 	uint batchInputIndexOffset = (Get(meshConstantsBuffer)[batchMeshIndex].indexOffset + Get(filterBatchDataBuffer)[groupId.x].indexOffset);
+	uint vertexOffset = Get(meshConstantsBuffer)[batchMeshIndex].vertexOffset;
 	bool twoSided = (Get(meshConstantsBuffer)[batchMeshIndex].twoSided == 1);
 
 	uint indices[3] = { 0, 0, 0 };
 	if (inGroupId.x < Get(filterBatchDataBuffer)[groupId.x].faceCount)
 	{
-		indices[0] = LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 0 + batchInputIndexOffset) << 2);
-		indices[1] = LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 1 + batchInputIndexOffset) << 2);
-		indices[2] = LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 2 + batchInputIndexOffset) << 2);
+		indices[0] = vertexOffset + LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 0 + batchInputIndexOffset) << 2);
+		indices[1] = vertexOffset + LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 1 + batchInputIndexOffset) << 2);
+		indices[2] = vertexOffset + LoadByte(Get(indexDataBuffer), (inGroupId.x * 3 + 2 + batchInputIndexOffset) << 2);
 
 		float4 vert[3] =
 		{
@@ -135,9 +136,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		if (!cull[j])
 		{
             uint index = AtomicLoad(workGroupOutputSlot[j]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 0) << 2, indices[0]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 1) << 2, indices[1]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 2) << 2, indices[2]);
+			
+			// We store indexes without vertexOffset because the offset is then stored in indirectDrawArgs and applied by the draw call
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 0) << 2, indices[0] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 1) << 2, indices[1] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 2) << 2, indices[2] - vertexOffset);
 		}
 	}
 
@@ -152,6 +155,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		{
 			uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex);
             Get(uncompactedDrawArgsRW)[uncompactIndex].startIndex = outIndexOffset;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].vertexOffset = vertexOffset;
             Get(uncompactedDrawArgsRW)[uncompactIndex].geometrySet = geomSet;
             Get(uncompactedDrawArgsRW)[uncompactIndex].instanceDataIndex = matID;
 		}
