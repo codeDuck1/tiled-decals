@@ -26,6 +26,7 @@
 // USERMACRO: USE_AMBIENT_OCCLUSION [0,1]
 
 #include "shading.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
 // This shader loads gBuffer data and shades the pixel.
 
@@ -69,7 +70,7 @@ RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s0, binding = 8);
 RES(Buffer(uint),            headIndexBufferSRV, UPDATE_FREQ_NONE, t30, binding = 10);
 RES(Buffer(DeferredNodeOIT), defDepthLinkedListSRV, UPDATE_FREQ_NONE, t31, binding = 11);
 
-float3 data_to_shaded_color(float4 inPosition, float2 inScreenPos, float4 colorData, float4 specularData, float4 simulation, float4 normalData, float depth, float aoMod)
+float3 data_to_shaded_color(float4 inPosition, float2 inScreenPos, float4 colorData, float4 specularData, float4 simulation, float3 normalData, float depth, float aoMod)
 {
 	float ao = 1.0f;
 	
@@ -186,7 +187,7 @@ FSOutput PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			colorData, 
 			specularData, 
 			simulation, 
-			normalData, 
+			normalData.xyz, 
 			depth,
 			1.0f
 		);
@@ -221,10 +222,10 @@ FSOutput PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			float3 nodeColor = data_to_shaded_color(
 				In.Position, 
 				In.ScreenPos, 
-				node.colorData, 
-				node.specularData, 
-				f4(0), 
-				node.normalData, 
+				unpackUnorm4x8(node.colorData),
+				unpackUnorm4x8(node.specularData),
+				f4(0),
+				unpackR11G11B10Float(node.normalData),
 				node.depth,
 				0.0f
 			);
@@ -232,7 +233,7 @@ FSOutput PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			// Manual visbuf depth test
 			if (node.depth > depth)
 			{
-				fragments[count].color = nodeColor; 
+				fragments[count].color = nodeColor;
 				fragments[count].depth = node.depth;
 				fragments[count].next  = node.next;
 		

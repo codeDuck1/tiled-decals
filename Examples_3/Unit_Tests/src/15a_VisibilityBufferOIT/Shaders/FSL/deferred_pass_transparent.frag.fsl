@@ -25,6 +25,7 @@
 #include "shading.h.fsl"
 #include "shader_defs.h.fsl"
 #include "deferred_resources.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
 void PS_MAIN( PsIn In )
 {
@@ -82,10 +83,10 @@ void PS_MAIN( PsIn In )
 		float4 colorData    = albedo;
 		float4 specularData = specular;
 		
-		Get(defDepthLinkedListUAV)[nodeIdx].normalData   = normalData;
-		Get(defDepthLinkedListUAV)[nodeIdx].colorData    = colorData;
-		Get(defDepthLinkedListUAV)[nodeIdx].specularData = specularData;
-		Get(defDepthLinkedListUAV)[nodeIdx].depth        = In.Position.z; 
-		Get(defDepthLinkedListUAV)[nodeIdx].next         = prevHeadIdx; 
+		Get(defDepthLinkedListUAV)[nodeIdx].normalData   = packR11G11B10Float(normalData.xyz);
+		Get(defDepthLinkedListUAV)[nodeIdx].colorData    = packUnorm4x8(colorData);
+		Get(defDepthLinkedListUAV)[nodeIdx].specularData = packUnorm4x8(specularData);
+		Get(defDepthLinkedListUAV)[nodeIdx].depth        = In.Position.z;
+		Get(defDepthLinkedListUAV)[nodeIdx].next         = prevHeadIdx;
 	} 
 }
