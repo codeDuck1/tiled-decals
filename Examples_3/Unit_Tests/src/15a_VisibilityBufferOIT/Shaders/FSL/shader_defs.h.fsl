@@ -92,13 +92,11 @@ STRUCT(InstanceData)
 
 STRUCT(DeferredNodeOIT)
 {
-	DATA(float4, normalData,   None);
-	DATA(float4, colorData,    None);
-	DATA(float4, specularData, None);
+	DATA(uint,   normalData,   None);
+	DATA(uint,   colorData,    None);
+	DATA(uint,   specularData, None);
 	DATA(float,  depth,        None); 
 	DATA(uint,   next,         None);
-	DATA(uint,   _pad0,        None);
-	DATA(uint,   _pad1,        None);
 };
 
 CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0) 
