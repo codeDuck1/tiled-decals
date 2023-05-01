@@ -90,15 +90,6 @@ STRUCT(InstanceData)
 #define INSTANCE_INDEX_MASK  0x000FFFFF // 0000 0000 0000 1111 1111 1111 1111 1111
 #define INSTANCE_MESH_MASK   0xFFF00000 // 1111 1111 1111 0000 0000 0000 0000 0000
 
-STRUCT(DeferredNodeOIT)
-{
-	DATA(uint,   normalData,   None);
-	DATA(uint,   colorData,    None);
-	DATA(uint,   specularData, None);
-	DATA(float,  depth,        None); 
-	DATA(uint,   next,         None);
-};
-
 CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0) 
 {
 	DATA(float4, camPos, None);

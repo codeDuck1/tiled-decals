@@ -38,8 +38,6 @@
 #include "Shaders/FSL/shader_defs.h"
 #include "Geometry.h"
 
-#define DEFERRED_RT_COUNT 3
-
 struct GTAOConsts
 {
 	vec2 viewportPixelSize;

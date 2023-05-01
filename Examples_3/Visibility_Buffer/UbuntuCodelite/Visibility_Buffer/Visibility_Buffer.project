@@ -18,14 +18,6 @@
     <File Name="../../src/Shaders/FSL/clear_light_clusters.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/cluster_lights.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/CurveConversion.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_pass.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_pass.vert.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_pass_alpha.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_resources.h"/>
-    <File Name="../../src/Shaders/FSL/deferred_shade.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_shade.vert.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_shade_pointlight.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/deferred_shade_pointlight.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/display.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/display.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/godray.frag.fsl"/>

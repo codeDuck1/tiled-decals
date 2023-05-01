@@ -12,9 +12,6 @@
     <ClCompile Include="..\src\Geometry.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
     <ClInclude Include="..\src\Geometry.h" />
-    <ClInclude Include="..\src\Shaders\FSL\deferred_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
@@ -40,27 +37,6 @@
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_pass.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_shade.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_shade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_shade_pointlight.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\deferred_shade_pointlight.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\display.frag.fsl">
