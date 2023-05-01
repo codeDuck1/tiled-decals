@@ -2885,26 +2885,6 @@ public:
 		blendStateSkyBoxDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
 		blendStateSkyBoxDesc.mIndependentBlend = false;
 
-		VertexLayout vertexLayout = {};
-		vertexLayout.mBindingCount = 4;
-		vertexLayout.mAttribCount = 4;
-		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[0].mBinding = 0;
-		vertexLayout.mAttribs[0].mLocation = 0;
-		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
-		vertexLayout.mAttribs[1].mBinding = 1;
-		vertexLayout.mAttribs[1].mLocation = 1;
-		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
-		vertexLayout.mAttribs[2].mBinding = 2;
-		vertexLayout.mAttribs[2].mLocation = 2;
-		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32_UINT;
-		vertexLayout.mAttribs[3].mBinding = 3;
-		vertexLayout.mAttribs[3].mLocation = 3;
-
 		VertexLayout vertexLayoutPosAndTex = {};
 		vertexLayoutPosAndTex.mBindingCount = 2;
 		vertexLayoutPosAndTex.mAttribCount = 2;
