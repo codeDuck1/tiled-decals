@@ -693,7 +693,10 @@ struct GeometryCountOIT
 	uint32_t count;
 };
 
-float    gFlagAlpha = 0.6f;
+float    gFlagAlphaPurple = 0.6f;
+float    gFlagAlphaBlue = 0.6f;
+float    gFlagAlphaGreen = 0.6f;
+float    gFlagAlphaRed = 0.6f;
 
 Buffer*  pGeometryCountBufferOIT = NULL;
 
@@ -1470,11 +1473,45 @@ public:
 		/************************************************************************/
 		// Most important options
 		/************************************************************************/
-		SliderFloatWidget transparencyAlpha;
-		transparencyAlpha.pData = &gFlagAlpha;
-		transparencyAlpha.mMin = 0.0f;
-		transparencyAlpha.mMax = 1.0f;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparent Flag Alpha", &transparencyAlpha, WIDGET_TYPE_SLIDER_FLOAT));
+
+		SliderFloatWidget transparencyAlphaWidgets[4] = {};
+		transparencyAlphaWidgets[0].mMin = 0.0f;
+		transparencyAlphaWidgets[0].mMax = 1.0f;
+		transparencyAlphaWidgets[0].pData = &gFlagAlphaPurple;
+		transparencyAlphaWidgets[1].mMin = 0.0f;
+		transparencyAlphaWidgets[1].mMax = 1.0f;
+		transparencyAlphaWidgets[1].pData = &gFlagAlphaBlue;
+		transparencyAlphaWidgets[2].mMin = 0.0f;
+		transparencyAlphaWidgets[2].mMax = 1.0f;
+		transparencyAlphaWidgets[2].pData = &gFlagAlphaGreen;
+		transparencyAlphaWidgets[3].mMin = 0.0f;
+		transparencyAlphaWidgets[3].mMax = 1.0f;
+		transparencyAlphaWidgets[3].pData = &gFlagAlphaRed;
+
+		UIWidget widgetBases[4] = {};
+		UIWidget* widgets[4] = {};
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(widgetBases); ++i)
+			widgets[i] = &widgetBases[i];
+
+		widgets[0]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		widgets[0]->pWidget = &transparencyAlphaWidgets[0];
+		strcpy(widgets[0]->mLabel, "Purple Flag");
+		widgets[1]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		widgets[1]->pWidget = &transparencyAlphaWidgets[1];
+		strcpy(widgets[1]->mLabel, "Blue Flag");
+		widgets[2]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		widgets[2]->pWidget = &transparencyAlphaWidgets[2];
+		strcpy(widgets[2]->mLabel, "Green Flag");
+		widgets[3]->mType = WIDGET_TYPE_SLIDER_FLOAT;
+		widgets[3]->pWidget = &transparencyAlphaWidgets[3];
+		strcpy(widgets[3]->mLabel, "Red Flag");
+
+		CollapsingHeaderWidget collapsingAlphaControlOptions;
+		collapsingAlphaControlOptions.mCollapsed = false;
+		collapsingAlphaControlOptions.pGroupedWidgets = widgets;
+		collapsingAlphaControlOptions.mWidgetsCount = TF_ARRAY_COUNT(widgets);
+
+		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparent Alphas", &collapsingAlphaControlOptions, WIDGET_TYPE_COLLAPSING_HEADER));
 
 		// Default NX settings for better performance.
 #if NX64
@@ -4365,7 +4402,10 @@ public:
 		/************************************************************************/
 		// Order independent transparency data
 		/************************************************************************/
-		currentFrame->gPerFrameUniformData.transAlpha = gFlagAlpha;
+		currentFrame->gPerFrameUniformData.transAlphaPerFlag[0] = gFlagAlphaRed;
+		currentFrame->gPerFrameUniformData.transAlphaPerFlag[1] = gFlagAlphaGreen;
+		currentFrame->gPerFrameUniformData.transAlphaPerFlag[2] = gFlagAlphaBlue;
+		currentFrame->gPerFrameUniformData.transAlphaPerFlag[3] = gFlagAlphaPurple;
 		currentFrame->gPerFrameUniformData.screenWidth = width;
 		currentFrame->gPerFrameUniformData.screenHeight = height;
 		/************************************************************************/

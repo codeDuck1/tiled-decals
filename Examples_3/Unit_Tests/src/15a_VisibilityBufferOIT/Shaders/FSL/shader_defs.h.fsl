@@ -103,10 +103,11 @@ CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 	DATA(float2, twoOverRes, None);
 	//========================================
 	DATA(float, esmControl, None);
-	DATA(float, transAlpha, None); 
 	DATA(uint, screenWidth, None); 
-	DATA(uint, screenHeight, None); 
+	DATA(uint, screenHeight, None);
+	DATA(uint, pad0, None);
 	//======================================== 
+	DATA(float4, transAlphaPerFlag, None); // TheForge UnitTest specific, stores the alpha of each of the flags in the SanMiguel scene
 };
 
 STRUCT(LightData)

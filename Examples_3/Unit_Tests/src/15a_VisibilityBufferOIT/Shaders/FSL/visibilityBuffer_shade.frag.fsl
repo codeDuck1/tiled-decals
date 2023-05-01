@@ -49,8 +49,15 @@ struct TransparentNodeOIT
 struct NodeFinalOIT
 {
 	float3 color;
+	float  alpha;
 	float  depth;
 	uint   next; 
+};
+
+struct ShadedFragment
+{
+	float4 color;
+	float depth;
 };
 
 // Static descriptors
@@ -93,7 +100,7 @@ RES(ByteBuffer, lightClusters,      UPDATE_FREQ_PER_FRAME, t21, binding=13);
 RES(SamplerState, textureSampler, UPDATE_FREQ_NONE, s0, binding = 7);
 RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
 
-float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, uint triangleID, uint geomSet)
+ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, uint triangleID, uint geomSet)
 {
 	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
@@ -233,6 +240,16 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 		specularColor = SampleGradTex2D(Get(specularMaps)[materialID], Get(textureSampler), texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
+	// TheForge UnitTest specific code to test different alpha blend values.
+	{
+		if (geomSet == GEOMSET_ALPHA_BLEND)
+		{
+			// We are alpha blending the Flags in SanMiguel, all flags are stored in the same texture, with this we can assign one alpha blend value for each one
+			uint transparentIdx = clamp(uint(texCoord.x / 0.25f), 0u, 3u);
+			diffuseColor.a *= Get(transAlphaPerFlag)[transparentIdx];
+		}
+	}
+
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.0f - 1.0f;
 	reconstructedNormalMap.z = sqrt(1 - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy));
@@ -302,6 +319,7 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 
 	float3 F0 = specularColor.xyz;
 	float3 DiffuseColor = diffuseColor.xyz;
+	float alpha = diffuseColor.a;
 	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(Get(lightingMode)));
 
@@ -364,7 +382,10 @@ float4 tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint drawID, 
 	float ambientIntencity = 0.05f;
 	float3 ambient = diffuseColor.xyz * ambientIntencity;
 
-	return float4(shadedColor + ambient, z / w);
+	ShadedFragment shadedFragment;
+	shadedFragment.color = float4(shadedColor + ambient, alpha);
+	shadedFragment.depth = z / w;
+	return shadedFragment;
 }
 
 float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
@@ -394,9 +415,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		uint alpha1_opaque0 = (alphaBit_transBit_drawID_triID & ALPH_IS_MASK) >> ALPH_IS_LOW_BIT;
 		uint geomSet = alpha1_opaque0; // GEOMSET_OPAQUE == 0, GEOMSET_ALPHA_CUTOUT == 1
 
-		float4 VisColor = tri_data_to_frag_color(In.position, In.screenPos, drawID, triangleID, geomSet);
-		OutColor = VisColor.xyz;
-		VisDepth = VisColor.w;
+		ShadedFragment shadedFragment = tri_data_to_frag_color(In.position, In.screenPos, drawID, triangleID, geomSet);
+		OutColor = shadedFragment.color.rgb; // Alpha is 1 for GEOMSET_OPAQUE and GEOMSET_ALPHA_CUTOUT, we can ignore it
+		VisDepth = shadedFragment.depth;
 
 		opaqueShaded = 1; 
 	}
@@ -411,6 +432,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		nodeIdx = Get(headIndexBufferSRV)[bufferIdx];
 	}
 
+	float transAlpha = 0.f;
 	if (nodeIdx != OIT_HEAD_INVALID)
 	{
 		uint count = 0; 
@@ -428,13 +450,14 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 			uint nodeDrawID = (nodeTriangleData & DRAW_ID_MASK) >> DRAW_ID_LOW_BIT;
 			uint nodeTriangleID = (nodeTriangleData & PRIM_ID_MASK) >> PRIM_ID_LOW_BIT;
-			float4 nodeColorData = tri_data_to_frag_color(In.position, In.screenPos, nodeDrawID, nodeTriangleID, GEOMSET_ALPHA_BLEND);
+			ShadedFragment nodeColorData = tri_data_to_frag_color(In.position, In.screenPos, nodeDrawID, nodeTriangleID, GEOMSET_ALPHA_BLEND);
 
 			// Manual visbuf depth test
-			if (nodeColorData.w > VisDepth)
+			if (nodeColorData.depth > VisDepth)
 			{
-				fragments[count].color = nodeColorData.xyz; 
-				fragments[count].depth = nodeColorData.w;
+				fragments[count].color = nodeColorData.color.xyz; 
+				fragments[count].alpha = nodeColorData.color.a;
+				fragments[count].depth = nodeColorData.depth;
 				fragments[count].next  = nodeNextIdx;
 
 				++count;
@@ -467,13 +490,11 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			}
 
 			// Blending
-			float3 TransparentColor = fragments[0].color; 
-			float alpha = Get(transAlpha); 
-			for (uint l = 1; l < count; ++l)
+			for (uint l = 0; l < count; ++l)
 			{
-				TransparentColor = lerp(TransparentColor, fragments[l].color, alpha);
+				OutColor = lerp(OutColor, fragments[l].color, fragments[l].alpha);
+				transAlpha = saturate(transAlpha * (1.f - fragments[l].alpha) + fragments[l].alpha);
 			}
-			OutColor = lerp(OutColor, TransparentColor, alpha); 
 
 			transparentShaded = 1; 
 		}
@@ -483,6 +504,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		discard; 
 	}
 
-	float OutAlpha = (transparentShaded == 1 && opaqueShaded == 0) ? Get(transAlpha) : 1.0f; 
+	float OutAlpha = (transparentShaded == 1 && opaqueShaded == 0) ? transAlpha : 1.0f; 
 	RETURN(float4(OutColor, OutAlpha));
 }
