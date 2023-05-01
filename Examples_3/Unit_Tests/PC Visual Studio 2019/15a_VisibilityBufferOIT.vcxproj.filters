@@ -27,33 +27,6 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\CurveConversion.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_pass.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_pass_transparent.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_shade.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_shade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_shade_pointlight.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\deferred_shade_pointlight.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\display.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

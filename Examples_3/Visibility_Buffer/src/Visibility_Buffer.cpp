@@ -92,19 +92,8 @@ static ThreadSystem gThreadSystem;
 typedef enum RenderMode
 {
 	RENDERMODE_VISBUFF = 0,
-	RENDERMODE_DEFERRED = 1,
-	RENDERMODE_COUNT = 2
+	RENDERMODE_COUNT
 } RenderMode;
-
-enum
-{
-	DEFERRED_RT_ALBEDO = 0,
-	DEFERRED_RT_NORMAL,
-	DEFERRED_RT_SPECULAR,
-	DEFERRED_RT_SIMULATION,
-
-	DEFERRED_RT_COUNT
-};
 
 typedef enum OutputMode
 {
@@ -440,28 +429,6 @@ Pipeline*         pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
 RootSignature*    pRootSignatureVBShade = nullptr;
 DescriptorSet*    pDescriptorSetVBShade[2] = { NULL };
 /************************************************************************/
-// Deferred pass pipeline
-/************************************************************************/
-Shader*           pShaderDeferredPass[gNumGeomSets] = {};
-Pipeline*         pPipelineDeferredPass[gNumGeomSets] = {};
-RootSignature*    pRootSignatureDeferredPass = nullptr;
-CommandSignature* pCmdSignatureDeferredPass = nullptr;
-DescriptorSet*    pDescriptorSetDeferredPass[2] = { NULL };
-/************************************************************************/
-// Deferred shade pipeline
-/************************************************************************/
-Shader*           pShaderDeferredShade[2 * MSAA_LEVELS_COUNT] = { nullptr };
-Pipeline*         pPipelineDeferredShadeSrgb[2] = { nullptr };
-RootSignature*    pRootSignatureDeferredShade = nullptr;
-DescriptorSet*    pDescriptorSetDeferredShade[2] = { NULL };
-/************************************************************************/
-// Deferred point light shade pipeline
-/************************************************************************/
-Shader*           pShaderDeferredShadePointLight[MSAA_LEVELS_COUNT] = { nullptr };
-Pipeline*         pPipelineDeferredShadePointLightSrgb = nullptr;
-RootSignature*    pRootSignatureDeferredShadePointLight = nullptr;
-DescriptorSet*    pDescriptorSetDeferredShadePointLight[2] = { NULL };
-/************************************************************************/
 // AO pipeline
 /************************************************************************/
 Shader*           pShaderAO[4 * MSAA_LEVELS_COUNT] = { nullptr };
@@ -533,7 +500,6 @@ uint32_t          gSCurveRootConstantIndex = 0;
 RenderTarget* pDepthBuffer = NULL;
 RenderTarget* pRenderTargetVBPass = NULL;
 RenderTarget* pRenderTargetMSAA = NULL;
-RenderTarget* pRenderTargetDeferredPass[DEFERRED_RT_COUNT] = { NULL };
 RenderTarget* pRenderTargetShadow = NULL;
 RenderTarget* pRenderTargetAO = NULL;
 RenderTarget* pIntermediateRenderTarget = NULL;
@@ -651,13 +617,6 @@ void SetupDebugTexturesWindow()
 	if (gAppSettings.mRenderMode == RENDERMODE_VISBUFF)
 	{
 		pVBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
-	}
-	else
-	{
-		pVBRTs[textureCount++] = pRenderTargetDeferredPass[0]->pTexture;
-		pVBRTs[textureCount++] = pRenderTargetDeferredPass[1]->pTexture;
-		pVBRTs[textureCount++] = pRenderTargetDeferredPass[2]->pTexture;
-		pVBRTs[textureCount++] = pRenderTargetDeferredPass[3]->pTexture;
 	}
 	pVBRTs[textureCount++] = pRenderTargetAO->pTexture;
 	pVBRTs[textureCount++] = pRenderTargetShadow->pTexture;
@@ -1095,8 +1054,6 @@ public:
 		/************************************************************************/
 		// Most important options
 		/************************************************************************/
-		static const char*      renderModeNames[] = { "Visibility Buffer", "Deferred Shading" };
-
 		// Default NX settings for better performance.
 #if NX64
 	// Async compute is not optimal on the NX platform. Turning this off to make use of default graphics queue for triangle visibility.
@@ -1105,12 +1062,6 @@ public:
 		gAppSettings.mEnableGodray = false;
 		gAppSettings.mEnableHDAO = false;
 #endif
-
-		DropdownWidget renderMode;
-		renderMode.pData = (uint32_t*)&gAppSettings.mRenderMode;
-		renderMode.pNames = renderModeNames;
-		renderMode.mCount = sizeof(renderModeNames) / sizeof(renderModeNames[0]);
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Render Mode", &renderMode, WIDGET_TYPE_DROPDOWN));
 
 		CheckboxWidget checkbox;
 		checkbox.pData = &gAppSettings.mHoldFilteredResults;
@@ -2020,21 +1971,6 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
-		// Deferred Pass
-		setDesc = { pRootSignatureDeferredPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredPass[0]);
-		setDesc = { pRootSignatureDeferredPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredPass[1]);
-		// Deferred Shade
-		setDesc = { pRootSignatureDeferredShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShade[0]);
-		setDesc = { pRootSignatureDeferredShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShade[1]);
-		// Deferred Shade Lighting
-		setDesc = { pRootSignatureDeferredShadePointLight, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShadePointLight[0]);
-		setDesc = { pRootSignatureDeferredShadePointLight, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDeferredShadePointLight[1]);
 		// HDAO
 		setDesc = { pRootSignatureAO, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetAO);
@@ -2072,12 +2008,6 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetAO);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShadePointLight[1]);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredShade[1]);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetDeferredPass[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
@@ -2255,88 +2185,6 @@ public:
 				}
 			}
 		}
-        // Deferred Pass
-        {
-            DescriptorData params[6] = {};
-            params[0].pName = "diffuseMaps";
-            params[0].mCount = gMaterialCount;
-            params[0].ppTextures = gDiffuseMapsStorage;
-            params[1].pName = "normalMaps";
-            params[1].mCount = gMaterialCount;
-            params[1].ppTextures = gNormalMapsStorage;
-            params[2].pName = "specularMaps";
-            params[2].mCount = gMaterialCount;
-            params[2].ppTextures = gSpecularMapsStorage;
-            params[3].pName = "meshConstantsBuffer";
-            params[3].ppBuffers = &pMeshConstantsBuffer;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredPass[0], 4, params);
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                for (uint32_t j = 0; j < 2; ++j)
-                {
-                    DescriptorData params[2] = {};
-                    params[0].pName = "indirectMaterialBuffer";
-                    params[0].ppBuffers = j == 0 ? &pVisibilityBuffer->ppIndirectDataIndexBuffer[i] : &pIndirectMaterialBufferAll;
-                    params[1].pName = "PerFrameVBConstants";
-                    params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-                    updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetDeferredPass[1], 2, params);
-                }
-            }
-        }
-		// Deferred Shade
-		{
-			DescriptorData params[7] = {};
-			params[0].pName = "gBufferColor";
-			params[0].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_ALBEDO]->pTexture;
-			params[1].pName = "gBufferNormal";
-			params[1].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_NORMAL]->pTexture;
-			params[2].pName = "gBufferSpecular";
-			params[2].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_SPECULAR]->pTexture;
-			params[3].pName = "gBufferSimulation";
-			params[3].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_SIMULATION]->pTexture;
-			params[4].pName = "gBufferDepth";
-			params[4].ppTextures = &pDepthBuffer->pTexture;
-			params[5].pName = "shadowMap";
-			params[5].ppTextures = &pRenderTargetShadow->pTexture;
-			params[6].pName = "aoTex";
-			params[6].ppTextures = &pRenderTargetAO->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredShade[0], 7, params);
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				params[0].pName = "PerFrameConstants";
-				params[0].ppBuffers = &pPerFrameUniformBuffers[i];
-				params[1].pName = "PerFrameVBConstants";
-				params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetDeferredShade[1], 2, params);
-			}
-		}
-		// Deferred Shade Lighting
-		{
-			DescriptorData params[7] = {};
-			params[0].pName = "lights";
-			params[0].ppBuffers = &pLightsBuffer;
-			params[1].pName = "gBufferColor";
-			params[1].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_ALBEDO]->pTexture;
-			params[2].pName = "gBufferNormal";
-			params[2].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_NORMAL]->pTexture;
-			params[3].pName = "gBufferSpecular";
-			params[3].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_SPECULAR]->pTexture;
-			params[4].pName = "gBufferSpecular";
-			params[4].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_SPECULAR]->pTexture;
-			params[5].pName = "gBufferSimulation";
-			params[5].ppTextures = &pRenderTargetDeferredPass[DEFERRED_RT_SIMULATION]->pTexture;
-			params[6].pName = "gBufferDepth";
-			params[6].ppTextures = &pDepthBuffer->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetDeferredShadePointLight[0], 7, params);
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				params[0].pName = "PerFrameConstants";
-				params[0].ppBuffers = &pPerFrameUniformBuffers[i];
-				params[1].pName = "PerFrameVBConstants";
-				params[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetDeferredShadePointLight[1], 2, params);
-			}
-		}
 		// HDAO
 		{
 			DescriptorData params[2] = {};
@@ -2505,31 +2353,6 @@ public:
 		addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 		ENDALLOCATION("VB RT");
 		/************************************************************************/
-		// Deferred pass render targets
-		/************************************************************************/
-		RenderTargetDesc deferredRTDesc = {};
-		deferredRTDesc.mArraySize = 1;
-		deferredRTDesc.mClearValue = optimizedColorClearBlack;
-		deferredRTDesc.mDepth = 1;
-		deferredRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		deferredRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
-		deferredRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-		deferredRTDesc.mHeight = height;
-		deferredRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
-		deferredRTDesc.mSampleQuality = 0;
-		deferredRTDesc.mWidth = width;
-		deferredRTDesc.pName = "G-Buffer RTs";
-
-		const size_t maxNameBufferLength = 64;
-		static char namebuffers[DEFERRED_RT_COUNT][maxNameBufferLength];
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-		{
-			char * namebuf = namebuffers[i];
-			snprintf(namebuf, maxNameBufferLength, "G-Buffer RT %u of %u", i + 1, DEFERRED_RT_COUNT);
-			deferredRTDesc.pName = namebuf;
-			addRenderTarget(pRenderer, &deferredRTDesc, &pRenderTargetDeferredPass[i]);
-		}
-		/************************************************************************/
 		// MSAA render target
 		/************************************************************************/
 		RenderTargetDesc msaaRTDesc = {};
@@ -2657,9 +2480,6 @@ public:
 		removeRenderTarget(pRenderer, pDepthBuffer);
 		removeRenderTarget(pRenderer, pRenderTargetVBPass);
 		removeRenderTarget(pRenderer, pRenderTargetShadow);
-
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-			removeRenderTarget(pRenderer, pRenderTargetDeferredPass[i]);
 	}
 	/************************************************************************/
 	// Load all the shaders needed for the demo
@@ -2685,13 +2505,6 @@ public:
 		vbRootDesc.mStaticSamplerCount = 1;
 		addRootSignature(pRenderer, &vbRootDesc, &pRootSignatureVBPass);
 
-		RootSignatureDesc deferredPassRootDesc = { pShaderDeferredPass, gNumGeomSets };
-		deferredPassRootDesc.mMaxBindlessTextures = gMaterialCount;
-		deferredPassRootDesc.ppStaticSamplerNames = &pTextureSamplerName;
-		deferredPassRootDesc.ppStaticSamplers = &pSamplerTrilinearAniso;
-		deferredPassRootDesc.mStaticSamplerCount = 1;
-		addRootSignature(pRenderer, &deferredPassRootDesc, &pRootSignatureDeferredPass);
-
 		RootSignatureDesc shadeRootDesc = { pShaderVisibilityBufferShade, 2 * MSAA_LEVELS_COUNT };
 		// Set max number of bindless textures in the root signature
 		shadeRootDesc.mMaxBindlessTextures = gMaterialCount;
@@ -2699,13 +2512,6 @@ public:
 		shadeRootDesc.ppStaticSamplers = pShadingSamplers;
 		shadeRootDesc.mStaticSamplerCount = 2;
 		addRootSignature(pRenderer, &shadeRootDesc, &pRootSignatureVBShade);
-
-		shadeRootDesc.ppShaders = pShaderDeferredShade;
-		addRootSignature(pRenderer, &shadeRootDesc, &pRootSignatureDeferredShade);
-
-		shadeRootDesc.ppShaders = pShaderDeferredShadePointLight;
-		shadeRootDesc.mShaderCount = MSAA_LEVELS_COUNT;
-		addRootSignature(pRenderer, &shadeRootDesc, &pRootSignatureDeferredShadePointLight);
 
 		RootSignatureDesc aoRootDesc = { pShaderAO, 4 * MSAA_LEVELS_COUNT };
 		aoRootDesc.ppStaticSamplerNames = &pAoSamplerName;
@@ -2780,9 +2586,6 @@ public:
 
 		CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, indirectArgs, indirectArgCount };
 		addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
-
-		CommandSignatureDesc deferredPassDesc = { pRootSignatureDeferredPass, indirectArgs, indirectArgCount };
-		addIndirectCommandSignature(pRenderer, &deferredPassDesc, &pCmdSignatureDeferredPass);
 	}
 
 	void removeRootSignatures()
@@ -2802,14 +2605,10 @@ public:
 		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
 		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
 		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
-		removeRootSignature(pRenderer, pRootSignatureDeferredShadePointLight);
-		removeRootSignature(pRenderer, pRootSignatureDeferredShade);
-		removeRootSignature(pRenderer, pRootSignatureDeferredPass);
 		removeRootSignature(pRenderer, pRootSignatureVBShade);
 		removeRootSignature(pRenderer, pRootSignatureVBPass);
 
 		// Remove indirect command signatures
-		removeIndirectCommandSignature(pRenderer, pCmdSignatureDeferredPass);
 		removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
 	}
 
@@ -2819,11 +2618,7 @@ public:
 		ShaderLoadDesc shadowPassAlpha = {};
 		ShaderLoadDesc vbPass = {};
 		ShaderLoadDesc vbPassAlpha = {};
-		ShaderLoadDesc deferredPassAlpha = {};
-		ShaderLoadDesc deferredPass = {};
 		ShaderLoadDesc vbShade[2 * MSAA_LEVELS_COUNT] = {};
-		ShaderLoadDesc deferredShade[2 * MSAA_LEVELS_COUNT] = {};
-		ShaderLoadDesc deferredPointlights[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc ao[4 * MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolvePass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolveGodrayPass[MSAA_LEVELS_COUNT] = {};
@@ -2856,16 +2651,11 @@ public:
 #if defined(ORBIS) || defined(PROSPERO)
 		addGeometryPassThrough = true;
 #endif
-		if (addGeometryPassThrough) {
+		if (addGeometryPassThrough)
+		{
 			vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
 			vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
 		}
-
-		deferredPass.mStages[0].pFileName      = "deferred_pass.vert";
-		deferredPass.mStages[1].pFileName      = "deferred_pass.frag";
-		deferredPassAlpha.mStages[0].pFileName = "deferred_pass.vert";
-		deferredPassAlpha.mStages[1].pFileName = "deferred_pass_alpha.frag";
-
 
 		const char* visibilityBufferShadeShaders[] =
 		{
@@ -2875,23 +2665,6 @@ public:
 			"visibilityBuffer_shade_SAMPLE_2_AO.frag",
 			"visibilityBuffer_shade_SAMPLE_4.frag",
 			"visibilityBuffer_shade_SAMPLE_4_AO.frag",
-		};
-
-		const char* deferredShadeShaders[] =
-		{
-			"deferred_shade_SAMPLE_1.frag",
-			"deferred_shade_SAMPLE_1_AO.frag",
-			"deferred_shade_SAMPLE_2.frag",
-			"deferred_shade_SAMPLE_2_AO.frag",
-			"deferred_shade_SAMPLE_4.frag",
-			"deferred_shade_SAMPLE_4_AO.frag",
-		};
-
-		const char* deferredShadePointlightShaders[] =
-		{
-			"deferred_shade_pointlight_SAMPLE_1.frag",
-			"deferred_shade_pointlight_SAMPLE_2.frag",
-			"deferred_shade_pointlight_SAMPLE_4.frag",
 		};
 
 		const char* resolveShaders[] =
@@ -2931,17 +2704,11 @@ public:
 				uint32_t index = i * 2 + j;
 				vbShade[index].mStages[0].pFileName = "visibilityBuffer_shade.vert";
 				vbShade[index].mStages[1].pFileName = visibilityBufferShadeShaders[index];
-
-				deferredShade[index].mStages[0].pFileName = "deferred_shade.vert";
-				deferredShade[index].mStages[1].pFileName = deferredShadeShaders[index];
 			}
 		}
 
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
-			deferredPointlights[i].mStages[0].pFileName = "deferred_shade_pointlight.vert";
-			deferredPointlights[i].mStages[1].pFileName = deferredShadePointlightShaders[i];
-
 			// Resolve shader
 			resolvePass[i].mStages[0].pFileName = "resolve.vert";
 			resolvePass[i].mStages[1].pFileName = resolveShaders[i];
@@ -3007,12 +2774,6 @@ public:
 		addShader(pRenderer, &vbPassAlpha, &pShaderVisibilityBufferPass[GEOMSET_ALPHA_CUTOUT]);
 		for (uint32_t i = 0; i < 2 * MSAA_LEVELS_COUNT; ++i)
 			addShader(pRenderer, &vbShade[i], &pShaderVisibilityBufferShade[i]);
-		addShader(pRenderer, &deferredPass, &pShaderDeferredPass[GEOMSET_OPAQUE]);
-		addShader(pRenderer, &deferredPassAlpha, &pShaderDeferredPass[GEOMSET_ALPHA_CUTOUT]);
-		for (uint32_t i = 0; i < 2 * MSAA_LEVELS_COUNT; ++i)
-			addShader(pRenderer, &deferredShade[i], &pShaderDeferredShade[i]);
-		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
-			addShader(pRenderer, &deferredPointlights[i], &pShaderDeferredShadePointLight[i]);
 		addShader(pRenderer, &clearBuffer, &pShaderClearBuffers);
 		addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
 		addShader(pRenderer, &clearLights, &pShaderClearLightClusters);
@@ -3036,12 +2797,6 @@ public:
 		removeShader(pRenderer, pShaderVisibilityBufferPass[GEOMSET_ALPHA_CUTOUT]);
 		for (uint32_t i = 0; i < 2 * MSAA_LEVELS_COUNT; ++i)
 			removeShader(pRenderer, pShaderVisibilityBufferShade[i]);
-		removeShader(pRenderer, pShaderDeferredPass[GEOMSET_OPAQUE]);
-		removeShader(pRenderer, pShaderDeferredPass[GEOMSET_ALPHA_CUTOUT]);
-		for (uint32_t i = 0; i < 2 * MSAA_LEVELS_COUNT; ++i)
-			removeShader(pRenderer, pShaderDeferredShade[i]);
-		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
-			removeShader(pRenderer, pShaderDeferredShadePointLight[i]);
 		removeShader(pRenderer, pShaderTriangleFiltering);
 		removeShader(pRenderer, pShaderBatchCompaction);
 		removeShader(pRenderer, pShaderClearBuffers);
@@ -3099,10 +2854,7 @@ public:
 		compPipelineSettings.pShaderProgram = pShaderClusterLights;
 		compPipelineSettings.pRootSignature = pRootSignatureLightClusters;
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineClusterLights);
-
-
 		/************************************************************************/
-		// Vertex layout used by all geometry passes (shadow, visibility, deferred)
 		/************************************************************************/
 		DepthStateDesc depthStateDesc = {};
 		depthStateDesc.mDepthTest = true;
@@ -3118,15 +2870,6 @@ public:
 		RasterizerStateDesc rasterizerStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
 		rasterizerStateCullNoneMsDesc.mMultiSample = true;
 		RasterizerStateDesc rasterizerStateCullFrontDesc = { CULL_MODE_FRONT };
-
-		BlendStateDesc blendStateDesc = {};
-		blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
-		blendStateDesc.mDstAlphaFactors[0] = BC_ZERO;
-		blendStateDesc.mSrcFactors[0] = BC_ONE;
-		blendStateDesc.mDstFactors[0] = BC_ONE;
-		blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-		blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
-		blendStateDesc.mIndependentBlend = false;
 
 		BlendStateDesc blendStateSkyBoxDesc = {};
 		blendStateSkyBoxDesc.mBlendModes[0] = BM_ADD;
@@ -3308,106 +3051,6 @@ public:
 
 			pipelineDesc.mExtensionCount = 0;
 		}
-		/************************************************************************/
-		// Setup the resources needed for the Deferred Pass Pipeline
-		/************************************************************************/
-		TinyImageFormat deferredFormats[DEFERRED_RT_COUNT] = {};
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-		{
-			deferredFormats[i] = pRenderTargetDeferredPass[i]->mFormat;
-		}
-
-		GraphicsPipelineDesc& deferredPassPipelineSettings = pipelineDesc.mGraphicsDesc;
-		deferredPassPipelineSettings = { 0 };
-		deferredPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		deferredPassPipelineSettings.mRenderTargetCount = DEFERRED_RT_COUNT;
-		deferredPassPipelineSettings.pDepthState = &depthStateDesc;
-		deferredPassPipelineSettings.pColorFormats = deferredFormats;
-		deferredPassPipelineSettings.mSampleCount = pDepthBuffer->mSampleCount;
-		deferredPassPipelineSettings.mSampleQuality = pDepthBuffer->mSampleQuality;
-		deferredPassPipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-		deferredPassPipelineSettings.pRootSignature = pRootSignatureDeferredPass;
-		deferredPassPipelineSettings.pVertexLayout = &vertexLayout;
-		deferredPassPipelineSettings.mSupportIndirectCommandBuffer = true;
-
-		// Create pipelines for geometry sets
-		for (uint32_t i = 0; i < gNumGeomSets; ++i)
-		{
-			if (gAppSettings.mMsaaLevel > 1)
-			{
-				deferredPassPipelineSettings.pRasterizerState =
-					i == GEOMSET_ALPHA_CUTOUT ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullFrontMsDesc;
-			}
-			else
-			{
-				deferredPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHA_CUTOUT ? &rasterizerStateCullNoneDesc : &rasterizerStateCullFrontDesc;
-			}
-			deferredPassPipelineSettings.pShaderProgram = pShaderDeferredPass[i];
-			pipelineDesc.pName = GEOMSET_OPAQUE == i ? "Deferred Opaque" : "Deferred AlphaTested";
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineDeferredPass[i]);
-		}
-		/************************************************************************/
-		// Setup the resources needed for the Deferred Shade Pipeline
-		/************************************************************************/
-		// Setup pipeline settings
-
-		// Create pipeline
-		// Note: the vertex layout is set to null because the positions of the fullscreen triangle are being calculated automatically
-		// in the vertex shader using each vertex_id.
-		GraphicsPipelineDesc& deferredShadePipelineSettings = pipelineDesc.mGraphicsDesc;
-		deferredShadePipelineSettings = { 0 };
-		deferredShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		deferredShadePipelineSettings.mRenderTargetCount = 1;
-		deferredShadePipelineSettings.pDepthState = &depthStateDisableDesc;
-		deferredShadePipelineSettings.pRasterizerState = gAppSettings.mMsaaLevel > 1 ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
-		deferredShadePipelineSettings.pRootSignature = pRootSignatureDeferredShade;
-
-		for (uint32_t i = 0; i < 2; ++i)
-		{
-			deferredShadePipelineSettings.pShaderProgram = pShaderDeferredShade[gAppSettings.mMsaaIndex * 2 + i];
-			deferredShadePipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
-			if (gAppSettings.mMsaaLevel > 1)
-			{
-				deferredShadePipelineSettings.pColorFormats = &pRenderTargetMSAA->mFormat;
-				deferredShadePipelineSettings.mSampleQuality = pRenderTargetMSAA->mSampleQuality;
-			}
-			else
-			{
-				//deferredShadePipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
-				deferredShadePipelineSettings.pColorFormats = &pIntermediateRenderTarget->mFormat;
-				deferredShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-			}
-			pipelineDesc.pName = "Deferred Shade";
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineDeferredShadeSrgb[i]);
-		}
-		/************************************************************************/
-		// Setup the resources needed for the Deferred Point Light Shade Pipeline
-		/************************************************************************/
-		// Create vertex layout
-		VertexLayout vertexLayoutPointLightShade = {};
-		vertexLayoutPointLightShade.mBindingCount = 1;
-		vertexLayoutPointLightShade.mAttribCount = 1;
-		vertexLayoutPointLightShade.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		vertexLayoutPointLightShade.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-		vertexLayoutPointLightShade.mAttribs[0].mBinding = 0;
-		vertexLayoutPointLightShade.mAttribs[0].mLocation = 0;
-		vertexLayoutPointLightShade.mAttribs[0].mOffset = 0;
-
-		// Setup pipeline settings
-		GraphicsPipelineDesc& deferredPointLightPipelineSettings = pipelineDesc.mGraphicsDesc;
-		//deferredPointLightPipelineSettings = {0};
-		deferredPointLightPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		deferredPointLightPipelineSettings.mRenderTargetCount = 1;
-		deferredPointLightPipelineSettings.pBlendState = &blendStateDesc;
-		deferredPointLightPipelineSettings.pDepthState = &depthStateDisableDesc;
-		deferredPointLightPipelineSettings.pColorFormats = deferredShadePipelineSettings.pColorFormats;
-		deferredPointLightPipelineSettings.mSampleCount = deferredShadePipelineSettings.mSampleCount;
-		deferredPointLightPipelineSettings.pRasterizerState = &rasterizerStateCullBackDesc;
-		deferredPointLightPipelineSettings.pRootSignature = pRootSignatureDeferredShadePointLight;
-		deferredPointLightPipelineSettings.pShaderProgram = pShaderDeferredShadePointLight[gAppSettings.mMsaaIndex];
-		deferredPointLightPipelineSettings.pVertexLayout = &vertexLayoutPointLightShade;
-		pipelineDesc.pName = "Deferred Shade Point Lights";
-		addPipeline(pRenderer, &pipelineDesc, &pPipelineDeferredShadePointLightSrgb);
 		/************************************************************************/
 		// Setup HDAO post process pipeline
 		/************************************************************************/
@@ -3592,16 +3235,6 @@ public:
 
 		removePipeline(pRenderer, pPipelineCurveConversionPass);
 		removePipeline(pRenderer, pPipelinePresentPass);
-
-		// Destroy graphics pipelines
-		removePipeline(pRenderer, pPipelineDeferredShadePointLightSrgb);
-		for (uint32_t i = 0; i < 2; ++i)
-		{
-			removePipeline(pRenderer, pPipelineDeferredShadeSrgb[i]);
-		}
-
-		for (uint32_t i = 0; i < gNumGeomSets; ++i)
-			removePipeline(pRenderer, pPipelineDeferredPass[i]);
 
 		for (uint32_t i = 0; i < 2; ++i)
 		{
@@ -4315,103 +3948,6 @@ public:
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
 
-	// Render the scene to perform the Deferred geometry pass. In this pass the (filtered) scene geometry is rendered
-	// into a gBuffer, containing per-pixel geometric information such as normals, textures or depth. This information
-	// will be used later to calculate per pixel color in the shading pass.
-	void drawDeferredPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t frameIdx)
-	{
-		// Render target is cleared to (1,1,1,1) because (0,0,0,0) represents the first triangle of the first draw batch
-		LoadActionsDesc loadActions = {};
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-		{
-			loadActions.mLoadActionsColor[i] = LOAD_ACTION_CLEAR;
-			loadActions.mClearColorValues[i] = pRenderTargetDeferredPass[i]->mClearValue;
-		}
-		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-		loadActions.mClearDepth = pDepthBuffer->mClearValue;
-
-		// Start render pass and apply load actions
-		cmdBindRenderTargets(cmd, DEFERRED_RT_COUNT, pRenderTargetDeferredPass, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0]->mWidth, (float)pRenderTargetDeferredPass[0]->mHeight, 0.0f,
-			1.0f);
-		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0]->mWidth, pRenderTargetDeferredPass[0]->mHeight);
-
-		Buffer* pIndexBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS + VIEW_CAMERA] : pGeom->pIndexBuffer;
-		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
-
-        const char* profileNames[gNumGeomSets] = { "DP Opaque", "DP Alpha" };
-
-		for (uint32_t i = 0; i < gNumGeomSets; ++i)
-		{
-			cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
-
-			cmdBindPipeline(cmd, pPipelineDeferredPass[i]);
-
-			Buffer* pVertexBuffers[] = { pGeom->pVertexBuffers[0], pGeom->pVertexBuffers[1], pGeom->pVertexBuffers[2], pGeom->pVertexBuffers[3] };
-			cmdBindVertexBuffer(cmd, 4, pVertexBuffers, pGeom->mVertexStrides, NULL);
-			cmdBindDescriptorSet(cmd, 0, pDescriptorSetDeferredPass[0]);
-			cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetDeferredPass[1]);
-
-			uint64_t indirectBufferByteOffset = (gAppSettings.mFilterTriangles ? GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) : GET_INDIRECT_DRAW_ELEM_INDEX(0, i, 0)) * sizeof(uint32_t);
-			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-			Buffer* pIndirectBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[frameIdx]
-				: pIndirectDrawArgumentsBufferAll;
-			cmdExecuteIndirect(
-				cmd, pCmdSignatureDeferredPass, gPerFrame[frameIdx].gDrawCount[i], pIndirectBuffer, indirectBufferByteOffset, pIndirectBuffer,
-				indirectBufferCounterByteOffset);
-			cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
-		}
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-	}
-
-	// Render a fullscreen triangle to evaluate shading for every pixel. This render step uses the render target generated by DrawDeferredPass
-	// to get per pixel geometry data to calculate the final color.
-	void drawDeferredShade(Cmd* cmd, uint32_t frameIdx)
-	{
-		RenderTarget* pDestinationRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
-
-		// Set load actions to clear the screen to black
-		LoadActionsDesc loadActions = {};
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = pDestinationRenderTarget->mClearValue;
-
-		cmdBindRenderTargets(cmd, 1, &pDestinationRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pDestinationRenderTarget->mWidth, (float)pDestinationRenderTarget->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
-
-		cmdBindPipeline(cmd, pPipelineDeferredShadeSrgb[gAppSettings.mEnableHDAO]);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetDeferredShade[0]);
-		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetDeferredShade[1]);
-		// A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
-		cmdDraw(cmd, 3, 0);
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-	}
-
-	// Render light geometry on the screen to evaluate lighting at those points.
-	void drawDeferredShadePointLights(Cmd* cmd, uint32_t frameIdx)
-	{
-		RenderTarget* pDestinationRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
-
-		cmdBindRenderTargets(cmd, 1, &pDestinationRenderTarget, NULL, NULL, NULL, NULL, -1, -1);
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pDestinationRenderTarget->mWidth, (float)pDestinationRenderTarget->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
-
-		const uint32_t stride = sizeof(float) * 4;
-		cmdBindPipeline(cmd, pPipelineDeferredShadePointLightSrgb);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetDeferredShadePointLight[0]);
-		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetDeferredShadePointLight[1]);
-		cmdBindVertexBuffer(cmd, 1, &pVertexBufferCube, &stride, NULL);
-		cmdBindIndexBuffer(cmd, pIndexBufferCube, INDEX_TYPE_UINT16, 0);
-		cmdDrawIndexedInstanced(cmd, 36, 0, LIGHT_COUNT, 0, 0);
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-	}
-
 	// Reads the depth buffer to apply ambient occlusion post process
 	void drawHDAO(Cmd* cmd, uint32_t frameIdx)
 	{
@@ -4516,18 +4052,6 @@ public:
 			};
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, rtBarriers);
 		}
-		else if (gAppSettings.mRenderMode == RENDERMODE_DEFERRED)
-		{
-			RenderTargetBarrier rtBarriers[] = {
-				{ pRenderTargetDeferredPass[DEFERRED_RT_ALBEDO], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_NORMAL], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_SPECULAR], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_SIMULATION], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-				{ pRenderTargetAO, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, DEFERRED_RT_COUNT + 2, rtBarriers);
-		}
 
 		drawShadowMapPass(cmd, gGraphicsProfileToken, frameIdx);
 		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
@@ -4558,42 +4082,6 @@ public:
 
 			drawVisibilityBufferShade(cmd, frameIdx);
 
-			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-		}
-		else if (gAppSettings.mRenderMode == RENDERMODE_DEFERRED)
-		{
-			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "GBuffer Pass");
-			drawDeferredPass(cmd, gGraphicsProfileToken, frameIdx);
-			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-
-			RenderTargetBarrier barriers[] = {
-				{ pRenderTargetDeferredPass[DEFERRED_RT_ALBEDO], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_NORMAL], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_SPECULAR], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetDeferredPass[DEFERRED_RT_SIMULATION], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetShadow, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, DEFERRED_RT_COUNT + 2, barriers);
-
-			if (gAppSettings.mEnableHDAO)
-			{
-				cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "HDAO Pass");
-				drawHDAO(cmd, frameIdx);
-				cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-			}
-
-			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Shading Pass");
-
-			RenderTargetBarrier aoBarrier = { pRenderTargetAO, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &aoBarrier);
-
-			drawDeferredShade(cmd, frameIdx);
-
-			if (gAppSettings.mRenderLocalLights)
-			{
-				drawDeferredShadePointLights(cmd, frameIdx);
-			}
 			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 		}
 

@@ -12,7 +12,6 @@
 		B235DC7E20EC387500592362 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7C20EC387500592362 /* MetalKit.framework */; };
 		B235DC8020EC387C00592362 /* ModelIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7F20EC387C00592362 /* ModelIO.framework */; };
 		B2660C8B27B3435C00D6F447 /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C19CA627B340E4002A446D /* libThe-Forge.a */; };
-		B273DE1F280F2A83008E05BB /* deferred_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B273DE16280F2A83008E05BB /* deferred_resources.h.fsl */; };
 		B2AE336D29AE10470039BEC0 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE335E29AE101D0039BEC0 /* ozz_animation.a */; };
 		B2AE336E29AE10470039BEC0 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE336029AE101D0039BEC0 /* ozz_base.a */; };
 		B2C19CD727B3418C002A446D /* light_cull_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CAF27B3418B002A446D /* light_cull_resources.h.fsl */; };
@@ -117,15 +116,6 @@
 		B235DC7B20EC387500592362 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		B235DC7C20EC387500592362 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B235DC7F20EC387C00592362 /* ModelIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ModelIO.framework; path = System/Library/Frameworks/ModelIO.framework; sourceTree = SDKROOT; };
-		B273DE12280F2A82008E05BB /* deferred_pass_transparent.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass_transparent.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass_transparent.frag.fsl; sourceTree = "<group>"; };
-		B273DE14280F2A82008E05BB /* deferred_pass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass.vert.fsl; sourceTree = "<group>"; };
-		B273DE15280F2A83008E05BB /* deferred_shade.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_shade.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_shade.frag.fsl; sourceTree = "<group>"; };
-		B273DE16280F2A83008E05BB /* deferred_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_resources.h.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_resources.h.fsl; sourceTree = "<group>"; };
-		B273DE17280F2A83008E05BB /* deferred_shade_pointlight.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_shade_pointlight.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_shade_pointlight.frag.fsl; sourceTree = "<group>"; };
-		B273DE18280F2A83008E05BB /* deferred_shade_pointlight.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_shade_pointlight.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_shade_pointlight.vert.fsl; sourceTree = "<group>"; };
-		B273DE19280F2A83008E05BB /* deferred_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass.frag.fsl; sourceTree = "<group>"; };
-		B273DE1A280F2A83008E05BB /* deferred_shade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_shade.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_shade.vert.fsl; sourceTree = "<group>"; };
-		B273DE1B280F2A83008E05BB /* deferred_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = deferred_pass_alpha.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/deferred_pass_alpha.frag.fsl; sourceTree = "<group>"; };
 		B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
 		B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = pre_skin_vertexes.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/pre_skin_vertexes.comp.fsl; sourceTree = "<group>"; };
 		B2C19CAA27B3418B002A446D /* CurveConversion.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = CurveConversion.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/CurveConversion.frag.fsl; sourceTree = "<group>"; };
@@ -253,15 +243,6 @@
 			children = (
 				B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */,
 				09D4FF4F2821FDD9000E3229 /* ShaderList.fsl */,
-				B273DE1B280F2A83008E05BB /* deferred_pass_alpha.frag.fsl */,
-				B273DE12280F2A82008E05BB /* deferred_pass_transparent.frag.fsl */,
-				B273DE19280F2A83008E05BB /* deferred_pass.frag.fsl */,
-				B273DE14280F2A82008E05BB /* deferred_pass.vert.fsl */,
-				B273DE16280F2A83008E05BB /* deferred_resources.h.fsl */,
-				B273DE17280F2A83008E05BB /* deferred_shade_pointlight.frag.fsl */,
-				B273DE18280F2A83008E05BB /* deferred_shade_pointlight.vert.fsl */,
-				B273DE15280F2A83008E05BB /* deferred_shade.frag.fsl */,
-				B273DE1A280F2A83008E05BB /* deferred_shade.vert.fsl */,
 				B2C19CCB27B3418B002A446D /* batch_compaction.comp.fsl */,
 				B2C19CB227B3418B002A446D /* clear_buffers.comp.fsl */,
 				B2C19CC227B3418B002A446D /* clear_light_clusters.comp.fsl */,
@@ -511,7 +492,6 @@
 				B2C19CE127B3418C002A446D /* vb_resources.h.fsl in Resources */,
 				B2C19CD727B3418C002A446D /* light_cull_resources.h.fsl in Resources */,
 				EA463CA81EF81E8F005AC8C7 /* MainMenu.xib in Resources */,
-				B273DE1F280F2A83008E05BB /* deferred_resources.h.fsl in Resources */,
 				B2C19CF727B3418C002A446D /* shader_defs.h.fsl in Resources */,
 				B2C19CF927B3418C002A446D /* shading.h.fsl in Resources */,
 			);
