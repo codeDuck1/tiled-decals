@@ -1942,6 +1942,13 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 
 	pOutSettings->mAllowBufferTextureInSameHeap = true;
 
+#if defined(ENABLE_GPU_TIMESTAMPS)
+	if (@available(macOS 10.15, iOS 10.3, *))
+	{
+		pOutSettings->mTimestampQueries = true;
+	}
+#endif
+
 	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
 	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
 	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
