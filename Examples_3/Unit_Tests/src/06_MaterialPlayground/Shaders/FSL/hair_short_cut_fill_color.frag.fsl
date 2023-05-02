@@ -121,8 +121,8 @@ float3 CalculateDirectionalLightContribution(uint lightIndex, float3 worldPositi
 		{																							\
 			float exp = 1.0f - (x * x + y * y) / (2.0f * sigma * sigma);							\
 			float weight = 1.0f / (2.0f * PI * sigma * sigma) * pow(e, exp);						\
-			float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(pointSampler), shadowPos.xy, 0, ivec2(x, y)).r;	\
-			float shadowRange = max(0.0f, light.shadowRange * (shadowPos.z - shadowMapDepth));		\
+			float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(PointSampler), shadowPos.xy, 0, ivec2(x, y)).r;	\
+			float shadowRange = shadowMapDepth > shadowPos.z? 1 : 0;								\
 			float numFibers = shadowRange / (Get(FiberSpacing) * Get(FiberRadius));							\
 			if (shadowRange > EPSILON) numFibers += 1;												\
 			shadowFactor += pow(hairAlpha, numFibers) * weight;										\
@@ -166,8 +166,8 @@ float3 CalculateDirectionalLightContribution(uint lightIndex, float3 worldPositi
 				float exp = 1.0f - (x * x + y * y) / (2.0f * sigma * sigma);
 				float weight = 1.0f / (2.0f * PI * sigma * sigma) * pow(e, exp);
 
-				float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(pointSampler), shadowPos.xy, 0, int2(x, y)).r;
-				float shadowRange = max(0.0f, light.shadowRange * (shadowMapDepth - shadowPos.z));
+				float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(PointSampler), shadowPos.xy, 0, int2(x, y)).r;
+				float shadowRange = shadowMapDepth > shadowPos.z? 1 : 0;
 				float numFibers = shadowRange / (Get(FiberSpacing) * Get(FiberRadius));
 
 				FLATTEN if (shadowRange > EPSILON)
