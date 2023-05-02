@@ -61,8 +61,6 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
 		ASSERT(pathLength <= 4096);
 		MultiByteToWideChar(CP_UTF8, 0, stdOutFile, (int)pathLength, buffer, (int)pathLength);
 		stdOut = CreateFileW(buffer, GENERIC_ALL, FILE_SHARE_WRITE | FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-		WriteFile(stdOut, commandLine.data, (DWORD)strlen(commandLine.data), NULL, NULL);
-		WriteFile(stdOut, "\r\n", 2, NULL, NULL);
 	}
 
 	STARTUPINFOA        startupInfo;
