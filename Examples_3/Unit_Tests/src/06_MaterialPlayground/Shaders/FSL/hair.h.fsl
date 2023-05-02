@@ -86,7 +86,7 @@ CBUFFER(cbPointLights, UPDATE_FREQ_NONE, b3, binding = 6)
 	DATA(uint, NumPointLights, None);
 };
 
-RES(SamplerState, PointSampler,  UPDATE_FREQ_NONE, s1, binding = 9);
+RES(SamplerState, pointSampler,  UPDATE_FREQ_NONE, s1, binding = 9);
 
 #if FT_MULTIVIEW
 RES(Tex2DArray(float4), ColorsTexture, UPDATE_FREQ_NONE, t5, binding = 6);

@@ -437,9 +437,11 @@ static ThreadSystem gThreadSystem = NULL;
 //--------------------------------------------------------------------------------------------
 // SAMPLERS
 //--------------------------------------------------------------------------------------------
-Sampler* pSamplerBilinear = NULL;
-Sampler* pSamplerBilinearClamped = NULL;
-Sampler* pSamplerPoint = NULL;
+Sampler* pSamplerBilinearRepeat = NULL;
+Sampler* pSamplerBilinearClampToEdge = NULL;
+Sampler* pSamplerPointRepeat = NULL;
+Sampler* pSamplerPointClampToEdge = NULL;
+Sampler* pSamplerPointClampToBorder = NULL;
 
 //--------------------------------------------------------------------------------------------
 // MATERIALS
@@ -704,6 +706,8 @@ uint32_t       gLastHairColor = gHairColor;
 bool           gFirstHairSimulationFrame = true;
 GPUPresetLevel gGPUPresetLevel;
 
+bool gSupportLinearSamplingBRDFTextures = true;
+
 CameraMatrix                gTextProjView;
 mat4 gTextWorldMats[MATERIAL_INSTANCE_COUNT] = {};
 
@@ -853,6 +857,14 @@ public:
 			return false;
 
 		gGPUPresetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
+
+		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
+		gSupportLinearSamplingBRDFTextures = true;
+		if (pRenderer->pCapBits)
+		{
+			gSupportLinearSamplingBRDFTextures = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
+			gSupportLinearSamplingBRDFTextures &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -2288,45 +2300,36 @@ public:
 	//--------------------------------------------------------------------------------------------
 	void addSamplers()
 	{
-		// Some texture format are not well covered on android devices (R32G32_SFLOAT, D32_SFLOAT)
-		bool supportLinearSampling = true;
-		if (pRenderer->pCapBits) {
-			supportLinearSampling = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
-			supportLinearSampling &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_D32_SFLOAT];
-			supportLinearSampling &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
-		}
+		SamplerDesc repeatSamplerDesc = {};
+		repeatSamplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
+		repeatSamplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
+		repeatSamplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
 
-		SamplerDesc bilinearSamplerDesc = {};
-		bilinearSamplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
-		bilinearSamplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
-		bilinearSamplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
+		repeatSamplerDesc.mMinFilter = FILTER_LINEAR;
+		repeatSamplerDesc.mMagFilter = FILTER_LINEAR;
+		repeatSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
+		addSampler(pRenderer, &repeatSamplerDesc, &pSamplerBilinearRepeat);
 
-		SamplerDesc bilinearClampedSamplerDesc = {};
-		bilinearClampedSamplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_EDGE;
-		bilinearClampedSamplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_EDGE;
-		bilinearClampedSamplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
+		repeatSamplerDesc.mMinFilter = FILTER_NEAREST;
+		repeatSamplerDesc.mMagFilter = FILTER_NEAREST;
+		repeatSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+		addSampler(pRenderer, &repeatSamplerDesc, &pSamplerPointRepeat);
 
-		if (supportLinearSampling)
-		{
-			bilinearSamplerDesc.mMinFilter = FILTER_LINEAR;
-			bilinearSamplerDesc.mMagFilter = FILTER_LINEAR;
-			bilinearSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
-			bilinearClampedSamplerDesc.mMinFilter = FILTER_LINEAR;
-			bilinearClampedSamplerDesc.mMagFilter = FILTER_LINEAR;
-			bilinearClampedSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
-		}
-		else 
-		{
-			bilinearSamplerDesc.mMinFilter = FILTER_NEAREST;
-			bilinearSamplerDesc.mMagFilter = FILTER_NEAREST;
-			bilinearSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
-			bilinearClampedSamplerDesc.mMinFilter = FILTER_NEAREST;
-			bilinearClampedSamplerDesc.mMagFilter = FILTER_NEAREST;
-			bilinearClampedSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
-		}
+		SamplerDesc clampToEdgeSamplerDesc = {};
+		clampToEdgeSamplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_EDGE;
+		clampToEdgeSamplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_EDGE;
+		clampToEdgeSamplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
 
-		addSampler(pRenderer, &bilinearSamplerDesc, &pSamplerBilinear);
-		addSampler(pRenderer, &bilinearClampedSamplerDesc, &pSamplerBilinearClamped);
+
+		clampToEdgeSamplerDesc.mMinFilter = FILTER_LINEAR;
+		clampToEdgeSamplerDesc.mMagFilter = FILTER_LINEAR;
+		clampToEdgeSamplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
+		addSampler(pRenderer, &clampToEdgeSamplerDesc, &pSamplerBilinearClampToEdge);
+
+		clampToEdgeSamplerDesc.mMinFilter = FILTER_NEAREST;
+		clampToEdgeSamplerDesc.mMagFilter = FILTER_NEAREST;
+		clampToEdgeSamplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+		addSampler(pRenderer, &clampToEdgeSamplerDesc, &pSamplerPointClampToEdge);
 
 		SamplerDesc pointSamplerDesc = {};
 		pointSamplerDesc.mMinFilter = FILTER_NEAREST;
@@ -2335,14 +2338,16 @@ public:
 		pointSamplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_BORDER;
 		pointSamplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_BORDER;
 		pointSamplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_BORDER;
-		addSampler(pRenderer, &pointSamplerDesc, &pSamplerPoint);
+		addSampler(pRenderer, &pointSamplerDesc, &pSamplerPointClampToBorder);
 	}
 
 	void removeSamplers()
 	{
-		removeSampler(pRenderer, pSamplerBilinear);
-		removeSampler(pRenderer, pSamplerBilinearClamped);
-		removeSampler(pRenderer, pSamplerPoint);
+		removeSampler(pRenderer, pSamplerBilinearRepeat);
+		removeSampler(pRenderer, pSamplerPointRepeat);
+		removeSampler(pRenderer, pSamplerBilinearClampToEdge);
+		removeSampler(pRenderer, pSamplerPointClampToEdge);
+		removeSampler(pRenderer, pSamplerPointClampToBorder);
 	}
 
 	void addShaders()
@@ -2462,9 +2467,15 @@ public:
 
 	void addSceneMaterials()
 	{
-		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "pointSampler" };
-		Sampler* pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
-		uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
+		const char* pStaticSamplerNames[] = { "materialSampler", "brdfIntegrationSampler", "environmentSampler","skyboxSampler", "pointSampler" };
+		Sampler* pStaticSamplers[] = {
+			pSamplerBilinearRepeat,
+			gSupportLinearSamplingBRDFTextures ? pSamplerBilinearClampToEdge : pSamplerPointClampToEdge,
+			gSupportLinearSamplingBRDFTextures ? pSamplerBilinearRepeat : pSamplerPointRepeat,
+			pSamplerBilinearRepeat,
+			pSamplerPointClampToBorder
+		};
+		uint numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
 		RootSignatureDesc brdfRootDesc = {};
 		brdfRootDesc.mShaderCount = 1;
@@ -2648,8 +2659,14 @@ public:
 
 	void addRootSignatures()
 	{
-		const char* pStaticSamplerNames[] = { "bilinearSampler", "bilinearClampedSampler", "skyboxSampler", "PointSampler" };
-		Sampler* pStaticSamplers[] = { pSamplerBilinear, pSamplerBilinearClamped, pSamplerBilinear, pSamplerPoint };
+		const char* pStaticSamplerNames[] = { "materialSampler", "brdfIntegrationSampler", "environmentSampler", "skyboxSampler", "pointSampler" };
+		Sampler* pStaticSamplers[] = {
+			pSamplerBilinearRepeat,
+			gSupportLinearSamplingBRDFTextures ? pSamplerBilinearClampToEdge : pSamplerPointClampToEdge,
+			gSupportLinearSamplingBRDFTextures ? pSamplerBilinearRepeat : pSamplerPointRepeat,
+			pSamplerBilinearRepeat,
+			pSamplerPointClampToBorder
+		};
 		uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
 		RootSignatureDesc skyboxRootDesc = { &pShaderSkybox, 1 };

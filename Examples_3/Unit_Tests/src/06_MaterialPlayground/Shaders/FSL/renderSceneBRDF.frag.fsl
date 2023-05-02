@@ -212,11 +212,11 @@ float3 EnvironmentBRDF(float3 N, float3 V, float3 albedo, float roughness, float
 	float3 kS = F;
 	float3 kD = (float3(1.0f, 1.0f, 1.0f) - kS) * (1.0f - metalness);
 
-	float3 irradiance = SampleTexCube(Get(irradianceMap), Get(bilinearSampler), N).rgb;
-	float3 specular = SampleLvlTexCube(Get(specularMap), Get(bilinearSampler), R, roughness * 4).rgb;
+	float3 irradiance = SampleTexCube(Get(irradianceMap), Get(environmentSampler), N).rgb;
+	float3 specular = SampleLvlTexCube(Get(specularMap), Get(environmentSampler), R, roughness * 4).rgb;
 
 	float2 maxNVRough = float2(max(dot(N, V), 0.0), roughness);
-	float2 brdf = SampleTex2D(Get(brdfIntegrationMap), Get(bilinearClampedSampler), maxNVRough).rg;
+	float2 brdf = SampleTex2D(Get(brdfIntegrationMap), Get(brdfIntegrationSampler), maxNVRough).rg;
 
 	// Id & Is: diffuse & specular illumination
 	float3 Is = specular * (F * brdf.x + brdf.y);
@@ -284,24 +284,24 @@ float4 PS_MAIN(VSOutput In)
 	const float2 uv = In.uv * Get(tiling);
 
 	float3 _albedo = HasDiffuseTexture(Get(textureConfig))
-		? SampleTex2D(Get(albedoMap), Get(bilinearSampler), uv).rgb
+		? SampleTex2D(Get(albedoMap), Get(materialSampler), uv).rgb
 		: Get(albedoAndRoughness).rgb;
 
 	float _roughness = HasRoughnessTexture(Get(textureConfig))
-		? SampleTex2D(Get(roughnessMap), Get(bilinearSampler), uv).r
+		? SampleTex2D(Get(roughnessMap), Get(materialSampler), uv).r
 		: Get(albedoAndRoughness).a;
 	if (_roughness < 0.04) _roughness = 0.04;
 
 	const float _metalness = HasMetallicTexture(Get(textureConfig)) 
-		? SampleTex2D(Get(metallicMap), Get(bilinearSampler), uv).r
+		? SampleTex2D(Get(metallicMap), Get(materialSampler), uv).r
 		: Get(baseMetalness);
 
 	const float _ao = HasAOTexture(Get(textureConfig)) 
-		? SampleTex2D(Get(aoMap), Get(bilinearSampler), uv).r
+		? SampleTex2D(Get(aoMap), Get(materialSampler), uv).r
 		: 1.0f;
 
 	float3 N = HasNormalTexture(Get(textureConfig))
-		? UnpackNormals(uv, -V, Get(normalMap), Get(bilinearSampler), In.normal, Get(fNormalMapIntensity))
+		? UnpackNormals(uv, -V, Get(normalMap), Get(materialSampler), In.normal, Get(fNormalMapIntensity))
 		: normalize(In.normal);
 	
 	const int isOrenNayar = IsOrenNayarDiffuse(Get(textureConfig)) ? 1 : 0;
