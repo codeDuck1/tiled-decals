@@ -71,14 +71,76 @@ static const char* findMsBuildPath()
 
 	if (cachedPath[0] == 0)
 	{
-		// VS Installer tends to be installed in this path, last time I installed it didn't give the option to install it in another directory.
-		const char* command = "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe";
-		const char* args[] =
+#if defined(AUTOMATED_TESTING)
+		bstring command = bdynfromcstr(fsGetResourceDirectory(RD_OTHER_FILES));
+		bstring commandAppend = bdynfromcstr("/../../../");
+		bconcat(&command, &commandAppend);
+		bdestroy(&commandAppend);
+#else
+		bstring command = bempty();
+#endif
+		const char* args[4]{};
+		const char* msBuildSubpath = "";
+		char* buffer = nullptr;
+
+		// Read text file to retrieve vswhere command and args
 		{
-			"-version \"[15.0, 16.0)\"",				// Major version 15 is VS2017 (version 16 is VS2019), we don't care about the minor version.
-			"-requires Microsoft.Component.MSBuild",
-			"-property installationPath"				// Base path, not path to MSBuild.
-		};
+			FileStream stream{};
+			bool res = fsOpenStreamFromPath(RD_OTHER_FILES, "vswhere_args.txt", FM_READ, &stream);
+			ASSERT(res);
+
+			ssize_t size = fsGetStreamFileSize(&stream);
+			ASSERT(size > 0);
+
+			buffer = (char*)tf_malloc(size);
+			size_t readSize = fsReadFromStream(&stream, buffer, size);
+			ASSERT(readSize == size);
+
+			// VSWhere command
+			char* endPos = strchr(buffer, ' ');
+			*endPos = '\0';
+
+			bstring vswhereStr = bdynfromcstr(buffer);
+			bconcat(&command, &vswhereStr);
+
+			// Arg 1
+			char* startPos = endPos + 1;
+			endPos = strchr(endPos + 2, '-');
+			*(endPos - 1) = '\0';
+			args[0] = startPos;
+
+			// Arg 2
+			startPos = endPos;
+			endPos = strchr(endPos + 1, '-');
+			*(endPos - 1) = '\0';
+			args[1] = startPos;
+
+			// Arg 3
+			startPos = endPos;
+			endPos = strchr(endPos + 1, '-');
+			*(endPos - 1) = '\0';
+			args[2] = startPos;
+
+			// Arg 4
+			startPos = endPos;
+			endPos = strchr(endPos + 1, '\n');
+
+			bool hasCR = *(endPos - 1) == '\r';
+			*(endPos - (hasCR ? 1 : 0)) = '\0';
+			endPos = hasCR ? endPos : endPos + 1;
+			args[3] = startPos;
+
+			// MSBuild subpath
+			startPos = endPos;
+			endPos = strchr(endPos, hasCR ? '\r' : '\n');
+			*endPos = '\0';
+			msBuildSubpath = startPos + (hasCR ? 1 : 0);
+
+			bdestroy(&vswhereStr);
+
+			res = fsCloseStream(&stream);
+			ASSERT(res);
+		}
 
 		const char* tempFilename = "tempMsBuildPath.txt"; // File where the output of vswhere.exe will be stored, the path to the VS installation folder.
 
@@ -87,7 +149,8 @@ static const char* findMsBuildPath()
 		snprintf(tempFilenamePath, sizeof(tempFilenamePath), "%s\\%s", logDirectory, tempFilename);
 
 		// Run vswhere and output the installation path of VS to our temp file
-		const int result = systemRun(command, args, sizeof(args) / sizeof(args[0]), tempFilenamePath);
+		const int result = systemRun(bdata(&command), args, sizeof(args) / sizeof(args[0]), tempFilenamePath);
+		bdestroy(&command);
 		if (result == 0)
 		{
 			// Read install path from the temp file
@@ -97,7 +160,7 @@ static const char* findMsBuildPath()
 				const size_t readSize = fsReadFromStream(&fileStream, cachedPath, sizeof(cachedPath));
 				for (uint32_t i = 0; i < sizeof(cachedPath); ++i)
 				{
-					if (cachedPath[i] == '\n')
+					if (cachedPath[i] == '\n' || cachedPath[i] == '\r')
 					{
 						cachedPath[i] = '\0';
 						break;
@@ -105,21 +168,30 @@ static const char* findMsBuildPath()
 				}
 
 				// WE have the base path of the installation, we just need to get to msbuild.exe
-				const char* msBuildSubpath = "/MSBuild/15.0/Bin/MSBuild.exe";
 				if (readSize + strlen(msBuildSubpath) < sizeof(cachedPath))
 				{
 					strcat(cachedPath, msBuildSubpath);
-					LOGF(eINFO, "Found Visual Studion 2017 installed at: %s", cachedPath);
+					LOGF(eINFO, "Found Visual Studio 2019 installed at: %s", cachedPath);
+					tf_free(buffer);
 					return cachedPath;
 				}
 				else
+				{
+					tf_free(buffer);
 					return nullptr;
+				}
 			}
 			else
+			{
+				tf_free(buffer);
 				return nullptr;
+			}
 		}
 		else
+		{
+			tf_free(buffer);
 			return nullptr;
+		}
 	}
 
 	return cachedPath;
@@ -200,6 +272,15 @@ static bool         gMultiThread  = true;
 UIComponent* pGUIWindow = nullptr;
 
 uint32_t gFontID = 0;
+
+const char* gTestScripts[] = { "Test_HotReload.lua" };
+uint32_t gCurrentScriptIndex = 0;
+void RunScript(void* pUserData)
+{
+	LuaScriptDesc runDesc = {};
+	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
+	luaQueueScriptToRun(&runDesc);
+}
 
 struct AvoidComponent
 {
@@ -399,6 +480,7 @@ class CodeHotReload : public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
@@ -516,6 +598,27 @@ class CodeHotReload : public IApp
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.1f);
 		uiCreateComponent("CodeHotReload", &guiDesc, &pGUIWindow);
 
+#if FORGE_CODE_HOT_RELOAD
+#if !defined(__APPLE__)
+		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		LuaScriptDesc scriptDescs[numScripts] = {};
+		for (uint32_t i = 0; i < numScripts; ++i)
+			scriptDescs[i].pScriptFileName = gTestScripts[i];
+		luaDefineScripts(scriptDescs, numScripts);
+
+		DropdownWidget ddTestScripts;
+		ddTestScripts.pData = &gCurrentScriptIndex;
+		ddTestScripts.pNames = gTestScripts;
+		ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		luaRegisterWidget(uiCreateComponentWidget(pGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+
+		ButtonWidget bRunScript;
+		UIWidget* pRunScript = uiCreateComponentWidget(pGUIWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
+		luaRegisterWidget(pRunScript);
+#endif
+#endif
+
 		CheckboxWidget Checkbox;
 		Checkbox.pData = &gMultiThread;
 		luaRegisterWidget(uiCreateComponentWidget(pGUIWindow, "Threading", &Checkbox, WIDGET_TYPE_CHECKBOX));
@@ -548,8 +651,12 @@ class CodeHotReload : public IApp
 
 			// The build settup for The Forge for PC contains all project files in the same directory,
 			// this is why we don't need any path in here, Visual Studio uses the project directory as
-			// the Working Directory when launching programs.
+			// the Working Directory when launching programs. Use relative path from executable during automated testing.
+#if defined(AUTOMATED_TESTING)
+			args[0] = "../../../" GAME_PLUGIN_NAME ".vcxproj";
+#else
 			args[0] = GAME_PLUGIN_NAME ".vcxproj";
+#endif
 			args[1] = "-property:Platform=x64";
 #	ifdef FORGE_DEBUG
 			args[2] = "-property:Configuration=Debug";
@@ -562,9 +669,13 @@ class CodeHotReload : public IApp
             // running with this makefile will compile for the same configuration we are currently working on.
 
 			buildCommand = "make";
-			args[0] = "all -j 8";                   // Build using 8 jobs (magic number)
-			args[1] = "--directory=../";            // Makefile is stoed one up the debug directory
-            args[2] = "-f " GAME_PLUGIN_NAME ".mk"; // Makefile to use
+			args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
+#if defined(AUTOMATED_TESTING)
+			args[1] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
+#else
+			args[1] = "--directory=../";               // Makefile is stored one up the debug directory
+#endif
+			args[2] = "-f " GAME_PLUGIN_NAME ".mk";    // Automated testing path to makefile
 #endif
 
 			ASSERT(buildCommand);
@@ -579,6 +690,7 @@ class CodeHotReload : public IApp
 				errorMessagePopup("Build Failed", message, (void*)pWindowDesc->handle.window);
 			}
 		};
+		luaRegisterWidget(widget);
 #endif // defined(__APPLE__)
 #endif // FORGE_CODE_HOT_RELOAD
 
@@ -991,7 +1103,7 @@ class CodeHotReload : public IApp
 		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
-	const char* GetName() { return "19_CodeHotReload"; }
+	const char* GetName() { return "19_CodeHotReload_Main"; }
 
 	bool addSwapChain()
 	{
