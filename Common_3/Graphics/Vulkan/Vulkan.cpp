@@ -371,10 +371,12 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 /************************************************************************/
 // IMPLEMENTATION
 /************************************************************************/
+//-V:SAFE_FREE:779
 #define SAFE_FREE(p_var)       \
 	if (p_var)                 \
 	{                          \
 		tf_free((void*)p_var); \
+		p_var = NULL;          \
 	}
 
 //-V:SAFE_FREE:547 - The TF memory manager might not appreciate having null passed to tf_free.
@@ -1158,7 +1160,7 @@ static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Ren
 	rs.polygonMode = gVkFillModeTranslator[pDesc->mFillMode];
 	if (!pRenderer->mVk.mFillModeNonSolid && VK_POLYGON_MODE_FILL != rs.polygonMode)
 	{
-		LOGF(eWARNING, "VkPolygonMode %u not supported on this device. VK_POLYGON_MODE_FILL is the only supported polygon mode. Falling back to that", rs.polygonMode);
+		LOGF(eWARNING, "VkPolygonMode %i not supported on this device. VK_POLYGON_MODE_FILL is the only supported polygon mode. Falling back to that", rs.polygonMode);
 		rs.polygonMode = VK_POLYGON_MODE_FILL;
 	}
 	rs.cullMode = gVkCullModeTranslator[pDesc->mCullMode];
@@ -1731,7 +1733,7 @@ VkImageLayout util_to_vk_image_layout(ResourceState usage)
 }
 
 uint32_t util_get_memory_type(
-	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, const VkMemoryPropertyFlags& properties,
+	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, VkMemoryPropertyFlags properties,
 	VkBool32* memTypeFound = nullptr)
 {
 	for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; i++)
@@ -1935,7 +1937,7 @@ VkDescriptorType util_to_vk_descriptor_type(DescriptorType type)
 		case DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 		case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE: return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 		default:
-			ASSERT(false && "Invalid DescriptorInfo Type");
+			ASSERTFAIL("Invalid DescriptorInfo Type %i", type);
 			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
 			break;
 	}
@@ -2509,7 +2511,7 @@ void CreateInstance(
 					}
 				}
 			}
-			SAFE_FREE((void*)properties);
+			SAFE_FREE(properties);
 		}
 		// Standalone extensions
 		{
@@ -2541,7 +2543,7 @@ void CreateInstance(
 						}
 					}
 				}
-				SAFE_FREE((void*)properties);
+				SAFE_FREE(properties);
 			}
 		}
 
@@ -2576,7 +2578,7 @@ void CreateInstance(
 		create_info.enabledExtensionCount = extension_count;
 		create_info.ppEnabledExtensionNames = instanceExtensionCache;
 
-		LOGF(eINFO, "Creating VkInstance with %i enabled instance layers:", arrlen(layerTemp));
+		LOGF(eINFO, "Creating VkInstance with %ti enabled instance layers:", arrlen(layerTemp));
 		for (int i = 0; i < arrlen(layerTemp); i++)
 			LOGF(eINFO, "\tLayer %i: %s", i, layerTemp[i]);
 
@@ -2800,7 +2802,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 		util_query_gpu_settings(gpus[i], &gpuProperties[i], &gpuMemoryProperties[i], &gpuFeatures[i], &queueFamilyProperties[i], &queueFamilyPropertyCount[i], &gpuSettings[i]);
 
 		LOGF(
-			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", i,
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", i,
 			gpuSettings[i].mGpuVendorPreset.mVendorId, gpuSettings[i].mGpuVendorPreset.mModelId,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), gpuSettings[i].mGpuVendorPreset.mGpuName);
 
@@ -2852,7 +2854,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	*pRenderer->pSettings = gpuSettings[gpuIndex];
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pGpu);
 
-	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
+	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
 	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
 	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
@@ -3071,7 +3073,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 					}
 				}
 			}
-			SAFE_FREE((void*)properties);
+			SAFE_FREE(properties);
 		}
 		arrfree(wantedDeviceExtensions);
 	}
@@ -3392,7 +3394,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		pContext->mGpus[realGpu].mVk.mGPUProperties = gpuProperties[i];
 		pContext->mGpus[realGpu].mVk.mGPUProperties.pNext = NULL;
 
-		LOGF(LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", realGpu,
+		LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", realGpu,
 			gpuSettings[i].mGpuVendorPreset.mVendorId,
 			gpuSettings[i].mGpuVendorPreset.mModelId,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel),
@@ -3928,7 +3930,7 @@ void vk_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 	addSwapChain(pRenderer, &desc, ppSwapChain);
 }
 
-static void CreateSurface(Renderer* pRenderer, const WindowHandle& hwnd, VkSurfaceKHR* outSurface)
+static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* outSurface)
 {
 	// Create a WSI surface for the window:
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
@@ -4906,7 +4908,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 			if (VK_SUCCESS != vk_res)
 			{
 				textureDesc.mFormat = TinyImageFormat_D16_UNORM;
-				LOGF(LogLevel::eWARNING, "Depth stencil format (%u) not supported. Falling back to D16 format", pDesc->mFormat);
+				LOGF(LogLevel::eWARNING, "Depth stencil format (%i) not supported. Falling back to D16 format", pDesc->mFormat);
 			}
 		}
 	}
@@ -5328,15 +5330,11 @@ void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 	SAFE_FREE(pDescriptorSet);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-#define VALIDATE_DESCRIPTOR(descriptor, ...)                       \
-	if (!(descriptor))                                             \
-	{                                                              \
-		char messageBuf[256];                                      \
-		snprintf(messageBuf, 256, __VA_ARGS__);                    \
-		LOGF(LogLevel::eERROR, "%s", messageBuf);                  \
-		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);           \
-		continue;                                                  \
+#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                            \
+	if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__))  \
+	{                                                                           \
+		continue;                                                               \
 	}
 #else
 #define VALIDATE_DESCRIPTOR(descriptor, ...)
@@ -5395,7 +5393,7 @@ void vk_updateDescriptorSet(
 		}
 		else
 		{
-			VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName);
+			VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName ? pParam->pName : "<NULL>");
 		}
 
 		const DescriptorType type = (DescriptorType)pDesc->mType;    //-V522
@@ -5520,7 +5518,8 @@ void vk_updateDescriptorSet(
 				if (pParam->mBindMipChain)
 				{
 					VALIDATE_DESCRIPTOR(pParam->ppTextures[0], "NULL RW Texture (%s)", pDesc->pName);
-					VALIDATE_DESCRIPTOR((!arrayStart), "Descriptor (%s) - mBindMipChain supports only updating the whole mip-chain. No partial updates supported", pParam->pName);
+					VALIDATE_DESCRIPTOR((!arrayStart), "Descriptor (%s) - mBindMipChain supports only updating the whole mip-chain. No partial updates supported",
+						pParam->pName ? pParam->pName : "<NULL>");
 					const uint32_t mipCount = pParam->ppTextures[0]->mMipLevels;
 					writeSet->descriptorCount = mipCount;
 
@@ -6865,7 +6864,7 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 		}
 		default:
 		{
-			ASSERT(false);
+			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
 			*ppPipeline = {};
 			break;
 		}

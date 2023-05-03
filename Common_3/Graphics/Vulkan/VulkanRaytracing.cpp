@@ -97,7 +97,7 @@ extern VkDeviceMemory get_vk_device_memory(Renderer* pRenderer, Buffer* pBuffer)
 extern VkDeviceSize   get_vk_device_memory_offset(Renderer* pRenderer, Buffer* pBuffer);
 
 extern uint32_t util_get_memory_type(
-	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, const VkMemoryPropertyFlags& properties,
+	uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, VkMemoryPropertyFlags properties,
 	VkBool32* memTypeFound = nullptr);
 
 static uint64_t GetBufferDeviceAddress(Renderer* pRenderer, Buffer* pBuffer)

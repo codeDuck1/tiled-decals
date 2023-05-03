@@ -79,10 +79,13 @@ extern "C"
 	FORGE_API void addLogCallback(const char* id, uint32_t log_level, void* user_data, LogCallbackFn callback, LogCloseFn close, LogFlushFn flush);
 
 	FORGE_API void writeLogVaList(uint32_t level, const char* filename, int line_number, const char* message, va_list args);
+	//+V576, function:writeLog, format_arg:4, ellipsis_arg:5
 	FORGE_API void writeLog(uint32_t level, const char* filename, int line_number, const char* message, ...);
+	//+V576, function:writeRawLog, format_arg:3, ellipsis_arg:4
 	FORGE_API void writeRawLog(uint32_t level, bool error, const char* message, ...);
 
-	FORGE_API void _FailedAssert(const char* file, int line, const char* statement);
+	//+V576, function:_FailedAssert, format_arg:4, ellipsis_arg:5
+	FORGE_API void _FailedAssert(const char* file, int line, const char* statement, const char* msg, ...);
 
 
 	// Usage:

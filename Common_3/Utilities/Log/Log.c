@@ -322,10 +322,37 @@ void writeRawLog(uint32_t level, bool error, const char* message, ...)
 	releaseMutex(&gLogger.mLogMutex);
 }
 
-void _FailedAssert(const char* file, int line, const char* statement)
+void _FailedAssert(const char* file, int line, const char* statement, const char* msgFmt, ...)
 {
-	_OutputDebugString("Assert failed: (%s)\n\nFile: %s\nLine: %d\n\n", statement, file, line);
-	_FailedAssertImpl(file, line, statement);
+	char usrMsgBuf[LOG_MAX_BUFFER];
+	if (msgFmt && msgFmt[0])
+	{
+		va_list  args;
+		va_start(args, msgFmt);
+		vsnprintf(usrMsgBuf, sizeof(usrMsgBuf), msgFmt, args);
+		va_end(args);
+	}
+	else
+	{
+		usrMsgBuf[0] = '\0';
+	}
+
+	if (!gIsLoggerInitialized)
+	{
+		if (usrMsgBuf[0])
+			_OutputDebugString("Assert failed: (%s)\n\nFile: %s\nLine: %d\nMessage: %s\n\n", statement, file, line, usrMsgBuf);
+		else
+			_OutputDebugString("Assert failed: (%s)\n\nFile: %s\nLine: %d\n\n", statement, file, line);
+	}
+	else
+	{
+		if (usrMsgBuf[0])
+			writeLog(eERROR, file, line, "Assert failed: %s\nAssert message: %s", statement, usrMsgBuf);
+		else
+			writeLog(eERROR, file, line, "Assert failed: %s", statement);
+	}
+
+	_FailedAssertImpl(file, line, statement, usrMsgBuf[0] ? usrMsgBuf : NULL);
 }
 
 static void addInitialLogFile(const char* appName)
@@ -415,7 +442,7 @@ void writeLog(uint32_t level, const char* filename, int line_number, const char*
 void writeLog(uint32_t level, const char* filename, int line_number, const char* message, ...) {}
 void writeRawLog(uint32_t level, bool error, const char* message, ...) {}
 
-void _FailedAssert(const char* file, int line, const char* statement) {}
+void _FailedAssert(const char* file, int line, const char* statement, const char* msgFmt, ...) {}
 #endif
 
 // minimum length is 7 + precision

@@ -66,10 +66,8 @@ void _OutputDebugString(const char* str, ...)
 #endif
 }
 
-void _FailedAssertImpl(const char* file, int line, const char* statement)
+void _FailedAssertImpl(const char* file, int line, const char* statement, const char* message)
 {
-	writeLog(eERROR, file, line, "Assert failed: %s", statement);
-
 	if (gIsInteractiveMode)
 	{
 		raise(SIGTRAP);

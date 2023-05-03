@@ -515,7 +515,7 @@ void platformInitLuaScriptingSystem()
 		if (!str)
 			str = "";
 
-		LOGF(LogLevel::eINFO, str);
+		LOGF(LogLevel::eINFO, "%s", str);
 		return 0;
 	});
 
@@ -604,13 +604,8 @@ void platformUpdateLuaScriptingSystem()
 	if (mRuntimeScriptCount > 0 && !luaCounter)
 	{
 		char* pCurrentRuntimeScript = pRuntimeScripts[mRuntimeScriptIter].pFileName;
-		char pLogMsg[MAX_LUA_STR_LEN];
 
-		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Script ");
-		strcat(pLogMsg, pCurrentRuntimeScript);
-		strcat(pLogMsg, " is running...\0");
-
-		LOGF(LogLevel::eINFO, pLogMsg);
+		LOGF(LogLevel::eINFO, "Script %s is running...", pCurrentRuntimeScript);
 		pLuaManager->RunScript(pCurrentRuntimeScript);
 
 		++mRuntimeScriptIter;
@@ -647,7 +642,7 @@ void luaAssignCustomManager(LuaManager* pNewManager)
 		if (!str)
 			str = "";
 
-		LOGF(LogLevel::eINFO, str);
+		LOGF(LogLevel::eINFO, "%s", str);
 		return 0;
 	});
 

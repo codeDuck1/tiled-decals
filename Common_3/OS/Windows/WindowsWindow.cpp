@@ -539,16 +539,23 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	AdjustWindowRect(&rect, windowStyle, FALSE);
 
 	// Due to windows style and border, the rect can end up with negative values
+	const int intMinPlusOne = INT_MIN + 1;
 	if (rect.left < 0) 
 	{
-		int32_t offset = abs(rect.left);
+		if (rect.left == INT_MIN)
+			rect.left = intMinPlusOne;
+
+		const int32_t offset = abs(rect.left);
 		rect.left += offset;
 		rect.right += offset;
 	}
 
 	if (rect.top < 0)
 	{
-		int32_t offset = abs(rect.top);
+		if (rect.top == INT_MIN)
+			rect.top = intMinPlusOne;
+
+		const int32_t offset = abs(rect.top);
 		rect.top += offset;
 		rect.bottom += offset;
 	}
@@ -1027,8 +1034,8 @@ void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
 	else {
 		getDpiScale(dpiScale);
 	}
-			
-	LOGF(LogLevel::eDEBUG, "Monitor index [%d] DPI scale = (%.2f, %.2f)", monitorIndex, dpiScale[0], dpiScale[1]);
+
+	LOGF(LogLevel::eDEBUG, "Monitor index [%u] DPI scale = (%.2f, %.2f)", monitorIndex, dpiScale[0], dpiScale[1]);
 }
 
 bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes)
@@ -1280,10 +1287,8 @@ void initWindowClass()
 					FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, errorMessageID,
 					MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPSTR)&messageBuffer, 0, NULL);
 
-				char* message = (char*)tf_calloc(size + 1, sizeof(char));
-				strcpy(message, messageBuffer);
-				LOGF(eERROR, message);
-				tf_free(message);
+				LOGF(eERROR, "%s", messageBuffer);
+				LocalFree(messageBuffer);
 				return;
 			}
 			else

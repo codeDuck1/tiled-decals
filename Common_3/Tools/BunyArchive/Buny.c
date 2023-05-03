@@ -80,7 +80,7 @@ static void validateCompressionLevel(enum BunyArFileFormat format, int* cl)
 			LOGF(
 			  eWARNING,
 			  "Compression level for LZ4HC is out of bounds. (%i < %i min)",
-			  cl,
+			  *cl,
 			  LZ4HC_CLEVEL_MIN);
 			*cl = LZ4HC_CLEVEL_MIN;
 		}
@@ -89,7 +89,7 @@ static void validateCompressionLevel(enum BunyArFileFormat format, int* cl)
 			LOGF(
 			  eWARNING,
 			  "Compression level for LZ4HC is out of bounds. (%i > %i max)",
-			  cl,
+			  *cl,
 			  LZ4HC_CLEVEL_MAX);
 			*cl = LZ4HC_CLEVEL_MAX;
 		}
@@ -111,7 +111,7 @@ static void validateCompressionLevel(enum BunyArFileFormat format, int* cl)
 			LOGF(
 			  eWARNING,
 			  "Compression level for ZSTD is out of bounds. (%i < %i min)",
-			  cl,
+			  *cl,
 			  mincl);
 			*cl = mincl;
 		}
@@ -120,7 +120,7 @@ static void validateCompressionLevel(enum BunyArFileFormat format, int* cl)
 			LOGF(
 			  eWARNING,
 			  "Compression level for ZSTD is out of bounds. (%i > %i max)",
-			  cl,
+			  *cl,
 			  maxcl);
 			*cl = maxcl;
 		}
@@ -570,7 +570,7 @@ static bool bunyArLibCreateMetadataDetail(
 			md->zstdUsed = true;
 			break;
 		default:
-			LOGF(eERROR, "Unsupported format: %lu\n", node->format);
+			LOGF(eERROR, "Unsupported format: %llu\n", node->format);
 			return false;
 		}
 
@@ -684,21 +684,21 @@ typedef tfrg_atomicptr_t FileBlockAtomic;
 
 struct FileAssemblyLine
 {
+	FileStream                             fileStream;
 	struct ThreadsSharedMemory*            tsm;
 	const struct BunyArLibEntryCreateDesc* entry;
 	uint64_t                               entryIndex;
-	FileStream                             fileStream;
 	uint64_t                               streamOffset;
 	uint64_t                               fsize;
 	uint64_t                               blockCount;
 	uint64_t                               blockSize;
 	FileBlockAtomic*                       blocks_AtomicPtr;
-	bool                                   error;
-
+	uint64_t                               compressTaskBlockDone;
 	uint64_t blockIndex;
 
 	tfrg_atomic32_t readStatusId_Atomic32;
-	uint64_t        compressTaskBlockDone;
+	
+	bool error;
 
 	bool writeComplete;
 };
@@ -1649,7 +1649,7 @@ static void fileAssemblyReadTask(void* data, uint64_t thid)
 		}
 	}
 
-	ASSERT(false);
+	ASSERTFAIL("Logic flow issue");
 
 	if (0)
 	{
@@ -2525,8 +2525,8 @@ static int BunyArNodeNodeCmp(const void* v0, const void* v1)
 	const struct BunyArNode* n0 = (const struct BunyArNode*)v0;
 	const struct BunyArNode* n1 = (const struct BunyArNode*)v1;
 
-	const char* names;
-	memcpy((void*)&names, (const void*)&n0->filePointer, sizeof(names)); //-V512
+	const char* names = NULL;
+	memcpy((void*)&names, (const void*)&n0->filePointer, sizeof(char*)); //-V512_UNDERFLOW_OFF
 
 	return strcmp(
 	  names + n0->namePointer.offset, names + n1->namePointer.offset);
@@ -2595,7 +2595,7 @@ bool bunyArLibHashTableBenchmarks(size_t keyCount, size_t keySize)
 		nodes[i].namePointer = strptr;
 		randomizeStr(names + strptr.offset, strptr.size + 1);
 
-		memcpy((void*)&nodes[i].filePointer, &names, sizeof(names)); //-V512
+		memcpy((void*)&nodes[i].filePointer, &names, sizeof(char*)); //-V512_UNDERFLOW_OFF
 	}
 
 	// Get rid of random keys duplicates. This part is very expensive while it

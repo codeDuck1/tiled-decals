@@ -66,10 +66,8 @@ void _OutputDebugString(const char* str, ...)
 	va_end(arglist);
 }
 
-void _FailedAssertImpl(const char* file, int line, const char* statement)
+void _FailedAssertImpl(const char* file, int line, const char* statement, const char* message)
 {
-	writeLog(eERROR, file, line, "Assert failed: %s", statement);
-
 	if (!gIsInteractiveMode)
 	{
 		return;
@@ -80,19 +78,29 @@ void _FailedAssertImpl(const char* file, int line, const char* statement)
 	if (debug)
 	{
 		WCHAR str[1024];
-		WCHAR message[1024];
+		WCHAR wstatement[1024];
 		WCHAR wfile[1024];
-		mbstowcs(message, statement, 1024);
+		mbstowcs(wstatement, statement, 1024);
 		mbstowcs(wfile, file, 1024);
-		wsprintfW(str, L"Failed: (%s)\n\nFile: %s\nLine: %d\n\n", message, wfile, line);
+		wsprintfW(str, L"Failed: (%s)\n\nFile: %s\nLine: %d\n\n", wstatement, wfile, line);
 
-		HWND hwnd = (gLogWindowHandle && isMainThread()) ? *gLogWindowHandle : NULL;
+		if (message)
+		{
+			WCHAR wmessage[1024];
+			mbstowcs(wmessage, message, 1024);
+			wcscat(str, L"Message: ");
+			wcscat(str, wmessage);
+			wcscat(str, L"\n\n");
+		}
+
+		const HWND hwnd = (gLogWindowHandle && isMainThread()) ? *gLogWindowHandle : NULL;
 
 		if (IsDebuggerPresent())
 		{
 			wcscat(str, L"Debug?");
-			int res = MessageBoxW(hwnd, str, L"Assert failed", MB_YESNOCANCEL | MB_ICONERROR | MB_SETFOREGROUND);
-			if (res == IDYES)
+			const int res = MessageBoxW(hwnd, str, L"Assert failed", MB_YESNOCANCEL | MB_ICONERROR | MB_SETFOREGROUND);
+
+			if (res == IDYES) //-V779
 			{
 				__debugbreak();
 			}
@@ -131,7 +139,7 @@ void _PrintUnicode(const char* str, bool error)
 			printf("%s", str);    //-V523
 	}
 
-	_OutputDebugString(str);
+	_OutputDebugString("%s", str);
 }
 
 #endif

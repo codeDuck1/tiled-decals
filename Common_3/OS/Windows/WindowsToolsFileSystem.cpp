@@ -142,7 +142,7 @@ void fswThreadFunc(void* data)
 				strcat(fullPathToFile, "\\");
 				strcat(fullPathToFile, utf8Name);
 
-				LOGF(LogLevel::eINFO, "Monitoring activity of file: %s -- Action: %d", fs->mPath, fni->Action);
+				LOGF(LogLevel::eINFO, "Monitoring activity of file: %s -- Action: %u", fs->mPath, fni->Action);
 				fs->mCallback(fullPathToFile, action, fs->mCallbackUserData);
 			}
 

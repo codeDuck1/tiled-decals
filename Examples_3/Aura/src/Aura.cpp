@@ -3720,7 +3720,7 @@ public:
 	}
 #endif
 
-	void calculateRSMCascadesForLPV(const mat4& lightView, const int& cascadeCount, mat4* cascadeProjections, mat4* cascadeTransforms, float* viewSize)
+	void calculateRSMCascadesForLPV(const mat4& lightView, int cascadeCount, mat4* cascadeProjections, mat4* cascadeTransforms, float* viewSize)
 	{
 		aura::Box boundsLightspace[gRSMCascadeCount] = {};
 		aura::mat4 worldToLight = aura::convertMatrix4FromClient((float*)&lightView);

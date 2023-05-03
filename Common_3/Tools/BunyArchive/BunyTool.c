@@ -275,10 +275,7 @@ static bool nextArg(struct BunyArToolCtx* ctx, char** out)
 			ctx->outputName = b;
 			break;
 		case AT_HELP:
-			if (resolver == 'e')
-				ctx->help = 2;
-			else if (!ctx->help)
-				ctx->help = 1;
+			ctx->help = true;
 			break;
 		case AT_CONTINUE_ON_ERROR:
 			ctx->keepGoing = true;

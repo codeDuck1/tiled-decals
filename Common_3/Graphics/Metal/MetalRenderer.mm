@@ -523,18 +523,11 @@ void mtl_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t
 	util_bind_push_constant(pCmd, pDesc, pConstants);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-#define VALIDATE_DESCRIPTOR(descriptor, ...)						\
-	if (!(descriptor))												\
-	{																\
-		unsigned char messageBuf[256];								\
-		bstring message = bemptyfromarr(messageBuf);				\
-		bassigncstr(&message, __FUNCTION__);						\
-		bformata(&message, "" __VA_ARGS__);							\
-		LOGF(LogLevel::eERROR, "%s", (const char*)message.data);	\
-		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);			\
-		bdestroy(&message);											\
-		continue;													\
+#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)							\
+	if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__))	\
+	{																			\
+		continue;																\
 	}
 #else
 #define VALIDATE_DESCRIPTOR(descriptor, ...)

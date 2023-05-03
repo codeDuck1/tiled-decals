@@ -34,6 +34,8 @@
 class MyRandom
 {
 	private:
+		bool  hasSpare = false;    // not thread-safe
+		float spare = 0;
 	public:
 	MyRandom(unsigned seed = 1) { SetSeed(seed); }
 
@@ -46,8 +48,6 @@ class MyRandom
 	// Using polar method
 	float GetNormalDistribution(float mean, float stdDev)
 	{
-		static bool  hasSpare = false;    // not thread-safe
-		static float spare;
 		float        u, v, s;
 
 		if (hasSpare)

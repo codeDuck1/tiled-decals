@@ -223,10 +223,9 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 	fsCloseStream(&file);
 
 
-	if (cgltf_result_success != result)
+	if (!VERIFYMSG(cgltf_result_success == result,
+		"Failed to parse gltf file %s with error %u", skeletonAsset, (uint32_t)result))
 	{
-		LOGF(eERROR, "Failed to parse gltf file %s with error %u", skeletonAsset, (uint32_t)result);
-		ASSERT(false);
 		tf_free(fileData);
 		return result;
 	}
@@ -265,10 +264,9 @@ cgltf_result cgltf_parse_and_load(ResourceDirectory resourceDir, const char* ske
 	}
 
 	result = cgltf_load_buffers(&options, data, skeletonAsset);
-	if (cgltf_result_success != result)
+	if (!VERIFYMSG(cgltf_result_success == result,
+		"Failed to load buffers from gltf file %s with error %u", skeletonAsset, (uint32_t)result))
 	{
-		LOGF(eERROR, "Failed to load buffers from gltf file %s with error %u", skeletonAsset, (uint32_t)result);
-		ASSERT(false);
 		tf_free(fileData);
 		return result;
 	}
@@ -377,7 +375,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 		return true;
 	}
 
-	LOGF(eINFO, "Processing %d skeleton assets and their animations...", (uint32_t)arrlen(pSkeletonAndAnims));
+	LOGF(eINFO, "Processing %u skeleton assets and their animations...", (uint32_t)arrlen(pSkeletonAndAnims));
 
 	// Process the found assets
 	uint32_t assetsProcessed = 0;
@@ -414,7 +412,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 			// Process the skeleton
 			if (CreateRuntimeSkeleton(assetParams->mRDInput, skeletonInputFile, assetParams->mRDOutput, pProcessAnimationsParams->mAnimationSettings.mSkeletonAndAnimOutRd, skeletonOutput, &skeleton, &assetParams->mSettings))
 			{
-				LOGF(eERROR, "Couldn't create Skeleton for mesh '%s'. Skipping asset and all it's animations", skeletonInputFile, skeletonOutput);
+				LOGF(eERROR, "Couldn't create Skeleton for mesh '%s' in %s. Skipping asset and all it's animations", skeletonInputFile, skeletonOutput);
 				success = false;
 				continue;
 			}
@@ -484,7 +482,7 @@ bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams
 		skeleton.Deallocate();
 	}
 
-	LOGF(LogLevel::eINFO, "ProcessAnimations: checked %d assets, regenerated %d assets.", assetsChecked, assetsProcessed);
+	LOGF(LogLevel::eINFO, "ProcessAnimations: checked %u assets, regenerated %u assets.", assetsChecked, assetsProcessed);
 	return !success;
 }
 
@@ -768,7 +766,7 @@ bool CreateRuntimeSkeleton(
 			ASSERT(queueIdx != nodeQueueStart && "Seems like we didn't allocate enough space for the queue");
 			if (queueIdx == nodeQueueStart)
 			{
-				LOGF(LogLevel::eERROR, "Too many nodes in scene. Skeleton can not be created.", skeletonInputfile);
+				LOGF(LogLevel::eERROR, "Too many nodes in scene. Skeleton '%s' can not be created.", skeletonInputfile);
 				return true;
 			}
 
@@ -1201,14 +1199,14 @@ bool CreateRuntimeAnimations(
 		return true;
 	}
 
-	LOGF(eINFO, "Processing %d animations from file '%s'", (uint32_t)data->animations_count, animationInputFile);
+	LOGF(eINFO, "Processing %u animations from file '%s'", (uint32_t)data->animations_count, animationInputFile);
 
 	bool error = false;
 	for (cgltf_size animationIndex = 0; animationIndex < data->animations_count; animationIndex += 1)
 	{
 		cgltf_animation* animationData = &data->animations[animationIndex];
 
-		LOGF(eINFO, "Processing animation %d: %s", (uint32_t)animationIndex, animationData->name);
+		LOGF(eINFO, "Processing animation %u: %s", (uint32_t)animationIndex, animationData->name);
 
 		char buffer[FS_MAX_PATH] = {};
 		if (data->animations_count == 1)
@@ -1253,10 +1251,9 @@ static inline constexpr ShaderSemantic util_cgltf_attrib_type_to_semantic(cgltf_
 static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
 {
 	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
-	ASSERT(stride < UINT32_MAX);
-	if (stride > UINT32_MAX)
+	if (!VERIFYMSG(stride < UINT32_MAX,
+		"ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated"))
 	{
-		LOGF(eERROR, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated");
 		return UINT32_MAX;
 	}
 	return (uint32_t)stride;
@@ -1453,7 +1450,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 				{
 					if(prim->attributes[j].data->count != prim->attributes[0].data->count)
 					{
-						LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %d", fileName, j);
+						LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %u", fileName, j);
 						ASSERT(false);
 					}
 					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index);

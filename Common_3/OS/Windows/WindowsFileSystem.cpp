@@ -325,7 +325,7 @@ bool PlatformOpenFile(
 		{
 			LOGF(
 			  LogLevel::eERROR,
-			  "Error getting file handle",
+			  "Error getting file handle for %s -- %s (error: %s)",
 			  filePath,
 			  modeStr,
 			  strerror(errno));
@@ -468,7 +468,7 @@ static size_t ioWindowsFsWrite(FileStream* fs, const void* src, size_t size)
 {
 	if ((fs->mMode & (FM_WRITE | FM_APPEND)) == 0)
 	{
-		LOGF(LogLevel::eERROR, "Writing to FileStream with mode %u", fs->mMode);
+		LOGF(LogLevel::eERROR, "Writing to FileStream with mode %i", fs->mMode);
 		return 0;
 	}
 
