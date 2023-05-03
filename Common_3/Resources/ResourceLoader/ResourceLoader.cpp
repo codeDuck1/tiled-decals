@@ -1301,7 +1301,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 		}
 	}
 
-	LOGF(eERROR, "Failed to open texture file %s", pTextureDesc->pFileName);
+	LOGF(eERROR, "Failed to open texture file %s", pTextureDesc->pFileName ? pTextureDesc->pFileName : "<NULL>");
 	ASSERT(false);
 	return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 }
@@ -1448,10 +1448,8 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
 {
 	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
-	ASSERT(stride < UINT32_MAX);
-	if (stride > UINT32_MAX)
+	if (!VERIFYMSG(stride <= UINT32_MAX, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated"))
 	{
-		LOGF(eERROR, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated");
 		return UINT32_MAX;
 	}
 	return (uint32_t)stride;
@@ -1660,19 +1658,15 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 
 	uint32_t geomSize = 0;
 	fsReadFromStream(&file, &geomSize, sizeof(uint32_t));
-	ASSERT(geomSize >= 352);
-	if (geomSize <= 352)
+	if (!VERIFYMSG(geomSize >= 352, "File '%s': Geometry object must have a size >= 352.", pDesc->pFileName))
 	{
-		LOGF(eERROR, "File '%s': Geometry object must have a size >= 352.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
 	Geometry* geom = (Geometry*)tf_calloc(1, geomSize);
 
-	ASSERT(geom);
-	if (!geom)
+	if (!VERIFYMSG(geom, "File '%s': Geometry object is a nullptr.", pDesc->pFileName))
 	{
-		LOGF(eERROR, "File '%s': Geometry object is a nullptr.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
@@ -1680,18 +1674,14 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 
 	uint32_t geomDataSize = 0;
 	fsReadFromStream(&file, &geomDataSize, sizeof(uint32_t));
-	ASSERT(geomDataSize > 0);
-	if (geomDataSize == 0)
+	if (!VERIFYMSG(geomDataSize > 0, "File '%s': Geometry object must have a size greater than 0.", pDesc->pFileName))
 	{
-		LOGF(eERROR, "File '%s': Geometry object must have a size greater than 0.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
 	GeometryData* geomData = (GeometryData*)tf_calloc(1, geomDataSize);
-	ASSERT(geomData);
-	if (!geomData)
+	if (!VERIFYMSG(geomData, "File '%s': Geometry object is a nullptr.", pDesc->pFileName))
 	{
-		LOGF(eERROR, "File '%s': Geometry object is a nullptr.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
@@ -1717,9 +1707,9 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
-	if (fsReadFromStream(&file, geomData->pShadow, shadowSize) != shadowSize)
+	if (!VERIFYMSG(fsReadFromStream(&file, geomData->pShadow, shadowSize) == shadowSize,
+		"File '%s': Failed to read Geometry object's shadow.", pDesc->pFileName))
 	{
-		LOGF(eERROR, "File '%s': Failed to read Geometry object's shadow.", pDesc->pFileName);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
@@ -1952,10 +1942,9 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
 	fsCloseStream(&file);
 
-	if (cgltf_result_success != result)
+	if (!VERIFYMSG(cgltf_result_success == result,
+		"Failed to parse gltf file %s with error %u", pDesc->pFileName, (uint32_t)result))
 	{
-		LOGF(eERROR, "Failed to parse gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
-		ASSERT(false);
 		tf_free(fileData);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
@@ -1996,10 +1985,9 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	}
 
 	result = cgltf_load_buffers(&options, data, pDesc->pFileName);
-	if (cgltf_result_success != result)
+	if (!VERIFYMSG(cgltf_result_success == result,
+		"Failed to load buffers from gltf file %s with error %u", pDesc->pFileName, (uint32_t)result))
 	{
-		LOGF(eERROR, "Failed to load buffers from gltf file %s with error %u", pDesc->pFileName, (uint32_t)result);
-		ASSERT(false);
 		tf_free(fileData);
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
@@ -2033,7 +2021,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 			{
 				if (prim->attributes[j].data->count != prim->attributes[0].data->count)
 				{
-					LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %d", pDesc->pFileName, j);
+					LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %u", pDesc->pFileName, j);
 				}
 				vertexAttribs[util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index)] = &prim->attributes[j];
 			}
@@ -3546,8 +3534,8 @@ void removeMaterial(Material* pMaterial)
 			// Last Material using this shader
 			removeShader(pLib->pRenderer, pLib->ppMaterialShaders[shaderIndex]);
 			pLib->ppMaterialShaders[shaderIndex] = NULL;
+			ASSERT(pLib->mLoadedShaderCount > 0);
 			pLib->mLoadedShaderCount--;
-			ASSERT(pLib->mLoadedShaderCount >= 0);
 		}
 
 		for (uint32_t i = 0; i < pLoadedMaterial->mTextureCount; ++i)
@@ -3567,8 +3555,8 @@ void removeMaterial(Material* pMaterial)
 				removeResource(pLib->ppMaterialTextures[textureIndex]);
 				pLib->ppMaterialTextures[textureIndex] = NULL;
 
+				ASSERT(pLib->mLoadedTextureCount > 0);
 				pLib->mLoadedTextureCount--;
-				ASSERT(pLib->mLoadedTextureCount >= 0);
 			}
 		}
 
@@ -3989,7 +3977,7 @@ static void removeBufferChunkAllocator(BufferChunkAllocator* pBuffer)
 	if (pBuffer->pBuffer)
 	{
 		ASSERT(arrlen(pBuffer->mUnusedChunks) == 1 && "Expecting just one chunk since the buffer is completely empty");
-		ASSERT((pBuffer->mUnusedChunks[0].mOffset == 0) && (pBuffer->mUnusedChunks[0].mSize == pBuffer->mSize)
+		ASSERT(pBuffer->mUnusedChunks && (pBuffer->mUnusedChunks[0].mOffset == 0) && (pBuffer->mUnusedChunks[0].mSize == pBuffer->mSize)
 			&& "Expecting just one chunk since the buffer is completely empty");
 
 		removeResource(pBuffer->pBuffer);
@@ -4003,11 +3991,9 @@ void addGeometryBuffer(GeometryBufferLoadDesc* pDesc)
 
 	GeometryBuffer* pBuffer =
 		(GeometryBuffer*)tf_calloc(1, sizeof * pBuffer);
-	ASSERT(pBuffer);
 
-	if (!pBuffer)
+	if (!VERIFYMSG(pBuffer, "Couldn't allocate GeometryBuffer"))
 	{
-		LOGF(eINFO, "Couldn't allocate GeometryBuffer");
 		return;
 	}
 

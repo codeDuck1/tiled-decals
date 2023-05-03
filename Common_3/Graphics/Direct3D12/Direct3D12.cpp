@@ -216,6 +216,7 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[QueuePriority::M
 #pragma comment(lib, "dxcompiler.lib")
 #endif
 
+//-V:SAFE_FREE:779
 #define SAFE_FREE(p_var)         \
 	if ((p_var))                 \
 	{                            \
@@ -2245,7 +2246,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
 		LOGF(
-			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Revision ID: %s, Preset: %s, GPU Name: %S", i,
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Revision ID: %s, Preset: %s, GPU Name: %s", i,
 			gpuSettings[i].mGpuVendorPreset.mVendorId, gpuSettings[i].mGpuVendorPreset.mModelId, gpuSettings[i].mGpuVendorPreset.mRevisionId,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), gpuSettings[i].mGpuVendorPreset.mGpuName);
 
@@ -2267,7 +2268,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	}
 
 	// Print selected GPU information
-	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
+	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
 	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
 	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
@@ -4834,12 +4835,10 @@ void d3d12_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSe
 	SAFE_FREE(pDescriptorSet);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-#define VALIDATE_DESCRIPTOR(descriptor, ...)                                                            \
-	if (!(descriptor))                                                                                  \
+#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                                                    \
+	if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__))                          \
 	{                                                                                                   \
-		LOGF(LogLevel::eERROR,  __FUNCTION__ " : " __VA_ARGS__);                                        \
-		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);												\
 		continue;                                                                                       \
 	}
 #else
@@ -4872,7 +4871,7 @@ void d3d12_updateDescriptorSet(
 		}
 		else
 		{
-			VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName);
+			VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName ? pParam->pName : "<NULL>");
 		}
 
 		const DescriptorType type = (DescriptorType)pDesc->mType;    //-V522
@@ -5079,7 +5078,7 @@ void d3d12_updateDescriptorSet(
 						{
 							VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Uniform Buffer (%s [%u] )", pDesc->pName, arr);
 							VALIDATE_DESCRIPTOR(
-								pParam->ppBuffers[arr]->mSize <= D3D12_REQ_CONSTANT_BUFFER_SIZE, "Descriptor (%s) - pParam->ppBuffers[%u]->mSize is %u which exceeds max size %u", pDesc->pName,
+								pParam->ppBuffers[arr]->mSize <= D3D12_REQ_CONSTANT_BUFFER_SIZE, "Descriptor (%s) - pParam->ppBuffers[%u]->mSize is %llu which exceeds max size %u", pDesc->pName,
 								arr, pParam->ppBuffers[arr]->mSize, D3D12_REQ_CONSTANT_BUFFER_SIZE);
 
 							copy_descriptor_handle(
@@ -5653,7 +5652,7 @@ void d3d12_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 #endif
 		default:
 		{
-			ASSERT(false);
+			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
 			*ppPipeline = {};
 			break;
 		}

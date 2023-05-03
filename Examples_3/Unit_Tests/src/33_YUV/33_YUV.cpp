@@ -113,7 +113,7 @@ public:
 				return false;
 
 			bYCbCrSupported = pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM];
-			bYCbCrSupported &= pRenderer->mVk.mYCbCrExtension;
+			bYCbCrSupported &= (pRenderer->mVk.mYCbCrExtension == 1);
 			
 			QueueDesc queueDesc = {};
 			queueDesc.mType = QUEUE_TYPE_GRAPHICS;

@@ -75,7 +75,7 @@ const char* gExtensions[] = {
 
 TinyDDS_WriteCallbacks ddsWriteCallbacks
 {
-	[](void* user, char const* msg) { LOGF(eERROR, msg); },
+	[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 	[](void* user, size_t size) { return tf_malloc(size); },
 	[](void* user, void* memory) { tf_free(memory); },
 	[](void* user, const void* buffer, size_t byteCount) { fsWriteToStream((FileStream*)user, buffer, (ssize_t)byteCount); }
@@ -83,7 +83,7 @@ TinyDDS_WriteCallbacks ddsWriteCallbacks
 
 TinyDDS_Callbacks ddsReadCallbacks
 {
-	[](void* user, char const* msg) { LOGF(eERROR, msg); },
+	[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 	[](void* user, size_t size) { return tf_malloc(size); },
 	[](void* user, void* memory) { tf_free(memory); },
 	[](void* user, void* buffer, size_t byteCount) { return fsReadFromStream((FileStream*)user, buffer, (ssize_t)byteCount); },
@@ -93,7 +93,7 @@ TinyDDS_Callbacks ddsReadCallbacks
 
 TinyKtx_WriteCallbacks ktxWriteCallbacks
 {
-	[](void* user, char const* msg) { LOGF(eERROR, msg); },
+	[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 	[](void* user, size_t size) { return tf_malloc(size); },
 	[](void* user, void* memory) { tf_free(memory); },
 	[](void* user, const void* buffer, size_t byteCount) { fsWriteToStream((FileStream*)user, buffer, (ssize_t)byteCount); }
@@ -101,7 +101,7 @@ TinyKtx_WriteCallbacks ktxWriteCallbacks
 
 TinyKtx_Callbacks ktxReadCallbacks
 {
-	[](void* user, char const* msg) { LOGF(eERROR, msg); },
+	[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 	[](void* user, size_t size) { return tf_malloc(size); },
 	[](void* user, void* memory) { tf_free(memory); },
 	[](void* user, void* buffer, size_t byteCount) { return fsReadFromStream((FileStream*)user, buffer, (ssize_t)byteCount); },
@@ -630,7 +630,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		ssize_t inFileSize = fsGetStreamFileSize(&inFile);
 		if (inFileSize > INT32_MAX)
 		{
-			LOGF(eWARNING, "File '%s' exceeds max handled filesize, size: %ul max: %ul", inFileName, inFileSize, INT32_MAX);
+			LOGF(eWARNING, "File '%s' exceeds max handled filesize, size: %zi max: %i", inFileName, inFileSize, INT32_MAX);
 			error = true;
 		}
 
@@ -769,7 +769,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 				if (inFileSize != inFileReadBytes)
 				{
-					LOGF(eERROR, "Could not read all bytes from file '%s' %ul/%ul", inFileName, inFileReadBytes, inFileSize);
+					LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", inFileName, inFileReadBytes, inFileSize);
 					error = true;
 				}
 #ifdef PROSPERO_GNF

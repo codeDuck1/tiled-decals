@@ -39,31 +39,30 @@ struct ThreadSystemTask
 
 struct ThreadSystemData
 {
+	Mutex mutex;
+
 	// const
-	uint64_t    threadCount;
 	const char* name;
+	uint64_t    threadCount;
 
 	// [threadCount]
 	ThreadHandle* threads;
 
-	// Can only increment
-	tfrg_atomic32_t activatedThreadCount_Atomic;
-
-	bool stopAbandon; // stop even if tasks are scheduled
-	bool stop;
-
 	// Protected by mutex
 	// TODO optimize queued task IO
-	Mutex                    mutex;
+	struct ThreadSystemTask* tasks;
 	uint64_t                 tasksTaken;
 	uint64_t                 tasksQueued;
-	struct ThreadSystemTask* tasks;
-	uint32_t                 idleThreadCount;
 	ConditionVariable        conditionTasks;
 	ConditionVariable        conditionIsIdle;
+	tfrg_atomic32_t          activatedThreadCount_Atomic;
+	uint32_t                 idleThreadCount;
 	//
 
 	tfrg_atomic32_t references_Atomic;
+
+	bool stopAbandon; // stop even if tasks are scheduled
+	bool stop;
 };
 
 static void threadSystemCleanup(struct ThreadSystemData* t)
@@ -298,8 +297,7 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
 {
 	if (count == 0)
 		return;
-	ASSERT(func);
-	if (!func)
+	if (!VERIFY(func))
 		return;
 
 	struct ThreadSystemData* t = thandle;

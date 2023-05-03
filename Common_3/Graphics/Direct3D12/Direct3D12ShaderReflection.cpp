@@ -223,6 +223,8 @@ void fill_shader_resources(ID3D12ReflectionT* d3d12reflection, const D3D12_SHADE
 //template<typename RefInterface = ID3D12ShaderReflection>
 void d3d12_createShaderReflection(ID3D12ShaderReflection* d3d12reflection, ShaderStage shaderStage, ShaderReflection& reflection)
 {
+	ASSERT(d3d12reflection);
+
 	//Get a description of this shader
 	D3D12_SHADER_DESC shaderDesc;
 	d3d12reflection->GetDesc(&shaderDesc);
@@ -299,6 +301,8 @@ void d3d12_createShaderReflection(ID3D12ShaderReflection* d3d12reflection, Shade
 //template<typename RefInterface = ID3D12LibraryReflection>
 void d3d12_createShaderReflection(ID3D12LibraryReflection* d3d12LibReflection, ShaderStage shaderStage, ShaderReflection& reflection)
 {
+	ASSERT(d3d12LibReflection);
+
 	ID3D12FunctionReflection* d3d12reflection = d3d12LibReflection->GetFunctionByIndex(0);
 
 	//Get a description of this shader
@@ -318,19 +322,8 @@ void d3d12_createShaderReflection(ID3D12LibraryReflection* d3d12LibReflection, S
 void d3d12_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection)
 {
 	//Check to see if parameters are valid
-	if (shaderCode == NULL)
+	if (!VERIFY(shaderCode) || !VERIFY(shaderSize > 0) || !VERIFY(pOutReflection))
 	{
-		LOGF(LogLevel::eERROR, "Parameter 'shaderCode' was NULL.");
-		return;
-	}
-	if (shaderSize == 0)
-	{
-		LOGF(LogLevel::eERROR, "Parameter 'shaderSize' was 0.");
-		return;
-	}
-	if (pOutReflection == NULL)
-	{
-		LOGF(LogLevel::eERROR, "Paramater 'pOutReflection' was NULL.");
 		return;
 	}
 
@@ -365,13 +358,15 @@ void d3d12_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 
 	if (shaderStage == SHADER_STAGE_RAYTRACING)
 	{
+		ASSERT(d3d12LibReflection);
 		d3d12_createShaderReflection(d3d12LibReflection, shaderStage, reflection);
-		d3d12LibReflection->Release(); //-V522
+		d3d12LibReflection->Release();
 	}
 	else
 	{
+		ASSERT(d3d12reflection);
 		d3d12_createShaderReflection(d3d12reflection, shaderStage, reflection);
-		d3d12reflection->Release(); //-V522
+		d3d12reflection->Release();
 	}
 
 	reflection.mShaderStage = shaderStage;

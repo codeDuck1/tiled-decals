@@ -194,7 +194,7 @@ static bool loadDDSTextureDesc(FileStream* pStream, TextureDesc* pOutDesc)
 
 	TinyDDS_Callbacks callbacks
 	{
-		[](void* user, char const* msg) { LOGF(eERROR, msg); },
+		[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 		[](void* user, size_t size) { return tf_malloc(size); },
 		[](void* user, void* memory) { tf_free(memory); },
 		[](void* user, void* buffer, size_t byteCount) { return fsReadFromStream((FileStream*)user, buffer, (ssize_t)byteCount); },
@@ -248,7 +248,7 @@ inline bool loadKTXTextureDesc(FileStream* pStream, TextureDesc* pOutDesc)
 
 	TinyKtx_Callbacks callbacks
 	{
-		[](void* user, char const* msg) { LOGF(eERROR, msg); },
+		[](void* user, char const* msg) { LOGF(eERROR, "%s", msg); },
 		[](void* user, size_t size) { return tf_malloc(size); },
 		[](void* user, void* memory) { tf_free(memory); },
 		[](void* user, void* buffer, size_t byteCount) { return fsReadFromStream((FileStream*)user, buffer, (ssize_t)byteCount); },

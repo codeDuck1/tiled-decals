@@ -372,12 +372,12 @@ P_THREAD_LOCAL ForceProfileThreadExit g_ForceProfileThreadExit;
 // PROFILER UI FUNCTIONS
 
 // Utility functions.
-float profileUtilRoundFloatByPrecision(const float& number, float precision = 2.f)
+float profileUtilRoundFloatByPrecision(float number, float precision = 2.f)
 {
 	return roundf(number * powf(10.f, precision)) / powf(10.f, precision);
 }
 
-float profileUtilReferenceTimeFromEnum(const ProfileReferenceTimes& referenceTime)
+float profileUtilReferenceTimeFromEnum(ProfileReferenceTimes referenceTime)
 {
 	switch (referenceTime)
 	{
@@ -397,7 +397,7 @@ float profileUtilReferenceTimeFromEnum(const ProfileReferenceTimes& referenceTim
 	}
 }
 
-uint32_t profileUtilAggregateFramesFromEnum(const ProfileAggregateFrames& aggregateFrames)
+uint32_t profileUtilAggregateFramesFromEnum(ProfileAggregateFrames aggregateFrames)
 {
 	switch (aggregateFrames)
 	{
@@ -411,7 +411,7 @@ uint32_t profileUtilAggregateFramesFromEnum(const ProfileAggregateFrames& aggreg
 	}
 }
 
-uint32_t profileUtilDumpFramesFromFileEnum(const ProfileDumpFramesFile& dumpFrames)
+uint32_t profileUtilDumpFramesFromFileEnum(ProfileDumpFramesFile dumpFrames)
 {
 	switch (dumpFrames)
 	{
@@ -424,7 +424,7 @@ uint32_t profileUtilDumpFramesFromFileEnum(const ProfileDumpFramesFile& dumpFram
 	}
 }
 
-uint32_t profileUtilDumpFramesDetailedModeEnum(const ProfileDumpFramesDetailedMode& dumpFrames)
+uint32_t profileUtilDumpFramesDetailedModeEnum(ProfileDumpFramesDetailedMode dumpFrames)
 {
 	switch (dumpFrames)
 	{
@@ -1043,7 +1043,7 @@ void profileDrawTimerMode(Profile& S)
 
 				UIWidget labelBase = {};
 				labelBase.mType = WIDGET_TYPE_LABEL;
-				ASSERT(strlen(S.TimerInfo[timerIndex].pName) < sizeof(labelBase.mLabel));
+				COMPILE_ASSERT(sizeof(S.TimerInfo[timerIndex].pName) < sizeof(labelBase.mLabel));
 				strcpy(labelBase.mLabel, S.TimerInfo[timerIndex].pName);
 
 				LabelWidget labelWidget = {};
@@ -3983,7 +3983,7 @@ void ProfileDumpHtml(ProfileWriteCallback CB, void* Handle, int nMaxFrames, cons
 				uint32_t nIndex = (nLogType == P_LOG_LABEL || nLogType == P_LOG_LABEL_LITERAL) ? nLabelIndex++ : nTimerIndex;
 				ProfilePrintUIntComma(CB, Handle, nIndex);
 
-				if (nLogType == P_LOG_ENTER)
+				if (nLogType == P_LOG_ENTER && VERIFY(nTimerCounter))
 					nTimerCounter[nTimerIndex]++;
 			}
 			ProfilePrintString(CB, Handle, "],\n");

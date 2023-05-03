@@ -98,6 +98,7 @@ static const char* findMsBuildPath()
 
 			// VSWhere command
 			char* endPos = strchr(buffer, ' ');
+			ASSERT(endPos);
 			*endPos = '\0';
 
 			bstring vswhereStr = bdynfromcstr(buffer);
@@ -106,24 +107,28 @@ static const char* findMsBuildPath()
 			// Arg 1
 			char* startPos = endPos + 1;
 			endPos = strchr(endPos + 2, '-');
+			ASSERT(endPos);
 			*(endPos - 1) = '\0';
 			args[0] = startPos;
 
 			// Arg 2
 			startPos = endPos;
 			endPos = strchr(endPos + 1, '-');
+			ASSERT(endPos);
 			*(endPos - 1) = '\0';
 			args[1] = startPos;
 
 			// Arg 3
 			startPos = endPos;
 			endPos = strchr(endPos + 1, '-');
+			ASSERT(endPos);
 			*(endPos - 1) = '\0';
 			args[2] = startPos;
 
 			// Arg 4
 			startPos = endPos;
 			endPos = strchr(endPos + 1, '\n');
+			ASSERT(endPos);
 
 			bool hasCR = *(endPos - 1) == '\r';
 			*(endPos - (hasCR ? 1 : 0)) = '\0';
@@ -133,6 +138,7 @@ static const char* findMsBuildPath()
 			// MSBuild subpath
 			startPos = endPos;
 			endPos = strchr(endPos, hasCR ? '\r' : '\n');
+			ASSERT(endPos);
 			*endPos = '\0';
 			msBuildSubpath = startPos + (hasCR ? 1 : 0);
 
@@ -697,7 +703,7 @@ class CodeHotReload : public IApp
 		waitForAllResourceLoads();
 
 		// Hot Reloading initialization
-		gEngineCallbacks.Log = [](LogLevel logLevel, const char* message) { LOGF(logLevel, message); };
+		gEngineCallbacks.Log = [](LogLevel logLevel, const char* message) { LOGF(logLevel, "%s", message); };
 
 		gGamePlugin.mEngine = &gEngineCallbacks;
 		gGamePlugin.mGame = &gGameCallbacks;

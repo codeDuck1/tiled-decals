@@ -2749,7 +2749,7 @@ public:
 	bool IsBeingUpdated() const { return m_updateQueuePos.IsInserted(); }
 	bool IsQueuedForRendering() const { return m_renderQueuePos.IsInserted(); }
 
-	static const ivec4 GetRect(const SViewport& vp, int32_t border)
+	static const ivec4 GetRect(SViewport vp, int32_t border)
 	{
 		return ivec4(vp.x - border,
 			vp.y - border,
@@ -2776,7 +2776,7 @@ protected:
 	CIntrusiveUnorderedSetItemHandle& GetRenderBatchPos() { return m_renderBatchPos; }
 	CIntrusiveUnorderedSetItemHandle& GetUpdateQueuePos() { return m_updateQueuePos; }
 
-	void PrepareRender(const ASMSShadowMapPrepareRenderContext& context);
+	void PrepareRender(ASMSShadowMapPrepareRenderContext context);
 
 
 	friend class ASMTileCache;
@@ -2879,7 +2879,7 @@ public:
 			isLayer);
 	}
 
-	bool PrepareRenderTilesBatch(const ASMSShadowMapPrepareRenderContext& context)
+	bool PrepareRenderTilesBatch(ASMSShadowMapPrepareRenderContext context)
 	{
 		for (uint32_t i = 0; i < m_renderBatch.size(); ++i)
 		{
@@ -2920,7 +2920,7 @@ public:
 
 	void CreateDEM(
 		RenderTarget* demWorkBufferColor,
-		const ASMSShadowMapRenderContext& context,
+		ASMSShadowMapRenderContext context,
 		bool createDemForLayerRendering)
 	{
 		if (m_demQueue.empty())
@@ -3654,7 +3654,7 @@ public:
 		}
 	}
 
-	void BuildTextures(const ASMSShadowMapRenderContext& context, bool isPreRender)
+	void BuildTextures(ASMSShadowMapRenderContext context, bool isPreRender)
 	{
 		FindIndexedNodes();
 		ResetIndirectionTextureData();
@@ -4239,7 +4239,7 @@ private:
 		arrsetlen(m_indexedNodes, numIndexedNodes);
 	}
 	void UpdateIndirectionTexture(RenderTarget* indirectionTexture,
-		const ASMSShadowMapRenderContext& context, bool disableHierarchy, bool isPreRender)
+		ASMSShadowMapRenderContext context, bool disableHierarchy, bool isPreRender)
 	{
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_DONTCARE;
@@ -4315,7 +4315,7 @@ private:
 
 	}
 	void UpdateLODClampTexture(RenderTarget* lodClampTexture,
-		const ASMSShadowMapRenderContext& context)
+		ASMSShadowMapRenderContext context)
 	{
 		ASMRendererContext* rendererContext = context.m_pRendererContext;
 		Cmd* pCurCmd = rendererContext->m_pCmd;
@@ -4552,7 +4552,7 @@ void ASMTileCache::RenderTiles(
 	tf_free(copyDepthQuads);
 }
 
-void ASMTileCacheEntry::PrepareRender(const ASMSShadowMapPrepareRenderContext& context)
+void ASMTileCacheEntry::PrepareRender(ASMSShadowMapPrepareRenderContext context)
 {
 	mRenderProjectionData = m_pFrustum->CalcCamera(m_BBox, *context.m_worldCenter,
 		vec2((static_cast<float> (gs_ASMTileSize) / static_cast<float>(m_viewport.w)))
@@ -5161,7 +5161,7 @@ class LightShadowPlayground: public IApp
 		{
 			if (!gSDFVolumeInstances[i])
 			{
-				LOGF(LogLevel::eINFO, "SDF volume data index %d in Init_SDF_Volume_Texture_Atlas_Data NULL", i);
+				LOGF(LogLevel::eINFO, "SDF volume data index %zu in Init_SDF_Volume_Texture_Atlas_Data NULL", i);
 				continue;
 			}
 			pSDFVolumeTextureAtlas->AddVolumeTextureNode(&gSDFVolumeInstances[i]->mSDFVolumeTextureNode);

@@ -2561,17 +2561,10 @@ void gl_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 
 void gl_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
 {
-#if defined(ENABLE_GRAPHICS_DEBUG)
-#define VALIDATE_DESCRIPTOR(descriptor, ...)                                                            \
-	if (!(descriptor))                                                                                  \
+#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                                                    \
+	if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__))                          \
 	{                                                                                                   \
-		unsigned char messageBuf[256];																	\
-		bstring message = bemptyfromarr(messageBuf);													\
-		bassigncstr(&message, __FUNCTION__);															\
-		bformata(&message, "" __VA_ARGS__);																\
-		LOGF(LogLevel::eERROR, "%s", (const char*)message.data);                                        \
-		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);												\
-		bdestroy(&message);																				\
 		continue;                                                                                       \
 	}
 #else

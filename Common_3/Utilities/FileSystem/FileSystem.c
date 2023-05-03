@@ -374,12 +374,10 @@ FORGE_API void fsAppendPathExtension(
 	// + 1 due to a possible added directory slash.
 	const size_t maxPathLength = baseLength + extensionLength + 1;
 
-	LOGF_IF(
-	  eERROR,
-	  maxPathLength >= FS_MAX_PATH,
-	  "Extension path length '%d' greater than FS_MAX_PATH",
-	  maxPathLength);
-	ASSERT(maxPathLength < FS_MAX_PATH);
+	if (!VERIFYMSG(maxPathLength < FS_MAX_PATH, "Extension path length '%zu' greater than FS_MAX_PATH", maxPathLength))
+	{
+		return;
+	}
 
 	memcpy(output, basePath, baseLength);
 	output[baseLength] = 0;
@@ -452,12 +450,10 @@ FORGE_API void fsReplacePathExtension(
 	const size_t maxPathLength = baseLength + newExtensionLength + 1;
 
 	ASSERT(baseLength != 0);
-	LOGF_IF(
-	  eERROR,
-	  maxPathLength >= FS_MAX_PATH,
-	  "New extension path length '%d' greater than FS_MAX_PATH",
-	  maxPathLength);
-	ASSERT(maxPathLength < FS_MAX_PATH);
+	if (!VERIFYMSG(maxPathLength < FS_MAX_PATH, "New extension path length '%zu' greater than FS_MAX_PATH", maxPathLength))
+	{
+		return;
+	}
 
 	strncpy(output, path, FS_MAX_PATH - 1);
 	output[FS_MAX_PATH - 1] = 0;
@@ -1726,7 +1722,7 @@ CANCEL:
 	validation = true;
 #endif
 
-	if (validation) // check ArchiveBlockPointer how packed/unpacked
+	if (validation) // check ArchiveBlockPointer how packed/unpacked  //-V547
 	{
 		const struct BunyArBlockInfo info = { 1, 345, 432 };
 
@@ -1737,15 +1733,13 @@ CANCEL:
 		  bunyArDecodeBlockPointer(ptr).size == info.size &&
 		  bunyArDecodeBlockPointer(ptr).offset == info.offset &&
 		  bunyArDecodeBlockPointer(ptr).isCompressed == info.isCompressed;
-		if (!test)
+		if (!VERIFYMSG(test, "Archive block pointer read/write test failure"))
 		{
-			LOGF(eERROR, "Archive block pointer read/write test failure");
-			ASSERT(test);
 			goto CANCEL;
 		}
 	}
 
-	if (validation) // detect and fix unnormalized paths
+	if (validation) // detect and fix unnormalized paths  //-V547
 	{
 		bool namesChanged = false;
 
@@ -2083,9 +2077,7 @@ static bool ioArchiveOpenByUid(
 			LOGF(
 			  eERROR,
 			  "Archive file '%s' is stored with 0 block size",
-			  archive->nodeNames + node->namePointer.offset,
-			  node->originalFileSize,
-			  node->filePointer.size);
+			  archive->nodeNames + node->namePointer.offset);
 			return false;
 		}
 
@@ -2277,7 +2269,7 @@ static bool bunyArReadBlockToBuffer(
 
 	LOGF(
 	  eERROR,
-	  "Failed to decompress block #%llu in file '%s': %s",
+	  "Failed to decompress block #%llu: %s",
 	  (unsigned long long)(blockToRead - fs->blocks),
 	  error);
 	return false;

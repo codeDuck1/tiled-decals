@@ -603,17 +603,14 @@ void createClusters(FilterContainer* pContainer, FilterContainerDescriptor* pDes
 		const uint32_t clusterTriangleCount = clusterEnd - clusterStart;
 
 		// Load all triangles into our local cache
-		if (pDesc->pPositions)
+		for (uint32_t triangleIndex = clusterStart; triangleIndex < clusterEnd; ++triangleIndex)
 		{
-			for (uint32_t triangleIndex = clusterStart; triangleIndex < clusterEnd; ++triangleIndex)
-			{
-				triangleCache[triangleIndex - clusterStart].vtx[0] =
-					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3]]);
-				triangleCache[triangleIndex - clusterStart].vtx[1] =
-					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3 + 1]]);
-				triangleCache[triangleIndex - clusterStart].vtx[2] =
-					makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3 + 2]]);
-			}
+			triangleCache[triangleIndex - clusterStart].vtx[0] =
+				makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3]]);
+			triangleCache[triangleIndex - clusterStart].vtx[1] =
+				makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3 + 1]]);
+			triangleCache[triangleIndex - clusterStart].vtx[2] =
+				makeVec3(pDesc->pPositions[pDesc->pIndices[pDesc->mBaseIndex + triangleIndex * 3 + 2]]);
 		}
 
 		vec3 aabbMin = vec3(INFINITY, INFINITY, INFINITY);

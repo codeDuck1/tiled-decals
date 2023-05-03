@@ -1,7 +1,7 @@
 /*
  * This source file is part of the bstring string library.  This code was
  * written by Paul Hsieh in 2002-2015, and is covered by the BSD open source
- * license and the GPL. Refer to the accompanying documentation for details
+ * license and the GPL. Refer to the accompanying documentation for details   //-V1042
  * on usage and license.
  */
 

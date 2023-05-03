@@ -37,7 +37,8 @@ extern "C"
 	FORGE_API void _EnableInteractiveMode(bool isInteractivenMode);
 	FORGE_API bool _IsInteractiveMode(void);
 
-	FORGE_API void _FailedAssertImpl(const char* file, int line, const char* statement);
+	FORGE_API void _FailedAssertImpl(const char* file, int line, const char* statement, const char* message);
+	//+V576, function:_OutputDebugString, format_arg:1, ellipsis_arg:2
 	FORGE_API void _OutputDebugString(const char* str, ...);
 	FORGE_API void _OutputDebugStringV(const char* str, va_list args);
 
@@ -70,24 +71,40 @@ extern "C"
 #define no_alias
 #endif
 
-#if defined(FORGE_DEBUG)
+// PVS-Studio isn't convinced an assert macro is real unless it branches on the value being asserted.
+#if defined(FORGE_DEBUG) || defined(PVS_STUDIO)
 
-#define ASSERT(b)									\
-	do												\
-	{												\
-		if (!(b))									\
-		{											\
-			_FailedAssert(__FILE__, __LINE__, #b);	\
-		}											\
+// Checks that an expression if true. Becomes a no-op in release.
+#define ASSERTMSG(b, msgFmt, ...)												\
+	do																			\
+	{																			\
+		if (!(b))																\
+		{																		\
+			_FailedAssert(__FILE__, __LINE__, #b, "" msgFmt, ##__VA_ARGS__);	\
+		}																		\
 	} while(0)
+
+// Version of ASSERT intended to be used in if statements.
+// Expression is evaluated in both debug and release. Assertion only happens in debug.
+#define VERIFYMSG(b, msgFmt, ...)	((b) || (_FailedAssert(__FILE__, __LINE__, #b, "" msgFmt, ##__VA_ARGS__), false))
 
 #else
 
 //-V:ASSERT:627
 //-V:ASSERT:568
-#define ASSERT(b)									\
-	do { (void)sizeof(b); } while(0)
+#define ASSERTMSG(b, msgFmt, ...)	do { (void)sizeof(b); } while(0)
+#define VERIFYMSG(b, msgFmt, ...)	((b) || (LOGF(LogLevel::eERROR, "VERIFY(" #b ") failed. " msgFmt, ##__VA_ARGS__), false))
 
+#endif
+
+#define ASSERT(b)	ASSERTMSG((b), "")
+#define VERIFY(b)	VERIFYMSG((b), "")
+
+// ASSERTFAIL() is ASSERT(false) that doesn't cause issues with PVS-Studio
+#ifdef PVS_STUDIO
+#define ASSERTFAIL(msgFmt, ...)	do { } while (0)
+#else
+#define ASSERTFAIL(msgFmt, ...)	ASSERTMSG(false, msgFmt, ##__VA_ARGS__)
 #endif
 
 // Usage: LOGF(LogLevel::eINFO | LogLevel::eDEBUG, "Whatever string %s, this is an int %d", "This is a string", 1)

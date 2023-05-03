@@ -148,10 +148,12 @@ D3D11_FILL_MODE gFillModeTranslator[MAX_FILL_MODES] =
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "d3dcompiler.lib")
 
+//-V:SAFE_FREE:779
 #define SAFE_FREE(p_var) \
 	if (p_var)           \
 	{                    \
 		tf_free(p_var);  \
+		p_var = NULL;    \
 	}
 
 #if defined(__cplusplus)
@@ -944,7 +946,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		DXGI_ADAPTER_DESC adapterDesc;
 		gpuDesc[i].pGpu->GetDesc(&adapterDesc);
 		LOGF(
-			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %x, Model ID: %x, Revision ID: %x, Preset: %s, GPU Name: %S", i,
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %x, Model ID: %x, Revision ID: %x, Preset: %s, GPU Name: %S", i,
 			adapterDesc.VendorId, adapterDesc.DeviceId, adapterDesc.Revision,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), adapterDesc.Description);
 	}
@@ -3017,9 +3019,13 @@ void d3d11_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 			break;
 		}
 		case (PIPELINE_TYPE_RAYTRACING):
+		{
+			ASSERTFAIL("Raytracing pipelines are not supported on D3D11");
+			break;
+		}
 		default:
 		{
-			ASSERT(false);
+			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
 			*ppPipeline = {};
 			break;
 		}
@@ -3136,12 +3142,10 @@ void d3d11_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSe
 	SAFE_FREE(pDescriptorSet);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-#define VALIDATE_DESCRIPTOR(descriptor, ...)                                                            \
-	if (!(descriptor))                                                                                  \
+#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                                                    \
+	if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__))                          \
 	{                                                                                                   \
-		LOGF(LogLevel::eERROR,  __FUNCTION__ " : " __VA_ARGS__);                                        \
-		_FailedAssert(__FILE__, __LINE__, __FUNCTION__);												\
 		continue;                                                                                       \
 	}
 #else

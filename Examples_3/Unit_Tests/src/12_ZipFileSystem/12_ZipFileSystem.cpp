@@ -628,10 +628,11 @@ static bool runArchiveBenchmark()
 		{
 			LOGF(
 			  eERROR,
-			  "Archive read test for file %s is failed after reading %lu out "
-			  "of %lu (%s)",
-			  (unsigned long)expected_size - size,
-			  (unsigned long)expected_size,
+			  "Archive read test for file %s is failed after reading %zu out "
+			  "of %zu (%s)",
+			  gNumbersFileNames[i],
+			  (size_t)expected_size - size,
+			  (size_t)expected_size,
 			  humanReadableTime(endTime - startTime).str);
 			success = false;
 		}

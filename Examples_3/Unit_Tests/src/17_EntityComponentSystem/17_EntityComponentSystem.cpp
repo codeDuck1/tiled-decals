@@ -201,7 +201,7 @@ void MoveSystem(ecs_iter_t *it)
 	}
 }
 
-static float DistanceSq(const PositionComponent& a, const PositionComponent& b)
+static float DistanceSq(PositionComponent a, PositionComponent b)
 {
 	float dx = a.x - b.x;
 	float dy = a.y - b.y;
