@@ -93,7 +93,7 @@ extern "C"
 //-V:ASSERT:627
 //-V:ASSERT:568
 #define ASSERTMSG(b, msgFmt, ...)	do { (void)sizeof(b); } while(0)
-#define VERIFYMSG(b, msgFmt, ...)	((b) || (LOGF(LogLevel::eERROR, "VERIFY(" #b ") failed. " msgFmt, ##__VA_ARGS__), false))
+#define VERIFYMSG(b, msgFmt, ...)	((b) || (LOGF(eERROR, "VERIFY(" #b ") failed. " msgFmt, ##__VA_ARGS__), false))
 
 #endif
 
