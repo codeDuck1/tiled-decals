@@ -53,7 +53,9 @@
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
-#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+#define GENERATE_STRUCT(x, y) uint32_t m##x;
+#define GENERATE_VALUE(x, y) y,
+#define INIT_STRUCT(s) s = { FOREACH_SETTING(GENERATE_VALUE) }
 
 typedef enum ESettings
 {
@@ -700,6 +702,8 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES, "Meshes");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+
+		INIT_STRUCT(gGpuSettings);
 
 		ExtendedSettings extendedSettings = {};
 		extendedSettings.numSettings = ESettings::Count;
