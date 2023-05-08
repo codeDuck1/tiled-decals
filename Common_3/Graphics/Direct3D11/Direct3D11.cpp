@@ -68,6 +68,11 @@ extern "C"
 
 #define D3D11_REQ_CONSTANT_BUFFER_SIZE (D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16u)
 
+typedef HRESULT(WINAPI* PFN_D3DReflect)(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
+	_In_ SIZE_T SrcDataSize,
+	_In_ REFIID pInterface,
+	_Out_ void** ppReflector);
+
 // clang-format off
 extern void d3d11_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
 
@@ -143,10 +148,13 @@ D3D11_FILL_MODE gFillModeTranslator[MAX_FILL_MODES] =
 #if defined(RENDERER_IMPLEMENTATION)
 
 #include <d3dcompiler.h>
+#pragma comment(lib, "d3dcompiler.lib")
+
+#if !defined(FORGE_D3D11_DYNAMIC_LOADING)
 #pragma comment(lib, "dxguid.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3d11.lib")
-#pragma comment(lib, "d3dcompiler.lib")
+#endif
 
 //-V:SAFE_FREE:779
 #define SAFE_FREE(p_var) \
@@ -180,6 +188,116 @@ D3D11_FILL_MODE gFillModeTranslator[MAX_FILL_MODES] =
 			ASSERT(false);                                                                            \
 		}                                                                                             \
 	}
+
+/************************************************************************/
+// D3D11 Dynamic Loader
+/************************************************************************/
+
+#if defined(FORGE_D3D11_DYNAMIC_LOADING)
+
+typedef HRESULT(WINAPI* PFN_DXGI_CreateDXGIFactory1)(REFIID riid, void** ppFactory);
+
+static bool                         gD3D11dllInited                = false;
+static PFN_D3D11_CREATE_DEVICE      gPfnD3D11dllCreateDevice       = NULL;
+static PFN_DXGI_CreateDXGIFactory1  gPfnD3D11dllCreateDXGIFactory1 = NULL;
+static HMODULE                      gD3D11dll                      = NULL;
+static HMODULE                      gDXGIdll                       = NULL;
+
+#endif
+
+void d3d11dll_exit()
+{
+#if defined(FORGE_D3D11_DYNAMIC_LOADING)
+	if (gD3D11dll)
+	{
+		gPfnD3D11dllCreateDevice = NULL;
+		FreeLibrary(gD3D11dll);
+		gD3D11dll = NULL;
+	}
+
+	if (gDXGIdll)
+	{
+		gPfnD3D11dllCreateDXGIFactory1 = NULL;
+		FreeLibrary(gDXGIdll);
+		gDXGIdll = NULL;
+	}
+
+	gD3D11dllInited = false;
+#endif
+}
+
+
+bool d3d11dll_init()
+{
+#if defined(FORGE_D3D11_DYNAMIC_LOADING)
+	if (gD3D11dllInited)
+		return true;
+
+	gD3D11dll = LoadLibraryExA("d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (gD3D11dll)
+	{
+		gPfnD3D11dllCreateDevice = (PFN_D3D11_CREATE_DEVICE)(GetProcAddress(gD3D11dll, "D3D11CreateDevice"));
+	}
+
+	gDXGIdll = LoadLibraryExA("dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (gDXGIdll)
+	{
+		gPfnD3D11dllCreateDXGIFactory1 = (PFN_DXGI_CreateDXGIFactory1)(GetProcAddress(gDXGIdll, "CreateDXGIFactory1"));
+	}
+
+	gD3D11dllInited = gDXGIdll && gD3D11dll;
+	if (!gD3D11dllInited)
+		d3d11dll_exit();
+	return gD3D11dllInited;
+#else
+	return true;
+#endif
+}
+
+static HRESULT WINAPI d3d11dll_CreateDevice(
+  IDXGIAdapter*            pAdapter,
+  D3D_DRIVER_TYPE          DriverType,
+  HMODULE                  Software,
+  UINT                     Flags,
+  const D3D_FEATURE_LEVEL* pFeatureLevels,
+  UINT                     FeatureLevels,
+  UINT                     SDKVersion,
+  ID3D11Device**           ppDevice,
+  D3D_FEATURE_LEVEL*       pFeatureLevel,
+  ID3D11DeviceContext**    ppImmediateContext)
+{
+#if defined(FORGE_D3D11_DYNAMIC_LOADING)
+	d3d11dll_init();
+	if (gPfnD3D11dllCreateDevice)
+		return gPfnD3D11dllCreateDevice(
+		  pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
+	return D3D11_ERROR_FILE_NOT_FOUND;
+#else
+	return D3D11CreateDevice(
+		  pAdapter,
+		  DriverType,
+		  Software,
+		  Flags,
+		  pFeatureLevels,
+		  FeatureLevels,
+		  SDKVersion,
+		  ppDevice,
+		  pFeatureLevel,
+		  ppImmediateContext);
+#endif
+}
+
+static HRESULT WINAPI d3d11dll_CreateDXGIFactory1(REFIID riid, void** ppFactory) //-V835
+{ //-V835
+#if defined(FORGE_D3D11_DYNAMIC_LOADING) //-V835
+	d3d11dll_init();
+	if (gPfnD3D11dllCreateDXGIFactory1)
+		return gPfnD3D11dllCreateDXGIFactory1(riid, ppFactory);
+	return DXGI_ERROR_UNSUPPORTED;
+#else
+	return CreateDXGIFactory1(riid, ppFactory);
+#endif
+}
 
 // Internal utility functions (may become external one day)
 //uint64_t					  util_dx_determine_storage_counter_offset(uint64_t buffer_size);
@@ -695,7 +813,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	IDXGIAdapter1* dxgiAdapter = NULL;
 
-	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pRenderer->mDx11.pDXGIFactory)))
+	if (FAILED(d3d11dll_CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pRenderer->mDx11.pDXGIFactory)))
 	{
 		LOGF(LogLevel::eERROR, "Could not create DXGI factory.");
 		return false;
@@ -733,12 +851,12 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		{
 			// Make sure the adapter can support a D3D11 device
 			D3D_FEATURE_LEVEL featLevelOut;
-			hr = D3D11CreateDevice(
+			hr = d3d11dll_CreateDevice(
 				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
 				&featLevelOut, NULL);
 			if (E_INVALIDARG == hr)
 			{
-				hr = D3D11CreateDevice(
+				hr = d3d11dll_CreateDevice(
 					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
 					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
 			}
@@ -785,12 +903,12 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		{
 			// Make sure the adapter can support a D3D11 device
 			D3D_FEATURE_LEVEL featLevelOut;
-			hr = D3D11CreateDevice(
+			hr = d3d11dll_CreateDevice(
 				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
 				&featLevelOut, NULL);
 			if (E_INVALIDARG == hr)
 			{
-				hr = D3D11CreateDevice(
+				hr = d3d11dll_CreateDevice(
 					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
 					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
 			}
@@ -799,13 +917,13 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 				hr = adapter->QueryInterface(IID_ARGS(&gpuDesc[gpuCount].pGpu));
 				if (SUCCEEDED(hr))
 				{
-					hr = D3D11CreateDevice(
+					hr = d3d11dll_CreateDevice(
 						adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION,
 						&pRenderer->mDx11.pDevice, &featLevelOut, NULL);
 
 					if (E_INVALIDARG == hr)
 					{
-						hr = D3D11CreateDevice(
+						hr = d3d11dll_CreateDevice(
 							adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
 							D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice, &featLevelOut, NULL);
 					}
@@ -995,15 +1113,25 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 #endif
 
 	D3D_FEATURE_LEVEL featureLevel;
-	hr = D3D11CreateDevice(
+	hr = d3d11dll_CreateDevice(
 		pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex], featureLevelCount,
 		D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 		&featureLevel,    // max feature level
 		&pRenderer->mDx11.pContext);
 
+	if (FAILED(hr))
+	{
+		LOGF(eWARNING, "Failed to initialize D3D11 debug device, fallback to non-debug");
+		hr = d3d11dll_CreateDevice(
+			pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount,
+			D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
+			&featureLevel,    // max feature level
+			&pRenderer->mDx11.pContext);
+	}
+
 	if (E_INVALIDARG == hr)
 	{
-		hr = D3D11CreateDevice(
+		hr = d3d11dll_CreateDevice(
 			pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex + 1],
 			featureLevelCount - 1, D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 			&featureLevel,    // max feature level
@@ -4324,5 +4452,7 @@ void exitD3D11Renderer(Renderer* pRenderer)
 	ASSERT(pRenderer);
 
 	d3d11_exitRenderer(pRenderer);
+
+	d3d11dll_exit();
 }
 #endif

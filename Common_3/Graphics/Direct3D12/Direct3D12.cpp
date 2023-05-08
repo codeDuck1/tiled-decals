@@ -209,11 +209,9 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[QueuePriority::M
 
 #if defined(RENDERER_IMPLEMENTATION)
 
-#if !defined(XBOX)
-#include "../ThirdParty/OpenSource/DirectXShaderCompiler/inc/dxcapi.h"
+#if !defined(XBOX) && !defined(FORGE_D3D12_DYNAMIC_LOADING)
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
-#pragma comment(lib, "dxcompiler.lib")
 #endif
 
 //-V:SAFE_FREE:779
@@ -1229,6 +1227,164 @@ void create_root_constant(const RootParameter* pDesc, D3D12_ROOT_PARAMETER1* pRo
 	pRootParam->Constants.RegisterSpace = pDesc->mShaderResource.set;
 }
 /************************************************************************/
+// D3D12 Dynamic Loader
+/************************************************************************/
+
+typedef HRESULT(*PFN_D3D12_CREATE_DEVICE_FIXED)(
+	_In_opt_ void* pAdapter,
+	D3D_FEATURE_LEVEL MinimumFeatureLevel,
+	_In_ REFIID riid,
+	_COM_Outptr_opt_ void** ppDevice);
+
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+
+typedef HRESULT(
+  WINAPI* PFN_D3D12_EnableExperimentalFeatures)(UINT, const IID*, void*, UINT*);
+
+typedef HRESULT(WINAPI* PFN_D3D12_SerializeVersionedRootSignature)(
+  const D3D12_VERSIONED_ROOT_SIGNATURE_DESC*,
+  ID3DBlob**,
+  ID3DBlob**);
+
+typedef HRESULT(
+  WINAPI* PFN_DXGI_CreateDXGIFactory2)(UINT, REFIID riid, void** ppFactory);
+
+static bool                                      gD3D12dllInited                     = false;
+static PFN_D3D12_CREATE_DEVICE_FIXED             gPfnCreateDevice                    = NULL;
+static PFN_D3D12_GET_DEBUG_INTERFACE             gPfnGetDebugInterface               = NULL;
+static PFN_D3D12_EnableExperimentalFeatures      gPfnEnableExperimentalFeatures      = NULL;
+static PFN_D3D12_SerializeVersionedRootSignature gPfnSerializeVersionedRootSignature = NULL;
+static PFN_DXGI_CreateDXGIFactory2               gPfnCreateDXGIFactory2              = NULL;
+static HMODULE                                   gD3D12dll                           = NULL;
+static HMODULE                                   gDXGIdll                            = NULL;
+
+#endif
+
+void d3d12dll_exit()
+{
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	if (gD3D12dll)
+	{
+		gPfnCreateDevice = NULL;
+		gPfnGetDebugInterface = NULL;
+		gPfnEnableExperimentalFeatures = NULL;
+		gPfnSerializeVersionedRootSignature = NULL;
+		FreeLibrary(gD3D12dll);
+		gD3D12dll = NULL;
+	}
+
+	if (gDXGIdll)
+	{
+		gPfnCreateDXGIFactory2 = NULL;
+		FreeLibrary(gDXGIdll);
+		gDXGIdll = NULL;
+	}
+
+	gD3D12dllInited = false;
+#endif
+}
+
+bool d3d12dll_init()
+{
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+
+	if (gD3D12dllInited)
+		return true;
+
+	gD3D12dll = LoadLibraryExA("d3d12.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (gD3D12dll)
+	{
+		gPfnCreateDevice =
+			(PFN_D3D12_CREATE_DEVICE_FIXED)(GetProcAddress(gD3D12dll, "D3D12CreateDevice"));
+		gPfnGetDebugInterface =
+			(PFN_D3D12_GET_DEBUG_INTERFACE)(GetProcAddress(gD3D12dll, "D3D12GetDebugInterface"));
+		gPfnEnableExperimentalFeatures =
+			(PFN_D3D12_EnableExperimentalFeatures)(GetProcAddress(gD3D12dll, "D3D12EnableExperimentalFeatures"));
+		gPfnSerializeVersionedRootSignature =
+			(PFN_D3D12_SerializeVersionedRootSignature)(GetProcAddress(gD3D12dll, "D3D12SerializeVersionedRootSignature"));
+	}
+
+	gDXGIdll = LoadLibraryExA("dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (gDXGIdll)
+	{
+		gPfnCreateDXGIFactory2 =
+			(PFN_DXGI_CreateDXGIFactory2)(GetProcAddress(gDXGIdll, "CreateDXGIFactory2"));
+	}
+
+	gD3D12dllInited = gDXGIdll && gD3D12dll;
+	if (!gD3D12dllInited)
+		d3d12dll_exit();
+	return gD3D12dllInited;
+#endif
+	return true;
+}
+HRESULT WINAPI d3d12dll_CreateDevice(void* pAdapter, D3D_FEATURE_LEVEL MinimumFeatureLevel, REFIID riid, void** ppDevice) //-V835
+{ //-V835
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	d3d12dll_init();
+	if (gPfnCreateDevice)
+		return gPfnCreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
+	return D3D12_ERROR_ADAPTER_NOT_FOUND;
+#else
+	return ((PFN_D3D12_CREATE_DEVICE_FIXED)D3D12CreateDevice)(pAdapter, MinimumFeatureLevel, riid, ppDevice);
+#endif
+}
+
+static HRESULT WINAPI d3d12dll_GetDebugInterface(REFIID riid, void** ppvDebug) //-V835
+{ //-V835
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	d3d12dll_init();
+	if (gPfnGetDebugInterface)
+		return gPfnGetDebugInterface(riid, ppvDebug);
+	return E_FAIL;
+#else
+	return D3D12GetDebugInterface(riid, ppvDebug);
+#endif
+}
+
+static HRESULT WINAPI
+d3d12dll_EnableExperimentalFeatures(UINT NumFeatures, const IID* pIIDs, void* pConfigurationStructs, UINT* pConfigurationStructSizes)
+{
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	d3d12dll_init();
+	if (gPfnEnableExperimentalFeatures)
+		return gPfnEnableExperimentalFeatures(NumFeatures, pIIDs, pConfigurationStructs, pConfigurationStructSizes);
+	return E_NOTIMPL;
+#else
+	return D3D12EnableExperimentalFeatures(NumFeatures, pIIDs, pConfigurationStructs, pConfigurationStructSizes);
+#endif
+}
+
+static HRESULT d3d12dll_SerializeVersionedRootSignature(
+  const D3D12_VERSIONED_ROOT_SIGNATURE_DESC* pRootSignature,
+  ID3DBlob**                                 ppBlob,
+  ID3DBlob**                                 ppErrorBlob)
+{
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	d3d12dll_init();
+	if (gPfnSerializeVersionedRootSignature)
+		return gPfnSerializeVersionedRootSignature(pRootSignature, ppBlob, ppErrorBlob);
+	return E_NOTIMPL;
+#else
+	return D3D12SerializeVersionedRootSignature(pRootSignature, ppBlob, ppErrorBlob);
+#endif
+}
+
+#if !defined(XBOX)
+static HRESULT WINAPI d3d12dll_CreateDXGIFactory2(UINT Flags, REFIID riid, void** ppFactory) //-V835
+{ //-V835
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+	d3d12dll_init();
+	if (gPfnCreateDXGIFactory2)
+		return gPfnCreateDXGIFactory2(Flags, riid, ppFactory);
+	return DXGI_ERROR_UNSUPPORTED;
+#else
+	return CreateDXGIFactory2(Flags, riid, ppFactory);
+#endif
+}
+#endif
+
+/************************************************************************/
 // Internal utility functions
 /************************************************************************/
 D3D12_FILTER
@@ -1678,7 +1834,7 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 			for (uint32_t level = 0; level < sizeof(feature_levels) / sizeof(feature_levels[0]); ++level)
 			{
 				// Make sure the adapter can support a D3D12 device
-				if (SUCCEEDED(D3D12CreateDevice(adapter, feature_levels[level], __uuidof(ID3D12Device), NULL)))
+				if (SUCCEEDED(d3d12dll_CreateDevice(adapter, feature_levels[level], __uuidof(ID3D12Device), NULL)))
 				{
 					GpuDesc gpuDescTmp = {};
 					GpuDesc* pGpuDesc = gpuDesc ? &gpuDesc[gpuCount] : &gpuDescTmp;
@@ -1688,7 +1844,8 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 						if (gpuDesc)
 						{
 							Renderer renderer = {};
-							D3D12CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&renderer.mDx.pDevice));
+
+							d3d12dll_CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&renderer.mDx.pDevice));
 							hook_fill_gpu_desc(&renderer, feature_levels[level], pGpuDesc);
 							//get preset for current gpu description
 							pGpuDesc->mPreset =
@@ -2076,7 +2233,7 @@ static HRESULT EnableExperimentalShaderModels()
 														  { 0xb2, 0x97, 0x81, 0xce, 0x9e, 0x18, 0x93, 0x3f }
 	};
 
-	return D3D12EnableExperimentalFeatures(1, &D3D12ExperimentalShaderModelsID, NULL, NULL);
+	return d3d12dll_EnableExperimentalFeatures(1, &D3D12ExperimentalShaderModelsID, NULL, NULL);
 }
 #endif
 
@@ -2103,7 +2260,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	// If Aftermath detects that any of these tools are present it will fail initialization.
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
 	//add debug layer if in debug mode
-	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
+	if (SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
 	{
 		hook_enable_debug_layer(pRenderer);
 	}
@@ -2116,7 +2273,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 #endif
 
 #if defined(USE_DRED)
-	SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
+	SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
 
 	// Turn on AutoBreadcrumbs and Page Fault reporting
 	pRenderer->pDredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
@@ -2160,7 +2317,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
+	CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
 
 	uint32_t       gpuCount = 0;
 	bool           foundSoftwareAdapter = false;
@@ -2188,7 +2345,7 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	{
 		// Create device to query additional properties.
 		ID3D12Device* device = NULL;
-		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
+		d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
 		QueryGPUSettings(device, &gpuDesc[i], &gpuSettings[i]);
 		SAFE_RELEASE(device);
 	}
@@ -2299,7 +2456,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 #endif
 
 #if defined(USE_DRED)
-	SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
+	SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
 
 	// Turn on AutoBreadcrumbs and Page Fault reporting
 	pRenderer->pDredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
@@ -2343,7 +2500,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	}
 
 #if !defined(XBOX)
-	CHECK_HRESULT(D3D12CreateDevice(
+	CHECK_HRESULT(d3d12dll_CreateDevice(
 		pRenderer->mDx.pGpu, supportedFeatureLevel, IID_ARGS(&pRenderer->mDx.pDevice)));
 #endif
 
@@ -2463,7 +2620,7 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	// If Aftermath detects that any of these tools are present it will fail initialization.
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(USE_NSIGHT_AFTERMATH)
 	//add debug layer if in debug mode
-	if (SUCCEEDED(D3D12GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
+	if (SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
 	{
 		hook_enable_debug_layer(pRenderer);
 	}
@@ -2475,7 +2632,7 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-	CHECK_HRESULT(CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
+	CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
 #endif
 
 	pRenderer->mUnlinkedRendererIndex = 0;
@@ -2535,7 +2692,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
 		// Create device to query additional properties.
-		D3D12CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mDx.pDevice));
+		d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mDx.pDevice));
 
 		QueryGPUSettings(fakeRenderer.mDx.pDevice, &gpuDesc[i], &pContext->mGpus[i].mSettings);
 		pContext->mGpus[i].mDx.pGPU = gpuDesc[i].pGpu;
@@ -4680,7 +4837,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 	desc.Desc_1_1.pStaticSamplers = staticSamplerDescs;
 	desc.Desc_1_1.Flags = rootSignatureFlags;
 
-	HRESULT hres = D3D12SerializeVersionedRootSignature(&desc, &rootSignatureString, &error);
+	HRESULT hres = d3d12dll_SerializeVersionedRootSignature(&desc, &rootSignatureString, &error);
 
 	if (!SUCCEEDED(hres))
 	{
@@ -7078,6 +7235,8 @@ void exitD3D12Renderer(Renderer* pRenderer)
 	ASSERT(pRenderer);
 
 	d3d12_exitRenderer(pRenderer);
+
+	d3d12dll_exit();
 }
 
 void initD3D12RendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext)
