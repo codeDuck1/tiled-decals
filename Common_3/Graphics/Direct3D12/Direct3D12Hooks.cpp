@@ -58,9 +58,11 @@ void hook_enable_debug_layer(Renderer* pRenderer)
 #endif
 }
 
+HRESULT WINAPI d3d12dll_CreateDevice(void* pAdapter, D3D_FEATURE_LEVEL MinimumFeatureLevel, REFIID riid, void** ppDevice);
+
 HRESULT hook_create_device(void* pAdapter, D3D_FEATURE_LEVEL featureLevel, ID3D12Device** ppDevice)
 {
-	return D3D12CreateDevice((IUnknown*)pAdapter, featureLevel, IID_PPV_ARGS(ppDevice));
+	return d3d12dll_CreateDevice(pAdapter, featureLevel, IID_PPV_ARGS(ppDevice));
 }
 
 HRESULT hook_create_command_queue(ID3D12Device* pDevice, const D3D12_COMMAND_QUEUE_DESC* pDesc, ID3D12CommandQueue** ppQueue)

@@ -240,6 +240,13 @@ extern void initProsperoRaytracingFunctions();
 extern void exitProsperoRenderer(Renderer* pRenderer);
 #endif
 
+#if defined(DIRECT3D12)
+bool d3d12dll_init();
+#endif
+#if defined(DIRECT3D11)
+bool d3d11dll_init();
+#endif
+
 static bool apiIsUnsupported(const RendererApi api)
 {
 #if defined(GLES)
@@ -248,7 +255,12 @@ static bool apiIsUnsupported(const RendererApi api)
 #endif
 
 #if defined(DIRECT3D11)
-	if (api == RENDERER_API_D3D11 && gD3D11Unsupported)
+	if (api == RENDERER_API_D3D11 && (gD3D11Unsupported || !d3d11dll_init()))
+		return true;
+#endif
+#if defined (DIRECT3D12)
+
+	if (api == RENDERER_API_D3D12 && !d3d12dll_init())
 		return true;
 #endif
 
