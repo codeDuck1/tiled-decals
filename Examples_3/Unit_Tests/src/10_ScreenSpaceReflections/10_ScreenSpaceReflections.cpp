@@ -59,11 +59,13 @@
 
 
 #define FOREACH_SETTING(X) \
-		X(UseTextureFallback)
+		X(UseTextureFallback, 0)
 
-#define GENERATE_ENUM(x) x,
-#define GENERATE_STRING(x) #x,
-#define GENERATE_STRUCT(x) uint32_t m##x = 0;
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x;
+#define GENERATE_VALUE(x, y) y,
+#define INIT_STRUCT(s) s = { FOREACH_SETTING(GENERATE_VALUE) }
 
 typedef enum ESettings
 {
@@ -632,6 +634,8 @@ class ScreenSpaceReflections: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES, "Meshes");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		
+		INIT_STRUCT(gSettings);
 
 		ExtendedSettings extendedSettings = {};
 		extendedSettings.numSettings = ESettings::Count;
