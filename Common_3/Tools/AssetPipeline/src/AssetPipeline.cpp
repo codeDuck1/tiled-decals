@@ -1958,7 +1958,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 
 	if (assetParams->mProcessType == PROCESS_TEXTURES)
 	{
-		ProcessTexturesParams texturesParams;
+		ProcessTexturesParams texturesParams = {};
 
 		texturesParams.mInExt = assetParams->mInExt;
 		texturesParams.mCompression = COMPRESSION_NONE;

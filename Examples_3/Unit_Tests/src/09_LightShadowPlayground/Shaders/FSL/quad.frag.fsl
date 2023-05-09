@@ -36,15 +36,6 @@ STRUCT(VSOutput)
 	DATA(float2, Tex_Coord, TEXCOORD0);
 };
 
-float LinearizeDepth(float depth)
-{
-	const float nearPlane = 0.1f;
-	const float farPlane = 1000.f;
-
-    float z = depth * 2.0 - 1.0;
-    return (2.0 * nearPlane * farPlane) / (farPlane + nearPlane - z * (farPlane - nearPlane));
-}
-
 float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
