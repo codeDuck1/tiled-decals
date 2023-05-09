@@ -1040,6 +1040,18 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			}
 		}
 
+		if (texturesParams->ppOutProcessedTextureData)
+		{
+			ProcessedTextureData outData = {};
+			outData.mOutputFilePath = bdynfromcstr(outFileName);
+			outData.mWidth = textureDesc.mWidth;
+			outData.mHeight = textureDesc.mHeight;
+			outData.mDepth = textureDesc.mDepth;
+			outData.mArraySize = textureDesc.mArraySize;
+			outData.mMipLevels = textureDesc.mMipLevels;
+			outData.mFormat = (uint32_t)textureDesc.mFormat;
+			arrpush(*texturesParams->ppOutProcessedTextureData, outData);
+		}
 	}
 
 	if (inputImgFileNames)

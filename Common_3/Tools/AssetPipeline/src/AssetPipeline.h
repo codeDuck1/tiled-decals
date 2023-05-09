@@ -136,6 +136,17 @@ typedef enum TextureContainer
 #endif
 } TextureContainer;
 
+typedef struct ProcessedTextureData
+{
+	bstring mOutputFilePath;
+	uint32_t mWidth;
+	uint32_t mHeight;
+	uint32_t mDepth;
+	uint32_t mArraySize;
+	uint32_t mMipLevels;
+	uint32_t mFormat;
+} ProcessedTextureData;
+
 typedef struct ProcessTexturesParams
 {
 	const char* mInExt;
@@ -143,6 +154,10 @@ typedef struct ProcessTexturesParams
 	TextureCompression mCompression;
 	bool mGenerateMipmaps;
 	bool mConvertToSrgb;
+
+	// Optional, leave null if you don't want this data
+	// User is in charge of freeing the memory of this array and internal elements
+	ProcessedTextureData** ppOutProcessedTextureData;
 } ProcessTexturesParams;
 
 struct ProcessTressFXParams {
