@@ -2312,7 +2312,6 @@ public:
 		guiDesc.mStartPosition = UIPosition;
 		guiDesc.mStartSize = UIPanelSize;
 		guiDesc.mFontID = 0;
-		guiDesc.mFontSize = 12;
 		uiCreateComponent("Animations", &guiDesc, &pStandaloneAnimationsGUIWindow);
 
 		UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
@@ -2321,7 +2320,6 @@ public:
 		guiDesc.mStartPosition = UIPosition;
 		guiDesc.mStartSize = UIPanelSize;
 		guiDesc.mFontID = 0;
-		guiDesc.mFontSize = 12;
 		uiCreateComponent("Stand Animation", &guiDesc, &AnimationControlsGUIWindow[0]);
 
 		uiCreateComponent("Blend Animation", &guiDesc, &AnimationControlsGUIWindow[1]);
