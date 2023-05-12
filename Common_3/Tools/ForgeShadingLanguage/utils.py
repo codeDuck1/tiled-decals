@@ -647,7 +647,11 @@ def needs_regen(args, dependency_filepath, platforms, regen, dependencies):
             if dst_timestamp < src_timestamp:
                 regen.add(platform_filename)
                 continue
-            deps_timestamp = max([os.path.getmtime(filepath.strip()) for filepath in files])
+            allTimestamps = []
+            for filepath in files:
+                if exists(filepath.strip()):
+                    allTimestamps += [ getmtime(filepath.strip()) ]
+            deps_timestamp = max(allTimestamps)
             if dst_timestamp < deps_timestamp:
                 regen.add(platform_filename)
                 continue
