@@ -300,6 +300,11 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 //#define ENABLE_UI_PRECOMPILED_SHADERS
 //#define ENABLE_TEXT_PRECOMPILED_SHADERS
 
+// By default the UI uses 16bit indexes, enable define below to change it to 32bits
+//#define FORGE_UI_USE_32BIT_INDEXES
+#define FORGE_UI_MAX_VERTEXES (64 * 1024)
+#define FORGE_UI_MAX_INDEXES  (128 * 1024)
+
 // For allocating space in uniform block. Must match with shader and application.
 #define MAX_SKELETON_BATCHER_BLOCK_INSTANCES 815
 
