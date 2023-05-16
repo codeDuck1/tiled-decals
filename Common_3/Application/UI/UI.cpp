@@ -360,8 +360,8 @@ uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGly
 // MARK: - Static Value Definitions
 /****************************************************************************/
 
-static const uint64_t VERTEX_BUFFER_SIZE = 1024 * 64 * sizeof(ImDrawVert);
-static const uint64_t INDEX_BUFFER_SIZE = 128 * 1024 * sizeof(ImDrawIdx);
+static const uint64_t VERTEX_BUFFER_SIZE = FORGE_UI_MAX_VERTEXES * sizeof(ImDrawVert);
+static const uint64_t INDEX_BUFFER_SIZE = FORGE_UI_MAX_INDEXES * sizeof(ImDrawIdx);
 
 /****************************************************************************/
 // MARK: - Base UIWidget Helper Functions
@@ -2210,6 +2210,9 @@ bool platformInitUserInterface()
 	//         - ImGuiConfigFlags_NavEnableKeyboard
 	io.ConfigFlags = ImGuiConfigFlags_NavEnableGamepad;
 
+	// Tell ImGui that we support ImDrawCmd::VtxOffset, otherwise ImGui will always set it to 0
+	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+
 	io.KeyMap[ImGuiKey_Tab]			= UISystemInputActions::UI_ACTION_KEY_TAB;
 	io.KeyMap[ImGuiKey_LeftArrow]	= UISystemInputActions::UI_ACTION_KEY_LEFT_ARROW;
 	io.KeyMap[ImGuiKey_RightArrow]	= UISystemInputActions::UI_ACTION_KEY_RIGHT_ARROW;
@@ -2513,12 +2516,14 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 	vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	vbDesc.mDesc.mSize = VERTEX_BUFFER_SIZE * pDesc->mFrameCount;
 	vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+	vbDesc.mDesc.pName = "UI Vertex Buffer";
 	vbDesc.ppBuffer = &pUserInterface->pVertexBuffer;
 	addResource(&vbDesc, NULL);
 
 	BufferLoadDesc ibDesc = vbDesc;
 	ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
 	ibDesc.mDesc.mSize = INDEX_BUFFER_SIZE * pDesc->mFrameCount;
+	vbDesc.mDesc.pName = "UI Index Buffer";
 	ibDesc.ppBuffer = &pUserInterface->pIndexBuffer;
 	addResource(&ibDesc, NULL);
 
@@ -2527,6 +2532,7 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 	ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 	ubDesc.mDesc.mSize = sizeof(mat4);
+	vbDesc.mDesc.pName = "UI Uniform Buffer";
 	for (uint32_t i = 0; i < pDesc->mFrameCount; ++i)
 	{
 		ubDesc.ppBuffer = &pUserInterface->pUniformBuffer[i];
@@ -2802,7 +2808,7 @@ void cmdDrawUserInterface(Cmd* cmd)
 		(uint32_t)draw_data->DisplaySize.y);
 	Pipeline* pPipeline = pUserInterface->pPipelineTextured[0];
 	cmdBindPipeline(cmd, pPipeline);
-	cmdBindIndexBuffer(cmd, pUserInterface->pIndexBuffer, INDEX_TYPE_UINT16, iOffset);
+	cmdBindIndexBuffer(cmd, pUserInterface->pIndexBuffer, sizeof(ImDrawIdx) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32, iOffset);
 	cmdBindVertexBuffer(cmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
 	cmdBindDescriptorSet(cmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetUniforms);
 
