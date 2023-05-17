@@ -125,8 +125,6 @@ PSOut PS_MAIN( PsIn In )
 	float4 albedoAndAlpha = SampleTex2D(Get(textureMaps)[albedoMapId], Get(defaultSampler),In.uv);
 #endif
 	const float alpha = albedoAndAlpha.a;
-	if(alpha < 0.5)
-		clip(-1);
 
 	// default albedo 
 	float3 albedo = float3(0.5f, 0.0f, 0.0f);
@@ -154,7 +152,9 @@ PSOut PS_MAIN( PsIn In )
 		ao         = SampleLvlTex2D(Get(textureMaps)[aoMapId], Get(defaultSampler),In.uv, 0).r;
 #endif
 	}
-
+	// move alpha testing to here to fix steam deck flickering on alpha testing objects
+	if(alpha < 0.5)
+		clip(-1);
 	if(Get(pbrMaterials) == 2) {
 		
 		//N = normalize(normal);
