@@ -420,9 +420,15 @@ void captureScreenshot(
 
 	// Save png to disk.
 	FileStream fs = {};
-	fsOpenStreamFromPath(RD_SCREENSHOTS, pngFileName, FM_WRITE, &fs);
-	fsWriteToStream(&fs, png, (size_t)len);
-	fsCloseStream(&fs);
+	if (fsOpenStreamFromPath(RD_SCREENSHOTS, pngFileName, FM_WRITE, &fs))
+	{
+		fsWriteToStream(&fs, png, (size_t)len);
+		fsCloseStream(&fs);
+	}
+	else
+	{
+		LOGF(eERROR, "Failed to open file for a screenchot: %s", pngFileName);
+	}
 
 	tf_free(alloc);
 	tf_free(png);

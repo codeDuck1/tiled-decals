@@ -176,6 +176,8 @@ public:
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		initResourceLoaderInterface(pRenderer);
 
 		// Load textures
@@ -445,6 +447,7 @@ public:
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
+		exitScreenshotInterface();
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
