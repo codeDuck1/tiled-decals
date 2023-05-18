@@ -130,7 +130,7 @@ public:
 		}
 		GAINPUT_ASSERT(c == -1);
 
-		if (c == -1 
+		if (c == -1
 			&& (errno == EBADF || errno == ECONNRESET || errno == ENOTCONN || errno == EIO || errno == ENXIO || errno == ENODEV))
 		{
 #ifdef GAINPUT_DEBUG
@@ -264,9 +264,9 @@ private:
 			buttonDialect_[16] = PadButtonHome;
 		}
 		// The-Forge's modification
-		// On steam deck, inside the device lists (System Settings->Input Devices->Game Controller) 
-		// The first entry is: Microsoft X-Box 360 pad 0   
-		else if (strstr(name, "Microsoft X-Box 360 pad") != NULL)
+		// On steam deck, inside the device lists (System Settings->Input Devices->Game Controller)
+		// The first entry is: Microsoft X-Box 360 pad 0
+		else if (strstr(name, "Microsoft X-Box") != NULL)
 		{
 #ifdef GAINPUT_DEBUG
 			GAINPUT_LOG("  --> known controller\n");
