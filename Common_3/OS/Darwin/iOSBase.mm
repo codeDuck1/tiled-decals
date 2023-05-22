@@ -440,9 +440,6 @@ char benchmarkOutput[1024] = { "\0" };
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider, ForgeViewDelegate>)renderDestinationProvider
 {
-	initCpuInfo(&gCpu);
-	initHiresTimer(&deltaTimer);
-	
 	self = [super init];
 	if (self)
 	{
@@ -451,6 +448,9 @@ char benchmarkOutput[1024] = { "\0" };
 			NSLog(@"Failed to initialize memory manager");
 			exit(1);
 		}
+
+		initCpuInfo(&gCpu);
+		initHiresTimer(&deltaTimer);
 
 		//#if TF_USE_MTUNER
 		//	rmemInit(0);

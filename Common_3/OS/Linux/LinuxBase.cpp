@@ -245,6 +245,9 @@ const char** IApp::argv;
 
 int LinuxMain(int argc, char** argv, IApp* app)
 {
+	if (!initMemAlloc(app->GetName()))
+		return EXIT_FAILURE;
+
 	FileSystemInitDesc fsDesc = {};
 	fsDesc.pAppName = app->GetName();
 
@@ -252,9 +255,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
 		return EXIT_FAILURE;
 
 	fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_LOG, "");
-
-	if (!initMemAlloc(app->GetName()))
-		return EXIT_FAILURE;
 
 #if TF_USE_MTUNER
 	rmemInit(0);
