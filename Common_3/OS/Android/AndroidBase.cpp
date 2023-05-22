@@ -387,13 +387,13 @@ const char** IApp::argv;
 
 int AndroidMain(void* param, IApp* app)
 {
-	struct android_app* android_app = (struct android_app*)param;
-
 	if (!initMemAlloc(app->GetName()))
 	{
 		while (0 > __android_log_print(ANDROID_LOG_ERROR, "The-Forge", "Error starting application"));
 		return EXIT_FAILURE;
 	}
+
+	struct android_app* android_app = (struct android_app*)param;
 
 	FileSystemInitDesc fsDesc = {};
 	fsDesc.pPlatformData = android_app->activity;
