@@ -54,6 +54,14 @@ public:
 	InputDeltaState* delta_;
 	InputDevice::DeviceState deviceState_;
 	DeviceChangeCB deviceChangeCb;
+	
+	struct RumbleData
+	{
+		float fLeftMotor;
+		float fRightMotor;
+		uint32_t durationMs;
+		void* pIOHIDRef_;
+	};
 
 	static const int MAX_NAME_SIZE = 128;
 	char deviceName[MAX_NAME_SIZE];

@@ -384,7 +384,7 @@ static char* Log(const char* format, ...)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-static void doCleanupLogOnFirstRun()
+static void doCleanupLogOnFirstRun(void)
 {
 	if (cleanupLogOnFirstRun)
 	{
@@ -665,7 +665,7 @@ static void dumpAllocations(FileStream* fh)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-static void dumpLeakReport()
+static void dumpLeakReport(void)
 {
 	FileStream fh = { 0 };
 
@@ -785,7 +785,7 @@ bool initMemAlloc(const char* appName)
 
 void exitMemAlloc(void) { dumpLeakReport(); }
 
-MemoryStatistics memGetStatistics()
+MemoryStatistics memGetStatistics(void)
 {
 	MemoryStatistics result = {
 		.totalReportedMemory = (uint32_t)stats.totalReportedMemory,
@@ -943,7 +943,7 @@ void mmgrSetOwner(const char* file, const unsigned int line, const char* func)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-static void resetGlobals()
+static void resetGlobals(void)
 {
 	sourceFile = "??";
 	sourceLine = 0;
@@ -1612,7 +1612,7 @@ bool mmgrValidateAllocUnit(const sAllocUnit* allocUnit)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-bool mmgrValidateAllAllocUnits()
+bool mmgrValidateAllAllocUnits(void)
 {
 	// Just go through each allocation unit in the hash table and count the ones that have errors
 
@@ -1679,7 +1679,7 @@ unsigned int mmgrCalcUnused(const sAllocUnit* allocUnit)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-unsigned int mmgrCalcAllUnused()
+unsigned int mmgrCalcAllUnused(void)
 {
 	// Just go through each allocation unit in the hash table and count the unused RAM
 
@@ -1839,7 +1839,7 @@ void mmgrDumpMemoryReport(const char* filename, const bool overwrite)
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-sMStats mmgrGetMemoryStatistics() { return stats; }
+sMStats mmgrGetMemoryStatistics(void) { return stats; }
 
 #include "nommgr.h"
 char* LogToMemory(char* log)
@@ -1862,7 +1862,7 @@ char* LogToMemory(char* log)
 	return logMemory;
 }
 
-MUTEX* CreateMutex()
+MUTEX* CreateMutex(void)
 {
 	MUTEX* mutex = (MUTEX*)malloc(sizeof(MUTEX));
 	initMutex(mutex);
