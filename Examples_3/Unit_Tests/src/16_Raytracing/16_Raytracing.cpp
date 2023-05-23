@@ -446,7 +446,7 @@ bool initSponza()
 	}
 
 	VertexLayout vertexLayout = {};
-	vertexLayout.mBindingCount = 1;
+	vertexLayout.mBindingCount = 3;
 	vertexLayout.mAttribCount = 3;
 
 	vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
