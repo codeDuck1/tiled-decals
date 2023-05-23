@@ -5516,6 +5516,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 			const VertexAttrib* attrib = &(pVertexLayout->mAttribs[attrib_index]);
 
 			ASSERT(SEMANTIC_UNDEFINED != attrib->mSemantic);
+			ASSERT(attrib->mBinding < pVertexLayout->mBindingCount);
 
 			if (attrib->mSemanticNameLength > 0)
 			{
