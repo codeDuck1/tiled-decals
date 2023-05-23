@@ -14,6 +14,8 @@
 #import <IOKit/hid/IOHIDManager.h>
 #import <IOKit/hid/IOHIDUsageTables.h>
 
+#include "../../../../../../../../Utilities/Interfaces/IThread.h"
+
 
 namespace gainput
 {
@@ -405,6 +407,68 @@ static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, 
 
 }
 
+static bool gHIDThreadInit = false;
+static bool gQuitRumbleThread = false;
+Mutex rumbleLockMutex = {PTHREAD_MUTEX_INITIALIZER, 0};
+ConditionVariable rumbleDataAcquiredLock = PTHREAD_COND_INITIALIZER;
+uint32_t mRumbleDataQueued = 0;
+ThreadHandle mRumbleThreadHandle;
+// We shouldn't be calling this multiple times in a single frames
+// Add 4 just in case
+InputDevicePadImplMac::RumbleData rumbleDataToPush[kMaxPads];
+static void RumbleThreadfunc(void* pThreadData)
+{
+	while(!gQuitRumbleThread)
+	{
+		waitConditionVariable(&rumbleDataAcquiredLock, &rumbleLockMutex, TIMEOUT_INFINITE);
+		{
+			acquireMutex(&rumbleLockMutex);
+			while(mRumbleDataQueued > 0)
+			{
+				int lRumbleDataIndex = --mRumbleDataQueued;
+				InputDevicePadImplMac::RumbleData * rumbleData = &rumbleDataToPush[lRumbleDataIndex];
+								
+				// magic packet that seems to work with bt xbox one controller
+				UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
+				// packet at index 4 is left motor.
+				rumble_packet[4] = (uint8_t)(rumbleData->fLeftMotor * 255);
+				// packet at 5 is right motor.
+				rumble_packet[5] = (uint8_t)(rumbleData->fRightMotor * 255);
+
+				uint32_t duration_packet = (rumbleData->durationMs / 10);
+				uint8_t loopCount = duration_packet ;
+				uint8_t duration10Ms = 1; // every unit here is 10ms
+				// if we're overflowing (checking on uint32 instead of uint8)
+				if (duration_packet > 255)
+				{
+					duration_packet = duration_packet / 255;
+					// in case of huge duration packet
+					// if duration packet / 255 > 255, then use max value of 255
+					duration10Ms = (uint8_t)(duration_packet > 255 ? 255 : duration_packet);
+					loopCount = 255;
+				}
+				else
+				{
+					duration10Ms = duration_packet;
+					loopCount = 0;
+				}
+				// 255 = 2.55 seconds max value
+				rumble_packet[6] = duration10Ms; // 10ms
+				// loop count.
+				rumble_packet[8] = loopCount;
+
+				IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)rumbleData->pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
+				if(ret != kIOReturnSuccess)
+				{
+					printf("Error sending rumble report for controller. check return code %d\n", ret);
+					continue;
+				}
+			}
+			releaseMutex(&rumbleLockMutex);
+		}
+	}
+}
+
 InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice& device, unsigned index, InputState& state, InputState& previousState) :
 	buttonDialect_(manager.GetAllocator()),
 	axisDialect_(manager.GetAllocator()),
@@ -494,6 +558,21 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 	IOHIDManagerOpen(ioManager, kIOHIDOptionsTypeNone);
 
 	IOHIDManagerScheduleWithRunLoop(ioManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
+		
+	/* Thread objects */
+	if(!gHIDThreadInit)
+	{
+		gHIDThreadInit = true;
+		gQuitRumbleThread = false;
+		initMutex(&rumbleLockMutex);
+		initConditionVariable(&rumbleDataAcquiredLock);
+		mRumbleDataQueued = 0;
+		ThreadDesc desc{};
+		snprintf(desc.mThreadName, 31, "HID Rumble");
+		desc.pData = NULL;
+		desc.pFunc = RumbleThreadfunc;
+		initThread(&desc, &mRumbleThreadHandle);
+	}
 }
 
 InputDevicePadImplMac::~InputDevicePadImplMac()
@@ -501,7 +580,14 @@ InputDevicePadImplMac::~InputDevicePadImplMac()
 	// in case we were still rumbling
 	// the state will get stuck if not being reset
 	SetRumbleEffect(0, 0, 0, false);
-
+	if(gHIDThreadInit)
+	{
+		gQuitRumbleThread = true;
+		joinThread(mRumbleThreadHandle);
+		destroyConditionVariable(&rumbleDataAcquiredLock);
+		destroyMutex(&rumbleLockMutex);
+		gHIDThreadInit = false;
+	}
 	IOHIDManagerRef ioManager = reinterpret_cast<IOHIDManagerRef>(ioManager_);
 	IOHIDManagerUnscheduleFromRunLoop(ioManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
 	IOHIDManagerClose(ioManager, 0);
@@ -561,42 +647,17 @@ bool InputDevicePadImplMac::SetRumbleEffect(float leftMotor, float rightMotor, u
 	if(!pIOHIDRef_)
 		return false;
 
-	// magic packet that seems to work with bt xbox one controller
-	UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
-	// packet at index 4 is left motor.
-	rumble_packet[4] = (uint8_t)(leftMotor * 255);
-	// packet at 5 is right motor.
-	rumble_packet[5] = (uint8_t)(rightMotor * 255);
-
-	uint32_t duration_packet = (duration_ms / 10);
-	uint8_t loopCount = duration_packet ;
-	uint8_t duration10Ms = 1; // every unit here is 10ms
-	// if we're overflowing (checking on uint32 instead of uint8)
-	if (duration_packet > 255)
+	if(mRumbleDataQueued < kMaxPads)
 	{
-		duration_packet = duration_packet / 255;
-		// in case of huge duration packet
-		// if duration packet / 255 > 255, then use max value of 255
-		duration10Ms = (uint8_t)(duration_packet > 255 ? 255 : duration_packet);
-		loopCount = 255;
+		acquireMutex(&rumbleLockMutex);
+		rumbleDataToPush[mRumbleDataQueued].durationMs = duration_ms;
+		rumbleDataToPush[mRumbleDataQueued].fLeftMotor = leftMotor;
+		rumbleDataToPush[mRumbleDataQueued].fRightMotor = rightMotor;
+		rumbleDataToPush[mRumbleDataQueued].pIOHIDRef_ = pIOHIDRef_;
+		mRumbleDataQueued++;
+		releaseMutex(&rumbleLockMutex);
+		wakeOneConditionVariable(&rumbleDataAcquiredLock);
 	}
-	else
-	{
-		duration10Ms = duration_packet;
-		loopCount = 0;
-	}
-	// 255 = 2.55 seconds max value
-	rumble_packet[6] = duration10Ms; // 10ms
-	// loop count.
-	rumble_packet[8] = loopCount;
-
-	IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
-	if(ret != kIOReturnSuccess)
-	{
-		printf("Error setting report for controller. check return code %d\n", ret);
-		return false;
-	}
-
 	return true;
 }
 

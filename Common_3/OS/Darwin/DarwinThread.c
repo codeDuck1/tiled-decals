@@ -115,9 +115,9 @@ static ThreadID mainThreadID;
       pthread_setschedparam(pHandle, SCHED_OTHER, &param);
 }*/
 
-void setMainThread() { mainThreadID = getCurrentThreadID(); }
+void setMainThread(void) { mainThreadID = getCurrentThreadID(); }
 
-ThreadID getCurrentThreadID()
+ThreadID getCurrentThreadID(void)
 {
 	return getCurrentPthreadID();
 }
@@ -126,7 +126,7 @@ void getCurrentThreadName(char* buffer, int buffer_size) { pthread_getname_np(pt
 
 void setCurrentThreadName(const char* name) { pthread_setname_np(name); }
 
-bool isMainThread() { return getCurrentThreadID() == mainThreadID; }
+bool isMainThread(void) { return getCurrentThreadID() == mainThreadID; }
 
 void threadSleep(unsigned mSec) { usleep(mSec * 1000); }
 

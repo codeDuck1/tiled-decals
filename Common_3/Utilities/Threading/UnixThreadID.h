@@ -36,12 +36,12 @@
 static CallOnceGuard gKeyInitGuard = INIT_CALL_ONCE_GUARD;
 static pthread_key_t gThreadIDKey;
 
-static void destroyThreadIDKey() 
+static void destroyThreadIDKey(void)
 {
 	pthread_key_delete(gThreadIDKey);
 }
 
-static void initThreadIDKey() 
+static void initThreadIDKey(void)
 {
 	int result = pthread_key_create(&gThreadIDKey, NULL);
 	ASSERT(result == 0);
@@ -50,7 +50,7 @@ static void initThreadIDKey()
 	ASSERT(result == 0);
 }
 
-static ThreadID getCurrentPthreadID() 
+static ThreadID getCurrentPthreadID(void) 
 {
 	static tfrg_atomic32_t counter = 1;
 	callOnce(&gKeyInitGuard, initThreadIDKey);

@@ -1828,7 +1828,6 @@ static uint32_t util_find_heap_with_space(Renderer* pRenderer, MemoryType memUsa
 
 		// Allocate 1/8, 1/4, 1/2 as first blocks.
 		uint64_t       newBlockSize = VMA_SMALL_HEAP_MAX_SIZE;
-		uint32_t       newBlockSizeShift = 0;
 		const uint32_t NEW_BLOCK_SIZE_SHIFT_MAX = 3;
 
 		const VkDeviceSize maxExistingBlockSize = 0;
@@ -1838,7 +1837,6 @@ static uint32_t util_find_heap_with_space(Renderer* pRenderer, MemoryType memUsa
 			if (smallerNewBlockSize > maxExistingBlockSize && smallerNewBlockSize >= sizeAlign.size * 2)
 			{
 				newBlockSize = smallerNewBlockSize;
-				++newBlockSizeShift;
 			}
 			else
 			{

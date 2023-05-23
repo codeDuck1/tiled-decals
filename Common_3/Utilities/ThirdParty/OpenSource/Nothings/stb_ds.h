@@ -1058,15 +1058,15 @@ static inline size_t STBDS_HM_CONST_BSTRING_hash(const void* key, size_t keysize
 	return stbds_hash_bytes(b->data, b->slen, seed);
 }
 
-static inline int STBDS_HM_BINARY_default_storage_mode()
+static inline int STBDS_HM_BINARY_default_storage_mode(void)
 {
 	return STBDS_SH_NONE;
 }
-static inline int STBDS_HM_STRING_default_storage_mode()
+static inline int STBDS_HM_STRING_default_storage_mode(void)
 {
 	return STBDS_SH_DEFAULT;
 }
-static inline int STBDS_HM_CONST_BSTRING_default_storage_mode()
+static inline int STBDS_HM_CONST_BSTRING_default_storage_mode(void)
 {
 	return STBDS_SH_NONE;
 }
