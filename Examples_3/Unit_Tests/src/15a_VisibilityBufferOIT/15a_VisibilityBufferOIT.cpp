@@ -39,6 +39,7 @@
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
+#include "../../../../Common_3/Utilities/CustomUIWidgets.h"
 
 #include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
@@ -613,6 +614,7 @@ Texture** gSpecularMapsStorage = NULL;
 /************************************************************************/
 // Vertex buffers for the scene
 /************************************************************************/
+static GeometryBufferLoadDesc gGeometryBufferLoadDesc;
 static GeometryBuffer*  pGeometryBuffer  = NULL;
 static Geometry*        gGeometry[2]     = {};
 static Geometry*&       pSanMiguelGeometry = gGeometry[0];
@@ -666,6 +668,13 @@ UIComponent* pDebugTexturesWindow = NULL;
 FontDrawDesc  gFrameTimeDraw;
 uint32_t      gFontID = 0;
 
+UIComponent* pHistogramWindow = NULL;
+bool      gScaleGeometryPlots = false;
+UIWidget* pOldPlotSelector = NULL;
+UIWidget* pPlotSelector = NULL;
+UIWidget* pIndicesPlot = NULL;
+UIWidget* pVerticesPlot[6] = {};
+BufferAllocatorPlotWidget mBufferChunkAllocatorPlots[1 + TF_ARRAY_COUNT(pVerticesPlot)];
 
 Semaphore* gPrevGraphicsSemaphore = NULL;
 Semaphore* gComputeSemaphores[gDataBufferCount] = {};
@@ -1113,6 +1122,7 @@ public:
 			geometryBufferLoadDesc.pVerticesPlacements[2] = &pAsyncComputeVertexBuffers->mNormals.mVBPlacement;
 			geometryBufferLoadDesc.pVerticesPlacements[3] = &pAsyncComputeVertexBuffers->mTangents.mVBPlacement;
 
+			gGeometryBufferLoadDesc = geometryBufferLoadDesc;
 			addGeometryBuffer(&geometryBufferLoadDesc);
 		}
 
@@ -1475,6 +1485,31 @@ public:
 		UIWidget* pRunScript = uiCreateComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
 		uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
 		luaRegisterWidget(pRunScript);
+
+		// Buffer chunk allocator stats
+		{
+			UIComponentDesc.mStartPosition[0] += 800;
+			UIComponentDesc.mStartSize[0] = 516;
+			UIComponentDesc.mStartSize[1] = 400;
+			uiCreateComponent("Geometry Buffer", &UIComponentDesc, &pHistogramWindow);
+			uiSetComponentFlags(pHistogramWindow, GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE);
+
+			CheckboxWidget checkbox{ &gScaleGeometryPlots };
+			pPlotSelector = uiCreateComponentWidget(pHistogramWindow, "Width relative to size", &checkbox, WIDGET_TYPE_CHECKBOX);
+			uiSetWidgetOnEditedCallback(pPlotSelector, nullptr, recreateGeometryBufferPlots);
+
+			const float2 defaultSize= { float(500), float(40) }; // Create with default size, actual size will be computed later
+			mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
+			mBufferChunkAllocatorPlots[0].mSize = defaultSize;
+			pIndicesPlot = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[0]);
+			for (uint32_t i = 0; i < 6; ++i)
+			{
+				mBufferChunkAllocatorPlots[1 + i].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
+				mBufferChunkAllocatorPlots[1 + i].mSize = defaultSize;
+				pVerticesPlot[i] = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[1 + i]);
+			}
+			recreateGeometryBufferPlots(NULL);
+		}
 
 		/************************************************************************/
 		// Most important options
@@ -5173,6 +5208,31 @@ public:
 
         cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
     }
+
+	static void recreateGeometryBufferPlots(void*)
+	{
+		size_t maxSize = pGeometryBuffer->mIndex.mSize;
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(pGeometryBuffer->mVertex); ++i)
+			if (pGeometryBuffer->mVertex[i].mSize > maxSize)
+				maxSize = pGeometryBuffer->mVertex[i].mSize;
+
+		const float2 defaultSize(500.f, 40.f);
+		float2 size = defaultSize;
+
+		if (gScaleGeometryPlots)
+			size[0] = ((float)pGeometryBuffer->mIndex.mSize * defaultSize.x) / (float)maxSize;
+
+		uiSetWidgetAllocatorPlotBufferChunkAllocatorData(pIndicesPlot, size, &pGeometryBuffer->mIndex);
+
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
+		{
+			size = defaultSize;
+			if (gScaleGeometryPlots)
+				size[0] = ((float)pGeometryBuffer->mVertex[i].mSize * defaultSize.x) / (float)maxSize;
+
+			uiSetWidgetAllocatorPlotBufferChunkAllocatorData(pVerticesPlot[i], size, &pGeometryBuffer->mVertex[i]);
+		}
+	}
 };
 
 DEFINE_APPLICATION_MAIN(VisibilityBufferOIT)

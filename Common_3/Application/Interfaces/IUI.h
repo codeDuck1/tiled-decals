@@ -362,6 +362,7 @@ typedef struct CustomWidget
 {
 	void* pUserData;
 	WidgetCallback pCallback;
+	WidgetCallback pDestroyCallback;
 }CustomWidget;
 
 /****************************************************************************/

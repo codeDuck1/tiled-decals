@@ -3977,10 +3977,24 @@ static void removeBufferChunkAllocator(BufferChunkAllocator* pBuffer)
 	if (pBuffer->pBuffer)
 	{
 		ASSERT(arrlen(pBuffer->mUnusedChunks) == 1 && "Expecting just one chunk since the buffer is completely empty");
+
+		// We are checking that the unnused chunk offset is 0 because we currently assume that a BufferChunkAllocator covers the entire buffer,
+		// but we could change this to allow to have several BufferChunkAllocators over the same buffer, each working on a fixed memory range of the buffer.
+		// 
+		// For example: In buffer below we could do the following splits
+		// Buffer: [------------------------------------------------------]
+		// Splits: [------------------A-------------------|--------B------]
+		// 
+		// One BufferChunkAllocator would cover memory range A and would be use by the App to store big chunks of data while other BufferChunkAllocator would
+		// cover memory range B and be used to fit smaller ammounts of data.
+		//
+		// Note: If we want this behavior we would need extend BufferChunkAllocatorDesc to provide mOffset and mSize that the BufferChunkAllocator would cover, 
+		//       if mSize is 0 we would use the size of the buffer.
+		//       We would also need to consider if we want to expose the add/removeBufferChunkAllocator interface to the user and let him allocate the BufferChunkAllocator
+		//       or we want to include this splitting logic in addGeometryBuffer.
 		ASSERT(pBuffer->mUnusedChunks && (pBuffer->mUnusedChunks[0].mOffset == 0) && (pBuffer->mUnusedChunks[0].mSize == pBuffer->mSize)
 			&& "Expecting just one chunk since the buffer is completely empty");
 
-		removeResource(pBuffer->pBuffer);
 		arrfree(pBuffer->mUnusedChunks);
 	}
 }
@@ -4053,10 +4067,14 @@ void removeGeometryBuffer(GeometryBuffer* pGeomBuffer)
 		return;
 
 	removeBufferChunkAllocator(&pGeomBuffer->mIndex);
+	if(pGeomBuffer->mIndex.pBuffer)
+		removeResource(pGeomBuffer->mIndex.pBuffer);
 
 	for (size_t i = 0; i < TF_ARRAY_COUNT(pGeomBuffer->mVertex); ++i)
 	{
 		removeBufferChunkAllocator(&pGeomBuffer->mVertex[i]);
+		if (pGeomBuffer->mVertex[i].pBuffer)
+			removeResource(pGeomBuffer->mVertex[i].pBuffer);
 	}
 
 	tf_free(pGeomBuffer);

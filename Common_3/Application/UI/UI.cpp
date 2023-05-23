@@ -201,6 +201,12 @@ namespace ImGui {
 // MARK: - Static Function Declarations
 /****************************************************************************/
 
+// UIWidget functions
+static UIWidget* cloneWidget(const UIWidget* pWidget);
+static void processWidgetCallbacks(UIWidget* pWidget, bool deferred = false);
+static void processWidget(UIWidget* pWidget);
+static void destroyWidget(UIWidget* pWidget, bool freeUnderlying);
+
 static void* alloc_func(size_t size, void* user_data)
 {
 	return tf_malloc(size);
@@ -270,16 +276,6 @@ static void SetDefaultStyle()
 	getMonitorDpiScale(monitorIdx, dpiScale);
 	style.ScaleAllSizes(min(dpiScale[0], dpiScale[1]));
 }
-
-/****************************************************************************/
-// MARK: - Non-static Function Forward Declarations
-/****************************************************************************/
-
-// UIWidget functions
-UIWidget* cloneWidget(const UIWidget* pWidget);
-void processWidgetCallbacks(UIWidget* pWidget, bool deferred = false);
-void processWidget(UIWidget* pWidget);
-void destroyWidget(UIWidget* pWidget, bool freeUnderlying);
 
 /****************************************************************************/
 // MARK: - Non-static Function Definitions
@@ -368,7 +364,7 @@ static const uint64_t INDEX_BUFFER_SIZE = FORGE_UI_MAX_INDEXES * sizeof(ImDrawId
 /****************************************************************************/
 
 // CollapsingHeaderWidget private functions
-CollapsingHeaderWidget* cloneCollapsingHeaderWidget(const void* pWidget)
+static CollapsingHeaderWidget* cloneCollapsingHeaderWidget(const void* pWidget)
 {
 	const CollapsingHeaderWidget* pOriginalWidget = (const CollapsingHeaderWidget*)pWidget;
 	CollapsingHeaderWidget* pClonedWidget = (CollapsingHeaderWidget*)tf_malloc(
@@ -391,7 +387,7 @@ CollapsingHeaderWidget* cloneCollapsingHeaderWidget(const void* pWidget)
 }
 
 // DebugTexturesWidget private functions
-DebugTexturesWidget* cloneDebugTexturesWidget(const void* pWidget)
+static DebugTexturesWidget* cloneDebugTexturesWidget(const void* pWidget)
 {
 	const DebugTexturesWidget* pOriginalWidget = (const DebugTexturesWidget*)pWidget;
 	DebugTexturesWidget* pClonedWidget = (DebugTexturesWidget*)tf_malloc(sizeof(DebugTexturesWidget));
@@ -404,7 +400,7 @@ DebugTexturesWidget* cloneDebugTexturesWidget(const void* pWidget)
 }
 
 // LabelWidget private functions
-LabelWidget* cloneLabelWidget(const void* pWidget)
+static LabelWidget* cloneLabelWidget(const void* pWidget)
 {
 	LabelWidget* pClonedWidget = (LabelWidget*)tf_calloc(1, sizeof(LabelWidget));
 
@@ -412,7 +408,7 @@ LabelWidget* cloneLabelWidget(const void* pWidget)
 }
 
 // ColorLabelWidget private functions
-ColorLabelWidget* cloneColorLabelWidget(const void* pWidget)
+static ColorLabelWidget* cloneColorLabelWidget(const void* pWidget)
 {
 	const ColorLabelWidget* pOriginalWidget = (const ColorLabelWidget*)pWidget;
 	ColorLabelWidget* pClonedWidget = (ColorLabelWidget*)tf_calloc(1, sizeof(ColorLabelWidget));
@@ -423,7 +419,7 @@ ColorLabelWidget* cloneColorLabelWidget(const void* pWidget)
 }
 
 // HorizontalSpaceWidget private functions
-HorizontalSpaceWidget* cloneHorizontalSpaceWidget(const void* pWidget)
+static HorizontalSpaceWidget* cloneHorizontalSpaceWidget(const void* pWidget)
 {
 	HorizontalSpaceWidget* pClonedWidget = (HorizontalSpaceWidget*)tf_calloc(1, sizeof(HorizontalSpaceWidget));
 
@@ -431,7 +427,7 @@ HorizontalSpaceWidget* cloneHorizontalSpaceWidget(const void* pWidget)
 }
 
 // SeparatorWidget private functions
-SeparatorWidget* cloneSeparatorWidget(const void* pWidget)
+static SeparatorWidget* cloneSeparatorWidget(const void* pWidget)
 {
 	SeparatorWidget* pClonedWidget = (SeparatorWidget*)tf_calloc(1, sizeof(SeparatorWidget));
 
@@ -439,7 +435,7 @@ SeparatorWidget* cloneSeparatorWidget(const void* pWidget)
 }
 
 // VerticalSeparatorWidget private functions
-VerticalSeparatorWidget* cloneVerticalSeparatorWidget(const void* pWidget)
+static VerticalSeparatorWidget* cloneVerticalSeparatorWidget(const void* pWidget)
 {
 	const VerticalSeparatorWidget* pOriginalWidget = (const VerticalSeparatorWidget*)pWidget;
 	VerticalSeparatorWidget* pClonedWidget = (VerticalSeparatorWidget*)tf_calloc(1, sizeof(VerticalSeparatorWidget));
@@ -450,7 +446,7 @@ VerticalSeparatorWidget* cloneVerticalSeparatorWidget(const void* pWidget)
 }
 
 // ButtonWidget private functions
-ButtonWidget* cloneButtonWidget(const void* pWidget)
+static ButtonWidget* cloneButtonWidget(const void* pWidget)
 {
 	ButtonWidget* pClonedWidget = (ButtonWidget*)tf_calloc(1, sizeof(ButtonWidget));
 
@@ -458,7 +454,7 @@ ButtonWidget* cloneButtonWidget(const void* pWidget)
 }
 
 // SliderFloatWidget private functions
-SliderFloatWidget* cloneSliderFloatWidget(const void* pWidget)
+static SliderFloatWidget* cloneSliderFloatWidget(const void* pWidget)
 {
 	const SliderFloatWidget* pOriginalWidget = (const SliderFloatWidget*)pWidget;
 	SliderFloatWidget* pClonedWidget = (SliderFloatWidget*)tf_calloc(1, sizeof(SliderFloatWidget));
@@ -475,7 +471,7 @@ SliderFloatWidget* cloneSliderFloatWidget(const void* pWidget)
 }
 
 // SliderFloat2Widget private functions
-SliderFloat2Widget* cloneSliderFloat2Widget(const void* pWidget)
+static SliderFloat2Widget* cloneSliderFloat2Widget(const void* pWidget)
 {
 	const SliderFloat2Widget* pOriginalWidget = (const SliderFloat2Widget*)pWidget;
 	SliderFloat2Widget* pClonedWidget = (SliderFloat2Widget*)tf_calloc(1, sizeof(SliderFloat2Widget));
@@ -492,7 +488,7 @@ SliderFloat2Widget* cloneSliderFloat2Widget(const void* pWidget)
 }
 
 // SliderFloat3Widget private functions
-SliderFloat3Widget* cloneSliderFloat3Widget(const void* pWidget)
+static SliderFloat3Widget* cloneSliderFloat3Widget(const void* pWidget)
 {
 	const SliderFloat3Widget* pOriginalWidget = (const SliderFloat3Widget*)pWidget;
 	SliderFloat3Widget* pClonedWidget = (SliderFloat3Widget*)tf_calloc(1, sizeof(SliderFloat3Widget));
@@ -509,7 +505,7 @@ SliderFloat3Widget* cloneSliderFloat3Widget(const void* pWidget)
 }
 
 // SliderFloat4Widget private functions
-SliderFloat4Widget* cloneSliderFloat4Widget(const void* pWidget)
+static SliderFloat4Widget* cloneSliderFloat4Widget(const void* pWidget)
 {
 	const SliderFloat4Widget* pOriginalWidget = (const SliderFloat4Widget*)pWidget;
 	SliderFloat4Widget* pClonedWidget = (SliderFloat4Widget*)tf_calloc(1, sizeof(SliderFloat4Widget));
@@ -526,7 +522,7 @@ SliderFloat4Widget* cloneSliderFloat4Widget(const void* pWidget)
 }
 
 // SliderIntWidget private functions
-SliderIntWidget* cloneSliderIntWidget(const void* pWidget)
+static SliderIntWidget* cloneSliderIntWidget(const void* pWidget)
 {
 	const SliderIntWidget* pOriginalWidget = (const SliderIntWidget*)pWidget;
 	SliderIntWidget* pClonedWidget = (SliderIntWidget*)tf_calloc(1, sizeof(SliderIntWidget));
@@ -543,7 +539,7 @@ SliderIntWidget* cloneSliderIntWidget(const void* pWidget)
 }
 
 // SliderUintWidget private functions
-SliderUintWidget* cloneSliderUintWidget(const void* pWidget)
+static SliderUintWidget* cloneSliderUintWidget(const void* pWidget)
 {
 	const SliderUintWidget* pOriginalWidget = (const SliderUintWidget*)pWidget;
 	SliderUintWidget* pClonedWidget = (SliderUintWidget*)tf_calloc(1, sizeof(SliderUintWidget));
@@ -560,7 +556,7 @@ SliderUintWidget* cloneSliderUintWidget(const void* pWidget)
 }
 
 // RadioButtonWidget private functions
-RadioButtonWidget* cloneRadioButtonWidget(const void* pWidget)
+static RadioButtonWidget* cloneRadioButtonWidget(const void* pWidget)
 {
 	const RadioButtonWidget* pOriginalWidget = (const RadioButtonWidget*)pWidget;
 	RadioButtonWidget* pClonedWidget = (RadioButtonWidget*)tf_calloc(1, sizeof(RadioButtonWidget));
@@ -572,7 +568,7 @@ RadioButtonWidget* cloneRadioButtonWidget(const void* pWidget)
 }
 
 // CheckboxWidget private functions
-CheckboxWidget* cloneCheckboxWidget(const void* pWidget)
+static CheckboxWidget* cloneCheckboxWidget(const void* pWidget)
 {
 	const CheckboxWidget* pOriginalWidget = (const CheckboxWidget*)pWidget;
 	CheckboxWidget* pClonedWidget = (CheckboxWidget*)tf_calloc(1, sizeof(CheckboxWidget));
@@ -583,7 +579,7 @@ CheckboxWidget* cloneCheckboxWidget(const void* pWidget)
 }
 
 // OneLineCheckboxWidget private functions
-OneLineCheckboxWidget* cloneOneLineCheckboxWidget(const void* pWidget)
+static OneLineCheckboxWidget* cloneOneLineCheckboxWidget(const void* pWidget)
 {
 	const OneLineCheckboxWidget* pOriginalWidget = (const OneLineCheckboxWidget*)pWidget;
 	OneLineCheckboxWidget* pClonedWidget = (OneLineCheckboxWidget*)tf_calloc(1, sizeof(OneLineCheckboxWidget));
@@ -595,7 +591,7 @@ OneLineCheckboxWidget* cloneOneLineCheckboxWidget(const void* pWidget)
 }
 
 // CursorLocationWidget private functions
-CursorLocationWidget* cloneCursorLocationWidget(const void* pWidget)
+static CursorLocationWidget* cloneCursorLocationWidget(const void* pWidget)
 {
 	const CursorLocationWidget* pOriginalWidget = (const CursorLocationWidget*)pWidget;
 	CursorLocationWidget* pClonedWidget = (CursorLocationWidget*)tf_calloc(1, sizeof(CursorLocationWidget));
@@ -606,7 +602,7 @@ CursorLocationWidget* cloneCursorLocationWidget(const void* pWidget)
 }
 
 // DropdownWidget private functions
-DropdownWidget* cloneDropdownWidget(const void* pWidget)
+static DropdownWidget* cloneDropdownWidget(const void* pWidget)
 {
 	const DropdownWidget* pOriginalWidget = (const DropdownWidget*)pWidget;
 
@@ -620,7 +616,7 @@ DropdownWidget* cloneDropdownWidget(const void* pWidget)
 }
 
 // ColumnWidget private functions
-ColumnWidget* cloneColumnWidget(const void* pWidget)
+static ColumnWidget* cloneColumnWidget(const void* pWidget)
 {
 	const ColumnWidget* pOriginalWidget = (const ColumnWidget*)pWidget;
 	ColumnWidget* pClonedWidget = (ColumnWidget*)tf_malloc(
@@ -637,7 +633,7 @@ ColumnWidget* cloneColumnWidget(const void* pWidget)
 }
 
 // ProgressBarWidget private functions
-ProgressBarWidget* cloneProgressBarWidget(const void* pWidget)
+static ProgressBarWidget* cloneProgressBarWidget(const void* pWidget)
 {
 	const ProgressBarWidget* pOriginalWidget = (const ProgressBarWidget*)pWidget;
 	ProgressBarWidget* pClonedWidget = (ProgressBarWidget*)tf_calloc(1, sizeof(ProgressBarWidget));
@@ -649,7 +645,7 @@ ProgressBarWidget* cloneProgressBarWidget(const void* pWidget)
 }
 
 // ColorSliderWidget private functions
-ColorSliderWidget* cloneColorSliderWidget(const void* pWidget)
+static ColorSliderWidget* cloneColorSliderWidget(const void* pWidget)
 {
 	const ColorSliderWidget* pOriginalWidget = (const ColorSliderWidget*)pWidget;
 	ColorSliderWidget* pClonedWidget = (ColorSliderWidget*)tf_calloc(1, sizeof(ColorSliderWidget));
@@ -660,7 +656,7 @@ ColorSliderWidget* cloneColorSliderWidget(const void* pWidget)
 }
 
 // HistogramWidget private functions
-HistogramWidget* cloneHistogramWidget(const void* pWidget)
+static HistogramWidget* cloneHistogramWidget(const void* pWidget)
 {
 	const HistogramWidget* pOriginalWidget = (const HistogramWidget*)pWidget;
 	HistogramWidget* pClonedWidget = (HistogramWidget*)tf_calloc(1, sizeof(HistogramWidget));
@@ -676,7 +672,7 @@ HistogramWidget* cloneHistogramWidget(const void* pWidget)
 }
 
 // PlotLinesWidget private functions
-PlotLinesWidget* clonePlotLinesWidget(const void* pWidget)
+static PlotLinesWidget* clonePlotLinesWidget(const void* pWidget)
 {
 	const PlotLinesWidget* pOriginalWidget = (const PlotLinesWidget*)pWidget;
 	PlotLinesWidget* pClonedWidget = (PlotLinesWidget*)tf_calloc(1, sizeof(PlotLinesWidget));
@@ -692,7 +688,7 @@ PlotLinesWidget* clonePlotLinesWidget(const void* pWidget)
 }
 
 // ColorPickerWidget private functions
-ColorPickerWidget* cloneColorPickerWidget(const void* pWidget)
+static ColorPickerWidget* cloneColorPickerWidget(const void* pWidget)
 {
 	const ColorPickerWidget* pOriginalWidget = (const ColorPickerWidget*)pWidget;
 	ColorPickerWidget* pClonedWidget = (ColorPickerWidget*)tf_calloc(1, sizeof(ColorPickerWidget));
@@ -703,7 +699,7 @@ ColorPickerWidget* cloneColorPickerWidget(const void* pWidget)
 }
 
 // TextboxWidget private functions
-TextboxWidget* cloneTextboxWidget(const void* pWidget)
+static TextboxWidget* cloneTextboxWidget(const void* pWidget)
 {
 	const TextboxWidget* pOriginalWidget = (const TextboxWidget*)pWidget;
 
@@ -717,7 +713,7 @@ TextboxWidget* cloneTextboxWidget(const void* pWidget)
 }
 
 // DynamicTextWidget private functions
-DynamicTextWidget* cloneDynamicTextWidget(const void* pWidget)
+static DynamicTextWidget* cloneDynamicTextWidget(const void* pWidget)
 {
 	const DynamicTextWidget* pOriginalWidget = (const DynamicTextWidget*)pWidget;
 
@@ -730,7 +726,7 @@ DynamicTextWidget* cloneDynamicTextWidget(const void* pWidget)
 }
 
 // FilledRectWidget private functions
-FilledRectWidget* cloneFilledRectWidget(const void* pWidget)
+static FilledRectWidget* cloneFilledRectWidget(const void* pWidget)
 {
 	const FilledRectWidget* pOriginalWidget = (const FilledRectWidget*)pWidget;
 	FilledRectWidget* pClonedWidget = (FilledRectWidget*)tf_calloc(1, sizeof(FilledRectWidget));
@@ -743,7 +739,7 @@ FilledRectWidget* cloneFilledRectWidget(const void* pWidget)
 }
 
 // DrawTextWidget private functions
-DrawTextWidget* cloneDrawTextWidget(const void* pWidget)
+static DrawTextWidget* cloneDrawTextWidget(const void* pWidget)
 {
 	const DrawTextWidget* pOriginalWidget = (const DrawTextWidget*)pWidget;
 	DrawTextWidget* pClonedWidget = (DrawTextWidget*)tf_calloc(1, sizeof(DrawTextWidget));
@@ -755,7 +751,7 @@ DrawTextWidget* cloneDrawTextWidget(const void* pWidget)
 }
 
 // DrawTooltipWidget private functions
-DrawTooltipWidget* cloneDrawTooltipWidget(const void* pWidget)
+static DrawTooltipWidget* cloneDrawTooltipWidget(const void* pWidget)
 {
 	const DrawTooltipWidget* pOriginalWidget = (const DrawTooltipWidget*)pWidget;
 	DrawTooltipWidget* pClonedWidget = (DrawTooltipWidget*)tf_calloc(1, sizeof(DrawTooltipWidget));
@@ -767,7 +763,7 @@ DrawTooltipWidget* cloneDrawTooltipWidget(const void* pWidget)
 }
 
 // DrawLineWidget private functions
-DrawLineWidget* cloneDrawLineWidget(const void* pWidget)
+static DrawLineWidget* cloneDrawLineWidget(const void* pWidget)
 {
 	const DrawLineWidget* pOriginalWidget = (const DrawLineWidget*)pWidget;
 	DrawLineWidget* pClonedWidget = (DrawLineWidget*)tf_calloc(1, sizeof(DrawLineWidget));
@@ -781,7 +777,7 @@ DrawLineWidget* cloneDrawLineWidget(const void* pWidget)
 }
 
 // DrawCurveWidget private functions
-DrawCurveWidget* cloneDrawCurveWidget(const void* pWidget)
+static DrawCurveWidget* cloneDrawCurveWidget(const void* pWidget)
 {
 	const DrawCurveWidget* pOriginalWidget = (const DrawCurveWidget*)pWidget;
 	DrawCurveWidget* pClonedWidget = (DrawCurveWidget*)tf_calloc(1, sizeof(DrawCurveWidget));
@@ -795,19 +791,20 @@ DrawCurveWidget* cloneDrawCurveWidget(const void* pWidget)
 }
 
 // CustomWidget private functions
-CustomWidget* cloneCustomWidget(const void* pWidget)
+static CustomWidget* cloneCustomWidget(const void* pWidget)
 {
 	const CustomWidget* pOriginalWidget = (const CustomWidget*)pWidget;
 	CustomWidget* pClonedWidget = (CustomWidget*)tf_calloc(1, sizeof(CustomWidget));
 
 	pClonedWidget->pCallback = pOriginalWidget->pCallback;
 	pClonedWidget->pUserData = pOriginalWidget->pUserData;
+	pClonedWidget->pDestroyCallback = pOriginalWidget->pDestroyCallback;
 
 	return pClonedWidget;
 }
 
 // UIWidget private functions
-void cloneWidgetBase(UIWidget* pDstWidget, const UIWidget* pSrcWidget)
+static void cloneWidgetBase(UIWidget* pDstWidget, const UIWidget* pSrcWidget)
 {
 	pDstWidget->mType = pSrcWidget->mType;
 	strcpy(pDstWidget->mLabel, pSrcWidget->mLabel);
@@ -830,8 +827,8 @@ void cloneWidgetBase(UIWidget* pDstWidget, const UIWidget* pSrcWidget)
 
 
 
-// UIWidget public functions
-UIWidget* cloneWidget(const UIWidget* pOtherWidget)
+// UIWidget private functions
+static UIWidget* cloneWidget(const UIWidget* pOtherWidget)
 {
 	UIWidget* pWidget = (UIWidget*)tf_calloc(1, sizeof(UIWidget));
 	cloneWidgetBase(pWidget, pOtherWidget);
@@ -1044,7 +1041,7 @@ UIWidget* cloneWidget(const UIWidget* pOtherWidget)
 }
 
 // UIWidget public functions
-void processWidgetCallbacks(UIWidget* pWidget, bool deferred)
+static void processWidgetCallbacks(UIWidget* pWidget, bool deferred)
 {
 	if (!deferred)
 	{
@@ -1087,7 +1084,7 @@ void processWidgetCallbacks(UIWidget* pWidget, bool deferred)
 }
 
 // CollapsingHeaderWidget private functions
-void processCollapsingHeaderWidget(UIWidget* pWidget)
+static void processCollapsingHeaderWidget(UIWidget* pWidget)
 {
 	CollapsingHeaderWidget* pOriginalWidget = (CollapsingHeaderWidget*)(pWidget->pWidget);
 
@@ -1119,7 +1116,7 @@ void processCollapsingHeaderWidget(UIWidget* pWidget)
 }
 
 // DebugTexturesWidget private functions
-void processDebugTexturesWidget(UIWidget* pWidget)
+static void processDebugTexturesWidget(UIWidget* pWidget)
 {
 	DebugTexturesWidget* pOriginalWidget = (DebugTexturesWidget*)(pWidget->pWidget);
 
@@ -1134,14 +1131,14 @@ void processDebugTexturesWidget(UIWidget* pWidget)
 }
 
 // LabelWidget private functions
-void processLabelWidget(UIWidget* pWidget)
+static void processLabelWidget(UIWidget* pWidget)
 {
 	ImGui::Text("%s", pWidget->mLabel);
 	processWidgetCallbacks(pWidget);
 }
 
 // ColorLabelWidget private functions
-void processColorLabelWidget(UIWidget* pWidget)
+static void processColorLabelWidget(UIWidget* pWidget)
 {
 	ColorLabelWidget* pOriginalWidget = (ColorLabelWidget*)(pWidget->pWidget);
 
@@ -1150,21 +1147,21 @@ void processColorLabelWidget(UIWidget* pWidget)
 }
 
 // HorizontalSpaceWidget private functions
-void processHorizontalSpaceWidget(UIWidget* pWidget)
+static void processHorizontalSpaceWidget(UIWidget* pWidget)
 {
 	ImGui::SameLine();
 	processWidgetCallbacks(pWidget);
 }
 
 // SeparatorWidget private functions
-void processSeparatorWidget(UIWidget* pWidget)
+static void processSeparatorWidget(UIWidget* pWidget)
 {
 	ImGui::Separator();
 	processWidgetCallbacks(pWidget);
 }
 
 // VerticalSeparatorWidget private functions
-void processVerticalSeparatorWidget(UIWidget* pWidget)
+static void processVerticalSeparatorWidget(UIWidget* pWidget)
 {
 	VerticalSeparatorWidget* pOriginalWidget = (VerticalSeparatorWidget*)(pWidget->pWidget);
 
@@ -1177,7 +1174,7 @@ void processVerticalSeparatorWidget(UIWidget* pWidget)
 }
 
 // ButtonWidget private functions
-void processButtonWidget(UIWidget* pWidget)
+static void processButtonWidget(UIWidget* pWidget)
 {
 	unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
 	bstring label = bemptyfromarr(labelBuf);
@@ -1190,7 +1187,7 @@ void processButtonWidget(UIWidget* pWidget)
 }
 
 // SliderFloatWidget private functions
-void processSliderFloatWidget(UIWidget* pWidget)
+static void processSliderFloatWidget(UIWidget* pWidget)
 {
 	SliderFloatWidget* pOriginalWidget = (SliderFloatWidget*)(pWidget->pWidget);
 
@@ -1203,7 +1200,7 @@ void processSliderFloatWidget(UIWidget* pWidget)
 }
 
 // SliderFloat2Widget private functions
-void processSliderFloat2Widget(UIWidget* pWidget)
+static void processSliderFloat2Widget(UIWidget* pWidget)
 {
 	SliderFloat2Widget* pOriginalWidget = (SliderFloat2Widget*)(pWidget->pWidget);
 
@@ -1219,7 +1216,7 @@ void processSliderFloat2Widget(UIWidget* pWidget)
 }
 
 // SliderFloat3Widget private functions
-void processSliderFloat3Widget(UIWidget* pWidget)
+static void processSliderFloat3Widget(UIWidget* pWidget)
 {
 	SliderFloat3Widget* pOriginalWidget = (SliderFloat3Widget*)(pWidget->pWidget);
 
@@ -1234,7 +1231,7 @@ void processSliderFloat3Widget(UIWidget* pWidget)
 }
 
 // SliderFloat4Widget private functions
-void processSliderFloat4Widget(UIWidget* pWidget)
+static void processSliderFloat4Widget(UIWidget* pWidget)
 {
 	SliderFloat4Widget* pOriginalWidget = (SliderFloat4Widget*)(pWidget->pWidget);
 
@@ -1249,7 +1246,7 @@ void processSliderFloat4Widget(UIWidget* pWidget)
 }
 
 // SliderIntWidget private functions
-void processSliderIntWidget(UIWidget* pWidget)
+static void processSliderIntWidget(UIWidget* pWidget)
 {
 	SliderIntWidget* pOriginalWidget = (SliderIntWidget*)(pWidget->pWidget);
 
@@ -1262,7 +1259,7 @@ void processSliderIntWidget(UIWidget* pWidget)
 }
 
 // SliderUintWidget private functions
-void processSliderUintWidget(UIWidget* pWidget)
+static void processSliderUintWidget(UIWidget* pWidget)
 {
 	SliderUintWidget* pOriginalWidget = (SliderUintWidget*)(pWidget->pWidget);
 
@@ -1276,7 +1273,7 @@ void processSliderUintWidget(UIWidget* pWidget)
 }
 
 // RadioButtonWidget private functions
-void processRadioButtonWidget(UIWidget* pWidget)
+static void processRadioButtonWidget(UIWidget* pWidget)
 {
 	RadioButtonWidget* pOriginalWidget = (RadioButtonWidget*)(pWidget->pWidget);
 	unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
@@ -1289,7 +1286,7 @@ void processRadioButtonWidget(UIWidget* pWidget)
 }
 
 // CheckboxWidget private functions
-void processCheckboxWidget(UIWidget* pWidget)
+static void processCheckboxWidget(UIWidget* pWidget)
 {
 	CheckboxWidget* pOriginalWidget = (CheckboxWidget*)(pWidget->pWidget);
 
@@ -1302,7 +1299,7 @@ void processCheckboxWidget(UIWidget* pWidget)
 }
 
 // OneLineCheckboxWidget private functions
-void processOneLineCheckboxWidget(UIWidget* pWidget)
+static void processOneLineCheckboxWidget(UIWidget* pWidget)
 {
 	OneLineCheckboxWidget* pOriginalWidget = (OneLineCheckboxWidget*)(pWidget->pWidget);
 
@@ -1316,7 +1313,7 @@ void processOneLineCheckboxWidget(UIWidget* pWidget)
 }
 
 // CursorLocationWidget private functions
-void processCursorLocationWidget(UIWidget* pWidget)
+static void processCursorLocationWidget(UIWidget* pWidget)
 {
 	CursorLocationWidget* pOriginalWidget = (CursorLocationWidget*)(pWidget->pWidget);
 
@@ -1325,7 +1322,7 @@ void processCursorLocationWidget(UIWidget* pWidget)
 }
 
 // DropdownWidget private functions
-void processDropdownWidget(UIWidget* pWidget)
+static void processDropdownWidget(UIWidget* pWidget)
 {
 	DropdownWidget* pOriginalWidget = (DropdownWidget*)(pWidget->pWidget);
 
@@ -1364,7 +1361,7 @@ void processDropdownWidget(UIWidget* pWidget)
 }
 
 // ColumnWidget private functions
-void processColumnWidget(UIWidget* pWidget)
+static void processColumnWidget(UIWidget* pWidget)
 {
 	ColumnWidget* pOriginalWidget = (ColumnWidget*)(pWidget->pWidget);
 
@@ -1384,7 +1381,7 @@ void processColumnWidget(UIWidget* pWidget)
 }
 
 // ProgressBarWidget private functions
-void processProgressBarWidget(UIWidget* pWidget)
+static void processProgressBarWidget(UIWidget* pWidget)
 {
 	ProgressBarWidget* pOriginalWidget = (ProgressBarWidget*)(pWidget->pWidget);
 
@@ -1395,7 +1392,7 @@ void processProgressBarWidget(UIWidget* pWidget)
 }
 
 // ColorSliderWidget private functions
-void processColorSliderWidget(UIWidget* pWidget)
+static void processColorSliderWidget(UIWidget* pWidget)
 {
 	ColorSliderWidget* pOriginalWidget = (ColorSliderWidget*)(pWidget->pWidget);
 
@@ -1417,7 +1414,7 @@ void processColorSliderWidget(UIWidget* pWidget)
 }
 
 // HistogramWidget private functions
-void processHistogramWidget(UIWidget* pWidget)
+static void processHistogramWidget(UIWidget* pWidget)
 {
 	HistogramWidget* pOriginalWidget = (HistogramWidget*)(pWidget->pWidget);
 
@@ -1883,8 +1880,15 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
 		case WIDGET_TYPE_DRAW_TOOLTIP:
 		case WIDGET_TYPE_DRAW_LINE:
 		case WIDGET_TYPE_DRAW_CURVE:
+		{
+			break;
+		}
+
 		case WIDGET_TYPE_CUSTOM:
 		{
+			CustomWidget* pOriginalWidget = (CustomWidget*)(pWidget->pWidget);
+			if (pOriginalWidget->pDestroyCallback)
+				pOriginalWidget->pDestroyCallback(pOriginalWidget->pUserData);
 			break;
 		}
 
