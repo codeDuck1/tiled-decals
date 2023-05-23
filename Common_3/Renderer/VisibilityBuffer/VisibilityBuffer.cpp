@@ -825,6 +825,12 @@ void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertex
 		getResourceSizeAlign(&VBDescs[1], &sizeAligns[1]);
 		getResourceSizeAlign(&VBDescs[2], &sizeAligns[2]);
 
+		// TODO: There are issues when buffer size is greater than uint32_max, the value is truncated in D3D12 by one call to ID3D12Device::GetCopyableFootprints.
+		//       For now 4Gb of vertex buffer memory per attribute seems more than enough
+		ASSERT(sizeAligns[0].mSize <= UINT32_MAX);
+		ASSERT(sizeAligns[1].mSize <= UINT32_MAX);
+		ASSERT(sizeAligns[2].mSize <= UINT32_MAX);
+
 		const uint64_t totalRequiredSize = sizeAligns[0].mSize + sizeAligns[0].mAlignment +
 			sizeAligns[1].mAlignment + sizeAligns[1].mSize +
 			sizeAligns[2].mAlignment + sizeAligns[2].mSize;
@@ -850,8 +856,11 @@ void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertex
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
 	{
+		const uint64_t vertexOffset = (uint64_t)pDesc->mMaxStaticVertexCount + (uint64_t)pDesc->mMaxPreSkinnedVertexCountPerFrame * i;
+		ASSERT(vertexOffset <= UINT32_MAX && "If we support vertex buffers of more than UINT32_MAX bytes we need to either pass this variable to the shader as uint64 or place the Pre-Skin buffers at the beggining so that the offset is within limits.");
+
 		PreSkinBufferOffsets offsets = {};
-		offsets.vertexOffset = pDesc->mMaxStaticVertexCount + pDesc->mMaxPreSkinnedVertexCountPerFrame * i;
+		offsets.vertexOffset = (uint32_t)vertexOffset;
 
 		BufferLoadDesc desc = {};
 		desc.pData = &offsets;
