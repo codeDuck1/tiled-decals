@@ -590,9 +590,6 @@ static ResolutionData gGuiResolution = { NULL, NULL };
 const char* pPipelineCacheName = "PipelineCache.cache";
 PipelineCache* pPipelineCache = NULL;
 
-// Graphics.cpp
-extern RendererApi gSelectedRendererApi;
-
 /************************************************************************/
 // App implementation
 /************************************************************************/
@@ -2647,7 +2644,7 @@ public:
 
 #if defined(VULKAN)
 		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
-		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && gSelectedRendererApi == RENDERER_API_VULKAN;
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && pRenderer->mRendererApi == RENDERER_API_VULKAN;
 #else
 		bool addGeometryPassThrough = false;
 #endif

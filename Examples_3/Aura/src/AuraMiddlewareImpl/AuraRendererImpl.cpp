@@ -19,7 +19,7 @@
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 
-extern RendererApi gSelectedRendererApi;
+extern PlatformParameters gPlatformParameters;
 
 #if defined(ORBIS)
 namespace aura
@@ -40,7 +40,7 @@ void cmdCopyResource(Cmd* p_cmd, const TextureDesc* pDesc, Texture* pSrc, Buffer
 	ASSERT(pDst);
 
 #if defined(DIRECT3D12)
-	if (gSelectedRendererApi == RENDERER_API_D3D12)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
 	{
 		D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout = {};
 		D3D12_RESOURCE_DESC                Desc = pSrc->mDx.pResource->GetDesc();
@@ -60,7 +60,7 @@ void cmdCopyResource(Cmd* p_cmd, const TextureDesc* pDesc, Texture* pSrc, Buffer
 	}
 #endif
 #if defined(VULKAN)
-	if (gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		VkBufferImageCopy pCopy = {};
 		pCopy.bufferOffset = 0;
@@ -91,7 +91,7 @@ void cmdCopyResource(Cmd* p_cmd, const TextureDesc* pDesc, Texture* pSrc, Buffer
 void cmdCopyResource(Cmd* p_cmd, Buffer* pSrc, Texture* pDst)
 {
 #if defined(DIRECT3D12)
-	if (gSelectedRendererApi == RENDERER_API_D3D12)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
 	{
 		D3D12_PLACED_SUBRESOURCE_FOOTPRINT layout = {};
 		D3D12_RESOURCE_DESC                Desc = pDst->mDx.pResource->GetDesc();
@@ -119,8 +119,7 @@ void mapAsynchronousResources(Renderer* pRenderer)
 		Buffer* buffer = gAsyncBufferPointers[i];
 		if (buffer->pCpuMappedAddress == nullptr)
 		{
-			ReadRange range = { 0, 0 };
-			::mapBuffer(pRenderer, buffer, &range);
+			mapBuffer(pRenderer, buffer, NULL);
 		}
 	}
 

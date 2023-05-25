@@ -76,10 +76,11 @@ static UIComponent* pToggleVSyncComponent = NULL;
 static UIComponent* pReloadShaderComponent = NULL;
 static UIWidget*    pSwitchComponentLabelWidget = NULL;
 static UIWidget*    pSelectApUIWidget = NULL; 
-static uint32_t     gSelectedApiIndex = 0; 
+static UIWidget*    pSelectGraphicCardWidget = NULL; 
+static uint32_t     gSelectedApiIndex = 0;
 
 // Renderer.cpp
-extern RendererApi gSelectedRendererApi; 
+extern PlatformParameters gPlatformParameters;
 extern bool gD3D11Unsupported; 
 
 // WindowsWindow.cpp
@@ -225,9 +226,10 @@ void exitBaseSubsystems()
 // PLATFORM LAYER USER INTERFACE
 //------------------------------------------------------------------------
 
+// Must be called after Graphics::initRenderer()
 void setupPlatformUI(int32_t width, int32_t height)
 {
-	gSelectedApiIndex = gSelectedRendererApi;
+	gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
 
 #ifdef ENABLE_FORGE_UI
 
@@ -292,6 +294,17 @@ void setupPlatformUI(int32_t width, int32_t height)
 	pSelectApUIWidget->pOnEdited = [](void* pUserData) {ResetDesc resetDescriptor{ RESET_TYPE_API_SWITCH }; requestReset(&resetDescriptor); };
 	REGISTER_LUA_WIDGET(pSelectApUIWidget);
 
+	static const char* gpuNames[] = { gPlatformParameters.ppAvailableGpuNames[0], gPlatformParameters.ppAvailableGpuNames[1],
+		gPlatformParameters.ppAvailableGpuNames[2], gPlatformParameters.ppAvailableGpuNames[3] };
+
+	DropdownWidget selectGraphicCardUIWidget = {};
+	selectGraphicCardUIWidget.pData = &gPlatformParameters.mSelectedGpuIndex;
+	selectGraphicCardUIWidget.pNames = gpuNames;
+	selectGraphicCardUIWidget.mCount = gPlatformParameters.mAvailableGpuCount;
+
+	pSelectGraphicCardWidget = uiCreateComponentWidget(pAPISwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
+	pSelectGraphicCardWidget->pOnEdited = [](void* pUserData) {ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH }; requestReset(&resetDescriptor); };
+	REGISTER_LUA_WIDGET(pSelectGraphicCardWidget);
 #ifdef ENABLE_FORGE_SCRIPTING
 	LuaScriptDesc apiScriptDesc = {};
 	apiScriptDesc.pScriptFileName = "Test_API_Switching.lua";
@@ -398,7 +411,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 	gWindow->maximized = false;
 	gWindow->noresizeFrame = !pSettings->mDragToResize;
 	gWindow->borderlessWindow = pSettings->mBorderlessWindow;
-	gWindow->centered = pSettings->mCentered;
+	gWindow->centered = false; // pSettings->mCentered;
 	gWindow->forceLowDPI = pSettings->mForceLowDPI;
 	gWindow->overrideDefaultPosition = true;
 	gWindow->cursorCaptured = false;
@@ -445,7 +458,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 				ASSERT(false);
 				return -1;
 			}
-			gSelectedRendererApi = RENDERER_API_D3D11;
+			gPlatformParameters.mSelectedRendererApi = RENDERER_API_D3D11;
 			paramRenderingAPIFound = true;
 		}
 #endif
@@ -458,7 +471,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 				ASSERT(false);
 				return -1;
 			}
-			gSelectedRendererApi = RENDERER_API_D3D12;
+			gPlatformParameters.mSelectedRendererApi = RENDERER_API_D3D12;
 			paramRenderingAPIFound = true;
 		}
 #endif
@@ -471,7 +484,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 				ASSERT(false);
 				return -1;
 			}
-			gSelectedRendererApi = RENDERER_API_VULKAN;
+			gPlatformParameters.mSelectedRendererApi = RENDERER_API_VULKAN;
 			paramRenderingAPIFound = true;
 		}
 #endif
@@ -533,11 +546,17 @@ int WindowsMain(int argc, char** argv, IApp* app)
 					&pApp->pWindow->handle.window);
 			}
 
+			if (gResetDescriptor.mType & RESET_TYPE_GRAPHIC_CARD_SWITCH)
+			{
+				ASSERT(gPlatformParameters.mSelectedGpuIndex < gPlatformParameters.mAvailableGpuCount);
+				gPlatformParameters.mPreferedGpuId = gPlatformParameters.pAvailableGpuIds[gPlatformParameters.mSelectedGpuIndex];
+			}
+
 			gReloadDescriptor.mType = RELOAD_TYPE_ALL;
 			pApp->Unload(&gReloadDescriptor);
 			pApp->Exit();
 
-			gSelectedRendererApi = (RendererApi)gSelectedApiIndex;
+			gPlatformParameters.mSelectedRendererApi = (RendererApi)gSelectedApiIndex;
 			pSettings->mInitialized = false;
 
 			closeWindow(app->pWindow);
@@ -618,6 +637,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		dumpProfileData(benchmarkOutput, targetFrameCount);
 	}
 #endif
+
 
 	gReloadDescriptor.mType = RELOAD_TYPE_ALL;
 	pApp->mSettings.mQuit = true;

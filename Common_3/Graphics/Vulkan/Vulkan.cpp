@@ -2135,6 +2135,17 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuSettings->mIndirectRootConstant = false;
 	gpuSettings->mBuiltinDrawID = true;
 	gpuSettings->mTimestampQueries = gpuProperties->properties.limits.timestampPeriod > 0 && gpuProperties->properties.limits.timestampComputeAndGraphics;
+	/************************************************************************/
+	// To find VRAM in Vulkan, loop through all the heaps and find if the
+	// heap has the DEVICE_LOCAL_BIT flag set
+	/************************************************************************/
+	uint64_t totalTestVram = 0;
+	for (uint32_t i = 0; i < gpuMemoryProperties->memoryHeapCount; ++i)
+	{
+		if (VK_MEMORY_HEAP_DEVICE_LOCAL_BIT & gpuMemoryProperties->memoryHeaps[i].flags)
+			totalTestVram += gpuMemoryProperties->memoryHeaps[i].size;
+	}
+	gpuSettings->mVRAM = totalTestVram;
 	gpuSettings->mAllowBufferTextureInSameHeap = true;
 
 	gpuSettings->mWaveLaneCount = subgroupProperties.subgroupSize;
@@ -2164,20 +2175,20 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	gpuSettings->mSamplerAnisotropySupported = gpuFeatures->features.samplerAnisotropy;
 
 	//save vendor and model Id as string
-	snprintf(gpuSettings->mGpuVendorPreset.mModelId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", gpuProperties->properties.deviceID);
-	snprintf(gpuSettings->mGpuVendorPreset.mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", gpuProperties->properties.vendorID);
+	gpuSettings->mGpuVendorPreset.mModelId = gpuProperties->properties.deviceID;
+	gpuSettings->mGpuVendorPreset.mVendorId = gpuProperties->properties.vendorID;
 	strncpy(gpuSettings->mGpuVendorPreset.mGpuName, gpuProperties->properties.deviceName, MAX_GPU_VENDOR_STRING_LENGTH);
+	gpuSettings->mGpuVendorPreset.mGpuVendor = getGPUVendor(gpuProperties->properties.vendorID);
 
 	//TODO: Fix once vulkan adds support for revision ID
-	strncpy(gpuSettings->mGpuVendorPreset.mRevisionId, "0x00", MAX_GPU_VENDOR_STRING_LENGTH);
+	gpuSettings->mGpuVendorPreset.mRevisionId = 0;
 	gpuSettings->mGpuVendorPreset.mPresetLevel = getGPUPresetLevel(
 		gpuSettings->mGpuVendorPreset.mVendorId, gpuSettings->mGpuVendorPreset.mModelId,
 		gpuSettings->mGpuVendorPreset.mRevisionId);
 
 	//fill in driver info
 	uint32_t major, minor, secondaryBranch, tertiaryBranch;
-	GpuVendor vendor = getGPUVendor(gpuProperties->properties.vendorID);
-	switch (vendor)
+	switch (gpuSettings->mGpuVendorPreset.mGpuVendor)
 	{
 	case GPU_VENDOR_NVIDIA:
 		major = (gpuProperties->properties.driverVersion >> 22) & 0x3ff;
@@ -2193,7 +2204,7 @@ void util_query_gpu_settings(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* 
 	}
 
 	// #ANDROID_NOTE: Lot of driver issues on Mali with tessellation. Best to disable it
-	if (GPU_VENDOR_ARM == vendor)
+	if (GPU_VENDOR_ARM == gpuSettings->mGpuVendorPreset.mGpuVendor)
 	{
 		gpuSettings->mTessellationSupported = false;
 	}
@@ -2733,98 +2744,41 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	uint32_t*                     queueFamilyPropertyCount = (uint32_t*)alloca(gpuCount * sizeof(uint32_t));
 
 	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->mVk.pInstance, &gpuCount, gpus));
-	/************************************************************************/
-	// Select discrete gpus first
-	// If we have multiple discrete gpus prefer with bigger VRAM size
-	// To find VRAM in Vulkan, loop through all the heaps and find if the
-	// heap has the DEVICE_LOCAL_BIT flag set
-	/************************************************************************/
-	typedef bool (*DeviceBetterFunc)(
-		uint32_t, uint32_t, const GPUSettings*, const VkPhysicalDeviceProperties2*, const VkPhysicalDeviceMemoryProperties*);
-	DeviceBetterFunc isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex, const GPUSettings* gpuSettings,
-										 const VkPhysicalDeviceProperties2*      gpuProperties,
-										 const VkPhysicalDeviceMemoryProperties* gpuMemoryProperties) {
-		const GPUSettings& testSettings = gpuSettings[testIndex];
-		const GPUSettings& refSettings = gpuSettings[refIndex];
 
-		// First test the preset level
-		if (testSettings.mGpuVendorPreset.mPresetLevel != refSettings.mGpuVendorPreset.mPresetLevel)
-		{
-			return testSettings.mGpuVendorPreset.mPresetLevel > refSettings.mGpuVendorPreset.mPresetLevel;
-		}
-
-		// Next test discrete vs integrated/software
-		const VkPhysicalDeviceProperties& testProps = gpuProperties[testIndex].properties;
-		const VkPhysicalDeviceProperties& refProps = gpuProperties[refIndex].properties;
-
-		// If first is a discrete gpu and second is not discrete (integrated, software, ...), always prefer first
-		if (testProps.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && refProps.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
-		{
-			return true;
-		}
-
-		// If first is not a discrete gpu (integrated, software, ...) and second is a discrete gpu, always prefer second
-		if (testProps.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && refProps.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
-		{
-			return false;
-		}
-
-		// Compare by VRAM if both gpu's are of same type (integrated vs discrete)
-		if (testProps.vendorID == refProps.vendorID && testProps.deviceID == refProps.deviceID)
-		{
-			const VkPhysicalDeviceMemoryProperties& testMemoryProps = gpuMemoryProperties[testIndex];
-			const VkPhysicalDeviceMemoryProperties& refMemoryProps = gpuMemoryProperties[refIndex];
-			//if presets are the same then sort by vram size
-			VkDeviceSize totalTestVram = 0;
-			VkDeviceSize totalRefVram = 0;
-			for (uint32_t i = 0; i < testMemoryProps.memoryHeapCount; ++i)
-			{
-				if (VK_MEMORY_HEAP_DEVICE_LOCAL_BIT & testMemoryProps.memoryHeaps[i].flags)
-					totalTestVram += testMemoryProps.memoryHeaps[i].size;
-			}
-			for (uint32_t i = 0; i < refMemoryProps.memoryHeapCount; ++i)
-			{
-				if (VK_MEMORY_HEAP_DEVICE_LOCAL_BIT & refMemoryProps.memoryHeaps[i].flags)
-					totalRefVram += refMemoryProps.memoryHeaps[i].size;
-			}
-
-			return totalTestVram >= totalRefVram;
-		}
-
-		return false;
-	};
-
-	uint32_t     gpuIndex = UINT32_MAX;
-	GPUSettings* gpuSettings = (GPUSettings*)alloca(gpuCount * sizeof(GPUSettings));
+	// update renderer gpu settings
+	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
+	pRenderer->mAvailableGpuCounts = gpuCount;
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
-		util_query_gpu_settings(gpus[i], &gpuProperties[i], &gpuMemoryProperties[i], &gpuFeatures[i], &queueFamilyProperties[i], &queueFamilyPropertyCount[i], &gpuSettings[i]);
+		util_query_gpu_settings(gpus[i], &gpuProperties[i], &gpuMemoryProperties[i], &gpuFeatures[i],
+			&queueFamilyProperties[i], &queueFamilyPropertyCount[i], &pRenderer->pAvailableGpuSettings[i]);
+		VkQueueFamilyProperties* properties = queueFamilyProperties[i];
+		uint32_t                 count = queueFamilyPropertyCount[i];
 
-		LOGF(
-			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", i,
-			gpuSettings[i].mGpuVendorPreset.mVendorId, gpuSettings[i].mGpuVendorPreset.mModelId,
-			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), gpuSettings[i].mGpuVendorPreset.mGpuName);
-
-		// Check that gpu supports at least graphics
-		if (gpuIndex == UINT32_MAX || isDeviceBetter(i, gpuIndex, gpuSettings, gpuProperties, gpuMemoryProperties))
+		//select if graphics queue is available
+		bool isGraphicQueueAvailable = false;
+		for (uint32_t j = 0; j < count; j++)
 		{
-			uint32_t                 count = queueFamilyPropertyCount[i];
-			VkQueueFamilyProperties* properties = queueFamilyProperties[i];
-
-			//select if graphics queue is available
-			for (uint32_t j = 0; j < count; j++)
+			//get graphics queue family
+			if (properties[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)
 			{
-				//get graphics queue family
-				if (properties[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)
-				{
-					gpuIndex = i;
-					break;
-				}
+				isGraphicQueueAvailable = true;
+				break;
 			}
 		}
+		pRenderer->pAvailableGpuSettings[i].mGraphicQueueNotSupported = !isGraphicQueueAvailable;
+
+		LOGF(
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mVendorId,
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mModelId,
+			presetLevelToString(pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mPresetLevel),
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mGpuName
+		);
 	}
 
+	uint32_t gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
 
 	// If we don't own the instance or device, then we need to set the gpuIndex to the correct physical device
 #if defined(VK_USE_DISPATCH_TABLES)
@@ -2837,7 +2791,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 		}
 	}
 #endif
-
+	ASSERT(gpuIndex < pRenderer->mAvailableGpuCounts);
 	if (VK_PHYSICAL_DEVICE_TYPE_CPU == gpuProperties[gpuIndex].properties.deviceType)
 	{
 		LOGF(eERROR, "The only available GPU is of type VK_PHYSICAL_DEVICE_TYPE_CPU. Early exiting");
@@ -2846,18 +2800,20 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	}
 
 	ASSERT(gpuIndex != UINT32_MAX);
+
 	pRenderer->mVk.pGpu = gpus[gpuIndex];
 	pRenderer->mVk.pGpuProperties = (VkPhysicalDeviceProperties2*)tf_malloc(sizeof(VkPhysicalDeviceProperties2));
 	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
 	*pRenderer->mVk.pGpuProperties = gpuProperties[gpuIndex];
 	pRenderer->mVk.pGpuProperties->pNext = NULL;
-	*pRenderer->pSettings = gpuSettings[gpuIndex];
+	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
+	pRenderer->mCurrentGpuIndex = gpuIndex;
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pGpu);
 
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
 	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
@@ -3287,6 +3243,7 @@ static void RemoveDevice(Renderer* pRenderer)
 	vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &gVkAllocationCallbacks);
 	vkDestroyDevice(pRenderer->mVk.pDevice, &gVkAllocationCallbacks);
 	SAFE_FREE(pRenderer->pSettings);
+	SAFE_FREE(pRenderer->pAvailableGpuSettings);
 	SAFE_FREE(pRenderer->mVk.pGpuProperties);
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
@@ -3394,7 +3351,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		pContext->mGpus[realGpu].mVk.mGPUProperties = gpuProperties[i];
 		pContext->mGpus[realGpu].mVk.mGPUProperties.pNext = NULL;
 
-		LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", realGpu,
+		LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", realGpu,
 			gpuSettings[i].mGpuVendorPreset.mVendorId,
 			gpuSettings[i].mGpuVendorPreset.mModelId,
 			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel),
@@ -3432,6 +3389,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	ASSERT(mem);
 
 	Renderer* pRenderer = (Renderer*)mem;
+	pRenderer->mRendererApi = RENDERER_API_VULKAN;
 	pRenderer->mGpuMode = pDesc->mGpuMode;
 	pRenderer->mShaderTarget = pDesc->mShaderTarget;
 	pRenderer->mEnableGpuBasedValidation = pDesc->mEnableGPUBasedValidation;
@@ -6512,6 +6470,20 @@ void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 
 	SAFE_FREE(pRootSignature);
 }
+
+uint32_t vk_getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
+{
+	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
+	{
+		if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
+		{
+			return i;
+		}
+	}
+
+	return UINT32_MAX;
+}
+
 /************************************************************************/
 // Pipeline State Functions
 /************************************************************************/
@@ -8402,6 +8374,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 
 	addRootSignature = vk_addRootSignature;
 	removeRootSignature = vk_removeRootSignature;
+	getDescriptorIndexFromName = vk_getDescriptorIndexFromName;
 
 	// pipeline functions
 	addPipeline = vk_addPipeline;
