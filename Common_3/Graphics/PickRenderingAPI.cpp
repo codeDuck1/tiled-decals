@@ -61,6 +61,7 @@ removeShaderFn					removeShader;
 
 addRootSignatureFn				addRootSignature;
 removeRootSignatureFn			removeRootSignature;
+getDescriptorIndexFromNameFn	getDescriptorIndexFromName;
 
 // pipeline functions
 addPipelineFn					addPipeline;
@@ -188,9 +189,15 @@ DECLARE_INTERNAL_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Tex
 /************************************************************************/
 // Internal initialization settings
 /************************************************************************/
-RendererApi gSelectedRendererApi;
+
+// <-- This should move to graphic Properties --> */
 bool        gD3D11Unsupported = false; 
 bool        gGLESUnsupported = false; 
+// < ------------------------------------------ > */
+
+PlatformParameters gPlatformParameters;
+// GPUConfig.cpp
+uint32_t gPreferredGPUDeviceId = 0;
 
 /************************************************************************/
 // Internal initialization functions
@@ -271,6 +278,7 @@ static void initRendererAPI(const char* appName, const RendererDesc* pSettings, 
 {
 	switch (api)
 	{
+
 #if defined(DIRECT3D11)
 	case RENDERER_API_D3D11:
 		initD3D11Renderer(appName, pSettings, ppRenderer);
@@ -428,9 +436,9 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
 	gGLESUnsupported = true;
 
 	// Init requested renderer API
-	if (!apiIsUnsupported(gSelectedRendererApi))
+	if (!apiIsUnsupported(gPlatformParameters.mSelectedRendererApi))
 	{
-		initRendererContextAPI(appName, pSettings, ppContext, gSelectedRendererApi);
+		initRendererContextAPI(appName, pSettings, ppContext, gPlatformParameters.mSelectedRendererApi);
 	}
 	else
 	{
@@ -442,11 +450,11 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
 	// Fallback on other available APIs
 	for (uint32_t i = 0; i < RENDERER_API_COUNT && !*ppContext; ++i)
 	{
-		if (i == gSelectedRendererApi || apiIsUnsupported((RendererApi)i))
+		if (i == gPlatformParameters.mSelectedRendererApi || apiIsUnsupported((RendererApi)i))
 			continue;
 
-		gSelectedRendererApi = (RendererApi)i;
-		initRendererContextAPI(appName, pSettings, ppContext, gSelectedRendererApi);
+		gPlatformParameters.mSelectedRendererApi = (RendererApi)i;
+		initRendererContextAPI(appName, pSettings, ppContext, gPlatformParameters.mSelectedRendererApi);
 	}
 #endif
 }
@@ -455,7 +463,35 @@ void exitRendererContext(RendererContext* pContext)
 {
 	ASSERT(pContext);
 
-	exitRendererContextAPI(pContext, gSelectedRendererApi);
+	exitRendererContextAPI(pContext, gPlatformParameters.mSelectedRendererApi);
+}
+
+void clearPlatformParameters()
+{
+	gPlatformParameters.mAvailableGpuCount = 0;
+	gPlatformParameters.mSelectedGpuIndex = 0;
+}
+
+void updatePlatformParameters(Renderer* pRenderer)
+{
+	// Clear previous available gpu list
+	clearPlatformParameters();
+
+	// update available gpu list
+	if (pRenderer != NULL)
+	{
+		uint32_t gpuCount = pRenderer->mAvailableGpuCounts;
+		ASSERT(gpuCount <= MAX_MULTIPLE_GPUS);
+		gPlatformParameters.mSelectedRendererApi = pRenderer->mRendererApi;
+		gPlatformParameters.mAvailableGpuCount = gpuCount;
+		gPlatformParameters.mSelectedGpuIndex = pRenderer->mCurrentGpuIndex;
+		for (uint32_t i = 0; i < gpuCount; ++i)
+		{
+			GPUSettings& gpuSettings = pRenderer->pAvailableGpuSettings[i];
+			strncpy(gPlatformParameters.ppAvailableGpuNames[i], gpuSettings.mGpuVendorPreset.mGpuName, MAX_GPU_VENDOR_STRING_LENGTH);
+			gPlatformParameters.pAvailableGpuIds[i] = gpuSettings.mGpuVendorPreset.mModelId;
+		}
+	}
 }
 
 void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
@@ -468,10 +504,14 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 	gD3D11Unsupported = !pSettings->mD3D11Supported;
 	gGLESUnsupported = !pSettings->mGLESSupported;
 
+
+	// GPUConfig.cpp preferred device
+	gPreferredGPUDeviceId = gPlatformParameters.mPreferedGpuId;
+
 	// Init requested renderer API
-	if (!apiIsUnsupported(gSelectedRendererApi))
+	if (!apiIsUnsupported(gPlatformParameters.mSelectedRendererApi))
 	{
-		initRendererAPI(appName, pSettings, ppRenderer, gSelectedRendererApi);
+		initRendererAPI(appName, pSettings, ppRenderer, gPlatformParameters.mSelectedRendererApi);
 	}
 	else
 	{
@@ -483,37 +523,30 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 	// Fallback on other available APIs
 	for (uint32_t i = 0; i < RENDERER_API_COUNT && !*ppRenderer; ++i)
 	{
-		if (i == gSelectedRendererApi || apiIsUnsupported((RendererApi)i))
+		if (i == gPlatformParameters.mSelectedRendererApi || apiIsUnsupported((RendererApi)i))
 			continue;
 
-		gSelectedRendererApi = (RendererApi)i;
-		initRendererAPI(appName, pSettings, ppRenderer, gSelectedRendererApi);
+		gPlatformParameters.mSelectedRendererApi = (RendererApi)i;
+		initRendererAPI(appName, pSettings, ppRenderer, gPlatformParameters.mSelectedRendererApi);
 	}
 #endif
 
+	// Advanced renderer settings
 	if (pSettings->pExtendedSettings && *ppRenderer)
 		setExtendedSettings(pSettings->pExtendedSettings, (*ppRenderer)->pSettings);
+
+	// Update platform properties
+	updatePlatformParameters(*ppRenderer);
 }
 
 void exitRenderer(Renderer* pRenderer)
 {
 	ASSERT(pRenderer);
 
-	exitRendererAPI(pRenderer, gSelectedRendererApi);
+	exitRendererAPI(pRenderer, pRenderer->mRendererApi);
+
+	clearPlatformParameters();
 
 	gD3D11Unsupported = false;
 	gGLESUnsupported = false;
-}
-
-uint32_t getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
-{
-	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-	{
-		if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
-		{
-			return i;
-		}
-	}
-
-	return UINT32_MAX;
 }

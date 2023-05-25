@@ -25,27 +25,47 @@
 #include "GPUConfig.h"
 #include "../Utilities/Interfaces/IFileSystem.h"
 
+#define VENDOR_ID_NVIDIA 0x10DE
+#define VENDOR_ID_AMD 0x1002
+#define VENDOR_ID_AMD_1 0x1022
+#define VENDOR_ID_APPLE 0x106b
+#define VENDOR_ID_INTEL 0x163C
+#define VENDOR_ID_INTEL_1 0x8086
+#define VENDOR_ID_INTEL_2 0x8087
+#define VENDOR_ID_ARM 0x13b5
+#define VENDOR_ID_QCOM 0x5143
+#define VENDOR_ID_IMGTEC 0x1010
+#define VENDOR_ID_SAMSUNG 0x144D
+
 ///////////////////////////////////////////////////////////
 // HELPER DECLARATIONS
 #define INVALID_OPTION  UINT_MAX
+#define MAXIMUM_GPU_COMPARISON_CHOICES 256
+
+extern uint32_t gPreferredGPUDeviceId;
 
 typedef enum Field
 {
 	Invalid = -1,
-	VRAM,
-	VendorID, DeviceID,
-	TessellationSupport,
-	RasterOrderViewSupport,
 	ArgBufferMaxTextures,
-	Metal,
-	iOS,
-	XBox,
-	Android,
+	DeviceID,
+	DirectXFeatureLevel,
+	GpuPresetLevel,
+	GraphicQueueSupported,
+	IsHeadLess, // A Boolean value that indicates whether a GPU device does not have a connection to a display.
 	MaxPerStageDescriptorSampledImages,
+	RasterOrderViewSupport,
+	RayTracingSupported,
+	RayQuerySupported,
+	TessellationSupport,
+	VendorID,
+	VRAM,
+	WaveOpsSupport,
 } Field;
 
 // ------ Interpreting Helpers ------ //
 Field stringToField(const char* str);
+const char* fieldToString(Field field); 
 uint64_t getFieldValue(Field, GPUSettings const*);
 bool compare(const char* cmp, uint64_t, uint64_t);
 bool compare(const char* cmp, const char*, const char*);
@@ -53,6 +73,7 @@ uint32_t getSettingIndex(const char* string, uint32_t numSettings, const char** 
 
 // -------- Parsing Helpers ------- //
 char* stringToLower(char* str);
+bool contains(char* str, const char* sub_str);
 void fsReadFromStreamLine(FileStream* stream, char* pOutLine);
 void tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens);
 GPUPresetLevel getSinglePresetLevel(const char* line, const char* inVendorId, const char* inModelId, const char* inRevId);
@@ -74,8 +95,312 @@ void parseRule(uint32_t* pGameSetting,char* pGameSettingConstraints, uint32_t ga
 ///////////////////////////////////////////////////////////
 // CONFIG INTERFACE
 
+GpuVendor getGPUVendor(uint32_t vendorId)
+{
+	switch (vendorId)
+	{
+	case VENDOR_ID_NVIDIA:
+		return GPU_VENDOR_NVIDIA;
+	case VENDOR_ID_AMD:
+	case VENDOR_ID_AMD_1:
+		return GPU_VENDOR_AMD;
+	case VENDOR_ID_INTEL:
+	case VENDOR_ID_INTEL_1:
+	case VENDOR_ID_INTEL_2:
+		return GPU_VENDOR_INTEL;
+	case VENDOR_ID_ARM:
+		return GPU_VENDOR_ARM;
+	case VENDOR_ID_QCOM:
+		return GPU_VENDOR_QCOM;
+	case VENDOR_ID_IMGTEC:
+		return GPU_VENDOR_IMGTEC;
+	case VENDOR_ID_SAMSUNG:
+		return GPU_VENDOR_SAMSUNG;
+	case VENDOR_ID_APPLE:
+		return GPU_VENDOR_APPLE;
+	default:
+		return GPU_VENDOR_UNKNOWN;
+	}
+}
+
+// Naive parsing of vendor name, used for OpenGLES platform
+GpuVendor getVendorID(const char* vendorName)
+{
+	char lowerCase[MAX_GPU_VENDOR_STRING_LENGTH];
+	strcpy(lowerCase, vendorName);
+	stringToLower(lowerCase);
+
+	if (contains(lowerCase, "intel")) {
+		return GPU_VENDOR_INTEL;
+	}
+	else if (contains(lowerCase, "nvidia")) {
+		return GPU_VENDOR_NVIDIA;
+	}
+	else if (contains(lowerCase, "amd")) {
+		return GPU_VENDOR_AMD;
+	} 
+	else if (contains(lowerCase, "qualcomm"))
+	{
+		return GPU_VENDOR_QCOM;
+	}
+	else if (contains(lowerCase, "imagination technologies"))
+	{
+		return GPU_VENDOR_IMGTEC;
+	}
+	else if (contains(lowerCase, "samsung"))
+	{
+		return GPU_VENDOR_SAMSUNG;
+	}
+	else if (contains(lowerCase, "arm"))
+	{
+		return GPU_VENDOR_ARM;
+	}
+	else if (contains(lowerCase, "apple"))
+	{
+		return GPU_VENDOR_APPLE;
+	}
+
+	return GPU_VENDOR_UNKNOWN;
+}
+
+struct GPUComparisonRule
+{
+	Field field = Invalid;
+	char comparator[3] = ""; // optional
+	uint64_t comparatorValue = INVALID_OPTION;
+};
+
+struct GPUComparisonChoice
+{
+	GPUComparisonRule* gpuComparisonRules = NULL;
+	uint32_t nbComparisonRules = 0;
+};
+
+void parseGPUSelectionRules(GPUComparisonChoice* pGpuComparisonChoices, uint32_t* pNbChoices)
+{
+	FileStream fh = {};
+	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
+	{
+		LOGF(LogLevel::eWARNING, "gpu.cfg could not be found, first gpu found set as active gpu.");
+		return;
+	}
+
+	*pNbChoices = 0;
+	char choiceAction[MAX_GPU_VENDOR_STRING_LENGTH];
+	char choiceParameters[MAX_GPU_VENDOR_STRING_LENGTH];
+	char currentLineStr[1024] = {};
+
+	while (!fsStreamAtEnd(&fh))
+	{
+		fsReadFromStreamLine(&fh, currentLineStr);
+
+		// read files until BEGIN_GPU_SELECTION
+		size_t ruleLength = strcspn(currentLineStr, ";");
+		if (strncmp(currentLineStr, "BEGIN_GPU_SELECTION", ruleLength) == 0)
+		{
+			while (!fsStreamAtEnd(&fh))
+			{
+				fsReadFromStreamLine(&fh, currentLineStr);
+				const char* currentLine = currentLineStr;
+
+				// skip comments or empty line
+				ruleLength = strcspn(currentLine, "#");
+				const char* pLineEnd = currentLine + ruleLength;
+				while (currentLine != pLineEnd && isspace(*currentLine))
+					++currentLine;
+				if (currentLine == pLineEnd) continue;
+
+				// parse selection rule
+				ruleLength = strcspn(currentLine, ";");
+				if (strncmp(currentLine, "CHOICE", ruleLength) == 0)
+				{
+					GPUComparisonChoice* currentChoice = &pGpuComparisonChoices[*pNbChoices];
+					char* tokens[] = { choiceAction, choiceParameters };
+					uint32_t numTokens = sizeof(tokens) / sizeof(tokens[0]);
+					tokenizeLine(currentLine, pLineEnd, numTokens, tokens);
+					char* rulesBegin = choiceParameters;
+					char* rulesEnd = rulesBegin + strlen(choiceParameters);
+
+					// parse comparison rules separated by ","
+					while (rulesBegin < rulesEnd)
+					{
+						char* currentRule = rulesBegin;
+						currentChoice->nbComparisonRules++;
+						currentChoice->gpuComparisonRules = (GPUComparisonRule*)tf_realloc(currentChoice->gpuComparisonRules, currentChoice->nbComparisonRules * sizeof(GPUComparisonRule));
+						GPUComparisonRule* currentComparionRule = &currentChoice->gpuComparisonRules[currentChoice->nbComparisonRules - 1];
+						*currentComparionRule = {};
+
+						//  read in the field name
+						size_t optionLength = strcspn(currentRule, " <=>!,");
+						ASSERT(optionLength < MAX_GPU_VENDOR_STRING_LENGTH - 1);
+						char fieldName[MAX_GPU_VENDOR_STRING_LENGTH];
+						strncpy(fieldName, currentRule, optionLength);
+						fieldName[optionLength] = '\0';
+							currentComparionRule->field = stringToField(stringToLower(fieldName));
+
+						currentRule += optionLength;
+						currentRule += strspn(currentRule, " ");
+						optionLength = strspn(currentRule, "<=>!");
+						//  read in the comparator
+						if (optionLength > 0) {
+							strncpy(currentComparionRule->comparator, currentRule, optionLength);
+
+							currentRule += optionLength;
+							currentRule += strspn(currentRule, " ");
+							//  read in the value relative to the field
+							char parsedValue[MAX_GPU_VENDOR_STRING_LENGTH];
+							optionLength = strcspn(currentRule, ",");
+							strncpy(parsedValue, currentRule, optionLength);
+							parsedValue[optionLength] = '\0';
+							// hack for preferred gpu
+							if (strstr(parsedValue, "PreferredGPU") != 0) {
+								currentComparionRule->comparatorValue = gPreferredGPUDeviceId;
+							}
+							else {
+								int base = (currentComparionRule->field == VendorID || currentComparionRule->field == DeviceID) ? 16 : 10;
+								currentComparionRule->comparatorValue = (uint64_t)strtoll(parsedValue, NULL, base);
+							}
+
+							currentRule += optionLength;
+						}
+
+						if (currentComparionRule->field == Invalid) {
+							currentChoice->nbComparisonRules--;
+							LOGF(eDEBUG, "Extended Config| GPU selection invalid Field name: '%s'.", fieldName);
+						}
+
+						// finish current rule  
+						currentRule += strspn(currentRule, " <=>!,");
+						rulesBegin = currentRule;
+					}
+					(*pNbChoices)++;
+				}
+
+				// stop until END_GPU_SELECTION
+				if (strncmp(currentLine, "END_GPU_SELECTION", ruleLength) == 0)
+				{
+					size_t fileSize = fh.pIO->GetFileSize(&fh);
+					fh.pIO->Seek(&fh, SBO_START_OF_FILE, fileSize);
+					break;
+				}
+			}
+		}
+	}
+
+	// log current rules
+	LOGF(eINFO, "GPU selection settings:");
+	for (uint32_t choiceIndex = 0; choiceIndex < *pNbChoices; choiceIndex++)
+	{
+		char choiceStr[1024] = { '\0' };
+		GPUComparisonChoice* currentGPUChoice = &pGpuComparisonChoices[choiceIndex];
+		for (uint32_t ruleIndex = 0; ruleIndex < currentGPUChoice->nbComparisonRules; ruleIndex++)
+		{
+			char ruleStr[128] = { '\0' };
+			GPUComparisonRule* currentRule = &currentGPUChoice->gpuComparisonRules[ruleIndex];
+			if (currentRule->comparatorValue != INVALID_OPTION)
+			{
+				sprintf(ruleStr, "%s %s %u", fieldToString(currentRule->field), currentRule->comparator, uint32_t(currentRule->comparatorValue));
+			}
+			else {
+				sprintf(ruleStr, "%s", fieldToString(currentRule->field));
+			}
+			if (ruleIndex > 0)
+				strcat(choiceStr, " && ");
+			strcat(choiceStr, ruleStr);
+		}
+		LOGF(eINFO, "    Rule: %s", choiceStr);
+	}
+
+	fsCloseStream(&fh);
+}
+
+uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
+{
+	uint32_t gpuIndex = gpuCount > 0 ? 0 : UINT32_MAX;
+
+	uint32_t nbChoices = 0;
+	GPUComparisonChoice gpuComparisonChoices[MAXIMUM_GPU_COMPARISON_CHOICES];
+	parseGPUSelectionRules(gpuComparisonChoices, &nbChoices);
+
+	typedef bool (*DeviceBetterFn)(GPUSettings* testSettings, GPUSettings* refSettings, GPUComparisonChoice* choices, uint32_t nbChoices);
+	DeviceBetterFn isDeviceBetterThan = [](GPUSettings* testSettings, GPUSettings* refSettings, GPUComparisonChoice* choices, uint32_t nbChoices) -> bool {
+		
+		for (uint32_t choiceIndex = 0; choiceIndex < nbChoices; choiceIndex++)
+		{
+			GPUComparisonChoice* currentGPUChoice = &choices[choiceIndex];
+			for (uint32_t ruleIndex = 0; ruleIndex < currentGPUChoice->nbComparisonRules; ruleIndex++)
+			{
+				GPUComparisonRule* currentRule = &currentGPUChoice->gpuComparisonRules[ruleIndex];
+				if (currentRule->field != Invalid)
+				{
+					bool refPass = true;
+					bool testPass = true;
+					uint64_t refValue = getFieldValue(currentRule->field, refSettings);
+					uint64_t testValue = getFieldValue(currentRule->field, testSettings);
+					if (refValue != INVALID_OPTION && testValue != INVALID_OPTION) {
+						if (currentRule->comparatorValue != INVALID_OPTION) {
+							refPass &= compare(currentRule->comparator, refValue, currentRule->comparatorValue);
+							testPass &= compare(currentRule->comparator, testValue, currentRule->comparatorValue);
+						}
+						else {
+							testPass &= testValue >= refValue;
+							refPass &= refValue >= testValue;
+						}
+					}
+
+					if (testPass != refPass)
+						return testPass && !refPass;
+				}
+			}
+		}
+
+		return false;
+	};
+
+	// perform gpu selection based on gpu.cfg rules
+	for (uint32_t i = 1; i < gpuCount; ++i)
+	{
+		if (isDeviceBetterThan(&availableSettings[i], &availableSettings[gpuIndex], gpuComparisonChoices, nbChoices))
+		{
+			gpuIndex = i;
+		}
+	}
+
+	for (uint32_t i = 0; i < nbChoices; i++) {
+		tf_free(gpuComparisonChoices[i].gpuComparisonRules);
+	}
+
+	// if there are no rules, we select the preffered gpu and avoid gpu chipset
+	if (nbChoices == 0)
+	{
+		for (uint32_t i = 0; i < gpuCount; ++i)
+		{
+			if (availableSettings[i].mGpuVendorPreset.mGpuVendor != GPU_VENDOR_INTEL)
+			{
+				gpuIndex = i;
+			}
+
+			if (availableSettings[i].mGpuVendorPreset.mModelId == gPreferredGPUDeviceId)
+			{
+				gpuIndex = i;
+				break;
+			}
+		}
+	}
+
+	// Last hard coded rule checking, should we get rid of this one ?
+#ifdef VULKAN
+	if (availableSettings[gpuIndex].mGraphicQueueNotSupported)
+	{
+		gpuIndex = UINT32_MAX;
+	}
+#endif
+
+	return gpuIndex;
+}
+
 //Reads the gpu config and sets the preset level of all available gpu's
-GPUPresetLevel getGPUPresetLevel(const char* vendorId, const char* modelId, const char* revId)
+GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t revId)
 {
 	FileStream fh = {};
 	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
@@ -85,6 +410,13 @@ GPUPresetLevel getGPUPresetLevel(const char* vendorId, const char* modelId, cons
 	}
 
 	GPUPresetLevel foundLevel = GPU_PRESET_LOW;
+
+	char vendorIdStr[MAX_GPU_VENDOR_STRING_LENGTH];
+	char modelIdStr[MAX_GPU_VENDOR_STRING_LENGTH];
+	char revIdStr[MAX_GPU_VENDOR_STRING_LENGTH];
+	snprintf(vendorIdStr, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", vendorId);
+	snprintf(modelIdStr, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", modelId);
+	snprintf(revIdStr, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", revId);
 
 	char gpuCfgString[1024] = {};
 	while (!fsStreamAtEnd(&fh))
@@ -96,7 +428,7 @@ GPUPresetLevel getGPUPresetLevel(const char* vendorId, const char* modelId, cons
 		if (strncmp(gpuCfgString, "OPT", length) == 0 || strncmp(gpuCfgString, "RULE", length) == 0)
 			continue;
 
-		GPUPresetLevel level = getSinglePresetLevel(gpuCfgString, vendorId, modelId, revId);
+		GPUPresetLevel level = getSinglePresetLevel(gpuCfgString, vendorIdStr, modelIdStr, revIdStr);
 		// Do something with the tok
 		if (level != GPU_PRESET_NONE)
 		{
@@ -170,63 +502,101 @@ GPUPresetLevel stringToPresetLevel(const char* presetLevel)
 // --- Interpreting Helpers --- //
 Field stringToField(const char* str)
 {
-	if (stricmp(str, "vram") == 0)                               return Field::VRAM;
-	if (stricmp(str, "vendorid") == 0)                           return Field::VendorID;
-	if (stricmp(str, "deviceid") == 0)                           return Field::DeviceID;
-	if (stricmp(str, "tessellationsupport") == 0)                return Field::TessellationSupport;
-	if (stricmp(str, "rasterorderviewsupport") == 0)             return Field::RasterOrderViewSupport;
-	if (stricmp(str, "argbuffermaxtextures") == 0)               return Field::ArgBufferMaxTextures;
-	if (stricmp(str, "metal") == 0)                              return Field::Metal;
-	if (stricmp(str, "ios") == 0)                                return Field::iOS;
-	if (stricmp(str, "xbox") == 0)                               return Field::XBox;
-	if (stricmp(str, "android") == 0)                            return Field::Android;
-	if (stricmp(str, "maxperstagedescriptorsampledimages") == 0) return Field::MaxPerStageDescriptorSampledImages;
+	if (strcmp(str, "argbuffermaxtextures") == 0)				return Field::ArgBufferMaxTextures;
+	if (strcmp(str, "deviceid") == 0)							return Field::DeviceID;
+	if (strcmp(str, "directxfeaturelevel") == 0)				return Field::DirectXFeatureLevel;
+	if (strcmp(str, "gpupresetlevel") == 0)						return Field::GpuPresetLevel;
+	if (strcmp(str, "graphicqueuesupported") == 0)				return Field::GraphicQueueSupported;
+	if (strcmp(str, "isheadless") == 0)							return Field::IsHeadLess;
+	if (strcmp(str, "maxperstagedescriptorsampledimages") == 0)	return Field::MaxPerStageDescriptorSampledImages;
+	if (strcmp(str, "raytracingsupported") == 0)				return Field::RayTracingSupported;
+	if (strcmp(str, "rayquerysupported") == 0)					return Field::RayQuerySupported;
+	if (strcmp(str, "rasterorderviewsupport") == 0)				return Field::RasterOrderViewSupport;
+	if (strcmp(str, "tessellationsupport") == 0)				return Field::TessellationSupport;
+	if (strcmp(str, "vendorid") == 0)							return Field::VendorID;
+	if (strcmp(str, "vram") == 0)								return Field::VRAM;
+	if (strcmp(str, "waveopssupport") == 0)						return Field::WaveOpsSupport;
 
 	return Field::Invalid;
+}
+
+const char* fieldToString(Field field)
+{
+	switch (field)
+	{
+		case Field::ArgBufferMaxTextures: return "argbuffermaxtextures";
+		case Field::DeviceID: return "deviceid";
+		case Field::DirectXFeatureLevel: return "directxfeaturelevel";
+		case Field::GpuPresetLevel: return "gpupresetlevel";
+		case Field::GraphicQueueSupported: return "graphicqueuesupported";
+		case Field::IsHeadLess: return "isheadless";
+		case Field::MaxPerStageDescriptorSampledImages: return "maxperstagedescriptorsampledimages";
+		case Field::RayTracingSupported: return "raytracingsupported";
+		case Field::RayQuerySupported: return "rayquerysupported";
+		case Field::RasterOrderViewSupport: return "rasterorderviewsupport";
+		case Field::TessellationSupport: return "tessellationsupport";
+		case Field::VendorID: return "vendorid";
+		case Field::VRAM: return "vram";
+		case Field::WaveOpsSupport: return "waveopssupport";
+
+		default: return "invalid";
+	}
 }
 
 uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 {
 	switch (field)
 	{
-	case Field::VRAM:
-		return pSettings->mVRAM;
+
+#ifdef ANDROID
+	case Field::MaxPerStageDescriptorSampledImages:
+		return pSettings->mMaxPerStageDescriptorSampledImages;
+#endif
+	case Field::DeviceID:
+		return pSettings->mGpuVendorPreset.mModelId;
+
+	case Field::GpuPresetLevel:
+		return (uint64_t)pSettings->mGpuVendorPreset.mPresetLevel;
+
+#ifdef VULKAN
+	case Field::GraphicQueueSupported:
+		return (uint64_t)!pSettings->mGraphicQueueNotSupported;
+#endif
+
+	case Field::RayTracingSupported:
+		return (uint64_t)pSettings->mRaytracingSupported;
+
+	case Field::RayQuerySupported:
+		return (uint64_t)pSettings->mRayQuerySupported;
+
+	case Field::RasterOrderViewSupport:
+		return (uint64_t)pSettings->mROVsSupported;
 
 	case Field::VendorID:
-		return (uint32_t)strtol(pSettings->mGpuVendorPreset.mVendorId, NULL, 16);
+		return pSettings->mGpuVendorPreset.mVendorId;
 
-	case Field::DeviceID:
-		return (uint32_t)strtol(pSettings->mGpuVendorPreset.mModelId, NULL, 16);
+	case Field::VRAM:
+		return pSettings->mVRAM;
 
 	case Field::TessellationSupport:
 		return pSettings->mTessellationSupported;
 
-	case Field::RasterOrderViewSupport:
-		return pSettings->mROVsSupported;
+	case Field::WaveOpsSupport:
+		return (uint64_t)pSettings->mWaveOpsSupportFlags;
 
 #ifdef METAL
-	case Field::Metal:
-		return 1;
-
 	case Field::ArgBufferMaxTextures:
 		return pSettings->mArgumentBufferMaxTextures;
 #endif
 
-#ifdef TARGET_IOS
-	case Field::iOS:
-		return 1;
+#if defined(METAL) && !defined(TARGET_IOS)
+	case Field::IsHeadLess:
+		return pSettings->mIsHeadLess;
 #endif
 
-#ifdef XBOX
-	case Field::XBox:
-		return 1;
-#endif
-
-#ifdef ANDROID
-	case Field::Android:
-		return 1;
-	case Field::MaxPerStageDescriptorSampledImages:
-		return pSettings->mMaxPerStageDescriptorSampledImages;
+#if defined(DIRECT3D11) || defined(DIRECT3D12)
+	case Field::DirectXFeatureLevel:
+		return pSettings->mMaxSupportedFeatureLevel;
 #endif
 
 	default:
@@ -269,6 +639,11 @@ char* stringToLower(char* str)
 	for (char* p = str; *p != '\0'; ++p)
 		*p = tolower(*p);
 	return str;
+}
+
+bool contains(char* str, const char* substr)
+{
+	return strstr(str, substr) != nullptr;
 }
 
 void fsReadFromStreamLine(FileStream* stream, char* pOutLine)
@@ -395,10 +770,14 @@ bool parseConfigLine(
 	tokenizeLine(pLine, pLineEnd, numTokens, tokens);
 
 	// validate required fields
-	if (pOutVendorId[0] == '\0' ||
+	if ((pOutVendorId[0] == '\0' ||
 		pOutModelId[0] == '\0' ||
 		presetLevel[0] == '\0' ||
-		pOutModelName[0] == '\0')
+		pOutModelName[0] == '\0') &&
+		(strcmp(pOutVendorId,"BEGIN_GPU_SELECTION") > 0) &&
+		(strcmp(pOutVendorId, "CHOICE") > 0) &&
+		(strcmp(pOutVendorId, "END_GPU_SELECTION") > 0)
+		)
 	{
 		LOGF(eWARNING, "GPU config requires VendorId, DeviceId, Classification and Name. "
 			"Following line has invalid format:\n'%s'", pOrigLine);

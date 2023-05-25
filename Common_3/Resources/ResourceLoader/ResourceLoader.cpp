@@ -111,7 +111,7 @@ DECLARE_RENDERER_FUNCTION(
 DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
 DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
 
-extern RendererApi gSelectedRendererApi;
+extern PlatformParameters gPlatformParameters;
 
 struct ShaderByteCodeBuffer
 {
@@ -755,7 +755,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 {
 	Buffer* buffer;
 #if defined(DIRECT3D11)
-	if (gSelectedRendererApi == RENDERER_API_D3D11)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
 	{
 		// There is no such thing as staging buffer in D3D11
 		// To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
@@ -767,7 +767,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 	else
 #endif
 #if defined(GLES)
-		if (gSelectedRendererApi == RENDERER_API_GLES)
+		if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 	{
 		// There is no such thing as staging buffer in D3D11
 		// To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
@@ -807,7 +807,7 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
 
 		CopyResourceSet& resourceSet = pCopyEngine->resourceSets[i];
 #if defined(DIRECT3D11)
-		if (gSelectedRendererApi != RENDERER_API_D3D11)
+		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
 #endif
 			addFence(pRenderer, &resourceSet.pFence);
 
@@ -843,7 +843,7 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 		removeCmd(pRenderer, resourceSet.pCmd);
 		removeCmdPool(pRenderer, resourceSet.pCmdPool);
 #if defined(DIRECT3D11)
-		if (gSelectedRendererApi != RENDERER_API_D3D11)
+		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
 #endif
 		{
 			removeFence(pRenderer, resourceSet.pFence);
@@ -868,7 +868,7 @@ static bool waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine, size
 	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[activeSet];
 	bool             completed = true;
 #if defined(DIRECT3D11)
-	if (gSelectedRendererApi != RENDERER_API_D3D11)
+	if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
 	{
 #endif
 		FenceStatus status;
@@ -1004,7 +1004,7 @@ static UploadFunctionResult
 
 #if defined(VULKAN)
 	TextureBarrier barrier;
-	if (!texUpdateDesc.mSkipBarrier && gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (!texUpdateDesc.mSkipBarrier && gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -1124,7 +1124,7 @@ static UploadFunctionResult
 	}
 
 #if defined(VULKAN)
-	if (!texUpdateDesc.mSkipBarrier && gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (!texUpdateDesc.mSkipBarrier && gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		barrier = { texture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -2482,7 +2482,7 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 		arrpush(pCopyEngine->mWaitSemaphores, pTextureCopy.pWaitSemaphore);
 
 #if defined(VULKAN)
-	if (gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		TextureBarrier barrier = { texture, pTextureCopy.mTextureState, RESOURCE_STATE_COPY_SOURCE };
 		barrier.mAcquire = 1;
@@ -2491,7 +2491,7 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 	}
 #endif
 #if defined(DIRECT3D12)
-	if (gSelectedRendererApi == RENDERER_API_D3D12)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
 	{
 		TextureBarrier barrier = { texture, pTextureCopy.mTextureState, RESOURCE_STATE_COPY_SOURCE };
 		barrier.mAcquire = 1;
@@ -2524,7 +2524,7 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 #endif
 	cmdCopySubresource(cmd, pTextureCopy.pBuffer, pTextureCopy.pTexture, &subresourceDesc);
 #if defined(DIRECT3D12)
-	if (gSelectedRendererApi == RENDERER_API_D3D12)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
 	{
 		TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_SOURCE, pTextureCopy.mTextureState };
 		barrier.mRelease = 1;
@@ -2559,7 +2559,7 @@ static void streamerThreadFunc(void* pThreadData)
 
 #if defined(GLES)
 	GLContext localContext;
-	if (gSelectedRendererApi == RENDERER_API_GLES)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 	{
 		if (!pLoader->mDesc.mSingleThreaded)
 			initGLContext(pLoader->ppRenderers[0]->mGLES.pConfig, &localContext, pLoader->ppRenderers[0]->mGLES.pContext);
@@ -2716,10 +2716,10 @@ static void streamerThreadFunc(void* pThreadData)
 	{
 		streamerFlush(&pLoader->pCopyEngines[nodeIndex], pLoader->mCopyEngineSet);
 #if defined(DIRECT3D11)
-		if (gSelectedRendererApi != RENDERER_API_D3D11)
+		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
 #endif
 #if defined(GLES)
-			if (gSelectedRendererApi != RENDERER_API_GLES)
+			if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES)
 #endif
 			{
 				waitQueueIdle(pLoader->pCopyEngines[nodeIndex].pQueue);
@@ -2730,7 +2730,7 @@ static void streamerThreadFunc(void* pThreadData)
 	freeAllUploadMemory();
 
 #if defined(GLES)
-	if (gSelectedRendererApi == RENDERER_API_GLES)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 	{
 		if (!pResourceLoader->mDesc.mSingleThreaded)
 			removeGLContext(&localContext);
@@ -2809,12 +2809,12 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 #endif
 
 #if defined(DIRECT3D11)
-	if (gSelectedRendererApi == RENDERER_API_D3D11)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
 		pLoader->mDesc.mSingleThreaded = true;
 #endif
 
 #if defined(ANDROID) && defined(USE_MULTIPLE_RENDER_APIS)
-	gUma = gSelectedRendererApi == RENDERER_API_VULKAN;
+	gUma = gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN;
 #endif
 
 	// Create dedicated resource loader thread.
@@ -2844,10 +2844,10 @@ static void exitResourceLoader(ResourceLoader* pLoader)
 	{
 		streamerFlush(&pLoader->pUploadEngines[nodeIndex], pLoader->mUploadEngineSet[nodeIndex]);
 #if defined(DIRECT3D11)
-		if (gSelectedRendererApi != RENDERER_API_D3D11)
+		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
 #endif
 #if defined(GLES)
-			if (gSelectedRendererApi != RENDERER_API_GLES)
+			if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES)
 #endif
 			{
 				waitQueueIdle(pLoader->pUploadEngines[nodeIndex].pQueue);
@@ -3722,7 +3722,7 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 			Cmd* cmd = acquireCmd(pCopyEngine, activeSet);
 #if defined(VULKAN)
 			// Vulkan requires initial layout transition as API provides no way in vkCreateImage
-			if (gSelectedRendererApi == RENDERER_API_VULKAN)
+			if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 			{
 				TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
 				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -3759,7 +3759,7 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 
 		// Transition texture to desired state for Vulkan since all Vulkan resources are created in undefined state
 #if defined(VULKAN)
-		if (gSelectedRendererApi == RENDERER_API_VULKAN)
+		if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 		{
 			ResourceState startState = pTextureDesc->pDesc->mStartState;
 			// Check whether this is required (user specified a state other than undefined / common)
@@ -4491,7 +4491,7 @@ static bool load_shader_stage_byte_code(
 		uint64_t derivativeHash = 0;
 
 #if defined(VULKAN)
-		if (gSelectedRendererApi == RENDERER_API_VULKAN)
+		if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 		{
 			// Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
 			derivativeHash =
@@ -4515,7 +4515,7 @@ static bool load_shader_stage_byte_code(
 
 #if defined(GLES)
 #if defined(USE_MULTIPLE_RENDER_APIS)
-				if (gSelectedRendererApi == RENDERER_API_GLES)
+				if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 #endif
 				{
 					bool success = false;
@@ -4560,7 +4560,7 @@ static bool load_shader_stage_byte_code(
 
 static const char* getShaderPlatformName()
 {
-	switch (gSelectedRendererApi)
+	switch (gPlatformParameters.mSelectedRendererApi)
 	{
 #if defined(DIRECT3D12)
 #if defined(SCARLETT)
@@ -4774,7 +4774,7 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
 
 	char rendererApi[FS_MAX_PATH] = {};
 #if defined(USE_MULTIPLE_RENDER_APIS)
-	switch (gSelectedRendererApi)
+	switch (gPlatformParameters.mSelectedRendererApi)
 	{
 #if defined(DIRECT3D12)
 		case RENDERER_API_D3D12: strcat(rendererApi, "DIRECT3D12/"); break;
@@ -4824,7 +4824,7 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 
 	char rendererApi[FS_MAX_PATH] = {};
 #if defined(USE_MULTIPLE_RENDER_APIS)
-	switch (gSelectedRendererApi)
+	switch (gPlatformParameters.mSelectedRendererApi)
 	{
 #if defined(DIRECT3D12)
 		case RENDERER_API_D3D12: strcat(rendererApi, "DIRECT3D12/"); break;

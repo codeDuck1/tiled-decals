@@ -3674,8 +3674,8 @@ void ProfileDumpHtml(ProfileWriteCallback CB, void* Handle, int nMaxFrames, cons
     if (g_Profile.pGpuSettings != NULL)
     {
         ProfilePrintf(CB, Handle, "var GpuName = '%s';\n", g_Profile.pGpuSettings->mGpuVendorPreset.mGpuName);
-        ProfilePrintf(CB, Handle, "var VendorID = '%s';\n", g_Profile.pGpuSettings->mGpuVendorPreset.mVendorId);
-        ProfilePrintf(CB, Handle, "var ModelID = '%s';\n", g_Profile.pGpuSettings->mGpuVendorPreset.mModelId);
+        ProfilePrintf(CB, Handle, "var VendorID = '%#x';\n", g_Profile.pGpuSettings->mGpuVendorPreset.mVendorId);
+        ProfilePrintf(CB, Handle, "var ModelID = '%#x';\n", g_Profile.pGpuSettings->mGpuVendorPreset.mModelId);
     }
 
 	uint64_t nTicks = P_TICK();
@@ -4243,8 +4243,8 @@ void dumpBenchmarkData(IApp::Settings* pSettings, const char* outFilename, const
 		bformata(&output, "\"Width\": %d, \n", pSettings->mWidth);
 		bformata(&output, "\"Height\": %d, \n\n", pSettings->mHeight);
 		bformata(&output, "\"GpuName\": \"%s\", \n", g_Profile.pGpuSettings->mGpuVendorPreset.mGpuName);
-		bformata(&output, "\"VendorID\": \"%s\", \n", g_Profile.pGpuSettings->mGpuVendorPreset.mVendorId);
-		bformata(&output, "\"ModelID\": \"%s\", \n\n", g_Profile.pGpuSettings->mGpuVendorPreset.mModelId);
+		bformata(&output, "\"VendorID\": \"%#x\", \n", g_Profile.pGpuSettings->mGpuVendorPreset.mVendorId);
+		bformata(&output, "\"ModelID\": \"%#x\", \n\n", g_Profile.pGpuSettings->mGpuVendorPreset.mModelId);
 
         const Profile& S = *ProfileGet();
         for (uint32_t groupIndex = 0; groupIndex < S.nGroupCount; ++groupIndex)

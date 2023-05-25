@@ -96,7 +96,7 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Graphics.cpp">
+    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\PickRenderingApi.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">

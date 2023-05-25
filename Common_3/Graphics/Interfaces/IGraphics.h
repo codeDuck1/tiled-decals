@@ -62,7 +62,7 @@ enum
 	MAX_LINKED_GPUS = 4,
 	/// Max number of GPUs in unlinked mode
 	MAX_UNLINKED_GPUS = 4,
-	/// Max number of GPus for either linked or unlinked mode.
+	/// Max number of GPus for either linked or unlinked mode. must update WindowsBase::setupPlatformUI accordingly
 	MAX_MULTIPLE_GPUS = 4,
 	MAX_RENDER_TARGET_ATTACHMENTS = 8,
 	MAX_VERTEX_BINDINGS = 15,
@@ -216,6 +216,20 @@ typedef enum ResourceMemoryUsage
 	RESOURCE_MEMORY_USAGE_COUNT,
 	RESOURCE_MEMORY_USAGE_MAX_ENUM = 0x7FFFFFFF
 } ResourceMemoryUsage;
+
+
+typedef struct PlatformParameters
+{
+	// RendererAPI
+	RendererApi mSelectedRendererApi;
+	// Available GPU capabilities
+	char ppAvailableGpuNames[MAX_MULTIPLE_GPUS][MAX_GPU_VENDOR_STRING_LENGTH];
+	uint32_t pAvailableGpuIds[MAX_MULTIPLE_GPUS];
+	uint32_t mAvailableGpuCount;
+	uint32_t mSelectedGpuIndex;
+	// Could add swap chain size, render target format, ...
+	uint32_t mPreferedGpuId;
+} PlatformParameters;
 
 // Forward declarations
 typedef struct RendererContext    RendererContext;
@@ -690,6 +704,9 @@ typedef enum GPUPresetLevel
 	GPU_PRESET_ULTRA,
 	GPU_PRESET_COUNT
 } GPUPresetLevel;
+
+// Material Unit test use this enum to index a shader table
+COMPILE_ASSERT(GPU_PRESET_COUNT == 6);
 
 typedef struct BufferBarrier
 {
@@ -2828,8 +2845,6 @@ typedef struct RendererDesc
 	/// This results in new validation not possible during API calls on the CPU, by creating patched shaders that have validation added directly to the shader.
 	/// However, it can slow things down a lot, especially for applications with numerous PSOs. Time to see the first render frame may take several minutes
 	bool mEnableGPUBasedValidation;
-	
-	bool mPreferRaytracingGPU;
 
 	bool mD3D11Supported;
 	bool mGLESSupported;
@@ -2838,12 +2853,27 @@ typedef struct RendererDesc
 #endif
 } RendererDesc;
 
+typedef enum GpuVendor
+{
+	GPU_VENDOR_NVIDIA,
+	GPU_VENDOR_AMD,
+	GPU_VENDOR_INTEL,
+	GPU_VENDOR_ARM,
+	GPU_VENDOR_QCOM,
+	GPU_VENDOR_IMGTEC,
+	GPU_VENDOR_SAMSUNG,
+	GPU_VENDOR_APPLE,
+	GPU_VENDOR_UNKNOWN,
+	GPU_VENDOR_COUNT,
+} GpuVendor;
+
 typedef struct GPUVendorPreset
 {
-	char           mVendorId[MAX_GPU_VENDOR_STRING_LENGTH];
-	char           mModelId[MAX_GPU_VENDOR_STRING_LENGTH];
-	char           mRevisionId[MAX_GPU_VENDOR_STRING_LENGTH];    // Optional as not all gpu's have that. Default is : 0x00
+	uint32_t       mVendorId;
+	uint32_t       mModelId;
+	uint32_t       mRevisionId;    // Optional as not all gpu's have that. Default is : 0x00
 	GPUPresetLevel mPresetLevel;
+	GpuVendor      mGpuVendor;
 	char           mGpuName[MAX_GPU_VENDOR_STRING_LENGTH];    //If GPU Name is missing then value will be empty string
 	char           mGpuDriverVersion[MAX_GPU_VENDOR_STRING_LENGTH];
 	char           mGpuDriverDate[MAX_GPU_VENDOR_STRING_LENGTH];
@@ -2881,7 +2911,7 @@ MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 
 typedef struct GPUSettings
 {
-	uint64_t            mVRAM;
+	uint64_t            mVRAM; // set to 0 on OpenGLES platform 
 	uint32_t            mUniformBufferAlignment;
 	uint32_t            mUploadBufferTextureAlignment;
 	uint32_t            mUploadBufferTextureRowAlignment;
@@ -2909,9 +2939,13 @@ typedef struct GPUSettings
 	uint32_t            mHDRSupported : 1;
 	uint32_t            mTimestampQueries : 1;
 	uint32_t            mAllowBufferTextureInSameHeap : 1;
+	#if defined(DIRECT3D11) || defined(DIRECT3D12)
+	D3D_FEATURE_LEVEL   mMaxSupportedFeatureLevel;
+#endif
 #ifdef VULKAN
 	uint32_t            mSamplerAnisotropySupported : 1;
 	uint32_t            mMaxPerStageDescriptorSampledImages;
+	bool                mGraphicQueueNotSupported;
 #endif
 #ifdef METAL
 	uint32_t            mArgumentBufferMaxTextures;
@@ -2921,6 +2955,8 @@ typedef struct GPUSettings
 #ifdef TARGET_IOS
 	/// Whether or not this iOS device can handle vertex-offset drawIndexed calls.
 	uint32_t            mDrawIndexVertexOffsetSupported : 1;
+#else
+	bool                mIsHeadLess; // indicates whether a GPU device does not have a connection to a display.
 #endif
 #endif
 #if defined(GLES)
@@ -3060,8 +3096,12 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #endif
 	struct NullDescriptors* pNullDescriptors;
 	char*                   pName;
+	RendererApi             mRendererApi;
 	GPUSettings*            pSettings;
+	GPUSettings*            pAvailableGpuSettings;
 	GPUCapBits*             pCapBits;
+	uint32_t                mAvailableGpuCounts;
+	uint32_t                mCurrentGpuIndex;
 	uint32_t                mLinkedNodeCount : 4;
 	uint32_t                mUnlinkedRendererIndex : 4;
 	uint32_t                mGpuMode : 3;
@@ -3295,6 +3335,7 @@ DECLARE_RENDERER_FUNCTION(void, removeShader, Renderer* pRenderer, Shader* p_sha
 
 DECLARE_RENDERER_FUNCTION(void, addRootSignature, Renderer* pRenderer, const RootSignatureDesc* pDesc, RootSignature** pRootSignature)
 DECLARE_RENDERER_FUNCTION(void, removeRootSignature, Renderer* pRenderer, RootSignature* pRootSignature)
+DECLARE_RENDERER_FUNCTION(uint32_t, getDescriptorIndexFromName, const RootSignature* pRootSignature, const char* pName)
 
 // pipeline functions
 DECLARE_RENDERER_FUNCTION(void, addPipeline, Renderer* pRenderer, const PipelineDesc* p_pipeline_settings, Pipeline** p_pipeline)
@@ -3385,5 +3426,4 @@ DECLARE_RENDERER_FUNCTION(void, setRenderTargetName, Renderer* pRenderer, Render
 DECLARE_RENDERER_FUNCTION(void, setPipelineName, Renderer* pRenderer, Pipeline* pPipeline, const char* pName)
 /************************************************************************/
 /************************************************************************/
-FORGE_RENDERER_API uint32_t getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName);
 // clang-format on

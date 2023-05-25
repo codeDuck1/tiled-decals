@@ -595,7 +595,6 @@ public:
 		/************************************************************************/
 		RendererDesc settings = {};
 		settings.mShaderTarget = SHADER_TARGET_6_3;
-		settings.mPreferRaytracingGPU = true;
 		initRenderer(GetName(), &settings, &pRenderer);
 
 		gRaytracingSupported = pRenderer->pSettings->mRaytracingSupported;

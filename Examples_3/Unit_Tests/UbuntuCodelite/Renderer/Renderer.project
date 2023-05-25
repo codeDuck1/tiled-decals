@@ -20,7 +20,7 @@
     <File Name="../../../../Common_3/Graphics/CommonShaderReflection.cpp"/>
     <File Name="../../../../Common_3/Graphics/DependencyTracking.cpp"/>
     <File Name="../../../../Common_3/Graphics/Interfaces/IShaderReflection.h"/>
-    <File Name="../../../../Common_3/Graphics/Graphics.cpp"/>
+    <File Name="../../../../Common_3/Graphics/PickRenderingAPI.cpp"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/ResourceLoader.cpp"/>
     <File Name="../../../../Common_3/Graphics/GPUConfig.h"/>
     <File Name="../../../../Common_3/Graphics/GPUConfig.cpp"/>

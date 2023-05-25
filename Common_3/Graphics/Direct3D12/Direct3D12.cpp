@@ -1105,6 +1105,7 @@ static void remove_default_resources(Renderer* pRenderer)
 
 	SAFE_FREE(pRenderer->pNullDescriptors);
 }
+
 /************************************************************************/
 // Internal Root Signature Functions
 /************************************************************************/
@@ -1948,11 +1949,13 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mMaxVertexInputBindings = 32U;
 
 	//assign device ID
-	strncpy(gpuSettings.mGpuVendorPreset.mModelId, pGpuDesc->mDeviceId, MAX_GPU_VENDOR_STRING_LENGTH);
+	gpuSettings.mGpuVendorPreset.mModelId = pGpuDesc->mDeviceId;
 	//assign vendor ID
-	strncpy(gpuSettings.mGpuVendorPreset.mVendorId, pGpuDesc->mVendorId, MAX_GPU_VENDOR_STRING_LENGTH);
+	gpuSettings.mGpuVendorPreset.mVendorId = pGpuDesc->mVendorId;
+	//assign vendor enum
+	gpuSettings.mGpuVendorPreset.mGpuVendor = getGPUVendor(pGpuDesc->mVendorId);
 	//assign Revision ID
-	strncpy(gpuSettings.mGpuVendorPreset.mRevisionId, pGpuDesc->mRevisionId, MAX_GPU_VENDOR_STRING_LENGTH);
+	gpuSettings.mGpuVendorPreset.mRevisionId = pGpuDesc->mRevisionId;
 	//get name from api
 	strncpy(gpuSettings.mGpuVendorPreset.mGpuName, pGpuDesc->mName, MAX_GPU_VENDOR_STRING_LENGTH);
 	//get preset
@@ -1975,6 +1978,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mMaxComputeThreads[0] = D3D12_CS_THREAD_GROUP_MAX_X;
 	gpuSettings.mMaxComputeThreads[1] = D3D12_CS_THREAD_GROUP_MAX_Y;
 	gpuSettings.mMaxComputeThreads[2] = D3D12_CS_THREAD_GROUP_MAX_Z;
+	gpuSettings.mMaxSupportedFeatureLevel = pGpuDesc->mMaxSupportedFeatureLevel;
 
 	// Determine root signature size for this gpu driver
 	DXGI_ADAPTER_DESC adapterDesc;
@@ -2302,14 +2306,16 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 
 	uint32_t gpuCount = 1;
 	GpuDesc  gpuDesc[1] = {};
-	GPUSettings gpuSettings[1] = {};
+	pRenderer->mAvailableGpuCounts = 1;
+	pRenderer->mCurrentGpuIndex = 0;
+	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
 	dxgiAdapter->QueryInterface(IID_ARGS(&gpuDesc[0].pGpu));
 
 	dxgiAdapter->Release();
 	auto isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex) -> bool { return false; };
 
 	hook_fill_gpu_desc(pRenderer, D3D_FEATURE_LEVEL_12_1, &gpuDesc[0]);
-	QueryGPUSettings(pRenderer->mDx.pDevice, &gpuDesc[0], &gpuSettings[0]);
+	QueryGPUSettings(pRenderer->mDx.pDevice, &gpuDesc[0], &pRenderer->pAvailableGpuSettings[0]);
 
 #else
 	UINT flags = 0;
@@ -2335,89 +2341,42 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 
 	ASSERT(gpuCount);
 	GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = {};
-	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 	gpuCount = 0;
 
 	util_enumerate_gpus(pRenderer->mDx.pDXGIFactory, &gpuCount, gpuDesc, NULL);
 	ASSERT(gpuCount > 0);
 
+	// update renderer gpu settings
+	pRenderer->mAvailableGpuCounts = gpuCount;
+	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
+
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
 		// Create device to query additional properties.
 		ID3D12Device* device = NULL;
-		d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
-		QueryGPUSettings(device, &gpuDesc[i], &gpuSettings[i]);
+        d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
+		QueryGPUSettings(device, &gpuDesc[i], &pRenderer->pAvailableGpuSettings[i]);
+		LOGF(
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mVendorId,
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mModelId, 
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mRevisionId,
+			presetLevelToString(pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mPresetLevel), 
+			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mGpuName
+		);
 		SAFE_RELEASE(device);
 	}
-
-	auto isDeviceBetter = [&pDesc, &gpuDesc, &gpuSettings](uint32_t testIndex, uint32_t refIndex) -> bool {
-		const GpuDesc& gpu1 = gpuDesc[testIndex];
-		const GpuDesc& gpu2 = gpuDesc[refIndex];
-
-		if (pDesc->mPreferRaytracingGPU)
-		{
-			if (gpuSettings[testIndex].mRaytracingSupported && !gpuSettings[refIndex].mRaytracingSupported)
-			{
-				return true;
-			}
-			if (!gpuSettings[testIndex].mRaytracingSupported && gpuSettings[refIndex].mRaytracingSupported)
-			{
-				return false;
-			}
-			if (gpuSettings[testIndex].mRayQuerySupported && !gpuSettings[refIndex].mRayQuerySupported)
-			{
-				return true;
-			}
-			if (!gpuSettings[testIndex].mRayQuerySupported && gpuSettings[refIndex].mRayQuerySupported)
-			{
-				return false;
-			}
-		}
-
-		// If shader model 6.0 or higher is requested, prefer the GPU which supports it
-		if (gpu1.pRenderer->mShaderTarget >= SHADER_TARGET_6_0)
-		{
-			if (gpu1.mFeatureDataOptions1.WaveOps != gpu2.mFeatureDataOptions1.WaveOps)
-				return gpu1.mFeatureDataOptions1.WaveOps;
-		}
-
-		// Next check for higher preset
-		if ((int)gpu1.mPreset != (int)gpu2.mPreset)
-		{
-			return gpu1.mPreset > gpu2.mPreset;
-		}
-
-		// Check feature level first, sort the greatest feature level gpu to the front
-		if ((int)gpu1.mMaxSupportedFeatureLevel != (int)gpu2.mMaxSupportedFeatureLevel)
-		{
-			return gpu1.mMaxSupportedFeatureLevel > gpu2.mMaxSupportedFeatureLevel;
-		}
-
-		return gpu1.mDedicatedVideoMemory > gpu2.mDedicatedVideoMemory;
-	};
-
 #endif
 
-	uint32_t     gpuIndex = UINT32_MAX;
+	uint32_t gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
+	ASSERT(gpuIndex < pRenderer->mAvailableGpuCounts);
 
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		LOGF(
-			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %s, Model ID: %s, Revision ID: %s, Preset: %s, GPU Name: %s", i,
-			gpuSettings[i].mGpuVendorPreset.mVendorId, gpuSettings[i].mGpuVendorPreset.mModelId, gpuSettings[i].mGpuVendorPreset.mRevisionId,
-			presetLevelToString(gpuSettings[i].mGpuVendorPreset.mPresetLevel), gpuSettings[i].mGpuVendorPreset.mGpuName);
-
-		// Check that gpu supports at least graphics
-		if (gpuIndex == UINT32_MAX || isDeviceBetter(i, gpuIndex))
-		{
-			gpuIndex = i;
-		}
-	}
 	// Get the latest and greatest feature level gpu
 	CHECK_HRESULT(gpuDesc[gpuIndex].pGpu->QueryInterface(IID_ARGS(&pRenderer->mDx.pGpu)));
 	ASSERT(pRenderer->mDx.pGpu != NULL);
 	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pSettings = gpuSettings[gpuIndex];
+	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
+	pRenderer->mCurrentGpuIndex = gpuIndex;
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
@@ -2427,9 +2386,9 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	// Print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
 	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 
 	if (pFeatureLevel)
@@ -2736,6 +2695,7 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 	Renderer* pRenderer = (Renderer*)tf_calloc_memalign(1, alignof(Renderer), sizeof(Renderer));
 	ASSERT(pRenderer);
 
+	pRenderer->mRendererApi = RENDERER_API_D3D12;
 	pRenderer->mGpuMode = pDesc->mGpuMode;
 	pRenderer->mShaderTarget = pDesc->mShaderTarget;
 	pRenderer->mEnableGpuBasedValidation = pDesc->mEnableGPUBasedValidation;
@@ -2938,6 +2898,7 @@ void d3d12_exitRenderer(Renderer* pRenderer)
 	SAFE_FREE(pRenderer->mDx.pSamplerHeaps);
 	SAFE_FREE(pRenderer->pCapBits);
 	SAFE_FREE(pRenderer->pSettings);
+	SAFE_FREE(pRenderer->pAvailableGpuSettings);
 	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
 }
@@ -4881,6 +4842,20 @@ void d3d12_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignatur
 
 	SAFE_FREE(pRootSignature);
 }
+
+uint32_t d3d12_getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
+{
+	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
+	{
+		if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
+		{
+			return i;
+		}
+	}
+
+	return UINT32_MAX;
+}
+
 /************************************************************************/
 // Descriptor Set Functions
 /************************************************************************/
@@ -7144,6 +7119,7 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 
 	addRootSignature = d3d12_addRootSignature;
 	removeRootSignature = d3d12_removeRootSignature;
+	getDescriptorIndexFromName = d3d12_getDescriptorIndexFromName;
 
 	// pipeline functions
 	addPipeline = d3d12_addPipeline;

@@ -47,7 +47,7 @@
 static Cmd*        pCmd = 0;
 static CmdPool*    pCmdPool = 0;
 static Renderer*   pRendererRef = 0;
-extern RendererApi gSelectedRendererApi;
+extern PlatformParameters gPlatformParameters;
 
 void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
 {
@@ -75,7 +75,7 @@ void mapRenderTarget(
 	ASSERT(pRenderer);
 
 #if defined(VULKAN)
-	if (gSelectedRendererApi == RENDERER_API_VULKAN)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
 	{
 		DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 		DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
@@ -142,7 +142,7 @@ void mapRenderTarget(
 	}
 #endif
 #if defined(DIRECT3D11)
-	if (gSelectedRendererApi == RENDERER_API_D3D11)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
 	{
 		// Add a staging texture.
 		ID3D11Texture2D* pNewTexture = NULL;
@@ -189,7 +189,7 @@ void mapRenderTarget(
 	}
 #endif
 #if defined(DIRECT3D12)
-	if (gSelectedRendererApi == RENDERER_API_D3D12)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
 	{
 		DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
 		DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)

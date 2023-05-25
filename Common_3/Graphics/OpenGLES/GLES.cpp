@@ -844,8 +844,10 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 #endif
 	LOGF(LogLevel::eINFO, "GPU detected. Vendor: %s, GPU Name: %s, GL Version: %s, GLSL Version: %s", glVendor, glRenderer, glVersion, glslVersion);
 
-	pRenderer->pSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
-	ASSERT(pRenderer->pSettings);
+	pRenderer->mAvailableGpuCounts = 1;
+	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
+	pRenderer->pAvailableGpuSettings[0] = {};
+	ASSERT(pRenderer->pAvailableGpuSettings);
 
 	// Shader caps
 	GLboolean isShaderCompilerSupported = GL_FALSE;
@@ -864,6 +866,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	if (!isShaderCompilerSupported)
 	{
 		LOGF(LogLevel::eERROR, "Unsupported device! No shader compiler support for OpenGL ES 2.0");
+		SAFE_FREE(pRenderer->pAvailableGpuSettings);
 		SAFE_FREE(pRenderer->pSettings);
 		return false;
 	}
@@ -900,27 +903,30 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS, &nCompressedTextureFormats);
 
 	// Set active GPU settings
-	pRenderer->pSettings->mUniformBufferAlignment = 4;
-	pRenderer->pSettings->mUploadBufferTextureAlignment = unpackAlignment;
-	pRenderer->pSettings->mUploadBufferTextureRowAlignment = unpackAlignment;
-	pRenderer->pSettings->mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
-	pRenderer->pSettings->mMaxTextureImageUnits = maxCombinedTextureImageUnits;
+	pRenderer->pAvailableGpuSettings[0].mUniformBufferAlignment = 4;
+	pRenderer->pAvailableGpuSettings[0].mUploadBufferTextureAlignment = unpackAlignment;
+	pRenderer->pAvailableGpuSettings[0].mUploadBufferTextureRowAlignment = unpackAlignment;
+	pRenderer->pAvailableGpuSettings[0].mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
+	pRenderer->pAvailableGpuSettings[0].mMaxTextureImageUnits = maxCombinedTextureImageUnits;
 
-	pRenderer->pSettings->mMultiDrawIndirect = 0;
-	pRenderer->pSettings->mROVsSupported = 0;
-	pRenderer->pSettings->mTessellationSupported = 0;
-	pRenderer->pSettings->mGeometryShaderSupported = 0;
+	pRenderer->pAvailableGpuSettings[0].mMultiDrawIndirect = 0;
+	pRenderer->pAvailableGpuSettings[0].mROVsSupported = 0;
+	pRenderer->pAvailableGpuSettings[0].mTessellationSupported = 0;
+	pRenderer->pAvailableGpuSettings[0].mGeometryShaderSupported = 0;
 
-	pRenderer->pSettings->mMaxTotalComputeThreads = 0;
-	pRenderer->pSettings->mMaxComputeThreads[0] = 0;
-	pRenderer->pSettings->mMaxComputeThreads[1] = 0;
-	pRenderer->pSettings->mMaxComputeThreads[2] = 0;
+	pRenderer->pAvailableGpuSettings[0].mMaxTotalComputeThreads = 0;
+	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[0] = 0;
+	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[1] = 0;
+	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[2] = 0;
+
+	// see extension GL_NVX_gpu_memory_info or WGL_AMD_gpu_association
+	pRenderer->pAvailableGpuSettings[0].mVRAM = 0;
 
 	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
 
 	util_init_extension_support(&gExtensionSupport, glExtensions);
-	pRenderer->pSettings->mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
+	pRenderer->pAvailableGpuSettings[0].mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
 
 	gl_utils_caps_builder(pRenderer, glExtensions);
 
@@ -943,19 +949,22 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	if (supportedExtensions != pDesc->mGLES.mDeviceExtensionCount)
 	{
 		LOGF(LogLevel::eERROR, "Not all requested device extensions are supported on the device! Device support %u of %u requested.", supportedExtensions, pDesc->mGLES.mDeviceExtensionCount);
-		SAFE_FREE(pRenderer->pSettings);
+		SAFE_FREE(pRenderer->pAvailableGpuSettings);
 		return false;
 	}
 
-	uint32_t vendorId = getVendorID(glVendor);
-	GPUVendorPreset& gpuVendorPresets = pRenderer->pSettings->mGpuVendorPreset;
-	snprintf(gpuVendorPresets.mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "%#x", vendorId);
+	GPUVendorPreset& gpuVendorPresets = pRenderer->pAvailableGpuSettings[0].mGpuVendorPreset;
+	gpuVendorPresets.mVendorId = strtol(glVendor, NULL, 16);
 	strncpy(gpuVendorPresets.mGpuName, glRenderer, MAX_GPU_VENDOR_STRING_LENGTH);
 	strncpy(gpuVendorPresets.mGpuDriverVersion, glVersion, MAX_GPU_VENDOR_STRING_LENGTH);
 	gpuVendorPresets.mPresetLevel = GPUPresetLevel::GPU_PRESET_LOW; // Default
 	gpuVendorPresets.mPresetLevel = getGPUPresetLevel(gpuVendorPresets.mVendorId,
 														gpuVendorPresets.mModelId,
 														gpuVendorPresets.mRevisionId);
+	gpuVendorPresets.mGpuVendor = getVendorID(glVendor);
+
+	pRenderer->pSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
+	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[0];
 
 	pRenderer->mLinkedNodeCount = 1;
 	pRenderer->mGpuMode = GPU_MODE_SINGLE;
@@ -966,6 +975,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 static void removeDevice(Renderer* pRenderer)
 {
 	SAFE_FREE(pRenderer->pSettings);
+	SAFE_FREE(pRenderer->pAvailableGpuSettings);
 }
 
 /************************************************************************/
@@ -1033,6 +1043,7 @@ void gl_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		return;
 	}
 
+	pRenderer->mRendererApi = RENDERER_API_GLES;
 	pRenderer->mGpuMode = pDesc->mGpuMode;
 	pRenderer->mShaderTarget = pDesc->mShaderTarget;
 	pRenderer->mEnableGpuBasedValidation = pDesc->mEnableGPUBasedValidation;
@@ -2207,6 +2218,19 @@ void gl_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 	SAFE_FREE(pRootSignature);
+}
+
+uint32_t gl_getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
+{
+	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
+	{
+		if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
+		{
+			return i;
+		}
+	}
+
+	return UINT32_MAX;
 }
 
 void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc, Pipeline** ppPipeline)
@@ -4237,6 +4261,7 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 
 	addRootSignature = gl_addRootSignature;
 	removeRootSignature = gl_removeRootSignature;
+	getDescriptorIndexFromName = gl_getDescriptorIndexFromName;
 
 	// pipeline functions
 	addPipeline = gl_addPipeline;

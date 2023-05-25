@@ -1505,8 +1505,8 @@ void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 	
 #ifdef TARGET_IOS
 	constexpr uint32_t kAppleVendorId = 0x106b;
-	snprintf(gpuVendor.mVendorId, MAX_GPU_VENDOR_STRING_LENGTH, "0x%0x", kAppleVendorId);
-	snprintf(gpuVendor.mModelId, MAX_GPU_VENDOR_STRING_LENGTH, "0x%0x", familyTier);
+	gpuVendor.mVendorId = kAppleVendorId;
+	gpuVendor.mModelId = familyTier;
 #else
 	io_registry_entry_t entry;
 	uint64_t regID = 0;
@@ -1525,8 +1525,9 @@ void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 			{
 				uint32_t vendorID = GetEntryProperty(parent, CFSTR("vendor-id"));
 				uint32_t deviceID = GetEntryProperty(parent, CFSTR("device-id"));
-				snprintf(gpuVendor.mVendorId, sizeof(gpuVendor.mVendorId), "0x%0x", vendorID);
-				snprintf(gpuVendor.mModelId, sizeof(gpuVendor.mModelId), "0x%0x", deviceID);
+				gpuVendor.mGpuVendor = getGPUVendor(vendorID);
+				gpuVendor.mVendorId = vendorID;
+				gpuVendor.mModelId = deviceID;
 				IOObjectRelease(parent);
 			}
 			IOObjectRelease(entry);
@@ -1883,6 +1884,7 @@ static uint64_t util_get_free_memory()
 
 static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 {
+	*pOutSettings = {}; 
 	GPUVendorPreset& gpuVendor = pOutSettings->mGpuVendorPreset;
 	FillGPUVendorPreset(gpu, gpuVendor);
 	
@@ -1925,6 +1927,7 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		pOutSettings->mIndirectCommandBuffer = [gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily3_v1];
 #else
 		pOutSettings->mIndirectCommandBuffer = [gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1];
+		pOutSettings->mIsHeadLess = [gpu isHeadless];
 #endif
 	}
 #else
@@ -2099,6 +2102,13 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	const GpuInfo* gpus = pContext->mGpus;
 	uint32_t gpuCount = pContext->mGpuCount;
 	uint32_t gpuIndex = settings->pContext ? settings->mGpuIndex : UINT32_MAX;
+
+	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
+	pRenderer->mAvailableGpuCounts = gpuCount;
+	for(uint32_t i = 0; i < gpuCount; i++)
+	{
+		pRenderer->pAvailableGpuSettings[i] = gpus[i].mSettings;
+	}
 	
 #ifdef TARGET_IOS
 	gpuIndex = 0;
@@ -2108,65 +2118,13 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 		LOGF(LogLevel::eERROR, "Failed to enumerate any physical Metal devices");
 		return false;
 	}
-
-	auto isDeviceBetter = [&settings](uint32_t testIndex, uint32_t refIndex, const GpuInfo* gpus)
-	{
-		const GPUSettings& testSettings = gpus[testIndex].mSettings;
-		const GPUSettings& refSettings = gpus[refIndex].mSettings;
-
-		// First test the preset level
-		if (testSettings.mGpuVendorPreset.mPresetLevel != refSettings.mGpuVendorPreset.mPresetLevel)
-		{
-			return testSettings.mGpuVendorPreset.mPresetLevel > refSettings.mGpuVendorPreset.mPresetLevel;
-		}
-		
-		if (settings->mPreferRaytracingGPU)
-		{
-			if (testSettings.mRaytracingSupported && !refSettings.mRaytracingSupported)
-			{
-				return true;
-			}
-			if (!testSettings.mRaytracingSupported && refSettings.mRaytracingSupported)
-			{
-				return false;
-			}
-		}
-
-		// Next test discrete vs integrated/software
-		id<MTLDevice> testDevice = gpus[testIndex].pGPU;
-		id<MTLDevice> refDevice = gpus[refIndex].pGPU;
-
-		// Dont use headless GPUs (cant render to display)
-		if (![testDevice isHeadless] && [refDevice isHeadless])
-		{
-			return true;
-		}
-		
-		if ([testDevice isHeadless] && ![refDevice isHeadless])
-		{
-			return false;
-		}
-		
-		// Prefer discrete GPU
-		if (![testDevice isLowPower] && [refDevice isLowPower])
-		{
-			return true;
-		}
-		
-		if ([testDevice isLowPower] && ![refDevice isLowPower])
-		{
-			return false;
-		}
-		
-		return testSettings.mVRAM > refSettings.mVRAM;
-	};
 #endif
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
-		const GPUVendorPreset& gpuVendor = gpus[i].mSettings.mGpuVendorPreset;
+		const GPUVendorPreset& gpuVendor = pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset;
 		LOGF(
-			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %s, Model ID: %s, Preset: %s, GPU Name: %s", i,
+			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
 			 gpuVendor.mVendorId, gpuVendor.mModelId,
 			presetLevelToString(gpuVendor.mPresetLevel), gpuVendor.mGpuName);
 	}
@@ -2175,30 +2133,21 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 #if defined(AUTOMATED_TESTING) && defined(ACTIVE_TESTING_GPU)
 	selectActiveGpu(gpuSettings, &gpuIndex, gpuCount);
 #else
-	if (UINT32_MAX == gpuIndex)
-	{
-		for (uint32_t i = 0; i < gpuCount; ++i)
-		{
-			if (UINT32_MAX == gpuIndex || isDeviceBetter(i, gpuIndex, gpus))
-			{
-				gpuIndex = i;
-			}
-		}
-	}
+	gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
 #endif
 #endif
 
-	ASSERT(gpuIndex != UINT32_MAX);
-	
+	ASSERT(gpuIndex < pRenderer->mAvailableGpuCounts);
 	pRenderer->pDevice = gpus[gpuIndex].pGPU;
 	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pSettings = gpus[gpuIndex].mSettings;
+	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
+
 	pRenderer->mLinkedNodeCount = 1;
 
 	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
 	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
 	
 #if defined(ENABLE_ARGUMENT_BUFFERS)
@@ -2265,6 +2214,7 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
 	strcpy(pRenderer->pName, appName);
 
+	pRenderer->mRendererApi = RENDERER_API_METAL;
 	pRenderer->mGpuMode = settings->mGpuMode;
 	pRenderer->mEnableGpuBasedValidation = settings->mEnableGPUBasedValidation;
 	pRenderer->mShaderTarget = settings->mShaderTarget;
@@ -2411,6 +2361,7 @@ void mtl_exitRenderer(Renderer* pRenderer)
 #endif
 	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer->pSettings);
+	SAFE_FREE(pRenderer->pAvailableGpuSettings);
 	SAFE_FREE(pRenderer->pCapBits);
 	SAFE_FREE(pRenderer);
 }
@@ -2843,7 +2794,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	//	//There's currently an intel driver bug with placed resources so we need to create
 	//	//new resources that are GPU only in their own memory space
 	//	//0x8086 is intel vendor id
-	//	if (strcmp(pRenderer->pSettings->mGpuVendorPreset.mVendorId, "0x8086") == 0 &&
+	//	if (pRenderer->pSettings->mGpuVendorPreset.mVendorId == GPU_VENDOR_INTEL &&
 	//		(ResourceMemoryUsage)pDesc->mMemoryUsage & RESOURCE_MEMORY_USAGE_GPU_ONLY)
 	//		((BufferDesc*)pDesc)->mFlags |= BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 
@@ -3637,6 +3588,19 @@ void mtl_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 	SAFE_FREE(pRootSignature);
+}
+
+uint32_t mtl_getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
+{
+	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
+	{
+		if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
+		{
+			return i;
+		}
+	}
+
+	return UINT32_MAX;
 }
 
 void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const GraphicsPipelineDesc* pDesc, Pipeline** ppPipeline)
@@ -5975,6 +5939,7 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 
 	addRootSignature = mtl_addRootSignature;
 	removeRootSignature = mtl_removeRootSignature;
+	getDescriptorIndexFromName = mtl_getDescriptorIndexFromName;
 
 	// pipeline functions
 	addPipeline = mtl_addPipeline;

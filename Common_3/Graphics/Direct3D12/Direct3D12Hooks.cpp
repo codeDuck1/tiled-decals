@@ -174,11 +174,11 @@ extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLev
 	//save vendor and model Id as string
 	//char hexChar[10];
 	//convert deviceId and assign it
-	sprintf_s(gpuDesc.mDeviceId, "%#x\0", desc.DeviceId);
+	gpuDesc.mDeviceId = desc.DeviceId;
 	//convert modelId and assign it
-	sprintf_s(gpuDesc.mVendorId, "%#x\0", desc.VendorId);
+	gpuDesc.mVendorId = desc.VendorId;
 	//convert Revision Id
-	sprintf_s(gpuDesc.mRevisionId, "%#x\0", desc.Revision);
+	gpuDesc.mRevisionId = desc.Revision;
 
 	//save gpu name (Some situtations this can show description instead of name)
 	//char sName[MAX_PATH];

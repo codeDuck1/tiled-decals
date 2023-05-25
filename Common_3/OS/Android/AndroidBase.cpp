@@ -81,7 +81,7 @@ UIWidget* pSelectApUIWidget = NULL;
 static uint32_t gSelectedApiIndex = 0;
 
 // Renderer.cpp
-extern RendererApi gSelectedRendererApi;
+extern PlatformParameters gPlatformParameters;
 extern bool gGLESUnsupported;
 
 // AndroidWindow.cpp
@@ -320,7 +320,7 @@ void setupPlatformUI(int32_t width, int32_t height)
 	UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
 	REGISTER_LUA_WIDGET(pCheckbox);
 
-	gSelectedApiIndex = gSelectedRendererApi;
+	gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
 
 	static const char* pApiNames[] =
 	{
@@ -524,7 +524,7 @@ int AndroidMain(void* param, IApp* app)
 
 			exitBaseSubsystems();
 
-			gSelectedRendererApi = (RendererApi)gSelectedApiIndex;
+			gPlatformParameters.mSelectedRendererApi = (RendererApi)gSelectedApiIndex;
 			pSettings->mInitialized = false;
 
 			{

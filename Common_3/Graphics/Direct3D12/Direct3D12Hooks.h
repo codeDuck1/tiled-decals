@@ -39,9 +39,9 @@ typedef struct GpuDesc
 	D3D12_FEATURE_DATA_D3D12_OPTIONS  mFeatureDataOptions = {};
 	D3D12_FEATURE_DATA_D3D12_OPTIONS1 mFeatureDataOptions1 = {};
 	SIZE_T                            mDedicatedVideoMemory = 0;
-	char                              mVendorId[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-	char                              mDeviceId[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-	char                              mRevisionId[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    uint32_t                          mVendorId = 0;
+	uint32_t                          mDeviceId = 0;
+	uint32_t                          mRevisionId = 0;
 	char                              mName[MAX_GPU_VENDOR_STRING_LENGTH] = {};
 	GPUPresetLevel                    mPreset = {};
 } GpuDesc;
