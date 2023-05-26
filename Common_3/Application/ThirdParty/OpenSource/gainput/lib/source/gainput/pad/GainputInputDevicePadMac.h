@@ -61,6 +61,7 @@ public:
 		float fRightMotor;
 		uint32_t durationMs;
 		void* pIOHIDRef_;
+		InputDevicePadImplMac* pPadRef;
 	};
 
 	static const int MAX_NAME_SIZE = 128;
