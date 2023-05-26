@@ -802,12 +802,7 @@ static void AddVisBuffFilterContainer(
 	addVBFilterContainer(&desc, pOut);
 }
 
-#if defined(_WINDOWS)
-const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
-#else
-const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua" };
-#endif
-
+const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA.lua" };
 uint32_t gCurrentScriptIndex = 0;
 void RunScript(void* pUserData)
 {
@@ -1466,7 +1461,7 @@ public:
 		loadDesc.pVertexLayout = &gVertexLayoutSun;
 		addResource(&loadDesc, NULL);
 
-		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		const uint32_t numScripts = TF_ARRAY_COUNT(gTestScripts);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
 			scriptDescs[i].pScriptFileName = gTestScripts[i];
@@ -1475,7 +1470,7 @@ public:
 		DropdownWidget ddTestScripts;
 		ddTestScripts.pData = &gCurrentScriptIndex;
 		ddTestScripts.pNames = gTestScripts;
-		ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		ddTestScripts.mCount = TF_ARRAY_COUNT(gTestScripts);
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
 
 		ButtonWidget bRunScript;
