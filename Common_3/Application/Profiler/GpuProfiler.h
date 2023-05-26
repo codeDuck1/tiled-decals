@@ -48,6 +48,7 @@ typedef struct GpuTimer
     uint64_t mGpuMinTime = 0;
     uint64_t mGpuMaxTime = 0;
 	uint64_t mGpuHistory[LENGTH_OF_HISTORY] = {};
+	size_t mHash = 0;
 	ProfileToken mToken = {};
 	ProfileToken mMicroProfileToken = {};
     GpuTimer* pParent = NULL;

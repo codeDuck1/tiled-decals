@@ -223,10 +223,12 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	bool isRoot = false)
 {
 	GpuTimer* node = NULL;
+	size_t nameHash = tf_mem_hash<char>(pName, strlen(pName));
 	for (uint32_t i = 0; i < pGpuProfiler->mCurrentPoolIndex; ++i)
 	{
+		size_t nodeHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount, 1, nameHash);
 		GpuTimer* tNode = &pGpuProfiler->pGpuTimerPool[i];
-		if (!P_STRCASECMP(tNode->mName, pName))
+		if (nodeHash == tNode->mHash)
 		{
 			node = tNode;
 			break;
@@ -236,10 +238,11 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	if (!node)
 	{
 		// first time seeing this
+		ASSERT(pGpuProfiler->mCurrentPoolIndex < GpuProfiler::MAX_TIMERS && "Profiler exceeded MAX_TIMERS.");
 		node = &pGpuProfiler->pGpuTimerPool[pGpuProfiler->mCurrentPoolIndex];
 		strncpy(node->mName, pName, sizeof node->mName - 1);
 		node->mName[sizeof node->mName - 1] = 0;
-
+		node->mHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount, 1, nameHash);
 		node->mHistoryIndex = 0;
 		node->mGpuMaxTime = 0;
 		node->mGpuMinTime = -1;
