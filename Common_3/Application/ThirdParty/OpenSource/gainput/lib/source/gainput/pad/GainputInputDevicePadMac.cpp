@@ -97,20 +97,23 @@ static inline float FixUpAnalog(float analog, const float minAxis, const float m
 
 static void OnDeviceInput(void* inContext, IOReturn inResult, void* inSender, IOHIDValueRef value)
 {
+	InputDevicePadImplMac* device = reinterpret_cast<InputDevicePadImplMac*>(inContext);
+	GAINPUT_ASSERT(device);
 	if (!MacIsApplicationKey())
 	{
 		return;
 	}
 
-	IOHIDElementRef elem = IOHIDValueGetElement(value);
-
-	InputDevicePadImplMac* device = reinterpret_cast<InputDevicePadImplMac*>(inContext);
-	GAINPUT_ASSERT(device);
-
 	if (device->deviceState_ != InputDevice::DS_OK)
 	{
 		return;
 	}
+
+	IOHIDElementRef elem = IOHIDValueGetElement(value);
+	// get the actual IOHID device that triggered a value update
+	IOHIDDeviceRef  deviceRefIn = IOHIDElementGetDevice(elem);
+	if(device->pIOHIDRef_ == NULL || device->pIOHIDRef_ != deviceRefIn)
+		return;
 
 	uint32_t usagePage = IOHIDElementGetUsagePage(elem);
 	uint32_t usage = IOHIDElementGetUsage(elem);
@@ -228,6 +231,10 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 		return;
 	}
 
+	//already assigned to another IOHID device
+	if(device->pIOHIDRef_ != NULL)
+		return;
+
 	long vendorId = 0;
 	long productId = 0;
 	device->deviceName[0] = device->deviceName[InputDevicePadImplMac::MAX_NAME_SIZE - 1] = '\0';
@@ -271,7 +278,7 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 
 	for (unsigned i = 0; i < device->index_ && i < kMaxPads; ++i)
 	{
-		if (sDeviceIdToPadSerials[i] == 0 || strcmp(device->serialNumber, sDeviceIdToPadSerials[i]) == 0)
+		if (sDeviceIdToPadSerials[i] != NULL && strcmp(device->serialNumber, sDeviceIdToPadSerials[i]) == 0)
 		{
 			return;
 		}
@@ -356,7 +363,6 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 	}
 	device->deviceState_ = InputDevice::DS_OK;
 	device->pIOHIDRef_ = inIOHIDDeviceRef;
-
 	DeviceId newId = device->manager_.GetNextId();
 	device->device_.OverrideDeviceId(newId);
 	device->manager_.AddDevice(newId, &device->device_);
@@ -364,21 +370,14 @@ static void OnDeviceConnected(void* inContext, IOReturn inResult, void* inSender
 
 static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, IOHIDDeviceRef inIOHIDDeviceRef)
 {
-	InputDevicePadImplMac* device = reinterpret_cast<InputDevicePadImplMac*>(inContext);
+	InputDevicePadImplMac* device= reinterpret_cast<InputDevicePadImplMac*>(inContext);
 	GAINPUT_ASSERT(device);
+	if(device->pIOHIDRef_ != inIOHIDDeviceRef)
+		return;
+
 	if(device->deviceState_ != InputDevice::DS_OK)
 		return;
 
-	const char * disconnectedSerial = "";
-	// get the serial number for the disconnected controller
-	if (CFTypeRef tCFTypeRef = IOHIDDeviceGetProperty(inIOHIDDeviceRef, CFSTR(kIOHIDSerialNumberKey) ))
-	{
-		if (CFStringGetTypeID() == CFGetTypeID(tCFTypeRef))
-		{
-			// get const char * for serial number
-			disconnectedSerial = CFStringGetCStringPtr((CFStringRef)tCFTypeRef, kCFStringEncodingASCII);
-		}
-	}
 	//check that index of pad is still valid
 	if(device->index_ >= kMaxPads)
 	{
@@ -386,14 +385,6 @@ static void OnDeviceRemoved(void* inContext, IOReturn inResult, void* inSender, 
 		device->deviceChangeCb = nil;
 		return;
 	}
-	// check that our serial number has ben disconnected.
-	if(strcmp(device->serialNumber, disconnectedSerial ) != 0)
-	{
-		return;
-	}
-
-
-	device->SetRumbleEffect(0, 0, 0, false);
 	device->deviceState_ = InputDevice::DS_UNAVAILABLE;
 	device->pIOHIDRef_ = NULL;
 	device->manager_.RemoveDevice(device->device_.GetDeviceId());
@@ -427,7 +418,8 @@ static void RumbleThreadfunc(void* pThreadData)
 			{
 				int lRumbleDataIndex = --mRumbleDataQueued;
 				InputDevicePadImplMac::RumbleData * rumbleData = &rumbleDataToPush[lRumbleDataIndex];
-								
+				if(rumbleData->pPadRef->GetState() != InputDevice::DS_OK)
+					continue;
 				// magic packet that seems to work with bt xbox one controller
 				UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
 				// packet at index 4 is left motor.
@@ -457,6 +449,8 @@ static void RumbleThreadfunc(void* pThreadData)
 				// loop count.
 				rumble_packet[8] = loopCount;
 
+				if(rumbleData->pIOHIDRef_ == NULL)
+					continue;
 				IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)rumbleData->pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
 				if(ret != kIOReturnSuccess)
 				{
@@ -487,7 +481,8 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 	deviceState_(InputDevice::DS_UNAVAILABLE),
 	deviceChangeCb(NULL),
 	deviceName(""),
-	ioManager_(0)
+	ioManager_(0),
+	pIOHIDRef_(NULL)
 {
 	IOHIDManagerRef ioManager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDManagerOptionNone);
 
@@ -558,7 +553,7 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 	IOHIDManagerOpen(ioManager, kIOHIDOptionsTypeNone);
 
 	IOHIDManagerScheduleWithRunLoop(ioManager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
-		
+
 	/* Thread objects */
 	if(!gHIDThreadInit)
 	{
@@ -577,9 +572,6 @@ InputDevicePadImplMac::InputDevicePadImplMac(InputManager& manager, InputDevice&
 
 InputDevicePadImplMac::~InputDevicePadImplMac()
 {
-	// in case we were still rumbling
-	// the state will get stuck if not being reset
-	SetRumbleEffect(0, 0, 0, false);
 	if(gHIDThreadInit)
 	{
 		gQuitRumbleThread = true;
@@ -654,6 +646,7 @@ bool InputDevicePadImplMac::SetRumbleEffect(float leftMotor, float rightMotor, u
 		rumbleDataToPush[mRumbleDataQueued].fLeftMotor = leftMotor;
 		rumbleDataToPush[mRumbleDataQueued].fRightMotor = rightMotor;
 		rumbleDataToPush[mRumbleDataQueued].pIOHIDRef_ = pIOHIDRef_;
+		rumbleDataToPush[mRumbleDataQueued].pPadRef = this;
 		mRumbleDataQueued++;
 		releaseMutex(&rumbleLockMutex);
 		wakeOneConditionVariable(&rumbleDataAcquiredLock);
