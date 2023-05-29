@@ -2075,7 +2075,7 @@ typedef struct Semaphore
 		} mGLES;
 #endif
 #if defined(ORBIS)
-		OrbisFence mStruct;
+		OrbisSemaphore mStruct;
 #endif
 #if defined(PROSPERO)
 		ProsperoSemaphore mStruct;
