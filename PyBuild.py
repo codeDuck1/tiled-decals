@@ -703,15 +703,16 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 
 	# Delete old crash report files
 	crashReportRoot = os.path.join(str(Path.home()), 'Library/Logs/DiagnosticReports')
-	for reportFilename in os.listdir(crashReportRoot):
-		fullPath = os.path.join(crashReportRoot, reportFilename)
-		try:
-			if os.path.isfile(fullPath) or os.path.islink(fullPath):
-				os.unlink(fullPath)
-			elif os.path.isdir(fullPath):
-				shutil.rmtree(fullPath)
-		except Exception as e:
-			print(f"Failed to delete {fullPath} due to {e.message}")
+	if os.path.exists(crashReportRoot):
+		for reportFilename in os.listdir(crashReportRoot):
+			fullPath = os.path.join(crashReportRoot, reportFilename)
+			try:
+				if os.path.isfile(fullPath) or os.path.islink(fullPath):
+					os.unlink(fullPath)
+				elif os.path.isdir(fullPath):
+					shutil.rmtree(fullPath)
+			except Exception as e:
+				print(f"Failed to delete {fullPath} due to {e.message}")
 
 	for app in appsToTest:
 		leaksDetected = False
