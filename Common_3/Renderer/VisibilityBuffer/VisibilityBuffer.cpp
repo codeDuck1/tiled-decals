@@ -137,6 +137,10 @@ static void DispatchPreSkinVertexes(Cmd* pCmd, PreSkinBatchChunk* pBatchChunk, D
 
 PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, PreSkinVertexesPassDesc* pDesc)
 {
+	ASSERT(gVBSettings.mEnablePreSkinPass);
+	ASSERT(gVBSettings.mPreSkinBatchSize > 0);
+	ASSERT(gVBSettings.mPreSkinBatchCount > 0);
+
 	PreSkinVertexesStats stats = { };
 	cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Pre Skin Vertexes Resource States");
 

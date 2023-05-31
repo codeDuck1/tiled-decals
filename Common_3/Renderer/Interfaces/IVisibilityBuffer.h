@@ -130,8 +130,8 @@ struct PreSkinContainer
 	// Offset into the matrix buffer that contains all matrixes for all animated objects, 
 	// jointIndex data read from the jointsBuffer will determine how far on this buffer we access
 	uint32_t mJointMatrixOffset;
-	// Base offset where to write skinned data,
-	// output will be stored in the range [mOutputVertexOffset, mOutputVertexOffset + mVertexCount)
+	// Base offset where to write skinned data, output will be stored in the range [mOutputVertexOffset, mOutputVertexOffset + mVertexCount)
+	// Can be absolute offset into the vertex buffer used for output or relative to the start of the pre-skinned vertexes if PreSkinBufferOffsets::vertexOffset is set to the pre-skinned base offset.
 	uint32_t mOutputVertexOffset;
 };
 
