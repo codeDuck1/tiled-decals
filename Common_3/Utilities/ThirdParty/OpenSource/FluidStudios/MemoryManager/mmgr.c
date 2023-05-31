@@ -92,6 +92,15 @@
 
 #include "mmgr.h"
 
+#if MMGR_BACKTRACE
+#if defined(_WIN32)
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
+#else
+#include <execinfo.h>
+#endif
+#endif
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // -DOC- If you're like me, it's hard to gain trust in foreign code. This memory manager will try to INDUCE your code to crash (for
 // very good reasons... like making bugs obvious as early as possible.) Some people may be inclined to remove this memory tracking
@@ -223,6 +232,19 @@ extern void               debugger(const char* message);
 #define fopen_s(file, filename, mode) ((*file) = fopen(filename, mode))
 #endif
 
+#ifndef __has_feature
+#define __has_feature(...) 0
+#endif
+
+#if defined(__SANITIZE_ADDRESS__) || __has_feature(address_sanitizer)
+#include <sanitizer/asan_interface.h>
+#define ASAN_POISON(addr, size) __asan_poison_memory_region(addr, size)
+#define ASAN_UNPOISON(addr, size) __asan_unpoison_memory_region(addr, size)
+#else
+#define ASAN_POISON(...)
+#define ASAN_UNPOISON(...)
+#endif
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Here, we turn off our macros because any place in this source file where the word 'new' or the word 'delete' (etc.)
 // appear will be expanded by the macro. So to avoid problems using them within this source file, we'll just #undef them.
@@ -264,6 +286,14 @@ static const char*  memoryLogFile = "memory.log";
 static void         doCleanupLogOnFirstRun(void);
 char*               LogToMemory(char* log);
 const char*         mAppName;
+
+#if MMGR_BACKTRACE
+static int stackSkipCount = 0;
+#ifdef _WIN32
+// A unique handle to use for backtrace symbols, must be closed before exit
+static HANDLE gProcessHandle;
+#endif
+#endif
 //
 
 // Mutex for different platforms
@@ -639,6 +669,89 @@ static void dumpLine(FileStream* fileToWrite, const char* format, ...)
 	}
 }
 
+#if MMGR_BACKTRACE
+static void dumpBacktrace(FileStream* fh, const sAllocUnit* ptr)
+{
+	if (ptr->backtrace_nptrs)
+	{
+#ifdef _WIN32
+		HANDLE process = gProcessHandle;
+		SymInitialize(process, NULL, TRUE);
+
+		char buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME * sizeof(TCHAR)];
+		PSYMBOL_INFO pSymbol = (PSYMBOL_INFO)buffer;
+
+		char buffer_line[sizeof(IMAGEHLP_LINE64)];
+		PIMAGEHLP_LINE64 pLine = (PIMAGEHLP_LINE64)buffer_line;
+
+		char module_name[FS_MAX_PATH];
+
+		for (int i = ptr->backtrace_skip; i < ptr->backtrace_nptrs; i++)
+		{
+			DWORD64 address = (DWORD64)(ptr->backtrace_buffer[i]);
+
+			// Get symbol name for address
+			pSymbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+			pSymbol->MaxNameLen = MAX_SYM_NAME;
+			SymFromAddr(process, address, 0, pSymbol);
+
+			// Try to get line
+			pLine->SizeOfStruct = sizeof(IMAGEHLP_LINE64);
+			DWORD displacement;
+			if (SymGetLineFromAddr64(process, address, &displacement, pLine))
+			{
+				if (fh)
+				{
+					dumpLine(fh, "    at %s in %s: line: %lu: address: 0x%0X", pSymbol->Name, pLine->FileName, pLine->LineNumber, pSymbol->Address);
+				}
+				else
+				{
+					Log("    at %s in %s: line: %lu: address: 0x%0X", pSymbol->Name, pLine->FileName, pLine->LineNumber, pSymbol->Address);
+				}
+			}
+			else
+			{
+				// Try get the module name
+				HMODULE hModule = NULL;
+				module_name[0] = '\0';
+				GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCTSTR)(address), &hModule);
+				if (hModule != NULL) GetModuleFileNameA(hModule, module_name, FS_MAX_PATH);
+
+				if (fh)
+				{
+					dumpLine(fh, "    at %s, address 0x%0X in %s", pSymbol->Name, pSymbol->Address, module_name);
+				}
+				else
+				{
+					Log("    at %s, address 0x%0X in %s", pSymbol->Name, pSymbol->Address, module_name);
+				}
+			}
+		}
+
+		SymCleanup(process);
+#else
+		char** strings = backtrace_symbols(ptr->backtrace_buffer, ptr->backtrace_nptrs);
+		if (strings != NULL)
+		{
+			for (int j = ptr->backtrace_skip; j < ptr->backtrace_nptrs; j++)
+			{
+				if (fh)
+				{
+					dumpLine(fh, "\t%s", strings[j]);
+				}
+				else
+				{
+					Log("\t%s", strings[j]);
+				}
+			}
+
+			free(strings);
+		}
+#endif
+	}
+}
+#endif
+
 static void dumpAllocations(FileStream* fh)
 {
 	dumpLine(fh, "Alloc.        Addr           Size           Addr           Size                        BreakOn BreakOn");
@@ -658,6 +771,9 @@ static void dumpAllocations(FileStream* fh)
 				(size_t)(ptr->reportedAddress), ptr->reportedSize, (size_t)(ptr->actualAddress), ptr->actualSize, mmgrCalcUnused(ptr),
 				allocationTypes[ptr->allocationType], ptr->breakOnDealloc ? 'Y' : 'N', ptr->breakOnRealloc ? 'Y' : 'N',
 				ownerString(ptr->sourceFile, ptr->sourceLine, ptr->sourceFunc));
+			#if MMGR_BACKTRACE
+				dumpBacktrace(fh, ptr);
+			#endif
 			ptr = ptr->next;
 		}
 	}
@@ -780,10 +896,30 @@ bool initMemAlloc(const char* appName)
 {
 	mAppName = appName;
 	doCleanupLogOnFirstRun();
+
+#if MMGR_BACKTRACE
+#ifdef _WIN32
+	// SymInitialize specifies that is should never be used with GetCurrentProcess and the handle should
+	// be unique to avoid issues with sharing. A few libraries do it anyway though and it seems to work fine.
+	// However avoid any undefined behaviour we create a real handle from GetCurrentProcess that we can
+	// later use with SymInitialize.
+	HANDLE currentProcess = GetCurrentProcess();
+	DuplicateHandle(currentProcess, currentProcess, currentProcess, &gProcessHandle, 0, true, DUPLICATE_SAME_ACCESS);
+#endif
+#endif
 	return true;
 }
 
-void exitMemAlloc(void) { dumpLeakReport(); }
+void exitMemAlloc(void)
+{
+	dumpLeakReport();
+
+#if MMGR_BACKTRACE
+#ifdef _WIN32
+	CloseHandle(gProcessHandle);
+#endif
+#endif
+}
 
 MemoryStatistics memGetStatistics(void)
 {
@@ -941,6 +1077,17 @@ void mmgrSetOwner(const char* file, const unsigned int line, const char* func)
 	sourceFunc = func;
 }
 
+void memSetStackSkipCount(int stackDepth)
+{
+#if MMGR_BACKTRACE
+	// Only set if another call hasn't set this previously
+	if (!stackSkipCount)
+	{
+		stackSkipCount = stackDepth;
+	}
+#endif
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 static void resetGlobals(void)
@@ -948,6 +1095,10 @@ static void resetGlobals(void)
 	sourceFile = "??";
 	sourceLine = 0;
 	sourceFunc = "??";
+
+#if MMGR_BACKTRACE
+	stackSkipCount = 0;
+#endif
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1095,6 +1246,17 @@ void* mmgrAllocator(
 		else
 			tf_strcpyarr(au->sourceFunc, "??");
 
+#if MMGR_BACKTRACE
+#ifdef _WIN32
+		au->backtrace_nptrs = CaptureStackBackTrace(stackSkipCount + 1, MMGR_BACKTRACE_SIZE, au->backtrace_buffer, NULL);
+		// Skipped for us above
+		au->backtrace_skip = 0;
+#else
+		au->backtrace_nptrs = backtrace(au->backtrace_buffer, MMGR_BACKTRACE_SIZE);
+		au->backtrace_skip = stackSkipCount + 1;
+#endif
+#endif
+
 			// We don't want to assert with random failures, because we want the application to deal with them.
 
 #ifndef RANDOM_FAILURE
@@ -1149,6 +1311,8 @@ void* mmgrAllocator(
 		{
 			memset(au->reportedAddress, 0, au->reportedSize);
 		}
+
+
 
 		// Validate every single allocated unit in memory
 
@@ -1358,6 +1522,17 @@ void* mmgrReallocator(
 		else
 			tf_strcpyarr(au->sourceFunc, "??");
 
+#if MMGR_BACKTRACE
+#ifdef _WIN32
+		au->backtrace_nptrs = CaptureStackBackTrace(stackSkipCount + 1, MMGR_BACKTRACE_SIZE, au->backtrace_buffer, NULL);
+		// Skipped for us above
+		au->backtrace_skip = 0;
+#else
+		au->backtrace_nptrs = backtrace(au->backtrace_buffer, MMGR_BACKTRACE_SIZE);
+		au->backtrace_skip = stackSkipCount + 1;
+#endif
+#endif
+
 		// The reallocation may cause the address to change, so we should relocate our allocation unit within the hash table
 
 		unsigned int hashIndex = (unsigned int)(-1);
@@ -1480,6 +1655,11 @@ void mmgrDeallocator(
 			MUTEX_UNLOCK(allocMutex);
 			m_assert(false && "Request to deallocate RAM that was never allocated");
 		}
+
+		// If asan is active then unpoision the memory that may have been poisoned by another
+		// library. Otherwise we trip asan here during the validation steps
+		ASAN_UNPOISON(au->actualAddress, au->actualSize);
+
 		// If you hit this assert, then the allocation unit that is about to be deallocated is damaged. But you probably
 		// already know that from a previous assert you should have seen in validateAllocUnit() :)
 		m_assert(mmgrValidateAllocUnit(au));
@@ -1505,6 +1685,10 @@ void mmgrDeallocator(
 		// because Microsoft's memory debugging & tracking utilities will wipe it right after we do. Oh well.
 
 		wipeWithPattern(au, releasedPattern, 0);
+
+		// Inform asan that the memory is poisoned (again). Free should handle this for us but
+		// we might as well
+		ASAN_POISON(au->actualAddress, au->actualSize);
 
 		// Do the deallocation
 
@@ -1710,6 +1894,12 @@ void mmgrDumpAllocUnit(const sAllocUnit* allocUnit, const char* prefix)
 	Log("[I] %sSize (actual)     : 0x%08X (%s)", prefix, (unsigned int)(allocUnit->actualSize),
 		memorySizeString((unsigned int)(allocUnit->actualSize)));
 	Log("[I] %sOwner             : %s(%d)::%s", prefix, allocUnit->sourceFile, allocUnit->sourceLine, allocUnit->sourceFunc);
+
+#if MMGR_BACKTRACE
+	Log("[I] %sBacktrace             : ", prefix);
+	dumpBacktrace(NULL, allocUnit);
+#endif
+
 	Log("[I] %sAllocation type   : %s", prefix, allocationTypes[allocUnit->allocationType]);
 	Log("[I] %sAllocation number : %d", prefix, allocUnit->allocationNumber);
 }
