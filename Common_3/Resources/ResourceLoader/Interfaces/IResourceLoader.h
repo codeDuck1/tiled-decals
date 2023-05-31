@@ -288,7 +288,7 @@ typedef struct GeometryLoadDesc
 	/// Linked gpu node / Unlinked Renderer index
 	uint32_t mNodeIndex;
 	/// Specifies how to arrange the vertex data loaded from the file into GPU memory
-	VertexLayout* pVertexLayout;
+	const VertexLayout* pVertexLayout;
 
 	/// Optional preallocated unified buffer for geometry.
 	/// When this parameter is specified, Geometry::pDrawArgs values are going

@@ -1909,7 +1909,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 		tf_free(geomData);
 	}
 
-	tf_free(pDesc->pVertexLayout);
+	tf_free((void*)pDesc->pVertexLayout);
 
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
@@ -2400,7 +2400,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	else
 		tf_free(geomData);
 
-	tf_free(pDesc->pVertexLayout);
+	tf_free((void*)pDesc->pVertexLayout);
 
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
@@ -3792,8 +3792,9 @@ void addResource(GeometryLoadDesc* pDesc, SyncToken* token)
 
 	uint32_t extraSize = sizeof(VertexLayout);
 
-	updateDesc.pVertexLayout = (VertexLayout*)tf_malloc(extraSize);
-	memcpy(updateDesc.pVertexLayout, pDesc->pVertexLayout, sizeof(VertexLayout));
+	VertexLayout* pCopyVertexLayout = (VertexLayout*)tf_malloc(extraSize);
+	memcpy(pCopyVertexLayout, pDesc->pVertexLayout, sizeof(VertexLayout));
+	updateDesc.pVertexLayout = pCopyVertexLayout;
 
 	queueGeometryLoad(pResourceLoader, &updateDesc, token);
 	if (pResourceLoader->mDesc.mSingleThreaded)

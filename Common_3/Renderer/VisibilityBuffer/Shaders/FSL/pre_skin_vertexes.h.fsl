@@ -27,7 +27,7 @@
 
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
-#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
 RES(Buffer(float4x4), jointMatrixes, UPDATE_FREQ_PER_FRAME, t0, binding = 0);
 
