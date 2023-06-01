@@ -23,7 +23,7 @@
 import shutil
 import subprocess
 import os, sys
-from utils import Platforms, Features, Stages, ShaderBinary, fsl_platform_assert
+from utils import Platforms, Features, Stages, ShaderBinary, fsl_platform_assert, WaveopsFlags
 import tempfile, struct
 
 fsl_basepath = os.path.dirname(__file__)
@@ -104,10 +104,11 @@ def util_spirv_target(features):
         return 'spirv1.4'
     return 'spirv1.3' # vulkan1.1 default
 
-def util_shadertarget_metal(platform : Platforms, features: list):
-    if Features.PRIM_ID in features and platform == Platforms.IOS:
-        return '2.3'
-    if Features.RAYTRACING in features:
+def util_shadertarget_metal(platform : Platforms, binary: ShaderBinary):
+    if platform == Platforms.IOS:
+        if WaveopsFlags.WAVE_OPS_ARITHMETIC_BIT in binary.waveops_flags or Features.PRIM_ID in binary.features:
+            return '2.3'
+    if Features.RAYTRACING in binary.features:
         return '2.3'
     return '2.2' # default
 
@@ -245,7 +246,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params = '-sdk macosx metal '.split(' ')
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
-            params += [f"-std=macos-metal{util_shadertarget_metal(platform, binary.features)}"]
+            params += [f"-std=macos-metal{util_shadertarget_metal(platform, binary)}"]
 
             if debug:
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],
@@ -265,7 +266,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-mios-version-min=11.0']
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
-            params += [f"-std=ios-metal{util_shadertarget_metal(platform, binary.features)}"]
+            params += [f"-std=ios-metal{util_shadertarget_metal(platform, binary)}"]
 
             if debug:
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],

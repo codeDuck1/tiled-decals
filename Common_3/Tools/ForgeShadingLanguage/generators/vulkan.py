@@ -25,6 +25,7 @@
 from utils import Stages, getHeader, getMacro, Platforms, getShader, getMacroName, get_whitespace
 from utils import isArray, getArrayLen, Features, getArrayBaseName, fsl_assert, ShaderBinary
 from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl
+from utils import WaveopsFlags
 import os, sys, re
 from shutil import copyfile
 
@@ -224,6 +225,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     binary.derivatives[platform] = [['VK_EXT_DESCRIPTOR_INDEXING_ENABLED=0', 'VK_FEATURE_TEXTURE_ARRAY_DYNAMIC_INDEXING_ENABLED=0']]
 
     shader = getShader(platform, binary.fsl_filepath, binary.preprocessed_srcs[platform], dst)
+    binary.waveops_flags = shader.waveops_flags
 
     dependencies = []
 
@@ -254,9 +256,11 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     if Platforms.QUEST == platform:
         shader_src += ['#define TARGET_QUEST\n']
 
-    if len(shader.waveops_flags) > 0:
+    if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
-        for flag in shader.waveops_flags:
+        for flag in list(WaveopsFlags):
+            if flag not in shader.waveops_flags or flag == WaveopsFlags.WAVE_OPS_NONE or flag == WaveopsFlags.WAVE_OPS_ALL:
+                continue
             shader_src += [ '#define {0}\n'.format(flag.name) ]
 
     

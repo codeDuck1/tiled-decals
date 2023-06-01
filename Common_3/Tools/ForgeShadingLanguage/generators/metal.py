@@ -26,6 +26,7 @@ from utils import Stages, getHeader, getShader, getMacro, genFnCall, getMacroNam
 from utils import isArray, getArrayLen , getArrayBaseName, resolveName, DescriptorSets, Features
 from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, get_array_dims, Platforms, ShaderBinary
 from utils import get_array_decl, visibility_from_stage, get_fn_table, is_groupshared_decl, collect_shader_decl
+from utils import WaveopsFlags
 import os, sys, re
 from shutil import copyfile
 
@@ -71,12 +72,13 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     shader = getShader(platform, binary.fsl_filepath, fsl, dst)
     msl_target = targetToMslEntry[shader.stage]
+    binary.waveops_flags = shader.waveops_flags
 
     shader_src = getHeader(fsl)
     shader_src += ['#define METAL\n']
     shader_src += [f'#define TARGET_{platform.name}\n']
 
-    if len(shader.waveops_flags) > 0:
+    if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
 
     if Features.RAYTRACING in binary.features:
@@ -287,7 +289,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         if '_MAIN(' in line:
             parsing_main = True
 
-    if len(shader.waveops_flags) > 0:
+    if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
         global_reference_paths['simd_lane_id'] = 'simd_lane_id'
         global_reference_args['simd_lane_id'] = 'const uint simd_lane_id'
 
@@ -677,7 +679,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 shader_src += [prefix+innertype+' '+dvar+' '+semtype.upper()+'\n']
                 prefix = '\t,'
                 
-            if len(shader.waveops_flags) > 0:
+            if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
                 shader_src += [prefix, 'uint simd_lane_id [[thread_index_in_simdgroup]]\n']
                 prefix = '\t,'
 
