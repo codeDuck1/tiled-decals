@@ -252,9 +252,6 @@ class WaveIntrinsics: public IApp
 			const char* m_labels[RenderModeCount] = {};
 			m_labels[RenderMode1] = "1. Normal render.\n";
 			m_labels[RenderMode2] = "2. Color pixels by lane indices.\n";
-#ifdef TARGET_IOS
-			m_labels[RenderMode9] = "3. Color pixels by their quad id.\n";
-#else
 			m_labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
 			m_labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
 			m_labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
@@ -262,26 +259,14 @@ class WaveIntrinsics: public IApp
 			m_labels[RenderMode7] = "7. Average the color in a wave.\n";
 			m_labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
 			m_labels[RenderMode9] = "9. Color pixels by their quad id.\n";
-#endif
 
 			// Radio Buttons
 			for (uint32_t i = 0; i < RenderModeCount; ++i)
 			{
-#ifdef TARGET_IOS
-				//Subset of supported render modes on iOS
-				if (i == RenderMode1 || i == RenderMode2 || i == RenderMode9)
-				{
-					RadioButtonWidget iosRenderMode;
-					iosRenderMode.pData = &gRenderModeToggles;
-					iosRenderMode.mRadioId = i;
-                    luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &iosRenderMode, WIDGET_TYPE_RADIO_BUTTON));
-				}
-#else
 				RadioButtonWidget modeToggle;
 				modeToggle.pData = &gRenderModeToggles;
 				modeToggle.mRadioId = i;
 				luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
-#endif
 			}
 		}
 		else

@@ -1974,9 +1974,21 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	
 	if (@available(iOS 13.0, *))
 	{
-		if ([gpu supportsFamily:(MTLGPUFamily)1006])    // family 6
+		if ([gpu supportsFamily:MTLGPUFamilyApple4])
 		{
-			pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
+			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
+		}
+		if ([gpu supportsFamily:MTLGPUFamilyApple6])
+		{
+			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_BASIC_BIT
+				| WAVE_OPS_SUPPORT_FLAG_VOTE_BIT
+				| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
+				| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT
+				| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_RELATIVE_BIT;
+		}
+		if ([gpu supportsFamily:MTLGPUFamilyApple7])
+		{
+			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
 		}
 	}
 #else

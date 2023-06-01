@@ -270,6 +270,7 @@ def android_gles(debug, binary: ShaderBinary, dst):
     fsl = binary.preprocessed_srcs[Platforms.ANDROID_GLES]
 
     shader = getShader(Platforms.ANDROID_GLES, binary.fsl_filepath, fsl, dst, line_directives=False)
+    binary.waveops_flags = shader.waveops_flags
 
     #Only vertex and fragment shaders are valid for OpenGL ES 2.0
     if shader.stage != Stages.VERT and shader.stage != Stages.FRAG:

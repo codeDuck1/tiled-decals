@@ -24,6 +24,7 @@
 
 from utils import Stages, getHeader, getShader, getMacro, genFnCall, Platforms, platform_langs, get_whitespace
 from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, DescriptorSets, is_groupshared_decl, ShaderBinary
+from utils import WaveopsFlags
 import os, re
 
 def direct3d11(*args):
@@ -49,6 +50,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     fsl = binary.preprocessed_srcs[platform]
 
     shader = getShader(platform, binary.fsl_filepath, fsl, dst)
+    binary.waveops_flags = shader.waveops_flags
 
     shader_src = getHeader(fsl)
 
@@ -77,7 +79,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     shader_src += [f'#define {platform_langs[platform]}\n']
         
     shader_src += ['#define STAGE_' + shader.stage.name + '\n']
-    if len(shader.waveops_flags) > 0:
+    if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
         shader_src += ['#define ENABLE_WAVEOPS(flags)\n']
 
     # directly embed d3d header in shader

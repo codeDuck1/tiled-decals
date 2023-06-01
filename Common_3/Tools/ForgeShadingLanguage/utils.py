@@ -22,7 +22,7 @@
 
 """
 """
-from enum import Enum
+from enum import Enum, Flag
 import datetime, os, sys
 from shutil import copyfile
 import subprocess, hashlib
@@ -90,18 +90,21 @@ feature_mask = {
 }
 
 # Same enum WaveopsFlags in C++, make sure values match in case we want to store these flags in the compiled shader file to read in runtime
-class WaveopsFlags(Enum):
-	WAVE_OPS_NONE = 0x0,
-	WAVE_OPS_BASIC_BIT = 0x00000001,
-	WAVE_OPS_VOTE_BIT = 0x00000002,
-	WAVE_OPS_ARITHMETIC_BIT = 0x00000004,
-	WAVE_OPS_BALLOT_BIT = 0x00000008,
-	WAVE_OPS_SHUFFLE_BIT = 0x00000010,
-	WAVE_OPS_SHUFFLE_RELATIVE_BIT = 0x00000020,
-	WAVE_OPS_CLUSTERED_BIT = 0x00000040,
-	WAVE_OPS_QUAD_BIT = 0x00000080,
-	WAVE_OPS_PARTITIONED_BIT_NV = 0x00000100,
+class WaveopsFlags(Flag):
+	WAVE_OPS_NONE = 0x0
+	WAVE_OPS_BASIC_BIT = 0x00000001
+	WAVE_OPS_VOTE_BIT = 0x00000002
+	WAVE_OPS_ARITHMETIC_BIT = 0x00000004
+	WAVE_OPS_BALLOT_BIT = 0x00000008
+	WAVE_OPS_SHUFFLE_BIT = 0x00000010
+	WAVE_OPS_SHUFFLE_RELATIVE_BIT = 0x00000020
+	WAVE_OPS_CLUSTERED_BIT = 0x00000040
+	WAVE_OPS_QUAD_BIT = 0x00000080
+	WAVE_OPS_PARTITIONED_BIT_NV = 0x00000100
 	WAVE_OPS_ALL = 0x7FFFFFFF
+
+def str_to_WaveopsFlags(string: str) -> WaveopsFlags:
+    return getattr(WaveopsFlags, string, WaveopsFlags.WAVE_OPS_NONE)
 
 class DescriptorSets(Enum):
     UPDATE_FREQ_NONE = 0
@@ -122,6 +125,7 @@ class ShaderBinary:
         self.fsl_filepath = None
         self.derivatives = {}
         self.num_threads = (0,0,0)
+        self.waveops_flags = WaveopsFlags.WAVE_OPS_NONE
 
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return
@@ -255,7 +259,7 @@ def get_entry_signature(filename, src):
     entry = '_MAIN('
     pcf = None
     vs_reference = None
-    waveops_flags = []
+    waveops_flags = WaveopsFlags.WAVE_OPS_NONE
     for line_no, line in enumerate(src):
         if line.isspace() or line.strip().startswith('//'):
             continue
@@ -270,17 +274,11 @@ def get_entry_signature(filename, src):
             waveops_flag_strings = getMacro(line.strip()).split("|")
             for flagStr in waveops_flag_strings:
                 flagStr = flagStr.strip()
-                if flagStr not in WaveopsFlags._member_names_:
-                    fsl_assert(target, filename, line_no, message='Invalid WaveopsFlag \''+flag+'\'')
+                if not hasattr(WaveopsFlags, flagStr):
+                    fsl_assert(False, filename, line_no, message='Invalid WaveopsFlag \''+flag+'\'')
                     continue
 
-                flag = WaveopsFlags[flagStr]
-                if flag == WaveopsFlags.WAVE_OPS_ALL:
-                    for str, val in enumerate(WaveopsFlags._member_map_):
-                        if val != WaveopsFlags.WAVE_OPS_NONE and val != WaveopsFlags.WAVE_OPS_ALL and val not in waveops_flags:
-                            waveops_flags += [ WaveopsFlags[val] ]
-                elif flag != WaveopsFlags.WAVE_OPS_NONE and flag not in waveops_flags:
-                    waveops_flags += [ flag ]
+                waveops_flags |= str_to_WaveopsFlags(flagStr)
 
         loc = line.find(entry)
         if loc > -1:
@@ -396,7 +394,7 @@ class Shader:
     output_patch_arg = None
     vs_reference = None
 
-    waveops_flags = []
+    waveops_flags = WaveopsFlags.WAVE_OPS_NONE
 
     def getArrayLen(self, name):
         return getArrayLen(self.defines, name)

@@ -176,9 +176,9 @@ def main():
         # Create per-platform subdirectories
         dst_dir = os.path.join(args.destination, platform.name)
         os.makedirs(dst_dir, exist_ok=True)
-
+        bin_dir = None
         if args.compile:
-            bin_dir = os.path.join( args.binaryDestination, platform.name)
+            bin_dir = os.path.join(args.binaryDestination, platform.name)
             os.makedirs(bin_dir, exist_ok=True)
 
         for binary in binary_declarations:

@@ -1966,7 +1966,15 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mWaveLaneCount = pGpuDesc->mFeatureDataOptions1.WaveLaneCountMin;
 	gpuSettings.mROVsSupported = pGpuDesc->mFeatureDataOptions.ROVsSupported ? true : false;
 	gpuSettings.mTessellationSupported = gpuSettings.mGeometryShaderSupported = true;
+
+#if defined(XBOXONE)
+	gpuSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT
+		| WAVE_OPS_SUPPORT_FLAG_VOTE_BIT
+		| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
+		| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT;
+#else
 	gpuSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
+#endif
 	gpuSettings.mGpuBreadcrumbs = true;
 	gpuSettings.mHDRSupported = true;
 	gpuSettings.mIndirectRootConstant = true;
