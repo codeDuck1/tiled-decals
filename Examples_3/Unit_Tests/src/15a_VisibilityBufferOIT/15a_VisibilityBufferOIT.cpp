@@ -673,7 +673,7 @@ bool      gScaleGeometryPlots = false;
 UIWidget* pOldPlotSelector = NULL;
 UIWidget* pPlotSelector = NULL;
 UIWidget* pIndicesPlot = NULL;
-UIWidget* pVerticesPlot[6] = {};
+UIWidget* pVerticesPlot[MAX_VERTEX_BINDINGS] = {};
 BufferAllocatorPlotWidget mBufferChunkAllocatorPlots[1 + TF_ARRAY_COUNT(pVerticesPlot)];
 
 Semaphore* gPrevGraphicsSemaphore = NULL;
@@ -1494,13 +1494,20 @@ public:
 			mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
 			mBufferChunkAllocatorPlots[0].mSize = defaultSize;
 			pIndicesPlot = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[0]);
-			for (uint32_t i = 0; i < 6; ++i)
+
+			uint32_t plotCount = 0;
+			for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
 			{
+				if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
+					break;
+
 				mBufferChunkAllocatorPlots[1 + i].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
 				mBufferChunkAllocatorPlots[1 + i].mSize = defaultSize;
 				pVerticesPlot[i] = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[1 + i]);
+
+				plotCount++;
 			}
-			recreateGeometryBufferPlots(NULL);
+			recreateGeometryBufferPlots(&plotCount);
 		}
 
 		/************************************************************************/
@@ -5201,10 +5208,12 @@ public:
         cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
     }
 
-	static void recreateGeometryBufferPlots(void*)
+	static void recreateGeometryBufferPlots(void* data)
 	{
+		uint32_t plotCount = *(uint32_t*)data;
+
 		size_t maxSize = pGeometryBuffer->mIndex.mSize;
-		for (uint32_t i = 0; i < TF_ARRAY_COUNT(pGeometryBuffer->mVertex); ++i)
+		for (uint32_t i = 0; i < plotCount; ++i)
 			if (pGeometryBuffer->mVertex[i].mSize > maxSize)
 				maxSize = pGeometryBuffer->mVertex[i].mSize;
 
@@ -5216,7 +5225,7 @@ public:
 
 		uiSetWidgetAllocatorPlotBufferChunkAllocatorData(pIndicesPlot, size, &pGeometryBuffer->mIndex);
 
-		for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
+		for (uint32_t i = 0; i < plotCount; ++i)
 		{
 			size = defaultSize;
 			if (gScaleGeometryPlots)
