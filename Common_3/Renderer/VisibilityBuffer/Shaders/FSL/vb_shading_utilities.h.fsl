@@ -195,6 +195,16 @@ GradientInterpolationResults Interpolate2DWithDeriv(BarycentricDeriv deriv,f3x2 
 	return result;
 }
 
+// generates dx and dy for for 3x3 attributes
+DerivativesOutput Cal3DDeriv(BarycentricDeriv deriv,f3x3 attributes)
+{
+	DerivativesOutput result;
+	result.db_dx = mul(attributes,deriv.m_ddx);
+	result.db_dy = mul(attributes,deriv.m_ddy);
+
+	return result;
+}
+
 float depthLinearization(float depth, float near, float far)
 {
 	return (2.0 * near) / (far + near - depth * (far - near));
@@ -203,4 +213,25 @@ float depthLinearization(float depth, float near, float far)
 float depthLinearizationRevZ(float depth, float near, float far)
 {
 	return (far * near) / (depth * (far - near) + near);
+}
+
+float3 perturb_normal(float3 normalMap, float3 normalVertex, DerivativesOutput dposition, DerivativesOutput duv)
+{
+	float3 dPdx = dposition.db_dx;
+	float3 dPdy = dposition.db_dy;
+
+	float2 dUVdx = duv.db_dx.xy;
+	float2 dUVdy = duv.db_dy.xy;
+
+	float3 crossPdyN = cross(dPdy, normalVertex);
+	float3 crossNPdx = cross(normalVertex, dPdx); 
+
+	float3 tangent = crossPdyN * dUVdx.x + crossNPdx * dUVdy.x;
+	float3 binormal = crossPdyN * dUVdx.y + crossNPdx * dUVdy.y;
+
+	float invScale = rsqrt(max(dot(tangent, tangent), dot(binormal, binormal)));
+
+	float3x3 TBN = make_f3x3_rows(tangent * invScale, binormal * invScale, normalVertex);
+	
+	return normalize(mul(normalMap, TBN));
 }

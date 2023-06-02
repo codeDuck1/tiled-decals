@@ -755,7 +755,7 @@ Scene* loadScene(const char* pFileName, float scale, float offsetX, float offset
 	Scene* scene = (Scene*)tf_calloc(1, sizeof(Scene));
 
 	VertexLayout vertexLayout = {};
-	vertexLayout.mAttribCount = 4;
+	vertexLayout.mAttribCount = 3;
 	vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 	vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
 	vertexLayout.mAttribs[0].mBinding = 0;
@@ -768,10 +768,6 @@ Scene* loadScene(const char* pFileName, float scale, float offsetX, float offset
 	vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
 	vertexLayout.mAttribs[2].mBinding = 2;
 	vertexLayout.mAttribs[2].mLocation = 2;
-	vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-	vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
-	vertexLayout.mAttribs[3].mBinding = 3;
-	vertexLayout.mAttribs[3].mLocation = 3;
 
 	GeometryLoadDesc loadDesc = {};
 	loadDesc.pFileName = pFileName;
@@ -821,7 +817,6 @@ void removeScene(Scene* scene)
 	//tf_free(scene->positions);
 	//tf_free(scene->texCoords);
 	//tf_free(scene->normals);
-	//tf_free(scene->tangents);
 	//tf_free(scene->indices);
 
 	tf_free(scene->textures);

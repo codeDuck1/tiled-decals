@@ -22,7 +22,6 @@ STRUCT(VsIn)
 	DATA(float3, position, POSITION);
 	DATA(uint,   texCoord, TEXCOORD0);
 	DATA(uint,   normal,   NORMAL);
-	DATA(uint,   tangent,  TANGENT);
 };
 
 STRUCT(VsOut)

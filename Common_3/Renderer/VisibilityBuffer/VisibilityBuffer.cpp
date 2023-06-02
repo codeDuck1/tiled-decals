@@ -822,22 +822,18 @@ void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertex
 		{
 			MainVertexBufferLoadDesc(pDesc, sizeof(float3)),   // Position
 			MainVertexBufferLoadDesc(pDesc, sizeof(uint32_t)), // Normal
-			MainVertexBufferLoadDesc(pDesc, sizeof(uint32_t))  // Tangent
 		};
 
 		getResourceSizeAlign(&VBDescs[0], &sizeAligns[0]);
 		getResourceSizeAlign(&VBDescs[1], &sizeAligns[1]);
-		getResourceSizeAlign(&VBDescs[2], &sizeAligns[2]);
 
 		// TODO: There are issues when buffer size is greater than uint32_max, the value is truncated in D3D12 by one call to ID3D12Device::GetCopyableFootprints.
 		//       For now 4Gb of vertex buffer memory per attribute seems more than enough
 		ASSERT(sizeAligns[0].mSize <= UINT32_MAX);
 		ASSERT(sizeAligns[1].mSize <= UINT32_MAX);
-		ASSERT(sizeAligns[2].mSize <= UINT32_MAX);
 
 		const uint64_t totalRequiredSize = sizeAligns[0].mSize + sizeAligns[0].mAlignment +
-			sizeAligns[1].mAlignment + sizeAligns[1].mSize +
-			sizeAligns[2].mAlignment + sizeAligns[2].mSize;
+			sizeAligns[1].mAlignment + sizeAligns[1].mSize;
 
 		ResourceHeapDesc desc = {};
 		desc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
@@ -852,11 +848,9 @@ void initVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertex
 
 	const uint64_t posOffset = 0; // Heap is already aligned to the alignment of this vertex buffer
 	const uint64_t normalOffset = round_up_64(posOffset + sizeAligns[0].mSize, sizeAligns[1].mAlignment);
-	const uint64_t tangentOffset = round_up_64(normalOffset + sizeAligns[1].mSize, sizeAligns[2].mAlignment);
 
 	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, posOffset, sizeAligns[0].mSize, &pBuffers->mPositions, sizeof(float3), "PreSkinBuffer Positions");
 	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, normalOffset, sizeAligns[1].mSize, &pBuffers->mNormals, sizeof(uint32_t), "PreSkinBuffer Normals");
-	addPreSkinACAliasedBuffer(pRenderer, pDesc, pBuffers->pHeap, tangentOffset, sizeAligns[2].mSize, &pBuffers->mTangents, sizeof(uint32_t), "PreSkinBuffer Tangents");
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
 	{
@@ -891,7 +885,6 @@ void exitVBAsyncComputePreSkinVertexBuffers(Renderer* pRenderer, PreSkinACVertex
 
 	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mPositions);
 	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mNormals);
-	removePreSkinACAliasedBuffer(pRenderer, &pBuffers->mTangents);
 
 	removeResourceHeap(pRenderer, pBuffers->pHeap);
 

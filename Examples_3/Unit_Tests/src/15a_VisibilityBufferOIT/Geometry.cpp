@@ -804,7 +804,6 @@ void removeScene(Scene* scene)
 	//tf_free(scene->positions);
 	//tf_free(scene->texCoords);
 	//tf_free(scene->normals);
-	//tf_free(scene->tangents);
 	//tf_free(scene->indices);
 
 	tf_free(scene->textures);
