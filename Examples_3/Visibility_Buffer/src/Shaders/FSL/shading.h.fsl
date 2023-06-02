@@ -22,6 +22,7 @@
  * under the License.
 */
 
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h.fsl"
 
 #define SHADOW_PCF 0
@@ -287,14 +288,6 @@ float3 calculateSpecular(float3 specularColor, float3 pCamPos, float3 pixelPos, 
 	return specularColor * specular;
 }
 
-float linearDepth(float depth)
-{
-	//float f = 2000.0;
-	//float n = 10.0;
-	return (20.0f) / (2010.0f - depth * (1990.0f));
-}
-
-
 float3 calculateIllumination(
 	float3 normal,
 	float3 ViewVec,
@@ -353,26 +346,26 @@ float3 calculateIllumination(
 		shadowFactor *= NUM_SHADOW_SAMPLES_INV;
 #elif SHADOW == SHADOW_ESM
 		// ESM
-		float CShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy, 0).r);
+		float CShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy, 0).r, 10, 2000);
 
-		float LShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, 0.0), 0).r);
-		float RShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, 0.0), 0).r);
+		float LShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, 0.0), 0).r, 10, 2000);
+		float RShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, 0.0), 0).r, 10, 2000);
 
-		float LTShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, Gaps.y), 0).r);
-		float RTShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, Gaps.y), 0).r);
+		float LTShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, Gaps.y), 0).r, 10, 2000);
+		float RTShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, Gaps.y), 0).r, 10, 2000);
 
-		float TShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(0.0, Gaps.y), 0).r);
-		float BShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(0.0, -Gaps.y), 0).r);
+		float TShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(0.0, Gaps.y), 0).r, 10, 2000);
+		float BShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(0.0, -Gaps.y), 0).r, 10, 2000);
 
-		float LBShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, -Gaps.y), 0).r);
-		float RBShadow = linearDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, -Gaps.y), 0).r);
+		float LBShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(-Gaps.x, -Gaps.y), 0).r, 10, 2000);
+		float RBShadow = linearizeDepth(SampleLvlTex2D(pShadowMap, sh, posLS.xy + float2(Gaps.x, -Gaps.y), 0).r, 10, 2000);
 
 		float nbShadow = LShadow + RShadow + TShadow + BShadow + LTShadow + RTShadow + LBShadow + RBShadow;
 
 		float avgShadowDepthSample = (CShadow + nbShadow) / 9.0f;
 		//float avgShadowDepthSample = CShadow;
 
-		float linearD = linearDepth(posLS.z);
+		float linearD = linearizeDepth(posLS.z, 10, 2000);
 		float esm = exp(-pEsmControl * linearD) * exp(pEsmControl * avgShadowDepthSample);
 
 		shadowFactor = saturate(esm);

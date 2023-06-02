@@ -201,16 +201,6 @@ float3 calculateSpecular(float3 specularColor, float3 camPos, float3 pixelPos, f
 	return specularColor * specular;
 }
 
-float linearDepth(float depth)
-{
-	float f = 2000.0;
-	float n = 10.0;
-	//float f = 10.f;
-	//float n = 2000.0;
-	return (n * 2.f) / ((f + n) - depth * (f - n));
-}
-
-
 float3 calculateIllumination(
 	float3 normal,
 	float3 ViewVec,
