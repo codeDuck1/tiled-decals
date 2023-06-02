@@ -1720,7 +1720,7 @@ public:
 				}
 			}
 
-			DescriptorData vbShadeParams[12] = {};
+			DescriptorData vbShadeParams[11] = {};
 			DescriptorData vbShadeParamsPerFrame[9] = {};
 
 			vbShadeParams[0].pName = "vbTex";
@@ -1740,18 +1740,16 @@ public:
 			vbShadeParams[5].ppBuffers = &pGeom->pVertexBuffers[1];
 			vbShadeParams[6].pName = "vertexNormal";
 			vbShadeParams[6].ppBuffers = &pGeom->pVertexBuffers[2];
-			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &pGeom->pVertexBuffers[3];
-			vbShadeParams[8].pName = "lights";
-			vbShadeParams[8].ppBuffers = &pLightsBuffer;
-			vbShadeParams[9].pName = "shadowMap";
-			vbShadeParams[9].ppTextures = &pRenderTargetShadow->pTexture;
-			vbShadeParams[10].pName = "LPVGridCascades";
-			vbShadeParams[10].ppTextures = ppTextures;
-			vbShadeParams[10].mCount = pAura->mCascadeCount * NUM_GRIDS_PER_CASCADE;
-			vbShadeParams[11].pName = "meshConstantsBuffer";
-			vbShadeParams[11].ppBuffers = &pMeshConstantsBuffer;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 12, vbShadeParams);
+			vbShadeParams[7].pName = "lights";
+			vbShadeParams[7].ppBuffers = &pLightsBuffer;
+			vbShadeParams[8].pName = "shadowMap";
+			vbShadeParams[8].ppTextures = &pRenderTargetShadow->pTexture;
+			vbShadeParams[9].pName = "LPVGridCascades";
+			vbShadeParams[9].ppTextures = ppTextures;
+			vbShadeParams[9].mCount = pAura->mCascadeCount * NUM_GRIDS_PER_CASCADE;
+			vbShadeParams[10].pName = "meshConstantsBuffer";
+			vbShadeParams[10].ppBuffers = &pMeshConstantsBuffer;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 11, vbShadeParams);
 			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
 
@@ -2215,8 +2213,8 @@ public:
 		// Vertex layout used by all geometry passes (shadow, visibility)
 		/************************************************************************/
 		VertexLayout vertexLayout = {};
-		vertexLayout.mBindingCount = 4;
-		vertexLayout.mAttribCount = 4;
+		vertexLayout.mBindingCount = 3;
+		vertexLayout.mAttribCount = 3;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
 		vertexLayout.mAttribs[0].mBinding = 0;
@@ -2229,10 +2227,6 @@ public:
 		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		vertexLayout.mAttribs[2].mBinding = 2;
 		vertexLayout.mAttribs[2].mLocation = 2;
-		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32_UINT;
-		vertexLayout.mAttribs[3].mBinding = 3;
-		vertexLayout.mAttribs[3].mLocation = 3;
 
 		VertexLayout vertexLayoutPosAndTex = {};
 		vertexLayoutPosAndTex.mBindingCount = 2;

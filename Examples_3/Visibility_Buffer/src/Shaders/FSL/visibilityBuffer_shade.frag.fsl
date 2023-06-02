@@ -64,7 +64,6 @@ RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 16);
 RES(ByteBuffer, vertexPos,           UPDATE_FREQ_NONE, t10, binding=0);
 RES(ByteBuffer, vertexTexCoord,      UPDATE_FREQ_NONE, t11, binding=1);
 RES(ByteBuffer, vertexNormal,        UPDATE_FREQ_NONE, t12, binding=2);
-RES(ByteBuffer, vertexTangent,       UPDATE_FREQ_NONE, t13, binding=3);
 RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t14, binding=4);
 
 RES(Buffer(uint), indirectMaterialBuffer,       UPDATE_FREQ_PER_FRAME, t15, binding=5);
@@ -174,16 +173,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	
 
 	/////////////LOAD///////////////////////////////
-	// TANGENT INTERPOLATION
-	float3x3 tangents = make_f3x3_rows(
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))),
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2)))
-	);
-
-	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));
-
-	//float3 tangent = normalize(interpolateAttribute(tangents, derivativesOut.m_ddx, derivativesOut.m_ddy, d));
 	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
@@ -230,12 +219,17 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2)))
 	);
 	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));
-
-	// Calculate vertex binormal from normal and tangent
-	float3 binormal = normalize(cross(tangent, normal));
 	
-	// Calculate pixel normal using the normal map and the tangent space vectors
-	normal = reconstructedNormalMap.x * tangent + reconstructedNormalMap.y * binormal + reconstructedNormalMap.z * normal;
+	//Calculate pixel normal and tangent vectors
+	f3x3 wPositions = make_f3x3_cols(
+			wPos0.xyz,
+			wPos1.xyz,
+			wPos2.xyz
+	);
+
+	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
+	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
+	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
 
 	// Sample Diffuse color
 	float4 posLS = mul(Get(transform)[VIEW_SHADOW].vp, float4(position, 1.0f));

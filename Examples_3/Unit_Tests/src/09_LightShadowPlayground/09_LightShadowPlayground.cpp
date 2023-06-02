@@ -7790,7 +7790,7 @@ class LightShadowPlayground: public IApp
 				prerenderIndirectionTexMips[4]->pTexture
 			};
 
-			DescriptorData vbShadeParams[15] = {};
+			DescriptorData vbShadeParams[14] = {};
 			vbShadeParams[0].pName = "vbPassTexture";
 			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
 			vbShadeParams[1].pName = "diffuseMaps";
@@ -7808,24 +7808,22 @@ class LightShadowPlayground: public IApp
 			vbShadeParams[5].ppBuffers = &pGeom->pVertexBuffers[1];
 			vbShadeParams[6].pName = "vertexNormal";
 			vbShadeParams[6].ppBuffers = &pGeom->pVertexBuffers[2];
-			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &pGeom->pVertexBuffers[3];
-			vbShadeParams[8].pName = "meshConstantsBuffer";
-			vbShadeParams[8].ppBuffers = &pBufferMeshConstants;
-			vbShadeParams[9].pName = "DepthAtlasTexture";
-			vbShadeParams[9].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
-			vbShadeParams[10].pName = "IndexTexture";
-			vbShadeParams[10].mCount = (gs_ASMMaxRefinement + 1) * 2;
-			vbShadeParams[10].ppTextures = entireTextureList;
-			vbShadeParams[11].pName = "DEMTexture";
-			vbShadeParams[11].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
-			vbShadeParams[12].pName = "PrerenderLodClampTexture";
-			vbShadeParams[12].ppTextures = &pASM->m_longRangePreRender->m_lodClampTexture->pTexture;
-			vbShadeParams[13].pName = "ESMShadowTexture";
-			vbShadeParams[13].ppTextures = &esmShadowMap;
-			vbShadeParams[14].pName = "SDFShadowTexture";
-			vbShadeParams[14].ppTextures = &sdfShadowTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 15, vbShadeParams);
+			vbShadeParams[7].pName = "meshConstantsBuffer";
+			vbShadeParams[7].ppBuffers = &pBufferMeshConstants;
+			vbShadeParams[8].pName = "DepthAtlasTexture";
+			vbShadeParams[8].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
+			vbShadeParams[9].pName = "IndexTexture";
+			vbShadeParams[9].mCount = (gs_ASMMaxRefinement + 1) * 2;
+			vbShadeParams[9].ppTextures = entireTextureList;
+			vbShadeParams[10].pName = "DEMTexture";
+			vbShadeParams[10].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
+			vbShadeParams[11].pName = "PrerenderLodClampTexture";
+			vbShadeParams[11].ppTextures = &pASM->m_longRangePreRender->m_lodClampTexture->pTexture;
+			vbShadeParams[12].pName = "ESMShadowTexture";
+			vbShadeParams[12].ppTextures = &esmShadowMap;
+			vbShadeParams[13].pName = "SDFShadowTexture";
+			vbShadeParams[13].ppTextures = &sdfShadowTexture;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 14, vbShadeParams);
 
 			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };

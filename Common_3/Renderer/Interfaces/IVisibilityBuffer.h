@@ -102,7 +102,6 @@ typedef struct PreSkinACVertexBuffers
 
 	PreSkinACAliasedBuffer mPositions;
 	PreSkinACAliasedBuffer mNormals;
-	PreSkinACAliasedBuffer mTangents;
 
 	// Buffers contain offsets to the first PreSkinned vertex (see outputBufferOffsets in pre_skin_vertexes.h.fsl)
 	Buffer* pShaderOffsets[VISIBILITY_BUFFER_MAX_NUM_BUFFERS];

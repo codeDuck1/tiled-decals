@@ -39,7 +39,6 @@ RES(Tex2D(float),  shadowMap, UPDATE_FREQ_NONE, t1, binding = 1);
 RES(ByteBuffer,            vertexPos,           UPDATE_FREQ_NONE, t2, binding = 2);
 RES(ByteBuffer,            vertexTexCoord,      UPDATE_FREQ_NONE, t3, binding = 3);
 RES(ByteBuffer,            vertexNormal,        UPDATE_FREQ_NONE, t4, binding = 4);
-RES(ByteBuffer,            vertexTangent,       UPDATE_FREQ_NONE, t5, binding = 5);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t6, binding = 6);
 RES(Buffer(LightData),     lights,              UPDATE_FREQ_NONE, t7, binding = 7);
 RES(SamplerState,          textureSampler,      UPDATE_FREQ_NONE, s0, binding = 8);
@@ -188,15 +187,6 @@ float4 PS_MAIN(PsIn In)
 
 
 	/////////////LOAD///////////////////////////////
-	// TANGENT INTERPOLATION
-	float3x3 tangents = make_f3x3_rows(
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))) ,
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2))) 
-	);
-
-	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));
-	
 	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES
 	// Reconstruct normal map Z from X and Y
 	// "NonUniformResourceIndex" is a "pseudo" function see
@@ -228,14 +218,18 @@ float4 PS_MAIN(PsIn In)
 	if (materialID == CLOTH_ID)
 	{
 		normal  = WindTransformWorldNormal(normal,  position, Get(windData));
-		tangent = WindTransformWorldNormal(tangent, position, Get(windData));
 	}
 
-	// Calculate vertex binormal from normal and tangent
-	float3 binormal = normalize(cross(tangent, normal));
+	//Calculate pixel normal and tangent vectors
+	f3x3 wPositions = make_f3x3_cols(
+			wPos0.xyz,
+			wPos1.xyz,
+			wPos2.xyz
+	);
 
-	// Calculate pixel normal using the normal map and the tangent space vectors
-	normal = reconstructedNormalMap.x * tangent + reconstructedNormalMap.y * binormal + reconstructedNormalMap.z * normal;
+	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
+	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
+	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
 
 	// Sample Diffuse color
 	float4 posLS = mul(Get(transform)[VIEW_SHADOW].vp, float4(position, 1.0f));

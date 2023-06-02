@@ -660,7 +660,7 @@ uint64_t      gFrameCount = 0;
 FilterContainer* pFilterContainers = NULL;
 uint32_t      gFilterContainerMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
 PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
-BufferChunk gPreSkinGeometryChunks[3] = {}; // Position, Normal, Tangent
+BufferChunk gPreSkinGeometryChunks[2] = {}; // Position, Normal
 uint32_t      gMaxMeshCount = 0;             // gMainSceneMeshCount + gMaxMeshInstances
 uint32_t      gMaterialCount = 0;
 UIComponent* pGuiWindow = NULL;
@@ -1078,16 +1078,14 @@ public:
 			gGeometryLayout.mSemanticBindings[SEMANTIC_POSITION] = 0;
 			gGeometryLayout.mSemanticBindings[SEMANTIC_TEXCOORD0] = 1;
 			gGeometryLayout.mSemanticBindings[SEMANTIC_NORMAL] = 2;
-			gGeometryLayout.mSemanticBindings[SEMANTIC_TANGENT] = 3;
-			gGeometryLayout.mSemanticBindings[SEMANTIC_WEIGHTS] = 4;
-			gGeometryLayout.mSemanticBindings[SEMANTIC_JOINTS] = 5;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_WEIGHTS] = 3;
+			gGeometryLayout.mSemanticBindings[SEMANTIC_JOINTS] = 4;
 
 			gGeometryLayout.mVerticesStrides[0] = sizeof(float3);
 			gGeometryLayout.mVerticesStrides[1] = sizeof(uint32_t);
 			gGeometryLayout.mVerticesStrides[2] = sizeof(uint32_t);
-			gGeometryLayout.mVerticesStrides[3] = sizeof(uint32_t);
-			gGeometryLayout.mVerticesStrides[4] = sizeof(float4);
-			gGeometryLayout.mVerticesStrides[5] = sizeof(uint16_t[4]);
+			gGeometryLayout.mVerticesStrides[3] = sizeof(float4);
+			gGeometryLayout.mVerticesStrides[4] = sizeof(uint16_t[4]);
 
 			GeometryBufferLoadDesc geometryBufferLoadDesc = {};
 			geometryBufferLoadDesc.mStartState = RESOURCE_STATE_COMMON;
@@ -1097,22 +1095,19 @@ public:
 			geometryBufferLoadDesc.mVerticesSizes[0] = (uint32_t)pAsyncComputeVertexBuffers->mPositions.mVBSize;  // Position
 			geometryBufferLoadDesc.mVerticesSizes[1] = sizeof(uint32_t) * visbuffMaxStaticVertexCount;            // UV
 			geometryBufferLoadDesc.mVerticesSizes[2] = (uint32_t)pAsyncComputeVertexBuffers->mNormals.mVBSize;    // Normal
-			geometryBufferLoadDesc.mVerticesSizes[3] = (uint32_t)pAsyncComputeVertexBuffers->mTangents.mVBSize;   // Tangent
-			geometryBufferLoadDesc.mVerticesSizes[4] = sizeof(float4) * visBuffAnimatedVertexCount;               // Weights
-			geometryBufferLoadDesc.mVerticesSizes[5] = sizeof(uint16_t[4]) * visBuffAnimatedVertexCount;          // Joints
+			geometryBufferLoadDesc.mVerticesSizes[3] = sizeof(float4) * visBuffAnimatedVertexCount;               // Weights
+			geometryBufferLoadDesc.mVerticesSizes[4] = sizeof(uint16_t[4]) * visBuffAnimatedVertexCount;          // Joints
 
 			geometryBufferLoadDesc.pNameIndexBuffer = "Geometry Indices";
 			geometryBufferLoadDesc.pNamesVertexBuffers[0] = "Geometry Positions";
 			geometryBufferLoadDesc.pNamesVertexBuffers[1] = "Geometry UVs";
 			geometryBufferLoadDesc.pNamesVertexBuffers[2] = "Geometry Normals";
-			geometryBufferLoadDesc.pNamesVertexBuffers[3] = "Geometry Tangents";
-			geometryBufferLoadDesc.pNamesVertexBuffers[4] = "Geometry Weights";
-			geometryBufferLoadDesc.pNamesVertexBuffers[5] = "Geometry Joints";
+			geometryBufferLoadDesc.pNamesVertexBuffers[3] = "Geometry Weights";
+			geometryBufferLoadDesc.pNamesVertexBuffers[4] = "Geometry Joints";
 
 			// Skinned Atrributes need to be allocated in the PreSkinACVertexBuffers
 			geometryBufferLoadDesc.pVerticesPlacements[0] = &pAsyncComputeVertexBuffers->mPositions.mVBPlacement;
 			geometryBufferLoadDesc.pVerticesPlacements[2] = &pAsyncComputeVertexBuffers->mNormals.mVBPlacement;
-			geometryBufferLoadDesc.pVerticesPlacements[3] = &pAsyncComputeVertexBuffers->mTangents.mVBPlacement;
 
 			gGeometryBufferLoadDesc = geometryBufferLoadDesc;
 			addGeometryBuffer(&geometryBufferLoadDesc);
@@ -1134,16 +1129,10 @@ public:
 			vertexStride = gGeometryLayout.mVerticesStrides[binding];
 			addGeometryBufferPart(&pGeometryBuffer->mVertex[binding], preSkinRequiredVertexes * vertexStride, vertexStride, &gPreSkinGeometryChunks[1], &requestedChunk);
 
-			requestedChunk = { (uint32_t)pAsyncComputeVertexBuffers->mTangents.mOutputMemoryStartOffset, (uint32_t)pAsyncComputeVertexBuffers->mTangents.mOutputMemorySize };
-			binding = gGeometryLayout.mSemanticBindings[SEMANTIC_TANGENT];
-			vertexStride = gGeometryLayout.mVerticesStrides[binding];
-			addGeometryBufferPart(&pGeometryBuffer->mVertex[binding], preSkinRequiredVertexes * vertexStride, vertexStride, &gPreSkinGeometryChunks[2], &requestedChunk);
-
 			// Write memory for Pre-Skinned vertexes starts after main scene memory
 			gPreSkinnedVertexStartOffset = gPreSkinGeometryChunks[0].mOffset / gGeometryLayout.mVerticesStrides[0];
 			ASSERT(gPreSkinnedVertexStartOffset == (gPreSkinGeometryChunks[1].mOffset / gGeometryLayout.mVerticesStrides[1])
-				&& gPreSkinnedVertexStartOffset == (gPreSkinGeometryChunks[2].mOffset / gGeometryLayout.mVerticesStrides[2])
-				&& "PreSkin output vertex offset needs to be the same for all attributes: Position, Normal, Tangent");
+				&& "PreSkin output vertex offset needs to be the same for all attributes: Position, Normal");
 
 			PreSkinBufferOffsets offsets = {};
 			offsets.vertexOffset = (uint32_t)gPreSkinnedVertexStartOffset;
@@ -1161,7 +1150,7 @@ public:
 		}
 
 		VertexLayout vertexLayout = {};
-		vertexLayout.mAttribCount = 4;
+		vertexLayout.mAttribCount = 3;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
 		vertexLayout.mAttribs[0].mBinding = 0;
@@ -1174,10 +1163,6 @@ public:
 		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
 		vertexLayout.mAttribs[2].mBinding = 2;
 		vertexLayout.mAttribs[2].mLocation = 2;
-		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
-		vertexLayout.mAttribs[3].mBinding = 3;
-		vertexLayout.mAttribs[3].mLocation = 3;
 
 		// Main Scene
 		GeometryLoadDesc sceneLoadDesc = {};
@@ -1200,7 +1185,7 @@ public:
 		ASSERT(MAX_TEXTURE_UNITS >= gMaterialCount && "Not enough textures slots in the shader to bind all materials");
 
 		// Load Instance/Animated Mesh
-		vertexLayout.mAttribCount = 6;
+		vertexLayout.mAttribCount = 5;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
 		vertexLayout.mAttribs[0].mBinding = 0;
@@ -1213,18 +1198,14 @@ public:
 		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
 		vertexLayout.mAttribs[2].mBinding = 2;
 		vertexLayout.mAttribs[2].mLocation = 2;
-		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_WEIGHTS;
+		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
 		vertexLayout.mAttribs[3].mBinding = 3;
 		vertexLayout.mAttribs[3].mLocation = 3;
-		vertexLayout.mAttribs[4].mSemantic = SEMANTIC_WEIGHTS;
-		vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[4].mSemantic = SEMANTIC_JOINTS;
+		vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R16G16B16A16_UINT;
 		vertexLayout.mAttribs[4].mBinding = 4;
 		vertexLayout.mAttribs[4].mLocation = 4;
-		vertexLayout.mAttribs[5].mSemantic = SEMANTIC_JOINTS;
-		vertexLayout.mAttribs[5].mFormat = TinyImageFormat_R16G16B16A16_UINT;
-		vertexLayout.mAttribs[5].mBinding = 5;
-		vertexLayout.mAttribs[5].mLocation = 5;
 
 		GeometryLoadDesc instancedMeshDesc = {};
 		instancedMeshDesc.pFileName = gAnimatedMeshFile;
@@ -1897,7 +1878,6 @@ public:
 
 		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_POSITION)], &gPreSkinGeometryChunks[0]);
 		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_NORMAL)], &gPreSkinGeometryChunks[1]);
-		removeGeometryBufferPart(&pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(SEMANTIC_TANGENT)], &gPreSkinGeometryChunks[2]);
 
 		removeGeometryBuffer(pGeometryBuffer);
 		pGeometryBuffer = nullptr;
@@ -2257,7 +2237,6 @@ public:
 			{ 
 				pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[frameIdx],
 				pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[frameIdx],
-				pAsyncComputeVertexBuffers->mTangents.pPreSkinBuffers[frameIdx],
 			};
 			preSkinDesc.ppPreSkinOutputVertexBuffers = pPreSkinnedVertexBuffers;
 			preSkinDesc.mPreSkinOutputVertexBufferCount = TF_ARRAY_COUNT(pPreSkinnedVertexBuffers);
@@ -2427,8 +2406,7 @@ public:
 				Buffer* pPreSkinOutputVtxBuffers[] =
 				{
 					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION),
-					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL),
-					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT)
+					GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL)
 				};
 				preSkinDesc.ppPreSkinOutputVertexBuffers = pPreSkinOutputVtxBuffers;
 				preSkinDesc.mPreSkinOutputVertexBufferCount = TF_ARRAY_COUNT(pPreSkinOutputVtxBuffers);
@@ -2698,7 +2676,7 @@ public:
 		}
 		// Pre Skin Triangles
 		{
-			DescriptorData filterParams[5] = {};
+			DescriptorData filterParams[4] = {};
 			filterParams[0].pName = "vertexWeightsBuffer";
 			filterParams[0].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
 			filterParams[1].pName = "vertexJointsBuffer";
@@ -2709,9 +2687,7 @@ public:
 			filterParams[2].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
 			filterParams[3].pName = "vertexNormalBuffer";
 			filterParams[3].ppBuffers =  &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
-			filterParams[4].pName = "vertexTangentBuffer";
-			filterParams[4].ppBuffers =  &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT);
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0], 5, filterParams);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC][0], 4, filterParams);
 			memset(filterParams, 0, sizeof(filterParams));
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -2728,9 +2704,7 @@ public:
 				filterParams[2].ppBuffers = &pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[i];
 				filterParams[3].pName = "vertexNormalBuffer";
 				filterParams[3].ppBuffers = &pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[i];
-				filterParams[4].pName = "vertexTangentBuffer";
-				filterParams[4].ppBuffers = &pAsyncComputeVertexBuffers->mTangents.pPreSkinBuffers[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1], 5, filterParams);
+				updateDescriptorSet(pRenderer, i, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1], 4, filterParams);
 			}
 		}
 		// Triangle Filtering
@@ -2849,7 +2823,7 @@ public:
         }
 		// VB Shade
 		{
-			DescriptorData vbShadeParams[13] = {};
+			DescriptorData vbShadeParams[12] = {};
 			DescriptorData vbShadeParamsPerFrame[8] = {};
 			vbShadeParams[0].pName = "vbTex";
 			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
@@ -2868,19 +2842,17 @@ public:
 			vbShadeParams[5].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0);
 			vbShadeParams[6].pName = "vertexNormal";
 			vbShadeParams[6].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
-			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TANGENT);
-			vbShadeParams[8].pName = "lights";
-			vbShadeParams[8].ppBuffers = &pLightsBuffer;
-			vbShadeParams[9].pName = "shadowMap";
-			vbShadeParams[9].ppTextures = &pRenderTargetShadow->pTexture;
-			vbShadeParams[10].pName = "meshConstantsBuffer";
-			vbShadeParams[10].ppBuffers = &pMeshConstantsBuffer;
-			vbShadeParams[11].pName = "headIndexBufferSRV";
-			vbShadeParams[11].ppBuffers = &pHeadIndexBufferOIT;
-			vbShadeParams[12].pName = "vbDepthLinkedListSRV";
-			vbShadeParams[12].ppBuffers = &pVisBufLinkedListBufferOIT;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 13, vbShadeParams);
+			vbShadeParams[7].pName = "lights";
+			vbShadeParams[7].ppBuffers = &pLightsBuffer;
+			vbShadeParams[8].pName = "shadowMap";
+			vbShadeParams[8].ppTextures = &pRenderTargetShadow->pTexture;
+			vbShadeParams[9].pName = "meshConstantsBuffer";
+			vbShadeParams[9].ppBuffers = &pMeshConstantsBuffer;
+			vbShadeParams[10].pName = "headIndexBufferSRV";
+			vbShadeParams[10].ppBuffers = &pHeadIndexBufferOIT;
+			vbShadeParams[11].pName = "vbDepthLinkedListSRV";
+			vbShadeParams[11].ppBuffers = &pVisBufLinkedListBufferOIT;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 12, vbShadeParams);
 
 			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };

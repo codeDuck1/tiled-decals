@@ -111,7 +111,6 @@ RES(Tex2D(float4), vbPassTexture, UPDATE_FREQ_NONE, t18, binding = 18);
 RES(ByteBuffer, vertexPos,                      UPDATE_FREQ_NONE, t0, binding = 0);
 RES(ByteBuffer, vertexTexCoord,                 UPDATE_FREQ_NONE, t1, binding = 1);
 RES(ByteBuffer, vertexNormal,                   UPDATE_FREQ_NONE, t2, binding = 2);
-RES(ByteBuffer, vertexTangent,                  UPDATE_FREQ_NONE, t3, binding = 3);
 RES(ByteBuffer, filteredIndexBuffer,            UPDATE_FREQ_PER_FRAME, t4, binding = 4);
 RES(Buffer(uint), indirectMaterialBuffer,         UPDATE_FREQ_PER_FRAME, t5, binding = 5);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t6, binding = 6);
@@ -536,16 +535,6 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float2 texCoord = results.interp ;
 
 	/////////////LOAD///////////////////////////////
-	// TANGENT INTERPOLATION
-	// Apply perspective division to tangents
-	float3x3 tangents = make_f3x3_rows(
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index0 << 2))) ,
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index1 << 2))),
-			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), index2 << 2))) 
-	);
-
-	float3 tangent = normalize(InterpolateWithDeriv(derivativesOut,tangents));;
-
 	// BaseInstanceBuffer returns constant offset values
 	// The following value defines the maximum amount of indirect draw calls that will be 
 	// drawn at once. This value depends on the number of submeshes or individual objects 
@@ -591,10 +580,16 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	);
 	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));;
 	
-	float3 binormal = normalize(cross(tangent, normal));
+	//Calculate pixel normal and tangent vectors
+	f3x3 wPositions = make_f3x3_cols(
+			wPos0.xyz,
+			wPos1.xyz,
+			wPos2.xyz
+	);
 
-	normal = reconstructedNormalMap.x * tangent + 
-		reconstructedNormalMap.y * binormal + reconstructedNormalMap.z * normal;
+	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
+	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
+	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
 
 	float shadowFactor = 1.0f;
 

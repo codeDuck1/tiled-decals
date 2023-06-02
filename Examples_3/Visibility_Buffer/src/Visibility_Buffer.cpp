@@ -2127,7 +2127,7 @@ public:
         }
 		// VB Shade
 		{
-			DescriptorData vbShadeParams[12] = {};
+			DescriptorData vbShadeParams[11] = {};
 			DescriptorData vbShadeParamsPerFrame[7] = {};
 			vbShadeParams[0].pName = "vbTex";
 			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
@@ -2146,17 +2146,15 @@ public:
 			vbShadeParams[5].ppBuffers = &pGeom->pVertexBuffers[1];
 			vbShadeParams[6].pName = "vertexNormal";
 			vbShadeParams[6].ppBuffers = &pGeom->pVertexBuffers[2];
-			vbShadeParams[7].pName = "vertexTangent";
-			vbShadeParams[7].ppBuffers = &pGeom->pVertexBuffers[3];
-			vbShadeParams[8].pName = "lights";
-			vbShadeParams[8].ppBuffers = &pLightsBuffer;
-			vbShadeParams[9].pName = "aoTex";
-			vbShadeParams[9].ppTextures = &pRenderTargetAO->pTexture;
-			vbShadeParams[10].pName = "shadowMap";
-			vbShadeParams[10].ppTextures = &pRenderTargetShadow->pTexture;
-			vbShadeParams[11].pName = "meshConstantsBuffer";
-			vbShadeParams[11].ppBuffers = &pMeshConstantsBuffer;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 12, vbShadeParams);
+			vbShadeParams[7].pName = "lights";
+			vbShadeParams[7].ppBuffers = &pLightsBuffer;
+			vbShadeParams[8].pName = "aoTex";
+			vbShadeParams[8].ppTextures = &pRenderTargetAO->pTexture;
+			vbShadeParams[9].pName = "shadowMap";
+			vbShadeParams[9].ppTextures = &pRenderTargetShadow->pTexture;
+			vbShadeParams[10].pName = "meshConstantsBuffer";
+			vbShadeParams[10].ppBuffers = &pMeshConstantsBuffer;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 11, vbShadeParams);
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
