@@ -3956,6 +3956,8 @@ public:
 		loadActions.mClearColorValues[0] = pRenderTargetAO->mClearValue;
 
 		cmdBindRenderTargets(cmd, 1, &pRenderTargetAO, NULL, &loadActions, NULL, NULL, -1, -1);
+		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetAO->mWidth, (float)pRenderTargetAO->mHeight, 0.0f, 1.0f);
+		cmdSetScissor(cmd, 0, 0, pRenderTargetAO->mWidth, pRenderTargetAO->mHeight);
 		cmdBindPipeline(cmd, pPipelineAO[gAppSettings.mAOQuality - 1]);
 		cmdBindPushConstants(cmd, pRootSignatureAO, gHDAORootConstantIndex, &data);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetAO);
