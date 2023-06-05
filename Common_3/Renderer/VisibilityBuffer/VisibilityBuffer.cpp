@@ -204,10 +204,11 @@ PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(VisibilityBuffer* pV
 
 				const uint32_t batchDataOffset = (uint32_t)(batches - origin);
 				ASSERT(batchDataOffset + batchChunk.mCurrentBatchCount <= maxTotalPreSkinBatches);
+				const uint32_t dispatchedBatchCount = batchChunk.mCurrentBatchCount;
 				DispatchPreSkinVertexes(pCmd, &batchChunk, pDesc->pDescriptorSetPreSkinVertexes, &offset, batchDataOffset * sizeof(PreSkinBatchData));
 
-				ASSERT(round_up(batchChunk.mCurrentBatchCount, gVBSettings.mUniformBufferAlignment) == batchChunk.mCurrentBatchCount && "batches pointer will end up with wrong alignment expected by the GPU");
-				batches += batchChunk.mCurrentBatchCount;
+				ASSERT(round_up(dispatchedBatchCount, gVBSettings.mUniformBufferAlignment) == dispatchedBatchCount && "batches pointer will end up with wrong alignment expected by the GPU");
+				batches += dispatchedBatchCount;
 			}
 		}
 	}
