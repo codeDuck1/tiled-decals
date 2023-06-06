@@ -1629,6 +1629,10 @@ public:
 				if (groupCountY == 0)
 					groupCountY = 1;
 				cmdDispatch(pCmd, groupCountX, groupCountY, pRenderTargetScreen->mArraySize);
+				barrier = { rt, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+				barrier.mSubresourceBarrier = true;
+				barrier.mMipLevel = i;
+				cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &barrier);
 			}
 
 			barrier = { rt, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
@@ -1771,7 +1775,7 @@ public:
 
 		textureBarriers[0].pRenderTarget = pRenderTargetDepth;
 		textureBarriers[0].mCurrentState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		textureBarriers[0].mNewState = RESOURCE_STATE_DEPTH_WRITE;
+		textureBarriers[0].mNewState = RESOURCE_STATE_DEPTH_READ | RESOURCE_STATE_DEPTH_WRITE;
 		textureBarriers[1].pRenderTarget = pRenderTargetPTDepthCopy;
 		textureBarriers[1].mCurrentState = RESOURCE_STATE_RENDER_TARGET;
 		textureBarriers[1].mNewState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
@@ -3926,7 +3930,7 @@ void GuiController::AddGui()
 		ButtonWidget resetButton;
 		UIWidget* pResetButton = uiCreateDynamicWidgets(&GuiController::weightedBlendedOitDynamicWidgets, "Reset", &resetButton, WIDGET_TYPE_BUTTON);
 		WidgetCallback resetCallback = ([](void* pUserData) { gWBOITSettingsData = WBOITSettings(); });
-		uiSetWidgetOnDeactivatedAfterEditCallback(pResetButton, nullptr, resetCallback);
+		uiSetWidgetOnEditedCallback(pResetButton, nullptr, resetCallback);
 		luaRegisterWidget(pResetButton);
 	}
 	// TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION Widgets
@@ -3973,7 +3977,7 @@ void GuiController::AddGui()
 		ButtonWidget resetButton;
 		UIWidget* pResetButton = uiCreateDynamicWidgets(&GuiController::weightedBlendedOitVolitionDynamicWidgets, "Reset", &resetButton, WIDGET_TYPE_BUTTON);
 		WidgetCallback resetCallback = ([](void* pUserData) { gWBOITVolitionSettingsData = WBOITVolitionSettings(); });
-		uiSetWidgetOnDeactivatedAfterEditCallback(pResetButton, nullptr, resetCallback);
+		uiSetWidgetOnEditedCallback(pResetButton, nullptr, resetCallback);
 		luaRegisterWidget(pResetButton);
 	}
 
