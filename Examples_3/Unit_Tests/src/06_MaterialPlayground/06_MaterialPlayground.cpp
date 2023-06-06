@@ -1763,11 +1763,15 @@ public:
 					uint dispatchGroupCountPerStrand = hair.mNumGuideStrands / 64;
 
 					BufferBarrier bufferBarriers[3] = {};
-					for (int j = 0; j < 3; ++j)
-					{
-						bufferBarriers[j].pBuffer = hair.pBufferHairSimulationVertexPositions[j];
-						bufferBarriers[j].mCurrentState = bufferBarriers[j].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
-					}
+					bufferBarriers[0].pBuffer = hair.pBufferHairSimulationVertexPositions[0];
+					bufferBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
+					bufferBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+					bufferBarriers[1].pBuffer = hair.pBufferHairSimulationVertexPositions[1];
+					bufferBarriers[1].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+					bufferBarriers[1].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+					bufferBarriers[2].pBuffer = hair.pBufferHairSimulationVertexPositions[2];
+					bufferBarriers[2].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+					bufferBarriers[2].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
 					cmdResourceBarrier(cmd, 3, bufferBarriers, 0, NULL, 0, NULL);
 
 					if (gFirstHairSimulationFrame || gHairTypeInfo[hairType].mPreWarm)
@@ -1839,6 +1843,23 @@ public:
 					cmdBindDescriptorSet(cmd, descriptorSetIndex, pDescriptorSetHairLengthConstraints);
 					cmdDispatch(cmd, dispatchGroupCountPerVertex, 1, 1);
 
+					// Update follow hairs
+					if (hair.mUniformDataHairSimulation.mNumFollowHairsPerGuideHair > 0)
+					{
+						cmdBindPipeline(cmd, pPipelineHairUpdateFollowHairs);
+
+						bufferBarriers[0].pBuffer = hair.pBufferHairVertexTangents;
+						bufferBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+						bufferBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+						bufferBarriers[1].pBuffer = hair.pBufferHairSimulationVertexPositions[0];
+						bufferBarriers[1].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+						bufferBarriers[1].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+						cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
+
+						cmdBindDescriptorSet(cmd, descriptorSetIndex, pDescriptorSetHairFollowHairs);
+						cmdDispatch(cmd, dispatchGroupCountPerVertex, 1, 1);
+					}
+
 					bufferBarriers[0].pBuffer = hair.pBufferHairSimulationVertexPositions[0];
 					bufferBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
 					bufferBarriers[0].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
@@ -1846,28 +1867,6 @@ public:
 					bufferBarriers[1].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
 					bufferBarriers[1].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
 					cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
-
-					// Update follow hairs
-					if (hair.mUniformDataHairSimulation.mNumFollowHairsPerGuideHair > 0)
-					{
-						cmdBindPipeline(cmd, pPipelineHairUpdateFollowHairs);
-
-						bufferBarriers[0].pBuffer = hair.pBufferHairVertexTangents;
-						bufferBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
-						bufferBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
-						cmdResourceBarrier(cmd, 1, bufferBarriers, 0, NULL, 0, NULL);
-
-						cmdBindDescriptorSet(cmd, descriptorSetIndex, pDescriptorSetHairFollowHairs);
-						cmdDispatch(cmd, dispatchGroupCountPerVertex, 1, 1);
-
-						bufferBarriers[0].pBuffer = gHair[k].pBufferHairSimulationVertexPositions[0];
-						bufferBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
-						bufferBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
-						bufferBarriers[1].pBuffer = gHair[k].pBufferHairVertexTangents;
-						bufferBarriers[1].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
-						bufferBarriers[1].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
-						cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
-					}
 
 					++descriptorSetIndex;
 				}
@@ -3958,11 +3957,12 @@ public:
 		vertexPositionsBufferDesc.mDesc.mFormat = TinyImageFormat_UNDEFINED;
 		vertexPositionsBufferDesc.mDesc.mSize =
 			vertexPositionsBufferDesc.mDesc.mElementCount * vertexPositionsBufferDesc.mDesc.mStructStride;
-		vertexPositionsBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		vertexPositionsBufferDesc.mDesc.pName = "Hair vertex positions";
 
 		for (int i = 0; i < 3; ++i)
 		{
+			vertexPositionsBufferDesc.mDesc.mStartState =
+				i == 0 ? RESOURCE_STATE_SHADER_RESOURCE : RESOURCE_STATE_UNORDERED_ACCESS;
 			vertexPositionsBufferDesc.mDesc.mDescriptors =
 				(DescriptorType)(DESCRIPTOR_TYPE_RW_BUFFER | (i == 0 ? DESCRIPTOR_TYPE_BUFFER : 0));
 			vertexPositionsBufferDesc.mDesc.pName = "Hair simulation vertex positions";
