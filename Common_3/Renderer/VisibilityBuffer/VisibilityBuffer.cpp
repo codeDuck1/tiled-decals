@@ -168,7 +168,7 @@ PreSkinVertexesStats cmdVisibilityBufferPreSkinVertexesPass(VisibilityBuffer* pV
 
 	const uint32_t maxTotalPreSkinBatches = gVBSettings.mPreSkinBatchCount * gVBSettings.mNumPreSkinBatchChunks;
 	const uint64_t size = maxTotalPreSkinBatches * sizeof(PreSkinBatchData);
-	GPURingBufferOffset offset = getGPURingBufferOffset(&gFilterBatchDataBuffer, (uint32_t)size, (uint32_t)size);
+	GPURingBufferOffset offset = getGPURingBufferOffset(&gPreSkinBatchDataBuffer, (uint32_t)size, (uint32_t)size);
 	BufferUpdateDesc updateDesc = { offset.pBuffer, offset.mOffset };
 	beginUpdateResource(&updateDesc);
 
