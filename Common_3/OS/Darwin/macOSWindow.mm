@@ -1180,8 +1180,8 @@ NSRect getCenteredWindowRect(WindowDesc* winDesc)
 	const uint32_t monitorIdx = getActiveMonitorIdx();
 	getMonitorDpiScale(monitorIdx, dpiScale);
 	// take into account left position otherwise we might end up on the wrong screen
-	contentRect.origin.x = (gCurrentWindow.fullscreenRect.left + X) / dpiScale[0];
-	contentRect.origin.y = (gCurrentWindow.fullscreenRect.top + getRectHeight(&gCurrentWindow.fullscreenRect) - (Y + windowHeight )) / dpiScale[1];
+	contentRect.origin.x = (float)(gCurrentWindow.fullscreenRect.left + X) / dpiScale[0];
+	contentRect.origin.y = (float)(gCurrentWindow.fullscreenRect.top + getRectHeight(&gCurrentWindow.fullscreenRect) - (float)(Y + windowHeight )) / dpiScale[1];
 	contentRect.size.width = (float)(windowWidth) / dpiScale[0];
 	contentRect.size.height = (float)(windowHeight) / dpiScale[1];
 
