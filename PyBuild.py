@@ -42,6 +42,7 @@ import base64
 import io
 import zipfile
 import traceback  # Used to capture callstacks and detect nested calls to ShouldRunStep()
+import glob
 
 successfulBuilds = [] #holds all successfull builds
 failedBuilds = [] #holds all failed builds
@@ -1449,6 +1450,18 @@ def TestXboxProjects(benchmarkFrames):
 	shaderFolder = 	'\\\\'+consoleIP+"\SystemScratch\CompiledShaders"
 	cleanupList = ["CompiledShaders","PipelineCaches","SDF", "LocalDumps"]
 
+	def getCrashDumpFilePaths():
+		paths = []
+		try:
+			extensions = ( '*.dmp', '*.mdmp' )
+			for ext in extensions:
+				searchPath = os.path.join(crashdump_path, ext)
+				paths.extend(glob.glob(searchPath))
+		except Exception as ex:
+			paths = []
+			print(ex, file=sys.stderr)
+		return paths
+
 	def cleanupSharedFiles():
 		for dir in cleanupList:
 			fullDir = '\\\\'+consoleIP+"\SystemScratch\\"+dir
@@ -1524,16 +1537,9 @@ def TestXboxProjects(benchmarkFrames):
 			return -1
 		print("Dashboard running")
 
-		#Get count of existing crash dumps
-		crashDumpCount = 0
-		try:
-			command = ["cmd", "/c", "dir", crashdump_path]
-			output    = subprocess.check_output(command)
-			output = output.split(b'.exe')
-			crashDumpCount = len(output) - 1
-		except Exception as ex:
-			print(ex, file=sys.stderr)
-			crashDumpCount = 0
+		# Get existing crash dumps
+		oldDumpPaths = getCrashDumpFilePaths()
+		oldDumpCount = len(oldDumpPaths)
 
 		command = [gdkDir+'xbapp',"launch","/X"+consoleIP, appName]
 
@@ -1557,7 +1563,7 @@ def TestXboxProjects(benchmarkFrames):
 		command = [gdkDir+'xbapp',"query","/X"+consoleIP, appName]
 		isRunning = int(1)
 		testingComplete = False
-		dumpFilePath = "Invalid"
+		dumpFilePath = "NoNewCrashDumpWasFound"
 
 		#Check if app terminatese or times out
 		print("Waiting for App to terminate")
@@ -1581,27 +1587,37 @@ def TestXboxProjects(benchmarkFrames):
 			failedTests.append({'name':appName, 'gpu':"", 'reason':"Runtime failure", 'time':elapsedTime})
 		else:
 			testingComplete = True
-
-			#Wait for crash dump folder to be discoverable and get count of crash dumps
-			command = ["cmd", "/c", "dir", crashdump_path]
-			rc = 1
-			#Create a crashdump directory if it doesn't exist
+			
+			# Create a crashdump directory if it doesn't exist
 			if not os.path.exists(crashdump_path):
 				os.mkdir(crashdump_path)
+
+			# Wait for crash dump folder to be discoverable and get count of crash dumps
+			command = ["cmd", "/c", "dir", crashdump_path]
+			rc = 1
 			while rc != 0:
 				rc = subprocess.call(command, stdin=None, stdout=FNULL, stderr=FNULL)
-			output = XBoxCommand(command, False)
 
-			# Check if a new crash dump was generated
-			currentCrashDumpCount = len( [line for line in output if '.exe' in line] )
-			if (currentCrashDumpCount > crashDumpCount):
-				crashDumpCount = len(output) - 1
-				# Check if it is the current test
-				dumpFiles = GetFilesPathByExtension(crashdump_path, "dmp", False)
-				dumpFilePath = "Invalid"
-				for dump in dumpFiles:
-					if filenameWithoutExe in dump:
-						dumpFilePath = dump
+			# We wait a bit to give the OS time to create/write the dump file
+			# Check every second and stop early if the dump count has increased
+			newDumpPaths = []
+			newDumpCount = 0
+			for i in range(5):
+				time.sleep(1.0)
+				newDumpPaths = getCrashDumpFilePaths()
+				newDumpCount = len(newDumpPaths)
+				if newDumpCount > oldDumpCount:
+					break
+
+			# Has a new crash dump been generated?
+			if (newDumpCount > oldDumpCount):
+				for path in newDumpPaths:
+					# It's an old crash dump?
+					if path in oldDumpPaths:
+						continue
+					# It's from the right app?
+					if filenameWithoutExe in path:
+						dumpFilePath = path
 						testingComplete = False
 						break
 
