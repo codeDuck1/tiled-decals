@@ -102,9 +102,9 @@ public:
 			touches_.push_back(static_cast<void*>(id));
 		}
 
-		HandleBool(gainput::Touch0Down + touchIdx*4, true);
 		HandleFloat(gainput::Touch0X + touchIdx*4, x);
 		HandleFloat(gainput::Touch0Y + touchIdx*4, y);
+		HandleBool(gainput::Touch0Down + touchIdx*4, true);
 		HandleFloat(gainput::Touch0Pressure + touchIdx*4, z);
 	}
 

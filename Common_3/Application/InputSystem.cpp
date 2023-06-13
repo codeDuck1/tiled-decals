@@ -699,6 +699,7 @@ struct InputSystemImpl: public gainput::InputListener
 #if TOUCH_INPUT
 	GestureRecognizer mGestureRecognizer;
 	float2                                   mTouchPositions[gainput::TouchCount_ >> 2];
+	float                                    mTouchDownTime[gainput::TouchCount_ >> 2];
 #else
 	float2                                   mMousePosition;
 #endif
@@ -739,6 +740,10 @@ struct InputSystemImpl: public gainput::InputListener
 
 #ifdef GAINPUT_PLATFORM_GGP
 		gainput::SetWindow(pWindow->handle.window);
+#endif
+
+#if TOUCH_INPUT
+		memset(mTouchDownTime, 0, sizeof(mTouchDownTime));
 #endif
 
 		// Defaults
@@ -1879,6 +1884,10 @@ struct InputSystemImpl: public gainput::InputListener
 				mTouchPositions[touchIndex][0] = pTouch->GetFloat(TOUCH_X(touchIndex));
 				mTouchPositions[touchIndex][1] = pTouch->GetFloat(TOUCH_Y(touchIndex));
 				ctx.pPosition = &mTouchPositions[touchIndex];
+
+				// Reset when starting/ending touch
+				if (oldValue != newValue)
+					mTouchDownTime[touchIndex] = 0.f;
 			}
 #else
 			if (IsPointerType(device))
@@ -2036,6 +2045,8 @@ struct InputSystemImpl: public gainput::InputListener
 						{
 							ASSERT(ctx.pPosition);
 
+							mTouchDownTime[touchIndex] = 0.f;
+
 							const float2 displaySize{ pInputManager->GetDisplayWidth(), pInputManager->GetDisplayHeight() };
 							if (!isPositionInsideScreenArea(*ctx.pPosition, (TouchScreenArea)pControl->mArea, displaySize))
 								break;
@@ -2058,6 +2069,7 @@ struct InputSystemImpl: public gainput::InputListener
 						{
 							if (fingerIdx == touchIndex)
 							{
+								mTouchDownTime[touchIndex] = 0.f;
 								ctx.mFingerIndices[0] = touchIndex;
 
 								pControl->mStarted = 0;
@@ -2335,15 +2347,53 @@ struct InputSystemImpl: public gainput::InputListener
 		uint32_t device = IdToIndex(deviceId);
 
 #if TOUCH_INPUT
+		bool touchJustStarted = false;
+		
 		const uint32_t touchIndex = TOUCH_USER(deviceButton);
 		if (mTouchDeviceID == device)
 		{
+			// The first frame that a touch starts we get the touch position of the previous touch in oldValue,
+			// for controls that use deltas we would get a huge delta. To prevent this we want to ignore the oldValue for a touch
+			// that just started.
+			touchJustStarted = (mTouchDownTime[touchIndex] == 0.f);
+
+			const uint32_t fingerIdx = deviceButton / GAINPUT_TOUCH_BUTTONS_PER_FINGER;
+			const uint32_t fingerButton = deviceButton - fingerIdx * GAINPUT_TOUCH_BUTTONS_PER_FINGER;
+
 			gainput::InputDeviceTouch* pTouch = (gainput::InputDeviceTouch*)pInputManager->GetDevice(mTouchDeviceID);
-			mTouchPositions[touchIndex][0] = pTouch->GetFloat(TOUCH_X(touchIndex));
-			mTouchPositions[touchIndex][1] = pTouch->GetFloat(TOUCH_Y(touchIndex));
+
+			switch ((gainput::TouchButton)fingerButton)
+			{
+			case gainput::TouchButton::Touch0Down:
+				ASSERT(false && "Handled in OnDeviceButtonBool");
+				return true;
+			case gainput::TouchButton::Touch0X:
+				// We recive Touch0X and Touch0Y always, we only want to track one of these as elapsed time
+				if(oldValue && newValue)
+					mTouchDownTime[touchIndex] += deltaTime;
+				// fallthrough
+
+			case gainput::TouchButton::Touch0Y:
+				mTouchPositions[touchIndex][0] = pTouch->GetFloat(TOUCH_X(touchIndex));
+				mTouchPositions[touchIndex][1] = pTouch->GetFloat(TOUCH_Y(touchIndex));
+				break; // We continue to send the axis event data
+
+			case gainput::TouchButton::Touch0Pressure:
+				// Pressure is the last element that Gainput notifies us about
+				return true;
+
+			default:
+				ASSERT(false);
+				break;
+			}
+
 			pPosition = &mTouchPositions[touchIndex];
+
+			const uint32_t axisIndex = fingerButton - gainput::TouchButton::Touch0X;
+			ASSERT(axisIndex < 2);
 		}
 #else
+		FORGE_CONSTEXPR const bool touchJustStarted = false;
 		if (IsPointerType(device))
 		{
 			gainput::InputDeviceMouse* pMouse = (gainput::InputDeviceMouse*)pInputManager->GetDevice(mMouseDeviceID);
@@ -2394,12 +2444,18 @@ struct InputSystemImpl: public gainput::InputListener
 						if (!isPositionInsideScreenArea(*pPosition, (TouchScreenArea)pControl->mArea, displaySize))
 							break;
 
+						// #nocheckin
+#if 0
+						ASSERT(fingerDeviceAxis == TOUCH_AXIS_X || fingerDeviceAxis == TOUCH_AXIS_Y && "CONTROL_FLOAT expects an X or Y value");
+						if (fingerDeviceAxis == TOUCH_AXIS_X)
+#else
 						ctx.mFingerIndices[0] = fingerIdx;
 
 						const uint32_t deviceAxis = deviceButton - fingerIdx * GAINPUT_TOUCH_BUTTONS_PER_FINGER;
 						ASSERT(deviceAxis == TOUCH_AXIS_X || deviceAxis == TOUCH_AXIS_Y && "CONTROL_FLOAT expects an X or Y value");
 						if (deviceAxis == TOUCH_AXIS_X)
 						{
+#endif
 							axis = 0;
 						}
 						else
@@ -2411,7 +2467,8 @@ struct InputSystemImpl: public gainput::InputListener
 
 					if (pControl->mDelta & 0x1)
 					{
-						pControl->mValue[axis] += (axis > 0 ? -1.0f : 1.0f) * (newValue - oldValue) * pControl->mScale / (pControl->mScaleByDT ? deltaTime : 1);
+						const float deltaValue = touchJustStarted ? 0.f : newValue - oldValue;
+						pControl->mValue[axis] += (axis > 0 ? -1.0f : 1.0f) * deltaValue * pControl->mScale / (pControl->mScaleByDT ? deltaTime : 1);
 						ctx.mFloat3 = pControl->mValue;
 
 						if (((pControl->mStarted >> axis) & 0x1) == 0)
@@ -2985,7 +3042,7 @@ void addDefaultActionMappings()
 		{INPUT_ACTION_MAPPING_COMPOSITE, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, DefaultInputActions::ROTATE_CAMERA, {KeyboardButton::KEYBOARD_BUTTON_L, KeyboardButton::KEYBOARD_BUTTON_J, KeyboardButton::KEYBOARD_BUTTON_I, KeyboardButton::KEYBOARD_BUTTON_K}},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, DefaultInputActions::ROTATE_CAMERA, {GamepadButton::GAMEPAD_BUTTON_RIGHT_STICK_X}, 2},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, DefaultInputActions::ROTATE_CAMERA, {MouseButton::MOUSE_BUTTON_AXIS_X}, 2, 1, 0, 0, 0, 0.001f, AREA_LEFT, true},
-		{INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK, INPUT_ACTION_MAPPING_TARGET_TOUCH, DefaultInputActions::ROTATE_CAMERA, {}, 1, 1, 0, 20.f, 200.f, 1.f, AREA_RIGHT},
+		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_TOUCH, DefaultInputActions::ROTATE_CAMERA, { TouchButton::TOUCH_AXIS_X }, 2, 1, 0, 20.f, 200.f, 0.2f, AREA_RIGHT},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_MOUSE, DefaultInputActions::CAPTURE_INPUT, {MouseButton::MOUSE_BUTTON_LEFT}},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, DefaultInputActions::RESET_CAMERA, {KeyboardButton::KEYBOARD_BUTTON_SPACE}},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, DefaultInputActions::RESET_CAMERA, {GamepadButton::GAMEPAD_BUTTON_Y}},
