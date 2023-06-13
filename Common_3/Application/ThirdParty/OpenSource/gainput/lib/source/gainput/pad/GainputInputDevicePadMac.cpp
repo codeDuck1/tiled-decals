@@ -411,55 +411,53 @@ static void RumbleThreadfunc(void* pThreadData)
 {
 	while(!gQuitRumbleThread)
 	{
+		acquireMutex(&rumbleLockMutex);
 		waitConditionVariable(&rumbleDataAcquiredLock, &rumbleLockMutex, TIMEOUT_INFINITE);
+		while(mRumbleDataQueued > 0)
 		{
-			acquireMutex(&rumbleLockMutex);
-			while(mRumbleDataQueued > 0)
+			int lRumbleDataIndex = --mRumbleDataQueued;
+			InputDevicePadImplMac::RumbleData * rumbleData = &rumbleDataToPush[lRumbleDataIndex];
+			if(rumbleData->pPadRef->GetState() != InputDevice::DS_OK)
+				continue;
+			// magic packet that seems to work with bt xbox one controller
+			UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
+			// packet at index 4 is left motor.
+			rumble_packet[4] = (uint8_t)(rumbleData->fLeftMotor * 255);
+			// packet at 5 is right motor.
+			rumble_packet[5] = (uint8_t)(rumbleData->fRightMotor * 255);
+
+			uint32_t duration_packet = (rumbleData->durationMs / 10);
+			uint8_t loopCount = duration_packet ;
+			uint8_t duration10Ms = 1; // every unit here is 10ms
+			// if we're overflowing (checking on uint32 instead of uint8)
+			if (duration_packet > 255)
 			{
-				int lRumbleDataIndex = --mRumbleDataQueued;
-				InputDevicePadImplMac::RumbleData * rumbleData = &rumbleDataToPush[lRumbleDataIndex];
-				if(rumbleData->pPadRef->GetState() != InputDevice::DS_OK)
-					continue;
-				// magic packet that seems to work with bt xbox one controller
-				UInt8 rumble_packet[] = { 0x03, 0x0F, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 };
-				// packet at index 4 is left motor.
-				rumble_packet[4] = (uint8_t)(rumbleData->fLeftMotor * 255);
-				// packet at 5 is right motor.
-				rumble_packet[5] = (uint8_t)(rumbleData->fRightMotor * 255);
-
-				uint32_t duration_packet = (rumbleData->durationMs / 10);
-				uint8_t loopCount = duration_packet ;
-				uint8_t duration10Ms = 1; // every unit here is 10ms
-				// if we're overflowing (checking on uint32 instead of uint8)
-				if (duration_packet > 255)
-				{
-					duration_packet = duration_packet / 255;
-					// in case of huge duration packet
-					// if duration packet / 255 > 255, then use max value of 255
-					duration10Ms = (uint8_t)(duration_packet > 255 ? 255 : duration_packet);
-					loopCount = 255;
-				}
-				else
-				{
-					duration10Ms = duration_packet;
-					loopCount = 0;
-				}
-				// 255 = 2.55 seconds max value
-				rumble_packet[6] = duration10Ms; // 10ms
-				// loop count.
-				rumble_packet[8] = loopCount;
-
-				if(rumbleData->pIOHIDRef_ == NULL)
-					continue;
-				IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)rumbleData->pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
-				if(ret != kIOReturnSuccess)
-				{
-					printf("Error sending rumble report for controller. check return code %d\n", ret);
-					continue;
-				}
+				duration_packet = duration_packet / 255;
+				// in case of huge duration packet
+				// if duration packet / 255 > 255, then use max value of 255
+				duration10Ms = (uint8_t)(duration_packet > 255 ? 255 : duration_packet);
+				loopCount = 255;
 			}
-			releaseMutex(&rumbleLockMutex);
+			else
+			{
+				duration10Ms = duration_packet;
+				loopCount = 0;
+			}
+			// 255 = 2.55 seconds max value
+			rumble_packet[6] = duration10Ms; // 10ms
+			// loop count.
+			rumble_packet[8] = loopCount;
+
+			if(rumbleData->pIOHIDRef_ == NULL)
+				continue;
+			IOReturn ret = IOHIDDeviceSetReport((IOHIDDeviceRef)rumbleData->pIOHIDRef_, kIOHIDReportTypeOutput, rumble_packet[0], rumble_packet, sizeof(rumble_packet));
+			if(ret != kIOReturnSuccess)
+			{
+				printf("Error sending rumble report for controller. check return code %d\n", ret);
+				continue;
+			}
 		}
+		releaseMutex(&rumbleLockMutex);
 	}
 }
 
@@ -575,6 +573,7 @@ InputDevicePadImplMac::~InputDevicePadImplMac()
 	if(gHIDThreadInit)
 	{
 		gQuitRumbleThread = true;
+		wakeOneConditionVariable(&rumbleDataAcquiredLock);
 		joinThread(mRumbleThreadHandle);
 		destroyConditionVariable(&rumbleDataAcquiredLock);
 		destroyMutex(&rumbleLockMutex);
