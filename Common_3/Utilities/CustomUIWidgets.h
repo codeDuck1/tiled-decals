@@ -207,7 +207,7 @@ static void internalProcessBufferAllocatorPlotWidget(void* pUserData)
 
 	if (tlen < 900)
 	{
-		sprintf(title + tlen, " %s; fragments: %lli", humanReadableSize((size_t)values[0]).str, (long long)values[1]);
+		snprintf(title + tlen, TF_ARRAY_COUNT(title) - tlen, " %s; fragments: %lli", humanReadableSize((size_t)values[0]).str, (long long)values[1]);
 		title[tlen++] = ' ';
 	}
 

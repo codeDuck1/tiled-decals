@@ -2726,6 +2726,13 @@ void mtl_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Res
 void mtl_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
 {
 #if defined(ENABLE_HEAPS)
+	if(!pRenderer->pSettings->mPlacementHeaps)
+	{
+		return;
+	}
+	
+	ASSERT(pHeap);
+	
 	if (pHeap->pAllocation)
 	{
 		vmaFreeMemory(pRenderer->pVmaAllocator, pHeap->pAllocation);

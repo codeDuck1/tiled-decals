@@ -23,7 +23,7 @@
 */
 
 #define PRE_SKIN_NORMALS
-#define PRE_SKIN_TANGENTS
+//#define PRE_SKIN_TANGENTS
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/pre_skin_vertexes.h.fsl"
 
 RES(ByteBuffer, vertexJointsBuffer, UPDATE_FREQ_NONE, t11, binding = 11);
@@ -52,8 +52,12 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
 
 	PreSkinIn In;
 	In.position = LoadVertexPositionFloat3(inVertexIndex);
+#if defined(PRE_SKIN_NORMALS)
 	In.normal = LoadVertexNormalUint(inVertexIndex);
+#endif
+#if defined(PRE_SKIN_TANGENTS)
 	In.tangent = LoadVertexTangentUint(inVertexIndex);
+#endif
 
 	PreSkinVertex(groupId.x, threadId.x, In, joints, weights);
 	RETURN();
