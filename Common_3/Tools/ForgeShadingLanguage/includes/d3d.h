@@ -786,9 +786,11 @@ inline int2 GetDimensions(TextureCube t, SamplerState smp) { return GetDimension
 #define RTex2DArray RWTex2DArray
 
 #ifdef DIRECT3D12
-#define RasterizerOrderedTex2D(ELEM_TYPE) RasterizerOrderedTexture2D<ELEM_TYPE>
+    #define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RasterizerOrderedTexture2D<ELEM_TYPE>
+    #define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RasterizerOrderedTexture2DArray<ELEM_TYPE>
 #else
-#define RasterizerOrderedTex2D RWTex2D
+    #define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RWTex2D(ELEM_TYPE)
+    #define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RWTex2DArray(ELEM_TYPE)
 #endif
 
 #define Depth2D Tex2D

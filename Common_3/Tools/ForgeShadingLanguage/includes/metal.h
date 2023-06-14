@@ -482,7 +482,8 @@ inline uint4 asuint(float4 X) { return as_type<uint4>(X); }
 #define Depth2D(ELEM_TYPE) depth2d<METAL_T(ELEM_TYPE), access::sample>
 #define Depth2DMS(ELEM_TYPE, SMP_CNT) depth2d_ms<METAL_T(ELEM_TYPE), access::read>
 
-#define RasterizerOrderedTex2D RWTex2D
+#define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RWTex2D(ELEM_TYPE)
+#define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RWTex2DArray(ELEM_TYPE)
 
 #define SampleTex2DArray(NAME, SAMPLER, COORD) NAME.sample(SAMPLER, COORD.xy, uint(COORD.z))
 
