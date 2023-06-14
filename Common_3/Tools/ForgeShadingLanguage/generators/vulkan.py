@@ -25,7 +25,7 @@
 from utils import Stages, getHeader, getMacro, Platforms, getShader, getMacroName, get_whitespace
 from utils import isArray, getArrayLen, Features, getArrayBaseName, fsl_assert, ShaderBinary
 from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl
-from utils import WaveopsFlags
+from utils import WaveopsFlags, getMacroFirstArg
 import os, sys, re
 from shutil import copyfile
 
@@ -64,7 +64,7 @@ def EndNonUniformResourceIndex(index):
     ]
 
 def get_format_qualifier(name):
-    elem_type = getMacro(name)
+    elem_type = getMacroFirstArg(name)
     _map = {
         'float4': 'rgba32f',
         'float2': 'rg32f',

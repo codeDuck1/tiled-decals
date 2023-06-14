@@ -24,7 +24,7 @@
 
 from utils import Stages, getHeader, getShader, getMacro, genFnCall, Platforms, platform_langs, get_whitespace
 from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, DescriptorSets, is_groupshared_decl, ShaderBinary
-from utils import WaveopsFlags
+from utils import WaveopsFlags, getMacroFirstArg
 import os, re
 
 def direct3d11(*args):

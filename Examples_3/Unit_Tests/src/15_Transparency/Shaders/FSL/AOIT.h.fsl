@@ -32,7 +32,7 @@
 
 #define AOIT_TILED_ADDRESSING
 
-#ifndef AOIT_NODE_COUNT 
+#ifndef AOIT_NODE_COUNT
 #define AOIT_NODE_COUNT			(4)
 #endif
 
@@ -90,9 +90,9 @@ EnablePSInterlock()
 
 #ifdef AOIT_UNORDERED_ACCESS
 #if FT_MULTIVIEW
-RES(RasterizerOrderedTex2DArray(uint), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
+RES(RasterizerOrderedTex2DArray(uint, 0), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
 #else
-RES(RasterizerOrderedTex2D(uint), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
+RES(RasterizerOrderedTex2D(uint, 0), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
 #endif
 RES(RWBuffer(AOITDepthData),      AOITDepthDataUAV, UPDATE_FREQ_NONE, u1, binding = 21);
 RES(RWBuffer(AOITColorData),      AOITColorDataUAV, UPDATE_FREQ_NONE, u2, binding = 22);

@@ -601,6 +601,9 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 if 'Buffer' in resType:
                     space = ' device '
                     ab_element = [space, resType, '* ', resName]
+                elif 'RasterizerOrderedTex2D' in resType:
+                    _, group_index = getMacro(resType)
+                    ab_element = [resType, ' ', resName, ' ', f'[[raster_order_group({group_index})]]']
                 else:
                     ab_element = [resType, ' ', resName]
 

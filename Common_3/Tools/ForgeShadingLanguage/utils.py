@@ -326,6 +326,10 @@ def getMacro(line):
         return args[0]
     return args
 
+def getMacroFirstArg(line):
+    result = getMacro(line)
+    return result if isinstance(result, str) else result[0]
+
 def getMacroName(line):
     br = line.find('(')
     if br > -1:

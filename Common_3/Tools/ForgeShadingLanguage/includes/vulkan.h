@@ -661,8 +661,8 @@ int3 imageSize(utexture2DArray TEX) { return textureSize(TEX, 0); }
 
 #define RWTex2DArrayMS(T, S) VK_T_##T(image2DMSArray)
 
-#define RasterizerOrderedTex2D(T) VK_T_##T(image2D)
-#define RasterizerOrderedTex2DArray(T) VK_T_##T(image2DArray)
+#define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RWTex2D(ELEM_TYPE)
+#define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RWTex2DArray(ELEM_TYPE)
 
 #define Depth2D(T)              VK_T_##T(texture2D)
 #define Depth2DMS(T, S)         VK_T_##T(texture2DMS)
