@@ -300,11 +300,12 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
 	/************************************************************************/
-	// Multiview support
+	// Dynamic rendering
 	/************************************************************************/
-#ifdef QUEST_VR
-	VK_KHR_MULTIVIEW_EXTENSION_NAME,
-#endif
+	VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
+	VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,  // Required by VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME
+	VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME,	  // Required by VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME
+	VK_KHR_MULTIVIEW_EXTENSION_NAME,			  // Required by VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME
     /************************************************************************/
 	// Nsight Aftermath
 	/************************************************************************/
@@ -321,6 +322,9 @@ const char* gVkWantedDeviceExtensions[] =
 
 static bool gRenderDocLayerEnabled = false;
 static bool gDeviceGroupCreationExtension = false;
+
+// #NOTE: Keep the door open to disable the extension on buggy drivers as it is still new
+bool gEnableDynamicRenderingExtension = true;
 
 static void* VKAPI_PTR gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope)
 {
@@ -2924,6 +2928,9 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	bool     externalMemoryWin32Extension = false;
 #endif
 
+	bool dynamicRenderingExtension = false;
+	bool dynamicRenderingFeature = false;
+
 	bool bufferDeviceAddressExtension = false;
 	bool accelerationStructureExtension = false;
 	bool rayTracingPipelineExtension = false;
@@ -3009,6 +3016,8 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 							pRenderer->mVk.mYCbCrExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME) == 0)
 							fragmentShaderInterlockExtension = true;
+						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) == 0)
+							dynamicRenderingExtension = true;
 #if defined(QUEST_VR)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
 						{
@@ -3057,6 +3066,9 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
 	ADD_TO_NEXT_CHAIN(pRenderer->mVk.mMultiviewExtension, multiviewFeatures);
 #endif
+	VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR };
+	ADD_TO_NEXT_CHAIN(dynamicRenderingExtension, dynamicRenderingFeatures);
+
 	VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR };
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
@@ -3067,6 +3079,9 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	ADD_TO_NEXT_CHAIN(rayQueryExtension, rayQueryFeatures);
 
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVk.pGpu, &gpuFeatures2);
+
+	dynamicRenderingFeature = dynamicRenderingFeatures.dynamicRendering;
+	pRenderer->mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension;
 
 	bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
 	pRenderer->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
@@ -3520,11 +3535,14 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo, &gVkAllocationCallbacks, &pRenderer->mVk.pEmptyDescriptorSetLayout));
 	consume_descriptor_sets(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
 
-	initMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
-	gRenderPassMap[pRenderer->mUnlinkedRendererIndex] = NULL;
-	hmdefault(gRenderPassMap[pRenderer->mUnlinkedRendererIndex], NULL);
-	gFrameBufferMap[pRenderer->mUnlinkedRendererIndex] = NULL;
-	hmdefault(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex], NULL);
+	if (!pRenderer->mVk.mDynamicRenderingSupported)
+	{
+		initMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
+		gRenderPassMap[pRenderer->mUnlinkedRendererIndex] = NULL;
+		hmdefault(gRenderPassMap[pRenderer->mUnlinkedRendererIndex], NULL);
+		gFrameBufferMap[pRenderer->mUnlinkedRendererIndex] = NULL;
+		hmdefault(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex], NULL);
+	}
 
 	VkPhysicalDeviceFeatures2KHR gpuFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR };
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->mVk.pGpu, &gpuFeatures);
@@ -3575,28 +3593,36 @@ void vk_exitRenderer(Renderer* pRenderer)
 
 	remove_default_resources(pRenderer);
 
-	// Remove the renderpasses
-	for (ptrdiff_t i = 0; i < hmlen(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]); ++i)
+	if (!pRenderer->mVk.mDynamicRenderingSupported)
 	{
-		RenderPassNode** pMap = gRenderPassMap[pRenderer->mUnlinkedRendererIndex][i].value;
-		RenderPassNode* map = *pMap;
-		for (ptrdiff_t j = 0; j < hmlen(map); ++j)
-			remove_render_pass(pRenderer, &map[j].value);
-		hmfree(map);
-		tf_free(pMap);
-	}
-	hmfree(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]);
+		destroyMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
 
-	for (ptrdiff_t i = 0; i < hmlen(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]); ++i)
-	{
-		FrameBufferNode** pMap = gFrameBufferMap[pRenderer->mUnlinkedRendererIndex][i].value;
-		FrameBufferNode* map = *pMap;
-		for (ptrdiff_t j = 0; j < hmlen(map); ++j)
-			remove_framebuffer(pRenderer, &map[j].value);
-		hmfree(map);
-		tf_free(pMap);
+		// Remove the renderpasses
+		for (ptrdiff_t i = 0; i < hmlen(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]); ++i)
+		{
+			RenderPassNode** pMap = gRenderPassMap[pRenderer->mUnlinkedRendererIndex][i].value;
+			RenderPassNode* map = *pMap;
+			for (ptrdiff_t j = 0; j < hmlen(map); ++j)
+				remove_render_pass(pRenderer, &map[j].value);
+			hmfree(map);
+			tf_free(pMap);
+		}
+		hmfree(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]);
+
+		for (ptrdiff_t i = 0; i < hmlen(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]); ++i)
+		{
+			FrameBufferNode** pMap = gFrameBufferMap[pRenderer->mUnlinkedRendererIndex][i].value;
+			FrameBufferNode* map = *pMap;
+			for (ptrdiff_t j = 0; j < hmlen(map); ++j)
+				remove_framebuffer(pRenderer, &map[j].value);
+			hmfree(map);
+			tf_free(pMap);
+		}
+		hmfree(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]);
+
+		SAFE_FREE(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]);
+		SAFE_FREE(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]);
 	}
-	hmfree(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]);
 
 #if defined(QUEST_VR)
     hook_pre_remove_renderer();
@@ -3611,11 +3637,6 @@ void vk_exitRenderer(Renderer* pRenderer)
 #endif
 	if (pRenderer->mVk.mOwnInstance)
 		exitCommon(pRenderer);
-
-	destroyMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
-
-	SAFE_FREE(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]);
-	SAFE_FREE(gFrameBufferMap[pRenderer->mUnlinkedRendererIndex]);
 
 	for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
 	{
@@ -6510,23 +6531,41 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 	// Create tempporary renderpass for pipeline creation
 	RenderPassDesc renderPassDesc = {};
 	RenderPass     renderPass = {};
-	renderPassDesc.mRenderTargetCount = pDesc->mRenderTargetCount;
-	renderPassDesc.pColorFormats = pDesc->pColorFormats;
-	renderPassDesc.mSampleCount = pDesc->mSampleCount;
-	renderPassDesc.mDepthStencilFormat = pDesc->mDepthStencilFormat;
-    renderPassDesc.mVRMultiview = pDesc->pShaderProgram->mIsMultiviewVR;
-    renderPassDesc.mVRFoveatedRendering = pDesc->mVRFoveatedRendering;
-	renderPassDesc.pLoadActionsColor = gDefaultLoadActions;
-	renderPassDesc.mLoadActionDepth = gDefaultLoadActions[0];
-	renderPassDesc.mLoadActionStencil = gDefaultLoadActions[1];
+
+	VkPipelineRenderingCreateInfoKHR rc = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
+	VkFormat rcColorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+
+	if (pRenderer->mVk.mDynamicRenderingSupported)
+	{
+		for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
+		{
+			rcColorFormats[i] = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->pColorFormats[i]);
+		}
+		rc.colorAttachmentCount = pDesc->mRenderTargetCount;
+		rc.pColorAttachmentFormats = rcColorFormats;
+		rc.depthAttachmentFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat);
+		rc.stencilAttachmentFormat = TinyImageFormat_HasStencil(pDesc->mDepthStencilFormat) ? (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat) : VK_FORMAT_UNDEFINED;
+	}
+	else
+	{
+		renderPassDesc.mRenderTargetCount = pDesc->mRenderTargetCount;
+		renderPassDesc.pColorFormats = pDesc->pColorFormats;
+		renderPassDesc.mSampleCount = pDesc->mSampleCount;
+		renderPassDesc.mDepthStencilFormat = pDesc->mDepthStencilFormat;
+		renderPassDesc.mVRMultiview = pDesc->pShaderProgram->mIsMultiviewVR;
+		renderPassDesc.mVRFoveatedRendering = pDesc->mVRFoveatedRendering;
+		renderPassDesc.pLoadActionsColor = gDefaultLoadActions;
+		renderPassDesc.mLoadActionDepth = gDefaultLoadActions[0];
+		renderPassDesc.mLoadActionStencil = gDefaultLoadActions[1];
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-	renderPassDesc.pStoreActionsColor = pDesc->pColorResolveActions ? pDesc->pColorResolveActions : gDefaultStoreActions;
+		renderPassDesc.pStoreActionsColor = pDesc->pColorResolveActions ? pDesc->pColorResolveActions : gDefaultStoreActions;
 #else
-	renderPassDesc.pStoreActionsColor = gDefaultStoreActions;
+		renderPassDesc.pStoreActionsColor = gDefaultStoreActions;
 #endif
-	renderPassDesc.mStoreActionDepth = gDefaultStoreActions[0];
-	renderPassDesc.mStoreActionStencil = gDefaultStoreActions[1];
-	add_render_pass(pRenderer, &renderPassDesc, &renderPass);
+		renderPassDesc.mStoreActionDepth = gDefaultStoreActions[0];
+		renderPassDesc.mStoreActionStencil = gDefaultStoreActions[1];
+		add_render_pass(pRenderer, &renderPassDesc, &renderPass);
+	}
 
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
@@ -6758,14 +6797,25 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		add_info.pColorBlendState = &cb;
 		add_info.pDynamicState = &dy;
 		add_info.layout = pDesc->pRootSignature->mVk.pPipelineLayout;
-		add_info.renderPass = renderPass.pRenderPass;
+		if (pRenderer->mVk.mDynamicRenderingSupported)
+		{
+			add_info.pNext = &rc;
+			add_info.renderPass = VK_NULL_HANDLE;
+		}
+		else
+		{
+			add_info.renderPass = renderPass.pRenderPass;
+		}
 		add_info.subpass = 0;
 		add_info.basePipelineHandle = VK_NULL_HANDLE;
 		add_info.basePipelineIndex = -1;
 		CHECK_VKRESULT(vkCreateGraphicsPipelines(
 			pRenderer->mVk.pDevice, psoCache, 1, &add_info, &gVkAllocationCallbacks, &(pPipeline->mVk.pPipeline)));
 
-		remove_render_pass(pRenderer, &renderPass);
+		if (renderPass.pRenderPass)
+		{
+			remove_render_pass(pRenderer, &renderPass);
+		}
 	}
 
 	*ppPipeline = pPipeline;
@@ -6950,14 +7000,262 @@ void vk_endCmd(Cmd* pCmd)
 	ASSERT(pCmd);
 	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-	if (pCmd->mVk.pActiveRenderPass)
+	if (pCmd->mVk.mIsRendering)
+	{
+		vkCmdEndRenderingKHR(pCmd->mVk.pCmdBuf);
+		pCmd->mVk.mIsRendering = false;
+	}
+	else if (pCmd->mVk.pActiveRenderPass)
 	{
 		vkCmdEndRenderPass(pCmd->mVk.pCmdBuf);
+		pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
+	}
+	
+	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
+}
+
+void vk_cmdBindRenderTargetsDynamic(
+	Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil,
+	const LoadActionsDesc* pLoadActions /* = NULL*/, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices, uint32_t depthArraySlice,
+	uint32_t depthMipSlice)
+{
+	ASSERT(pCmd);
+	ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
+
+	if (pCmd->mVk.mIsRendering)
+	{
+		vkCmdEndRenderingKHR(pCmd->mVk.pCmdBuf);
+		pCmd->mVk.mIsRendering = false;
 	}
 
-	pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
+	if (!renderTargetCount && !pDepthStencil)
+		return;
 
-	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
+	bool vrFoveatedRendering = false;
+	VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+	VkRenderingAttachmentInfo depthAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
+	VkRenderingAttachmentInfo stencilAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
+	bool hasStencil = false;
+
+	for (uint32_t i = 0; i < renderTargetCount; ++i)
+	{
+		vrFoveatedRendering |= ppRenderTargets[i]->mVRFoveatedRendering;
+		const LoadActionType loadAction = pLoadActions ? pLoadActions->mLoadActionsColor[i] : gDefaultLoadActions[i];
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+		StoreActionType storeAction;
+		bool resolveAttachment = pLoadActions && IsStoreActionResolve(pLoadActions->mStoreActionsColor[i]);
+		if (resolveAttachment)
+		{
+			storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+
+			colorAttachments[i].resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			colorAttachments[i].resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+		}
+		else
+		{
+			storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+				(pLoadActions ? pLoadActions->mStoreActionsColor[i] : gDefaultStoreActions[i]);
+		}
+#else
+		const StoreActionType storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+			(pLoadActions ? pLoadActions->mStoreActionsColor[i] : gDefaultStoreActions[i]);
+#endif
+
+		colorAttachments[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR;
+		colorAttachments[i].pNext = NULL;
+		colorAttachments[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		colorAttachments[i].loadOp = gVkAttachmentLoadOpTranslator[loadAction];
+		colorAttachments[i].storeOp = gVkAttachmentStoreOpTranslator[storeAction];
+
+		if (!pColorMipSlices && !pColorArraySlices)
+		{
+			colorAttachments[i].imageView = ppRenderTargets[i]->mVk.pDescriptor;
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+			if (resolveAttachment)
+			{
+				colorAttachments[i].resolveImageView = ppRenderTargets[i]->pResolveAttachment->mVk.pDescriptor;
+			}
+#endif
+		}
+		else
+		{
+			uint32_t handle = 0;
+			if (pColorMipSlices)
+			{
+				if (pColorArraySlices)
+					handle = pColorMipSlices[i] * ppRenderTargets[i]->mArraySize + pColorArraySlices[i];
+				else
+					handle = pColorMipSlices[i];
+			}
+			else if (pColorArraySlices)
+			{
+				handle = pColorArraySlices[i];
+			}
+			colorAttachments[i].imageView = ppRenderTargets[i]->mVk.pSliceDescriptors[handle];
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+			if (resolveAttachment)
+			{
+				colorAttachments[i].resolveImageView = ppRenderTargets[i]->pResolveAttachment->mVk.pSliceDescriptors[handle];
+			}
+#endif
+		}
+
+		if (pLoadActions)
+		{
+			ClearValue clearValue = pLoadActions->mClearColorValues[i];
+			colorAttachments[i].clearValue.color = { { clearValue.r, clearValue.g, clearValue.b, clearValue.a } };
+		}
+	}
+	if (pDepthStencil)
+	{
+		hasStencil = TinyImageFormat_HasStencil(pDepthStencil->mFormat);
+
+		vrFoveatedRendering |= pDepthStencil->mVRFoveatedRendering;
+		const LoadActionType depthLoadAction = pLoadActions ? pLoadActions->mLoadActionDepth : gDefaultLoadActions[0];
+		const LoadActionType stencilLoadAction = pLoadActions ? pLoadActions->mLoadActionStencil : gDefaultLoadActions[0];
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+		// Dynamic rendering allows depth stencil auto resolve
+		StoreActionType depthStoreAction;
+		StoreActionType stencilStoreAction;
+		bool resolveAttachment = pLoadActions && (IsStoreActionResolve(pLoadActions->mStoreActionDepth) || IsStoreActionResolve(pLoadActions->mStoreActionStencil));
+		if (resolveAttachment)
+		{
+			depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+			stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+			depthAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+			depthAttachment.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+			stencilAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+			stencilAttachment.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+		}
+		else
+		{
+			depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+				(pLoadActions ? pLoadActions->mStoreActionDepth : gDefaultStoreActions[0]);
+			stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+				(pLoadActions ? pLoadActions->mStoreActionStencil : gDefaultStoreActions[0]);
+		}
+#else
+		const StoreActionType depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+			(pLoadActions ? pLoadActions->mStoreActionDepth : gDefaultStoreActions[0]);
+		const StoreActionType stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE :
+			(pLoadActions ? pLoadActions->mStoreActionStencil : gDefaultStoreActions[0]);
+#endif
+
+		depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		depthAttachment.loadOp = gVkAttachmentLoadOpTranslator[depthLoadAction];
+		depthAttachment.storeOp = gVkAttachmentStoreOpTranslator[depthStoreAction];
+
+		stencilAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		stencilAttachment.loadOp = gVkAttachmentLoadOpTranslator[stencilLoadAction];
+		stencilAttachment.storeOp = gVkAttachmentStoreOpTranslator[stencilStoreAction];
+
+		if (UINT32_MAX == depthMipSlice && UINT32_MAX == depthArraySlice)
+		{
+			depthAttachment.imageView = pDepthStencil->mVk.pDescriptor;
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+			if (resolveAttachment)
+			{
+				depthAttachment.resolveImageView = pDepthStencil->pResolveAttachment->mVk.pDescriptor;
+			}
+#endif
+		}
+		else
+		{
+			uint32_t handle = 0;
+			if (depthMipSlice != UINT32_MAX)
+			{
+				if (depthArraySlice != UINT32_MAX)
+					handle = depthMipSlice * pDepthStencil->mArraySize + depthArraySlice;
+				else
+					handle = depthMipSlice;
+			}
+			else if (depthArraySlice != UINT32_MAX)
+			{
+				handle = depthArraySlice;
+			}
+			depthAttachment.imageView = pDepthStencil->mVk.pSliceDescriptors[handle];
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+			if (resolveAttachment)
+			{
+				depthAttachment.resolveImageView = pDepthStencil->pResolveAttachment->mVk.pSliceDescriptors[handle];
+			}
+#endif
+		}
+
+		stencilAttachment.imageView = depthAttachment.imageView;
+		stencilAttachment.resolveImageView = depthAttachment.resolveImageView;
+
+		if (pLoadActions)
+		{
+			depthAttachment.clearValue.depthStencil = { pLoadActions->mClearDepth.depth, pLoadActions->mClearDepth.stencil };
+			stencilAttachment.clearValue.depthStencil = { pLoadActions->mClearDepth.depth, pLoadActions->mClearDepth.stencil };
+		}
+	}
+
+	VkRect2D renderArea = {};
+	renderArea.offset.x = 0;
+	renderArea.offset.y = 0;
+
+	uint32_t layerCount;
+	if (renderTargetCount)
+	{
+		renderArea.extent.width = ppRenderTargets[0]->mWidth;
+		renderArea.extent.height = ppRenderTargets[0]->mHeight;
+
+		if (pColorArraySlices)
+			layerCount = 1;
+		else
+			layerCount = ppRenderTargets[0]->mVRMultiview ? 1 : ppRenderTargets[0]->mArraySize;
+	}
+	else if (pDepthStencil)
+	{
+		renderArea.extent.width = pDepthStencil->mWidth;
+		renderArea.extent.height = pDepthStencil->mHeight;
+
+		if (depthArraySlice != UINT32_MAX)
+			layerCount = 1;
+		else
+			layerCount = pDepthStencil->mVRMultiview ? 1 : pDepthStencil->mArraySize;
+	}
+	else
+	{
+		ASSERT(0 && "No color or depth attachments");
+	}
+
+	if (renderTargetCount && ppRenderTargets[0]->mDepth > 1)
+	{
+		layerCount = ppRenderTargets[0]->mDepth;
+	}
+
+	VkRenderingInfoKHR renderingInfo = { VK_STRUCTURE_TYPE_RENDERING_INFO_KHR };
+	renderingInfo.pColorAttachments = colorAttachments;
+	renderingInfo.colorAttachmentCount = renderTargetCount;
+	renderingInfo.pDepthAttachment = pDepthStencil ? &depthAttachment : NULL;
+	renderingInfo.pStencilAttachment = (pDepthStencil && hasStencil) ? &stencilAttachment : NULL;
+	renderingInfo.renderArea = renderArea;
+	renderingInfo.layerCount = layerCount;
+
+#if defined(QUEST_VR)
+	const uint viewMask = 0b11;
+	renderingInfo.viewMask = viewMask;
+
+	VkRenderingFragmentDensityMapAttachmentInfoEXT fragDensityAttachmentInfo = { VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_INFO_EXT };
+	if (vrFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
+	{
+		fragDensityAttachmentInfo.imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
+		fragDensityAttachmentInfo.imageView = pFragmentDensityMask->mVk.pDescriptor;
+	}
+	renderingInfo.pNext = &fragDensityAttachmentInfo;
+#endif
+
+	vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
+	pCmd->mVk.mIsRendering = true;
 }
 
 void vk_cmdBindRenderTargets(
@@ -8460,6 +8758,11 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	setPipelineName = vk_setPipelineName;
 
 	vk_initRenderer(appName, pSettings, ppRenderer);
+
+	if ((*ppRenderer)->mVk.mDynamicRenderingSupported)
+	{
+		cmdBindRenderTargets = vk_cmdBindRenderTargetsDynamic;
+	}
 }
 
 void exitVulkanRenderer(Renderer* pRenderer)
