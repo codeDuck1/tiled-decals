@@ -1900,6 +1900,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			CmdPool*         pCmdPool;
 			uint32_t         mNodeIndex : 4;
 			uint32_t         mType : 3;
+			uint32_t         mIsRendering : 1;
 		} mVk;
 #endif
 #if defined(METAL)
@@ -3024,6 +3025,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			uint32_t                     mDescriptorIndexingExtension : 1;
 			uint32_t                     mShaderSampledImageArrayDynamicIndexingSupported : 1;
 			uint32_t                     mBufferDeviceAddressSupported : 1;
+			uint32_t                     mDynamicRenderingSupported : 1;
 			uint32_t                     mDrawIndirectCountExtension : 1;
 			uint32_t                     mDedicatedAllocationExtension : 1;
 			uint32_t                     mExternalMemoryExtension : 1;
