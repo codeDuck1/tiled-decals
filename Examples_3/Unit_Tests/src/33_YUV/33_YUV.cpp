@@ -202,8 +202,6 @@ public:
 				secondTexture.ppTexture = &pYCbCrTexture;
 				addResource(&secondTexture, NULL);
 			}
-
-			waitForAllResourceLoads();
 		}
 
 		// Load fonts
@@ -285,6 +283,7 @@ public:
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
 
 		return true;
 	}
@@ -490,13 +489,18 @@ public:
 
 		// Sumbit and present the queue
 		{
+			FlushResourceUpdateDesc flushUpdateDesc = {};
+			flushUpdateDesc.mNodeIndex = 0;
+			flushResourceUpdates(&flushUpdateDesc);
+			Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = 1;
-			submitDesc.mWaitSemaphoreCount = 1;
+			submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 			submitDesc.ppCmds = &cmd;
 			submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-			submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+			submitDesc.ppWaitSemaphores = waitSemaphores;
 			submitDesc.pSignalFence = elem.pFence;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 

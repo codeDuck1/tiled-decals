@@ -1294,7 +1294,7 @@ public:
 
 		//set constant buffer for sponza
 		{
-			UniformObjData data = {};
+			static UniformObjData data = {};
 			data.mWorldMat = SponzaProp.WorldMatrix;
 
 			BufferLoadDesc desc = {};
@@ -1641,18 +1641,18 @@ public:
 		/************************************************************************/
 		BufferUpdateDesc desc = { pGPrepassUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&desc);
-		*(GPrepassUniformBuffer*)desc.pMappedData = gPrepasUniformData;
-		endUpdateResource(&desc, NULL);
+		memcpy(desc.pMappedData, &gPrepasUniformData, sizeof(gPrepasUniformData));
+		endUpdateResource(&desc);
 
 		desc = { pShadowpassUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&desc);
-		*(ShadowpassUniformBuffer*)desc.pMappedData = gShadowPassUniformData;
-		endUpdateResource(&desc, NULL);
+		memcpy(desc.pMappedData, &gShadowPassUniformData, sizeof(gShadowPassUniformData));
+		endUpdateResource(&desc);
 
 		desc = { pLightpassUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&desc);
-		*(LightpassUniformBuffer*)desc.pMappedData = gLightPassUniformData;
-		endUpdateResource(&desc, NULL);
+		memcpy(desc.pMappedData, &gLightPassUniformData, sizeof(gLightPassUniformData));
+		endUpdateResource(&desc);
 
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
@@ -1735,8 +1735,6 @@ public:
 
 				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 			}
-
-
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 			// Transfer DepthBuffer and normals to SRV State
@@ -1856,13 +1854,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { pImageAcquiredSemaphore, flushUpdateDesc.pOutSubmittedSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

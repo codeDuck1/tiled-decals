@@ -1481,8 +1481,8 @@ public:
 		{
 			BufferUpdateDesc objBuffUpdateDesc = { pUniformBufferMatBall[gFrameIndex][totalBuf] };
 			beginUpdateResource(&objBuffUpdateDesc);
-			*(UniformObjData*)objBuffUpdateDesc.pMappedData = gUniformDataMatBall[totalBuf];
-			endUpdateResource(&objBuffUpdateDesc, NULL);
+			memcpy(objBuffUpdateDesc.pMappedData, &gUniformDataMatBall[totalBuf], sizeof(gUniformDataMatBall[totalBuf]));
+			endUpdateResource(&objBuffUpdateDesc);
 		}
 
 		// using the existing buffer for the shadow pass: &gUniformDataCamera -------------------------------------+
@@ -1490,18 +1490,18 @@ public:
 		//BufferUpdateDesc shadowMapCamBuffUpdatedesc = { pUniformBufferCameraShadowPass[gFrameIndex], &gUniformDataCamera };
 		BufferUpdateDesc shadowMapCamBuffUpdatedesc = { pUniformBufferCameraShadowPass[gFrameIndex] };
 		beginUpdateResource(&shadowMapCamBuffUpdatedesc);
-		*(mat4*)shadowMapCamBuffUpdatedesc.pMappedData = gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj;
-		endUpdateResource(&shadowMapCamBuffUpdatedesc, NULL);
+		memcpy(shadowMapCamBuffUpdatedesc.pMappedData, &gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj, sizeof(mat4));
+		endUpdateResource(&shadowMapCamBuffUpdatedesc);
 
 		BufferUpdateDesc camBuffUpdateDesc = { pUniformBufferCamera[gFrameIndex] };
 		beginUpdateResource(&camBuffUpdateDesc);
-		*(UniformCamData*)camBuffUpdateDesc.pMappedData = gUniformDataCamera;
-		endUpdateResource(&camBuffUpdateDesc, NULL);
+		memcpy(camBuffUpdateDesc.pMappedData, &gUniformDataCamera, sizeof(gUniformDataCamera));
+		endUpdateResource(&camBuffUpdateDesc);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pUniformBufferCameraSkybox[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(UniformCamData*)skyboxViewProjCbv.pMappedData = gUniformDataCameraSkybox;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataCameraSkybox, sizeof(gUniformDataCameraSkybox));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
 		{
@@ -1512,32 +1512,32 @@ public:
 			{
 				BufferUpdateDesc hairShadowBuffUpdateDesc = { pUniformBufferCameraHairShadows[gFrameIndex][hairType][i] };
 				beginUpdateResource(&hairShadowBuffUpdateDesc);
-				*(UniformCamDataShadow*)hairShadowBuffUpdateDesc.pMappedData = gUniformDataCameraHairShadows[hairType][i];
-				endUpdateResource(&hairShadowBuffUpdateDesc, NULL);
+				memcpy(hairShadowBuffUpdateDesc.pMappedData, &gUniformDataCameraHairShadows[hairType][i], sizeof(gUniformDataCameraHairShadows[hairType][i]));
+				endUpdateResource(&hairShadowBuffUpdateDesc);
 			}
 		}
 
 		BufferUpdateDesc directionalLightsBufferUpdateDesc = { pUniformBufferDirectionalLights[gFrameIndex] };
 		beginUpdateResource(&directionalLightsBufferUpdateDesc);
-		*(UniformDataDirectionalLights*)directionalLightsBufferUpdateDesc.pMappedData = gUniformDataDirectionalLights;
-		endUpdateResource(&directionalLightsBufferUpdateDesc, NULL);
+		memcpy(directionalLightsBufferUpdateDesc.pMappedData, &gUniformDataDirectionalLights, sizeof(gUniformDataDirectionalLights));
+		endUpdateResource(&directionalLightsBufferUpdateDesc);
 
 		BufferUpdateDesc hairGlobalBufferUpdateDesc = { pUniformBufferHairGlobal };
 		beginUpdateResource(&hairGlobalBufferUpdateDesc);
-		*(UniformDataHairGlobal*)hairGlobalBufferUpdateDesc.pMappedData = gUniformDataHairGlobal;
-		endUpdateResource(&hairGlobalBufferUpdateDesc, NULL);
+		memcpy(hairGlobalBufferUpdateDesc.pMappedData, &gUniformDataHairGlobal, sizeof(gUniformDataHairGlobal));
+		endUpdateResource(&hairGlobalBufferUpdateDesc);
 
 		for (size_t i = 0; i < gHairCount; ++i)
 		{
 			BufferUpdateDesc hairShadingBufferUpdateDesc = { gHair[i].pUniformBufferHairShading[gFrameIndex] };
 			beginUpdateResource(&hairShadingBufferUpdateDesc);
-			*(UniformDataHairShading*)hairShadingBufferUpdateDesc.pMappedData = gHair[i].mUniformDataHairShading;
-			endUpdateResource(&hairShadingBufferUpdateDesc, NULL);
+			memcpy(hairShadingBufferUpdateDesc.pMappedData, &gHair[i].mUniformDataHairShading, sizeof(gHair[i].mUniformDataHairShading));
+			endUpdateResource(&hairShadingBufferUpdateDesc);
 
 			BufferUpdateDesc hairSimulationBufferUpdateDesc = { gHair[i].pUniformBufferHairSimulation[gFrameIndex] };
 			beginUpdateResource(&hairSimulationBufferUpdateDesc);
-			*(UniformDataHairSimulation*)hairSimulationBufferUpdateDesc.pMappedData = gHair[i].mUniformDataHairSimulation;
-			endUpdateResource(&hairSimulationBufferUpdateDesc, NULL);
+			memcpy(hairSimulationBufferUpdateDesc.pMappedData, &gHair[i].mUniformDataHairSimulation, sizeof(gHair[i].mUniformDataHairSimulation));
+			endUpdateResource(&hairSimulationBufferUpdateDesc);
 		}
 
 		if (gMaterialType == MATERIAL_HAIR)
@@ -2232,13 +2232,18 @@ public:
 		endCmd(cmd);
 		allCmds[1] = cmd;
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 2;
 		submitDesc.ppCmds = allCmds;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -3429,6 +3434,10 @@ public:
 
 		endCmd(pCmd);
 
+		FlushResourceUpdateDesc flushDesc = {};
+		flushResourceUpdates(&flushDesc);
+		waitForFences(pRenderer, 1, &flushDesc.pOutFence);
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.ppCmds = &pCmd;
@@ -3680,6 +3689,8 @@ public:
 		boneVbDesc.pData = pStagingData->pBonePoints;
 		boneVbDesc.ppBuffer = &pVertexBufferSkeletonBone;
 		addResource(&boneVbDesc, NULL);
+
+		waitForAllResourceLoads();
 	}
 
 	void removeResources()
@@ -3842,8 +3853,8 @@ public:
 
 			BufferUpdateDesc objBuffUpdateDesc = { pUniformBufferMatBall[gFrameIndex][i] };
 			beginUpdateResource(&objBuffUpdateDesc);
-			*(UniformObjData*)objBuffUpdateDesc.pMappedData = gUniformDataMatBall[i];
-			endUpdateResource(&objBuffUpdateDesc, NULL);
+			memcpy(objBuffUpdateDesc.pMappedData, &gUniformDataMatBall[i], sizeof(gUniformDataMatBall[i]));
+			endUpdateResource(&objBuffUpdateDesc);
 			roughDelta -= .25f;
 
 			{
@@ -3858,8 +3869,8 @@ public:
 				plateUniform.textureConfig = 0;
 				BufferUpdateDesc objBuffUpdateDesc1 = { pUniformBufferNamePlates[i] };
 				beginUpdateResource(&objBuffUpdateDesc1);
-				*(UniformObjData*)objBuffUpdateDesc1.pMappedData = plateUniform;
-				endUpdateResource(&objBuffUpdateDesc1, NULL);
+				memcpy(objBuffUpdateDesc1.pMappedData, &plateUniform, sizeof(plateUniform));
+				endUpdateResource(&objBuffUpdateDesc1);
 
 				//text
 				const float ANGLE_OFFSET = 0.6f;    // angle offset to tilt the text shown on the plates for materials
@@ -3882,8 +3893,8 @@ public:
 		//gUniformDataObject.textureConfig = ETextureConfigFlags::NORMAL | ETextureConfigFlags::METALLIC | ETextureConfigFlags::AO | ETextureConfigFlags::ROUGHNESS;
 		BufferUpdateDesc objBuffUpdateDesc = { pUniformBufferGroundPlane };
 		beginUpdateResource(&objBuffUpdateDesc);
-		*(UniformObjData*)objBuffUpdateDesc.pMappedData = groundUniform;
-		endUpdateResource(&objBuffUpdateDesc, NULL);
+		memcpy(objBuffUpdateDesc.pMappedData, &groundUniform, sizeof(groundUniform));
+		endUpdateResource(&objBuffUpdateDesc);
 
 		// Directional light
 		gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightPosition)));
@@ -3896,15 +3907,15 @@ public:
 		gUniformDataDirectionalLights.mNumDirectionalLights = 1;
 		BufferUpdateDesc directionalLightsBufferUpdateDesc = { pUniformBufferDirectionalLights[0] };
 		beginUpdateResource(&directionalLightsBufferUpdateDesc);
-		*(UniformDataDirectionalLights*)directionalLightsBufferUpdateDesc.pMappedData = gUniformDataDirectionalLights;
-		endUpdateResource(&directionalLightsBufferUpdateDesc, NULL);
+		memcpy(directionalLightsBufferUpdateDesc.pMappedData, &gUniformDataDirectionalLights, sizeof(gUniformDataDirectionalLights));
+		endUpdateResource(&directionalLightsBufferUpdateDesc);
 
 		// Point lights (currently none)
 		gUniformDataPointLights.mNumPointLights = 0;
 		BufferUpdateDesc pointLightBufferUpdateDesc = { pUniformBufferPointLights };
 		beginUpdateResource(&pointLightBufferUpdateDesc);
-		*(UniformDataPointLights*)pointLightBufferUpdateDesc.pMappedData = gUniformDataPointLights;
-		endUpdateResource(&pointLightBufferUpdateDesc, NULL);
+		memcpy(pointLightBufferUpdateDesc.pMappedData, &gUniformDataPointLights, sizeof(gUniformDataPointLights));
+		endUpdateResource(&pointLightBufferUpdateDesc);
 	}
 
 	static void addHairMesh(

@@ -1246,7 +1246,7 @@ public:
 			BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-			endUpdateResource(&update, NULL);
+			endUpdateResource(&update);
 			/************************************************************************/
 			// Triangle filtering async compute pass
 			/************************************************************************/
@@ -1308,12 +1308,15 @@ public:
 
 			endCmd(computeCmd);
 
-			Semaphore* waitSemaphores[] = { gFrameCount > 1 ? prevGraphicsSemaphore : NULL };
+			FlushResourceUpdateDesc flushUpdateDesc = {};
+			flushUpdateDesc.mNodeIndex = 0;
+			flushResourceUpdates(&flushUpdateDesc);
+			Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, gFrameCount > 1 ? prevGraphicsSemaphore : NULL };
 
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = 1;
-			submitDesc.mWaitSemaphoreCount = waitSemaphores[0] ? TF_ARRAY_COUNT(waitSemaphores) : 0;
+			submitDesc.mWaitSemaphoreCount = waitSemaphores[1] ? TF_ARRAY_COUNT(waitSemaphores) : 1;
 			submitDesc.ppCmds = &computeCmd;
 			submitDesc.ppSignalSemaphores = &computeElem.pSemaphore;
 			submitDesc.ppWaitSemaphores = waitSemaphores;
@@ -1368,24 +1371,24 @@ public:
 				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
 				beginUpdateResource(&update);
 				memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-				endUpdateResource(&update, NULL);
+				endUpdateResource(&update);
 			}
 
 			BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-			endUpdateResource(&update, NULL);
+			endUpdateResource(&update);
 
 			update = { pPerFrameUniformBuffers[frameIdx] };
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameUniformData, sizeof(gPerFrame[frameIdx].gPerFrameUniformData));
-			endUpdateResource(&update, NULL);
+			endUpdateResource(&update);
 
 			// Update uniform buffers
 			update = { pUniformBufferSky[frameIdx] };
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSky, sizeof(gPerFrame[frameIdx].gUniformDataSky));
-			endUpdateResource(&update, NULL);
+			endUpdateResource(&update);
 			/************************************************************************/
 			/************************************************************************/
 			// Get command list to store rendering commands for this frame
@@ -1453,7 +1456,7 @@ public:
 				{ pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
 			};
 
-			const uint32_t maxNumBarriers = NUM_CULLING_VIEWPORTS + 3;
+			const uint32_t maxNumBarriers = NUM_CULLING_VIEWPORTS + 4;
 			uint32_t barrierCount = 0;
 			BufferBarrier barriers2[maxNumBarriers] = {};
 			barriers2[barrierCount++] = { pLightClusters[frameIdx],      RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
@@ -1468,6 +1471,8 @@ public:
 					barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS +i],
 						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
+				barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[frameIdx],
+					RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 			}
 
 			cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 2, rtBarriers);
@@ -1488,6 +1493,8 @@ public:
 					barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[frameIdx * NUM_CULLING_VIEWPORTS +i],
 						RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				}
+				barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[frameIdx],
+					RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			}
 
 			cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 0, NULL);
@@ -1502,14 +1509,13 @@ public:
 			cmdEndGpuFrameProfile(graphicsCmd, gGpuProfileTokens[0]);
 			endCmd(graphicsCmd);
 
-			if (gAppSettings.useCPUPropagation || gAppSettings.useCPUPropagationDecoupled)
-			{
-				waitForAllResourceLoads();
-			}
-
 			// Submit all the work to the GPU and present
-			Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, computeSemaphores[frameIdx] };
+			FlushResourceUpdateDesc flushUpdateDesc = {};
+			flushUpdateDesc.mNodeIndex = 0;
+			flushResourceUpdates(&flushUpdateDesc);
+			Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore, computeSemaphores[frameIdx] };
 			Semaphore* signalSemaphores[] = { graphicsElem.pSemaphore, pPresentSemaphore };
+
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.mSignalSemaphoreCount = TF_ARRAY_COUNT(signalSemaphores);
@@ -1517,7 +1523,7 @@ public:
 			submitDesc.ppSignalSemaphores = signalSemaphores;
 			submitDesc.pSignalFence = graphicsElem.pFence;
 			submitDesc.ppWaitSemaphores = waitSemaphores;
-			submitDesc.mWaitSemaphoreCount = gAppSettings.mAsyncCompute ? TF_ARRAY_COUNT(waitSemaphores) : 1;
+			submitDesc.mWaitSemaphoreCount = (gAppSettings.mAsyncCompute && computeSemaphores[frameIdx]) ? TF_ARRAY_COUNT(waitSemaphores) : 2;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 
 			prevGraphicsSemaphore = graphicsElem.pSemaphore;
@@ -2519,8 +2525,6 @@ public:
 		materialPropDesc.ppBuffer = &pMaterialPropertyBuffer;
 		materialPropDesc.mDesc.pName = "Material Prop Desc";
 		addResource(&materialPropDesc, NULL);
-
-		tf_free(alphaTestMaterials);
 		/************************************************************************/
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
@@ -2580,7 +2584,6 @@ public:
 		indirectBufferDesc.pData = indirectArgsDwords;
 		indirectBufferDesc.ppBuffer = &pIndirectDrawArgumentsBufferAll;
 		addResource(&indirectBufferDesc, NULL);
-		tf_free(indirectArgsDwords);
 
 		BufferLoadDesc indirectDesc = {};
 		indirectDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -2618,8 +2621,6 @@ public:
 		meshConstantDesc.mDesc.pName = "Mesh Constant Desc";
 
 		addResource(&meshConstantDesc, NULL);
-
-		tf_free(meshConstants);
 
 		/************************************************************************/
 		// Per Frame Constant Buffers
@@ -2721,6 +2722,11 @@ public:
 		}
 		/************************************************************************/
 		/************************************************************************/
+		waitForAllResourceLoads();
+
+		tf_free(meshConstants);
+		tf_free(indirectArgsDwords);
+		tf_free(alphaTestMaterials);
 	}
 
 	void removeTriangleFilteringBuffers()
@@ -3172,7 +3178,7 @@ public:
 		BufferUpdateDesc update = { pUniformBufferAuraLightApply[frameIdx] };
 		beginUpdateResource(&update);
 		memcpy(update.pMappedData, &lightApplyData, sizeof(lightApplyData));
-		endUpdateResource(&update, NULL);
+		endUpdateResource(&update);
 
 		// Set load actions to clear the screen to black
 		LoadActionsDesc loadActions = {};

@@ -481,11 +481,8 @@ public:
 			addResource(&ubDesc, NULL);
 		}
 
-		waitForAllResourceLoads();
-
 		// Reset graphics with a button.
-
-// Show this checkbox only when multiple GPUs are present
+		// Show this checkbox only when multiple GPUs are present
 		if (gMultiGpuAvailable)
 		{
 			CheckboxWidget multiGpuCheckbox;
@@ -599,6 +596,8 @@ public:
 
 		gFrameIndex = 0;
 		gMultiGPURestart = false;
+
+		waitForAllResourceLoads();
 
 		return true;
 	}
@@ -832,13 +831,13 @@ public:
 		// Update uniform buffers
 		BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
-		*(UniformBlock*)viewProjCbv.pMappedData = gUniformData;
-		endUpdateResource(&viewProjCbv, NULL);
+		memcpy(viewProjCbv.pMappedData, &gUniformData, sizeof(gUniformData));
+		endUpdateResource(&viewProjCbv);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pSkyboxUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(UniformBlock*)skyboxViewProjCbv.pMappedData = gUniformDataSky;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		for (int i = gViewCount - 1; i >= 0; --i)
 		{
@@ -946,18 +945,21 @@ public:
 			cmdEndGpuFrameProfile(cmd, gGpuProfilerTokens[i]);
 			endCmd(cmd);
 
+			FlushResourceUpdateDesc flushUpdateDesc = {};
+			flushUpdateDesc.mNodeIndex = gMultiGpuAvailable ? i : 0;
+			flushResourceUpdates(&flushUpdateDesc);
+			Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore, elem[1].pSemaphore };
+
 			if (i == 0)
 			{
-				Semaphore* pWaitSemaphores[] = { pImageAcquiredSemaphore, elem[1].pSemaphore };
-
 				QueueSubmitDesc submitDesc = {};
 				submitDesc.mCmdCount = 1;
 				submitDesc.ppCmds = &cmd;
 				submitDesc.pSignalFence = elem[i].pFence;
 				submitDesc.mSignalSemaphoreCount = 1;
 				submitDesc.ppSignalSemaphores = &elem[i].pSemaphore;
-				submitDesc.mWaitSemaphoreCount = 1;
-				submitDesc.ppWaitSemaphores = pWaitSemaphores;
+				submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
+				submitDesc.ppWaitSemaphores = waitSemaphores;
 				queueSubmit(pGraphicsQueue[i], &submitDesc);
 				QueuePresentDesc presentDesc = {};
 				presentDesc.mIndex = swapchainImageIndex;
@@ -975,6 +977,8 @@ public:
 				submitDesc.pSignalFence = elem[i].pFence;
 				submitDesc.mSignalSemaphoreCount = 1;
 				submitDesc.ppSignalSemaphores = &elem[i].pSemaphore;
+				submitDesc.mWaitSemaphoreCount = 1;
+				submitDesc.ppWaitSemaphores = waitSemaphores;
 				queueSubmit(pGraphicsQueue[i], &submitDesc);
 			}
 		}

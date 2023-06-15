@@ -459,7 +459,7 @@ class MultiThread: public IApp
 				vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 				vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 				vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
-				vbDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+				vbDesc.mDesc.mStartState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 				vbDesc.mDesc.mSize = graphDataSize;
 				vbDesc.pData = NULL;
 				vbDesc.ppBuffer = &pCpuGraph[i].mVertexBuffer[j];
@@ -473,7 +473,7 @@ class MultiThread: public IApp
 			vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 			vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 			vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
-			vbDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+			vbDesc.mDesc.mStartState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 			vbDesc.mDesc.mSize = graphDataSize;
 			vbDesc.pData = NULL;
 			vbDesc.ppBuffer = &pBackGroundVertexBuffer[i];
@@ -797,13 +797,13 @@ class MultiThread: public IApp
 
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
-		SyncToken graphUpdateToken = {};
-
 		for (uint32_t i = 0; i < gCoresCount; ++i)
-			CpuGraphcmdUpdateBuffer(frameIdx, &pCpuData[i], &pCpuGraph[i], &graphUpdateToken);    // update vertex buffer for each cpugraph
+		{
+			CpuGraphcmdUpdateBuffer(frameIdx, &pCpuData[i], &pCpuGraph[i]);    // update vertex buffer for each cpugraph
+		}
 
 		// update vertex buffer for background of the graph (grid)
-		CpuGraphBackGroundUpdate(frameIdx, &graphUpdateToken);
+		CpuGraphBackGroundUpdate(frameIdx);
 		/*******record command for drawing particles***************/
 		for (uint32_t i = 0; i < gThreadCount; ++i)
 		{
@@ -830,13 +830,13 @@ class MultiThread: public IApp
 
 		BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
-		*(CameraMatrix*)viewProjCbv.pMappedData = gProjectView;
-		endUpdateResource(&viewProjCbv, NULL);
+		memcpy(viewProjCbv.pMappedData, &gProjectView, sizeof(gProjectView));
+		endUpdateResource(&viewProjCbv);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pSkyboxUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(CameraMatrix*)skyboxViewProjCbv.pMappedData = gSkyboxProjectView;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gSkyboxProjectView, sizeof(gSkyboxProjectView));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
@@ -888,6 +888,8 @@ class MultiThread: public IApp
 		beginCmd(graphCmd);
 		if (bShowThreadsPlot)
 		{
+			cmdBeginDebugMarker(graphCmd, 0, 1, 0, "Draw Graph");
+
 			for (uint i = 0; i < gCoresCount; ++i)
 			{
 				gGraphWidth = pRenderTarget->mWidth / 6;
@@ -923,10 +925,9 @@ class MultiThread: public IApp
 				cmdBindVertexBuffer(graphCmd, 1, &pCpuGraph[i].mVertexBuffer[frameIdx], &graphDataStride, NULL);
 				cmdDraw(graphCmd, gSampleCount, 2 * gSampleCount);
 			}
+
+			cmdEndDebugMarker(graphCmd);
 		}
-		cmdSetViewport(
-			graphCmd, 0.0f, 0.0f, static_cast<float>(mSettings.mWidth), static_cast<float>(mSettings.mHeight), 0.0f, 1.0f);
-		cmdSetScissor(graphCmd, 0, 0, mSettings.mWidth, mSettings.mHeight);
 
 		cmdBindRenderTargets(graphCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
@@ -934,10 +935,13 @@ class MultiThread: public IApp
 		cmdResourceBarrier(graphCmd, 0, NULL, 0, NULL, 1, &barrier);
 		endCmd(graphCmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		// wait all particle threads done
 		threadSystemWaitIdle(gThreadSystem);
-		// Wait till graph buffers have been uploaded to the gpu
-		waitForToken(&graphUpdateToken);
 		/***************draw cpu graph*****************************/
 		/***************draw cpu graph*****************************/
 		// gather all command buffer, it is important to keep the screen clean command at the beginning
@@ -954,10 +958,10 @@ class MultiThread: public IApp
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = cmdCount;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = allCmds;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -1474,12 +1478,13 @@ class MultiThread: public IApp
 		tf_free(pCoresLoadData);
 	}
 
-	void CpuGraphBackGroundUpdate(uint32_t frameIdx, SyncToken* token)
+	void CpuGraphBackGroundUpdate(uint32_t frameIdx)
 	{
 		BufferUpdateDesc backgroundVbUpdate = { pBackGroundVertexBuffer[frameIdx] };
+		backgroundVbUpdate.mCurrentState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 		beginUpdateResource(&backgroundVbUpdate);
 		GraphVertex* backGroundPoints = (GraphVertex*)backgroundVbUpdate.pMappedData;
-		memset((void *)backGroundPoints, 0, pBackGroundVertexBuffer[frameIdx]->mSize);
+		memset(backgroundVbUpdate.pMappedData, 0, pBackGroundVertexBuffer[frameIdx]->mSize);
 
 		// background data
 		backGroundPoints[0].mPosition = vec2(-1.0f, -1.0f);
@@ -1540,15 +1545,16 @@ class MultiThread: public IApp
 		backGroundPoints[45].mPosition = vec2(1.0f, 1.0f);
 		backGroundPoints[45].mColor = vec4(0.85f, 0.0f, 0.0f, 0.25f);
 
-		endUpdateResource(&backgroundVbUpdate, token);
+		endUpdateResource(&backgroundVbUpdate);
 	}
 
-	void CpuGraphcmdUpdateBuffer(uint32_t frameIdx, CpuGraphData* graphData, CpuGraph* graph, SyncToken* token)
+	void CpuGraphcmdUpdateBuffer(uint32_t frameIdx, CpuGraphData* graphData, CpuGraph* graph)
 	{
 		BufferUpdateDesc vbUpdate = { graph->mVertexBuffer[frameIdx] };
+		vbUpdate.mCurrentState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 		beginUpdateResource(&vbUpdate);
 		GraphVertex* points = (GraphVertex*)vbUpdate.pMappedData;
-		memset((void *)points, 0, graph->mVertexBuffer[frameIdx]->mSize);
+		memset(vbUpdate.pMappedData, 0, graph->mVertexBuffer[frameIdx]->mSize);
 
 		int index = graphData->mSampleIdx;
 		// fill up tri vertex
@@ -1576,7 +1582,7 @@ class MultiThread: public IApp
 			points[i + 2 * gSampleCount].mColor = vec4(0.0f, 0.85f, 0.0f, 1.0f);
 		}
 
-		endUpdateResource(&vbUpdate, token);
+		endUpdateResource(&vbUpdate);
 	}
 
 	// thread for recording particle draw
@@ -1589,7 +1595,10 @@ class MultiThread: public IApp
 		Cmd* cmd = data.pCmd;
 		resetCmdPool(pRenderer, data.pCmdPool);
 		beginCmd(cmd);
-		cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
+		cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1], false);    // pGpuProfiletokens[0] is reserved for main thread
+		char buffer[32] = {};
+		snprintf(buffer, TF_ARRAY_COUNT(buffer), "Particle Thread Cmd %d", data.mThreadIndex);
+		cmdBeginDebugMarker(cmd, 0.6f, 0.7f, 0.8f, buffer);
 
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
@@ -1607,6 +1616,7 @@ class MultiThread: public IApp
 
 		cmdDrawInstanced(cmd, data.mDrawCount, data.mStartPoint, 1, 0);
 
+		cmdEndDebugMarker(cmd);
 		cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
 		endCmd(cmd);
 	}

@@ -64,17 +64,16 @@ void createTessellatedQuadBuffers(
 		}
 	}
 
+	SyncToken token = {};
 	BufferLoadDesc vbDesc = {};
 	vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 	vbDesc.mDesc.mMemoryUsage = pRenderer->mGpuMode == GPU_MODE_SINGLE ? RESOURCE_MEMORY_USAGE_GPU_ONLY : RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	vbDesc.mDesc.mFlags = pRenderer->mGpuMode == GPU_MODE_SINGLE ? BUFFER_CREATION_FLAG_NONE : BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 	vbDesc.mDesc.mSize = verticesSize;
-	vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+	vbDesc.mDesc.mFlags |= BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 	vbDesc.pData = vertices;
 	vbDesc.ppBuffer = ppVertexBuffer;
-	addResource(&vbDesc, NULL);
-
-	tf_free(vertices);
+	addResource(&vbDesc, &token);
 
 	// Tessellate the quad
 	uint32_t  indexCount  = numQuads * 6;
@@ -115,12 +114,15 @@ void createTessellatedQuadBuffers(
 	ibDesc.mDesc.mMemoryUsage = pRenderer->mGpuMode == GPU_MODE_SINGLE ? RESOURCE_MEMORY_USAGE_GPU_ONLY : RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 	ibDesc.mDesc.mFlags = pRenderer->mGpuMode == GPU_MODE_SINGLE ? BUFFER_CREATION_FLAG_NONE : BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 	ibDesc.mDesc.mSize = indicesSize;
-	ibDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+	ibDesc.mDesc.mFlags |= BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 	ibDesc.pData = indices;
 	ibDesc.ppBuffer = ppIndexBuffer;
-	addResource(&ibDesc, NULL);
+	addResource(&ibDesc, &token);
+
+	waitForToken(&token);
 
 	tf_free(indices);
+	tf_free(vertices);
 }
 /************************************************************************/
 /* INTERFACE FUNCTIONS

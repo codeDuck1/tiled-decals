@@ -443,8 +443,8 @@ public:
 
 		BufferUpdateDesc shaderCbv = { gPrecomputedDLUTPerFrameBuffer[gFrameIndex] };
 		beginUpdateResource(&shaderCbv);
-		*(PerFrame*)shaderCbv.pMappedData = gPerFrameData;
-		endUpdateResource(&shaderCbv, NULL);
+		memcpy(shaderCbv.pMappedData, &gPerFrameData, sizeof(gPerFrameData));
+		endUpdateResource(&shaderCbv);
 
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
@@ -506,13 +506,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

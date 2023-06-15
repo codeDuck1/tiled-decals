@@ -456,21 +456,77 @@ static FORGE_CONSTEXPR const bool gUma = false;
 static FORGE_CONSTEXPR const bool gUma = false;
 #endif
 
-ResourceLoaderDesc gDefaultResourceLoaderDesc = { 8ull << 20, 2, false };
+#if defined(DIRECT3D12)
+#define STRICT_QUEUE_TYPE_BARRIERS
+#endif
+
+// Can only issue certain resource state barriers on particular queue type
+static inline FORGE_CONSTEXPR bool StrictQueueTypeBarriers()
+{
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+	if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
+	{
+		return true;
+	}
+#endif
+	return false;
+}
+
+// Need to issue barriers when doing texture copy operations
+static inline bool IssueTextureCopyBarriers()
+{
+#if defined(DIRECT3D12)
+	if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
+	{
+		return true;
+	}
+#endif
+#if defined(VULKAN)
+	if (RENDERER_API_VULKAN == gPlatformParameters.mSelectedRendererApi)
+	{
+		return true;
+	}
+#endif
+	return false;
+}
+
+// Need to issue barriers when doing buffer copy operations
+static inline FORGE_CONSTEXPR bool IssueBufferCopyBarriers() //-V524
+{
+#if defined(DIRECT3D12)
+	if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
+	{
+		return true;
+	}
+#endif
+	return false;
+}
+
+// All Vulkan resources are created in undefined state. Need to transition to desired layout manually unlike DX12 ResourceStartState
+static inline bool IssueExplicitInitialStateBarrier()
+{
+#if defined(VULKAN)
+	if (RENDERER_API_VULKAN == gPlatformParameters.mSelectedRendererApi)
+	{
+		return true;
+	}
+#endif
+	return false;
+}
+
+ResourceLoaderDesc gDefaultResourceLoaderDesc = { 8ull * TF_MB, 2, false };
 /************************************************************************/
 // Surface Utils
 /************************************************************************/
-#if defined(VULKAN)
-static inline ResourceState util_determine_resource_start_state(bool uav)
+static inline ResourceState ResourceStartState(bool uav)
 {
 	if (uav)
 		return RESOURCE_STATE_UNORDERED_ACCESS;
 	else
 		return RESOURCE_STATE_SHADER_RESOURCE;
 }
-#endif
 
-static inline ResourceState util_determine_resource_start_state(const BufferDesc* pDesc)
+static inline ResourceState ResourceStartState(const BufferDesc* pDesc)
 {
 	// Host visible (Upload Heap)
 	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_CPU_TO_GPU)
@@ -481,18 +537,30 @@ static inline ResourceState util_determine_resource_start_state(const BufferDesc
 	else if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
 	{
 		DescriptorType usage = (DescriptorType)pDesc->mDescriptors;
+		ResourceState ret = RESOURCE_STATE_UNDEFINED;
 
 		// Try to limit number of states used overall to avoid sync complexities
 		if (usage & DESCRIPTOR_TYPE_RW_BUFFER)
-			return RESOURCE_STATE_UNORDERED_ACCESS;
-		if ((usage & DESCRIPTOR_TYPE_VERTEX_BUFFER) || (usage & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
-			return RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-		if (usage & DESCRIPTOR_TYPE_INDEX_BUFFER)
-			return RESOURCE_STATE_INDEX_BUFFER;
-		if ((usage & DESCRIPTOR_TYPE_BUFFER))
-			return RESOURCE_STATE_SHADER_RESOURCE;
+		{
+			ret = RESOURCE_STATE_UNORDERED_ACCESS;
+		}
+		else
+		{
+			if (usage & (DESCRIPTOR_TYPE_VERTEX_BUFFER | DESCRIPTOR_TYPE_UNIFORM_BUFFER))
+			{
+				ret |= RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
+			}
+			if (usage & DESCRIPTOR_TYPE_INDEX_BUFFER)
+			{
+				ret |= RESOURCE_STATE_INDEX_BUFFER;
+			}
+			if (usage & DESCRIPTOR_TYPE_BUFFER)
+			{
+				ret |= RESOURCE_STATE_SHADER_RESOURCE;
+			}
+		}
 
-		return RESOURCE_STATE_COMMON;
+		return ret;
 	}
 	// Host Cached (Readback Heap)
 	else
@@ -545,6 +613,37 @@ static inline void util_unpack_uint8_to_uint16_joints(uint32_t count, uint32_t s
 /************************************************************************/
 typedef void (*PreMipStepFn)(FileStream* pStream, uint32_t mip);
 
+typedef struct BufferLoadDescInternal
+{
+	Buffer*           pBuffer;
+	const void*       pData;
+	Buffer*           pSrcBuffer;
+	uint64_t          mSrcOffset;
+	ResourceState     mStartState;
+	bool              mForceReset;
+} BufferLoadDescInternal;
+
+struct TextureLoadDescInternal
+{
+	Texture**   ppTexture;
+	union
+	{
+		struct
+		{
+			const char*          pFileName;
+			Sampler*             pYcbcrSampler;
+			TextureCreationFlags mFlags;
+			TextureContainerType mContainer;
+			uint32_t             mNodeIndex;
+		};
+		struct
+		{
+			ResourceState mStartState;
+		};
+	};
+	bool mForceReset;
+};
+
 typedef struct TextureUpdateDescInternal
 {
 	Texture*          pTexture;
@@ -555,13 +654,14 @@ typedef struct TextureUpdateDescInternal
 	uint32_t          mBaseArrayLayer;
 	uint32_t          mLayerCount;
 	PreMipStepFn      pPreMipFunc;
+	ResourceState     mCurrentState;
 	bool              mMipsAfterSlice;
-	bool              mSkipBarrier;
 } TextureUpdateDescInternal;
 
 typedef struct CopyResourceSet
 {
 	Fence*   pFence = NULL;
+	Semaphore* pSemaphore = NULL;
 	Cmd*     pCmd = NULL;
 	CmdPool* pCmdPool = NULL;
 	Buffer*  mBuffer = NULL;
@@ -572,15 +672,20 @@ typedef struct CopyResourceSet
 	/// stb_ds array of Buffer*
 	Buffer** mTempBuffers = NULL;
 
-	Semaphore* pSemaphore = NULL;
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+	Cmd*       pPostCopyBarrierCmd = NULL;
+	CmdPool*   pPostCopyBarrierCmdPool = NULL;
+	Fence*     pPostCopyBarrierFence = NULL;
+	bool       mPostCopyBarrierRecording = false;
+#endif
 } CopyResourceSet;
 
 //Synchronization?
 typedef struct CopyEngineDesc
 {
+	uint64_t  mSize;
 	QueueType mQueueType;
 	uint32_t  mNodeIndex;
-	uint64_t  mSize;
 	uint32_t  mBufferCount;
 } CopyEngineDesc;
 
@@ -589,24 +694,28 @@ typedef struct CopyEngine
 	Queue*           pQueue;
 	CopyResourceSet* resourceSets;
 	uint64_t         bufferSize;
-	uint32_t         bufferCount;
-	/// Node index in linked GPU mode, Renderer index in unlinked mode
-	uint32_t         nodeIndex;
-	bool             isRecording;
 	Semaphore*       pLastSubmittedSemaphore;
 
 	/// For reading back GPU generated textures, we need to ensure writes have completed before performing the copy.
 	/// stb_ds array of Semaphore*
-	Semaphore** mWaitSemaphores;
+	Semaphore**      mWaitSemaphores;
 
+	typedef void(*FlushFunction)(CopyEngine*);
+	FlushFunction    pFnFlush;
+
+	uint32_t         bufferCount;
+	uint32_t         activeSet;
+	/// Node index in linked GPU mode, Renderer index in unlinked mode
+	uint32_t         nodeIndex;
+
+	bool             isRecording;
+	bool             flushOnOverflow;
 } CopyEngine;
 
 typedef enum UpdateRequestType
 {
-	UPDATE_REQUEST_UPDATE_BUFFER,
-	UPDATE_REQUEST_UPDATE_TEXTURE,
-	UPDATE_REQUEST_BUFFER_BARRIER,
 	UPDATE_REQUEST_TEXTURE_BARRIER,
+	UPDATE_REQUEST_LOAD_BUFFER,
 	UPDATE_REQUEST_LOAD_TEXTURE,
 	UPDATE_REQUEST_LOAD_GEOMETRY,
 	UPDATE_REQUEST_COPY_TEXTURE,
@@ -622,24 +731,19 @@ typedef enum UploadFunctionResult
 
 struct UpdateRequest
 {
-	UpdateRequest(const BufferUpdateDesc& buffer): mType(UPDATE_REQUEST_UPDATE_BUFFER), bufUpdateDesc(buffer) {}
-	UpdateRequest(const TextureLoadDesc& texture): mType(UPDATE_REQUEST_LOAD_TEXTURE), texLoadDesc(texture) {}
-	UpdateRequest(const TextureUpdateDescInternal& texture): mType(UPDATE_REQUEST_UPDATE_TEXTURE), texUpdateDesc(texture) {}
+	UpdateRequest(const BufferLoadDescInternal& buffer): mType(UPDATE_REQUEST_LOAD_BUFFER), bufLoadDesc(buffer) {}
+	UpdateRequest(const TextureLoadDescInternal& texture): mType(UPDATE_REQUEST_LOAD_TEXTURE), texLoadDesc(texture) {}
 	UpdateRequest(const GeometryLoadDesc& geom): mType(UPDATE_REQUEST_LOAD_GEOMETRY), geomLoadDesc(geom) {}
-	UpdateRequest(const BufferBarrier& barrier): mType(UPDATE_REQUEST_BUFFER_BARRIER), bufferBarrier(barrier) {}
 	UpdateRequest(const TextureBarrier& barrier): mType(UPDATE_REQUEST_TEXTURE_BARRIER), textureBarrier(barrier) {}
 	UpdateRequest(const TextureCopyDesc& texture): mType(UPDATE_REQUEST_COPY_TEXTURE), texCopyDesc(texture) {}
 
 	UpdateRequestType mType = UPDATE_REQUEST_INVALID;
 	uint64_t          mWaitIndex = 0;
-	Buffer*           pUploadBuffer = NULL;
 	union
 	{
-		BufferUpdateDesc          bufUpdateDesc;
-		TextureUpdateDescInternal texUpdateDesc;
-		TextureLoadDesc           texLoadDesc;
+		BufferLoadDescInternal    bufLoadDesc;
+		TextureLoadDescInternal   texLoadDesc;
 		GeometryLoadDesc          geomLoadDesc;
-		BufferBarrier             bufferBarrier;
 		TextureBarrier            textureBarrier;
 		TextureCopyDesc           texCopyDesc;
 	};
@@ -669,12 +773,11 @@ struct ResourceLoader
 	Mutex mSemaphoreMutex;
 
 	SyncToken mCurrentTokenState[MAX_FRAMES];
+	SyncToken mMaxToken;
 
 	CopyEngine pCopyEngines[MAX_MULTIPLE_GPUS];
 	CopyEngine pUploadEngines[MAX_MULTIPLE_GPUS];
 	Mutex      mUploadEngineMutex;
-	uint32_t   mCopyEngineSet;
-	uint32_t   mUploadEngineSet[MAX_MULTIPLE_GPUS];
 };
 
 static ResourceLoader* pResourceLoader = NULL;
@@ -854,6 +957,15 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 			removeBuffer(pRenderer, resourceSet.mTempBuffers[i]);
 		}
 		arrfree(resourceSet.mTempBuffers);
+
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+		if (StrictQueueTypeBarriers() && resourceSet.pPostCopyBarrierFence)
+		{
+			removeFence(pRenderer, resourceSet.pPostCopyBarrierFence);
+			removeCmd(pRenderer, resourceSet.pPostCopyBarrierCmd);
+			removeCmdPool(pRenderer, resourceSet.pPostCopyBarrierCmdPool);
+		}
+#endif
 	}
 
 	tf_free(pCopyEngine->resourceSets);
@@ -862,65 +974,97 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 	removeQueue(pRenderer, pCopyEngine->pQueue);
 }
 
-static bool waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, bool wait)
+static void waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
 {
+#if defined(DIRECT3D11)
+	if (RENDERER_API_D3D11 == gPlatformParameters.mSelectedRendererApi)
+	{
+		return;
+	}
+#endif
+
 	ASSERT(!pCopyEngine->isRecording);
-	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[activeSet];
-	bool             completed = true;
-#if defined(DIRECT3D11)
-	if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
+	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pCopyEngine->activeSet];
+	
+	FenceStatus status;
+	getFenceStatus(pRenderer, resourceSet.pFence, &status);
+	if (FENCE_STATUS_INCOMPLETE == status)
 	{
-#endif
-		FenceStatus status;
-		getFenceStatus(pRenderer, resourceSet.pFence, &status);
-		completed = status != FENCE_STATUS_INCOMPLETE;
-		if (wait && !completed)
+		waitForFences(pRenderer, 1, &resourceSet.pFence);
+	}
+
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+	if (StrictQueueTypeBarriers() && resourceSet.pPostCopyBarrierFence)
+	{
+		getFenceStatus(pRenderer, resourceSet.pPostCopyBarrierFence, &status);
+		if (FENCE_STATUS_INCOMPLETE == status)
 		{
-			waitForFences(pRenderer, 1, &resourceSet.pFence);
+			waitForFences(pRenderer, 1, &resourceSet.pPostCopyBarrierFence);
 		}
-#if defined(DIRECT3D11)
-	}
-	else
-	{
-		UNREF_PARAM(pRenderer);
-		UNREF_PARAM(pCopyEngine);
-		UNREF_PARAM(activeSet);
 	}
 #endif
-	return completed;
 }
 
-static void resetCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet)
+static void resetCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
 {
 	ASSERT(!pCopyEngine->isRecording);
-	pCopyEngine->resourceSets[activeSet].mAllocatedSpace = 0;
+	pCopyEngine->resourceSets[pCopyEngine->activeSet].mAllocatedSpace = 0;
 	pCopyEngine->isRecording = false;
 
-	Buffer** tempBuffers = pCopyEngine->resourceSets[activeSet].mTempBuffers;
-	for (ptrdiff_t i = 0; i < arrlen(tempBuffers); ++i)
+	Buffer** tempBuffers = pCopyEngine->resourceSets[pCopyEngine->activeSet].mTempBuffers;
+	ptrdiff_t tempBufferCount = arrlen(tempBuffers);
+	for (ptrdiff_t i = 0; i < tempBufferCount; ++i)
 	{
 		removeBuffer(pRenderer, tempBuffers[i]);
 	}
 	arrsetlen(tempBuffers, 0);
 }
 
-static Cmd* acquireCmd(CopyEngine* pCopyEngine, size_t activeSet)
+static Cmd* acquireCmd(CopyEngine* pCopyEngine)
 {
-	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[activeSet];
+	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pCopyEngine->activeSet];
 	if (!pCopyEngine->isRecording)
 	{
+		waitCopyEngineSet(pResourceLoader->ppRenderers[pCopyEngine->nodeIndex], pCopyEngine);
+		resetCopyEngineSet(pResourceLoader->ppRenderers[pCopyEngine->nodeIndex], pCopyEngine);
 		resetCmdPool(pResourceLoader->ppRenderers[pCopyEngine->nodeIndex], resourceSet.pCmdPool);
 		beginCmd(resourceSet.pCmd);
+#if !defined(XBOX)
+		cmdBeginDebugMarker(resourceSet.pCmd, 1.0f, 0.5f, 0.1f, QUEUE_TYPE_TRANSFER == pCopyEngine->pQueue->mType ? "Copy Cmd" : "Upload Cmd");
+#endif
 		pCopyEngine->isRecording = true;
 	}
 	return resourceSet.pCmd;
 }
 
-static void streamerFlush(CopyEngine* pCopyEngine, size_t activeSet)
+static Cmd* acquirePostCopyBarrierCmd(CopyEngine* pCopyEngine)
+{
+	if (!StrictQueueTypeBarriers() || pCopyEngine->pQueue->mType != QUEUE_TYPE_TRANSFER)
+	{
+		return acquireCmd(pCopyEngine);
+	}
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+	CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pCopyEngine->activeSet];
+	if (!resourceSet.mPostCopyBarrierRecording)
+	{
+		resetCmdPool(pResourceLoader->ppRenderers[pCopyEngine->nodeIndex], resourceSet.pPostCopyBarrierCmdPool);
+		beginCmd(resourceSet.pPostCopyBarrierCmd);
+		resourceSet.mPostCopyBarrierRecording = true;
+	}
+	return resourceSet.pPostCopyBarrierCmd;
+#else
+	return acquireCmd(pCopyEngine);
+#endif
+}
+
+static void streamerFlush(CopyEngine* pCopyEngine)
 {
 	if (pCopyEngine->isRecording)
 	{
-		CopyResourceSet& resourceSet = pCopyEngine->resourceSets[activeSet];
+		CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pCopyEngine->activeSet];
+#if !defined(XBOX)
+		cmdEndDebugMarker(resourceSet.pCmd);
+#endif
 		endCmd(resourceSet.pCmd);
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
@@ -934,57 +1078,161 @@ static void streamerFlush(CopyEngine* pCopyEngine, size_t activeSet)
 			submitDesc.ppWaitSemaphores = &pCopyEngine->mWaitSemaphores[0];
 			arrsetlen(pCopyEngine->mWaitSemaphores, 0);
 		}
+		queueSubmit(pCopyEngine->pQueue, &submitDesc);
+
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+		if (StrictQueueTypeBarriers() && resourceSet.mPostCopyBarrierRecording)
 		{
-			queueSubmit(pCopyEngine->pQueue, &submitDesc);
+			endCmd(resourceSet.pPostCopyBarrierCmd);
+			QueueSubmitDesc submitDesc = {};
+			submitDesc.mCmdCount = 1;
+			submitDesc.ppCmds = &resourceSet.pPostCopyBarrierCmd;
+			submitDesc.mWaitSemaphoreCount = 1;
+			submitDesc.ppWaitSemaphores = &resourceSet.pSemaphore;
+			submitDesc.pSignalFence = resourceSet.pPostCopyBarrierFence;
+			queueSubmit(resourceSet.pPostCopyBarrierCmdPool->pQueue, &submitDesc);
+			resourceSet.mPostCopyBarrierRecording = false;
 		}
+#endif
+
 		pCopyEngine->isRecording = false;
 	}
 }
 
 /// Return memory from pre-allocated staging buffer or create a temporary buffer if the streamer ran out of memory
-static MappedMemoryRange allocateStagingMemory(CopyEngine* pCopyEngine, size_t activeSet, uint64_t memoryRequirement, uint32_t alignment, uint32_t nodeIndex)
+static MappedMemoryRange allocateStagingMemory(CopyEngine* pCopyEngine, uint64_t memoryRequirement, uint32_t alignment, uint32_t nodeIndex)
 {
-	uint64_t offset = pCopyEngine->resourceSets[activeSet].mAllocatedSpace;
-	if (alignment != 0)
+	// #NOTE: Call to make sure we dont reset copy engine after staging memory was already allocated
+	acquireCmd(pCopyEngine);
+	
+	CopyResourceSet* pResourceSet = &pCopyEngine->resourceSets[pCopyEngine->activeSet];
+	uint64_t         size = (uint64_t)pResourceSet->mBuffer->mSize;
+	alignment = max((uint32_t)RESOURCE_BUFFER_ALIGNMENT, alignment);
+	memoryRequirement = round_up_64(memoryRequirement, alignment);
+	if (memoryRequirement > size)
 	{
-		offset = round_up_64(offset, alignment);
+		MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
+		LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
+		arrpush(pResourceSet->mTempBuffers, range.pBuffer);
+		return range;
 	}
 
-	CopyResourceSet* pResourceSet = &pCopyEngine->resourceSets[activeSet];
-	uint64_t         size = (uint64_t)pResourceSet->mBuffer->mSize;
-	bool             memoryAvailable = (offset < size) && (memoryRequirement <= size - offset);
+	uint64_t offset = round_up_64(pCopyEngine->resourceSets[pCopyEngine->activeSet].mAllocatedSpace, alignment);
+	bool memoryAvailable = (offset < size) && (memoryRequirement <= size - offset);
 	if (memoryAvailable && pResourceSet->mBuffer->pCpuMappedAddress)
 	{
 		Buffer* buffer = pResourceSet->mBuffer;
 		ASSERT(buffer->pCpuMappedAddress);
 		uint8_t* pDstData = (uint8_t*)buffer->pCpuMappedAddress + offset;
-		pCopyEngine->resourceSets[activeSet].mAllocatedSpace = offset + memoryRequirement;
+		pCopyEngine->resourceSets[pCopyEngine->activeSet].mAllocatedSpace = offset + memoryRequirement;
 		return { pDstData, buffer, offset, memoryRequirement };
 	}
+	else
+	{
+		if (pCopyEngine->flushOnOverflow)
+		{
+			ASSERT(pCopyEngine->pFnFlush);
+			pCopyEngine->pFnFlush(pCopyEngine);
+			return allocateStagingMemory(pCopyEngine, memoryRequirement, alignment, nodeIndex);
+		}
 
-	MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
-	//LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
-	arrpush(pResourceSet->mTempBuffers, range.pBuffer);
-	return range;
+		return {};
+	}
 }
 
-static void freeAllUploadMemory()
+static UploadFunctionResult updateBuffer(Renderer* pRenderer, CopyEngine* pCopyEngine, const BufferUpdateDesc& bufUpdateDesc)
 {
-	for (size_t i = 0; i < MAX_MULTIPLE_GPUS; ++i)
+	Buffer* pBuffer = bufUpdateDesc.pBuffer;
+	ASSERT(pCopyEngine->pQueue->mNodeIndex == pBuffer->mNodeIndex);
+	ASSERT(RESOURCE_MEMORY_USAGE_GPU_ONLY == pBuffer->mMemoryUsage);
+
+	Cmd* pCmd = acquireCmd(pCopyEngine);
+
+	if (IssueBufferCopyBarriers() && bufUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
 	{
-		for (ptrdiff_t j = 0; j < arrlen(pResourceLoader->mRequestQueue[i]); ++j)
+		BufferBarrier barrier = { bufUpdateDesc.pBuffer, bufUpdateDesc.mCurrentState, RESOURCE_STATE_COPY_DEST };
+		cmdResourceBarrier(pCmd, 1, &barrier, 0, NULL, 0, NULL);
+	}
+
+	MappedMemoryRange range = bufUpdateDesc.mInternal.mMappedRange;
+	cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset, range.mSize);
+
+	if (IssueBufferCopyBarriers() && bufUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
+	{
+		BufferBarrier barrier = { bufUpdateDesc.pBuffer, RESOURCE_STATE_COPY_DEST, bufUpdateDesc.mCurrentState };
+		cmdResourceBarrier(pCmd, 1, &barrier, 0, NULL, 0, NULL);
+	}
+
+	return UPLOAD_FUNCTION_RESULT_COMPLETED;
+}
+
+static UploadFunctionResult loadBuffer(Renderer* pRenderer, CopyEngine* pCopyEngine, const UpdateRequest& updateRequest)
+{
+	const BufferLoadDescInternal& loadDesc = updateRequest.bufLoadDesc;
+	BufferUpdateDesc updateDesc = { loadDesc.pBuffer };
+	updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
+	MappedMemoryRange range = {};
+	bool mapped = false;
+	if (loadDesc.pSrcBuffer)
+	{
+		range.mOffset = loadDesc.mSrcOffset;
+		range.mSize = loadDesc.pBuffer->mSize;
+		range.pBuffer = loadDesc.pSrcBuffer;
+
+		if (!loadDesc.pSrcBuffer->pCpuMappedAddress)
 		{
-			UpdateRequest* pRequest = &pResourceLoader->mRequestQueue[i][j];
-			if (pRequest->pUploadBuffer)
-			{
-				removeBuffer(pResourceLoader->ppRenderers[i], pRequest->pUploadBuffer);
-			}
+			mapBuffer(pRenderer, loadDesc.pSrcBuffer, NULL);
+			mapped = true;
+		}
+
+		range.pData = (uint8_t*)loadDesc.pSrcBuffer->pCpuMappedAddress + loadDesc.mSrcOffset;
+	}
+	else
+	{
+		range = allocateStagingMemory(pCopyEngine, loadDesc.pBuffer->mSize, RESOURCE_BUFFER_ALIGNMENT, pCopyEngine->nodeIndex);
+		if (!range.pData)
+		{
+			return UPLOAD_FUNCTION_RESULT_STAGING_BUFFER_FULL;
 		}
 	}
+
+	updateDesc.mInternal.mMappedRange = range;
+	updateDesc.pMappedData = updateDesc.mInternal.mMappedRange.pData;
+	if (loadDesc.mForceReset)
+	{
+		memset(updateDesc.pMappedData, 0, (size_t)loadDesc.pBuffer->mSize);
+	}
+	else
+	{
+		memcpy(updateDesc.pMappedData, loadDesc.pData, (size_t)loadDesc.pBuffer->mSize);
+	}
+
+	if (range.pData == loadDesc.pBuffer->pCpuMappedAddress)
+	{
+		if (mapped)
+		{
+			unmapBuffer(pRenderer, loadDesc.pSrcBuffer);
+		}
+
+		return UPLOAD_FUNCTION_RESULT_COMPLETED;
+	}
+
+	UploadFunctionResult res = updateBuffer(pRenderer, pCopyEngine, updateDesc);
+	if (UPLOAD_FUNCTION_RESULT_COMPLETED == res)
+	{
+		if (IssueBufferCopyBarriers() && loadDesc.mStartState != RESOURCE_STATE_COPY_DEST)
+		{
+			BufferBarrier barrier = { loadDesc.pBuffer, RESOURCE_STATE_COPY_DEST, loadDesc.mStartState };
+			Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
+			cmdResourceBarrier(cmd, 1, &barrier, 0, NULL, 0, NULL);
+		}
+	}
+
+	return res;
 }
 
 static UploadFunctionResult
-	updateTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, const TextureUpdateDescInternal& texUpdateDesc)
+	updateTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, const TextureUpdateDescInternal& texUpdateDesc)
 {
 	// When this call comes from updateResource, staging buffer data is already filled
 	// All that is left to do is record and execute the Copy commands
@@ -992,7 +1240,6 @@ static UploadFunctionResult
 	Texture*              texture = texUpdateDesc.pTexture;
 	const TinyImageFormat fmt = (TinyImageFormat)texture->mFormat;
 	FileStream            stream = texUpdateDesc.mStream;
-	Cmd*                  cmd = acquireCmd(pCopyEngine, activeSet);
 
 	ASSERT(pCopyEngine->pQueue->mNodeIndex == texUpdateDesc.pTexture->mNodeIndex);
 
@@ -1002,25 +1249,15 @@ static UploadFunctionResult
 		fmt, texture->mWidth, texture->mHeight, texture->mDepth, rowAlignment, sliceAlignment, texUpdateDesc.mBaseMipLevel,
 		texUpdateDesc.mMipLevels, texUpdateDesc.mBaseArrayLayer, texUpdateDesc.mLayerCount);
 
-#if defined(VULKAN)
-	TextureBarrier barrier;
-	if (!texUpdateDesc.mSkipBarrier && gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
-	{
-		barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
-		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-	}
-#endif
-#if defined(SCARLETT)
-	{
-		// Workaround for Scarlett common state promotion issue.
-		// Texture state is manually transitioned since textures don't properly decay to Common State after they are promoted.
-		TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
-		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-	}
-#endif
-
-	MappedMemoryRange upload = dataAlreadyFilled ? texUpdateDesc.mRange : allocateStagingMemory(pCopyEngine, activeSet, requiredSize, sliceAlignment, texture->mNodeIndex);
+	MappedMemoryRange upload = dataAlreadyFilled ? texUpdateDesc.mRange : allocateStagingMemory(pCopyEngine, requiredSize, sliceAlignment, texture->mNodeIndex);
 	uint64_t          offset = 0;
+
+	Cmd* cmd = acquireCmd(pCopyEngine);
+	if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
+	{
+		TextureBarrier barrier = { texture, texUpdateDesc.mCurrentState, RESOURCE_STATE_COPY_DEST };
+		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+	}
 
 	// #TODO: Investigate - fsRead crashes if we pass the upload buffer mapped address. Allocating temporary buffer as a workaround. Does NX support loading from disk to GPU shared memory?
 #ifdef NX64
@@ -1091,7 +1328,6 @@ static UploadFunctionResult
 				uint32_t subSlicePitch = round_up(subRowPitch * numRows, sliceAlignment);
 				uint32_t subNumRows = numRows;
 				uint32_t subDepth = d;
-				uint32_t subRowSize = rowBytes;
 				uint8_t* data = upload.pData + offset;
 
 				if (!dataAlreadyFilled)
@@ -1101,8 +1337,8 @@ static UploadFunctionResult
 						uint8_t* dstData = data + subSlicePitch * z;
 						for (uint32_t r = 0; r < subNumRows; ++r)
 						{
-							ssize_t bytesRead = fsReadFromStream(&stream, dstData + r * subRowPitch, subRowSize);
-							if (bytesRead != subRowSize)
+							ssize_t bytesRead = fsReadFromStream(&stream, dstData + r * subRowPitch, rowBytes);
+							if (bytesRead != rowBytes)
 							{
 								return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 							}
@@ -1123,21 +1359,11 @@ static UploadFunctionResult
 		}
 	}
 
-#if defined(VULKAN)
-	if (!texUpdateDesc.mSkipBarrier && gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
+	if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
 	{
-		barrier = { texture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
+		TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, texUpdateDesc.mCurrentState };
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
 	}
-#endif
-#if defined(SCARLETT)
-	{
-		// Workaround for Scarlett common state promotion issue.
-		// Texture state is manually transitioned since textures don't properly decay to Common State after they are promoted.
-		TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_COMMON };
-		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-	}
-#endif
 
 	if (stream.pIO)
 	{
@@ -1147,11 +1373,49 @@ static UploadFunctionResult
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
-static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, const UpdateRequest& pTextureUpdate)
+static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, const UpdateRequest& pTextureUpdate)
 {
-	const TextureLoadDesc* pTextureDesc = &pTextureUpdate.texLoadDesc;
+	const TextureLoadDescInternal* pTextureDesc = &pTextureUpdate.texLoadDesc;
 
-	ASSERT((((pTextureDesc->mCreationFlag & TEXTURE_CREATION_FLAG_SRGB) == 0) ||
+	if (pTextureDesc->mForceReset)
+	{
+		Texture* texture = *pTextureDesc->ppTexture;
+
+		if (IssueExplicitInitialStateBarrier())
+		{
+			Cmd* cmd = acquireCmd(pCopyEngine);
+			TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
+			cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+		}
+
+		TinyImageFormat fmt = (TinyImageFormat)texture->mFormat;
+		const uint32_t sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
+		const uint32_t rowAlignment = util_get_texture_row_alignment(pRenderer);
+		const uint64_t requiredSize = util_get_surface_size(
+			fmt, texture->mWidth, texture->mHeight, texture->mDepth, rowAlignment, sliceAlignment, 0,
+			texture->mMipLevels, 0, texture->mArraySizeMinusOne + 1u);
+		MappedMemoryRange range = allocateStagingMemory(pCopyEngine, requiredSize, sliceAlignment, texture->mNodeIndex);
+
+		// Zero out all subresources
+		TextureUpdateDescInternal updateDesc = {};
+		updateDesc.mLayerCount = texture->mArraySizeMinusOne + 1u;
+		updateDesc.mMipLevels = texture->mMipLevels;
+		updateDesc.pTexture = texture;
+		updateDesc.mRange = range;
+		updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
+		updateTexture(pRenderer, pCopyEngine, updateDesc);
+
+		if (IssueTextureCopyBarriers() && pTextureDesc->mStartState != RESOURCE_STATE_COPY_DEST)
+		{
+			TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, pTextureDesc->mStartState };
+			Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
+			cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+		}
+
+		return UPLOAD_FUNCTION_RESULT_COMPLETED;
+	}
+
+	ASSERT((((pTextureDesc->mFlags & TEXTURE_CREATION_FLAG_SRGB) == 0) ||
 		    (pTextureDesc->pFileName != NULL)) &&
 	       "Only textures loaded from file can have TEXTURE_CREATION_FLAG_SRGB. "
 	       "Please change format of the provided texture if you need srgb format."
@@ -1178,7 +1442,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
 		TextureDesc textureDesc = {};
 		textureDesc.pName = pTextureDesc->pFileName;
-		textureDesc.mFlags |= pTextureDesc->mCreationFlag;
+		textureDesc.mFlags |= pTextureDesc->mFlags;
 
 		// Validate that we have found the file format now
 		ASSERT(container != TEXTURE_CONTAINER_DEFAULT);    //-V547
@@ -1198,11 +1462,16 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 				{
 					extern uint32_t loadXDDSTexture(
 						Renderer * pRenderer, FileStream * stream, const char* name, TextureCreationFlags flags, Texture** ppTexture);
-					res = loadXDDSTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
+					res = loadXDDSTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mFlags, pTextureDesc->ppTexture);
 					fsCloseStream(&stream);
 				}
 
-				return res ? UPLOAD_FUNCTION_RESULT_INVALID_REQUEST : UPLOAD_FUNCTION_RESULT_COMPLETED;
+				if (!res)
+				{
+					return UPLOAD_FUNCTION_RESULT_COMPLETED;
+				}
+
+				LOGF(eINFO, "XDDS: Could not find XDDS texture %s. Trying to load Desktop version", pTextureDesc->pFileName);
 #else
 				success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
 				if (success)
@@ -1253,7 +1522,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 				{
 					extern uint32_t loadGnfTexture(
 						Renderer * pRenderer, FileStream * stream, const char* name, TextureCreationFlags flags, Texture** ppTexture);
-					res = loadGnfTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mCreationFlag, pTextureDesc->ppTexture);
+					res = loadGnfTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mFlags, pTextureDesc->ppTexture);
 					fsCloseStream(&stream);
 				}
 
@@ -1265,10 +1534,10 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
 		if (success)
 		{
-			textureDesc.mStartState = RESOURCE_STATE_COMMON;
+			textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
 			textureDesc.mNodeIndex = pTextureDesc->mNodeIndex;
 
-			if (pTextureDesc->mCreationFlag & TEXTURE_CREATION_FLAG_SRGB)
+			if (pTextureDesc->mFlags & TEXTURE_CREATION_FLAG_SRGB)
 			{
 				TinyImageFormat srgbFormat = TinyImageFormat_ToSRGB(textureDesc.mFormat);
 				if (srgbFormat != TinyImageFormat_UNDEFINED)
@@ -1296,29 +1565,31 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			updateDesc.mMipLevels = textureDesc.mMipLevels;
 			updateDesc.mBaseArrayLayer = 0;
 			updateDesc.mLayerCount = textureDesc.mArraySize;
+			updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
 
-			return updateTexture(pRenderer, pCopyEngine, activeSet, updateDesc);
+			if (IssueExplicitInitialStateBarrier())
+			{
+				TextureBarrier barrier = { updateDesc.pTexture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
+				Cmd* cmd = acquireCmd(pCopyEngine);
+				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+			}
+
+			UploadFunctionResult res = updateTexture(pRenderer, pCopyEngine, updateDesc);
+
+			if (IssueTextureCopyBarriers() && UPLOAD_FUNCTION_RESULT_COMPLETED == res)
+			{
+				TextureBarrier barrier = { *pTextureDesc->ppTexture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
+				Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
+				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+			}
+
+			return res;
 		}
 	}
 
 	LOGF(eERROR, "Failed to open texture file %s", pTextureDesc->pFileName ? pTextureDesc->pFileName : "<NULL>");
 	ASSERT(false);
 	return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-}
-
-static UploadFunctionResult
-	updateBuffer(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, const BufferUpdateDesc& bufUpdateDesc)
-{
-	ASSERT(pCopyEngine->pQueue->mNodeIndex == bufUpdateDesc.pBuffer->mNodeIndex);
-	Buffer* pBuffer = bufUpdateDesc.pBuffer;
-	ASSERT(pBuffer->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pBuffer->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU);
-
-	Cmd* pCmd = acquireCmd(pCopyEngine, activeSet);
-
-	MappedMemoryRange range = bufUpdateDesc.mInternal.mMappedRange;
-	cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset, range.mSize);
-
-	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
 #if defined(ENABLE_MESHOPTIMIZER)
@@ -1530,7 +1801,7 @@ static inline constexpr TinyImageFormat util_cgltf_type_to_image_format(cgltf_ty
 
 typedef void (*PackingFunction)(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst);
 
-static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc, Geometry* geom, uint32_t* indexStride,
+static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc, Geometry* geom, uint32_t* indexStride,
                                    BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1])
 {
 	bool     structuredBuffers = (pDesc->mFlags & GEOMETRY_LOAD_FLAG_STRUCTURED_BUFFERS) > 0;
@@ -1559,8 +1830,8 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 		loadDesc.mSize         = indexBufferSize;
 		loadDesc.mElementCount = (uint32_t)(loadDesc.mSize / (structuredBuffers ? *indexStride : sizeof(uint32_t)));
 		loadDesc.mStructStride = *indexStride;
-		loadDesc.mMemoryUsage  = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		loadDesc.mStartState   = gUma ? RESOURCE_STATE_INDEX_BUFFER : loadDesc.mStartState;
+		loadDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		loadDesc.mStartState = gUma ? gIndexBufferState : RESOURCE_STATE_COPY_DEST;
 		addBuffer(pRenderer, &loadDesc, &geom->pIndexBuffer);
 		indexUpdateDesc->pBuffer    = geom->pIndexBuffer;
 		indexUpdateDesc->mDstOffset = 0;
@@ -1576,8 +1847,12 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 	else
 	{
 		indexUpdateDesc->mInternal.mMappedRange = allocateStagingMemory(
-			&pResourceLoader->pCopyEngines[pDesc->mNodeIndex], pResourceLoader->mCopyEngineSet,
+			pCopyEngine,
 			indexUpdateDesc->mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+		if (indexUpdateDesc->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
+		{
+			setBufferName(pRenderer, indexUpdateDesc->mInternal.mMappedRange.pBuffer, pDesc->pFileName);
+		}
 	}
 	indexUpdateDesc->pMappedData = indexUpdateDesc->mInternal.mMappedRange.pData;
 
@@ -1607,7 +1882,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 			vertexBufferDesc.mElementCount = (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? geom->mVertexStrides[i] : sizeof(uint32_t)));
 			vertexBufferDesc.mStructStride = geom->mVertexStrides[i];
 			vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-			vertexBufferDesc.mStartState = gUma ? RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER : vertexBufferDesc.mStartState;
+			vertexBufferDesc.mStartState = gUma ? gVertexBufferState : RESOURCE_STATE_COPY_DEST;
 			addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
 
 			vertexUpdateDesc[i].pBuffer         = geom->pVertexBuffers[bufferCounter];
@@ -1625,8 +1900,12 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 		else
 		{
 			vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(
-				&pResourceLoader->pCopyEngines[pDesc->mNodeIndex], pResourceLoader->mCopyEngineSet,
+				pCopyEngine,
 				vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+			if (vertexUpdateDesc[i].mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
+			{
+				setBufferName(pRenderer, vertexUpdateDesc[i].mInternal.mMappedRange.pBuffer, pDesc->pFileName);
+			}
 		}
 		vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
 		++bufferCounter;
@@ -1635,7 +1914,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, GeometryLoadDesc* pDesc,
 	geom->mVertexBufferCount = bufferCounter;
 }
 
-static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, GeometryLoadDesc* pDesc,
+static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc,
 	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1])
 {
 	FileStream file = {};
@@ -1825,7 +2104,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 
 	uint32_t dstIndexStride = indexStride;
 
-	fillGeometryUpdateDesc(pRenderer, pDesc, geom, &dstIndexStride, vertexUpdateDesc, indexUpdateDesc);
+	fillGeometryUpdateDesc(pRenderer, pCopyEngine, pDesc, geom, &dstIndexStride, vertexUpdateDesc, indexUpdateDesc);
 
 	if (indexStride == dstIndexStride)
 		memcpy(indexUpdateDesc->pMappedData, geomData->pShadow->pIndices, indexStride * geom->mIndexCount);
@@ -1914,7 +2193,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Ge
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
-static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDesc* pDesc,
+static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc,
 	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1],
 	uint32_t *outPositionBinding, void** outPositionPointer)
 {
@@ -2192,7 +2471,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	geom->mIndexType = (sizeof(uint16_t) == dstIndexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
 	geomData->mJointCount = jointCount;
 
-	fillGeometryUpdateDesc(pRenderer, pDesc, geom, &dstIndexStride, vertexUpdateDesc, indexUpdateDesc);
+	fillGeometryUpdateDesc(pRenderer, pCopyEngine, pDesc, geom, &dstIndexStride, vertexUpdateDesc, indexUpdateDesc);
 
 	indexCount = 0;
 	vertexCount = 0;
@@ -2405,7 +2684,7 @@ static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, GeometryLoadDe
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
-static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, UpdateRequest& pGeometryLoad)
+static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyEngine, UpdateRequest& pGeometryLoad)
 {
 	GeometryLoadDesc* pDesc = &pGeometryLoad.geomLoadDesc;
 
@@ -2421,13 +2700,13 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 		||
 		(nameLen >= 4 && strcmp(pDesc->pFileName + nameLen - 4, ".glb") == 0))
 	{
-		UploadFunctionResult res = loadGeometryGltf(pRenderer, pDesc, vertexUpdateDesc, &indexUpdateDesc, &positionBinding, &positionPointer);
+		UploadFunctionResult res = loadGeometryGltf(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc, &positionBinding, &positionPointer);
 		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
 			return res;
 	}
 	else
 	{
-		UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pDesc, vertexUpdateDesc, &indexUpdateDesc);
+		UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc);
 		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
 			return res;
 	}
@@ -2445,38 +2724,51 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 	{
 		// If we are on a UMA platform but we don't have pCpuMappedAddress it means we allocated staging memory
 		if (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress)
-			uploadResult = updateBuffer(pRenderer, pCopyEngine, activeSet, indexUpdateDesc);
+			uploadResult = updateBuffer(pRenderer, pCopyEngine, indexUpdateDesc);
 
 		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
 		{
 			if (vertexUpdateDesc[i].pMappedData && !vertexUpdateDesc[i].pBuffer->pCpuMappedAddress)
 			{
-				uploadResult = updateBuffer(pRenderer, pCopyEngine, activeSet, vertexUpdateDesc[i]);
+				uploadResult = updateBuffer(pRenderer, pCopyEngine, vertexUpdateDesc[i]);
 			}
 		}
 	}
 	else
 	{
-		uploadResult = updateBuffer(pRenderer, pCopyEngine, activeSet, indexUpdateDesc);
+		BufferBarrier barriers[MAX_VERTEX_BINDINGS + 1] = {};
+		uint32_t barrierCount = 0;
+
+		indexUpdateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
+		uploadResult = updateBuffer(pRenderer, pCopyEngine, indexUpdateDesc);
+		barriers[barrierCount++] = { indexUpdateDesc.pBuffer, RESOURCE_STATE_COPY_DEST, gIndexBufferState };
 
 		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
 		{
-			if (vertexUpdateDesc[i].pMappedData)
+			if (vertexUpdateDesc[i].pBuffer)
 			{
-				uploadResult = updateBuffer(pRenderer, pCopyEngine, activeSet, vertexUpdateDesc[i]);
+				vertexUpdateDesc[i].mCurrentState = RESOURCE_STATE_COPY_DEST;
+				uploadResult = updateBuffer(pRenderer, pCopyEngine, vertexUpdateDesc[i]);
+				barriers[barrierCount++] = { vertexUpdateDesc[i].pBuffer, RESOURCE_STATE_COPY_DEST, gVertexBufferState };
 			}
+		}
+
+		if (IssueBufferCopyBarriers())
+		{
+			Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
+			cmdResourceBarrier(cmd, barrierCount, barriers, 0, NULL, 0, NULL);
 		}
 	}
 
 	return uploadResult;
 }
 
-static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, size_t activeSet, TextureCopyDesc& pTextureCopy)
+static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, TextureCopyDesc& pTextureCopy)
 {
 	Texture* texture = pTextureCopy.pTexture;
 	const TinyImageFormat fmt = (TinyImageFormat)texture->mFormat;
 
-	Cmd* cmd = acquireCmd(pCopyEngine, activeSet);
+	Cmd* cmd = acquireCmd(pCopyEngine);
 
 	if (pTextureCopy.pWaitSemaphore)
 		arrpush(pCopyEngine->mWaitSemaphores, pTextureCopy.pWaitSemaphore);
@@ -2566,8 +2858,6 @@ static void streamerThreadFunc(void* pThreadData)
 	}
 #endif
 
-	SyncToken maxToken = {};
-
 	while (pLoader->mRun)
 	{
 		acquireMutex(&pLoader->mQueueMutex);
@@ -2590,16 +2880,17 @@ static void streamerThreadFunc(void* pThreadData)
 
 		releaseMutex(&pLoader->mQueueMutex);
 
-		pLoader->mCopyEngineSet = (pLoader->mCopyEngineSet + 1) % pLoader->mDesc.mBufferCount;
 		for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
 		{
-			waitCopyEngineSet(pLoader->ppRenderers[nodeIndex], &pLoader->pCopyEngines[nodeIndex], pLoader->mCopyEngineSet, true);
-			resetCopyEngineSet(pLoader->ppRenderers[nodeIndex], &pLoader->pCopyEngines[nodeIndex], pLoader->mCopyEngineSet);
+			CopyEngine* copyEngine = &pLoader->pCopyEngines[nodeIndex];
+			waitCopyEngineSet(pLoader->ppRenderers[nodeIndex], copyEngine);
+			resetCopyEngineSet(pLoader->ppRenderers[nodeIndex], copyEngine);
+			copyEngine->activeSet = (copyEngine->activeSet + 1) % pLoader->mDesc.mBufferCount;
 		}
 
 		// Signal pending tokens from previous frames
 		acquireMutex(&pLoader->mTokenMutex);
-		tfrg_atomic64_store_release(&pLoader->mTokenCompleted, pLoader->mCurrentTokenState[pLoader->mCopyEngineSet]);
+		tfrg_atomic64_store_release(&pLoader->mTokenCompleted, pLoader->mCurrentTokenState[pLoader->pCopyEngines[0].activeSet]);
 		releaseMutex(&pLoader->mTokenMutex);
 		wakeAllConditionVariable(&pLoader->mTokenCond);
 
@@ -2625,43 +2916,34 @@ static void streamerThreadFunc(void* pThreadData)
 			Renderer* pRenderer = pLoader->ppRenderers[nodeIndex];
 			SyncToken maxNodeToken = {};
 
+			ASSERT(arrlen(activeQueue));
+			
 			for (ptrdiff_t j = 0; j < arrlen(activeQueue); ++j)
 			{
 				UpdateRequest updateState = activeQueue[j];
+				// #NOTE: acquireCmd also resets copy engine on first use
+				Cmd* cmd = acquireCmd(pCopyEngine);
 
 				UploadFunctionResult result = UPLOAD_FUNCTION_RESULT_COMPLETED;
 				switch (updateState.mType)
 				{
-					case UPDATE_REQUEST_UPDATE_BUFFER:
-						result = updateBuffer(pRenderer, pCopyEngine, pLoader->mCopyEngineSet, updateState.bufUpdateDesc);
-						break;
-					case UPDATE_REQUEST_UPDATE_TEXTURE:
-						result = updateTexture(pRenderer, pCopyEngine, pLoader->mCopyEngineSet, updateState.texUpdateDesc);
-						break;
-					case UPDATE_REQUEST_BUFFER_BARRIER:
-						cmdResourceBarrier(acquireCmd(pCopyEngine, pLoader->mCopyEngineSet), 1, &updateState.bufferBarrier, 0, NULL, 0, NULL);
-						result = UPLOAD_FUNCTION_RESULT_COMPLETED;
-						break;
 					case UPDATE_REQUEST_TEXTURE_BARRIER:
-						cmdResourceBarrier(acquireCmd(pCopyEngine, pLoader->mCopyEngineSet), 0, NULL, 1, &updateState.textureBarrier, 0, NULL);
+						cmdResourceBarrier(cmd, 0, NULL, 1, &updateState.textureBarrier, 0, NULL);
 						result = UPLOAD_FUNCTION_RESULT_COMPLETED;
+						break;
+					case UPDATE_REQUEST_LOAD_BUFFER:
+						result = loadBuffer(pRenderer, pCopyEngine, updateState);
 						break;
 					case UPDATE_REQUEST_LOAD_TEXTURE:
-						result = loadTexture(pRenderer, pCopyEngine, pLoader->mCopyEngineSet, updateState);
+						result = loadTexture(pRenderer, pCopyEngine, updateState);
 						break;
 					case UPDATE_REQUEST_LOAD_GEOMETRY:
-						result = loadGeometry(pRenderer, pCopyEngine, pLoader->mCopyEngineSet, updateState);
+						result = loadGeometry(pRenderer, pCopyEngine, updateState);
 						break;
 					case UPDATE_REQUEST_COPY_TEXTURE:
-						result = copyTexture(pRenderer, pCopyEngine, pLoader->mCopyEngineSet, updateState.texCopyDesc);
+						result = copyTexture(pRenderer, pCopyEngine, updateState.texCopyDesc);
 						break;
 					case UPDATE_REQUEST_INVALID: break;
-				}
-
-				if (updateState.pUploadBuffer)
-				{
-					CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pLoader->mCopyEngineSet];
-					arrpush(resourceSet.mTempBuffers, updateState.pUploadBuffer);
 				}
 
 				bool completed = result == UPLOAD_FUNCTION_RESULT_COMPLETED || result == UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
@@ -2678,7 +2960,7 @@ static void streamerThreadFunc(void* pThreadData)
 			}
 
 			arrfree(activeQueue);
-			maxToken = max(maxToken, maxNodeToken);
+			pLoader->mMaxToken = max(pLoader->mMaxToken, maxNodeToken);
 		}
 
 		if (completionMask != 0)
@@ -2687,22 +2969,21 @@ static void streamerThreadFunc(void* pThreadData)
 			{
 				if (completionMask & ((uint64_t)1 << nodeIndex))
 				{
-					streamerFlush(&pLoader->pCopyEngines[nodeIndex], pLoader->mCopyEngineSet);
+					CopyEngine* copyEngine = &pLoader->pCopyEngines[nodeIndex];
+					streamerFlush(copyEngine);
 					acquireMutex(&pLoader->mSemaphoreMutex);
-					pLoader->pCopyEngines[nodeIndex].pLastSubmittedSemaphore =
-						pLoader->pCopyEngines[nodeIndex].resourceSets[pLoader->mCopyEngineSet].pSemaphore;
+					copyEngine->pLastSubmittedSemaphore = copyEngine->resourceSets[copyEngine->activeSet].pSemaphore;
 					releaseMutex(&pLoader->mSemaphoreMutex);
 				}
 			}
-
 		}
 
-		SyncToken nextToken = max(maxToken, getLastTokenCompleted());
-		pLoader->mCurrentTokenState[pLoader->mCopyEngineSet] = nextToken;
+		SyncToken nextToken = max(pLoader->mMaxToken, getLastTokenCompleted());
+		pLoader->mCurrentTokenState[pLoader->pCopyEngines[0].activeSet] = nextToken;
 
 		// Signal submitted tokens
 		acquireMutex(&pLoader->mTokenMutex);
-		tfrg_atomic64_store_release(&pLoader->mTokenSubmitted, pLoader->mCurrentTokenState[pLoader->mCopyEngineSet]);
+		tfrg_atomic64_store_release(&pLoader->mTokenSubmitted, pLoader->mCurrentTokenState[pLoader->pCopyEngines[0].activeSet]);
 		releaseMutex(&pLoader->mTokenMutex);
 		wakeAllConditionVariable(&pLoader->mTokenCond);
 
@@ -2714,20 +2995,21 @@ static void streamerThreadFunc(void* pThreadData)
 
 	for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
 	{
-		streamerFlush(&pLoader->pCopyEngines[nodeIndex], pLoader->mCopyEngineSet);
+		streamerFlush(&pLoader->pCopyEngines[nodeIndex]);
 #if defined(DIRECT3D11)
-		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
+		const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
+#elif defined(GLES)
+		const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES;
+#else
+		const bool wait = true;
 #endif
-#if defined(GLES)
-			if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES)
-#endif
-			{
-				waitQueueIdle(pLoader->pCopyEngines[nodeIndex].pQueue);
-			}
+		if (wait)
+		{
+			waitQueueIdle(pLoader->pCopyEngines[nodeIndex].pQueue);
+		}
+
 		cleanupCopyEngine(pLoader->ppRenderers[nodeIndex], &pLoader->pCopyEngines[nodeIndex]);
 	}
-
-	freeAllUploadMemory();
 
 #if defined(GLES)
 	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
@@ -2736,6 +3018,27 @@ static void streamerThreadFunc(void* pThreadData)
 			removeGLContext(&localContext);
 	}
 #endif
+}
+
+
+static void CopyEngineFlush(CopyEngine* pCopyEngine)
+{
+	streamerFlush(pCopyEngine);
+	acquireMutex(&pResourceLoader->mSemaphoreMutex);
+	pCopyEngine->pLastSubmittedSemaphore = pCopyEngine->resourceSets[pCopyEngine->activeSet].pSemaphore;
+	releaseMutex(&pResourceLoader->mSemaphoreMutex);
+
+	SyncToken nextToken = max(pResourceLoader->mMaxToken, getLastTokenCompleted());
+	pResourceLoader->mCurrentTokenState[pResourceLoader->pCopyEngines[0].activeSet] = nextToken;
+
+	// Signal submitted tokens
+	acquireMutex(&pResourceLoader->mTokenMutex);
+	tfrg_atomic64_store_release(&pResourceLoader->mTokenSubmitted, pResourceLoader->mCurrentTokenState[pResourceLoader->pCopyEngines[0].activeSet]);
+	releaseMutex(&pResourceLoader->mTokenMutex);
+	wakeAllConditionVariable(&pResourceLoader->mTokenCond);
+
+	pCopyEngine->activeSet = (pCopyEngine->activeSet + 1) % pResourceLoader->mDesc.mBufferCount;
+	acquireCmd(pCopyEngine);
 }
 
 static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc, ResourceLoader** ppLoader)
@@ -2783,9 +3086,9 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 		CopyEngineDesc desc = {};
 		desc.mBufferCount = pLoader->mDesc.mBufferCount;
 		desc.mNodeIndex = i;
-		desc.mQueueType = QUEUE_TYPE_TRANSFER;
+		desc.mQueueType = QUEUE_TYPE_GRAPHICS;
 		desc.mSize = pLoader->mDesc.mBufferSize;
-		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pCopyEngines[i]);
+		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pUploadEngines[i]);
 	}
 
 	for (uint32_t i = 0; i < gpuCount; ++i)
@@ -2793,9 +3096,30 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 		CopyEngineDesc desc = {};
 		desc.mBufferCount = pLoader->mDesc.mBufferCount;
 		desc.mNodeIndex = i;
-		desc.mQueueType = QUEUE_TYPE_GRAPHICS;
+		desc.mQueueType = QUEUE_TYPE_TRANSFER;
 		desc.mSize = pLoader->mDesc.mBufferSize;
-		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pUploadEngines[i]);
+		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pCopyEngines[i]);
+
+		CopyEngine* copyEngine = &pLoader->pCopyEngines[i];
+		copyEngine->flushOnOverflow = true;
+		copyEngine->pFnFlush = CopyEngineFlush;
+
+#if defined(STRICT_QUEUE_TYPE_BARRIERS)
+		if (StrictQueueTypeBarriers())
+		{
+			for (uint32_t b = 0; b < pDesc->mBufferCount; ++b)
+			{
+				CopyResourceSet& resourceSet = pLoader->pCopyEngines[i].resourceSets[b];
+				CmdPoolDesc poolDesc = {};
+				poolDesc.pQueue = pLoader->pUploadEngines[i].pQueue;
+				addCmdPool(pLoader->ppRenderers[i], &poolDesc, &resourceSet.pPostCopyBarrierCmdPool);
+				CmdDesc cmdDesc = {};
+				cmdDesc.pPool = resourceSet.pPostCopyBarrierCmdPool;
+				addCmd(pLoader->ppRenderers[i], &cmdDesc, &resourceSet.pPostCopyBarrierCmd);
+				addFence(pLoader->ppRenderers[i], &resourceSet.pPostCopyBarrierFence);
+			}
+		}
+#endif
 	}
 
 	ThreadDesc threadDesc = {};
@@ -2842,17 +3166,20 @@ static void exitResourceLoader(ResourceLoader* pLoader)
 
 	for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
 	{
-		streamerFlush(&pLoader->pUploadEngines[nodeIndex], pLoader->mUploadEngineSet[nodeIndex]);
 #if defined(DIRECT3D11)
-		if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
+		const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
+#elif defined(GLES)
+		const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES;
+#else
+		const bool wait = true;
 #endif
-#if defined(GLES)
-			if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES)
-#endif
-			{
-				waitQueueIdle(pLoader->pUploadEngines[nodeIndex].pQueue);
-			}
-		cleanupCopyEngine(pLoader->ppRenderers[nodeIndex], &pLoader->pUploadEngines[nodeIndex]);
+		if (wait)
+		{
+			waitQueueIdle(pLoader->pUploadEngines[nodeIndex].pQueue);
+		}
+
+		Renderer* renderer = pLoader->ppRenderers[nodeIndex];
+		cleanupCopyEngine(renderer, &pLoader->pUploadEngines[nodeIndex]);
 	}
 
 	destroyConditionVariable(&pLoader->mQueueCond);
@@ -2865,37 +3192,37 @@ static void exitResourceLoader(ResourceLoader* pLoader)
 	tf_delete(pLoader);
 }
 
-static void queueBufferUpdate(ResourceLoader* pLoader, BufferUpdateDesc* pBufferUpdate, SyncToken* token)
+static void queueBufferLoad(ResourceLoader* pLoader, BufferLoadDescInternal* pBufferLoad, SyncToken* token)
 {
-	uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
+	uint32_t nodeIndex = pBufferLoad->pBuffer->mNodeIndex;
 	acquireMutex(&pLoader->mQueueMutex);
 
 	SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
 
-	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pBufferUpdate));
+	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pBufferLoad));
 	UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
 	if (pLastRequest)
-	{
 		pLastRequest->mWaitIndex = t;
-		pLastRequest->pUploadBuffer = (pBufferUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
-																	 ? pBufferUpdate->mInternal.mMappedRange.pBuffer
-																	 : NULL;
-	}
 
 	releaseMutex(&pLoader->mQueueMutex);
 	wakeOneConditionVariable(&pLoader->mQueueCond);
 	if (token)
 		*token = max(t, *token);
+
+	if (pResourceLoader->mDesc.mSingleThreaded)
+	{
+		streamerThreadFunc(pResourceLoader);
+	}
 }
 
-static void queueTextureLoad(ResourceLoader* pLoader, TextureLoadDesc* pTextureUpdate, SyncToken* token)
+static void queueTextureLoad(ResourceLoader* pLoader, TextureLoadDescInternal* pTextureLoad, SyncToken* token)
 {
-	uint32_t nodeIndex = pTextureUpdate->mNodeIndex;
+	uint32_t nodeIndex = pTextureLoad->mNodeIndex;
 	acquireMutex(&pLoader->mQueueMutex);
 
 	SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
 
-	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pTextureUpdate));
+	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pTextureLoad));
 	UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
 	if (pLastRequest)
 		pLastRequest->mWaitIndex = t;
@@ -2904,6 +3231,11 @@ static void queueTextureLoad(ResourceLoader* pLoader, TextureLoadDesc* pTextureU
 	wakeOneConditionVariable(&pLoader->mQueueCond);
 	if (token)
 		*token = max(t, *token);
+
+	if (pResourceLoader->mDesc.mSingleThreaded)
+	{
+		streamerThreadFunc(pResourceLoader);
+	}
 }
 
 static void queueGeometryLoad(ResourceLoader* pLoader, GeometryLoadDesc* pGeometryLoad, SyncToken* token)
@@ -2922,33 +3254,13 @@ static void queueGeometryLoad(ResourceLoader* pLoader, GeometryLoadDesc* pGeomet
 	wakeOneConditionVariable(&pLoader->mQueueCond);
 	if (token)
 		*token = max(t, *token);
-}
 
-static void queueTextureUpdate(ResourceLoader* pLoader, TextureUpdateDescInternal* pTextureUpdate, SyncToken* token)
-{
-	ASSERT(pTextureUpdate->mRange.pBuffer);
-
-	uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
-	acquireMutex(&pLoader->mQueueMutex);
-
-	SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-	arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pTextureUpdate));
-	UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-	if (pLastRequest)
+	if (pResourceLoader->mDesc.mSingleThreaded)
 	{
-		pLastRequest->mWaitIndex = t;
-		pLastRequest->pUploadBuffer =
-			(pTextureUpdate->mRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER) ? pTextureUpdate->mRange.pBuffer : NULL;
+		streamerThreadFunc(pResourceLoader);
 	}
-
-	releaseMutex(&pLoader->mQueueMutex);
-	wakeOneConditionVariable(&pLoader->mQueueCond);
-	if (token)
-		*token = max(t, *token);
 }
 
-#if defined(VULKAN)
 static void queueTextureBarrier(ResourceLoader* pLoader, Texture* pTexture, ResourceState state, SyncToken* token)
 {
 	uint32_t nodeIndex = pTexture->mNodeIndex;
@@ -2965,8 +3277,12 @@ static void queueTextureBarrier(ResourceLoader* pLoader, Texture* pTexture, Reso
 	wakeOneConditionVariable(&pLoader->mQueueCond);
 	if (token)
 		*token = max(t, *token);
+
+	if (pResourceLoader->mDesc.mSingleThreaded)
+	{
+		streamerThreadFunc(pResourceLoader);
+	}
 }
-#endif
 
 static void queueTextureCopy(ResourceLoader* pLoader, TextureCopyDesc* pTextureCopy, SyncToken* token)
 {
@@ -2985,6 +3301,11 @@ static void queueTextureCopy(ResourceLoader* pLoader, TextureCopyDesc* pTextureC
 	wakeOneConditionVariable(&pLoader->mQueueCond);
 	if (token)
 		*token = max(t, *token);
+
+	if (pResourceLoader->mDesc.mSingleThreaded)
+	{
+		streamerThreadFunc(pResourceLoader);
+	}
 }
 
 static void waitForToken(ResourceLoader* pLoader, const SyncToken* token)
@@ -3627,58 +3948,64 @@ void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut)
 
 void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 {
-	uint64_t stagingBufferSize = pResourceLoader->pCopyEngines[0].bufferSize;
-	bool     update = pBufferDesc->pData || pBufferDesc->mForceReset;
-
-	ASSERT(stagingBufferSize > 0);
-	if (RESOURCE_MEMORY_USAGE_GPU_ONLY == pBufferDesc->mDesc.mMemoryUsage && !pBufferDesc->mDesc.mStartState && (!update || gUma))
+	if (token)
 	{
-		pBufferDesc->mDesc.mStartState = util_determine_resource_start_state(&pBufferDesc->mDesc);
+		*token = max<uint64_t>(0, *token);
+	}
+
+	ResourceState startState = pBufferDesc->mDesc.mStartState;
+	if (RESOURCE_MEMORY_USAGE_GPU_ONLY == pBufferDesc->mDesc.mMemoryUsage && !pBufferDesc->mDesc.mStartState)
+	{
+		startState = ResourceStartState(&pBufferDesc->mDesc);
 		LOGF(
 			eWARNING, "Buffer start state not provided. Determined the start state as (%u) based on the provided BufferDesc",
 			(uint32_t)pBufferDesc->mDesc.mStartState);
 	}
 
-	if (pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY && update && !gUma)
+	Renderer*  pRenderer = pResourceLoader->ppRenderers[pBufferDesc->mDesc.mNodeIndex];
+	const bool update = pBufferDesc->pData || pBufferDesc->mForceReset;
+	const bool gpuUpdate = pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY && update && !gUma;
+
+	if (gpuUpdate)
 	{
-		pBufferDesc->mDesc.mStartState = RESOURCE_STATE_COMMON;
+		pBufferDesc->mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
 	}
-	addBuffer(pResourceLoader->ppRenderers[pBufferDesc->mDesc.mNodeIndex], &pBufferDesc->mDesc, pBufferDesc->ppBuffer);
+	else
+	{
+		pBufferDesc->mDesc.mStartState = startState;
+	}
+	addBuffer(pRenderer, &pBufferDesc->mDesc, pBufferDesc->ppBuffer);
 
 	if (update)
 	{
-		BufferUpdateDesc updateDesc = {};
-		updateDesc.pBuffer = *pBufferDesc->ppBuffer;
-		updateDesc.pSrcBuffer = pBufferDesc->pSrcBuffer;
-		updateDesc.mSrcOffset = pBufferDesc->mSrcOffset;
-		const bool gpuBufferUpdate = !updateDesc.pSrcBuffer && (!gUma && updateDesc.pBuffer->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY);
-		if (gpuBufferUpdate)
+		BufferLoadDescInternal loadDesc = {};
+		loadDesc.mForceReset = pBufferDesc->mForceReset;
+		loadDesc.mStartState = startState;
+		loadDesc.pBuffer = *pBufferDesc->ppBuffer;
+		loadDesc.pData = pBufferDesc->pData;
+		if (gpuUpdate && RESOURCE_MEMORY_USAGE_GPU_ONLY == loadDesc.pBuffer->mMemoryUsage)
 		{
-			MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[pBufferDesc->mDesc.mNodeIndex], updateDesc.pBuffer->mSize, RESOURCE_BUFFER_ALIGNMENT);
-			updateDesc.pSrcBuffer = range.pBuffer;
-		}
-		beginUpdateResource(&updateDesc);
-		if (pBufferDesc->mForceReset)
-		{
-			memset(updateDesc.pMappedData, 0, (size_t)pBufferDesc->mDesc.mSize);
+			loadDesc.pSrcBuffer = pBufferDesc->pSrcBuffer;
+			loadDesc.mSrcOffset = pBufferDesc->mSrcOffset;
 		}
 		else
 		{
-			ASSERT(!pBufferDesc->mDesc.mSize || pBufferDesc->pData);
-			if (pBufferDesc->pData)
-				memcpy(updateDesc.pMappedData, pBufferDesc->pData, (size_t)pBufferDesc->mDesc.mSize);
+			ASSERT(!pBufferDesc->pSrcBuffer);
+			loadDesc.pSrcBuffer = loadDesc.pBuffer;
+			loadDesc.mSrcOffset = 0;
 		}
-		if (gpuBufferUpdate)
-		{
-			updateDesc.mInternal.mMappedRange.mFlags |= MAPPED_RANGE_FLAG_TEMP_BUFFER;
-		}
-		endUpdateResource(&updateDesc, token);
+		queueBufferLoad(pResourceLoader, &loadDesc, token);
 	}
 }
 
 void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 {
 	ASSERT(pTextureDesc->ppTexture);
+
+	if (token)
+	{
+		*token = max<uint64_t>(0, *token);
+	}
 
 	if (!pTextureDesc->pFileName && pTextureDesc->pDesc)
 	{
@@ -3697,8 +4024,8 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 
 		if (pTextureDesc->mForceReset)
 		{
-			Texture* texture = *pTextureDesc->ppTexture;
 #if !defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY)
+			Texture* texture = *pTextureDesc->ppTexture;
 #if defined(ORBIS)
 			void* ptr = texture->mStruct.mSrvDescriptor.getBaseAddress();
 			uint64_t size = texture->mStruct.mSrvDescriptor.getSizeAlign().m_size;
@@ -3715,70 +4042,36 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 #endif
 			memset(ptr, 0, size);
 #else
-			MutexLock lock(pResourceLoader->mUploadEngineMutex);
-			const uint32_t nodeIndex = texture->mNodeIndex;
-			CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-			const uint32_t activeSet = pResourceLoader->mUploadEngineSet[nodeIndex];
-			Cmd* cmd = acquireCmd(pCopyEngine, activeSet);
-#if defined(VULKAN)
-			// Vulkan requires initial layout transition as API provides no way in vkCreateImage
-			if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
-			{
-				TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
-				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-			}
-#endif
-			// Zero out all subresources
-			for (uint32_t mip = 0; mip < texture->mMipLevels; ++mip)
-			{
-				for (uint32_t layer = 0; layer < texture->mArraySizeMinusOne + 1u; ++layer)
-				{
-					TextureUpdateDesc updateDesc = {};
-					updateDesc.mArrayLayer = layer;
-					updateDesc.mMipLevel = mip;
-					// Use upload queue to avoid copy queue barrier mess
-					updateDesc.mUseUploadQueue = true;
-					updateDesc.pTexture = texture;
-					updateDesc.mInternal.mSkipBarrier = true;
-					beginUpdateResource(&updateDesc);
-					memset(updateDesc.pMappedData, 0, updateDesc.mInternal.mMappedRange.mSize);
-					endUpdateResource(&updateDesc, NULL);
-				}
-			}
-			if (pTextureDesc->pDesc->mStartState != RESOURCE_STATE_COPY_DEST)
-			{
-				TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, pTextureDesc->pDesc->mStartState };
-				cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-			}
-			FlushUploadQueueDesc flushDesc = {};
-			flushDesc.mWaitAfterSubmit = true;
-			flushUploadQueue(&flushDesc);
+			TextureLoadDescInternal loadDesc = {};
+			loadDesc.ppTexture = pTextureDesc->ppTexture;
+			loadDesc.mForceReset = true;
+			loadDesc.mStartState = pTextureDesc->pDesc->mStartState;
+			queueTextureLoad(pResourceLoader, &loadDesc, token);
 #endif
 			return;
 		}
 
-		// Transition texture to desired state for Vulkan since all Vulkan resources are created in undefined state
-#if defined(VULKAN)
-		if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
+		if (IssueExplicitInitialStateBarrier())
 		{
 			ResourceState startState = pTextureDesc->pDesc->mStartState;
 			// Check whether this is required (user specified a state other than undefined / common)
 			if (startState == RESOURCE_STATE_UNDEFINED || startState == RESOURCE_STATE_COMMON)    //-V560
 			{
-				startState = util_determine_resource_start_state(pTextureDesc->pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE);
+				startState = ResourceStartState(pTextureDesc->pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE);
 			}
 			queueTextureBarrier(pResourceLoader, *pTextureDesc->ppTexture, startState, token);
 		}
-#endif
 	}
 	else
 	{
-		TextureLoadDesc updateDesc = *pTextureDesc;
-		queueTextureLoad(pResourceLoader, &updateDesc, token);
-		if (pResourceLoader->mDesc.mSingleThreaded)
-		{
-			streamerThreadFunc(pResourceLoader);
-		}
+		TextureLoadDescInternal loadDesc = {};
+		loadDesc.ppTexture = pTextureDesc->ppTexture;
+		loadDesc.mContainer = pTextureDesc->mContainer;
+		loadDesc.mFlags = pTextureDesc->mCreationFlag;
+		loadDesc.mNodeIndex = pTextureDesc->mNodeIndex;
+		loadDesc.pFileName = pTextureDesc->pFileName;
+		loadDesc.pYcbcrSampler = pTextureDesc->pYcbcrSampler;
+		queueTextureLoad(pResourceLoader, &loadDesc, token);
 	}
 }
 
@@ -3797,10 +4090,6 @@ void addResource(GeometryLoadDesc* pDesc, SyncToken* token)
 	updateDesc.pVertexLayout = pCopyVertexLayout;
 
 	queueGeometryLoad(pResourceLoader, &updateDesc, token);
-	if (pResourceLoader->mDesc.mSingleThreaded)
-	{
-		streamerThreadFunc(pResourceLoader);
-	}
 }
 
 void removeResource(Buffer* pBuffer)
@@ -3852,103 +4141,6 @@ void removeGeometryShadowData(GeometryData* pGeom)
 	{
 		tf_free(pGeom->pShadow);
 		pGeom->pShadow = nullptr;
-	}
-}
-
-void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
-{
-	Buffer* pBuffer = pBufferUpdate->pBuffer;
-	ASSERT(pBuffer);
-
-	uint64_t size = pBufferUpdate->mSize > 0 ? pBufferUpdate->mSize : (pBufferUpdate->pBuffer->mSize - pBufferUpdate->mDstOffset);
-	ASSERT(pBufferUpdate->mDstOffset + size <= pBuffer->mSize);
-
-	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
-	if (gUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
-	{
-		// #NOTE: No point in staging buffer when we are directly writing into dst buffer
-		ASSERT(!pBufferUpdate->pSrcBuffer);
-		bool map = !pBuffer->pCpuMappedAddress;
-		if (map)
-		{
-			mapBuffer(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], pBuffer, NULL);
-		}
-
-		pBufferUpdate->mInternal.mMappedRange = { (uint8_t*)pBuffer->pCpuMappedAddress + pBufferUpdate->mDstOffset, pBuffer };
-		pBufferUpdate->pMappedData = pBufferUpdate->mInternal.mMappedRange.pData;
-		pBufferUpdate->mInternal.mMappedRange.mFlags = map ? MAPPED_RANGE_FLAG_UNMAP_BUFFER : 0;
-	}
-	else
-	{
-		// Staging buffer provided by user
-		if (pBufferUpdate->pSrcBuffer)
-		{
-			pBufferUpdate->mInternal.mMappedRange.pBuffer = pBufferUpdate->pSrcBuffer;
-			pBufferUpdate->mInternal.mMappedRange.mOffset = pBufferUpdate->mSrcOffset;
-			pBufferUpdate->mInternal.mMappedRange.mSize = size;
-			pBufferUpdate->mInternal.mMappedRange.pData = (uint8_t*)pBufferUpdate->pSrcBuffer->pCpuMappedAddress + pBufferUpdate->mSrcOffset;
-			pBufferUpdate->pMappedData = pBufferUpdate->mInternal.mMappedRange.pData;
-			return;
-		}
-
-		MappedMemoryRange range = {};
-		if (pBufferUpdate->mUseUploadQueue)
-		{
-			MutexLock lock(pResourceLoader->mUploadEngineMutex);
-			const uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
-			CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-			range = allocateStagingMemory(pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], size, RESOURCE_BUFFER_ALIGNMENT, nodeIndex);
-		}
-		else
-		{
-			// We need to use a staging buffer.
-			range = allocateUploadMemory(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], size, RESOURCE_BUFFER_ALIGNMENT);
-		}
-
-		pBufferUpdate->pMappedData = range.pData;
-		pBufferUpdate->mInternal.mMappedRange = range;
-	}
-}
-
-void endUpdateResource(BufferUpdateDesc* pBufferUpdate, SyncToken* token)
-{
-	const uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
-	if (pBufferUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_UNMAP_BUFFER)
-	{
-		unmapBuffer(pResourceLoader->ppRenderers[nodeIndex], pBufferUpdate->pBuffer);
-	}
-
-	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
-	if (!gUma && memoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
-	{
-		if (pBufferUpdate->mUseUploadQueue)
-		{
-			MutexLock lock(pResourceLoader->mUploadEngineMutex);
-			CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-			updateBuffer(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], *pBufferUpdate);
-		}
-		else
-		{
-			queueBufferUpdate(pResourceLoader, pBufferUpdate, token);
-		}
-	}
-
-	// Restore the state to before the beginUpdateResource call.
-	pBufferUpdate->pMappedData = NULL;
-	pBufferUpdate->mInternal = {};
-
-	if (pBufferUpdate->mUseUploadQueue)
-	{
-		if (token)
-		{
-			*token = 0;
-		}
-		return;
-	}
-
-	if (pResourceLoader->mDesc.mSingleThreaded)
-	{
-		streamerThreadFunc(pResourceLoader);
 	}
 }
 
@@ -4020,27 +4212,18 @@ void addGeometryBuffer(GeometryBufferLoadDesc* pDesc)
 	Buffer* pVertexBuffer = NULL;
 
 	loadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	loadDesc.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+	loadDesc.mDesc.mSize = pDesc->mIndicesSize;
+	loadDesc.ppBuffer = &pIndexBuffer;
+	loadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | flags;
+	loadDesc.mDesc.mStructStride = sizeof(uint32_t);
+	loadDesc.mDesc.mElementCount = (uint32_t)(loadDesc.mDesc.mSize / loadDesc.mDesc.mStructStride);
+	loadDesc.mDesc.mStartState = gUma ? gIndexBufferState : pDesc->mStartState;
+	loadDesc.mDesc.pName = pDesc->pNameIndexBuffer ? pDesc->pNameIndexBuffer : "GeometryBuffer Indices (unnamed)";
+	loadDesc.mDesc.pPlacement = pDesc->pIndicesPlacement;
+	addResource(&loadDesc, nullptr);
 
-	if (gUma)
-	{
-		loadDesc.mDesc.mStartState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-	}
-
-	{
-		loadDesc.mDesc.mSize = pDesc->mIndicesSize;
-		loadDesc.ppBuffer = &pIndexBuffer;
-		loadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | flags;
-		loadDesc.mDesc.mStructStride = sizeof(uint32_t);
-		loadDesc.mDesc.mElementCount = (uint32_t)(loadDesc.mDesc.mSize / loadDesc.mDesc.mStructStride);
-		loadDesc.mDesc.mStartState = pDesc->mStartState;
-		loadDesc.mDesc.pName = pDesc->pNameIndexBuffer ? pDesc->pNameIndexBuffer : "GeometryBuffer Indices (unnamed)";
-		loadDesc.mDesc.pPlacement = pDesc->pIndicesPlacement;
-		addResource(&loadDesc, nullptr);
-
-		BufferChunkAllocatorDesc allocDesc = { pIndexBuffer };
-		addBufferChunkAllocator(&allocDesc, &pBuffer->mIndex);
-	}
+	BufferChunkAllocatorDesc allocDesc = { pIndexBuffer };
+	addBufferChunkAllocator(&allocDesc, &pBuffer->mIndex);
 
 	for (size_t i = 0; i < TF_ARRAY_COUNT(pDesc->mVerticesSizes); ++i)
 	{
@@ -4052,7 +4235,7 @@ void addGeometryBuffer(GeometryBufferLoadDesc* pDesc)
 		loadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER | flags;
 		loadDesc.mDesc.mStructStride = sizeof(uint32_t);
 		loadDesc.mDesc.mElementCount = (uint32_t)(loadDesc.mDesc.mSize / loadDesc.mDesc.mStructStride);
-		loadDesc.mDesc.mStartState = pDesc->mStartState;
+		loadDesc.mDesc.mStartState = gUma ? gVertexBufferState : pDesc->mStartState;
 		loadDesc.mDesc.pName = pDesc->pNamesVertexBuffers[i] ? pDesc->pNamesVertexBuffers[i] : "GeometryBuffer Vertices (unnamed)";
 		loadDesc.mDesc.pPlacement = pDesc->pVerticesPlacements[i];
 		addResource(&loadDesc, nullptr);
@@ -4068,7 +4251,7 @@ void removeGeometryBuffer(GeometryBuffer* pGeomBuffer)
 		return;
 
 	removeBufferChunkAllocator(&pGeomBuffer->mIndex);
-	if(pGeomBuffer->mIndex.pBuffer)
+	if (pGeomBuffer->mIndex.pBuffer)
 		removeResource(pGeomBuffer->mIndex.pBuffer);
 
 	for (size_t i = 0; i < TF_ARRAY_COUNT(pGeomBuffer->mVertex); ++i)
@@ -4085,8 +4268,8 @@ void addGeometryBufferPart(
 	BufferChunkAllocator* pBuffer,
 	uint32_t             size,
 	uint32_t             alignment,
-	BufferChunk*         pOut, 
-	BufferChunk*         pRequestedChunk)
+	BufferChunk* pOut,
+	BufferChunk* pRequestedChunk)
 {
 	if (size == 0)
 		return;
@@ -4249,99 +4432,199 @@ void removeGeometryBufferPart(BufferChunkAllocator* pBuffer, BufferChunk* pChunk
 	arrins(pBuffer->mUnusedChunks, i, *pChunk);
 }
 
+void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
+{
+	Buffer* pBuffer = pBufferUpdate->pBuffer;
+	Renderer* pRenderer = pResourceLoader->ppRenderers[pBuffer->mNodeIndex];
+	ASSERT(pBuffer);
+
+	uint64_t size = pBufferUpdate->mSize > 0 ? pBufferUpdate->mSize : (pBufferUpdate->pBuffer->mSize - pBufferUpdate->mDstOffset);
+	ASSERT(pBufferUpdate->mDstOffset + size <= pBuffer->mSize);
+
+	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
+	if (gUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
+	{
+		// #NOTE: No point in staging buffer when we are directly writing into dst buffer
+		ASSERT(!pBufferUpdate->pSrcBuffer);
+		bool map = !pBuffer->pCpuMappedAddress;
+		if (map)
+		{
+			mapBuffer(pRenderer, pBuffer, NULL);
+		}
+
+		pBufferUpdate->mInternal.mMappedRange = { (uint8_t*)pBuffer->pCpuMappedAddress + pBufferUpdate->mDstOffset, pBuffer };
+		pBufferUpdate->pMappedData = pBufferUpdate->mInternal.mMappedRange.pData;
+		pBufferUpdate->mInternal.mMappedRange.mFlags = map ? MAPPED_RANGE_FLAG_UNMAP_BUFFER : 0;
+	}
+	else
+	{
+		// Staging buffer provided by user
+		if (pBufferUpdate->pSrcBuffer)
+		{
+			pBufferUpdate->mInternal.mMappedRange.pBuffer = pBufferUpdate->pSrcBuffer;
+			pBufferUpdate->mInternal.mMappedRange.mOffset = pBufferUpdate->mSrcOffset;
+			pBufferUpdate->mInternal.mMappedRange.mSize = size;
+			pBufferUpdate->mInternal.mMappedRange.pData = (uint8_t*)pBufferUpdate->pSrcBuffer->pCpuMappedAddress + pBufferUpdate->mSrcOffset;
+			pBufferUpdate->pMappedData = pBufferUpdate->mInternal.mMappedRange.pData;
+			return;
+		}
+
+		MutexLock lock(pResourceLoader->mUploadEngineMutex);
+		const uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
+		CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+		MappedMemoryRange range = allocateStagingMemory(pCopyEngine, size, RESOURCE_BUFFER_ALIGNMENT, nodeIndex);
+		if (!range.pData)
+		{
+			range = allocateUploadMemory(pRenderer, size, RESOURCE_BUFFER_ALIGNMENT);
+			arrpush(pCopyEngine->resourceSets[pCopyEngine->activeSet].mTempBuffers, range.pBuffer);
+		}
+
+		pBufferUpdate->pMappedData = range.pData;
+		pBufferUpdate->mInternal.mMappedRange = range;
+	}
+}
+
+void endUpdateResource(BufferUpdateDesc* pBufferUpdate)
+{
+	const uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
+	if (pBufferUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_UNMAP_BUFFER)
+	{
+		unmapBuffer(pResourceLoader->ppRenderers[nodeIndex], pBufferUpdate->pBuffer);
+	}
+
+	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
+	if (!gUma && memoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
+	{
+		MutexLock lock(pResourceLoader->mUploadEngineMutex);
+		CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+		updateBuffer(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, *pBufferUpdate);
+	}
+
+	// Restore the state to before the beginUpdateResource call.
+	pBufferUpdate->pMappedData = NULL;
+	pBufferUpdate->mInternal = {};
+}
+
+TextureSubresourceUpdate TextureUpdateDesc::getSubresourceUpdateDesc(uint32_t mip, uint32_t layer)
+{
+	TextureSubresourceUpdate ret = {};
+	Texture* texture = pTexture;
+	const TinyImageFormat fmt = (TinyImageFormat)texture->mFormat;
+	Renderer* pRenderer = pResourceLoader->ppRenderers[texture->mNodeIndex];
+	const uint32_t        sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
+
+	bool success = util_get_surface_info(
+		MIP_REDUCE(texture->mWidth, mip), MIP_REDUCE(texture->mHeight, mip), fmt,
+		&ret.mSrcSliceStride, &ret.mSrcRowStride, &ret.mRowCount);
+	ASSERT(success);
+	UNREF_PARAM(success);
+
+	ret.mDstRowStride = round_up(ret.mSrcRowStride, util_get_texture_row_alignment(pRenderer));
+	ret.mDstSliceStride = round_up(ret.mDstRowStride * ret.mRowCount, sliceAlignment);
+	ret.pMappedData = mInternal.mMappedRange.pData + (mInternal.mDstSliceStride * (layer - mBaseArrayLayer));
+	// Calculate the offset for the mip in this array layer
+	for (uint32_t i = mBaseMipLevel; i < mip; ++i)
+	{
+		uint32_t srcSliceStride = 0;
+		uint32_t srcRowStride = 0;
+		uint32_t rowCount = 0;
+		bool success = util_get_surface_info(
+			MIP_REDUCE(texture->mWidth, i), MIP_REDUCE(texture->mHeight, i), fmt,
+			&srcSliceStride, &srcRowStride, &rowCount);
+		ASSERT(success);
+		uint32_t d = MIP_REDUCE(texture->mDepth, i);
+
+		uint32_t dstRowStride = round_up(srcRowStride, util_get_texture_row_alignment(pRenderer));
+		uint32_t dstSliceStride = round_up(dstRowStride * rowCount, sliceAlignment);
+		ret.pMappedData += (dstSliceStride * d);
+	}
+
+	return ret;
+}
+
 void beginUpdateResource(TextureUpdateDesc* pTextureUpdate)
 {
 	const Texture*        texture = pTextureUpdate->pTexture;
 	const TinyImageFormat fmt = (TinyImageFormat)texture->mFormat;
 	Renderer*             pRenderer = pResourceLoader->ppRenderers[texture->mNodeIndex];
-	const uint32_t        alignment = util_get_texture_subresource_alignment(pRenderer, fmt);
+	const uint32_t        sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
+	pTextureUpdate->mMipLevels = max(1u, pTextureUpdate->mMipLevels);
+	pTextureUpdate->mLayerCount = max(1u, pTextureUpdate->mLayerCount);
 
-	bool success = util_get_surface_info(
-		MIP_REDUCE(texture->mWidth, pTextureUpdate->mMipLevel), MIP_REDUCE(texture->mHeight, pTextureUpdate->mMipLevel), fmt,
-		&pTextureUpdate->mSrcSliceStride, &pTextureUpdate->mSrcRowStride, &pTextureUpdate->mRowCount);
-	ASSERT(success);
-	UNREF_PARAM(success);
-
-	pTextureUpdate->mDstRowStride = round_up(pTextureUpdate->mSrcRowStride, util_get_texture_row_alignment(pRenderer));
-	pTextureUpdate->mDstSliceStride = round_up(pTextureUpdate->mDstRowStride * pTextureUpdate->mRowCount, alignment);
-
-	const ssize_t requiredSize = round_up(
-		MIP_REDUCE(texture->mDepth, pTextureUpdate->mMipLevel) * pTextureUpdate->mDstSliceStride, alignment);
+	const uint32_t rowAlignment = util_get_texture_row_alignment(pRenderer);
+	const uint64_t requiredSize = util_get_surface_size(
+		fmt, texture->mWidth, texture->mHeight, texture->mDepth, rowAlignment, sliceAlignment, pTextureUpdate->mBaseMipLevel,
+		pTextureUpdate->mMipLevels, pTextureUpdate->mBaseArrayLayer, pTextureUpdate->mLayerCount);
 
 	// We need to use a staging buffer.
-	MappedMemoryRange range = {};
-	if (pTextureUpdate->mUseUploadQueue)
+	MutexLock lock(pResourceLoader->mUploadEngineMutex);
+	const uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
+	CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+	MappedMemoryRange range = allocateStagingMemory(pCopyEngine, requiredSize, sliceAlignment, texture->mNodeIndex);
+	if (!range.pData)
 	{
-		MutexLock lock(pResourceLoader->mUploadEngineMutex);
-		const uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
-		CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-		range = allocateStagingMemory(pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], requiredSize, alignment, texture->mNodeIndex);
+		range = allocateUploadMemory(pRenderer, requiredSize, sliceAlignment);
+		arrpush(pCopyEngine->resourceSets[pCopyEngine->activeSet].mTempBuffers, range.pBuffer);
 	}
-	else
-	{
-		range = allocateUploadMemory(pRenderer, requiredSize, alignment);
-	}
-	pTextureUpdate->pMappedData = range.pData;
+	
+	pTextureUpdate->mInternal = {};
 	pTextureUpdate->mInternal.mMappedRange = range;
+
+	// Pre-calculate stride for the mip chain. Will be used in getSubresourceUpdateDesc
+	for (uint32_t mip = pTextureUpdate->mBaseMipLevel; mip < pTextureUpdate->mMipLevels; ++mip)
+	{
+		uint32_t srcSliceStride = 0;
+		uint32_t srcRowStride = 0;
+		uint32_t rowCount = 0;
+		bool success = util_get_surface_info(
+			MIP_REDUCE(texture->mWidth, mip), MIP_REDUCE(texture->mHeight, mip), fmt,
+			&srcSliceStride, &srcRowStride, &rowCount);
+		ASSERT(success);
+		uint32_t d = MIP_REDUCE(texture->mDepth, mip);
+
+		uint32_t dstRowStride = round_up(srcRowStride, util_get_texture_row_alignment(pRenderer));
+		uint32_t dstSliceStride = round_up(dstRowStride * rowCount, sliceAlignment);
+		pTextureUpdate->mInternal.mDstSliceStride += (dstSliceStride * d);
+	}
 }
 
-void endUpdateResource(TextureUpdateDesc* pTextureUpdate, SyncToken* token)
+void endUpdateResource(TextureUpdateDesc* pTextureUpdate)
 {
 	TextureUpdateDescInternal desc = {};
 	desc.pTexture = pTextureUpdate->pTexture;
 	desc.mRange = pTextureUpdate->mInternal.mMappedRange;
-	desc.mBaseMipLevel = pTextureUpdate->mMipLevel;
-	desc.mMipLevels = 1;
-	desc.mBaseArrayLayer = pTextureUpdate->mArrayLayer;
-	desc.mLayerCount = 1;
-	desc.mSkipBarrier = pTextureUpdate->mInternal.mSkipBarrier;
-	if (pTextureUpdate->mUseUploadQueue)
-	{
-		MutexLock lock(pResourceLoader->mUploadEngineMutex);
-		const uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
-		CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-		updateTexture(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex], desc);
-	}
-	else
-	{
-		queueTextureUpdate(pResourceLoader, &desc, token);
-	}
+	desc.mBaseMipLevel = pTextureUpdate->mBaseMipLevel;
+	desc.mMipLevels = pTextureUpdate->mMipLevels;
+	desc.mBaseArrayLayer = pTextureUpdate->mBaseArrayLayer;
+	desc.mLayerCount = pTextureUpdate->mLayerCount;
+	desc.mCurrentState = pTextureUpdate->mCurrentState;
+	MutexLock lock(pResourceLoader->mUploadEngineMutex);
+	const uint32_t nodeIndex = pTextureUpdate->pTexture->mNodeIndex;
+	CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+	updateTexture(pResourceLoader->ppRenderers[nodeIndex], pCopyEngine, desc);
 
 	// Restore the state to before the beginUpdateResource call.
-	pTextureUpdate->pMappedData = NULL;
 	pTextureUpdate->mInternal = {};
-
-	if (pTextureUpdate->mUseUploadQueue)
-	{
-		if (token)
-		{
-			*token = 0;
-		}
-		return;
-	}
-
-	if (pResourceLoader->mDesc.mSingleThreaded)
-	{
-		streamerThreadFunc(pResourceLoader);
-	}
 }
 
 void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token)
 {
 	queueTextureCopy(pResourceLoader, pTextureDesc, token);
-	if (pResourceLoader->mDesc.mSingleThreaded)
-	{
-		streamerThreadFunc(pResourceLoader);
-	}
 }
 
-void flushUploadQueue(FlushUploadQueueDesc* pDesc)
+void flushResourceUpdates(FlushResourceUpdateDesc* pDesc)
 {
 	MutexLock lock(pResourceLoader->mUploadEngineMutex);
 
-	FlushUploadQueueDesc desc = pDesc ? *pDesc : FlushUploadQueueDesc{};
+	static FlushResourceUpdateDesc dummyDesc = {};
+	FlushResourceUpdateDesc& desc = pDesc ? *pDesc : dummyDesc;
 	const uint32_t nodeIndex = desc.mNodeIndex;
 	CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
+	const uint32_t activeSet = pCopyEngine->activeSet;
+
+	desc.pOutFence = pCopyEngine->resourceSets[activeSet].pFence;
+	desc.pOutSubmittedSemaphore = pCopyEngine->resourceSets[activeSet].pSemaphore;
+
 	if (!pCopyEngine->isRecording)
 	{
 		return;
@@ -4350,22 +4633,8 @@ void flushUploadQueue(FlushUploadQueueDesc* pDesc)
 	{
 		arrpush(pCopyEngine->mWaitSemaphores, desc.ppWaitSemaphores[i]);
 	}
-	streamerFlush(pCopyEngine, pResourceLoader->mUploadEngineSet[nodeIndex]);
-	if (desc.mWaitAfterSubmit)
-	{
-		waitCopyEngineSet(pResourceLoader->ppRenderers[nodeIndex], &pResourceLoader->pUploadEngines[nodeIndex], pResourceLoader->mUploadEngineSet[nodeIndex], true);
-	}
-	if (desc.ppOutSubmittedSemaphore)
-	{
-		*desc.ppOutSubmittedSemaphore = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pSemaphore;
-	}
-	if (desc.ppOutFence)
-	{
-		*desc.ppOutFence = pCopyEngine->resourceSets[pResourceLoader->mUploadEngineSet[nodeIndex]].pFence;
-	}
-	pResourceLoader->mUploadEngineSet[nodeIndex] = (pResourceLoader->mUploadEngineSet[nodeIndex] + 1) % pCopyEngine->bufferCount;
-
-	resetCopyEngineSet(pResourceLoader->ppRenderers[nodeIndex], &pResourceLoader->pUploadEngines[nodeIndex], pResourceLoader->mUploadEngineSet[nodeIndex]);
+	streamerFlush(pCopyEngine);
+	pCopyEngine->activeSet = (activeSet + 1) % pCopyEngine->bufferCount;
 }
 
 SyncToken getLastTokenCompleted() { return tfrg_atomic64_load_acquire(&pResourceLoader->mTokenCompleted); }

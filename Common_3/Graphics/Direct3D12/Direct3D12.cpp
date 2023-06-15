@@ -5810,7 +5810,7 @@ void d3d12_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	ASSERT(pPipeline);
 
 	//delete pipeline from device
-	SAFE_RELEASE(pPipeline->mDx.pPipelineState);
+	hook_remove_pipeline(pPipeline);
 #ifdef D3D12_RAYTRACING_AVAILABLE
 	SAFE_RELEASE(pPipeline->mDx.pDxrPipeline);
 #endif

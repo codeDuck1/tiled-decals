@@ -493,7 +493,7 @@ bool initSponza()
 	BufferLoadDesc desc = {};
 	desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW;
 	desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-	desc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+	desc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 	desc.mDesc.mSize = totalPrimitiveCount * sizeof(uint32_t);
 	desc.mDesc.mElementCount = totalPrimitiveCount;
 	desc.ppBuffer = &SponzaProp.pMaterialIdStream;
@@ -501,6 +501,7 @@ bool initSponza()
 
 	BufferUpdateDesc updateDesc = {};
 	updateDesc.pBuffer = SponzaProp.pMaterialIdStream;
+	updateDesc.mCurrentState = desc.mDesc.mStartState;
 	beginUpdateResource(&updateDesc);
 
 	for (uint32_t i = 0, count = 0; i < SponzaProp.pGeom->mDrawArgCount; ++i)
@@ -512,7 +513,7 @@ bool initSponza()
 		}
 	}
 
-	endUpdateResource(&updateDesc, NULL);
+	endUpdateResource(&updateDesc);
 
 	AssignSponzaTextures();
 
@@ -1166,8 +1167,8 @@ public:
 
 			BufferUpdateDesc bufferUpdate = { pRayGenConfigBuffer[mFrameIdx] };
 			beginUpdateResource(&bufferUpdate);
-			*(ShadersConfigBlock*)bufferUpdate.pMappedData = cb;
-			endUpdateResource(&bufferUpdate, NULL);
+			memcpy(bufferUpdate.pMappedData, &cb, sizeof(cb));
+			endUpdateResource(&bufferUpdate);
 
 			mPathTracingData.mHistoryProjView = projectView;
 			mPathTracingData.mHistoryLightDirection = mLightDirection;
@@ -1323,15 +1324,19 @@ public:
 		cmdEndGpuFrameProfile(pCmd, gGpuProfileToken);
 
 		endCmd(pCmd);
-		waitForAllResourceLoads();
+
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &pCmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

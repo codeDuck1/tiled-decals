@@ -76,6 +76,11 @@ struct UniformBlock
 	vec3 mLightColor;
 };
 
+struct UniformBlockSky
+{
+	CameraMatrix mProjectView;
+};
+
 // But we only need Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
 const uint     gNumPlanets = 11;        // Sun, Mercury -> Neptune, Pluto, Moon
@@ -118,7 +123,7 @@ ProfileToken gGpuProfileToken = PROFILE_INVALID_TOKEN;
 
 int              gNumberOfSpherePoints;
 UniformBlock     gUniformData;
-UniformBlock     gUniformDataSky;
+UniformBlockSky  gUniformDataSky;
 PlanetInfoStruct gPlanetInfoData[gNumPlanets];
 
 ICameraController* pCameraController = NULL;
@@ -451,6 +456,8 @@ static void generate_complex_mesh()
 	sphereIbDesc.ppBuffer = &pSphereIndexBuffer;
 	addResource(&sphereIbDesc, nullptr);
 
+	waitForAllResourceLoads();
+
 	tf_free(bufferData);
 }
 
@@ -529,13 +536,14 @@ public:
 		BufferLoadDesc ubDesc = {};
 		ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 		ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		ubDesc.mDesc.mSize = sizeof(UniformBlock);
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
+			ubDesc.mDesc.mSize = sizeof(UniformBlock);
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
 			addResource(&ubDesc, NULL);
+			ubDesc.mDesc.mSize = sizeof(UniformBlockSky);
 			ubDesc.ppBuffer = &pSkyboxUniformBuffer[i];
 			addResource(&ubDesc, NULL);
 		}
@@ -957,7 +965,7 @@ public:
 		}
 
 		viewMat.setTranslation(vec3(0));
-		gUniformDataSky = gUniformData;
+		gUniformDataSky = {};
         gUniformDataSky.mProjectView = projMat * viewMat;
 	}
 
@@ -990,13 +998,13 @@ public:
 		// Update uniform buffers
 		BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
-		*(UniformBlock*)viewProjCbv.pMappedData = gUniformData;
-		endUpdateResource(&viewProjCbv, NULL);
+		memcpy(viewProjCbv.pMappedData, &gUniformData, sizeof(gUniformData));
+		endUpdateResource(&viewProjCbv);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pSkyboxUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(UniformBlock*)skyboxViewProjCbv.pMappedData = gUniformDataSky;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		// Reset cmd pool for this frame
 		resetCmdPool(pRenderer, elem.pCmdPool);
@@ -1097,13 +1105,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

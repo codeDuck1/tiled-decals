@@ -46,6 +46,7 @@ CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #else
     DATA(float4x4, mvp, None);
 #endif
+#if !defined(SKY_SHADER)
     DATA(float4x4, toWorld[MAX_PLANETS], None);
     DATA(float4, color[MAX_PLANETS], None);
     DATA(float4, geometry_weight[MAX_PLANETS], None);
@@ -53,6 +54,7 @@ CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
     // Point Light Information
     DATA(float3, lightPosition, None);
     DATA(float3, lightColor, None);
+#endif
 };
 
 #endif

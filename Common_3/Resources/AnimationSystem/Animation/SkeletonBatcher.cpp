@@ -291,14 +291,14 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 					BufferUpdateDesc viewProjCbvJoints = { mProjViewUniformBufferJoints[bufferIndex] };
 					beginUpdateResource(&viewProjCbvJoints);
 					memcpy(viewProjCbvJoints.pMappedData, &uniformDataJoints, sizeof(uniformDataJoints));
-					endUpdateResource(&viewProjCbvJoints, NULL);
+					endUpdateResource(&viewProjCbvJoints);
 
 					if (mDrawBones)
 					{
 						BufferUpdateDesc viewProjCbvBones = { mProjViewUniformBufferBones[bufferIndex] };
 						beginUpdateResource(&viewProjCbvBones);
 						memcpy(viewProjCbvBones.pMappedData, &uniformDataBones, sizeof(uniformDataBones));
-						endUpdateResource(&viewProjCbvBones, NULL);
+						endUpdateResource(&viewProjCbvBones);
 					}
 				}
 

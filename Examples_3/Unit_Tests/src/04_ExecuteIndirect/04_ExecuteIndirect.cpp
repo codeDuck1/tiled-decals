@@ -117,7 +117,6 @@ struct Subset
 	Cmd*               pCmd;
 	Buffer*            pAsteroidInstanceBuffer[gDataBufferCount];
 	Buffer*            pSubsetIndirect[gDataBufferCount];
-	SyncToken          mUpdateToken;
 };
 
 struct ThreadData
@@ -230,6 +229,7 @@ Buffer* pAsteroidVertexBuffer = NULL;
 Buffer* pAsteroidIndexBuffer = NULL;
 Buffer* pStaticAsteroidBuffer = NULL;
 Buffer* pDynamicAsteroidBuffer[gDataBufferCount] = {};
+Buffer* pDynamicAsteroidBufferGPUUpdate = NULL;
 
 // UI
 UIComponent*      pGui;
@@ -486,8 +486,7 @@ class ExecuteIndirect: public IApp
 		uint64_t skyBoxDataSize = 4 * 6 * 6 * sizeof(float);
 		bufDesc = {};
 		bufDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
-		bufDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		bufDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		bufDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		bufDesc.mDesc.mSize = skyBoxDataSize;
 		bufDesc.pData = skyBoxPoints;
 		bufDesc.ppBuffer = &pSkyBoxVertexBuffer;
@@ -515,7 +514,7 @@ class ExecuteIndirect: public IApp
 		bufDesc.mDesc.mElementCount = gNumAsteroidsPerSubset;
 		bufDesc.mDesc.mStructStride = sizeof(UniformBasic);
 		bufDesc.mDesc.mSize = bufDesc.mDesc.mElementCount * bufDesc.mDesc.mStructStride;
-		bufDesc.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+		bufDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		for (uint32_t i = 0; i < gNumSubsets; i++)
 		{
 			for (uint32_t j = 0; j < gDataBufferCount; j++)
@@ -571,19 +570,22 @@ class ExecuteIndirect: public IApp
 
 		// Dynamic Asteroid RW Buffer
 		bufDesc = {};
-		bufDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
+		bufDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
 		bufDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		bufDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		bufDesc.mDesc.mSize = sizeof(AsteroidDynamic) * gNumAsteroids;
 		bufDesc.mDesc.mFirstElement = 0;
 		bufDesc.mDesc.mElementCount = gNumAsteroids;
 		bufDesc.mDesc.mStructStride = sizeof(AsteroidDynamic);
 		bufDesc.mDesc.pCounterBuffer = NULL;
+		bufDesc.mDesc.pName = "Dynamic Asteroids";
 		bufDesc.pData = gAsteroidSim.asteroidsDynamic;
 		for (uint32_t i = 0; i < gDataBufferCount; i++)
 		{
 			bufDesc.ppBuffer = &pDynamicAsteroidBuffer[i];
 			addResource(&bufDesc, NULL);
 		}
+		pDynamicAsteroidBufferGPUUpdate = pDynamicAsteroidBuffer[0];
 
 		// Load fonts
 		FontDesc font = {};
@@ -982,11 +984,6 @@ class ExecuteIndirect: public IApp
 		RenderTarget* pSceneRenderTarget = gbPaniniEnabled ? pIntermediateRenderTarget : pSwapchainRenderTarget;
 		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 3);
 
-		Semaphore* pWaitSemaphores[2];
-		uint32_t waitSemaphoresCount = 0;
-
-		pWaitSemaphores[waitSemaphoresCount++] = pImageAcquiredSemaphore;
-
 		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		FenceStatus fenceStatus;
 		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
@@ -1057,15 +1054,15 @@ class ExecuteIndirect: public IApp
 		viewProjUniformData.mProjectView = viewProjMat;
 		BufferUpdateDesc indirectUniformUpdate = { pIndirectUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&indirectUniformUpdate);
-		*(UniformViewProj*)indirectUniformUpdate.pMappedData = viewProjUniformData;
-		endUpdateResource(&indirectUniformUpdate, NULL);
+		memcpy(indirectUniformUpdate.pMappedData, &viewProjUniformData, sizeof(viewProjUniformData));
+		endUpdateResource(&indirectUniformUpdate);
 
 		viewMat.setTranslation(vec3(0));
 		viewProjUniformData.mProjectView = projMat * viewMat;
 		BufferUpdateDesc skyboxUniformUpdate = { pSkyboxUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&skyboxUniformUpdate);
-		*(UniformViewProj*)skyboxUniformUpdate.pMappedData = viewProjUniformData;
-		endUpdateResource(&skyboxUniformUpdate, NULL);
+		memcpy(skyboxUniformUpdate.pMappedData, &viewProjUniformData, sizeof(viewProjUniformData));
+		endUpdateResource(&skyboxUniformUpdate);
 
 		ResourceState sceneRtState = gbPaniniEnabled ? RESOURCE_STATE_PIXEL_SHADER_RESOURCE : RESOURCE_STATE_PRESENT;
 		RenderTargetBarrier barrier = { pSceneRenderTarget, sceneRtState, RESOURCE_STATE_RENDER_TARGET };
@@ -1120,14 +1117,18 @@ class ExecuteIndirect: public IApp
 
 			BufferUpdateDesc computeUniformUpdate = { pComputeUniformBuffer[gFrameIndex] };
 			beginUpdateResource(&computeUniformUpdate);
-			*(UniformCompute*)computeUniformUpdate.pMappedData = computeUniformData;
-			endUpdateResource(&computeUniformUpdate, NULL);
+			memcpy(computeUniformUpdate.pMappedData, &computeUniformData, sizeof(computeUniformData));
+			endUpdateResource(&computeUniformUpdate);
 
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "GPU Culling");
 
 			// Update dynamic asteroid positions using compute shader
-			BufferBarrier uavBarrier = { pIndirectBuffer, RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
-			cmdResourceBarrier(cmd, 1, &uavBarrier, 0, NULL, 0, NULL);
+			BufferBarrier uavBarriers[] =
+			{
+				{ pIndirectBuffer, RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS },
+				{ pDynamicAsteroidBufferGPUUpdate, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+			};
+			cmdResourceBarrier(cmd, TF_ARRAY_COUNT(uavBarriers), uavBarriers, 0, NULL, 0, NULL);
 
             cmdBindPipeline(cmd, pComputePipeline);
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetCompute[0]);
@@ -1138,8 +1139,12 @@ class ExecuteIndirect: public IApp
 
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Asteroid rendering");
 
-			BufferBarrier srvBarrier = { pIndirectBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT };
-			cmdResourceBarrier(cmd, 1, &srvBarrier, 0, NULL, 0, NULL);
+			BufferBarrier srvBarriers[] =
+			{
+				{ pIndirectBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT },
+				{ pDynamicAsteroidBufferGPUUpdate, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE },
+			};
+			cmdResourceBarrier(cmd, TF_ARRAY_COUNT(srvBarriers), srvBarriers, 0, NULL, 0, NULL);
 
 			LoadActionsDesc loadActionLoad = {};
 			loadActionLoad.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
@@ -1239,29 +1244,20 @@ class ExecuteIndirect: public IApp
 				// wait for all threads to finish
 				threadSystemWaitIdle(gThreadSystem);
 			}
-
-			// Wait for all copies to be submitted
-			for (uint32_t i = 0; i < gNumSubsets; ++i)
-			{
-				waitForTokenSubmitted(&gAsteroidSubsets[i].mUpdateToken);
-			}
 		}
 
-		// This call must be after "waitForAllResourceLoads" so we are sure that we get the semaphore for the last update.
-		Semaphore* updateSemaphore = getLastSemaphoreSubmitted(0);
-		if (updateSemaphore)
-		{
-			// We will wait for this update operation to be completed before rendering.
-			pWaitSemaphores[waitSemaphoresCount++] = updateSemaphore;
-		}
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = queuedCmdCount;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = waitSemaphoresCount;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = queuedCmds;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = pWaitSemaphores;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -1530,7 +1526,7 @@ class ExecuteIndirect: public IApp
 		computeParams[0].ppBuffers = &pStaticAsteroidBuffer;
 		// We just use one buffer when running the compute shader.
 		computeParams[1].pName = "asteroidsDynamic";
-		computeParams[1].ppBuffers = &pDynamicAsteroidBuffer[0];
+		computeParams[1].ppBuffers = &pDynamicAsteroidBufferGPUUpdate;
 		computeParams[2].pName = "drawCmds";
 		computeParams[2].ppBuffers = &pIndirectBuffer;
 		updateDescriptorSet(pRenderer, 0, pDescriptorSetCompute[0], 3, computeParams);
@@ -1560,7 +1556,7 @@ class ExecuteIndirect: public IApp
 			// Because "pDynamicAsteroidBuffer" is updated in GPU, we just need one buffer.
 			// But the shader expects a descriptorset with a per frame frequency. Because of this,
 			// we need point "asteroidsDynamic" to the same buffer (pDynamicAsteroidBuffer[0]).
-			indirectParams[1].ppBuffers = &pDynamicAsteroidBuffer[0];
+			indirectParams[1].ppBuffers = &pDynamicAsteroidBufferGPUUpdate;
 			updateDescriptorSet(pRenderer, i, pDescriptorSetIndirectDrawForCompute, 2, indirectParams);
 		}
 
@@ -1838,6 +1834,7 @@ class ExecuteIndirect: public IApp
 		if (gRenderingMode == RenderingMode_Instanced)
 		{
 			BufferUpdateDesc uniformUpdate = { gAsteroidSubsets[index].pAsteroidInstanceBuffer[frameIdx] };
+			uniformUpdate.mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
 			beginUpdateResource(&uniformUpdate);
 			UniformBasic* instanceData = (UniformBasic*)uniformUpdate.pMappedData;
 
@@ -1863,10 +1860,7 @@ class ExecuteIndirect: public IApp
 				uniformData.mTextureID = staticAsteroid.textureID;
 			}
 
-			endUpdateResource(&uniformUpdate, &gAsteroidSubsets[index].mUpdateToken);
-
-			BufferBarrier bufferBarrier = { gAsteroidSubsets[index].pAsteroidInstanceBuffer[frameIdx], RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
-			cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
+			endUpdateResource(&uniformUpdate);
 
 			// Render all asteroids
 			cmdBindRenderTargets(cmd, 1, &pRenderTarget, pDepthBuffer, &loadActionLoad, NULL, NULL, -1, -1);
@@ -1894,8 +1888,6 @@ class ExecuteIndirect: public IApp
 			}
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, &loadActionLoad, NULL, NULL, -1, -1);
-			bufferBarrier = { gAsteroidSubsets[index].pAsteroidInstanceBuffer[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_COPY_DEST };
-			cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
 		}
 		else if (gRenderingMode == RenderingMode_ExecuteIndirect)
 		{
@@ -1906,6 +1898,7 @@ class ExecuteIndirect: public IApp
 			uint32_t indirectArgElementCount = drawArgOffset + 5;
 
 			BufferUpdateDesc indirectBufferUpdate = { subset.pSubsetIndirect[frameIdx] };
+			indirectBufferUpdate.mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
 			beginUpdateResource(&indirectBufferUpdate);
 			uint32_t* argData = (uint32_t*)indirectBufferUpdate.pMappedData;
 			for (uint32_t i = startIdx; i < endIdx; ++i)
@@ -1930,12 +1923,13 @@ class ExecuteIndirect: public IApp
 			}
 
 			// Update indirect arguments
-			endUpdateResource(&indirectBufferUpdate, &gAsteroidSubsets[index].mUpdateToken);
+			endUpdateResource(&indirectBufferUpdate);
 
 			BufferUpdateDesc dynamicBufferUpdate = { pDynamicAsteroidBuffer[frameIdx], sizeof(AsteroidDynamic) * startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx) };
+			dynamicBufferUpdate.mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
 			beginUpdateResource(&dynamicBufferUpdate);
 			memcpy(dynamicBufferUpdate.pMappedData, gAsteroidSim.asteroidsDynamic + startIdx, sizeof(AsteroidDynamic) * (endIdx - startIdx));
-			endUpdateResource(&dynamicBufferUpdate, &gAsteroidSubsets[index].mUpdateToken);
+			endUpdateResource(&dynamicBufferUpdate);
 
 			//// Execute Indirect Draw
 			cmdBindRenderTargets(cmd, 1, &pRenderTarget, pDepthBuffer, &loadActionLoad, NULL, NULL, -1, -1);

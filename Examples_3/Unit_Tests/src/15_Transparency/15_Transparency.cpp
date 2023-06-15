@@ -1103,7 +1103,7 @@ public:
 				}
 			}
 
-			endUpdateResource(&particleBufferUpdateDesc, NULL);
+			endUpdateResource(&particleBufferUpdateDesc);
 		}
 	}
 
@@ -1959,36 +1959,37 @@ public:
 		/************************************************************************/
 		BufferUpdateDesc materialBufferUpdateDesc = { pBufferMaterials[gFrameIndex] };
 		beginUpdateResource(&materialBufferUpdateDesc);
-		*(MaterialUniformBlock*)materialBufferUpdateDesc.pMappedData = gMaterialUniformData;
-		endUpdateResource(&materialBufferUpdateDesc, NULL);
+		memcpy(materialBufferUpdateDesc.pMappedData, &gMaterialUniformData, sizeof(gMaterialUniformData));
+		endUpdateResource(&materialBufferUpdateDesc);
 		BufferUpdateDesc opaqueBufferUpdateDesc = { pBufferOpaqueObjectTransforms[gFrameIndex] };
 		beginUpdateResource(&opaqueBufferUpdateDesc);
-		*(ObjectInfoUniformBlock*)opaqueBufferUpdateDesc.pMappedData = gObjectInfoUniformData;
-		endUpdateResource(&opaqueBufferUpdateDesc, NULL);
+		memcpy(opaqueBufferUpdateDesc.pMappedData, &gObjectInfoUniformData, sizeof(gObjectInfoUniformData));
+		endUpdateResource(&opaqueBufferUpdateDesc);
 		BufferUpdateDesc transparentBufferUpdateDesc = { pBufferTransparentObjectTransforms[gFrameIndex] };
 		beginUpdateResource(&transparentBufferUpdateDesc);
 		*(ObjectInfoUniformBlock*)transparentBufferUpdateDesc.pMappedData = gTransparentObjectInfoUniformData;
-		endUpdateResource(&transparentBufferUpdateDesc, NULL);
+		memcpy(transparentBufferUpdateDesc.pMappedData, &gTransparentObjectInfoUniformData, sizeof(gTransparentObjectInfoUniformData));
+		endUpdateResource(&transparentBufferUpdateDesc);
 
 		BufferUpdateDesc cameraCbv = { pBufferCameraUniform[gFrameIndex] };
 		beginUpdateResource(&cameraCbv);
-		*(CameraUniform*)cameraCbv.pMappedData = gCameraUniformData;
-		endUpdateResource(&cameraCbv, NULL);
+		memcpy(cameraCbv.pMappedData, &gCameraUniformData, sizeof(gCameraUniformData));
+		endUpdateResource(&cameraCbv);
 
 		BufferUpdateDesc cameraLightBufferCbv = { pBufferCameraLightUniform[gFrameIndex] };
 		beginUpdateResource(&cameraLightBufferCbv);
-		*(CameraLightUniform*)cameraLightBufferCbv.pMappedData = gCameraLightUniformData;
-		endUpdateResource(&cameraLightBufferCbv, NULL);
+		memcpy(cameraLightBufferCbv.pMappedData, &gCameraLightUniformData, sizeof(gCameraLightUniformData));
+		endUpdateResource(&cameraLightBufferCbv);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pBufferSkyboxUniform[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(SkyboxUniformBlock*)skyboxViewProjCbv.pMappedData = gSkyboxUniformData;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gSkyboxUniformData, sizeof(gSkyboxUniformData));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		BufferUpdateDesc lightBufferCbv = { pBufferLightUniform[gFrameIndex] };
 		beginUpdateResource(&lightBufferCbv);
-		*(LightUniformBlock*)lightBufferCbv.pMappedData = gLightUniformData;
-		endUpdateResource(&lightBufferCbv, NULL);
+		memcpy(lightBufferCbv.pMappedData, &gLightUniformData, sizeof(gLightUniformData));
+		endUpdateResource(&lightBufferCbv);
 		/************************************************************************/
 		// Update transparency settings
 		/************************************************************************/
@@ -1996,15 +1997,15 @@ public:
 		{
 			BufferUpdateDesc wboitSettingsUpdateDesc = { pBufferWBOITSettings[gFrameIndex] };
 			beginUpdateResource(&wboitSettingsUpdateDesc);
-			*(WBOITSettings*)wboitSettingsUpdateDesc.pMappedData = gWBOITSettingsData;
-			endUpdateResource(&wboitSettingsUpdateDesc, NULL);
+			memcpy(wboitSettingsUpdateDesc.pMappedData, &gWBOITSettingsData, sizeof(gWBOITSettingsData));
+			endUpdateResource(&wboitSettingsUpdateDesc);
 		}
 		else if (gTransparencyType == TRANSPARENCY_TYPE_WEIGHTED_BLENDED_OIT_VOLITION)
 		{
 			BufferUpdateDesc wboitSettingsUpdateDesc = { pBufferWBOITSettings[gFrameIndex] };
 			beginUpdateResource(&wboitSettingsUpdateDesc);
-			*(WBOITVolitionSettings*)wboitSettingsUpdateDesc.pMappedData = gWBOITVolitionSettingsData;
-			endUpdateResource(&wboitSettingsUpdateDesc, NULL);
+			memcpy(wboitSettingsUpdateDesc.pMappedData, &gWBOITVolitionSettingsData, sizeof(gWBOITVolitionSettingsData));
+			endUpdateResource(&wboitSettingsUpdateDesc);
 		}
 		/************************************************************************/
 		// Rendering
@@ -2067,13 +2068,18 @@ public:
 		cmdEndGpuFrameProfile(pCmd, gCurrentGpuProfileToken);
 		endCmd(pCmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &pCmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -2792,7 +2798,7 @@ public:
 	{
 		addTextures();
 
-		const float gSkyboxPointArray[] = {
+		static const float gSkyboxPointArray[] = {
 			10.0f,  -10.0f, -10.0f, 6.0f,    // -z
 			-10.0f, -10.0f, -10.0f, 6.0f,   -10.0f, 10.0f,  -10.0f, 6.0f,   -10.0f, 10.0f,
 			-10.0f, 6.0f,   10.0f,  10.0f,  -10.0f, 6.0f,   10.0f,  -10.0f, -10.0f, 6.0f,
@@ -3052,7 +3058,6 @@ public:
 		camUniDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		camUniDesc.mDesc.mSize = sizeof(CameraUniform);
 		camUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		camUniDesc.pData = &gCameraUniformData;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camUniDesc.ppBuffer = &pBufferCameraUniform[i];
@@ -3064,7 +3069,6 @@ public:
 		camLightUniDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		camLightUniDesc.mDesc.mSize = sizeof(CameraLightUniform);
 		camLightUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		camLightUniDesc.pData = &gCameraLightUniformData;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camLightUniDesc.ppBuffer = &pBufferCameraLightUniform[i];

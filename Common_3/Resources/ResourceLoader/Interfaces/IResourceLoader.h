@@ -30,6 +30,9 @@
 #include "../../../Utilities/Threading/Atomics.h"
 #include "../../../Graphics/Interfaces/IGraphics.h"
 
+static FORGE_CONSTEXPR const ResourceState gVertexBufferState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | RESOURCE_STATE_SHADER_RESOURCE;
+static FORGE_CONSTEXPR const ResourceState gIndexBufferState = RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE;
+
 typedef struct MappedMemoryRange
 {
 	uint8_t* pData;
@@ -318,8 +321,7 @@ typedef struct BufferUpdateDesc
 	// Optional (if user provides staging buffer memory)
 	Buffer*  pSrcBuffer;
 	uint64_t mSrcOffset;
-	// Will use graphics/upload queue instead of copy queue for performing the update
-	bool mUseUploadQueue;
+	ResourceState mCurrentState;
 
 	/// Internal
 	struct
@@ -328,13 +330,19 @@ typedef struct BufferUpdateDesc
 	} mInternal;
 } BufferUpdateDesc;
 
-/// #NOTE: Only use for procedural textures which are created on CPU (noise textures, font texture, ...)
-typedef struct TextureUpdateDesc
+typedef struct TextureSubresourceUpdate
 {
-	Texture* pTexture;
-	uint32_t mMipLevel;
-	uint32_t mArrayLayer;
-
+	/// Filled by ResourceLaoder in beginUpdateResource
+	/// Size of each row in destination including padding - Needs to be respected otherwise texture data will be corrupted if dst row stride is not the same as src row stride
+	uint32_t mDstRowStride;
+	/// Number of rows in this slice of the texture
+	uint32_t mRowCount;
+	/// Src row stride for convenience (mRowCount * width * texture format size)
+	uint32_t mSrcRowStride;
+	/// Size of each slice in destination including padding - Use for offsetting dst data updating 3D textures
+	uint32_t mDstSliceStride;
+	/// Size of each slice in src - Use for offsetting src data when updating 3D textures
+	uint32_t mSrcSliceStride;
 	/// To be filled by the caller
 	/// Example:
 	/// BufferUpdateDesc update = { pTexture, 2, 1 };
@@ -353,24 +361,26 @@ typedef struct TextureUpdateDesc
 	/// }
 	/// endUpdateResource(&update, &token);
 	uint8_t* pMappedData;
-	/// Size of each row in destination including padding - Needs to be respected otherwise texture data will be corrupted if dst row stride is not the same as src row stride
-	uint32_t mDstRowStride;
-	/// Number of rows in this slice of the texture
-	uint32_t mRowCount;
-	/// Src row stride for convenience (mRowCount * width * texture format size)
-	uint32_t mSrcRowStride;
-	/// Size of each slice in destination including padding - Use for offsetting dst data updating 3D textures
-	uint32_t mDstSliceStride;
-	/// Size of each slice in src - Use for offsetting src data when updating 3D textures
-	uint32_t mSrcSliceStride;
-	/// Will use graphics/upload queue instead of copy queue for performing the update
-	bool mUseUploadQueue;
+} TextureSubresourceUpdate;
+
+/// #NOTE: Only use for procedural textures which are created on CPU (noise textures, font texture, ...)
+typedef struct TextureUpdateDesc
+{
+	Texture*      pTexture;
+	uint32_t      mBaseMipLevel;
+	uint32_t      mMipLevels;
+	uint32_t      mBaseArrayLayer;
+	uint32_t      mLayerCount;
+	ResourceState mCurrentState;
+
+	TextureSubresourceUpdate getSubresourceUpdateDesc(uint32_t mip, uint32_t layer);
 
 	/// Internal
 	struct
 	{
 		MappedMemoryRange mMappedRange;
-		bool mSkipBarrier;
+		uint32_t          mDstSliceStride;
+		bool              mSkipBarrier;
 	} mInternal;
 } TextureUpdateDesc;
 
@@ -483,8 +493,8 @@ FORGE_RENDERER_API void addGeometryBuffer(GeometryBufferLoadDesc* pDesc);
 
 FORGE_RENDERER_API void beginUpdateResource(BufferUpdateDesc* pBufferDesc);
 FORGE_RENDERER_API void beginUpdateResource(TextureUpdateDesc* pTextureDesc);
-FORGE_RENDERER_API void endUpdateResource(BufferUpdateDesc* pBuffer, SyncToken* token);
-FORGE_RENDERER_API void endUpdateResource(TextureUpdateDesc* pTexture, SyncToken* token);
+FORGE_RENDERER_API void endUpdateResource(BufferUpdateDesc* pBuffer);
+FORGE_RENDERER_API void endUpdateResource(TextureUpdateDesc* pTexture);
 
 /// This function is used to acquire geometry buffer location.
 /// It can be used on index or vertex buffer
@@ -497,17 +507,15 @@ FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint
 /// Buffer must be the one passed to claimGeometryBufferPart for this chunk.
 FORGE_RENDERER_API void removeGeometryBufferPart(BufferChunkAllocator* buffer, BufferChunk* chunk);
 
-
-typedef struct FlushUploadQueueDesc
+typedef struct FlushResourceUpdateDesc
 {
 	uint32_t    mNodeIndex;
 	uint32_t    mWaitSemaphoreCount;
 	Semaphore** ppWaitSemaphores;
-	Fence**     ppOutFence;
-	Semaphore** ppOutSubmittedSemaphore;
-	bool        mWaitAfterSubmit;
-} FlushUploadQueueDesc;
-FORGE_RENDERER_API void flushUploadQueue(FlushUploadQueueDesc* pDesc);
+	Fence*      pOutFence;
+	Semaphore*  pOutSubmittedSemaphore;
+} FlushResourceUpdateDesc;
+FORGE_RENDERER_API void flushResourceUpdates(FlushResourceUpdateDesc* pDesc);
 
 /// Copies data from GPU to the CPU, typically for transferring it to another GPU in unlinked mode.
 /// For optimal use, the amount of data to transfer should be minimized as much as possible and applications should

@@ -630,8 +630,6 @@ class Skinning: public IApp
 
 		}
 
-		waitForAllResourceLoads();
-
 		// SETUP THE MAIN CAMERA
 		//
 		CameraMotionParameters cmp{ 50.0f, 75.0f, 150.0f };
@@ -692,6 +690,11 @@ class Skinning: public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
+
+		// Need to free memory;
+		tf_free(pBonePoints);
+		tf_free(pJointPoints);
 
 		return true;
 	}
@@ -706,10 +709,6 @@ class Skinning: public IApp
 		gStickFigureAnimObject.Exit();
 
 		exitCameraController(pCameraController);
-
-		// Need to free memory;
-		tf_free(pBonePoints);
-		tf_free(pJointPoints);
 
 		exitProfiler();
 
@@ -971,13 +970,13 @@ class Skinning: public IApp
 
 		BufferUpdateDesc planeViewProjCbv = { pPlaneUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&planeViewProjCbv);
-		*(UniformBlockPlane*)planeViewProjCbv.pMappedData = gUniformDataPlane;
-		endUpdateResource(&planeViewProjCbv, NULL);
+		memcpy(planeViewProjCbv.pMappedData, &gUniformDataPlane, sizeof(gUniformDataPlane));
+		endUpdateResource(&planeViewProjCbv);
 
 		BufferUpdateDesc boneBufferUpdateDesc = { pUniformBufferBones[gFrameIndex] };
 		beginUpdateResource(&boneBufferUpdateDesc);
 		memcpy(boneBufferUpdateDesc.pMappedData, &gUniformDataBones, sizeof(mat4) * gStickFigureRig.mNumJoints);
-		endUpdateResource(&boneBufferUpdateDesc, NULL);
+		endUpdateResource(&boneBufferUpdateDesc);
 
 		// Acquire the main render target from the swapchain
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
@@ -1067,13 +1066,18 @@ class Skinning: public IApp
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

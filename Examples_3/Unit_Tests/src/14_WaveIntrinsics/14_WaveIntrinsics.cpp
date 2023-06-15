@@ -226,8 +226,6 @@ class WaveIntrinsics: public IApp
 			addResource(&ubDesc, NULL);
 		}
 
-		waitForAllResourceLoads();
-
 		// Load fonts
 		FontDesc font = {};
 		font.pFontPath = "TitilliumText/TitilliumText-Bold.otf";
@@ -315,6 +313,7 @@ class WaveIntrinsics: public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
 
 		return true;
 	}
@@ -469,8 +468,8 @@ class WaveIntrinsics: public IApp
 		/************************************************************************/
 		BufferUpdateDesc viewProjCbv = { pUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
-		*(SceneConstantBuffer*)viewProjCbv.pMappedData = gSceneData;
-		endUpdateResource(&viewProjCbv, NULL);
+		memcpy(viewProjCbv.pMappedData, &gSceneData, sizeof(gSceneData));
+		endUpdateResource(&viewProjCbv);
 
 		RenderTarget* pRenderTarget = pRenderTargetIntermediate;
 		RenderTarget* pScreenRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
@@ -545,13 +544,18 @@ class WaveIntrinsics: public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &presentBarrier);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

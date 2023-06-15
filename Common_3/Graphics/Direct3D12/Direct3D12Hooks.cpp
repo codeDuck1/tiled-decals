@@ -31,6 +31,15 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#ifndef SAFE_RELEASE
+#define SAFE_RELEASE(p_var) \
+	if (p_var)              \
+	{                       \
+		p_var->Release();   \
+		p_var = NULL;       \
+	}
+#endif
+
 HMODULE hook_get_d3d12_module_handle()
 {
 	return GetModuleHandle(TEXT("d3d12.dll"));
@@ -92,6 +101,11 @@ HRESULT hook_create_graphics_pipeline_state(ID3D12Device* pDevice, const D3D12_G
 HRESULT hook_create_compute_pipeline_state(ID3D12Device* pDevice, const D3D12_COMPUTE_PIPELINE_STATE_DESC* pDesc, void*, uint32_t, ID3D12PipelineState** ppPipeline)
 {
 	return pDevice->CreateComputePipelineState(pDesc, IID_PPV_ARGS(ppPipeline));
+}
+
+void hook_remove_pipeline(Pipeline* pPipeline)
+{
+	SAFE_RELEASE(pPipeline->mDx.pPipelineState);
 }
 
 HRESULT hook_create_special_resource(

@@ -135,8 +135,6 @@ struct HullOut
 };
 #endif
 
-Blade gBlades[NUM_BLADES];
-
 UIComponent* pGui;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
@@ -237,7 +235,8 @@ class Tessellation: public IApp
 
 		initNoise();
 
-		initBlades();
+		Blade* blades = (Blade*)tf_malloc(NUM_BLADES * sizeof(Blade));
+		initBlades(blades);
 
 		gGrassUniformData.mTotalTime = 0.0f;
 		gGrassUniformData.mMaxTessellationLevel = gMaxTessellationLevel;
@@ -305,7 +304,7 @@ class Tessellation: public IApp
 		sbBladeDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		sbBladeDesc.mDesc.mSize = NUM_BLADES * sizeof(Blade);
 
-		sbBladeDesc.pData = gBlades;
+		sbBladeDesc.pData = blades;
 		sbBladeDesc.ppBuffer = &pBladeStorageBuffer;
 		addResource(&sbBladeDesc, NULL);
 
@@ -318,7 +317,7 @@ class Tessellation: public IApp
 		sbCulledBladeDesc.mDesc.mSize = NUM_BLADES * sizeof(Blade);
 		sbCulledBladeDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 
-		sbCulledBladeDesc.pData = gBlades;
+		sbCulledBladeDesc.pData = blades;
 		sbCulledBladeDesc.ppBuffer = &pCulledBladeStorageBuffer;
 		addResource(&sbCulledBladeDesc, NULL);
 
@@ -464,8 +463,6 @@ class Tessellation: public IApp
 
 		gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
-		waitForAllResourceLoads();
-
 		CameraMotionParameters cmp{ 100.0f, 150.0f, 300.0f };
 		vec3                   camPos{ 48.0f, 48.0f, 20.0f };
 		vec3                   lookAt{ 0 };
@@ -525,6 +522,9 @@ class Tessellation: public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+
+		waitForAllResourceLoads();
+		tf_free(blades);
 
 		return true;
 	}
@@ -702,8 +702,8 @@ class Tessellation: public IApp
 		//gets changed when acquireNextImage is called.
 		BufferUpdateDesc cbvUpdate = { pGrassUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&cbvUpdate);
-		*(GrassUniformBlock*)cbvUpdate.pMappedData = gGrassUniformData;
-		endUpdateResource(&cbvUpdate, NULL);
+		memcpy(cbvUpdate.pMappedData, &gGrassUniformData, sizeof(gGrassUniformData));
+		endUpdateResource(&cbvUpdate);
 
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
@@ -805,13 +805,18 @@ class Tessellation: public IApp
 
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { pImageAcquiredSemaphore, flushUpdateDesc.pOutSubmittedSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.mCmdCount = 1;
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -1140,7 +1145,7 @@ class Tessellation: public IApp
 		return pDepthBuffer != NULL;
 	}
 
-	void initBlades()
+	void initBlades(Blade* blades)
 	{
 		for (unsigned int i = 0; i < NUM_BLADES; i++)
 		{
@@ -1168,7 +1173,7 @@ class Tessellation: public IApp
 			float stiffness = MIN_BEND + (randomFloat01() * (MAX_BEND - MIN_BEND));
 			currentBlade.mUp = vec4(bladeUp, stiffness);
 
-			gBlades[i] = currentBlade;
+			blades[i] = currentBlade;
 		}
 	}
 };

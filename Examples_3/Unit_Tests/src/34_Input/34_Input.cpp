@@ -1220,9 +1220,9 @@ public:
 		gQuadVerts[3].mPosition = { 1.0f, -1.0f, 0.0f, 1.0f };
 		gQuadVerts[3].mTexcoord = { 1.0f, 1.0f };
 
-		uint32_t indices[] =
+		uint16_t indices[] =
 		{
-				0, 1, 2, 0, 2, 3
+			0, 1, 2, 0, 2, 3
 		};
 
 		BufferLoadDesc joystickVBDesc = {};
@@ -1284,8 +1284,6 @@ public:
 		if (!initInputSystem(&inputDesc))
 			return false;
 
-		waitForAllResourceLoads();
-
 		// UI input
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -1300,6 +1298,8 @@ public:
 
 		// Setup action mappings and callbacks
 		OnDeviceSwitch(nullptr);
+
+		waitForAllResourceLoads();
 
 		return true;
 	}
@@ -1452,8 +1452,8 @@ public:
 
 		BufferUpdateDesc inputData = { pInputDataUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&inputData);
-		*(ConstantData*)inputData.pMappedData = gConstantData;
-		endUpdateResource(&inputData, NULL);
+		memcpy(inputData.pMappedData, &gConstantData, sizeof(gConstantData));
+		endUpdateResource(&inputData);
 
 		// Reset cmd pool for this frame
 		resetCmdPool(pRenderer, elem.pCmdPool);
@@ -1483,7 +1483,7 @@ public:
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Basic Draw");
 
 		cmdBindPipeline(cmd, pBasicPipeline);
-		cmdBindIndexBuffer(cmd, pQuadIndexBuffer, INDEX_TYPE_UINT32, 0);
+		cmdBindIndexBuffer(cmd, pQuadIndexBuffer, INDEX_TYPE_UINT16, 0);
 
 		cmdBindDescriptorSet(cmd, 0, pDescriptorDevice);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorInputData);
@@ -1572,13 +1572,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 
