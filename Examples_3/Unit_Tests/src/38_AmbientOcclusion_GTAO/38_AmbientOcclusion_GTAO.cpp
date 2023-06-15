@@ -403,10 +403,8 @@ public:
 		gUniformDataMVP.mWorldMat = sanMiguel_modelmat;
 		BufferUpdateDesc sanMiguel_objBuffUpdateDesc = { pSanMiguelUniformBuffer };
 		beginUpdateResource(&sanMiguel_objBuffUpdateDesc);
-		*(UniformObjData*)sanMiguel_objBuffUpdateDesc.pMappedData = gUniformDataMVP;
-		endUpdateResource(&sanMiguel_objBuffUpdateDesc, NULL);
-
-		waitForAllResourceLoads();
+		memcpy(sanMiguel_objBuffUpdateDesc.pMappedData, &gUniformDataMVP, sizeof(gUniformDataMVP));
+		endUpdateResource(&sanMiguel_objBuffUpdateDesc);
 
 		addIndirectBuffers(pScene);
 
@@ -470,6 +468,7 @@ public:
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
 
 		removeScene(pScene);
 
@@ -692,8 +691,8 @@ public:
 
 		BufferUpdateDesc camBuffUpdateDesc = { pCameraUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&camBuffUpdateDesc);
-		*(UniformCamData*)camBuffUpdateDesc.pMappedData = gUniformDataCamera;
-		endUpdateResource(&camBuffUpdateDesc, NULL);
+		memcpy(camBuffUpdateDesc.pMappedData, &gUniformDataCamera, sizeof(gUniformDataCamera));
+		endUpdateResource(&camBuffUpdateDesc);
 
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
@@ -875,10 +874,11 @@ public:
 		{
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Temporal AA");
 
+			UniformTAAData data = { gTemporalAAReprojection, gGTAOConsts.viewportPixelSize };
 			BufferUpdateDesc bufferUpdate = { pTAAUniformBuffer[gFrameIndex] };
 			beginUpdateResource(&bufferUpdate);
-			*(UniformTAAData*)bufferUpdate.pMappedData = { gTemporalAAReprojection, gGTAOConsts.viewportPixelSize };
-			endUpdateResource(&bufferUpdate, NULL);
+			memcpy(bufferUpdate.pMappedData, &data, sizeof(data));
+			endUpdateResource(&bufferUpdate);
 
 			RenderTarget* historyInput = pTAAHistoryRT[gCurrentTemporalAARenderTarget];
 			RenderTarget* historyOutput = pTAAHistoryRT[!gCurrentTemporalAARenderTarget];
@@ -956,13 +956,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -1098,8 +1103,8 @@ public:
 
 		BufferUpdateDesc GTAOConstsUpdateDesc = { gGTAOConstsBuffer };
 		beginUpdateResource(&GTAOConstsUpdateDesc);
-		*(GTAOConsts*)GTAOConstsUpdateDesc.pMappedData = gGTAOConsts;
-		endUpdateResource(&GTAOConstsUpdateDesc, NULL);
+		memcpy(GTAOConstsUpdateDesc.pMappedData, &gGTAOConsts, sizeof(gGTAOConsts));
+		endUpdateResource(&GTAOConstsUpdateDesc);
 	}
 
 	void addShaders()
@@ -1758,6 +1763,8 @@ public:
 		meshConstantDesc.mDesc.pName = "Mesh Constant Desc";
 
 		addResource(&meshConstantDesc, NULL);
+
+		waitForAllResourceLoads();
 
 		tf_free(isTwoSidedMaterialBuffer);
 	}

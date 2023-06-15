@@ -183,6 +183,9 @@
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\pre_skin_vertexes.h.fsl">
+      <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
+    </None>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>

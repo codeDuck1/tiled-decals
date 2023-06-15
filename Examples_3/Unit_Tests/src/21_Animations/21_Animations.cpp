@@ -2303,8 +2303,6 @@ public:
 
 		/************************************************************************/
 
-		waitForAllResourceLoads();
-
 		// Add the GUI Panels/Windows
 		vec2    UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
 		vec2    UIPanelSize = { 650, 1000 };
@@ -2397,6 +2395,13 @@ public:
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
+
+		// Need to free memory;
+		tf_free(pCubesPoints);
+		tf_free(pJointPoints);
+		tf_free(pBonePoints);
+		tf_free(pCuboidPoints);
 
 		return true;
 	}
@@ -2433,12 +2438,6 @@ public:
 		gRunClip.Exit();
 		gNeckCrackClip.Exit();
 		gShatterClip.Exit();
-
-		// Need to free memory;
-		tf_free(pCubesPoints);
-		tf_free(pJointPoints);
-		tf_free(pBonePoints);
-		tf_free(pCuboidPoints);
 
 		exitProfiler();
 
@@ -2781,19 +2780,6 @@ public:
 			gOzzLogoSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 		}
 
-		BufferUpdateDesc planeViewProjCbv = { pPlaneUniformBuffer[gFrameIndex] };
-		beginUpdateResource(&planeViewProjCbv);
-		*(UniformBlockPlane*)planeViewProjCbv.pMappedData = gUniformDataPlane;
-		endUpdateResource(&planeViewProjCbv, NULL);
-		BufferUpdateDesc cuboidViewProjCbv = { pCuboidUniformBuffer[gFrameIndex] };
-		beginUpdateResource(&cuboidViewProjCbv);
-		*(UniformBlock*)cuboidViewProjCbv.pMappedData = gUniformDataCuboid;
-		endUpdateResource(&cuboidViewProjCbv, NULL);
-		BufferUpdateDesc targetViewProjCbv = { pTargetUniformBuffer[gFrameIndex] };
-		beginUpdateResource(&targetViewProjCbv);
-		*(UniformSkeletonBlock*)targetViewProjCbv.pMappedData = gUniformDataTarget;
-		endUpdateResource(&targetViewProjCbv, NULL);
-
 		// FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
 		//
 		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
@@ -2802,6 +2788,19 @@ public:
 		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
+
+		BufferUpdateDesc planeViewProjCbv = { pPlaneUniformBuffer[gFrameIndex] };
+		beginUpdateResource(&planeViewProjCbv);
+		memcpy(planeViewProjCbv.pMappedData, &gUniformDataPlane, sizeof(gUniformDataPlane));
+		endUpdateResource(&planeViewProjCbv);
+		BufferUpdateDesc cuboidViewProjCbv = { pCuboidUniformBuffer[gFrameIndex] };
+		beginUpdateResource(&cuboidViewProjCbv);
+		memcpy(cuboidViewProjCbv.pMappedData, &gUniformDataCuboid, sizeof(gUniformDataCuboid));
+		endUpdateResource(&cuboidViewProjCbv);
+		BufferUpdateDesc targetViewProjCbv = { pTargetUniformBuffer[gFrameIndex] };
+		beginUpdateResource(&targetViewProjCbv);
+		memcpy(targetViewProjCbv.pMappedData, &gUniformDataTarget, sizeof(gUniformDataTarget));
+		endUpdateResource(&targetViewProjCbv);
 
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
@@ -2910,13 +2909,18 @@ public:
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

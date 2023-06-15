@@ -993,7 +993,6 @@ class FileSystemUnitTest : public IApp
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
 			addResource(&ubDesc, NULL);
 		}
-		waitForAllResourceLoads();
 
 		UIComponentDesc guiDesc = {};
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
@@ -1066,6 +1065,8 @@ class FileSystemUnitTest : public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
+
 		return true;
 	}
 
@@ -1293,8 +1294,8 @@ class FileSystemUnitTest : public IApp
 		// Update uniform buffers
 		BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&viewProjCbv);
-		*(UniformBlock*)viewProjCbv.pMappedData = gUniformData;
-		endUpdateResource(&viewProjCbv, NULL);
+		memcpy(viewProjCbv.pMappedData, &gUniformData, sizeof(gUniformData));
+		endUpdateResource(&viewProjCbv);
 
 		// simply record the screen cleaning command
 		LoadActionsDesc loadActions = {};
@@ -1379,13 +1380,18 @@ class FileSystemUnitTest : public IApp
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

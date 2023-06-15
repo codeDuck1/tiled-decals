@@ -524,9 +524,6 @@ int gSponzaTextureIndexForMaterial[26][5] = {};
 
 //For clearing Intermediate Buffer
 uint32_t* gInitializeVal = NULL;
-
-UniformObjData gUniformDataMVP;
-
 /************************************************************************/
 // Vertex buffers for the model
 /************************************************************************/
@@ -978,8 +975,7 @@ class ScreenSpaceReflections: public IApp
 		// Uniform buffer for light data
 		BufferLoadDesc ubLightsDesc = {};
 		ubLightsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		ubLightsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		ubLightsDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+		ubLightsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		ubLightsDesc.mDesc.mSize = sizeof(UniformLightData);
 		ubLightsDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		ubLightsDesc.pData = NULL;
@@ -989,8 +985,7 @@ class ScreenSpaceReflections: public IApp
 		// Uniform buffer for DirectionalLight data
 		BufferLoadDesc ubDLightsDesc = {};
 		ubDLightsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		ubDLightsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		ubDLightsDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+		ubDLightsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 		ubDLightsDesc.mDesc.mSize = sizeof(UniformDirectionalLightData);
 		ubDLightsDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		ubDLightsDesc.pData = NULL;
@@ -1011,33 +1006,33 @@ class ScreenSpaceReflections: public IApp
 			addResource(&ubPlaneInfoDesc, NULL);
 		}
 
-		waitForAllResourceLoads();
-
 		// prepare resources
 
 		// Update the uniform buffer for the objects
 		mat4 sponza_modelmat = mat4::translation(vec3(0.0f, -6.0f, 0.0f)) * mat4::scale(vec3(0.02f, 0.02f, 0.02f));
-		gUniformDataMVP.mWorldMat = sponza_modelmat;
-		gUniformDataMVP.mPrevWorldMat = gUniformDataMVP.mWorldMat;
-		gUniformDataMVP.mMetallic = 0;
-		gUniformDataMVP.mRoughness = 0.5f;
-		gUniformDataMVP.pbrMaterials = 1;
+		UniformObjData sponzaUniform = {};
+		sponzaUniform.mWorldMat = sponza_modelmat;
+		sponzaUniform.mPrevWorldMat = sponzaUniform.mWorldMat;
+		sponzaUniform.mMetallic = 0;
+		sponzaUniform.mRoughness = 0.5f;
+		sponzaUniform.pbrMaterials = 1;
 		BufferUpdateDesc sponza_objBuffUpdateDesc = { pSponzaBuffer };
 		beginUpdateResource(&sponza_objBuffUpdateDesc);
-		*(UniformObjData*)sponza_objBuffUpdateDesc.pMappedData = gUniformDataMVP;
-		endUpdateResource(&sponza_objBuffUpdateDesc, NULL);
+		memcpy(sponza_objBuffUpdateDesc.pMappedData, &sponzaUniform, sizeof(sponzaUniform));
+		endUpdateResource(&sponza_objBuffUpdateDesc);
 
 		// Update the uniform buffer for the objects
 		mat4 lion_modelmat = mat4::translation(vec3(0.0f, -6.0f, 1.0f)) * mat4::rotationY(-1.5708f) * mat4::scale(vec3(0.2f, 0.2f, -0.2f));
-		gUniformDataMVP.mWorldMat = lion_modelmat;
-		gUniformDataMVP.mPrevWorldMat = gUniformDataMVP.mWorldMat;
-		gUniformDataMVP.mMetallic = 0;
-		gUniformDataMVP.mRoughness = 0.5f;
-		gUniformDataMVP.pbrMaterials = 1;
+		UniformObjData lionUniform = {};
+		lionUniform.mWorldMat = lion_modelmat;
+		lionUniform.mPrevWorldMat = lionUniform.mWorldMat;
+		lionUniform.mMetallic = 0;
+		lionUniform.mRoughness = 0.5f;
+		lionUniform.pbrMaterials = 1;
 		BufferUpdateDesc lion_objBuffUpdateDesc = { pLionBuffer };
 		beginUpdateResource(&lion_objBuffUpdateDesc);
-		*(UniformObjData*)lion_objBuffUpdateDesc.pMappedData = gUniformDataMVP;
-		endUpdateResource(&lion_objBuffUpdateDesc, NULL);
+		memcpy(lion_objBuffUpdateDesc.pMappedData, &lionUniform, sizeof(lionUniform));
+		endUpdateResource(&lion_objBuffUpdateDesc);
 
 		// Add light to scene
 
@@ -1075,8 +1070,8 @@ class ScreenSpaceReflections: public IApp
 		gUniformDataLights.mCurrAmountOfLights = 4;
 		BufferUpdateDesc lightBuffUpdateDesc = { pBufferUniformLights };
 		beginUpdateResource(&lightBuffUpdateDesc);
-		*(UniformLightData*)lightBuffUpdateDesc.pMappedData = gUniformDataLights;
-		endUpdateResource(&lightBuffUpdateDesc, NULL);
+		memcpy(lightBuffUpdateDesc.pMappedData, &gUniformDataLights, sizeof(gUniformDataLights));
+		endUpdateResource(&lightBuffUpdateDesc);
 
 		for (size_t i = 0; i < TOTAL_IMGS; i += 1)
 		{
@@ -1093,8 +1088,8 @@ class ScreenSpaceReflections: public IApp
 		gUniformDataDirectionalLights.mCurrAmountOfDLights = 1;
 		BufferUpdateDesc directionalLightBuffUpdateDesc = { pBufferUniformDirectionalLights };
 		beginUpdateResource(&directionalLightBuffUpdateDesc);
-		*(UniformDirectionalLightData*)directionalLightBuffUpdateDesc.pMappedData = gUniformDataDirectionalLights;
-		endUpdateResource(&directionalLightBuffUpdateDesc, NULL);
+		memcpy(directionalLightBuffUpdateDesc.pMappedData, &gUniformDataDirectionalLights, sizeof(gUniformDataDirectionalLights));
+		endUpdateResource(&directionalLightBuffUpdateDesc);
 
 		static const char* enumRenderModeNames[] = { "Render Scene Only", "Render Reflections Only", "Render Scene with Reflections",
 								"Render Scene with exclusive Reflections" };
@@ -1326,6 +1321,8 @@ class ScreenSpaceReflections: public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		assignSponzaTextures();
+
+		waitForAllResourceLoads();
 
 		gFrameIndex = 0;
 
@@ -1674,6 +1671,10 @@ class ScreenSpaceReflections: public IApp
 
 		endCmd(pCmd);
 
+		FlushResourceUpdateDesc flushDesc = {};
+		flushResourceUpdates(&flushDesc);
+		waitForFences(pRenderer, 1, &flushDesc.pOutFence);
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.ppCmds = &pCmd;
@@ -1926,33 +1927,33 @@ class ScreenSpaceReflections: public IApp
 
 		BufferUpdateDesc camBuffUpdateDesc = { pBufferUniformCamera[gFrameIndex] };
 		beginUpdateResource(&camBuffUpdateDesc);
-		*(UniformCamData*)camBuffUpdateDesc.pMappedData = gUniformDataCamera;
-		endUpdateResource(&camBuffUpdateDesc, NULL);
+		memcpy(camBuffUpdateDesc.pMappedData, &gUniformDataCamera, sizeof(gUniformDataCamera));
+		endUpdateResource(&camBuffUpdateDesc);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pBufferUniformCameraSky[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
-		*(UniformCamData*)skyboxViewProjCbv.pMappedData = gUniformDataSky;
-		endUpdateResource(&skyboxViewProjCbv, NULL);
+		memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
+		endUpdateResource(&skyboxViewProjCbv);
 
 		BufferUpdateDesc CbvExtendedCamera = { pBufferUniformExtendedCamera[gFrameIndex] };
 		beginUpdateResource(&CbvExtendedCamera);
-		*(UniformExtendedCamData*)CbvExtendedCamera.pMappedData = gUniformDataExtenedCamera;
-		endUpdateResource(&CbvExtendedCamera, NULL);
+		memcpy(CbvExtendedCamera.pMappedData, &gUniformDataExtenedCamera, sizeof(gUniformDataExtenedCamera));
+		endUpdateResource(&CbvExtendedCamera);
 
 		BufferUpdateDesc CbPPR_Prop = { pBufferUniformPPRPro[gFrameIndex] };
 		beginUpdateResource(&CbPPR_Prop);
-		*(UniformPPRProData*)CbPPR_Prop.pMappedData = gUniformPPRProData;
-		endUpdateResource(&CbPPR_Prop, NULL);
+		memcpy(CbPPR_Prop.pMappedData, &gUniformPPRProData, sizeof(gUniformPPRProData));
+		endUpdateResource(&CbPPR_Prop);
 
 		BufferUpdateDesc planeInfoBuffUpdateDesc = { pBufferUniformPlaneInfo[gFrameIndex] };
 		beginUpdateResource(&planeInfoBuffUpdateDesc);
-		*(UniformPlaneInfoData*)planeInfoBuffUpdateDesc.pMappedData = gUniformDataPlaneInfo;
-		endUpdateResource(&planeInfoBuffUpdateDesc, NULL);
+		memcpy(planeInfoBuffUpdateDesc.pMappedData, &gUniformDataPlaneInfo, sizeof(gUniformDataPlaneInfo));
+		endUpdateResource(&planeInfoBuffUpdateDesc);
 
 		BufferUpdateDesc SSSR_ConstantsBuffUpdateDesc = { pSSSR_ConstantsBuffer[gFrameIndex] };
 		beginUpdateResource(&SSSR_ConstantsBuffUpdateDesc);
-		*(UniformSSSRConstantsData*)SSSR_ConstantsBuffUpdateDesc.pMappedData = gUniformSSSRConstantsData;
-		endUpdateResource(&SSSR_ConstantsBuffUpdateDesc, NULL);
+		memcpy(SSSR_ConstantsBuffUpdateDesc.pMappedData, &gUniformSSSRConstantsData, sizeof(gUniformSSSRConstantsData));
+		endUpdateResource(&SSSR_ConstantsBuffUpdateDesc);
 
 		// Draw G-buffers
 		Cmd* cmd = elem.pCmds[0];
@@ -2477,13 +2478,18 @@ class ScreenSpaceReflections: public IApp
 		cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
 		endCmd(cmd);
 
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};
@@ -3682,8 +3688,9 @@ class ScreenSpaceReflections: public IApp
 		IntermediateBufferDesc.mDesc.mElementCount = bufferSize;
 		IntermediateBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
 		IntermediateBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		IntermediateBufferDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		IntermediateBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		IntermediateBufferDesc.mDesc.mSize = IntermediateBufferDesc.mDesc.mStructStride * bufferSize;
+		IntermediateBufferDesc.mDesc.pName = "PPR Intermediate buffer";
 
 		gInitializeVal = (uint32_t*)tf_realloc(gInitializeVal, IntermediateBufferDesc.mDesc.mSize);
 		memset(gInitializeVal, 255, IntermediateBufferDesc.mDesc.mSize);

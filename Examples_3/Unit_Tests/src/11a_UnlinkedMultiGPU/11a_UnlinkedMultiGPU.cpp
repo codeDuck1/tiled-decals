@@ -960,13 +960,13 @@ public:
 
 			BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex][i] };
 			beginUpdateResource(&viewProjCbv);
-			*(UniformBlock*)viewProjCbv.pMappedData = gUniformData;
-			endUpdateResource(&viewProjCbv, NULL);
+			memcpy(viewProjCbv.pMappedData, &gUniformData, sizeof(gUniformData));
+			endUpdateResource(&viewProjCbv);
 
 			BufferUpdateDesc skyboxViewProjCbv = { pSkyboxUniformBuffer[gFrameIndex][i] };
 			beginUpdateResource(&skyboxViewProjCbv);
-			*(UniformBlock*)skyboxViewProjCbv.pMappedData = gUniformDataSky;
-			endUpdateResource(&skyboxViewProjCbv, NULL);
+			memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
+			endUpdateResource(&skyboxViewProjCbv);
 		}
 
 		for (int i = gViewCount - 1; i >= 0; --i)
@@ -1037,7 +1037,7 @@ public:
 			else
 			{
 				RenderTargetBarrier copyBarriers[] = {
-					{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_COPY_SOURCE}
+					{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_COPY_SOURCE }
 				};
 				copyBarriers[0].mRelease = 1;
 				copyBarriers[0].mQueueType = QUEUE_TYPE_TRANSFER;
@@ -1046,6 +1046,7 @@ public:
 
 			cmdEndGpuFrameProfile(cmd, gGpuProfilerTokens[i]);
 			endCmd(cmd);
+
 			// submit graphics workload
 			if (i == 0)
 			{
@@ -1083,7 +1084,6 @@ public:
 		}
 
 		// Upload results from secondary GPUs to primary GPU
-		SyncToken uploadToken = {};
 		if (gMultiGPUCurrent)
 		{
 			if (gBufferedFrames == gFrameLatency)
@@ -1095,10 +1095,12 @@ public:
 					cpuProfileLeave(gReadBackCpuToken, tick);
 
 					TextureUpdateDesc updateDesc = { pRenderResult[gFrameIndex][i - 1] };
+					updateDesc.mCurrentState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 					Buffer* stagingBuffer = pTransferBuffer[gFrameIndex][i];
 					beginUpdateResource(&updateDesc);
-					memcpy(updateDesc.pMappedData, stagingBuffer->pCpuMappedAddress, stagingBuffer->mSize);
-					endUpdateResource(&updateDesc, &uploadToken);
+					TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
+					memcpy(subresource.pMappedData, stagingBuffer->pCpuMappedAddress, stagingBuffer->mSize);
+					endUpdateResource(&updateDesc);
 				}
 			}
 			else
@@ -1107,10 +1109,12 @@ public:
 				{
 					// clear the result texture, to have consistent behavior between the first frames and the normal frames
 					TextureUpdateDesc updateDesc = { pRenderResult[gFrameIndex][i - 1] };
+					updateDesc.mCurrentState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 					Buffer* stagingBuffer = pTransferBuffer[gFrameIndex][i];
 					beginUpdateResource(&updateDesc);
-					memset(updateDesc.pMappedData, 0, stagingBuffer->mSize);
-					endUpdateResource(&updateDesc, &uploadToken);
+					TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
+					memset(subresource.pMappedData, 0, stagingBuffer->mSize);
+					endUpdateResource(&updateDesc);
 				}
 				++gBufferedFrames;
 			}
@@ -1182,25 +1186,33 @@ public:
 			endCmd(cmd);
 
 			// Avoid submitting graphics work before the resource loader submits the copy.
-			uint64_t tick = cpuProfileEnter(gUploadCpuToken);
-			waitForTokenSubmitted(&uploadToken);
-			cpuProfileLeave(gUploadCpuToken, tick);
+			FlushResourceUpdateDesc flushUpdateDesc[gViewCount] = {};
+			for (uint32_t i = 0; i < gViewCount; ++i)
+			{
+				if (i && !gMultiGPUCurrent)
+				{
+					flushUpdateDesc[i] = flushUpdateDesc[0];
+					continue;
+				}
+				flushUpdateDesc[i].mNodeIndex = i;
+				flushResourceUpdates(&flushUpdateDesc[i]);
+			}
 
 			const uint32_t previousFrameIndex = (gFrameIndex + gDataBufferCount - gFrameLatency) % gDataBufferCount;
 			Semaphore* uploadCompleteSemaphore = gMultiGPUCurrent ? getLastSemaphoreSubmitted(0) : gGraphicsCmdRing[1].pSemaphores[previousFrameIndex][0];
 			Semaphore* pRenderCompleteSemaphore = gGraphicsCmdRing[0].pSemaphores[gFrameIndex][0];
-			Semaphore* ppWaitSemaphores[] = { pImageAcquiredSemaphore, uploadCompleteSemaphore };
+			Semaphore* ppWaitSemaphores[] = { flushUpdateDesc[0].pOutSubmittedSemaphore, flushUpdateDesc[1].pOutSubmittedSemaphore, pImageAcquiredSemaphore, uploadCompleteSemaphore };
 			Fence* pRenderCompleteFence = gGraphicsCmdRing[0].pFences[gFrameIndex][0];
 
 			QueueSubmitDesc submitDesc = {};
 			submitDesc.mCmdCount = 1;
 			submitDesc.ppCmds = &cmd;
 			submitDesc.pSignalFence = pRenderCompleteFence;
-			submitDesc.ppWaitSemaphores = &ppWaitSemaphores[0];
+			submitDesc.ppWaitSemaphores = ppWaitSemaphores;
 			if (uploadCompleteSemaphore)
-				submitDesc.mWaitSemaphoreCount = 2;
+				submitDesc.mWaitSemaphoreCount = 4;
 			else
-				submitDesc.mWaitSemaphoreCount = 1;
+				submitDesc.mWaitSemaphoreCount = 3;
 			submitDesc.mSignalSemaphoreCount = 1;
 			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
 			queueSubmit(pGraphicsQueue[0], &submitDesc);
@@ -1479,6 +1491,7 @@ public:
 		colorRT.mSampleCount = SAMPLE_COUNT_1;
 		colorRT.mSampleQuality = 0;
 		colorRT.mWidth = mSettings.mWidth / 2;
+		colorRT.pName = "Color RT";
 
 		// Add depth buffer
 		RenderTargetDesc depthRT = {};
@@ -1498,12 +1511,13 @@ public:
 		colorResult.mClearValue = colorRT.mClearValue;
 		colorResult.mDepth = colorRT.mDepth;
 		colorResult.mFormat = colorRT.mFormat;
-		colorResult.mStartState = RESOURCE_STATE_COMMON;
+		colorResult.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		colorResult.mHeight = colorRT.mHeight;
 		colorResult.mSampleCount = colorRT.mSampleCount;
 		colorResult.mSampleQuality = colorRT.mSampleQuality;
 		colorResult.mWidth = colorRT.mWidth;
 		colorResult.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		colorResult.pName = "Color result";
 
 		for (uint32_t i = 0; i < gViewCount; ++i)
 		{

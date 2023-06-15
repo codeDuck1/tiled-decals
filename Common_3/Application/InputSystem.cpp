@@ -376,10 +376,11 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 			const uint32_t vertexStride = sizeof(float4);
 			BufferUpdateDesc updateDesc = { pVirtualJoystick->pMeshBuffer, bufferOffset };
 			beginUpdateResource(&updateDesc);
-			TexVertex* vertices = (TexVertex*)updateDesc.pMappedData;
+			TexVertex vertices[4] = {};
 			// the last variable can be used to create a border
 			MAKETEXQUAD(vertices, joystickPos.x, joystickPos.y, joystickPos.x + joystickSize.x, joystickPos.y + joystickSize.y, 0);
-			endUpdateResource(&updateDesc, NULL);
+			memcpy(updateDesc.pMappedData, vertices, sizeof(vertices));
+			endUpdateResource(&updateDesc);
 			cmdBindVertexBuffer(pCmd, 1, &pVirtualJoystick->pMeshBuffer, &vertexStride, &bufferOffset);
 			cmdDraw(pCmd, 4, 0);
 			bufferOffset += sizeof(TexVertex) * 4;
@@ -390,10 +391,11 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 
 			updateDesc = { pVirtualJoystick->pMeshBuffer, bufferOffset };
 			beginUpdateResource(&updateDesc);
-			TexVertex* verticesInner = (TexVertex*)updateDesc.pMappedData;
+			TexVertex verticesInner[4] = {};
 			// the last variable can be used to create a border
 			MAKETEXQUAD(verticesInner, joystickPos.x, joystickPos.y, joystickPos.x + joystickSize.x, joystickPos.y + joystickSize.y, 0);
-			endUpdateResource(&updateDesc, NULL);
+			memcpy(updateDesc.pMappedData, verticesInner, sizeof(verticesInner));
+			endUpdateResource(&updateDesc);
 			cmdBindVertexBuffer(pCmd, 1, &pVirtualJoystick->pMeshBuffer, &vertexStride, &bufferOffset);
 			cmdDraw(pCmd, 4, 0);
 			bufferOffset += sizeof(TexVertex) * 4;

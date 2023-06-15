@@ -65,12 +65,15 @@ void genTextures(uint32_t texture_count, Texture** pOutTexture)
 	desc.mMipLevels = 1;
 	desc.mSampleCount = SAMPLE_COUNT_1;
 	desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-	desc.mStartState = RESOURCE_STATE_COMMON;
+	desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 	TextureLoadDesc textureDesc = {};
 	textureDesc.mForceReset = true;
 	textureDesc.pDesc = &desc;
 	textureDesc.ppTexture = pOutTexture;
 	addResource(&textureDesc, NULL);
+
+	TextureUpdateDesc updateDesc = { *pOutTexture, 0, desc.mMipLevels, 0, desc.mArraySize, desc.mStartState };
+	beginUpdateResource(&updateDesc);
 
 	for (uint32_t t = 0; t < texture_count; ++t)
 	{
@@ -92,14 +95,11 @@ void genTextures(uint32_t texture_count, Texture** pOutTexture)
 
 			uint32_t    slice = t * array_count + a;
 
-			TextureUpdateDesc updateDesc = {};
-			updateDesc.pTexture = *pOutTexture;
-			updateDesc.mArrayLayer = slice;
-			beginUpdateResource(&updateDesc);
+			TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, slice);
 
-			for (size_t y = 0; y < updateDesc.mRowCount; ++y)
+			for (size_t y = 0; y < subresource.mRowCount; ++y)
 			{
-				uint32_t*	scanline = (uint32_t*)(updateDesc.pMappedData + (y * updateDesc.mDstRowStride));
+				uint32_t*	scanline = (uint32_t*)(subresource.pMappedData + (y * subresource.mDstRowStride));
 				for (size_t x = 0; x < textureDim; ++x)
 				{
 					float c = textureNoise((float)x * noiseScale, (float)y * noiseScale, seed);
@@ -111,8 +111,8 @@ void genTextures(uint32_t texture_count, Texture** pOutTexture)
 					scanline[x] = (cr) << 16 | (cg) << 8 | (cb) << 0;
 				}
 			}
-
-			endUpdateResource(&updateDesc, NULL);
 		}
 	}
+
+	endUpdateResource(&updateDesc);
 }

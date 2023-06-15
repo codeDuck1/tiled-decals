@@ -551,6 +551,7 @@ class CodeHotReload : public IApp
 		spriteVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
 		spriteVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		spriteVbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
+		spriteVbDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		spriteVbDesc.mDesc.mFirstElement = 0;
 		spriteVbDesc.mDesc.mElementCount = MaxSpriteCount;
 		spriteVbDesc.mDesc.mStructStride = sizeof(SpriteData);
@@ -699,8 +700,6 @@ class CodeHotReload : public IApp
 		luaRegisterWidget(widget);
 #endif // defined(__APPLE__)
 #endif // FORGE_CODE_HOT_RELOAD
-
-		waitForAllResourceLoads();
 
 		// Hot Reloading initialization
 		gEngineCallbacks.Log = [](LogLevel logLevel, const char* message) { LOGF(logLevel, "%s", message); };
@@ -859,6 +858,8 @@ class CodeHotReload : public IApp
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+		waitForAllResourceLoads();
+
 		return true;
 	}
 
@@ -1015,12 +1016,12 @@ class CodeHotReload : public IApp
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		// Update vertex buffer
-		SyncToken updateComplete = {};
 		ASSERT(gDrawSpriteCount >= 0 && gDrawSpriteCount <= MaxSpriteCount);
 		BufferUpdateDesc vboUpdateDesc = { pSpriteVertexBuffers[gFrameIndex] };
+		vboUpdateDesc.mCurrentState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		beginUpdateResource(&vboUpdateDesc);
 		memcpy(vboUpdateDesc.pMappedData, gSpriteData, gDrawSpriteCount * sizeof(SpriteData));
-		endUpdateResource(&vboUpdateDesc, &updateComplete);
+		endUpdateResource(&vboUpdateDesc);
 
 		// Stall if CPU is running "gDataBufferCount" frames ahead of GPU
 		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
@@ -1086,15 +1087,18 @@ class CodeHotReload : public IApp
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
-		waitForToken(&updateComplete);
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 		QueuePresentDesc presentDesc = {};

@@ -576,8 +576,8 @@ public:
 			// Update uniform buffers
 			BufferUpdateDesc uniformBuffer = { pUniformBuffer[gFrameIndex] };
 			beginUpdateResource(&uniformBuffer);
-			*(UniformBlock*)uniformBuffer.pMappedData = gUniformData;
-			endUpdateResource(&uniformBuffer, NULL);
+			memcpy(uniformBuffer.pMappedData, &gUniformData, sizeof(gUniformData));
+			endUpdateResource(&uniformBuffer);
 		}
 
 		// Reset cmd pool for this frame
@@ -737,13 +737,18 @@ public:
 		}
 
 		// Sumbit and Present
+		FlushResourceUpdateDesc flushUpdateDesc = {};
+		flushUpdateDesc.mNodeIndex = 0;
+		flushResourceUpdates(&flushUpdateDesc);
+		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
 		submitDesc.mSignalSemaphoreCount = 1;
-		submitDesc.mWaitSemaphoreCount = 1;
+		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppCmds = &cmd;
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
-		submitDesc.ppWaitSemaphores = &pImageAcquiredSemaphore;
+		submitDesc.ppWaitSemaphores = waitSemaphores;
 		submitDesc.pSignalFence = elem.pFence;
 		queueSubmit(pGraphicsQueue, &submitDesc);
 
@@ -1085,7 +1090,7 @@ public:
 
 	void addCube(float width, float height, float depth)
 	{
-		float cubePoints[] =
+		static float cubePoints[] =
 		{
 			//Position				     //Normals			    //TexCoords
 			-width,  -height,  -depth  ,  0.0f,   0.0f,  -1.0f,   0.0f, 0.0f,

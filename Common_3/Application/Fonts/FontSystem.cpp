@@ -130,19 +130,16 @@ static void fonsImplementationRenderText(
 #ifndef __ANDROID__
 		waitQueueIdle(pCmd->pQueue);
 #endif
-
-		SyncToken         token = {};
-		TextureUpdateDesc updateDesc = {};
-		updateDesc.pTexture = gFontstash.pAtlasTexture;
+		TextureUpdateDesc updateDesc = { gFontstash.pAtlasTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
 		beginUpdateResource(&updateDesc);
-		for (uint32_t r = 0; r < updateDesc.mRowCount; ++r)
+		TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
+		for (uint32_t r = 0; r < subresource.mRowCount; ++r)
 		{
 			memcpy(
-				updateDesc.pMappedData + r * updateDesc.mDstRowStride, gFontstash.pPixels + r * updateDesc.mSrcRowStride,
-				updateDesc.mSrcRowStride);
+				subresource.pMappedData + r * subresource.mDstRowStride, gFontstash.pPixels + r * subresource.mSrcRowStride,
+				subresource.mSrcRowStride);
 		}
-		endUpdateResource(&updateDesc, &token);
-		waitForToken(&token);
+		endUpdateResource(&updateDesc);
 
 		gFontstash.mUpdateTexture = false;
 	}
@@ -157,7 +154,7 @@ static void fonsImplementationRenderText(
 		float4 vert = { verts[impl * 2 + 0], verts[impl * 2 + 1], tcoords[impl * 2 + 0], tcoords[impl * 2 + 1] };
 		memcpy((void*)&vtx[impl], &vert, sizeof(vert));
 	}
-	endUpdateResource(&update, NULL);
+	endUpdateResource(&update);
 
 	// extract color
 	float4 color = unpackA8B8G8R8_SRGB(*colors);
@@ -191,7 +188,7 @@ static void fonsImplementationRenderText(
 		BufferUpdateDesc    updateDesc = { uniformBlock.pBuffer, uniformBlock.mOffset };
 		beginUpdateResource(&updateDesc);
 		memcpy(updateDesc.pMappedData, &mvp, sizeof(mvp));
-		endUpdateResource(&updateDesc, NULL);
+		endUpdateResource(&updateDesc);
 
 		const uint32_t size = sizeof(mvp);
 		const uint32_t stride = sizeof(float4);
@@ -287,7 +284,7 @@ bool initFontSystem(FontSystemDesc* pDesc)
 	desc.mHeight = gFontstash.mHeight;
 	desc.mMipLevels = 1;
 	desc.mSampleCount = SAMPLE_COUNT_1;
-	desc.mStartState = RESOURCE_STATE_COMMON;
+	desc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	desc.mWidth = gFontstash.mWidth;
 	desc.pName = "Fontstash Texture";
 	TextureLoadDesc loadDesc = {};

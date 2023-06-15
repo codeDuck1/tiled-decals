@@ -327,7 +327,7 @@ uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGly
 	textureDesc.mHeight = height;
 	textureDesc.mMipLevels = 1;
 	textureDesc.mSampleCount = SAMPLE_COUNT_1;
-	textureDesc.mStartState = RESOURCE_STATE_COMMON;
+	textureDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	textureDesc.mWidth = width;
 	textureDesc.pName = "ImGui Font Texture";
 	loadDesc.pDesc = &textureDesc;
@@ -335,14 +335,15 @@ uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGly
 	addResource(&loadDesc, &token);
 	waitForToken(&token);
 
-	TextureUpdateDesc updateDesc = { pTexture };
+	TextureUpdateDesc updateDesc = { pTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
 	beginUpdateResource(&updateDesc);
-	for (uint32_t r = 0; r < updateDesc.mRowCount; ++r)
+	TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
+	for (uint32_t r = 0; r < subresource.mRowCount; ++r)
 	{
-		memcpy(updateDesc.pMappedData + r * updateDesc.mDstRowStride,
-			pixels + r * updateDesc.mSrcRowStride, updateDesc.mSrcRowStride);
+		memcpy(subresource.pMappedData + r * subresource.mDstRowStride,
+			pixels + r * subresource.mSrcRowStride, subresource.mSrcRowStride);
 	}
-	endUpdateResource(&updateDesc, &token);
+	endUpdateResource(&updateDesc);
 
 	arrpush(pUserInterface->mFontTextures, pTexture);
 	
@@ -2778,12 +2779,12 @@ void cmdDrawUserInterface(Cmd* cmd)
 		BufferUpdateDesc  update = { pUserInterface->pVertexBuffer, vtx_dst };
 		beginUpdateResource(&update);
 		memcpy(update.pMappedData, cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.size() * sizeof(ImDrawVert));
-		endUpdateResource(&update, NULL);
+		endUpdateResource(&update);
 
 		update = { pUserInterface->pIndexBuffer, idx_dst };
 		beginUpdateResource(&update);
 		memcpy(update.pMappedData, cmd_list->IdxBuffer.Data, cmd_list->IdxBuffer.size() * sizeof(ImDrawIdx));
-		endUpdateResource(&update, NULL);
+		endUpdateResource(&update);
 
 		vtx_dst += (cmd_list->VtxBuffer.size() * sizeof(ImDrawVert));
 		idx_dst += (cmd_list->IdxBuffer.size() * sizeof(ImDrawIdx));
@@ -2801,8 +2802,8 @@ void cmdDrawUserInterface(Cmd* cmd)
 	};
 	BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
 	beginUpdateResource(&update);
-	*((mat4*)update.pMappedData) = *(mat4*)mvp;
-	endUpdateResource(&update, NULL);
+	memcpy(update.pMappedData, &mvp, sizeof(mvp));
+	endUpdateResource(&update);
 
 	const uint32_t vertexStride = sizeof(ImDrawVert);
 
