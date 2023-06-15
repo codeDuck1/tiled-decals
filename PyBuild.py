@@ -1403,9 +1403,17 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	return 0
 
 def GetGdkDir():
-	return os.environ['GameDK'] + 'bin/'
+	return os.environ['GameDK'] + 'bin\\'
 
 def TestXboxProjects(benchmarkFrames):
+	# xbconfig Key[=[Value]] [Key[=[Value]] ...] [/X[[:]address]] [/D]
+	# xbapp [command-independent-options] <command> [command-specific-options]
+	# /X address -> Specifies the address of the console to connect to. This does not change the default console.
+	# -----------------------------------------------------------------------------------------------------------
+	# Note that the IP address is specified differently depending on the executable!
+	# xbconfig keyvaluepairs /X192.168.0.205
+	# xbapp /X 192.168.0.205 terminate appidentifier
+
 	errorOccured = False
 	FNULL = open(os.devnull, 'w')
 
@@ -1518,8 +1526,8 @@ def TestXboxProjects(benchmarkFrames):
 		filenameWithoutExe = filename.split('.exe')[0]
 
 		#wait for home to run. something is probably wrong by that point
-		command = [gdkDir+'xbapp', "query","/X"+consoleIP, homePackageName]
-		commandLaunchHome = [gdkDir+'xbapp', "launch","/X"+consoleIP, homePackageName]
+		command = [gdkDir+'xbapp', "/X", consoleIP, "query", homePackageName]
+		commandLaunchHome = [gdkDir+'xbapp', "/X", consoleIP, "launch", homePackageName]
 		timeout = time.time() + float(60)
 		backAtHome = False
 		print("Waiting for Dashboard to run.")
@@ -1541,7 +1549,7 @@ def TestXboxProjects(benchmarkFrames):
 		oldDumpPaths = getCrashDumpFilePaths()
 		oldDumpCount = len(oldDumpPaths)
 
-		command = [gdkDir+'xbapp',"launch","/X"+consoleIP, appName]
+		command = [gdkDir+'xbapp', "/X", consoleIP, "launch", appName]
 
 		if benchmarkFrames > 0:
 			command.append("-b")
@@ -1553,17 +1561,19 @@ def TestXboxProjects(benchmarkFrames):
 		#Make sure app launches
 		if len(output) < 2 or not "successfully" in output[1]:
 			errorOccured = True
-			command = [gdkDir+'xbapp',"terminate","/X"+consoleIP, appName]
+			command = [gdkDir+'xbapp', "/X", consoleIP, "terminate", appName]
 			output = XBoxCommand(command)
 			print ("The operation failed")
 			failedTests.append({'name':appName, 'gpu':"", 'reason':"Failed to launch app", 'time':time.time()-startTime})
 			continue
 
 
-		command = [gdkDir+'xbapp',"query","/X"+consoleIP, appName]
+		command = [gdkDir+'xbapp', "/X", consoleIP, "query", appName]
 		isRunning = int(1)
 		testingComplete = False
 		dumpFilePath = "NoNewCrashDumpWasFound"
+		timedOut = False
+		dumpFileFound = False
 
 		#Check if app terminatese or times out
 		print("Waiting for App to terminate")
@@ -1580,9 +1590,10 @@ def TestXboxProjects(benchmarkFrames):
 
 		# Timeout Error
 		if isRunning != 0:
+			timedOut = True
 			errorOccured = True
 			print ("Timeout: " + appName + "\n")
-			command = [gdkDir+'xbapp',"terminate","/X"+consoleIP, appName]
+			command = [gdkDir+'xbapp', "/X", consoleIP, "terminate", appName]
 			output = XBoxCommand(command)
 			failedTests.append({'name':appName, 'gpu':"", 'reason':"Runtime failure", 'time':elapsedTime})
 		else:
@@ -1619,6 +1630,7 @@ def TestXboxProjects(benchmarkFrames):
 					if filenameWithoutExe in path:
 						dumpFilePath = path
 						testingComplete = False
+						dumpFileFound = True
 						break
 
 			# get the memory leak file path
@@ -1651,7 +1663,7 @@ def TestXboxProjects(benchmarkFrames):
 			quotedCommand = [f'"{x}"' for x in command]
 			return f"& {' '.join(quotedCommand)}"
 
-		if testingComplete == False:
+		if dumpFileFound == True:
 			def ExecuteCdb(commands: str, timeout: int, parseParagraph: bool = False, prefixToParse: str = None) -> str:
 				cdbPath = os.path.join("C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd.exe")
 				gdkSymbolPath = os.path.join(os.getenv("GXDKLatest"), "gameKit\\symbols")
@@ -1669,9 +1681,15 @@ def TestXboxProjects(benchmarkFrames):
 					return cdbOutput[parseBegin:parseEnd]
 				return cdbOutput
 
+			print("Error: application crashed")
 			print("Stack Trace:")
 			stackOutput = ExecuteCdb("!sym noisy;.lines -e;.reload /f;!analyze -v", 60, True, "STACK_TEXT:")
 			print(stackOutput)
+		elif timedOut == False:
+			print("Error: application crashed")
+			print("Error: failed to locate (mini)dump file")
+		else:
+			print("Error: application timed out")
 
 		cleanupSharedFiles()
 
@@ -1700,6 +1718,11 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	controlTargetExe = os.path.join(switchToolsDir, "ControlTarget.exe")
 	runOnTargetExe = os.path.join(switchToolsDir, "RunOnTarget.exe")
 	dumpDirectory = os.path.join(str(Path.home()), "PyBuildSwitchDumps")
+
+	#if stack trace dumping fails later on,
+	#we don't want to mislead whoever is reading the logs
+	#with unrelated data from a previous run
+	shutil.rmtree(dumpDirectory, ignore_errors=True)
 	os.makedirs(dumpDirectory, exist_ok=True)
 
 	#get paths for exe in Loose folder
@@ -1762,10 +1785,9 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 					numLines = int(f.readline())
 					for _ in range(numLines):
 						offset = f.readline().strip()
-						if offset == "??":
-							print("?? (unknown symbol)")
-						else:
-							subprocess.run([addr2line, "-a", "-f", "-C", "-i", "-p", "-e", f"{nssPath}", offset])
+						args = [addr2line, "-a", "-f", "-C", "-i", "-p", "-e", f"{nssPath}", offset]
+						#print(" ".join(args))
+						subprocess.run(args)
 				print("\n\n")
 			except Exception as e:
 				print(f"Failed to print stack trace due to {e}")
