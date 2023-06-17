@@ -4608,8 +4608,6 @@ void mtl_cmdExecuteIndirect(
 
 				[pCmd->pBlitEncoder optimizeIndirectCommandBuffer:pIndirectBuffer->pIndirectCommandBuffer
 														  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
-				// Next encoder should waitForFence to make sure this command is completed
-				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
 				return;
 			}
 			else if (drawType == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
@@ -4622,8 +4620,6 @@ void mtl_cmdExecuteIndirect(
 				}
 				[pCmd->pBlitEncoder resetCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
 												  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
-				// Next encoder should waitForFence to make sure this command is completed
-				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
 				return;
 			}
 			else if ((pIndirectBuffer->pIndirectCommandBuffer || drawType == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
