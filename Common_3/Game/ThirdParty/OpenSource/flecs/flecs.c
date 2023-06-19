@@ -40715,9 +40715,6 @@ bool observer_run(ecs_iter_t *it) {
         prev_table = &world->store.root;
     }
 
-    static int obs_count = 0;
-    obs_count ++;
-
     /* Populate the column for the term that triggered. This will allow the
      * matching algorithm to pick the right column in case the term is a
      * wildcard matching multiple columns. */

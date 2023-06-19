@@ -279,10 +279,10 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 // This way we also avoid to link to this library
 #define ENABLE_FORGE_ANDROID_SHADERC
 
-#ifdef TARGET_IOS
-	//needed for ios haptics. Because we have to link CoreHaptics libs
-	//Comment to avoid linking CoreHaptics and using haptics feature.
-	#define ENABLE_FORGE_IOS_HAPTICS
+#if TARGET_OS_IPHONE || (defined(MAC_OS_VERSION_11_0) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_11_0)
+   //needed for GC haptics. Because we have to link CoreHaptics libs
+   //Comment to avoid linking CoreHaptics and using haptics feature.
+   #define ENABLE_FORGE_GC_HAPTICS
 #endif
 //Uncomment this to enable empty mounts
 //used for absolute paths

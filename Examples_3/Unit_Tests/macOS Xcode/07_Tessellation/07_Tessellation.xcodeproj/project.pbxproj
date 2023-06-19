@@ -18,6 +18,8 @@
 		5CABF3782141544600EFD76A /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CABF3772141544600EFD76A /* GameController.framework */; };
 		650CCC592223C6BC003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC582223C6BC003533D9 /* MetalPerformanceShaders.framework */; };
 		650CCC5B2223C83C003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC5A2223C83C003533D9 /* MetalPerformanceShaders.framework */; };
+		997EE4E52A37F42500FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE4E42A37F42500FB75C1 /* GameController.framework */; };
+		997EE5062A37F4D300FB75C1 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5052A37F4D300FB75C1 /* CoreHaptics.framework */; };
 		99E0AC7728594DDC00AB602D /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 99E0AC7628594DDC00AB602D /* CoreHaptics.framework */; };
 		B2087DEB21421A54006F372D /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DE921421A54006F372D /* MetalKit.framework */; };
 		B2087DEC21421A54006F372D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DEA21421A54006F372D /* Metal.framework */; };
@@ -80,6 +82,8 @@
 		97C9095E25BF41A1003C978D /* grass.tese.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = grass.tese.fsl; path = ../../../src/07_Tessellation/Shaders/FSL/grass.tese.fsl; sourceTree = "<group>"; };
 		97C9095F25BF41A2003C978D /* grass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = grass.vert.fsl; path = ../../../src/07_Tessellation/Shaders/FSL/grass.vert.fsl; sourceTree = "<group>"; };
 		97C9096025BF41A2003C978D /* compute.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = compute.comp.fsl; path = ../../../src/07_Tessellation/Shaders/FSL/compute.comp.fsl; sourceTree = "<group>"; };
+		997EE4E42A37F42500FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
+		997EE5052A37F4D300FB75C1 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		99E0AC7628594DDC00AB602D /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS16.0.sdk/System/Library/Frameworks/CoreHaptics.framework; sourceTree = DEVELOPER_DIR; };
 		B2087DE921421A54006F372D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B2087DEA21421A54006F372D /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -115,7 +119,9 @@
 			files = (
 				650CCC592223C6BC003533D9 /* MetalPerformanceShaders.framework in Frameworks */,
 				B2087DEB21421A54006F372D /* MetalKit.framework in Frameworks */,
+				997EE4E52A37F42500FB75C1 /* GameController.framework in Frameworks */,
 				B2087DEC21421A54006F372D /* Metal.framework in Frameworks */,
+				997EE5062A37F4D300FB75C1 /* CoreHaptics.framework in Frameworks */,
 				5C172F9821414AB70074EE71 /* libThe-Forge.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -153,6 +159,8 @@
 		28A5ADF8201F7679000E571F /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				997EE5052A37F4D300FB75C1 /* CoreHaptics.framework */,
+				997EE4E42A37F42500FB75C1 /* GameController.framework */,
 				99E0AC7628594DDC00AB602D /* CoreHaptics.framework */,
 				E970F790233C5EE2009FE7C4 /* libbz2.tbd */,
 				E970F792233C5EEB009FE7C4 /* libbz2.tbd */,

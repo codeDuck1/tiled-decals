@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		651017B522253A5E009A1174 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */; };
+		997EE5522A380B4000FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE54F2A380B4000FB75C1 /* GameController.framework */; };
+		997EE5552A380BB000FB75C1 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5542A380BAF00FB75C1 /* CoreHaptics.framework */; };
 		B204599625EE57E0004548FC /* TaskManager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B204599325EE57E0004548FC /* TaskManager.cpp */; };
 		B204599725EE57E0004548FC /* AuraTaskManagerImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B204599425EE57E0004548FC /* AuraTaskManagerImpl.cpp */; };
 		B204599F25EE58DD004548FC /* MTDefaultAppInterop.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B204599B25EE58DD004548FC /* MTDefaultAppInterop.cpp */; };
@@ -42,10 +44,8 @@
 		D2B157271F1CD2CA0037A8C8 /* Aura.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* Aura.cpp */; };
 		D2C8A3CE1F1394F10099B68D /* Geometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* Geometry.cpp */; };
 		E94B94B5234C3589006EA1F3 /* macOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = E94B94AC234C3589006EA1F3 /* macOSAppDelegate.m */; };
-		E9A43928233DD6B0005BF1C7 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43927233DD6B0005BF1C7 /* CoreGraphics.framework */; };
 		E9A4392A233DD6BE005BF1C7 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43929233DD6BE005BF1C7 /* IOKit.framework */; };
 		E9A4392C233DD6CC005BF1C7 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A4392B233DD6CC005BF1C7 /* AppKit.framework */; };
-		E9A4392D233DD6DE005BF1C7 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43927233DD6B0005BF1C7 /* CoreGraphics.framework */; };
 		E9A4392F233DD6FA005BF1C7 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A4392E233DD6FA005BF1C7 /* QuartzCore.framework */; };
 		EA463C961EF81E8F005AC8C7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA463C951EF81E8F005AC8C7 /* Assets.xcassets */; };
 		EA463CA81EF81E8F005AC8C7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = EA463CA61EF81E8F005AC8C7 /* MainMenu.xib */; };
@@ -101,6 +101,8 @@
 		5C24D9AF28A2EE9B00CEBD10 /* fill_rsm_alpha.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = fill_rsm_alpha.vert.fsl; path = ../src/Shaders/FSL/fill_rsm_alpha.vert.fsl; sourceTree = "<group>"; };
 		5C24D9B028A2EE9B00CEBD10 /* triangle_filtering.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = triangle_filtering.comp.fsl; path = ../src/Shaders/FSL/triangle_filtering.comp.fsl; sourceTree = "<group>"; };
 		651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
+		997EE54F2A380B4000FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
+		997EE5542A380BAF00FB75C1 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		B204599325EE57E0004548FC /* TaskManager.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = TaskManager.cpp; path = ../../src/AuraMiddlewareImpl/TaskManager.cpp; sourceTree = "<group>"; };
 		B204599425EE57E0004548FC /* AuraTaskManagerImpl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = AuraTaskManagerImpl.cpp; path = ../../src/AuraMiddlewareImpl/AuraTaskManagerImpl.cpp; sourceTree = "<group>"; };
 		B204599525EE57E0004548FC /* TaskManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TaskManager.h; path = ../../src/AuraMiddlewareImpl/TaskManager.h; sourceTree = "<group>"; };
@@ -181,10 +183,10 @@
 				B235DC7D20EC387500592362 /* Metal.framework in Frameworks */,
 				E9A4392F233DD6FA005BF1C7 /* QuartzCore.framework in Frameworks */,
 				E9A4392A233DD6BE005BF1C7 /* IOKit.framework in Frameworks */,
-				E9A43928233DD6B0005BF1C7 /* CoreGraphics.framework in Frameworks */,
+				997EE5522A380B4000FB75C1 /* GameController.framework in Frameworks */,
 				E9A4392C233DD6CC005BF1C7 /* AppKit.framework in Frameworks */,
 				B235DC7E20EC387500592362 /* MetalKit.framework in Frameworks */,
-				E9A4392D233DD6DE005BF1C7 /* CoreGraphics.framework in Frameworks */,
+				997EE5552A380BB000FB75C1 /* CoreHaptics.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -419,6 +421,8 @@
 		EA463C8D1EF81E8F005AC8C7 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				997EE5542A380BAF00FB75C1 /* CoreHaptics.framework */,
+				997EE54F2A380B4000FB75C1 /* GameController.framework */,
 				E9A4392E233DD6FA005BF1C7 /* QuartzCore.framework */,
 				E9A4392B233DD6CC005BF1C7 /* AppKit.framework */,
 				E9A43929233DD6BE005BF1C7 /* IOKit.framework */,

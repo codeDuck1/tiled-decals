@@ -35,9 +35,9 @@
 
 #ifdef __APPLE__
 #ifdef TARGET_IOS
-#include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/GainputIos.h"
+#include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/apple/GainputIos.h"
 #else
-#include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/GainputMac.h"
+#include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/apple/GainputMac.h"
 #endif
 #endif
 
@@ -51,7 +51,7 @@
 
 #ifdef TARGET_IOS
 #include <UIKit/UIView.h>
-#include "../Application/ThirdParty/OpenSource/gainput/lib/source/gainput/touch/GainputInputDeviceTouchIos.h"
+#include "../Application/ThirdParty/OpenSource/gainput/lib/source/gainput/apple/GainputInputDeviceTouchIos.h"
 #else
 #import <Cocoa/Cocoa.h>
 #endif

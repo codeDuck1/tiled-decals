@@ -2,49 +2,58 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput">
-      <UniqueIdentifier>{7946a0b6-a165-401f-874b-823200beb1cf}</UniqueIdentifier>
+      <UniqueIdentifier>{e6283795-db5a-49b5-9691-d571c6556a8a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source">
-      <UniqueIdentifier>{16f9d90f-c406-4665-88ce-740305b498b5}</UniqueIdentifier>
+      <UniqueIdentifier>{f835fe39-c93a-4312-b586-786e3fbe7da1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib">
-      <UniqueIdentifier>{1c6267cb-53f7-4d10-aae1-fd3833eb554d}</UniqueIdentifier>
+      <UniqueIdentifier>{d8723ca2-48b0-4179-9a65-c3a72297e69d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput">
-      <UniqueIdentifier>{3cadf00f-7865-4da7-afed-b36be7062002}</UniqueIdentifier>
+      <UniqueIdentifier>{798560b8-ddfe-433c-abb4-298842e682b5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource">
-      <UniqueIdentifier>{bdcbe0e6-c65f-4dd7-9ae9-0c2086811db5}</UniqueIdentifier>
+      <UniqueIdentifier>{3e8986bb-f421-47a4-a948-c4995def4261}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty">
-      <UniqueIdentifier>{bc3ded25-da6d-4961-9cbd-d9efb06953d8}</UniqueIdentifier>
+      <UniqueIdentifier>{9aa35935-ad6c-4871-9f2c-5587336e9e6c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application">
-      <UniqueIdentifier>{9998f0c6-2105-4c4b-ad55-9b1d7cd38114}</UniqueIdentifier>
+      <UniqueIdentifier>{4a5611a9-1f08-4407-9347-fe2e7dd417ff}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3">
-      <UniqueIdentifier>{9f16d12c-5ae6-456a-a543-31c326acead6}</UniqueIdentifier>
+      <UniqueIdentifier>{87b5dadf-0fb2-48d6-8477-11014b922002}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard">
-      <UniqueIdentifier>{329ec67c-f2d6-4a6b-b5ab-5133a3684e37}</UniqueIdentifier>
+      <UniqueIdentifier>{17d79cad-cf7b-47ec-b96b-e424c769df33}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse">
-      <UniqueIdentifier>{b02d8c17-ed35-4b70-85e8-17b64f16cf0e}</UniqueIdentifier>
+      <UniqueIdentifier>{967cd533-9dec-40e0-bb6f-775a82600d1e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad">
-      <UniqueIdentifier>{8d5687d9-730c-4c45-81e8-a1e0140a7284}</UniqueIdentifier>
+      <UniqueIdentifier>{db354cdf-4150-4557-8f1b-688f23b1e6a9}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch">
-      <UniqueIdentifier>{777ec3fa-476b-45e2-b7b5-0ca547762583}</UniqueIdentifier>
+      <UniqueIdentifier>{6651306d-9ffb-4190-a0b4-503247650e91}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Prospero\Common_3\Application\Input">
+      <UniqueIdentifier>{e6cc3ab1-a610-496d-9812-07732cde8b10}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero\Common_3\Application">
-      <UniqueIdentifier>{f40646ae-932c-4987-a3fb-b615e915739b}</UniqueIdentifier>
+      <UniqueIdentifier>{ef9dc5a7-e93f-498b-b4fc-c65d350f5f20}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero\Common_3">
-      <UniqueIdentifier>{ff522d3b-7468-46d8-88b7-eff2b9f87e28}</UniqueIdentifier>
+      <UniqueIdentifier>{7f0183f2-40fb-42e0-86e3-0422e1717e90}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero">
-      <UniqueIdentifier>{29d705fc-b1ed-463d-9687-68b8c2905e97}</UniqueIdentifier>
+      <UniqueIdentifier>{863785d0-e616-4af0-85bf-5376146e249a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\linux">
+      <UniqueIdentifier>{06205110-8b42-4461-bc31-2c91ad2ea3df}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\windows">
+      <UniqueIdentifier>{a548957a-3f2e-4665-a04e-69c212751e09}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -84,14 +93,14 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
       <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h">
-      <Filter>Prospero\Common_3\Application</Filter>
+    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\Input\GainputInputDevicePadProspero.h">
+      <Filter>Prospero\Common_3\Application\Input</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h">
-      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
+    <ClInclude Include="..\..\lib\source\gainput\linux\GainputHelpersEvdev.h">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\linux</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h">
-      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
+    <ClInclude Include="..\..\lib\source\gainput\windows\GainputWindows.h">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\windows</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

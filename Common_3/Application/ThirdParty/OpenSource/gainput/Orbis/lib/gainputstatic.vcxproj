@@ -86,9 +86,9 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h" />
-    <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h" />
-    <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h" />
+    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\Input\GainputInputDevicePadOrbis.h" />
+    <ClInclude Include="..\..\lib\source\gainput\linux\GainputHelpersEvdev.h" />
+    <ClInclude Include="..\..\lib\source\gainput\windows\GainputWindows.h" />
   </ItemGroup>
   <Import Condition="'$(ConfigurationType)' == 'Makefile' and Exists('$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets')" Project="$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

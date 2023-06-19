@@ -37,6 +37,9 @@
     <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch">
       <UniqueIdentifier>{e82beb4e-1a3e-411c-9c06-73d437a3810d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="PS4\Common_3\Application\Input">
+      <UniqueIdentifier>{ef8aa3d1-e965-4aa3-a6c4-7ab8e79ed4d0}</UniqueIdentifier>
+    </Filter>
     <Filter Include="PS4\Common_3\Application">
       <UniqueIdentifier>{3f9ea44c-536d-4f4d-bc81-3d87797ea762}</UniqueIdentifier>
     </Filter>
@@ -45,6 +48,12 @@
     </Filter>
     <Filter Include="PS4">
       <UniqueIdentifier>{30749b9b-db5d-4f47-a368-2001601e398f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\linux">
+      <UniqueIdentifier>{da9f6093-f034-49f7-871f-9f0fa3c1b80e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\windows">
+      <UniqueIdentifier>{0f8f9c19-f6ee-4ec3-bb50-2d78237cb6fb}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -84,14 +93,14 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp">
       <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\GainputInputDevicePadOrbis.h">
-      <Filter>PS4\Common_3\Application</Filter>
+    <ClInclude Include="..\..\..\..\..\..\..\PS4\Common_3\Application\Input\GainputInputDevicePadOrbis.h">
+      <Filter>PS4\Common_3\Application\Input</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h">
-      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
+    <ClInclude Include="..\..\lib\source\gainput\linux\GainputHelpersEvdev.h">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\linux</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h">
-      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput</Filter>
+    <ClInclude Include="..\..\lib\source\gainput\windows\GainputWindows.h">
+      <Filter>Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\windows</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

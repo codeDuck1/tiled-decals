@@ -25,7 +25,7 @@
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboard.cpp" />
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\mouse\GainputInputDeviceMouse.cpp" />
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePad.cpp" />
-    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.cpp" />
+    <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDeviceGestureDetectorAndroid.cpp" />
     <ClCompile Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouch.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -45,24 +45,23 @@
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputManager.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputMap.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputInputState.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputIos.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputLog.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\include\gainput\GainputMapFilters.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInAndroid.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDeviceBuiltInAndroid.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInImpl.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\builtin\GainputInputDeviceBuiltInNull.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputDev.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\dev\GainputMemoryStream.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\GainputHelpersEvdev.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardAndroid.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\linux\GainputHelpersEvdev.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDeviceKeyboardAndroid.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardImpl.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputInputDeviceKeyboardNull.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\keyboard\GainputKeyboardKeyNames.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadAndroid.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDevicePadAndroid.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadImpl.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\pad\GainputInputDevicePadNull.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceGestureDetectorAndroid.h" />
-    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchAndroid.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDeviceGestureDetectorAndroid.h" />
+    <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\android\GainputInputDeviceTouchAndroid.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchImpl.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputInputDeviceTouchNull.h" />
     <ClInclude Include="..\..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\lib\source\gainput\touch\GainputTouchInfo.h" />

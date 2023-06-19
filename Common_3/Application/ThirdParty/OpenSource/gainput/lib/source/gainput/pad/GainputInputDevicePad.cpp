@@ -8,30 +8,31 @@
 #include "../../../include/gainput/GainputLog.h"
 
 #if defined(GAINPUT_PLATFORM_LINUX)
-	#include "GainputInputDevicePadLinux.h"
+	#include "../linux/GainputInputDevicePadLinux.h"
 	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_WIN)
-	#include "GainputInputDevicePadWin.h"
+	#include "../windows/GainputInputDevicePadWin.h"
 	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_IOS) || defined(GAINPUT_PLATFORM_TVOS)
-	#include "GainputInputDevicePadIos.h"
+#include "../apple/GainputInputDevicePadAppleGCKit.h"
 #elif defined(GAINPUT_PLATFORM_MAC)
-	#include "GainputInputDevicePadMac.h"
+	#include "../apple/GainputInputDevicePadAppleGCKit.h"
+	#include "../apple/GainputInputDevicePadMac.h"
 	#include "GainputInputDevicePadHID.h"
 #elif defined(GAINPUT_PLATFORM_ANDROID)
-	#include "GainputInputDevicePadAndroid.h" 
+	#include "../android/GainputInputDevicePadAndroid.h" 
 #elif defined(GAINPUT_PLATFORM_QUEST)
-	#include "GainputInputDevicePadQuest.h" 
+	#include "../quest/GainputInputDevicePadQuest.h" 
 #elif defined (GAINPUT_PLATFORM_XBOX_ONE)
-	#include "../../../../../../../../../Xbox/Common_3/Application/GainputInputDevicePadXboxOne.h"
+	#include "../../../../../../../../../Xbox/Common_3/Application/Input/GainputInputDevicePadXboxOne.h"
 #elif defined(GAINPUT_PLATFORM_NX64)
-#include "../../../../../../../../../Switch/Common_3/Application/GainputInputDevicePadNX.h"
+#include "../../../../../../../../../Switch/Common_3/Application/Input/GainputInputDevicePadNX.h"
 #elif defined(GAINPUT_PLATFORM_GGP)
 	#include "../../../../../../../../Stadia/Common_3/OS/Input/GainputInputDevicePadGGP.h"
 #elif defined(GAINPUT_PLATFORM_ORBIS)
-#include "../../../../../../../../../PS4/Common_3/Application/GainputInputDevicePadOrbis.h"
+#include "../../../../../../../../../PS4/Common_3/Application/Input/GainputInputDevicePadOrbis.h"
 #elif defined(GAINPUT_PLATFORM_PROSPERO)
-#include "../../../../../../../../../Prospero/Common_3/Application/GainputInputDevicePadProspero.h"
+#include "../../../../../../../../../Prospero/Common_3/Application/Input/GainputInputDevicePadProspero.h"
 #endif
 
 #include "GainputInputDevicePadNull.h"
@@ -147,9 +148,17 @@ InputDevicePad::InputDevicePad(InputManager& manager, DeviceId device, unsigned 
 #elif defined(GAINPUT_PLATFORM_WIN)
 	impl_ = manager.GetAllocator().New<InputDevicePadImplWin>(manager, *this, index_, *state_, *previousState_);
 #elif defined(GAINPUT_PLATFORM_IOS) || defined(GAINPUT_PLATFORM_TVOS)
-	impl_ = manager.GetAllocator().New<InputDevicePadImplIos>(manager, *this, index_, *state_, *previousState_);
+	impl_ = manager.GetAllocator().New<InputDevicePadImplGCKit>(manager, *this, index_, *state_, *previousState_);
 #elif defined(GAINPUT_PLATFORM_MAC)
-	impl_ = manager.GetAllocator().New<InputDevicePadImplMac>(manager, *this, index_, *state_, *previousState_);
+	if(@available(macOS 11,*))
+	{
+		impl_ = manager.GetAllocator().New<InputDevicePadImplGCKit>(manager, *this, index_, *state_, *previousState_);
+	}
+	else
+	{
+		//fallback to previous implementation
+		impl_ = manager.GetAllocator().New<InputDevicePadImplMac>(manager, *this, index_, *state_, *previousState_);
+	}
 #elif defined(GAINPUT_PLATFORM_ANDROID)
 	impl_ = manager.GetAllocator().New<InputDevicePadImplAndroid>(manager, *this, index_, *state_, *previousState_);
 #elif defined(GAINPUT_PLATFORM_QUEST)

@@ -44,11 +44,14 @@
 	#elif TARGET_OS_IPHONE
 		#define GAINPUT_PLATFORM_IOS
 		//if this is enabled then we have linked with CoreHaptics
-		#if defined(ENABLE_FORGE_IOS_HAPTICS)
-			#define GAINPUT_IOS_HAPTICS
+		#if defined(ENABLE_FORGE_GC_HAPTICS)
+			#define GAINPUT_GC_HAPTICS
 		#endif
 	#elif TARGET_OS_MAC
 		#define GAINPUT_PLATFORM_MAC
+		#if defined(ENABLE_FORGE_GC_HAPTICS) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_11_0)
+			#define GAINPUT_GC_HAPTICS
+		#endif
 	#else
 		#error Gainput: Unknown/unsupported Apple platform!
 	#endif
