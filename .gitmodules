@@ -39,5 +39,5 @@
 	url = ../../Private/OculusMobileSDK.git
 	branch = master
 
-#Custom-Middleware/Ephemeris : master
+#Custom-Middleware/Ephemeris : Fix-Aura-CPUPropagation
 ## Custom-Middleware Repo next to Forge. Used by Jenkins.

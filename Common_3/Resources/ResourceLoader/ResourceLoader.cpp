@@ -648,6 +648,7 @@ typedef struct TextureUpdateDescInternal
 {
 	Texture*          pTexture;
 	FileStream        mStream;
+	Cmd*              pCmd;
 	MappedMemoryRange mRange;
 	uint32_t          mBaseMipLevel;
 	uint32_t          mMipLevels;
@@ -1252,7 +1253,7 @@ static UploadFunctionResult
 	MappedMemoryRange upload = dataAlreadyFilled ? texUpdateDesc.mRange : allocateStagingMemory(pCopyEngine, requiredSize, sliceAlignment, texture->mNodeIndex);
 	uint64_t          offset = 0;
 
-	Cmd* cmd = acquireCmd(pCopyEngine);
+	Cmd* cmd = texUpdateDesc.pCmd ? texUpdateDesc.pCmd : acquireCmd(pCopyEngine);
 	if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
 	{
 		TextureBarrier barrier = { texture, texUpdateDesc.mCurrentState, RESOURCE_STATE_COPY_DEST };
@@ -4593,6 +4594,7 @@ void endUpdateResource(TextureUpdateDesc* pTextureUpdate)
 	TextureUpdateDescInternal desc = {};
 	desc.pTexture = pTextureUpdate->pTexture;
 	desc.mRange = pTextureUpdate->mInternal.mMappedRange;
+	desc.pCmd = pTextureUpdate->pCmd;
 	desc.mBaseMipLevel = pTextureUpdate->mBaseMipLevel;
 	desc.mMipLevels = pTextureUpdate->mMipLevels;
 	desc.mBaseArrayLayer = pTextureUpdate->mBaseArrayLayer;
