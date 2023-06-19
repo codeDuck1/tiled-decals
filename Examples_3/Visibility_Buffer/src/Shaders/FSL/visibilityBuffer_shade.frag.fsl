@@ -23,7 +23,6 @@
 */
 
 // USERMACRO: SAMPLE_COUNT [1,2,4]
-// USERMACRO: USE_AMBIENT_OCCLUSION [0,1]
 // Uncomment this definition to use ray differentials method for calculating
 // gradients instead of screen-space projected triangles method.
 //#define USE_RAY_DIFFERENTIALS
@@ -47,7 +46,11 @@ STRUCT(VSOutput)
 	RES(Tex2D(float4), vbTex, UPDATE_FREQ_NONE, t0, binding = 14);
 #endif
 
-RES(Tex2D(float), aoTex, UPDATE_FREQ_NONE, t100, binding = 15);
+#if SAMPLE_COUNT > 1
+    RES(Tex2DMS(float, SAMPLE_COUNT), depthTex, UPDATE_FREQ_NONE, t100, binding = 15);
+#else
+    RES(Tex2D(float), depthTex, UPDATE_FREQ_NONE, t100, binding = 15);
+#endif
 
 RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 16);
 
@@ -237,10 +240,16 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
 
-	float ao = 1.0f;
-#if USE_AMBIENT_OCCLUSION
-	ao = LoadTex2D(Get(aoTex), Get(textureSampler), int2(In.position.xy), 0).x;
-#endif
+	float ao = calculateAoContrib(
+		Get(depthTexSize),
+		Get(aoIntensity),
+		Get(aoQuality),
+		Get(CameraPlane).y,
+		Get(CameraPlane).x,
+		Get(frustumPlaneSizeNormalized),
+		In.position.xy,
+		Get(depthTex),
+		Get(depthSampler));
 
 	bool isTwoSided = (alpha1_opaque0 == 1) && bool(Get(meshConstantsBuffer)[materialID].twoSided);
 	bool isBackFace = false;
@@ -288,13 +297,15 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			DiffuseColor,
 			F0,
 			Roughness,
-			Metallic,			
+			Metallic,
 			Get(depthSampler),
 			isBackFace,
 			fLightingMode,
 			shadowFactor);
-			
+	
 	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL * ao;
+	if (Get(visualizeAo) > 0)
+		shadedColor = f3(ao);
 	
 	// point lights
 	// Find the light cluster for the current pixel
@@ -332,6 +343,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 ambient = diffuseColor.xyz * ambientIntencity;
 
 	float3 FinalColor = shadedColor + ambient;
-	
+
 	RETURN(float4(FinalColor, 1.0));
 }

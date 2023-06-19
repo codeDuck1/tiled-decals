@@ -57,7 +57,7 @@
 
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported, 1) \
-	X(DisableHDAO, 0) \
+	X(DisableAO, 0) \
 	X(DisableGodRays, 0) \
 	X(MSAASampleCount, 2) \
 	X(AddGeometryPassThrough, 0)
@@ -252,11 +252,10 @@ typedef struct AppSettings
 
 	float mRetinaScaling = 1.5f;
 
-	// HDAO data
+	// AO data
 	DynamicUIWidgets mDynamicUIWidgetsAO;
-	bool              mEnableHDAO = true;
-	float mRejectRadius = 5.2f;
-	float mAcceptRadius = 0.12f;
+	bool              mEnableAO = true;
+	bool              mVisualizeAO = false;
 	float mAOIntensity = 3.0f;
 	int   mAOQuality = 2;
 
@@ -430,14 +429,6 @@ Pipeline*         pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
 RootSignature*    pRootSignatureVBShade = nullptr;
 DescriptorSet*    pDescriptorSetVBShade[2] = { NULL };
 /************************************************************************/
-// AO pipeline
-/************************************************************************/
-Shader*           pShaderAO[4 * MSAA_LEVELS_COUNT] = { nullptr };
-Pipeline*         pPipelineAO[4] = { nullptr };
-RootSignature*    pRootSignatureAO = nullptr;
-DescriptorSet*    pDescriptorSetAO = { NULL };
-uint32_t          gHDAORootConstantIndex = 0;
-/************************************************************************/
 // Resolve pipeline
 /************************************************************************/
 Shader*           pShaderResolve[MSAA_LEVELS_COUNT] = { nullptr };
@@ -502,7 +493,6 @@ RenderTarget* pDepthBuffer = NULL;
 RenderTarget* pRenderTargetVBPass = NULL;
 RenderTarget* pRenderTargetMSAA = NULL;
 RenderTarget* pRenderTargetShadow = NULL;
-RenderTarget* pRenderTargetAO = NULL;
 RenderTarget* pIntermediateRenderTarget = NULL;
 RenderTarget* pRenderTargetSun = NULL;
 RenderTarget* pRenderTargetSunResolved = NULL;
@@ -616,7 +606,6 @@ void SetupDebugTexturesWindow()
 	{
 		pVBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
 	}
-	pVBRTs[textureCount++] = pRenderTargetAO->pTexture;
 	pVBRTs[textureCount++] = pRenderTargetShadow->pTexture;
 
 	if (pDebugTexturesWindow)
@@ -750,7 +739,7 @@ public:
 
 		//turn off by default depending on gpu config rules
 		gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
-		gAppSettings.mEnableHDAO &= !gGpuSettings.mDisableHDAO;
+		gAppSettings.mEnableAO &= !gGpuSettings.mDisableAO;
 		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
 		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
 		gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
@@ -1059,7 +1048,7 @@ public:
 		gAppSettings.mAsyncCompute = false;
 		// High fill rate features are also disabled by default for performance.
 		gAppSettings.mEnableGodray = false;
-		gAppSettings.mEnableHDAO = false;
+		gAppSettings.mEnableAO = false;
 #endif
 
 		CheckboxWidget checkbox;
@@ -1210,25 +1199,18 @@ public:
 		uiCreateDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Space", &ddSpace, WIDGET_TYPE_DROPDOWN);
 
 		/************************************************************************/
-		// HDAO Settings
+		// AO Settings
 		/************************************************************************/
-		checkbox.pData = &gAppSettings.mEnableHDAO;
-		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable HDAO", &checkbox, WIDGET_TYPE_CHECKBOX));
+		checkbox.pData = &gAppSettings.mEnableAO;
+		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable AO", &checkbox, WIDGET_TYPE_CHECKBOX));
 
-		sliderFloat.pData = &gAppSettings.mAcceptRadius;
-		sliderFloat.mMin = 0.0f;
-		sliderFloat.mMax = 10.0f;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO accept radius", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-		sliderFloat.pData = &gAppSettings.mRejectRadius;
-		sliderFloat.mMin = 0.0f;
-		sliderFloat.mMax = 10.0f;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO reject radius", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+		checkbox.pData = &gAppSettings.mVisualizeAO;
+		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "Visualize AO", &checkbox, WIDGET_TYPE_CHECKBOX);
 
 		sliderFloat.pData = &gAppSettings.mAOIntensity;
 		sliderFloat.mMin = 0.0f;
 		sliderFloat.mMax = 10.0f;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO intensity radius", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
 
 		SliderIntWidget sliderInt;
 		sliderInt.pData = &gAppSettings.mAOQuality;
@@ -1236,7 +1218,7 @@ public:
 		sliderInt.mMax = 4;
 		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO Quality", &sliderInt, WIDGET_TYPE_SLIDER_INT);
 
-		if (gAppSettings.mEnableHDAO)
+		if (gAppSettings.mEnableAO)
 			uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, pGuiWindow);
 
 		static const char* curveConversionModeNames[] = { "Linear Scale", "Scurve" };
@@ -1982,9 +1964,6 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
-		// HDAO
-		setDesc = { pRootSignatureAO, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetAO);
 		// Resolve
 		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetResolve);
@@ -2018,7 +1997,6 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
-		removeDescriptorSet(pRenderer, pDescriptorSetAO);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
@@ -2158,8 +2136,8 @@ public:
 			vbShadeParams[6].ppBuffers = &pGeom->pVertexBuffers[2];
 			vbShadeParams[7].pName = "lights";
 			vbShadeParams[7].ppBuffers = &pLightsBuffer;
-			vbShadeParams[8].pName = "aoTex";
-			vbShadeParams[8].ppTextures = &pRenderTargetAO->pTexture;
+			vbShadeParams[8].pName = "depthTex";
+			vbShadeParams[8].ppTextures = &pDepthBuffer->pTexture;
 			vbShadeParams[9].pName = "shadowMap";
 			vbShadeParams[9].ppTextures = &pRenderTargetShadow->pTexture;
 			vbShadeParams[10].pName = "meshConstantsBuffer";
@@ -2193,13 +2171,6 @@ public:
 					updateDescriptorSet(pRenderer, i * 2 + j, pDescriptorSetVBShade[1], 7, vbShadeParamsPerFrame);
 				}
 			}
-		}
-		// HDAO
-		{
-			DescriptorData params[2] = {};
-			params[0].pName = "g_txDepth";
-			params[0].ppTextures = &pDepthBuffer->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetAO, 1, params);
 		}
 		// Resolve
 		{
@@ -2385,22 +2356,6 @@ public:
 		addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
 
 		/************************************************************************/
-		// HDAO render target
-		/************************************************************************/
-		RenderTargetDesc aoRTDesc = {};
-		aoRTDesc.mArraySize = 1;
-		aoRTDesc.mClearValue = optimizedColorClearBlack;
-		aoRTDesc.mDepth = 1;
-		aoRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		aoRTDesc.mFormat = TinyImageFormat_R8_UNORM;
-		aoRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		aoRTDesc.mHeight = height;
-		aoRTDesc.mSampleCount = SAMPLE_COUNT_1;
-		aoRTDesc.mSampleQuality = 0;
-		aoRTDesc.mWidth = width;
-		aoRTDesc.pName = "AO RT";
-		addRenderTarget(pRenderer, &aoRTDesc, &pRenderTargetAO);
-		/************************************************************************/
 		// Intermediate render target
 		/************************************************************************/
 		BEGINALLOCATION("Intermediate", depthAllocationOffset);
@@ -2485,7 +2440,6 @@ public:
 
 		removeRenderTarget(pRenderer, pIntermediateRenderTarget);
 		removeRenderTarget(pRenderer, pRenderTargetMSAA);
-		removeRenderTarget(pRenderer, pRenderTargetAO);
 		removeRenderTarget(pRenderer, pDepthBuffer);
 		removeRenderTarget(pRenderer, pRenderTargetVBPass);
 		removeRenderTarget(pRenderer, pRenderTargetShadow);
@@ -2499,8 +2453,7 @@ public:
 		const char* pTextureSamplerName = "textureFilter";
 		const char* pShadingSamplerNames[] = { "depthSampler", "textureSampler" };
 		Sampler*    pShadingSamplers[] = { pSamplerBilinearClamp, pSamplerBilinear };
-		const char* pAoSamplerName = "g_SamplePoint";
-
+		
 		Shader* pShaders[gNumGeomSets * 2] = {};
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
@@ -2521,13 +2474,6 @@ public:
 		shadeRootDesc.ppStaticSamplers = pShadingSamplers;
 		shadeRootDesc.mStaticSamplerCount = 2;
 		addRootSignature(pRenderer, &shadeRootDesc, &pRootSignatureVBShade);
-
-		RootSignatureDesc aoRootDesc = { pShaderAO, 4 * MSAA_LEVELS_COUNT };
-		aoRootDesc.ppStaticSamplerNames = &pAoSamplerName;
-		aoRootDesc.ppStaticSamplers = &pSamplerPointClamp;
-		aoRootDesc.mStaticSamplerCount = 1;
-		addRootSignature(pRenderer, &aoRootDesc, &pRootSignatureAO);
-		gHDAORootConstantIndex = getDescriptorIndexFromName(pRootSignatureAO, "HDAORootConstants");
 
 		RootSignatureDesc resolveRootDesc = { pShaderResolve, MSAA_LEVELS_COUNT };
 		addRootSignature(pRenderer, &resolveRootDesc, &pRootSignatureResolve);
@@ -2600,7 +2546,6 @@ public:
 	void removeRootSignatures()
 	{
 		removeRootSignature(pRenderer, pRootSignatureResolve);
-		removeRootSignature(pRenderer, pRootSignatureAO);
 
 		removeRootSignature(pRenderer, pRootSingatureSkybox);
 
@@ -2628,7 +2573,6 @@ public:
 		ShaderLoadDesc vbPass = {};
 		ShaderLoadDesc vbPassAlpha = {};
 		ShaderLoadDesc vbShade[2 * MSAA_LEVELS_COUNT] = {};
-		ShaderLoadDesc ao[4 * MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolvePass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolveGodrayPass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc clearBuffer = {};
@@ -2690,22 +2634,6 @@ public:
 			"resolveGodray_SAMPLE_4.frag"
 		};
 
-		const char* HDAOShaders[] =
-		{
-			"HDAO_SAMPLE_1_AO_QUALITY_1.frag",
-			"HDAO_SAMPLE_1_AO_QUALITY_2.frag",
-			"HDAO_SAMPLE_1_AO_QUALITY_3.frag",
-			"HDAO_SAMPLE_1_AO_QUALITY_4.frag",
-			"HDAO_SAMPLE_2_AO_QUALITY_1.frag",
-			"HDAO_SAMPLE_2_AO_QUALITY_2.frag",
-			"HDAO_SAMPLE_2_AO_QUALITY_3.frag",
-			"HDAO_SAMPLE_2_AO_QUALITY_4.frag",
-			"HDAO_SAMPLE_4_AO_QUALITY_1.frag",
-			"HDAO_SAMPLE_4_AO_QUALITY_2.frag",
-			"HDAO_SAMPLE_4_AO_QUALITY_3.frag",
-			"HDAO_SAMPLE_4_AO_QUALITY_4.frag"
-		};
-
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			for (uint32_t j = 0; j < 2; ++j)
@@ -2728,17 +2656,6 @@ public:
 		{
 			resolveGodrayPass[i].mStages[0].pFileName = "resolve.vert";
 			resolveGodrayPass[i].mStages[1].pFileName = resolveGodrayShaders[i];
-		}
-
-		// HDAO post-process shader
-		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
-		{
-			for (uint32_t j = 0; j < 4; ++j)
-			{
-				uint32_t index = i * 4 + j;
-				ao[index].mStages[0].pFileName = "HDAO.vert";
-				ao[index].mStages[1].pFileName = HDAOShaders[index];
-			}
 		}
 
 		// Triangle culling compute shader
@@ -2787,8 +2704,6 @@ public:
 		addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
 		addShader(pRenderer, &clearLights, &pShaderClearLightClusters);
 		addShader(pRenderer, &clusterLights, &pShaderClusterLights);
-		for (uint32_t i = 0; i < 4 * MSAA_LEVELS_COUNT; ++i)
-			addShader(pRenderer, &ao[i], &pShaderAO[i]);
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			addShader(pRenderer, &resolvePass[i], &pShaderResolve[i]);
@@ -2811,8 +2726,6 @@ public:
 		removeShader(pRenderer, pShaderClearBuffers);
 		removeShader(pRenderer, pShaderClusterLights);
 		removeShader(pRenderer, pShaderClearLightClusters);
-		for (uint32_t i = 0; i < 4 * MSAA_LEVELS_COUNT; ++i)
-			removeShader(pRenderer, pShaderAO[i]);
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			removeShader(pRenderer, pShaderResolve[i]);
@@ -3040,25 +2953,6 @@ public:
 
 			pipelineDesc.mExtensionCount = 0;
 		}
-		/************************************************************************/
-		// Setup HDAO post process pipeline
-		/************************************************************************/
-		GraphicsPipelineDesc& aoPipelineSettings = pipelineDesc.mGraphicsDesc;
-		aoPipelineSettings = { 0 };
-		aoPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		aoPipelineSettings.mRenderTargetCount = 1;
-		aoPipelineSettings.pDepthState = &depthStateDisableDesc;
-		aoPipelineSettings.pColorFormats = &pRenderTargetAO->mFormat;
-		aoPipelineSettings.mSampleCount = pRenderTargetAO->mSampleCount;
-		aoPipelineSettings.mSampleQuality = pRenderTargetAO->mSampleQuality;
-		aoPipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-		aoPipelineSettings.pRootSignature = pRootSignatureAO;
-		for (uint32_t i = 0; i < 4; ++i)
-		{
-			pipelineDesc.pName = "HDAO";
-			aoPipelineSettings.pShaderProgram = pShaderAO[gAppSettings.mMsaaIndex * 4 + i];
-			addPipeline(pRenderer, &pipelineDesc, &pPipelineAO[i]);
-		}
 
 		/************************************************************************/
 		// Setup Skybox pipeline
@@ -3210,9 +3104,6 @@ public:
 
 	void removePipelines()
 	{
-		for (uint32_t i = 0; i < 4; ++i)
-			removePipeline(pRenderer, pPipelineAO[i]);
-
 		removePipeline(pRenderer, pPipelineResolve);
 		removePipeline(pRenderer, pPipelineResolvePost);
 
@@ -3531,6 +3422,7 @@ public:
 		/************************************************************************/
 		/************************************************************************/
 	}
+
 	/************************************************************************/
 	// Scene update
 	/************************************************************************/
@@ -3600,14 +3492,19 @@ public:
 		currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
 		currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
 			(inverse(cameraView * cameraModel) * vec4(0, 0, 0, 1)).getXYZ();    // vec4(0,0,0,1) is the camera position in eye space
-			/************************************************************************/
-			// Shading data
-			/************************************************************************/
+		/************************************************************************/
+		// Shading data
+		/************************************************************************/
 		currentFrame->gPerFrameUniformData.lightColor = gAppSettings.mLightColor;
 		currentFrame->gPerFrameUniformData.lightingMode = (uint)gAppSettings.mLightingMode;
 		currentFrame->gPerFrameUniformData.outputMode = (uint)gAppSettings.mOutputMode;
 		currentFrame->gPerFrameUniformData.CameraPlane = { gAppSettings.nearPlane, gAppSettings.farPlane };
-		/************************************************************************/
+		currentFrame->gPerFrameUniformData.aoQuality = gAppSettings.mEnableAO ? gAppSettings.mAOQuality : 0;
+		currentFrame->gPerFrameUniformData.aoIntensity = gAppSettings.mAOIntensity;
+		currentFrame->gPerFrameUniformData.frustumPlaneSizeNormalized = frustumPlaneSizeFovX(PI / 2.0f, (float)width / (float)height, 1.0f);
+		currentFrame->gPerFrameUniformData.visualizeAo = gAppSettings.mEnableAO ? gAppSettings.mVisualizeAO : 0;
+		currentFrame->gPerFrameUniformData.depthTexSize = { (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight };
+		/***********************************************************************/
 		// Sun, God ray
 		/************************************************************************/
 		mat4 sunScale = mat4::scale(vec3(gAppSettings.mSunSize, gAppSettings.mSunSize, gAppSettings.mSunSize));
@@ -3720,11 +3617,11 @@ public:
 
 		prevOutputMode = gAppSettings.mOutputMode;
 
-		static bool wasAOEnabled = gAppSettings.mEnableHDAO;
+		static bool wasAOEnabled = gAppSettings.mEnableAO;
 
-		if (gAppSettings.mEnableHDAO != wasAOEnabled)
+		if (gAppSettings.mEnableAO != wasAOEnabled)
 		{
-			wasAOEnabled = gAppSettings.mEnableHDAO;
+			wasAOEnabled = gAppSettings.mEnableAO;
 			if (wasAOEnabled)
 			{
 				uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, pGuiWindow);
@@ -3926,50 +3823,12 @@ public:
 			cmd, 0.0f, 0.0f, (float)pDestinationRenderTarget->mWidth, (float)pDestinationRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
 
-		cmdBindPipeline(cmd, pPipelineVisibilityBufferShadeSrgb[gAppSettings.mEnableHDAO]);
+		cmdBindPipeline(cmd, pPipelineVisibilityBufferShadeSrgb[gAppSettings.mEnableAO]);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBShade[0]);
 		cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBShade[1]);
 		// A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
 		cmdDraw(cmd, 3, 0);
 
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-	}
-
-	// Reads the depth buffer to apply ambient occlusion post process
-	void drawHDAO(Cmd* cmd, uint32_t frameIdx)
-	{
-		struct HDAORootConstants
-		{
-			float2 g_f2RTSize;             // Used by HDAO shaders for scaling texture coords
-			float  g_fHDAORejectRadius;    // HDAO param
-			float  g_fHDAOIntensity;       // HDAO param
-			float  g_fHDAOAcceptRadius;    // HDAO param
-			float  g_fQ;                   // far / (far - near)
-			float  g_fQTimesZNear;         // Q * near
-			float  pad;
-		} data;
-
-		const mat4& mainProj = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].projection;
-
-		data.g_f2RTSize = { (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight };
-		data.g_fHDAOAcceptRadius = gAppSettings.mAcceptRadius;
-		data.g_fHDAOIntensity = gAppSettings.mAOIntensity;
-		data.g_fHDAORejectRadius = gAppSettings.mRejectRadius;
-		data.g_fQ = mainProj[2][2];
-		data.g_fQTimesZNear = mainProj[3][2];
-
-		// Set load actions to clear the screen to black
-		LoadActionsDesc loadActions = {};
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = pRenderTargetAO->mClearValue;
-
-		cmdBindRenderTargets(cmd, 1, &pRenderTargetAO, NULL, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetAO->mWidth, (float)pRenderTargetAO->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pRenderTargetAO->mWidth, pRenderTargetAO->mHeight);
-		cmdBindPipeline(cmd, pPipelineAO[gAppSettings.mAOQuality - 1]);
-		cmdBindPushConstants(cmd, pRootSignatureAO, gHDAORootConstantIndex, &data);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetAO);
-		cmdDraw(cmd, 3, 0);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
 
@@ -4036,10 +3895,9 @@ public:
 		{
 			RenderTargetBarrier rtBarriers[] = {
 				{ pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-				{ pRenderTargetAO, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+				{ pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE }
 			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, rtBarriers);
+			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rtBarriers);
 		}
 
 		drawShadowMapPass(cmd, gGraphicsProfileToken, frameIdx);
@@ -4057,17 +3915,7 @@ public:
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
 			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 
-			if (gAppSettings.mEnableHDAO)
-			{
-				cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "HDAO Pass");
-				drawHDAO(cmd, frameIdx);
-				cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-			}
-
 			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Shading Pass");
-
-			RenderTargetBarrier aoBarrier = { pRenderTargetAO, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &aoBarrier);
 
 			drawVisibilityBufferShade(cmd, frameIdx);
 
@@ -4290,7 +4138,7 @@ public:
 
         cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 
-		gFrameTimeDraw.mFontColor = 0xff00ffff;
+		gFrameTimeDraw.mFontColor = 0xff000000;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		gFrameTimeDraw.mFontID = gFontID;
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);

@@ -2579,6 +2579,26 @@ inline const Vector4 calculateFrustumPlane(const Matrix4& invMvp,
 	return plane;
 }
 
+inline const float2 frustumPlaneSizeFovX(const float fovX, const float aspect, const float distance)
+{
+	float2 size;
+
+	size.x = 2.0f * distance * tanf(0.5f * fovX);
+	size.y = 1.0f / aspect * size.x;
+
+	return size;
+}
+
+inline const float2 frustumPlaneSizeFovY(const float fovY, const float aspect, const float distance)
+{
+	float2 size;
+
+	size.y = 2.0f * distance * tanf(0.5f * fovY);
+	size.x = aspect * size.y;
+
+	return size;
+}
+
 inline const Frustum calculateFrustumPlanesFromRect(const Matrix4& mvp,
 	const float xMin, const float xMax,
 	const float yMin, const float yMax,
