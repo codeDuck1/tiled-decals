@@ -576,6 +576,12 @@ static void HIDLoadDevices()
                 continue;
             }
 
+            if ( !gManager->IsHIDEnabled() )
+            {
+                // HID Disabled so just don't add devices
+                continue;
+            }
+            
             HIDAddDevice(dev, type);
         }
 

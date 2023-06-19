@@ -85,9 +85,9 @@
     <ClCompile Include="..\..\lib\source\gainput\touch\GainputInputDeviceTouch.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\GainputInputDevicePadProspero.h" />
-    <ClInclude Include="..\..\lib\source\gainput\GainputHelpersEvdev.h" />
-    <ClInclude Include="..\..\lib\source\gainput\GainputWindows.h" />
+    <ClInclude Include="..\..\..\..\..\..\..\Prospero\Common_3\Application\Input\GainputInputDevicePadProspero.h" />
+    <ClInclude Include="..\..\lib\source\gainput\linux\GainputHelpersEvdev.h" />
+    <ClInclude Include="..\..\lib\source\gainput\windows\GainputWindows.h" />
   </ItemGroup>
   <Import Condition="'$(ConfigurationType)' == 'Makefile' and Exists('$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets')" Project="$(VCTargetsPath)\Platforms\$(Platform)\SCE.Makefile.$(Platform).targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

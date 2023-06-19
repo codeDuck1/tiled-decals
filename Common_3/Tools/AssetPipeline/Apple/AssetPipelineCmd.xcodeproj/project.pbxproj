@@ -13,6 +13,7 @@
 		261E72E12978630100A5A3AD /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A19923F2E1F8006D7450 /* Metal.framework */; };
 		261E72E32978631A00A5A3AD /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 261E72E22978631A00A5A3AD /* MetalPerformanceShaders.framework */; };
 		261E72F02978636200A5A3AD /* libBuny.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 261E72E92978632A00A5A3AD /* libBuny.a */; };
+		7F2CD95B2A392D4D00933652 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F2CD9512A392D4D00933652 /* GameController.framework */; };
 		B231A10A23F2DBA4006D7450 /* ozz_animation offline.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A10723F2DB7E006D7450 /* ozz_animation offline.a */; };
 		B231A10B23F2DBA4006D7450 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A0FF23F2DB7E006D7450 /* ozz_animation.a */; };
 		B231A10C23F2DBA4006D7450 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A10123F2DB7E006D7450 /* ozz_base.a */; };
@@ -123,6 +124,7 @@
 		261E72DF297862F000A5A3AD /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 		261E72E22978631A00A5A3AD /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		261E72E42978632A00A5A3AD /* Buny.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = Buny.xcodeproj; path = ../../BunyArchive/Xcode/Buny.xcodeproj; sourceTree = "<group>"; };
+		7F2CD9512A392D4D00933652 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
 		B231A0E923F2DB2D006D7450 /* AssetPipelineCmd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = AssetPipelineCmd; sourceTree = BUILT_PRODUCTS_DIR; };
 		B231A0F323F2DB7E006D7450 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
 		B231A11623F2DBD5006D7450 /* AssetPipeline.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AssetPipeline.h; path = ../src/AssetPipeline.h; sourceTree = "<group>"; };
@@ -151,6 +153,7 @@
 				261E72DE297862DC00A5A3AD /* QuartzCore.framework in Frameworks */,
 				ED1CAEA228F4566E007987B9 /* libispc_texcomp.a in Frameworks */,
 				B231A10A23F2DBA4006D7450 /* ozz_animation offline.a in Frameworks */,
+				7F2CD95B2A392D4D00933652 /* GameController.framework in Frameworks */,
 				B231A10B23F2DBA4006D7450 /* ozz_animation.a in Frameworks */,
 				B231A10C23F2DBA4006D7450 /* ozz_base.a in Frameworks */,
 				261E72DA2978626700A5A3AD /* libThe-Forge.a in Frameworks */,
@@ -215,6 +218,7 @@
 		B231A10823F2DBA4006D7450 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				7F2CD9512A392D4D00933652 /* GameController.framework */,
 				261E72E22978631A00A5A3AD /* MetalPerformanceShaders.framework */,
 				261E72DF297862F000A5A3AD /* AppKit.framework */,
 				261E72DD297862DC00A5A3AD /* QuartzCore.framework */,

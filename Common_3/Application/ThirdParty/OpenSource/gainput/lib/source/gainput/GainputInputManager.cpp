@@ -6,22 +6,22 @@
 #if defined(GAINPUT_PLATFORM_LINUX)
 #include <time.h>
 #include <X11/Xlib.h>
-#include "keyboard/GainputInputDeviceKeyboardLinux.h"
-#include "mouse/GainputInputDeviceMouseLinux.h"
-#include "mouse/GainputInputDeviceMouseLinuxRaw.h"
+#include "linux/GainputInputDeviceKeyboardLinux.h"
+#include "linux/GainputInputDeviceMouseLinux.h"
+#include "linux/GainputInputDeviceMouseLinuxRaw.h"
 #elif defined(GAINPUT_PLATFORM_WIN)
-#include "keyboard/GainputInputDeviceKeyboardWin.h"
-#include "keyboard/GainputInputDeviceKeyboardWinRaw.h"
-#include "mouse/GainputInputDeviceMouseWin.h"
-#include "mouse/GainputInputDeviceMouseWinRaw.h"
-#include "pad/GainputInputDevicePadWin.h"
-#include "pad/GainputInputDevicePadWinMsgHandler.h"
+#include "windows/GainputInputDeviceKeyboardWin.h"
+#include "windows/GainputInputDeviceKeyboardWinRaw.h"
+#include "windows/GainputInputDeviceMouseWin.h"
+#include "windows/GainputInputDeviceMouseWinRaw.h"
+#include "windows/GainputInputDevicePadWin.h"
+#include "windows/GainputInputDevicePadWinMsgHandler.h"
 #elif defined(GAINPUT_PLATFORM_ANDROID)
 #include <time.h>
 #include <jni.h>
-#include "keyboard/GainputInputDeviceKeyboardAndroid.h"
-#include "pad/GainputInputDevicePadAndroid.h"
-#include "touch/GainputInputDeviceTouchAndroid.h"
+#include "android/GainputInputDeviceKeyboardAndroid.h"
+#include "android/GainputInputDevicePadAndroid.h"
+#include "android/GainputInputDeviceTouchAndroid.h"
 static gainput::InputManager* gGainputInputManager;
 #elif defined(GAINPUT_PLATFORM_QUEST)
 #include <time.h>
@@ -75,7 +75,8 @@ InputManager::InputManager(Allocator& allocator) :
     mDebugRendererEnabled(false),
     pDebugRenderer(NULL),
     pWindowInstance(NULL),
-    mInitialized(false)
+    mInitialized(false),
+	mHIDDiscoveryEnabled(true)
 {
 	GAINPUT_DEV_INIT(this);
 #ifdef GAINPUT_PLATFORM_ANDROID
@@ -89,6 +90,12 @@ void InputManager::Init(void* windowInstance)
 
     pWindowInstance = windowInstance;
     pDeltaState = mAllocator.New<InputDeltaState>(mAllocator);
+#if defined(GAINPUT_PLATFORM_MAC)
+	// disable hid discovery on newer OS as it's all taken care of by GCKit
+	if(@available(macOS 11, *))
+		mHIDDiscoveryEnabled = false;
+#endif
+	
 #if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
     HIDInit(windowInstance, this);
 #endif

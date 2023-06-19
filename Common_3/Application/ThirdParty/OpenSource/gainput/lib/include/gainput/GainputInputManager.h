@@ -240,6 +240,9 @@ public:
 	//getter/setter for window Instance window instance 
 	void SetWindowsInstance(void* instance) { pWindowInstance = instance; }
 	void* GetWindowsInstance() { return pWindowInstance; }
+    
+    // Check whether HID is enabled.
+	bool IsHIDEnabled() { return mHIDDiscoveryEnabled; }
 private:
 	Allocator& mAllocator;
 
@@ -292,6 +295,8 @@ private:
 	// Do not copy.
 	InputManager(const InputManager &);
 	InputManager& operator=(const InputManager &);
+    
+	bool mHIDDiscoveryEnabled = true;
 public:
 };
 

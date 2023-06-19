@@ -10,7 +10,6 @@
 		5C1E6763247BF2DE006F49D1 /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C1E6760247BF2D3006F49D1 /* libThe-Forge.a */; };
 		5C1E6792247BF7A5006F49D1 /* macOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C1E6791247BF7A5006F49D1 /* macOSAppDelegate.m */; };
 		5C1E6795247BF7B7006F49D1 /* iOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C1E6793247BF7B7006F49D1 /* iOSAppDelegate.m */; };
-		650CCC432223C40F003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC422223C40F003533D9 /* MetalPerformanceShaders.framework */; };
 		6543D8F822932FC20098B17B /* Ephemeris.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D8F222932FC20098B17B /* Ephemeris.cpp */; };
 		6543D8F922932FC20098B17B /* Sky.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D8F322932FC20098B17B /* Sky.cpp */; };
 		6543D8FA22932FC20098B17B /* LocalTime.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D8F522932FC20098B17B /* LocalTime.cpp */; };
@@ -33,9 +32,10 @@
 		99418139289A48160030D05E /* HeightData.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D8FB22932FD80098B17B /* HeightData.cpp */; };
 		9941813A289A48160030D05E /* Terrain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D8FF22932FD90098B17B /* Terrain.cpp */; };
 		9941813B289A48160030D05E /* VolumetricClouds.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6543D90322932FEB0098B17B /* VolumetricClouds.cpp */; };
+		997EE54A2A380ABF00FB75C1 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5492A380ABF00FB75C1 /* CoreHaptics.framework */; };
+		997EE54B2A380AC300FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B21B9C0A23F4D99F003EBFAC /* GameController.framework */; };
+		997EE54C2A380AFF00FB75C1 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC422223C40F003533D9 /* MetalPerformanceShaders.framework */; };
 		B2087DD421421A13006F372D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DD221421A13006F372D /* Metal.framework */; };
-		B21B9C0F23F4D9D8003EBFAC /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B21B9C0E23F4D9D8003EBFAC /* IOKit.framework */; };
-		B21B9CC423F4DDD1003EBFAC /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B21B9CC323F4DDD1003EBFAC /* QuartzCore.framework */; };
 		B27E01F425254E5B00AA6B42 /* libThe-Forge_iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C1E6762247BF2D3006F49D1 /* libThe-Forge_iOS.a */; };
 		B296C8FB26148D7C0011E416 /* SpaceObjects.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B296C8FA26148D7C0011E416 /* SpaceObjects.cpp */; };
 		B296C90426148E1C0011E416 /* Perlin.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B296C90226148E1C0011E416 /* Perlin.cpp */; };
@@ -107,6 +107,7 @@
 		990C84B328A214CC0007269D /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.5.sdk/System/Library/Frameworks/GameController.framework; sourceTree = DEVELOPER_DIR; };
 		990C84B528A214D60007269D /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.5.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		990C84B728A215450007269D /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.5.sdk/System/Library/Frameworks/CoreHaptics.framework; sourceTree = DEVELOPER_DIR; };
+		997EE5492A380ABF00FB75C1 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		B2087DD121421A13006F372D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B2087DD221421A13006F372D /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		B21B9C0A23F4D99F003EBFAC /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
@@ -202,10 +203,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B21B9CC423F4DDD1003EBFAC /* QuartzCore.framework in Frameworks */,
-				650CCC432223C40F003533D9 /* MetalPerformanceShaders.framework in Frameworks */,
+				997EE54C2A380AFF00FB75C1 /* MetalPerformanceShaders.framework in Frameworks */,
+				997EE54B2A380AC300FB75C1 /* GameController.framework in Frameworks */,
 				B2087DD421421A13006F372D /* Metal.framework in Frameworks */,
-				B21B9C0F23F4D9D8003EBFAC /* IOKit.framework in Frameworks */,
+				997EE54A2A380ABF00FB75C1 /* CoreHaptics.framework in Frameworks */,
 				5C1E6763247BF2DE006F49D1 /* libThe-Forge.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -217,6 +218,7 @@
 			isa = PBXGroup;
 			children = (
 				990C84B728A215450007269D /* CoreHaptics.framework */,
+				997EE5492A380ABF00FB75C1 /* CoreHaptics.framework */,
 				990C84B528A214D60007269D /* UIKit.framework */,
 				990C84B328A214CC0007269D /* GameController.framework */,
 				990C84B028A214C60007269D /* Metal.framework */,

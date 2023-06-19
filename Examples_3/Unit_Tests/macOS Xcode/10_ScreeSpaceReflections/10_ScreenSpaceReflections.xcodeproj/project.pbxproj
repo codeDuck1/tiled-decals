@@ -14,6 +14,8 @@
 		5CABF37E2141545A00EFD76A /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CABF37D2141545A00EFD76A /* GameController.framework */; };
 		650CCC692223CC61003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC682223CC61003533D9 /* MetalPerformanceShaders.framework */; };
 		650CCC6B2223CC6C003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC6A2223CC6C003533D9 /* MetalPerformanceShaders.framework */; };
+		997EE4EC2A37F43500FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE4EB2A37F43500FB75C1 /* GameController.framework */; };
+		997EE5002A37F4C200FB75C1 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE4FF2A37F4C200FB75C1 /* CoreHaptics.framework */; };
 		99E0AC7B28594DEF00AB602D /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 99E0AC7A28594DEF00AB602D /* CoreHaptics.framework */; };
 		B2087DFB21421A76006F372D /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DF921421A76006F372D /* MetalKit.framework */; };
 		B2087DFC21421A76006F372D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DFA21421A76006F372D /* Metal.framework */; };
@@ -95,6 +97,8 @@
 		97E9423525BF46CB009F2F2B /* computeSpecularMap.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = computeSpecularMap.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/computeSpecularMap.comp.fsl; sourceTree = "<group>"; };
 		97E9423625BF46CB009F2F2B /* SSSR_ResolveEaw.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ResolveEaw.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ResolveEaw.comp.fsl; sourceTree = "<group>"; };
 		97E9423725BF46CB009F2F2B /* SSSR_ClassifyTiles.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ClassifyTiles.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ClassifyTiles.comp.fsl; sourceTree = "<group>"; };
+		997EE4EB2A37F43500FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
+		997EE4FF2A37F4C200FB75C1 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		99E0AC7A28594DEF00AB602D /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS16.0.sdk/System/Library/Frameworks/CoreHaptics.framework; sourceTree = DEVELOPER_DIR; };
 		B2087DF921421A76006F372D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B2087DFA21421A76006F372D /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -141,7 +145,9 @@
 			files = (
 				650CCC692223CC61003533D9 /* MetalPerformanceShaders.framework in Frameworks */,
 				B2087DFB21421A76006F372D /* MetalKit.framework in Frameworks */,
+				997EE4EC2A37F43500FB75C1 /* GameController.framework in Frameworks */,
 				B2087DFC21421A76006F372D /* Metal.framework in Frameworks */,
+				997EE5002A37F4C200FB75C1 /* CoreHaptics.framework in Frameworks */,
 				5C172FC321414BF70074EE71 /* libThe-Forge.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -186,6 +192,8 @@
 		28A5ABEA201F482F000E571F /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				997EE4FF2A37F4C200FB75C1 /* CoreHaptics.framework */,
+				997EE4EB2A37F43500FB75C1 /* GameController.framework */,
 				99E0AC7A28594DEF00AB602D /* CoreHaptics.framework */,
 				E9A438A8233DBF25005BF1C7 /* libbz2.tbd */,
 				E9A438AA233DBF2C005BF1C7 /* libbz2.tbd */,
