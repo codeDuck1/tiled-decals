@@ -372,6 +372,8 @@ typedef struct TextureUpdateDesc
 	uint32_t      mBaseArrayLayer;
 	uint32_t      mLayerCount;
 	ResourceState mCurrentState;
+	// Optional - If we want to run the update on user specified command buffer instead
+	Cmd*          pCmd;
 
 	TextureSubresourceUpdate getSubresourceUpdateDesc(uint32_t mip, uint32_t layer);
 
