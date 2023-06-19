@@ -844,11 +844,6 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 #endif
 	LOGF(LogLevel::eINFO, "GPU detected. Vendor: %s, GPU Name: %s, GL Version: %s, GLSL Version: %s", glVendor, glRenderer, glVersion, glslVersion);
 
-	pRenderer->mAvailableGpuCounts = 1;
-	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
-	pRenderer->pAvailableGpuSettings[0] = {};
-	ASSERT(pRenderer->pAvailableGpuSettings);
-
 	// Shader caps
 	GLboolean isShaderCompilerSupported = GL_FALSE;
 	GLint nShaderBinaryFormats = 0;
@@ -866,8 +861,6 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	if (!isShaderCompilerSupported)
 	{
 		LOGF(LogLevel::eERROR, "Unsupported device! No shader compiler support for OpenGL ES 2.0");
-		SAFE_FREE(pRenderer->pAvailableGpuSettings);
-		SAFE_FREE(pRenderer->pSettings);
 		return false;
 	}
 
@@ -903,32 +896,35 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS, &nCompressedTextureFormats);
 
 	// Set active GPU settings
-	pRenderer->pAvailableGpuSettings[0].mUniformBufferAlignment = 4;
-	pRenderer->pAvailableGpuSettings[0].mUploadBufferTextureAlignment = unpackAlignment;
-	pRenderer->pAvailableGpuSettings[0].mUploadBufferTextureRowAlignment = unpackAlignment;
-	pRenderer->pAvailableGpuSettings[0].mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
-	pRenderer->pAvailableGpuSettings[0].mMaxTextureImageUnits = maxCombinedTextureImageUnits;
+	static RendererContext context = {};
+	context.mGpuCount = 1;
+	GPUSettings& gpuSettings = context.mGpus[0].mSettings;
+	gpuSettings.mUniformBufferAlignment = 4;
+	gpuSettings.mUploadBufferTextureAlignment = unpackAlignment;
+	gpuSettings.mUploadBufferTextureRowAlignment = unpackAlignment;
+	gpuSettings.mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
+	gpuSettings.mMaxTextureImageUnits = maxCombinedTextureImageUnits;
 
-	pRenderer->pAvailableGpuSettings[0].mMultiDrawIndirect = 0;
-	pRenderer->pAvailableGpuSettings[0].mROVsSupported = 0;
-	pRenderer->pAvailableGpuSettings[0].mTessellationSupported = 0;
-	pRenderer->pAvailableGpuSettings[0].mGeometryShaderSupported = 0;
+	gpuSettings.mMultiDrawIndirect = 0;
+	gpuSettings.mROVsSupported = 0;
+	gpuSettings.mTessellationSupported = 0;
+	gpuSettings.mGeometryShaderSupported = 0;
 
-	pRenderer->pAvailableGpuSettings[0].mMaxTotalComputeThreads = 0;
-	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[0] = 0;
-	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[1] = 0;
-	pRenderer->pAvailableGpuSettings[0].mMaxComputeThreads[2] = 0;
+	gpuSettings.mMaxTotalComputeThreads = 0;
+	gpuSettings.mMaxComputeThreads[0] = 0;
+	gpuSettings.mMaxComputeThreads[1] = 0;
+	gpuSettings.mMaxComputeThreads[2] = 0;
 
 	// see extension GL_NVX_gpu_memory_info or WGL_AMD_gpu_association
-	pRenderer->pAvailableGpuSettings[0].mVRAM = 0;
+	gpuSettings.mVRAM = 0;
 
 	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
 
 	util_init_extension_support(&gExtensionSupport, glExtensions);
-	pRenderer->pAvailableGpuSettings[0].mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
+	gpuSettings.mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
 
-	gl_utils_caps_builder(pRenderer, glExtensions);
+	glCapsBuilder(&context.mGpus[0], glExtensions);
 
 	// Validate requested device extensions
 	uint32_t supportedExtensions = 0;
@@ -949,11 +945,10 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	if (supportedExtensions != pDesc->mGLES.mDeviceExtensionCount)
 	{
 		LOGF(LogLevel::eERROR, "Not all requested device extensions are supported on the device! Device support %u of %u requested.", supportedExtensions, pDesc->mGLES.mDeviceExtensionCount);
-		SAFE_FREE(pRenderer->pAvailableGpuSettings);
 		return false;
 	}
 
-	GPUVendorPreset& gpuVendorPresets = pRenderer->pAvailableGpuSettings[0].mGpuVendorPreset;
+	GPUVendorPreset& gpuVendorPresets = gpuSettings.mGpuVendorPreset;
 	gpuVendorPresets.mVendorId = strtol(glVendor, NULL, 16);
 	strncpy(gpuVendorPresets.mGpuName, glRenderer, MAX_GPU_VENDOR_STRING_LENGTH);
 	strncpy(gpuVendorPresets.mGpuDriverVersion, glVersion, MAX_GPU_VENDOR_STRING_LENGTH);
@@ -963,9 +958,8 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 														gpuVendorPresets.mRevisionId);
 	gpuVendorPresets.mGpuVendor = getVendorID(glVendor);
 
-	pRenderer->pSettings = (GPUSettings*)tf_calloc(1, sizeof(GPUSettings));
-	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[0];
-
+	pRenderer->pContext = &context;
+	pRenderer->pGpu = &context.mGpus[0];
 	pRenderer->mLinkedNodeCount = 1;
 	pRenderer->mGpuMode = GPU_MODE_SINGLE;
 
@@ -974,8 +968,8 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 static void removeDevice(Renderer* pRenderer)
 {
-	SAFE_FREE(pRenderer->pSettings);
-	SAFE_FREE(pRenderer->pAvailableGpuSettings);
+	pRenderer->pContext = NULL;
+	pRenderer->pGpu = NULL;
 }
 
 /************************************************************************/
@@ -1046,16 +1040,13 @@ void gl_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	pRenderer->mRendererApi = RENDERER_API_GLES;
 	pRenderer->mGpuMode = pDesc->mGpuMode;
 	pRenderer->mShaderTarget = pDesc->mShaderTarget;
-	pRenderer->mEnableGpuBasedValidation = pDesc->mEnableGPUBasedValidation;
 
-	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
-	strcpy(pRenderer->pName, appName);
+	pRenderer->pName = appName;
 
 	if (!addDevice(pRenderer, pDesc))
 	{
 		removeGLContext(&pRenderer->mGLES.pContext);
 		removeGL(&pRenderer->mGLES.pConfig);
-		SAFE_FREE(pRenderer->pName);
 		SAFE_FREE(pRenderer);
 		pRenderer = nullptr;
 		return;
@@ -1080,8 +1071,6 @@ void gl_exitRenderer(Renderer* pRenderer)
 	removeGL(&pRenderer->mGLES.pConfig);
 
 	// Free all the renderer components
-	SAFE_FREE(pRenderer->pCapBits);
-	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
 }
 
@@ -1193,7 +1182,7 @@ void gl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mGLES.pCmdCache->mActiveVAO = GL_NONE;
 
 	// Texture Samplers
-	pQueue->mGLES.pCmdCache->pTextureSampler = (Sampler*)tf_calloc(pRenderer->pSettings->mMaxTextureImageUnits, sizeof(Sampler));
+	pQueue->mGLES.pCmdCache->pTextureSampler = (Sampler*)tf_calloc(pRenderer->pGpu->mSettings.mMaxTextureImageUnits, sizeof(Sampler));
 	pQueue->mGLES.pCmdCache->mActiveTexture = -1;
 
 	// Provided description for queue creation.
@@ -1393,7 +1382,7 @@ void gl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	}
 
 	TinyImageFormat targetFormat = pDesc->mFormat;
-	if (!pRenderer->pCapBits->mCanRenderTargetWriteTo[pDesc->mFormat])
+	if (!pRenderer->pGpu->mCapBits.mCanRenderTargetWriteTo[pDesc->mFormat])
 	{
 		if (!isDepth)
 		{
@@ -1724,7 +1713,7 @@ void gl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 		uint64_t allocationSize = pDesc->mSize;
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
 		{
-			allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+			allocationSize = round_up_64(allocationSize, pRenderer->pGpu->mSettings.mUniformBufferAlignment);
 		}
 		pBuffer->mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_ONLY;
 		pBuffer->mGLES.pGLCpuMappedAddress = tf_malloc(allocationSize);
@@ -1823,7 +1812,7 @@ void gl_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	if (TinyImageFormat_IsSRGB(format))
 		format = TinyImageFormat_ToUNORM(format);
 	// Check image support
-	if (!pRenderer->pCapBits->mCanShaderReadFrom[format])
+	if (!pRenderer->pGpu->mCapBits.mCanShaderReadFrom[format])
 	{
 		if (TinyImageFormat_IsCompressed(format))
 		{
@@ -2088,9 +2077,9 @@ void gl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		}
 	}
 
-	if (uniqueTextureCount >= pRenderer->pSettings->mMaxTextureImageUnits)
+	if (uniqueTextureCount >= pRenderer->pGpu->mSettings.mMaxTextureImageUnits)
 	{
-		LOGF(LogLevel::eERROR, "Exceed maximum amount of texture units! required: {%d}, max: {%d}", uniqueTextureCount, pRenderer->pSettings->mMaxTextureImageUnits);
+		LOGF(LogLevel::eERROR, "Exceed maximum amount of texture units! required: {%d}, max: {%d}", uniqueTextureCount, pRenderer->pGpu->mSettings.mMaxTextureImageUnits);
 		ASSERT(false);
 	}
 
@@ -2249,8 +2238,8 @@ void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc,
 	// Make sure there's attributes
 	if (pVertexLayout != NULL)
 	{
-		ASSERT(pVertexLayout->mAttribCount < pRenderer->pSettings->mMaxVertexInputBindings);
-		attrib_count = min(pVertexLayout->mAttribCount, pRenderer->pSettings->mMaxVertexInputBindings);
+		ASSERT(pVertexLayout->mAttribCount < pRenderer->pGpu->mSettings.mMaxVertexInputBindings);
+		attrib_count = min(pVertexLayout->mAttribCount, pRenderer->pGpu->mSettings.mMaxVertexInputBindings);
 	}
 
 	size_t totalSize = sizeof(Pipeline);

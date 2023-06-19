@@ -386,7 +386,7 @@ public:
 				pGraphicsQueue[i] = pGraphicsQueue[0];
 
 			uint32_t rendererIndex = gMultiGPUCurrent ? i : 0;
-			snprintf(gGpuProfilerNames[i], sizeof(gGpuProfilerNames), "Graphics %d: GPU %u (%s)", i, gSelectedGpuIndices[rendererIndex], pRenderer[i]->pSettings->mGpuVendorPreset.mGpuName); //-V512
+			snprintf(gGpuProfilerNames[i], sizeof(gGpuProfilerNames), "Graphics %d: GPU %u (%s)", i, gSelectedGpuIndices[rendererIndex], pRenderer[i]->pGpu->mSettings.mGpuVendorPreset.mGpuName); //-V512
 		}
 
 		snprintf(gGpuProfilerNames[gViewCount], sizeof(gGpuProfilerNames), "Merge (GPU %u)", gSelectedGpuIndices[0]); //-V512
@@ -1539,9 +1539,9 @@ public:
 					TextureLoadDesc colorTexture = { &pRenderResult[frameIdx][i - 1], &colorResult};
 					addResource(&colorTexture, NULL);
 
-					const uint32_t rowAlignment = max(1u, pRenderer[i]->pSettings->mUploadBufferTextureRowAlignment);
+					const uint32_t rowAlignment = max(1u, pRenderer[i]->pGpu->mSettings.mUploadBufferTextureRowAlignment);
 					const uint32_t blockSize = max(1u, TinyImageFormat_BitSizeOfBlock(colorResult.mFormat));
-					const uint32_t sliceAlignment = round_up(round_up(pRenderer[i]->pSettings->mUploadBufferTextureAlignment, blockSize), rowAlignment);
+					const uint32_t sliceAlignment = round_up(round_up(pRenderer[i]->pGpu->mSettings.mUploadBufferTextureAlignment, blockSize), rowAlignment);
 					BufferLoadDesc bufferDesc = {};
 					bufferDesc.mDesc.mSize = util_get_surface_size(colorResult.mFormat, colorResult.mWidth, colorResult.mHeight, 1, rowAlignment, sliceAlignment, 0, 1, 0, 1);
 					bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;

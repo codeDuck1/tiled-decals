@@ -132,7 +132,7 @@ bool d3d12_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	ASSERT(pRenderer);
 	ASSERT(ppRaytracing);
 
-	if (!pRenderer->pSettings->mRaytracingSupported)
+	if (!pRenderer->pGpu->mSettings.mRaytracingSupported)
 	{
 		return false;
 	}

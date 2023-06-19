@@ -1175,7 +1175,7 @@ public:
 		/************************************************************************/
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pSettings->mIndirectRootConstant)
+		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSigVisibilityBuffer, "indirectRootConstant");
@@ -1682,7 +1682,7 @@ public:
 		uint32_t indirectArgsDwords[NUM_GEOMETRY_SETS * MAX_DRAWS_INDIRECT_ELEMENTS] = {};
 
 		uint32_t geomsetDrawCounts[NUM_GEOMETRY_SETS] = {};
-		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
+		const uint32_t argOffset = pRenderer->pGpu->mSettings.mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
@@ -1695,7 +1695,7 @@ public:
 
 			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 			*arg = pScene->geom->pDrawArgs[i];
-			if (pRenderer->pSettings->mIndirectRootConstant)
+			if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 			{
 				indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
 			}

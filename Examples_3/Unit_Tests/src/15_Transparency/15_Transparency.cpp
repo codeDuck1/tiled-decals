@@ -706,7 +706,7 @@ public:
 		INIT_STRUCT(gGpuSettings);
 
 		ExtendedSettings extendedSettings = {};
-		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
 		extendedSettings.ppSettingNames = gSettingNames;
 

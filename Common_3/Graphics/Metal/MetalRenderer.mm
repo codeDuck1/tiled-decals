@@ -763,7 +763,7 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 						{
 							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
 							{
-								if (pRenderer->pSettings->mIndirectCommandBuffer)
+								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 								{
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 									if (@available(macOS 10.14, iOS 12.0, *))
@@ -1068,7 +1068,7 @@ void mtl_updateDescriptorSet(
 						{
 							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
 							{
-								if (pRenderer->pSettings->mIndirectCommandBuffer)
+								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 								{
 									BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
 								}
@@ -1090,7 +1090,7 @@ void mtl_updateDescriptorSet(
 									}
 								}
 								
-								if (pRenderer->pSettings->mIndirectCommandBuffer && pParam->mBindICB)
+								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer && pParam->mBindICB)
 								{
 									const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
 									const DescriptorInfo* pDesc = NULL;
@@ -1610,7 +1610,7 @@ void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhys
 	
 	constexpr uint32_t sharedHeapIndex = VK_MAX_MEMORY_HEAPS - 1;
 
-	pMemoryProperties->memoryHeaps[0].size = physicalDevice->pSettings->mVRAM;
+	pMemoryProperties->memoryHeaps[0].size = physicalDevice->pGpu->mSettings.mVRAM;
 	pMemoryProperties->memoryHeaps[0].flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
 	
 #ifndef TARGET_APPLE_ARM64
@@ -1649,7 +1649,7 @@ VkResult vkAllocateMemory(
 #if defined(ENABLE_HEAP_PLACEMENT)
 	if (@available(macOS 10.15, iOS 13.0, *))
 	{
-		if (device->pSettings->mPlacementHeaps)
+		if (device->pGpu->mSettings.mPlacementHeaps)
 		{
 			[heapDesc setType:MTLHeapTypePlacement];
 		}
@@ -1882,7 +1882,7 @@ static uint64_t util_get_free_memory()
 }
 #endif
 
-static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
+static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 {
 	*pOutSettings = {}; 
 	GPUVendorPreset& gpuVendor = pOutSettings->mGpuVendorPreset;
@@ -2100,26 +2100,15 @@ static void FillGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 
 static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 {
-	RendererContextDesc contextDesc = {};
-	RendererContext* pContext = settings->pContext;
-	if (!pContext)
-	{
-		initRendererContext("Dummy", &contextDesc, &pContext);
-	}
-	else
-	{
-		ASSERT(settings->mGpuIndex >= 0 && settings->mGpuIndex < MAX_MULTIPLE_GPUS);
-	}
-	
+	RendererContext* pContext = pRenderer->pContext;	
 	const GpuInfo* gpus = pContext->mGpus;
 	uint32_t gpuCount = pContext->mGpuCount;
 	uint32_t gpuIndex = settings->pContext ? settings->mGpuIndex : UINT32_MAX;
 
-	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
-	pRenderer->mAvailableGpuCounts = gpuCount;
+	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 	for(uint32_t i = 0; i < gpuCount; i++)
 	{
-		pRenderer->pAvailableGpuSettings[i] = gpus[i].mSettings;
+		gpuSettings[i] = gpus[i].mSettings;
 	}
 	
 #ifdef TARGET_IOS
@@ -2132,35 +2121,24 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	}
 #endif
 
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		const GPUVendorPreset& gpuVendor = pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset;
-		LOGF(
-			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
-			 gpuVendor.mVendorId, gpuVendor.mModelId,
-			presetLevelToString(gpuVendor.mPresetLevel), gpuVendor.mGpuName);
-	}
-
 #ifndef TARGET_IOS
 #if defined(AUTOMATED_TESTING) && defined(ACTIVE_TESTING_GPU)
 	selectActiveGpu(gpuSettings, &gpuIndex, gpuCount);
 #else
-	gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
+	gpuIndex = util_select_best_gpu(gpuSettings, pContext->mGpuCount);
 #endif
 #endif
 
-	ASSERT(gpuIndex < pRenderer->mAvailableGpuCounts);
+	ASSERT(gpuIndex < pContext->mGpuCount);
 	pRenderer->pDevice = gpus[gpuIndex].pGPU;
-	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
-
+	pRenderer->pGpu = &gpus[gpuIndex];
 	pRenderer->mLinkedNodeCount = 1;
 
 	LOGF(LogLevel::eINFO, "GPU[%d] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel));
 	
 #if defined(ENABLE_ARGUMENT_BUFFERS)
 	// argument buffer capabilities
@@ -2168,14 +2146,9 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	{
 		MTLArgumentBuffersTier abTier = pRenderer->pDevice.argumentBuffersSupport;
 		LOGF(LogLevel::eINFO, "Metal: Argument Buffer Tier: %lu", abTier);
-		LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pSettings->mArgumentBufferMaxTextures);
+		LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pGpu->mSettings.mArgumentBufferMaxTextures);
 	}
 #endif
-	
-	if (!settings->pContext)
-	{
-		exitRendererContext(pContext);
-	}
 
 	return true;
 }
@@ -2206,7 +2179,13 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{
 		pContext->mGpus[i].pGPU = gpus[i];
-		FillGPUSettings(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mSettings);
+		QueryGPUSettings(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mSettings);
+		mtlCapsBuilder(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mCapBits);
+		
+		LOGF(
+			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
+			pContext->mGpus[i].mSettings.mGpuVendorPreset.mVendorId, pContext->mGpus[i].mSettings.mGpuVendorPreset.mModelId,
+			presetLevelToString(pContext->mGpus[i].mSettings.mGpuVendorPreset.mPresetLevel), pContext->mGpus[i].mSettings.mGpuVendorPreset.mGpuName);
 	}
 	
 	*ppContext = pContext;
@@ -2223,22 +2202,30 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 	Renderer* pRenderer = (Renderer*)tf_calloc_memalign(1, alignof(Renderer), sizeof(*pRenderer));
 	ASSERT(pRenderer);
 
-	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
-	strcpy(pRenderer->pName, appName);
-
+	pRenderer->pName = appName;
 	pRenderer->mRendererApi = RENDERER_API_METAL;
 	pRenderer->mGpuMode = settings->mGpuMode;
-	pRenderer->mEnableGpuBasedValidation = settings->mEnableGPUBasedValidation;
 	pRenderer->mShaderTarget = settings->mShaderTarget;
+	
+	if (settings->pContext)
+	{
+		pRenderer->pContext = settings->pContext;
+		pRenderer->mOwnsContext = false;
+	}
+	else
+	{
+		RendererContextDesc contextDesc = {};
+		contextDesc.mEnableGpuBasedValidation = settings->mEnableGpuBasedValidation;
+		mtl_initRendererContext(appName, &contextDesc, &pRenderer->pContext);
+		pRenderer->mOwnsContext = true;
+	}
 
 	// Initialize the Metal bits
 	{
 		SelectBestGpu(settings, pRenderer);
 
-		utils_caps_builder(pRenderer);
-
-		LOGF(LogLevel::eINFO, "Metal: Heaps: %s", pRenderer->pSettings->mHeaps ? "true" : "false");
-		LOGF(LogLevel::eINFO, "Metal: Placement Heaps: %s", pRenderer->pSettings->mPlacementHeaps ? "true" : "false");
+		LOGF(LogLevel::eINFO, "Metal: Heaps: %s", pRenderer->pGpu->mSettings.mHeaps ? "true" : "false");
+		LOGF(LogLevel::eINFO, "Metal: Placement Heaps: %s", pRenderer->pGpu->mSettings.mPlacementHeaps ? "true" : "false");
 
 #ifndef TARGET_IOS
 		MTLFeatureSet featureSet = MTLFeatureSet_macOS_GPUFamily1_v1;
@@ -2259,19 +2246,17 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 
 		LOGF(LogLevel::eINFO, "Metal: GPU Family: %lu", featureSet);
 
-		if (!pRenderer->pSettings->mPlacementHeaps)
+		if (!pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
 			pRenderer->pHeapMutex = (Mutex*)tf_malloc(sizeof(Mutex));
 			initMutex(pRenderer->pHeapMutex);
 		}
 
 		// exit app if gpu being used has an office preset.
-		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
-			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);
+			ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);
 
-			//remove allocated name
-			SAFE_FREE(pRenderer->pName);
 			//set device to null
 			pRenderer->pDevice = nil;
 			//remove allocated renderer
@@ -2290,7 +2275,7 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 
 		// Create allocator
 #if defined(ENABLE_HEAP_PLACEMENT)
-		if (pRenderer->pSettings->mPlacementHeaps)
+		if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
 			if (@available(macOS 10.15, iOS 13.0, *))
 			{
@@ -2350,7 +2335,7 @@ void mtl_exitRenderer(Renderer* pRenderer)
 #if defined(ENABLE_HEAP_PLACEMENT)
 	if (@available(macOS 10.15, iOS 13.0, *))
 	{
-		if (pRenderer->pSettings->mPlacementHeaps)
+		if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
 			vmaDestroyAllocator(pRenderer->pVmaAllocator);
 		}
@@ -2371,10 +2356,12 @@ void mtl_exitRenderer(Renderer* pRenderer)
 		SAFE_FREE(pRenderer->pHeaps);
 	}
 #endif
-	SAFE_FREE(pRenderer->pName);
-	SAFE_FREE(pRenderer->pSettings);
-	SAFE_FREE(pRenderer->pAvailableGpuSettings);
-	SAFE_FREE(pRenderer->pCapBits);
+
+	if (pRenderer->mOwnsContext)
+	{
+		mtl_exitRendererContext(pRenderer->pContext);
+	}
+
 	SAFE_FREE(pRenderer);
 }
 
@@ -2684,7 +2671,7 @@ void mtl_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Res
 	ASSERT(ppHeap);
 	
 #if defined(ENABLE_HEAPS)
-	if(!pRenderer->pSettings->mPlacementHeaps)
+	if(!pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
 		return;
 	}
@@ -2726,7 +2713,7 @@ void mtl_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Res
 void mtl_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
 {
 #if defined(ENABLE_HEAPS)
-	if(!pRenderer->pSettings->mPlacementHeaps)
+	if(!pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
 		return;
 	}
@@ -2755,7 +2742,7 @@ void mtl_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, Resour
 		// Align the buffer size to multiples of the dynamic uniform buffer minimum size
 		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
 		{
-			const uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
+			const uint64_t minAlignment = pRenderer->pGpu->mSettings.mUniformBufferAlignment;
 			allocationSize = round_up_64(allocationSize, minAlignment);
 		}
 
@@ -2804,7 +2791,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
 	{
-		uint64_t minAlignment = pRenderer->pSettings->mUniformBufferAlignment;
+		uint64_t minAlignment = pRenderer->pGpu->mSettings.mUniformBufferAlignment;
 		allocationSize = round_up_64(allocationSize, minAlignment);
 		((BufferDesc*)pDesc)->mAlignment = (uint32_t)minAlignment;
 	}
@@ -2813,13 +2800,13 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	//	//There's currently an intel driver bug with placed resources so we need to create
 	//	//new resources that are GPU only in their own memory space
 	//	//0x8086 is intel vendor id
-	//	if (pRenderer->pSettings->mGpuVendorPreset.mVendorId == GPU_VENDOR_INTEL &&
+	//	if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mVendorId == GPU_VENDOR_INTEL &&
 	//		(ResourceMemoryUsage)pDesc->mMemoryUsage & RESOURCE_MEMORY_USAGE_GPU_ONLY)
 	//		((BufferDesc*)pDesc)->mFlags |= BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 
 	// Indirect command buffer does not need backing buffer memory
 	// Directly allocated through device
-	if (pRenderer->pSettings->mIndirectCommandBuffer && (pDesc->mDescriptors & DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER))
+	if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer && (pDesc->mDescriptors & DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER))
 	{
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 		if (@available(macOS 10.14, iOS 12.0, *))
@@ -2848,7 +2835,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 #endif
 	}
 	
-	if (pDesc->pPlacement && pRenderer->pSettings->mPlacementHeaps)
+	if (pDesc->pPlacement && pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
 		if (@available(macOS 10.15, iOS 13.0, *))
 		{
@@ -2856,7 +2843,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 		}
 	}
 
-	if (!pBuffer->pBuffer && (!pRenderer->pSettings->mHeaps || (RESOURCE_MEMORY_USAGE_GPU_ONLY != pDesc->mMemoryUsage && RESOURCE_MEMORY_USAGE_CPU_TO_GPU != pDesc->mMemoryUsage)))
+	if (!pBuffer->pBuffer && (!pRenderer->pGpu->mSettings.mHeaps || (RESOURCE_MEMORY_USAGE_GPU_ONLY != pDesc->mMemoryUsage && RESOURCE_MEMORY_USAGE_CPU_TO_GPU != pDesc->mMemoryUsage)))
 	{
 		pBuffer->pBuffer = [pRenderer->pDevice newBufferWithLength:allocationSize options:resourceOptions];
 	}
@@ -2879,7 +2866,7 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 
 			if (canUseHeaps)
 			{
-				if (pRenderer->pSettings->mPlacementHeaps)
+				if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 				{
 #if defined(ENABLE_HEAP_PLACEMENT)
 					if (@available(macOS 10.15, iOS 13.0, *))
@@ -4590,7 +4577,7 @@ void mtl_cmdExecuteIndirect(
 	const IndirectArgumentType drawType = pCommandSignature->mDrawType;
 
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-	if (pCmd->pRenderer->pSettings->mIndirectCommandBuffer)
+	if (pCmd->pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 	{
 		if (@available(macOS 10.14, iOS 12.0, *))
 		{
@@ -4647,7 +4634,7 @@ void mtl_cmdExecuteIndirect(
 #if defined(ENABLE_TESSELLATION)
 		else if (@available(macOS 10.12, iOS 12.0, *))    // Tessellated indirect draw version.
 		{
-			if (pCmd->pRenderer->pSettings->mTessellationIndirectDrawSupported)
+			if (pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported)
 			{
 				for (uint32_t i = 0; i < maxCommandCount; i++)
 				{
@@ -4687,7 +4674,7 @@ void mtl_cmdExecuteIndirect(
 #if defined(ENABLE_TESSELLATION)
 		else if (@available(macOS 10.12, iOS 12.0, *))    // Tessellated indirect draw version.
 		{
-			if (pCmd->pRenderer->pSettings->mTessellationIndirectDrawSupported)
+			if (pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported)
 			{
 				for (uint32_t i = 0; i < maxCommandCount; ++i)
 				{
@@ -5724,7 +5711,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 
 	pTexture->pPixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
 
-	if (pDesc->mFormat == TinyImageFormat_D24_UNORM_S8_UINT && !pRenderer->pCapBits->mCanRenderTargetWriteTo[pDesc->mFormat])
+	if (pDesc->mFormat == TinyImageFormat_D24_UNORM_S8_UINT && !pRenderer->pGpu->mCapBits.mCanRenderTargetWriteTo[pDesc->mFormat])
 	{
 		internal_log(eWARNING, "Format D24S8 is not supported on this device. Using D32S8 instead", "addTexture");
 		pTexture->pPixelFormat = MTLPixelFormatDepth32Float_Stencil8;
@@ -5788,7 +5775,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 		}
 #endif
 		
-		if (pDesc->pPlacement && pRenderer->pSettings->mPlacementHeaps)
+		if (pDesc->pPlacement && pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
 			if (@available(macOS 10.15, iOS 13.0, *))
 			{
@@ -5799,7 +5786,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 		if (!pTexture->pTexture)
 		{
 #if defined(ENABLE_HEAPS)
-			if (pRenderer->pSettings->mHeaps)
+			if (pRenderer->pGpu->mSettings.mHeaps)
 			{
 				if (@available(macOS 10.13, iOS 10.0, *))
 				{
@@ -5810,7 +5797,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 					// Need to check mPlacementHeaps since it depends on gpu family as well as macOS/iOS version
 					if (@available(macOS 10.15, iOS 13.0, *))
 					{
-						if (pRenderer->pSettings->mPlacementHeaps)
+						if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 						{
 							VmaAllocationInfo allocInfo = util_render_alloc(
 								pRenderer, RESOURCE_MEMORY_USAGE_GPU_ONLY, memoryType, sizeAlign.size, sizeAlign.align, &pTexture->pAllocation);

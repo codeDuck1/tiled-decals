@@ -31,10 +31,8 @@
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_base.h"
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
-inline void d3d12_utils_caps_builder(Renderer* pRenderer)
+inline void d3d12CapsBuilder(ID3D12Device* pDevice, GPUCapBits* pCapBits)
 {
-	pRenderer->pCapBits = (GPUCapBits*)tf_calloc(1, sizeof(GPUCapBits));
-
 	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
 	{
 		DXGI_FORMAT fmt = (DXGI_FORMAT) TinyImageFormat_ToDXGI_FORMAT((TinyImageFormat)i);
@@ -42,11 +40,11 @@ inline void d3d12_utils_caps_builder(Renderer* pRenderer)
 
 		D3D12_FEATURE_DATA_FORMAT_SUPPORT formatSupport = { fmt };
 
-		pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
-		pRenderer->pCapBits->mCanShaderSampleLinear[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
-		pRenderer->pCapBits->mCanShaderReadFrom[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
-		pRenderer->pCapBits->mCanShaderWriteTo[i] = (formatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE) != 0;
-		pRenderer->pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET)  != 0;
+		pDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
+		pCapBits->mCanShaderSampleLinear[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
+		pCapBits->mCanShaderReadFrom[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
+		pCapBits->mCanShaderWriteTo[i] = (formatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE) != 0;
+		pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET)  != 0;
 	}
 }
 #endif

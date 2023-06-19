@@ -53,15 +53,15 @@ void hook_post_remove_renderer(Renderer*)
 {
 }
 
-void hook_enable_debug_layer(Renderer* pRenderer)
+void hook_enable_debug_layer(const RendererContextDesc* pDesc, RendererContext* pContext)
 {
-	UNREF_PARAM(pRenderer);
+	UNREF_PARAM(pContext);
 #if defined(ENABLE_GRAPHICS_DEBUG)
-	pRenderer->mDx.pDXDebug->EnableDebugLayer();
+	pContext->mDx.pDebug->EnableDebugLayer();
 	ID3D12Debug1* pDebug1 = NULL;
-	if (SUCCEEDED(pRenderer->mDx.pDXDebug->QueryInterface(IID_PPV_ARGS(&pDebug1))))
+	if (SUCCEEDED(pContext->mDx.pDebug->QueryInterface(IID_PPV_ARGS(&pDebug1))))
 	{
-		pDebug1->SetEnableGPUBasedValidation(pRenderer->mEnableGpuBasedValidation);
+		pDebug1->SetEnableGPUBasedValidation(pDesc->mEnableGpuBasedValidation);
 		pDebug1->Release();
 	}
 #endif
@@ -164,15 +164,15 @@ HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
 	return pQueue->mDx.pQueue->Signal(pFence, fenceValue);
 }
 
-extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc)
+extern void hook_fill_gpu_desc(ID3D12Device* pDevice, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc)
 {
 	// Query the level of support of Shader Model.
 	D3D12_FEATURE_DATA_D3D12_OPTIONS  featureData = {};
 	D3D12_FEATURE_DATA_D3D12_OPTIONS1 featureData1 = {};
 	// Query the level of support of Wave Intrinsics.
-	pRenderer->mDx.pDevice->CheckFeatureSupport(
+	pDevice->CheckFeatureSupport(
 		(D3D12_FEATURE)D3D12_FEATURE_D3D12_OPTIONS, &featureData, sizeof(featureData));
-	pRenderer->mDx.pDevice->CheckFeatureSupport(
+	pDevice->CheckFeatureSupport(
 		(D3D12_FEATURE)D3D12_FEATURE_D3D12_OPTIONS1, &featureData1, sizeof(featureData1));
 
 	GpuDesc& gpuDesc = *pInOutDesc;
@@ -183,7 +183,6 @@ extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLev
 	gpuDesc.mDedicatedVideoMemory = desc.DedicatedVideoMemory;
 	gpuDesc.mFeatureDataOptions = featureData;
 	gpuDesc.mFeatureDataOptions1 = featureData1;
-	gpuDesc.pRenderer = pRenderer;
 
 	//save vendor and model Id as string
 	//char hexChar[10];

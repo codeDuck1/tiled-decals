@@ -284,7 +284,10 @@ void setupPlatformUI(int32_t width, int32_t height)
 
 	uint32_t apiCount = RENDERER_API_COUNT;
 #ifdef DIRECT3D11
-	if (gD3D11Unsupported) --apiCount;
+	if (gD3D11Unsupported)
+	{
+		--apiCount;
+	}
 #endif
 	ASSERT(apiCount != 0 && "No supported Graphics API available!");
 	selectApUIWidget.pNames = pApiNames;

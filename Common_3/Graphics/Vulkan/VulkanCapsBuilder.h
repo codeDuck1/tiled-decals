@@ -28,23 +28,22 @@
 
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
-inline void vk_utils_caps_builder(Renderer* pRenderer)
+inline void vkCapsBuilder(GpuInfo* pGpu)
 {
-	pRenderer->pCapBits = (GPUCapBits*)tf_calloc(1, sizeof(GPUCapBits));
-
-	for (uint32_t i = 0; i < TinyImageFormat_Count;++i) {
+	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
+	{
 		VkFormatProperties formatSupport;
 		VkFormat fmt = (VkFormat) TinyImageFormat_ToVkFormat((TinyImageFormat)i);
 		if(fmt == VK_FORMAT_UNDEFINED) continue;
 
-		vkGetPhysicalDeviceFormatProperties(pRenderer->mVk.pGpu, fmt, &formatSupport);
-		pRenderer->pCapBits->mCanShaderSampleLinear[i] =
+		vkGetPhysicalDeviceFormatProperties(pGpu->mVk.pGpu, fmt, &formatSupport);
+		pGpu->mCapBits.mCanShaderSampleLinear[i] =
 			(formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
-		pRenderer->pCapBits->mCanShaderReadFrom[i] =
+		pGpu->mCapBits.mCanShaderReadFrom[i] =
 				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
-		pRenderer->pCapBits->mCanShaderWriteTo[i] =
+		pGpu->mCapBits.mCanShaderWriteTo[i] =
 				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
-		pRenderer->pCapBits->mCanRenderTargetWriteTo[i] =
+		pGpu->mCapBits.mCanRenderTargetWriteTo[i] =
 				(formatSupport.optimalTilingFeatures & 
 					(VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) != 0;
 	}

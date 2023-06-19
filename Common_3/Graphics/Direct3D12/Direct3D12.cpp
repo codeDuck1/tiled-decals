@@ -1322,7 +1322,6 @@ bool d3d12dll_init()
 HRESULT WINAPI d3d12dll_CreateDevice(void* pAdapter, D3D_FEATURE_LEVEL MinimumFeatureLevel, REFIID riid, void** ppDevice) //-V835
 { //-V835
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
-	d3d12dll_init();
 	if (gPfnCreateDevice)
 		return gPfnCreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
 	return D3D12_ERROR_ADAPTER_NOT_FOUND;
@@ -1334,7 +1333,6 @@ HRESULT WINAPI d3d12dll_CreateDevice(void* pAdapter, D3D_FEATURE_LEVEL MinimumFe
 static HRESULT WINAPI d3d12dll_GetDebugInterface(REFIID riid, void** ppvDebug) //-V835
 { //-V835
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
-	d3d12dll_init();
 	if (gPfnGetDebugInterface)
 		return gPfnGetDebugInterface(riid, ppvDebug);
 	return E_FAIL;
@@ -1347,7 +1345,6 @@ static HRESULT WINAPI
 d3d12dll_EnableExperimentalFeatures(UINT NumFeatures, const IID* pIIDs, void* pConfigurationStructs, UINT* pConfigurationStructSizes)
 {
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
-	d3d12dll_init();
 	if (gPfnEnableExperimentalFeatures)
 		return gPfnEnableExperimentalFeatures(NumFeatures, pIIDs, pConfigurationStructs, pConfigurationStructSizes);
 	return E_NOTIMPL;
@@ -1362,7 +1359,6 @@ static HRESULT d3d12dll_SerializeVersionedRootSignature(
   ID3DBlob**                                 ppErrorBlob)
 {
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
-	d3d12dll_init();
 	if (gPfnSerializeVersionedRootSignature)
 		return gPfnSerializeVersionedRootSignature(pRootSignature, ppBlob, ppErrorBlob);
 	return E_NOTIMPL;
@@ -1375,7 +1371,6 @@ static HRESULT d3d12dll_SerializeVersionedRootSignature(
 static HRESULT WINAPI d3d12dll_CreateDXGIFactory2(UINT Flags, REFIID riid, void** ppFactory) //-V835
 { //-V835
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
-	d3d12dll_init();
 	if (gPfnCreateDXGIFactory2)
 		return gPfnCreateDXGIFactory2(Flags, riid, ppFactory);
 	return DXGI_ERROR_UNSUPPORTED;
@@ -1844,14 +1839,13 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 					{
 						if (gpuDesc)
 						{
-							Renderer renderer = {};
-
-							d3d12dll_CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&renderer.mDx.pDevice));
-							hook_fill_gpu_desc(&renderer, feature_levels[level], pGpuDesc);
+							ID3D12Device* device = NULL;
+							d3d12dll_CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&device));
+							hook_fill_gpu_desc(device, feature_levels[level], pGpuDesc);
 							//get preset for current gpu description
 							pGpuDesc->mPreset =
 								getGPUPresetLevel(pGpuDesc->mVendorId, pGpuDesc->mDeviceId, pGpuDesc->mRevisionId);
-							SAFE_RELEASE(renderer.mDx.pDevice);
+							SAFE_RELEASE(device);
 						}
 						else
 						{
@@ -1986,7 +1980,6 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mMaxComputeThreads[0] = D3D12_CS_THREAD_GROUP_MAX_X;
 	gpuSettings.mMaxComputeThreads[1] = D3D12_CS_THREAD_GROUP_MAX_Y;
 	gpuSettings.mMaxComputeThreads[2] = D3D12_CS_THREAD_GROUP_MAX_Z;
-	gpuSettings.mMaxSupportedFeatureLevel = pGpuDesc->mMaxSupportedFeatureLevel;
 
 	// Determine root signature size for this gpu driver
 	DXGI_ADAPTER_DESC adapterDesc;
@@ -2084,7 +2077,7 @@ static void InitializeBufferDesc(Renderer* pRenderer, const BufferDesc* pDesc, D
 	// Align the buffer size to multiples of 256
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
 	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+		allocationSize = round_up_64(allocationSize, pRenderer->pGpu->mSettings.mUniformBufferAlignment);
 	}
 
 	desc->Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
@@ -2267,184 +2260,50 @@ static void HANGDUMPCALLBACK(const WCHAR* strFileName) { return; }
 
 static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FEATURE_LEVEL* pFeatureLevel, uint32_t* pOutGpuCount)
 {
-	// The D3D debug layer (as well as Microsoft PIX and other graphics debugger
-	// tools using an injection library) is not compatible with Nsight Aftermath.
-	// If Aftermath detects that any of these tools are present it will fail initialization.
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
-	//add debug layer if in debug mode
-	if (SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
+	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
+	RendererContext* pContext = pRenderer->pContext;
+	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
-		hook_enable_debug_layer(pRenderer);
-	}
-#endif
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-	// Enable Nsight Aftermath GPU crash dump creation.
-	// This needs to be done before the Vulkan device is created.
-	CreateAftermathTracker(pRenderer->pName, &pRenderer->mAftermathTracker);
-#endif
-
-#if defined(USE_DRED)
-	SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
-
-	// Turn on AutoBreadcrumbs and Page Fault reporting
-	pRenderer->pDredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-	pRenderer->pDredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-#endif
-
-#if defined(XBOX)
-	// Create the DX12 API device object.
-	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, &pRenderer->mDx.pDevice));
-
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	//Sets the callback functions to invoke when the GPU hangs
-	//pRenderer->mDx.pDevice->SetHangCallbacksX(HANGBEGINCALLBACK, HANGPRINTCALLBACK, NULL);
-#endif
-
-	// First, retrieve the underlying DXGI device from the D3D device.
-	IDXGIDevice1* dxgiDevice;
-	CHECK_HRESULT(pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&dxgiDevice)));
-
-	// Identify the physical adapter (GPU or card) this device is running on.
-	IDXGIAdapter* dxgiAdapter;
-	CHECK_HRESULT(dxgiDevice->GetAdapter(&dxgiAdapter));
-
-	// And obtain the factory object that created it.
-	CHECK_HRESULT(dxgiAdapter->GetParent(IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
-
-	uint32_t gpuCount = 1;
-	GpuDesc  gpuDesc[1] = {};
-	pRenderer->mAvailableGpuCounts = 1;
-	pRenderer->mCurrentGpuIndex = 0;
-	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
-	dxgiAdapter->QueryInterface(IID_ARGS(&gpuDesc[0].pGpu));
-
-	dxgiAdapter->Release();
-	auto isDeviceBetter = [](uint32_t testIndex, uint32_t refIndex) -> bool { return false; };
-
-	hook_fill_gpu_desc(pRenderer, D3D_FEATURE_LEVEL_12_1, &gpuDesc[0]);
-	QueryGPUSettings(pRenderer->mDx.pDevice, &gpuDesc[0], &pRenderer->pAvailableGpuSettings[0]);
-
-#else
-	UINT flags = 0;
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	flags = DXGI_CREATE_FACTORY_DEBUG;
-#endif
-
-	CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
-
-	uint32_t       gpuCount = 0;
-	bool           foundSoftwareAdapter = false;
-
-	// Find number of usable GPUs
-	util_enumerate_gpus(pRenderer->mDx.pDXGIFactory, &gpuCount, NULL, &foundSoftwareAdapter);
-
-	// If the only adapter we found is a software adapter, log error message for QA
-	if (!gpuCount && foundSoftwareAdapter)
-	{
-		LOGF(eERROR, "The only available GPU has DXGI_ADAPTER_FLAG_SOFTWARE. Early exiting");
-		ASSERT(false);
-		return false;
+		gpuSettings[i] = pContext->mGpus[i].mSettings;
 	}
 
-	ASSERT(gpuCount);
-	GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = {};
-	gpuCount = 0;
-
-	util_enumerate_gpus(pRenderer->mDx.pDXGIFactory, &gpuCount, gpuDesc, NULL);
-	ASSERT(gpuCount > 0);
-
-	// update renderer gpu settings
-	pRenderer->mAvailableGpuCounts = gpuCount;
-	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
-
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		// Create device to query additional properties.
-		ID3D12Device* device = NULL;
-        d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
-		QueryGPUSettings(device, &gpuDesc[i], &pRenderer->pAvailableGpuSettings[i]);
-		LOGF(
-			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,
-			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mVendorId,
-			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mModelId, 
-			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mRevisionId,
-			presetLevelToString(pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mPresetLevel), 
-			pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mGpuName
-		);
-		SAFE_RELEASE(device);
-	}
-#endif
-
-	uint32_t gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
-	ASSERT(gpuIndex < pRenderer->mAvailableGpuCounts);
+	uint32_t gpuIndex = util_select_best_gpu(gpuSettings, pContext->mGpuCount);
+	ASSERT(gpuIndex < pContext->mGpuCount);
 
 	// Get the latest and greatest feature level gpu
-	CHECK_HRESULT(gpuDesc[gpuIndex].pGpu->QueryInterface(IID_ARGS(&pRenderer->mDx.pGpu)));
-	ASSERT(pRenderer->mDx.pGpu != NULL);
-	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
-	pRenderer->mCurrentGpuIndex = gpuIndex;
-
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		SAFE_RELEASE(gpuDesc[i].pGpu);
-	}
+	pRenderer->pGpu = &pRenderer->pContext->mGpus[gpuIndex];
+	ASSERT(pRenderer->pGpu != NULL);
 
 	// Print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mRevisionId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel));
 
 	if (pFeatureLevel)
-		*pFeatureLevel = gpuDesc[gpuIndex].mMaxSupportedFeatureLevel;
+	{
+		*pFeatureLevel = pContext->mGpus[gpuIndex].mSettings.mFeatureLevel;
+	}
 
-	*pOutGpuCount = gpuCount;
+	*pOutGpuCount = pContext->mGpuCount;
 
 	return true;
 }
 
 static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 {
-#if !defined(XBOX)
-	if (pDesc->pContext && pDesc->pContext->mDx.pDXDebug)
-	{
-		pDesc->pContext->mDx.pDXDebug->QueryInterface(IID_ARGS(&pRenderer->mDx.pDXDebug));
-	}
-#endif
-
-#if defined(USE_NSIGHT_AFTERMATH)
-	// Enable Nsight Aftermath GPU crash dump creation.
-	// This needs to be done before the Vulkan device is created.
-	CreateAftermathTracker(pRenderer->pName, &pRenderer->mAftermathTracker);
-#endif
-
-#if defined(USE_DRED)
-	SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->pDredSettings), (void**)&(pRenderer->pDredSettings)));
-
-	// Turn on AutoBreadcrumbs and Page Fault reporting
-	pRenderer->pDredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-	pRenderer->pDredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-#endif
-
 	D3D_FEATURE_LEVEL supportedFeatureLevel = (D3D_FEATURE_LEVEL)0;
 	uint32_t gpuCount = 0;
-#if !defined(XBOX)
 	if (pDesc->pContext)
 	{
 		ASSERT(pDesc->mGpuIndex < pDesc->pContext->mGpuCount);
 
-		CHECK_HRESULT(pDesc->pContext->mDx.pDXGIFactory->QueryInterface(IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
-		CHECK_HRESULT(pDesc->pContext->mGpus[pDesc->mGpuIndex].mDx.pGPU->QueryInterface(IID_ARGS(&pRenderer->mDx.pGpu)));
-		pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-		*pRenderer->pSettings = pDesc->pContext->mGpus[pDesc->mGpuIndex].mSettings;
-		supportedFeatureLevel = pDesc->pContext->mGpus[pDesc->mGpuIndex].mDx.mMaxSupportedFeatureLevel;
+		pRenderer->pGpu = &pDesc->pContext->mGpus[pDesc->mGpuIndex];
+		supportedFeatureLevel = pRenderer->pGpu->mSettings.mFeatureLevel;
 	}
 	else
-#endif
 	{
 		if (!SelectBestGpu(pRenderer, pDesc, &supportedFeatureLevel, &gpuCount))
 		{
@@ -2466,9 +2325,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			(PFN_D3D12_CREATE_VERSIONED_ROOT_SIGNATURE_DESERIALIZER)GetProcAddress(module, "D3D12CreateVersionedRootSignatureDeserializer");
 	}
 
-#if !defined(XBOX)
+#if defined(XBOX)
+	// Create the DX12 API device object.
+	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, true, &pRenderer->mDx.pDevice));
+#else
 	CHECK_HRESULT(d3d12dll_CreateDevice(
-		pRenderer->mDx.pGpu, supportedFeatureLevel, IID_ARGS(&pRenderer->mDx.pDevice)));
+		pRenderer->pGpu->mDx.pGpu, supportedFeatureLevel, IID_ARGS(&pRenderer->mDx.pDevice)));
 #endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
@@ -2527,8 +2389,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mDx.pDXGIFactory);
-	SAFE_RELEASE(pRenderer->mDx.pGpu);
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
 	if (pRenderer->mDx.pDebugValidation)
 	{
@@ -2546,7 +2406,6 @@ static void RemoveDevice(Renderer* pRenderer)
 	ID3D12DebugDevice* pDebugDevice = NULL;
 	pRenderer->mDx.pDevice->QueryInterface(&pDebugDevice);
 
-	SAFE_RELEASE(pRenderer->mDx.pDXDebug);
 	SAFE_RELEASE(pRenderer->mDx.pDevice);
 
 	if (pDebugDevice)
@@ -2562,14 +2421,12 @@ static void RemoveDevice(Renderer* pRenderer)
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	DestroyAftermathTracker(&pRenderer->mAftermathTracker);
 #endif
-
-#if defined(USE_DRED)
-	SAFE_RELEASE(pRenderer->pDredSettings);
-#endif
 }
 
-void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
+void InitCommon(const RendererContextDesc* pDesc, RendererContext* pContext)
 {
+	d3d12dll_init();
+
 	AGSReturnCode agsRet = agsInit();
 	if (AGSReturnCode::AGS_SUCCESS == agsRet)
 	{
@@ -2585,11 +2442,11 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	// The D3D debug layer (as well as Microsoft PIX and other graphics debugger
 	// tools using an injection library) is not compatible with Nsight Aftermath.
 	// If Aftermath detects that any of these tools are present it will fail initialization.
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(USE_NSIGHT_AFTERMATH)
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS) && !defined(USE_NSIGHT_AFTERMATH)
 	//add debug layer if in debug mode
-	if (SUCCEEDED(d3d12dll_GetDebugInterface(__uuidof(pRenderer->mDx.pDXDebug), (void**)&(pRenderer->mDx.pDXDebug))))
+	if (SUCCEEDED(d3d12dll_GetDebugInterface(IID_ARGS(&pContext->mDx.pDebug))))
 	{
-		hook_enable_debug_layer(pRenderer);
+		hook_enable_debug_layer(pDesc, pContext);
 	}
 #endif
 
@@ -2599,18 +2456,31 @@ void InitCommon(const RendererDesc* pDesc, Renderer* pRenderer)
 	flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-	CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_ARGS(&pRenderer->mDx.pDXGIFactory)));
+	CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_ARGS(&pContext->mDx.pDXGIFactory)));
 #endif
 
-	pRenderer->mUnlinkedRendererIndex = 0;
+#if defined(USE_DRED)
+	if (SUCCEEDED(d3d12dll_GetDebugInterface(IID_ARGS(&pContext->mDx.pDredSettings))))
+	{
+		// Turn on AutoBreadcrumbs and Page Fault reporting
+		pContext->mDx.pDredSettings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+		pContext->mDx.pDredSettings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+	}
+#endif
 }
 
-void ExitCommon(Renderer* pRenderer)
+void ExitCommon(RendererContext* pContext)
 {
-	SAFE_RELEASE(pRenderer->mDx.pDXGIFactory);
-
+	SAFE_RELEASE(pContext->mDx.pDXGIFactory);
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+	SAFE_RELEASE(pContext->mDx.pDebug);
+#endif
+#if defined(USE_DRED)
+	SAFE_RELEASE(pContext->pDredSettings);
+#endif
 	nvapiExit();
 	agsExit();
+	d3d12dll_exit();
 }
 
 /************************************************************************/
@@ -2620,25 +2490,43 @@ static uint32_t gRendererCount = 0;
 
 void d3d12_initRendererContext(const char* appName, const RendererContextDesc* pDesc, RendererContext** ppContext)
 {
-#if !defined(XBOX)
 	ASSERT(appName);
 	ASSERT(pDesc);
 	ASSERT(ppContext);
 	ASSERT(gRendererCount == 0);
 
-	RendererDesc fakeDesc = {};
-	fakeDesc.mFeatureLevel = pDesc->mFeatureLevel;
-	fakeDesc.mEnableGPUBasedValidation = pDesc->mEnableGPUBasedValidation;
-
-	Renderer fakeRenderer = {};
-
-	InitCommon(&fakeDesc, &fakeRenderer);
-
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
-	pContext->mDx.pDXGIFactory = fakeRenderer.mDx.pDXGIFactory;
-	pContext->mDx.pDXDebug = fakeRenderer.mDx.pDXDebug;
+	ASSERT(pContext);
 
-	bool           foundSoftwareAdapter = false;
+#if defined(XBOX)
+	ID3D12Device* device = NULL;
+	// Create the DX12 API device object.
+	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, false, &device));
+
+	// First, retrieve the underlying DXGI device from the D3D device.
+	IDXGIDevice1* dxgiDevice;
+	CHECK_HRESULT(device->QueryInterface(IID_ARGS(&dxgiDevice)));
+
+	// Identify the physical adapter (GPU or card) this device is running on.
+	IDXGIAdapter* dxgiAdapter;
+	CHECK_HRESULT(dxgiDevice->GetAdapter(&dxgiAdapter));
+
+	// And obtain the factory object that created it.
+	CHECK_HRESULT(dxgiAdapter->GetParent(IID_ARGS(&pContext->mDx.pDXGIFactory)));
+
+	pContext->mGpuCount = 1;
+	dxgiAdapter->QueryInterface(IID_ARGS(&pContext->mGpus[0].mDx.pGpu));
+	SAFE_RELEASE(dxgiAdapter);
+
+	GpuDesc gpuDesc = {};
+	gpuDesc.pGpu = pContext->mGpus[0].mDx.pGpu;
+	hook_fill_gpu_desc(device, D3D_FEATURE_LEVEL_12_1, &gpuDesc);
+	QueryGPUSettings(device, &gpuDesc, &pContext->mGpus[0].mSettings);
+	SAFE_RELEASE(device);
+#else
+	InitCommon(pDesc, pContext);
+
+	bool foundSoftwareAdapter = false;
 
 	// Find number of usable GPUs
 	util_enumerate_gpus(pContext->mDx.pDXGIFactory, &pContext->mGpuCount, NULL, &foundSoftwareAdapter);
@@ -2658,38 +2546,43 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	ASSERT(pContext->mGpuCount > 0);
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
+		ID3D12Device* device = NULL;
 		// Create device to query additional properties.
-		d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&fakeRenderer.mDx.pDevice));
+		d3d12dll_CreateDevice(gpuDesc[i].pGpu, gpuDesc[i].mMaxSupportedFeatureLevel, IID_PPV_ARGS(&device));
 
-		QueryGPUSettings(fakeRenderer.mDx.pDevice, &gpuDesc[i], &pContext->mGpus[i].mSettings);
-		pContext->mGpus[i].mDx.pGPU = gpuDesc[i].pGpu;
-		pContext->mGpus[i].mDx.mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+		QueryGPUSettings(device, &gpuDesc[i], &pContext->mGpus[i].mSettings);
+		d3d12CapsBuilder(device, &pContext->mGpus[i].mCapBits);
 
-		SAFE_RELEASE(fakeRenderer.mDx.pDevice);
+		pContext->mGpus[i].mDx.pGpu = gpuDesc[i].pGpu;
+		pContext->mGpus[i].mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+
+		LOGF(
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,
+			pContext->mGpus[i].mSettings.mGpuVendorPreset.mVendorId,
+			pContext->mGpus[i].mSettings.mGpuVendorPreset.mModelId,
+			pContext->mGpus[i].mSettings.mGpuVendorPreset.mRevisionId,
+			presetLevelToString(pContext->mGpus[i].mSettings.mGpuVendorPreset.mPresetLevel),
+			pContext->mGpus[i].mSettings.mGpuVendorPreset.mGpuName
+		);
+
+		SAFE_RELEASE(device);
 	}
 
-	*ppContext = pContext;
 #endif
+	*ppContext = pContext;
 }
 
 void d3d12_exitRendererContext(RendererContext* pContext)
 {
-#if !defined(XBOX)
 	ASSERT(pContext);
 
-	SAFE_RELEASE(pContext->mDx.pDXDebug);
-
-	Renderer fakeRenderer = {};
-
-	fakeRenderer.mDx.pDXGIFactory = pContext->mDx.pDXGIFactory;
-	ExitCommon(&fakeRenderer);
+	ExitCommon(pContext);
 
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
-		SAFE_RELEASE(pContext->mGpus[i].mDx.pGPU);
+		SAFE_RELEASE(pContext->mGpus[i].mDx.pGpu);
 	}
 	SAFE_FREE(pContext);
-#endif
 }
 /************************************************************************/
 // Renderer Init Remove
@@ -2706,21 +2599,31 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 	pRenderer->mRendererApi = RENDERER_API_D3D12;
 	pRenderer->mGpuMode = pDesc->mGpuMode;
 	pRenderer->mShaderTarget = pDesc->mShaderTarget;
-	pRenderer->mEnableGpuBasedValidation = pDesc->mEnableGPUBasedValidation;
-
-	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
-	strcpy(pRenderer->pName, appName);
+	pRenderer->pName = appName;
 
 	// Initialize the D3D12 bits
 	{
 		if (!pDesc->pContext)
 		{
-			InitCommon(pDesc, pRenderer);
+			RendererContextDesc contextDesc = {};
+			contextDesc.mEnableGpuBasedValidation = pDesc->mEnableGpuBasedValidation;
+			contextDesc.mD3D11Supported = pDesc->mD3D11Supported;
+			contextDesc.mDx.mFeatureLevel = pDesc->mDx.mFeatureLevel;
+			pRenderer->mOwnsContext = true;
+			d3d12_initRendererContext(appName, &contextDesc, &pRenderer->pContext);
 		}
 		else
 		{
+			pRenderer->pContext = pDesc->pContext;
 			pRenderer->mUnlinkedRendererIndex = gRendererCount;
+			pRenderer->mOwnsContext = false;
 		}
+
+#if defined(USE_NSIGHT_AFTERMATH)
+		// Enable Nsight Aftermath GPU crash dump creation.
+		// This needs to be done before the Vulkan device is created.
+		CreateAftermathTracker(pRenderer->pName, &pRenderer->mAftermathTracker);
+#endif
 
 		if (!AddDevice(pDesc, pRenderer))
 		{
@@ -2730,14 +2633,8 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 
 #if !defined(XBOX)
 		//anything below LOW preset is not supported and we will exit
-		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
-			//have the condition in the assert as well so its cleared when the assert message box appears
-
-			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
-
-			SAFE_FREE(pRenderer->pName);
-
 			//remove device and any memory we allocated in just above as this is the first function called
 			//when initializing the forge
 			RemoveDevice(pRenderer);
@@ -2745,13 +2642,14 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 			LOGF(LogLevel::eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
 			LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
 
+			//have the condition in the assert as well so its cleared when the assert message box appears
+			ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
+
 			//return NULL pRenderer so that client can gracefully handle exit
 			//This is better than exiting from here in case client has allocated memory or has fallbacks
 			*ppRenderer = NULL;
 			return;
 		}
-
-		d3d12_utils_caps_builder(pRenderer);
 
 		if (pRenderer->mShaderTarget >= SHADER_TARGET_6_0)
 		{
@@ -2851,7 +2749,7 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 		D3D12MA::ALLOCATOR_DESC desc = {};
 		desc.Flags = D3D12MA::ALLOCATOR_FLAG_NONE;
 		desc.pDevice = pRenderer->mDx.pDevice;
-		desc.pAdapter = pRenderer->mDx.pGpu;
+		desc.pAdapter = pRenderer->pGpu->mDx.pGpu;
 
 		D3D12MA::ALLOCATION_CALLBACKS allocationCallbacks = {};
 		allocationCallbacks.pAllocate = [](size_t size, size_t alignment, void*) { return tf_memalign(alignment, size); };
@@ -2897,17 +2795,15 @@ void d3d12_exitRenderer(Renderer* pRenderer)
 
 	hook_post_remove_renderer(pRenderer);
 
-	if (pRenderer->mGpuMode != GPU_MODE_UNLINKED)
-		ExitCommon(pRenderer);
+	if (pRenderer->mOwnsContext)
+	{
+		d3d12_exitRendererContext(pRenderer->pContext);
+	}
 
 	// Free all the renderer components
 	SAFE_FREE(pRenderer->mDx.pCPUDescriptorHeaps);
 	SAFE_FREE(pRenderer->mDx.pCbvSrvUavHeaps);
 	SAFE_FREE(pRenderer->mDx.pSamplerHeaps);
-	SAFE_FREE(pRenderer->pCapBits);
-	SAFE_FREE(pRenderer->pSettings);
-	SAFE_FREE(pRenderer->pAvailableGpuSettings);
-	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
 }
 /************************************************************************/
@@ -3217,7 +3113,7 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	desc.Flags = 0;
 
 	BOOL allowTearing = FALSE;
-	pRenderer->mDx.pDXGIFactory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
+	pRenderer->pContext->mDx.pDXGIFactory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
 	desc.Flags |= allowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
 
 	pSwapChain->mDx.mFlags |= (!pDesc->mEnableVsync && allowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
@@ -3226,10 +3122,10 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 
 	HWND hwnd = (HWND)pDesc->mWindowHandle.window;
 
-	CHECK_HRESULT(pRenderer->mDx.pDXGIFactory->CreateSwapChainForHwnd(
+	CHECK_HRESULT(pRenderer->pContext->mDx.pDXGIFactory->CreateSwapChainForHwnd(
 		pDesc->ppPresentQueues[0]->mDx.pQueue, hwnd, &desc, NULL, NULL, &swapchain));
 
-	CHECK_HRESULT(pRenderer->mDx.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
+	CHECK_HRESULT(pRenderer->pContext->mDx.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
 
 	CHECK_HRESULT(swapchain->QueryInterface(IID_ARGS(&pSwapChain->mDx.pSwapChain)));
 	swapchain->Release();
@@ -3321,7 +3217,7 @@ void d3d12_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, R
 
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
 	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+		allocationSize = round_up_64(allocationSize, pRenderer->pGpu->mSettings.mUniformBufferAlignment);
 	}
 
 	D3D12_HEAP_DESC heapDesc = {};
@@ -4309,7 +4205,7 @@ void d3d12_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 /************************************************************************/
 void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
 {
-	ASSERT(pRenderer->pSettings->mMaxRootSignatureDWORDS > 0);
+	ASSERT(pRenderer->pGpu->mSettings.mMaxRootSignatureDWORDS > 0);
 	ASSERT(ppRootSignature);
 
 	typedef struct StaticSampler
@@ -4578,7 +4474,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 	}
 
 	// We should never reach inside this if statement. If we do, something got messed up
-	if (pRenderer->pSettings->mMaxRootSignatureDWORDS < calculate_root_signature_size(layouts, kMaxLayoutCount))
+	if (pRenderer->pGpu->mSettings.mMaxRootSignatureDWORDS < calculate_root_signature_size(layouts, kMaxLayoutCount))
 	{
 		LOGF(LogLevel::eWARNING, "Root Signature size greater than the specified max size");
 		ASSERT(false);
@@ -6055,18 +5951,18 @@ void d3d12_cmdSetShadingRate(
 	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
 {
 #ifdef ENABLE_VRS
-	ASSERT(pCmd->pRenderer->pSettings->mShadingRateCaps);
+	ASSERT(pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps);
 	ASSERT(pCmd);
 	ASSERT(pCmd->mDx.pCmdList);
 
-	if (pCmd->pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW)
+	if (pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW)
 	{
 		D3D12_SHADING_RATE_COMBINER combiners[2] = { util_to_dx_shading_rate_combiner(postRasterizerRate),
 													 util_to_dx_shading_rate_combiner(finalRate) };
 		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRate(util_to_dx_shading_rate(shadingRate), combiners);
 	}
 
-	if (pCmd->pRenderer->pSettings->mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+	if (pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
 	{
 		ID3D12Resource* resource = pTexture ? pTexture->mDx.pResource : NULL;
 		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRateImage(resource);
@@ -6264,6 +6160,11 @@ void d3d12_cmdResourceBarrier(
 		(D3D12_RESOURCE_BARRIER*)alloca((numBufferBarriers + numTextureBarriers + numRtBarriers) * sizeof(D3D12_RESOURCE_BARRIER));
 	uint32_t transitionCount = 0;
 
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+	ID3D12DebugCommandList* debugCmd = NULL;
+	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&debugCmd));
+#endif
+
 	for (uint32_t i = 0; i < numBufferBarriers; ++i)
 	{
 		BufferBarrier*          pTransBarrier = &pBufferBarriers[i];
@@ -6313,6 +6214,13 @@ void d3d12_cmdResourceBarrier(
 				pBarrier->Transition.StateAfter = util_to_dx12_resource_state(pTransBarrier->mNewState);
 
 				++transitionCount;
+
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+				if (debugCmd)
+				{
+					debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource, pBarrier->Transition.StateBefore);
+				}
+#endif
 			}
 		}
 	}
@@ -6358,6 +6266,13 @@ void d3d12_cmdResourceBarrier(
 				pBarrier->Transition.StateAfter = util_to_dx12_resource_state(pTrans->mNewState);
 
 			++transitionCount;
+
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+			if (debugCmd)
+			{
+				debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource, pBarrier->Transition.StateBefore);
+			}
+#endif
 		}
 	}
 
@@ -6402,6 +6317,13 @@ void d3d12_cmdResourceBarrier(
 				pBarrier->Transition.StateAfter = util_to_dx12_resource_state(pTrans->mNewState);
 
 			++transitionCount;
+
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+			if (debugCmd)
+			{
+				debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource, pBarrier->Transition.StateBefore);
+			}
+#endif
 		}
 	}
 
@@ -6626,7 +6548,7 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 		// DXGI_ERROR error notification is asynchronous to the NVIDIA display
 		// driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
 		// thread some time to do its work before terminating the process.
-		sleep(3000);
+		threadSleep(3000);
 #endif
 
 #if defined(USE_DRED)
@@ -7220,8 +7142,6 @@ void exitD3D12Renderer(Renderer* pRenderer)
 	ASSERT(pRenderer);
 
 	d3d12_exitRenderer(pRenderer);
-
-	d3d12dll_exit();
 }
 
 void initD3D12RendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext)

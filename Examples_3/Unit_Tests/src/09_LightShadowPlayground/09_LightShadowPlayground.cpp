@@ -5185,7 +5185,7 @@ class LightShadowPlayground: public IApp
 		INIT_STRUCT(gGpuSettings);
 
 		ExtendedSettings extendedSettings = {};
-		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
 		extendedSettings.ppSettingNames = gSettingNames;
 
@@ -7357,9 +7357,8 @@ class LightShadowPlayground: public IApp
 		shadowRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
 		shadowRTDesc.mDepth = 1;
 		shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
-		if(pRenderer->pCapBits && !pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_D32_SFLOAT])
-			shadowRTDesc.mFormat = TinyImageFormat_D24_UNORM_S8_UINT;
+		shadowRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_D32_SFLOAT] ?
+			TinyImageFormat_D32_SFLOAT : TinyImageFormat_D24_UNORM_S8_UINT;
 		shadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		shadowRTDesc.mWidth = ESM_SHADOWMAP_RES;
 		shadowRTDesc.mHeight = ESM_SHADOWMAP_RES;
@@ -7756,7 +7755,7 @@ class LightShadowPlayground: public IApp
 			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
 			compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
 			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
-			if (pRenderer->pSettings->mIndirectCommandBuffer)
+			if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 			{
 				// Required to generate ICB (to bind index buffer)
 				compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
@@ -8269,7 +8268,7 @@ class LightShadowPlayground: public IApp
 
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pSettings->mIndirectRootConstant)
+		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
@@ -8395,17 +8394,17 @@ class LightShadowPlayground: public IApp
 
 		ShaderLoadDesc clearBuffersShaderDesc = {};
 		clearBuffersShaderDesc.mStages[0].pFileName =
-		  pRenderer->pSettings->mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp";
+		  pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp";
 		addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
 		ShaderLoadDesc triangleFilteringShaderDesc = {};
 		triangleFilteringShaderDesc.mStages[0].pFileName =
-		  pRenderer->pSettings->mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
+		  pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
 		addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
 
 		ShaderLoadDesc batchCompactionShaderDesc = {};
 		batchCompactionShaderDesc.mStages[0].pFileName =
-		  pRenderer->pSettings->mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp";
+		  pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp";
 		addShader(pRenderer, &batchCompactionShaderDesc, &pShaderBatchCompaction);
 
 		ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc       = {};

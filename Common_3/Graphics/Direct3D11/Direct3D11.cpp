@@ -267,7 +267,6 @@ static HRESULT WINAPI d3d11dll_CreateDevice(
   ID3D11DeviceContext**    ppImmediateContext)
 {
 #if defined(FORGE_D3D11_DYNAMIC_LOADING)
-	d3d11dll_init();
 	if (gPfnD3D11dllCreateDevice)
 		return gPfnD3D11dllCreateDevice(
 		  pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion, ppDevice, pFeatureLevel, ppImmediateContext);
@@ -290,7 +289,6 @@ static HRESULT WINAPI d3d11dll_CreateDevice(
 static HRESULT WINAPI d3d11dll_CreateDXGIFactory1(REFIID riid, void** ppFactory) //-V835
 { //-V835
 #if defined(FORGE_D3D11_DYNAMIC_LOADING) //-V835
-	d3d11dll_init();
 	if (gPfnD3D11dllCreateDXGIFactory1)
 		return gPfnD3D11dllCreateDXGIFactory1(riid, ppFactory);
 	return DXGI_ERROR_UNSUPPORTED;
@@ -801,274 +799,36 @@ void d3d11_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer
 static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 {
 	int               levelIndex = pDesc->mDx11.mUseDx10 ? 2 : 0;
-	D3D_FEATURE_LEVEL featureLevels[] = {
+	D3D_FEATURE_LEVEL featureLevels[] =
+	{
 		D3D_FEATURE_LEVEL_11_1,
 		D3D_FEATURE_LEVEL_11_0,
 		D3D_FEATURE_LEVEL_10_1,
 		D3D_FEATURE_LEVEL_10_0,
 	};
-	const uint32_t featureLevelCount = sizeof(featureLevels) / sizeof(featureLevels[0]) - levelIndex;
+	const uint32_t featureLevelCount = TF_ARRAY_COUNT(featureLevels) - levelIndex;
 
-	HRESULT hr = 0;
+	GPUSettings gpuSettings[MAX_MULTIPLE_GPUS] = {};
 
-	IDXGIAdapter1* dxgiAdapter = NULL;
-
-	if (FAILED(d3d11dll_CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pRenderer->mDx11.pDXGIFactory)))
+	for (uint32_t i = 0; i < pRenderer->pContext->mGpuCount; ++i)
 	{
-		LOGF(LogLevel::eERROR, "Could not create DXGI factory.");
-		return false;
-	}
-	ASSERT(pRenderer->mDx11.pDXGIFactory);
-
-	// Enumerate all adapters
-	typedef struct GpuDesc
-	{
-		IDXGIAdapter1*                   pGpu;
-		D3D_FEATURE_LEVEL                mMaxSupportedFeatureLevel;
-		D3D11_FEATURE_DATA_D3D11_OPTIONS mFeatureDataOptions;
-#if WINVER > _WIN32_WINNT_WINBLUE
-		D3D11_FEATURE_DATA_D3D11_OPTIONS2 mFeatureDataOptions2;
-#endif
-		SIZE_T         mDedicatedVideoMemory;
-		uint32_t       mVendorId;
-		uint32_t       mDeviceId;
-		uint32_t       mRevisionId;
-		char           mName[MAX_GPU_VENDOR_STRING_LENGTH];
-		GPUPresetLevel mPreset;
-		GpuVendor      mVendor;
-	} GpuDesc;
-
-	uint32_t       gpuCount = 0;
-	IDXGIAdapter1* adapter = NULL;
-	bool           foundSoftwareAdapter = false;
-
-	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
-	{
-		DECLARE_ZERO(DXGI_ADAPTER_DESC1, desc);
-		adapter->GetDesc1(&desc);
-
-		if (!(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
-		{
-			// Make sure the adapter can support a D3D11 device
-			D3D_FEATURE_LEVEL featLevelOut;
-			hr = d3d11dll_CreateDevice(
-				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
-				&featLevelOut, NULL);
-			if (E_INVALIDARG == hr)
-			{
-				hr = d3d11dll_CreateDevice(
-					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
-					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
-			}
-			if (SUCCEEDED(hr))
-			{
-				GpuDesc gpuDesc = {};
-				hr = adapter->QueryInterface(IID_ARGS(&gpuDesc.pGpu));
-				if (SUCCEEDED(hr))
-				{
-					SAFE_RELEASE(gpuDesc.pGpu);
-					++gpuCount;
-				}
-			}
-		}
-		else
-		{
-			foundSoftwareAdapter = true;
-		}
-
-		adapter->Release();
-	}
-
-	// If the only adapter we found is a software adapter, log error message for QA
-	if (!gpuCount && foundSoftwareAdapter)
-	{
-		LOGF(eERROR, "The only available GPU has DXGI_ADAPTER_FLAG_SOFTWARE. Early exiting");
-		ASSERT(false);
-		return false;
-	}
-
-	ASSERT(gpuCount);
-	GpuDesc* gpuDesc = (GpuDesc*)alloca(gpuCount * sizeof(GpuDesc));
-	memset(gpuDesc, 0, gpuCount * sizeof(GpuDesc));
-	gpuCount = 0;
-
-	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pRenderer->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
-	{
-		DECLARE_ZERO(DXGI_ADAPTER_DESC1, desc);
-		adapter->GetDesc1(&desc);
-
-		// Test for display output presence and hardware adapter first to even consider the adapter
-		IDXGIOutput* outputs;
-		if (!(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) && SUCCEEDED(adapter->EnumOutputs(0, &outputs)))
-		{
-			// Make sure the adapter can support a D3D11 device
-			D3D_FEATURE_LEVEL featLevelOut;
-			hr = d3d11dll_CreateDevice(
-				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
-				&featLevelOut, NULL);
-			if (E_INVALIDARG == hr)
-			{
-				hr = d3d11dll_CreateDevice(
-					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
-					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
-			}
-			if (SUCCEEDED(hr))
-			{
-				hr = adapter->QueryInterface(IID_ARGS(&gpuDesc[gpuCount].pGpu));
-				if (SUCCEEDED(hr))
-				{
-					hr = d3d11dll_CreateDevice(
-						adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION,
-						&pRenderer->mDx11.pDevice, &featLevelOut, NULL);
-
-					if (E_INVALIDARG == hr)
-					{
-						hr = d3d11dll_CreateDevice(
-							adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
-							D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice, &featLevelOut, NULL);
-					}
-
-					if (!pRenderer->mDx11.pDevice)
-					{
-						LOGF(eERROR, "Device creation failed for adapter %s with code %u", gpuDesc[gpuCount].mName, (uint32_t)hr);
-						++gpuCount;
-						continue;
-					}
-
-					D3D11_FEATURE_DATA_D3D11_OPTIONS featureData = {};
-					hr = pRenderer->mDx11.pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &featureData, sizeof(featureData));
-					if (FAILED(hr))
-						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS error 0x%x", hr);
-#if WINVER > _WIN32_WINNT_WINBLUE
-					D3D11_FEATURE_DATA_D3D11_OPTIONS2 featureData2 = {};
-					hr =
-						pRenderer->mDx11.pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS2, &featureData2, sizeof(featureData2));
-					if (FAILED(hr))
-						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS2 error 0x%x", hr);
-
-					gpuDesc[gpuCount].mFeatureDataOptions2 = featureData2;
-#endif
-					gpuDesc[gpuCount].mMaxSupportedFeatureLevel = featLevelOut;
-					gpuDesc[gpuCount].mDedicatedVideoMemory = desc.DedicatedVideoMemory;
-					gpuDesc[gpuCount].mFeatureDataOptions = featureData;
-					gpuDesc[gpuCount].mVendor = getGPUVendor(desc.VendorId);
-
-					//save vendor and model Id as string
-					//char hexChar[10];
-					//convert deviceId and assign it
-					gpuDesc[gpuCount].mDeviceId =  desc.DeviceId;
-					//convert modelId and assign it
-					gpuDesc[gpuCount].mVendorId = desc.VendorId;
-					//convert Revision Id
-					gpuDesc[gpuCount].mRevisionId = desc.Revision;
-
-					//get preset for current gpu description
-					gpuDesc[gpuCount].mPreset =
-						getGPUPresetLevel(gpuDesc[gpuCount].mVendorId, gpuDesc[gpuCount].mDeviceId, gpuDesc[gpuCount].mRevisionId);
-
-					//save gpu name (Some situtations this can show description instead of name)
-					//char sName[MAX_PATH];
-					wcstombs(gpuDesc[gpuCount].mName, desc.Description, FS_MAX_PATH);
-					++gpuCount;
-					SAFE_RELEASE(pRenderer->mDx11.pDevice);
-
-					// Default GPU is the first GPU received in EnumAdapters
-					if (pDesc->mDx11.mUseDefaultGpu)
-					{
-						break;
-					}
-				}
-			}
-		}
-
-		adapter->Release();
-	}
-
-	ASSERT(gpuCount);
-
-	// update renderer gpu settings
-	pRenderer->mAvailableGpuCounts = gpuCount;
-	pRenderer->pAvailableGpuSettings = (GPUSettings*)tf_calloc(gpuCount, sizeof(GPUSettings));
-
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		pRenderer->pAvailableGpuSettings[i] = {};
-		pRenderer->pAvailableGpuSettings[i].mUniformBufferAlignment = 256;
-		pRenderer->pAvailableGpuSettings[i].mUploadBufferTextureAlignment = 1;
-		pRenderer->pAvailableGpuSettings[i].mUploadBufferTextureRowAlignment = 1;
-		pRenderer->pAvailableGpuSettings[i].mMultiDrawIndirect = false;    // no such thing
-		pRenderer->pAvailableGpuSettings[i].mMaxVertexInputBindings = 32U;
-		pRenderer->pAvailableGpuSettings[i].mIndirectRootConstant = false;
-		pRenderer->pAvailableGpuSettings[i].mBuiltinDrawID = false;
-		pRenderer->pAvailableGpuSettings[i].mTimestampQueries = true;
-		pRenderer->pAvailableGpuSettings[i].mVRAM = gpuDesc[i].mDedicatedVideoMemory;
-
-		//assign device ID
-		pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mModelId = gpuDesc[i].mDeviceId;
-		//assign vendor ID
-		pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mVendorId = gpuDesc[i].mVendorId;
-		//assign Revision ID
-		pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mRevisionId = gpuDesc[i].mRevisionId;
-		//get name from api
-		strncpy(pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mGpuName, gpuDesc[i].mName, MAX_GPU_VENDOR_STRING_LENGTH);
-		//get preset
-		pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mPresetLevel = gpuDesc[i].mPreset;
-		//assign vendor type
-		pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mGpuVendor = gpuDesc[i].mVendor;
-
-		// Determine root signature size for this gpu driver
-		pRenderer->pAvailableGpuSettings[i].mMaxRootSignatureDWORDS = 0U;    // no such thing
-#if WINVER > _WIN32_WINNT_WINBLUE
-		pRenderer->pAvailableGpuSettings[i]->mROVsSupported = gpuDesc[i].mFeatureDataOptions2.ROVsSupported ? true : false;
-#else
-		pRenderer->pAvailableGpuSettings[i].mROVsSupported = false;
-#endif
-		pRenderer->pAvailableGpuSettings[i].mTessellationSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
-		pRenderer->pAvailableGpuSettings[i].mGeometryShaderSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0;
-		pRenderer->pAvailableGpuSettings[i].mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
-		pRenderer->pAvailableGpuSettings[i].mMaxSupportedFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
-
-		if (gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0)
-		{
-			// https://learn.microsoft.com/en-us/windows/win32/direct3d11/direct3d-11-advanced-stages-compute-shader
-			pRenderer->pAvailableGpuSettings[i].mMaxTotalComputeThreads = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP : D3D11_CS_4_X_THREAD_GROUP_MAX_THREADS_PER_GROUP;
-			pRenderer->pAvailableGpuSettings[i].mMaxComputeThreads[0] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_X : D3D11_CS_4_X_THREAD_GROUP_MAX_X;
-			pRenderer->pAvailableGpuSettings[i].mMaxComputeThreads[1] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Y : D3D11_CS_4_X_THREAD_GROUP_MAX_Y;
-			pRenderer->pAvailableGpuSettings[i].mMaxComputeThreads[2] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Z : D3D11_CS_4_X_DISPATCH_MAX_THREAD_GROUPS_IN_Z_DIMENSION;
-		}
-
-		// Determine root signature size for this gpu driver
-		DXGI_ADAPTER_DESC adapterDesc;
-		gpuDesc[i].pGpu->GetDesc(&adapterDesc);
-		LOGF(
-			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %x, Model ID: %x, Revision ID: %x, Preset: %s, GPU Name: %S", i,
-			adapterDesc.VendorId, adapterDesc.DeviceId, adapterDesc.Revision,
-			presetLevelToString(pRenderer->pAvailableGpuSettings[i].mGpuVendorPreset.mPresetLevel), adapterDesc.Description);
+		gpuSettings[i] = pRenderer->pContext->mGpus[i].mSettings;
 	}
 
 	// Select Best GPUs by poth Preset and highest feature level gpu at front
-	uint32_t gpuIndex = util_select_best_gpu(pRenderer->pAvailableGpuSettings, pRenderer->mAvailableGpuCounts);
+	uint32_t gpuIndex = util_select_best_gpu(gpuSettings, pRenderer->pContext->mGpuCount);
 
 	// Get the latest and greatest feature level gpu
-	gpuDesc[gpuIndex].pGpu->QueryInterface(&pRenderer->mDx11.pGpu);
-	ASSERT(pRenderer->mDx11.pGpu != NULL);
-	pRenderer->pSettings = (GPUSettings*)tf_malloc(sizeof(GPUSettings));
-	*pRenderer->pSettings = pRenderer->pAvailableGpuSettings[gpuIndex];
-	pRenderer->mCurrentGpuIndex = gpuIndex;
-
+	pRenderer->pGpu = &pRenderer->pContext->mGpus[gpuIndex];
 	pRenderer->mLinkedNodeCount = 1;
-	pRenderer->mDx11.mPartialUpdateConstantBufferSupported = gpuDesc[gpuIndex].mFeatureDataOptions.ConstantBufferPartialUpdate;
 
 	//print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
-	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pSettings->mGpuVendorPreset.mGpuName);
-	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mVendorId);
-	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mModelId);
-	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %#x", pRenderer->pSettings->mGpuVendorPreset.mRevisionId);
-	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel));
-
-	pRenderer->pSettings->mGpuVendorPreset.mGpuDriverVersion[0] = 0;
-	pRenderer->pSettings->mGpuVendorPreset.mGpuDriverDate[0] = 0;
+	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName);
+	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mVendorId);
+	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mModelId);
+	LOGF(LogLevel::eINFO, "Revision id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mRevisionId);
+	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel));
 
 	// Create the actual device
 	DWORD deviceFlags = 0;
@@ -1087,8 +847,8 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 #endif
 
 	D3D_FEATURE_LEVEL featureLevel;
-	hr = d3d11dll_CreateDevice(
-		pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex], featureLevelCount,
+	HRESULT hr = d3d11dll_CreateDevice(
+		pRenderer->pGpu->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex], featureLevelCount,
 		D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 		&featureLevel,    // max feature level
 		&pRenderer->mDx11.pContext);
@@ -1097,7 +857,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	{
 		LOGF(eWARNING, "Failed to initialize D3D11 debug device, fallback to non-debug");
 		hr = d3d11dll_CreateDevice(
-			pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount,
+			pRenderer->pGpu->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount,
 			D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 			&featureLevel,    // max feature level
 			&pRenderer->mDx11.pContext);
@@ -1106,7 +866,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	if (E_INVALIDARG == hr)
 	{
 		hr = d3d11dll_CreateDevice(
-			pRenderer->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex + 1],
+			pRenderer->pGpu->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags, &featureLevels[levelIndex + 1],
 			featureLevelCount - 1, D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
 			&featureLevel,    // max feature level
 			&pRenderer->mDx11.pContext);
@@ -1125,13 +885,6 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 		pRenderer->mDx11.pContext1 = NULL;
 	}
 
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		SAFE_RELEASE(gpuDesc[i].pGpu);
-	}
-
-	pRenderer->mDx11.mFeatureLevel = featureLevel;
-
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	SetAftermathDevice(pRenderer->mDx11.pDevice);
 #endif
@@ -1140,7 +893,9 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	hr = pRenderer->mDx11.pContext->QueryInterface(
 		__uuidof(pRenderer->mDx11.pUserDefinedAnnotation), (void**)(&pRenderer->mDx11.pUserDefinedAnnotation));
 	if (FAILED(hr))
+	{
 		LOGF(LogLevel::eERROR, "Failed to query interface ID3DUserDefinedAnnotation.");
+	}
 #endif
 
 	return true;
@@ -1148,9 +903,6 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-	SAFE_RELEASE(pRenderer->mDx11.pDXGIFactory);
-	SAFE_RELEASE(pRenderer->mDx11.pGpu);
-
 	SAFE_RELEASE(pRenderer->mDx11.pContext1);
 	SAFE_RELEASE(pRenderer->mDx11.pContext);
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
@@ -1172,8 +924,6 @@ static void RemoveDevice(Renderer* pRenderer)
 #else
 	SAFE_RELEASE(pRenderer->mDx11.pDevice);
 #endif
-	SAFE_FREE(pRenderer->pSettings);
-	SAFE_FREE(pRenderer->pAvailableGpuSettings);
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	DestroyAftermathTracker(&pRenderer->mAftermathTracker);
@@ -1366,6 +1116,283 @@ static void remove_default_resources(Renderer* pRenderer)
 /************************************************************************/
 // Renderer Init Remove
 /************************************************************************/
+void d3d11_initRendererContext(const char* appName, const RendererContextDesc* pDesc, RendererContext** ppContext)
+{
+	d3d11dll_init();
+
+	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
+	ASSERT(pContext);
+
+	if (FAILED(d3d11dll_CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pContext->mDx11.pDXGIFactory)))
+	{
+		LOGF(LogLevel::eERROR, "Could not create DXGI factory.");
+		return;
+	}
+	ASSERT(pContext->mDx11.pDXGIFactory);
+
+	int               levelIndex = pDesc->mDx11.mUseDx10 ? 2 : 0;
+	D3D_FEATURE_LEVEL featureLevels[] =
+	{
+		D3D_FEATURE_LEVEL_11_1,
+		D3D_FEATURE_LEVEL_11_0,
+		D3D_FEATURE_LEVEL_10_1,
+		D3D_FEATURE_LEVEL_10_0,
+	};
+	const uint32_t featureLevelCount = TF_ARRAY_COUNT(featureLevels) - levelIndex;
+
+	HRESULT hr = 0;
+
+	IDXGIAdapter1* dxgiAdapter = NULL;
+
+	// Enumerate all adapters
+	typedef struct GpuDesc
+	{
+		IDXGIAdapter1* pGpu;
+		D3D_FEATURE_LEVEL                mMaxSupportedFeatureLevel;
+		D3D11_FEATURE_DATA_D3D11_OPTIONS mFeatureDataOptions;
+#if WINVER > _WIN32_WINNT_WINBLUE
+		D3D11_FEATURE_DATA_D3D11_OPTIONS2 mFeatureDataOptions2;
+#endif
+		SIZE_T         mDedicatedVideoMemory;
+		uint32_t       mVendorId;
+		uint32_t       mDeviceId;
+		uint32_t       mRevisionId;
+		char           mName[MAX_GPU_VENDOR_STRING_LENGTH];
+		GPUPresetLevel mPreset;
+		GpuVendor      mVendor;
+	} GpuDesc;
+
+	uint32_t       gpuCount = 0;
+	IDXGIAdapter1* adapter = NULL;
+	bool           foundSoftwareAdapter = false;
+
+	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pContext->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
+	{
+		DECLARE_ZERO(DXGI_ADAPTER_DESC1, desc);
+		adapter->GetDesc1(&desc);
+
+		if (!(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
+		{
+			// Make sure the adapter can support a D3D11 device
+			D3D_FEATURE_LEVEL featLevelOut;
+			hr = d3d11dll_CreateDevice(
+				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
+				&featLevelOut, NULL);
+			if (E_INVALIDARG == hr)
+			{
+				hr = d3d11dll_CreateDevice(
+					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
+					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
+			}
+			if (SUCCEEDED(hr))
+			{
+				GpuDesc gpuDesc = {};
+				hr = adapter->QueryInterface(IID_ARGS(&gpuDesc.pGpu));
+				if (SUCCEEDED(hr))
+				{
+					SAFE_RELEASE(gpuDesc.pGpu);
+					++gpuCount;
+				}
+			}
+		}
+		else
+		{
+			foundSoftwareAdapter = true;
+		}
+
+		adapter->Release();
+	}
+
+	// If the only adapter we found is a software adapter, log error message for QA
+	if (!gpuCount && foundSoftwareAdapter)
+	{
+		LOGF(eERROR, "The only available GPU has DXGI_ADAPTER_FLAG_SOFTWARE. Early exiting");
+		ASSERT(false);
+		return;
+	}
+
+	ASSERT(gpuCount);
+	GpuDesc* gpuDesc = (GpuDesc*)alloca(gpuCount * sizeof(GpuDesc));
+	memset(gpuDesc, 0, gpuCount * sizeof(GpuDesc));
+	gpuCount = 0;
+
+	for (UINT i = 0; DXGI_ERROR_NOT_FOUND != pContext->mDx11.pDXGIFactory->EnumAdapters1(i, (IDXGIAdapter1**)&adapter); ++i)
+	{
+		DXGI_ADAPTER_DESC1 desc = {};
+		adapter->GetDesc1(&desc);
+
+		// Test for display output presence and hardware adapter first to even consider the adapter
+		IDXGIOutput* outputs;
+		if (!(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) && SUCCEEDED(adapter->EnumOutputs(0, &outputs)))
+		{
+			// Make sure the adapter can support a D3D11 device
+			D3D_FEATURE_LEVEL featLevelOut;
+			hr = d3d11dll_CreateDevice(
+				adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, NULL,
+				&featLevelOut, NULL);
+			if (E_INVALIDARG == hr)
+			{
+				hr = d3d11dll_CreateDevice(
+					adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
+					D3D11_SDK_VERSION, NULL, &featLevelOut, NULL);
+			}
+			if (SUCCEEDED(hr))
+			{
+				hr = adapter->QueryInterface(IID_ARGS(&gpuDesc[gpuCount].pGpu));
+				if (SUCCEEDED(hr))
+				{
+					ID3D11Device* device = NULL;
+					hr = d3d11dll_CreateDevice(
+						adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION,
+						&device, &featLevelOut, NULL);
+
+					if (E_INVALIDARG == hr)
+					{
+						hr = d3d11dll_CreateDevice(
+							adapter, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, 0, &featureLevels[levelIndex + 1], featureLevelCount - 1,
+							D3D11_SDK_VERSION, &device, &featLevelOut, NULL);
+					}
+
+					if (!device)
+					{
+						LOGF(eERROR, "Device creation failed for adapter %s with code %u", gpuDesc[gpuCount].mName, (uint32_t)hr);
+						++gpuCount;
+						continue;
+					}
+
+					d3d11CapsBuilder(device, &pContext->mGpus[i].mCapBits);
+
+					D3D11_FEATURE_DATA_D3D11_OPTIONS featureData = {};
+					hr = device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &featureData, sizeof(featureData));
+					if (FAILED(hr))
+						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS error 0x%x", hr);
+#if WINVER > _WIN32_WINNT_WINBLUE
+					D3D11_FEATURE_DATA_D3D11_OPTIONS2 featureData2 = {};
+					hr =
+						device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS2, &featureData2, sizeof(featureData2));
+					if (FAILED(hr))
+						LOGF(LogLevel::eINFO, "D3D11 CheckFeatureSupport D3D11_FEATURE_D3D11_OPTIONS2 error 0x%x", hr);
+
+					gpuDesc[gpuCount].mFeatureDataOptions2 = featureData2;
+#endif
+					gpuDesc[gpuCount].mMaxSupportedFeatureLevel = featLevelOut;
+					gpuDesc[gpuCount].mDedicatedVideoMemory = desc.DedicatedVideoMemory;
+					gpuDesc[gpuCount].mFeatureDataOptions = featureData;
+					gpuDesc[gpuCount].mVendor = getGPUVendor(desc.VendorId);
+
+					//save vendor and model Id as string
+					//char hexChar[10];
+					//convert deviceId and assign it
+					gpuDesc[gpuCount].mDeviceId = desc.DeviceId;
+					//convert modelId and assign it
+					gpuDesc[gpuCount].mVendorId = desc.VendorId;
+					//convert Revision Id
+					gpuDesc[gpuCount].mRevisionId = desc.Revision;
+
+					//get preset for current gpu description
+					gpuDesc[gpuCount].mPreset =
+						getGPUPresetLevel(gpuDesc[gpuCount].mVendorId, gpuDesc[gpuCount].mDeviceId, gpuDesc[gpuCount].mRevisionId);
+
+					//save gpu name (Some situtations this can show description instead of name)
+					//char sName[MAX_PATH];
+					wcstombs(gpuDesc[gpuCount].mName, desc.Description, FS_MAX_PATH);
+					++gpuCount;
+					SAFE_RELEASE(device);
+
+					// Default GPU is the first GPU received in EnumAdapters
+					if (pDesc->mDx11.mUseDefaultGpu)
+					{
+						break;
+					}
+				}
+			}
+		}
+
+		adapter->Release();
+	}
+
+	ASSERT(gpuCount);
+
+	// update renderer gpu settings
+	pContext->mGpuCount = gpuCount;
+
+	for (uint32_t i = 0; i < gpuCount; ++i)
+	{
+		GpuInfo* gpu = &pContext->mGpus[i];
+		gpuDesc[i].pGpu->QueryInterface(&gpu->mDx11.pGpu);
+		SAFE_RELEASE(gpuDesc[i].pGpu);
+
+		gpu->mSettings.mUniformBufferAlignment = 256;
+		gpu->mSettings.mUploadBufferTextureAlignment = 1;
+		gpu->mSettings.mUploadBufferTextureRowAlignment = 1;
+		gpu->mSettings.mMultiDrawIndirect = false;    // no such thing
+		gpu->mSettings.mMaxVertexInputBindings = 32U;
+		gpu->mSettings.mIndirectRootConstant = false;
+		gpu->mSettings.mBuiltinDrawID = false;
+		gpu->mSettings.mTimestampQueries = true;
+		gpu->mSettings.mVRAM = gpuDesc[i].mDedicatedVideoMemory;
+
+		//assign device ID
+		gpu->mSettings.mGpuVendorPreset.mModelId = gpuDesc[i].mDeviceId;
+		//assign vendor ID
+		gpu->mSettings.mGpuVendorPreset.mVendorId = gpuDesc[i].mVendorId;
+		//assign Revision ID
+		gpu->mSettings.mGpuVendorPreset.mRevisionId = gpuDesc[i].mRevisionId;
+		//get name from api
+		strncpy(gpu->mSettings.mGpuVendorPreset.mGpuName, gpuDesc[i].mName, MAX_GPU_VENDOR_STRING_LENGTH);
+		//get preset
+		gpu->mSettings.mGpuVendorPreset.mPresetLevel = gpuDesc[i].mPreset;
+		//assign vendor type
+		gpu->mSettings.mGpuVendorPreset.mGpuVendor = gpuDesc[i].mVendor;
+
+		// Determine root signature size for this gpu driver
+		gpu->mSettings.mMaxRootSignatureDWORDS = 0U;    // no such thing
+#if WINVER > _WIN32_WINNT_WINBLUE
+		gpu->mSettings.mROVsSupported = gpuDesc[i].mFeatureDataOptions2.ROVsSupported ? true : false;
+#else
+		gpu->mSettings.mROVsSupported = false;
+#endif
+		gpu->mSettings.mTessellationSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
+		gpu->mSettings.mGeometryShaderSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0;
+		gpu->mSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
+
+		if (gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0)
+		{
+			// https://learn.microsoft.com/en-us/windows/win32/direct3d11/direct3d-11-advanced-stages-compute-shader
+			gpu->mSettings.mMaxTotalComputeThreads = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP : D3D11_CS_4_X_THREAD_GROUP_MAX_THREADS_PER_GROUP;
+			gpu->mSettings.mMaxComputeThreads[0] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_X : D3D11_CS_4_X_THREAD_GROUP_MAX_X;
+			gpu->mSettings.mMaxComputeThreads[1] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Y : D3D11_CS_4_X_THREAD_GROUP_MAX_Y;
+			gpu->mSettings.mMaxComputeThreads[2] = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0 ? D3D11_CS_THREAD_GROUP_MAX_Z : D3D11_CS_4_X_DISPATCH_MAX_THREAD_GROUPS_IN_Z_DIMENSION;
+		}
+
+		gpu->mDx11.mPartialUpdateConstantBufferSupported = gpuDesc[i].mFeatureDataOptions.ConstantBufferPartialUpdate;
+		gpu->mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+
+		// Determine root signature size for this gpu driver
+		DXGI_ADAPTER_DESC adapterDesc;
+		gpu->mDx11.pGpu->GetDesc(&adapterDesc);
+		LOGF(
+			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %x, Model ID: %x, Revision ID: %x, Preset: %s, GPU Name: %S", i,
+			adapterDesc.VendorId, adapterDesc.DeviceId, adapterDesc.Revision,
+			presetLevelToString(gpu->mSettings.mGpuVendorPreset.mPresetLevel), adapterDesc.Description);
+	}
+
+	*ppContext = pContext;
+}
+
+void d3d11_exitRendererContext(RendererContext* pContext)
+{
+	ASSERT(pContext);
+	SAFE_RELEASE(pContext->mDx11.pDXGIFactory);
+	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
+	{
+		SAFE_RELEASE(pContext->mGpus[i].mDx11.pGpu);
+	}
+	SAFE_FREE(pContext);
+
+	d3d11dll_exit();
+}
+
 void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Renderer** ppRenderer)
 {
 	ASSERT(ppRenderer);
@@ -1378,10 +1405,23 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
 	pRenderer->mRendererApi = RENDERER_API_D3D11;
 	pRenderer->mGpuMode = settings->mGpuMode;
 	pRenderer->mShaderTarget = SHADER_TARGET_5_0;
-	pRenderer->mEnableGpuBasedValidation = settings->mEnableGPUBasedValidation;
+	pRenderer->pName = appName;
 
-	pRenderer->pName = (char*)tf_calloc(strlen(appName) + 1, sizeof(char));
-	strcpy(pRenderer->pName, appName);
+	if (settings->pContext)
+	{
+		pRenderer->pContext = settings->pContext;
+		pRenderer->mOwnsContext = false;
+	}
+	else
+	{
+		RendererContextDesc contextDesc = {};
+		contextDesc.mEnableGpuBasedValidation = settings->mEnableGpuBasedValidation;
+		contextDesc.mD3D11Supported = settings->mD3D11Supported;
+		COMPILE_ASSERT(sizeof(contextDesc.mDx11) == sizeof(settings->mDx11));
+		memcpy(&contextDesc.mDx11, &settings->mDx11, sizeof(settings->mDx11));
+		d3d11_initRendererContext(appName, &contextDesc, &pRenderer->pContext);
+		pRenderer->mOwnsContext = true;
+	}
 
 	// Initialize the D3D11 bits
 	{
@@ -1392,14 +1432,8 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
 		}
 
 		//anything below LOW preset is not supported and we will exit
-		if (pRenderer->pSettings->mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+		if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
 		{
-			//have the condition in the assert as well so its cleared when the assert message box appears
-
-			ASSERT(pRenderer->pSettings->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
-
-			SAFE_FREE(pRenderer->pName);
-
 			//remove device and any memory we allocated in just above as this is the first function called
 			//when initializing the forge
 			RemoveDevice(pRenderer);
@@ -1407,14 +1441,15 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
 			LOGF(LogLevel::eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
 			LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
 
+			//have the condition in the assert as well so its cleared when the assert message box appears
+			ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);    //-V547
+
 			//return NULL pRenderer so that client can gracefully handle exit
 			//This is better than exiting from here in case client has allocated memory or has fallbacks
 			*ppRenderer = NULL;
 			return;
 		}
 	}
-
-	d3d11_utils_caps_builder(pRenderer);
 
 	add_default_resources(pRenderer);
 
@@ -1430,9 +1465,12 @@ void d3d11_exitRenderer(Renderer* pRenderer)
 
 	RemoveDevice(pRenderer);
 
+	if (pRenderer->mOwnsContext)
+	{
+		d3d11_exitRendererContext(pRenderer->pContext);
+	}
+
 	// Free all the renderer components
-	SAFE_FREE(pRenderer->pCapBits);
-	SAFE_FREE(pRenderer->pName);
 	SAFE_FREE(pRenderer);
 }
 
@@ -1570,7 +1608,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	for (; i < swapEffectsCount; ++i)
 	{
 		desc.SwapEffect = swapEffects[i];
-		hres = pRenderer->mDx11.pDXGIFactory->CreateSwapChain(pRenderer->mDx11.pDevice, &desc, &swapchain);
+		hres = pRenderer->pContext->mDx11.pDXGIFactory->CreateSwapChain(pRenderer->mDx11.pDevice, &desc, &swapchain);
 		if (SUCCEEDED(hres))
 		{
 			pSwapChain->mDx11.mSwapEffect = swapEffects[i];
@@ -1584,7 +1622,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 		ASSERT(false);
 	}
 
-	CHECK_HRESULT(pRenderer->mDx11.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
+	CHECK_HRESULT(pRenderer->pContext->mDx11.pDXGIFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER));
 
 	CHECK_HRESULT(swapchain->QueryInterface(__uuidof(pSwapChain->mDx11.pSwapChain), (void**)&(pSwapChain->mDx11.pSwapChain)));
 	swapchain->Release();
@@ -2158,7 +2196,7 @@ void d3d11_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 	// Align the buffer size to multiples of 256
 	if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER))
 	{
-		allocationSize = round_up_64(allocationSize, pRenderer->pSettings->mUniformBufferAlignment);
+		allocationSize = round_up_64(allocationSize, pRenderer->pGpu->mSettings.mUniformBufferAlignment);
 	}
 
 	D3D11_BUFFER_DESC desc = {};
@@ -2277,7 +2315,7 @@ void d3d11_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 			{
 				if (pRange == NULL)
 					mapType = D3D11_MAP_WRITE_DISCARD;
-				else if (pRenderer->mDx11.mPartialUpdateConstantBufferSupported)
+				else if (pRenderer->pGpu->mDx11.mPartialUpdateConstantBufferSupported)
 					mapType = D3D11_MAP_WRITE_NO_OVERWRITE;
 				else
 					LOGF(LogLevel::eERROR, "Device doesn't support partial uniform buffer updates");
@@ -2340,7 +2378,7 @@ void d3d11_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 	DescriptorType           descriptors = pDesc->mDescriptors;
 	D3D11_RESOURCE_DIMENSION res_dim = {};
 
-	bool featureLevel11 = pRenderer->mDx11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
+	bool featureLevel11 = pRenderer->pGpu->mSettings.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
 
 	if (!featureLevel11)
 	{
@@ -3648,7 +3686,7 @@ void d3d11_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 
 	static const float dummyClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-	if (pCmd->pRenderer->mDx11.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0)
+	if (pCmd->pRenderer->pGpu->mSettings.mFeatureLevel >= D3D_FEATURE_LEVEL_11_0)
 	{
 		reset_uavs(pContext);
 	}
@@ -4023,7 +4061,7 @@ void d3d11_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 			// DXGI_ERROR error notification is asynchronous to the NVIDIA display
 			// driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
 			// thread some time to do its work before terminating the process.
-			sleep(3000);
+			threadSleep(3000);
 #endif
 
 			ASSERT(false);
@@ -4442,7 +4480,18 @@ void exitD3D11Renderer(Renderer* pRenderer)
 	ASSERT(pRenderer);
 
 	d3d11_exitRenderer(pRenderer);
+}
 
-	d3d11dll_exit();
+void initD3D11RendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext)
+{
+	// No need to initialize API function pointers, initRenderer MUST be called before using anything else anyway.
+	d3d11_initRendererContext(appName, pSettings, ppContext);
+}
+
+void exitD3D11RendererContext(RendererContext* pContext)
+{
+	ASSERT(pContext);
+
+	d3d11_exitRendererContext(pContext);
 }
 #endif

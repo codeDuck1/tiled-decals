@@ -390,7 +390,7 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 
 	// Last hard coded rule checking, should we get rid of this one ?
 #ifdef VULKAN
-	if (availableSettings[gpuIndex].mGraphicQueueNotSupported)
+	if (availableSettings[gpuIndex].mGraphicsQueueNotSupported)
 	{
 		gpuIndex = UINT32_MAX;
 	}
@@ -441,7 +441,7 @@ GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t r
 	return foundLevel;
 }
 
-void setExtendedSettings(ExtendedSettings* pExtendedSettings, GPUSettings* pGpuSettings)
+void setExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
 {
 	FileStream fh = {};
 	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
@@ -560,7 +560,7 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 
 #ifdef VULKAN
 	case Field::GraphicQueueSupported:
-		return (uint64_t)!pSettings->mGraphicQueueNotSupported;
+		return (uint64_t)!pSettings->mGraphicsQueueNotSupported;
 #endif
 
 	case Field::RayTracingSupported:
@@ -596,7 +596,7 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	case Field::DirectXFeatureLevel:
-		return pSettings->mMaxSupportedFeatureLevel;
+		return pSettings->mFeatureLevel;
 #endif
 
 	default:
@@ -838,8 +838,8 @@ void parseExtendedConfigLine(
   uint32_t numTokens = sizeof(tokens) / sizeof(tokens[0]);
   tokenizeLine(pLine, pLineEnd, numTokens, tokens);
 
-  uint32_t index = getSettingIndex(presetName, pExtendedSettings->numSettings, pExtendedSettings->ppSettingNames);
-  if (index == INVALID_OPTION || index >= pExtendedSettings->numSettings)
+  uint32_t index = getSettingIndex(presetName, pExtendedSettings->mNumSettings, pExtendedSettings->ppSettingNames);
+  if (index == INVALID_OPTION || index >= pExtendedSettings->mNumSettings)
   {
     LOGF(eDEBUG, "Extended Config| Setting name ignored: '%s' from line: '%s'", presetName, origLine);
     return;

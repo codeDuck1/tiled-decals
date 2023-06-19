@@ -856,15 +856,11 @@ public:
 		if (!pRenderer)
 			return false;
 
-		gGPUPresetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
+		gGPUPresetLevel = pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel;
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
-		gSupportLinearSamplingBRDFTextures = true;
-		if (pRenderer->pCapBits)
-		{
-			gSupportLinearSamplingBRDFTextures = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
-			gSupportLinearSamplingBRDFTextures &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
-		}
+		gSupportLinearSamplingBRDFTextures = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT]
+			&& pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -3278,7 +3274,7 @@ public:
 		brdfIntegrationLoadDesc.ppTexture = &pTextureBRDFIntegrationMap;
 		addResource(&brdfIntegrationLoadDesc, &token);
 
-		GPUPresetLevel presetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
+		GPUPresetLevel presetLevel = pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel;
 
 		const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
 			"BRDFIntegration_SAMPLES_0.comp",

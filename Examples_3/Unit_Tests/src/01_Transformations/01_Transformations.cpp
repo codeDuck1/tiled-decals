@@ -548,7 +548,7 @@ public:
 			addResource(&ubDesc, NULL);
 		}
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			// Initialize breadcrumb buffer to write markers in it.
 			initMarkers();
@@ -600,7 +600,7 @@ public:
 		UIWidget* pVLw = uiCreateComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
 		uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			ButtonWidget crashButton;
 			UIWidget* pCrashButton = uiCreateComponentWidget(pGuiWindow, "Simulate crash", &crashButton, WIDGET_TYPE_BUTTON);
@@ -805,7 +805,7 @@ public:
 		// Exit profile
 		exitProfiler();
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			exitMarkers();
 		}
@@ -989,7 +989,7 @@ public:
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			// Check breadcrumb markers
 			checkMarkers();
@@ -1012,7 +1012,7 @@ public:
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			// Reset markers values
 			resetMarkers(cmd);
@@ -1053,7 +1053,7 @@ public:
 		Pipeline* pipeline = pSpherePipeline;
 
 		// Using the malfunctioned pipeline
-		if (pRenderer->pSettings->mGpuBreadcrumbs && bSimulateCrash)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs && bSimulateCrash)
 		{
 			gCrashedFrame = gFrameIndex;
 			bSimulateCrash = false;
@@ -1067,7 +1067,7 @@ public:
 		cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &gSphereVertexLayout.mBindings[0].mStride, nullptr);
 		cmdBindIndexBuffer(cmd, pSphereIndexBuffer, INDEX_TYPE_UINT16, 0);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			// Marker on top of the pip, won't wait for the following draw commands.
 			cmdWriteMarker(cmd, MARKER_TYPE_IN, gValidMarkerValue, pMarkerBuffer[gFrameIndex], 0, false);
@@ -1075,7 +1075,7 @@ public:
 
 		cmdDrawIndexedInstanced(cmd, gSphereIndexCount, 0, gNumPlanets, 0, 0);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			// Marker on bottom of the pip, will wait for draw command to be executed.
 			cmdWriteMarker(cmd, MARKER_TYPE_OUT, gValidMarkerValue, pMarkerBuffer[gFrameIndex], 1, false);
@@ -1203,7 +1203,7 @@ public:
 		shaders[0] = pSphereShader;
 		shaders[1] = pSkyBoxDrawShader;
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			shaders[2] = pCrashShader;
 			shadersCount = 3;
@@ -1239,7 +1239,7 @@ public:
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
 		addShader(pRenderer, &basicShader, &pSphereShader);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			ShaderLoadDesc crashShader = {};
 			crashShader.mStages[0].pFileName = "crash.vert";
@@ -1253,7 +1253,7 @@ public:
 		removeShader(pRenderer, pSphereShader);
 		removeShader(pRenderer, pSkyBoxDrawShader);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 			removeShader(pRenderer, pCrashShader);
 	}
 
@@ -1287,7 +1287,7 @@ public:
 		pipelineSettings.mVRFoveatedRendering = true;
 		addPipeline(pRenderer, &desc, &pSpherePipeline);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			pipelineSettings.pShaderProgram = pCrashShader;
 			addPipeline(pRenderer, &desc, &pCrashPipeline);
@@ -1316,7 +1316,7 @@ public:
 		removePipeline(pRenderer, pSkyBoxDrawPipeline);
 		removePipeline(pRenderer, pSpherePipeline);
 
-		if (pRenderer->pSettings->mGpuBreadcrumbs)
+		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
 			removePipeline(pRenderer, pCrashPipeline);
 		}

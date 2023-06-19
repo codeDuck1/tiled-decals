@@ -86,3 +86,6 @@
 			ASSERT(false);                                                       \
 		}                                                                        \
 	}
+
+// #NOTE: Keep the door open to disable the extension on buggy drivers as it is still new
+extern bool gEnableDynamicRenderingExtension;
