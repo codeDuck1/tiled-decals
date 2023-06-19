@@ -1430,7 +1430,7 @@ def TestXboxProjects(benchmarkFrames):
 	isDashboard = 'Xbox.Dashboard' in pslist
 	if not isDashboard:
 		print("WARNING: as of \'May 2020 GXDK\' using DevHome in CI is known to be unstable (this can crash the devkit).\n"
-		"Please set (in GDK Manager or web UI) \'Settings/Preference/Default Home Experience\' to \'Retail Home\'.")
+		"Please set (in GDK Manager or web UI) \'Settings/Preference/Default Home Experience\' to \'Retail Home\'.", file=sys.stderr)
 
 	#get correct dashboard package name
 	homePackageName = "Xbox.Dashboard_8wekyb3d8bbwe!Xbox.Dashboard.Application" if isDashboard == True else "Microsoft.Xbox.DevHome_8wekyb3d8bbwe!App"

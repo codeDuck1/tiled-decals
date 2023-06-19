@@ -22,6 +22,10 @@
  * under the License.
 */
 
+// Originally this shader supported HDAO only.
+// Now there is also support for a SSAO implementation, which is more expensive but also more stable.
+#define USE_SSAO
+
 //--------------------------------------------------------------------------------------
 // Gather pattern
 //--------------------------------------------------------------------------------------
@@ -108,10 +112,6 @@ STATIC const float g_fRingWeightsTotal[RING_4] =
     24.93639,
 };
 
-// struct PsIn
-// {
-//     float4 position : SV_Position;
-// };
 STRUCT(PsIn)
 {
     DATA(float4, iPosition, SV_Position);
@@ -120,13 +120,15 @@ STRUCT(PsIn)
 // cbuffer HDAORootConstants
 PUSH_CONSTANT(HDAORootConstants, b0)
 {
-	DATA(float2, g_f2RTSize, None);                  // Used by HDAO shaders for scaling texture coords
-	DATA(float,  g_fHDAORejectRadius, None);          // HDAO param
-	DATA(float,  g_fHDAOIntensity, None);             // HDAO param
-	DATA(float,  g_fHDAOAcceptRadius, None);          // HDAO param
-	DATA(float,  g_fQ, None);                         // far / (far - near)
-	DATA(float,  g_fQTimesZNear, None);               // Q * near
-	DATA(float,  g_pad, None);
+	DATA(float2,   g_f2RTSize, None);                  // Used by HDAO shaders for scaling texture coords
+	DATA(float,    g_fHDAORejectRadius, None);          // HDAO param
+	DATA(float,    g_fHDAOIntensity, None);             // HDAO param
+	DATA(float,    g_fHDAOAcceptRadius, None);          // HDAO param
+	DATA(float,    g_fQ, None);                         // far / (far - near)
+	DATA(float,    g_fQTimesZNear, None);               // Q * near
+	DATA(float,    g_pad, None);
+	DATA(float2,   g_frustumPlaneSizeNormalized, None);
+	DATA(float2,   g_pad2, None);
 };
 
 #if SAMPLE_COUNT > 1
@@ -137,6 +139,88 @@ PUSH_CONSTANT(HDAORootConstants, b0)
 
 RES(SamplerState, g_SamplePoint, UPDATE_FREQ_NONE, s0, binding = 1);
 
+float SampleDepth(float2 f2TexCoord)
+{
+#if SAMPLE_COUNT > 1
+	uint2 loc = uint2(f2TexCoord * Get(g_f2RTSize));
+	return LoadTex2DMS(Get(g_txDepth), Get(g_SamplePoint), loc, 0).x;
+#else
+	return SampleLvlTex2D(Get(g_txDepth), Get(g_SamplePoint), f2TexCoord, 0).x;
+#endif
+}
+
+float DepthLinearize(float fDepth)
+{
+	return Get(g_fQTimesZNear) / (fDepth - Get(g_fQ));
+}
+
+float4 DepthLinearize4(float4 fDepth)
+{
+	return f4( Get(g_fQTimesZNear) ) / ( fDepth - f4(Get(g_fQ)) );
+}
+
+// ================ Begin SSAO helpers ================
+
+// Camera space position reconstruction from depth
+float3 ReconstructPositionCS(float2 f2TexCoord, float fDepth)
+{
+	float3 pos = float3(f2TexCoord - float2(0.5f, 0.5f), 1.0f);
+	pos.y *= -1.0f;
+	pos.xy *= Get(g_frustumPlaneSizeNormalized);
+	pos *= DepthLinearize(fDepth);
+	return pos;
+}
+
+// Camera space normal reconstruction from depth
+// Based on:
+// https://www.shadertoy.com/view/fsVczR
+// https://twitter.com/kenpex/status/1632093409254195203/photo/1
+// https://atyuwen.github.io/posts/normal-reconstruction/
+// 
+// Note that we deal with the "original 1/z" depth buffer, not a linear one,
+// hence our formulas for dl/dr/db/dt are simpler, as depth values in
+// screen-space are linear in the "original 1/z" depth buffer.
+float3 ReconstructNormalCS(float2 f2TexCoord, float2 f2InvRTSize)
+{
+	float c0 = SampleDepth(f2TexCoord);
+	float l1 = SampleDepth(f2TexCoord + float2(-1.0f * f2InvRTSize.x, 0.0f));
+	float l2 = SampleDepth(f2TexCoord + float2(-2.0f * f2InvRTSize.x, 0.0f));
+	float r1 = SampleDepth(f2TexCoord + float2(1.0f * f2InvRTSize.x, 0.0f));
+	float r2 = SampleDepth(f2TexCoord + float2(2.0f * f2InvRTSize.x, 0.0f));
+	float b1 = SampleDepth(f2TexCoord + float2(0.0f, -1.0f * f2InvRTSize.y));
+	float b2 = SampleDepth(f2TexCoord + float2(0.0f, -2.0f * f2InvRTSize.y));
+	float t1 = SampleDepth(f2TexCoord + float2(0.0f, 1.0f * f2InvRTSize.y));
+	float t2 = SampleDepth(f2TexCoord + float2(0.0f, 2.0f * f2InvRTSize.y));
+
+	float dl = abs( (2.0f * l1 - l2) - c0 );
+	float dr = abs( (2.0f * r1 - r2) - c0 );
+	float db = abs( (2.0f * b1 - b2) - c0 );
+	float dt = abs( (2.0f * t1 - t2) - c0 );
+
+	float3 ce = ReconstructPositionCS(f2TexCoord, c0);
+
+	float3 dpdx = (dl < dr) ?
+		ce - ReconstructPositionCS(f2TexCoord + float2(-1.0f * f2InvRTSize.x, 0.0f), l1) :
+		-ce + ReconstructPositionCS(f2TexCoord + float2(1.0f * f2InvRTSize.x, 0.0f), r1);
+	float3 dpdy = (db < dt) ?
+		ce - ReconstructPositionCS(f2TexCoord + float2(0.0f, -1.0f * f2InvRTSize.y), b1) :
+		-ce + ReconstructPositionCS(f2TexCoord + float2(0.0f, 1.0f * f2InvRTSize.y), t1);
+
+	return normalize(cross(dpdx, dpdy));
+}
+
+// https://www.gamedev.net/tutorials/_/technical/graphics-programming-and-theory/a-simple-and-practical-approach-to-ssao-r2753/
+float CalcSSAO(float3 f3Position, float3 f3Normal, float2 f2TexCoord, float fDepth)
+{
+	float3 samplePosition = ReconstructPositionCS(f2TexCoord, fDepth);
+	float3 v = samplePosition - f3Position;
+	float distSq = dot(v, v);
+
+	return saturate( (dot(v, f3Normal) - 0.1f) / (1.0f + distSq) );
+}
+
+// ================ End SSAO helpers ================
+
 //----------------------------------------------------------------------------------------
 // Helper function to Gather samples
 //----------------------------------------------------------------------------------------
@@ -146,7 +230,7 @@ float4 GatherSamples(
 #else
     Tex2D(float) Tex,
 #endif
-      float2 f2TexCoord )
+    float2 f2TexCoord )
 {
     float4 f4Ret = f4(0);
 
@@ -157,32 +241,9 @@ float4 GatherSamples(
     f4Ret.z = LoadTex2DMS(Tex, Get(g_SamplePoint), loc + uint2(1,0), 0).x;
     f4Ret.w = LoadTex2DMS(Tex, Get(g_SamplePoint), loc + uint2(0,0), 0).x;
 #else
-    f4Ret = GatherRedTex2D( Tex, Get(g_SamplePoint), f2TexCoord );
+    f4Ret = GatherRedTex2D(Tex, Get(g_SamplePoint), f2TexCoord);
 #endif
 
-    return f4Ret;
-}
-
-
-//--------------------------------------------------------------------------------------
-// Helper function to gather Z values in 10.1 and 10.0 modes
-//--------------------------------------------------------------------------------------
-float4 GatherZSamples(
-    #if SAMPLE_COUNT > 1
-    // Texture2DMS<float, SAMPLE_COUNT> Tex,
-    Tex2DMS(float, SAMPLE_COUNT) Tex,
-#else
-    //  Texture2D<float> Tex,
-    Tex2D(float) Tex,
-#endif 
-    float2 f2TexCoord )
-{
-    float4 f4Ret;
-    float4 f4Gather;
-        
-    f4Gather = GatherSamples( Tex, f2TexCoord );
-    f4Ret = -f4(Get(g_fQTimesZNear)) / ( f4Gather - f4(Get(g_fQ)) );
-    
     return f4Ret;
 }
 
@@ -222,60 +283,78 @@ FSOutput PS_MAIN( PsIn In )
     float4 f4Occlusion = f4(0.0f);
     float fOcclusion;
     int iGather;
-    float2 f2KernelScale = float2( Get(g_f2RTSize).x / 1024.0f, Get(g_f2RTSize).y / 1024.0f );
 
     // Compute integer screen coord, and store off the inverse of the RT Size
     f2InvRTSize = 1.0f / Get(g_f2RTSize);
     f2ScreenCoord = In.iPosition.xy;
     ui2ScreenCoord = uint2( f2ScreenCoord );
+	f2TexCoord = float2(f2ScreenCoord * f2InvRTSize);
+
+	// Sample the center pixel for camera Z
+	float fDepth = SampleDepth(f2TexCoord);
+	float fDepthLinear = DepthLinearize(fDepth);
+
+#ifdef USE_SSAO
+	float3 f3Position = ReconstructPositionCS(f2TexCoord, fDepth);
+	float3 f3Normal = ReconstructNormalCS(f2TexCoord, f2InvRTSize);
+#endif
+
+    // Loop through each gather location, and compare with its mirrored location
+    for( iGather=0; iGather < iNumRingGathers; iGather++ )
     {
-        f2TexCoord = float2( f2ScreenCoord * f2InvRTSize );
-        // Sample the center pixel for camera Z
-        float fDepth = 0;
-#if SAMPLE_COUNT > 1
-        fDepth = LoadTex2DMS(Get(g_txDepth), Get(g_SamplePoint), uint2(ui2ScreenCoord), 0).r;
-#else
-        fDepth = SampleLvlTex2D(Get(g_txDepth), Get(g_SamplePoint), f2TexCoord, 0).x;
-        f2ScreenCoord = float2(ui2ScreenCoord);
-#endif
-        float fCenterZ = -Get(g_fQTimesZNear) / ( fDepth - Get(g_fQ) );
-
-        // Loop through each gather location, and compare with its mirrored location
-        for( iGather=0; iGather < iNumRingGathers; iGather++ )
-        {
-            float2 f2SampleOffSet = f2KernelScale * g_f2HDAORingPattern[iGather];
-            float2 f2MirrorSampleOffSet = (f2SampleOffSet + float2(1.0f, 1.0f)) * float2(-1.0f, -1.0f) ;
-            
-            // Sample
-            f2TexCoord = float2(f2ScreenCoord + f2SampleOffSet)  * f2InvRTSize;
-            f2MirrorTexCoord = float2(f2ScreenCoord + f2MirrorSampleOffSet) * f2InvRTSize;
+        float2 f2SampleOffSet = g_f2HDAORingPattern[iGather];
+        float2 f2MirrorSampleOffSet = (f2SampleOffSet + float2(1.0f, 1.0f)) * float2(-1.0f, -1.0f);
+        
+        // Sample
+        f2TexCoord = float2(f2ScreenCoord + f2SampleOffSet) * f2InvRTSize;
+        f2MirrorTexCoord = float2(f2ScreenCoord + f2MirrorSampleOffSet) * f2InvRTSize;
 
 #if SAMPLE_COUNT > 1
-            f4SampledZ[0] = GatherZSamples( Get(g_txDepth), f2TexCoord);
-            f4SampledZ[1] = GatherZSamples( Get(g_txDepth), f2MirrorTexCoord);
+        f4SampledZ[0] = GatherSamples(Get(g_txDepth), f2TexCoord);
+        f4SampledZ[1] = GatherSamples(Get(g_txDepth), f2MirrorTexCoord);
 #else
-            f4SampledZ[0] = GatherZSamples( Get(g_txDepth), f2TexCoord +  f2InvRTSize);
-            f4SampledZ[1] = GatherZSamples( Get(g_txDepth), f2MirrorTexCoord  + f2InvRTSize);
+        f4SampledZ[0] = GatherSamples(Get(g_txDepth), f2TexCoord + 0.5f*f2InvRTSize);
+        f4SampledZ[1] = GatherSamples(Get(g_txDepth), f2MirrorTexCoord + 0.5f*f2InvRTSize);
 #endif
- 
-            // Detect valleys
-            f4Diff = -f4(fCenterZ) + f4SampledZ[0];
-            f4Compare[0] = saturate((f4(Get(g_fHDAORejectRadius)) - f4Diff) * (1.0f/Get(g_fHDAORejectRadius)));
-            f4Compare[0] *= lerp(f4(0), f4(1), float4(GreaterThan( f4Diff, f4(Get(g_fHDAOAcceptRadius)) )));
 
-            f4Diff = -f4(fCenterZ) + f4SampledZ[1];
-            f4Compare[1] = saturate((f4(Get(g_fHDAORejectRadius)) - f4Diff) * (1.0f/Get(g_fHDAORejectRadius)));
-            f4Compare[1] *= lerp(f4(0), f4(1), float4(GreaterThan( f4Diff, f4(Get(g_fHDAOAcceptRadius)) )));
+#ifdef USE_SSAO
+		f4Occlusion.x += CalcSSAO(f3Position, f3Normal, f2TexCoord + float2(0.0f * f2InvRTSize.x, 0.0f * f2InvRTSize.y), f4SampledZ[0].w);
+		f4Occlusion.y += CalcSSAO(f3Position, f3Normal, f2TexCoord + float2(1.0f * f2InvRTSize.x, 0.0f * f2InvRTSize.y), f4SampledZ[0].z);
+		f4Occlusion.z += CalcSSAO(f3Position, f3Normal, f2TexCoord + float2(1.0f * f2InvRTSize.x, 1.0f * f2InvRTSize.y), f4SampledZ[0].y);
+		f4Occlusion.w += CalcSSAO(f3Position, f3Normal, f2TexCoord + float2(0.0f * f2InvRTSize.x, 1.0f * f2InvRTSize.y), f4SampledZ[0].x);
 
-            f4Occlusion.xyzw += ( g_f4HDAORingWeight[iGather].xyzw * ( f4Compare[0].xyzw * f4Compare[1].zwxy ) );
-        }
+		f4Occlusion.x += CalcSSAO(f3Position, f3Normal, f2MirrorTexCoord + float2(0.0f * f2InvRTSize.x, 0.0f * f2InvRTSize.y), f4SampledZ[1].w);
+		f4Occlusion.y += CalcSSAO(f3Position, f3Normal, f2MirrorTexCoord + float2(1.0f * f2InvRTSize.x, 0.0f * f2InvRTSize.y), f4SampledZ[1].z);
+		f4Occlusion.z += CalcSSAO(f3Position, f3Normal, f2MirrorTexCoord + float2(1.0f * f2InvRTSize.x, 1.0f * f2InvRTSize.y), f4SampledZ[1].y);
+		f4Occlusion.w += CalcSSAO(f3Position, f3Normal, f2MirrorTexCoord + float2(0.0f * f2InvRTSize.x, 1.0f * f2InvRTSize.y), f4SampledZ[1].x);
+#else
+		f4SampledZ[0] = DepthLinearize4(f4SampledZ[0]);
+		f4SampledZ[1] = DepthLinearize4(f4SampledZ[1]);
+
+		// Detect valleys
+		f4Diff = f4(fDepthLinear) - f4SampledZ[0];
+		f4Compare[0] = saturate((f4(Get(g_fHDAORejectRadius)) - f4Diff) * (1.0f / Get(g_fHDAORejectRadius)));
+		f4Compare[0] *= lerp(f4(0), f4(1), float4(GreaterThan(f4Diff, f4(Get(g_fHDAOAcceptRadius)))));
+
+		f4Diff = f4(fDepthLinear) - f4SampledZ[1];
+		f4Compare[1] = saturate((f4(Get(g_fHDAORejectRadius)) - f4Diff) * (1.0f / Get(g_fHDAORejectRadius)));
+		f4Compare[1] *= lerp(f4(0), f4(1), float4(GreaterThan(f4Diff, f4(Get(g_fHDAOAcceptRadius)))));
+
+		f4Occlusion.xyzw += (g_f4HDAORingWeight[iGather].xyzw * (f4Compare[0].xyzw * f4Compare[1].zwxy));
+#endif
     }
-                    
-    // Finally calculate the HDAO occlusion value
-    fOcclusion = ( ( f4Occlusion.x + f4Occlusion.y + f4Occlusion.z + f4Occlusion.w ) / ( 2.0f * g_fRingWeightsTotal[iNumRings - 1] ) );
+
+    // Finally calculate the occlusion value
+#ifdef USE_SSAO
+	fOcclusion = ( f4Occlusion.x + f4Occlusion.y + f4Occlusion.z + f4Occlusion.w ) / ( 8.0f * iNumRingGathers );
+#else
+	fOcclusion = ( ( f4Occlusion.x + f4Occlusion.y + f4Occlusion.z + f4Occlusion.w ) / ( 2.0f * g_fRingWeightsTotal[iNumRings - 1]) );
+#endif
 
     fOcclusion *= ( Get(g_fHDAOIntensity) );
     fOcclusion = 1.0f - saturate( fOcclusion );
-    Out.result = fOcclusion;
+
+	Out.result = fOcclusion;
+
     RETURN(Out);
 }
