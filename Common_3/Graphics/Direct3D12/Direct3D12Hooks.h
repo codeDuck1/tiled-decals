@@ -29,7 +29,6 @@
 #ifdef DIRECT3D12
 typedef struct GpuDesc
 {
-	Renderer*                         pRenderer = NULL;
 #if defined(XBOX)
 	IDXGIAdapter*                     pGpu = NULL;
 #else
@@ -50,9 +49,9 @@ extern HMODULE hook_get_d3d12_module_handle();
 
 extern void hook_post_init_renderer(Renderer* pRenderer);
 extern void hook_post_remove_renderer(Renderer* pRenderer);
-extern void hook_enable_debug_layer(Renderer* pRenderer);
+extern void hook_enable_debug_layer(const RendererContextDesc* pDesc, RendererContext* pRenderer);
 
-extern HRESULT hook_create_device(void* pAdapter, D3D_FEATURE_LEVEL featureLevel, ID3D12Device** ppDevice);
+extern HRESULT hook_create_device(void* pAdapter, D3D_FEATURE_LEVEL featureLevel, bool setupFrameEvent, ID3D12Device** ppDevice);
 extern HRESULT hook_create_command_queue(ID3D12Device* pDevice, const D3D12_COMMAND_QUEUE_DESC* qDesc, ID3D12CommandQueue** ppQueue);
 extern HRESULT hook_create_copy_cmd(ID3D12Device* pDevice, uint32_t nodeMask, ID3D12CommandAllocator* pAlloc, Cmd* pCmd);
 extern void    hook_remove_copy_cmd(Cmd* pCmd);
@@ -82,7 +81,7 @@ extern HRESULT hook_queue_present(Queue* pQueue, SwapChain* pSwapChain, uint32_t
 extern void hook_dispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
 extern HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue);
 
-extern void hook_fill_gpu_desc(Renderer* pRenderer, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc);
+extern void hook_fill_gpu_desc(ID3D12Device* pDevice, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc);
 extern void hook_modify_descriptor_heap_size(D3D12_DESCRIPTOR_HEAP_TYPE type, uint32_t* pInOutSize);
 extern void hook_modify_heap_flags(DescriptorType type, D3D12_HEAP_FLAGS* pInOutFlags);
 extern void hook_modify_buffer_resource_desc(const BufferDesc* pBuffer, D3D12_RESOURCE_DESC* pInOutDesc);

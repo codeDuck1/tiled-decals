@@ -217,7 +217,7 @@ bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	ASSERT(pRenderer);
 	ASSERT(ppRaytracing);
 
-	if (!pRenderer->pSettings->mRaytracingSupported)
+	if (!pRenderer->pGpu->mSettings.mRaytracingSupported)
 	{
 		return false;
 	}
@@ -228,7 +228,7 @@ bool vk_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 	// Get properties and features
 	VkPhysicalDeviceRayTracingPipelinePropertiesKHR rayTracingPipelineProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR };
 	VkPhysicalDeviceProperties2KHR deviceProperties2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &rayTracingPipelineProperties };
-	vkGetPhysicalDeviceProperties2KHR(pRenderer->mVk.pGpu, &deviceProperties2);
+	vkGetPhysicalDeviceProperties2KHR(pRenderer->pGpu->mVk.pGpu, &deviceProperties2);
 
 	pRaytracing->pRenderer = pRenderer;
 	pRaytracing->mRayTracingPipelineProperties = rayTracingPipelineProperties;
@@ -592,7 +592,7 @@ void vk_addRaytracingShaderTable(Raytracing* pRaytracing, const RaytracingShader
 	uint64_t allocSize = raygenSize + missSize + hitSize;
 
 	VkPhysicalDeviceMemoryProperties memProps = {};
-	vkGetPhysicalDeviceMemoryProperties(pRenderer->mVk.pGpu, &memProps);
+	vkGetPhysicalDeviceMemoryProperties(pRenderer->pGpu->mVk.pGpu, &memProps);
 
 	VkMemoryAllocateFlagsInfoKHR allocFlagsInfo = {};
 	allocFlagsInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;

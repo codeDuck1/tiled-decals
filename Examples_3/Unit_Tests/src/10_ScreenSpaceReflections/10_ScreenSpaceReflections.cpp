@@ -635,7 +635,7 @@ class ScreenSpaceReflections: public IApp
 		INIT_STRUCT(gSettings);
 
 		ExtendedSettings extendedSettings = {};
-		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gSettings;
 		extendedSettings.ppSettingNames = gSettingNames;
 
@@ -648,10 +648,10 @@ class ScreenSpaceReflections: public IApp
 		if (!pRenderer)
 			return false;
 
-		gSSSRSupported = (pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
-			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
-			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) &&
-			(pRenderer->pSettings->mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
+		gSSSRSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
+			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
+			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) &&
+			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
 
 		gLastReflectionType = gReflectionType = gSSSRSupported ? SSS_REFLECTION : PP_REFLECTION;
 
@@ -714,11 +714,8 @@ class ScreenSpaceReflections: public IApp
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
 		// albedo texture use TinyImageFormat_DXBC1_RGBA_UNORM, might need an other sampler
-		bool supportLinearFiltering = true;
-		if (pRenderer->pCapBits) {
-			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
-			supportLinearFiltering &= pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
-		}
+		bool supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT]
+			&& pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
 		
 		SamplerDesc samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -729,10 +726,7 @@ class ScreenSpaceReflections: public IApp
 		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
 		addSampler(pRenderer, &samplerDesc, &pSamplerBilinear);
 
-		supportLinearFiltering = true;
-		if (pRenderer->pCapBits) {
-			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_DXBC1_RGBA_UNORM];
-		}
+		supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_DXBC1_RGBA_UNORM];
 
 		samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -1439,10 +1433,7 @@ class ScreenSpaceReflections: public IApp
 		static const uint32_t gSpecularMips = (uint)log2(gSpecularSize) + 1;
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, D32_SFLOAT, R32G32B32A32_SFLOAT)
-		bool supportLinearFiltering = true;
-		if (pRenderer->pCapBits) {
-			supportLinearFiltering = pRenderer->pCapBits->mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
-		}
+		bool supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
 
 		SamplerDesc samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -1516,7 +1507,7 @@ class ScreenSpaceReflections: public IApp
 		brdfIntegrationLoadDesc.ppTexture = &pBRDFIntegrationMap;
 		addResource(&brdfIntegrationLoadDesc, NULL);
 
-		GPUPresetLevel presetLevel = pRenderer->pSettings->mGpuVendorPreset.mPresetLevel;
+		GPUPresetLevel presetLevel = pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel;
 
 		const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
 			"BRDFIntegration_SAMPLES_0.comp",

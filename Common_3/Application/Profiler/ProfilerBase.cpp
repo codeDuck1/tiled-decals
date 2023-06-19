@@ -1853,10 +1853,10 @@ void initProfiler(ProfilerDesc* pDesc)
 	}
 #endif
 	//store active gpu settings
-	ProfileGet()->pGpuSettings = pDesc->pRenderer->pSettings;
+	ProfileGet()->pGpuSettings = &pDesc->pRenderer->pGpu->mSettings;
 
-	snprintf(gGpuProfileTitleText, sizeof(gGpuProfileTitleText), "%s \t\t\t\t Driver: %s", pDesc->pRenderer->pSettings->mGpuVendorPreset.mGpuName,
-		pDesc->pRenderer->pSettings->mGpuVendorPreset.mGpuDriverVersion);
+	snprintf(gGpuProfileTitleText, sizeof(gGpuProfileTitleText), "%s \t\t\t\t Driver: %s", pDesc->pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName,
+		pDesc->pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
 #endif
 
 	// PROFILER UI

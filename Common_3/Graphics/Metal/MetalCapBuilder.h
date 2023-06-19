@@ -71,12 +71,11 @@ inline uint32_t getFamilyTier(id<MTLDevice> device)
 	return familyTier;
 }
 
-inline void utils_caps_builder(Renderer* pRenderer)
+inline void mtlCapsBuilder(id<MTLDevice> pDevice, GPUCapBits* pCapBits)
 {
 	// for metal this is a case of going through each family and looking up the info off apple documentation
 	// we start low and go higher, add things as we go
 	// data from https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf
-	pRenderer->pCapBits = (GPUCapBits*)tf_calloc(1, sizeof(GPUCapBits));
 
 	// all pixel formats that metal support it claims can be sampled from if they exist on the platform
 	// this is however a lie when compressed texture formats
@@ -87,20 +86,20 @@ inline void utils_caps_builder(Renderer* pRenderer)
 		if(mtlFmt != TIF_MTLPixelFormatInvalid)
 		{
 #ifndef TARGET_IOS
-			pRenderer->pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
-			pRenderer->pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
 #else
-			pRenderer->pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
-			pRenderer->pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
 #endif
 		}
 		else
 		{
-			pRenderer->pCapBits->mCanShaderReadFrom[i] = false;
+			pCapBits->mCanShaderReadFrom[i] = false;
 		}
 	}
-#define CAN_SHADER_WRITE(x) pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_##x] = true;
-#define CAN_RENDER_TARGET_WRITE(x) pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_##x] = true;
+#define CAN_SHADER_WRITE(x) pCapBits->mCanShaderWriteTo[TinyImageFormat_##x] = true;
+#define CAN_RENDER_TARGET_WRITE(x) pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_##x] = true;
 
 #if defined(ENABLE_TEXTURE_READ_WRITE)
 	if (@available(macOS 10.13, iOS 11.0, *))
@@ -108,7 +107,7 @@ inline void utils_caps_builder(Renderer* pRenderer)
 		// this call is supported on mac and ios
 		// technically I think you can write but not read some texture, this is telling
 		// you you can do both. TODO work out the semantics behind write vs read/write.
-		MTLReadWriteTextureTier rwTextureTier = [pRenderer->pDevice readWriteTextureSupport];
+		MTLReadWriteTextureTier rwTextureTier = [pDevice readWriteTextureSupport];
 		// intentional fall through on this switch
 		switch(rwTextureTier)
 		{
@@ -140,23 +139,23 @@ inline void utils_caps_builder(Renderer* pRenderer)
 
 #ifndef TARGET_IOS
 	uint32_t familyTier = 0;
-	familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v1] ? 1 : familyTier;
+	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v1] ? 1 : familyTier;
 #if defined(ENABLE_GPU_FAMILY_1_V2)
 	if (@available(macOS 10.12, *))
 	{
-		familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v2] ? 1 : familyTier;
+		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v2] ? 1 : familyTier;
 	}
 #endif
 #if defined(ENABLE_GPU_FAMILY_1_V3)
 	if (@available(macOS 10.13, *))
 	{
-		familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v3] ? 1 : familyTier;
+		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v3] ? 1 : familyTier;
 	}
 #endif
 #if defined(ENABLE_GPU_FAMILY_1_V4)
     if (@available(macOS 10.14, *))
     {
-        familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v4] ? 1 : familyTier;
+        familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v4] ? 1 : familyTier;
     }
 #endif
 
@@ -204,70 +203,70 @@ inline void utils_caps_builder(Renderer* pRenderer)
 		CAN_RENDER_TARGET_WRITE(D32_SFLOAT_S8_UINT);
 	};
     
-    bool depth24Stencil8Supported = [pRenderer->pDevice isDepth24Stencil8PixelFormatSupported];
+    bool depth24Stencil8Supported = [pDevice isDepth24Stencil8PixelFormatSupported];
     
-    pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pCapBits->mCanShaderReadFrom[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pCapBits->mCanShaderReadFrom[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pCapBits->mCanShaderWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pCapBits->mCanShaderWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
+    pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
+    pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
     
 #else // iOS
 	uint32_t familyTier = 0;
 	
 	// Tier 1
-	familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily1_v1] ? 1 : familyTier;
+	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily1_v1] ? 1 : familyTier;
 	
 	// Tier 2
-	familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily2_v1] ? 2 : familyTier;
+	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily2_v1] ? 2 : familyTier;
 	
 	// Tier 3
 #if defined(ENABLE_GPU_FAMILY_3)
 	if (@available(iOS 9.0, *))
 	{
-		familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily3_v1] ? 3 : familyTier;
+		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily3_v1] ? 3 : familyTier;
 	}
 #endif
 #if defined(ENABLE_GPU_FAMILY_4)
 	// Tier 4
 	if (@available(iOS 11.0, *))
 	{
-		familyTier = [pRenderer->pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily4_v1] ? 4 : familyTier;
+		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily4_v1] ? 4 : familyTier;
 	}
 #endif
 
     if (familyTier == 1)
 	{
 		// this is a tier 1 decide so no astc and XR
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_SRGB] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_UNORM] = false;
-		pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_SRGB] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_UNORM] = false;
+		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_SRGB] = false;
 
 		// TODO when TinyImageFormat supports XR formats exclude them here for tier 1
 	}
@@ -326,8 +325,8 @@ inline void utils_caps_builder(Renderer* pRenderer)
 
 	if (@available(iOS 13, *))
 	{
-		pRenderer->pCapBits->mCanShaderWriteTo[TinyImageFormat_D16_UNORM] = true;
-		pRenderer->pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D16_UNORM] = true;
+		pCapBits->mCanShaderWriteTo[TinyImageFormat_D16_UNORM] = true;
+		pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D16_UNORM] = true;
 	}
 
 #endif

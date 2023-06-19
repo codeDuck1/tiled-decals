@@ -28,9 +28,8 @@
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
-inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExtensions)
+inline void glCapsBuilder(GpuInfo* pGpu, const char* availableExtensions)
 {
-
 	const bool supportFloatTexture = strstr(availableExtensions, "GL_OES_texture_float") != nullptr;
 	const bool supportHalfFloatTexture = strstr(availableExtensions, "GL_OES_texture_half_float") != nullptr;
 	const bool supportFloatColorBuffer = strstr(availableExtensions, "GL_EXT_color_buffer_float") != nullptr;
@@ -38,8 +37,6 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 	const bool supportPackedDepthStencil = strstr(availableExtensions, "GL_OES_packed_depth_stencil") != nullptr;
 	const bool supportDepth32 = strstr(availableExtensions, "GL_OES_depth32") != nullptr;
 	const bool supportSampleFloatLinear = strstr(availableExtensions, "GL_OES_texture_float_linear") != nullptr;
-
-	pRenderer->pCapBits = (GPUCapBits*)tf_calloc(1, sizeof(GPUCapBits));
 
 	GLint nCompressedTextureFormats = 0;
 	glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS, &nCompressedTextureFormats);
@@ -86,12 +83,12 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 				renderTargetResult = supportFloatColorBuffer;
 			}
 
-			pRenderer->pCapBits->mCanShaderSampleLinear[i] = supportSampleFloatLinear;
+			pGpu->mCapBits.mCanShaderSampleLinear[i] = supportSampleFloatLinear;
 
 		}
 		else
 		{
-			pRenderer->pCapBits->mCanShaderSampleLinear[i] = true;
+			pGpu->mCapBits.mCanShaderSampleLinear[i] = true;
 		}
 
 		if (imgFormat == TinyImageFormat_D32_SFLOAT && !supportDepth32)
@@ -101,10 +98,10 @@ inline void gl_utils_caps_builder(Renderer* pRenderer, const char* availableExte
 			renderTargetResult = 0;
 		}
 
-		pRenderer->pCapBits->mCanShaderReadFrom[i] = shaderResult;
-		pRenderer->pCapBits->mCanShaderWriteTo[i] = shaderResult;
+		pGpu->mCapBits.mCanShaderReadFrom[i] = shaderResult;
+		pGpu->mCapBits.mCanShaderWriteTo[i] = shaderResult;
 
-		pRenderer->pCapBits->mCanRenderTargetWriteTo[i] = renderTargetResult;
+		pGpu->mCapBits.mCanRenderTargetWriteTo[i] = renderTargetResult;
 	}
 
 	tf_free(pCompressedTextureSupport);

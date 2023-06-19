@@ -2778,9 +2778,9 @@ typedef enum GpuMode
 
 typedef struct ExtendedSettings
 {
-	uint32_t			numSettings = 0;
-	uint32_t*			pSettings	= NULL;
-	const char**	ppSettingNames = NULL;
+	uint32_t        mNumSettings;
+	uint32_t*       pSettings;
+	const char**    ppSettingNames;
 } ExtendedSettings;
 
 typedef struct RendererDesc
@@ -2790,7 +2790,10 @@ typedef struct RendererDesc
 	{
 #endif
 #if defined(DIRECT3D12)
-		D3D_FEATURE_LEVEL mFeatureLevel;
+		struct
+		{
+			D3D_FEATURE_LEVEL mFeatureLevel;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
@@ -2803,7 +2806,7 @@ typedef struct RendererDesc
 			uint32_t     mDeviceExtensionCount;
 			/// Flag to specify whether to request all queues from the gpu or just one of each type
 			/// This will affect memory usage - Around 200 MB more used if all queues are requested
-			bool mRequestAllAvailableQueues;
+			bool         mRequestAllAvailableQueues;
 		} mVk;
 #endif
 #if defined(DIRECT3D11)
@@ -2832,7 +2835,6 @@ typedef struct RendererDesc
 	};
 #endif
 
-	LogFn        pLogFn;
 	ShaderTarget mShaderTarget;
 	GpuMode      mGpuMode;
 
@@ -2845,7 +2847,7 @@ typedef struct RendererDesc
 
 	/// This results in new validation not possible during API calls on the CPU, by creating patched shaders that have validation added directly to the shader.
 	/// However, it can slow things down a lot, especially for applications with numerous PSOs. Time to see the first render frame may take several minutes
-	bool mEnableGPUBasedValidation;
+	bool mEnableGpuBasedValidation;
 
 	bool mD3D11Supported;
 	bool mGLESSupported;
@@ -2928,7 +2930,6 @@ typedef struct GPUSettings
 	uint32_t            mShadingRateTexelHeight;
 	uint32_t            mMaxTotalComputeThreads;
 	uint32_t            mMaxComputeThreads[3];
-
 	uint32_t            mMultiDrawIndirect : 1;
 	uint32_t            mIndirectRootConstant : 1;
 	uint32_t            mBuiltinDrawID : 1;
@@ -2940,32 +2941,32 @@ typedef struct GPUSettings
 	uint32_t            mHDRSupported : 1;
 	uint32_t            mTimestampQueries : 1;
 	uint32_t            mAllowBufferTextureInSameHeap : 1;
-	#if defined(DIRECT3D11) || defined(DIRECT3D12)
-	D3D_FEATURE_LEVEL   mMaxSupportedFeatureLevel;
+	uint32_t            mRaytracingSupported : 1;
+	uint32_t            mRayPipelineSupported : 1;
+	uint32_t            mRayQuerySupported : 1;
+#if defined(DIRECT3D11) || defined(DIRECT3D12)
+	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
-#ifdef VULKAN
+#if defined(VULKAN)
 	uint32_t            mSamplerAnisotropySupported : 1;
 	uint32_t            mMaxPerStageDescriptorSampledImages;
-	bool                mGraphicQueueNotSupported;
+	bool                mGraphicsQueueNotSupported;
 #endif
-#ifdef METAL
+#if defined(METAL)
 	uint32_t            mArgumentBufferMaxTextures;
 	uint32_t            mHeaps : 1;
 	uint32_t            mPlacementHeaps : 1;
 	uint32_t            mTessellationIndirectDrawSupported : 1;
-#ifdef TARGET_IOS
+#if defined(TARGET_IOS)
 	/// Whether or not this iOS device can handle vertex-offset drawIndexed calls.
 	uint32_t            mDrawIndexVertexOffsetSupported : 1;
 #else
-	bool                mIsHeadLess; // indicates whether a GPU device does not have a connection to a display.
+	uint32_t            mIsHeadLess : 1; // indicates whether a GPU device does not have a connection to a display.
 #endif
 #endif
 #if defined(GLES)
 	uint32_t            mMaxTextureImageUnits;
 #endif
-	uint32_t            mRaytracingSupported : 1;
-	uint32_t            mRayPipelineSupported : 1;
-	uint32_t            mRayQuerySupported : 1;
 } GPUSettings;
 
 typedef struct DEFINE_ALIGNED(Renderer, 64)
@@ -2983,19 +2984,11 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			struct DescriptorHeap**   pSamplerHeaps;
 			class D3D12MA::Allocator* pResourceAllocator;
 #if defined(XBOX)
-			IDXGIFactory2* pDXGIFactory;
-			IDXGIAdapter*  pGpu;
 			ID3D12Device*  pDevice;
 			EsramManager*  pESRAMManager;
 #elif defined(DIRECT3D12)
-			IDXGIFactory6*                           pDXGIFactory;
-			IDXGIAdapter4*                           pGpu;
-			ID3D12Device*                            pDevice;
-#if defined(_WINDOWS) && defined(DRED)
-			ID3D12DeviceRemovedExtendedDataSettings* pDredSettings;
+			ID3D12Device*  pDevice;
 #endif
-#endif
-			ID3D12Debug* pDXDebug;
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
 			ID3D12InfoQueue* pDebugValidation;
 			bool mSuppressMismatchingCommandListDuringPresent;
@@ -3005,37 +2998,13 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #if defined(VULKAN)
 		struct
 		{
-			VkInstance                   pInstance;
-			VkPhysicalDevice             pGpu;
-			VkPhysicalDeviceProperties2* pGpuProperties;
 			VkDevice                     pDevice;
-			VkDebugUtilsMessengerEXT     pDebugUtilsMessenger;
-			VkDebugReportCallbackEXT     pDebugReport;
 			uint32_t**                   pAvailableQueueCount;
 			uint32_t**                   pUsedQueueCount;
 			VkDescriptorPool             pEmptyDescriptorPool;
 			VkDescriptorSetLayout        pEmptyDescriptorSetLayout;
 			VkDescriptorSet              pEmptyDescriptorSet;
 			struct VmaAllocator_T*       pVmaAllocator;
-			uint32_t                     mYCbCrExtension : 1;
-			uint32_t                     mFillModeNonSolid : 1;
-			uint32_t                     mKHRRayQueryExtension : 1;
-			uint32_t                     mAMDGCNShaderExtension : 1;
-			uint32_t                     mAMDDrawIndirectCountExtension : 1;
-			uint32_t                     mDescriptorIndexingExtension : 1;
-			uint32_t                     mShaderSampledImageArrayDynamicIndexingSupported : 1;
-			uint32_t                     mBufferDeviceAddressSupported : 1;
-			uint32_t                     mDynamicRenderingSupported : 1;
-			uint32_t                     mDrawIndirectCountExtension : 1;
-			uint32_t                     mDedicatedAllocationExtension : 1;
-			uint32_t                     mExternalMemoryExtension : 1;
-			uint32_t                     mDebugUtilsExtension : 1;
-			uint32_t                     mDebugReportExtension : 1;
-			uint32_t                     mDebugMarkerExtension : 1;
-			uint32_t                     mOwnInstance : 1;
-#if defined(QUEST_VR)
-			uint32_t                     mMultiviewExtension : 1;
-#endif
 			union
 			{
 				struct
@@ -3063,16 +3032,12 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #if defined(DIRECT3D11)
 		struct
 		{
-			IDXGIFactory1*           pDXGIFactory;
-			IDXGIAdapter1*           pGpu;
 			ID3D11Device*            pDevice;
 			ID3D11DeviceContext*     pContext;
 			ID3D11DeviceContext1*    pContext1;
 			ID3D11BlendState*        pDefaultBlendState;
 			ID3D11DepthStencilState* pDefaultDepthState;
 			ID3D11RasterizerState*   pDefaultRasterizerState;
-			uint32_t                 mPartialUpdateConstantBufferSupported : 1;
-			D3D_FEATURE_LEVEL        mFeatureLevel;
 #if defined(ENABLE_PERFORMANCE_MARKER)
 			ID3DUserDefinedAnnotation* pUserDefinedAnnotation;
 #endif
@@ -3091,25 +3056,18 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	// GPU crash dump tracker using Nsight Aftermath instrumentation
-	AftermathTracker mAftermathTracker;
-	bool             mAftermathSupport;
-	bool             mDiagnosticsConfigSupport;
-	bool             mDiagnosticCheckPointsSupport;
+	AftermathTracker        mAftermathTracker;
 #endif
 	struct NullDescriptors* pNullDescriptors;
-	char*                   pName;
+	struct RendererContext* pContext;
+	const struct GpuInfo*   pGpu;
+	const char*             pName;
 	RendererApi             mRendererApi;
-	GPUSettings*            pSettings;
-	GPUSettings*            pAvailableGpuSettings;
-	GPUCapBits*             pCapBits;
-	uint32_t                mAvailableGpuCounts;
-	uint32_t                mCurrentGpuIndex;
 	uint32_t                mLinkedNodeCount : 4;
 	uint32_t                mUnlinkedRendererIndex : 4;
 	uint32_t                mGpuMode : 3;
 	uint32_t                mShaderTarget : 4;
-	uint32_t                mEnableGpuBasedValidation : 1;
-	char*                   pApiName;
+	uint32_t                mOwnsContext : 1;
 } Renderer;
 // 3 cache lines
 COMPILE_ASSERT(sizeof(Renderer) <= 24 * sizeof(uint64_t));
@@ -3121,21 +3079,43 @@ typedef struct RendererContextDesc
 	{
 #endif
 #if defined(DIRECT3D12)
-		D3D_FEATURE_LEVEL mFeatureLevel;
+		struct
+		{
+			D3D_FEATURE_LEVEL mFeatureLevel;
+		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
 			const char** ppInstanceLayers;
 			const char** ppInstanceExtensions;
+			const char** ppDeviceExtensions;
 			uint32_t     mInstanceLayerCount;
 			uint32_t     mInstanceExtensionCount;
+			uint32_t     mDeviceExtensionCount;
+			/// Flag to specify whether to request all queues from the gpu or just one of each type
+			/// This will affect memory usage - Around 200 MB more used if all queues are requested
+			bool         mRequestAllAvailableQueues;
 		} mVk;
+#endif
+#if defined(DIRECT3D11)
+		struct
+		{
+			/// Set whether to force feature level 10 for compatibility
+			bool mUseDx10;
+			/// Set whether to pick the first valid GPU or use our GpuConfig
+			bool mUseDefaultGpu;
+		} mDx11;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
 #endif
-	bool mEnableGPUBasedValidation;
+	bool mEnableGpuBasedValidation;
+	bool mD3D11Supported;
+	bool mGLESSupported;
+#if defined(VULKAN) && defined(ANDROID)
+	bool mPreferVulkan;
+#endif
 } RendererContextDesc;
 
 typedef struct GpuInfo
@@ -3144,19 +3124,64 @@ typedef struct GpuInfo
 	union
 	{
 #endif
-#if defined (DIRECT3D12) && defined(_WINDOWS)
+#if defined (DIRECT3D12)
 		struct
 		{
-			IDXGIAdapter4*               pGPU;
-			D3D_FEATURE_LEVEL            mMaxSupportedFeatureLevel;
+#if defined(XBOX)
+			IDXGIAdapter* pGpu;
+#elif defined(DIRECT3D12)
+			IDXGIAdapter4* pGpu;
+#endif
 		} mDx;
 #endif
 #if defined(VULKAN)
 		struct
 		{
-			VkPhysicalDevice             pGPU;
-			VkPhysicalDeviceProperties2  mGPUProperties;
+			VkPhysicalDevice             pGpu;
+			VkPhysicalDeviceProperties2  mGpuProperties;
+			uint32_t                     mYCbCrExtension : 1;
+			uint32_t                     mFillModeNonSolid : 1;
+			uint32_t                     mKHRRayQueryExtension : 1;
+			uint32_t                     mAMDGCNShaderExtension : 1;
+			uint32_t                     mAMDDrawIndirectCountExtension : 1;
+			uint32_t                     mDescriptorIndexingExtension : 1;
+			uint32_t                     mDynamicRenderingExtension : 1;
+			uint32_t                     mDynamicRenderingSupported : 1;
+			uint32_t                     mShaderSampledImageArrayDynamicIndexingSupported : 1;
+			uint32_t                     mBufferDeviceAddressSupported : 1;
+			uint32_t                     mDrawIndirectCountExtension : 1;
+			uint32_t                     mDedicatedAllocationExtension : 1;
+			uint32_t                     mDebugMarkerExtension : 1;
+			uint32_t                     mMemoryReq2Extension : 1;
+			uint32_t                     mFragmentShaderInterlockExtension : 1;
+			uint32_t                     mBufferDeviceAddressExtension : 1;
+			uint32_t                     mAccelerationStructureExtension : 1;
+			uint32_t                     mRayTracingPipelineExtension : 1;
+			uint32_t                     mRayQueryExtension : 1;
+			uint32_t                     mBufferDeviceAddressFeature : 1;
+			uint32_t                     mShaderFloatControlsExtension : 1;
+			uint32_t                     mSpirv14Extension : 1;
+			uint32_t                     mDeferredHostOperationsExtension : 1;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+			uint32_t                     mExternalMemoryExtension : 1;
+			uint32_t                     mExternalMemoryWin32Extension : 1;
+#endif
+#if defined(QUEST_VR)
+			uint32_t                     mMultiviewExtension : 1;
+#endif
+#if defined(ENABLE_NSIGHT_AFTERMATH)
+			uint32_t                     mNVDeviceDiagnosticsCheckpointExtension : 1;
+			uint32_t                     mNVDeviceDiagnosticsConfigExtension : 1;
+			uint32_t                     mAftermathSupport : 1;
+#endif
 		} mVk;
+#endif
+#if defined(DIRECT3D11)
+		struct
+		{
+			IDXGIAdapter1*     pGpu;
+			uint32_t           mPartialUpdateConstantBufferSupported : 1;
+		} mDx11;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
@@ -3165,6 +3190,7 @@ typedef struct GpuInfo
 	id<MTLDevice> pGPU;
 #endif
 	GPUSettings mSettings;
+	GPUCapBits  mCapBits;
 } GpuInfo;
 
 typedef struct RendererContext
@@ -3173,12 +3199,18 @@ typedef struct RendererContext
 	union
 	{
 #endif
-#if defined(DIRECT3D12) && defined(_WINDOWS)
-
+#if defined(DIRECT3D12)
 		struct
 		{
+#if defined(XBOX)
+			IDXGIFactory2* pDXGIFactory;
+#elif defined(DIRECT3D12)
 			IDXGIFactory6* pDXGIFactory;
-			ID3D12Debug*   pDXDebug;
+			ID3D12Debug*   pDebug;
+#if defined(_WINDOWS) && defined(DRED)
+			ID3D12DeviceRemovedExtendedDataSettings* pDredSettings;
+#endif
+#endif
 		} mDx;
 #endif
 #if defined(VULKAN)
@@ -3187,7 +3219,16 @@ typedef struct RendererContext
 			VkInstance               pInstance;
 			VkDebugUtilsMessengerEXT pDebugUtilsMessenger;
 			VkDebugReportCallbackEXT pDebugReport;
+			uint32_t                 mDebugUtilsExtension : 1;
+			uint32_t                 mDebugReportExtension : 1;
+			uint32_t                 mDeviceGroupCreationExtension : 1;
 		} mVk;
+#endif
+#if defined(DIRECT3D11)
+		struct
+		{
+			IDXGIFactory1* pDXGIFactory;
+		} mDx11;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};

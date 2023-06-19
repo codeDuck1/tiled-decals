@@ -736,7 +736,7 @@ public:
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
 		ExtendedSettings extendedSettings = {};
-		extendedSettings.numSettings = ESettings::Count;
+		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
 		extendedSettings.ppSettingNames = gSettingNames;
 
@@ -1081,7 +1081,7 @@ public:
 		/************************************************************************/
 		// DirectX 12 Only
 #if defined(DIRECT3D12)
-		if ( pRenderer->pSettings->mHDRSupported )
+		if ( pRenderer->pGpu->mSettings.mHDRSupported )
 		{
 			static const char*      outputModeNames[] = { "SDR", "HDR10" };
 
@@ -2087,7 +2087,7 @@ public:
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
 				compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
 				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[i];
-				if (pRenderer->pSettings->mIndirectCommandBuffer)
+				if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 				{
 					// Required to generate ICB (to bind index buffer)
 					compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
@@ -2584,7 +2584,7 @@ public:
 		// Setup indirect command signatures
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
-		if (pRenderer->pSettings->mIndirectRootConstant)
+		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 		{
 			indirectArgs[0].mType = INDIRECT_CONSTANT;
 			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
@@ -2742,11 +2742,11 @@ public:
 		}
 
 		// Triangle culling compute shader
-		triangleCulling.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
+		triangleCulling.mStages[0].pFileName = pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "triangle_filtering_icb.comp" : "triangle_filtering.comp";
 		// Batch compaction compute shader
-		batchCompaction.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
+		batchCompaction.mStages[0].pFileName = pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "batch_compaction_icb.comp" : "batch_compaction.comp";
 		// Clear buffers compute shader
-		clearBuffer.mStages[0].pFileName = pRenderer->pSettings->mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
+		clearBuffer.mStages[0].pFileName = pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "clear_buffers_icb.comp" : "clear_buffers.comp";
 		// Clear light clusters compute shader
 		clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
 		// Cluster lights compute shader
@@ -3279,7 +3279,7 @@ public:
 		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
 
 		uint32_t geomsetDrawCounts[NUM_GEOMETRY_SETS] = {};
-		const uint32_t argOffset = pRenderer->pSettings->mIndirectRootConstant ? 1 : 0;
+		const uint32_t argOffset = pRenderer->pGpu->mSettings.mIndirectRootConstant ? 1 : 0;
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
@@ -3292,7 +3292,7 @@ public:
 
 			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
 			*arg = pScene->geom->pDrawArgs[i];
-			if (pRenderer->pSettings->mIndirectRootConstant)
+			if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 			{
 				indirectArgsDwords[indirectArgsDwordsIndex - argOffset] = draw;
 			}

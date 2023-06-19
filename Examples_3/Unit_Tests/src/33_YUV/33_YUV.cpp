@@ -112,8 +112,8 @@ public:
 			if (!pRenderer)
 				return false;
 
-			bYCbCrSupported = pRenderer->pCapBits->mCanShaderReadFrom[TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM];
-			bYCbCrSupported &= (pRenderer->mVk.mYCbCrExtension == 1);
+			bYCbCrSupported = pRenderer->pGpu->mCapBits.mCanShaderReadFrom[TinyImageFormat_G8_B8_R8_3PLANE_420_UNORM];
+			bYCbCrSupported &= (pRenderer->pGpu->mVk.mYCbCrExtension == 1);
 			
 			QueueDesc queueDesc = {};
 			queueDesc.mType = QUEUE_TYPE_GRAPHICS;

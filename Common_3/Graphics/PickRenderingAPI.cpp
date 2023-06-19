@@ -205,6 +205,8 @@ uint32_t gPreferredGPUDeviceId = 0;
 #if defined(DIRECT3D11)
 extern void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
 extern void exitD3D11Renderer(Renderer* pRenderer); 
+extern void initD3D11RendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext);
+extern void exitD3D11RendererContext(RendererContext* pContext);
 #endif
 
 #if defined(DIRECT3D12)
@@ -390,6 +392,8 @@ static void initRendererContextAPI(const char* appName, const RendererContextDes
 #endif
 #if defined(DIRECT3D11)
 	case RENDERER_API_D3D11:
+		initD3D11RendererContext(appName, pSettings, ppContext);
+		break;
 #endif
 	default:
 		LOGF(LogLevel::eERROR, "No Renderer API defined!");
@@ -418,6 +422,8 @@ static void exitRendererContextAPI(RendererContext* pContext, const RendererApi 
 #endif
 #if defined(DIRECT3D11)
 	case RENDERER_API_D3D11:
+		exitD3D11RendererContext(pContext);
+		break;
 #endif
 	default:
 		LOGF(LogLevel::eERROR, "No Renderer API defined!");
@@ -432,8 +438,8 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
 
 	ASSERT(pSettings);
 
-	gD3D11Unsupported = true;
-	gGLESUnsupported = true;
+	gD3D11Unsupported = !pSettings->mD3D11Supported;
+	gGLESUnsupported = !pSettings->mGLESSupported;
 
 	// Init requested renderer API
 	if (!apiIsUnsupported(gPlatformParameters.mSelectedRendererApi))
@@ -480,14 +486,14 @@ void updatePlatformParameters(Renderer* pRenderer)
 	// update available gpu list
 	if (pRenderer != NULL)
 	{
-		uint32_t gpuCount = pRenderer->mAvailableGpuCounts;
+		uint32_t gpuCount = pRenderer->pContext->mGpuCount;
 		ASSERT(gpuCount <= MAX_MULTIPLE_GPUS);
 		gPlatformParameters.mSelectedRendererApi = pRenderer->mRendererApi;
 		gPlatformParameters.mAvailableGpuCount = gpuCount;
-		gPlatformParameters.mSelectedGpuIndex = pRenderer->mCurrentGpuIndex;
+		gPlatformParameters.mSelectedGpuIndex = (uint32_t)(pRenderer->pGpu - pRenderer->pContext->mGpus);
 		for (uint32_t i = 0; i < gpuCount; ++i)
 		{
-			GPUSettings& gpuSettings = pRenderer->pAvailableGpuSettings[i];
+			GPUSettings& gpuSettings = pRenderer->pContext->mGpus[i].mSettings;
 			strncpy(gPlatformParameters.ppAvailableGpuNames[i], gpuSettings.mGpuVendorPreset.mGpuName, MAX_GPU_VENDOR_STRING_LENGTH);
 			gPlatformParameters.pAvailableGpuIds[i] = gpuSettings.mGpuVendorPreset.mModelId;
 		}
@@ -533,7 +539,7 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 
 	// Advanced renderer settings
 	if (pSettings->pExtendedSettings && *ppRenderer)
-		setExtendedSettings(pSettings->pExtendedSettings, (*ppRenderer)->pSettings);
+		setExtendedSettings(pSettings->pExtendedSettings, &(*ppRenderer)->pGpu->mSettings);
 
 	// Update platform properties
 	updatePlatformParameters(*ppRenderer);

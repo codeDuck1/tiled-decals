@@ -598,9 +598,9 @@ public:
 		settings.mShaderTarget = SHADER_TARGET_6_3;
 		initRenderer(GetName(), &settings, &pRenderer);
 
-		gRaytracingSupported = pRenderer->pSettings->mRaytracingSupported;
-		gRayQuerySupported = pRenderer->pSettings->mRayQuerySupported;
-		gRayPipelineSupported = pRenderer->pSettings->mRayPipelineSupported;
+		gRaytracingSupported = pRenderer->pGpu->mSettings.mRaytracingSupported;
+		gRayQuerySupported = pRenderer->pGpu->mSettings.mRayQuerySupported;
+		gRayPipelineSupported = pRenderer->pGpu->mSettings.mRayPipelineSupported;
 
 		initResourceLoaderInterface(pRenderer);
 
