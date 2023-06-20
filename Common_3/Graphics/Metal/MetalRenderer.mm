@@ -3146,8 +3146,6 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 	pShaderProgram->mStages = pDesc->mStages;
 	pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);
 
-	const char*                                     entryNames[SHADER_STAGE_COUNT] = {};
-
 	uint32_t reflectionCount = 0;
 	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
 	{
@@ -3185,7 +3183,6 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 				dispatch_data_create(pStage->pByteCode, pStage->mByteCodeSize, nil, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
 			id<MTLLibrary> lib = [pRenderer->pDevice newLibraryWithData:byteCode error:nil];
 			ASSERT(lib);
-			pShaderProgram->pLibrary = lib;
 
 			// Create a MTLFunction from the loaded MTLLibrary.
 			NSString*       entryPointNStr = [[NSString alloc] initWithUTF8String:pStage->pEntryPoint];
@@ -3205,16 +3202,11 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 			
 			*compiled_code = function;
 
-			entryNames[reflectionCount] = pStage->pEntryPoint;
-
 			mtl_createShaderReflection(
 				pRenderer, pShaderProgram, stage_mask,
 				&pShaderProgram->pReflection->mStageReflections[reflectionCount++]);
 		}
 	}
-
-	pShaderProgram->pEntryNames = (char**)tf_calloc(reflectionCount, sizeof(char*));
-	memcpy(pShaderProgram->pEntryNames, entryNames, reflectionCount * sizeof(char*));
 
 	createPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
 
@@ -3251,10 +3243,8 @@ void mtl_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 	pShaderProgram->pVertexShader = nil;
 	pShaderProgram->pFragmentShader = nil;
 	pShaderProgram->pComputeShader = nil;
-	pShaderProgram->pLibrary = nil;
 
 	destroyPipelineReflection(pShaderProgram->pReflection);
-	SAFE_FREE(pShaderProgram->pEntryNames);
 	SAFE_FREE(pShaderProgram);
 }
 

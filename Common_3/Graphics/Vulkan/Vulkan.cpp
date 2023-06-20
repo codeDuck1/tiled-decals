@@ -93,6 +93,7 @@ extern void
 
 extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
+static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType type, VkDebugReportObjectTypeEXT typeExt, const char* pName);
 
 #define VK_FORMAT_VERSION( version, outVersionString )                     \
 	ASSERT( VK_MAX_DESCRIPTION_SIZE == TF_ARRAY_COUNT( outVersionString ) ); \
@@ -5823,6 +5824,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+					
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mVert.pName);
 				}
 				break;
 				case SHADER_STAGE_TESC:
@@ -5837,6 +5840,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+					
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mHull.pName);
 				}
 				break;
 				case SHADER_STAGE_TESE:
@@ -5851,6 +5856,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mDomain.pName);
 				}
 				break;
 				case SHADER_STAGE_GEOM:
@@ -5865,6 +5872,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+					
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mGeom.pName);
 				}
 				break;
 				case SHADER_STAGE_FRAG:
@@ -5879,6 +5888,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+					
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mFrag.pName);
 				}
 				break;
 				case SHADER_STAGE_COMP:
@@ -5894,6 +5905,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
+					
+					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mComp.pName);
 				}
 				break;
 				default: ASSERT(false && "Shader Stage not supported!"); break;

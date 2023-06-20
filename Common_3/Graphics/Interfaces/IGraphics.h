@@ -2172,6 +2172,7 @@ typedef struct ShaderConstant
 
 typedef struct BinaryShaderStageDesc
 {
+	const char* pName;
 #if defined(PROSPERO)
 	ProsperoBinaryShaderStageDesc mStruct;
 #else
@@ -2236,8 +2237,6 @@ typedef struct Shader
 			id<MTLFunction> pVertexShader;
 			id<MTLFunction> pFragmentShader;
 			id<MTLFunction> pComputeShader;
-			id<MTLLibrary>  pLibrary;
-			char**          pEntryNames;
 			uint32_t        mTessellation : 1;
 		};
 #endif
@@ -3032,15 +3031,13 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #if defined(DIRECT3D11)
 		struct
 		{
-			ID3D11Device*            pDevice;
-			ID3D11DeviceContext*     pContext;
-			ID3D11DeviceContext1*    pContext1;
-			ID3D11BlendState*        pDefaultBlendState;
-			ID3D11DepthStencilState* pDefaultDepthState;
-			ID3D11RasterizerState*   pDefaultRasterizerState;
-#if defined(ENABLE_PERFORMANCE_MARKER)
+			ID3D11Device*              pDevice;
+			ID3D11DeviceContext*       pContext;
+			ID3D11DeviceContext1*      pContext1;
+			ID3D11BlendState*          pDefaultBlendState;
+			ID3D11DepthStencilState*   pDefaultDepthState;
+			ID3D11RasterizerState*     pDefaultRasterizerState;
 			ID3DUserDefinedAnnotation* pUserDefinedAnnotation;
-#endif
 		} mDx11;
 #endif
 #if defined(GLES)
