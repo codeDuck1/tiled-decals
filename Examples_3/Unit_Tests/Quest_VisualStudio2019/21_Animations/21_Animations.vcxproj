@@ -122,8 +122,8 @@ xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*"
     <ClCompile Include="..\..\src\21_Animations\21_Animations.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\basic.vert.fsl" />
+    <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\cube.frag.fsl" />
+    <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\cube.vert.fsl" />
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\plane.vert.fsl" />
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\ShaderList.fsl" />

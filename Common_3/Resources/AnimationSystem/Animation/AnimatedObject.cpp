@@ -53,7 +53,7 @@ void AnimatedObject::Initialize(Rig* rig, Animation* animation)
 	uint32_t totalSize = sizeof(Matrix4) * 2 * rig->mNumJoints + sizeof(SoaTransform) * rig->mNumSoaJoints;
 
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	totalSize += (sizeof(Matrix4) + sizeof(Vector3)) * rig->mNumJoints;
+	totalSize += (sizeof(Vector3)) * rig->mNumJoints;
 #endif
 
 	void* alloc = tf_memalign(alignof(Matrix4), totalSize);
@@ -63,8 +63,7 @@ void AnimatedObject::Initialize(Rig* rig, Animation* animation)
 	mLocalTrans = ozz::span<SoaTransform>((SoaTransform*)(mJointModelMats.data() + rig->mNumJoints), rig->mNumSoaJoints); //-V1027
 
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	mBoneWorldMats = ozz::span<Matrix4>((Matrix4*)(mLocalTrans.data() + rig->mNumSoaJoints), rig->mNumJoints); //-V1027
-	mJointScales = ozz::span<Vector3>((Vector3*)(mBoneWorldMats.data() + rig->mNumJoints), rig->mNumJoints); //-V1027
+	mJointScales = ozz::span<Vector3>((Vector3*)(mLocalTrans.data() + rig->mNumSoaJoints), rig->mNumJoints); //-V1027
 #endif
 
 	for (uint32_t i = 0; i < rig->mNumJoints; ++i)
@@ -73,7 +72,6 @@ void AnimatedObject::Initialize(Rig* rig, Animation* animation)
 		mJointModelMats[i] = Matrix4::identity();
 
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-		mBoneWorldMats[i] = Matrix4::identity();
 		mJointScales[i] = Vector3::one();
 #endif
 	}
@@ -93,7 +91,6 @@ void AnimatedObject::Exit()
 	mLocalTrans = {};
 
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	mBoneWorldMats = {};
 	mJointScales = {};
 #endif
 
@@ -109,70 +106,53 @@ void AnimatedObject::ComputePose(const Matrix4& rootTransform)
 	{
 		mJointWorldMats[jointIndex] = rootTransform * mJointModelMats[jointIndex];
 	}
+}
 
-#ifdef ENABLE_FORGE_ANIMATION_DEBUG
-
-	// If we wish to update the world matricies of the bones and the scales of the joints
-	// based on the distance between each joint
-	if (mUpdateBones)
+// compute joint scales
+void AnimatedObject::ComputeJointScales( const Matrix4& rootTransform )
+{
+	// Traverses through the skeleton's joint hierarchy, placing bones between
+	// joints and altering the size of joints and bones to reflect distances
+	// between joints
+	
+	// Store smallest bone lenth to be reused for root joint scale
+	float minBoneLen = 0.f;
+	bool  minBoneLenSet = false;
+	
+	// For each joint
+	for (uint32_t childIndex = 0; childIndex < mRig->mNumJoints; childIndex++)
 	{
-		// Traverses through the skeleton's joint hierarchy, placing bones between
-		// joints and altering the size of joints and bones to reflect distances
-		// between joints
-
-		// Store smallest bone lenth to be reused for root joint scale
-		float minBoneLen = 0.f;
-		bool  minBoneLenSet = false;
-
-		// For each joint
-		for (uint32_t childIndex = 0; childIndex < mRig->mNumJoints; childIndex++)
+		// Do not make a bone if it is the root
+		// Handle the root joint specially after the loop
+		if (childIndex == mRig->mRootIndex)
 		{
-			// Do not make a bone if it is the root
-			// Handle the root joint specially after the loop
-			if (childIndex == mRig->mRootIndex)
-			{
-				mBoneWorldMats[childIndex] = mat4::scale(vec3(0.0f, 0.0f, 0.0f));
-				continue;
-			}
-
-			// Get the index of the parent of childIndex
-			const int32_t parentIndex = mRig->mSkeleton.joint_parents()[childIndex];
-
-			// Selects joint matrices.
-			const mat4 parentMat = mJointModelMats[parentIndex];
-			const mat4 childMat = mJointModelMats[childIndex];
-
-			vec3  boneDir = childMat.getCol3().getXYZ() - parentMat.getCol3().getXYZ();
-			float boneLen = length(boneDir);
-
-			// Save smallest boneLen for the root joints scale size
-			if ((!minBoneLenSet) || (boneLen < minBoneLen))
-			{
-				minBoneLen = boneLen;
-				minBoneLenSet = true;
-			}
-
-			// Use the parent and child world matricies to create a bone world
-			// matrix which will place it between the two joints
-			// Using Gramm Schmidt process'
-			float dotProd = dot(parentMat.getCol2().getXYZ(), boneDir);
-			vec3  binormal = abs(dotProd) < 0.01f ? parentMat.getCol2().getXYZ() : parentMat.getCol1().getXYZ();
-
-			vec4 col0 = vec4(boneDir, 0.0f);
-			vec4 col1 = vec4(boneLen * normalize(cross(binormal, boneDir)), 0.0f);
-			vec4 col2 = vec4(boneLen * normalize(cross(boneDir, col1.getXYZ())), 0.0f);
-			vec4 col3 = vec4(parentMat.getCol3().getXYZ(), 1.0f);
-			mBoneWorldMats[childIndex] = rootTransform * mat4(col0, col1, col2, col3);
-
-			// Sets the scale of the joint equivilant to the boneLen between it and its parent joint
-			// Separete from world so outside objects can use a joint's world mat w/o its scale
-			mJointScales[childIndex] = vec3(boneLen / 2.0f);
+			continue;
 		}
-
-		// Set the root joints scale based on the saved min value
-		mJointScales[mRig->mRootIndex] = vec3(minBoneLen / 2.0f);
+	
+		// Get the index of the parent of childIndex
+		const int32_t parentIndex = mRig->mSkeleton.joint_parents()[childIndex];
+	
+		// Selects joint matrices.
+		const mat4 parentMat = mJointModelMats[parentIndex];
+		const mat4 childMat = mJointModelMats[childIndex];
+	
+		vec3  boneDir = childMat.getCol3().getXYZ() - parentMat.getCol3().getXYZ();
+		float boneLen = length(boneDir);
+	
+		// Save smallest boneLen for the root joints scale size
+		if ((!minBoneLenSet) || (boneLen < minBoneLen))
+		{
+			minBoneLen = boneLen;
+			minBoneLenSet = true;
+		}
+	
+		// Sets the scale of the joint equivilant to the boneLen between it and its parent joint
+		// Separete from world so outside objects can use a joint's world mat w/o its scale
+		mJointScales[childIndex] = vec3(boneLen / 2.0f);
 	}
-#endif
+	
+	// Set the root joints scale based on the saved min value
+	mJointScales[mRig->mRootIndex] = vec3(minBoneLen / 2.0f);
 }
 
 bool AnimatedObject::Update(float dt)

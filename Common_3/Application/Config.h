@@ -269,6 +269,7 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define ENABLE_FORGE_FONTS
 #define ENABLE_FORGE_INPUT
 #define ENABLE_FORGE_ANIMATION_DEBUG
+//#define ENABLE_FORGE_GPU_ANIMATION_DEBUG
 #define ENABLE_FORGE_MATERIALS
 #define ENABLE_ZIP_FILESYSTEM
 #define ENABLE_SCREENSHOT
@@ -306,7 +307,10 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define FORGE_UI_MAX_INDEXES  (128 * 1024)
 
 // For allocating space in uniform block. Must match with shader and application.
-#define MAX_SKELETON_BATCHER_BLOCK_INSTANCES 815
+// 804 aligns as multiple of the 67 bones used in the animation test closest to having a 64k uniform buffer
+#ifndef MAX_SKELETON_BATCHER_BLOCK_INSTANCES
+#define MAX_SKELETON_BATCHER_BLOCK_INSTANCES 804
+#endif
 
 #define VISIBILITY_BUFFER_MAX_GEOMETRY_SETS 3
 // Number of bits required to represent all geometry set values

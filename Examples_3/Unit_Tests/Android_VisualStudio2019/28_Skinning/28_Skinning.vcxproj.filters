@@ -13,12 +13,6 @@
     <ClInclude Include="..\..\src\28_Skinning\Shaders\FSL\skinning.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\plane.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

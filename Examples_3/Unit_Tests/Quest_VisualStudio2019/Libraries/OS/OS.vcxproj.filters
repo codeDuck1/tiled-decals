@@ -151,6 +151,12 @@
     <Filter Include="Common_3\Application\UI\Shaders">
       <UniqueIdentifier>{e4f6a6ce-6d16-41e7-abf8-99093550f8b2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common_3\Resources\AnimationSystem\Animation\Shaders\FSL">
+      <UniqueIdentifier>{6c99bc20-fdb6-40a0-bdb3-67a3a041bc9e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Resources\AnimationSystem\Animation\Shaders">
+      <UniqueIdentifier>{90f86ff1-2ce2-4981-9449-4d764b7ea389}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Middleware_3\PaniniProjection\Shaders\FSL">
       <UniqueIdentifier>{1713dd64-0563-4c3e-b46f-787ba119a574}</UniqueIdentifier>
     </Filter>
@@ -593,6 +599,21 @@
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\textured_mesh.vert.fsl">
       <Filter>Common_3\Application\UI\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Animation_ShaderList.fsl">
+      <Filter>Common_3\Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\bone.frag.fsl">
+      <Filter>Common_3\Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\bone.vert.fsl">
+      <Filter>Common_3\Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\joint.frag.fsl">
+      <Filter>Common_3\Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\joint.vert.fsl">
+      <Filter>Common_3\Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Middleware_3\PaniniProjection\Shaders\FSL\panini_projection.frag.fsl">
       <Filter>Middleware_3\PaniniProjection\Shaders\FSL</Filter>

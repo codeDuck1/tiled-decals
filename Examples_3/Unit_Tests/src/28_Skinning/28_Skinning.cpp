@@ -84,10 +84,8 @@ Semaphore*    pImageAcquiredSemaphore = NULL;
 
 Sampler* pDefaultSampler = NULL;
 
-Shader*   pSkeletonShader = NULL;
 Buffer*   pJointVertexBuffer = NULL;
 Buffer*   pBoneVertexBuffer = NULL;
-Pipeline* pSkeletonPipeline = NULL;
 int       gNumberOfJointPoints;
 int       gNumberOfBonePoints;
 
@@ -185,7 +183,6 @@ const char* gDiffuseTexture = "Stormtrooper_D.tex";
 float* pJointPoints = 0;
 float* pBonePoints = 0;
 
-const int   gSphereResolution = 8;                   // Increase for higher resolution joint spheres
 const float gBoneWidthRatio = 0.2f;                   // Determines how far along the bone to put the max width [0,1]
 const float gJointRadius = gBoneWidthRatio * 0.5f;    // set to replicate Ozz skeleton
 
@@ -271,15 +268,17 @@ class Skinning: public IApp
 		// ANIMATED OBJECTS
 		//
 		gStickFigureAnimObject.Initialize(&gStickFigureRig, &gAnimation);
+		gStickFigureAnimObject.ComputeBindPose(gStickFigureAnimObject.mRootTransform);
+		gStickFigureAnimObject.ComputeJointScales(gStickFigureAnimObject.mRootTransform);
 
 		// GENERATE VERTEX BUFFERS
 		//
 
 		// Generate joint vertex buffer
-		generateSpherePoints(&pJointPoints, &gNumberOfJointPoints, gSphereResolution, gJointRadius);
+		generateQuad(&pJointPoints, &gNumberOfJointPoints, gJointRadius);
 
 		// Generate bone vertex buffer
-		generateBonePoints(&pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio);
+		generateIndexedBonePoints( &pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio, gStickFigureRig.mNumJoints, &gStickFigureRig.mSkeleton.joint_parents()[0]);
 
 		// WINDOW AND RENDERER SETUP
 		//
@@ -457,7 +456,6 @@ class Skinning: public IApp
 		// Set up details for rendering the skeletons
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
-		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
 		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
@@ -465,9 +463,10 @@ class Skinning: public IApp
 		skeletonRenderDesc.mDrawBones = true;
 		skeletonRenderDesc.mBoneVertexBuffer = pBoneVertexBuffer;
 		skeletonRenderDesc.mNumBonePoints = gNumberOfBonePoints;
-		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 6;
+		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 8;
 		skeletonRenderDesc.mJointVertexStride = sizeof(float) * 6;
 		skeletonRenderDesc.mMaxAnimatedObjects = 1;
+		skeletonRenderDesc.mJointMeshType = QuadSphere;
 		gSkeletonBatcher.Initialize(skeletonRenderDesc);
 
 		// Add the rig to the list of skeletons to render
@@ -787,6 +786,15 @@ class Skinning: public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		SkeletonBatcherLoadDesc skeletonLoad = {};
+		skeletonLoad.mLoadType = pReloadDesc->mType;
+		skeletonLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+		skeletonLoad.mDepthFormat = pDepthBuffer->mFormat;
+		skeletonLoad.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+		skeletonLoad.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+		
+		gSkeletonBatcher.Load(&skeletonLoad);
+
 		return true;
 	}
 
@@ -794,6 +802,7 @@ class Skinning: public IApp
 	{
 		waitQueueIdle(pGraphicsQueue);
 
+		gSkeletonBatcher.Unload(pReloadDesc->mType);
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
 
@@ -861,7 +870,7 @@ class Skinning: public IApp
 		getHiresTimerUSec(&gAnimationUpdateTimer, true);
 
 		// Update uniforms that will be shared between all skeletons
-		gSkeletonBatcher.SetSharedUniforms(projViewMat, lightPos, lightColor);
+		gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat, lightPos, lightColor);
 
 		for (uint i = 0; i < pGeomData->mJointCount; ++i)
 		{
@@ -1119,8 +1128,6 @@ class Skinning: public IApp
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[0]);
 		setDesc = { pRootSignatureSkinning, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[1]);
-
-		gSkeletonBatcher.AddDescriptorSets(pRootSignature);
 	}
 
 	void removeDescriptorSets()
@@ -1128,15 +1135,13 @@ class Skinning: public IApp
 		removeDescriptorSet(pRenderer, pDescriptorSet);
 		removeDescriptorSet(pRenderer, pDescriptorSetSkinning[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetSkinning[1]);
-
-		gSkeletonBatcher.RemoveDescriptorSets();
 	}
 
 	void addRootSignatures()
 	{
-		Shader*           shaders[] = { pSkeletonShader, pPlaneDrawShader };
+		Shader*           shaders[] = { pPlaneDrawShader };
 		RootSignatureDesc rootDesc = {};
-		rootDesc.mShaderCount = 2;
+		rootDesc.mShaderCount = 1;
 		rootDesc.ppShaders = shaders;
 		addRootSignature(pRenderer, &rootDesc, &pRootSignature);
 
@@ -1164,12 +1169,6 @@ class Skinning: public IApp
 		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		planeShader.mStages[1].pFileName = "plane.frag";
 		planeShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		ShaderLoadDesc basicShader       = {};
-		basicShader.mStages[0].pFileName = "basic.vert";
-		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		basicShader.mStages[1].pFileName = "basic.frag";
-		basicShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-
 		ShaderLoadDesc skinningShader       = {};
 		skinningShader.mStages[0].pFileName = "skinning.vert";
 		skinningShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
@@ -1177,33 +1176,17 @@ class Skinning: public IApp
 		skinningShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);
-		addShader(pRenderer, &basicShader, &pSkeletonShader);
 		addShader(pRenderer, &skinningShader, &pShaderSkinning);
 	}
 
 	void removeShaders()
 	{
 		removeShader(pRenderer, pShaderSkinning);
-		removeShader(pRenderer, pSkeletonShader);
 		removeShader(pRenderer, pPlaneDrawShader);
 	}
 
 	void addPipelines()
 	{
-		//layout and pipeline for skeleton draw
-		VertexLayout vertexLayout = {};
-		vertexLayout.mBindingCount = 1;
-		vertexLayout.mAttribCount = 2;
-		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[0].mBinding = 0;
-		vertexLayout.mAttribs[0].mLocation = 0;
-		vertexLayout.mAttribs[0].mOffset = 0;
-		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[1].mBinding = 0;
-		vertexLayout.mAttribs[1].mLocation = 1;
-		vertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
 
 		RasterizerStateDesc rasterizerStateDesc = {};
 		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
@@ -1219,24 +1202,16 @@ class Skinning: public IApp
 		PipelineDesc desc = {};
 		desc.mType = PIPELINE_TYPE_GRAPHICS;
 		GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
 		pipelineSettings.mRenderTargetCount = 1;
-		pipelineSettings.pDepthState = &depthStateDesc;
 		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
 		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
 		pipelineSettings.pRootSignature = pRootSignature;
-		pipelineSettings.pShaderProgram = pSkeletonShader;
-		pipelineSettings.pVertexLayout = &vertexLayout;
-		pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
-		addPipeline(pRenderer, &desc, &pSkeletonPipeline);
-
-		// Update the mSkeletonPipeline pointer now that the pipeline has been loaded
-		gSkeletonBatcher.LoadPipeline(pSkeletonPipeline);
 
 		//layout and pipeline for plane draw
-		vertexLayout = {};
+		VertexLayout vertexLayout = {};
 		vertexLayout.mBindingCount = 1;
 		vertexLayout.mAttribCount = 2;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -1253,6 +1228,7 @@ class Skinning: public IApp
 		pipelineSettings.pDepthState = NULL;
 		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
 		pipelineSettings.pShaderProgram = pPlaneDrawShader;
+		pipelineSettings.pVertexLayout = &vertexLayout;
 		addPipeline(pRenderer, &desc, &pPlaneDrawPipeline);
 
 		// layout and pipeline for skinning
@@ -1275,13 +1251,10 @@ class Skinning: public IApp
 	{
 		removePipeline(pRenderer, pPipelineSkinning);
 		removePipeline(pRenderer, pPlaneDrawPipeline);
-		removePipeline(pRenderer, pSkeletonPipeline);
 	}
 
 	void prepareDescriptorSets()
 	{
-		gSkeletonBatcher.PrepareDescriptorSets();
-
 		DescriptorData params[1] = {};
 		params[0].pName = "DiffuseTexture";
 		params[0].ppTextures = &pTextureDiffuse;

@@ -40,7 +40,6 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);;;$(LibraryPath)</LibraryPath>
     <LinkIncremental>true</LinkIncremental>
     <PostBuildEventUseInBuild>true</PostBuildEventUseInBuild>
@@ -48,7 +47,6 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>;$(SolutionDir)\$(Platform)\$(Configuration);;$(LibraryPath)</LibraryPath>
     <LinkIncremental>false</LinkIncremental>
     <PostBuildEventUseInBuild>true</PostBuildEventUseInBuild>
@@ -159,8 +157,6 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scrip
     <ClCompile Include="..\src\28_Skinning\28_Skinning.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\src\28_Skinning\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\src\28_Skinning\Shaders\FSL\basic.vert.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\plane.vert.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\ShaderList.fsl" />

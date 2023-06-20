@@ -103,6 +103,9 @@ class FORGE_API AnimatedObject
 	// Update mRigs world matricies
 	void ComputePose(const Matrix4& rootTransform);
 
+	// compute joint scales
+	void ComputeJointScales(const Matrix4& rootTransform);
+
 	// Have mRig update to display in its bind pose
 	void ComputeBindPose(const Matrix4& rootTransform);
 
@@ -140,8 +143,6 @@ class FORGE_API AnimatedObject
 
 	// Drawing the skeleton of animated objects
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	// Toggle on whether or not to update the bones world matricies
-	bool mUpdateBones = true;
 
 	// Color of the joints
 	Vector4 mJointColor = vec4(.9f, .9f, .9f, 1.f);    // white
@@ -152,7 +153,6 @@ class FORGE_API AnimatedObject
 	// Scales to apply to each joint - will be proportional to length of its child's bone
 	ozz::span<Vector3> mJointScales;
 
-	// Buffer of world model space matrices for bones.
-	ozz::span<Matrix4> mBoneWorldMats;
+
 #endif
 };

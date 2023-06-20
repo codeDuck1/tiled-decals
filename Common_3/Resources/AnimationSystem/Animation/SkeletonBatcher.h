@@ -31,16 +31,24 @@
 #include "Rig.h"
 #include "AnimatedObject.h"
 
+
+enum JointMeshType
+{
+	QuadSphere,
+	Cube
+};
 // Uniform data to send
 struct UniformSkeletonBlock
 {
     CameraMatrix mProjectView;
+	mat4 mViewMatrix;
 
 	vec4 mColor[MAX_SKELETON_BATCHER_BLOCK_INSTANCES];
 	// Point Light Information
 	vec4 mLightPosition;
 	vec4 mLightColor;
-
+	vec4 mJointColor;
+	uint4 mSkeletonInfo;
 	mat4 mToWorldMat[MAX_SKELETON_BATCHER_BLOCK_INSTANCES];
 };
 
@@ -48,7 +56,6 @@ struct UniformSkeletonBlock
 struct SkeletonRenderDesc
 {
 	Renderer*           mRenderer;
-	Pipeline*           mSkeletonPipeline;
 	Buffer*             mJointVertexBuffer;
 	Buffer*             mBoneVertexBuffer;
 
@@ -65,7 +72,20 @@ struct SkeletonRenderDesc
 
 	BufferCreationFlags mCreationFlag;
 	bool                mDrawBones;
+	JointMeshType       mJointMeshType;
+
+	const char*         mJointVertShaderName;
+	const char*         mJointFragShaderName;
 };
+
+typedef struct SkeletonBatcherLoadDesc
+{
+	ReloadType      mLoadType;
+	uint32_t        mColorFormat;  // enum TinyImageFormat
+	uint32_t        mDepthFormat;  // enum TinyImageFormat
+	SampleCount     mSampleCount;
+	uint32_t        mSampleQuality;
+} SkeletonBatcherLoadDesc;
 
 // Allows for efficiently instance rendering all joints and bones of all skeletons in the scene
 // Will eventually be a debug option and a part of a much larger Animation System's draw functionalities
@@ -78,12 +98,9 @@ class FORGE_API SkeletonBatcher
 	// Must be called to clean up the object if initialize was called
 	void Exit();
 
-	// Update the mSkeletonPipeline pointer now that the pipeline has been loaded
-	void LoadPipeline(Pipeline* pipeline);
+	void Load(const SkeletonBatcherLoadDesc* pDesc);
 
-	void AddDescriptorSets(RootSignature* pRootSignature);
-
-	void RemoveDescriptorSets();
+	void Unload(ReloadType reloadType);
 
 	void PrepareDescriptorSets();
 
@@ -96,7 +113,7 @@ class FORGE_API SkeletonBatcher
 	void SetActiveRigs(uint32_t activeRigs);
 
 	// Update uniforms that will be shared between all skeletons
-	void SetSharedUniforms(const CameraMatrix& projViewMat, const Vector3& lightPos, const Vector3& lightColor);
+	void SetSharedUniforms(const CameraMatrix& projViewMat, const mat4& viewMat, const Vector3& lightPos, const Vector3& lightColor);
 
 	// Must be called on a single thread before any call to SetPerInstanceUniforms
 	void PreSetInstanceUniforms(const uint32_t frameIndex);
@@ -107,6 +124,12 @@ class FORGE_API SkeletonBatcher
 
 	// Instance draw all the skeletons
 	void Draw(Cmd* cmd, const uint32_t frameIndex);
+
+	Shader*		   mJointShader = NULL;
+	Shader*		   mBoneShader = NULL;
+	Pipeline*      mJointPipeline = NULL;
+	Pipeline*      mBonePipeline = NULL;
+	RootSignature* mRootSignature = NULL;
 
 	private:
 
@@ -124,7 +147,6 @@ class FORGE_API SkeletonBatcher
 
 	// Application variables used to be able to update buffers
 	Renderer*      mRenderer = NULL;
-	Pipeline*      mSkeletonPipeline = NULL;
 	Buffer*        mJointVertexBuffer = NULL;
 	Buffer*        mBoneVertexBuffer = NULL;
 	uint32_t       mJointVertexStride = 0;
@@ -132,8 +154,11 @@ class FORGE_API SkeletonBatcher
 	uint32_t       mNumJointPoints = 0;
 	uint32_t       mNumBonePoints = 0;
 
+
 	// Descriptor binder with all required memory allocation space
 	DescriptorSet*  pDescriptorSet = NULL;
+
+	
 
 	// Buffer pointers that will get updated for each batch to be rendered
 	Buffer** mProjViewUniformBufferJoints = NULL;
@@ -141,9 +166,13 @@ class FORGE_API SkeletonBatcher
 
 	// Uniform data for the joints and bones
 	UniformSkeletonBlock* mUniformDataJoints = NULL;
-	UniformSkeletonBlock* mUniformDataBones = NULL;
+
+
+	const char* mJointVertShaderName = NULL;
+	const char* mJointFragShaderName = NULL;
 
 	tfrg_atomic32_t mInstanceCount = 0;
+
 
 	// Keeps track of the number of batches we will send for instanced rendering
 	// for each frame index
@@ -155,5 +184,7 @@ class FORGE_API SkeletonBatcher
 	// Determines if this renderer will need to draw bones between each joint
 	// Set in initialize
 	bool mDrawBones = false;
+
+	JointMeshType       mJointMeshType = QuadSphere;
 #endif
 };

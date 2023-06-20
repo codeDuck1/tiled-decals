@@ -1,11 +1,3 @@
-#frag FT_MULTIVIEW basic.frag
-#include "basic.frag.fsl"
-#end
-
-#vert FT_MULTIVIEW basic.vert
-#include "basic.vert.fsl"
-#end
-
 #frag FT_MULTIVIEW plane.frag
 #include "plane.frag.fsl"
 #end

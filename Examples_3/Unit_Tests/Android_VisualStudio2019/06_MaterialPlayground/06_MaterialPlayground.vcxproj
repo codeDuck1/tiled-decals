@@ -48,8 +48,6 @@
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.vert.fsl" />
-    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skeleton.frag.fsl" />
-    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skeleton.vert.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
@@ -111,9 +109,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -176,8 +172,6 @@ xcopy "$(ProjectDir)..\..\..\..\Art\PBR\ktx\*.tex" "$(SolutionDir)$(Platform)\$(
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      
-
     </Link>
     <FxCompile>
       <EntryPointName>

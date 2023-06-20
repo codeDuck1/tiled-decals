@@ -512,7 +512,6 @@ Shader* pShaderHairLengthConstraints = NULL;
 Shader* pShaderHairUpdateFollowHairs = NULL;
 Shader* pShaderHairPreWarm = NULL;
 Shader* pShaderShowCapsules = NULL;
-Shader* pShaderSkeleton = NULL;
 Shader* pShaderHairShadow = NULL;
 
 //--------------------------------------------------------------------------------------------
@@ -527,7 +526,6 @@ RootSignature* pRootSignatureHairDepthResolve = NULL;
 RootSignature* pRootSignatureHairFillColors = NULL;
 RootSignature* pRootSignatureHairColorResolve = NULL;
 RootSignature* pRootSignatureShowCapsules = NULL;
-RootSignature* pRootSignatureSkeleton = NULL;
 RootSignature* pRootSignatureHairShadow = NULL;
 RootSignature* pRootSignatureHairSimulation = NULL;
 
@@ -570,7 +568,6 @@ Pipeline* pPipelineHairLengthConstraints = NULL;
 Pipeline* pPipelineHairUpdateFollowHairs = NULL;
 Pipeline* pPipelineHairPreWarm = NULL;
 Pipeline* pPipelineShowCapsules = NULL;
-Pipeline* pPipelineSkeleton = NULL;
 Pipeline* pPipelineHairShadow = NULL;
 
 //--------------------------------------------------------------------------------------------
@@ -955,7 +952,6 @@ public:
 		// Create skeleton batcher
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
-		skeletonRenderDesc.mSkeletonPipeline = pPipelineSkeleton;
 		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pVertexBufferSkeletonJoint;
@@ -963,10 +959,10 @@ public:
 		skeletonRenderDesc.mDrawBones = true;
 		skeletonRenderDesc.mBoneVertexBuffer = pVertexBufferSkeletonBone;
 		skeletonRenderDesc.mNumBonePoints = gVertexCountSkeletonBone;
-		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 6;
+		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 8;
 		skeletonRenderDesc.mJointVertexStride = sizeof(float) * 6;
 		skeletonRenderDesc.mMaxAnimatedObjects = HAIR_TYPE_COUNT;
-
+		skeletonRenderDesc.mJointMeshType = QuadSphere;
 		gSkeletonBatcher.Initialize(skeletonRenderDesc);
 
 
@@ -1198,6 +1194,15 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		SkeletonBatcherLoadDesc skeletonLoad = {};
+		skeletonLoad.mLoadType = pReloadDesc->mType;
+		skeletonLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+		skeletonLoad.mDepthFormat = pRenderTargetDepth->mFormat;
+		skeletonLoad.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+		skeletonLoad.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+		
+		gSkeletonBatcher.Load(&skeletonLoad);
+
 		return true;
 	}
 
@@ -1205,6 +1210,7 @@ public:
 	{
 		waitQueueIdle(pGraphicsQueue);
 		
+		gSkeletonBatcher.Unload(pReloadDesc->mType);
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
 
@@ -1335,10 +1341,10 @@ public:
 
 			if (gUniformDataDirectionalLights.mNumDirectionalLights > 0)
 				gSkeletonBatcher.SetSharedUniforms(
-					gUniformDataCamera.mProjectView, f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
+					gUniformDataCamera.mProjectView, viewMat, f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
 					f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[0].mColor));
 			else
-				gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, vec3(0.0f, 10.0f, 2.0f), vec3(1.0f, 1.0f, 1.0f));
+				gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat, vec3(0.0f, 10.0f, 2.0f), vec3(1.0f, 1.0f, 1.0f));
 
 			// Update animated objects
 			for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
@@ -2435,13 +2441,6 @@ public:
 		showCapsulesShaderDesc.mStages[1].pFileName = "showCapsules.frag";
 		showCapsulesShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &showCapsulesShaderDesc, &pShaderShowCapsules);
-
-		ShaderLoadDesc skeletonShaderDesc = {};
-		skeletonShaderDesc.mStages[0].pFileName = "skeleton.vert";
-		skeletonShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		skeletonShaderDesc.mStages[1].pFileName = "skeleton.frag";
-		skeletonShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		addShader(pRenderer, &skeletonShaderDesc, &pShaderSkeleton);
 	}
 
 	void removeShaders()
@@ -2461,7 +2460,6 @@ public:
 		removeShader(pRenderer, pShaderHairUpdateFollowHairs);
 		removeShader(pRenderer, pShaderHairPreWarm);
 		removeShader(pRenderer, pShaderShowCapsules);
-		removeShader(pRenderer, pShaderSkeleton);
 		removeShader(pRenderer, pShaderHairShadow);
 	}
 
@@ -2727,11 +2725,6 @@ public:
 		showCapsulesRootSignatureDesc.mShaderCount = 1;
 		addRootSignature(pRenderer, &showCapsulesRootSignatureDesc, &pRootSignatureShowCapsules);
 
-		RootSignatureDesc skeletonRootSignatureDesc = {};
-		skeletonRootSignatureDesc.ppShaders = &pShaderSkeleton;
-		skeletonRootSignatureDesc.mShaderCount = 1;
-		addRootSignature(pRenderer, &skeletonRootSignatureDesc, &pRootSignatureSkeleton);
-
 		RootSignatureDesc hairShadowRootSignatureDesc = {};
 		hairShadowRootSignatureDesc.mMaxBindlessTextures = MAX_NUM_DIRECTIONAL_LIGHTS;
 		hairShadowRootSignatureDesc.ppShaders = &pShaderHairShadow;
@@ -2751,14 +2744,11 @@ public:
 		removeRootSignature(pRenderer, pRootSignatureHairColorResolve);
 		removeRootSignature(pRenderer, pRootSignatureHairSimulation);
 		removeRootSignature(pRenderer, pRootSignatureShowCapsules);
-		removeRootSignature(pRenderer, pRootSignatureSkeleton);
 		removeRootSignature(pRenderer, pRootSignatureHairShadow);
 	}
 
 	void addDescriptorSets()
 	{
-		gSkeletonBatcher.AddDescriptorSets(pRootSignatureSkeleton);
-
 		for (uint32_t i = 0; i < HAIR_TYPE_COUNT; i++)
 			gHairDynamicDescriptorSetCount += gHairTypeIndicesCount[i];
 
@@ -2823,8 +2813,6 @@ public:
 
 	void removeDescriptorSets()
 	{
-		gSkeletonBatcher.RemoveDescriptorSets();
-
 		gHairDynamicDescriptorSetCount = 0;
 		removeDescriptorSet(pRenderer, pDescriptorSetShadow[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetShadow[1]);
@@ -2855,8 +2843,6 @@ public:
 	// Bake as many descriptor sets upfront as possible to avoid updates during runtime
 	void prepareDescriptorSets()
 	{
-		gSkeletonBatcher.PrepareDescriptorSets();
-
 		// Shadow pass
 		{
 			DescriptorData shadowParams[1] = {};
@@ -3656,12 +3642,11 @@ public:
 			&ponytailHairShadingParameters, &ponytailHairSimulationParameters);
 
 		// Create skeleton buffers
-		const int   sphereResolution = 30;                  // Increase for higher resolution joint spheres
 		const float boneWidthRatio = 0.2f;                  // Determines how far along the bone to put the max width [0,1]
 		const float jointRadius = boneWidthRatio * 0.5f;    // set to replicate Ozz skeleton
 
 		// Generate joint vertex buffer
-		generateSpherePoints(&pStagingData->pJointPoints, &gVertexCountSkeletonJoint, sphereResolution, jointRadius);
+		generateQuad(&pStagingData->pJointPoints, &gVertexCountSkeletonJoint, jointRadius);
 
 		uint64_t       jointDataSize = gVertexCountSkeletonJoint * sizeof(float);
 		BufferLoadDesc jointVbDesc = {};
@@ -3674,7 +3659,7 @@ public:
 		addResource(&jointVbDesc, NULL);
 
 		// Generate bone vertex buffer
-		generateBonePoints(&pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio);
+		generateIndexedBonePoints( &pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints, &gAnimationRig.mSkeleton.joint_parents()[0]);
 
 		uint64_t       boneDataSize = gVertexCountSkeletonBone * sizeof(float);
 		BufferLoadDesc boneVbDesc = {};
@@ -4148,7 +4133,7 @@ public:
 	{
 		// Load rigs
 		gAnimationRig.Initialize(RD_ANIMATIONS, "stickFigure/skeleton.ozz");
-
+		
 		// Load clips
 		gAnimationClipNeckCrack.Initialize(RD_ANIMATIONS, "stickFigure/animations/neckCrack.ozz", &gAnimationRig);
 
@@ -4178,6 +4163,8 @@ public:
 
 			// Create animated object
 			gAnimatedObject[hairType].Initialize(&gAnimationRig, &gAnimation[hairType]);
+			gAnimatedObject[hairType].ComputeBindPose(gAnimatedObject[hairType].mRootTransform);
+			gAnimatedObject[hairType].ComputeJointScales(gAnimatedObject[hairType].mRootTransform);
 		}
 	}
 
@@ -4213,20 +4200,6 @@ public:
 		skyboxVertexLayout.mAttribs[0].mBinding = 0;
 		skyboxVertexLayout.mAttribs[0].mLocation = 0;
 		skyboxVertexLayout.mAttribs[0].mOffset = 0;
-
-		VertexLayout skeletonVertexLayout = {};
-		skeletonVertexLayout.mBindingCount = 1;
-		skeletonVertexLayout.mAttribCount = 2;
-		skeletonVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		skeletonVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		skeletonVertexLayout.mAttribs[0].mBinding = 0;
-		skeletonVertexLayout.mAttribs[0].mLocation = 0;
-		skeletonVertexLayout.mAttribs[0].mOffset = 0;
-		skeletonVertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		skeletonVertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		skeletonVertexLayout.mAttribs[1].mLocation = 1;
-		skeletonVertexLayout.mAttribs[1].mBinding = 0;
-		skeletonVertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
 
 		// Create pipelines
 		PipelineDesc graphicsPipelineDesc = {};
@@ -4464,22 +4437,6 @@ public:
 		pipelineSettings.pBlendState = &blendStateDesc;
 		addPipeline(pRenderer, &graphicsPipelineDesc, &pPipelineShowCapsules);
 
-		pipelineSettings = {};
-		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		pipelineSettings.mRenderTargetCount = 1;
-		pipelineSettings.pDepthState = &depthStateDesc;
-		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
-		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		pipelineSettings.mDepthStencilFormat = pRenderTargetDepth->mFormat;
-		pipelineSettings.pRootSignature = pRootSignatureSkeleton;
-		pipelineSettings.pShaderProgram = pShaderSkeleton;
-		pipelineSettings.pVertexLayout = &skeletonVertexLayout;
-		pipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-		pipelineSettings.pBlendState = NULL;
-		addPipeline(pRenderer, &graphicsPipelineDesc, &pPipelineSkeleton);
-		gSkeletonBatcher.LoadPipeline(pPipelineSkeleton);
-
 		gUniformDataHairGlobal.mViewport = float4(0.0f, 0.0f, (float)mSettings.mWidth, (float)mSettings.mHeight);
 	}
 
@@ -4500,7 +4457,6 @@ public:
 		removePipeline(pRenderer, pPipelineHairUpdateFollowHairs);
 		removePipeline(pRenderer, pPipelineHairPreWarm);
 		removePipeline(pRenderer, pPipelineShowCapsules);
-		removePipeline(pRenderer, pPipelineSkeleton);
 		removePipeline(pRenderer, pPipelineHairShadow);
 	}
 

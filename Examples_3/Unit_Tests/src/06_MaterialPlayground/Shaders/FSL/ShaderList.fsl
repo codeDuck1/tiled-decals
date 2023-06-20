@@ -139,14 +139,6 @@
 #include "showCapsules.vert.fsl"
 #end
 
-#frag FT_MULTIVIEW skeleton.frag
-#include "skeleton.frag.fsl"
-#end
-
-#vert FT_MULTIVIEW skeleton.vert
-#include "skeleton.vert.fsl"
-#end
-
 #frag FT_MULTIVIEW skybox.frag
 #include "skybox.frag.fsl"
 #end
@@ -154,4 +146,3 @@
 #vert FT_MULTIVIEW skybox.vert
 #include "skybox.vert.fsl"
 #end
-

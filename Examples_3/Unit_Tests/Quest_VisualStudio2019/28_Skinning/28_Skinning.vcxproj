@@ -119,8 +119,6 @@ xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*"
     <ClCompile Include="..\..\src\28_Skinning\28_Skinning.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.vert.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\plane.vert.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\resources.h.fsl" />
