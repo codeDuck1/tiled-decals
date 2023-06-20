@@ -636,6 +636,7 @@ enum
 Buffer* pPerFrameVBUniformBuffers[VB_UB_COUNT][gDataBufferCount] = {};
 // Buffers containing all indirect draw commands per geometry set (no culling)
 Buffer* pIndirectDrawArgumentsBufferAll = NULL;
+uint32_t gDrawCountAll[NUM_GEOMETRY_SETS] = {};
 Buffer* pIndirectDataIndexBufferAll = NULL;
 Buffer* pMeshConstantsBuffer = NULL;
 Buffer* pInstanceDataBuffer[gDataBufferCount] = { NULL };
@@ -2459,6 +2460,14 @@ public:
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
 				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			}
+			
+			if (!gAppSettings.mFilterTriangles)
+			{
+				for (uint32_t g = 0; g < NUM_GEOMETRY_SETS; ++g)
+				{
+					gPerFrame[frameIdx].gDrawCount[g] = gDrawCountAll[g];
+				}
+			}
 
 			if (!gAppSettings.mAsyncCompute || !gAppSettings.mFilterTriangles)
 			{
@@ -4068,8 +4077,7 @@ public:
 		// Indirect draw arguments to draw all triangles
 		/************************************************************************/
 		uint32_t indirectInstanceDataPerDrawCall[INSTANCE_BUFFER_SIZE] = {};
-		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
-		memset(indirectArgsDwords, 0, MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
+		uint32_t* indirectArgsDwords = (uint32_t*)tf_calloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS, sizeof(uint32_t));
 
 		uint32_t meshIndex = 0;
 
@@ -4122,12 +4130,9 @@ public:
 		indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_ALPHA_CUTOUT, DRAW_COUNTER_SLOT_POS)] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
 		indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, GEOMSET_ALPHA_BLEND, DRAW_COUNTER_SLOT_POS)] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 
-		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-		{
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = geomsetDrawIndex[GEOMSET_OPAQUE];
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
-			gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
-		}
+		gDrawCountAll[GEOMSET_OPAQUE] = geomsetDrawIndex[GEOMSET_OPAQUE];
+		gDrawCountAll[GEOMSET_ALPHA_CUTOUT] = geomsetDrawIndex[GEOMSET_ALPHA_CUTOUT];
+		gDrawCountAll[GEOMSET_ALPHA_BLEND] = geomsetDrawIndex[GEOMSET_ALPHA_BLEND];
 
 		// Setup uniform data for draw batch data
 		BufferLoadDesc indirectBufferDesc = {};
