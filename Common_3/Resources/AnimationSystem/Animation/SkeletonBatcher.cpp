@@ -31,14 +31,15 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
 	// Set member render variables based on the description
 	mRenderer = skeletonRenderDesc.mRenderer;
-	mSkeletonPipeline = skeletonRenderDesc.mSkeletonPipeline;
 	mJointVertexBuffer = skeletonRenderDesc.mJointVertexBuffer;
 	mNumJointPoints = skeletonRenderDesc.mNumJointPoints;
 	mJointVertexStride = skeletonRenderDesc.mJointVertexStride;
 	mBoneVertexStride = skeletonRenderDesc.mBoneVertexStride;
-
+	mJointMeshType = skeletonRenderDesc.mJointMeshType;
 	mFrameCount = skeletonRenderDesc.mFrameCount;
 	mMaxSkeletonBatches = skeletonRenderDesc.mMaxSkeletonBatches;
+	mJointVertShaderName = skeletonRenderDesc.mJointVertShaderName;
+	mJointFragShaderName = skeletonRenderDesc.mJointFragShaderName;
 
 	ASSERT(mFrameCount > 0);
 	ASSERT(mMaxSkeletonBatches > 0);
@@ -64,9 +65,7 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 
 	mProjViewUniformBufferJoints = (Buffer**)tf_calloc_memalign(mFrameCount * mMaxSkeletonBatches * 2, alignof(Buffer*), sizeof(Buffer*));
 	mProjViewUniformBufferBones = mProjViewUniformBufferJoints + (mFrameCount * mMaxSkeletonBatches);
-
-	mUniformDataJoints = (UniformSkeletonBlock*)tf_calloc_memalign(mMaxSkeletonBatches * 2, alignof(UniformSkeletonBlock), sizeof(UniformSkeletonBlock));
-	mUniformDataBones = mUniformDataJoints + mMaxSkeletonBatches;
+	mUniformDataJoints = (UniformSkeletonBlock*)tf_calloc_memalign(mMaxSkeletonBatches, alignof(UniformSkeletonBlock), sizeof(UniformSkeletonBlock));
 
 	mBatchCounts = (tfrg_atomic32_t*)tf_calloc_memalign(mFrameCount + mFrameCount * mMaxSkeletonBatches, alignof(tfrg_atomic32_t), sizeof(tfrg_atomic32_t));
 	mBatchSize = mBatchCounts + mFrameCount;
@@ -95,12 +94,16 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
 			}
 		}
 	}
+
+
 #endif
 }
 
 void SkeletonBatcher::Exit()
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
+
+
 	for (uint32_t i = 0; i < mFrameCount; ++i)
 	{
 		for (uint32_t j = 0; j < mMaxSkeletonBatches; ++j)
@@ -123,26 +126,142 @@ void SkeletonBatcher::Exit()
 #endif
 }
 
-void SkeletonBatcher::LoadPipeline(Pipeline* pipeline)
+void SkeletonBatcher::Load(const SkeletonBatcherLoadDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	mSkeletonPipeline = pipeline;
-#endif
-}
 
-void SkeletonBatcher::AddDescriptorSets(RootSignature* pRootSignature)
-{
-#ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	// 2 because updates buffer twice per instanced draw call: one for joints and one for bones
-	DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, mMaxSkeletonBatches * 2 * mFrameCount };
-	addDescriptorSet(mRenderer, &setDesc, &pDescriptorSet);
-#endif
-}
+	if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
+	{
+		ShaderLoadDesc jointShader = {};
+		// if a custom shader is required for joints
+		if (mJointVertShaderName && mJointFragShaderName)
+		{
+			jointShader.mStages[0].pFileName = mJointVertShaderName;
+			jointShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			jointShader.mStages[1].pFileName = mJointFragShaderName;
+		}
+		else
+		{
+			jointShader.mStages[0].pFileName = "joint.vert";
+			jointShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			jointShader.mStages[1].pFileName = "joint.frag";
+		}
 
-void SkeletonBatcher::RemoveDescriptorSets()
+		ShaderLoadDesc boneShader       = {};
+		boneShader.mStages[0].pFileName = "bone.vert";
+		boneShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		boneShader.mStages[1].pFileName = "bone.frag";
+
+		addShader(mRenderer, &jointShader, &mJointShader);
+		addShader(mRenderer, &boneShader, &mBoneShader);
+
+		Shader*           shaders[] = { mJointShader, mBoneShader };
+		RootSignatureDesc rootDesc = {};
+		rootDesc.mShaderCount = 2;
+		rootDesc.ppShaders = shaders;
+	
+		addRootSignature(mRenderer, &rootDesc, &mRootSignature);
+
+		// 2 because updates buffer twice per instanced draw call: one for joints and one for bones
+		DescriptorSetDesc setDesc = { mRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, mMaxSkeletonBatches * 2 * mFrameCount };
+		addDescriptorSet(mRenderer, &setDesc, &pDescriptorSet);
+	}
+
+	PrepareDescriptorSets();
+
+	if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+	{
+		VertexLayout jointLayout = {};
+		jointLayout.mBindingCount = 1;
+		jointLayout.mAttribCount = 2;
+		jointLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		jointLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		jointLayout.mAttribs[0].mBinding = 0;
+		jointLayout.mAttribs[0].mLocation = 0;
+		jointLayout.mAttribs[0].mOffset = 0;
+		jointLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+		jointLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		jointLayout.mAttribs[1].mBinding = 0;
+		jointLayout.mAttribs[1].mLocation = 1;
+		jointLayout.mAttribs[1].mOffset = 3 * sizeof( float );
+
+		VertexLayout boneVertexLayout = {};
+		boneVertexLayout.mBindingCount = 1;
+		boneVertexLayout.mAttribCount = 3;
+		boneVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		boneVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		boneVertexLayout.mAttribs[0].mBinding = 0;
+		boneVertexLayout.mAttribs[0].mLocation = 0;
+		boneVertexLayout.mAttribs[0].mOffset = 0;
+		boneVertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+		boneVertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		boneVertexLayout.mAttribs[1].mBinding = 0;
+		boneVertexLayout.mAttribs[1].mLocation = 1;
+		boneVertexLayout.mAttribs[1].mOffset = 3 * sizeof( float );
+		boneVertexLayout.mAttribs[2].mSemantic = SEMANTIC_JOINTS;
+		boneVertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+		boneVertexLayout.mAttribs[2].mBinding = 0;
+		boneVertexLayout.mAttribs[2].mLocation = 2;
+		boneVertexLayout.mAttribs[2].mOffset = 6 * sizeof( float );
+
+		RasterizerStateDesc skeletonRasterizerStateDesc = {};
+		skeletonRasterizerStateDesc.mCullMode = CULL_MODE_FRONT;
+
+		DepthStateDesc depthStateDesc = {};
+		depthStateDesc.mDepthTest = true;
+		depthStateDesc.mDepthWrite = true;
+		depthStateDesc.mDepthFunc = CMP_GEQUAL;
+
+		PipelineDesc desc = {};
+		desc.mType = PIPELINE_TYPE_GRAPHICS;
+		GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
+		if (mJointMeshType == Cube)
+		{
+			pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		}
+		else
+		{
+			pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
+		}
+		pipelineSettings.mRenderTargetCount = 1;
+		pipelineSettings.pDepthState = &depthStateDesc;
+		pipelineSettings.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
+		pipelineSettings.mSampleCount = pDesc->mSampleCount;
+		pipelineSettings.mSampleQuality = pDesc->mSampleQuality;
+		pipelineSettings.mDepthStencilFormat = (TinyImageFormat)pDesc->mDepthFormat;
+		pipelineSettings.pRootSignature = mRootSignature;
+
+		pipelineSettings.pShaderProgram = mJointShader;
+		pipelineSettings.pVertexLayout = &jointLayout;
+		pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
+		addPipeline( mRenderer, &desc, &mJointPipeline );
+
+		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		pipelineSettings.pShaderProgram = mBoneShader;
+		pipelineSettings.pVertexLayout = &boneVertexLayout;
+		addPipeline( mRenderer, &desc, &mBonePipeline );
+	}
+#endif
+
+
+}
+void SkeletonBatcher::Unload(ReloadType reloadType)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
-	removeDescriptorSet(mRenderer, pDescriptorSet);
+
+	if (reloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+	{
+		removePipeline( mRenderer, mBonePipeline );
+		removePipeline( mRenderer, mJointPipeline );
+	}
+	
+	if (reloadType & RELOAD_TYPE_SHADER)
+	{
+		removeDescriptorSet(mRenderer, pDescriptorSet);
+		removeRootSignature( mRenderer, mRootSignature );
+		removeShader( mRenderer, mBoneShader );
+		removeShader( mRenderer, mJointShader );
+	}
 #endif
 }
 
@@ -171,21 +290,18 @@ void SkeletonBatcher::PrepareDescriptorSets()
 #endif
 }
 
-void SkeletonBatcher::SetSharedUniforms(const CameraMatrix& projViewMat, const Vector3& lightPos, const Vector3& lightColor)
+void SkeletonBatcher::SetSharedUniforms(const CameraMatrix& projViewMat, const mat4& viewMat, const Vector3& lightPos, const Vector3& lightColor)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
+	// we only need the rotation of view matrix in shaders to calculate billboards and fake lighting
+	mat4 viewMatNoTranslation = viewMat;
+	viewMatNoTranslation.setCol(3,Vector4(0.0f, 0.0f, 0.0f, 1.0f));
 	for (uint32_t i = 0; i < mMaxSkeletonBatches; ++i)
 	{
+		mUniformDataJoints[i].mViewMatrix = viewMatNoTranslation;
 		mUniformDataJoints[i].mProjectView = projViewMat;
 		mUniformDataJoints[i].mLightPosition = Vector4(lightPos);
 		mUniformDataJoints[i].mLightColor = Vector4(lightColor);
-
-		if (mDrawBones)
-		{
-			mUniformDataBones[i].mProjectView = projViewMat;
-			mUniformDataBones[i].mLightPosition = Vector4(lightPos);
-			mUniformDataBones[i].mLightColor = Vector4(lightColor);
-		}
 	}
 #endif
 }
@@ -245,30 +361,20 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 
 		// Get the number of joints in the rig
 		uint32_t numJoints = animObj->mRig->mNumJoints;
-
 		// For every joint in the rig
 		for (uint32_t jointIndex = 0; jointIndex < numJoints; jointIndex++)
 		{
 			uint32_t instanceIndex = instanceCount % MAX_SKELETON_BATCHER_BLOCK_INSTANCES;
 			UniformSkeletonBlock& uniformDataJoints = mUniformDataJoints[batchIndex];
-			UniformSkeletonBlock& uniformDataBones = mUniformDataBones[batchIndex];
 
-			if (mDrawBones)
-			{
-				// add bones data to the uniform
-				uniformDataBones.mToWorldMat[instanceIndex] = animObj->mBoneWorldMats[jointIndex];
-				uniformDataBones.mColor[instanceIndex] = animObj->mBoneColor;
-
-				// add joint data to the uniform while scaling the joints by their determined chlid bone length
-				uniformDataJoints.mToWorldMat[instanceIndex] =
+			mUniformDataJoints[batchIndex].mSkeletonInfo = uint4(numJoints,1,0,0);
+			uniformDataJoints.mToWorldMat[instanceIndex] =
 					animObj->GetJointWorldMatNoScale(jointIndex) * mat4::scale(animObj->mJointScales[jointIndex]);
-			}
-			else
-			{
-				// add joint data to the uniform without scaling
-				uniformDataJoints.mToWorldMat[instanceIndex] = animObj->GetJointWorldMatNoScale(jointIndex);
-			}
-			uniformDataJoints.mColor[instanceIndex] = animObj->mJointColor;
+			uniformDataJoints.mColor[instanceIndex] = animObj->mBoneColor;
+			uniformDataJoints.mJointColor = animObj->mJointColor;
+			
+
+			
 
 			// increment the count of uniform data that has been filled for this batch
 			++instanceCount;
@@ -292,14 +398,6 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
 					beginUpdateResource(&viewProjCbvJoints);
 					memcpy(viewProjCbvJoints.pMappedData, &uniformDataJoints, sizeof(uniformDataJoints));
 					endUpdateResource(&viewProjCbvJoints);
-
-					if (mDrawBones)
-					{
-						BufferUpdateDesc viewProjCbvBones = { mProjViewUniformBufferBones[bufferIndex] };
-						beginUpdateResource(&viewProjCbvBones);
-						memcpy(viewProjCbvBones.pMappedData, &uniformDataBones, sizeof(uniformDataBones));
-						endUpdateResource(&viewProjCbvBones);
-					}
 				}
 
 				// Increase batchIndex for next batch
@@ -394,7 +492,7 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
 
 	tfrg_atomic32_t* pFrameBatchSize = &mBatchSize[frameIndex * mMaxSkeletonBatches];
 
-	cmdBindPipeline(cmd, mSkeletonPipeline);
+	cmdBindPipeline(cmd, mJointPipeline);
 
 	// Joints
 	cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Skeletons Joints");
@@ -412,14 +510,24 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
 	// Bones
 	if (mDrawBones)
 	{
+		cmdBindPipeline(cmd, mBonePipeline);
 		cmdBindVertexBuffer(cmd, 1, &mBoneVertexBuffer, &mBoneVertexStride, NULL);
 		cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Skeletons Bones");
 
 		// for each batch of bones
+
+		const AnimatedObject* animObj = mAnimatedObjects[0];
+		uint32_t numJoints = animObj->mRig->mNumJoints;
+
 		for (uint32_t batchIndex = 0; batchIndex < numBatches; batchIndex++)
 		{
-			cmdBindDescriptorSet(cmd, (frameIndex * (mMaxSkeletonBatches * 2)) + (batchIndex * 2 + 1), pDescriptorSet);
-			cmdDrawInstanced(cmd, mNumBonePoints / 6, 0, pFrameBatchSize[batchIndex], 0);
+			
+
+			uint32_t instanceCount =  pFrameBatchSize[batchIndex]/numJoints;
+			cmdBindDescriptorSet(cmd, (frameIndex * (mMaxSkeletonBatches * 2)) + (batchIndex * 2 + 0), pDescriptorSet);
+			cmdDrawInstanced(cmd, mNumBonePoints / 8, 0, instanceCount, 0);
+
+
 			pFrameBatchSize[batchIndex] = 0;
 		}
 		cmdEndDebugMarker(cmd);

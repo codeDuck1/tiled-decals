@@ -7,6 +7,15 @@
   </Plugins>
   <VirtualDirectory Name="Middleware_3">
     <VirtualDirectory Name="Animation">
+      <VirtualDirectory Name="Shaders">
+        <VirtualDirectory Name="FSL">
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/Animation_ShaderList.fsl"/>
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/joint.vert.fsl"/>
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/joint.frag.fsl"/>
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/bone.vert.fsl"/>
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/bone.frag.fsl"/>
+        </VirtualDirectory>
+      </VirtualDirectory>
       <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/AnimatedObject.cpp"/>
       <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/AnimatedObject.h"/>
       <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Animation.cpp"/>
@@ -295,6 +304,7 @@
         <CustomPreBuild>shaders
 SRC_UI = $(WorkspacePath)/../../../Common_3/Application/UI/Shaders/FSL/
 SRC_TEXT = $(WorkspacePath)/../../../Common_3/Application/Fonts/Shaders/FSL/
+SRC_ANIMATION = $(WorkspacePath)/../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
 SRC_PANINI = $(WorkspacePath)/../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders/ --incremental --compile&#xD;
@@ -302,6 +312,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_PANINI)/*.fsl), $(fsl) $(file);)
 
 AS=$(CC) -O3 -c</CustomPreBuild>
@@ -346,6 +357,7 @@ AS=$(CC) -O3 -c</CustomPreBuild>
         <CustomPreBuild>shaders
 SRC_UI = $(WorkspacePath)/../../../Common_3/Application/UI/Shaders/FSL/
 SRC_TEXT = $(WorkspacePath)/../../../Common_3/Application/Fonts/Shaders/FSL/
+SRC_ANIMATION = $(WorkspacePath)/../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
 SRC_PANINI = $(WorkspacePath)/../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders/ --incremental --compile&#xD;
@@ -353,6 +365,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_PANINI)/*.fsl), $(fsl) $(file);)
 
 AS=$(CC) -O3 -c

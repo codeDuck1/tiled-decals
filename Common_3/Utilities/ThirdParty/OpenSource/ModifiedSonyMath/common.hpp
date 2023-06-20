@@ -1508,6 +1508,32 @@ inline void generateSpherePoints(float **ppPoints, int *pNumberOfPoints, int num
 	(*ppPoints) = (float*)pPoints;
 }
 
+inline void generateQuad(float **ppPoints, int *pNumberOfPoints, float sideLength = 1.0f)
+{
+	uint32_t numberOfPoints = 4;
+	float3* pPoints = (float3*)tf_malloc(numberOfPoints * sizeof(float3) * 2);
+	uint32_t vertexCounter = 0;
+
+	// Single quad
+	Vector3 topLeftPoint = Vector3{ -1.0f, 1.0f, 0.0f } * sideLength;
+	Vector3 topRightPoint = Vector3{ 1.0f, 1.0f, 0.0f } * sideLength;
+	Vector3 botLeftPoint = Vector3{ -1.0f, -1.0f, 0.0f } * sideLength;
+	Vector3 botRightPoint = Vector3{ 1.0f, -1.0f, 0.0f } * sideLength;
+
+	pPoints[vertexCounter++] = v3ToF3(topLeftPoint);
+	pPoints[vertexCounter++] = v3ToF3(normalize(topLeftPoint));
+	pPoints[vertexCounter++] = v3ToF3(topRightPoint);
+	pPoints[vertexCounter++] = v3ToF3(normalize(topRightPoint));
+	pPoints[vertexCounter++] = v3ToF3(botLeftPoint);
+	pPoints[vertexCounter++] = v3ToF3(normalize(botLeftPoint));
+	pPoints[vertexCounter++] = v3ToF3(botRightPoint);
+	pPoints[vertexCounter++] = v3ToF3(normalize(botRightPoint));
+
+	*pNumberOfPoints = numberOfPoints * 3 * 2;
+	(*ppPoints) = (float*)pPoints;
+}
+
+
 // Generates an array of vertices and normals for a 3D rectangle (cuboid)
 inline void generateCuboidPoints(float **ppPoints, int *pNumberOfPoints, float width = 1.f, float height = 1.f, float depth = 1.f, Vector3 center = Vector3{ 0.f,0.f,0.f })
 {
@@ -1746,6 +1772,207 @@ inline void generateBonePoints(float **ppPoints, int *pNumberOfPoints, float wid
 	*pNumberOfPoints = numberOfPoints * 3 * 2;
 	(*ppPoints) = (float*)pPoints;
 }
+
+// Generates an array of vertices and normals for a bone of length = 1.f and width = widthRatio 
+inline void generateIndexedBonePoints(float **ppPoints, int *pNumberOfPoints, float widthRatio, uint32_t boneCount, const int16_t* parentIndices)
+{
+	struct indexBonePoint
+	{
+		float3 position;
+		float3 normal;
+		uint16_t jointIndices[4];
+	};
+	uint32_t vertexSize = sizeof(indexBonePoint);
+
+	uint32_t numberOfPoints = 8 * 3 * boneCount;
+	indexBonePoint* pPoints = (indexBonePoint*)tf_malloc(numberOfPoints * vertexSize);
+	uint32_t vertexCounter = 0;
+
+
+
+	Vector3 origin		= Vector3{ 0.f, 0.f, 0.f };
+	Vector3 topWidth	= Vector3{ widthRatio, .05f, .05f };
+	Vector3 botWidth	= Vector3{ widthRatio, -.05f, -.05f };
+	Vector3 frontWidth	= Vector3{ widthRatio, -.05f, .05f };
+	Vector3 backWidth	= Vector3{ widthRatio, .05f, -.05f };
+	Vector3 boneLength	= Vector3{ 1.f, 0.f, 0.f };
+
+	Vector3 frontTopLeftFaceNormal = normalize(cross(frontWidth - origin, topWidth - origin));
+	Vector3 backTopLeftFaceNormal = normalize(cross(topWidth - origin, backWidth - origin));
+	Vector3 frontBotLeftFaceNormal = normalize(cross(botWidth - origin, frontWidth - origin));
+	Vector3 backBotLeftFaceNormal = normalize(cross(backWidth - origin, botWidth - origin));
+	Vector3 frontTopRightFaceNormal = normalize(cross(boneLength - frontWidth, topWidth - frontWidth));
+	Vector3 backTopRightFaceNormal = normalize(cross(topWidth - backWidth, boneLength - backWidth));
+	Vector3 frontBotRightFaceNormal = normalize(cross(botWidth - frontWidth, boneLength - frontWidth));
+	Vector3 backBotRightFaceNormal = normalize(cross(boneLength - backWidth, botWidth - backWidth));
+
+	float rightFaceArea = length(cross(boneLength - frontWidth, topWidth - frontWidth));
+	float leftFaceArea = length(cross(frontWidth - origin, topWidth - origin));
+	float maxFaceArea = max(leftFaceArea, rightFaceArea);
+	
+	float leftRatio = leftFaceArea / maxFaceArea;
+	float rightRatio = rightFaceArea / maxFaceArea;
+
+	Vector3 originNorm = normalize((frontTopLeftFaceNormal + backTopLeftFaceNormal + frontBotLeftFaceNormal + backBotLeftFaceNormal) / 4);
+	Vector3 boneLengthNorm = normalize((frontTopRightFaceNormal + backTopRightFaceNormal + frontBotRightFaceNormal + backBotRightFaceNormal) / 4);
+	Vector3 topWidthNorm = normalize((leftRatio * frontTopLeftFaceNormal + leftRatio * backTopLeftFaceNormal + rightRatio * frontTopRightFaceNormal + rightRatio * backTopRightFaceNormal) / 4);
+	Vector3 botWidthNorm = normalize((leftRatio * frontBotLeftFaceNormal + leftRatio * backBotLeftFaceNormal + rightRatio * frontBotRightFaceNormal + rightRatio * backBotRightFaceNormal) / 4);
+	Vector3 frontWidthNorm = normalize((leftRatio * frontBotLeftFaceNormal + leftRatio * frontTopLeftFaceNormal + rightRatio * frontBotRightFaceNormal + rightRatio * frontTopRightFaceNormal) / 4);
+	Vector3 backWidthNorm = normalize((leftRatio * backBotLeftFaceNormal + leftRatio * backTopLeftFaceNormal + rightRatio * backBotRightFaceNormal + rightRatio * backTopRightFaceNormal) / 4);
+	
+	for (uint32_t boneIndex = 0; boneIndex < boneCount; boneIndex++)
+	{
+		uint16_t currBoneIndex = boneIndex;
+		uint16_t currParentIndex = parentIndices[boneIndex];
+		// root bone parents itself
+		if (boneIndex == 0)
+		{
+			currParentIndex = parentIndices[boneIndex];
+		}
+		//Front
+		// Top left triangle
+		pPoints[vertexCounter].position = v3ToF3( origin );
+		pPoints[vertexCounter].normal   = v3ToF3( normalize( originNorm ) );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( frontWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( normalize( frontWidthNorm ) );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( topWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( normalize( topWidthNorm ) );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Top right triangle
+		pPoints[vertexCounter].position = v3ToF3( topWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( topWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( frontWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( frontWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( boneLength );
+		pPoints[vertexCounter].normal   = v3ToF3( boneLengthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Bot left triangle
+		pPoints[vertexCounter].position = v3ToF3( origin );
+		pPoints[vertexCounter].normal   = v3ToF3( originNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( botWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( botWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( frontWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( frontWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Bot right triangle
+		pPoints[vertexCounter].position = v3ToF3( frontWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( frontWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( botWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( botWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( boneLength );
+		pPoints[vertexCounter].normal   = v3ToF3( boneLengthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		//Back
+		// Top left triangle
+		pPoints[vertexCounter].position = v3ToF3( origin );
+		pPoints[vertexCounter].normal   = v3ToF3( originNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( topWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( topWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( backWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( backWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Top right triangle
+		pPoints[vertexCounter].position = v3ToF3( topWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( topWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( boneLength );
+		pPoints[vertexCounter].normal   = v3ToF3( boneLengthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( backWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( backWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Bot left triangle
+		pPoints[vertexCounter].position = v3ToF3( origin );
+		pPoints[vertexCounter].normal   = v3ToF3( originNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( backWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( backWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( botWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( botWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+
+		// Bot right triangle
+		pPoints[vertexCounter].position = v3ToF3( backWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( backWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( boneLength );
+		pPoints[vertexCounter].normal   = v3ToF3( boneLengthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+		pPoints[vertexCounter].position = v3ToF3( botWidth );
+		pPoints[vertexCounter].normal   = v3ToF3( botWidthNorm );
+		pPoints[vertexCounter].jointIndices[0]  = currBoneIndex;
+		pPoints[vertexCounter].jointIndices[1]  = currParentIndex;
+		vertexCounter++;
+	}
+
+
+	*pNumberOfPoints = numberOfPoints * 8;
+	(*ppPoints) = (float*)pPoints;
+}
+
 
 
 #define MAKEQUAD(x0, y0, x1, y1, o)\

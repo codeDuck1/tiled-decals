@@ -92,6 +92,21 @@
 #define Tex2D(T) sampler2D
 #define SamplerComparisonState highp sampler2DShadow
 
+#define getCol(M, I) M[I]
+#define getCol0(M) getCol(M, 0)
+#define getCol1(M) getCol(M, 1)
+#define getCol2(M) getCol(M, 2)
+#define getCol3(M) getCol(M, 3)
+
+float4 getRow(mat4 M, uint i) { return float4(M[0][i], M[1][i], M[2][i], M[3][i]); }
+float3 getRow(mat3 M, uint i) { return float3(M[0][i], M[1][i], M[2][i]); }
+float2 getRow(mat2 M, uint i) { return float2(M[0][i], M[1][i]); }
+
+#define getRow0(M) getRow(M, 0)
+#define getRow1(M) getRow(M, 1)
+#define getRow2(M) getRow(M, 2)
+#define getRow3(M) getRow(M, 3)
+
 void setCol(inout f4x4 M, in float4 col, const int i)
 { M[i] = col; }
 #define setCol0(M, C) setCol(M, C, 0)

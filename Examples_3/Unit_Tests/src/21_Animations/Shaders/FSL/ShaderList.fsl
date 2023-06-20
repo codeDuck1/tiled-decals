@@ -1,9 +1,9 @@
-#frag basic.frag
-#include "basic.frag.fsl"
+#frag cube.frag
+#include "cube.frag.fsl"
 #end
 
-#vert FT_MULTIVIEW basic.vert
-#include "basic.vert.fsl"
+#vert FT_MULTIVIEW cube.vert
+#include "cube.vert.fsl"
 #end
 
 #frag plane.frag

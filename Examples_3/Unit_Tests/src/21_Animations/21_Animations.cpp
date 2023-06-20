@@ -68,7 +68,7 @@
 //--------------------------------------------------------------------------------------------
 // RENDERING PIPELINE DATA
 //--------------------------------------------------------------------------------------------
-#define MAX_INSTANCES 815    // For allocating space in uniform block. Must match with shader.
+#define MAX_INSTANCES 804    // For allocating space in uniform block. Must match with shader.
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -85,12 +85,12 @@ SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
 Semaphore*    pImageAcquiredSemaphore = NULL;
 
-Shader*   pSkeletonShader = NULL;
+Shader*   pCubeShader = NULL;
 Buffer*   pJointVertexBuffer = NULL;
 Buffer*   pBoneVertexBuffer = NULL;
 Buffer*   pCuboidVertexBuffer = NULL;
 Buffer*   pCubesVertexBuffer = NULL;
-Pipeline* pSkeletonPipeline = NULL;
+Pipeline* pCubePipeline = NULL;
 int       gNumberOfJointPoints;
 int       gNumberOfBonePoints;
 int       gNumberOfCuboidPoints;
@@ -104,6 +104,7 @@ Buffer*           pPlaneVertexBuffer = NULL;
 Pipeline*         pPlaneDrawPipeline = NULL;
 RootSignature*    pRootSignature = NULL;
 DescriptorSet*    pDescriptorSet = NULL;
+DescriptorSet*    pTargetDescriptorSet = NULL;
 
 struct UniformBlockPlane
 {
@@ -117,9 +118,12 @@ Buffer* pPlaneUniformBuffer[gDataBufferCount] = { NULL };
 struct UniformBlock
 {
 	CameraMatrix mProjectView;
+	mat4 mViewMatrix;
 	vec4 mColor[MAX_INSTANCES];
 	vec4 mLightPosition;
 	vec4 mLightColor;
+	vec4 mJointColor;
+	uint4 mSkeletonInfo;
 	mat4 mToWorldMat[MAX_INSTANCES];
 } gUniformDataCuboid;
 
@@ -218,7 +222,6 @@ float* pJointPoints = 0;
 float* pCuboidPoints = 0;
 float* pCubesPoints;
 
-const int   gSphereResolution = 8;                   // Increase for higher resolution joint spheres
 const float gBoneWidthRatio = 0.2f;                   // Determines how far along the bone to put the max width [0,1]
 const float gJointRadius = gBoneWidthRatio * 0.5f;    // set to replicate Ozz skeleton
 
@@ -236,7 +239,7 @@ const vec4 gCuboidColor = vec4(1.f, 0.f, 0.f, 1.f);
 //--------------------------------------------------------------------------------------------
 
 // Toggle for enabling/disabling threading through UI
-bool gEnableThreading = false;
+bool gEnableThreading = true;
 bool gAutomateThreading = false;
 
 // Number of rigs per task that will be adjusted by the UI
@@ -1949,11 +1952,16 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_ANIMATIONS, "Animation");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
+		// RIG
+		//
+		// Initialize the rig with the path to its ozz file and its rendering details
+		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName);
+
 		// Generate joint vertex buffer
-		generateSpherePoints(&pJointPoints, &gNumberOfJointPoints, gSphereResolution, gJointRadius);
+		generateQuad(&pJointPoints, &gNumberOfJointPoints, gJointRadius);
 
 		// Generate bone vertex buffer
-		generateBonePoints(&pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio);
+		generateIndexedBonePoints( &pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio, gStickFigureRig.mNumJoints, &gStickFigureRig.mSkeleton.joint_parents()[0]);
 
 		// Generate attached object vertex buffer
 		generateCuboidPoints(&pCuboidPoints, &gNumberOfCuboidPoints);
@@ -1961,15 +1969,9 @@ public:
 		// Generate cubes vertex buffer
 		generateCuboidPoints(&pCubesPoints, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
 
-		// RIG
-		//
-		// Initialize the rig with the path to its ozz file and its rendering details
-		gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName);
+
 
 		gOzzLogoRig.Initialize(RD_ANIMATIONS, gOzzLogoName);
-		// Indicate that we do not wish to update the bones world matricies as we will not be drawing
-		// bones between each of our joints
-		gOzzLogoAnimObject.mUpdateBones = false;
 
 		// Find the index of the joint to mount the camera to
 		gCameraIndex = gOzzLogoRig.FindJoint("camera");
@@ -2089,11 +2091,15 @@ public:
 			vec3 offset = vec3(-8.75f + 0.75f * (i % gridWidth), ((i / gridWidth) / gridDepth) * 2.0f, 8.0f - 2 * ((i / gridWidth) % gridDepth));
 			gStickFigureAnimObject[i].mRootTransform = mat4::translation(offset);
 
+			gStickFigureAnimObject[i].ComputeBindPose(gStickFigureAnimObject[i].mRootTransform);
+			gStickFigureAnimObject[i].ComputeJointScales(gStickFigureAnimObject[i].mRootTransform);
+
 			// alternate the bone colors
 			if (i % 2 == 1)
 			{
-				gStickFigureAnimObject[i].mJointColor = vec4(.1f, .9f, .1f, 1.f);
+#ifdef ENABLE_FORGE_ANIMATION_DEBUG
 				gStickFigureAnimObject[i].mBoneColor = vec4(.1f, .2f, .9f, 1.f);
+#endif
 			}
 		}
 		gOzzLogoAnimObject.Initialize(&gOzzLogoRig, &gShatterAnimation);
@@ -2268,7 +2274,6 @@ public:
 		// Set up details for rendering the skeletons
 		SkeletonRenderDesc skeletonRenderDesc = {};
 		skeletonRenderDesc.mRenderer = pRenderer;
-		skeletonRenderDesc.mSkeletonPipeline = pSkeletonPipeline;
 		skeletonRenderDesc.mFrameCount = gDataBufferCount;
 		skeletonRenderDesc.mMaxSkeletonBatches = 512;
 		skeletonRenderDesc.mJointVertexBuffer = pJointVertexBuffer;
@@ -2276,9 +2281,10 @@ public:
 		skeletonRenderDesc.mDrawBones = true;
 		skeletonRenderDesc.mBoneVertexBuffer = pBoneVertexBuffer;
 		skeletonRenderDesc.mNumBonePoints = gNumberOfBonePoints;
-		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 6;
+		skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 8;
 		skeletonRenderDesc.mJointVertexStride = sizeof(float) * 6;
 		skeletonRenderDesc.mMaxAnimatedObjects = MAX_ANIMATED_OBJECTS;
+		skeletonRenderDesc.mJointMeshType = QuadSphere;
 		gSkeletonBatcher.Initialize(skeletonRenderDesc);
 
 		// Add the rig to the list of skeletons to render
@@ -2291,13 +2297,15 @@ public:
 		ozzSkeletonRenderDesc.mRenderer = pRenderer;
 		ozzSkeletonRenderDesc.mFrameCount = gDataBufferCount;
 		ozzSkeletonRenderDesc.mMaxSkeletonBatches = 512;
-		ozzSkeletonRenderDesc.mSkeletonPipeline = pOzzLogoSkeletonPipeline;
 		ozzSkeletonRenderDesc.mJointVertexBuffer = pCubesVertexBuffer;
 		ozzSkeletonRenderDesc.mNumJointPoints = gNumberOfCubes;
 		ozzSkeletonRenderDesc.mDrawBones = false;    // Indicate that we do not wish to have bones between each joint
 		ozzSkeletonRenderDesc.mBoneVertexStride = sizeof(float) * 6;
 		ozzSkeletonRenderDesc.mJointVertexStride = sizeof(float) * 6;
 		ozzSkeletonRenderDesc.mMaxAnimatedObjects = 1;
+		ozzSkeletonRenderDesc.mJointMeshType = Cube;
+		ozzSkeletonRenderDesc.mJointVertShaderName = "cube.vert";
+		ozzSkeletonRenderDesc.mJointFragShaderName = "cube.frag";
 		gOzzLogoSkeletonBatcher.Initialize(ozzSkeletonRenderDesc);
 		gOzzLogoSkeletonBatcher.AddAnimatedObject(&gOzzLogoAnimObject);
 
@@ -2475,13 +2483,6 @@ public:
 
 	bool Load(ReloadDesc* pReloadDesc) override
 	{
-		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-		{
-			addShaders();
-			addRootSignatures();
-			addDescriptorSets();
-		}
-
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
 		{
 			if (!addSwapChain())
@@ -2489,6 +2490,23 @@ public:
 
 			if (!addDepthBuffer())
 				return false;
+		}
+
+		SkeletonBatcherLoadDesc skeletonLoad = {};
+		skeletonLoad.mLoadType = pReloadDesc->mType;
+		skeletonLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+		skeletonLoad.mDepthFormat = pDepthBuffer->mFormat;
+		skeletonLoad.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+		skeletonLoad.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+		
+		gSkeletonBatcher.Load(&skeletonLoad);
+		gOzzLogoSkeletonBatcher.Load(&skeletonLoad);
+
+		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+		{
+			addShaders();
+			addRootSignatures();
+			addDescriptorSets();
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -2523,6 +2541,9 @@ public:
 
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
+
+		gSkeletonBatcher.Unload(pReloadDesc->mType);
+		gOzzLogoSkeletonBatcher.Unload(pReloadDesc->mType);
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
@@ -2577,11 +2598,13 @@ public:
 		Vector3 stickPos = gStickFigureAnimObject[0].mJointWorldMats[0].getTranslation();
 		gAimTarget = Point3(sin(time * .5f), cos(time * .25f), cos(time) * .5f + .5f);
 
+		gUniformDataTarget.mViewMatrix = viewMat;
 		gUniformDataTarget.mProjectView = projViewMat;
 		gUniformDataTarget.mLightPosition = Vector4(lightPos);
 		gUniformDataTarget.mLightColor = Vector4(lightColor);
 		gUniformDataTarget.mToWorldMat[0] = Matrix4(Matrix3::identity() * 0.25f, Vector3(stickPos + gAimTarget));
 		gUniformDataTarget.mColor[0] = Vector4(1.0f, 0.0f, 0.0f, 1.0f);
+		gUniformDataTarget.mJointColor = Vector4(1.0f, 0.0f, 0.0f, 1.0f);
 
 		// Threading
 		if (gEnableThreading)
@@ -2682,7 +2705,7 @@ public:
 
 			gOzzLogoAnimObject.mJointWorldMats[gCameraIndex] = mat4::scale(vec3(0));
 
-			gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, lightPos, lightColor);
+			gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat, lightPos, lightColor);
 		}
 		else
 		{
@@ -2690,7 +2713,7 @@ public:
 		}
 
 		// Update uniforms that will be shared between all skeletons
-		gSkeletonBatcher.SetSharedUniforms(projViewMat, lightPos, lightColor);
+		gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat, lightPos, lightColor);
 		/************************************************************************/
 		// Attached object
 		/************************************************************************/
@@ -2708,6 +2731,7 @@ public:
 
 		gUniformDataCuboid.mToWorldMat[0] = gCuboidTransformMat * offset * gCuboidScaleMat;
 		gUniformDataCuboid.mColor[0] = gCuboidColor;
+		gUniformDataCuboid.mJointColor = gCuboidColor;
 
 		/************************************************************************/
 		// Plane
@@ -2835,7 +2859,7 @@ public:
 		{
 			cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Plane");
 			cmdBindPipeline(cmd, pPlaneDrawPipeline);
-			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSet);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 0, pDescriptorSet);
 			cmdBindVertexBuffer(cmd, 1, &pPlaneVertexBuffer, &stride, NULL);
 			cmdDraw(cmd, 6, 0);
 			cmdEndDebugMarker(cmd);
@@ -2863,8 +2887,9 @@ public:
 		gSkeletonBatcher.Draw(cmd, gFrameIndex);
 		cmdEndDebugMarker(cmd);
 
+		cmdBindPipeline(cmd, gSkeletonBatcher.mJointPipeline);
 		cmdBindVertexBuffer(cmd, 1, &pJointVertexBuffer, &stride, NULL);
-		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 2, pDescriptorSet);
+		cmdBindDescriptorSet(cmd, gFrameIndex, pTargetDescriptorSet);
 		cmdDrawInstanced(cmd, gNumberOfJointPoints / 6, 0, 1, 0);
 
 		//// draw the object attached to the rig
@@ -2872,8 +2897,8 @@ public:
 		{
 			const uint32_t stride = sizeof(float) * 6;
 			cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Cuboid");
-			cmdBindPipeline(cmd, pSkeletonPipeline);
-			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 1, pDescriptorSet);
+			cmdBindPipeline(cmd, pCubePipeline);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 1, pDescriptorSet);
 			cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
 			cmdDrawInstanced(cmd, gNumberOfCuboidPoints / 6, 0, 1, 0);
 			cmdEndDebugMarker(cmd);
@@ -2957,24 +2982,22 @@ public:
 	void addDescriptorSets()
 	{
 		//1->Plane , 2->Cuboid, 3->IK Target
-		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 3 };
+		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
 
-		gOzzLogoSkeletonBatcher.AddDescriptorSets(pRootSignature);
-		gSkeletonBatcher.AddDescriptorSets(pRootSignature);
+		DescriptorSetDesc targetDesc = { gSkeletonBatcher.mRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount };
+		addDescriptorSet(pRenderer, &targetDesc, &pTargetDescriptorSet);
 	}
 
 	void removeDescriptorSets()
 	{
+		removeDescriptorSet(pRenderer, pTargetDescriptorSet);
 		removeDescriptorSet(pRenderer, pDescriptorSet);
-
-		gOzzLogoSkeletonBatcher.RemoveDescriptorSets();
-		gSkeletonBatcher.RemoveDescriptorSets();
 	}
 
 	void addRootSignatures()
 	{
-		Shader*           shaders[] = { pSkeletonShader, pPlaneDrawShader };
+		Shader*           shaders[] = { pCubeShader, pPlaneDrawShader};
 		RootSignatureDesc rootDesc = {};
 		rootDesc.mShaderCount = 2;
 		rootDesc.ppShaders = shaders;
@@ -2992,18 +3015,19 @@ public:
 		planeShader.mStages[0].pFileName = "plane.vert";
 		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		planeShader.mStages[1].pFileName = "plane.frag";
-		ShaderLoadDesc basicShader       = {};
-		basicShader.mStages[0].pFileName = "basic.vert";
-		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		basicShader.mStages[1].pFileName = "basic.frag";
+
+		ShaderLoadDesc cubeShader       = {};
+		cubeShader.mStages[0].pFileName = "cube.vert";
+		cubeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		cubeShader.mStages[1].pFileName = "cube.frag";
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);
-		addShader(pRenderer, &basicShader, &pSkeletonShader);
+		addShader(pRenderer, &cubeShader, &pCubeShader);
 	}
 
 	void removeShaders()
 	{
-		removeShader(pRenderer, pSkeletonShader);
+		removeShader(pRenderer, pCubeShader);
 		removeShader(pRenderer, pPlaneDrawShader);
 	}
 
@@ -3046,14 +3070,14 @@ public:
 		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
 		pipelineSettings.pRootSignature = pRootSignature;
-		pipelineSettings.pShaderProgram = pSkeletonShader;
+		pipelineSettings.pShaderProgram = pCubeShader;
 		pipelineSettings.pVertexLayout = &vertexLayout;
 		pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
-		addPipeline(pRenderer, &desc, &pSkeletonPipeline);
+		addPipeline(pRenderer, &desc, &pCubePipeline);
 
-		// Update the mSkeletonPipeline pointer now that the pipeline has been loaded
-		gSkeletonBatcher.LoadPipeline(pSkeletonPipeline);
-		gOzzLogoSkeletonBatcher.LoadPipeline(pSkeletonPipeline);
+
+
+
 
 		//layout and pipeline for plane draw
 		vertexLayout = {};
@@ -3079,26 +3103,23 @@ public:
 	void removePipelines()
 	{
 		removePipeline(pRenderer, pPlaneDrawPipeline);
-		removePipeline(pRenderer, pSkeletonPipeline);
+		removePipeline(pRenderer, pCubePipeline);
 	}
 
 	void prepareDescriptorSets()
 	{
-		gOzzLogoSkeletonBatcher.PrepareDescriptorSets();
-		gSkeletonBatcher.PrepareDescriptorSets();
-
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			DescriptorData params[1] = {};
 			params[0].pName = "uniformBlock";
 			params[0].ppBuffers = &pPlaneUniformBuffer[i];
-			updateDescriptorSet(pRenderer, i * 3 + 0, pDescriptorSet, 1, params);
+			updateDescriptorSet(pRenderer, i * 2 + 0, pDescriptorSet, 1, params);
 			params[0].pName = "uniformBlock";
 			params[0].ppBuffers = &pCuboidUniformBuffer[i];
-			updateDescriptorSet(pRenderer, i * 3 + 1, pDescriptorSet, 1, params);
+			updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSet, 1, params);
 			params[0].pName = "uniformBlock";
 			params[0].ppBuffers = &pTargetUniformBuffer[i];
-			updateDescriptorSet(pRenderer, i * 3 + 2, pDescriptorSet, 1, params);
+			updateDescriptorSet(pRenderer, i, pTargetDescriptorSet, 1, params);
 		}
 	}
 

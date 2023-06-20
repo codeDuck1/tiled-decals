@@ -1,14 +1,12 @@
 loader.RandomizeClipsTimeOnEdited()
 
-loader.SetNumberofRigs(25)
+loader.SetNumberofRigs(4096)
 
 loader.SetDrawPlane(1)
 
-loader.SetShowBindPose(1)
+loader.SetShowBindPose(0)
 
 loader.SetDrawAttachedObject(0)
-
-loader.SetDrawPlane(0)
 
 loader.SetEnableThreading(1)
 

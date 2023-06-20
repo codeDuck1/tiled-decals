@@ -1,3 +1,5 @@
+#if !defined(GLES)
+
 #comp FT_MULTIVIEW compute.comp
 #include "compute.comp.fsl"
 #end
@@ -21,3 +23,4 @@ TESS_VS_SHADER("grass.vert.fsl")
 #include "grass.tese.fsl"
 #end
 
+#endif

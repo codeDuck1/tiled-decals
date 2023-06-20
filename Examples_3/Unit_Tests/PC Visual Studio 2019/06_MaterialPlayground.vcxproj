@@ -53,8 +53,6 @@
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.vert.fsl" />
-    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skeleton.frag.fsl" />
-    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skeleton.vert.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>

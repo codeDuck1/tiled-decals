@@ -52,7 +52,6 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -88,7 +87,6 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -110,8 +108,6 @@ xcopy $(ProjectDir)..\..\UnitTestResources\GPUCfg\*.*  $(SolutionDir)$(Platform)
     <ClCompile Include="..\..\src\28_Skinning\28_Skinning.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\basic.vert.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\plane.vert.fsl" />
     <FSLShader Include="..\..\src\28_Skinning\Shaders\FSL\ShaderList.fsl" />

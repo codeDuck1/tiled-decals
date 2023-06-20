@@ -41,14 +41,12 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <LinkIncremental>true</LinkIncremental>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <LinkIncremental>false</LinkIncremental>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
@@ -155,8 +153,8 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scrip
     </FSLShader>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <FSLShader Include="..\src\21_Animations\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\src\21_Animations\Shaders\FSL\basic.vert.fsl" />
+    <FSLShader Include="..\src\21_Animations\Shaders\FSL\cube.frag.fsl" />
+    <FSLShader Include="..\src\21_Animations\Shaders\FSL\cube.vert.fsl" />
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\plane.vert.fsl" />
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\ShaderList.fsl" />
