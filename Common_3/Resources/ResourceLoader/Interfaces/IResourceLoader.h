@@ -375,7 +375,7 @@ typedef struct TextureUpdateDesc
 	// Optional - If we want to run the update on user specified command buffer instead
 	Cmd*          pCmd;
 
-	TextureSubresourceUpdate getSubresourceUpdateDesc(uint32_t mip, uint32_t layer);
+	FORGE_RENDERER_API TextureSubresourceUpdate getSubresourceUpdateDesc(uint32_t mip, uint32_t layer);
 
 	/// Internal
 	struct
