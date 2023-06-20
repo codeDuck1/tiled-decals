@@ -395,6 +395,7 @@ Buffer* pPerFrameVBUniformBuffers[VB_UB_COUNT][gDataBufferCount] = {};
 
 // Buffers containing all indirect draw commands per geometry set (no culling)
 Buffer* pIndirectDrawArgumentsBufferAll = NULL;
+uint32_t gDrawCountAll[gNumGeomSets] = {};
 Buffer* pIndirectMaterialBufferAll = NULL;
 Buffer* pMeshConstantsBuffer = NULL;
 
@@ -1428,6 +1429,14 @@ public:
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
 				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
+			}
+
+			if (!gAppSettings.mFilterTriangles)
+			{
+				for (uint32_t g = 0; g < gNumGeomSets; ++g)
+				{
+					gPerFrame[frameIdx].gDrawCount[g] = gDrawCountAll[g];
+				}
 			}
 
 			if (!gAppSettings.mAsyncCompute || !gAppSettings.mFilterTriangles)
@@ -2530,7 +2539,7 @@ public:
 		/************************************************************************/
 		const uint32_t numBatches = (const uint32_t)gMeshCount;
 		uint32_t materialIDPerDrawCall[INSTANCE_BUFFER_SIZE] = {};
-		uint32_t* indirectArgsDwords = (uint32_t*)tf_malloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t));
+		uint32_t* indirectArgsDwords = (uint32_t*)tf_calloc(MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS, sizeof(uint32_t));
 		
 		uint32_t geomsetDrawCounts[NUM_GEOMETRY_SETS] = {};
 		const uint32_t argOffset = pRenderer->pGpu->mSettings.mIndirectRootConstant ? 1 : 0;
@@ -2565,11 +2574,7 @@ public:
 		for(uint32_t geomset = 0; geomset < NUM_GEOMETRY_SETS; ++geomset)
 		{
 			indirectArgsDwords[GET_INDIRECT_DRAW_ELEM_INDEX(0, geomset, DRAW_COUNTER_SLOT_POS)] = geomsetDrawCounts[geomset];
-
-			for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-			{
-				gPerFrame[frameIdx].gDrawCount[geomset] = geomsetDrawCounts[geomset];
-			}
+			gDrawCountAll[geomset] = geomsetDrawCounts[geomset];
 		}
 
 		// Setup uniform data for draw batch data
