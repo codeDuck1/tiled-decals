@@ -719,6 +719,9 @@ DECLARE_RENDERER_FUNCTION(void, cmdUpdateBuffer, Cmd* pCmd, Buffer* pBuffer, uin
 DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc)
 DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
 DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
+
+static void SetResourceName(ID3D11DeviceChild* pResource, const char* pName);
+
 // clang-format on
 void d3d11_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size)
 {
@@ -889,7 +892,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	SetAftermathDevice(pRenderer->mDx11.pDevice);
 #endif
 
-#if defined(ENABLE_PERFORMANCE_MARKER)
+#if defined(ENABLE_GRAPHICS_DEBUG)
 	hr = pRenderer->mDx11.pContext->QueryInterface(
 		__uuidof(pRenderer->mDx11.pUserDefinedAnnotation), (void**)(&pRenderer->mDx11.pUserDefinedAnnotation));
 	if (FAILED(hr))
@@ -2019,6 +2022,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pVertexShader));
 					CHECK_HRESULT(
 						D3DGetInputSignatureBlob(pStage->pByteCode, pStage->mByteCodeSize, &pShaderProgram->mDx11.pInputSignature));
+					SetResourceName(pShaderProgram->mDx11.pVertexShader, pDesc->mVert.pName);
 				}
 				break;
 				case SHADER_STAGE_HULL:
@@ -2026,6 +2030,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 					pStage = &pDesc->mHull;
 					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateHullShader(
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pHullShader));
+					SetResourceName(pShaderProgram->mDx11.pHullShader, pDesc->mHull.pName);
 				}
 				break;
 				case SHADER_STAGE_DOMN:
@@ -2033,6 +2038,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 					pStage = &pDesc->mDomain;
 					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateDomainShader(
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pDomainShader));
+					SetResourceName(pShaderProgram->mDx11.pDomainShader, pDesc->mDomain.pName);
 				}
 				break;
 				case SHADER_STAGE_GEOM:
@@ -2040,6 +2046,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 					pStage = &pDesc->mGeom;
 					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateGeometryShader(
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pGeometryShader));
+					SetResourceName(pShaderProgram->mDx11.pGeometryShader, pDesc->mGeom.pName);
 				}
 				break;
 				case SHADER_STAGE_FRAG:
@@ -2047,6 +2054,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 					pStage = &pDesc->mFrag;
 					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreatePixelShader(
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pPixelShader));
+					SetResourceName(pShaderProgram->mDx11.pPixelShader, pDesc->mFrag.pName);
 				}
 				break;
 				case SHADER_STAGE_COMP:
@@ -2054,6 +2062,7 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 					pStage = &pDesc->mComp;
 					CHECK_HRESULT(pRenderer->mDx11.pDevice->CreateComputeShader(
 						pStage->pByteCode, pStage->mByteCodeSize, NULL, &pShaderProgram->mDx11.pComputeShader));
+					SetResourceName(pShaderProgram->mDx11.pComputeShader, pDesc->mComp.pName);
 				}
 				break;
 				default:
@@ -4279,29 +4288,34 @@ void d3d11_freeMemoryStats(Renderer* pRenderer, char* stats) {}
 /************************************************************************/
 void d3d11_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-#if defined(ENABLE_PERFORMANCE_MARKER)
+	if (!pCmd->pRenderer->mDx11.pUserDefinedAnnotation)
+	{
+		return;
+	}
 	wchar_t markerName[256] = { 0 };
 	int     nameLen = int(strlen(pName));
 	MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
 	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->BeginEvent(markerName);
-#endif
 }
 
 void d3d11_cmdEndDebugMarker(Cmd* pCmd)
 {
-#if defined(ENABLE_PERFORMANCE_MARKER)
+	if (!pCmd->pRenderer->mDx11.pUserDefinedAnnotation)
+	{
+		return;
+	}
 	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->EndEvent();
-#endif
 }
 
 void d3d11_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-#if defined(ENABLE_PERFORMANCE_MARKER)
-	wchar_t markerName[256] = { 0 };
-	int     nameLen = int(strlen(pName));
-	MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
-	pCmd->pRenderer->mDx11.pUserDefinedAnnotation->SetMarker(markerName);
-#endif
+	if (pCmd->pRenderer->mDx11.pUserDefinedAnnotation)
+	{
+		wchar_t markerName[256] = { 0 };
+		int     nameLen = int(strlen(pName));
+		MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
+		pCmd->pRenderer->mDx11.pUserDefinedAnnotation->SetMarker(markerName);
+	}
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
 	SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->pRenderer->mDx11.pContext, pName);
@@ -4315,6 +4329,17 @@ uint32_t d3d11_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerV
 /************************************************************************/
 // Resource Debug Naming Interface
 /************************************************************************/
+void SetResourceName(ID3D11DeviceChild* pResource, const char* pName)
+{
+#if defined(ENABLE_GRAPHICS_DEBUG)
+	if (!pName)
+	{
+		return;
+	}
+	pResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1, pName);
+#endif
+}
+
 void d3d11_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 {
 #if defined(ENABLE_GRAPHICS_DEBUG)
@@ -4323,7 +4348,7 @@ void d3d11_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName
 	ASSERT(pName);
 
 	UNREF_PARAM(pRenderer);
-	pBuffer->mDx11.pResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1, pName);
+	SetResourceName(pBuffer->mDx11.pResource, pName);
 #endif
 }
 
@@ -4335,7 +4360,7 @@ void d3d11_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pN
 	ASSERT(pName);
 
 	UNREF_PARAM(pRenderer);
-	pTexture->mDx11.pResource->SetPrivateData(WKPDID_D3DDebugObjectName, (uint32_t)strlen(pName) + 1u, pName);
+	SetResourceName(pTexture->mDx11.pResource, pName);
 #endif
 }
 

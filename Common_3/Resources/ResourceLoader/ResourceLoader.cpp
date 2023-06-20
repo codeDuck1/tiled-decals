@@ -4983,7 +4983,7 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 		}
 
 		binaryDesc.mStages |= stage;
-
+		pStage->pName = fileName; 
 #if defined(QUEST_VR)
 		binaryDesc.mIsMultiviewVR |= metadata.mUseMultiView;
 
