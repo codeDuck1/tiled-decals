@@ -1383,14 +1383,15 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 void d3d11_exitRendererContext(RendererContext* pContext)
 {
 	ASSERT(pContext);
-	SAFE_RELEASE(pContext->mDx11.pDXGIFactory);
+	
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
 		SAFE_RELEASE(pContext->mGpus[i].mDx11.pGpu);
 	}
-	SAFE_FREE(pContext);
-
+	
+	SAFE_RELEASE(pContext->mDx11.pDXGIFactory);
 	d3d11dll_exit();
+	SAFE_FREE(pContext);
 }
 
 void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Renderer** ppRenderer)

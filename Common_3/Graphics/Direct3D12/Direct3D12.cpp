@@ -2575,14 +2575,13 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 void d3d12_exitRendererContext(RendererContext* pContext)
 {
 	ASSERT(pContext);
-
-	ExitCommon(pContext);
-
 	for (uint32_t i = 0; i < pContext->mGpuCount; ++i)
 	{
 		SAFE_RELEASE(pContext->mGpus[i].mDx.pGpu);
 	}
+	ExitCommon(pContext);
 	SAFE_FREE(pContext);
+	
 }
 /************************************************************************/
 // Renderer Init Remove
