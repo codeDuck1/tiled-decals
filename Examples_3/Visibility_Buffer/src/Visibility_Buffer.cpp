@@ -3507,7 +3507,7 @@ public:
 		currentFrame->gPerFrameUniformData.aoQuality = gAppSettings.mEnableAO ? gAppSettings.mAOQuality : 0;
 		currentFrame->gPerFrameUniformData.aoIntensity = gAppSettings.mAOIntensity;
 		currentFrame->gPerFrameUniformData.frustumPlaneSizeNormalized = frustumPlaneSizeFovX(PI / 2.0f, (float)width / (float)height, 1.0f);
-		currentFrame->gPerFrameUniformData.visualizeAo = gAppSettings.mEnableAO ? gAppSettings.mVisualizeAO : 0;
+		currentFrame->gPerFrameUniformData.visualizeAo = gAppSettings.mVisualizeAO;
 		currentFrame->gPerFrameUniformData.depthTexSize = { (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight };
 		/***********************************************************************/
 		// Sun, God ray
@@ -3702,6 +3702,9 @@ public:
 				gPrevRenderMode = gAppSettings.mRenderMode;
 			}
 		}
+		
+		// AO
+		gAppSettings.mVisualizeAO &= gAppSettings.mEnableAO;
 	}
 	/************************************************************************/
 	// Rendering
@@ -4143,7 +4146,7 @@ public:
 
         cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 
-		gFrameTimeDraw.mFontColor = 0xff000000;
+		gFrameTimeDraw.mFontColor = gAppSettings.mVisualizeAO ? 0xff000000 : 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		gFrameTimeDraw.mFontID = gFontID;
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
