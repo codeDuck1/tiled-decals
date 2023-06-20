@@ -111,6 +111,7 @@ void AnimatedObject::ComputePose(const Matrix4& rootTransform)
 // compute joint scales
 void AnimatedObject::ComputeJointScales( const Matrix4& rootTransform )
 {
+#ifdef ENABLE_FORGE_ANIMATION_DEBUG
 	// Traverses through the skeleton's joint hierarchy, placing bones between
 	// joints and altering the size of joints and bones to reflect distances
 	// between joints
@@ -153,6 +154,7 @@ void AnimatedObject::ComputeJointScales( const Matrix4& rootTransform )
 	
 	// Set the root joints scale based on the saved min value
 	mJointScales[mRig->mRootIndex] = vec3(minBoneLen / 2.0f);
+#endif
 }
 
 bool AnimatedObject::Update(float dt)
