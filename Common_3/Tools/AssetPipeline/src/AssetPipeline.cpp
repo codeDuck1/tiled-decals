@@ -2029,6 +2029,22 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			{
 				texturesParams.mContainer = CONTAINER_DDS;
 			}
+			else if (STRCMP(flag, "--out-gnf"))
+			{
+#ifdef PROSPERO_GNF
+				texturesParams.mContainer = CONTAINER_GNF;
+#else
+				LOGF(eERROR, "AssetPipeline wasn't compiled with Prospero GNF texture conversion support.");
+#endif
+			}
+			else if (STRCMP(flag, "--out-xdds"))
+			{
+#ifdef XBOX_SCARLETT_DDS
+				texturesParams.mContainer = CONTAINER_SCARLETT_DDS;
+#else
+				LOGF(eERROR, "AssetPipeline wasn't compiled with Xbox DDS texture conversion support.");
+#endif
+			}
 			else if (STRCMP(flag, "--astc"))
 			{
 				texturesParams.mCompression = COMPRESSION_ASTC;
