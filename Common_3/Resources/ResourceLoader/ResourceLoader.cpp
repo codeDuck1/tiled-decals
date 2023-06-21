@@ -1396,6 +1396,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 			fmt, texture->mWidth, texture->mHeight, texture->mDepth, rowAlignment, sliceAlignment, 0,
 			texture->mMipLevels, 0, texture->mArraySizeMinusOne + 1u);
 		MappedMemoryRange range = allocateStagingMemory(pCopyEngine, requiredSize, sliceAlignment, texture->mNodeIndex);
+		memset(range.pData, 0, range.mSize);
 
 		// Zero out all subresources
 		TextureUpdateDescInternal updateDesc = {};
