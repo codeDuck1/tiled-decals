@@ -369,10 +369,14 @@ if ($AllProjectFiles) {
     if (($null -ne $ProjectFile) -and ($ProjectFile.Length -gt 0)) {
         throw "-AllProjectFiles and -ProjectFile are mutually exclusive"
     }
+    if (-Not(Test-Path "$PSScriptRoot\..\..\Custom-Middleware")) {
+        Write-Error " `n `n==========`nYou are missing Custom-Middleware. You need to git clone git@www.bytesmiths.dev:internal/public/Custom-Middleware.git next to the The-Forge directory, and it must be named Custom-Middleware.`n==========`n "
+        throw "Custom-Middleware is missing"
+    }
 
     try {
         Push-Location "$PSScriptRoot\..\"
-        Get-ChildItem -Recurse *.vcxproj | Foreach-Object {
+        Get-ChildItem -ErrorAction Continue -Recurse *.vcxproj | Foreach-Object {
             $fullName = $_.FullName
 
             if ($GenerateMissingFilters -or (Test-Path "$fullName.filters")) {
