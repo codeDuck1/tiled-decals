@@ -4791,8 +4791,6 @@ static bool load_shader_stage_byte_code(
 				if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 #endif
 				{
-					bool success = false;
-
 					char* code = (char*)tf_malloc(size + 1);
 
 					if (code)
@@ -4804,7 +4802,8 @@ static bool load_shader_stage_byte_code(
 						else
 						{
 							code[size] = 0;
-							success = gl_compileShader(pRenderer, stage, binaryShaderPath, (uint32_t)size, code, pOut, pOut->pEntryPoint);
+							if (!gl_compileShader(pRenderer, stage, binaryShaderPath, (uint32_t)size, code, pOut, pOut->pEntryPoint))
+								LOGF(eERROR, "Failed to compile shader file '%s'", binaryShaderPath);
 						}
 
 						tf_free(code);
