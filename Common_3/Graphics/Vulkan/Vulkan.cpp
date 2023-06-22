@@ -7247,6 +7247,8 @@ void vk_cmdBindRenderTargetsDynamic(
 		fragDensityAttachmentInfo.imageView = pFragmentDensityMask->mVk.pDescriptor;
 	}
 	renderingInfo.pNext = &fragDensityAttachmentInfo;
+#else
+	(void)vrFoveatedRendering; // Fixes unnused variable warning when QUEST_VR is not defined
 #endif
 
 	vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
