@@ -5456,7 +5456,7 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 					switch (encoderType)
 					{
 						case QUEUE_TYPE_GRAPHICS:
-							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageFragment];
+							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageVertex];
 							break;
 						case QUEUE_TYPE_COMPUTE: [pCmd->pComputeEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
 						case QUEUE_TYPE_TRANSFER: [pCmd->pBlitEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
@@ -5497,7 +5497,7 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 						else
 						{
 							// memoryBarriers not available before macOS 10.14 and iOS 12.0
-							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageFragment];
+							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageVertex];
 						}
 						break;
 
