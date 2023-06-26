@@ -1477,6 +1477,24 @@ def TestXboxProjects(benchmarkFrames):
 				shutil.rmtree(fullDir)
 			os.makedirs(fullDir)
 
+	def printXBoxStackTrace():
+		cdbPath = os.path.join("C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd.exe")
+		gdkSymbolPath = os.path.join(os.getenv("GXDKLatest"), "gameKit\\symbols")
+		cdbCommand = [cdbPath, "-z", dumpFilePath, "-y", gdkSymbolPath, "-i", appRoot, "-c", ".lines -e;k;qd"]
+		timeoutSeconds = 60
+		print(f"Executing CDB Command: {toCommandString(cdbCommand)}")
+		cdbOutput = subprocess.run(cdbCommand, capture_output=True, universal_newlines=True, timeout=timeoutSeconds).stdout
+		shouldPrint = False
+		for line in cdbOutput.splitlines():
+			lineLower = line.lower()
+			if lineLower.startswith("child-sp"):
+				shouldPrint = True
+				print(line)
+			elif lineLower.startswith("quit"):
+				break
+			elif shouldPrint == True:
+				print(line)
+
 	if ShouldRunStep(f'SetupXbox'):
 		cleanupSharedFiles()
 
@@ -1555,6 +1573,17 @@ def TestXboxProjects(benchmarkFrames):
 			command.append("-b")
 			command.append(str(benchmarkFrames))
 
+		# Start capturing output right before we start the app
+		# The env var is "GameDK" but Python expects all caps for its dictionaries on Windows
+		dbgCapProc = None
+		try:
+			gdkEnv = os.environ.copy()
+			gdkEnv["PATH"] = gdkEnv["PATH"] + ";" + gdkEnv["GAMEDK"] + "bin"
+			dbgCapProc = subprocess.Popen(["Xbox\\Common_3\\Tools\\DebugCapture\\xbdbgcap.exe", consoleIP], shell=True, env=gdkEnv, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+		except Exception as ex:
+			print("Error: failed to start xbdbgcap")
+			print(ex)
+
 		startTime = time.time()
 		output = XBoxCommand(command)
 		print(output)
@@ -1593,45 +1622,16 @@ def TestXboxProjects(benchmarkFrames):
 			timedOut = True
 			errorOccured = True
 			print ("Timeout: " + appName + "\n")
+			# The docs say to use suspend -> 1+ second wait -> terminate
+			# The suspend command will generate a dump file
+			command = [gdkDir+'xbapp', "/X", consoleIP, "suspend", appName]
+			output = XBoxCommand(command)
+			time.sleep(2.0)
 			command = [gdkDir+'xbapp', "/X", consoleIP, "terminate", appName]
 			output = XBoxCommand(command)
 			failedTests.append({'name':appName, 'gpu':"", 'reason':"Runtime failure", 'time':elapsedTime})
 		else:
 			testingComplete = True
-			
-			# Create a crashdump directory if it doesn't exist
-			if not os.path.exists(crashdump_path):
-				os.mkdir(crashdump_path)
-
-			# Wait for crash dump folder to be discoverable and get count of crash dumps
-			command = ["cmd", "/c", "dir", crashdump_path]
-			rc = 1
-			while rc != 0:
-				rc = subprocess.call(command, stdin=None, stdout=FNULL, stderr=FNULL)
-
-			# We wait a bit to give the OS time to create/write the dump file
-			# Check every second and stop early if the dump count has increased
-			newDumpPaths = []
-			newDumpCount = 0
-			for i in range(5):
-				time.sleep(1.0)
-				newDumpPaths = getCrashDumpFilePaths()
-				newDumpCount = len(newDumpPaths)
-				if newDumpCount > oldDumpCount:
-					break
-
-			# Has a new crash dump been generated?
-			if (newDumpCount > oldDumpCount):
-				for path in newDumpPaths:
-					# It's an old crash dump?
-					if path in oldDumpPaths:
-						continue
-					# It's from the right app?
-					if filenameWithoutExe in path:
-						dumpFilePath = path
-						testingComplete = False
-						dumpFileFound = True
-						break
 
 			# get the memory leak file path
 			systemScratchPath = '\\\\'+consoleIP+'\\'+'SystemScratch'+'\\'
@@ -1654,42 +1654,80 @@ def TestXboxProjects(benchmarkFrames):
 				print ("Application Terminated Early: " + appName + "\n")
 				failedTests.append({'name': appName, 'gpu': "", 'reason': "Runtime failure", 'time':elapsedTime})
 
-		logFilePath = f"\\\\{consoleIP}\\SystemScratch\\" + filenameWithoutExe + ".log"
-		if os.path.exists(logFilePath) and os.path.isfile(logFilePath):
-			with open(logFilePath) as f:
-				print(f.read())
+		# Ask the app to terminate, wait 1 second, only keep the stdout data from the returned tuple
+		appLog = ""
+		if dbgCapProc is not None:
+			try:
+				appLog = dbgCapProc.communicate(input="q\n", timeout=1)[0]
+			except Exception as ex:
+				print("Error: failed to close xbdbgcap with .communicate()")
+				print(ex)
+				try:
+					dbgCapProc.kill()
+				except Exception as ex:
+					print("Error: failed to kill xbdbgcap with .kill()")
+					print(ex)
+
+		# Create a crash dump folder if it doesn't exist
+		if not os.path.exists(crashdump_path):
+			os.mkdir(crashdump_path)
+
+		# Wait for crash dump folder to be discoverable
+		command = ["cmd", "/c", "dir", crashdump_path]
+		rc = 1
+		while rc != 0:
+			rc = subprocess.call(command, stdin=None, stdout=FNULL, stderr=FNULL)
+
+		# We wait a bit to give the OS time to create/write the dump file
+		# Check every second and stop early if the dump count has increased
+		newDumpPaths = []
+		newDumpCount = 0
+		for i in range(5):
+			time.sleep(1.0)
+			newDumpPaths = getCrashDumpFilePaths()
+			newDumpCount = len(newDumpPaths)
+			if newDumpCount > oldDumpCount:
+				break
+
+		# Has a new crash dump been generated?
+		if (newDumpCount > oldDumpCount):
+			for path in newDumpPaths:
+				# It's an old crash dump?
+				if path in oldDumpPaths:
+					continue
+				# It's from the right app?
+				if filenameWithoutExe in path:
+					dumpFilePath = path
+					testingComplete = False
+					dumpFileFound = True
+					break
+
+		# Print the application's log
+		print("")
+		if len(appLog) > 0:
+			print("Log from captured debug output:")
+			print(appLog)
+		else:
+			print("Log from local file:")
+			logFilePath = f"\\\\{consoleIP}\\SystemScratch\\" + filenameWithoutExe + ".log"
+			if os.path.exists(logFilePath) and os.path.isfile(logFilePath):
+				with open(logFilePath) as f:
+					print(f.read())
 
 		def toCommandString(command) -> str:
 			quotedCommand = [f'"{x}"' for x in command]
 			return f"& {' '.join(quotedCommand)}"
 
 		if dumpFileFound == True:
-			def ExecuteCdb(commands: str, timeout: int, parseParagraph: bool = False, prefixToParse: str = None) -> str:
-				cdbPath = os.path.join("C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd.exe")
-				gdkSymbolPath = os.path.join(os.getenv("GXDKLatest"), "gameKit\\symbols")
-				cdbCommand = [cdbPath, "-z", dumpFilePath, "-y", gdkSymbolPath, "-i", appRoot, "-c", f"{commands};qd"]
-				print(f"Executing CDB Command: {toCommandString(cdbCommand)}")
-				cdbOutput = subprocess.run(cdbCommand, capture_output=True, universal_newlines=True, timeout=timeout).stdout
-				if parseParagraph and prefixToParse != None:
-					parseBegin = cdbOutput.find(prefixToParse)
-					if parseBegin >= 0:
-						parseBegin += len(prefixToParse)
-						parseEnd = cdbOutput.find("\n\n", parseBegin)
-					if parseBegin == -1 or parseEnd == -1:
-						print(f"Failed to find '{prefixToParse}' in the text below:\n{cdbOutput}")
-						return None
-					return cdbOutput[parseBegin:parseEnd]
-				return cdbOutput
-
-			print("Error: application crashed")
+			if timedOut == True:
+				print("Error: application timed out")
+			else:
+				print("Error: application crashed")
 			print("Stack Trace:")
-			stackOutput = ExecuteCdb("!sym noisy;.lines -e;.reload /f;!analyze -v", 60, True, "STACK_TEXT:")
-			print(stackOutput)
-		elif timedOut == False:
-			print("Error: application crashed")
-			print("Error: failed to locate (mini)dump file")
-		else:
+			printXBoxStackTrace()
+		elif timedOut == True:
 			print("Error: application timed out")
+			print("Error: failed to locate (mini)dump file")
 
 		cleanupSharedFiles()
 
@@ -2543,7 +2581,9 @@ def BuildWindowsProjects(args):
 		#elif filename == "HLSLParser.sln":
 		#	configurations = ["Debug", "Release"]
 
-		if "Xbox" in proj or "XBOXOne" in proj:
+		#debug_capture is a PC app that interacts with an Xbox One
+		#it's added to the Xbox build list only but should be compiled for PC
+		if ("Xbox" in proj or "XBOXOne" in proj) and not "debug_capture" in proj.lower():
 			currPlatform = xboxPlatform
 		elif "Switch" in proj or "NX Visual Studio 2019" in proj:
 			currPlatform = switchPlatform
