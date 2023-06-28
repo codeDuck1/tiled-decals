@@ -72,6 +72,8 @@ typedef enum RegisterMaterialResult
 typedef struct BufferLoadDesc
 {
 	Buffer**    ppBuffer;
+	// This must stay valid until the buffer load is not completed
+	// Use waitForToken (if a token was passed to addResource) or waitForAllResourceLoads before freeing pData
 	const void* pData;
 	BufferDesc  mDesc;
 	/// MemZero buffer

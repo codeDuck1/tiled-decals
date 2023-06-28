@@ -3955,6 +3955,11 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 		*token = max<uint64_t>(0, *token);
 	}
 
+	if (pBufferDesc->pData && !token)
+	{
+		LOGF(eWARNING, "addResource : BufferLoadDesc::pData is non NULL but token is NULL. It is undefined behavior if pData is freed before the buffer load has completed on the ResourceLoader thread. Use waitForAllResourceLoads before freeing pData when explicit token was not passed");
+	}
+
 	ResourceState startState = pBufferDesc->mDesc.mStartState;
 	if (RESOURCE_MEMORY_USAGE_GPU_ONLY == pBufferDesc->mDesc.mMemoryUsage && !pBufferDesc->mDesc.mStartState)
 	{
