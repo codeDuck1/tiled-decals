@@ -478,6 +478,54 @@ void InputDevicePadImplGCKit::UpdateGamepad_()
 			{
 				HandleButton(device_, state_, deltaState_, PadButtonHome, pressed);
 			};
+
+			if ([gamepadExtended isKindOfClass:[GCDualShockGamepad class]])
+			{
+				GCDualShockGamepad* dualShockGamepad = (GCDualShockGamepad*)gamepadExtended;
+
+				dualShockGamepad.touchpadButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
+				{
+					HandleButton(device_, state_, deltaState_, PadButton17, pressed);
+				};
+
+				dualShockGamepad.touchpadPrimary.valueChangedHandler = ^(GCControllerDirectionPad * _Nonnull dpad, float xValue, float yValue)
+				{
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis6, xValue);
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis7, yValue);
+				};
+
+				dualShockGamepad.touchpadSecondary.valueChangedHandler = ^(GCControllerDirectionPad * _Nonnull dpad, float xValue, float yValue)
+				{
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis8, xValue);
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis9, yValue);
+				};
+			}
+		}
+#endif
+#if (defined(GAINPUT_PLATFORM_IOS) && defined(__IPHONE_14_5)) || (defined(MAC_OS_VERSION_11_3) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_11_3)
+		if (@available(iOS 14.5, macOS 11.3, *))
+		{
+			if ([gamepadExtended isKindOfClass:[GCDualSenseGamepad class]])
+			{
+				GCDualSenseGamepad* dualSensekGamepad = (GCDualSenseGamepad*)gamepadExtended;
+
+				dualSensekGamepad.touchpadButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
+				{
+					HandleButton(device_, state_, deltaState_, PadButton17, pressed);
+				};
+
+				dualSensekGamepad.touchpadPrimary.valueChangedHandler = ^(GCControllerDirectionPad * _Nonnull dpad, float xValue, float yValue)
+				{
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis6, xValue);
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis7, yValue);
+				};
+
+				dualSensekGamepad.touchpadSecondary.valueChangedHandler = ^(GCControllerDirectionPad * _Nonnull dpad, float xValue, float yValue)
+				{
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis8, xValue);
+					HandleAxis(device_, state_, deltaState_, PadButtonAxis9, yValue);
+				};
+			}
 		}
 #endif
 
