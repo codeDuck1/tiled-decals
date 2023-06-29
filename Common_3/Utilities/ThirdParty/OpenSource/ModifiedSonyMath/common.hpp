@@ -489,6 +489,11 @@ inline const float2& operator*=(float2&a, float2& b) { return a = a * b; }
 inline const float2& operator/=(float2& a, float b) { return a = a / b; }
 inline const float2& operator/=(float2&a, const float2& b) { return a = a / b; }
 
+inline bool operator==(const float2 &a, const float2 &b)
+{
+    return ((a.x - b.x < FLT_EPSILON && a.x - b.x > -FLT_EPSILON) &&
+            (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON));
+}
 
 //----------------------------------------------------------------------------
 // float3
@@ -550,6 +555,13 @@ inline const float3& operator*=(float3&a, float3& b) { return a = a * b; }
 inline const float3& operator/=(float3& a, float b) { return a = a / b; }
 inline const float3& operator/=(float3&a, const float3& b) { return a = a / b; }
 
+inline bool operator==(const float3 &a, const float3 &b)
+{
+    return ((a.x - b.x < FLT_EPSILON && a.x - b.x > -FLT_EPSILON) &&
+            (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON) &&
+            (a.z - b.z < FLT_EPSILON && a.z - b.z > -FLT_EPSILON));
+}
+
 //----------------------------------------------------------------------------
 // float4
 //----------------------------------------------------------------------------
@@ -606,6 +618,14 @@ inline const float4& operator*=(float4&a, float b) { return a = a * b; }
 inline const float4& operator*=(float4&a, float4& b) { return a = a * b; }
 inline const float4& operator/=(float4&a, const float4& b) { return a = a / b; }
 inline const float4& operator/=(float4& a, float b) { return a = a / b; }
+
+inline bool operator==(const float4 &a, const float4 &b)
+{
+    return ((a.x - b.x < FLT_EPSILON && a.x - b.x > -FLT_EPSILON) &&
+            (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON) &&
+            (a.z - b.z < FLT_EPSILON && a.z - b.z > -FLT_EPSILON) &&
+            (a.w - b.w < FLT_EPSILON && a.w - b.w > -FLT_EPSILON));
+}
 
 inline float length(const float2& vec)
 {
