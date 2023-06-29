@@ -697,8 +697,7 @@ typedef struct InputSystemDesc
 	Renderer*      pRenderer = NULL;
 	WindowDesc*	   pWindow = NULL;
 	
-	bool           mDisableVirtualJoystick = false; 
-
+	const char*    pJoystickTexture = NULL; // Keep this variable NULL to not show any joysticks on touch devices
 } InputSystemDesc;
 
 FORGE_API bool         initInputSystem(InputSystemDesc* pDesc);
