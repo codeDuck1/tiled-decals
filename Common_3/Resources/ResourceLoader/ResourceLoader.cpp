@@ -3957,7 +3957,8 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 
 	if (pBufferDesc->pData && !token)
 	{
-		LOGF(eWARNING, "addResource : BufferLoadDesc::pData is non NULL but token is NULL. It is undefined behavior if pData is freed before the buffer load has completed on the ResourceLoader thread. Use waitForAllResourceLoads before freeing pData when explicit token was not passed");
+		LOGF(eWARNING, "addResource : BufferLoadDesc(%s)::pData is non NULL but token is NULL. It is undefined behavior if pData is freed before the buffer load has completed on the ResourceLoader thread. Use waitForAllResourceLoads before freeing pData when explicit token was not passed",
+			pBufferDesc->mDesc.pName ? pBufferDesc->mDesc.pName : "Unnamed");
 	}
 
 	ResourceState startState = pBufferDesc->mDesc.mStartState;
