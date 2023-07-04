@@ -2429,10 +2429,20 @@ void mtl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
 	Queue* pQueue = (Queue*)tf_calloc(1, sizeof(Queue));
 	ASSERT(pQueue);
+	
+	const char* queueNames[] =
+	{
+		"GRAPHICS",
+		"TRANSFER",
+		"COMPUTE",
+	};
+	COMPILE_ASSERT(TF_ARRAY_COUNT(queueNames) == MAX_QUEUE_TYPE);
 
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
 	pQueue->mType = pDesc->mType;
 	pQueue->pCommandQueue = [pRenderer->pDevice newCommandQueueWithMaxCommandBufferCount:512];
+	[pQueue->pCommandQueue setLabel:[NSString stringWithUTF8String:(pDesc->pName ? pDesc->pName : queueNames[pDesc->mType])]];
+	
 	pQueue->mBarrierFlags = 0;
 #if defined(ENABLE_FENCES)
 	if (@available(macOS 10.13, iOS 10.0, *))
@@ -3953,6 +3963,7 @@ void mtl_beginCmd(Cmd* pCmd)
 		pCmd->mBoundIndexBuffer = nil;
 		pCmd->pLastFrameQuery = nil;
 		pCmd->pCommandBuffer = [pCmd->pQueue->pCommandQueue commandBuffer];
+		[pCmd->pCommandBuffer setLabel:[pCmd->pQueue->pCommandQueue label]];
 	}
 
 	pCmd->mPipelineType = PIPELINE_TYPE_UNDEFINED;

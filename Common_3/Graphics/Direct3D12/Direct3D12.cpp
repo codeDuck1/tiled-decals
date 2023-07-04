@@ -122,6 +122,21 @@ DECLARE_RENDERER_FUNCTION(
 DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
 DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
 
+static void SetObjectName(ID3D12Object* pObject, const char* pName)
+{
+#if defined(ENABLE_GRAPHICS_DEBUG)
+	if (!pName)
+	{
+		return;
+	}
+
+	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
+	size_t  numConverted = 0;
+	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
+	pObject->SetName(wName);
+#endif
+}
+
 // clang-format off
 D3D12_BLEND_OP gDx12BlendOpTranslator[BlendMode::MAX_BLEND_MODES] =
 {
@@ -2890,18 +2905,25 @@ void d3d12_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
 	CHECK_HRESULT(hook_create_command_queue(pRenderer->mDx.pDevice, &queueDesc, &pQueue->mDx.pQueue));
 
-	wchar_t  queueTypeBuffer[32] = {};
-	const wchar_t* queueType = NULL;
-	switch (queueDesc.Type)
+	ULONG refCount = pQueue->mDx.pQueue->AddRef();
+	const bool firstQueue = 2 == refCount;
+	pQueue->mDx.pQueue->Release();
+	if (firstQueue)
 	{
-		case D3D12_COMMAND_LIST_TYPE_DIRECT: queueType = L"GRAPHICS QUEUE"; break;
-		case D3D12_COMMAND_LIST_TYPE_COMPUTE: queueType = L"COMPUTE QUEUE"; break;
-		case D3D12_COMMAND_LIST_TYPE_COPY: queueType = L"COPY QUEUE"; break;
-		default: queueType = L"UNKNOWN QUEUE"; break;
+		char queueTypeBuffer[MAX_DEBUG_NAME_LENGTH] = {};
+		if (!pDesc->pName)
+		{
+			const char* queueNames[] =
+			{
+				"GRAPHICS QUEUE",
+				"INVALID",
+				"COMPUTE QUEUE",
+				"COPY QUEUE",
+			};
+			snprintf(queueTypeBuffer, MAX_DEBUG_NAME_LENGTH, "%s %u", queueNames[queueDesc.Type], pDesc->mNodeIndex);
+		}
+		SetObjectName(pQueue->mDx.pQueue, pDesc->pName ? pDesc->pName : queueTypeBuffer);
 	}
-
-	swprintf(queueTypeBuffer, L"%ls %u", queueType, pDesc->mNodeIndex);
-	pQueue->mDx.pQueue->SetName(queueTypeBuffer);
 
 	pQueue->mType = pDesc->mType;
 	pQueue->mNodeIndex = pDesc->mNodeIndex;
@@ -3239,20 +3261,14 @@ void d3d12_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, R
 		heapDesc.Properties.VisibleNodeMask = heapDesc.Properties.CreationNodeMask;
 	}
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	wchar_t debugName[MAX_DEBUG_NAME_LENGTH] = {};
-	if (pDesc->pName)
-	{
-		mbstowcs(debugName, pDesc->pName, MAX_DEBUG_NAME_LENGTH);
-	}
-#endif
-
 	// Special heap flags
 	hook_modify_heap_flags(pDesc->mDescriptors, &heapDesc.Flags);
 
 	ID3D12Heap* pDxHeap = NULL;
 	CHECK_HRESULT(pRenderer->mDx.pDevice->CreateHeap(&heapDesc, D3D12MA_IID_PPV_ARGS(&pDxHeap)));
 	ASSERT(pDxHeap);
+
+	SetObjectName(pDxHeap, pDesc->pName);
 
 	ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
 	pHeap->mDx.pHeap = pDxHeap;
@@ -3378,14 +3394,6 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 		alloc_desc.VisibleNodeMask = alloc_desc.CreationNodeMask;
 	}
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	wchar_t debugName[MAX_DEBUG_NAME_LENGTH] = {};
-	if (pDesc->pName)
-	{
-		mbstowcs(debugName, pDesc->pName, MAX_DEBUG_NAME_LENGTH);
-	}
-#endif
-
 	// Special heap flags
 	hook_modify_heap_flags(pDesc->mDescriptors, &alloc_desc.ExtraHeapFlags);
 
@@ -3431,11 +3439,6 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 		{
 			CHECK_HRESULT(pRenderer->mDx.pResourceAllocator->CreateResource(
 				&alloc_desc, &desc, res_states, NULL, &pBuffer->mDx.pAllocation, IID_ARGS(&pBuffer->mDx.pResource)));
-
-			// Set name
-#if defined(ENABLE_GRAPHICS_DEBUG)
-			pBuffer->mDx.pAllocation->SetName(debugName);
-#endif
 		}
 	}
 
@@ -3498,13 +3501,8 @@ void d3d12_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBu
 		}
 	}
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	if (pDesc->pName)
-	{
-		// Set name
-		pBuffer->mDx.pResource->SetName(debugName);
-	}
-#endif
+	// Set name
+	SetObjectName(pBuffer->mDx.pResource, pDesc->pName);
 
 	pBuffer->mSize = (uint32_t)pDesc->mSize;
 	pBuffer->mMemoryUsage = pDesc->mMemoryUsage;
@@ -3594,14 +3592,6 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 
 	DescriptorType descriptors = pDesc->mDescriptors;
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	wchar_t debugName[MAX_DEBUG_NAME_LENGTH] = {};
-	if (pDesc->pName)
-	{
-		mbstowcs(debugName, pDesc->pName, MAX_DEBUG_NAME_LENGTH);
-	}
-#endif
-
 	ASSERT(DXGI_FORMAT_UNKNOWN != dxFormat);
 
 	if (NULL == pTexture->mDx.pResource)
@@ -3676,10 +3666,6 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 			{
 				CHECK_HRESULT(pRenderer->mDx.pResourceAllocator->CreateResource(
 					&alloc_desc, &desc, res_states, pClearValue, &pTexture->mDx.pAllocation, IID_ARGS(&pTexture->mDx.pResource)));
-#if defined(ENABLE_GRAPHICS_DEBUG)
-				// Set name
-				pTexture->mDx.pAllocation->SetName(debugName);
-#endif
 			}
 		}
 	}
@@ -3850,13 +3836,7 @@ void d3d12_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** p
 		}
 	}
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
-	if (pDesc->pName)
-	{
-		// Set name
-		pTexture->mDx.pResource->SetName(debugName);
-	}
-#endif
+	SetObjectName(pTexture->mDx.pResource, pDesc->pName);
 
 	pTexture->mNodeIndex = pDesc->mNodeIndex;
 	pTexture->mDx.mHandleCount = handleCount;
@@ -6959,11 +6939,7 @@ void d3d12_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName
 	ASSERT(pRenderer);
 	ASSERT(pBuffer);
 	ASSERT(pName);
-
-	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
-	size_t  numConverted = 0;
-	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pBuffer->mDx.pResource->SetName(wName);
+	SetObjectName(pBuffer->mDx.pResource, pName);
 #endif
 }
 
@@ -6973,11 +6949,7 @@ void d3d12_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pN
 	ASSERT(pRenderer);
 	ASSERT(pTexture);
 	ASSERT(pName);
-
-	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
-	size_t  numConverted = 0;
-	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pTexture->mDx.pResource->SetName(wName);
+	SetObjectName(pTexture->mDx.pResource, pName);
 #endif
 }
 
@@ -6992,11 +6964,7 @@ void d3d12_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char*
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
 	ASSERT(pName);
-
-	wchar_t wName[MAX_DEBUG_NAME_LENGTH] = {};
-	size_t  numConverted = 0;
-	mbstowcs_s(&numConverted, wName, pName, MAX_DEBUG_NAME_LENGTH);
-	pPipeline->mDx.pPipelineState->SetName(wName);
+	SetObjectName(pPipeline->mDx.pPipelineState, pName);
 #endif
 }
 
