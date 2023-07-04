@@ -2092,6 +2092,7 @@ typedef struct QueueDesc
 	QueueFlag     mFlag;
 	QueuePriority mPriority;
 	uint32_t      mNodeIndex;
+	const char*   pName;
 } QueueDesc;
 
 typedef struct Queue

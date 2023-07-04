@@ -3736,6 +3736,21 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 		pRenderer->mVk.pDevice, pQueue->mVk.mQueueFamilyIndex, pQueue->mVk.mQueueIndex, &pQueue->mVk.pQueue);
 	ASSERT(VK_NULL_HANDLE != pQueue->mVk.pQueue);
 
+	const bool firstQueue = 1 == pRenderer->mVk.pUsedQueueCount[nodeIndex][queueFamilyIndex];
+	if (firstQueue)
+	{
+		const char* queueNames[] =
+		{
+			"GRAPHICS QUEUE",
+			"COMPUTE QUEUE",
+			"COPY QUEUE",
+		};
+		COMPILE_ASSERT(TF_ARRAY_COUNT(queueNames) == MAX_QUEUE_TYPE);
+
+		SetVkObjectName(pRenderer, (uint64_t)pQueue->mVk.pQueue, VK_OBJECT_TYPE_QUEUE, VK_DEBUG_REPORT_OBJECT_TYPE_QUEUE_EXT,
+			pDesc->pName ? pDesc->pName : queueNames[pDesc->mType]);
+	}
+
 	*ppQueue = pQueue;
 
 #if defined(QUEST_VR)

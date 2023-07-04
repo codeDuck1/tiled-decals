@@ -684,10 +684,11 @@ typedef struct CopyResourceSet
 //Synchronization?
 typedef struct CopyEngineDesc
 {
-	uint64_t  mSize;
-	QueueType mQueueType;
-	uint32_t  mNodeIndex;
-	uint32_t  mBufferCount;
+	uint64_t    mSize;
+	const char* pQueueName;
+	QueueType   mQueueType;
+	uint32_t    mNodeIndex;
+	uint32_t    mBufferCount;
 } CopyEngineDesc;
 
 typedef struct CopyEngine
@@ -898,7 +899,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 
 static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngine* pCopyEngine)
 {
-	QueueDesc desc = { pDesc->mQueueType, QUEUE_FLAG_NONE, QUEUE_PRIORITY_NORMAL, pDesc->mNodeIndex };
+	QueueDesc desc = { pDesc->mQueueType, QUEUE_FLAG_NONE, QUEUE_PRIORITY_NORMAL, pDesc->mNodeIndex, pDesc->pQueueName };
 	addQueue(pRenderer, &desc, &pCopyEngine->pQueue);
 
 	const uint64_t maxBlockSize = 32;
@@ -3090,6 +3091,7 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 		desc.mNodeIndex = i;
 		desc.mQueueType = QUEUE_TYPE_GRAPHICS;
 		desc.mSize = pLoader->mDesc.mBufferSize;
+		desc.pQueueName = "UPLOAD";
 		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pUploadEngines[i]);
 	}
 
