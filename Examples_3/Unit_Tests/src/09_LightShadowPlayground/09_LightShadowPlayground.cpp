@@ -3134,41 +3134,28 @@ public:
 		memcpy(updateDesc.pMappedData, &gMeshASMProjectionInfoUniformData[0][gFrameIndex], sizeof(gMeshASMProjectionInfoUniformData[0][gFrameIndex]));
 		endUpdateResource(&updateDesc);
 
-		cmdBindPipeline(pCurCmd, pPipelineIndirectDepthPass);
-		cmdBindVertexBuffer(pCurCmd, 1, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
+		Pipeline* pPipelines[] = { pPipelineIndirectDepthPass, pPipelineIndirectAlphaDepthPass };
+		COMPILE_ASSERT(TF_ARRAY_COUNT(pPipelines) == NUM_GEOMETRY_SETS);
 
-		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
+		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
+		{
+			cmdBindPipeline(pCurCmd, pPipelines[i]);
+			cmdBindVertexBuffer(pCurCmd, i == GEOMSET_OPAQUE ? 1 : 2, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
 
-		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, GEOMSET_OPAQUE, 0) * sizeof(uint32_t);
-		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		cmdExecuteIndirect(
-			pCurCmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferCounterByteOffset);
+			cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
+			cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
+			cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
 
-		cmdBindPipeline(pCurCmd, pPipelineIndirectAlphaDepthPass);
-		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
-			pGeom->pVertexBuffers[1] };
-		cmdBindVertexBuffer(pCurCmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
-
-		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
-
-		indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, GEOMSET_ALPHA_CUTOUT, 0) * sizeof(uint32_t);
-		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		cmdExecuteIndirect(
-			pCurCmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferCounterByteOffset);
+			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
+			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+			cmdExecuteIndirect(
+				pCurCmd, pCmdSignatureVBPass,
+				gPerFrameData[gFrameIndex].gDrawCount[i],
+				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+				indirectBufferByteOffset,
+				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+				indirectBufferCounterByteOffset);
+		}
 	}
 
 	bool NothingToRender() const { return m_renderBatch.empty(); }
@@ -6406,41 +6393,31 @@ class LightShadowPlayground: public IApp
 
 		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
-		cmdBindPipeline(cmd, pPipelineESMIndirectDepthPass);
-		cmdBindVertexBuffer(cmd, 1, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
+		Pipeline* pPipelines[] = { pPipelineESMIndirectDepthPass, pPipelineESMIndirectAlphaDepthPass };
+		COMPILE_ASSERT(TF_ARRAY_COUNT(pPipelines) == NUM_GEOMETRY_SETS);
 
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 1, pDescriptorSetVBPass[2]);
-
-		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, GEOMSET_OPAQUE, 0) * sizeof(uint32_t);
-		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		cmdExecuteIndirect(
-			cmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferCounterByteOffset);
-
-		cmdBindPipeline(cmd, pPipelineESMIndirectAlphaDepthPass);
 		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
 			pGeom->pVertexBuffers[1] };
-		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 1, pDescriptorSetVBPass[2]);
+		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
+		{
+			cmdBindPipeline(cmd, pPipelines[i]);
+			cmdBindVertexBuffer(cmd, i == GEOMSET_OPAQUE ? 1 : 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 
-		indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, GEOMSET_ALPHA_CUTOUT, 0) * sizeof(uint32_t);
-		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		cmdExecuteIndirect(
-			cmd, pCmdSignatureVBPass,
-			gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferByteOffset,
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-			indirectBufferCounterByteOffset);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
+
+			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
+			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+			cmdExecuteIndirect(
+				cmd, pCmdSignatureVBPass,
+				gPerFrameData[gFrameIndex].gDrawCount[i],
+				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+				indirectBufferByteOffset,
+				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+				indirectBufferCounterByteOffset);
+		}
 
 		setRenderTarget(cmd, 0, NULL, NULL, NULL);
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -6560,52 +6537,32 @@ class LightShadowPlayground: public IApp
 		setRenderTarget(cmd, 1, &pRenderTargetVBPass, pRenderTargetDepth, &loadActions);
 
 		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
-
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
 
+		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
+		{
+			Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
+				pGeom->pVertexBuffers[1] };
 
-		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
-			pGeom->pVertexBuffers[1] };
+			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[i]);
+			cmdBindPipeline(cmd, pPipelineVBBufferPass[i]);
 
-		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_OPAQUE]);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
+			cmdBindVertexBuffer(cmd, i == GEOMSET_OPAQUE ? 1 : 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
-		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
-
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[0]);
-
-		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_OPAQUE, 0) * sizeof(uint32_t);
-		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		Buffer* pIndirectBufferPositionOnly = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-		cmdExecuteIndirect(
-			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_OPAQUE], pIndirectBufferPositionOnly, indirectBufferByteOffset, pIndirectBufferPositionOnly,
-			indirectBufferCounterByteOffset);
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[1]);
-		cmdBindPipeline(cmd, pPipelineVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
-
-		// #TODO: Automate this inside the Metal renderer
-		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-		cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
-
-		indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_ALPHA_CUTOUT, 0) * sizeof(uint32_t);
-		indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-		Buffer* pIndirectBufferPositionAndTex =
-			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-		cmdExecuteIndirect(
-			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT],
-			pIndirectBufferPositionAndTex, indirectBufferByteOffset, pIndirectBufferPositionAndTex,
-			indirectBufferCounterByteOffset);
+			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
+			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+			Buffer* pIndirectDrawBuffer = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			cmdExecuteIndirect(
+				cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount[i],
+				pIndirectDrawBuffer, indirectBufferByteOffset,
+				pIndirectDrawBuffer, indirectBufferCounterByteOffset);
+			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+		}
 
 		setRenderTarget(cmd, 0, NULL, NULL, NULL);
-
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
 
 
