@@ -31,6 +31,10 @@ android {
     aaptOptions {
         noCompress '.bin', '.gltf', '.svt', '.ktx', '.zip', '.buny'
     }
+
+	buildFeatures {
+		prefab true
+	}
     
     /*
     signingConfigs {
@@ -77,6 +81,7 @@ android {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'androidx.appcompat:appcompat:1.0.2'
+    implementation 'androidx.games:games-memory-advice:2.0.0-beta04'
 }
 
 buildDir = MSBUILD_ANDROID_GRADLE_BUILD_OUTPUT_DIR
