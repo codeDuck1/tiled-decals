@@ -1301,30 +1301,38 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 	ASSERT(pDrawDesc);
 
 	pDrawDesc->pText = gCpuProfileText;
-
+	float2 totalTextSizePx = float2(0.0f, 0.0f);
+	float2 textSize;
 	//print cpu name
 #if !defined(NX64)
 	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%s", getCpuInfo()->mName);
 	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
+	textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+	totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
+	totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+	screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
 #endif
 
 	//print cpu time
-	screenCoordsInPx.y += fntMeasureFontText(gGpuProfileTitleText, pDrawDesc).y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+
 	snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%08.4f ms (avg %08.4f ms)", getCpuFrameTime(), getCpuAvgFrameTime());
 	cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
+	textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+	totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
+	totalTextSizePx.y += textSize.y;
+	screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+
+	const uint32_t lightBlue = 0xFFFFFF00;
+	const uint32_t green = 0xFF00FF00;
+	const uint32_t yellow = 0xFF00FFFF;
+	const uint32_t orange = 0xFF0080FF;
+	const uint32_t red = 0xFF0000FF;
+	const uint32_t pink = 0xFFFF00FF;
 
 	const ThermalStatus thermalStatus = getThermalStatus();
 	if (thermalStatus != THERMAL_STATUS_NOT_SUPPORTED)
 	{
 		FontDrawDesc thermalStatusFontDrawDesc = *pDrawDesc;
-
-		const uint32_t lightBlue = 0xFFFFFF00;
-		const uint32_t green = 0xFF00FF00;
-		const uint32_t yellow = 0xFF00FFFF;
-		const uint32_t orange = 0xFF0080FF;
-		const uint32_t red = 0xFF0000FF;
-		const uint32_t pink = 0xFFFF00FF;
-
 		switch (thermalStatus)
 		{
 			default:
@@ -1348,16 +1356,43 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 				thermalStatusFontDrawDesc.mFontColor = pink;
 				break;
 		}
-
-		float2 thermalScreenCoordsInPx = screenCoordsInPx;
-		const float padding = 150.f;
-		thermalScreenCoordsInPx.x += fntMeasureFontText(gCpuProfileText, pDrawDesc).x + padding;
 		const char* thermalStr = getThermalStatusString(thermalStatus);
 		snprintf(gCpuProfileText, sizeof(gCpuProfileText), "Thermal: %s (%d)", thermalStr, thermalStatus);
-		cmdDrawTextWithFont(pCmd, thermalScreenCoordsInPx, &thermalStatusFontDrawDesc);
+		cmdDrawTextWithFont(pCmd, screenCoordsInPx, &thermalStatusFontDrawDesc);
+		textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+		totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
+		totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+		screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
 	}
-
-	float2 totalTextSizePx = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+#if defined(TF_MEMORY_STATE_API)
+	const MemoryState memoryState = getMemoryState();
+	if (memoryState != MEMORY_STATE_UNKNOWN)
+	{
+		const char* memoryStateString = getMemoryStateString(memoryState);
+		FontDrawDesc memoryStateDrawDesc = *pDrawDesc;
+		switch (memoryState)
+		{
+		case MEMORY_STATE_OK:
+			memoryStateDrawDesc.mFontColor = green;
+			break;
+		case MEMORY_STATE_APPROACHING_LIMIT:
+			memoryStateDrawDesc.mFontColor = orange;
+			break;
+		case MEMORY_STATE_CRITICAL:
+			memoryStateDrawDesc.mFontColor = red;
+			break;
+		default:
+			break;
+		}
+		snprintf(gCpuProfileText, sizeof(gCpuProfileText), "Memory State: %s (%d)", memoryStateString, memoryState);
+		cmdDrawTextWithFont(pCmd, screenCoordsInPx, &memoryStateDrawDesc);
+		textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+		totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
+		totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+		screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+	}
+#endif // ANDROID
+	totalTextSizePx.y -= gDefaultGpuProfileDrawDesc.mHeightOffset;
 	return totalTextSizePx;
 #else
 	return float2(0.f, 0.f);

@@ -356,6 +356,31 @@ typedef struct ReloadDesc
 	ReloadType mType;
 } ReloadDesc;
 
+#if defined(ANDROID)
+#define TF_MEMORY_STATE_API
+typedef enum MemoryState
+{
+	MEMORY_STATE_UNKNOWN,
+	MEMORY_STATE_OK,
+	MEMORY_STATE_APPROACHING_LIMIT,
+	MEMORY_STATE_CRITICAL,
+} MemoryState;
+
+inline const char* getMemoryStateString(MemoryState state)
+{
+	switch (state)
+	{
+	case MEMORY_STATE_UNKNOWN: return "Unknown";
+	case MEMORY_STATE_OK: return "Okay";
+	case MEMORY_STATE_APPROACHING_LIMIT: return "Approaching Limit";
+	case MEMORY_STATE_CRITICAL: return "Critical";
+	default: return "Invalid";
+	}
+}
+
+FORGE_API MemoryState getMemoryState(void);
+#endif
+
 //------------------------------------------------------------------------
 // PLATFORM LAYER
 //------------------------------------------------------------------------

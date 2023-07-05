@@ -30,6 +30,7 @@
 #include <android/looper.h>
 #include <android/native_activity.h>
 #include <android/log.h>
+#include <memory_advice/memory_advice.h>
 
 #if defined(GLES)
 #include <GLES2/gl2.h>
@@ -68,6 +69,7 @@ static bool    gShutdownRequested = false;
 static bool    gShowPlatformUI = true;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
+static MemoryState gMemoryState = MEMORY_STATE_UNKNOWN;
 
 /// CPU
 static CpuInfo gCpu;
@@ -111,6 +113,36 @@ void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)
 	gThermalStatus = thermalStatus;
 }
 
+// this callback is called only for states other then MEMORYADVICE_STATE_OK.
+void memoryStateWatcherCallback(MemoryAdvice_MemoryState state, void* userData)
+{
+	MemoryState tfState;
+	switch (state)
+	{
+	case MEMORYADVICE_STATE_UNKNOWN:
+		tfState = MEMORY_STATE_UNKNOWN;
+		break;
+	case MEMORYADVICE_STATE_OK:
+		tfState = MEMORY_STATE_OK;
+		break;
+	case MEMORYADVICE_STATE_APPROACHING_LIMIT:
+		tfState = MEMORY_STATE_APPROACHING_LIMIT;
+		break;
+	case MEMORYADVICE_STATE_CRITICAL:
+		tfState = MEMORY_STATE_CRITICAL;
+		break;
+	default:
+		tfState = MEMORY_STATE_UNKNOWN;
+		break;
+	}
+
+	if (gMemoryState != tfState)
+	{
+		LOGF(eINFO, "Memory state change: %s (%d)", getMemoryStateString(tfState), tfState);
+	}
+	gMemoryState = tfState;
+}
+
 bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, char * benchmarkOutput)
 {
 	if (!pAndroidApp || !pAndroidApp->activity || !pAndroidApp->activity->vm || !pJavaEnv)
@@ -149,12 +181,12 @@ bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& fram
 		pJavaEnv->ReleaseStringUTFChars(outputParam, benchParamCstr);
 		argumentsPassed = true;
 	}
-	
+
 	return argumentsPassed;
 }
 
 void onStart(ANativeActivity* activity)
-{ 
+{
 	printf("start\b");
 }
 
@@ -181,13 +213,13 @@ void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
 {
 #if !defined(QUEST_VR)
 	ASSERT(windowHandle);
-	
+
 	WindowHandle* handle = (WindowHandle*)windowHandle;
 	JNIEnv* jni = 0;
 	handle->activity->vm->AttachCurrentThread(&jni, NULL);
 	if (!jni)
 		return;
-	
+
 	jclass clazz = jni->GetObjectClass(handle->activity->clazz);
 	jmethodID methodID = jni->GetMethodID(clazz, "showAlert", "(Ljava/lang/String;Ljava/lang/String;)V");
 	if (!methodID)
@@ -196,15 +228,15 @@ void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
 		handle->activity->vm->DetachCurrentThread();
 		return;
 	}
-	
+
 	jstring jTitle = jni->NewStringUTF(title);
 	jstring jMessage = jni->NewStringUTF(msg);
-	
+
 	jni->CallVoidMethod(handle->activity->clazz, methodID, jTitle, jMessage);
-	
+
 	jni->DeleteLocalRef(jTitle);
 	jni->DeleteLocalRef(jMessage);
-	
+
 	handle->activity->vm->DetachCurrentThread();
 #endif
 }
@@ -222,6 +254,11 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 ThermalStatus getThermalStatus(void)
 {
 	return gThermalStatus;
+}
+
+MemoryState getMemoryState(void)
+{
+	return gMemoryState;
 }
 
 //------------------------------------------------------------------------
@@ -331,14 +368,14 @@ void setupPlatformUI(int32_t width, int32_t height)
 		"Vulkan",
 	#endif
 	};
-	uint32_t apiNameCount = sizeof(pApiNames) / sizeof(*pApiNames); 
+	uint32_t apiNameCount = sizeof(pApiNames) / sizeof(*pApiNames);
 
 	if (apiNameCount > 1 && !gGLESUnsupported)
 	{
 		UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.01f);
 		uiCreateComponent("API Switching", &UIComponentDesc, &pAPISwitchingWindow);
 
-		// Select Api 
+		// Select Api
 		DropdownWidget selectApUIWidget;
 		selectApUIWidget.pData = &gSelectedApiIndex;
 		selectApUIWidget.pNames = pApiNames;
@@ -363,9 +400,9 @@ void togglePlatformUI()
 
 #ifdef ENABLE_FORGE_UI
 	extern void platformToggleWindowSystemUI(bool);
-	platformToggleWindowSystemUI(gShowPlatformUI); 
+	platformToggleWindowSystemUI(gShowPlatformUI);
 
-	uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI); 
+	uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI);
 
 	if(pAPISwitchingWindow)
 		uiSetComponentActive(pAPISwitchingWindow, gShowPlatformUI);
@@ -420,7 +457,18 @@ int AndroidMain(void* param, IApp* app)
 
 	android_app->onAppCmd = handle_cmd;
 	pApp = app;
-	pWindowAppRef = app; 
+	pWindowAppRef = app;
+
+	MemoryAdvice_ErrorCode code = MemoryAdvice_init(pJavaEnv, gWindow.handle.activity->clazz);
+	if (code == MEMORYADVICE_ERROR_OK)
+	{
+		code = MemoryAdvice_registerWatcher(1000.0f, memoryStateWatcherCallback, NULL);
+		gMemoryState = MEMORY_STATE_OK;
+		if (code != MEMORYADVICE_ERROR_OK)
+		{
+			LOGF(eWARNING, "Unable to register Memory Advice watcher.");
+		}
+	}
 
 	//Used for automated testing, if enabled app will exit after 120 frames
 #ifdef AUTOMATED_TESTING
@@ -441,13 +489,13 @@ int AndroidMain(void* param, IApp* app)
 	ASSERT(pQuest);
 	pSettings->mWidth = pQuest->mEyeTextureWidth;
 	pSettings->mHeight = pQuest->mEyeTextureHeight;
-#else		
+#else
 	RectDesc rect = {};
 	getRecommendedResolution(&rect);
 	pSettings->mWidth = getRectWidth(&rect);
 	pSettings->mHeight = getRectHeight(&rect);
 #endif
-		
+
 #ifdef AUTOMATED_TESTING
 	int frameCountArgs;
 	char benchmarkOutput[1024] = { "\0" };
@@ -604,7 +652,7 @@ int AndroidMain(void* param, IApp* app)
 
 		if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 		{
-			togglePlatformUI(); 
+			togglePlatformUI();
 		}
 
 #ifdef AUTOMATED_TESTING
