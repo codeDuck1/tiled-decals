@@ -3454,7 +3454,7 @@ public:
 		loadDesc.pFileName = info->unitTest->pStagingData->mModelList[info->index];
 		loadDesc.ppGeometry = &gMeshes[info->index];
 		loadDesc.pVertexLayout = &gVertexLayoutDefault;
-		loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_OVERDRAW;
+		loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_OVERDRAW | MESH_OPTIMIZATION_FLAG_VERTEXFETCH;
 		addResource(&loadDesc, NULL);
 	}
 
