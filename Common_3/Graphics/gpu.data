@@ -7,20 +7,6 @@
 #https://www.techpowerup.com/vgabios
 #https://pci-ids.ucw.cz/
 
-BEGIN_GPU_SELECTION;
-CHOICE; GraphicQueueSupported == 1;
-CHOICE; isHeadLess != 1;
-CHOICE; deviceid == PreferredGPU;
-CHOICE; RaytracingSupported;
-CHOICE; RayQuerySupported;
-CHOICE; GpuPresetLevel;
-CHOICE; WaveOpsSupport;
-# Intel vendor: 0x8086 && 0x8087
-CHOICE; VendorID != 0x8086, VendorID != 0x8087;
-CHOICE; DirectXFeatureLevel;
-CHOICE; VRAM;
-END_GPU_SELECTION;
-
 #VendorId; DeviceId; Classification; Name ; Revision ID (Can be null) ; Codename (can be null)
 #NVIDIA GPUs
 0x10de; 0x0045; Low; NVIDIA GeForce 6800 GT
@@ -1306,37 +1292,3 @@ END_GPU_SELECTION;
 0x8086; 0x56A0; Medium; Intel(R) Arc(TM) A770 Graphics;
 0x8086; 0x56A1; Medium; Intel(R) Arc(TM) A750 Graphics;
 0x8086; 0x56A5; Medium; Intel(R) Arc(TM) A380 Graphics;
-
-### Extended settings ###
-# Classifications must be in ascending order, but can be omitted. ex: Low 0, High 5
-# Option name MUST match enum/string case exactly
-OPT; UseTextureFallback; Low 0
-OPT; MSAALevels; Low 1, Medium 2, High 3
-# Disable HDAO by default as it's just too costly on ios/android at full res
-OPT; DisableHDAO ; Low 1, Medium 0
-OPT; DisableHDAO ; Low 1, Medium 0
-# Disable godrays by default as it's just too costly on ios/android at full res
-OPT; DisableGodRays ; Low 1, Medium 0
-OPT; DisableGodRays ; Low 1, Medium 0
-
-# Currently supported (case-insensitive): 
-# VRAM, VendorID (hex), DeviceId (hex), 
-# iOS, Metal
-# TessellationSupport, ArgBufferMaxTextures
-RULE; UseTextureFallback; ArgBufferMaxTextures < 84; 1 #Enable on IOS devices for UT10
-# Check for INTEL Integrated families.
-# There is missing support for boolean logic, so while the following line is preferred, the 3 lines that follow do the same job.
-#RULE; IsIntegratedGPU; VendorID == 0x163C || VendorID == 0x8086 || VendorID == 0x8087; 1
-RULE; IsIntegratedGPU; VendorID == 0x163C; 1
-RULE; IsIntegratedGPU; VendorID == 0x8086; 1
-RULE; IsIntegratedGPU; VendorID == 0x8087; 1
-
-# 09 & 15a cannot run on devices that don't have enough indirect arg buffer textures entries
-# we require AB Tier 2 which is basically A13 and above, or iphone 11. 
-RULE; BindlessSupported ; ArgBufferMaxTextures < 218; 0
-RULE; BindlessSupported ; MaxPerStageDescriptorSampledImages < 4610; 0
-
-# 09 & 15a glPrimitiveID artefacts on steam deck
-# VendorID amd = 0x1002, AMD Custom GPU
-RULE; AddGeometryPassThrough; DeviceID == 0x163f; 1
-RULE; EnableAOIT ; RasterOrderViewSupport == 1; 1
