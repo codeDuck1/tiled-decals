@@ -189,6 +189,7 @@ xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
 
 :: Copy GPUCfg file
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "$(OutDir)GPUCfg\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\Graphics\gpu.data" "$(OutDir)GPUCfg\gpu.data*"
 
 :: Copy Script file
 xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "$(OutDir)Scripts\"</Command>

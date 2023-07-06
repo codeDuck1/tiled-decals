@@ -403,9 +403,9 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t revId)
 {
 	FileStream fh = {};
-	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
+	if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.data", FM_READ, &fh))
 	{
-		LOGF(LogLevel::eWARNING, "gpu.cfg could not be found, setting preset to Low as a default.");
+		LOGF(LogLevel::eWARNING, "gpu.data could not be found, setting preset to Low as a default.");
 		return GPU_PRESET_LOW;
 	}
 
