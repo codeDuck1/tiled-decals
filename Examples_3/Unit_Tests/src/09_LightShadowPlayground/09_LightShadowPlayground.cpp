@@ -7373,6 +7373,7 @@ class LightShadowPlayground: public IApp
 		upSampleSDFShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		upSampleSDFShadowRTDesc.mWidth = mSettings.mWidth;
 		upSampleSDFShadowRTDesc.mHeight = mSettings.mHeight;
+		upSampleSDFShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		upSampleSDFShadowRTDesc.mMipLevels = 1;
 		upSampleSDFShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
 		upSampleSDFShadowRTDesc.mSampleQuality = 0;
