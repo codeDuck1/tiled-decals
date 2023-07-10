@@ -1267,6 +1267,7 @@ class ScreenSpaceReflections: public IApp
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
+		inputDesc.pJoystickTexture = "circlepad.tex";
 		if (!initInputSystem(&inputDesc))
 			return false;
 

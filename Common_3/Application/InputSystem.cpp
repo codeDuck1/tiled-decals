@@ -2967,12 +2967,12 @@ bool initInputSystem(InputSystemDesc* pDesc)
 	bool success = pInputSystem->Init(pDesc->pWindow);
 
 #if TOUCH_INPUT
-	if (!pDesc->mDisableVirtualJoystick)
+	if (pDesc->pJoystickTexture)
 	{
 		ASSERT(pDesc->pRenderer);
 		VirtualJoystickDesc joystickDesc = {};
 		joystickDesc.pRenderer = pDesc->pRenderer;
-		joystickDesc.pJoystickTexture = "circlepad.tex";
+		joystickDesc.pJoystickTexture = pDesc->pJoystickTexture;
 		initVirtualJoystick(&joystickDesc, &pVirtualJoystick);
 	}
 #endif

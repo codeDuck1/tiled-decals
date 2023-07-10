@@ -798,7 +798,7 @@ class CodeHotReload : public IApp
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
-		inputDesc.mDisableVirtualJoystick = true;
+		inputDesc.pJoystickTexture = NULL; // Disable Virtual Joystick
 		if (!initInputSystem(&inputDesc))
 			return false;
 
