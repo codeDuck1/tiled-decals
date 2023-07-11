@@ -494,6 +494,10 @@ inline bool operator==(const float2 &a, const float2 &b)
     return ((a.x - b.x < FLT_EPSILON && a.x - b.x > -FLT_EPSILON) &&
             (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON));
 }
+inline bool operator!=(const float2 &a, const float2 &b)
+{
+    return !(a == b);
+}
 
 //----------------------------------------------------------------------------
 // float3
@@ -561,6 +565,10 @@ inline bool operator==(const float3 &a, const float3 &b)
             (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON) &&
             (a.z - b.z < FLT_EPSILON && a.z - b.z > -FLT_EPSILON));
 }
+inline bool operator!=(const float3 &a, const float3 &b)
+{
+    return !(a == b);
+}
 
 //----------------------------------------------------------------------------
 // float4
@@ -625,6 +633,10 @@ inline bool operator==(const float4 &a, const float4 &b)
             (a.y - b.y < FLT_EPSILON && a.y - b.y > -FLT_EPSILON) &&
             (a.z - b.z < FLT_EPSILON && a.z - b.z > -FLT_EPSILON) &&
             (a.w - b.w < FLT_EPSILON && a.w - b.w > -FLT_EPSILON));
+}
+inline bool operator!=(const float4 &a, const float4 &b)
+{
+    return !(a == b);
 }
 
 inline float length(const float2& vec)

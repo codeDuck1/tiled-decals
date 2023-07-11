@@ -2446,18 +2446,12 @@ struct InputSystemImpl: public gainput::InputListener
 						if (!isPositionInsideScreenArea(*pPosition, (TouchScreenArea)pControl->mArea, displaySize))
 							break;
 
-						// #nocheckin
-#if 0
-						ASSERT(fingerDeviceAxis == TOUCH_AXIS_X || fingerDeviceAxis == TOUCH_AXIS_Y && "CONTROL_FLOAT expects an X or Y value");
-						if (fingerDeviceAxis == TOUCH_AXIS_X)
-#else
 						ctx.mFingerIndices[0] = fingerIdx;
 
 						const uint32_t deviceAxis = deviceButton - fingerIdx * GAINPUT_TOUCH_BUTTONS_PER_FINGER;
 						ASSERT(deviceAxis == TOUCH_AXIS_X || deviceAxis == TOUCH_AXIS_Y && "CONTROL_FLOAT expects an X or Y value");
 						if (deviceAxis == TOUCH_AXIS_X)
 						{
-#endif
 							axis = 0;
 						}
 						else
