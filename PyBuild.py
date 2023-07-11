@@ -1,4 +1,4 @@
-#!/usr/bin/python
+﻿#!/usr/bin/python
 # Copyright (c) 2017-2023 The Forge Interactive Inc.
 #
 # This file is part of The-Forge
@@ -43,6 +43,7 @@ import io
 import zipfile
 import traceback  # Used to capture callstacks and detect nested calls to ShouldRunStep()
 import glob
+import re
 
 successfulBuilds = [] #holds all successfull builds
 failedBuilds = [] #holds all failed builds
@@ -1475,25 +1476,56 @@ def TestXboxProjects(benchmarkFrames):
 			fullDir = '\\\\'+consoleIP+"\SystemScratch\\"+dir
 			if os.path.exists(fullDir):
 				shutil.rmtree(fullDir)
-			os.makedirs(fullDir)
+			if not os.path.exists(fullDir):
+				os.makedirs(fullDir)
 
 	def printXBoxStackTrace():
 		cdbPath = os.path.join("C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd.exe")
 		gdkSymbolPath = os.path.join(os.getenv("GXDKLatest"), "gameKit\\symbols")
-		cdbCommand = [cdbPath, "-z", dumpFilePath, "-y", gdkSymbolPath, "-i", appRoot, "-c", ".lines -e;k;qd"]
+		exeSymbolPath = os.path.join(appRoot, "..\\..\\..\\..\\Release") # The PDB file isn't in Image/Loose
+		exeSymbolPath = os.path.realpath(exeSymbolPath)
+		cdbCommand = [cdbPath, "-z", dumpFilePath, "-y", gdkSymbolPath, "-i", exeSymbolPath, "-lines", "-c", ".lines -e;!analyze -v;qd"]
 		timeoutSeconds = 60
 		print(f"Executing CDB Command: {toCommandString(cdbCommand)}")
 		cdbOutput = subprocess.run(cdbCommand, capture_output=True, universal_newlines=True, timeout=timeoutSeconds).stdout
 		shouldPrint = False
+		prevEmpty = False
 		for line in cdbOutput.splitlines():
-			lineLower = line.lower()
-			if lineLower.startswith("child-sp"):
-				shouldPrint = True
-				print(line)
-			elif lineLower.startswith("quit"):
-				break
-			elif shouldPrint == True:
-				print(line)
+			# Don't allow 2 empty lines in a row
+			empty = len(line.strip()) == 0 # unsure why line.isspace() doesn't work here
+			if empty and prevEmpty:
+				continue
+
+			lineTest = line.lower().lstrip()
+			if "unable to" in lineTest:
+				continue
+
+			skipLine = False
+			ignoredStartStrings = [ 
+				"key  :",
+				"value:",
+				"natvis script",
+				"os_version:",
+				"buildlab_str:",
+				"osplatform_type:",
+				"osname:",
+				"failure_id_hash:",
+				"microsoft (r) windows debugger version",
+				"copyright (c) microsoft corporation. all rights reserved.",
+				"..............................................",
+				"line number information will be loaded",
+				"*                        exception analysis                                   *",
+				"*******************************************************************************",
+				"key_values_string:" ]
+			for ignoredStartString in ignoredStartStrings:
+				if lineTest.startswith(ignoredStartString):
+					skipLine = True
+					break
+			if skipLine:
+				continue
+
+			print(line)
+			prevEmpty = empty
 
 	if ShouldRunStep(f'SetupXbox'):
 		cleanupSharedFiles()
@@ -1603,19 +1635,27 @@ def TestXboxProjects(benchmarkFrames):
 		dumpFilePath = "NoNewCrashDumpWasFound"
 		timedOut = False
 		dumpFileFound = False
+		crashed = False
 
 		#Check if app terminatese or times out
 		print("Waiting for App to terminate")
 		timeout = time.time() + float(maxIdleTime)
-		while (isRunning != 0 or b"0x8000000A" in output) and time.time() < timeout:
+		while isRunning != 0 and time.time() < timeout:
 			output = XBoxCommand(command, False)
 			if 'unknown' in output[0]:
 				print("App successfully terminated.")
 				isRunning = 0
 			else:
-				time.sleep(0.7)
+				time.sleep(0.2)
+				if 'constrained' in output[0]:
+					crashed = True
+
+		if crashed:
+			print("Expecting to find a crash dump because the app was being contrained")
 
 		elapsedTime = time.time() - startTime
+
+		leaksDetected = False
 
 		# Timeout Error
 		if isRunning != 0:
@@ -1643,17 +1683,6 @@ def TestXboxProjects(benchmarkFrames):
 
 			leaksDetected = FindMemoryLeaks(memleakPath)
 
-			if testingComplete and leaksDetected == True:
-				errorOccured = True
-				failedTests.append({'name':appName, 'gpu':"", 'reason':"Memory Leaks", 'time':elapsedTime})
-			elif testingComplete:
-				print ("Successfully ran " + appName + "\n")
-				successfulTests.append({'name': appName, 'gpu': "", 'time':elapsedTime})
-			else:
-				errorOccured = True
-				print ("Application Terminated Early: " + appName + "\n")
-				failedTests.append({'name': appName, 'gpu': "", 'reason': "Runtime failure", 'time':elapsedTime})
-
 		# Ask the app to terminate, wait 1 second, only keep the stdout data from the returned tuple
 		appLog = ""
 		if dbgCapProc is not None:
@@ -1667,6 +1696,14 @@ def TestXboxProjects(benchmarkFrames):
 				except Exception as ex:
 					print("Error: failed to kill xbdbgcap with .kill()")
 					print(ex)
+
+		# Other than status, we can also check the debug output to be notified of a crash
+		if not crashed:
+			appLogLower = appLog.lower()
+			if "crash dump has ended" in appLogLower or "crash dump has begun" in appLogLower:
+				crashed = True
+		if crashed:
+			testingComplete = False
 
 		# Create a crash dump folder if it doesn't exist
 		if not os.path.exists(crashdump_path):
@@ -1682,7 +1719,8 @@ def TestXboxProjects(benchmarkFrames):
 		# Check every second and stop early if the dump count has increased
 		newDumpPaths = []
 		newDumpCount = 0
-		for i in range(5):
+		dumpDiscoveryAttempts = 15 if crashed else 3
+		for i in range(dumpDiscoveryAttempts):
 			time.sleep(1.0)
 			newDumpPaths = getCrashDumpFilePaths()
 			newDumpCount = len(newDumpPaths)
@@ -1690,17 +1728,43 @@ def TestXboxProjects(benchmarkFrames):
 				break
 
 		# Has a new crash dump been generated?
+		dumpFilePaths = []
 		if (newDumpCount > oldDumpCount):
 			for path in newDumpPaths:
 				# It's an old crash dump?
 				if path in oldDumpPaths:
 					continue
-				# It's from the right app?
-				if filenameWithoutExe in path:
-					dumpFilePath = path
-					testingComplete = False
-					dumpFileFound = True
-					break
+				# Note: the dump files do __not__ always contain the name of the program
+				# Yes, I have seen this happen in production for real
+				dumpFilePaths.append(path)
+				testingComplete = False
+				dumpFileFound = True
+
+		# Pick the first one with the app's name in it,
+		# otherwise pick the one at index 0
+		appNameFound = False
+		for path in dumpFilePaths:
+			if filenameWithoutExe.lower() in path.lower():
+				dumpFilePath = path
+				appNameFound = True
+				break
+		if len(dumpFilePaths) > 0 and not appNameFound:
+			dumpFilePath = dumpFilePaths[0]
+		if dumpFileFound:
+			print("Crash dump file found: " + dumpFilePath)
+
+		# We evaluate success only after we've searched for a new dump file
+		# Without this, the tests will sometimes pass
+		if testingComplete and leaksDetected == True:
+			errorOccured = True
+			failedTests.append({'name':appName, 'gpu':"", 'reason':"Memory Leaks", 'time':elapsedTime})
+		elif testingComplete:
+			print ("Successfully ran " + appName + "\n")
+			successfulTests.append({'name': appName, 'gpu': "", 'time':elapsedTime})
+		else:
+			errorOccured = True
+			print ("Application Terminated Early: " + appName + "\n")
+			failedTests.append({'name': appName, 'gpu': "", 'reason': "Runtime failure", 'time':elapsedTime})
 
 		# Print the application's log
 		print("")
@@ -1727,7 +1791,10 @@ def TestXboxProjects(benchmarkFrames):
 			printXBoxStackTrace()
 		elif timedOut == True:
 			print("Error: application timed out")
-			print("Error: failed to locate (mini)dump file")
+			print("Error: failed to generate/locate (mini)dump file")
+		elif crashed == True:
+			print("Error: application crashed")
+			print("Error: failed to generate/locate (mini)dump file")
 
 		cleanupSharedFiles()
 
@@ -2185,14 +2252,29 @@ class AndroidTester:
 						f.write(base64.b64decode(recordResult64))
 
 					print('Saving logcat...')
-					with open(f'{self.UNIT_TEST_NAME}.logcat','wb+') as f:
+					logcatFileName = f'{self.UNIT_TEST_NAME}.logcat'
+					logcatFileValid = False
+					with open(logcatFileName,'wb+') as f:
 						for line in logcatOutput:
-							f.write((str(line['message']) + '\n').encode('utf8'))
+							msg = str(line['message'])
+							if "debug   :" in msg.lower():
+								split = re.split("debug   :", msg, flags=re.IGNORECASE)
+								print(split[1])
+							f.write((msg + '\n').encode('utf8'))
+							logcatFileValid = True
 
 					print('Quitting driver...')
 					driver.lock()
 					driver.quit()
 
+					# ndk-stack is not a real executable, so we start cmd.exe to run it to emulate terminal behavior
+					if logcatFileValid == True:
+						print("Printing clean stack trace:")
+						ndkStackPath = os.environ["ANDROID_NDK"] + "\\prebuilt\\windows-x86_64\\bin\\ndk-stack"
+						ndkStackCommand = [ "cmd.exe", "/C", ndkStackPath, "-sym", "..\\Intermediate\\arm64-v8a", "-dump", logcatFileName ]
+						subprocess.run(ndkStackCommand, check=True)
+					else:
+						print("Can't print a stack trace because the logcat file is missing or empty")
 
 def TestAndroidProjects(benchmarkFrames, quest):
 	errorOccured = False
