@@ -165,17 +165,24 @@ void requestReload(const ReloadDesc* pReloadDesc)
 	gReloadDescriptor = *pReloadDesc;
 }
 
-void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
+void errorMessagePopup(const char* title, const char* msg, WindowHandle* windowHandle, errorMessagePopupCallbackFn callback)
 {
-#ifndef AUTOMATED_TESTING
+#if defined(AUTOMATED_TESTING)
+	LOGF(eERROR, title);
+	LOGF(eERROR, msg);
+#else
 	NSAlert* alert = [[NSAlert alloc] init];
-
+	
 	[alert setMessageText:[NSString stringWithCString:title encoding:[NSString defaultCStringEncoding]]];
 	[alert setInformativeText:[NSString stringWithCString:msg encoding:[NSString defaultCStringEncoding]]];
 	[alert setAlertStyle:NSAlertStyleCritical];
 	[alert addButtonWithTitle:@"OK"];
-	[alert beginSheetModalForWindow:[NSApplication sharedApplication].windows[0] completionHandler:nil];
+	[alert runModal];
 #endif
+	if (callback)
+	{
+		callback();
+	}
 }
 
 CustomMessageProcessor sCustomProc = nullptr;
@@ -661,6 +668,21 @@ char benchmarkOutput[1024] = { "\0" };
 			//if app init fails then exit the app
 			if (!pApp->Init())
 			{
+				if (pApp->mUnsupported)
+				{
+					errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []()
+					{
+						for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
+						{
+							[window close];
+						}
+						exitLog();
+						exit(0);
+					});
+					
+					return self;
+				}
+				
 				for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
 				{
 					[window close];
@@ -715,6 +737,11 @@ char benchmarkOutput[1024] = { "\0" };
 
 - (void)update
 {
+	if (pApp->mUnsupported)
+	{
+		return;
+	}
+	
 	float deltaTime = getHiresTimerSeconds(&deltaTimer, true);
 	// if framerate appears to drop below about 6, assume we're at a breakpoint and simulate 20fps.
 	if (deltaTime > 0.15f)

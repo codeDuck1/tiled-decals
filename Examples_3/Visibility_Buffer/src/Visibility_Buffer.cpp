@@ -737,6 +737,12 @@ public:
 		//check for init success
 		if (!pRenderer)
 			return false;
+		
+		if(!gGpuSettings.mBindlessSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
+			return false;
+		}
 
 		//turn off by default depending on gpu config rules
 		gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
@@ -810,16 +816,8 @@ public:
 		inputDesc.pJoystickTexture = "circlepad.tex";
 		if (!initInputSystem(&inputDesc))
 				return false;
-
-
 		/************************************************************************/
 		/************************************************************************/
-		if(!gGpuSettings.mBindlessSupported)
-		{
-			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
-			requestShutdown();
-		}
-
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
 		profiler.pRenderer = pRenderer;

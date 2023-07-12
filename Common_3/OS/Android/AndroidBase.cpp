@@ -70,6 +70,7 @@ static bool    gShowPlatformUI = true;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 static MemoryState gMemoryState = MEMORY_STATE_UNKNOWN;
+static errorMessagePopupCallbackFn gErrorMessagePopupCallback = NULL;
 
 /// CPU
 static CpuInfo gCpu;
@@ -102,6 +103,7 @@ CpuInfo* getCpuInfo() {
 extern "C"
 {
 	JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent) (JNIEnv* env, jobject obj, jint status);
+	JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed) (JNIEnv* env, jobject obj);
 }
 
 void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent) (JNIEnv* env, jobject obj, jint status)
@@ -111,6 +113,14 @@ void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)
 
 	LOGF(eINFO, "Thermal status event: %s (%d)", getThermalStatusString(thermalStatus), thermalStatus);
 	gThermalStatus = thermalStatus;
+}
+
+void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed) (JNIEnv* env, jobject obj)
+{
+	if (gErrorMessagePopupCallback)
+	{
+		gErrorMessagePopupCallback();
+	}
 }
 
 // this callback is called only for states other then MEMORYADVICE_STATE_OK.
@@ -209,16 +219,25 @@ void requestReload(const ReloadDesc* pReloadDesc)
 	gReloadDescriptor = *pReloadDesc;
 }
 
-void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
+void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle, errorMessagePopupCallbackFn callback)
 {
-#if !defined(QUEST_VR)
-	ASSERT(windowHandle);
+#if defined(AUTOMATED_TESTING) || defined(QUEST_VR)
+	LOGF(eERROR, title);
+	LOGF(eERROR, msg);
+	if (callback)
+	{
+		callback();
+	}
+#else
+	ASSERT(handle);
+	gErrorMessagePopupCallback = callback;
 
-	WindowHandle* handle = (WindowHandle*)windowHandle;
 	JNIEnv* jni = 0;
 	handle->activity->vm->AttachCurrentThread(&jni, NULL);
 	if (!jni)
+	{
 		return;
+	}
 
 	jclass clazz = jni->GetObjectClass(handle->activity->clazz);
 	jmethodID methodID = jni->GetMethodID(clazz, "showAlert", "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -517,14 +536,40 @@ int AndroidMain(void* param, IApp* app)
 
     if (!pApp->Init())
     {
-        abort();
+		if (pApp->mUnsupported)
+		{
+			android_app->onAppCmd = NULL;
+			android_app->onInputEvent = NULL;
+			static bool popupClosed = false;
+			errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = true; });
+			while (!popupClosed)
+			{
+				// Used to poll the events in the main loop
+				int                  events;
+				android_poll_source* source;
+				if (ALooper_pollAll(windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
+				{
+					if (source != NULL)
+						source->process(android_app, source);
+				}
+			}
+			exitLog();
+#ifdef AUTOMATED_TESTING
+			while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
+#endif
+			exit(0);
+		}
+		abort();
     }
 
 	setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
 	pSettings->mInitialized = true;
 
 #ifdef AUTOMATED_TESTING
-	if (pSettings->mBenchmarking) setAggregateFrames(targetFrameCount / 2);
+	if (pSettings->mBenchmarking)
+	{
+		setAggregateFrames(targetFrameCount / 2);
+	}
 #endif
 
 	bool quit = false;

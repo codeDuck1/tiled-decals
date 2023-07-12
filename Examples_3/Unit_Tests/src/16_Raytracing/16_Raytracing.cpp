@@ -601,6 +601,12 @@ public:
 		gRaytracingSupported = pRenderer->pGpu->mSettings.mRaytracingSupported;
 		gRayQuerySupported = pRenderer->pGpu->mSettings.mRayQuerySupported;
 		gRayPipelineSupported = pRenderer->pGpu->mSettings.mRayPipelineSupported;
+		
+		if (!gRaytracingSupported)
+		{
+			ShowUnsupportedMessage("GPU does not support hardware raytracing");
+			return false;
+		}
 
 		initResourceLoaderInterface(pRenderer);
 

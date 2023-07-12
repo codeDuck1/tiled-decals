@@ -112,17 +112,23 @@ void requestShutdown()
 CustomMessageProcessor sCustomProc = nullptr;
 void setCustomMessageProcessor(CustomMessageProcessor proc) { sCustomProc = proc; }
 
-void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
+void errorMessagePopup(const char* title, const char* msg, WindowHandle* windowHandle, errorMessagePopupCallbackFn callback)
 {
-#ifndef AUTOMATED_TESTING
+#if defined(AUTOMATED_TESTING)
+	LOGF(eERROR, title);
+	LOGF(eERROR, msg);
+#else
 	GtkDialogFlags flags = GTK_DIALOG_MODAL;
 	GtkWidget*     dialog = gtk_message_dialog_new(NULL, flags, GTK_MESSAGE_INFO, GTK_BUTTONS_OK, "%s", msg);
 	gtk_window_set_title(GTK_WINDOW(dialog), title);
 	gtk_dialog_run(GTK_DIALOG(dialog));
 	gtk_widget_destroy(GTK_WIDGET(dialog));
-	while (g_main_context_iteration(NULL, false))
-		;
+	while (g_main_context_iteration(NULL, false));
 #endif
+	if (callback)
+	{
+		callback();
+	}
 }
 
 //------------------------------------------------------------------------
@@ -334,7 +340,16 @@ int LinuxMain(int argc, char** argv, IApp* app)
 #endif
 
 	if (!pApp->Init())
+	{
+		if (pApp->mUnsupported)
+		{
+			errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, NULL);
+			exitLog();
+			return 0;
+		}
+		
 		return EXIT_FAILURE;
+	}
 
     setupPlatformUI(pSettings->mWidth, pSettings->mHeight); 
 	pApp->mSettings.mInitialized = true;

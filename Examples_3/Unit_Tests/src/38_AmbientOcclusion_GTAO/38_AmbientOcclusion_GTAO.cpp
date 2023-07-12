@@ -229,6 +229,32 @@ uint32_t         gDenoisePasses = 3;
 bool             gShowDebugTargets = true;
 bool             bOddDenoisePassesLastFrame = gDenoisePasses % 2 != 0;
 
+#define FOREACH_SETTING(X) \
+	X(BindlessSupported , 1)
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x;
+#define GENERATE_VALUE(x, y) y,
+#define INIT_STRUCT(s) s = { FOREACH_SETTING(GENERATE_VALUE) }
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 class AmbientOcclusion_GTAO : public IApp
 {
 public:
@@ -256,13 +282,27 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
-		RendererDesc settings;
-		memset(&settings, 0, sizeof(settings));
+		INIT_STRUCT(gGpuSettings);
+
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.mNumSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
+
+		RendererDesc settings = {};
 		settings.mShaderTarget = SHADER_TARGET_6_0;
+		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
+
 		//check for init success
 		if (!pRenderer)
 			return false;
+
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			ShowUnsupportedMessage("GPU does not support enough bindless texture entries");
+			return false;
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;

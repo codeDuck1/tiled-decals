@@ -652,7 +652,7 @@ class CodeHotReload : public IApp
 
 			if (buildCommand == nullptr)
 			{
-				errorMessagePopup("Couldn't find vswhere.exe", "We couldn't find the Visual Studio installer in the default installation path. Without that we can't locate msbuild.exe", (void*)pWindowDesc->handle.window);
+				errorMessagePopup("Couldn't find vswhere.exe", "We couldn't find the Visual Studio installer in the default installation path. Without that we can't locate msbuild.exe", &pWindowDesc->handle, NULL);
 				return;
 			}
 
@@ -694,7 +694,7 @@ class CodeHotReload : public IApp
 				char message[1024] = {};
 				snprintf(message, sizeof(message), "Compilation of the Hot Reloadable module failed.\nPlease check the log file in:\n%s", buildLogFile);
 
-				errorMessagePopup("Build Failed", message, (void*)pWindowDesc->handle.window);
+				errorMessagePopup("Build Failed", message, &pWindowDesc->handle, NULL);
 			}
 		};
 		luaRegisterWidget(widget);

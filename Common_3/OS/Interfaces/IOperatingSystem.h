@@ -390,7 +390,8 @@ FORGE_API void requestReload(const ReloadDesc* pReloadDesc);
 
 // API functions
 FORGE_API void requestShutdown(void);
-FORGE_API void errorMessagePopup(const char* title, const char* msg, void* windowHandle);
+typedef void(*errorMessagePopupCallbackFn)(void);
+FORGE_API void errorMessagePopup(const char* title, const char* msg, WindowHandle* windowHandle, errorMessagePopupCallbackFn callback);
 
 // Custom processing of OS pipe messages
 typedef int32_t (*CustomMessageProcessor)(WindowDesc* pWindow, void* msg);
