@@ -114,8 +114,6 @@ int32_t gRenderModeToggles = 0;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
-static bool gWaveOpsSupported = false;
-
 static HiresTimer gTimer;
 
 struct Vertex
@@ -160,11 +158,16 @@ class WaveIntrinsics: public IApp
 		if (!pRenderer)
 			return false;
 
-		gWaveOpsSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
+		const bool waveOpsSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
+		if (!waveOpsSupported)
+		{
+			ShowUnsupportedMessage("GPU does not support all required wave ops - BASIC | SHUFFLE | QUAD | ARITHMETIC | VOTE");
+			return false;
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -245,32 +248,24 @@ class WaveIntrinsics: public IApp
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.05f);
 		uiCreateComponent("Render Modes", &guiDesc, &pGui);
 
-		if (gWaveOpsSupported)
-		{
-			const char* m_labels[RenderModeCount] = {};
-			m_labels[RenderMode1] = "1. Normal render.\n";
-			m_labels[RenderMode2] = "2. Color pixels by lane indices.\n";
-			m_labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
-			m_labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
-			m_labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
-			m_labels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
-			m_labels[RenderMode7] = "7. Average the color in a wave.\n";
-			m_labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
-			m_labels[RenderMode9] = "9. Color pixels by their quad id.\n";
+		const char* m_labels[RenderModeCount] = {};
+		m_labels[RenderMode1] = "1. Normal render.\n";
+		m_labels[RenderMode2] = "2. Color pixels by lane indices.\n";
+		m_labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
+		m_labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
+		m_labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
+		m_labels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
+		m_labels[RenderMode7] = "7. Average the color in a wave.\n";
+		m_labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
+		m_labels[RenderMode9] = "9. Color pixels by their quad id.\n";
 
-			// Radio Buttons
-			for (uint32_t i = 0; i < RenderModeCount; ++i)
-			{
-				RadioButtonWidget modeToggle;
-				modeToggle.pData = &gRenderModeToggles;
-				modeToggle.mRadioId = i;
-				luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
-			}
-		}
-		else
+		// Radio Buttons
+		for (uint32_t i = 0; i < RenderModeCount; ++i)
 		{
-			LabelWidget notSupportedLabel;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Some of wave ops are not supported on this GPU", &notSupportedLabel, WIDGET_TYPE_LABEL));
+			RadioButtonWidget modeToggle;
+			modeToggle.pData = &gRenderModeToggles;
+			modeToggle.mRadioId = i;
+			luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
 		}
 
 		InputSystemDesc inputDesc = {};
@@ -281,16 +276,16 @@ class WaveIntrinsics: public IApp
 			return false;
 
 		// App Actions
-		InputActionDesc actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+		InputActionDesc actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
 			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-			if(winDesc->fullScreen)
+			if (winDesc->fullScreen)
 				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
 			else
 				setFullscreen(winDesc);
 			return true;
-		}, this};
+		}, this };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
+		actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; } };
 		addInputAction(&actionDesc);
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -300,17 +295,17 @@ class WaveIntrinsics: public IApp
 			}
 			return true;
 		};
-		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { pMovePosition = NULL; gMoveDelta = ctx->mFloat2; return true; }};
+		actionDesc = { DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { pMovePosition = NULL; gMoveDelta = ctx->mFloat2; return true; } };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {
+		actionDesc = { DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {
 			if (ctx->mBool && !uiIsFocused())
 				pMovePosition = ctx->pPosition;
 			else
 				pMovePosition = NULL;
 			return true;
-		}};
+		} };
 		addInputAction(&actionDesc);
-		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
+		GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
@@ -494,16 +489,13 @@ class WaveIntrinsics: public IApp
 		cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
 		// wave debug
-		if (gWaveOpsSupported)
-		{
-			const uint32_t triangleStride = sizeof(Vertex);
-			cmdBeginDebugMarker(cmd, 0, 0, 1, "Wave Shader");
-			cmdBindPipeline(cmd, pPipelineWave);
-			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
-			cmdBindVertexBuffer(cmd, 1, &pVertexBufferTriangle, &triangleStride, NULL);
-			cmdDraw(cmd, 3, 0);
-			cmdEndDebugMarker(cmd);
-		}
+		const uint32_t triangleStride = sizeof(Vertex);
+		cmdBeginDebugMarker(cmd, 0, 0, 1, "Wave Shader");
+		cmdBindPipeline(cmd, pPipelineWave);
+		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
+		cmdBindVertexBuffer(cmd, 1, &pVertexBufferTriangle, &triangleStride, NULL);
+		cmdDraw(cmd, 3, 0);
+		cmdEndDebugMarker(cmd);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
@@ -519,7 +511,7 @@ class WaveIntrinsics: public IApp
 
 		const uint32_t quadStride = sizeof(Vertex2);
 		cmdBindPipeline(cmd, pPipelineMagnify);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
+		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetTexture);
 		cmdBindVertexBuffer(cmd, 1, &pVertexBufferQuad, &quadStride, NULL);
 		cmdDrawInstanced(cmd, 6, 0, 2, 0);
@@ -610,7 +602,7 @@ class WaveIntrinsics: public IApp
 		rootDesc.mStaticSamplerCount = 1;
 		rootDesc.ppStaticSamplerNames = pStaticSamplers;
 		rootDesc.ppStaticSamplers = &pSamplerPointWrap;
-		rootDesc.mShaderCount = gWaveOpsSupported ? 2 : 1;
+		rootDesc.mShaderCount = 2;
 		rootDesc.ppShaders = pShaders;
 		addRootSignature(pRenderer, &rootDesc, &pRootSignature);
 	}
@@ -622,31 +614,25 @@ class WaveIntrinsics: public IApp
 
 	void addShaders()
 	{
-		if (gWaveOpsSupported)
-		{
-			ShaderLoadDesc waveShader       = {};
-			waveShader.mStages[0].pFileName = "wave.vert";
-			waveShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			waveShader.mStages[1].pFileName = "wave.frag";
-			waveShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			addShader(pRenderer, &waveShader, &pShaderWave);
-		}
+		ShaderLoadDesc waveShader = {};
+		waveShader.mStages[0].pFileName = "wave.vert";
+		waveShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		waveShader.mStages[1].pFileName = "wave.frag";
+		waveShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		addShader(pRenderer, &waveShader, &pShaderWave);
 
-		ShaderLoadDesc magnifyShader       = {};
+		ShaderLoadDesc magnifyShader = {};
 		magnifyShader.mStages[0].pFileName = "magnify.vert";
-		magnifyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		magnifyShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		magnifyShader.mStages[1].pFileName = "magnify.frag";
-		magnifyShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		magnifyShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &magnifyShader, &pShaderMagnify);
 	}
 
 	void removeShaders()
 	{
 		removeShader(pRenderer, pShaderMagnify);
-		if (gWaveOpsSupported)
-		{
-			removeShader(pRenderer, pShaderWave);
-		}
+		removeShader(pRenderer, pShaderWave);
 	}
 
 	void addPipelines()
@@ -684,10 +670,7 @@ class WaveIntrinsics: public IApp
 		pipelineSettings.pShaderProgram = pShaderWave;
 		pipelineSettings.pVertexLayout = &vertexLayout;
 		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
-		if (gWaveOpsSupported)
-		{
-			addPipeline(pRenderer, &desc, &pPipelineWave);
-		}
+		addPipeline(pRenderer, &desc, &pPipelineWave);
 
 		//layout and pipeline for skybox draw
 		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
@@ -703,10 +686,7 @@ class WaveIntrinsics: public IApp
 	void removePipelines()
 	{
 		removePipeline(pRenderer, pPipelineMagnify);
-		if (gWaveOpsSupported)
-		{
-			removePipeline(pRenderer, pPipelineWave);
-		}
+		removePipeline(pRenderer, pPipelineWave);
 	}
 
 	void prepareDescriptorSets()

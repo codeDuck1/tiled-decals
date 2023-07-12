@@ -128,11 +128,18 @@ void requestReload(const ReloadDesc* pReloadDesc)
 	gReloadDescriptor = *pReloadDesc;
 }
 
-void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
+void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle, errorMessagePopupCallbackFn callback)
 {
-#ifndef AUTOMATED_TESTING
-	MessageBoxA((HWND)windowHandle, msg, title, MB_OK);
+#if defined(AUTOMATED_TESTING)
+	LOGF(eERROR, title);
+	LOGF(eERROR, msg);
+#else
+	MessageBoxA((HWND)handle->window, msg, title, MB_OK);
 #endif
+	if (callback)
+	{
+		callback();
+	}
 }
 
 CustomMessageProcessor sCustomProc = nullptr;
@@ -501,7 +508,16 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		Timer t;
 		initTimer(&t);
 		if (!pApp->Init())
+		{
+			if (pApp->mUnsupported)
+			{
+				errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, NULL);
+				exitLog();
+				return 0;
+			}
+			
 			return EXIT_FAILURE;
+		}
 
 		setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
 		pSettings->mInitialized = true;
@@ -546,7 +562,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 					"Graphics Device Lost",
 					"Connection to the graphics device has been lost.\nPlease verify the integrity of your graphics drivers.\nCheck the "
 					"logs for further details.",
-					&pApp->pWindow->handle.window);
+					&pApp->pWindow->handle, NULL);
 			}
 
 			if (gResetDescriptor.mType & RESET_TYPE_GRAPHIC_CARD_SWITCH)

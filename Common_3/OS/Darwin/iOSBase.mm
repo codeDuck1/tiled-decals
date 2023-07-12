@@ -137,14 +137,27 @@ void requestReload(const ReloadDesc* pReloadDesc)
 	gReloadDescriptor = *pReloadDesc;
 }
 
-void errorMessagePopup(const char* title, const char* msg, void* windowHandle)
+void errorMessagePopup(const char* title, const char* msg, WindowHandle* windowHandle, errorMessagePopupCallbackFn callback)
 {
-#ifndef AUTOMATED_TESTING
+#if defined(AUTOMATED_TESTING)
+	LOGF(eERROR, title);
+	LOGF(eERROR, msg);
+	if (callback)
+	{
+		callback();
+	}
+#else
 	UIAlertController* alert = [UIAlertController alertControllerWithTitle:[NSString stringWithUTF8String:title]
 																   message:[NSString stringWithUTF8String:msg]
 															preferredStyle:UIAlertControllerStyleAlert];
 
-	UIAlertAction* okAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil];
+	UIAlertAction* okAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction*)
+			{
+				if (callback)
+				{
+					callback();
+				}
+			}];
 
 	[alert addAction:okAction];
 	UIViewController* vc = [[[[UIApplication sharedApplication] delegate] window] rootViewController];
@@ -536,7 +549,15 @@ char benchmarkOutput[1024] = { "\0" };
 #endif
 			
 			if (!pApp->Init())
+			{
+				if (pApp->mUnsupported)
+				{
+					errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, [](){ exitLog(); exit(0); });
+					return self;
+				}
+				
 				exit(1);
+			}
 			
 			setupPlatformUI();
 			pApp->mSettings.mInitialized = true;
@@ -600,7 +621,12 @@ char benchmarkOutput[1024] = { "\0" };
 }
 
 - (void)update
-{	
+{
+	if (pApp->mUnsupported)
+	{
+		return;
+	}
+	
 	float deltaTime = getHiresTimerSeconds(&deltaTimer, true);
 	// if framerate appears to drop below about 6, assume we're at a breakpoint and simulate 20fps.
 	if (deltaTime > 0.15f)
@@ -645,6 +671,10 @@ char benchmarkOutput[1024] = { "\0" };
 
 - (void)shutdown
 {
+	if (pApp->mUnsupported)
+	{
+		return;
+	}
 #ifdef AUTOMATED_TESTING
 	if (pSettings->mBenchmarking)
 	{

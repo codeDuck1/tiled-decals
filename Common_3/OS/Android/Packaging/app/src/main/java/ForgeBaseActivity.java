@@ -125,8 +125,8 @@ public class ForgeBaseActivity extends NativeActivity
     );
   }
 
-  // Use a semaphore to create a modal dialog
-  private final Semaphore alertSemaphore = new Semaphore(0, true);
+  private static native void nativeOnAlertClosed();
+	
   // This function will be called from C++ by name and signature
   public void showAlert(final String title, final String message)
   {
@@ -142,19 +142,13 @@ public class ForgeBaseActivity extends NativeActivity
             {
               public void onClick(DialogInterface dialog, int id)
               {
-                alertSemaphore.release();
+                nativeOnAlertClosed();
               }
             })
           .setCancelable(false)
-          .create()
           .show();
       }
     });
-    try
-    {
-      alertSemaphore.acquire();
-    }
-    catch (InterruptedException e) {}
   }
   
   // Native thermal event entry point defined in AndroidBase.cpp

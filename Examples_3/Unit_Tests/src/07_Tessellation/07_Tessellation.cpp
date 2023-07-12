@@ -53,8 +53,6 @@
 
 ICameraController* pCameraController = NULL;
 
-static bool gTessellationSupported = false;
-
 // Grass Parameters
 static const unsigned int NUM_BLADES = 1 << 16;
 #define MIN_HEIGHT 1.3f
@@ -227,11 +225,11 @@ class Tessellation: public IApp
 	bool Init()
 	{
 		// FILE PATHS
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES,	"CompiledShaders");
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,		"GPUCfg");
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,			"Fonts");
-		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,			"Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
 		initNoise();
 
@@ -255,10 +253,15 @@ class Tessellation: public IApp
 		if (!pRenderer)
 			return false;
 
-        gTessellationSupported = pRenderer->pGpu->mSettings.mTessellationSupported;
+		bool tessellation = pRenderer->pGpu->mSettings.mTessellationSupported;
 #if defined(METAL)
-        gTessellationSupported &= pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported;
+		tessellation &= pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported;
 #endif
+		if (!tessellation)
+		{
+			ShowUnsupportedMessage("GPU does not support tessellation");
+			return false;
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -381,67 +384,55 @@ class Tessellation: public IApp
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
 			scriptDescs[i].pScriptFileName = gTestScripts[i];
-
-		if(gTessellationSupported)
-		{
-			luaDefineScripts(scriptDescs, numScripts);
-		}
+		luaDefineScripts(scriptDescs, numScripts);
 
 		uiCreateComponent("Tessellation Properties", &guiDesc, &pGui);
 
-		if (gTessellationSupported)
-		{
-			static const char* enumNames[] = {
-				"SOLID",
-				"WIREFRAME",
-			};
+		static const char* enumNames[] = {
+			"SOLID",
+			"WIREFRAME",
+		};
 
-			static const char* enumWindNames[] = {
-				"STRAIGHT",
-				"RADIAL",
-			};
+		static const char* enumWindNames[] = {
+			"STRAIGHT",
+			"RADIAL",
+		};
 
-			DropdownWidget fillModeDropdown;
-			fillModeDropdown.pData = &gFillMode;
-			fillModeDropdown.pNames = enumNames;
-			fillModeDropdown.mCount = sizeof(enumNames) / sizeof(enumNames[0]);
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Fill Mode : ", &fillModeDropdown, WIDGET_TYPE_DROPDOWN));
+		DropdownWidget fillModeDropdown;
+		fillModeDropdown.pData = &gFillMode;
+		fillModeDropdown.pNames = enumNames;
+		fillModeDropdown.mCount = sizeof(enumNames) / sizeof(enumNames[0]);
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Fill Mode : ", &fillModeDropdown, WIDGET_TYPE_DROPDOWN));
 
-			DropdownWidget windModeDropdown;
-			windModeDropdown.pData = &gWindMode;
-			windModeDropdown.pNames = enumWindNames;
-			windModeDropdown.mCount = sizeof(enumWindNames) / sizeof(enumWindNames[0]);
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Mode : ", &windModeDropdown, WIDGET_TYPE_DROPDOWN));
+		DropdownWidget windModeDropdown;
+		windModeDropdown.pData = &gWindMode;
+		windModeDropdown.pNames = enumWindNames;
+		windModeDropdown.mCount = sizeof(enumWindNames) / sizeof(enumWindNames[0]);
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Mode : ", &windModeDropdown, WIDGET_TYPE_DROPDOWN));
 
-			SliderFloatWidget windSpeedSlider;
-			windSpeedSlider.pData = &gWindSpeed;
-			windSpeedSlider.mMin = 1.0f;
-			windSpeedSlider.mMax = 100.0f;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Speed : ", &windSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT));
+		SliderFloatWidget windSpeedSlider;
+		windSpeedSlider.pData = &gWindSpeed;
+		windSpeedSlider.mMin = 1.0f;
+		windSpeedSlider.mMax = 100.0f;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Speed : ", &windSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT));
 
-			SliderFloatWidget waveWidthSlider;
-			waveWidthSlider.pData = &gWindWidth;
-			waveWidthSlider.mMin = 1.0f;
-			waveWidthSlider.mMax = 20.0f;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Wave Width : ", &waveWidthSlider, WIDGET_TYPE_SLIDER_FLOAT));
+		SliderFloatWidget waveWidthSlider;
+		waveWidthSlider.pData = &gWindWidth;
+		waveWidthSlider.mMin = 1.0f;
+		waveWidthSlider.mMax = 20.0f;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Wave Width : ", &waveWidthSlider, WIDGET_TYPE_SLIDER_FLOAT));
 
-			SliderFloatWidget windStrengthSlider;
-			windStrengthSlider.pData = &gWindStrength;
-			windStrengthSlider.mMin = 1.0f;
-			windStrengthSlider.mMax = 100.0f;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Strength : ", &windStrengthSlider, WIDGET_TYPE_SLIDER_FLOAT));
+		SliderFloatWidget windStrengthSlider;
+		windStrengthSlider.pData = &gWindStrength;
+		windStrengthSlider.mMin = 1.0f;
+		windStrengthSlider.mMax = 100.0f;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Wind Strength : ", &windStrengthSlider, WIDGET_TYPE_SLIDER_FLOAT));
 
-			SliderUintWidget maxTesLevel;
-			maxTesLevel.pData = &gMaxTessellationLevel;
-			maxTesLevel.mMin = 1;
-			maxTesLevel.mMax = 10;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Max Tessellation Level : ", &maxTesLevel, WIDGET_TYPE_SLIDER_UINT));
-		}
-		else
-		{
-			LabelWidget notSupportedLabel;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, "Tessellation is not supported on this GPU", &notSupportedLabel, WIDGET_TYPE_LABEL));
-		}
+		SliderUintWidget maxTesLevel;
+		maxTesLevel.pData = &gMaxTessellationLevel;
+		maxTesLevel.mMin = 1;
+		maxTesLevel.mMax = 10;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Max Tessellation Level : ", &maxTesLevel, WIDGET_TYPE_SLIDER_UINT));
 
 		DropdownWidget ddTestScripts;
 		ddTestScripts.pData = &gCurrentScriptIndex;
@@ -479,18 +470,18 @@ class Tessellation: public IApp
 			return false;
 
 		// App Actions
-		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
+		InputActionDesc actionDesc = { DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+		actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
 			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-			if(winDesc->fullScreen)
+			if (winDesc->fullScreen)
 				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
 			else
 				setFullscreen(winDesc);
 			return true;
-		}, this};
+		}, this };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
+		actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; } };
 		addInputAction(&actionDesc);
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -511,15 +502,15 @@ class Tessellation: public IApp
 			}
 			return true;
 		};
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL};
+		actionDesc = { DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL};
+		actionDesc = { DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL};
+		actionDesc = { DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
+		actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; } };
 		addInputAction(&actionDesc);
-		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
+		GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
@@ -746,30 +737,27 @@ class Tessellation: public IApp
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
-		if (gTessellationSupported)
-		{
-			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Pass");
+		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Pass");
 
-			// Draw computed results
-			if (gFillMode == FILL_MODE_SOLID)
-				cmdBindPipeline(cmd, pGrassPipeline);
-			else if (gFillMode == FILL_MODE_WIREFRAME)
-				cmdBindPipeline(cmd, pGrassPipelineForWireframe);
+		// Draw computed results
+		if (gFillMode == FILL_MODE_SOLID)
+			cmdBindPipeline(cmd, pGrassPipeline);
+		else if (gFillMode == FILL_MODE_WIREFRAME)
+			cmdBindPipeline(cmd, pGrassPipelineForWireframe);
 
-			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGrass);
+		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGrass);
 
 #ifndef METAL
-			const uint32_t stride = sizeof(Blade);
-			cmdBindVertexBuffer(cmd, 1, &pCulledBladeStorageBuffer, &stride, NULL);
+		const uint32_t stride = sizeof(Blade);
+		cmdBindVertexBuffer(cmd, 1, &pCulledBladeStorageBuffer, &stride, NULL);
 #else
-			// When using tessellation on Metal, you should always bind the tessellationFactors buffer and the controlPointBuffer together as vertex buffer (following this order).
-			Buffer* tessBuffers[] = { pTessFactorsBuffer, pHullOutputBuffer };
-			const uint32_t strides[] = { sizeof(Blade), sizeof(HullOut) };
-			cmdBindVertexBuffer(cmd, 2, tessBuffers, strides, NULL);
+		// When using tessellation on Metal, you should always bind the tessellationFactors buffer and the controlPointBuffer together as vertex buffer (following this order).
+		Buffer* tessBuffers[] = { pTessFactorsBuffer, pHullOutputBuffer };
+		const uint32_t strides[] = { sizeof(Blade), sizeof(HullOut) };
+		cmdBindVertexBuffer(cmd, 2, tessBuffers, strides, NULL);
 #endif
-			cmdExecuteIndirect(cmd, pIndirectCommandSignature, 1, pBladeNumBuffer, 0, NULL, 0);
-			cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-		}
+		cmdExecuteIndirect(cmd, pIndirectCommandSignature, 1, pBladeNumBuffer, 0, NULL, 0);
+		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
@@ -793,8 +781,8 @@ class Tessellation: public IApp
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		gFrameTimeDraw.mFontID = gFontID;
-        float2 txtSize = cmdDrawCpuProfile(cmd, float2(8, 15), &gFrameTimeDraw);
-        cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &gFrameTimeDraw);
+		float2 txtSize = cmdDrawCpuProfile(cmd, float2(8, 15), &gFrameTimeDraw);
+		cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &gFrameTimeDraw);
 
 		cmdDrawUserInterface(cmd);
 		cmdEndDebugMarker(cmd);
@@ -852,19 +840,16 @@ class Tessellation: public IApp
 
 	void addDescriptorSets()
 	{
-		if (gTessellationSupported)
-		{
-			DescriptorSetDesc setDesc = { pGrassRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrass);
+		DescriptorSetDesc setDesc = { pGrassRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrass);
 #ifdef METAL
-			setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[0]);
-			setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[1]);
+		setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[0]);
+		setDesc = { pGrassVertexHullRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGrassVertexHull[1]);
 #endif
-		}
 
-		DescriptorSetDesc setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[0]);
 		setDesc = { pComputeRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCompute[1]);
@@ -872,31 +857,23 @@ class Tessellation: public IApp
 
 	void removeDescriptorSets()
 	{
-		if (gTessellationSupported)
-		{
-			removeDescriptorSet(pRenderer, pDescriptorSetGrass);
-
+		removeDescriptorSet(pRenderer, pDescriptorSetGrass);
 #ifdef METAL
-			removeDescriptorSet(pRenderer, pDescriptorSetGrassVertexHull[0]);
-			removeDescriptorSet(pRenderer, pDescriptorSetGrassVertexHull[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetGrassVertexHull[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetGrassVertexHull[1]);
 #endif
-		}
-
 		removeDescriptorSet(pRenderer, pDescriptorSetCompute[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetCompute[1]);
 	}
 
 	void addRootSignatures()
 	{
-		if (gTessellationSupported)
-		{
-			RootSignatureDesc grassRootDesc = { &pGrassShader, 1 };
-			addRootSignature(pRenderer, &grassRootDesc, &pGrassRootSignature);
+		RootSignatureDesc grassRootDesc = { &pGrassShader, 1 };
+		addRootSignature(pRenderer, &grassRootDesc, &pGrassRootSignature);
 #ifdef METAL
-			RootSignatureDesc vertexHullRootDesc = { &pGrassVertexHullShader, 1 };
-			addRootSignature(pRenderer, &vertexHullRootDesc, &pGrassVertexHullRootSignature);
+		RootSignatureDesc vertexHullRootDesc = { &pGrassVertexHullShader, 1 };
+		addRootSignature(pRenderer, &vertexHullRootDesc, &pGrassVertexHullRootSignature);
 #endif
-		}
 
 		RootSignatureDesc computeRootDesc = { &pComputeShader, 1 };
 		addRootSignature(pRenderer, &computeRootDesc, &pComputeRootSignature);
@@ -913,13 +890,10 @@ class Tessellation: public IApp
 
 	void removeRootSignatures()
 	{
-		if (gTessellationSupported)
-		{
 #ifdef METAL
-			removeRootSignature(pRenderer, pGrassVertexHullRootSignature);
+		removeRootSignature(pRenderer, pGrassVertexHullRootSignature);
 #endif
-			removeRootSignature(pRenderer, pGrassRootSignature);
-		}
+		removeRootSignature(pRenderer, pGrassRootSignature);
 
 		removeIndirectCommandSignature(pRenderer, pIndirectCommandSignature);
 
@@ -928,50 +902,44 @@ class Tessellation: public IApp
 
 	void addShaders()
 	{
-		if (gTessellationSupported)
-		{
 #if !defined(METAL)
-			ShaderLoadDesc grassShader       = {};
-			grassShader.mStages[0].pFileName = "grass.vert";
-			grassShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			grassShader.mStages[1].pFileName = "grass.frag";
-			grassShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			grassShader.mStages[2].pFileName = "grass.tesc";
-			grassShader.mStages[2].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-			grassShader.mStages[3].pFileName = "grass.tese";
-			grassShader.mStages[3].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc grassShader = {};
+		grassShader.mStages[0].pFileName = "grass.vert";
+		grassShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		grassShader.mStages[1].pFileName = "grass.frag";
+		grassShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		grassShader.mStages[2].pFileName = "grass.tesc";
+		grassShader.mStages[2].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		grassShader.mStages[3].pFileName = "grass.tese";
+		grassShader.mStages[3].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 #else
-			ShaderLoadDesc grassVertexHullShader       = {};
-			grassVertexHullShader.mStages[0].pFileName = "grass.tesc.comp";
+		ShaderLoadDesc grassVertexHullShader = {};
+		grassVertexHullShader.mStages[0].pFileName = "grass.tesc.comp";
 
-			ShaderLoadDesc grassShader       = {};
-			grassShader.mStages[0].pFileName = "grass.tese.vert";
-			grassShader.mStages[1].pFileName = "grass.frag";
+		ShaderLoadDesc grassShader = {};
+		grassShader.mStages[0].pFileName = "grass.tese.vert";
+		grassShader.mStages[1].pFileName = "grass.frag";
 #endif
 
-			addShader(pRenderer, &grassShader, &pGrassShader);
+		addShader(pRenderer, &grassShader, &pGrassShader);
 
 #ifdef METAL
-			addShader(pRenderer, &grassVertexHullShader, &pGrassVertexHullShader);
+		addShader(pRenderer, &grassVertexHullShader, &pGrassVertexHullShader);
 #endif
-		}
 
-		ShaderLoadDesc computeShader       = {};
+		ShaderLoadDesc computeShader = {};
 		computeShader.mStages[0].pFileName = "compute.comp";
-		computeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		computeShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &computeShader, &pComputeShader);
 	}
 
 	void removeShaders()
 	{
-		if (gTessellationSupported)
-		{
 #ifdef METAL
-			removeShader(pRenderer, pGrassVertexHullShader);
+		removeShader(pRenderer, pGrassVertexHullShader);
 #endif
 
-			removeShader(pRenderer, pGrassShader);
-		}
+		removeShader(pRenderer, pGrassShader);
 
 		removeShader(pRenderer, pComputeShader);
 	}
@@ -985,103 +953,97 @@ class Tessellation: public IApp
 		computePipelineDesc.pShaderProgram = pComputeShader;
 		addPipeline(pRenderer, &pipelineDesc, &pComputePipeline);
 
-		if (gTessellationSupported)
-		{
-			VertexLayout vertexLayout = {};
-			vertexLayout.mBindingCount = 1;
+		VertexLayout vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
 #ifndef METAL
-			vertexLayout.mAttribCount = 4;
+		vertexLayout.mAttribCount = 4;
 #else
-			vertexLayout.mAttribCount = 5;
+		vertexLayout.mAttribCount = 5;
 
-			pipelineDesc = {};
-			pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
-			ComputePipelineDesc& grassVertexHullPipelineDesc = pipelineDesc.mComputeDesc;
-			grassVertexHullPipelineDesc.pRootSignature = pGrassVertexHullRootSignature;
-			grassVertexHullPipelineDesc.pShaderProgram = pGrassVertexHullShader;
-			addPipeline(pRenderer, &pipelineDesc, &pGrassVertexHullPipeline);
+		pipelineDesc = {};
+		pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+		ComputePipelineDesc& grassVertexHullPipelineDesc = pipelineDesc.mComputeDesc;
+		grassVertexHullPipelineDesc.pRootSignature = pGrassVertexHullRootSignature;
+		grassVertexHullPipelineDesc.pShaderProgram = pGrassVertexHullShader;
+		addPipeline(pRenderer, &pipelineDesc, &pGrassVertexHullPipeline);
 #endif
 
-			//v0 -- position (Metal)
-			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_TEXCOORD0;
-			vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-			vertexLayout.mAttribs[0].mBinding = 0;
-			vertexLayout.mAttribs[0].mLocation = 0;
-			vertexLayout.mAttribs[0].mOffset = 0;
+		//v0 -- position (Metal)
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[0].mOffset = 0;
 
-			//v1
-			vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD1;
-			vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-			vertexLayout.mAttribs[1].mBinding = 0;
-			vertexLayout.mAttribs[1].mLocation = 1;
-			vertexLayout.mAttribs[1].mOffset = 4 * sizeof(float);
+		//v1
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD1;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 0;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[1].mOffset = 4 * sizeof(float);
 
-			//v2
-			vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD2;
-			vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-			vertexLayout.mAttribs[2].mBinding = 0;
-			vertexLayout.mAttribs[2].mLocation = 2;
-			vertexLayout.mAttribs[2].mOffset = 8 * sizeof(float);
+		//v2
+		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD2;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[2].mBinding = 0;
+		vertexLayout.mAttribs[2].mLocation = 2;
+		vertexLayout.mAttribs[2].mOffset = 8 * sizeof(float);
 
-			//up
-			vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TEXCOORD3;
-			vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-			vertexLayout.mAttribs[3].mBinding = 0;
-			vertexLayout.mAttribs[3].mLocation = 3;
-			vertexLayout.mAttribs[3].mOffset = 12 * sizeof(float);
+		//up
+		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TEXCOORD3;
+		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[3].mBinding = 0;
+		vertexLayout.mAttribs[3].mLocation = 3;
+		vertexLayout.mAttribs[3].mOffset = 12 * sizeof(float);
 
 #ifdef METAL
-			// widthDir
-			vertexLayout.mAttribs[4].mSemantic = SEMANTIC_TEXCOORD3;
-			vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-			vertexLayout.mAttribs[4].mBinding = 0;
-			vertexLayout.mAttribs[4].mLocation = 4;
-			vertexLayout.mAttribs[4].mOffset = 16 * sizeof(float);
+		// widthDir
+		vertexLayout.mAttribs[4].mSemantic = SEMANTIC_TEXCOORD3;
+		vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		vertexLayout.mAttribs[4].mBinding = 0;
+		vertexLayout.mAttribs[4].mLocation = 4;
+		vertexLayout.mAttribs[4].mOffset = 16 * sizeof(float);
 #endif
 
-			DepthStateDesc depthStateDesc = {};
-			depthStateDesc.mDepthTest = true;
-			depthStateDesc.mDepthWrite = true;
-			depthStateDesc.mDepthFunc = CMP_GEQUAL;
+		DepthStateDesc depthStateDesc = {};
+		depthStateDesc.mDepthTest = true;
+		depthStateDesc.mDepthWrite = true;
+		depthStateDesc.mDepthFunc = CMP_GEQUAL;
 
-			RasterizerStateDesc rasterizerStateDesc = {};
-			rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
+		RasterizerStateDesc rasterizerStateDesc = {};
+		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
 
-			RasterizerStateDesc rasterizerStateWireframeDesc = {};
-			rasterizerStateWireframeDesc.mCullMode = CULL_MODE_NONE;
-			rasterizerStateWireframeDesc.mFillMode = FILL_MODE_WIREFRAME;
+		RasterizerStateDesc rasterizerStateWireframeDesc = {};
+		rasterizerStateWireframeDesc.mCullMode = CULL_MODE_NONE;
+		rasterizerStateWireframeDesc.mFillMode = FILL_MODE_WIREFRAME;
 
-			PipelineDesc desc = {};
-			desc.mType = PIPELINE_TYPE_GRAPHICS;
-			GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-			pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_PATCH_LIST;
-			pipelineSettings.pRasterizerState = &rasterizerStateDesc;
-			pipelineSettings.pDepthState = &depthStateDesc;
-			pipelineSettings.mRenderTargetCount = 1;
-			pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
-			pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-			pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-			pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-			pipelineSettings.pVertexLayout = &vertexLayout;
-			pipelineSettings.pRootSignature = pGrassRootSignature;
-			pipelineSettings.pShaderProgram = pGrassShader;
-			addPipeline(pRenderer, &desc, &pGrassPipeline);
-			pipelineSettings.pRasterizerState = &rasterizerStateWireframeDesc;
-			addPipeline(pRenderer, &desc, &pGrassPipelineForWireframe);
-		}
+		PipelineDesc desc = {};
+		desc.mType = PIPELINE_TYPE_GRAPHICS;
+		GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
+		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_PATCH_LIST;
+		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
+		pipelineSettings.pDepthState = &depthStateDesc;
+		pipelineSettings.mRenderTargetCount = 1;
+		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
+		pipelineSettings.pVertexLayout = &vertexLayout;
+		pipelineSettings.pRootSignature = pGrassRootSignature;
+		pipelineSettings.pShaderProgram = pGrassShader;
+		addPipeline(pRenderer, &desc, &pGrassPipeline);
+		pipelineSettings.pRasterizerState = &rasterizerStateWireframeDesc;
+		addPipeline(pRenderer, &desc, &pGrassPipelineForWireframe);
 	}
 
 	void removePipelines()
 	{
-		if (gTessellationSupported)
-		{
-			removePipeline(pRenderer, pGrassPipeline);
-			removePipeline(pRenderer, pGrassPipelineForWireframe);
+		removePipeline(pRenderer, pGrassPipeline);
+		removePipeline(pRenderer, pGrassPipelineForWireframe);
 
 #ifdef METAL
-			removePipeline(pRenderer, pGrassVertexHullPipeline);
+		removePipeline(pRenderer, pGrassVertexHullPipeline);
 #endif
-		}
 
 		removePipeline(pRenderer, pComputePipeline);
 	}
@@ -1101,13 +1063,10 @@ class Tessellation: public IApp
 			computeParams[0].pName = "GrassUniformBlock";
 			computeParams[0].ppBuffers = &pGrassUniformBuffer[i];
 			updateDescriptorSet(pRenderer, i, pDescriptorSetCompute[1], 1, computeParams);
-			if (gTessellationSupported)
-			{
-				updateDescriptorSet(pRenderer, i, pDescriptorSetGrass, 1, computeParams);
+			updateDescriptorSet(pRenderer, i, pDescriptorSetGrass, 1, computeParams);
 #ifdef METAL
-				updateDescriptorSet(pRenderer, i, pDescriptorSetGrassVertexHull[1], 1, computeParams);
+			updateDescriptorSet(pRenderer, i, pDescriptorSetGrassVertexHull[1], 1, computeParams);
 #endif
-			}
 		}
 
 #ifdef METAL

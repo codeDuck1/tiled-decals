@@ -145,7 +145,16 @@ public:
 	} mSettings;
 
 	WindowDesc* pWindow;
-	const char*    pCommandLine;
+	const char* pCommandLine;
+	
+	bool        mUnsupported;
+	const char* pUnsupportedReason;
+	
+	void ShowUnsupportedMessage(const char* reason)
+	{
+		mUnsupported = true;
+		pUnsupportedReason = reason;
+	}
 
 	static int          argc;
 	static const char** argv;

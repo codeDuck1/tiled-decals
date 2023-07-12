@@ -5180,6 +5180,12 @@ class LightShadowPlayground: public IApp
 		memset(&settings, 0, sizeof(settings));
 		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
+		
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
+			return false;
+		}
 
 		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
 		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
@@ -5234,12 +5240,6 @@ class LightShadowPlayground: public IApp
 		inputDesc.pJoystickTexture = "circlepad.tex";
 		if (!initInputSystem(&inputDesc))
 			return false;
-
-		if (!gGpuSettings.mBindlessSupported)
-		{
-			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
-			requestShutdown();
-		}
 
 		// Initialize micro profiler and its UI.
 		ProfilerDesc profiler = {};
