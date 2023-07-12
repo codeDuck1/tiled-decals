@@ -317,20 +317,14 @@ inline const char* getThermalStatusString(ThermalStatus thermalStatus)
 #if defined(_WINDOWS) || defined(__ANDROID__)
 typedef enum ResetType
 {
-	RESET_TYPE_NONE				= 0,
-	RESET_TYPE_API_SWITCH,
-	RESET_TYPE_GRAPHIC_CARD_SWITCH,
+	RESET_TYPE_NONE = 0,
+	RESET_TYPE_API_SWITCH = 0x1,
+	RESET_TYPE_GRAPHIC_CARD_SWITCH = 0x2,
 #if defined(_WINDOWS)
-	RESET_TYPE_DEVICE_LOST,
-	RESET_TYPE_GPU_MODE_SWITCH,
+	RESET_TYPE_DEVICE_LOST = 0x4,
+	RESET_TYPE_GPU_MODE_SWITCH = 0x8,
 #endif
-	RESET_TYPE_COUNT,
 } ResetType;
-#if defined(_WINDOWS)
-COMPILE_ASSERT(RESET_TYPE_COUNT == 5);
-#else
-COMPILE_ASSERT(RESET_TYPE_COUNT == 3);
-#endif
 
 typedef struct ResetDesc
 {
