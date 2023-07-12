@@ -1157,7 +1157,7 @@ static UploadFunctionResult updateBuffer(Renderer* pRenderer, CopyEngine* pCopyE
 	}
 
 	MappedMemoryRange range = bufUpdateDesc.mInternal.mMappedRange;
-	cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset, range.mSize);
+	cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset, bufUpdateDesc.mSize ? bufUpdateDesc.mSize : range.mSize);
 
 	if (IssueBufferCopyBarriers() && bufUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
 	{

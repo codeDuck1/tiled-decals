@@ -2405,8 +2405,11 @@ void InitializeBufferCreateInfo(Renderer* pRenderer, const BufferDesc* pDesc, Vk
 	add_info.pQueueFamilyIndices = NULL;
 
 	// Buffer can be used as dest in a transfer command (Uploading data to a storage buffer, Readback query data)
-	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU)
+	if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU ||
+		(pDesc->mStartState & RESOURCE_STATE_COPY_DEST))
+	{
 		add_info.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+	}
 
 	*pOutInfo = add_info;
 }
