@@ -33,8 +33,21 @@ inline void vkCapsBuilder(GpuInfo* pGpu)
 	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
 	{
 		VkFormatProperties formatSupport;
-		VkFormat fmt = (VkFormat) TinyImageFormat_ToVkFormat((TinyImageFormat)i);
-		if(fmt == VK_FORMAT_UNDEFINED) continue;
+		VkFormat fmt = (VkFormat)TinyImageFormat_ToVkFormat((TinyImageFormat)i);
+		if (
+			VK_FORMAT_UNDEFINED == fmt
+			// these values were deprecated and will cause validation errors
+			|| VK_FORMAT_PVRTC1_2BPP_UNORM_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC2_2BPP_UNORM_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC2_4BPP_UNORM_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC1_2BPP_SRGB_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC1_4BPP_SRGB_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC2_2BPP_SRGB_BLOCK_IMG == fmt
+			|| VK_FORMAT_PVRTC2_4BPP_SRGB_BLOCK_IMG == fmt)
+		{
+			continue;
+		}
 
 		vkGetPhysicalDeviceFormatProperties(pGpu->mVk.pGpu, fmt, &formatSupport);
 		pGpu->mCapBits.mCanShaderSampleLinear[i] =
