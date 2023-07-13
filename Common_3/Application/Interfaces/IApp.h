@@ -147,8 +147,8 @@ public:
 	WindowDesc* pWindow;
 	const char* pCommandLine;
 	
-	bool        mUnsupported;
 	const char* pUnsupportedReason;
+	bool        mUnsupported;
 	
 	void ShowUnsupportedMessage(const char* reason)
 	{
@@ -171,7 +171,7 @@ FORGE_API extern int DurangoMain(int argc, char** argv, IApp* app);
 	{                                                             \
 		IApp::argc = argc;                                        \
 		IApp::argv = (const char**)argv;                          \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return DurangoMain(argc, argv, &app);                     \
 	}
 #elif defined(_WINDOWS)
@@ -185,7 +185,7 @@ FORGE_API extern int WindowsMain(int argc, char** argv, IApp* app);
 	{                                                             \
 		IApp::argc = argc;                                        \
 		IApp::argv = (const char**)argv;                          \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return WindowsMain(argc, argv, &app);                     \
 	}
 #elif defined(TARGET_IOS)
@@ -199,7 +199,7 @@ FORGE_API extern int iOSMain(int argc, char** argv, IApp* app);
 	{                                                             \
 		IApp::argc = argc;                                        \
 		IApp::argv = (const char**)argv;                          \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return iOSMain(argc, argv, &app);                         \
 	}
 #elif defined(__APPLE__)
@@ -213,7 +213,7 @@ FORGE_API extern int macOSMain(int argc, const char** argv, IApp* app);
 	{                                                             \
 		IApp::argc = argc;                                        \
 		IApp::argv = argv;                                        \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return macOSMain(argc, argv, &app);                       \
 	}
 #elif defined(__ANDROID__)
@@ -227,7 +227,7 @@ FORGE_API extern int AndroidMain(void* param, IApp* app);
 	{                                                             \
 		IApp::argc = 0;                                           \
 		IApp::argv = NULL;                                        \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		AndroidMain(param, &app);                                 \
 	}
 
@@ -242,7 +242,7 @@ FORGE_API extern int LinuxMain(int argc, char** argv, IApp* app);
 	{                                                             \
 		IApp::argc = argc;                                        \
 		IApp::argv = (const char**)argv;                          \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return LinuxMain(argc, argv, &app);                       \
 	}
 #elif defined(NX64)
@@ -254,7 +254,7 @@ FORGE_API extern void NxMain(IApp* app);
                                                                   \
 	extern "C" void nnMain()                                      \
 	{                                                             \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		NxMain(&app);                                             \
 	}
 #elif defined(ORBIS)
@@ -266,7 +266,7 @@ FORGE_API extern int OrbisMain(int argc, char** argv, IApp* app);
                                                                   \
 	int main(int argc, char** argv)                               \
 	{                                                             \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return OrbisMain(argc, argv, &app);                       \
 	}
 #elif defined(PROSPERO)
@@ -278,7 +278,7 @@ FORGE_API extern int ProsperoMain(int argc, char** argv, IApp* app);
                                                                   \
 	int main(int argc, char** argv)                               \
 	{                                                             \
-		appClass app;                                             \
+		static appClass app = {};                                 \
 		return ProsperoMain(argc, argv, &app);                    \
 	}
 #else
