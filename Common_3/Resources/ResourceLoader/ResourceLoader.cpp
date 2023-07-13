@@ -617,6 +617,7 @@ typedef struct BufferLoadDescInternal
 {
 	Buffer*           pBuffer;
 	const void*       pData;
+	uint64_t          mDataSize;
 	Buffer*           pSrcBuffer;
 	uint64_t          mSrcOffset;
 	ResourceState     mStartState;
@@ -1206,7 +1207,7 @@ static UploadFunctionResult loadBuffer(Renderer* pRenderer, CopyEngine* pCopyEng
 	}
 	else
 	{
-		memcpy(updateDesc.pMappedData, loadDesc.pData, (size_t)loadDesc.pBuffer->mSize);
+		memcpy(updateDesc.pMappedData, loadDesc.pData, (size_t)loadDesc.mDataSize);
 	}
 
 	if (range.pData == loadDesc.pBuffer->pCpuMappedAddress)
@@ -3993,6 +3994,8 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 	{
 		pBufferDesc->mDesc.mStartState = startState;
 	}
+
+	const uint64_t bufferSize = pBufferDesc->mDesc.mSize;
 	addBuffer(pRenderer, &pBufferDesc->mDesc, pBufferDesc->ppBuffer);
 
 	if (update)
@@ -4002,6 +4005,7 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 		loadDesc.mStartState = startState;
 		loadDesc.pBuffer = *pBufferDesc->ppBuffer;
 		loadDesc.pData = pBufferDesc->pData;
+		loadDesc.mDataSize = bufferSize;
 		if (gpuUpdate && RESOURCE_MEMORY_USAGE_GPU_ONLY == loadDesc.pBuffer->mMemoryUsage)
 		{
 			loadDesc.pSrcBuffer = pBufferDesc->pSrcBuffer;
