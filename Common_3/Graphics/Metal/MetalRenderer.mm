@@ -1849,7 +1849,7 @@ static uint32_t util_find_heap_with_space(Renderer* pRenderer, MemoryType memUsa
 		VkMemoryAllocateInfo allocInfo = {};
 		allocInfo.allocationSize = max((uint64_t)sizeAlign.size, newBlockSize);
 		allocInfo.memoryTypeIndex = memUsage;
-		VkResult res = vkAllocateMemory(pRenderer, &allocInfo, NULL, &heap);
+		VkResult res = vkAllocateMemory(pRenderer, &allocInfo, &gMtlAllocationCallbacks, &heap);
 		gMtlAllocationCallbacks.pfnFree(NULL, heap);
 		UNREF_PARAM(res);
 		ASSERT(VK_SUCCESS == res);

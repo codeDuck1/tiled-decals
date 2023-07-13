@@ -714,14 +714,11 @@ class Tessellation: public IApp
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
 #ifdef METAL
-		if (gTessellationSupported)
-		{
-			// On Metal, we have to run the grass_vertexHull compute shader before running the post-tesselation shaders.
-			cmdBindPipeline(cmd, pGrassVertexHullPipeline);
-			cmdBindDescriptorSet(cmd, 0, pDescriptorSetGrassVertexHull[0]);
-			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGrassVertexHull[1]);
-			cmdDispatch(cmd, (int)ceil(NUM_BLADES / pThreadGroupSize[0]), pThreadGroupSize[1], pThreadGroupSize[2]);
-		}
+		// On Metal, we have to run the grass_vertexHull compute shader before running the post-tesselation shaders.
+		cmdBindPipeline(cmd, pGrassVertexHullPipeline);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGrassVertexHull[0]);
+		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGrassVertexHull[1]);
+		cmdDispatch(cmd, (int)ceil(NUM_BLADES / pThreadGroupSize[0]), pThreadGroupSize[1], pThreadGroupSize[2]);
 #endif
 
 		RenderTargetBarrier barriers[] = {
@@ -1070,19 +1067,16 @@ class Tessellation: public IApp
 		}
 
 #ifdef METAL
-		if (gTessellationSupported)
-		{
-			DescriptorData vertexHullParams[4] = {};
-			vertexHullParams[0].pName = "vertexInput";
-			vertexHullParams[0].ppBuffers = &pCulledBladeStorageBuffer;
-			vertexHullParams[1].pName = "drawInfo";
-			vertexHullParams[1].ppBuffers = &pBladeNumBuffer;
-			vertexHullParams[2].pName = "tessellationFactorBuffer";
-			vertexHullParams[2].ppBuffers = &pTessFactorsBuffer;
-			vertexHullParams[3].pName = "hullOutputBuffer";
-			vertexHullParams[3].ppBuffers = &pHullOutputBuffer;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetGrassVertexHull[0], 4, vertexHullParams);
-		}
+		DescriptorData vertexHullParams[4] = {};
+		vertexHullParams[0].pName = "vertexInput";
+		vertexHullParams[0].ppBuffers = &pCulledBladeStorageBuffer;
+		vertexHullParams[1].pName = "drawInfo";
+		vertexHullParams[1].ppBuffers = &pBladeNumBuffer;
+		vertexHullParams[2].pName = "tessellationFactorBuffer";
+		vertexHullParams[2].ppBuffers = &pTessFactorsBuffer;
+		vertexHullParams[3].pName = "hullOutputBuffer";
+		vertexHullParams[3].ppBuffers = &pHullOutputBuffer;
+		updateDescriptorSet(pRenderer, 0, pDescriptorSetGrassVertexHull[0], 4, vertexHullParams);
 #endif
 	}
 
