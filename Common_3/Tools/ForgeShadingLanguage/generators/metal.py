@@ -383,10 +383,14 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                     output_semantic = '[[depth(any)]]'
                 if 'SV_RENDERTARGETARRAYINDEX' in sem:
                     output_semantic = '[[render_target_array_index]]'
+                if 'SV_COVERAGE' in sem:
+                    output_semantic = '[[sample_mask]]'
 
                 color_location = sem.find('SV_TARGET')
                 if color_location > -1:
                     color_location = sem[color_location+len('SV_TARGET'):]
+                    if 'uint' in dtype:
+                        binary.output_types_mask |= (1 << int(color_location))
                     if not color_location: color_location = '0'
                     output_semantic = '[[color('+color_location+')]]'
 

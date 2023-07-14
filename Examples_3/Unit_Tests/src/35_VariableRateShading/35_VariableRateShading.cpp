@@ -51,10 +51,21 @@
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 /// Demo structures
-#define CUBES_COUNT 2 // Must match with the shader
+#define CUBES_COUNT 9 // Must match with the value in shaderDefs.h
 
-int                 gCuboidVertexCount                        = 36;
-Buffer*             pCuboidVertexBuffer                       = NULL;
+// #NOTE: Two sets of resources (one in flight and one being used on CPU)
+const uint32_t      gDataBufferCount						  = 2;
+const uint32_t		gDivider								  = 2;
+const uint32_t      gCuboidVertexCount                        = 36;
+bool				gClearHistoryTextures					  = false;
+
+SampleLocations gLocations[4] =
+{
+	{-4,-4},
+	{ 4,-4},
+	{-4, 4},
+	{ 4, 4}
+};
 
 struct CubeInfoStruct
 {
@@ -69,14 +80,28 @@ struct UniformBlock
     vec4 mColor[CUBES_COUNT];
 };
 
-struct ShadingRateCB
+struct Matrices
 {
-    float2 mFocusCenter;
-    float  mRadius;
+	mat4 mProjectView;
+	mat4 mPrevProjectView;
+	mat4 mToWorldMat[CUBES_COUNT];
+	mat4 mPrevToWorldMat[CUBES_COUNT];
 };
 
-// #NOTE: Two sets of resources (one in flight and one being used on CPU)
-const uint32_t      gDataBufferCount                          = 2;
+struct ScreenSize
+{
+	int32_t mWidth;
+	int32_t mHeight;
+};
+
+struct BackgroundData
+{
+	uint32_t kernelSize;
+	ScreenSize size;
+};
+
+BackgroundData      gBGData									  = { 11, {} };
+
 Renderer*           pRenderer                                 = NULL;
 Queue*              pGraphicsQueue                            = NULL;
 GpuCmdRing          gGraphicsCmdRing                          = {};
@@ -85,29 +110,45 @@ SwapChain*          pSwapChain                                = NULL;
 RenderTarget*       pDepthBuffer                              = NULL;
 Semaphore*          pImageAcquiredSemaphore                   = NULL;
 
-Shader*             pShadingRateShader                        = NULL;
-Pipeline*           pShadingRatePipeline                      = NULL;
-RootSignature*      pShadingRateRootSignature                 = NULL;
-DescriptorSet*      pShadingRateDescriptorSet_PerFrame        = {};
-ShadingRateCB       gShadingRateCB;
 uint32_t            gShadingRateRootConstantIndex             = 0;
+uint32_t            gScreenSettingsConstantIndex			  = 0;
+uint32_t            gKernelSizeConstantIndex				  = 0;
 
 Shader*             pResolveShader                            = NULL;
 Shader*             pPlaneShader                              = NULL;
 Shader*             pCubeShader                               = NULL;
+Shader*				pFillStencilShader						  = NULL;
+Shader*				pResolveComputeShader					  = NULL;
+Shader*				pVelocityShader							  = NULL;
 Pipeline*           pCubePipeline                             = NULL;
 Pipeline*           pPlanePipeline                            = NULL;
 Pipeline*           pResolvePipeline                          = NULL;
+Pipeline*           pResolveComputePipeline                   = NULL;
+Pipeline*			pFillStencilPipeline					  = NULL;
+Pipeline*			pVelocityPipeline						  = NULL;
+Pipeline*			pVelocityPipelineClear					  = NULL;
 RootSignature*      pRootSignature                            = NULL;
+RootSignature*		pRootSignatureFillStencil				  = NULL;
+RootSignature*		pRootSignatureVelocity					  = NULL;
+RootSignature*		pRootSignatureResolveCompute			  = NULL;
+RootSignature*		pRootSignatureComposite					  = NULL;
 RenderTarget*       pColorRenderTarget                        = NULL;
-DescriptorSet*      pDescriptorSet_NonFreq                    = {};
-DescriptorSet*      pDescriptorSet_PerFrame                   = {};
+RenderTarget*		pHistoryRenderTarget[gDataBufferCount]    = {};
+RenderTarget*       pVelocityRenderTarget                     = NULL;
+DescriptorSet*      pDescriptorSetTextures                    = {};
+DescriptorSet*      pDescriptorSetCubes                       = {};
+DescriptorSet*		pDescriptorSetMatrices                    = {};
+DescriptorSet*		pResolveDescriptorSet					  = {};
+DescriptorSet*		pFillStencilDescriptorSet				  = {};
+DescriptorSet*		pResolveComputeDescriptorSet			  = {};
 Buffer*             pUniformBuffer[gDataBufferCount]          = {};
+Buffer*             pMatricesBuffer[gDataBufferCount]         = {};
+Buffer*				pCuboidVertexBuffer						  = NULL;
 Texture*            pPaletteTexture                           = NULL;
-Texture*            pShadingRateTexture                       = NULL;
+Texture*			pResolvedTexture[gDataBufferCount]		  = {};
 Texture*            pTestTexture                              = NULL;
 UniformBlock        gUniformData                              = {};
-DescriptorSet*      pResolveDescriptorSet_NonFreq             = {};
+Matrices			gMatrices								  = {};
 uint32_t            gDebugViewRootConstantIndex               = 0;
 
 Sampler*            pStaticSampler                            = {NULL};
@@ -119,12 +160,9 @@ ProfileToken        gGpuProfileToken                          = PROFILE_INVALID_
 ICameraController*  pCameraController                         = NULL;
 
 UIComponent*       pGuiWindow;
-bool                bToggleVRS;
-bool                bToggleDebugView;
-
-uint32_t            gCubesShadingRateIndex                    = 0;
-ShadingRate*        pShadingRates                             = NULL;
-
+bool                bToggleVRS								  = true;
+bool                bToggleDebugView						  = false;
+bool                bDrawCubes                                = true;
 /// UI
 FontDrawDesc gFrameTimeDraw;
 uint32_t gFontID = 0;
@@ -141,8 +179,6 @@ class VariableRateShading: public IApp
 public:
 	VariableRateShading()
 	{
-		bToggleVRS = true;
-		bToggleDebugView = false;
 	}
 
 	bool Init()
@@ -162,6 +198,12 @@ public:
 		if (!pRenderer)
 			return false;
 
+		if (!pRenderer->pGpu->mSettings.mSoftwareVRSSupported)
+		{
+			ShowUnsupportedMessage("GPU does not support programmable sample positions");
+			return false;
+		}
+
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -179,10 +221,9 @@ public:
 		initScreenshotInterface(pRenderer, pGraphicsQueue);
 
 		initResourceLoaderInterface(pRenderer);
-
 		// Load textures
 		TextureLoadDesc loadDesc = {};
-		loadDesc.pFileName = "colorPalette.tex";
+		loadDesc.pFileName = "Lion_Albedo.tex";
 		loadDesc.ppTexture = &pPaletteTexture;
 		// Textures representing color should be stored in SRGB or HDR format
 		loadDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
@@ -198,9 +239,9 @@ public:
 		// Sampler
 		SamplerDesc samplerDesc =
 		{
-			FILTER_LINEAR,
-			FILTER_LINEAR,
-			MIPMAP_MODE_LINEAR,
+			FILTER_NEAREST,
+			FILTER_NEAREST,
+			MIPMAP_MODE_NEAREST,
 			ADDRESS_MODE_REPEAT,
 			ADDRESS_MODE_REPEAT,
 			ADDRESS_MODE_REPEAT,
@@ -212,12 +253,16 @@ public:
 			BufferLoadDesc ubDesc = {};
 			ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 			ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-			ubDesc.mDesc.mSize = sizeof(UniformBlock);
 			ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 			ubDesc.pData = NULL;
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
+				ubDesc.mDesc.mSize = sizeof(UniformBlock);
 				ubDesc.ppBuffer = &pUniformBuffer[i];
+				addResource(&ubDesc, NULL);
+				
+				ubDesc.mDesc.mSize = sizeof(Matrices);
+				ubDesc.ppBuffer = &pMatricesBuffer[i];
 				addResource(&ubDesc, NULL);
 			}
 		}
@@ -225,19 +270,14 @@ public:
 		// Cubes
 		{
 			// scene data
-			gCubesInfo[0].mColor = vec4(1.0f, 0.0f, 0.0f, 1.0f);
-			gCubesInfo[1].mColor = vec4(0.0f, 1.0f, 0.0f, 1.0f);
-			gUniformData.mColor[0] = gCubesInfo[0].mColor;
-			gUniformData.mColor[1] = gCubesInfo[1].mColor;
+			for (int i = 0; i < CUBES_COUNT; ++i)
+			{
+				gCubesInfo[i].mColor = vec4(float(i % 3), float((i + 1) % 3), float((i + 2) % 3), 1.0f);
+				gUniformData.mColor[i] = gCubesInfo[i].mColor;
+			}
 
 			// Vertex buffer
 			addCube(0.4f, 0.4f, 0.4f);
-		}
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			if (!addShadingRateTexture())
-				return false;
 		}
 
 		// Load fonts
@@ -265,6 +305,8 @@ public:
 		// Gpu profiler can only be added after initProfile.
 		gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
+
+
 		/************************************************************************/
 		// GUI
 		/************************************************************************/
@@ -272,86 +314,33 @@ public:
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
 
-		ButtonWidget screenshot;
-		UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindow, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
-		luaRegisterWidget(pScreenshot);
+			ButtonWidget screenshot;
+			UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindow, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
+			uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
+			luaRegisterWidget(pScreenshot);
 
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps)
-		{
 			CheckboxWidget toggleVRSCheckbox;
 			toggleVRSCheckbox.pData = &bToggleVRS;
 			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Toggle VRS\t\t\t\t\t", &toggleVRSCheckbox, WIDGET_TYPE_CHECKBOX));
+
+			CheckboxWidget toggleDrawCubesCheckbox;
+			toggleDrawCubesCheckbox.pData = &bDrawCubes;
+			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Draw Cubes\t\t\t\t\t", &toggleDrawCubesCheckbox, WIDGET_TYPE_CHECKBOX));
 
 			CheckboxWidget toggleDebugCheckbox;
 			toggleDebugCheckbox.pData = &bToggleDebugView;
 			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Toggle Debug View\t\t\t\t\t", &toggleDebugCheckbox, WIDGET_TYPE_CHECKBOX));
 
-			SliderFloat2Widget focusCenterSlider;
-			focusCenterSlider.pData = &gShadingRateCB.mFocusCenter;
-			focusCenterSlider.mMin = { 0.0f, 0.0f };
-			focusCenterSlider.mMax = { mSettings.mWidth, mSettings.mHeight };
-			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Focus center", &focusCenterSlider, WIDGET_TYPE_SLIDER_FLOAT2));
-
-			// Shading Rates dropdown
-			{
-#if defined(DIRECT3D12)
-				if (pRenderer->pGpu->mSettings.mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
-				{
-					const uint32_t count = 7;
-					static const char* names[count] = {
-						"SHADING_RATE_FULL", "SHADING_RATE_HALF", "SHADING_RATE_1X2", "SHADING_RATE_2X1",
-						"SHADING_RATE_2X4", "SHADING_RATE_4X2", "SHADING_RATE_QUARTER"
-					};
-
-					pShadingRates = (ShadingRate*)tf_calloc(count, sizeof(ShadingRate));
-					ASSERT(pShadingRates);
-
-					pShadingRates[0] = SHADING_RATE_FULL;
-					pShadingRates[1] = SHADING_RATE_HALF;
-					pShadingRates[2] = SHADING_RATE_1X2;
-					pShadingRates[3] = SHADING_RATE_2X1;
-					pShadingRates[4] = SHADING_RATE_2X4;
-					pShadingRates[5] = SHADING_RATE_4X2;
-					pShadingRates[6] = SHADING_RATE_QUARTER;
-
-					DropdownWidget ddCubeSR;
-					ddCubeSR.pData = &gCubesShadingRateIndex;
-					ddCubeSR.pNames = names;
-					ddCubeSR.mCount = count;
-					luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cubes shading rate: ", &ddCubeSR, WIDGET_TYPE_DROPDOWN));
-				}
-				else // tier-1 support
-				{
-					const uint32_t count = 4;
-					static const char* names[count] = { "SHADING_RATE_FULL", "SHADING_RATE_HALF", "SHADING_RATE_1X2", "SHADING_RATE_2X1" };
-
-					pShadingRates = (ShadingRate*)tf_calloc(count, sizeof(ShadingRate));
-					ASSERT(pShadingRates);
-
-					pShadingRates[0] = SHADING_RATE_FULL;
-					pShadingRates[1] = SHADING_RATE_HALF;
-					pShadingRates[2] = SHADING_RATE_1X2;
-					pShadingRates[3] = SHADING_RATE_2X1;
-
-					DropdownWidget ddCubeSR;
-					ddCubeSR.pData = &gCubesShadingRateIndex;
-					ddCubeSR.pNames = names;
-					ddCubeSR.mCount = count;
-					luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cubes shading rate: ", &ddCubeSR, WIDGET_TYPE_DROPDOWN));
-				}
-#endif
-			}
-		}
-		else
-		{
-			LabelWidget notSupportedLabel;
-			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Variable Rate Shading is not supported by this GPU.", &notSupportedLabel, WIDGET_TYPE_LABEL));
-		}
+			SliderUintWidget kernelSizeSlider;
+			kernelSizeSlider.pData = &gBGData.kernelSize;
+			kernelSizeSlider.mMin = 1;
+			kernelSizeSlider.mMax = 21;
+			kernelSizeSlider.mStep = 2;
+			luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Blur kernel Size", &kernelSizeSlider, WIDGET_TYPE_SLIDER_UINT));
 
 		waitForAllResourceLoads();
 
-		CameraMotionParameters cmp{ 160.0f, 600.0f, 200.0f };
+		CameraMotionParameters cmp{ 60.0f, 100.0f, 20.0f };
 		vec3                   camPos{ 48.0f, 48.0f, 20.0f };
 		vec3                   lookAt{ vec3(0) };
 		pCameraController = initFpsCameraController(camPos, lookAt);
@@ -425,17 +414,10 @@ public:
 
 		exitProfiler();
 
-		tf_free(pShadingRates);
-        pShadingRates = NULL;
-
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			removeResource(pUniformBuffer[i]);
-		}
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			removeResource(pShadingRateTexture);
+			removeResource(pMatricesBuffer[i]);
 		}
 
 		removeResource(pPaletteTexture);
@@ -465,6 +447,9 @@ public:
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
 		{
+			gBGData.size.mWidth = mSettings.mWidth;
+			gBGData.size.mHeight = mSettings.mHeight;
+
 			if (!addSwapChain())
 				return false;
 
@@ -472,6 +457,15 @@ public:
 				return false;
 
 			if (!addColorRenderTarget())
+				return false;
+
+			if (!addHistoryRenderTarget())
+				return false;
+			
+			if (!addVelocityRenderTarget())
+				return false;
+
+			if (!addResolvedTexture())
 				return false;
 		}
 
@@ -516,6 +510,13 @@ public:
 			removeSwapChain(pRenderer, pSwapChain);
 			removeRenderTarget(pRenderer, pDepthBuffer);
 			removeRenderTarget(pRenderer, pColorRenderTarget);
+			removeRenderTarget(pRenderer, pVelocityRenderTarget);
+
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				removeRenderTarget(pRenderer, pHistoryRenderTarget[i]);
+				removeResource(pResolvedTexture[i]);
+			}
 		}
 
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -543,13 +544,24 @@ public:
 
 			// cubes
 			static float rot = 0.0f;
-			rot += deltaTime * 4.0f;
+			rot += deltaTime * 2.0f;
 
-			gCubesInfo[0].mLocalMat = mat4::translation(vec3(10.0f, 0, 30))  * mat4::rotationY(rot) * mat4::scale(vec3(25.0f)) * mat4::identity();
-			gUniformData.mToWorldMat[0] = gCubesInfo[0].mLocalMat;
-			gCubesInfo[1].mLocalMat = mat4::translation(vec3(10.0f, 0, -30)) * mat4::rotationZ(rot) * mat4::scale(vec3(25.0f)) * mat4::identity();
-			gUniformData.mToWorldMat[1] = gCubesInfo[1].mLocalMat;
+			for (int i = 0; i < CUBES_COUNT; ++i)
+			{
+				gCubesInfo[i].mLocalMat = mat4::translation(vec3(25.0f - i * 15.f, 0, -30 + (i % 3) * 30.f)) * mat4::rotationY(rot) * mat4::scale(vec3(25.0f)) * mat4::identity();
+				gUniformData.mToWorldMat[i] = gCubesInfo[i].mLocalMat;
+			}
+
+			gMatrices.mPrevProjectView = gMatrices.mProjectView;
+			gMatrices.mProjectView = gUniformData.mProjectView;
+			for (int i = 0; i < CUBES_COUNT; ++i)
+			{
+				gMatrices.mPrevToWorldMat[i] = gMatrices.mToWorldMat[i];
+				gMatrices.mToWorldMat[i] = gCubesInfo[i].mLocalMat;
+			}
 		}
+
+		bToggleDebugView &= bToggleVRS;
 	}
 
 	void Draw()
@@ -572,14 +584,17 @@ public:
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps)
-		{
-			// Update uniform buffers
-			BufferUpdateDesc uniformBuffer = { pUniformBuffer[gFrameIndex] };
-			beginUpdateResource(&uniformBuffer);
-			memcpy(uniformBuffer.pMappedData, &gUniformData, sizeof(gUniformData));
-			endUpdateResource(&uniformBuffer);
-		}
+		// Update uniform buffers
+		BufferUpdateDesc uniformBuffer = { pUniformBuffer[gFrameIndex] };
+		beginUpdateResource(&uniformBuffer);
+		*(UniformBlock*)uniformBuffer.pMappedData = gUniformData;
+		endUpdateResource(&uniformBuffer);
+		
+		// Update uniform buffers
+		uniformBuffer = { pMatricesBuffer[gFrameIndex] };
+		beginUpdateResource(&uniformBuffer);
+		*(Matrices*)uniformBuffer.pMappedData = gMatrices;
+		endUpdateResource(&uniformBuffer);
 
 		// Reset cmd pool for this frame
 		resetCmdPool(pRenderer, elem.pCmdPool);
@@ -592,128 +607,177 @@ public:
 		RenderTargetBarrier barriers[] =
 		{
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
+			{ pVelocityRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pHistoryRenderTarget[gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 		};
-		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps)
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
 		{
-			// Generate the shading rate image
-			if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+			cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
 			{
-				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate the shading rate image");
-
-				TextureBarrier textureBarriers[] =
+				// Depth and velocity prepass
 				{
-					{ pShadingRateTexture, RESOURCE_STATE_SHADING_RATE_SOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-				};
-				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
+					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Depth and velocity prepass");
+					LoadActionsDesc loadActions = {};
+					loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+					loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
+					loadActions.mLoadActionStencil = LOAD_ACTION_CLEAR;
+					loadActions.mClearDepth.depth = 1.0f;
+					loadActions.mClearDepth.stencil = 0;
 
-				cmdBindPipeline(cmd, pShadingRatePipeline);
-				cmdBindDescriptorSet(cmd, gFrameIndex, pShadingRateDescriptorSet_PerFrame);
-				cmdBindPushConstants(cmd, pShadingRateRootSignature, gShadingRateRootConstantIndex, &gShadingRateCB);
+					RenderTarget* renderTargets[3] = {};
+					uint32_t rtCount = 1;
+					renderTargets[0] = pVelocityRenderTarget;
+					Pipeline* pFillVelocityPipeline = pVelocityPipeline;
 
-				uint32_t* threadGroupSize = pShadingRateShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
-				uint32_t groupCountX = (pShadingRateTexture->mWidth  + threadGroupSize[0] - 1) / threadGroupSize[0];
-				uint32_t groupCountY = (pShadingRateTexture->mHeight + threadGroupSize[1] - 1) / threadGroupSize[1];
-				cmdDispatch(cmd, groupCountX, groupCountY, threadGroupSize[2]);
-
-				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-			}
-
-			// Draw
-			{
-				if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-				{
-					TextureBarrier textureBarriers[] =
+					if (gClearHistoryTextures)
 					{
-						{ pShadingRateTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADING_RATE_SOURCE },
-					};
-					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
+						barriers[0] = { pHistoryRenderTarget[1 - gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+						cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+						pFillVelocityPipeline = pVelocityPipelineClear;
+						for (uint32_t i = 0; i < 2; ++i)
+						{
+							loadActions.mLoadActionsColor[1 + i] = LOAD_ACTION_CLEAR;
+							loadActions.mClearColorValues[1 + i] = { { 0xf, 0, 0, 0 } };
+							renderTargets[1 + i] = pHistoryRenderTarget[i];
+						}
+						rtCount += 2;
+					}
+
+					cmdBindRenderTargets(cmd, rtCount, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
+					cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
+					if (bDrawCubes)
+					{
+						cmdBindPipeline(cmd, pFillVelocityPipeline);
+						cmdBindPushConstants(cmd, pRootSignatureFillStencil, gScreenSettingsConstantIndex, &gBGData.size);
+						cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetMatrices);
+						static uint32_t stride = sizeof(float) * 8;
+						cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
+
+						cmdDrawInstanced(cmd, gCuboidVertexCount, 0, CUBES_COUNT, 0);
+					}
+					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 				}
-
-				barriers[0] = { pColorRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
-
-				LoadActionsDesc loadActions = {};
-				loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-				loadActions.mClearColorValues[0] = pColorRenderTarget->mClearValue;
-				loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-				loadActions.mClearDepth.depth = 0.0f;
-				loadActions.mClearDepth.stencil = 0;
-				cmdBindRenderTargets(cmd, 1, &pColorRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-				cmdSetViewport(cmd, 0.0f, 0.0f, (float)pColorRenderTarget->mWidth, (float)pColorRenderTarget->mHeight, 0.0f, 1.0f);
-				cmdSetScissor(cmd, 0, 0, pColorRenderTarget->mWidth, pColorRenderTarget->mHeight);
-
-				float toggleDebugView = bToggleDebugView ? 1.0f : 0.0f;
-
-				// draw the background
+				cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+				barriers[0] = { pVelocityRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+				uint32_t bCount = 1;
+				if (gClearHistoryTextures)
 				{
-					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw the color palette");
-					cmdBindPipeline(cmd, pPlanePipeline);
-					cmdBindDescriptorSet(cmd, 0, pDescriptorSet_NonFreq);
+					barriers[bCount++] = { pHistoryRenderTarget[1 - gFrameIndex], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					gClearHistoryTextures = false;
+				}
+				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, bCount, barriers);
+				// Generate the shading rate image
+				{
+					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate the shading rate image");
+					LoadActionsDesc loadActions = {};
+					loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
+					loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
+					loadActions.mLoadActionStencil = LOAD_ACTION_LOAD;
+					cmdBindRenderTargets(cmd, 1, &pHistoryRenderTarget[gFrameIndex], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
+					cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
 
-					cmdBindPushConstants(cmd, pRootSignature, gDebugViewRootConstantIndex, &toggleDebugView);
-
-					if (bToggleVRS && (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE))
+					if (bToggleVRS)
 					{
-						// Binding shading rate texture and using a override combiner to make sure our texture is affecting the final shaidng rate
-						cmdSetShadingRate(cmd, SHADING_RATE_FULL, pShadingRateTexture, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_OVERRIDE);
+						cmdBindPipeline(cmd, pFillStencilPipeline);
+						cmdBindDescriptorSet(cmd, 1 - gFrameIndex, pFillStencilDescriptorSet);
+						cmdBindPushConstants(cmd, pRootSignatureFillStencil, gScreenSettingsConstantIndex, &gBGData.size);
+
+						cmdSetStencilReferenceValue(cmd, 1);
+						cmdDraw(cmd, 3, 0);
+					}
+					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+				}
+				cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+				// Draw
+				{
+					barriers[0] = { pColorRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+					cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+
+					LoadActionsDesc loadActions = {};
+					loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+					loadActions.mClearColorValues[0] = pColorRenderTarget->mClearValue;
+					loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
+					loadActions.mLoadActionStencil = LOAD_ACTION_LOAD;
+					cmdBindRenderTargets(cmd, 1, &pColorRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pColorRenderTarget->mWidth, (float)pColorRenderTarget->mHeight, 0.0f, 1.0f);
+					cmdSetScissor(cmd, 0, 0, pColorRenderTarget->mWidth, pColorRenderTarget->mHeight);
+
+					if (bDrawCubes)
+					{
+						cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw the cubes");
+						cmdBindPipeline(cmd, pCubePipeline);
+						cmdBindDescriptorSet(cmd, 0, pDescriptorSetTextures);
+						cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetCubes);
+
+						cmdSetStencilReferenceValue(cmd, bToggleVRS ? 1 : 0);
+						static uint32_t stride = sizeof(float) * 8;
+						cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
+
+						cmdDrawInstanced(cmd, gCuboidVertexCount, 0, CUBES_COUNT, 0);
+
+						cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 					}
 
 					// draw the background
-					cmdDraw(cmd, 3, 0);
-					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+					{
+						cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw the background");
+						cmdBindPipeline(cmd, pPlanePipeline);
+						cmdBindDescriptorSet(cmd, 0, pDescriptorSetTextures);
+						cmdBindPushConstants(cmd, pRootSignature, gKernelSizeConstantIndex, &gBGData);
+						cmdSetStencilReferenceValue(cmd, bToggleVRS ? 1 : 0);
+						cmdDraw(cmd, 3, 0);
+						cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+					}
+					cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 				}
-
-				// draw the cubes with higher shading rate and override screen values
 				{
-					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw the cubes");
-					cmdBindPipeline(cmd, pCubePipeline);
-					cmdBindDescriptorSet(cmd, 0, pDescriptorSet_NonFreq);
-					cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSet_PerFrame);
+					barriers[0] = { pHistoryRenderTarget[gFrameIndex], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					barriers[1] = { pColorRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					float toggleVRS = bToggleVRS ? 1.0f : 0.0f;
 
-					cmdBindPushConstants(cmd, pRootSignature, gDebugViewRootConstantIndex, &toggleDebugView);
+					TextureBarrier uav = { pResolvedTexture[gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 
-					static uint32_t stride = sizeof(float) * 8;
-					cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
+					cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 2, barriers);
 
-					if (bToggleVRS && (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW))
-						cmdSetShadingRate(cmd, pShadingRates[gCubesShadingRateIndex], NULL, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_PASSTHROUGH);
+					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Resolve");
+					cmdBindPipeline(cmd, pResolveComputePipeline);
+					cmdBindPushConstants(cmd, pRootSignatureResolveCompute, gShadingRateRootConstantIndex, &toggleVRS);
 
-					cmdDrawInstanced(cmd, gCuboidVertexCount, 0, CUBES_COUNT, 0);
-
-					if (bToggleVRS && pRenderer->pGpu->mSettings.mShadingRateCaps)
-						cmdSetShadingRate(cmd, SHADING_RATE_FULL, NULL, SHADING_RATE_COMBINER_PASSTHROUGH, SHADING_RATE_COMBINER_PASSTHROUGH);
-
+					cmdBindDescriptorSet(cmd, gFrameIndex, pResolveComputeDescriptorSet);
+					const uint32_t* pThreadGroupSize = pResolveComputeShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+					cmdDispatch(cmd, mSettings.mWidth / (gDivider * pThreadGroupSize[0]) + 1, mSettings.mHeight / (gDivider * pThreadGroupSize[1]) + 1, pThreadGroupSize[2]);
 					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 				}
-			}
 
-			// Draw Screen
-			{
-				cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw screen");
+				// Draw Screen
+				{
+					float toggleDebugView = (bToggleDebugView && bToggleVRS) ? 1.0f : 0.0f;
+					TextureBarrier uav = { pResolvedTexture[gFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+					cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 0, NULL);
+					cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw screen");
 
-				barriers[0] = { pColorRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+					LoadActionsDesc loadActions = {};
+					loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+					cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
+					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
+					cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
-				LoadActionsDesc loadActions = {};
-				loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-				cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
-				cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
-				cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
+					cmdBindPipeline(cmd, pResolvePipeline);
+					cmdBindDescriptorSet(cmd, gFrameIndex, pResolveDescriptorSet);
+					cmdBindPushConstants(cmd, pRootSignatureComposite, gDebugViewRootConstantIndex, &toggleDebugView);
 
-				cmdBindPipeline(cmd, pResolvePipeline);
-				cmdBindDescriptorSet(cmd, 0, pResolveDescriptorSet_NonFreq);
-
-				cmdDraw(cmd, 3, 0);
-				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+					cmdDraw(cmd, 3, 0);
+					cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+					cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+				}
 			}
 		}
-
 		// UI and Other Overlays
 		{
 			LoadActionsDesc loadActions = {};
-			loadActions.mLoadActionsColor[0] = pRenderer->pGpu->mSettings.mShadingRateCaps ? LOAD_ACTION_LOAD : LOAD_ACTION_CLEAR;
+			loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 			cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 			cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
@@ -721,7 +785,7 @@ public:
 
 			const float txtIndent = 8.f;
 
-			gFrameTimeDraw.mFontColor = 0xff00ffff;
+			gFrameTimeDraw.mFontColor = bToggleDebugView ? 0xff000000 : 0xff00ffff;
 			gFrameTimeDraw.mFontSize = 18.0f;
 			gFrameTimeDraw.mFontID = gFontID;
 			float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(txtIndent, 15.f), &gFrameTimeDraw);
@@ -734,14 +798,15 @@ public:
 			barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 			cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
-			endCmd(cmd);
 		}
+		endCmd(cmd);
+
 
 		// Sumbit and Present
 		FlushResourceUpdateDesc flushUpdateDesc = {};
 		flushUpdateDesc.mNodeIndex = 0;
 		flushResourceUpdates(&flushUpdateDesc);
-		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+		Semaphore * waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
 
 		QueueSubmitDesc submitDesc = {};
 		submitDesc.mCmdCount = 1;
@@ -782,13 +847,13 @@ public:
 	bool addColorRenderTarget()
 	{
 		RenderTargetDesc desc = {};
-		desc.mWidth = mSettings.mWidth;
-		desc.mHeight = mSettings.mHeight;
+		desc.mWidth = mSettings.mWidth / gDivider;
+		desc.mHeight = mSettings.mHeight / gDivider;
 		desc.mDepth = 1;
 		desc.mArraySize = 1;
 		desc.mMipLevels = 1;
 		desc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
-		desc.mSampleCount = SAMPLE_COUNT_1;
+		desc.mSampleCount = SAMPLE_COUNT_4;
 		desc.mFormat = getRecommendedSwapchainFormat(true, true);
 		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		desc.mClearValue.r = 0.0f;
@@ -803,33 +868,76 @@ public:
 		return NULL != pColorRenderTarget;
 	}
 
-	bool addShadingRateTexture()
+	bool addHistoryRenderTarget()
+	{
+		RenderTargetDesc desc = {};
+		desc.mWidth = mSettings.mWidth / gDivider;
+		desc.mHeight = mSettings.mHeight / gDivider;
+		desc.mDepth = 1;
+		desc.mArraySize = 1;
+		desc.mMipLevels = 1;
+		desc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+		desc.mSampleCount = SAMPLE_COUNT_4;
+		desc.mFormat = TinyImageFormat_R8_UINT;
+		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		desc.mClearValue.r = 0.0f;
+		desc.mSampleQuality = 0;
+		desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		desc.pName = "Color RT";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			addRenderTarget(pRenderer, &desc, &pHistoryRenderTarget[i]);
+		}
+
+		gClearHistoryTextures = true;
+
+		return NULL != pHistoryRenderTarget[0];
+	}
+	bool addVelocityRenderTarget()
+	{
+		RenderTargetDesc desc = {};
+		desc.mWidth = mSettings.mWidth / gDivider;
+		desc.mHeight = mSettings.mHeight / gDivider;
+		desc.mDepth = 1;
+		desc.mArraySize = 1;
+		desc.mMipLevels = 1;
+		desc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+		desc.mSampleCount = SAMPLE_COUNT_4;
+		desc.mFormat = TinyImageFormat_R16G16_SFLOAT;
+		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		desc.mClearValue.r = 0.0f;
+		desc.mClearValue.g = 0.0f;
+		desc.mSampleQuality = 0;
+		desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		desc.pName = "Velocity RT";
+		addRenderTarget(pRenderer, &desc, &pVelocityRenderTarget);
+		return NULL != pVelocityRenderTarget;
+	}
+
+	bool addResolvedTexture()
 	{
 		TextureDesc texture = {};
 		texture.mArraySize = 1;
 		texture.mMipLevels = 1;
 		texture.mDepth = 1;
 		texture.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-		texture.mWidth	= uint32_t(ceil(float(mSettings.mWidth)  / float(max(1, int32_t(pRenderer->pGpu->mSettings.mShadingRateTexelWidth)))));
-		texture.mHeight	= uint32_t(ceil(float(mSettings.mHeight) / float(max(1, int32_t(pRenderer->pGpu->mSettings.mShadingRateTexelHeight)))));
+		texture.mWidth = mSettings.mWidth;
+		texture.mHeight = mSettings.mHeight;
 		texture.mSampleCount = SAMPLE_COUNT_1;
-		texture.mFormat = TinyImageFormat_R8_UINT;
-		texture.mStartState = RESOURCE_STATE_SHADING_RATE_SOURCE;
-		texture.pName = "Shading Rate Texture";
+		texture.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+		texture.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		texture.pName = "Resolved Texture";
 
 		TextureLoadDesc textureDesc = {};
 		textureDesc.pDesc = &texture;
-		textureDesc.ppTexture = &pShadingRateTexture;
-		addResource(&textureDesc, NULL);
 
-		// Set defaults
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			gShadingRateCB.mFocusCenter.x = float(texture.mWidth) / 2.0f;
-			gShadingRateCB.mFocusCenter.y = float(texture.mHeight) / 2.0f;
-			gShadingRateCB.mRadius = sqrt(sqrf(float(texture.mWidth)) + sqrf(float(texture.mHeight))) / 2.0f;
+			textureDesc.ppTexture = &pResolvedTexture[i];
+			addResource(&textureDesc, NULL);
 		}
 
-		return NULL != pShadingRateTexture;
+		return NULL != pResolvedTexture[0];
 	}
 
 	bool addSwapChain()
@@ -850,96 +958,120 @@ public:
 
 	void addDescriptorSets()
 	{
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			DescriptorSetDesc desc = { pShadingRateRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
-			addDescriptorSet(pRenderer, &desc, &pShadingRateDescriptorSet_PerFrame);
-		}
-
 		DescriptorSetDesc desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &desc, &pDescriptorSet_NonFreq);
-		addDescriptorSet(pRenderer, &desc, &pResolveDescriptorSet_NonFreq);
+		addDescriptorSet(pRenderer, &desc, &pDescriptorSetTextures);
+
+		desc = { pRootSignatureComposite, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &desc, &pResolveDescriptorSet);
+
+		desc = { pRootSignatureFillStencil, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &desc, &pFillStencilDescriptorSet);
+
+		desc = { pRootSignatureResolveCompute, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &desc, &pResolveComputeDescriptorSet);
 
 		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
-		addDescriptorSet(pRenderer, &desc, &pDescriptorSet_PerFrame);
+		addDescriptorSet(pRenderer, &desc, &pDescriptorSetCubes);
+		
+		desc = { pRootSignatureVelocity, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
+		addDescriptorSet(pRenderer, &desc, &pDescriptorSetMatrices);
 	}
 
 	void removeDescriptorSets()
 	{
-		removeDescriptorSet(pRenderer, pDescriptorSet_NonFreq);
-		removeDescriptorSet(pRenderer, pDescriptorSet_PerFrame);
-		removeDescriptorSet(pRenderer, pResolveDescriptorSet_NonFreq);
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			removeDescriptorSet(pRenderer, pShadingRateDescriptorSet_PerFrame);
-		}
+		removeDescriptorSet(pRenderer, pDescriptorSetTextures);
+		removeDescriptorSet(pRenderer, pDescriptorSetCubes);
+		removeDescriptorSet(pRenderer, pDescriptorSetMatrices);
+		removeDescriptorSet(pRenderer, pResolveDescriptorSet);
+		removeDescriptorSet(pRenderer, pFillStencilDescriptorSet);
+		removeDescriptorSet(pRenderer, pResolveComputeDescriptorSet);
 	}
 
 	void addRootSignatures()
 	{
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			Shader* shaders[] = { pShadingRateShader };
-			RootSignatureDesc rootDesc = {};
-			rootDesc.mStaticSamplerCount = 0;
-			rootDesc.ppStaticSamplerNames = 0;
-			rootDesc.ppStaticSamplers = 0;
-			rootDesc.mShaderCount = 1;
-			rootDesc.ppShaders = shaders;
-			addRootSignature(pRenderer, &rootDesc, &pShadingRateRootSignature);
-			gShadingRateRootConstantIndex = getDescriptorIndexFromName(pShadingRateRootSignature, "cbRootConstant");
-		}
+		Shader* shaders[] = { pPlaneShader, pCubeShader };
 
-		Shader* shaders[] = { pPlaneShader, pCubeShader, pResolveShader };
 		RootSignatureDesc rootDesc = {};
-		rootDesc.mStaticSamplerCount = 0;
+		rootDesc.mStaticSamplerCount = 1;
 		rootDesc.ppStaticSamplerNames = &pStaticSamplerName;
 		rootDesc.ppStaticSamplers = &pStaticSampler;
-		rootDesc.mShaderCount = 3;
+		rootDesc.mShaderCount = 2;
 		rootDesc.ppShaders = shaders;
 		addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-		gDebugViewRootConstantIndex = getDescriptorIndexFromName(pRootSignature, "cbRootConstant");
+		gKernelSizeConstantIndex = getDescriptorIndexFromName(pRootSignature, "cbRootConstant");
+
+		rootDesc = {};
+		rootDesc.mStaticSamplerCount = 0;
+		rootDesc.ppStaticSamplerNames = NULL;
+		rootDesc.ppStaticSamplers = NULL;
+		rootDesc.mShaderCount = 1;
+		rootDesc.ppShaders = &pFillStencilShader;
+		addRootSignature(pRenderer, &rootDesc, &pRootSignatureFillStencil);
+		gScreenSettingsConstantIndex = getDescriptorIndexFromName(pRootSignatureFillStencil, "cbRootConstant");
+
+		rootDesc = {};
+		rootDesc.mStaticSamplerCount = 0;
+		rootDesc.ppStaticSamplerNames = NULL;
+		rootDesc.ppStaticSamplers = NULL;
+		rootDesc.mShaderCount = 1;
+		rootDesc.ppShaders = &pVelocityShader;
+		addRootSignature(pRenderer, &rootDesc, &pRootSignatureVelocity);
+		
+		rootDesc = {};
+		rootDesc.mStaticSamplerCount = 0;
+		rootDesc.ppStaticSamplerNames = NULL;
+		rootDesc.ppStaticSamplers = NULL;
+		rootDesc.mShaderCount = 1;
+		rootDesc.ppShaders = &pResolveComputeShader;
+		addRootSignature(pRenderer, &rootDesc, &pRootSignatureResolveCompute);
+		gShadingRateRootConstantIndex = getDescriptorIndexFromName(pRootSignatureResolveCompute, "cbRootConstant");
+
+		rootDesc = {};
+		rootDesc.mStaticSamplerCount = 0;
+		rootDesc.ppStaticSamplerNames = NULL;
+		rootDesc.ppStaticSamplers = NULL;
+		rootDesc.mShaderCount = 1;
+		rootDesc.ppShaders = &pResolveShader;
+		addRootSignature(pRenderer, &rootDesc, &pRootSignatureComposite);
+		gDebugViewRootConstantIndex = getDescriptorIndexFromName(pRootSignatureComposite, "cbRootConstant");
 	}
 
 	void removeRootSignatures()
 	{
 		removeRootSignature(pRenderer, pRootSignature);
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			removeRootSignature(pRenderer, pShadingRateRootSignature);
-		}
+		removeRootSignature(pRenderer, pRootSignatureFillStencil);
+		removeRootSignature(pRenderer, pRootSignatureVelocity);
+		removeRootSignature(pRenderer, pRootSignatureResolveCompute);
+		removeRootSignature(pRenderer, pRootSignatureComposite);
 	}
 
 	void addShaders()
 	{
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			ShaderLoadDesc shader = {};
-			if (pRenderer->pGpu->mSettings.mShadingRates & SHADING_RATE_2X4) // does it have additional rates support
-			{
-				shader.mStages[0].pFileName = "compShadingRate_ADDITIONAL_SUPPORT.comp";
-			}
-			else
-			{
-				shader.mStages[0].pFileName = "compShadingRate.comp";
-			}
-			addShader(pRenderer, &shader, &pShadingRateShader);
-		}
-
 		ShaderLoadDesc shader       = {};
+
 		shader.mStages[0].pFileName = "basic.vert";
 		shader.mStages[1].pFileName = "basic.frag";
 		addShader(pRenderer, &shader, &pPlaneShader);
 
-		shader.mStages[0].pFileName = "basic.vert";
-		shader.mStages[1].pFileName = "basic.frag";
+		shader.mStages[0].pFileName = "resolve.vert";
+		shader.mStages[1].pFileName = "resolve.frag";
 		addShader(pRenderer, &shader, &pResolveShader);
 
 		shader.mStages[0].pFileName = "cube.vert";
 		shader.mStages[1].pFileName = "cube.frag";
 		addShader(pRenderer, &shader, &pCubeShader);
+
+		shader.mStages[0].pFileName = "fillStencil.vert";
+		shader.mStages[1].pFileName = "fillStencil.frag";
+		addShader(pRenderer, &shader, &pFillStencilShader);
+		
+		shader.mStages[0].pFileName = "fillVelocity.vert";
+		shader.mStages[1].pFileName = "fillVelocity.frag";
+		addShader(pRenderer, &shader, &pVelocityShader);
+
+		shader = {};
+		shader.mStages[0].pFileName = "resolve.comp";
+		addShader(pRenderer, &shader, &pResolveComputeShader);
 	}
 
 	void removeShaders()
@@ -947,27 +1079,21 @@ public:
 		removeShader(pRenderer, pResolveShader);
 		removeShader(pRenderer, pPlaneShader);
 		removeShader(pRenderer, pCubeShader);
-
-
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			removeShader(pRenderer, pShadingRateShader);
-		}
+		removeShader(pRenderer, pFillStencilShader);
+		removeShader(pRenderer, pVelocityShader);
+		removeShader(pRenderer, pResolveComputeShader);
 	}
 
 	void addPipelines()
 	{
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			PipelineDesc pipelineDesc = {};
-			pipelineDesc.pName = "Shading Rate Pipeline";
-			pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+		PipelineDesc pipelineComputeDesc = {};
+		pipelineComputeDesc.pName = "Resolve Pipeline";
+		pipelineComputeDesc.mType = PIPELINE_TYPE_COMPUTE;
 
-			ComputePipelineDesc & computePipelineDesc = pipelineDesc.mComputeDesc;
-			computePipelineDesc.pRootSignature = pShadingRateRootSignature;
-			computePipelineDesc.pShaderProgram = pShadingRateShader;
-			addPipeline(pRenderer, &pipelineDesc, &pShadingRatePipeline);
-		}
+		ComputePipelineDesc& computePipelineDesc = pipelineComputeDesc.mComputeDesc;
+		computePipelineDesc.pRootSignature = pRootSignatureResolveCompute;
+		computePipelineDesc.pShaderProgram = pResolveComputeShader;
+		addPipeline(pRenderer, &pipelineComputeDesc, &pResolveComputePipeline);
 
 		// Color palette
 		PipelineDesc pipelineDesc = {};
@@ -977,7 +1103,7 @@ public:
 		RasterizerStateDesc rasterizerStateDesc = {};
 		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
 
-		GraphicsPipelineDesc & graphicsPipelineDesc = pipelineDesc.mGraphicsDesc;
+		GraphicsPipelineDesc& graphicsPipelineDesc = pipelineDesc.mGraphicsDesc;
 		graphicsPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 		graphicsPipelineDesc.mRenderTargetCount = 1;
 		graphicsPipelineDesc.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
@@ -985,13 +1111,35 @@ public:
 		graphicsPipelineDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		graphicsPipelineDesc.pVertexLayout = NULL;
 		graphicsPipelineDesc.pRasterizerState = &rasterizerStateDesc;
+		graphicsPipelineDesc.mUseCustomSampleLocations = true;
 
-		graphicsPipelineDesc.pShaderProgram = pPlaneShader;
-		graphicsPipelineDesc.pRootSignature = pRootSignature;
-		addPipeline(pRenderer, &pipelineDesc, &pPlanePipeline);
+		graphicsPipelineDesc.pRootSignature = pRootSignatureComposite;
 
 		graphicsPipelineDesc.pShaderProgram = pResolveShader;
 		addPipeline(pRenderer, &pipelineDesc, &pResolvePipeline);
+
+		DepthStateDesc depthStateDesc = {};
+		depthStateDesc.mDepthTest = true;
+		depthStateDesc.mDepthWrite = false;
+		depthStateDesc.mDepthFunc = CMP_LEQUAL;
+		depthStateDesc.mStencilWriteMask = 0x00;
+		depthStateDesc.mStencilReadMask = 0xFF;
+		depthStateDesc.mStencilTest = true;
+		depthStateDesc.mStencilFrontFunc = CMP_EQUAL;
+		depthStateDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+		depthStateDesc.mStencilFrontPass = STENCIL_OP_KEEP;
+		depthStateDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+		depthStateDesc.mStencilBackFunc = CMP_EQUAL;
+		depthStateDesc.mStencilBackFail = STENCIL_OP_KEEP;
+		depthStateDesc.mStencilBackPass = STENCIL_OP_KEEP;
+		depthStateDesc.mDepthBackFail = STENCIL_OP_KEEP;
+
+		graphicsPipelineDesc.pRootSignature = pRootSignature;
+		graphicsPipelineDesc.mDepthStencilFormat = pDepthBuffer->mFormat;
+		graphicsPipelineDesc.pDepthState = &depthStateDesc;
+		graphicsPipelineDesc.pShaderProgram = pPlaneShader;
+		graphicsPipelineDesc.mSampleCount = pColorRenderTarget->mSampleCount;
+		addPipeline(pRenderer, &pipelineDesc, &pPlanePipeline);
 
 		VertexLayout vertexLayout = {};
 		vertexLayout.mBindingCount = 1;
@@ -1012,78 +1160,151 @@ public:
 		vertexLayout.mAttribs[2].mLocation = 2;
 		vertexLayout.mAttribs[2].mOffset = 6 * sizeof(float);
 
-		DepthStateDesc depthStateDesc = {};
-		depthStateDesc.mDepthTest = true;
-		depthStateDesc.mDepthWrite = true;
-		depthStateDesc.mDepthFunc = CMP_GEQUAL;
-
-		graphicsPipelineDesc.mDepthStencilFormat = pDepthBuffer->mFormat;
-		graphicsPipelineDesc.pDepthState = &depthStateDesc;
 		graphicsPipelineDesc.pShaderProgram = pCubeShader;
 		graphicsPipelineDesc.pVertexLayout = &vertexLayout;
 		addPipeline(pRenderer, &pipelineDesc, &pCubePipeline);
+
+		DepthStateDesc depthStateRWStencilDesc = {};
+		depthStateRWStencilDesc.mDepthTest = false;
+		depthStateRWStencilDesc.mDepthWrite = false;
+		depthStateRWStencilDesc.mStencilWriteMask = 0xFF;
+		depthStateRWStencilDesc.mStencilReadMask = 0xFF;
+		depthStateRWStencilDesc.mStencilTest = true;
+		depthStateRWStencilDesc.mStencilFrontFunc = CMP_ALWAYS;
+		depthStateRWStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+		depthStateRWStencilDesc.mStencilFrontPass = STENCIL_OP_REPLACE;
+		depthStateRWStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+		depthStateRWStencilDesc.mStencilBackFunc = CMP_ALWAYS;
+		depthStateRWStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
+		depthStateRWStencilDesc.mStencilBackPass = STENCIL_OP_REPLACE;
+		depthStateRWStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
+
+		graphicsPipelineDesc = {};
+		graphicsPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		graphicsPipelineDesc.mRenderTargetCount = 1;
+		graphicsPipelineDesc.pColorFormats = &pHistoryRenderTarget[0]->mFormat;
+		graphicsPipelineDesc.mSampleCount = pDepthBuffer->mSampleCount;
+		graphicsPipelineDesc.mSampleQuality = pDepthBuffer->mSampleQuality;
+		graphicsPipelineDesc.mDepthStencilFormat = pDepthBuffer->mFormat;
+		graphicsPipelineDesc.pVertexLayout = NULL;
+		graphicsPipelineDesc.pRasterizerState = &rasterizerStateDesc;
+		graphicsPipelineDesc.pBlendState = NULL;
+		graphicsPipelineDesc.pRootSignature = pRootSignatureFillStencil;
+		graphicsPipelineDesc.pDepthState = &depthStateRWStencilDesc;
+		graphicsPipelineDesc.pShaderProgram = pFillStencilShader;
+		graphicsPipelineDesc.mUseCustomSampleLocations = true;
+		addPipeline(pRenderer, &pipelineDesc, &pFillStencilPipeline);
+
+		DepthStateDesc depthStateRWDepthDesc = {};
+		depthStateRWDepthDesc.mDepthTest = true;
+		depthStateRWDepthDesc.mDepthWrite = true;
+		depthStateRWDepthDesc.mDepthFunc = CMP_LEQUAL;
+
+		graphicsPipelineDesc = {};
+		graphicsPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		graphicsPipelineDesc.mRenderTargetCount = 1;
+		graphicsPipelineDesc.pColorFormats = &pVelocityRenderTarget->mFormat;
+		graphicsPipelineDesc.mSampleCount = pDepthBuffer->mSampleCount;
+		graphicsPipelineDesc.mSampleQuality = pDepthBuffer->mSampleQuality;
+		graphicsPipelineDesc.mDepthStencilFormat = pDepthBuffer->mFormat;
+		graphicsPipelineDesc.pVertexLayout = &vertexLayout;
+		graphicsPipelineDesc.pRasterizerState = &rasterizerStateDesc;
+		graphicsPipelineDesc.pBlendState = NULL;
+		graphicsPipelineDesc.pRootSignature = pRootSignatureVelocity;
+		graphicsPipelineDesc.pDepthState = &depthStateRWDepthDesc;
+		graphicsPipelineDesc.pShaderProgram = pVelocityShader;
+		graphicsPipelineDesc.mUseCustomSampleLocations = true;
+		addPipeline(pRenderer, &pipelineDesc, &pVelocityPipeline);
+
+		TinyImageFormat formats[3] = {};
+		formats[0] = pVelocityRenderTarget->mFormat;
+		formats[1] = pHistoryRenderTarget[0]->mFormat;
+		formats[2] = pHistoryRenderTarget[1]->mFormat;
+
+		graphicsPipelineDesc.mRenderTargetCount = 3;
+		graphicsPipelineDesc.pColorFormats = formats;
+		addPipeline(pRenderer, &pipelineDesc, &pVelocityPipelineClear);
 	}
 
 	void removePipelines()
 	{
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-		{
-			removePipeline(pRenderer, pShadingRatePipeline);
-		}
-
 		removePipeline(pRenderer, pResolvePipeline);
 		removePipeline(pRenderer, pPlanePipeline);
 		removePipeline(pRenderer, pCubePipeline);
+		removePipeline(pRenderer, pFillStencilPipeline);
+		removePipeline(pRenderer, pVelocityPipeline);
+		removePipeline(pRenderer, pVelocityPipelineClear);
+		removePipeline(pRenderer, pResolveComputePipeline);
 	}
 
 	void prepareDescriptorSets()
 	{
-		DescriptorData params[2] = {};
+		DescriptorData params[3] = {};
 
-		if (pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
+		// Prepare descriptor sets
+		params[0].pName = "historyTex";
+		params[1].pName = "msaaSource";
+		params[1].ppTextures = &pColorRenderTarget->pTexture;
+		params[2].pName = "resolvedTex";
+
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			// Prepare descriptor sets
-			params[0].pName = "uTexture";
-			params[0].ppTextures = &pPaletteTexture;
-			params[1].pName = "uTexture1";
-			params[1].ppTextures = &pTestTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSet_NonFreq, 2, params);
-
-			params[0].pName = "uniformBlock";
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				params[0].ppBuffers = &pUniformBuffer[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSet_PerFrame, 1, params);
-			}
-
-			params[0].pName = "outputTexture";
-			params[0].ppTextures = &pShadingRateTexture;
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				updateDescriptorSet(pRenderer, i, pShadingRateDescriptorSet_PerFrame, 1, params);
-			}
+			params[0].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+			params[2].ppTextures = &pResolvedTexture[i];
+			updateDescriptorSet(pRenderer, i, pResolveComputeDescriptorSet, 3, params);
 		}
 
 		params[0].pName = "uTexture";
-		params[0].ppTextures = &pColorRenderTarget->pTexture;
-		updateDescriptorSet(pRenderer, 0, pResolveDescriptorSet_NonFreq, 1, params);
+		params[0].ppTextures = &pPaletteTexture;
+		params[1].pName = "uTexture1";
+		params[1].ppTextures = &pTestTexture;
+		updateDescriptorSet(pRenderer, 0, pDescriptorSetTextures, 2, params);
+
+		params[0].pName = "uniformBlock";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			params[0].ppBuffers = &pUniformBuffer[i];
+			updateDescriptorSet(pRenderer, i, pDescriptorSetCubes, 1, params);
+			params[0].ppBuffers = &pMatricesBuffer[i];
+			updateDescriptorSet(pRenderer, i, pDescriptorSetMatrices, 1, params);
+		}
+
+		params[0].pName = "uTexture";
+		params[1].pName = "uTextureDebug";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			params[0].ppTextures = &pResolvedTexture[i];
+			params[1].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+			updateDescriptorSet(pRenderer, i, pResolveDescriptorSet, 2, params);
+		}
+
+		params[0].pName = "prevFrameTex";
+		params[1].pName = "velocityTex";
+		params[1].ppTextures = &pVelocityRenderTarget->pTexture;
+		params[2].pName = "prevHistoryTex";
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			params[0].ppTextures = &pResolvedTexture[1 - i];
+			params[2].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+			updateDescriptorSet(pRenderer, i, pFillStencilDescriptorSet, 3, params);
+		}
 	}
 
 	bool addDepthBuffer()
 	{
 		// Add depth buffer
 		RenderTargetDesc depthRT = {};
+		depthRT.pName = "DepthBuffer";
 		depthRT.mArraySize = 1;
-		depthRT.mClearValue.depth = 0.0f;
+		depthRT.mClearValue.depth = 1.0f;
 		depthRT.mClearValue.stencil = 0;
 		depthRT.mDepth = 1;
-		depthRT.mFormat = TinyImageFormat_D32_SFLOAT;
+		depthRT.mFormat = TinyImageFormat_D32_SFLOAT_S8_UINT;
 		depthRT.mStartState = RESOURCE_STATE_DEPTH_WRITE;
-		depthRT.mHeight = mSettings.mHeight;
-		depthRT.mSampleCount = SAMPLE_COUNT_1;
+		depthRT.mHeight = mSettings.mHeight / gDivider;
+		depthRT.mSampleCount = SAMPLE_COUNT_4;
 		depthRT.mSampleQuality = 0;
-		depthRT.mWidth = mSettings.mWidth;
-		depthRT.mFlags = TEXTURE_CREATION_FLAG_ON_TILE;
+		depthRT.mWidth = mSettings.mWidth / gDivider;
 		addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
 		return pDepthBuffer != NULL;

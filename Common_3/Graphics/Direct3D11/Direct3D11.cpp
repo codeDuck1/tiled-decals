@@ -3628,11 +3628,6 @@ void d3d11_cmdBindRenderTargets(
 	}
 }
 
-void d3d11_cmdSetShadingRate(
-	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
-{
-}
-
 void d3d11_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 {
 	ASSERT(pCmd);
@@ -4432,7 +4427,6 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	beginCmd = d3d11_beginCmd;
 	endCmd = d3d11_endCmd;
 	cmdBindRenderTargets = d3d11_cmdBindRenderTargets;
-	cmdSetShadingRate = d3d11_cmdSetShadingRate;
 	cmdSetViewport = d3d11_cmdSetViewport;
 	cmdSetScissor = d3d11_cmdSetScissor;
 	cmdSetStencilReferenceValue = d3d11_cmdSetStencilReferenceValue;

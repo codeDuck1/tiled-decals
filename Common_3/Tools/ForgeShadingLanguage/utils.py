@@ -126,6 +126,7 @@ class ShaderBinary:
         self.derivatives = {}
         self.num_threads = (0,0,0)
         self.waveops_flags = WaveopsFlags.WAVE_OPS_NONE
+        self.output_types_mask = 0
 
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return

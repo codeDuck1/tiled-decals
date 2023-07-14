@@ -39,7 +39,7 @@ STRUCT(VSOutput)
     DATA(float4, MiscData, TEXCOORD1);
 };
 
-SET_OUTPUT_FORMAT(FMT_32_ABGR)
+SET_OUTPUT_FORMAT(default, FMT_32_R)
 
 float PS_MAIN( VSOutput In )
 {

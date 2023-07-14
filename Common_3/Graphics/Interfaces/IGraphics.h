@@ -73,6 +73,7 @@ enum
 	MAX_MIP_LEVELS = 0xFFFFFFFF,
 	MAX_SWAPCHAIN_IMAGES = 3,
 	MAX_GPU_VENDOR_STRING_LENGTH = 256,    //max size for GPUVendorPreset strings
+	MAX_SAMPLE_LOCATIONS = 16,
 #if defined(VULKAN)
 	MAX_PLANE_COUNT = 3,
 	MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT + 1,
@@ -196,7 +197,9 @@ typedef enum ResourceState
 	RESOURCE_STATE_COMMON = 0x2000,
 	RESOURCE_STATE_ACCELERATION_STRUCTURE_READ = 0x4000,
 	RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE = 0x8000,
+#if defined(QUEST_VR)
 	RESOURCE_STATE_SHADING_RATE_SOURCE = 0x10000,
+#endif
 } ResourceState;
 MAKE_ENUM_FLAG(uint32_t, ResourceState)
 
@@ -433,7 +436,6 @@ typedef enum ShaderSemantic
 	SEMANTIC_BITANGENT,
 	SEMANTIC_JOINTS,
 	SEMANTIC_WEIGHTS,
-	SEMANTIC_SHADING_RATE,
 	SEMANTIC_TEXCOORD0,
 	SEMANTIC_TEXCOORD1,
 	SEMANTIC_TEXCOORD2,
@@ -594,37 +596,6 @@ typedef union ClearValue
 		uint32_t stencil;
 	};
 } ClearValue;
-
-typedef enum ShadingRate
-{
-	SHADING_RATE_NOT_SUPPORTED = 0x0,
-	SHADING_RATE_FULL = 0x1,
-	SHADING_RATE_HALF = SHADING_RATE_FULL << 1,
-	SHADING_RATE_QUARTER = SHADING_RATE_HALF << 1,
-	SHADING_RATE_EIGHTH = SHADING_RATE_QUARTER << 1,
-	SHADING_RATE_1X2 = SHADING_RATE_EIGHTH << 1,
-	SHADING_RATE_2X1 = SHADING_RATE_1X2 << 1,
-	SHADING_RATE_2X4 = SHADING_RATE_2X1 << 1,
-	SHADING_RATE_4X2 = SHADING_RATE_2X4 << 1,
-} ShadingRate;
-MAKE_ENUM_FLAG(uint32_t, ShadingRate)
-
-typedef enum ShadingRateCombiner
-{
-	SHADING_RATE_COMBINER_PASSTHROUGH = 0,
-	SHADING_RATE_COMBINER_OVERRIDE = 1,
-	SHADING_RATE_COMBINER_MIN = 2,
-	SHADING_RATE_COMBINER_MAX = 3,
-	SHADING_RATE_COMBINER_SUM = 4,
-} ShadingRateCombiner;
-
-typedef enum ShadingRateCaps
-{
-	SHADING_RATE_CAPS_NOT_SUPPORTED = 0x0,
-	SHADING_RATE_CAPS_PER_DRAW = 0x1,
-	SHADING_RATE_CAPS_PER_TILE = SHADING_RATE_CAPS_PER_DRAW << 1,
-} ShadingRateCaps;
-MAKE_ENUM_FLAG(uint32_t, ShadingRateCaps)
 
 typedef enum BufferCreationFlags
 {
@@ -1355,6 +1326,12 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
 } RenderTarget;
 COMPILE_ASSERT(sizeof(RenderTarget) <= 32 * sizeof(uint64_t));
 
+typedef struct SampleLocations
+{
+	int8_t mX;
+	int8_t mY;
+} SampleLocations;
+
 typedef struct LoadActionsDesc
 {
 	LoadActionType  mLoadActionsColor[MAX_RENDER_TARGET_ATTACHMENTS];
@@ -1876,7 +1853,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 #if defined(XBOX)
 			DmaCmd mDma;
 #endif
-			ID3D12GraphicsCommandList* pCmdList;
+			ID3D12GraphicsCommandList1* pCmdList;
 
 			// Cached in beginCmd to avoid fetching them during rendering
 			struct DescriptorHeap*      pBoundHeaps[2];
@@ -1930,6 +1907,9 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			// Stored in cmdBindPipeline and used in all draw functions (primitive type does not go in PSO but specified in the draw call)
 			uint32_t                     mSelectedPrimitiveType : 4;
 			uint32_t                     mPipelineType : 3;
+			//To store sample locations provided by cmdSetSampleLocations and used in cmdBindRenderTargets
+			uint32_t					 mSampleLocationsCount : 5;
+			MTLSamplePosition            mSamplePositions[MAX_SAMPLE_LOCATIONS];
 #ifdef ENABLE_DRAW_INDEX_BASE_VERTEX_FALLBACK
 			// When first vertex is not supported for indexed draw, we have to offset the
 			// vertex buffer manually using setVertexBufferOffset
@@ -2183,6 +2163,7 @@ typedef struct BinaryShaderStageDesc
 	const char* pEntryPoint;
 #if defined(METAL)
 	uint32_t mNumThreadsPerGroup[3];
+	uint32_t mOutputRenderTargetTypesMask;
 #endif
 #if defined(GLES)
 	GLuint   mShader;
@@ -2213,6 +2194,7 @@ typedef struct Shader
 	ShaderStage mStages : 31;
     bool        mIsMultiviewVR : 1;
 	uint32_t    mNumThreadsPerGroup[3];
+	uint32_t mOutputRenderTargetTypesMask;
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	union
 	{
@@ -2439,6 +2421,7 @@ typedef struct GraphicsPipelineDesc
 	PrimitiveTopology    mPrimitiveTopo;
 	bool                 mSupportIndirectCommandBuffer;
     bool                 mVRFoveatedRendering;
+    bool                 mUseCustomSampleLocations;
 } GraphicsPipelineDesc;
 
 typedef struct ComputePipelineDesc
@@ -2923,11 +2906,7 @@ typedef struct GPUSettings
 	uint32_t            mWaveLaneCount;
 	WaveOpsSupportFlags mWaveOpsSupportFlags;
 	GPUVendorPreset     mGpuVendorPreset;
-	// Variable Rate Shading
-	ShadingRate         mShadingRates;
-	ShadingRateCaps     mShadingRateCaps;
-	uint32_t            mShadingRateTexelWidth;
-	uint32_t            mShadingRateTexelHeight;
+
 	uint32_t            mMaxTotalComputeThreads;
 	uint32_t            mMaxComputeThreads[3];
 	uint32_t            mMultiDrawIndirect : 1;
@@ -2944,6 +2923,7 @@ typedef struct GPUSettings
 	uint32_t            mRaytracingSupported : 1;
 	uint32_t            mRayPipelineSupported : 1;
 	uint32_t            mRayQuerySupported : 1;
+	uint32_t            mSoftwareVRSSupported : 1;
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
@@ -3396,7 +3376,7 @@ DECLARE_RENDERER_FUNCTION(void, resetCmdPool, Renderer* pRenderer, CmdPool* pCmd
 DECLARE_RENDERER_FUNCTION(void, beginCmd, Cmd* p_cmd)
 DECLARE_RENDERER_FUNCTION(void, endCmd, Cmd* p_cmd)
 DECLARE_RENDERER_FUNCTION(void, cmdBindRenderTargets, Cmd* p_cmd, uint32_t render_target_count, RenderTarget** p_render_targets, RenderTarget* p_depth_stencil, const LoadActionsDesc* loadActions, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices, uint32_t depthArraySlice, uint32_t depthMipSlice)
-DECLARE_RENDERER_FUNCTION(void, cmdSetShadingRate, Cmd* p_cmd, ShadingRate shading_rate, Texture* p_texture, ShadingRateCombiner post_rasterizer_rate, ShadingRateCombiner final_rate);
+DECLARE_RENDERER_FUNCTION(void, cmdSetSampleLocations, Cmd* p_cmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations);
 DECLARE_RENDERER_FUNCTION(void, cmdSetViewport, Cmd* p_cmd, float x, float y, float width, float height, float min_depth, float max_depth)
 DECLARE_RENDERER_FUNCTION(void, cmdSetScissor, Cmd* p_cmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 DECLARE_RENDERER_FUNCTION(void, cmdSetStencilReferenceValue, Cmd* p_cmd, uint32_t val)

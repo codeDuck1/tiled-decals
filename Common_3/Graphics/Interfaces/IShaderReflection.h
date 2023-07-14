@@ -149,6 +149,8 @@ struct ShaderReflection
 
 	// Thread group size for compute shader
 	uint32_t mNumThreadsPerGroup[3];
+	
+	uint32_t mOutputRenderTargetTypesMask;
 
 	//number of tessellation control point
 	uint32_t mNumControlPoint;

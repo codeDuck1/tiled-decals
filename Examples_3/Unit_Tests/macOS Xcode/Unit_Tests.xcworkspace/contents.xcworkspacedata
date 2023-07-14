@@ -63,6 +63,9 @@
          location = "group:34_Input/34_Input.xcodeproj">
       </FileRef>
       <FileRef
+         location = "group:35_VariableRateShading/35_VariableRateShading.xcodeproj">
+      </FileRef>
+      <FileRef
          location = "group:37_PrecomputedVolumeDLUT/37_PrecomputedVolumeDLUT.xcodeproj">
       </FileRef>
       <FileRef

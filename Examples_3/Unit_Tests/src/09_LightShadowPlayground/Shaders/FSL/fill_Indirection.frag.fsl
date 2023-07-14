@@ -29,7 +29,7 @@ STRUCT(VSOutput)
 };
 
 #if !defined(USE_OUTPUT_MODE_FP16)
-SET_OUTPUT_FORMAT(FMT_32_ABGR)
+SET_OUTPUT_FORMAT(default, FMT_32_ABGR)
 #endif
 
 float4 PS_MAIN( VSOutput In )

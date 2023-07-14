@@ -207,6 +207,7 @@ namespace RENDERER_CPP_NAMESPACE {
 #endif
 
 MTLVertexFormat util_to_mtl_vertex_format(const TinyImageFormat format);
+MTLSamplePosition util_to_mtl_locations(SampleLocations location);
 
 static inline FORGE_CONSTEXPR MTLLoadAction util_to_mtl_load_action(const LoadActionType loadActionType)
 {
@@ -1962,6 +1963,13 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mGeometryShaderSupported = false;
 	pOutSettings->mWaveLaneCount = queryThreadExecutionWidth(gpu);
 
+	// Note: disabled for now, due to issues with MS stencil testing - We are getting no performance benefit for stencil samples other than first
+	bool disableVRS = true;
+	if (@available(macOS 10.13, iOS 11.0, *))
+	{
+		pOutSettings->mSoftwareVRSSupported = [gpu areProgrammableSamplePositionsSupported] && !disableVRS;
+	}
+
 	// Wave ops crash the compiler if not supported by gpu
 	pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
 #ifdef TARGET_IOS
@@ -3215,6 +3223,11 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 			mtl_createShaderReflection(
 				pRenderer, pShaderProgram, stage_mask,
 				&pShaderProgram->pReflection->mStageReflections[reflectionCount++]);
+				
+			if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
+			{
+				pShaderProgram->pReflection->mStageReflections[reflectionCount].mOutputRenderTargetTypesMask = pDesc->mFrag.mOutputRenderTargetTypesMask;
+			}
 		}
 	}
 
@@ -4133,6 +4146,17 @@ void mtl_cmdBindRenderTargets(
 			renderPassDesc.depthAttachment.storeAction = MTLStoreActionDontCare;
 			renderPassDesc.stencilAttachment.storeAction = MTLStoreActionDontCare;
 		}
+		
+		if (@available(macOS 10.13, iOS 11.0, *))
+		{
+			if (pCmd->mSampleLocationsCount > 0 && renderTargetCount > 0)
+			{
+				if(ppRenderTargets[0]->mSampleCount > SAMPLE_COUNT_1)
+				{
+					[renderPassDesc setSamplePositions:pCmd->mSamplePositions count:pCmd->mSampleLocationsCount];
+				}
+			}
+		}
 
 		util_end_current_encoders(pCmd, false);
 		pCmd->pRenderEncoder = [pCmd->pCommandBuffer renderCommandEncoderWithDescriptor:renderPassDesc];
@@ -4142,9 +4166,20 @@ void mtl_cmdBindRenderTargets(
 	}
 }
 
-void mtl_cmdSetShadingRate(
-	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
+// Note: setSamplePositions in Metal is incosistent with other APIs: it cannot be called inside the renderpass
+void mtl_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
 {
+	if (@available(macOS 10.13, iOS 11.0, *))
+	{
+		uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
+		ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
+		
+		for (int i = 0; i < sampleLocationsCount; ++i)
+		{
+			pCmd->mSamplePositions[i] = util_to_mtl_locations(locations[i]);;
+		}
+		pCmd->mSampleLocationsCount = sampleLocationsCount;
+	}
 }
 
 void mtl_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -5360,6 +5395,12 @@ MTLVertexFormat util_to_mtl_vertex_format(const TinyImageFormat format)
 	return MTLVertexFormatInvalid;
 }
 
+MTLSamplePosition util_to_mtl_locations(SampleLocations location)
+{
+	MTLSamplePosition result = { location.mX / 16.f + 0.5f, location.mY / 16.f + 0.5f };
+	return result;
+}
+
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 {
 	const bool barrierRequired(pCmd->pQueue->mBarrierFlags);
@@ -5965,7 +6006,8 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	beginCmd = mtl_beginCmd;
 	endCmd = mtl_endCmd;
 	cmdBindRenderTargets = mtl_cmdBindRenderTargets;
-	cmdSetShadingRate = mtl_cmdSetShadingRate;
+	// Note: setSamplePositions in Metal is incosistent with other APIs: it cannot be called inside the renderpass
+	cmdSetSampleLocations = mtl_cmdSetSampleLocations;
 	cmdSetViewport = mtl_cmdSetViewport;
 	cmdSetScissor = mtl_cmdSetScissor;
 	cmdSetStencilReferenceValue = mtl_cmdSetStencilReferenceValue;

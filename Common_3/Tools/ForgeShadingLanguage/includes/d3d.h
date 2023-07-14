@@ -222,6 +222,8 @@ f2x2 setRow(inout f2x2 M, in float2 row, const uint i) { M[i] = row; return M; }
 
 #define packed_float3 float3
 
+#define out_coverage uint
+
 // #define DDX ddx
 // #define DDY ddy
 

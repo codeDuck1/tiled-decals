@@ -73,6 +73,8 @@
 #define SV_OUTPUTCONTROLPOINTID gl_InvocationID
 #define SV_DOMAINLOCATION gl_TessCoord
 
+#define out_coverage int
+
 #define inout(T) inout T
 #define out(T) out T
 #define in(T) in T
@@ -833,7 +835,7 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 #endif
 
 #define INDIRECT_DRAW()
-#define SET_OUTPUT_FORMAT(FMT)
+#define SET_OUTPUT_FORMAT(target, fmt)
 #define PS_ZORDER_EARLYZ()
 
 
