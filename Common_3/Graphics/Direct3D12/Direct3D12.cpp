@@ -5265,6 +5265,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 					case SEMANTIC_BITANGENT: strcpy_s(semantic_names[attrib_index], "BITANGENT"); break;
 					case SEMANTIC_JOINTS: strcpy_s(semantic_names[attrib_index], "JOINTS"); break;
 					case SEMANTIC_WEIGHTS: strcpy_s(semantic_names[attrib_index], "WEIGHTS"); break;
+					case SEMANTIC_CUSTOM: strcpy_s(semantic_names[attrib_index], "CUSTOM"); break;
 					case SEMANTIC_TEXCOORD0:
 					case SEMANTIC_TEXCOORD1:
 					case SEMANTIC_TEXCOORD2:
