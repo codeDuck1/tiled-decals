@@ -3127,6 +3127,7 @@ typedef struct GpuInfo
 		{
 #if defined(XBOX)
 			IDXGIAdapter* pGpu;
+			ID3D12Device* pDevice;
 #elif defined(DIRECT3D12)
 			IDXGIAdapter4* pGpu;
 #endif

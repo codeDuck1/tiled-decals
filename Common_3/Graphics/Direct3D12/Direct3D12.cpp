@@ -2341,8 +2341,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	}
 
 #if defined(XBOX)
-	// Create the DX12 API device object.
-	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, true, &pRenderer->mDx.pDevice));
+	pRenderer->mDx.pDevice = pRenderer->pGpu->mDx.pDevice;
 #else
 	CHECK_HRESULT(d3d12dll_CreateDevice(
 		pRenderer->pGpu->mDx.pGpu, supportedFeatureLevel, IID_ARGS(&pRenderer->mDx.pDevice)));
@@ -2414,10 +2413,7 @@ static void RemoveDevice(Renderer* pRenderer)
 	}
 #endif
 
-#if defined(XBOX)
-	extern void hook_remove_device(ID3D12Device * pDevice);
-	hook_remove_device(pRenderer->mDx.pDevice);
-#elif defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
 	ID3D12DebugDevice* pDebugDevice = NULL;
 	pRenderer->mDx.pDevice->QueryInterface(&pDebugDevice);
 
@@ -2516,7 +2512,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 #if defined(XBOX)
 	ID3D12Device* device = NULL;
 	// Create the DX12 API device object.
-	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, false, &device));
+	CHECK_HRESULT(hook_create_device(NULL, D3D_FEATURE_LEVEL_12_1, true, &device));
 
 	// First, retrieve the underlying DXGI device from the D3D device.
 	IDXGIDevice1* dxgiDevice;
@@ -2529,15 +2525,16 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	// And obtain the factory object that created it.
 	CHECK_HRESULT(dxgiAdapter->GetParent(IID_ARGS(&pContext->mDx.pDXGIFactory)));
 
+	GpuInfo* gpu = &pContext->mGpus[0];
 	pContext->mGpuCount = 1;
-	dxgiAdapter->QueryInterface(IID_ARGS(&pContext->mGpus[0].mDx.pGpu));
+	dxgiAdapter->QueryInterface(IID_ARGS(&gpu->mDx.pGpu));
 	SAFE_RELEASE(dxgiAdapter);
 
 	GpuDesc gpuDesc = {};
-	gpuDesc.pGpu = pContext->mGpus[0].mDx.pGpu;
+	gpuDesc.pGpu = gpu->mDx.pGpu;
 	hook_fill_gpu_desc(device, D3D_FEATURE_LEVEL_12_1, &gpuDesc);
-	QueryGPUSettings(device, &gpuDesc, &pContext->mGpus[0].mSettings);
-	SAFE_RELEASE(device);
+	QueryGPUSettings(device, &gpuDesc, &gpu->mSettings);
+	gpu->mDx.pDevice = device;
 #else
 	InitCommon(pDesc, pContext);
 
@@ -2595,6 +2592,10 @@ void d3d12_exitRendererContext(RendererContext* pContext)
 		SAFE_RELEASE(pContext->mGpus[i].mDx.pGpu);
 	}
 	ExitCommon(pContext);
+#if defined(XBOX)
+	extern void hook_remove_device(ID3D12Device* pDevice);
+	hook_remove_device(pContext->mGpus[0].mDx.pDevice);
+#endif
 	SAFE_FREE(pContext);
 	
 }
