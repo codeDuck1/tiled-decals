@@ -1751,11 +1751,6 @@ D3D12_RESOURCE_STATES util_to_dx12_resource_state(ResourceState state)
 		ret |= D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
 #endif
 
-#ifdef ENABLE_VRS
-	if (state & RESOURCE_STATE_SHADING_RATE_SOURCE)
-		ret |= D3D12_RESOURCE_STATE_SHADING_RATE_SOURCE;
-#endif
-
 	return ret;
 }
 
@@ -1780,35 +1775,6 @@ D3D12_QUERY_TYPE util_to_dx12_query_type(QueryType type)
 		default: ASSERT(false && "Invalid query heap type"); return D3D12_QUERY_TYPE_OCCLUSION;
 	}
 }
-
-#ifdef ENABLE_VRS
-D3D12_SHADING_RATE_COMBINER util_to_dx_shading_rate_combiner(ShadingRateCombiner combiner)
-{
-	switch (combiner)
-	{
-		case SHADING_RATE_COMBINER_PASSTHROUGH: return D3D12_SHADING_RATE_COMBINER_PASSTHROUGH;
-		case SHADING_RATE_COMBINER_OVERRIDE: return D3D12_SHADING_RATE_COMBINER_OVERRIDE;
-		case SHADING_RATE_COMBINER_MAX: return D3D12_SHADING_RATE_COMBINER_MAX;
-		case SHADING_RATE_COMBINER_SUM: return D3D12_SHADING_RATE_COMBINER_SUM;
-		default: ASSERT(false && "Invalid shading rate combiner type"); return D3D12_SHADING_RATE_COMBINER_PASSTHROUGH;
-	}
-}
-
-D3D12_SHADING_RATE util_to_dx_shading_rate(ShadingRate shadingRate)
-{
-	switch (shadingRate)
-	{
-		case SHADING_RATE_FULL: return D3D12_SHADING_RATE_1X1;
-		case SHADING_RATE_1X2: return D3D12_SHADING_RATE_1X2;
-		case SHADING_RATE_2X1: return D3D12_SHADING_RATE_2X1;
-		case SHADING_RATE_HALF: return D3D12_SHADING_RATE_2X2;
-		case SHADING_RATE_2X4: return D3D12_SHADING_RATE_2X4;
-		case SHADING_RATE_4X2: return D3D12_SHADING_RATE_4X2;
-		case SHADING_RATE_QUARTER: return D3D12_SHADING_RATE_4X4;
-		default: ASSERT(false && "Invalid shading rate"); return D3D12_SHADING_RATE_1X1;
-	}
-}
-#endif
 
 #if !defined(XBOX)
 void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDesc* gpuDesc, bool* pFoundSoftwareAdapter)
@@ -1888,50 +1854,6 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
 }
 #endif
 
-void QueryVRSTier(ID3D12Device* pDevice, GPUSettings* pGpuSettings)
-{
-#ifdef ENABLE_VRS
-	pGpuSettings->mShadingRates = SHADING_RATE_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateCaps = SHADING_RATE_CAPS_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight = 0;
-
-	D3D12_FEATURE_DATA_D3D12_OPTIONS6 options;
-	HRESULT hres = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &options, sizeof(options));
-
-	if (SUCCEEDED(hres))
-	{
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_1)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-		}
-
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_2)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_TILE;
-		}
-
-		if (pGpuSettings->mShadingRateCaps)
-		{
-			pGpuSettings->mShadingRates |= SHADING_RATE_FULL;
-			pGpuSettings->mShadingRates |= SHADING_RATE_HALF;
-			pGpuSettings->mShadingRates |= SHADING_RATE_1X2;
-			pGpuSettings->mShadingRates |= SHADING_RATE_2X1;
-
-			if (options.AdditionalShadingRatesSupported)
-			{
-				pGpuSettings->mShadingRates |= SHADING_RATE_2X4;
-				pGpuSettings->mShadingRates |= SHADING_RATE_4X2;
-				pGpuSettings->mShadingRates |= SHADING_RATE_QUARTER;
-			}
-
-			pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight =
-				options.ShadingRateImageTileSize;
-		}
-	}
-#endif
-}
-
 static void QueryRaytracingSupport(ID3D12Device* pDevice, GPUSettings* pGpuSettings)
 {
 #ifdef D3D12_RAYTRACING_AVAILABLE
@@ -1989,6 +1911,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mIndirectRootConstant = true;
 	gpuSettings.mBuiltinDrawID = false;
 	gpuSettings.mTimestampQueries = true;
+	gpuSettings.mSoftwareVRSSupported = true;
 	gpuSettings.mAllowBufferTextureInSameHeap = pGpuDesc->mFeatureDataOptions.ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2;
 	// compute shader group count
 	gpuSettings.mMaxTotalComputeThreads = D3D12_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
@@ -2034,52 +1957,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 		break;
 	}
 
-	QueryVRSTier(pDevice, pSettings);
 	QueryRaytracingSupport(pDevice, pSettings);
-}
-
-void util_query_variable_shading_rate_tier(Renderer* pRenderer, GPUSettings* pGpuSettings)
-{
-	pGpuSettings->mShadingRates = SHADING_RATE_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateCaps = SHADING_RATE_CAPS_NOT_SUPPORTED;
-	pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight = 0;
-
-#ifdef ENABLE_VRS
-	D3D12_FEATURE_DATA_D3D12_OPTIONS6 options;
-	HRESULT hres = pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &options, sizeof(options));
-
-	if (SUCCEEDED(hres))
-	{
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_1)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-		}
-
-		if (options.VariableShadingRateTier == D3D12_VARIABLE_SHADING_RATE_TIER_2)
-		{
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_DRAW;
-			pGpuSettings->mShadingRateCaps |= SHADING_RATE_CAPS_PER_TILE;
-		}
-
-		if (pGpuSettings->mShadingRateCaps)
-		{
-			pGpuSettings->mShadingRates |= SHADING_RATE_FULL;
-			pGpuSettings->mShadingRates |= SHADING_RATE_HALF;
-			pGpuSettings->mShadingRates |= SHADING_RATE_1X2;
-			pGpuSettings->mShadingRates |= SHADING_RATE_2X1;
-
-			if (options.AdditionalShadingRatesSupported)
-			{
-				pGpuSettings->mShadingRates |= SHADING_RATE_2X4;
-				pGpuSettings->mShadingRates |= SHADING_RATE_4X2;
-				pGpuSettings->mShadingRates |= SHADING_RATE_QUARTER;
-			}
-
-			pGpuSettings->mShadingRateTexelWidth = pGpuSettings->mShadingRateTexelHeight =
-				options.ShadingRateImageTileSize;
-		}
-	}
-#endif
 }
 
 static void InitializeBufferDesc(Renderer* pRenderer, const BufferDesc* pDesc, D3D12_RESOURCE_DESC* desc)
@@ -2169,12 +2047,6 @@ static void InitializeTextureDesc(Renderer* pRenderer, const TextureDesc* pDesc,
 	desc->SampleDesc.Quality = (UINT)pDesc->mSampleQuality;
 	desc->Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
 	desc->Flags = D3D12_RESOURCE_FLAG_NONE;
-
-	// VRS enforces the format
-	if (pDesc->mStartState == RESOURCE_STATE_SHADING_RATE_SOURCE)
-	{
-		desc->Format = dxFormat;
-	}
 
 	D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS data;
 	data.Format = desc->Format;
@@ -5403,7 +5275,6 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
 					case SEMANTIC_TEXCOORD7:
 					case SEMANTIC_TEXCOORD8:
 					case SEMANTIC_TEXCOORD9: strcpy_s(semantic_names[attrib_index], "TEXCOORD"); break;
-					case SEMANTIC_SHADING_RATE: strcpy_s(semantic_names[attrib_index], "SV_ShadingRate"); break;
 					default: ASSERT(false); break;
 				}
 			}
@@ -5927,29 +5798,6 @@ void d3d12_cmdBindRenderTargets(
 	}
 }
 
-void d3d12_cmdSetShadingRate(
-	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
-{
-#ifdef ENABLE_VRS
-	ASSERT(pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps);
-	ASSERT(pCmd);
-	ASSERT(pCmd->mDx.pCmdList);
-
-	if (pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_DRAW)
-	{
-		D3D12_SHADING_RATE_COMBINER combiners[2] = { util_to_dx_shading_rate_combiner(postRasterizerRate),
-													 util_to_dx_shading_rate_combiner(finalRate) };
-		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRate(util_to_dx_shading_rate(shadingRate), combiners);
-	}
-
-	if (pCmd->pRenderer->pGpu->mSettings.mShadingRateCaps & SHADING_RATE_CAPS_PER_TILE)
-	{
-		ID3D12Resource* resource = pTexture ? pTexture->mDx.pResource : NULL;
-		((ID3D12GraphicsCommandList5*)pCmd->mDx.pCmdList)->RSSetShadingRateImage(resource);
-	}
-#endif
-}
-
 void d3d12_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 {
 	ASSERT(pCmd);
@@ -5990,6 +5838,21 @@ void d3d12_cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
 	ASSERT(pCmd->mDx.pCmdList);
 
 	pCmd->mDx.pCmdList->OMSetStencilRef(val);
+}
+
+void d3d12_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
+{
+	ASSERT(pCmd);
+	ASSERT(pCmd->mDx.pCmdList);
+
+	uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
+	ASSERT(sampleLocationsCount <= 16);
+
+	D3D12_SAMPLE_POSITION samplePositions[16] = {};
+	for (uint32_t i = 0; i < sampleLocationsCount; ++i)
+		samplePositions[i] = { locations[i].mX, locations[i].mY };
+
+	pCmd->mDx.pCmdList->SetSamplePositions(samples_count, grid_size_x * grid_size_y, samplePositions);
 }
 
 void d3d12_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
@@ -7036,10 +6899,10 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	beginCmd = d3d12_beginCmd;
 	endCmd = d3d12_endCmd;
 	cmdBindRenderTargets = d3d12_cmdBindRenderTargets;
-	cmdSetShadingRate = d3d12_cmdSetShadingRate;
 	cmdSetViewport = d3d12_cmdSetViewport;
 	cmdSetScissor = d3d12_cmdSetScissor;
 	cmdSetStencilReferenceValue = d3d12_cmdSetStencilReferenceValue;
+	cmdSetSampleLocations = d3d12_cmdSetSampleLocations;
 	cmdBindPipeline = d3d12_cmdBindPipeline;
 	cmdBindDescriptorSet = d3d12_cmdBindDescriptorSet;
 	cmdBindPushConstants = d3d12_cmdBindPushConstants;

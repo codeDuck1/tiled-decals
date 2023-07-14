@@ -515,7 +515,7 @@ void mtl_createShaderReflection(
 #endif
 		for (uint i = 0; i < maxColorAttachments; i++)
 		{
-			renderPipelineDesc.colorAttachments[i].pixelFormat = MTLPixelFormatR8Unorm;
+			renderPipelineDesc.colorAttachments[i].pixelFormat = ((pOutReflection->mOutputRenderTargetTypesMask & (1 << i)) != 0) ? MTLPixelFormatR8Uint : MTLPixelFormatR8Unorm;
 		}
 		renderPipelineDesc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
 

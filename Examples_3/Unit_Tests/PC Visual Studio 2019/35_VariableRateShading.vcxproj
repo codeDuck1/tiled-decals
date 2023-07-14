@@ -16,9 +16,16 @@
   <ItemGroup>
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\basic.frag.fsl" />
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\basic.vert.fsl" />
-    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\compShadingRate.comp.fsl" />
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\cube.frag.fsl" />
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\cube.vert.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\fillStencil.frag.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\fillStencil.vert.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.frag.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.vert.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\resolve.comp.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\resolve.frag.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\resolve.vert.fsl" />
+    <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\shaderDefs.h.fsl" />
     <FSLShader Include="..\src\35_VariableRateShading\Shaders\FSL\ShaderList.fsl" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -58,7 +65,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>;$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
     <ExtensionsToDeleteOnClean>$(ExtensionsToDeleteOnClean)</ExtensionsToDeleteOnClean>
@@ -66,7 +72,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    
     <LibraryPath>;$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>

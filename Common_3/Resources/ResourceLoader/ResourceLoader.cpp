@@ -140,6 +140,7 @@ struct FSLMetadata
 {
 	uint32_t mUseMultiView;
 	uint32_t mNumThreadsPerGroup[4];
+	uint32_t mOutputRenderTargetTypesMask;
 };
 
 struct FSLHeader
@@ -5023,6 +5024,10 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 			pStage->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
 			pStage->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
 			pStage->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
+		}
+		else if(SHADER_STAGE_FRAG == stage)
+		{
+			pStage->mOutputRenderTargetTypesMask = metadata.mOutputRenderTargetTypesMask;
 		}
 
 #elif !defined(ORBIS) && !defined(PROSPERO)

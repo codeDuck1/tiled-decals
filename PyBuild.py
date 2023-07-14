@@ -3070,7 +3070,7 @@ def CheckCopyright(directory_path):
 		return False
 
 	def FileContainsAny(path : str, lines : list):
-		with open(path, 'r', encoding='utf8') as file:
+		with open(path, 'r') as file:
 			try:
 				content = file.read()
 				for line in lines:

@@ -2824,10 +2824,6 @@ void gl_cmdBindRenderTargets(
 	}
 }
 
-void gl_cmdSetShadingRate(Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
-{
-}
-
 void gl_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 {
     ASSERT(pCmd);
@@ -4269,7 +4265,6 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	beginCmd = gl_beginCmd;
 	endCmd = gl_endCmd;
 	cmdBindRenderTargets = gl_cmdBindRenderTargets;
-	cmdSetShadingRate = gl_cmdSetShadingRate;
 	cmdSetViewport = gl_cmdSetViewport;
 	cmdSetScissor = gl_cmdSetScissor;
 	cmdSetStencilReferenceValue = gl_cmdSetStencilReferenceValue;

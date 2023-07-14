@@ -38,7 +38,7 @@ RES(Tex2D(float4), Source, UPDATE_FREQ_NONE, t0, binding = 0);
 #endif
 RES(SamplerState, PointSampler, UPDATE_FREQ_NONE, s0, binding = 1);
 
-SET_OUTPUT_FORMAT(FMT_32_ABGR)
+SET_OUTPUT_FORMAT(default, FMT_32_R)
 
 float4 PS_MAIN( VSOutput In )
 {    

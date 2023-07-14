@@ -104,7 +104,7 @@ void SampleMinMax3x3(Tex2D(float) inputTexture, SamplerState inputSampler, float
 	outClipMax = clipMax;
 }
 
-SET_OUTPUT_FORMAT(FMT_32_R)
+SET_OUTPUT_FORMAT(default, FMT_32_R)
 
 float PS_MAIN( PsIn In )
 {

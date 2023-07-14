@@ -300,6 +300,7 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
 	VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
+	VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME,
 	/************************************************************************/
 	// Dynamic rendering
 	/************************************************************************/
@@ -1913,6 +1914,12 @@ VkFormatFeatureFlags util_vk_image_usage_to_format_features(VkImageUsageFlags us
 	return result;
 }
 
+VkSampleLocationEXT util_to_vk_locations(SampleLocations location)
+{
+	VkSampleLocationEXT result = { location.mX / 16.f + 0.5f, location.mY / 16.f + 0.5f };
+	return result;
+}
+
 VkQueueFlags util_to_vk_queue_flags(QueueType queueType)
 {
 	switch (queueType)
@@ -2194,6 +2201,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 							pGpu->mVk.mFragmentShaderInterlockExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) == 0)
 							pGpu->mVk.mDynamicRenderingExtension = true;
+						if (strcmp(wantedDeviceExtensions[k], VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME) == 0)
+							pGpu->mSettings.mSoftwareVRSSupported = true;
 #if defined(QUEST_VR)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
 							pGpu->mVk.mMultiviewExtension = true;
@@ -6781,12 +6790,14 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 			VK_DYNAMIC_STATE_BLEND_CONSTANTS,
 			VK_DYNAMIC_STATE_DEPTH_BOUNDS,
 			VK_DYNAMIC_STATE_STENCIL_REFERENCE,
+			//Should be last in the list. Causes validation error if the state is enabled, but not used
+			VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT,
 		};
 		DECLARE_ZERO(VkPipelineDynamicStateCreateInfo, dy);
 		dy.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
 		dy.pNext = NULL;
 		dy.flags = 0;
-		dy.dynamicStateCount = sizeof(dyn_states) / sizeof(dyn_states[0]);
+		dy.dynamicStateCount = pDesc->mUseCustomSampleLocations ? sizeof(dyn_states) / sizeof(dyn_states[0]) : sizeof(dyn_states) / sizeof(dyn_states[0]) - 1;
 		dy.pDynamicStates = dyn_states;
 
 		DECLARE_ZERO(VkGraphicsPipelineCreateInfo, add_info);
@@ -7493,9 +7504,23 @@ void vk_cmdBindRenderTargets(
 	pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
 }
 
-void vk_cmdSetShadingRate(
-	Cmd* pCmd, ShadingRate shadingRate, Texture* pTexture, ShadingRateCombiner postRasterizerRate, ShadingRateCombiner finalRate)
+void vk_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
 {
+	uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
+	ASSERT(sampleLocationsCount <= 16);
+
+	VkSampleLocationEXT sampleLocations[16] = {};
+	for (uint32_t i = 0; i < sampleLocationsCount; ++i)
+		sampleLocations[i] = util_to_vk_locations(locations[i]);
+
+	VkSampleLocationsInfoEXT sampleLocationsInfo = {};
+	sampleLocationsInfo.sType = VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT;
+	sampleLocationsInfo.sampleLocationsPerPixel = util_to_vk_sample_count(samples_count);
+	sampleLocationsInfo.sampleLocationGridSize = { grid_size_x, grid_size_y };
+	sampleLocationsInfo.sampleLocationsCount = sampleLocationsCount;
+	sampleLocationsInfo.pSampleLocations = sampleLocations;
+
+	vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationsInfo);
 }
 
 void vk_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -8706,7 +8731,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	beginCmd = vk_beginCmd;
 	endCmd = vk_endCmd;
 	cmdBindRenderTargets = vk_cmdBindRenderTargets;
-	cmdSetShadingRate = vk_cmdSetShadingRate;
+	cmdSetSampleLocations = vk_cmdSetSampleLocations;
 	cmdSetViewport = vk_cmdSetViewport;
 	cmdSetScissor = vk_cmdSetScissor;
 	cmdSetStencilReferenceValue = vk_cmdSetStencilReferenceValue;

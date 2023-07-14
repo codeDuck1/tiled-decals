@@ -80,7 +80,7 @@ resetCmdPoolFn					resetCmdPool;
 beginCmdFn						beginCmd;
 endCmdFn						endCmd;
 cmdBindRenderTargetsFn			cmdBindRenderTargets;
-cmdSetShadingRateFn				cmdSetShadingRate;
+cmdSetSampleLocationsFn			cmdSetSampleLocations;
 cmdSetViewportFn				cmdSetViewport;
 cmdSetScissorFn					cmdSetScissor;
 cmdSetStencilReferenceValueFn	cmdSetStencilReferenceValue;

@@ -97,12 +97,6 @@ enum
 #define ENABLE_RAYTRACING
 #endif
 
-// Enable variable rate shading if available
-// Possible renderers: D3D12
-#ifdef VRS_AVAILABLE
-#define ENABLE_VRS
-#endif
-
 #ifdef ENABLE_PROFILER
 #if defined(DIRECT3D12) || defined(VULKAN) || defined(DIRECT3D11) || defined(METAL) || defined(ORBIS) || defined(PROSPERO) || defined(GLES)
 #define ENABLE_GPU_PROFILER

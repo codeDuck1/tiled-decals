@@ -401,6 +401,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 elif sem == 'SV_POINTSIZE': output_datapath = 'gl_PointSize'
                 elif sem == 'SV_DEPTH': output_datapath = 'gl_FragDepth'
                 elif sem == 'SV_RENDERTARGETARRAYINDEX' : output_datapath = 'gl_Layer'
+                elif sem == 'SV_COVERAGE' : output_datapath = 'gl_SampleMask[0]'
                 else:
                     output_prefix, out_postfix = '', ''
                     if shader.stage == Stages.TESC:

@@ -312,6 +312,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         combined_binary.write(struct.pack('=4sI', b'@FSL', num_derivatives) )
         combined_binary.write(struct.pack('=I', Features.MULTIVIEW in binary.features))
         combined_binary.write(struct.pack('=4I', binary.num_threads[0], binary.num_threads[1], binary.num_threads[2], 0))
+        combined_binary.write(struct.pack('=I', binary.output_types_mask))
         data_start = combined_binary.tell() + 24 * num_derivatives
         for cd in compiled_derivatives:
             combined_binary.write(struct.pack('=QQQ', cd.hash, data_start, len(cd.code)))
