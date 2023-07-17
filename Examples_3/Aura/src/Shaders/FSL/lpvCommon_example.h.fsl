@@ -64,7 +64,7 @@ STRUCT(LightApplyData)
 };
 #endif
 
-#ifdef ORBIS
+#if defined(ORBIS) || defined(PROSPERO)
 #define PAD(n)
 #else
 #define PAD(n) uint _pad##n

@@ -202,8 +202,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.bsh'
 
             params = ['-DGNM']
-            if debug: params += ['-Od']
-            else: params += ['-O4']
+            if debug:
+                params += ['-Od']
+                # This enables shader debugging at source level.
+                params += ['-debug-info-path', os.path.dirname(dst)]
+            else:
+                params += ['-O4']
             shader_profile = {
                 Stages.VERT: 'sce_vs_vs_prospero',
                 Stages.FRAG: 'sce_ps_prospero',
