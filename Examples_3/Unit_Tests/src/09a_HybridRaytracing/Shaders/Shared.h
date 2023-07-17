@@ -3,3 +3,4 @@
 */
 
 #define TOTAL_IMGS 84
+#define TOTAL_MATERIALS 26

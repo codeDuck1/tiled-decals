@@ -27,10 +27,39 @@ NUM_THREADS(16, 16, 1)
 void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupThreadID(uint3) GTid, SV_GroupIndex(uint) GI )
 {
 	INIT_MAIN;
-	float3 albedo =  LoadTex2D(Get(albedobuffer), NO_SAMPLER, DTid.xy, 0).xyz;
+	float3 albedo = f3(0);
+	// calculate albedo from the visibility buffer
+	uint drawID = 0;
+	uint alpha1_opaque0 = 0; // for this UT all geometry is opaque
+	const uint3 indices = GetVertexIndicesFromVB(DTid.xy, drawID, alpha1_opaque0);
 
-	//linearise albedo before applying light to it
-	albedo = pow(abs(albedo), f3(2.2));
+	if (indices[0] != ~0u)
+	{
+		const float4 pos0 = GetVertexClipPosFromIndex(indices[0]);
+		const float4 pos1 = GetVertexClipPosFromIndex(indices[1]);
+		const float4 pos2 = GetVertexClipPosFromIndex(indices[2]);
+
+		const float2 screenPos = GetNDCScreenPos(DTid.xy);
+		float interpolatedW;
+		float zVal;
+		BarycentricDeriv derivatives;
+		GradientInterpolationResults results;
+		CalcDerivsAndInterpolate(pos0, pos1, pos2, indices, screenPos, interpolatedW, zVal, derivatives, results);
+
+		float mip = GetMip(interpolatedW, zVal);
+
+		uint materialID = GetMaterialIdFromIndirectMaterialBuffer(drawID, alpha1_opaque0);
+
+		float2 texCoord;
+		float2 texCoordDX;
+		float2 texCoordDY;
+		CaclGradTexCoords(results, mip, texCoord, texCoordDX, texCoordDY);
+		
+		albedo = GetAlbedo(materialID, texCoord, texCoordDX, texCoordDY);
+
+		//linearise albedo before applying light to it
+		albedo = pow(abs(albedo), f3(2.2));
+	}
 
 	float3 diffuse = LoadTex2D(Get(lightbuffer), NO_SAMPLER, DTid.xy, 0).xyz;
 

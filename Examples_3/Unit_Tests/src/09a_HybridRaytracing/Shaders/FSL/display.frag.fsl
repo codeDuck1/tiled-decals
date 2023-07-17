@@ -22,7 +22,8 @@
 */
 
 #define DISPLAY
-#include "gbuffer_resources.h.fsl"
+// UPDATE_FREQ_NONE
+RES(Tex2D(float4), inputRT, UPDATE_FREQ_NONE, t0, binding = 1);
 
 STRUCT(PsIn)
 {

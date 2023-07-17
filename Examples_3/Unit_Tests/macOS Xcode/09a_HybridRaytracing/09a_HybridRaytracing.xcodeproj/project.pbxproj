@@ -74,14 +74,19 @@
 		5C0F3AF021418C1F0088BBB0 /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = ../../../../../Common_3/OS/Darwin/macOSAppDelegate.h; sourceTree = "<group>"; };
 		5C0F3AF221418C290088BBB0 /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = ../../../../../Common_3/OS/Darwin/iOSAppDelegate.h; sourceTree = "<group>"; };
 		5C0F3AF321418C290088BBB0 /* AppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = AppDelegate.m; path = ../../../../../Common_3/OS/Darwin/iOSAppDelegate.m; sourceTree = "<group>"; };
+		6453388D2A5776B600ED80A3 /* batchCompaction.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = batchCompaction.comp.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/batchCompaction.comp.fsl; sourceTree = "<group>"; };
+		6453388F2A5776E300ED80A3 /* Shader_Defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = Shader_Defs.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/Shader_Defs.h.fsl; sourceTree = "<group>"; };
+		645338912A57771800ED80A3 /* clearVisibilityBuffers.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = clearVisibilityBuffers.comp.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/clearVisibilityBuffers.comp.fsl; sourceTree = "<group>"; };
+		645338932A57772D00ED80A3 /* triangleFiltering.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = triangleFiltering.comp.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/triangleFiltering.comp.fsl; sourceTree = "<group>"; };
+		645338942A57772D00ED80A3 /* vb_helpers.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = vb_helpers.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/vb_helpers.h.fsl; sourceTree = "<group>"; };
+		645338952A57772D00ED80A3 /* visibilityBufferPass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBufferPass.frag.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/visibilityBufferPass.frag.fsl; sourceTree = "<group>"; };
+		645338962A57772D00ED80A3 /* vb_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = vb_resources.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/vb_resources.h.fsl; sourceTree = "<group>"; };
+		645338972A57772D00ED80A3 /* visibilityBufferPass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBufferPass.vert.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/visibilityBufferPass.vert.fsl; sourceTree = "<group>"; };
 		650CCC642223CB56003533D9 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		650CCC662223CB6C003533D9 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS12.1.sdk/System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = DEVELOPER_DIR; };
-		97E9420C25BF45F4009F2F2B /* gbufferPass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = gbufferPass.frag.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/gbufferPass.frag.fsl; sourceTree = "<group>"; };
 		97E9420D25BF45F4009F2F2B /* raytracingCommon.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = raytracingCommon.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/raytracingCommon.h.fsl; sourceTree = "<group>"; };
-		97E9420E25BF45F4009F2F2B /* gbuffer_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = gbuffer_resources.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/gbuffer_resources.h.fsl; sourceTree = "<group>"; };
 		97E9420F25BF45F4009F2F2B /* display.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = display.frag.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/display.frag.fsl; sourceTree = "<group>"; };
 		97E9421025BF45F4009F2F2B /* compositePass.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = compositePass.comp.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/compositePass.comp.fsl; sourceTree = "<group>"; };
-		97E9421125BF45F4009F2F2B /* gbufferPass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = gbufferPass.vert.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/gbufferPass.vert.fsl; sourceTree = "<group>"; };
 		97E9421225BF45F4009F2F2B /* lightingPass.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = lightingPass.comp.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/lightingPass.comp.fsl; sourceTree = "<group>"; };
 		97E9421325BF45F4009F2F2B /* display.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = display.vert.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/display.vert.fsl; sourceTree = "<group>"; };
 		97E9421425BF45F4009F2F2B /* compute_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = compute_resources.h.fsl; path = ../../../src/09a_HybridRaytracing/Shaders/FSL/compute_resources.h.fsl; sourceTree = "<group>"; };
@@ -180,14 +185,19 @@
 		28A5AE2D201F7D82000E571F /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				645338932A57772D00ED80A3 /* triangleFiltering.comp.fsl */,
+				645338942A57772D00ED80A3 /* vb_helpers.h.fsl */,
+				645338962A57772D00ED80A3 /* vb_resources.h.fsl */,
+				645338952A57772D00ED80A3 /* visibilityBufferPass.frag.fsl */,
+				645338972A57772D00ED80A3 /* visibilityBufferPass.vert.fsl */,
+				645338912A57771800ED80A3 /* clearVisibilityBuffers.comp.fsl */,
+				6453388F2A5776E300ED80A3 /* Shader_Defs.h.fsl */,
+				6453388D2A5776B600ED80A3 /* batchCompaction.comp.fsl */,
 				09D4FF3C2821FDA1000E3229 /* ShaderList.fsl */,
-				97E9421025BF45F4009F2F2B /* compositePass.comp.fsl */,
 				97E9421425BF45F4009F2F2B /* compute_resources.h.fsl */,
+				97E9421025BF45F4009F2F2B /* compositePass.comp.fsl */,
 				97E9420F25BF45F4009F2F2B /* display.frag.fsl */,
 				97E9421325BF45F4009F2F2B /* display.vert.fsl */,
-				97E9420E25BF45F4009F2F2B /* gbuffer_resources.h.fsl */,
-				97E9420C25BF45F4009F2F2B /* gbufferPass.frag.fsl */,
-				97E9421125BF45F4009F2F2B /* gbufferPass.vert.fsl */,
 				97E9421225BF45F4009F2F2B /* lightingPass.comp.fsl */,
 				97E9421525BF45F4009F2F2B /* raytracedShadowsPass.comp.fsl */,
 				97E9420D25BF45F4009F2F2B /* raytracingCommon.h.fsl */,

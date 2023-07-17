@@ -48,9 +48,44 @@
 //ui
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 
+#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
+
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+#define NO_FSL_DEFINITIONS
+#include "Shaders/FSL/Shader_Defs.h.fsl"
+
+#define MESH_COUNT 1
+
 Timer      gAccumTimer;
+
+#define FOREACH_SETTING(X) \
+	X(BindlessSupported , 1) \
+	X(MSAASampleCount, 2) \
+	X(AddGeometryPassThrough, 0)
+
+#define GENERATE_ENUM(x,y) x,
+#define GENERATE_STRING(x,y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x;
+#define GENERATE_VALUE(x, y) y,
+#define INIT_STRUCT(s) s = { FOREACH_SETTING(GENERATE_VALUE) }
+
+typedef enum ESettings
+{
+	FOREACH_SETTING(GENERATE_ENUM)
+	Count
+} ESettings;
+
+const char* gSettingNames[] =
+{
+	FOREACH_SETTING(GENERATE_STRING)
+};
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+	FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
 
 struct AABBox
 {
@@ -112,9 +147,37 @@ struct BVHNode
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
 
+/************************************************************************/
+// Clear buffers pipeline
+/************************************************************************/
+Shader* pShaderClearBuffers = NULL;
+Pipeline* pPipelineClearBuffers = NULL;
+RootSignature* pRootSignatureClearBuffers = NULL;
+DescriptorSet* pDescriptorSetClearBuffers = NULL;
+/************************************************************************/
+// Triangle filtering pipeline
+/************************************************************************/
+Shader* pShaderTriangleFiltering = NULL;
+Pipeline* pPipelineTriangleFiltering = NULL;
+RootSignature* pRootSignatureTriangleFiltering = NULL;
+DescriptorSet* pDescriptorSetTriangleFiltering[2] = { NULL };
+/************************************************************************/
+// Batch compaction pipeline
+/************************************************************************/
+Shader* pShaderBatchCompaction = NULL;
+Pipeline* pPipelineBatchCompaction = NULL;
+RootSignature* pRootSignatureBatchCompaction = NULL;
+DescriptorSet* pDescriptorSetBatchCompaction = NULL;
+/************************************************************************/
+// VB pass pipeline
+/************************************************************************/
+Shader* pShaderVBPass = NULL;
+Pipeline* pPipelineVBPass = NULL;
+RootSignature* pRootSignatureVBPass = NULL;
+DescriptorSet* pDescriptorSetVBPass = NULL;
+
 enum Enum
 {
-	GBuffer,
 	Lighting,
 	Composite,
 	RaytracedShadows,
@@ -128,29 +191,32 @@ Shader* pShader[RenderPassCount];
 RootSignature* pRootSignature;
 RootSignature* pRootSignatureComp;
 
+CommandSignature* pCmdSignatureVBPass = NULL;
+
 uint32_t gMapIDRootConstantIndex = 0;
 
 DescriptorSet* pDescriptorSetNonFreq;
-DescriptorSet* pDescriptorSetFreq;
-DescriptorSet* pDescriptorSetFreqPerDraw;
 DescriptorSet* pDescriptorSetCompNonFreq;
 DescriptorSet* pDescriptorSetCompFreq;
 
 Pipeline* pPipeline[RenderPassCount];
 
-Buffer* pGPrepassUniformBuffer[gDataBufferCount];
 Buffer* pShadowpassUniformBuffer[gDataBufferCount];
 Buffer* pLightpassUniformBuffer[gDataBufferCount];
 
-enum Gbuffers
-{
-	Albedo,
-	Normal,
-	GbufferCount
-};
+Buffer* pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { {NULL} };
+Buffer* pBufferVBConstants[gDataBufferCount] = { NULL };
+Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
 
-RenderTarget* pRenderTargets[GbufferCount] = { NULL };
-RenderTarget* pDepthBuffer = NULL;
+Buffer* pBufferMeshConstants = NULL;
+
+/************************************************************************/
+// Bindless texture array
+/************************************************************************/
+Texture** gDiffuseMapsStorage = NULL;
+
+RenderTarget* pRenderTargetVBPass = { NULL };
+RenderTarget* pRenderTargetDepth = NULL;
 
 enum Textures
 {
@@ -162,6 +228,44 @@ enum Textures
 
 Texture*	pTextures[TextureCount] = { NULL };
 
+PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
+
+struct MeshInfoUniformBlock
+{
+	CameraMatrix mWorldViewProjMat;
+	mat4 mWorldMat;
+
+	CullingViewPort cullingViewports[2];
+
+	MeshInfoUniformBlock() :
+		cullingViewports()
+	{
+		mWorldViewProjMat = CameraMatrix::identity();
+		mWorldMat = mat4::identity();
+	}
+};
+
+typedef struct CameraUniform
+{
+	mat4  mView;
+	CameraMatrix  mProject;
+	CameraMatrix  mViewProject;
+	mat4  mInvView;
+	CameraMatrix  mInvProj;
+	CameraMatrix  mInvViewProject;
+	vec4  mCameraPos;
+	float mNear;
+	float mFarNearDiff;
+	float mFarNear;
+	float paddingForAlignment0;
+	vec2 mTwoOverRes;
+	float _pad1;
+	float _pad2;
+	vec2 mWindowSize;
+	float _pad3;
+	float _pad4;
+	vec4 mDeviceZToWorldZ;
+} CameraUniform;
 
 // Per pass data
 struct DefaultpassUniformBuffer
@@ -169,27 +273,23 @@ struct DefaultpassUniformBuffer
 	vec4 mRTSize;
 };
 
-struct GPrepassUniformBuffer
+struct PerFrameData
 {
-	mat4 mProjectView;
+	// Stores the camera/eye position in object space for cluster culling
+	vec3     gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
+	uint32_t gDrawCount = 0;
 };
 
 struct ShadowpassUniformBuffer
 {
-	mat4 mProjectView;
-	mat4 mInvProjectView;
 	vec4 mRTSize;
 	vec4 mLightDir;
-	vec4 mCameraPosition;
 };
 
 struct LightpassUniformBuffer
 {
-	mat4 mProjectView;
-	mat4 mInvProjectView;
 	vec4 mRTSize;
 	vec4 mLightDir;
-	vec4 mCameraPosition;
 };
 
 // Have a uniform for object data
@@ -210,12 +310,20 @@ struct PropData
 	Buffer* pConstantBuffer;
 };
 
+FilterContainer* pFilterContainers = NULL;
+uint32_t      gMeshCount = 0;
+uint32_t      gMaterialCount = 0;
+
 Renderer* pRenderer = NULL;
 Queue* pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
 
+VisibilityBuffer* pVisibilityBuffer = NULL;
+
 Sampler* pSamplerPointClamp = NULL;
 Sampler* pSamplerLinearWrap = NULL;
+Sampler* pSamplerTrilinearAniso = NULL;
+Sampler* pSamplerMiplessLinear = NULL;
 
 Semaphore* pImageAcquiredSemaphore = NULL;
 SwapChain* pSwapChain = NULL;
@@ -224,21 +332,22 @@ Buffer* BVHBoundingBoxesBuffer;
 
 //The render passes used in the demo
 //RenderPassMap            RenderPasses;
-GPrepassUniformBuffer    gPrepasUniformData;
+PerFrameData             gPerFrameData[gDataBufferCount] = {};
 ShadowpassUniformBuffer  gShadowPassUniformData;
 LightpassUniformBuffer   gLightPassUniformData;
 DefaultpassUniformBuffer gDefaultPassUniformData;
+CameraUniform            gCameraUniformData;
 
 uint32_t gFrameIndex = 0;
 
+MeshInfoUniformBlock   gMeshInfoUniformData[MESH_COUNT][gDataBufferCount];
+
 UIComponent* pGuiWindow = NULL;
+
 ICameraController* pCameraController = NULL;
 
 float gLightRotationX = 0.0f;
 float gLightRotationZ = 0.0f;
-
-// Create vertex layout for g-prepass
-VertexLayout gVertexLayoutGPrepass = {};
 
 uint32_t gMaterialIds[] =
 {
@@ -398,7 +507,6 @@ const char* pTextureName[] = { "albedoMap", "normalMap", "metallicMap", "roughne
 PropData SponzaProp;
 
 #include "Shaders/Shared.h"
-Texture* pMaterialTextures[TOTAL_IMGS];
 
 int gSponzaTextureIndexForMaterial[26][5] = {};
 
@@ -789,188 +897,217 @@ void AssignSponzaTextures()
 {
 	int AO = 5;
 	int NoMetallic = 6;
+	uint materialId = 0;
 
 	//00 : leaf
-	gSponzaTextureIndexForMaterial[0][0] = 66;
-	gSponzaTextureIndexForMaterial[0][1] = 67;
-	gSponzaTextureIndexForMaterial[0][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[0][3] = 68;
-	gSponzaTextureIndexForMaterial[0][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 66;
+	gSponzaTextureIndexForMaterial[materialId][1] = 67;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 68;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	//01 : vase_round
-	gSponzaTextureIndexForMaterial[1][0] = 78;
-	gSponzaTextureIndexForMaterial[1][1] = 79;
-	gSponzaTextureIndexForMaterial[1][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[1][3] = 80;
-	gSponzaTextureIndexForMaterial[1][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 78;
+	gSponzaTextureIndexForMaterial[materialId][1] = 79;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 80;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 02 : 16___Default (gi_flag)
-	gSponzaTextureIndexForMaterial[2][0] = 8;
-	gSponzaTextureIndexForMaterial[2][1] = 8;    // !!!!!!
-	gSponzaTextureIndexForMaterial[2][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[2][3] = 8;    // !!!!!
-	gSponzaTextureIndexForMaterial[2][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 8;
+	gSponzaTextureIndexForMaterial[materialId][1] = 8;    // !!!!!!
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 8;    // !!!!!
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	//03 : Material__57 (Plant)
-	gSponzaTextureIndexForMaterial[3][0] = 75;
-	gSponzaTextureIndexForMaterial[3][1] = 76;
-	gSponzaTextureIndexForMaterial[3][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[3][3] = 77;
-	gSponzaTextureIndexForMaterial[3][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 75;
+	gSponzaTextureIndexForMaterial[materialId][1] = 76;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 77;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 04 : Material__298
-	gSponzaTextureIndexForMaterial[4][0] = 9;
-	gSponzaTextureIndexForMaterial[4][1] = 10;
-	gSponzaTextureIndexForMaterial[4][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[4][3] = 11;
-	gSponzaTextureIndexForMaterial[4][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 9;
+	gSponzaTextureIndexForMaterial[materialId][1] = 10;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 11;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 05 : bricks
-	gSponzaTextureIndexForMaterial[5][0] = 22;
-	gSponzaTextureIndexForMaterial[5][1] = 23;
-	gSponzaTextureIndexForMaterial[5][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[5][3] = 24;
-	gSponzaTextureIndexForMaterial[5][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 22;
+	gSponzaTextureIndexForMaterial[materialId][1] = 23;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 24;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 06 :  arch
-	gSponzaTextureIndexForMaterial[6][0] = 19;
-	gSponzaTextureIndexForMaterial[6][1] = 20;
-	gSponzaTextureIndexForMaterial[6][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[6][3] = 21;
-	gSponzaTextureIndexForMaterial[6][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 19;
+	gSponzaTextureIndexForMaterial[materialId][1] = 20;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 21;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 07 : ceiling
-	gSponzaTextureIndexForMaterial[7][0] = 25;
-	gSponzaTextureIndexForMaterial[7][1] = 26;
-	gSponzaTextureIndexForMaterial[7][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[7][3] = 27;
-	gSponzaTextureIndexForMaterial[7][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 25;
+	gSponzaTextureIndexForMaterial[materialId][1] = 26;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 27;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 08 : column_a
-	gSponzaTextureIndexForMaterial[8][0] = 28;
-	gSponzaTextureIndexForMaterial[8][1] = 29;
-	gSponzaTextureIndexForMaterial[8][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[8][3] = 30;
-	gSponzaTextureIndexForMaterial[8][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 28;
+	gSponzaTextureIndexForMaterial[materialId][1] = 29;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 30;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 09 : Floor
-	gSponzaTextureIndexForMaterial[9][0] = 60;
-	gSponzaTextureIndexForMaterial[9][1] = 61;
-	gSponzaTextureIndexForMaterial[9][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[9][3] = 6;
-	gSponzaTextureIndexForMaterial[9][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 60;
+	gSponzaTextureIndexForMaterial[materialId][1] = 61;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 6;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 10 : column_c
-	gSponzaTextureIndexForMaterial[10][0] = 34;
-	gSponzaTextureIndexForMaterial[10][1] = 35;
-	gSponzaTextureIndexForMaterial[10][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[10][3] = 36;
-	gSponzaTextureIndexForMaterial[10][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 34;
+	gSponzaTextureIndexForMaterial[materialId][1] = 35;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 36;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 11 : details
-	gSponzaTextureIndexForMaterial[11][0] = 45;
-	gSponzaTextureIndexForMaterial[11][1] = 47;
-	gSponzaTextureIndexForMaterial[11][2] = 46;
-	gSponzaTextureIndexForMaterial[11][3] = 48;
-	gSponzaTextureIndexForMaterial[11][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 45;
+	gSponzaTextureIndexForMaterial[materialId][1] = 47;
+	gSponzaTextureIndexForMaterial[materialId][2] = 46;
+	gSponzaTextureIndexForMaterial[materialId][3] = 48;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 12 : column_b
-	gSponzaTextureIndexForMaterial[12][0] = 31;
-	gSponzaTextureIndexForMaterial[12][1] = 32;
-	gSponzaTextureIndexForMaterial[12][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[12][3] = 33;
-	gSponzaTextureIndexForMaterial[12][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 31;
+	gSponzaTextureIndexForMaterial[materialId][1] = 32;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 33;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 13 : flagpole
-	gSponzaTextureIndexForMaterial[13][0] = 57;
-	gSponzaTextureIndexForMaterial[13][1] = 58;
-	gSponzaTextureIndexForMaterial[13][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[13][3] = 59;
-	gSponzaTextureIndexForMaterial[13][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 57;
+	gSponzaTextureIndexForMaterial[materialId][1] = 58;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 59;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 14 : fabric_e (green)
-	gSponzaTextureIndexForMaterial[14][0] = 51;
-	gSponzaTextureIndexForMaterial[14][1] = 52;
-	gSponzaTextureIndexForMaterial[14][2] = 53;
-	gSponzaTextureIndexForMaterial[14][3] = 54;
-	gSponzaTextureIndexForMaterial[14][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 51;
+	gSponzaTextureIndexForMaterial[materialId][1] = 52;
+	gSponzaTextureIndexForMaterial[materialId][2] = 53;
+	gSponzaTextureIndexForMaterial[materialId][3] = 54;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 15 : fabric_d (blue)
-	gSponzaTextureIndexForMaterial[15][0] = 49;
-	gSponzaTextureIndexForMaterial[15][1] = 50;
-	gSponzaTextureIndexForMaterial[15][2] = 53;
-	gSponzaTextureIndexForMaterial[15][3] = 54;
-	gSponzaTextureIndexForMaterial[15][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 49;
+	gSponzaTextureIndexForMaterial[materialId][1] = 50;
+	gSponzaTextureIndexForMaterial[materialId][2] = 53;
+	gSponzaTextureIndexForMaterial[materialId][3] = 54;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 16 : fabric_a (red)
-	gSponzaTextureIndexForMaterial[16][0] = 55;
-	gSponzaTextureIndexForMaterial[16][1] = 56;
-	gSponzaTextureIndexForMaterial[16][2] = 53;
-	gSponzaTextureIndexForMaterial[16][3] = 54;
-	gSponzaTextureIndexForMaterial[16][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 55;
+	gSponzaTextureIndexForMaterial[materialId][1] = 56;
+	gSponzaTextureIndexForMaterial[materialId][2] = 53;
+	gSponzaTextureIndexForMaterial[materialId][3] = 54;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 17 : fabric_g (curtain_blue)
-	gSponzaTextureIndexForMaterial[17][0] = 37;
-	gSponzaTextureIndexForMaterial[17][1] = 38;
-	gSponzaTextureIndexForMaterial[17][2] = 43;
-	gSponzaTextureIndexForMaterial[17][3] = 44;
-	gSponzaTextureIndexForMaterial[17][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 37;
+	gSponzaTextureIndexForMaterial[materialId][1] = 38;
+	gSponzaTextureIndexForMaterial[materialId][2] = 43;
+	gSponzaTextureIndexForMaterial[materialId][3] = 44;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 18 : fabric_c (curtain_red)
-	gSponzaTextureIndexForMaterial[18][0] = 41;
-	gSponzaTextureIndexForMaterial[18][1] = 42;
-	gSponzaTextureIndexForMaterial[18][2] = 43;
-	gSponzaTextureIndexForMaterial[18][3] = 44;
-	gSponzaTextureIndexForMaterial[18][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 41;
+	gSponzaTextureIndexForMaterial[materialId][1] = 42;
+	gSponzaTextureIndexForMaterial[materialId][2] = 43;
+	gSponzaTextureIndexForMaterial[materialId][3] = 44;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 19 : fabric_f (curtain_green)
-	gSponzaTextureIndexForMaterial[19][0] = 39;
-	gSponzaTextureIndexForMaterial[19][1] = 40;
-	gSponzaTextureIndexForMaterial[19][2] = 43;
-	gSponzaTextureIndexForMaterial[19][3] = 44;
-	gSponzaTextureIndexForMaterial[19][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 39;
+	gSponzaTextureIndexForMaterial[materialId][1] = 40;
+	gSponzaTextureIndexForMaterial[materialId][2] = 43;
+	gSponzaTextureIndexForMaterial[materialId][3] = 44;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 20 : chain
-	gSponzaTextureIndexForMaterial[20][0] = 12;
-	gSponzaTextureIndexForMaterial[20][1] = 14;
-	gSponzaTextureIndexForMaterial[20][2] = 13;
-	gSponzaTextureIndexForMaterial[20][3] = 15;
-	gSponzaTextureIndexForMaterial[20][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 12;
+	gSponzaTextureIndexForMaterial[materialId][1] = 14;
+	gSponzaTextureIndexForMaterial[materialId][2] = 13;
+	gSponzaTextureIndexForMaterial[materialId][3] = 15;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 21 : vase_hanging
-	gSponzaTextureIndexForMaterial[21][0] = 72;
-	gSponzaTextureIndexForMaterial[21][1] = 73;
-	gSponzaTextureIndexForMaterial[21][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[21][3] = 74;
-	gSponzaTextureIndexForMaterial[21][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 72;
+	gSponzaTextureIndexForMaterial[materialId][1] = 73;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 74;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 22 : vase
-	gSponzaTextureIndexForMaterial[22][0] = 69;
-	gSponzaTextureIndexForMaterial[22][1] = 70;
-	gSponzaTextureIndexForMaterial[22][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[22][3] = 71;
-	gSponzaTextureIndexForMaterial[22][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 69;
+	gSponzaTextureIndexForMaterial[materialId][1] = 70;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 71;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 23 : Material__25 (lion)
-	gSponzaTextureIndexForMaterial[23][0] = 16;
-	gSponzaTextureIndexForMaterial[23][1] = 17;
-	gSponzaTextureIndexForMaterial[23][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[23][3] = 18;
-	gSponzaTextureIndexForMaterial[23][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 16;
+	gSponzaTextureIndexForMaterial[materialId][1] = 17;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 18;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 24 : roof
-	gSponzaTextureIndexForMaterial[24][0] = 63;
-	gSponzaTextureIndexForMaterial[24][1] = 64;
-	gSponzaTextureIndexForMaterial[24][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[24][3] = 65;
-	gSponzaTextureIndexForMaterial[24][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 63;
+	gSponzaTextureIndexForMaterial[materialId][1] = 64;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 65;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
 
 	// 25 : Material__47 - it seems missing
-	gSponzaTextureIndexForMaterial[25][0] = 19;
-	gSponzaTextureIndexForMaterial[25][1] = 20;
-	gSponzaTextureIndexForMaterial[25][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[25][3] = 21;
-	gSponzaTextureIndexForMaterial[25][4] = AO;
+	gSponzaTextureIndexForMaterial[materialId][0] = 19;
+	gSponzaTextureIndexForMaterial[materialId][1] = 20;
+	gSponzaTextureIndexForMaterial[materialId][2] = NoMetallic;
+	gSponzaTextureIndexForMaterial[materialId][3] = 21;
+	gSponzaTextureIndexForMaterial[materialId][4] = AO;
+	materialId++;
+
+	ASSERT(materialId == TOTAL_MATERIALS);
 }
 
 class HybridRaytracing : public IApp
@@ -999,13 +1136,27 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
+		INIT_STRUCT(gGpuSettings);
+
+		ExtendedSettings extendedSettings = {};
+		extendedSettings.mNumSettings = ESettings::Count;
+		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+		extendedSettings.ppSettingNames = gSettingNames;
+
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
+		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
 
 		//check for init success
 		if (!pRenderer)
 			return false;
+
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			LOGF(LogLevel::eERROR, "Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
+			requestShutdown();
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -1059,22 +1210,70 @@ public:
 				SamplerDesc samplerDesc = { FILTER_LINEAR,       FILTER_LINEAR,       MIPMAP_MODE_LINEAR,
 											ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
 				addSampler(pRenderer, &samplerDesc, &pSamplerLinearWrap);
+
+				// trilinear anisotropic sampling
+				samplerDesc.mMipLodBias = 0.0f;
+				samplerDesc.mSetLodRange = false;
+				samplerDesc.mMinLod = 0.0f;
+				samplerDesc.mMaxLod = 0.0f;
+				samplerDesc.mMaxAnisotropy = 8.0f;
+				addSampler(pRenderer, &samplerDesc, &pSamplerTrilinearAniso);
+			}
+
+			// linear mipless sampling with clamping
+			{
+				SamplerDesc samplerDesc = { FILTER_LINEAR, FILTER_LINEAR, MIPMAP_MODE_LINEAR ,
+											ADDRESS_MODE_CLAMP_TO_EDGE, ADDRESS_MODE_CLAMP_TO_EDGE, ADDRESS_MODE_CLAMP_TO_EDGE };
+				samplerDesc.mMipLodBias = 0.f;
+				samplerDesc.mMaxAnisotropy = 0.f;
+				addSampler(pRenderer, &samplerDesc, &pSamplerMiplessLinear);
 			}
 		}
 
 		//Create Constant buffers
 		{
-			//Gprepass per-pass constant buffer
+			BufferLoadDesc camUniDesc = {};
+			camUniDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			camUniDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+			camUniDesc.mDesc.mSize = sizeof(CameraUniform);
+			camUniDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+			camUniDesc.pData = &gCameraUniformData;
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				BufferLoadDesc ubDesc = {};
-				ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-				ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-				ubDesc.mDesc.mSize = sizeof(GPrepassUniformBuffer);
-				ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-				ubDesc.pData = NULL;
+				camUniDesc.ppBuffer = &pBufferCameraUniform[i];
+				addResource(&camUniDesc, NULL);
+			}
+
+			//Vis buffer per-frame constant buffer
+			{
+				BufferLoadDesc vbConstantUBDesc = {};
+				vbConstantUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+				vbConstantUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+				vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+				vbConstantUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+				vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
+				vbConstantUBDesc.pData = NULL;
+
 				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
-					ubDesc.ppBuffer = &pGPrepassUniformBuffer[i];
+					vbConstantUBDesc.ppBuffer = &pBufferVBConstants[i];
+					addResource(&vbConstantUBDesc, NULL);
+				}
+			}
+
+			// Mesh transform constant buffer
+			BufferLoadDesc ubDesc = {};
+			ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+			ubDesc.mDesc.mSize = sizeof(MeshInfoUniformBlock);
+			ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+			ubDesc.pData = NULL;
+
+			for (uint32_t j = 0; j < MESH_COUNT; ++j)
+			{
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
+				{
+					ubDesc.ppBuffer = &pBufferMeshTransforms[j][i];
 					addResource(&ubDesc, NULL);
 				}
 			}
@@ -1132,11 +1331,94 @@ public:
 
 		waitForToken(&token);
 
+		gMeshCount = SponzaProp.Geom->mDrawArgCount;
+		gMaterialCount = SponzaProp.Geom->mDrawArgCount;
+		pFilterContainers = (FilterContainer*)tf_calloc(gMeshCount, sizeof(FilterContainer));
+		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+
+		//adding albedo material textures
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
+		{
+			int materialId = gMaterialIds[i];
+			int albedoTextureIndex = gSponzaTextureIndexForMaterial[materialId][0];
+			TextureLoadDesc textureDesc = {};
+			textureDesc.pFileName = pMaterialImageFileNames[albedoTextureIndex];
+			textureDesc.ppTexture = &gDiffuseMapsStorage[i];
+			// Textures representing color should be stored in SRGB or HDR format
+			textureDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+			addResource(&textureDesc, NULL);
+		}
+
+		// Cluster creation
+		VisibilityBufferDesc vbDesc = {};
+		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
+		vbDesc.mNumFrames = gDataBufferCount;
+		vbDesc.mNumBuffers = 1; // We don't use Async Compute for triangle filtering, 1 buffer is enough
+		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
+		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
+		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
+		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
+		vbDesc.mDrawArgCount = gMeshCount;
+		vbDesc.mIndexCount = SponzaProp.Geom->mIndexCount;
+		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
+		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
+
+		// Calculate clusters
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			FilterContainerDescriptor desc = {};
+			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mBaseIndex = (SponzaProp.Geom->pDrawArgs + i)->mStartIndex;
+			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
+
+			desc.mGeometrySet = GEOMSET_OPAQUE;
+
+			desc.mIndexCount = (SponzaProp.Geom->pDrawArgs + i)->mIndexCount;
+			desc.mMeshIndex = i;
+
+			desc.mIsTwoSided = false;
+			desc.pPositions = (float3*)SponzaProp.GeomData->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)SponzaProp.GeomData->pShadow->pIndices;
+			addVBFilterContainer(&desc, &pFilterContainers[i]);
+		}
+
+		MeshConstants* meshConstants =
+			(MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
+
+
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			meshConstants[i].indexOffset = SponzaProp.Geom->pDrawArgs[i].mStartIndex;
+			meshConstants[i].vertexOffset = SponzaProp.Geom->pDrawArgs[i].mVertexOffset;
+			meshConstants[i].materialID = i;
+			meshConstants[i].twoSided = 0;
+		}
+
+		BufferLoadDesc meshConstantDesc = {};
+		meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+		meshConstantDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		meshConstantDesc.mDesc.mElementCount = gMeshCount;
+		meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
+		meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
+		meshConstantDesc.ppBuffer = &pBufferMeshConstants;
+		meshConstantDesc.pData = meshConstants;
+		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
+		addResource(&meshConstantDesc, NULL);
+
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+		{
+			// alpha tested materials can be split here
+			gPerFrameData[frameIdx].gDrawCount = gMeshCount;
+		}
+
 		CreateBVHBuffers();
 
-		CameraMotionParameters cmp{ 200.0f, 250.0f, 300.0f };
-		vec3                   camPos{ 100.0f, 25.0f, 0.0f };
-		vec3                   lookAt{ 0 };
+		const CameraMotionParameters cmp{ 200.0f, 250.0f, 300.0f };
+		//make the camera point towards the centre of the scene;
+		const vec3 midpoint = 0.5f * (gWholeSceneBBox.MaxBounds + gWholeSceneBBox.MinBounds);
+		const vec3 camPos = midpoint - vec3(1050, 350, 0);
+		const vec3 lookAt = midpoint - vec3(0, 450, 0);
 
 		pCameraController = initFpsCameraController(camPos, lookAt);
 
@@ -1152,23 +1434,24 @@ public:
 		// App Actions
 		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+		actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
 			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-			if(winDesc->fullScreen)
+			if (winDesc->fullScreen)
 				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
 			else
 				setFullscreen(winDesc);
 			return true;
-		}, this};
+		}, this };
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
 		addInputAction(&actionDesc);
-		InputActionCallback onUIInput = [](InputActionContext* ctx)
+		InputActionCallback onAnyInput = [](InputActionContext* ctx)
 		{
 			if (ctx->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
 			{
 				uiOnInput(ctx->mActionId, ctx->mBool, ctx->pPosition, &ctx->mFloat2);
 			}
+
 			return true;
 		};
 
@@ -1182,7 +1465,7 @@ public:
 			}
 			return true;
 		};
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL};
+		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true;}, NULL};
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL};
 		addInputAction(&actionDesc);
@@ -1190,10 +1473,12 @@ public:
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
 		addInputAction(&actionDesc);
-		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
+		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onAnyInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
+
+		tf_free(meshConstants);
 
 		return true;
 	}
@@ -1211,13 +1496,31 @@ public:
 
 		removeSampler(pRenderer, pSamplerLinearWrap);
 		removeSampler(pRenderer, pSamplerPointClamp);
+		removeSampler(pRenderer, pSamplerTrilinearAniso);
+		removeSampler(pRenderer, pSamplerMiplessLinear);
 
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			removeResource(pGPrepassUniformBuffer[i]);
+			removeResource(pBufferCameraUniform[i]);
+
 			removeResource(pShadowpassUniformBuffer[i]);
 			removeResource(pLightpassUniformBuffer[i]);
+
+			removeResource(pBufferVBConstants[i]);
+
+			for (int32_t k = 0; k < MESH_COUNT; ++k)
+			{
+				removeResource(pBufferMeshTransforms[k][i]);
+			}
 		}
+
+		removeResource(pBufferMeshConstants);
+
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			removeVBFilterContainer(&pFilterContainers[i]);
+		}
+		tf_free(pFilterContainers);
 
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
@@ -1228,10 +1531,15 @@ public:
 		removeResource(SponzaProp.pConstantBuffer);
 		SponzaProp = {};
 
-		for (uint i = 0; i < TOTAL_IMGS; ++i)
-			removeResource(pMaterialTextures[i]);
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
+		{
+			removeResource(gDiffuseMapsStorage[i]);
+		}
+		tf_free(gDiffuseMapsStorage);
 
 		removeResource(BVHBoundingBoxesBuffer);
+
+		exitVisibilityBuffer(pVisibilityBuffer);
 
 		exitResourceLoaderInterface(pRenderer);
 		removeQueue(pRenderer, pGraphicsQueue);
@@ -1244,44 +1552,24 @@ public:
 	{
 		//load Sponza
 
-		//adding material textures
-		for (int i = 0; i < TOTAL_IMGS; ++i)
-		{
-			TextureLoadDesc textureDesc = {};
-			textureDesc.pFileName = pMaterialImageFileNames[i];
-			textureDesc.ppTexture = &pMaterialTextures[i];
-			if (strstr(pMaterialImageFileNames[i], "diffuse") || strstr(pMaterialImageFileNames[i], "Albedo"))
-			{
-				// Textures representing color should be stored in SRGB or HDR format
-				textureDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-			}
-			addResource(&textureDesc, NULL);
-		}
-
-		{
-			gVertexLayoutGPrepass.mBindingCount = 3;
-			gVertexLayoutGPrepass.mAttribCount = 3;
-
-			gVertexLayoutGPrepass.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-			gVertexLayoutGPrepass.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-			gVertexLayoutGPrepass.mAttribs[0].mBinding = 0;
-			gVertexLayoutGPrepass.mAttribs[0].mLocation = 0;
-			gVertexLayoutGPrepass.mAttribs[0].mOffset = 0;
-
-			//normals
-			gVertexLayoutGPrepass.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-			gVertexLayoutGPrepass.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-			gVertexLayoutGPrepass.mAttribs[1].mLocation = 1;
-			gVertexLayoutGPrepass.mAttribs[1].mBinding = 1;
-			gVertexLayoutGPrepass.mAttribs[1].mOffset = 0;
-
-			//texture
-			gVertexLayoutGPrepass.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-			gVertexLayoutGPrepass.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
-			gVertexLayoutGPrepass.mAttribs[2].mLocation = 2;
-			gVertexLayoutGPrepass.mAttribs[2].mBinding = 2;
-			gVertexLayoutGPrepass.mAttribs[2].mOffset = 0;
-		}
+		VertexLayout vertexLayout = {};
+		vertexLayout.mAttribCount = 4;
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 1;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[2].mBinding = 2;
+		vertexLayout.mAttribs[2].mLocation = 2;
+		vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
+		vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[3].mBinding = 3;
+		vertexLayout.mAttribs[3].mLocation = 3;
 
 		SponzaProp.WorldMatrix = mat4::identity();
 
@@ -1289,7 +1577,7 @@ public:
 		loadDesc.pFileName = gModel_Sponza_File;
 		loadDesc.ppGeometry = &SponzaProp.Geom;
 		loadDesc.ppGeometryData = &SponzaProp.GeomData;
-		loadDesc.pVertexLayout = &gVertexLayoutGPrepass;
+		loadDesc.pVertexLayout = &vertexLayout;
 		loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
 		addResource(&loadDesc, token);
 
@@ -1363,31 +1651,24 @@ public:
 	void addRenderTargets()
 	{
 		{
-			ClearValue colorClearBlack = { {0.0f, 0.0f, 0.0f, 0.0f} };
+			const ClearValue colorClearWhite = { {1.0f, 1.0f, 1.0f, 1.0f} };
 
-			// Add G-buffer render targets
+			// Add visibility buffer render target
 			{
-				RenderTargetDesc rtDesc = {};
-				rtDesc.mArraySize = 1;
-				rtDesc.mClearValue = colorClearBlack;
-				rtDesc.mDepth = 1;
-				rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-
-				rtDesc.mWidth = mSettings.mWidth;
-				rtDesc.mHeight = mSettings.mHeight;
-				rtDesc.mSampleCount = SAMPLE_COUNT_1;
-				rtDesc.mSampleQuality = 0;
-				rtDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-
-				rtDesc.pName = "G-Buffer RTs";
-
-				//Add albedo RT
-				rtDesc.mFormat = getRecommendedSwapchainFormat(true, true);
-				addRenderTarget(pRenderer, &rtDesc, &pRenderTargets[Albedo]);
-
-				//Add normals RT
-				rtDesc.mFormat = TinyImageFormat_R8G8B8A8_SNORM;
-				addRenderTarget(pRenderer, &rtDesc, &pRenderTargets[Normal]);
+				RenderTargetDesc vbRTDesc = {};
+				vbRTDesc.mArraySize = 1;
+				vbRTDesc.mClearValue = colorClearWhite;
+				vbRTDesc.mDepth = 1;
+				vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+				vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+				vbRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+				vbRTDesc.mWidth = mSettings.mWidth;
+				vbRTDesc.mHeight = mSettings.mHeight;
+				vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
+				vbRTDesc.mSampleQuality = 0;
+				vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+				vbRTDesc.pName = "VB RT";
+				addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 			}
 
 			// Add depth buffer
@@ -1403,7 +1684,8 @@ public:
 				depthRT.mSampleCount = SAMPLE_COUNT_1;
 				depthRT.mSampleQuality = 0;
 				depthRT.mWidth = mSettings.mWidth;
-				addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
+				depthRT.pName = "Depth RT";
+				addRenderTarget(pRenderer, &depthRT, &pRenderTargetDepth);
 			}
 
 			// Add Shadow Pass render target
@@ -1464,8 +1746,7 @@ public:
 
 	void removeRenderTargets()
 	{
-		removeRenderTarget(pRenderer, pRenderTargets[Albedo]);
-		removeRenderTarget(pRenderer, pRenderTargets[Normal]);
+		removeRenderTarget(pRenderer, pRenderTargetVBPass);
 
 		removeResource(pTextures[Texture_Lighting]);
 		removeResource(pTextures[Texture_Composite]);
@@ -1496,10 +1777,7 @@ public:
 
 		if (pReloadDesc->mType == RELOAD_TYPE_ALL)
 		{
-			//make the camera point towards the centre of the scene;
-			vec3 midpoint = 0.5f * (gWholeSceneBBox.MaxBounds + gWholeSceneBBox.MinBounds);
-			pCameraController->moveTo(midpoint - vec3(1050, 350, 0));
-			pCameraController->lookAt(midpoint - vec3(0, 450, 0));
+			pCameraController->resetView();
 		}
 
 		waitForAllResourceLoads();
@@ -1538,7 +1816,7 @@ public:
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
 		{
 			removeSwapChain(pRenderer, pSwapChain);
-			removeRenderTarget(pRenderer, pDepthBuffer);
+			removeRenderTarget(pRenderer, pRenderTargetDepth);
 			removeRenderTargets();
 		}
 
@@ -1561,26 +1839,40 @@ public:
 
 		lightDir = lightRotMat * lightDir;
 
-		/************************************************************************/
-		// Compute matrices
-		/************************************************************************/
 		mat4 viewMat = pCameraController->getViewMatrix();
+		/************************************************************************/
+		// Update Camera
+		/************************************************************************/
+		const uint32_t width = mSettings.mWidth;
+		const uint32_t height = mSettings.mHeight;
 
-		const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
-		const float horizontal_fov = PI / 2.0f;
-		mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontal_fov, aspectInverse, 0.1f, 6000.0f);
-		mat4        projectView = projMat * viewMat;
-		mat4        invProjectView = inverse(projectView);
+		float aspectInverse = (float)height / (float)width;
+		constexpr float horizontal_fov = PI / 2.0f;
+		constexpr float nearValue = 0.1f;
+		constexpr float farValue = 6000.f;
+		CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
 
-		//update GPrepass constant buffer
+		gCameraUniformData.mView = viewMat;
+		gCameraUniformData.mProject = projMat;
+		gCameraUniformData.mViewProject = projMat * viewMat;
+		gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
+		gCameraUniformData.mInvView = inverse(viewMat);
+		gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
+		gCameraUniformData.mNear = nearValue;
+		gCameraUniformData.mFarNearDiff = farValue - nearValue;    // if OpenGL convention was used this would be 2x the value
+		gCameraUniformData.mFarNear = nearValue * farValue;
+		gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.0f);
+
+		gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
+
+		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
-			gPrepasUniformData.mProjectView = projectView;
+			gMeshInfoUniformData[i][gFrameIndex].mWorldMat = SponzaProp.WorldMatrix;
+			gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
 		}
 
 		//update Shadow pass constant buffer
 		{
-			gShadowPassUniformData.mProjectView = projectView;
-			gShadowPassUniformData.mInvProjectView = invProjectView;
 			gShadowPassUniformData.mRTSize = vec4(
 				(float)mSettings.mWidth,
 				(float)mSettings.mHeight,
@@ -1588,17 +1880,10 @@ public:
 				1.0f / mSettings.mHeight);
 
 			gShadowPassUniformData.mLightDir = lightDir;
-
-			const float horizontalFOV = PI / 2.0f;
-			float       pixelSize = tanf(0.5f * horizontalFOV) / float(gShadowPassUniformData.mRTSize.getX());
-
-			gShadowPassUniformData.mCameraPosition = vec4(pCameraController->getViewPosition(), pixelSize);
 		}
 
 		//update Lighting pass constant buffer
 		{
-			gLightPassUniformData.mProjectView = projectView;
-			gLightPassUniformData.mInvProjectView = invProjectView;
 			gLightPassUniformData.mRTSize = vec4(
 				(float)mSettings.mWidth,
 				(float)mSettings.mHeight,
@@ -1616,7 +1901,59 @@ public:
 				1.0f / mSettings.mHeight);
 		}
 
+		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
+
 		gFrameNumber++;
+
+		//uiSetComponentActive(pDebugTexturesWindow, gShowDebugTargets);
+	}
+
+	void drawVisibilityBufferPass(Cmd* cmd)
+	{
+		RenderTargetBarrier barriers[] = { 
+			{ pRenderTargetVBPass, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pRenderTargetDepth, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE }
+		};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
+
+		LoadActionsDesc loadActions = {};
+		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+		loadActions.mClearColorValues[0] = pRenderTargetVBPass->mClearValue;
+		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
+		loadActions.mClearDepth = pRenderTargetDepth->mClearValue;
+
+		cmdBindRenderTargets(cmd, 1, &pRenderTargetVBPass, pRenderTargetDepth, &loadActions, NULL, NULL, -1, -1);
+		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
+		cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
+
+		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+		//Buffer* pIndirectMaterialBuffer = pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+
+		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
+
+
+		Buffer* pVertexBuffersPosTex[] = { SponzaProp.Geom->pVertexBuffers[0],
+			SponzaProp.Geom->pVertexBuffers[1] };
+
+		cmdBindPipeline(cmd, pPipelineVBPass);
+
+		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass);
+		cmdBindVertexBuffer(cmd, 2, pVertexBuffersPosTex, SponzaProp.Geom->mVertexStrides, NULL);
+
+		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "VB pass Opaque");
+
+		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, GEOMSET_OPAQUE, 0) * sizeof(uint32_t);
+		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+		Buffer* pIndirectBufferPositionOnly = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+		cmdExecuteIndirect(
+			cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].gDrawCount, pIndirectBufferPositionOnly, indirectBufferByteOffset, pIndirectBufferPositionOnly,
+			indirectBufferCounterByteOffset);
+
+		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+
+		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 	}
 
 	void Draw()
@@ -1637,15 +1974,30 @@ public:
 		if (FENCE_STATUS_INCOMPLETE == fenceStatus)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
+		gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView
+			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+		gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA];
+
+		gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[VIEW_CAMERA].transform[VIEW_SHADOW].mvp;
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
+
 		/************************************************************************/
 		// Update uniform buffers
 		/************************************************************************/
-		BufferUpdateDesc desc = { pGPrepassUniformBuffer[gFrameIndex] };
-		beginUpdateResource(&desc);
-		memcpy(desc.pMappedData, &gPrepasUniformData, sizeof(gPrepasUniformData));
-		endUpdateResource(&desc);
+		for (uint32_t j = 0; j < MESH_COUNT; ++j)
+		{
+			BufferUpdateDesc viewProjCbv = { pBufferMeshTransforms[j][gFrameIndex] };
+			beginUpdateResource(&viewProjCbv);
+			memcpy(viewProjCbv.pMappedData, &gMeshInfoUniformData[j][gFrameIndex], sizeof(MeshInfoUniformBlock));
+			endUpdateResource(&viewProjCbv);
+		}
+		
+		BufferUpdateDesc cameraCbv = { pBufferCameraUniform[gFrameIndex] };
+		beginUpdateResource(&cameraCbv);
+		memcpy(cameraCbv.pMappedData, &gCameraUniformData, sizeof(CameraUniform));
+		endUpdateResource(&cameraCbv);
 
-		desc = { pShadowpassUniformBuffer[gFrameIndex] };
+		BufferUpdateDesc desc = { pShadowpassUniformBuffer[gFrameIndex] };
 		beginUpdateResource(&desc);
 		memcpy(desc.pMappedData, &gShadowPassUniformData, sizeof(gShadowPassUniformData));
 		endUpdateResource(&desc);
@@ -1655,6 +2007,11 @@ public:
 		memcpy(desc.pMappedData, &gLightPassUniformData, sizeof(gLightPassUniformData));
 		endUpdateResource(&desc);
 
+		BufferUpdateDesc updateVisibilityBufferConstantDesc = { pBufferVBConstants[gFrameIndex] };
+		beginUpdateResource(&updateVisibilityBufferConstantDesc);
+		memcpy(updateVisibilityBufferConstantDesc.pMappedData, &gVBConstants[gFrameIndex], sizeof(PerFrameVBConstants));
+		endUpdateResource(&updateVisibilityBufferConstantDesc);
+
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		Cmd* cmd = elem.pCmds[0];
@@ -1662,91 +2019,58 @@ public:
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
-		// GPrepass *********************************************************************************
+		// Visibility Prepass *********************************************************************************
 		{
-			//Clear G-buffers and Depth buffer
-			LoadActionsDesc loadActions = {};
-			for (uint32_t i = 0; i < GbufferCount; ++i)
-			{
-				loadActions.mLoadActionsColor[i] = LOAD_ACTION_CLEAR;
-				loadActions.mClearColorValues[i] = pRenderTargets[i]->mClearValue;
-			}
+			TriangleFilteringPassDesc triangleFilteringDesc = {};
+			triangleFilteringDesc.pFilterContainers = pFilterContainers;
+			triangleFilteringDesc.mNumContainers = gMeshCount;
+			triangleFilteringDesc.mCullClusters = false;
 
-			// Clear depth to the far plane and stencil to 0
-			loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-			loadActions.mClearDepth = { {0.0f, 0.0f} };
+			triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
+			triangleFilteringDesc.pViewportObjectSpace = gPerFrameData[gFrameIndex].gEyeObjectSpace;
 
+			triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+			triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+			triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
+
+			triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+			triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+			triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+			triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
+
+			triangleFilteringDesc.mFrameIndex = gFrameIndex;
+			triangleFilteringDesc.mBuffersIndex = 0;  // We don't use Async Compute for triangle filtering, we just have 1 buffer
+			triangleFilteringDesc.mGpuProfileToken = gGpuProfileToken;
+			triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
+			FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
+
+			gPerFrameData[gFrameIndex].gDrawCount = stats.mTotalDrawCount;
 			{
-				RenderTargetBarrier barriers[] =
+				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
+				uint32_t       index = 0;
+				BufferBarrier  barriers2[numBarriers] = {};
+				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+					RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					{ pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-					{ pRenderTargets[Albedo], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-					{ pRenderTargets[Normal], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET }
-				};
-
-				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
-			}
-
-			RenderTarget* GbufferRTs[] = { pRenderTargets[Albedo], pRenderTargets[Normal] };
-
-			//Set rendertargets and viewports
-			cmdBindRenderTargets( cmd, GbufferCount, GbufferRTs, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-			cmdSetViewport( cmd, 0.0f, 0.0f, (float)pRenderTargets[Albedo]->mWidth, (float)pRenderTargets[Albedo]->mHeight, 0.0f, 1.0f);
-			cmdSetScissor( cmd, 0, 0, pRenderTargets[Albedo]->mWidth, pRenderTargets[Albedo]->mHeight);
-
-			// Draw props
-			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "GBuffer Pass");
-
-			cmdBindPipeline(cmd, pPipeline[GBuffer]);
-
-			//draw sponza
-			{
-				cmdBindVertexBuffer(cmd, 3, SponzaProp.Geom->pVertexBuffers, SponzaProp.Geom->mVertexStrides, NULL);
-				cmdBindIndexBuffer(cmd, SponzaProp.Geom->pIndexBuffer, SponzaProp.Geom->mIndexType, 0);
-
-				for (uint32_t i = 0; i < (uint32_t)SponzaProp.Geom->mDrawArgCount; ++i)
-				{
-					const IndirectDrawIndexArguments& draw = SponzaProp.Geom->pDrawArgs[i];
-
-					//use bindless textures on all platforms except for iOS
-#ifndef TARGET_IOS
-					struct MaterialMaps
-					{
-						uint mapIDs[5];
-					} data;
-
-					int materialID = gMaterialIds[i];
-
-					for (int j = 0; j < 5; ++j)
-					{
-						data.mapIDs[j] = gSponzaTextureIndexForMaterial[materialID][j];
-					}
-					//TODO: If we use more than albedo on iOS we need to bind every texture manually and update
-					//descriptor param count.
-					//one descriptor param if using bindless textures
-					cmdBindPushConstants(cmd, pRootSignature, gMapIDRootConstantIndex, &data);
-#else
-					cmdBindDescriptorSet(cmd, i, pDescriptorSetFreqPerDraw);
-#endif
-					cmdBindDescriptorSet(cmd, 0, pDescriptorSetNonFreq);
-					cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFreq);
-
-					cmdDrawIndexed(cmd, draw.mIndexCount, draw.mStartIndex, draw.mVertexOffset);
+					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
+						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
-
-				cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+				barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
+				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
 			}
+
+			drawVisibilityBufferPass(cmd);
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 			// Transfer DepthBuffer and normals to SRV State
 			RenderTargetBarrier barriers[] =
 			{
-				{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargets[Albedo], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargets[Normal], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
+				{ pRenderTargetDepth, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
+				{ pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE }
 			};
 			TextureBarrier uav = { pTextures[Texture_RaytracedShadows], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-			cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 3, barriers);
+			cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 2, barriers);
 		}
 
 		// Raytraced shadow pass ************************************************************************
@@ -1848,10 +2172,23 @@ public:
 			cmdEndDebugMarker(cmd);
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-			RenderTargetBarrier barriers[] = { { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT } };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 		}
 
+		{
+			const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
+			uint32_t index = 0;
+			RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
+			BufferBarrier barriers2[numBarriers] = {};
+			barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+					RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+			{
+				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
+					RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			}
+			barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
+		}
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
@@ -1885,100 +2222,188 @@ public:
 
 	void prepareDescriptorSets()
 	{
-		// GBuffer
+		// Clear Buffers
 		{
-			DescriptorData params[7] = {};
-			params[0].pName = "cbPerProp";
-			params[0].ppBuffers = &SponzaProp.pConstantBuffer;
-#ifndef TARGET_IOS
-			params[1].pName = "textureMaps";
-			params[1].ppTextures = pMaterialTextures;
-			params[1].mCount = TOTAL_IMGS;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetNonFreq, 2, params);
-#else
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetNonFreq, 1, params);
+			uint32_t clearParamsCount = 0;
+			DescriptorData clearParams[2] = {};
+			clearParams[clearParamsCount].pName = "indirectDrawArgsBuffer";
+			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
+			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
+		}
+		// Triangle Filtering
+		{
+			DescriptorData filterParams[3] = {};
+			filterParams[0].pName = "vertexPositionBuffer";
+			filterParams[0].ppBuffers = &SponzaProp.Geom->pVertexBuffers[0];
+			filterParams[1].pName = "indexDataBuffer";
+			filterParams[1].ppBuffers = &SponzaProp.Geom->pIndexBuffer;
+			filterParams[2].pName = "meshConstantsBuffer";
+			filterParams[2].ppBuffers = &pBufferMeshConstants;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 3, filterParams);
 
-
-			for (uint32_t i = 0; i < (uint32_t)SponzaProp.Geom->mDrawArgCount; ++i)
-			{
-				int materialID = gMaterialIds[i];
-
-				//bind textures explicitely for iOS
-				//we only use Albedo for the time being so just bind the albedo texture.
-				//for (int j = 0; j < 5; ++j)
-				{
-					params[0].pName = pTextureName[0];    //Albedo texture name
-					uint textureId = gSponzaTextureIndexForMaterial[materialID][0];
-					params[0].ppTextures = &pMaterialTextures[textureId];
-				}
-				//TODO: If we use more than albedo on iOS we need to bind every texture manually and update
-				//descriptor param count.
-				//one descriptor param if using bindless textures
-				updateDescriptorSet(pRenderer, i, pDescriptorSetFreqPerDraw, 1, params);
-			}
-
-#endif
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				params[0].pName = "cbPerPass";
-				params[0].ppBuffers = &pGPrepassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, gDataBufferCount*GBuffer + i, pDescriptorSetFreq, 1, params);
+				DescriptorData filterParams[3] = {};
+				filterParams[0].pName = "filteredIndicesBuffer";
+				filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
+				filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				filterParams[1].pName = "uncompactedDrawArgsRW";
+				filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+				filterParams[2].pName = "PerFrameVBConstants";
+				filterParams[2].ppBuffers = &pBufferVBConstants[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
+			}
+		}
+		// Batch Compaction
+		{
+			uint32_t batchCompactionParams = 0;
+			DescriptorData compactParams[4] = {};
+			compactParams[batchCompactionParams].pName = "indirectDrawArgsBuffer";
+			compactParams[batchCompactionParams].mBindICB = true;
+			compactParams[batchCompactionParams].pICBName = "icb";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
+			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+			if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
+			{
+				// Required to generate ICB (to bind index buffer)
+				compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
+				compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+			}
+
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
+		}
+
+		// VB Pass
+		{
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				DescriptorData objectParams[1] = {};
+				objectParams[0].pName = "objectUniformBlock";
+				objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
+				// use if alpha tested geom set is used
+				//objectParams[1].pName = "indirectMaterialBuffer";
+				//objectParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass, 1, objectParams);
 			}
 		}
 
+		DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
+					MAX_DRAWS_INDIRECT_ELEMENTS * sizeof(uint32_t), sizeof(uint32_t) };
+
 		// Lighting
 		{
-			DescriptorData params[4] = {};
-			params[0].pName = "normalBuffer";
-			params[0].ppTextures = &pRenderTargets[Normal]->pTexture;
-			params[1].pName = "shadowbuffer";
-			params[1].ppTextures = &pTextures[Texture_RaytracedShadows];
-			params[2].pName = "outputRT";
-			params[2].ppTextures = &pTextures[Texture_Lighting];
-			updateDescriptorSet(pRenderer, Texture_Lighting, pDescriptorSetCompNonFreq, 3, params);
+			DescriptorData params[6] = {};
+			params[0].pName = "vbPassTexture";
+			params[0].ppTextures = &pRenderTargetVBPass->pTexture;
+			params[1].pName = "vertexPos";
+			params[1].ppBuffers = &SponzaProp.Geom->pVertexBuffers[0];
+			params[2].pName = "vertexTexCoord";
+			params[2].ppBuffers = &SponzaProp.Geom->pVertexBuffers[1];
+			params[3].pName = "vertexNormal";
+			params[3].ppBuffers = &SponzaProp.Geom->pVertexBuffers[2];
+			params[4].pName = "shadowbuffer";
+			params[4].ppTextures = &pTextures[Texture_RaytracedShadows];
+			params[5].pName = "outputRT";
+			params[5].ppTextures = &pTextures[Texture_Lighting];
+			updateDescriptorSet(pRenderer, Texture_Lighting, pDescriptorSetCompNonFreq, 6, params);
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
+				DescriptorData params[5] = {};
 				params[0].pName = "cbPerPass";
 				params[0].ppBuffers = &pLightpassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, Texture_Lighting*gDataBufferCount + i, pDescriptorSetCompFreq, 1, params);
+				params[1].pName = "cameraUniformBlock";
+				params[1].ppBuffers = &pBufferCameraUniform[i];
+				params[2].pName = "indirectMaterialBuffer";
+				params[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				params[3].pName = "filteredIndexBuffer";
+				params[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+				params[4].pName = "indirectDrawArgs";
+				params[4].pRanges = &dataRange;
+				params[4].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+				updateDescriptorSet(pRenderer, Texture_Lighting*gDataBufferCount + i, pDescriptorSetCompFreq, 5, params);
 			}
 		}
 
 		// Raytraced Shadows
 		{
-			DescriptorData params[9] = {};
+			DescriptorData params[7] = {};
 			params[0].pName = "depthBuffer";
-			params[0].ppTextures = &pDepthBuffer->pTexture;
-			params[1].pName = "normalBuffer";
-			params[1].ppTextures = &pRenderTargets[Normal]->pTexture;
-			params[2].pName = "BVHTree";
-			params[2].ppBuffers = &BVHBoundingBoxesBuffer;
-			params[3].pName = "outputShadowRT";
-			params[3].ppTextures = &pTextures[Texture_RaytracedShadows];
-			updateDescriptorSet(pRenderer, Texture_RaytracedShadows, pDescriptorSetCompNonFreq, 4, params);
+			params[0].ppTextures = &pRenderTargetDepth->pTexture;
+			params[1].pName = "vbPassTexture";
+			params[1].ppTextures = &pRenderTargetVBPass->pTexture;
+			params[2].pName = "vertexPos";
+			params[2].ppBuffers = &SponzaProp.Geom->pVertexBuffers[0];
+			params[3].pName = "vertexTexCoord";
+			params[3].ppBuffers = &SponzaProp.Geom->pVertexBuffers[1];
+			params[4].pName = "vertexNormal";
+			params[4].ppBuffers = &SponzaProp.Geom->pVertexBuffers[2];
+			params[5].pName = "BVHTree";
+			params[5].ppBuffers = &BVHBoundingBoxesBuffer;
+			params[6].pName = "outputShadowRT";
+			params[6].ppTextures = &pTextures[Texture_RaytracedShadows];
+			updateDescriptorSet(pRenderer, Texture_RaytracedShadows, pDescriptorSetCompNonFreq, 7, params);
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
+				DescriptorData params[5] = {};
 				params[0].pName = "cbPerPass";
 				params[0].ppBuffers = &pShadowpassUniformBuffer[i];
-				updateDescriptorSet(pRenderer, Texture_RaytracedShadows*gDataBufferCount + i, pDescriptorSetCompFreq, 1, params);
+				params[1].pName = "cameraUniformBlock";
+				params[1].ppBuffers = &pBufferCameraUniform[i];
+				params[2].pName = "indirectMaterialBuffer";
+				params[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				params[3].pName = "filteredIndexBuffer";
+				params[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+				params[4].pName = "indirectDrawArgs";
+				params[4].pRanges = &dataRange;
+				params[4].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+				updateDescriptorSet(pRenderer, Texture_RaytracedShadows*gDataBufferCount + i, pDescriptorSetCompFreq, 5, params);
 			}
 		}
 
 		// Composite
 		{
-			DescriptorData params[4] = {};
-			params[0].pName = "albedobuffer";
-			params[0].ppTextures = &pRenderTargets[Albedo]->pTexture;
-			params[1].pName = "lightbuffer";
-			params[1].ppTextures = &pTextures[Texture_Lighting];
-			params[2].pName = "outputRT";
-			params[2].ppTextures = &pTextures[Texture_Composite];
-			updateDescriptorSet(pRenderer, Texture_Composite, pDescriptorSetCompNonFreq, 3, params);
+			DescriptorData params[6] = {};
+			params[0].pName = "vbPassTexture";
+			params[0].ppTextures = &pRenderTargetVBPass->pTexture;
+			params[1].pName = "diffuseMaps";
+			params[1].mCount = gMaterialCount;
+			params[1].ppTextures = gDiffuseMapsStorage;
+			params[2].pName = "vertexPos";
+			params[2].ppBuffers = &SponzaProp.Geom->pVertexBuffers[0];
+			params[3].pName = "vertexTexCoord";
+			params[3].ppBuffers = &SponzaProp.Geom->pVertexBuffers[1];
+			params[4].pName = "lightbuffer";
+			params[4].ppTextures = &pTextures[Texture_Lighting];
+			params[5].pName = "outputRT";
+			params[5].ppTextures = &pTextures[Texture_Composite];
+			updateDescriptorSet(pRenderer, Texture_Composite, pDescriptorSetCompNonFreq, 6, params);
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				DescriptorData params[5] = {};
+				params[0].pName = "cbPerPass";
+				params[0].ppBuffers = &pShadowpassUniformBuffer[i];
+				params[1].pName = "cameraUniformBlock";
+				params[1].ppBuffers = &pBufferCameraUniform[i];
+				params[2].pName = "indirectMaterialBuffer";
+				params[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				params[3].pName = "filteredIndexBuffer";
+				params[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+				params[4].pName = "indirectDrawArgs";
+				params[4].pRanges = &dataRange;
+				params[4].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+				updateDescriptorSet(pRenderer, Texture_Composite* gDataBufferCount + i, pDescriptorSetCompFreq, 5, params);
+			}
 		}
 
 		// Display
 		{
-			DescriptorData params[4] = {};
+			DescriptorData params[1] = {};
 			params[0].pName = "inputRT";
 			params[0].ppTextures = &pTextures[Texture_Composite];
 			updateDescriptorSet(pRenderer, 1, pDescriptorSetNonFreq, 1, params);
@@ -2003,58 +2428,100 @@ public:
 
 	void addDescriptorSets()
 	{
-		DescriptorSetDesc desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
-		addDescriptorSet(pRenderer, &desc, &pDescriptorSetNonFreq);
+		// Clear buffers
+		DescriptorSetDesc setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
+		// Triangle filtering
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[1]);
+		// Batch compaction
+		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
 
-		desc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &desc, &pDescriptorSetFreq);
+		// vb pass
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass);
 
+		// display
+		setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetNonFreq);
+
+		// Textures
 		DescriptorSetDesc compDesc = { pRootSignatureComp, DESCRIPTOR_UPDATE_FREQ_NONE, TextureCount };
 		addDescriptorSet(pRenderer, &compDesc, &pDescriptorSetCompNonFreq);
-
 		compDesc = { pRootSignatureComp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * TextureCount };
 		addDescriptorSet(pRenderer, &compDesc, &pDescriptorSetCompFreq);
-
-#ifdef TARGET_IOS
-		DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, (uint32_t)SponzaProp.Geom->mDrawArgCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetFreqPerDraw);
-#endif
 	}
 
 	void removeDescriptorSets()
 	{
+		removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBPass);
+
 		removeDescriptorSet(pRenderer, pDescriptorSetNonFreq);
-		removeDescriptorSet(pRenderer, pDescriptorSetFreq);
-#ifdef TARGET_IOS
-		removeDescriptorSet(pRenderer, pDescriptorSetFreqPerDraw);
-#endif
+
 		removeDescriptorSet(pRenderer, pDescriptorSetCompNonFreq);
 		removeDescriptorSet(pRenderer, pDescriptorSetCompFreq);
 	}
 
 	void addRootSignatures()
 	{
+		RootSignatureDesc clearBuffersRootDesc = { &pShaderClearBuffers, 1 };
+		addRootSignature(pRenderer, &clearBuffersRootDesc, &pRootSignatureClearBuffers);
+
+		RootSignatureDesc triangleFilteringRootDesc = { &pShaderTriangleFiltering, 1 };
+		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
+
+		RootSignatureDesc batchCompactionRootDesc = { &pShaderBatchCompaction, 1 };
+		addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
+
+		RootSignatureDesc vbPassRootDesc = {};
+		vbPassRootDesc.mShaderCount = 1;
+		vbPassRootDesc.ppShaders = &pShaderVBPass;
+#ifndef TARGET_IOS
+		vbPassRootDesc.mMaxBindlessTextures = TOTAL_IMGS;
+#endif
+		addRootSignature(pRenderer, &vbPassRootDesc, &pRootSignatureVBPass);
+
 		const char* pStaticSamplers[] = { "samplerLinear" };
-
-		Shader* shaders[] = { pShader[GBuffer], pShader[CopyToBackbuffer] };
-
 		RootSignatureDesc rootDesc = {};
 		rootDesc.mStaticSamplerCount = 1;
 		rootDesc.ppStaticSamplerNames = pStaticSamplers;
 		rootDesc.ppStaticSamplers = &pSamplerLinearWrap;
-		rootDesc.mShaderCount = 2;
-		rootDesc.ppShaders = shaders;
-#ifndef TARGET_IOS
-		rootDesc.mMaxBindlessTextures = TOTAL_IMGS;
-#endif
+		rootDesc.mShaderCount = 1;
+		rootDesc.ppShaders = &pShader[CopyToBackbuffer];
 		addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-		gMapIDRootConstantIndex = getDescriptorIndexFromName(pRootSignature, "cbTextureRootConstants");
 
+		uint32_t indirectArgCount = 0;
+		IndirectArgumentDescriptor indirectArgs[2] = {};
+		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
+		{
+			indirectArgs[0].mType = INDIRECT_CONSTANT;
+			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
+			indirectArgs[0].mByteSize = sizeof(uint32_t);
+			++indirectArgCount;
+		}
+		indirectArgs[indirectArgCount++].mType = INDIRECT_DRAW_INDEX;
+		CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, indirectArgs, indirectArgCount };
+		addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
+
+		Sampler* compSamplers[] = {
+			pSamplerTrilinearAniso, pSamplerMiplessLinear
+		};
+		const char* pStaticCompSamplers[] = { "textureSampler", "clampMiplessLinearSampler" };
 		Shader* compShaders[] = { pShader[Lighting], pShader[Composite], pShader[RaytracedShadows] };
 
 		RootSignatureDesc rootCompDesc = {};
 		rootCompDesc.mShaderCount = 3;
 		rootCompDesc.ppShaders = compShaders;
+		rootCompDesc.mStaticSamplerCount = 2;
+		rootCompDesc.ppStaticSamplers = compSamplers;
+		rootCompDesc.ppStaticSamplerNames = pStaticCompSamplers;
 #ifndef TARGET_IOS
 		rootCompDesc.mMaxBindlessTextures = TOTAL_IMGS;
 #endif
@@ -2064,16 +2531,57 @@ public:
 	void removeRootSignatures()
 	{
 		removeRootSignature(pRenderer, pRootSignature);
+		removeRootSignature(pRenderer, pRootSignatureVBPass);
 		removeRootSignature(pRenderer, pRootSignatureComp);
+		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
+		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
+		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
+
+		removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
 	}
 
 	void addShaders()
     {
-	    // Load shaders for GPrepass
-	    ShaderLoadDesc shaderGPrepass       = {};
-	    shaderGPrepass.mStages[0].pFileName = "gbufferPass.vert";
-	    shaderGPrepass.mStages[1].pFileName = "gbufferPass.frag";
-	    addShader(pRenderer, &shaderGPrepass, &pShader[GBuffer]);
+	    // Load shaders for Vis Buffer
+		ShaderLoadDesc clearBuffersShaderDesc = {};
+		clearBuffersShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp";
+		addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
+
+		ShaderLoadDesc triangleFilteringShaderDesc = {};
+		triangleFilteringShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
+		addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+		ShaderLoadDesc batchCompactionShaderDesc = {};
+		batchCompactionShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp";
+		addShader(pRenderer, &batchCompactionShaderDesc, &pShaderBatchCompaction);
+
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && pRenderer->mRendererApi == RENDERER_API_VULKAN;
+#else
+		bool addGeometryPassThrough = false;
+#endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+
+	    ShaderLoadDesc shaderVBrepass       = {};
+		shaderVBrepass.mStages[0].pFileName = "visibilityBufferPass.vert";
+		shaderVBrepass.mStages[0].mFlags =
+			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		shaderVBrepass.mStages[1].pFileName = "visibilityBufferPass.frag";
+		shaderVBrepass.mStages[1].mFlags =
+			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		if (addGeometryPassThrough)
+		{
+			// a passthrough gs
+			shaderVBrepass.mStages[2].pFileName = "visibilityBufferPass.geom";
+		}
+	    addShader(pRenderer, &shaderVBrepass, &pShaderVBPass);
 
 	    // shader for Shadow pass
 	    ShaderLoadDesc shadowsShader       = {};
@@ -2099,7 +2607,10 @@ public:
 
     void removeShaders()
 	{
-		removeShader(pRenderer, pShader[GBuffer]);
+		removeShader(pRenderer, pShaderClearBuffers);
+		removeShader(pRenderer, pShaderTriangleFiltering);
+		removeShader(pRenderer, pShaderBatchCompaction);
+		removeShader(pRenderer, pShaderVBPass);
 		removeShader(pRenderer, pShader[Lighting]);
 		removeShader(pRenderer, pShader[Composite]);
 		removeShader(pRenderer, pShader[RaytracedShadows]);
@@ -2109,8 +2620,8 @@ public:
 	void addPipelines()
 	{
 		//Create rasteriser state objects
-		RasterizerStateDesc rasterizerStateDesc = {};
-		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
+		RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
+		RasterizerStateDesc rasterStateDesc = { CULL_MODE_FRONT, 0, -3.0f };
 
 		//Create depth state objects
 		DepthStateDesc depthStateDesc = {};
@@ -2123,34 +2634,72 @@ public:
 		depthStateNoneDesc.mDepthWrite = false;
 		depthStateNoneDesc.mDepthFunc = CMP_ALWAYS;
 
-		//add gbuffer pipeline
+		VertexLayout vertexLayoutPositionOnly = {};
+		vertexLayoutPositionOnly.mBindingCount = 1;
+		vertexLayoutPositionOnly.mAttribCount = 1;
+		vertexLayoutPositionOnly.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayoutPositionOnly.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayoutPositionOnly.mAttribs[0].mBinding = 0;
+		vertexLayoutPositionOnly.mAttribs[0].mLocation = 0;
+		vertexLayoutPositionOnly.mAttribs[0].mOffset = 0;
+
+		//add vis buffer pipeline
 		{
-			//set up g-prepass buffer formats
-			TinyImageFormat deferredFormats[GbufferCount] = {};
-			for (uint32_t i = 0; i < GbufferCount; ++i)
-			{
-				deferredFormats[i] = pRenderTargets[i]->mFormat;
-			}
-
+			/************************************************************************/
+			// Setup the resources needed for the Visibility Buffer Pipeline
+			/******************************/
 			PipelineDesc desc = {};
+			desc.mGraphicsDesc = {};
 			desc.mType = PIPELINE_TYPE_GRAPHICS;
-			GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-			pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-			pipelineSettings.mRenderTargetCount = GbufferCount;
-			pipelineSettings.pDepthState = &depthStateDesc;
+			GraphicsPipelineDesc& vbPassPipelineSettings = desc.mGraphicsDesc;
+			vbPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+			vbPassPipelineSettings.mRenderTargetCount = 1;
+			vbPassPipelineSettings.pDepthState = &depthStateDesc;
+			vbPassPipelineSettings.pColorFormats = &pRenderTargetVBPass->mFormat;
+			vbPassPipelineSettings.mSampleCount = pRenderTargetVBPass->mSampleCount;
+			vbPassPipelineSettings.mSampleQuality = pRenderTargetVBPass->mSampleQuality;
+			vbPassPipelineSettings.mDepthStencilFormat = pRenderTargetDepth->mFormat;
+			vbPassPipelineSettings.pRootSignature = pRootSignatureVBPass;
+			vbPassPipelineSettings.pVertexLayout = &vertexLayoutPositionOnly;
+			vbPassPipelineSettings.mSupportIndirectCommandBuffer = true;
+			vbPassPipelineSettings.pRasterizerState = &rasterStateDesc;
+			vbPassPipelineSettings.pShaderProgram = pShaderVBPass;
+	#if defined(XBOX)
+			ExtendedGraphicsPipelineDesc edescs[2] = {};
+			edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
+			initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
+			edescs[0].shaderLimitsDesc.maxWavesWithLateAllocParameterCache = 16;
 
-			pipelineSettings.pColorFormats = deferredFormats;
+			edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_DEPTH_STENCIL_OPTIONS;
+			edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
+			edescs[1].pixelShaderOptions.depthBeforeShader = PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE;
 
-			pipelineSettings.mSampleCount = pRenderTargets[0]->mSampleCount;
-			pipelineSettings.mSampleQuality = pRenderTargets[0]->mSampleQuality;
+			desc.mExtensionCount = 2;
+			desc.pPipelineExtensions = edescs;
+	#endif
+			addPipeline(pRenderer, &desc, &pPipelineVBPass);
+			desc.mExtensionCount = 0;
+			desc.mGraphicsDesc = {};
 
-			pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-			pipelineSettings.pRootSignature = pRootSignature;
-			pipelineSettings.pShaderProgram = pShader[GBuffer];
-			pipelineSettings.pVertexLayout = &gVertexLayoutGPrepass;
-			pipelineSettings.pRasterizerState = &rasterizerStateDesc;
+			desc.mType = PIPELINE_TYPE_COMPUTE;
+			desc.mComputeDesc = {};
 
-			addPipeline(pRenderer, &desc, &pPipeline[GBuffer]);
+			ComputePipelineDesc& clearBufferPipelineSettings = desc.mComputeDesc;
+			clearBufferPipelineSettings.pShaderProgram = pShaderClearBuffers;
+			clearBufferPipelineSettings.pRootSignature = pRootSignatureClearBuffers;
+			addPipeline(pRenderer, &desc, &pPipelineClearBuffers);
+
+			desc.mComputeDesc = {};
+			ComputePipelineDesc& triangleFilteringPipelineSettings = desc.mComputeDesc;
+			triangleFilteringPipelineSettings.pShaderProgram = pShaderTriangleFiltering;
+			triangleFilteringPipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
+			addPipeline(pRenderer, &desc, &pPipelineTriangleFiltering);
+
+			desc.mComputeDesc = {};
+			ComputePipelineDesc& batchCompactionPipelineSettings = desc.mComputeDesc;
+			batchCompactionPipelineSettings.pShaderProgram = pShaderBatchCompaction;
+			batchCompactionPipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
+			addPipeline(pRenderer, &desc, &pPipelineBatchCompaction);
 		}
 
 		//create shadows pipeline
@@ -2190,7 +2739,7 @@ public:
 			GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
 			pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 			pipelineSettings.mRenderTargetCount = 1;
-			pipelineSettings.pRasterizerState = &rasterizerStateDesc;
+			pipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
 			pipelineSettings.pDepthState = &depthStateNoneDesc;
 
 			pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
@@ -2206,7 +2755,10 @@ public:
 
 	void removePipelines()
 	{
-		removePipeline(pRenderer, pPipeline[GBuffer]);
+		removePipeline(pRenderer, pPipelineClearBuffers);
+		removePipeline(pRenderer, pPipelineTriangleFiltering);
+		removePipeline(pRenderer, pPipelineBatchCompaction);
+		removePipeline(pRenderer, pPipelineVBPass);
 		removePipeline(pRenderer, pPipeline[RaytracedShadows]);
 		removePipeline(pRenderer, pPipeline[Lighting]);
 		removePipeline(pRenderer, pPipeline[Composite]);
