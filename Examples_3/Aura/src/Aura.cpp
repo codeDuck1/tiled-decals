@@ -1827,7 +1827,7 @@ public:
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 
-		swapChainDesc.mColorClearValue = { {1, 1, 1, 1} };
+		swapChainDesc.mColorClearValue = { {0, 0, 0, 0} };
 		swapChainDesc.mEnableVsync = false;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -3189,7 +3189,7 @@ public:
 		// Set load actions to clear the screen to black
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = { {0.0f, 0.0f, 0.0f, 0.0f} };
+		loadActions.mClearColorValues[0] = pScreenRenderTarget->mClearValue;;
 
 		cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(
