@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2017-2023 The Forge Interactive Inc.
  * 
  * This file is part of The-Forge
  * (see https://github.com/ConfettiFX/The-Forge).
@@ -21,33 +22,22 @@
  * under the License.
 */
 
-#include "gbuffer_resources.h.fsl"
-
-STRUCT(VsIn)
-{
-	DATA(float3, position, POSITION);
-	DATA(float3, normal, NORMAL);
-	DATA(float2, texCoord, TEXCOORD);
-};
+#include "Shader_Defs.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "vb_resources.h.fsl"
 
 STRUCT(PsIn)
-{    
-    DATA(float3, normal, TEXCOORD0);
-	DATA(float3, pos, TEXCOORD1);
-	DATA(float2, uv, TEXCOORD2);
-    DATA(float4, position, SV_Position);
+{
+	DATA(float4, Position, SV_Position);
+#if !defined(INDIRECT_ROOT_CONSTANT)
+	DATA(FLAT(uint), drawId, TEXCOORD0);
+#endif
 };
 
-PsIn VS_MAIN( VsIn In )
+float4 PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
 {
 	INIT_MAIN;
-	PsIn Out;
-
-	Out.position = mul(Get(projView), mul(Get(world), float4(In.position.xyz, 1.0f)));
-	Out.normal = mul(to_f3x3(Get(world)), In.normal.xyz).xyz;
-
-	Out.pos = mul(Get(world), float4(In.position.xyz, 1.0f)).xyz;
-	Out.uv = In.texCoord.xy;
-
+	float4 Out;
+	Out = unpackUnorm4x8(GET_OUTPUT_VB_ID(getDrawID(), primitiveID));
 	RETURN(Out);
 }
