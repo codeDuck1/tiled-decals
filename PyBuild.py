@@ -1848,7 +1848,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 		if not ShouldRunStep(filename):
 			continue
 
-		readLogProc = subprocess.Popen([controlTargetExe, "read-log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+		readLogProc = subprocess.Popen([controlTargetExe, "read-log"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
 		#Get Contents Dir as this where we output stuff
 		outputDir = os.path.dirname(os.path.dirname(proj))+f"{os.path.sep}Contents"
