@@ -274,6 +274,13 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
             else:
                 line = line.replace('RETURN()', 'return')
 
+        if pssl and Platforms.PROSPERO == platform:
+            if 'BeginPSInterlock();' in line:
+                line = line.replace('BeginPSInterlock();', pssl.apply_begin_ps_interlock())
+
+            if 'EndPSInterlock();' in line:
+                line = line.replace('EndPSInterlock();', pssl.apply_end_ps_interlock())
+
         # tesselation
         if shader.pcf and shader.pcf in line and not pcf_returnType:
             loc = line.find(shader.pcf)
