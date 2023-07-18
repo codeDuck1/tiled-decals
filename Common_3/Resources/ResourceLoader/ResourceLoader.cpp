@@ -876,7 +876,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 #if defined(GLES)
 		if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
 	{
-		// There is no such thing as staging buffer in D3D11
+		// There is no such thing as staging buffer in GLES
 		// To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
 		buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
 		*buffer = {};
@@ -1860,13 +1860,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
 	}
 	else
 	{
-		indexUpdateDesc->mInternal.mMappedRange = allocateStagingMemory(
-			pCopyEngine,
-			indexUpdateDesc->mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
-		if (indexUpdateDesc->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
-		{
-			setBufferName(pRenderer, indexUpdateDesc->mInternal.mMappedRange.pBuffer, pDesc->pFileName);
-		}
+		indexUpdateDesc->mInternal.mMappedRange.pData = (uint8_t*) tf_calloc_memalign(1, RESOURCE_BUFFER_ALIGNMENT, indexUpdateDesc->mSize);
 	}
 	indexUpdateDesc->pMappedData = indexUpdateDesc->mInternal.mMappedRange.pData;
 
@@ -1913,13 +1907,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
 		}
 		else
 		{
-			vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(
-				pCopyEngine,
-				vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
-			if (vertexUpdateDesc[i].mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
-			{
-				setBufferName(pRenderer, vertexUpdateDesc[i].mInternal.mMappedRange.pBuffer, pDesc->pFileName);
-			}
+			vertexUpdateDesc[i].mInternal.mMappedRange.pData = (uint8_t*)tf_calloc_memalign(1, RESOURCE_BUFFER_ALIGNMENT, vertexUpdateDesc[i].mSize);
 		}
 		vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
 		++bufferCounter;
@@ -2734,44 +2722,54 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 
 	// Upload mesh
 	UploadFunctionResult uploadResult = UPLOAD_FUNCTION_RESULT_COMPLETED;
-	if (gUma)
-	{
-		// If we are on a UMA platform but we don't have pCpuMappedAddress it means we allocated staging memory
-		if (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress)
-			uploadResult = updateBuffer(pRenderer, pCopyEngine, indexUpdateDesc);
+	BufferBarrier barriers[MAX_VERTEX_BINDINGS + 1] = {};
+	uint32_t barrierCount = 0;
 
-		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+	if (!gUma || (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress))
+	{
+		indexUpdateDesc.mCurrentState = gUma ? indexUpdateDesc.mCurrentState : RESOURCE_STATE_COPY_DEST;
+		indexUpdateDesc.mInternal.mMappedRange = allocateStagingMemory(
+			pCopyEngine,
+			indexUpdateDesc.mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+		memcpy(indexUpdateDesc.mInternal.mMappedRange.pData, indexUpdateDesc.pMappedData, indexUpdateDesc.mSize);
+		tf_free(indexUpdateDesc.pMappedData);
+		if (indexUpdateDesc.mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
 		{
-			if (vertexUpdateDesc[i].pMappedData && !vertexUpdateDesc[i].pBuffer->pCpuMappedAddress)
+			setBufferName(pRenderer, indexUpdateDesc.mInternal.mMappedRange.pBuffer, pDesc->pFileName);
+		}
+		indexUpdateDesc.pMappedData = indexUpdateDesc.mInternal.mMappedRange.pData;
+		uploadResult = updateBuffer(pRenderer, pCopyEngine, indexUpdateDesc);
+	}
+
+	barriers[barrierCount++] = { indexUpdateDesc.pBuffer, RESOURCE_STATE_COPY_DEST, gIndexBufferState };
+
+	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+	{
+		if (vertexUpdateDesc[i].pBuffer)
+		{
+			if (!gUma || (vertexUpdateDesc[i].pMappedData && !vertexUpdateDesc[i].pBuffer->pCpuMappedAddress))
 			{
+				vertexUpdateDesc[i].mCurrentState = gUma ? vertexUpdateDesc[i].mCurrentState : RESOURCE_STATE_COPY_DEST;
+				vertexUpdateDesc[i].mInternal.mMappedRange = allocateStagingMemory(
+					pCopyEngine,
+					vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+				memcpy(vertexUpdateDesc[i].mInternal.mMappedRange.pData, vertexUpdateDesc[i].pMappedData, vertexUpdateDesc[i].mSize);
+				tf_free(vertexUpdateDesc[i].pMappedData);
+				if (vertexUpdateDesc[i].mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_TEMP_BUFFER)
+				{
+					setBufferName(pRenderer, vertexUpdateDesc[i].mInternal.mMappedRange.pBuffer, pDesc->pFileName);
+				}
+				vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
 				uploadResult = updateBuffer(pRenderer, pCopyEngine, vertexUpdateDesc[i]);
 			}
+			barriers[barrierCount++] = { vertexUpdateDesc[i].pBuffer, RESOURCE_STATE_COPY_DEST, gVertexBufferState };
 		}
 	}
-	else
+
+	if (!gUma && IssueBufferCopyBarriers())
 	{
-		BufferBarrier barriers[MAX_VERTEX_BINDINGS + 1] = {};
-		uint32_t barrierCount = 0;
-
-		indexUpdateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
-		uploadResult = updateBuffer(pRenderer, pCopyEngine, indexUpdateDesc);
-		barriers[barrierCount++] = { indexUpdateDesc.pBuffer, RESOURCE_STATE_COPY_DEST, gIndexBufferState };
-
-		for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
-		{
-			if (vertexUpdateDesc[i].pBuffer)
-			{
-				vertexUpdateDesc[i].mCurrentState = RESOURCE_STATE_COPY_DEST;
-				uploadResult = updateBuffer(pRenderer, pCopyEngine, vertexUpdateDesc[i]);
-				barriers[barrierCount++] = { vertexUpdateDesc[i].pBuffer, RESOURCE_STATE_COPY_DEST, gVertexBufferState };
-			}
-		}
-
-		if (IssueBufferCopyBarriers())
-		{
-			Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
-			cmdResourceBarrier(cmd, barrierCount, barriers, 0, NULL, 0, NULL);
-		}
+		Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
+		cmdResourceBarrier(cmd, barrierCount, barriers, 0, NULL, 0, NULL);
 	}
 
 	return uploadResult;
