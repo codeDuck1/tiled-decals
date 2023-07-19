@@ -47,7 +47,7 @@ PatchTess ConstantHS( INPUT_PATCH(VS_CONTROL_POINT_OUTPUT, 1) ip, SV_PrimitiveID
 	PCF_INIT;
 	PatchTess Output;
 	
-	float4 WorldPosV0 = ip[PatchID].position; //float4(ip[PatchID].position.xyz, 1.0);
+	float4 WorldPosV0 = ip[0].position;
 
 	float near = 0.1;
 	float far = 25.0;

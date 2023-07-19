@@ -2258,9 +2258,20 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayQueryExtension, rayQueryFeatures);
 
 	vkGetPhysicalDeviceFeatures2KHR(pGpu->mVk.pGpu, &gpuFeatures2);
-	
+
+	// Get memory properties
+	VkPhysicalDeviceMemoryProperties gpuMemoryProperties = {};
+	vkGetPhysicalDeviceMemoryProperties(pGpu->mVk.pGpu, &gpuMemoryProperties);
+
+	// Get device properties
+	VkPhysicalDeviceSubgroupProperties subgroupProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES };
+	VkPhysicalDeviceProperties2KHR gpuProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &subgroupProperties };
+	vkGetPhysicalDeviceProperties2KHR(pGpu->mVk.pGpu, &gpuProperties);
+
+	const GpuVendor gpuVendor = getGPUVendor(gpuProperties.properties.vendorID);
+
 	const bool dynamicRenderingFeature = dynamicRenderingFeatures.dynamicRendering;
-	pGpu->mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension;
+	pGpu->mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension && gpuVendor != GpuVendor::GPU_VENDOR_INTEL; // the Intel condition is here due driver bugs
 
 	const bool bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
 	pGpu->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
@@ -2286,14 +2297,6 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mVk.mAftermathSupport = pGpu->mVk.mNVDeviceDiagnosticsCheckpointExtension && pGpu->mVk.mNVDeviceDiagnosticsConfigExtension;
 #endif
 
-	// Get memory properties
-	VkPhysicalDeviceMemoryProperties gpuMemoryProperties = {};
-	vkGetPhysicalDeviceMemoryProperties(pGpu->mVk.pGpu, &gpuMemoryProperties);
-
-	// Get device properties
-	VkPhysicalDeviceSubgroupProperties subgroupProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES };
-	VkPhysicalDeviceProperties2KHR gpuProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &subgroupProperties };
-	vkGetPhysicalDeviceProperties2KHR(pGpu->mVk.pGpu, &gpuProperties);
 
 	pGpu->mSettings.mUniformBufferAlignment = (uint32_t)gpuProperties.properties.limits.minUniformBufferOffsetAlignment;
 	pGpu->mSettings.mUploadBufferTextureAlignment = (uint32_t)gpuProperties.properties.limits.optimalBufferCopyOffsetAlignment;
