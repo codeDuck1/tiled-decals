@@ -353,7 +353,10 @@ Pipeline* pPipelinePTCopyShadowDepth = NULL;
 #endif
 #endif
 Pipeline* pPipelineForward = NULL;
-Pipeline* pPipelineTransparentForward = NULL;
+// With basic Alpha blending we have to render back faces first, then front faces
+// to mitigate artifacts and inaccurate results
+Pipeline* pPipelineTransparentForwardFront = NULL;
+Pipeline* pPipelineTransparentForwardBack = NULL;
 Pipeline* pPipelineWBOITShade = NULL;
 Pipeline* pPipelineWBOITComposite = NULL;
 Pipeline* pPipelineWBOITVShade = NULL;
@@ -1651,6 +1654,7 @@ public:
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
 
+
 		// Start render pass and apply load actions
 		cmdBindRenderTargets(pCmd, 1, &pRenderTargetScreen, pRenderTargetDepth, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(pCmd, 0.0f, 0.0f, (float)pRenderTargetScreen->mWidth, (float)pRenderTargetScreen->mHeight, 0.0f, 1.0f);
@@ -1660,10 +1664,14 @@ public:
 		cmdBeginDebugMarker(pCmd, 1, 0, 1, "Draw transparent geometry");
 		cmdBeginGpuTimestampQuery(pCmd, gCurrentGpuProfileToken, "Render transparent geometry");
 
-		cmdBindPipeline(pCmd, pPipelineTransparentForward);
-		cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
-		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
+		Pipeline* pipelines[2] = { pPipelineTransparentForwardBack, pPipelineTransparentForwardFront };
+		for (uint32_t i = 0; i < TF_ARRAY_COUNT(pipelines); ++i)
+		{
+			cmdBindPipeline(pCmd, pipelines[i]);
+			cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
+			cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_TRANSPARENT), pDescriptorSetUniforms);
+			DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
+		}
 
 		cmdBindRenderTargets(pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 		cmdEndGpuTimestampQuery(pCmd, gCurrentGpuProfileToken);
@@ -3337,6 +3345,9 @@ public:
 		vertexLayoutSkybox.mAttribs[0].mLocation = 0;
 		vertexLayoutSkybox.mAttribs[0].mOffset = 0;
 
+		RasterizerStateDesc rasterStateBackDesc = {};
+		rasterStateBackDesc.mCullMode = CULL_MODE_BACK;
+
 		RasterizerStateDesc rasterStateFrontDesc = {};
 		rasterStateFrontDesc.mCullMode = CULL_MODE_FRONT;
 
@@ -3596,10 +3607,13 @@ public:
 		transparentForwardPipelineDesc.mSampleQuality = 0;
 		transparentForwardPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
 		transparentForwardPipelineDesc.pVertexLayout = &vertexLayoutDefault;
-		transparentForwardPipelineDesc.pRasterizerState = &rasterStateNoneDesc;
-		transparentForwardPipelineDesc.pDepthState = &depthStateNoWriteDesc;
+		transparentForwardPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
+		transparentForwardPipelineDesc.pDepthState = &depthStateEnabledDesc;
 		transparentForwardPipelineDesc.pBlendState = &blendStateAlphaDesc;
-		addPipeline(pRenderer, &desc, &pPipelineTransparentForward);
+		addPipeline(pRenderer, &desc, &pPipelineTransparentForwardFront);
+
+		transparentForwardPipelineDesc.pRasterizerState = &rasterStateBackDesc;
+		addPipeline(pRenderer, &desc, &pPipelineTransparentForwardBack);
 
 		// WBOIT shading pipeline
 		desc.mGraphicsDesc = {};
@@ -3801,7 +3815,8 @@ public:
 #endif
 #endif
 		removePipeline(pRenderer, pPipelineForward);
-		removePipeline(pRenderer, pPipelineTransparentForward);
+		removePipeline(pRenderer, pPipelineTransparentForwardFront);
+		removePipeline(pRenderer, pPipelineTransparentForwardBack);
 		removePipeline(pRenderer, pPipelineWBOITShade);
 		removePipeline(pRenderer, pPipelineWBOITComposite);
 		removePipeline(pRenderer, pPipelineWBOITVShade);
