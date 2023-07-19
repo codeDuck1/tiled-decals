@@ -9,10 +9,4 @@ loader.SetMaximumColorValue(math.random() + math.random(100.0, 9999.0))
 loader.SetAdditiveSensitivity(math.random() + math.random(0.0, 24.0))
 loader.SetEmissiveSensitivity(math.random())
 
--- LIGHT POSITION
-x = math.random() + math.random(-10.0, 9.0)
-y = math.random() + math.random(-10.0, 9.0)
-z = math.random() + math.random(-10.0, 9.0)
-loader.SetLightPosition(x, y, z)
-
 loader.SetCounter(5)
