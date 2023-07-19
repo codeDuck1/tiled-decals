@@ -867,7 +867,7 @@ public:
 		GpuCmdRingDesc cmdRingDesc = {};
 		cmdRingDesc.pQueue = pGraphicsQueue;
 		cmdRingDesc.mPoolCount = gDataBufferCount;
-		cmdRingDesc.mCmdPerPoolCount = 2;
+		cmdRingDesc.mCmdPerPoolCount = 1;
 		cmdRingDesc.mAddSyncPrimitives = true;
 		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
@@ -898,22 +898,22 @@ public:
 			state->PushResultNumber(pos.getY());
 			state->PushResultNumber(pos.getZ());
 			return 3;    // return amount of arguments
-		});
+			});
 		gLuaManager.SetFunction("SetCameraPosition", [cameraLocalPtr](ILuaStateWrap* state) -> int {
 			float x = (float)state->GetNumberArg(1);    //in Lua indexing starts from 1!
 			float y = (float)state->GetNumberArg(2);
 			float z = (float)state->GetNumberArg(3);
 			cameraLocalPtr->moveTo(vec3(x, y, z));
 			return 0;    // return amount of arguments
-		});
+			});
 		gLuaManager.SetFunction("LookAtWorldOrigin", [cameraLocalPtr](ILuaStateWrap* state) -> int {
 			cameraLocalPtr->lookAt(vec3(0, 0, 0));
 			return 0;    // return amount of arguments
-		});
+			});
 		gLuaManager.SetFunction("GetIsCameraAnimated", [](ILuaStateWrap* state) -> int {
 			state->PushResultInteger(gbAnimateCamera ? 1 : 0);
 			return 1;    // return amount of arguments
-		});
+			});
 		gbLuaScriptingSystemLoadedSuccessfully = gLuaManager.SetUpdatableScript("updateCamera.lua", "Update", "Exit");
 
 		// SET MATERIAL LIGHTING MODELS
@@ -1139,7 +1139,7 @@ public:
 		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		removeQueue(pRenderer, pGraphicsQueue);
-		
+
 		// Remove resource loader and renderer
 		exitResourceLoaderInterface(pRenderer);
 		exitScreenshotInterface();
@@ -1169,7 +1169,7 @@ public:
 		{
 			addSceneMaterials();
 		}
-		
+
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
 			prepareSceneMaterialDescriptorSets();
@@ -1201,7 +1201,7 @@ public:
 		skeletonLoad.mDepthFormat = pRenderTargetDepth->mFormat;
 		skeletonLoad.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		skeletonLoad.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		
+
 		gSkeletonBatcher.Load(&skeletonLoad);
 
 		return true;
@@ -1210,7 +1210,7 @@ public:
 	void Unload(ReloadDesc* pReloadDesc) override
 	{
 		waitQueueIdle(pGraphicsQueue);
-		
+
 		gSkeletonBatcher.Unload(pReloadDesc->mType);
 		unloadFontSystem(pReloadDesc->mType);
 		unloadUserInterface(pReloadDesc->mType);
@@ -1219,7 +1219,7 @@ public:
 		{
 			removeSceneMaterials();
 		}
-		
+
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
 			removePipelines();
@@ -1469,7 +1469,7 @@ public:
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
-		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
+		GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
 		FenceStatus fenceStatus;
 		getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
@@ -1548,10 +1548,8 @@ public:
 			gSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
 			gSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
 		}
-		
-		// Draw
-		Cmd* allCmds[2];
 
+		// Draw
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
@@ -1611,7 +1609,7 @@ public:
 		}
 
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);    // Shadow Pass
-
+		
 		// DRAW SKYBOX
 		//
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Skybox Pass");
@@ -2152,14 +2150,8 @@ public:
 		}
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
-		endCmd(cmd);
-		allCmds[0] = cmd;
-
 		// SET UP DRAW COMMANDS (UI)
-		//
-		cmd = elem.pCmds[1];
-		beginCmd(cmd);
-
+		//		
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;    //-V1048
 		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
 
@@ -2232,8 +2224,8 @@ public:
 		barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 		cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
+
 		endCmd(cmd);
-		allCmds[1] = cmd;
 
 		FlushResourceUpdateDesc flushUpdateDesc = {};
 		flushUpdateDesc.mNodeIndex = 0;
@@ -2241,8 +2233,8 @@ public:
 		Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
 
 		QueueSubmitDesc submitDesc = {};
-		submitDesc.mCmdCount = 2;
-		submitDesc.ppCmds = allCmds;
+		submitDesc.mCmdCount = 1;
+		submitDesc.ppCmds = &cmd;
 		submitDesc.mSignalSemaphoreCount = 1;
 		submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
 		submitDesc.ppSignalSemaphores = &elem.pSemaphore;
@@ -3137,7 +3129,7 @@ public:
 			pStagingData->mModelList[pStagingData->mModelCount - 1] = copy;
 			//this->LoadModel(filename);
 			return 0;    //return amount of arguments that we want to send back to script
-		});
+			});
 
 		gLuaManager.AddAsyncScript("loadModels.lua", [&modelsAreLoaded](ScriptState state) { modelsAreLoaded = true; });
 
@@ -3660,7 +3652,7 @@ public:
 		addResource(&jointVbDesc, NULL);
 
 		// Generate bone vertex buffer
-		generateIndexedBonePoints( &pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints, &gAnimationRig.mSkeleton.joint_parents()[0]);
+		generateIndexedBonePoints(&pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints, &gAnimationRig.mSkeleton.joint_parents()[0]);
 
 		uint64_t       boneDataSize = gVertexCountSkeletonBone * sizeof(float);
 		BufferLoadDesc boneVbDesc = {};
@@ -4134,7 +4126,7 @@ public:
 	{
 		// Load rigs
 		gAnimationRig.Initialize(RD_ANIMATIONS, "stickFigure/skeleton.ozz");
-		
+
 		// Load clips
 		gAnimationClipNeckCrack.Initialize(RD_ANIMATIONS, "stickFigure/animations/neckCrack.ozz", &gAnimationRig);
 
@@ -4567,10 +4559,10 @@ public:
 		depthRenderTargetDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		depthRenderTargetDesc.mFormat = TinyImageFormat_D32_SFLOAT;
 		depthRenderTargetDesc.mStartState = RESOURCE_STATE_DEPTH_WRITE;
-		depthRenderTargetDesc.mHeight = mSettings.mHeight;
 		depthRenderTargetDesc.mSampleCount = SAMPLE_COUNT_1;
 		depthRenderTargetDesc.mSampleQuality = 0;
 		depthRenderTargetDesc.mWidth = mSettings.mWidth;
+		depthRenderTargetDesc.mHeight = mSettings.mHeight;
 		depthRenderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		depthRenderTargetDesc.pName = "Depth buffer";
 		addRenderTarget(pRenderer, &depthRenderTargetDesc, &pRenderTargetDepth);
