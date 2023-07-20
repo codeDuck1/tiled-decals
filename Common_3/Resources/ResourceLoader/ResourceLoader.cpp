@@ -400,9 +400,7 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 		&pBinaryShaderDesc->mComp,
 	};
 
-#if defined(METAL)
-	const char* defaultShaderEntryName = "stageMain";
-#elif !defined(PROSPERO)
+#if !defined(PROSPERO) && !defined(METAL)
 	const char* defaultShaderEntryName = "main";
 #endif
 
@@ -418,7 +416,7 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 
 			// Note: If we want to add support for custom entry points for shaders in materials this is the place to do it.
 			//       We would also need to output these entry names during material compilation.
-#if !defined(PROSPERO)
+#if !defined(PROSPERO) && !defined(METAL)
 			pBinaryShaderStage->pEntryPoint = defaultShaderEntryName;
 #endif
 			load_shader_stage_byte_code(pRenderer, pMaterialDesc->pShaderNames[shaderIds[i]], pStages[i], pBinaryShaderStage, pShaderBytecodeBuffer, &metadata);
@@ -5023,8 +5021,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 #if defined(METAL)
 		if (pDesc->mStages[i].pEntryPointName)
 			pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
-		else
-			pStage->pEntryPoint = "stageMain";
 
 		if(SHADER_STAGE_COMP == stage)
 		{
