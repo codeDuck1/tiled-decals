@@ -663,7 +663,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             if shader.returnType and shader.stage != Stages.TESC:
                 mtl_returntype = getMacroName(shader.returnType)
 
-            shader_src += [msl_target, ' ', mtl_returntype, ' stageMain(\n']
+            shader_src += [msl_target, ' ', mtl_returntype, ' ', binary.filename.replace('.', '_'),  '(\n']
             
             prefix = '\t'
             if shader.stage == Stages.TESE:

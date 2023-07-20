@@ -3203,7 +3203,11 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 			ASSERT(lib);
 
 			// Create a MTLFunction from the loaded MTLLibrary.
-			NSString*       entryPointNStr = [[NSString alloc] initWithUTF8String:pStage->pEntryPoint];
+			NSString* entryPointNStr = [lib functionNames][0];
+			if (pStage->pEntryPoint)
+			{
+				entryPointNStr = [[NSString alloc] initWithUTF8String:pStage->pEntryPoint];
+			}
 			id<MTLFunction> function = [lib newFunctionWithName:entryPointNStr];
 			ASSERT(function);
 			
