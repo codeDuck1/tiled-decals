@@ -350,7 +350,7 @@ typedef struct AppSettings
 	float             SCurveSlopeFactor = 2.2f;
 
 	DynamicUIWidgets mLinearScale;
-	float             LinearScale = 140.0f;
+	float             LinearScale = 260.0f;
 
 	// HDR10
 	DynamicUIWidgets mDisplaySetting;
@@ -363,7 +363,7 @@ typedef struct AppSettings
 	uint32_t mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
 	uint32_t mMsaaIndexRequested = mMsaaIndex;
 
-	CurveConversionMode mCurveConversionMode = CurveConversion_SCurve;
+	CurveConversionMode mCurveConversionMode = CurveConversion_LinearScale;
 
 	float MaxOutputNits = 1000.0f;
 	float MinOutputNits = 0.03f;
@@ -1708,8 +1708,8 @@ public:
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Curve Conversion", &curveConversionMode, WIDGET_TYPE_DROPDOWN));
 
 		sliderFloat.pData = &gAppSettings.LinearScale;
-		sliderFloat.mMin = 0.0f;
-		sliderFloat.mMax = 300.0f;
+		sliderFloat.mMin = 80.0f;
+		sliderFloat.mMax = 400.0f;
 		uiCreateDynamicWidgets(&gAppSettings.mLinearScale, "Linear Scale", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
 
 		if (gAppSettings.mCurveConversionMode == CurveConversion_LinearScale)
@@ -4550,7 +4550,7 @@ public:
 		gSCurveInfomation.C2 = (-(x2 * y2 - x3 * y3) * y1 + (x1 * y1 - x3 * y3) * y2 - (x1 * y1 - x2 * y2) * y3) / tmp;
 		gSCurveInfomation.C3 = ((x3 - x2) * y1 - (x3 - x1) * y2 + (x2 - x1) * y3) / tmp;
 
-		gSCurveInfomation.linearScale = gAppSettings.LinearScale;
+		gSCurveInfomation.linearScale = gAppSettings.LinearScale / 10000.0f;
 		gSCurveInfomation.outputMode = (uint)gAppSettings.mOutputMode;
 
 		/************************************************************************/
