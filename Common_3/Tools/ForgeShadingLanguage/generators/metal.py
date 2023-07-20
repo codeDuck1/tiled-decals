@@ -656,7 +656,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             # insert VSMain code
             if shader.stage == Stages.TESC:
                 shader_src += vs_main
-                shader_src += ['//[numthreads(32, 1, 1)]\n']
+                binary.num_threads = [ 31, 1, 1 ]
+                shader_src += ['//[numthreads(31, 1, 1)]\n']
 
             mtl_returntype = 'void'
             if shader.returnType and shader.stage != Stages.TESC:
