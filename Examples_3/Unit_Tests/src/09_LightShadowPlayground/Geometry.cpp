@@ -777,6 +777,7 @@ Scene* loadScene(const char* fileName, SyncToken* token, float scale, float offs
 	loadDesc.ppGeometryData = &scene->geomData;
 	loadDesc.pVertexLayout = &vertexLayout;
 	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
+	loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 	addResource(&loadDesc, token);
 
 	waitForToken(token);

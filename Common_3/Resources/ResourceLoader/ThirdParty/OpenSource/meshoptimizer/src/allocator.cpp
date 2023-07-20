@@ -2,19 +2,19 @@
 #include "meshoptimizer.h"
 #include "../../../../../../Utilities/Interfaces/ILog.h"
 
-#include "../../../../../../Utilities/ThirdParty/OpenSource/ModifiedSonyMath/vectormath_settings.hpp"
-#define MEM_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define MIN_ALLOC_ALIGNMENT MEM_MAX(VECTORMATH_MIN_ALIGN, MIN_MALLOC_ALIGNMENT)
+#include "../../../../../../Utilities/Math/MathTypes.h"
 
-size_t buffer_length = 0;
-size_t current_offset = 0;
-char* buffer; //Scratch-Pad memory
+#define MEM_MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN_ALLOC_ALIGNMENT (MEM_MAX(VECTORMATH_MIN_ALIGN, MIN_MALLOC_ALIGNMENT))
+
+static size_t buffer_length = 0;
+static size_t current_offset = 0;
+static uint8_t* buffer; //Scratch-Pad memory
 
 void* Allocate(size_t size)
 {
 	// make the current offset always aligned
-	current_offset += current_offset % MIN_ALLOC_ALIGNMENT;
-
+	size = round_up_64(size, MIN_ALLOC_ALIGNMENT);
 	if (current_offset + size <= buffer_length)
 	{
 		void* ptr = &buffer[current_offset];
@@ -34,7 +34,7 @@ void DeAllocate(void* b)
 void meshopt_SetScratchMemory(size_t size, void* memory)
 {
 	buffer_length = size;
-	buffer = (char*)memory;
+	buffer = (uint8_t*)memory;
 
 	meshopt_setAllocator();
 }

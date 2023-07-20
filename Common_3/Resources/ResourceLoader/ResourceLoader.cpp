@@ -1610,34 +1610,36 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 
 	//remap + optimizer scratch
 	uint32_t* scratchMemory = (uint32_t*)tf_malloc(totalScratchSize);
-
 	uint32_t* remap = scratchMemory;
 
 	void* optimizerScratch = &scratchMemory[geom->mVertexCount];
 	meshopt_SetScratchMemory(optimizerScratchSize, optimizerScratch);
 
 	meshopt_Stream streams[MAX_VERTEX_BINDINGS];
+	uint32_t validStreamCount = 0;
 	for (size_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
 	{
 		if (!geom->mVertexStrides[i])
 			continue;
 
-		streams[i].data = vertexUpdateDesc[i].pMappedData;
-		streams[i].size = geom->mVertexStrides[i];
-		streams[i].stride = geom->mVertexStrides[i];
+		streams[validStreamCount].data = vertexUpdateDesc[i].pMappedData;
+		streams[validStreamCount].size = geom->mVertexStrides[i];
+		streams[validStreamCount].stride = geom->mVertexStrides[i];
+		
+		validStreamCount++;
 	}
-
 	// Remap functions expect the same vertex count passed when generating the map, so we have to set the new vertex count later on 
 	uint32_t newVertCount = 0;
+
 	//generating remap & new vertex/index sets
 	if (geom->mIndexType == INDEX_TYPE_UINT16)
 	{
-		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, geom->mVertexBufferCount);
+		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, validStreamCount);
 		meshopt_remapIndexBuffer((uint16_t*)indexUpdateDesc.pMappedData, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
 	}
 	else
 	{
-		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, geom->mVertexBufferCount);
+		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, validStreamCount);
 		meshopt_remapIndexBuffer((uint32_t*)indexUpdateDesc.pMappedData, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
 	}
 
@@ -1658,13 +1660,16 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 	{
 		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
 		{
-			meshopt_optimizeVertexCache((uint16_t*)indexUpdateDesc.pMappedData, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
+			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
+			{
+				uint16_t* src = &((uint16_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
+				meshopt_optimizeVertexCache(src, src, geom->pDrawArgs[i].mIndexCount, geom->mVertexCount);
+			}
 		}
-
 		//we can only run this if position data is not packed
 		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && positionPointer)
 		{
-			for (size_t i = 0; i < geom->mDrawArgCount; i++)
+			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
 			{
 				uint16_t* src = &((uint16_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
 
@@ -1678,7 +1683,7 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
 			meshopt_remapIndexBuffer((uint16_t*)indexUpdateDesc.pMappedData, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
 
-			for (size_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
+			for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
 			{
 				if (!geom->mVertexStrides[i])
 					continue;
@@ -1691,13 +1696,17 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 	{
 		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
 		{
-			meshopt_optimizeVertexCache((uint32_t*)indexUpdateDesc.pMappedData, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
+			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
+			{
+				uint32_t* src = &((uint32_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
+				meshopt_optimizeVertexCache(src, src, geom->pDrawArgs[i].mIndexCount, geom->mVertexCount);
+			}
 		}
 
 		//we can only run this if position data is not packed
 		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && positionPointer)
 		{
-			for (size_t i = 0; i < geom->mDrawArgCount; i++)
+			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
 			{
 				uint32_t* src = &((uint32_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
 
@@ -1711,7 +1720,7 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
 			meshopt_remapIndexBuffer((uint32_t*)indexUpdateDesc.pMappedData, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
 
-			for (size_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
+			for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
 			{
 				if (!geom->mVertexStrides[i])
 					continue;
