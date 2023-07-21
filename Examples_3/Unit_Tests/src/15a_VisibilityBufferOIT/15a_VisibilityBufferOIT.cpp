@@ -615,6 +615,7 @@ Texture** gSpecularMapsStorage = NULL;
 // Vertex buffers for the scene
 /************************************************************************/
 static GeometryBufferLoadDesc gGeometryBufferLoadDesc;
+static uint32_t gGeometryBufferVertexBufferCount = 0;
 static GeometryBuffer*  pGeometryBuffer  = NULL;
 static Geometry*        gGeometry[2]     = {};
 static Geometry*&       pSanMiguelGeometry = gGeometry[0];
@@ -1471,14 +1472,14 @@ public:
 
 			CheckboxWidget checkbox{ &gScaleGeometryPlots };
 			pPlotSelector = uiCreateComponentWidget(pHistogramWindow, "Width relative to size", &checkbox, WIDGET_TYPE_CHECKBOX);
-			uiSetWidgetOnEditedCallback(pPlotSelector, nullptr, recreateGeometryBufferPlots);
+			uiSetWidgetOnEditedCallback(pPlotSelector, &gGeometryBufferVertexBufferCount, recreateGeometryBufferPlots);
 
 			const float2 defaultSize= { float(500), float(40) }; // Create with default size, actual size will be computed later
 			mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
 			mBufferChunkAllocatorPlots[0].mSize = defaultSize;
 			pIndicesPlot = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[0]);
 
-			uint32_t plotCount = 0;
+			uint32_t vertexBufferCount = 0;
 			for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
 			{
 				if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
@@ -1488,9 +1489,11 @@ public:
 				mBufferChunkAllocatorPlots[1 + i].mSize = defaultSize;
 				pVerticesPlot[i] = uiCreateBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[1 + i]);
 
-				plotCount++;
+				vertexBufferCount++;
 			}
-			recreateGeometryBufferPlots(&plotCount);
+			recreateGeometryBufferPlots(&vertexBufferCount);
+
+			gGeometryBufferVertexBufferCount = vertexBufferCount;
 		}
 
 		/************************************************************************/
