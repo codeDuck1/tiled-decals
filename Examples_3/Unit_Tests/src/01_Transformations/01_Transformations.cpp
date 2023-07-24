@@ -210,11 +210,11 @@ const char* gWindowTestScripts[] =
 };
 
 
-static void add_attribute(ShaderSemantic semantic, TinyImageFormat format, uint32_t offset)
+static void add_attribute(VertexLayout* layout, ShaderSemantic semantic, TinyImageFormat format, uint32_t offset)
 {
-	uint32_t n_attr = gSphereVertexLayout.mAttribCount++;
+	uint32_t n_attr = layout->mAttribCount++;
 
-	VertexAttrib *attr = gSphereVertexLayout.mAttribs + n_attr;
+	VertexAttrib *attr = layout->mAttribs + n_attr;
 
 	attr->mSemantic = semantic;
 	attr->mFormat = format;
@@ -223,7 +223,7 @@ static void add_attribute(ShaderSemantic semantic, TinyImageFormat format, uint3
 	attr->mOffset = offset;
 }
 
-static void copy_attribute(void *buffer_data, uint32_t offset, uint32_t size, uint32_t vcount, void *data)
+static void copy_attribute(VertexLayout* layout, void *buffer_data, uint32_t offset, uint32_t size, uint32_t vcount, void *data)
 {
 	uint8_t *dst_data = static_cast<uint8_t*>(buffer_data);
 	uint8_t *src_data = static_cast<uint8_t*>(data);
@@ -231,7 +231,7 @@ static void copy_attribute(void *buffer_data, uint32_t offset, uint32_t size, ui
 	{
 		memcpy(dst_data + offset, src_data, size);
 
-		dst_data += gSphereVertexLayout.mBindings[0].mStride;
+		dst_data += layout->mBindings[0].mStride;
 		src_data += size;
 	}
 }
@@ -393,18 +393,18 @@ static void generate_complex_mesh()
 		bufferSize = vsize;
 		bufferData = tf_calloc(1, bufferSize);
 
-		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
-		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
-		add_attribute(SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 32);
-		add_attribute(SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 32);
-		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 12);
-		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 28);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 32);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 32);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 12);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 28);
 
-		copy_attribute(bufferData, 0, 12, vertexCount, verts);
-		copy_attribute(bufferData, 12, 3, vertexCount, sqColors);
-		copy_attribute(bufferData, 16, 12, vertexCount, sqNormals);
-		copy_attribute(bufferData, 28, 3, vertexCount, spColors);
-		copy_attribute(bufferData, 32, 12, vertexCount, sphNormals);
+		copy_attribute(&gSphereVertexLayout, bufferData, 0, 12, vertexCount, verts);
+		copy_attribute(&gSphereVertexLayout, bufferData, 12, 3, vertexCount, sqColors);
+		copy_attribute(&gSphereVertexLayout, bufferData, 16, 12, vertexCount, sqNormals);
+		copy_attribute(&gSphereVertexLayout, bufferData, 28, 3, vertexCount, spColors);
+		copy_attribute(&gSphereVertexLayout, bufferData, 32, 12, vertexCount, sphNormals);
 	}
 	break;
 	case 1:
@@ -421,19 +421,19 @@ static void generate_complex_mesh()
 		bufferSize = vsize;
 		bufferData = tf_calloc(1, bufferSize);
 
-		add_attribute(SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
-		add_attribute(SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
-		add_attribute(SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 48);
-		add_attribute(SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 64);
-		add_attribute(SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 32);
-		add_attribute(SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 36);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_POSITION, TinyImageFormat_R32G32B32_SFLOAT, 0);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_NORMAL, TinyImageFormat_R32G32B32_SFLOAT, 16);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD1, TinyImageFormat_R32G32B32_SFLOAT, 48);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD3, TinyImageFormat_R32G32B32_SFLOAT, 64);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD0, TinyImageFormat_R8G8B8A8_UNORM, 32);
+		add_attribute(&gSphereVertexLayout, SEMANTIC_TEXCOORD2, TinyImageFormat_R8G8B8A8_UNORM, 36);
 
-		copy_attribute(bufferData, 0, 12, vertexCount, verts);
-		copy_attribute(bufferData, 16, 12, vertexCount, sqNormals);
-		copy_attribute(bufferData, 36, 3, vertexCount, spColors);
-		copy_attribute(bufferData, 32, 3, vertexCount, sqColors);
-		copy_attribute(bufferData, 48, 12, vertexCount, sphNormals);
-		copy_attribute(bufferData, 64, 12, vertexCount, sphNormals);
+		copy_attribute(&gSphereVertexLayout, bufferData, 0, 12, vertexCount, verts);
+		copy_attribute(&gSphereVertexLayout, bufferData, 16, 12, vertexCount, sqNormals);
+		copy_attribute(&gSphereVertexLayout, bufferData, 36, 3, vertexCount, spColors);
+		copy_attribute(&gSphereVertexLayout, bufferData, 32, 3, vertexCount, sqColors);
+		copy_attribute(&gSphereVertexLayout, bufferData, 48, 12, vertexCount, sphNormals);
+		copy_attribute(&gSphereVertexLayout, bufferData, 64, 12, vertexCount, sphNormals);
 	}
 	break;
 	}
@@ -609,7 +609,7 @@ public:
 			REGISTER_LUA_WIDGET(pCrashButton);
 		}
 
-		const uint32_t numScripts = sizeof(gWindowTestScripts) / sizeof(gWindowTestScripts[0]);
+		const uint32_t numScripts = TF_ARRAY_COUNT(gWindowTestScripts);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
 			scriptDescs[i].pScriptFileName = gWindowTestScripts[i];
