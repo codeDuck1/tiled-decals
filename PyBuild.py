@@ -578,7 +578,16 @@ def tryPrintLog(logFilePath):
 			with open(logFilePath) as f:
 				print(f.read())
 	except TypeError:
-		print("Failed to print log file")
+		print("Failed to print log file:" + logFilePath)
+
+def tryReadLog(logFilePath):
+	try:
+		if os.path.exists(logFilePath):
+			with open(logFilePath) as f:
+				return f.read()
+	except TypeError:
+		print("Failed to read log file: " + logFilePath)
+	return ""
 
 """
 projRootFolder should be one of those:
@@ -1457,6 +1466,7 @@ def TestXboxProjects(benchmarkFrames):
 	#Cleanup the shared folders before launching the test
 	crashdump_path = '\\\\'+consoleIP+"\SystemScratch\LocalDumps"
 	shaderFolder = 	'\\\\'+consoleIP+"\SystemScratch\CompiledShaders"
+	gpuCrashInfoFilePath = '\\\\'+consoleIP+"\SystemScratch\gpuhang-latest.xhit"
 	cleanupList = ["CompiledShaders","PipelineCaches","SDF", "LocalDumps"]
 
 	def getCrashDumpFilePaths():
@@ -1595,6 +1605,10 @@ def TestXboxProjects(benchmarkFrames):
 			return -1
 		print("Dashboard running")
 
+		# Delete any previous GPU crash info file that we failed to rename
+		if os.path.isfile(gpuCrashInfoFilePath):
+			os.remove(gpuCrashInfoFilePath)
+
 		# Get existing crash dumps
 		oldDumpPaths = getCrashDumpFilePaths()
 		oldDumpCount = len(oldDumpPaths)
@@ -1608,10 +1622,13 @@ def TestXboxProjects(benchmarkFrames):
 		# Start capturing output right before we start the app
 		# The env var is "GameDK" but Python expects all caps for its dictionaries on Windows
 		dbgCapProc = None
+		dbgCapFile = None
+		dbgCapFilePath = os.path.join(os.getenv("TEMP"), f'xbdbgcap_{appName}.log')
 		try:
+			dbgCapFile = open(dbgCapFilePath, "w")
 			gdkEnv = os.environ.copy()
 			gdkEnv["PATH"] = gdkEnv["PATH"] + ";" + gdkEnv["GAMEDK"] + "bin"
-			dbgCapProc = subprocess.Popen(["Xbox\\Common_3\\Tools\\DebugCapture\\xbdbgcap.exe", consoleIP], shell=True, env=gdkEnv, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+			dbgCapProc = subprocess.Popen(["Xbox\\Common_3\\Tools\\DebugCapture\\xbdbgcap.exe", consoleIP], shell=True, env=gdkEnv, text=True, stdin=subprocess.PIPE, stdout=dbgCapFile, stderr=subprocess.STDOUT)
 		except Exception as ex:
 			print("Error: failed to start xbdbgcap")
 			print(ex)
@@ -1687,7 +1704,10 @@ def TestXboxProjects(benchmarkFrames):
 		appLog = ""
 		if dbgCapProc is not None:
 			try:
-				appLog = dbgCapProc.communicate(input="q\n", timeout=1)[0]
+				dbgCapProc.communicate(input="q\n", timeout=1)
+				if dbgCapFile is not None:
+					dbgCapFile.close()
+					appLog = tryReadLog(dbgCapFilePath)
 			except Exception as ex:
 				print("Error: failed to close xbdbgcap with .communicate()")
 				print(ex)
@@ -1753,6 +1773,20 @@ def TestXboxProjects(benchmarkFrames):
 		if dumpFileFound:
 			print("Crash dump file found: " + dumpFilePath)
 
+		# Detect GPU crashes so we can fail the test, then rename the crash report file
+		hasGpuCrashed = False
+		newGpuCrashInfoFilePath = ""
+		try:
+			if os.path.isfile(gpuCrashInfoFilePath):
+				crashed = True
+				testingComplete = False
+				hasGpuCrashed = True
+				newGpuCrashInfoFilePath = '\\\\' + consoleIP + f"\SystemScratch\{appName}.xhit"
+				os.rename(gpuCrashInfoFilePath, newGpuCrashInfoFilePath)
+		except Exception as ex:
+			print("Error: failed to detect/rename GPU crash report file")
+			print(ex)
+
 		# We evaluate success only after we've searched for a new dump file
 		# Without this, the tests will sometimes pass
 		if testingComplete and leaksDetected == True:
@@ -1795,6 +1829,8 @@ def TestXboxProjects(benchmarkFrames):
 		elif crashed == True:
 			print("Error: application crashed")
 			print("Error: failed to generate/locate (mini)dump file")
+		if hasGpuCrashed:
+			print("Error: the GPU crashed, open " + newGpuCrashInfoFilePath + " in PIX for more info")
 
 		cleanupSharedFiles()
 

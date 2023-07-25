@@ -151,6 +151,8 @@ void initLog(const char* appName, LogLevel level /* = eALL */)
 
 void exitLog(void)
 {
+	LOGF(eINFO, "Shutting down log system.");
+
 	for (LogCallback* pCallback = gLogger.pCallbacks;
 		pCallback != gLogger.pCallbacks + gLogger.mCallbacksSize;
 		++pCallback)

@@ -6380,7 +6380,7 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 		pSwapChain->mDx.pSwapChain->GetDevice(IID_ARGS(&device));
 		HRESULT removeHr = device->GetDeviceRemovedReason();
 
-		if (FAILED(removeHr))
+		if (!VERIFY(SUCCEEDED(removeHr)))
 		{
 			threadSleep(5000);    // Wait for a few seconds to allow the driver to come back online before doing a reset.
 			ResetDesc resetDesc;
@@ -6463,7 +6463,7 @@ void d3d12_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFen
 
 void d3d12_waitQueueIdle(Queue* pQueue)
 {
-	hook_signal(pQueue, pQueue->mDx.pFence->mDx.pFence, ++pQueue->mDx.pFence->mDx.mFenceValue);
+	hook_signal_flush(pQueue, pQueue->mDx.pFence->mDx.pFence, ++pQueue->mDx.pFence->mDx.mFenceValue);
 	WaitForFences(1, &pQueue->mDx.pFence);
 }
 /************************************************************************/
