@@ -518,6 +518,8 @@ ProfileToken gGpuProfileToken;
 
 uint gFrameNumber = 0;
 
+BVHNode* gCurrentBvhNode = NULL;
+
 void AABBListCreate(const PropData& prop, uint32_t *outAabbCount, AABBox** outAabb)
 {
 	//number of indices
@@ -526,7 +528,7 @@ void AABBListCreate(const PropData& prop, uint32_t *outAabbCount, AABBox** outAa
 	float3* positions = (float3*)prop.GeomData->pShadow->pAttributes[SEMANTIC_POSITION];
 
 	*outAabbCount = noofIndices / 3;
-	AABBox* bboxData = (AABBox*)tf_malloc(sizeof(AABBox) * *outAabbCount);
+	AABBox* bboxData = (AABBox*)tf_malloc(sizeof(AABBox) * (*outAabbCount));
 
 	for (uint j = 0; j < noofIndices; j += 3)
 	{
@@ -737,7 +739,7 @@ void findBestSplit(AABBox* begin, AABBox* end, AABBox** outSplit, int& axis, flo
 		}
 
 		float bestCost = FLT_MAX;
-		for (AABBox* mid = begin + 1; mid <= end; ++mid)
+		for (AABBox* mid = begin + 1; mid < end; ++mid)
 		{
 			float surfaceAreaLeft = mid[-1].SurfaceAreaLeft;
 			float surfaceAreaRight = mid->SurfaceAreaRight;
@@ -767,14 +769,14 @@ void findBestSplit(AABBox* begin, AABBox* end, AABBox** outSplit, int& axis, flo
 	*outSplit = split;
 }
 
-BVHNode* createBVHNodeSHA(AABBox* begin, AABBox* end, float parentSplitCost)
+BVHNode* createBVHNodeSHA(AABBox* begin, AABBox* end)
 {
 	vec3 minBounds;
 	vec3 maxBounds;
 
 	calculateBounds(begin, end, minBounds, maxBounds);
 
-	BVHNode* node = (BVHNode*)tf_placement_new<BVHNode>(tf_calloc(1, sizeof(BVHNode)));
+	BVHNode* node = (BVHNode*)tf_placement_new<BVHNode>(gCurrentBvhNode++);
 
 	node->BoundingBox.Expand(minBounds);
 	node->BoundingBox.Expand(maxBounds);
@@ -804,8 +806,8 @@ BVHNode* createBVHNodeSHA(AABBox* begin, AABBox* end, float parentSplitCost)
 		sortAlongAxis(begin, end, axis);
 
 		//create the two branches
-		node->Left = createBVHNodeSHA(begin, split, splitCost);
-		node->Right = createBVHNodeSHA(split, end, splitCost);
+		node->Left = createBVHNodeSHA(begin, split);
+		node->Right = createBVHNodeSHA(split, end);
 
 		//Access the child with the largest probability of collision first.
 		float surfaceAreaLeft = calculateSurfaceArea(node->Left->BoundingBox);
@@ -877,19 +879,6 @@ void writeBVHTree(BVHNode* root, BVHNode* node, uint8_t* bboxData, int& dataOffs
 			dataOffset += sizeof(BVHLeafBBox);
 			index++;
 		}
-	}
-}
-
-void deleteBVHTree(BVHNode* node)
-{
-	if (node)
-	{
-		if (node->Left)
-			deleteBVHTree(node->Left);
-		if (node->Right)
-			deleteBVHTree(node->Right);
-		node->~BVHNode();
-		tf_free(node);
 	}
 }
 
@@ -1605,12 +1594,16 @@ public:
 	{
 		//create buffers for BVH
 
+		BVHNode* bvhNodes;
 		BVHNode* bvhRoot;
 		{
-			uint32_t count;
+			uint32_t boxCount;
 			AABBox *triBBoxes;
-			AABBListCreate(SponzaProp, &count, &triBBoxes);
-			bvhRoot = createBVHNodeSHA(triBBoxes, triBBoxes + count, FLT_MAX);
+			AABBListCreate(SponzaProp, &boxCount, &triBBoxes);
+			const size_t nodeCount = (size_t)boxCount * 2 - 1;
+			bvhNodes = (BVHNode*)tf_malloc(nodeCount * sizeof(BVHNode));
+			gCurrentBvhNode = bvhNodes;
+			bvhRoot = createBVHNodeSHA(triBBoxes, triBBoxes + boxCount);
 			AABBListClear(triBBoxes);
 		}
 
@@ -1645,7 +1638,8 @@ public:
 		addResource(&desc, &token);
 		waitForToken(&token);
 		tf_free(bvhTreeNodes);
-		deleteBVHTree(bvhRoot);
+		tf_free(bvhNodes);
+		gCurrentBvhNode = NULL;
 	}
 
 	void addRenderTargets()
