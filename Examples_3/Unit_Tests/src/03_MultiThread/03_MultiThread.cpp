@@ -44,20 +44,7 @@
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 // for cpu usage query
-#if defined(_WINDOWS)
-#include <Windows.h>
-#include <comdef.h>
-#include <Wbemidl.h>
-#pragma comment(lib, "wbemuuid.lib")
-#pragma comment(lib, "comsuppw.lib")
-#elif defined(__linux__)
-#include <unistd.h>    // sysconf(), _SC_NPROCESSORS_ONLN
-#elif defined(NX64)
-//todo
-#elif defined(__APPLE__)
-#include <mach/mach.h>
-#include <mach/processor_info.h>
-#include <mach/mach_host.h>
+#if defined(NX64)
 #endif
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
@@ -168,22 +155,6 @@ Sampler*           pSamplerSkyBox = NULL;
 uint32_t           gFrameIndex = 0;
 bool               bShowThreadsPlot = true;
 
-#if defined(_WINDOWS)
-IWbemServices* pService;
-IWbemLocator*  pLocator;
-uint64_t*      pOldTimeStamp;
-uint64_t*      pOldPprocUsage;
-#elif (__linux__)
-uint64_t* pOldTimeStamp;
-uint64_t* pOldPprocUsage;
-#elif defined(NX64)
-//todo
-#elif defined(__APPLE__)
-NSLock*                CPUUsageLock;
-processor_info_array_t prevCpuInfo;
-mach_msg_type_number_t numPrevCpuInfo;
-#endif
-
 uint   gCoresCount;
 float* pCoresLoadData;
 
@@ -209,6 +180,7 @@ ProfileToken gGpuProfiletokens[gMaxThreadCount + 1] = {};
 
 CpuGraphData* pCpuData;
 CpuGraph*     pCpuGraph;
+bool gPerformanceStatsInited = false;
 
 const char* pImageFileNames[] = {
 	"Palette_Fire.tex",    "Palette_Purple.tex", "Palette_Muted.tex",
@@ -252,7 +224,8 @@ class MultiThread: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
-		InitCpuUsage();
+		if (InitCpuUsage())
+			gPerformanceStatsInited = true;
 
 		// gThreadCount is the amount of secondary threads: the amount of physical cores except the main thread
 		gThreadCount = min(gMaxThreadCount, gCoresCount - 2);
@@ -1209,244 +1182,23 @@ class MultiThread: public IApp
 		}
 	}
 
-#if defined(__linux__)
-	enum CPUStates{ S_USER = 0,    S_NICE, S_SYSTEM, S_IDLE, S_IOWAIT, S_IRQ, S_SOFTIRQ, S_STEAL, S_GUEST, S_GUEST_NICE,
-
-					NUM_CPU_STATES };
-	typedef struct CPUData
-	{
-		char   cpu[64];
-		size_t times[NUM_CPU_STATES];
-	} CPUData;
-
-	size_t GetIdleTime(const CPUData& e) { return e.times[S_IDLE] + e.times[S_IOWAIT]; }
-
-	size_t GetActiveTime(const CPUData& e)
-	{
-		return e.times[S_USER] + e.times[S_NICE] + e.times[S_SYSTEM] + e.times[S_IRQ] + e.times[S_SOFTIRQ] + e.times[S_STEAL] +
-			   e.times[S_GUEST] + e.times[S_GUEST_NICE];
-	}
-#endif
-
 	void CalCpuUsage()
 	{
-#ifdef _WINDOWS
-		ULONG retVal;
-		UINT  i;
-
-		IWbemClassObject*     pclassObj;
-		IEnumWbemClassObject* pEnumerator;
-
-		pService->ExecQuery(
-			bstr_t("WQL"),
-			bstr_t("SELECT TimeStamp_Sys100NS, PercentProcessorTime, Frequency_PerfTime FROM Win32_PerfRawData_PerfOS_Processor"),
-			WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, NULL, &pEnumerator);
-		for (i = 0; i < gCoresCount; i++)
-		{
-			//Waiting for inifinite blocks resources and app.
-			//Waiting for 15 ms (arbitrary) instead works much better
-			pEnumerator->Next(15, 1, &pclassObj, &retVal);
-			if (!retVal)
-			{
-				break;
-			}
-
-			VARIANT vtPropTime;
-			VARIANT vtPropClock;
-			VariantInit(&vtPropTime);
-			VariantInit(&vtPropClock);
-
-			pclassObj->Get(L"TimeStamp_Sys100NS", 0, &vtPropTime, 0, 0);
-			UINT64 newTimeStamp = _wtoi64(vtPropTime.bstrVal);
-
-			pclassObj->Get(L"PercentProcessorTime", 0, &vtPropClock, 0, 0);
-			UINT64 newPProcUsage = _wtoi64(vtPropClock.bstrVal);
-
-			pCoresLoadData[i] =
-				(float)(1.0 - (((double)newPProcUsage - (double)pOldPprocUsage[i]) / ((double)newTimeStamp - (double)pOldTimeStamp[i]))) *
-				100.0f;
-
-			if (pCoresLoadData[i] < 0)
-				pCoresLoadData[i] = 0.0;
-			else if (pCoresLoadData[i] > 100.0)
-				pCoresLoadData[i] = 100.0;
-
-			pOldPprocUsage[i] = newPProcUsage;
-			pOldTimeStamp[i] = newTimeStamp;
-
-			VariantClear(&vtPropTime);
-			VariantClear(&vtPropClock);
-
-			pclassObj->Release();
-		}
-
-		pEnumerator->Release();
-#elif defined(__linux__) && !(__ANDROID__)
-
-		// Open cpu stat file
-		FILE* fh = fopen("/proc/stat", "rb");
-
-		if (!fh)
+		if (!gPerformanceStatsInited)
 			return;
 
+		PerformanceStats cpuStats = getPerformanceStats();
 		for (uint32_t i = 0; i < gCoresCount; i++)
 		{
-			// While eof not detected, keep parsing the stat file
-			CPUData entry {};
-			if (!feof(fh))
-			{
-				char     dummyCpuName[256];    // dummy cpu name, not used.
-				int _ret = fscanf(
-					fh, "%s %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu", &dummyCpuName[0], &entry.times[0], &entry.times[1], &entry.times[2],
-					&entry.times[3], &entry.times[4], &entry.times[5], &entry.times[6], &entry.times[7], &entry.times[8], &entry.times[9]);
-				(void)_ret;
-			}
-			float ACTIVE_TIME = static_cast<float>(GetActiveTime(entry));
-			float IDLE_TIME = static_cast<float>(GetIdleTime(entry));
-
-			pCoresLoadData[i] = (ACTIVE_TIME - pOldPprocUsage[i]) / ((float)(IDLE_TIME + ACTIVE_TIME) - pOldTimeStamp[i]) * 100.0f;
-
-			pOldPprocUsage[i] = ACTIVE_TIME;
-			pOldTimeStamp[i] = IDLE_TIME + ACTIVE_TIME;
+			if (cpuStats.mCoreUsagePercentage[i] >= 0.0f && cpuStats.mCoreUsagePercentage[i] <= 100.0f)
+				pCoresLoadData[i] = cpuStats.mCoreUsagePercentage[i];
 		}
-
-		// Close the cpu stat file
-		fclose(fh);
-
-#elif defined(NX64)
-		//
-#elif defined(__APPLE__)
-		processor_info_array_t cpuInfo;
-		mach_msg_type_number_t numCpuInfo;
-
-		natural_t     numCPUsU = 0U;
-		kern_return_t err = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &numCPUsU, &cpuInfo, &numCpuInfo);
-
-		if (err == KERN_SUCCESS)
-		{
-			[CPUUsageLock lock];
-
-			for (uint32_t i = 0; i < gCoresCount; i++)
-			{
-				float inUse, total;
-
-				if (prevCpuInfo)
-				{
-					inUse =
-						((cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER]) +
-						 (cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM]) +
-						 (cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE]));
-					total = inUse + (cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE]);
-				}
-				else
-				{
-					inUse = cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER] + cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM] +
-							cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE];
-					total = inUse + cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE];
-				}
-
-				pCoresLoadData[i] = (float(inUse) / float(total)) * 100;
-
-				if (pCoresLoadData[i] < 0)
-					pCoresLoadData[i] = 0.0;
-				else if (pCoresLoadData[i] > 100.0)
-					pCoresLoadData[i] = 100.0;
-			}
-
-			[CPUUsageLock unlock];
-
-			if (prevCpuInfo)
-			{
-				size_t prevCpuInfoSize = sizeof(integer_t) * numPrevCpuInfo;
-				vm_deallocate(mach_task_self(), (vm_address_t)prevCpuInfo, prevCpuInfoSize);
-			}
-
-			prevCpuInfo = cpuInfo;
-			numPrevCpuInfo = numCpuInfo;
-		}
-
-#endif
 	}
 
 	int InitCpuUsage()
 	{
-		gCoresCount = 0;
-#if defined(_WINDOWS)
-		IWbemClassObject*     pclassObj;
-		IEnumWbemClassObject* pEnumerator;
-		HRESULT               hr;
-		ULONG                 retVal;
-
-		pService = NULL;
-		pLocator = NULL;
-		pOldTimeStamp = NULL;
-		pOldPprocUsage = NULL;
-		pCoresLoadData = NULL;
-
-		CoInitializeEx(0, COINIT_MULTITHREADED);
-		CoInitializeSecurity(NULL, -1, NULL, NULL, RPC_C_AUTHN_DEFAULT, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE, NULL);
-
-		hr = CoCreateInstance(CLSID_WbemLocator, 0, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (LPVOID*)&pLocator);
-		if (FAILED(hr))
-		{
-			return 0;
-		}
-		hr = pLocator->ConnectServer(_bstr_t(L"ROOT\\CIMV2"), NULL, NULL, 0, NULL, 0, 0, &pService);
-		if (FAILED(hr))
-		{
-			return 0;
-		}
-
-		CoSetProxyBlanket(
-			pService, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, NULL, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE);
-
-		pService->ExecQuery(
-			bstr_t("WQL"), bstr_t("SELECT * FROM Win32_Processor"), WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, NULL,
-			&pEnumerator);
-		pEnumerator->Next(WBEM_INFINITE, 1, &pclassObj, &retVal);
-		if (retVal)
-		{
-			VARIANT vtProp;
-			VariantInit(&vtProp);
-			pclassObj->Get(L"NumberOfLogicalProcessors", 0, &vtProp, 0, 0);
-			gCoresCount = vtProp.uintVal;
-			VariantClear(&vtProp);
-		}
-
-		pclassObj->Release();
-		pEnumerator->Release();
-
-		if (gCoresCount)
-		{
-			pOldTimeStamp = (uint64_t*)tf_malloc(sizeof(uint64_t) * gCoresCount);
-			pOldPprocUsage = (uint64_t*)tf_malloc(sizeof(uint64_t) * gCoresCount);
-		}
-#elif defined(XBOX)
 		gCoresCount = getNumCPUCores();
-#elif defined(__linux__)
-		int numCPU = sysconf(_SC_NPROCESSORS_ONLN);
-		gCoresCount = numCPU;
-		if (gCoresCount)
-		{
-			pOldTimeStamp = (uint64_t*)tf_malloc(sizeof(uint64_t) * gCoresCount);
-			pOldPprocUsage = (uint64_t*)tf_malloc(sizeof(uint64_t) * gCoresCount);
-		}
-#elif defined(__APPLE__)
-		processor_info_array_t cpuInfo;
-		mach_msg_type_number_t numCpuInfo;
-
-		natural_t     numCPUsU = 0U;
-		kern_return_t err = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &numCPUsU, &cpuInfo, &numCpuInfo);
-
-		ASSERT(err == KERN_SUCCESS);
-
-		gCoresCount = numCPUsU;
-
-		CPUUsageLock = [[NSLock alloc] init];
-#elif defined(ORBIS) || defined(PROSPERO) || defined(NX64)
-		gCoresCount = getNumCPUCores();
-#endif
-
+		
 		pCpuData = (CpuGraphData*)tf_malloc(sizeof(CpuGraphData) * gCoresCount);
 		for (uint i = 0; i < gCoresCount; ++i)
 		{
@@ -1465,6 +1217,9 @@ class MultiThread: public IApp
 			memset(pCoresLoadData, 0, sizeof(float) * gCoresCount);
 		}
 
+		if (initPerformanceStats(PERFORMANCE_STATS_FLAG_CORE_USAGE_PERCENTAGE) < 0)
+			return 0;
+
 		CalCpuUsage();
 		return 1;
 	}
@@ -1472,11 +1227,10 @@ class MultiThread: public IApp
 	void ExitCpuUsage()
 	{
 		tf_free(pCpuData);
-#if defined(_WINDOWS) || defined(__linux__)
-		tf_free(pOldTimeStamp);
-		tf_free(pOldPprocUsage);
-#endif
 		tf_free(pCoresLoadData);
+
+		if (gPerformanceStatsInited)
+			exitPerformanceStats();
 	}
 
 	void CpuGraphBackGroundUpdate(uint32_t frameIdx)
@@ -1620,6 +1374,8 @@ class MultiThread: public IApp
 		cmdEndDebugMarker(cmd);
 		cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1]);    // pGpuProfiletokens[0] is reserved for main thread
 		endCmd(cmd);
+
+		updatePerformanceStats();
 	}
 };
 

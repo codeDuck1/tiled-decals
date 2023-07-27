@@ -276,6 +276,7 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define ENABLE_SCREENSHOT
 #define ENABLE_PROFILER
 #define ENABLE_MESHOPTIMIZER
+#define ENABLE_THREAD_PERFORMANCE_STATS
 
 // ENABLE_FORGE_ANDROID_SHADERC can be disabled if all shaders are compiled offline.
 // This way we also avoid to link to this library

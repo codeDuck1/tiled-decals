@@ -214,4 +214,28 @@ void detachThread(ThreadHandle handle)
 	pthread_detach(handle);
 }
 
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+
+int initPerformanceStats(PerformanceStatsFlags flags)
+{
+	return -1;
+}
+
+void updatePerformanceStats(void)
+{
+}
+
+PerformanceStats getPerformanceStats(void)
+{
+	PerformanceStats ret = { {0} };
+	for (uint32_t i = 0; i < getNumCPUCores(); i++)
+		ret.mCoreUsagePercentage[i] = -1;
+	return ret;
+}
+
+void exitPerformanceStats(void)
+{
+}
+#endif    //if ENABLE_THREAD_PERFORMANCE_STATS
+
 #endif    //if __ANDROID__

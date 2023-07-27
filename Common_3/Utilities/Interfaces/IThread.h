@@ -165,9 +165,28 @@ extern "C"
 	FORGE_API void           setCurrentThreadName(const char* name);
 	FORGE_API bool           isMainThread(void);
 	FORGE_API void           threadSleep(unsigned mSec);
+	FORGE_API unsigned int	 getNumCPUCores(void);
 
-	// actually returns number of CPU threads
-    FORGE_API unsigned int getNumCPUCores(void);
+
+	// Performance metrics functions
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+#define MAX_PERFORMANCE_STATS_CORES	64
+
+	typedef struct PerformanceStats
+	{
+		float mCoreUsagePercentage[MAX_PERFORMANCE_STATS_CORES];
+	} PerformanceStats;
+
+	typedef enum PerformanceStatsFlags
+	{
+		PERFORMANCE_STATS_FLAG_CORE_USAGE_PERCENTAGE = 0x0,
+	} PerformanceStatsFlags;
+
+	FORGE_API int				initPerformanceStats(PerformanceStatsFlags flags);
+	FORGE_API void				updatePerformanceStats(void);
+	FORGE_API PerformanceStats	getPerformanceStats(void);
+	FORGE_API void				exitPerformanceStats(void);
+#endif
 
 #ifdef __cplusplus
 }    // extern "C"
