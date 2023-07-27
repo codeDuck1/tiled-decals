@@ -4,7 +4,7 @@
   <Project Name="Renderer" Path="Renderer/Renderer.project" Active="No"/>
   <Project Name="SpirVTools" Path="SpirVTools/SpirVTools.project" Active="No"/>
   <Project Name="01_Transformations" Path="01_Transformations/01_Transformations.project" Active="No"/>
-  <Project Name="03_MultiThread" Path="03_MultiThread/03_MultiThread.project" Active="No"/>
+  <Project Name="03_MultiThread" Path="03_MultiThread/03_MultiThread.project" Active="Yes"/>
   <Project Name="04_ExecuteIndirect" Path="04_ExecuteIndirect/04_ExecuteIndirect.project" Active="No"/>
   <Project Name="07_Tessellation" Path="07_Tessellation/07_Tessellation.project" Active="No"/>
   <Project Name="06_MaterialPlayground" Path="06_MaterialPlayground/06_MaterialPlayground.project" Active="No"/>
@@ -30,7 +30,7 @@
   <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="38_AmbientOcclusion_GTAO" Path="38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.project" Active="No"/>
-  <Project Name="35_VariableRateShading" Path="35_VariableRateShading/35_VariableRateShading.project" Active="Yes"/>
+  <Project Name="35_VariableRateShading" Path="35_VariableRateShading/35_VariableRateShading.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>

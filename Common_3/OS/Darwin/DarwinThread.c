@@ -33,8 +33,18 @@
 #include "../Interfaces/IOperatingSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Threading/UnixThreadID.h"
-
 #include "../../Utilities/Interfaces/IMemory.h"
+
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+#include <mach/mach.h>
+#include <mach/processor_info.h>
+#include <mach/mach_host.h>
+
+Mutex CPUUsageLock;
+processor_info_array_t prevCpuInfo;
+mach_msg_type_number_t numPrevCpuInfo;
+
+#endif
 
 void callOnce(CallOnceGuard* pGuard, CallOnceFn pFn)
 {
@@ -175,3 +185,87 @@ void detachThread(ThreadHandle handle)
 {
 	pthread_detach(handle);
 }
+
+
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+
+int	initPerformanceStats(PerformanceStatsFlags flags)
+{
+	initMutex(&CPUUsageLock);
+	processor_info_array_t cpuInfo;
+	mach_msg_type_number_t numCpuInfo;
+
+	natural_t     numCPUsU = 0U;
+	kern_return_t err = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &numCPUsU, &cpuInfo, &numCpuInfo);
+
+	if (err != KERN_SUCCESS)
+		return -1;
+	return 0;
+}
+
+void updatePerformanceStats(void)
+{
+
+}
+
+PerformanceStats getPerformanceStats(void)
+{
+	PerformanceStats ret = { {0} };
+	processor_info_array_t cpuInfo;
+	mach_msg_type_number_t numCpuInfo;
+
+	natural_t     numCPUsU = 0U;
+	kern_return_t err = host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &numCPUsU, &cpuInfo, &numCpuInfo);
+
+	if (err == KERN_SUCCESS)
+	{
+		acquireMutex(&CPUUsageLock);
+
+		for (uint32_t i = 0; i < getNumCPUCores(); i++)
+		{
+			float inUse, total;
+
+			if (prevCpuInfo)
+			{
+				inUse =
+					((cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER]) +
+						(cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM]) +
+						(cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE]));
+				total = inUse + (cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE] - prevCpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE]);
+			}
+			else
+			{
+				inUse = cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_USER] + cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_SYSTEM] +
+					cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_NICE];
+				total = inUse + cpuInfo[(CPU_STATE_MAX * i) + CPU_STATE_IDLE];
+			}
+
+			ret.mCoreUsagePercentage[i] = ((float)inUse / (float)total) * 100;
+
+			if (ret.mCoreUsagePercentage[i] < 0)
+				ret.mCoreUsagePercentage[i] = 0.0;
+			else if (ret.mCoreUsagePercentage[i] > 100.0)
+				ret.mCoreUsagePercentage[i] = 100.0;
+		}
+
+		releaseMutex(&CPUUsageLock);
+
+		if (prevCpuInfo)
+		{
+			size_t prevCpuInfoSize = sizeof(integer_t) * numPrevCpuInfo;
+			vm_deallocate(mach_task_self(), (vm_address_t)prevCpuInfo, prevCpuInfoSize);
+		}
+
+		prevCpuInfo = cpuInfo;
+		numPrevCpuInfo = numCpuInfo;
+	}
+
+	return ret;
+}
+
+void exitPerformanceStats(void)
+{
+
+}
+
+#endif //ENABLE_THREAD_PERFORMANCE_STATS

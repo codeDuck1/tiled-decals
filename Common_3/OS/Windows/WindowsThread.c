@@ -31,6 +31,31 @@
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+
+#if defined(XBOX)
+#include <processthreadsapi.h>
+
+int gThreadIds[MAX_PERFORMANCE_STATS_CORES];
+uint64_t gThreadWorkTimes[MAX_PERFORMANCE_STATS_CORES];
+uint64_t gPrevThreadWorkTimes[MAX_PERFORMANCE_STATS_CORES];
+uint64_t gLastSamplingTime;
+Mutex gThreadTimesMutex;
+
+#else
+
+#include <Wbemidl.h>
+#pragma comment(lib, "wbemuuid.lib")
+
+IWbemLocator* gWbemLocator = NULL;
+IWbemServices* gWbemService = NULL;
+uint64_t pOldTimeStamp[MAX_PERFORMANCE_STATS_CORES];
+uint64_t pOldPprocUsage[MAX_PERFORMANCE_STATS_CORES];
+
+#endif
+
+#endif // ENABLE_THREAD_PERFORMANCE_STATS
+
 #include <process.h>    // _beginthreadex
 
 /*
@@ -173,14 +198,6 @@ unsigned WINAPI ThreadFunctionStatic(void* data)
 
 void threadSleep(unsigned mSec) { Sleep(mSec); }
 
-// threading class (Static functions)
-unsigned int getNumCPUCores(void)
-{
-	struct _SYSTEM_INFO systemInfo;
-	GetSystemInfo(&systemInfo);
-	return systemInfo.dwNumberOfProcessors;
-}
-
 bool initThread(ThreadDesc* pDesc, ThreadHandle* pHandle)
 {
 	ASSERT(pHandle);
@@ -209,4 +226,231 @@ void detachThread(ThreadHandle handle)
 	CloseHandle((HANDLE)handle);
 }
 
+unsigned int getNumCPUCores(void)
+{
+	struct _SYSTEM_INFO systemInfo;
+	GetSystemInfo(&systemInfo);
+	return systemInfo.dwNumberOfProcessors;
+}
+
+// Performance stats functions
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+
+int initPerformanceStats(PerformanceStatsFlags flags)
+{
+#if defined(XBOX)
+	for (uint32_t i = 0; i < getNumCPUCores(); ++i)
+	{
+		gThreadIds[i] = -1;
+		gThreadWorkTimes[i] = 0;
+		gPrevThreadWorkTimes[i] = 0;
+	}
+
+	FILETIME create, exit, user, kernel;
+	GetProcessTimes(GetCurrentProcess(), &create, &exit, &kernel, &user);
+	uint64_t lowPart = create.dwLowDateTime;
+	uint64_t highPart = create.dwHighDateTime;
+	uint64_t creationTime = lowPart | (highPart << 32uLL);
+
+	gLastSamplingTime = creationTime;
+
+	initMutex(&gThreadTimesMutex);
+
+#else
+	HRESULT hres;
+
+	CoInitializeEx(0, COINIT_MULTITHREADED);
+	CoInitializeSecurity(NULL, -1, NULL, NULL, RPC_C_AUTHN_LEVEL_DEFAULT, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE, NULL);
+
+	FILETIME currSysTime;
+	GetSystemTimeAsFileTime(&currSysTime);
+	ULARGE_INTEGER uli;
+	uli.LowPart = currSysTime.dwLowDateTime;
+	uli.HighPart = currSysTime.dwHighDateTime;
+
+	for (uint32_t i = 0; i < getNumCPUCores(); i++)
+	{
+		pOldTimeStamp[i] = uli.QuadPart;
+		pOldPprocUsage[i] = 0;
+	}
+
+	hres = CoCreateInstance(&CLSID_WbemLocator, 0, CLSCTX_INPROC_SERVER, &IID_IWbemLocator, (LPVOID*)&gWbemLocator);
+	if (FAILED(hres)) 
+	{
+		CoUninitialize();
+		return -1;
+	}
+
+	BSTR resString = SysAllocString(L"ROOT\\CIMV2");
+	hres = gWbemLocator->lpVtbl->ConnectServer(gWbemLocator, resString, NULL, NULL, NULL, 0, NULL, NULL, &gWbemService);
+	SysFreeString(resString);
+
+	if (FAILED(hres)) 
+	{
+		gWbemLocator->lpVtbl->Release(gWbemLocator);
+		CoUninitialize();
+		return -1;
+	}
+
+#endif
+	return 1;
+}
+
+void updatePerformanceStats()
+{
+#if defined(XBOX)
+	// Update current thread times
+	HANDLE currThread = GetCurrentThread();
+	DWORD threadId = GetCurrentThreadId();
+	DWORD coreId = GetCurrentProcessorNumber();
+
+	FILETIME creation, exit, user, kernel;
+	GetThreadTimes(currThread, &creation, &exit, &kernel, &user);
+
+	uint32_t threadIdx = -1;
+	for (uint32_t i = 0; i < getNumCPUCores(); i++)
+	{
+		if (gThreadIds[i] == threadId)
+		{
+			threadIdx = i;
+			break;
+		}
+		else if (gThreadIds[i] == -1)
+		{
+			gThreadIds[i] = threadId;
+			threadIdx = i;
+			break;
+		}
+	}
+	ASSERT(threadIdx != -1);
+
+	{
+		acquireMutex(&gThreadTimesMutex);
+
+		uint64_t lowPart = (uint64_t)user.dwLowDateTime;
+		uint64_t highPart = (uint64_t)user.dwHighDateTime;
+		uint64_t userTime = (lowPart | (highPart << 32uLL));
+
+		lowPart = (uint64_t)kernel.dwLowDateTime;
+		highPart = (uint64_t)kernel.dwHighDateTime;
+		uint64_t kernelTime = (lowPart | (highPart << 32uLL));
+		// Add time elapsed since last sampling
+		gThreadWorkTimes[coreId] += (kernelTime + userTime) - gPrevThreadWorkTimes[threadIdx];
+
+		// Update total user / kernel times
+		gPrevThreadWorkTimes[threadIdx] = userTime + kernelTime;
+
+		releaseMutex(&gThreadTimesMutex);
+	}
+#endif
+}
+
+PerformanceStats getPerformanceStats()
+{
+	PerformanceStats ret = { {0} };
+	for (uint32_t i = 0; i < getNumCPUCores(); i++)
+		ret.mCoreUsagePercentage[i] = -1;
+
+#if defined(XBOX)
+	FILETIME currTime;
+	GetSystemTimeAsFileTime(&currTime);
+
+	uint64_t lowPart = currTime.dwLowDateTime;
+	uint64_t highPart = currTime.dwHighDateTime;
+	uint64_t processTime = lowPart | (highPart << 32uLL);
+
+
+	// Time elapsed since last sampling
+	uint64_t elapsedTime = processTime - gLastSamplingTime;
+	{
+		acquireMutex(&gThreadTimesMutex);
+
+		for (uint32_t i = 0; i < getNumCPUCores(); ++i)
+		{
+			ret.mCoreUsagePercentage[i] = (100.0f * ((float)gThreadWorkTimes[i] / elapsedTime));
+			gThreadWorkTimes[i] = 0;
+		}
+
+		releaseMutex(&gThreadTimesMutex);
+	}
+
+	gLastSamplingTime = processTime;
+#else
+	IEnumWbemClassObject* pEnumerator;
+	BSTR wql = SysAllocString(L"WQL");
+	BSTR query = SysAllocString(L"SELECT TimeStamp_Sys100NS, PercentProcessorTime, Frequency_PerfTime FROM Win32_PerfRawData_PerfOS_Processor");
+
+	HRESULT hres = gWbemService->lpVtbl->ExecQuery(gWbemService, wql, query, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, NULL, &pEnumerator);
+	SysFreeString(wql);
+	SysFreeString(query);
+
+	if (FAILED(hres))
+	{
+		gWbemService->lpVtbl->Release(gWbemService);
+		gWbemLocator->lpVtbl->Release(gWbemLocator);
+		CoUninitialize();
+
+		return ret;
+	}
+
+	IWbemClassObject* pclsObj = NULL;
+	ULONG uReturn = 0;
+
+	ULONG i = 0;
+	ULONG retVal;
+
+	while (pEnumerator)
+	{
+		//Waiting for inifinite blocks resources and app.
+			//Waiting for 15 ms (arbitrary) instead works much better
+		pEnumerator->lpVtbl->Next(pEnumerator, 15, 1, &pclsObj, &retVal);
+		if (!retVal)
+		{
+			break;
+		}
+
+		VARIANT vtPropTime;
+		VARIANT vtPropClock;
+		VariantInit(&vtPropTime);
+		VariantInit(&vtPropClock);
+
+		BSTR timeStamp = SysAllocString(L"TimeStamp_Sys100NS");
+		BSTR procTime = SysAllocString(L"PercentProcessorTime");
+
+		pclsObj->lpVtbl->Get(pclsObj, timeStamp, 0, &vtPropTime, 0, 0);
+		UINT64 newTimeStamp = _wtoi64(vtPropTime.bstrVal);
+
+		pclsObj->lpVtbl->Get(pclsObj, procTime, 0, &vtPropClock, 0, 0);
+		UINT64 newPProcUsage = _wtoi64(vtPropClock.bstrVal);
+
+		SysFreeString(timeStamp);
+		SysFreeString(procTime);
+
+		ret.mCoreUsagePercentage[i] =
+			(float)(1.0 - (((double)newPProcUsage - (double)pOldPprocUsage[i]) / ((double)newTimeStamp - (double)pOldTimeStamp[i]))) *
+			100.0f;
+
+		pOldPprocUsage[i] = newPProcUsage;
+		pOldTimeStamp[i] = newTimeStamp;
+
+		VariantClear(&vtPropTime);
+		VariantClear(&vtPropClock);
+
+		pclsObj->lpVtbl->Release(pclsObj);
+		i++;
+	}
+#endif
+
+	return ret;
+}
+
+void exitPerformanceStats()
+{
+#if !defined(XBOX)
+	gWbemService->lpVtbl->Release(gWbemService);
+	gWbemLocator->lpVtbl->Release(gWbemLocator);
+	CoUninitialize();
+#endif
+}
+#endif // ENABLE_THREAD_PERFORMANCE_STATS
 #endif

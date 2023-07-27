@@ -35,6 +35,33 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+#include <unistd.h> 
+
+uint64_t* pOldTimeStamp;
+uint64_t* pOldProcUsage;
+
+enum CPUStates 
+{
+	S_USER = 0, S_NICE, S_SYSTEM, S_IDLE, S_IOWAIT, S_IRQ, S_SOFTIRQ, S_STEAL, S_GUEST, S_GUEST_NICE,
+	NUM_CPU_STATES
+};
+typedef struct CPUData
+{
+	char   cpu[64];
+	size_t times[NUM_CPU_STATES];
+} CPUData;
+
+size_t GetIdleTime(const CPUData* e) { return e->times[S_IDLE] + e->times[S_IOWAIT]; }
+
+size_t GetActiveTime(const CPUData* e)
+{
+	return e->times[S_USER] + e->times[S_NICE] + e->times[S_SYSTEM] + e->times[S_IRQ] + e->times[S_SOFTIRQ] + e->times[S_STEAL] +
+		e->times[S_GUEST] + e->times[S_GUEST_NICE];
+}
+
+#endif
+
 #include <sys/time.h>
 
 #define NSEC_PER_USEC 1000ull
@@ -133,13 +160,6 @@ bool isMainThread() { return getCurrentThreadID() == mainThreadID; }
 
 void threadSleep(unsigned mSec) { usleep(mSec * 1000); }
 
-// threading class (Static functions)
-unsigned int getNumCPUCores(void)
-{
-	unsigned int ncpu;
-	ncpu = sysconf(_SC_NPROCESSORS_ONLN);
-	return ncpu;
-}
 
 static void* ThreadFunctionStatic(void* data)
 {
@@ -201,4 +221,77 @@ void detachThread(ThreadHandle handle)
 	pthread_detach(handle);
 }
 
+// Performance stats
+unsigned int getNumCPUCores(void)
+{
+	unsigned int ncpu;
+	ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+	return ncpu;
+}
+
+#if defined(ENABLE_THREAD_PERFORMANCE_STATS)
+
+int	initPerformanceStats(PerformanceStatsFlags flags)
+{
+	pOldTimeStamp = (uint64_t*)tf_malloc(sizeof(uint64_t) * getNumCPUCores());
+	pOldProcUsage = (uint64_t*)tf_malloc(sizeof(uint64_t) * getNumCPUCores());
+	
+	return 0;
+}
+
+void updatePerformanceStats()
+{
+
+}
+
+PerformanceStats getPerformanceStats()
+{
+	uint32_t nCpuCores = getNumCPUCores();
+	PerformanceStats ret = { {0} };
+	for (uint32_t i = 0; i < nCpuCores; i++)
+		ret.mCoreUsagePercentage[i] = -1;
+
+#ifndef __ANDROID__
+	// Open cpu stat file
+	FILE* fh = fopen("/proc/stat", "rb");
+
+	if (!fh)
+	{
+		return ret;
+	}
+	
+	for (uint32_t i = 0; i < nCpuCores; i++)
+	{
+		// While eof not detected, keep parsing the stat file
+		CPUData entry = {};
+		if (!feof(fh))
+		{
+			char     dummyCpuName[256];    // dummy cpu name, not used.
+			int _ret = fscanf(
+				fh, "%s %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu", &dummyCpuName[0], &entry.times[0], &entry.times[1], &entry.times[2],
+				&entry.times[3], &entry.times[4], &entry.times[5], &entry.times[6], &entry.times[7], &entry.times[8], &entry.times[9]);
+			(void)_ret;
+		}
+		float ACTIVE_TIME = (float)GetActiveTime(&entry);
+		float IDLE_TIME = (float)GetIdleTime(&entry);
+
+		ret.mCoreUsagePercentage[i] = (ACTIVE_TIME - pOldProcUsage[i]) / ((float)(IDLE_TIME + ACTIVE_TIME) - pOldTimeStamp[i]) * 100.0f;
+
+		pOldProcUsage[i] = ACTIVE_TIME;
+		pOldTimeStamp[i] = IDLE_TIME + ACTIVE_TIME;
+	}
+
+	// Close the cpu stat file
+	fclose(fh);
+#endif
+	return ret;
+}
+
+void exitPerformanceStats()
+{
+	tf_free(pOldTimeStamp);
+	tf_free(pOldProcUsage);
+}
+
+#endif // ENABLE_THREAD_PERFORMANCE_STATS
 #endif    //if __linux__
