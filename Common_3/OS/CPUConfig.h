@@ -53,4 +53,4 @@ bool initCpuInfo(CpuInfo* outCpuInfo, JNIEnv* pJavaEnv);
 bool initCpuInfo(CpuInfo* outCpuInfo);
 #endif
 
-CpuInfo* getCpuInfo(void);
+FORGE_API CpuInfo* getCpuInfo(void);
