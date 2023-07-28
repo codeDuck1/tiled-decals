@@ -3335,7 +3335,9 @@ def MainLogic():
 
 	#change path to scripts location
 	if not arguments.preserveworkingdir:
-		os.chdir(sys.path[0])
+		script_path = os.path.abspath(__file__)
+		script_dir = os.path.dirname(script_path)
+		os.chdir(script_dir)
 
 	returnCode = 0
 

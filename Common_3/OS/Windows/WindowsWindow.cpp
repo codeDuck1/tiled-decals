@@ -216,7 +216,7 @@ void adjustWindow(WindowDesc* winDesc)
 
 		// Get the settings of the durrent display index. We want the app to go into
 		// fullscreen mode on the display that supports Independent Flip.
-		HMONITOR      currentMonitor = MonitorFromWindow((HWND)pWindowAppRef->pWindow->handle.window, MONITOR_DEFAULTTOPRIMARY);
+		HMONITOR      currentMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
 		MONITORINFOEX info;
 		info.cbSize = sizeof(MONITORINFOEX);
 		bool infoRead = GetMonitorInfo(currentMonitor, &info);

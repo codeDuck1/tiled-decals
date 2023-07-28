@@ -228,3 +228,6 @@ Common_3/Application/ThirdParty/noesisgui/SDK/_build/**/build
 
 #ISPC Texture compressor generated files
 /Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/ispc_texcomp/kernel_*.h
+
+#Benchmarks
+/**/**Benchmarks/**
