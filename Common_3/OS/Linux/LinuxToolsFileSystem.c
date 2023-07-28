@@ -208,21 +208,75 @@ bool fsCopyFile(const ResourceDirectory sourceResourceDir, const char* sourceFil
 	int input, output;
 	if ((input = open(sourceFilePath, O_RDONLY)) == -1)
 	{
-		return -1;
+		return false;
 	}
 	if ((output = creat(destFilePath, 0660)) == -1)
 	{
 		close(input);
-		return -1;
+		return false;
 	}
 
-	off_t bytesCopied = 0;
 	struct stat fileinfo = { 0 };
-	fstat(input, &fileinfo);
-	int result = sendfile(output, input, &bytesCopied, fileinfo.st_size);
+	if (fstat(input, &fileinfo) == -1)
+	{
+		close(input);
+		close(output);
+		return false;
+	}
+
+	bool sendfileUnavailable = false;
+
+	off_t bytesCopied = 0;
+	while (bytesCopied < fileinfo.st_size)
+	{
+		// syscall has a 2GB limit per call in both 32+64 bit environments
+		const size_t remaining = fileinfo.st_size - bytesCopied;
+		const size_t count = remaining < 0x7ffff000 ? remaining : 0x7ffff000;
+
+		const ssize_t result = sendfile(output, input, &bytesCopied, count);
+
+		// -1 with these arguments may suggest sendfile doesn't supporting copying between the fds
+		// sendfile manual suggests defaulting to read/write functions
+		if (result == -1 && (errno == EINVAL || errno == ENOSYS))
+		{
+			sendfileUnavailable = true;
+			break;
+		}
+
+		if (result == -1) 
+		{
+			LOGF(eERROR, "%d Error while sending file between descriptors: %d -> %d", errno, input, output);
+			break;
+		}
+	}
+
+	// manually copy source file to destination in fixed-size chunks
+	// continues until source EOF is reached or any data fails to copy
+	if (sendfileUnavailable)
+	{
+		const size_t count = 4096;
+		void *buf = tf_malloc(count);
+
+		while (bytesCopied < fileinfo.st_size)
+		{
+			const ssize_t readBytes = read(input, buf, count);
+			if (readBytes <= 0)
+				break;
+
+			const ssize_t written = write(output, buf, readBytes);
+			if (written != readBytes)
+				break;
+
+			bytesCopied += written;
+		}
+
+		tf_free(buf);
+	}
+
 	close(input);
 	close(output);
-	return result;
+
+	return bytesCopied == fileinfo.st_size;
 }
 
 static bool file_exist(const char* filePath)
