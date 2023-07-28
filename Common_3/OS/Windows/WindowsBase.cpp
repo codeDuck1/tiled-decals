@@ -234,7 +234,7 @@ void exitBaseSubsystems()
 //------------------------------------------------------------------------
 
 // Must be called after Graphics::initRenderer()
-void setupPlatformUI(int32_t width, int32_t height)
+void setupPlatformUI(const IApp::Settings* pSettings)
 {
 	gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
 
@@ -248,7 +248,7 @@ void setupPlatformUI(int32_t width, int32_t height)
 	// VSYNC CONTROL
 
 	UIComponentDesc uiDesc = {};
-	uiDesc.mStartPosition = vec2(width * 0.7f, height * 0.8f);
+	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.8f);
 	uiCreateComponent("VSync Control", &uiDesc, &pToggleVSyncComponent);
 
 	CheckboxWidget checkbox;
@@ -259,7 +259,7 @@ void setupPlatformUI(int32_t width, int32_t height)
 	// RELOAD CONTROL
 
 	uiDesc = {};
-	uiDesc.mStartPosition = vec2(width * 0.7f, height * 0.9f);
+	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
 	uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 
 	ButtonWidget shaderReload;
@@ -269,7 +269,7 @@ void setupPlatformUI(int32_t width, int32_t height)
 
 	// API SWITCHING
 	uiDesc = {};
-	uiDesc.mStartPosition = vec2(width * 0.6f, height * 0.01f);
+	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
 	uiCreateComponent("API Switching", &uiDesc, &pAPISwitchingComponent);
 
 	static const char* pApiNames[] =
@@ -316,9 +316,12 @@ void setupPlatformUI(int32_t width, int32_t height)
 	pSelectGraphicCardWidget->pOnEdited = [](void* pUserData) {ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH }; requestReset(&resetDescriptor); };
 	REGISTER_LUA_WIDGET(pSelectGraphicCardWidget);
 #ifdef ENABLE_FORGE_SCRIPTING
-	LuaScriptDesc apiScriptDesc = {};
-	apiScriptDesc.pScriptFileName = "Test_API_Switching.lua";
-	luaDefineScripts(&apiScriptDesc, 1);
+	if (!pSettings->mBenchmarking)
+	{
+		LuaScriptDesc apiScriptDesc = {};
+		apiScriptDesc.pScriptFileName = "Test_API_Switching.lua";
+		luaDefineScripts(&apiScriptDesc, 1);
+	}
 #endif
 #endif
 }
@@ -519,7 +522,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			return EXIT_FAILURE;
 		}
 
-		setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
+		setupPlatformUI(pSettings);
 		pSettings->mInitialized = true;
 
 		if (!pApp->Load(&gReloadDescriptor))
@@ -592,7 +595,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 				if (!pApp->Init())
 					return EXIT_FAILURE;
 
-				setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
+				setupPlatformUI(pSettings);
 				pSettings->mInitialized = true;
 
 				if (!pApp->Load(&gReloadDescriptor))

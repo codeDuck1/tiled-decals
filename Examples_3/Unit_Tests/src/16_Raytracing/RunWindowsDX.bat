@@ -1,4 +1,4 @@
-
+..\..\..\..\Tools\python-3.6.0-embed-amd64\python.exe -u ..\..\..\..\PyBuild.py --defines --memtracking --printbuildoutput --runstep "AddTestingPreProcessor"
 
 set INSTALLPATH=
 
@@ -11,4 +11,6 @@ set OUTPATH=WindowsDXBenchmarks
 if not exist "%CD%\%OUTPATH%\" mkdir "%CD%\%OUTPATH%"
 
 "%INSTALLPATH%\MSBuild\Current\Bin\MSBuild.exe" /p:Configuration=Release;Platform=x64 "../../PC Visual Studio 2019/Unit_Tests.sln" /target:Examples\16_Raytracing
-start /d "../../PC Visual Studio 2019/x64/Release/16_Raytracing" 16_Raytracing.exe -f -b 512 -o "../../../../src/16_Raytracing/%OUTPATH%/" -api "D3D12"
+start /d "../../PC Visual Studio 2019/x64/Release/16_Raytracing" 16_Raytracing.exe -f -b 512 -o "../../../../src/16_Raytracing/%OUTPATH%/" --d3d12
+
+..\..\..\..\Tools\python-3.6.0-embed-amd64\python.exe -u ..\..\..\..\PyBuild.py --defines --memtracking --printbuildoutput --runstep "RemoveTestingPreProcessor"

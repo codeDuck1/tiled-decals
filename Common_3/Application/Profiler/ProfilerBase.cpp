@@ -4236,12 +4236,12 @@ void dumpProfileData(const char* appName, uint32_t nMaxFrames)
 	// Dump frames to file.
 	time_t t = time(0);
 
-	char tempName[128];
-	snprintf(tempName, 128, "%s", appName);
-	strcat(tempName, R"(Profile-%Y-%m-%d-%H.%M.%S.html)");
+	char time[64];
+	size_t timeLen = strftime(time, sizeof(time), R"(Profile-%Y-%m-%d-%H.%M.%S.html)", localtime(&t));
+	ASSERT(timeLen < 64);
 
-	char name[128] = {};
-	strftime(name, sizeof(name), tempName, localtime(&t));
+	char name[256] = {};
+	snprintf(name, sizeof(name), "%s%s", appName, time);
 	FileStream fh = {};
 	if (fsOpenStreamFromPath(RD_LOG, name, FM_WRITE, &fh))
 	{
@@ -4258,7 +4258,7 @@ void dumpBenchmarkData(IApp::Settings* pSettings, const char* outFilename, const
     time_t t = time(0);
 	unsigned char nameBuf[256];
 	bstring name = bemptyfromarr(nameBuf);
-	bformat(&name, "%s_%s", appName, outFilename);
+	bformat(&name, "%s", outFilename);
 
 	char time[64];
 	// bstrlib doesn't have strftime
