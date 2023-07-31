@@ -267,7 +267,7 @@ GamePlugin gGamePlugin = {};
 
 const uint AvoidCount = 20;
 #if defined(__ANDROID__)
-const uint MaxSpriteCount = 128;
+const uint MaxSpriteCount = 50;
 #else
 const uint MaxSpriteCount = 11000;
 #endif
