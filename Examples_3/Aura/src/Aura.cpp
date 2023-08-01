@@ -635,8 +635,13 @@ public:
 		aura::CPUPropagationParams cpuParams;
 		fillAuraParams(&params, &cpuParams);
 
-		initAura(pRenderer, 1024, 1024, params, gDataBufferCount, gRSMCascadeCount, &pAura);
-
+		aura::LightPropagationCascadeDesc cascades[gRSMCascadeCount] =
+		{
+			{ gLPVCascadeSpans[0], 0.1f, 0 },
+			{ gLPVCascadeSpans[1], 1.0f, 0 },
+			{ gLPVCascadeSpans[2], 10.0f, 0 },
+		};
+		initAura(pRenderer, 1024, 1024, params, gDataBufferCount, gRSMCascadeCount, cascades, &pAura);
 
 #if defined(ENABLE_CPU_PROPAGATION)
 		initTaskManager(&pTaskManager);
@@ -1838,15 +1843,6 @@ public:
 	{
 		const uint32_t width = mSettings.mWidth;
 		const uint32_t height = mSettings.mHeight;
-
-		aura::LightPropagationCascadeDesc cascades[gRSMCascadeCount] =
-		{
-			{ gLPVCascadeSpans[0], 0.1f, 0 },
-			{ gLPVCascadeSpans[1], 1.0f, 0 },
-			{ gLPVCascadeSpans[2], 10.0f, 0 },
-		};
-		aura::addRenderTargets(cascades);
-
 		/************************************************************************/
 		/************************************************************************/
 		ClearValue optimizedDepthClear = {{1.0f, 0}};
@@ -1949,8 +1945,6 @@ public:
 
 	void removeRenderTargets()
 	{
-		aura::removeRenderTargets();
-
 		removeRenderTarget(pRenderer, pDepthBuffer);
 		removeRenderTarget(pRenderer, pRenderTargetVBPass);
 

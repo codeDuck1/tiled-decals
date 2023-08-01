@@ -22,7 +22,6 @@
 		B225219F25E7B76E002CBF00 /* LightPropagationCascade.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B225219B25E7B76E002CBF00 /* LightPropagationCascade.cpp */; };
 		B22521A525E7B79D002CBF00 /* AuraVector.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B22521A225E7B79D002CBF00 /* AuraVector.cpp */; };
 		B22617DA25F0DC77007EDBC7 /* AuraMemoryManagerImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B22617D925F0DC76007EDBC7 /* AuraMemoryManagerImpl.cpp */; };
-		B22617DE25F0DCAC007EDBC7 /* AuraRendererImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B22617DD25F0DCAC007EDBC7 /* AuraRendererImpl.cpp */; };
 		B235DC7D20EC387500592362 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7B20EC387500592362 /* Metal.framework */; };
 		B235DC7E20EC387500592362 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7C20EC387500592362 /* MetalKit.framework */; };
 		B235DC8020EC387C00592362 /* ModelIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7F20EC387C00592362 /* ModelIO.framework */; };
@@ -127,10 +126,10 @@
 		B22521AC25E7B82D002CBF00 /* IAuraMemoryManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IAuraMemoryManager.h; path = "../../../../../Custom-Middleware/Aura/Interfaces/IAuraMemoryManager.h"; sourceTree = "<group>"; };
 		B22521AD25E7B82D002CBF00 /* IAuraRenderer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IAuraRenderer.h; path = "../../../../../Custom-Middleware/Aura/Interfaces/IAuraRenderer.h"; sourceTree = "<group>"; };
 		B22617D925F0DC76007EDBC7 /* AuraMemoryManagerImpl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = AuraMemoryManagerImpl.cpp; path = ../../src/AuraMiddlewareImpl/AuraMemoryManagerImpl.cpp; sourceTree = "<group>"; };
-		B22617DD25F0DCAC007EDBC7 /* AuraRendererImpl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = AuraRendererImpl.cpp; path = ../../src/AuraMiddlewareImpl/AuraRendererImpl.cpp; sourceTree = "<group>"; };
 		B235DC7B20EC387500592362 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		B235DC7C20EC387500592362 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B235DC7F20EC387C00592362 /* ModelIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ModelIO.framework; path = System/Library/Frameworks/ModelIO.framework; sourceTree = SDKROOT; };
+		B26436D62A73176C002C7132 /* LightPropagationRenderer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = LightPropagationRenderer.h; path = "../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationRenderer.h"; sourceTree = "<group>"; };
 		B296CD80261F501E0011E416 /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		B296CDA2261F51BD0011E416 /* lpvSHMaths.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = lpvSHMaths.h; path = "../../../../../Custom-Middleware/Aura/Shaders/FSL/lpvSHMaths.h"; sourceTree = "<group>"; };
 		B296CDA3261F51BD0011E416 /* lpvVisualize.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = lpvVisualize.vert.fsl; path = "../../../../../Custom-Middleware/Aura/Shaders/FSL/lpvVisualize.vert.fsl"; sourceTree = "<group>"; };
@@ -196,7 +195,6 @@
 		B204599225EE5797004548FC /* AuraMiddlewareImpl */ = {
 			isa = PBXGroup;
 			children = (
-				B22617DD25F0DCAC007EDBC7 /* AuraRendererImpl.cpp */,
 				B22617D925F0DC76007EDBC7 /* AuraMemoryManagerImpl.cpp */,
 				B204599425EE57E0004548FC /* AuraTaskManagerImpl.cpp */,
 				B204599325EE57E0004548FC /* TaskManager.cpp */,
@@ -239,6 +237,7 @@
 		B225218625E7B6A5002CBF00 /* LightPropagation */ = {
 			isa = PBXGroup;
 			children = (
+				B26436D62A73176C002C7132 /* LightPropagationRenderer.h */,
 				B225219B25E7B76E002CBF00 /* LightPropagationCascade.cpp */,
 				B225219625E7B76E002CBF00 /* LightPropagationCascade.h */,
 				B225219A25E7B76E002CBF00 /* LightPropagationCPUContext.cpp */,
@@ -608,7 +607,6 @@
 				B22521A525E7B79D002CBF00 /* AuraVector.cpp in Sources */,
 				B225219E25E7B76E002CBF00 /* LightPropagationCPUContext.cpp in Sources */,
 				B20459A125EE58DD004548FC /* MTScheduler.cpp in Sources */,
-				B22617DE25F0DCAC007EDBC7 /* AuraRendererImpl.cpp in Sources */,
 				E94B94B5234C3589006EA1F3 /* macOSAppDelegate.m in Sources */,
 				B22617DA25F0DC77007EDBC7 /* AuraMemoryManagerImpl.cpp in Sources */,
 				B204599725EE57E0004548FC /* AuraTaskManagerImpl.cpp in Sources */,

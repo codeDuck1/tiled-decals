@@ -99,9 +99,6 @@
     <ClCompile Include="..\src\AuraMiddlewareImpl\AuraMemoryManagerImpl.cpp">
       <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\AuraMiddlewareImpl\AuraRendererImpl.cpp">
-      <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\AuraMiddlewareImpl\AuraTaskManagerImpl.cpp">
       <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
     </ClCompile>
@@ -126,9 +123,6 @@
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraMemoryManager.h">
       <Filter>Custom-Middleware\Aura\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraRenderer.h">
-      <Filter>Custom-Middleware\Aura\Interfaces</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Interfaces\IAuraTaskManager.h">
       <Filter>Custom-Middleware\Aura\Interfaces</Filter>
     </ClInclude>
@@ -139,6 +133,9 @@
       <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationGrid.h">
+      <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationRenderer.h">
       <Filter>Custom-Middleware\Aura\LightPropagation</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\LightPropagation\LightPropagationVolume.h">

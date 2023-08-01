@@ -24,6 +24,7 @@
       <File Name="../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationCascade.h"/>
       <File Name="../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationCPUContext.h"/>
       <File Name="../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationGrid.h"/>
+      <File Name="../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationRenderer.h"/>
       <File Name="../../../../../Custom-Middleware/Aura/LightPropagation/LightPropagationVolume.h"/>
     </VirtualDirectory>
     <VirtualDirectory Name="Config">
@@ -32,7 +33,6 @@
     </VirtualDirectory>
     <VirtualDirectory Name="Interfaces">
       <File Name="../../../../../Custom-Middleware/Aura/Interfaces/IAuraMemoryManager.h"/>
-      <File Name="../../../../../Custom-Middleware/Aura/Interfaces/IAuraRenderer.h"/>
       <File Name="../../../../../Custom-Middleware/Aura/Interfaces/IAuraTaskManager.h"/>
     </VirtualDirectory>
     <VirtualDirectory Name="Math">
@@ -68,7 +68,6 @@
   <VirtualDirectory Name="AuraMiddlewareImpl">
     <File Name="../../src/AuraMiddlewareImpl/TaskManager.h"/>
     <File Name="../../src/AuraMiddlewareImpl/AuraMemoryManagerImpl.cpp"/>
-    <File Name="../../src/AuraMiddlewareImpl/AuraRendererImpl.cpp"/>
     <File Name="../../src/AuraMiddlewareImpl/AuraTaskManagerImpl.cpp"/>
     <File Name="../../src/AuraMiddlewareImpl/TaskManager.cpp"/>
   </VirtualDirectory>
