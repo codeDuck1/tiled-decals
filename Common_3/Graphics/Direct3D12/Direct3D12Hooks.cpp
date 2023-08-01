@@ -164,11 +164,6 @@ HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
 	return pQueue->mDx.pQueue->Signal(pFence, fenceValue);
 }
 
-HRESULT hook_signal_flush(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
-{
-	return hook_signal(pQueue, pFence, fenceValue);
-}
-
 extern void hook_fill_gpu_desc(ID3D12Device* pDevice, D3D_FEATURE_LEVEL featureLevel, GpuDesc* pInOutDesc)
 {
 	// Query the level of support of Shader Model.
