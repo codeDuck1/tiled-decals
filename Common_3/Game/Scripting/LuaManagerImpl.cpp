@@ -156,7 +156,7 @@ static int msghandler(lua_State* L)
 	luaL_traceback(L, L, msg, 1); /* append a standard traceback */
 	LOGF(eERROR, "Script error: %s\n", msg);
 #ifdef AUTOMATED_TESTING
-	ASSERT(!"Lua script error encountered during automated testing");
+	ASSERTFAIL("Lua script error encountered during automated testing");
 #endif
 	return 1; /* return the traceback */
 }
@@ -180,6 +180,9 @@ bool RunScriptFile(const char* scriptFile, lua_State* L)
 
 	if (!fsOpenStreamFromPath(RD_SCRIPTS, scriptFile, FM_READ, &fh))
 	{
+#ifdef AUTOMATED_TESTING
+		ASSERTFAIL("Can't load script %s\n", scriptFile);
+#endif
 		return false;
 	}
 

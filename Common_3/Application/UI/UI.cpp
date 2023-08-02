@@ -118,7 +118,10 @@ typedef struct UserInterface
 	bool             mPostUpdateKeyDownStates[645] = { false };
 
 	// Since gestures events always come first, we want to dismiss any other inputs after that
-	bool				mHandledGestures = false;
+	bool			mHandledGestures = false;
+	
+	// Stops rendering UI elements (disables command recording)
+	bool			mEnableRendering = true;
 
 } UserInterface;
 
@@ -2745,6 +2748,13 @@ void unloadUserInterface(uint32_t unloadType)
 void cmdDrawUserInterface(Cmd* cmd)
 {
 #ifdef ENABLE_FORGE_UI
+
+	// Early return if UI rendering has been disabled
+	if (!pUserInterface->mEnableRendering)
+	{
+		return;
+	}
+
 	extern void drawProfilerUI();
 	drawProfilerUI();
 
@@ -3192,6 +3202,24 @@ bool uiIsFocused()
 	ImGui::SetCurrentContext(pUserInterface->context);
 	ImGuiIO& io = ImGui::GetIO();
 	return io.WantCaptureMouse || io.WantCaptureKeyboard || io.NavVisible;
+#else
+	return false;
+#endif
+}
+
+void uiToggleRendering(bool enabled)
+{
+#ifdef ENABLE_FORGE_UI
+	ASSERT(pUserInterface);
+	pUserInterface->mEnableRendering = enabled;
+#endif
+}
+
+bool uiIsRenderingEnabled()
+{
+#ifdef ENABLE_FORGE_UI
+	ASSERT(pUserInterface);
+	return pUserInterface->mEnableRendering;
 #else
 	return false;
 #endif

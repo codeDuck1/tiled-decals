@@ -41,3 +41,6 @@
 
 #Custom-Middleware/Ephemeris : master
 ## Custom-Middleware Repo next to Forge. Used by Jenkins.
+
+#JenkinsReferenceImages : master
+## JenkinsReferenceImages Repo next to Forge. Used by Jenkins.

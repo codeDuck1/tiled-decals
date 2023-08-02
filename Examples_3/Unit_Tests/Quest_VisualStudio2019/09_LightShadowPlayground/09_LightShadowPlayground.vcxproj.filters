@@ -15,15 +15,6 @@
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_0.lua">
-      <Filter>Scripts</Filter>
-    </None>
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_2.lua">
-      <Filter>Scripts</Filter>
-    </None>
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_4.lua">
-      <Filter>Scripts</Filter>
-    </None>
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua">
       <Filter>Scripts</Filter>
     </None>

@@ -46,7 +46,6 @@
 #include "../../Application/Interfaces/IProfiler.h"
 #include "../../Application/Interfaces/IApp.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
-
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IUI.h"
@@ -312,17 +311,17 @@ bool initBaseSubsystems(IApp* app)
 	return true;
 }
 
-void updateBaseSubsystems(float deltaTime)
+void updateBaseSubsystems(float deltaTime, bool appDrawn)
 {
 	// Not exposed in the interface files / app layer
-	extern void platformUpdateLuaScriptingSystem();
+	extern void platformUpdateLuaScriptingSystem(bool appDrawn);
 	extern void platformUpdateUserInterface(float deltaTime);
 	extern void platformUpdateWindowSystem();
 
 	platformUpdateWindowSystem();
 
 #ifdef ENABLE_FORGE_SCRIPTING
-	platformUpdateLuaScriptingSystem();
+	platformUpdateLuaScriptingSystem(appDrawn);
 #endif
 
 #ifdef ENABLE_FORGE_UI
@@ -404,10 +403,14 @@ void setupPlatformUI(int32_t width, int32_t height)
 		pSelectApUIWidget->pOnEdited = [](void* pUserData){ ResetDesc resetDesc; resetDesc.mType = RESET_TYPE_API_SWITCH; requestReset(&resetDesc); };
 
 #ifdef ENABLE_FORGE_SCRIPTING
-		REGISTER_LUA_WIDGET(pSelectApUIWidget);
-		LuaScriptDesc apiScriptDesc = {};
-		apiScriptDesc.pScriptFileName = "Test_API_Switching.lua";
-		luaDefineScripts(&apiScriptDesc, 1);
+	const char* sDefaultLuaScripts[] = { "Test_Default.lua", "Test_API_Switching.lua" };
+	const uint32_t numScripts = sizeof(sDefaultLuaScripts) / sizeof(sDefaultLuaScripts[0]);
+	LuaScriptDesc scriptDescs[numScripts] = {};
+	for (uint32_t i = 0; i < numScripts; ++i) 
+	{
+		scriptDescs[i].pScriptFileName = sDefaultLuaScripts[i];
+	}
+	luaDefineScripts(scriptDescs, numScripts);
 #endif
 	}
 #endif
@@ -489,10 +492,10 @@ int AndroidMain(void* param, IApp* app)
 		}
 	}
 
-	//Used for automated testing, if enabled app will exit after 120 frames
+	//Used for automated testing, if enabled app will exit after DEFAULT_AUTOMATION_FRAME_COUNT (240) frames
 #ifdef AUTOMATED_TESTING
 	uint32_t	testingFrameCount = 0;
-	uint32_t	targetFrameCount = 120;
+	uint32_t	targetFrameCount = DEFAULT_AUTOMATION_FRAME_COUNT;
 #endif
 
 	initCpuInfo(&gCpu, pJavaEnv);
@@ -572,6 +575,7 @@ int AndroidMain(void* param, IApp* app)
 	}
 #endif
 
+	bool baseSubsystemAppDrawn = false;
 	bool quit = false;
 	while (!quit)
 	{
@@ -594,6 +598,10 @@ int AndroidMain(void* param, IApp* app)
 		if (deltaTime > 0.15f)
 			deltaTime = 0.05f;
 
+#if defined(AUTOMATED_TESTING)
+		// Used to keep screenshot results consistent across CI runs
+		deltaTime = AUTOMATION_FIXED_FRAME_TIME;
+#endif
 
 		handleMessages(&gWindow);
 
@@ -605,8 +613,8 @@ int AndroidMain(void* param, IApp* app)
 		}
 
 		// UPDATE BASE INTERFACES
-		updateBaseSubsystems(deltaTime);
-
+		updateBaseSubsystems(deltaTime, baseSubsystemAppDrawn);
+		baseSubsystemAppDrawn = false;
 
 		if (isActive && isLoaded && gResetDescriptor.mType != RESET_TYPE_NONE)
 		{
@@ -694,6 +702,7 @@ int AndroidMain(void* param, IApp* app)
 		// UPDATE APP
 		pApp->Update(deltaTime);
 		pApp->Draw();
+		baseSubsystemAppDrawn = true;
 
 		if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 		{

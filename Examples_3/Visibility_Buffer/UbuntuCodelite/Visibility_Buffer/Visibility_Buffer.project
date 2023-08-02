@@ -107,6 +107,7 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/UbuntuCodelite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/GPUCfg/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/Graphics/gpu.data $(ProjectPath)/$(ConfigurationName)/GPUCfg/gpu.data</Command>
         <Command Enabled="no"># Textures</Command>
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/SanMiguel_3/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Meshes</Command>
@@ -115,6 +116,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -192,6 +195,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../Resources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

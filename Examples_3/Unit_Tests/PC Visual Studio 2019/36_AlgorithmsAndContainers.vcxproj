@@ -91,8 +91,7 @@
     </Manifest>
     <PostBuildEvent>
       <Command>%(Command)
-
-</Command>
+xcopy "$(ProjectDir)..\UnitTestResources\Scripts\*.*" "$(TargetDir)Scripts\" /s /y</Command>
     </PostBuildEvent>
     <CustomBuildStep>
       <Command>%(Command) 
@@ -144,8 +143,7 @@
     </Manifest>
     <PostBuildEvent>
       <Command>%(Command)
-
-</Command>
+xcopy "$(ProjectDir)..\UnitTestResources\Scripts\*.*" "$(TargetDir)Scripts\" /s /y</Command>
     </PostBuildEvent>
     <CustomBuildStep>
       <Command>%(Command) 

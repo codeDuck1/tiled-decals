@@ -66,6 +66,7 @@ float          gGuiTransparency = 0.1f;
 
 bool gProfilerWidgetUIEnabled = false;
 bool gProfilerWidgetMenuUIEnabled = false;
+bool gProfilerDrawingEnabled = true;
 // To re-alloc all dynamic data when screen resize unloads it.
 bool   gUnloaded = true;
 float2 gCurrWindowSize;
@@ -1275,7 +1276,7 @@ float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfi
 	ASSERT(pDrawDesc);
 
 	GpuProfiler* pGpuProfiler = getGpuProfiler(nProfileToken);
-	if (!pGpuProfiler)
+	if (!pGpuProfiler || !gProfilerDrawingEnabled)
 	{
 		return float2(0.f, 0.f);
 	}
@@ -1297,6 +1298,11 @@ float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfi
 
 float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDrawDesc)
 {
+	if (!gProfilerDrawingEnabled)
+	{
+		return float2(0.f, 0.f);
+	}
+
 #ifdef ENABLE_FORGE_FONTS
 	ASSERT(pDrawDesc);
 
@@ -1682,6 +1688,7 @@ void profileUpdateWidgetUI(Profile& S)
 
 void toggleProfilerUI(bool active) { gProfilerWidgetUIEnabled = active; }
 void toggleProfilerMenuUI(bool active) { gProfilerWidgetMenuUIEnabled = active; }
+void toggleProfilerDrawing(bool active) { gProfilerDrawingEnabled = active; }
 
 void drawProfilerUI()
 {
@@ -5017,4 +5024,5 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 void drawProfilerUI() {}
 void toggleProfilerUI(bool active) {}
 void toggleProfilerMenuUI(bool active) {}
+void toggleProfilerDrawing(bool active) {}
 #endif

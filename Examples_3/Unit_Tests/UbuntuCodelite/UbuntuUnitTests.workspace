@@ -31,6 +31,7 @@
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="38_AmbientOcclusion_GTAO" Path="38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.project" Active="No"/>
   <Project Name="35_VariableRateShading" Path="35_VariableRateShading/35_VariableRateShading.project" Active="No"/>
+  <Project Name="basisu" Path="basisu/basisu.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>
@@ -75,6 +76,7 @@
       <Project Name="21_Animations" ConfigName="Debug"/>
       <Project Name="38_AmbientOcclusion_GTAO" ConfigName="Debug"/>
       <Project Name="35_VariableRateShading" ConfigName="Debug"/>
+      <Project Name="basisu" ConfigName="Debug"/>
     </WorkspaceConfiguration>
     <WorkspaceConfiguration Name="Release">
       <Environment/>
@@ -118,6 +120,7 @@
       <Project Name="21_Animations" ConfigName="Release"/>
       <Project Name="38_AmbientOcclusion_GTAO" ConfigName="Release"/>
       <Project Name="35_VariableRateShading" ConfigName="Release"/>
+      <Project Name="basisu" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

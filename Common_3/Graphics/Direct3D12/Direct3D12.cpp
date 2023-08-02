@@ -72,6 +72,10 @@
 #include "../ThirdParty/OpenSource/ags/AgsHelper.h"
 #include "../ThirdParty/OpenSource/nvapi/NvApiHelper.h"
 
+#if defined(AUTOMATED_TESTING)
+#include "../../Application/Interfaces/IScreenshot.h"
+#endif
+
 #if !defined(_WINDOWS) && !defined(XBOX)
 #error "Windows is needed!"
 #endif
@@ -6361,6 +6365,11 @@ void d3d12_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 		filter.DenyList.pIDList = hide;
 		pRenderer->pDebugValidation->PushStorageFilter(&filter);
 	}
+#endif
+
+#if defined(AUTOMATED_TESTING)
+	//take a screenshot
+	captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
 #endif
 
 	SwapChain* pSwapChain = pDesc->pSwapChain;

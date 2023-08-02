@@ -23,10 +23,12 @@
 */
 
 #include "Interfaces/IScreenshot.h"
+#include "Interfaces/IProfiler.h"
 
 #if defined(ENABLE_SCREENSHOT)
 #include "../Utilities/Math/MathTypes.h"
 
+#include "Interfaces/IUI.h"
 #include "../Utilities/Interfaces/ILog.h"
 #include "../Utilities/Interfaces/IFileSystem.h"
 #include "../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
@@ -49,13 +51,24 @@ static CmdPool*    pCmdPool = 0;
 static Renderer*   pRendererRef = 0;
 extern PlatformParameters gPlatformParameters;
 
+bool gCaptureFlag = false;
+char gScreenshotName[FS_MAX_PATH] = "";
+
+// Hide or show the UI depending on the current state of gCaptureFlag
+void updateUIVisibility() {
+	bool shouldShowUI = !gCaptureFlag;
+	uiToggleRendering(shouldShowUI);
+	toggleProfilerDrawing(shouldShowUI);
+}
+
 void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
 {
 	ASSERT(pRenderer);
 	ASSERT(pGraphicsQueue);
+	ASSERTMSG(!pRendererRef, "initScreenshotInterface called but resources were already allocated.");
 
 	pRendererRef = pRenderer;
-
+	
 	// Allocate a command buffer for the GPU work. We use the app's rendering queue to avoid additional sync.
 	CmdPoolDesc cmdPoolDesc = {};
 	cmdPoolDesc.pQueue = pGraphicsQueue;
@@ -65,10 +78,12 @@ void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
 	CmdDesc cmdDesc = {};
 	cmdDesc.pPool = pCmdPool;
 	addCmd(pRenderer, &cmdDesc, &pCmd);
+
+	updateUIVisibility();
 }
+
 // Helper function to generate screenshot data. Not part of IScreenshot.h
-void mapRenderTarget(
-	Renderer* pRenderer, Queue* pQueue, Cmd* pCmd, RenderTarget* pRenderTarget, ResourceState currentResourceState, void* pImageData)
+void mapRenderTarget(Renderer* pRenderer, Queue* pQueue, Cmd* pCmd, RenderTarget* pRenderTarget, ResourceState currentResourceState, void* pImageData)
 {
 	ASSERT(pImageData);
 	ASSERT(pRenderTarget);
@@ -285,8 +300,8 @@ void mapRenderTarget(
 
 	beginCmd(pCmd);
 
-	RenderTargetBarrier srcBarrier = { pRenderTarget, currentResourceState, RESOURCE_STATE_COPY_SOURCE };
-	cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
+	TextureBarrier srcBarrier = { pRenderTarget->pTexture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_COPY_SOURCE };
+	cmdResourceBarrier(pCmd, 0, 0, 1, &srcBarrier, 0, 0);
 
 	if (!pCmd->pBlitEncoder)
 	{
@@ -304,8 +319,8 @@ void mapRenderTarget(
 				   destinationBytesPerRow:pRenderTarget->mWidth * formatByteWidth
 				 destinationBytesPerImage:bufferDesc.mSize];
 
-	srcBarrier = { pRenderTarget, RESOURCE_STATE_COPY_SOURCE, currentResourceState };
-	cmdResourceBarrier(pCmd, 0, 0, 0, 0, 1, &srcBarrier);
+	srcBarrier = { pRenderTarget->pTexture, RESOURCE_STATE_COPY_SOURCE, RESOURCE_STATE_COPY_DEST };
+	cmdResourceBarrier(pCmd, 0, 0, 1, &srcBarrier, 0, 0);
 
 	endCmd(pCmd);
 
@@ -330,8 +345,10 @@ void mapRenderTarget(
 #endif
 }
 
-bool prepareScreenshot(SwapChain* pSwapChain)
+bool prepareScreenshot(SwapChain*  pSwapChain)
 {
+	ASSERT(pSwapChain);
+	
 #if defined(METAL)
 	if(@available(ios 13.0, *))
 	{
@@ -346,12 +363,17 @@ bool prepareScreenshot(SwapChain* pSwapChain)
 	return true;
 }
 
-void captureScreenshot(
-	SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
+void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool noAlpha, bool forceFlipRedBlue)
 {
+	if (!gCaptureFlag)
+		return;
+	
+	if(!prepareScreenshot(pSwapChain))
+		return;
+
 	ASSERT(pRendererRef);
-	ASSERT(pCmdPool->pQueue);
 	ASSERT(pSwapChain);
+	ASSERT(pCmdPool->pQueue);
 	// initScreenshotInterface not called.
 	ASSERT(pCmd);
 
@@ -381,10 +403,13 @@ void captureScreenshot(
 	resetCmdPool(pRendererRef, pCmdPool);
 
 	// Generate image data buffer.
-	mapRenderTarget(pRendererRef, pCmdPool->pQueue, pCmd, pRenderTarget, renderTargetCurrentState, alloc);
+	mapRenderTarget(pRendererRef, pCmdPool->pQueue, pCmd, pRenderTarget, RESOURCE_STATE_PRESENT, alloc);
 
 	// Flip the BGRA to RGBA
-	const bool flipRedBlueChannel = pRenderTarget->mFormat != TinyImageFormat_R8G8B8A8_UNORM;
+	const bool flipRedBlueChannel = forceFlipRedBlue ||
+		!(pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_UNORM ||
+		  pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_SRGB);
+
 	if (flipRedBlueChannel)
 	{
 		int8_t* imageData = ((int8_t*)alloc);
@@ -407,27 +432,35 @@ void captureScreenshot(
 	if (noAlpha)
 	{
 		uint8_t* imageData = ((uint8_t*)alloc);
-		for (uint32_t i = 3; i < (uint32_t)(pRenderTarget->mWidth * pRenderTarget->mHeight * byteSize); i += byteSize)
+
+		for (uint32_t i = 0; i < pRenderTarget->mWidth * pRenderTarget->mHeight; i++)
 		{
-			imageData[i] = 255u;
+			void* dst = &imageData[i * 3]; //RGB
+			void* src = &imageData[i * 4]; //RGBA
+			memmove(dst, src, byteSize);
 		}
+
+		byteSize = byteSize - 1;
+		channelCount = channelCount - 1;
 	}
 
-	// Convert image data to png.
+	// Convert image data to png. Use global stbi_write_png_compression_level to configure compression level
+	stbi_write_png_compression_level = 4; // Default is 8, which takes longer to process
 	int            len = 0;
 	unsigned char* png = stbi_write_png_to_mem(
 		(unsigned char*)alloc, pRenderTarget->mWidth * byteSize, pRenderTarget->mWidth, pRenderTarget->mHeight, channelCount, &len);
 
 	// Save png to disk.
 	FileStream fs = {};
-	if (fsOpenStreamFromPath(RD_SCREENSHOTS, pngFileName, FM_WRITE, &fs))
+	if (fsOpenStreamFromPath(RD_SCREENSHOTS, gScreenshotName, FM_WRITE, &fs))
 	{
-		fsWriteToStream(&fs, png, (size_t)len);
-		fsCloseStream(&fs);
+		LOGF(eINFO, "Writing screenshot to %s", gScreenshotName);
+		VERIFY(fsWriteToStream(&fs, png, (size_t)len) == (size_t)len);
+		VERIFY(fsCloseStream(&fs));
 	}
 	else
 	{
-		LOGF(eERROR, "Failed to open file for a screenchot: %s", pngFileName);
+		LOGF(eERROR, "Failed to open file for a screenshot: %s", gScreenshotName);
 	}
 
 	tf_free(alloc);
@@ -440,25 +473,37 @@ void captureScreenshot(
 		layer.framebufferOnly = true;
 	}
 #endif
-}
 
-void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName)
-{
-	captureScreenshot(pSwapChain, swapChainRtIndex, renderTargetCurrentState, pngFileName, true);
+	gCaptureFlag = false;
+	updateUIVisibility();
 }
 
 void exitScreenshotInterface()
 {
-	removeCmd(pRendererRef, pCmd);
-	removeCmdPool(pRendererRef, pCmdPool);
+	if (pCmd != NULL)
+	{
+		removeCmd(pRendererRef, pCmd);
+		pCmd = NULL;
+	}
+	if (pRendererRef != NULL)
+	{
+		removeCmdPool(pRendererRef, pCmdPool);
+		pCmdPool = NULL;
+	}
+	pRendererRef = NULL;
 }
-#else
-void initScreenshotInterface(Renderer* pRenderer, Queue* pQueue) {}
-bool prepareScreenshot(SwapChain* pSwapChain) { return false; }
-void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName) {}
-void captureScreenshot(
-	SwapChain* pSwapChain, uint32_t swapChainRtIndex, ResourceState renderTargetCurrentState, const char* pngFileName, bool noAlpha)
+
+void setCaptureScreenshot(const char* name)
 {
+	gCaptureFlag = true;
+	strncpy(gScreenshotName, name, sizeof(gScreenshotName));
+	updateUIVisibility();
 }
+
+#else
+void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue) {}
+bool prepareScreenshot() { return false; }
+void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool noAlpha, bool forceFlipRedBlue) {}
 void exitScreenshotInterface() {}
+void setCaptureScreenshot(const char* name) {}
 #endif

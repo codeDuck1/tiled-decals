@@ -93,6 +93,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -177,6 +179,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX"</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

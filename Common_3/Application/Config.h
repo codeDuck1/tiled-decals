@@ -319,6 +319,13 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define VISIBILITY_BUFFER_GEOMETRY_SET_BITS 2
 #define VISIBILITY_BUFFER_MAX_NUM_BUFFERS 2
 
+#if defined(AUTOMATED_TESTING)
+// Used for automated testing, the app will exit after 240 frames
+#define DEFAULT_AUTOMATION_FRAME_COUNT 240
+// Used for automated testing, emulates 60fps to ensure screenshots always look the same
+#define AUTOMATION_FIXED_FRAME_TIME 0.0167f
+#endif
+
 //////////////////////////////////////////////
 //// Build related options
 //////////////////////////////////////////////

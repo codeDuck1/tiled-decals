@@ -5,5 +5,5 @@ if plat ~= "Unsupported" then
 	loader.SetrecommendedwindowrectangleOnEdited()
 	loader.BorderlessOnEdited()
 	
-	loader.SetCounter(3)
+	loader.SetCounter(2)
 end

@@ -167,11 +167,9 @@ bool                bDrawCubes                                = true;
 FontDrawDesc gFrameTimeDraw;
 uint32_t gFontID = 0;
 
-bool gTakeScreenshot = false;
 void takeScreenshot(void* pUserData)
 {
-	if (!gTakeScreenshot)
-		gTakeScreenshot = true;
+	setCaptureScreenshot("35_VariableRateShading.png");
 }
 
 class VariableRateShading: public IApp
@@ -189,6 +187,8 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,		   "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS,		   "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,		   "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_SCREENSHOTS,     "Screenshots");
+
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
@@ -217,8 +217,6 @@ public:
 		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
-
-		initScreenshotInterface(pRenderer, pGraphicsQueue);
 
 		initResourceLoaderInterface(pRenderer);
 		// Load textures
@@ -430,7 +428,6 @@ public:
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
-		exitScreenshotInterface();
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
@@ -490,6 +487,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -525,6 +524,8 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -824,17 +825,6 @@ public:
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.mSubmitDone = true;
-
-		// Capture screenshot before presentation.
-		if (gTakeScreenshot)
-		{
-			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if(prepareScreenshot(pSwapChain))
-			{
-				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, GetName());
-				gTakeScreenshot = false;
-			}
-		}
 
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();

@@ -37,6 +37,7 @@
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
@@ -591,6 +592,8 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES, "Meshes");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
+
 		/************************************************************************/
 		// 01 Init Raytracing
 		/************************************************************************/
@@ -1013,6 +1016,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pQueue);
+
 		return true;
 	}
 
@@ -1060,6 +1065,8 @@ public:
 				removeShaders();
 			}
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -1155,7 +1162,7 @@ public:
 			cb.mZ1PlaneSize = float2(1.0f / projMat.getElem(0, 0), 1.0f / projMat.getElem(1, 1));
 			cb.mLightDirection = v3ToF3(normalize(f3Tov3(mLightDirection)));
 
-			cb.mRandomSeed = (float)sin((double)getUSec(false));
+			cb.mRandomSeed = randomFloat01();
 
 			// Loop through the first 16 items in the Halton sequence.
 			// The Halton sequence takes one-based indices.

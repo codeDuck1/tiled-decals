@@ -14,3 +14,10 @@ loader.SetAnimateCamera(1)
 loader.SetSkybox(0)
 loader.SetEnvironmentLighting(0)
 loader.SetCounter(10)
+
+local selectedAPIIndex = 0
+if loader.GetSelectAPI ~= nil then
+	selectedAPIIndex = loader.GetSelectAPI()
+end
+loader.SetScreenshotName("API" .. selectedAPIIndex .. "_" .. "Metal")
+loader.TakeScreenshotOnEdited()

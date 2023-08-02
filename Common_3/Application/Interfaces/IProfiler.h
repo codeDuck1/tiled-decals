@@ -90,6 +90,9 @@ FORGE_API void toggleProfilerUI(bool active);
 // Toggle profiler menu display on/off.
 FORGE_API void toggleProfilerMenuUI(bool active);
 
+// Toggle profiler display on/off. Includes system information. Used when taking screenshots.
+FORGE_API void toggleProfilerDrawing(bool active);
+
 //------ Gpu profiler ------------//
 
 // Call only after initProfiler(), for manually adding Gpu Profilers

@@ -186,18 +186,18 @@ bool initBaseSubsystems()
 	return true; 
 }
 
-void updateBaseSubsystems(float deltaTime)
+void updateBaseSubsystems(float deltaTime, bool appDrawn)
 {
 	// Not exposed in the interface files / app layer
-	extern void platformUpdateLuaScriptingSystem();
+	extern void platformUpdateLuaScriptingSystem(bool appDrawn);
 	extern void platformUpdateUserInterface(float deltaTime);
 	extern void platformUpdateWindowSystem();
 
 	platformUpdateWindowSystem(); 
 
 #ifdef ENABLE_FORGE_SCRIPTING
-	extern void platformUpdateLuaScriptingSystem();
-	platformUpdateLuaScriptingSystem();
+	extern void platformUpdateLuaScriptingSystem(bool appDrawn);
+	platformUpdateLuaScriptingSystem(appDrawn);
 #endif
 
 #ifdef ENABLE_FORGE_UI
@@ -316,12 +316,14 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	pSelectGraphicCardWidget->pOnEdited = [](void* pUserData) {ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH }; requestReset(&resetDescriptor); };
 	REGISTER_LUA_WIDGET(pSelectGraphicCardWidget);
 #ifdef ENABLE_FORGE_SCRIPTING
-	if (!pSettings->mBenchmarking)
+	const char* sDefaultLuaScripts[] = { "Test_Default.lua", "Test_API_Switching.lua" };
+	const uint32_t numScripts = sizeof(sDefaultLuaScripts) / sizeof(sDefaultLuaScripts[0]);
+	LuaScriptDesc scriptDescs[numScripts] = {};
+	for (uint32_t i = 0; i < numScripts; ++i) 
 	{
-		LuaScriptDesc apiScriptDesc = {};
-		apiScriptDesc.pScriptFileName = "Test_API_Switching.lua";
-		luaDefineScripts(&apiScriptDesc, 1);
+		scriptDescs[i].pScriptFileName = sDefaultLuaScripts[i];
 	}
+	luaDefineScripts(scriptDescs, numScripts);
 #endif
 #endif
 }
@@ -385,10 +387,10 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
 	initWindowClass();
 
-	//Used for automated testing, if enabled app will exit after 120 frames
+	//Used for automated testing, if enabled app will exit after DEFAULT_AUTOMATION_FRAME_COUNT (240) frames
 #if defined(AUTOMATED_TESTING)
 	uint32_t frameCounter = 0;
-	uint32_t targetFrameCount = 120;
+	uint32_t targetFrameCount = DEFAULT_AUTOMATION_FRAME_COUNT;
 #endif
 
 	initCpuInfo(&gCpu);
@@ -536,6 +538,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 	if (pSettings->mBenchmarking) setAggregateFrames(targetFrameCount / 2);
 #endif
 
+	bool baseSubsystemAppDrawn = false;
 	bool quit = false;
 	int64_t lastCounter = getUSec(false);
 	while (!quit)
@@ -549,13 +552,20 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		if (deltaTime > 0.15f)
 			deltaTime = 0.05f;
 #endif
+
+#if defined(AUTOMATED_TESTING)
+		// Used to keep screenshot results consistent across CI runs
+		deltaTime = AUTOMATION_FIXED_FRAME_TIME;
+#endif
+
 		bool lastMinimized = gWindow->minimized;
 
 		extern bool handleMessages();
 		quit = handleMessages() || pSettings->mQuit;
 
 		// UPDATE BASE INTERFACES
-		updateBaseSubsystems(deltaTime);
+		updateBaseSubsystems(deltaTime, baseSubsystemAppDrawn);
+		baseSubsystemAppDrawn = false;
 
 		if (gResetDescriptor.mType != RESET_TYPE_NONE)
 		{
@@ -637,6 +647,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		// UPDATE APP
 		pApp->Update(deltaTime);
 		pApp->Draw();
+		baseSubsystemAppDrawn = true;
 
 		if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 		{

@@ -30,12 +30,19 @@
 #include "../../Application/Interfaces/IInput.h"
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../OS/Interfaces/IOperatingSystem.h"
+#include "../../Application/Interfaces/IScreenshot.h"
 
 static WindowDesc* pWindowRef = NULL;
 static UIComponent* pWindowControlsComponent = NULL;
 
 static char gPlatformNameBuffer[64];
 static bstring gPlatformName = bemptyfromarr(gPlatformNameBuffer);
+
+#if defined(AUTOMATED_TESTING)
+char gAppName[64];
+static char gScriptNameBuffer[64];
+static bstring gScriptName = bemptyfromarr(gScriptNameBuffer);
+#endif
 
 static bool wndValidateWindowPos(int32_t x, int32_t y)
 {
@@ -183,6 +190,16 @@ void wndUpdateClipCursor(void* pUserData)
 	setEnableCaptureInput(pWindowRef->mCursorClipped);
 #endif
 }
+
+#if defined(AUTOMATED_TESTING)
+void wndTakeScreenshot(void* pUserData)
+{
+	char screenShotName[256];
+	snprintf(screenShotName, sizeof(screenShotName), "%s_%s.png", gAppName, gScriptNameBuffer);
+
+	setCaptureScreenshot(screenShotName);
+}
+#endif
 
 void platformInitWindowSystem(WindowDesc* pData)
 {
@@ -670,6 +687,25 @@ void platformSetupWindowSystemUI(IApp* pApp)
 
 	REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Cursor", &inputControlsWidget, WIDGET_TYPE_COLLAPSING_HEADER));
 #endif
+
+#if defined(AUTOMATED_TESTING)
+	LabelWidget lScreenshotName;
+	REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Screenshot Name", &lScreenshotName, WIDGET_TYPE_LABEL));
+	
+	snprintf(gAppName, sizeof(gAppName), "%s", pApp->GetName());
+
+	TextboxWidget bTakeScreenshotName;
+	bTakeScreenshotName.pText = &gScriptName;
+	UIWidget* pTakeScreenshotName = uiCreateComponentWidget(pWindowControlsComponent, "Screenshot Name", &bTakeScreenshotName, WIDGET_TYPE_TEXTBOX);
+	REGISTER_LUA_WIDGET(pTakeScreenshotName);
+
+	ButtonWidget bTakeScreenshot;
+	UIWidget* pTakeScreenshot = uiCreateComponentWidget(pWindowControlsComponent, "Take Screenshot", &bTakeScreenshot, WIDGET_TYPE_BUTTON);
+	uiSetWidgetOnEditedCallback(pTakeScreenshot, nullptr, wndTakeScreenshot);
+	uiSetWidgetDeferred(pTakeScreenshot, true);
+	REGISTER_LUA_WIDGET(pTakeScreenshot);
+#endif
+
 #endif
 }
 
