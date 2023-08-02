@@ -188,13 +188,6 @@ const float gSkyBoxPoints[] = {
 	-10.0f, 4.0f,   -10.0f, -10.0f, 10.0f,  4.0f,   10.0f,  -10.0f, 10.0f,  4.0f,
 };
 
-bool gTakeScreenshot = false;
-void takeScreenshot(void* pUserData)
-{
-	if (!gTakeScreenshot)
-		gTakeScreenshot = true;
-}
-
 void reloadRequest(void*)
 {
 	ReloadDesc reload {RELOAD_TYPE_SHADER};
@@ -500,8 +493,6 @@ public:
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
-		initScreenshotInterface(pRenderer, pGraphicsQueue);
-
 		initResourceLoaderInterface(pRenderer);
 
 		// Loads Skybox Textures
@@ -585,12 +576,6 @@ public:
 		UIComponentDesc guiDesc = {};
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-		// Take a screenshot with a button.
-		ButtonWidget screenshot;
-		UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindow, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
-		REGISTER_LUA_WIDGET(pScreenshot);
 
 		SliderUintWidget vertexLayoutWidget;
 		vertexLayoutWidget.mMin = 0;
@@ -828,7 +813,6 @@ public:
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
 
 		exitResourceLoaderInterface(pRenderer);
-		exitScreenshotInterface();
 
 		removeQueue(pRenderer, pGraphicsQueue);
 
@@ -876,6 +860,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -905,6 +891,8 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -1126,17 +1114,6 @@ public:
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.mSubmitDone = true;
-
-		// captureScreenshot() must be used before presentation.
-		if (gTakeScreenshot)
-		{
-			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if(prepareScreenshot(pSwapChain))
-			{
-				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, "01_Transformations_Screenshot.png");
-				gTakeScreenshot = false;
-			}
-		}
 
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();

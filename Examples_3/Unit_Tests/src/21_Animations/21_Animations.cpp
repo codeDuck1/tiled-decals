@@ -42,6 +42,8 @@
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
+
 
 // Rendering
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
@@ -1951,6 +1953,7 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_ANIMATIONS, "Animation");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 
 		// RIG
 		//
@@ -2533,6 +2536,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -2563,6 +2568,8 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime) override
@@ -2918,8 +2925,12 @@ public:
 
 		snprintf(gAnimationUpdateText, 64, "Animation Update %f ms", getHiresTimerUSecAverage(&gAnimationUpdateTimer) / 1000.0f);
 
-		gFrameTimeDraw.pText = gAnimationUpdateText;
-		cmdDrawTextWithFont(cmd, float2(8.f, txtSize.y + 50.0f), &gFrameTimeDraw);
+		// Disable UI rendering when taking screenshots
+		if (uiIsRenderingEnabled())
+		{
+			gFrameTimeDraw.pText = gAnimationUpdateText;
+			cmdDrawTextWithFont(cmd, float2(8.f, txtSize.y + 50.0f), &gFrameTimeDraw);
+		}
 
         cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.0f), gGpuProfileToken, &gFrameTimeDraw);
 

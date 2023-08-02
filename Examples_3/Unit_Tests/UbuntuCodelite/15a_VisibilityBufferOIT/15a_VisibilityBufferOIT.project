@@ -138,6 +138,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/skeleton.ozz" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/riggedMesh.bin" "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper/"</Command>
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Textures/dds/Stormtrooper_D.tex" "$(ProjectPath)/$(ConfigurationName)/Textures/"</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -230,6 +232,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/skeleton.ozz" "$(ProjectPath)/$(ConfigurationName)/Animations/stormtrooper/"</Command>
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Animation/stormtrooper/riggedMesh.bin" "$(ProjectPath)/$(ConfigurationName)/Meshes/stormtrooper/"</Command>
         <Command Enabled="yes">rsync -u -r "$(WorkspacePath)/../UnitTestResources/Textures/dds/Stormtrooper_D.tex" "$(ProjectPath)/$(ConfigurationName)/Textures/"</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

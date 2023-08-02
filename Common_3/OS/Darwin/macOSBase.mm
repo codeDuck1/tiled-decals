@@ -49,7 +49,6 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Application/Interfaces/IProfiler.h"
 #include "../../Application/Interfaces/IApp.h"
-
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IUI.h"
@@ -69,8 +68,8 @@ WindowDesc gCurrentWindow;
 extern CustomMessageProcessor sCustomProc;
 
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
-
 static bool    gShowPlatformUI = true;
+static bool    gBaseSubsystemAppDrawn = false;
 
 /// CPU
 static CpuInfo gCpu;
@@ -298,17 +297,17 @@ bool initBaseSubsystems()
 	return true;
 }
 
-void updateBaseSubsystems(float deltaTime)
+void updateBaseSubsystems(float deltaTime, bool appDrawn)
 {
 	// Not exposed in the interface files / app layer
-	extern void platformUpdateLuaScriptingSystem();
+	extern void platformUpdateLuaScriptingSystem(bool appDrawn);
 	extern void platformUpdateUserInterface(float deltaTime);
 	extern void platformUpdateWindowSystem();
 
 	platformUpdateWindowSystem();
 
 #ifdef ENABLE_FORGE_SCRIPTING
-	platformUpdateLuaScriptingSystem();
+	platformUpdateLuaScriptingSystem(appDrawn);
 #endif
 
 #ifdef ENABLE_FORGE_UI
@@ -372,6 +371,17 @@ void setupPlatformUI(int32_t width, int32_t height)
 	UIWidget* pShaderReload = uiCreateComponentWidget(pReloadShaderComponent, "Reload shaders", &shaderReload, WIDGET_TYPE_BUTTON);
 	uiSetWidgetOnEditedCallback(pShaderReload, nullptr, [](void* pUserData){ReloadDesc reloadDesc; reloadDesc.mType = RELOAD_TYPE_SHADER; requestReload(&reloadDesc);});
 	REGISTER_LUA_WIDGET(pShaderReload);
+#endif
+
+#ifdef ENABLE_FORGE_SCRIPTING
+	const char* sDefaultLuaScripts[] = { "Test_Default.lua" };
+	const uint32_t numScripts = sizeof(sDefaultLuaScripts) / sizeof(sDefaultLuaScripts[0]);
+	LuaScriptDesc scriptDescs[numScripts] = {};
+	for (uint32_t i = 0; i < numScripts; ++i) 
+	{
+		scriptDescs[i].pScriptFileName = sDefaultLuaScripts[i];
+	}
+	luaDefineScripts(scriptDescs, numScripts);
 #endif
 }
 
@@ -531,7 +541,7 @@ HiresTimer      deltaTimer;
 IApp::Settings* pSettings;
 #ifdef AUTOMATED_TESTING
 uint32_t frameCounter;
-uint32_t targetFrameCount = 240;
+uint32_t targetFrameCount = DEFAULT_AUTOMATION_FRAME_COUNT;
 char benchmarkOutput[1024] = { "\0" };
 #endif
 
@@ -747,8 +757,14 @@ char benchmarkOutput[1024] = { "\0" };
 	if (deltaTime > 0.15f)
 		deltaTime = 0.05f;
 	
+#if defined(AUTOMATED_TESTING)
+		// Used to keep screenshot results consistent across CI runs
+		deltaTime = AUTOMATION_FIXED_FRAME_TIME;
+#endif
+
 	// UPDATE BASE INTERFACES
-	updateBaseSubsystems(deltaTime);
+	updateBaseSubsystems(deltaTime, gBaseSubsystemAppDrawn);
+	gBaseSubsystemAppDrawn = false;
 
 
 	if(gReloadDescriptor.mType != RELOAD_TYPE_ALL)
@@ -760,10 +776,11 @@ char benchmarkOutput[1024] = { "\0" };
 		return;
 	}
 
-
 	// UPDATE APP
 	pApp->Update(deltaTime);
+
 	pApp->Draw();
+	gBaseSubsystemAppDrawn = true;
 
 	if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 	{

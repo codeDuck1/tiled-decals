@@ -20,9 +20,6 @@
   <ItemGroup>
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_0.lua" />
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_2.lua" />
-    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSAA_4.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
   </ItemGroup>
   <ItemGroup>

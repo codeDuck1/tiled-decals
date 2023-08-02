@@ -710,15 +710,7 @@ mat4 gTextWorldMats[MATERIAL_INSTANCE_COUNT] = {};
 
 void ReloadScriptButtonCallback(void* pUserData) { gLuaManager.ReloadUpdatableScript(); }
 
-bool gTakeScreenshot = false;
-
 #define OUT_OF_POSITION float3(100000.0f, 100000.0f, 100000.0f)
-
-void takeScreenshot(void* pUserData)
-{
-	if (!gTakeScreenshot)
-		gTakeScreenshot = true;
-}
 
 // Finds the vertex in the direction of the normal
 vec3 AABBGetVertex(const AABB& b, const vec3& normal)
@@ -933,7 +925,6 @@ public:
 		ResourceLoaderDesc resourceLoaderDesc = gDefaultResourceLoaderDesc;
 		resourceLoaderDesc.mUseMaterials = true;
 		initResourceLoaderInterface(pRenderer, &resourceLoaderDesc);
-		initScreenshotInterface(pRenderer, pGraphicsQueue);
 
 		pStagingData = tf_new(StagingData);
 
@@ -1019,11 +1010,6 @@ public:
 		guiDesc.mStartPosition = vec2(5, 220.0f);
 		guiDesc.mStartSize = vec2(450, 600);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindowMain);
-
-		ButtonWidget screenshot;
-		UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindowMain, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
-		luaRegisterWidget(pScreenshot);
 
 		//guiDesc.mStartPosition = vec2(300, 300.0f) / dpiScale;
 		guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
@@ -1142,7 +1128,6 @@ public:
 
 		// Remove resource loader and renderer
 		exitResourceLoaderInterface(pRenderer);
-		exitScreenshotInterface();
 
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
@@ -1204,6 +1189,8 @@ public:
 
 		gSkeletonBatcher.Load(&skeletonLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -1237,6 +1224,8 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime) override
@@ -2247,17 +2236,6 @@ public:
 		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
-
-		// Capture screenshot before presentation.
-		if (gTakeScreenshot)
-		{
-			// Metal platforms need one renderpass to prepare the swapchain textures for copy.
-			if (prepareScreenshot(pSwapChain))
-			{
-				captureScreenshot(pSwapChain, swapchainImageIndex, RESOURCE_STATE_PRESENT, "06_Material_Screenshot.png");
-				gTakeScreenshot = false;
-			}
-		}
 
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();

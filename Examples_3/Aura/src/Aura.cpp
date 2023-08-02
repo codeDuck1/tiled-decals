@@ -28,6 +28,7 @@
 #include "../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
@@ -467,7 +468,7 @@ static ResolutionData gGuiResolution = { NULL, NULL };
 aura::Aura*         pAura = nullptr;
 aura::ITaskManager* pTaskManager = nullptr;
 
-Timer gAccumTimer;
+float gAccumTime = 0.0f;
 
 const char* pPipelineCacheName = "PipelineCache.cache";
 PipelineCache* pPipelineCache = NULL;
@@ -523,8 +524,6 @@ class AuraApp : public IApp
 public:
 	bool Init()
 	{
-		initTimer(&gAccumTimer);
-
 		// FILE PATHS
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_PIPELINE_CACHE,  "PipelineCaches");
@@ -534,6 +533,7 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES,          "Meshes");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS,          "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES,     "");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG,   RD_SCREENSHOTS,     "Screenshots");
 
 		pAuraApp = this;
 
@@ -1129,6 +1129,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -1184,10 +1186,14 @@ public:
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
 	{
+		gAccumTime += deltaTime;
+
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 
 #if !defined(TARGET_IOS)
@@ -2893,7 +2899,7 @@ public:
 		currentFrame->gPerFrameUniformData.windData.gFabricAnchorHeight = gFlagAnchorHeight;
 		currentFrame->gPerFrameUniformData.windData.gFabricFreeHeight = 0.0f;
 		currentFrame->gPerFrameUniformData.windData.gFabricAmplitude = float3(50.0f, 50.f, 0.0f) / SCENE_SCALE;
-		currentFrame->gPerFrameUniformData.windData.g_Time = getTimerMSec(&gAccumTimer, false) / 1000.0f;
+		currentFrame->gPerFrameUniformData.windData.g_Time = gAccumTime;
 	}
 
 	void updateLPVParams()

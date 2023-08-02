@@ -34,6 +34,7 @@
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
@@ -149,6 +150,7 @@ class WaveIntrinsics: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
@@ -385,6 +387,8 @@ class WaveIntrinsics: public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -412,6 +416,8 @@ class WaveIntrinsics: public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
 	}
 
 	void Update(float deltaTime)
@@ -523,11 +529,15 @@ class WaveIntrinsics: public IApp
 
 		snprintf(gCpuFrametimeText, 64, "CPU %f ms", getHiresTimerUSecAverage(&gTimer) / 1000.0f);
 
-		gFrameTimeDraw.pText = gCpuFrametimeText;
-		gFrameTimeDraw.mFontColor = 0xff00ffff;
-		gFrameTimeDraw.mFontSize = 18.0f;
-		gFrameTimeDraw.mFontID = gFontID;
-		cmdDrawTextWithFont(cmd, float2(8, 15), &gFrameTimeDraw);
+		// Disable UI rendering when taking screenshots
+		if (uiIsRenderingEnabled())
+		{
+			gFrameTimeDraw.pText = gCpuFrametimeText;
+			gFrameTimeDraw.mFontColor = 0xff00ffff;
+			gFrameTimeDraw.mFontSize = 18.0f;
+			gFrameTimeDraw.mFontID = gFontID;
+			cmdDrawTextWithFont(cmd, float2(8, 15), &gFrameTimeDraw);
+		}
 
 		cmdDrawUserInterface(cmd);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);

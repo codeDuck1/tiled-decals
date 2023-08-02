@@ -66,6 +66,10 @@ extern "C"
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#if defined(AUTOMATED_TESTING)
+#include "../../Application/Interfaces/IScreenshot.h"
+#endif
+
 #define D3D11_REQ_CONSTANT_BUFFER_SIZE (D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16u)
 
 typedef HRESULT(WINAPI* PFN_D3DReflect)(_In_reads_bytes_(SrcDataSize) LPCVOID pSrcData,
@@ -4044,6 +4048,12 @@ void d3d11_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 {
 	if (pDesc->pSwapChain)
 	{
+
+#if defined(AUTOMATED_TESTING)
+		//take a screenshot
+		captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
+#endif
+
 		HRESULT hr = pDesc->pSwapChain->mDx11.pSwapChain->Present(pDesc->pSwapChain->mDx11.mSyncInterval, 0);
 		if (!SUCCEEDED(hr))
 		{

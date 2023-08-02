@@ -66,6 +66,9 @@
 
 #include "MetalCapBuilder.h"
 
+#if defined(AUTOMATED_TESTING)
+#include "IScreenshot.h"
+#endif
 #define MAX_BUFFER_BINDINGS 31
 // Start vertex attribute bindings at index 30 and decrement so we can bind regular buffers from index 0 for simplicity
 #define VERTEX_BINDING_OFFSET (MAX_BUFFER_BINDINGS - 1)
@@ -5024,6 +5027,10 @@ void mtl_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	{
 		SwapChain* pSwapChain = pDesc->pSwapChain;
 		ASSERT(pQueue->pCommandQueue != nil);
+
+#if defined(AUTOMATED_TESTING)
+		captureScreenshot(pSwapChain, pDesc->mIndex, true, false);
+#endif
 
 		// after committing a command buffer no more commands can be encoded on it: create a new command buffer for future commands
 		pSwapChain->presentCommandBuffer = [pQueue->pCommandQueue commandBuffer];

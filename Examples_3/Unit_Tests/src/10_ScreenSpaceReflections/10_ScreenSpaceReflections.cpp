@@ -39,6 +39,7 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
+#include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
 //Math
@@ -631,6 +632,7 @@ class ScreenSpaceReflections: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES, "Meshes");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 		
 		INIT_STRUCT(gSettings);
 
@@ -1757,6 +1759,8 @@ class ScreenSpaceReflections: public IApp
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		initScreenshotInterface(pRenderer, pGraphicsQueue);
+
 		return true;
 	}
 
@@ -1789,6 +1793,9 @@ class ScreenSpaceReflections: public IApp
 			removeRootSignatures();
 			removeShaders();
 		}
+
+		exitScreenshotInterface();
+
 	}
 
 	void Update(float deltaTime)

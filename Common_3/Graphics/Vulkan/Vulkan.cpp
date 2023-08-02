@@ -87,6 +87,9 @@ extern RenderTarget* pFragmentDensityMask;
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#if defined(AUTOMATED_TESTING)
+#include "../../Application/Interfaces/IScreenshot.h"
+#endif
 
 extern void
 	vk_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
@@ -8175,6 +8178,11 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 	Semaphore** ppWaitSemaphores = pDesc->ppWaitSemaphores;
 	if (pDesc->pSwapChain)
 	{
+#if defined(AUTOMATED_TESTING)
+		//take a screenshot
+		captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
+#endif
+
 		SwapChain* pSwapChain = pDesc->pSwapChain;
 
 		ASSERT(pQueue);

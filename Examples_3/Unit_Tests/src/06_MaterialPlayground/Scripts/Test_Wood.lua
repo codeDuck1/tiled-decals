@@ -14,3 +14,10 @@ loader.SetAnimateCamera(1)
 loader.SetSkybox(1)
 loader.SetEnvironmentLighting(1)
 loader.SetCounter(10)
+
+local selectedAPIIndex = 0
+if loader.GetSelectAPI ~= nil then
+	selectedAPIIndex = loader.GetSelectAPI()
+end
+loader.SetScreenshotName("API" .. selectedAPIIndex .. "_" .. "Wood")
+loader.TakeScreenshotOnEdited()

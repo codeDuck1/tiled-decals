@@ -37,6 +37,9 @@
 #define MAX_LUA_STR_LEN 256
 #define MAX_NUM_SCRIPTS  16
 
+#define SCRIPTING_START_FRAME  100
+#define AUTOMATEDSCRIPTING_WAIT_INTERVAL  5
+
 typedef struct ScriptInfo
 {
 	char* pFileName;
@@ -45,7 +48,7 @@ typedef struct ScriptInfo
 
 static LuaManager* pLuaManager = NULL;
 static bool        localLuaManager = false;
-int32_t            luaCounter = 0;
+int32_t            luaCounter = SCRIPTING_START_FRAME;
 
 static ScriptInfo* pTestScripts    = NULL;
 static uint32_t    mTestScriptCount = 0;
@@ -572,23 +575,19 @@ void platformExitLuaScriptingSystem()
 #endif
 }
 
-void platformUpdateLuaScriptingSystem()
+void platformUpdateLuaScriptingSystem(bool appDrawn)
 {
 #ifdef ENABLE_FORGE_SCRIPTING
-	if (luaCounter > 0)
+	if (appDrawn && luaCounter > 0)
 		--luaCounter;
 
 #if defined(AUTOMATED_TESTING)
 	if (mTestScriptCount > 0 && !luaCounter)
 	{
 		char* pCurrentTestScript = pTestScripts[mTestScriptIter].pFileName;
-		char pLogMsg[MAX_LUA_STR_LEN];
 
-		snprintf(pLogMsg, MAX_LUA_STR_LEN, "Automated Test Script ");
-		strcat(pLogMsg, pCurrentTestScript);
-		strcat(pLogMsg, " is running...\0");
+		LOGF(eINFO, "Automated Test Script %s is running...", pCurrentTestScript);
 
-		LOGF(LogLevel::eINFO, pLogMsg);
 		pLuaManager->RunScript(pCurrentTestScript);
 
 		++mTestScriptIter;
@@ -598,6 +597,8 @@ void platformUpdateLuaScriptingSystem()
 			mTestScriptCount = 0;
 			mTestScriptIter = 0;
 		}
+
+		luaCounter += AUTOMATEDSCRIPTING_WAIT_INTERVAL;
 	}
 #endif
 

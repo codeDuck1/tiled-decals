@@ -64,6 +64,8 @@ public:
 
 	bool Init()
 	{
+		// FILE PATHS
+		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 
 		//////////////////////////////////////////////
 		// Actual unit tests
