@@ -2025,7 +2025,7 @@ public:
 		{
 			addPipelines();
 		}
-
+		waitForAllResourceLoads();
 		prepareDescriptorSets();
 
 		const uint32_t width = gSceneWidth;
@@ -4695,9 +4695,9 @@ public:
 			if (gPrevEnableGodRay != gAppSettings.mEnableGodray)
 			{
 				gPrevEnableGodRay = gAppSettings.mEnableGodray;
-				ReloadDesc reload = { RELOAD_TYPE_RENDERTARGET };
-				Unload(&reload);
-				Load(&reload);
+				ReloadDesc reloadDescriptor;
+				reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+				requestReload(&reloadDescriptor);
 			}
 		}
 
