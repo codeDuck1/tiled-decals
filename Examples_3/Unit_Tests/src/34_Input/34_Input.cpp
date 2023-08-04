@@ -82,7 +82,7 @@ ConstantData gConstantData;
 uint32_t gChosenDeviceType = 0;
 bool gEnableRumbleAndLights = false;
 
-#define COUNT_OF(a) (sizeof(a) / sizeof(a[0]))
+#define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -1429,7 +1429,7 @@ public:
 		if (pInputDeviceTexture != pPrevInputDeviceTexture)
 		{
 			DescriptorData param = {};
-			param.pName = "Texture";
+			param.pName = "uTexture";
 			param.ppTextures = &pInputDeviceTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorDevice, 1, &param);
 
@@ -1642,12 +1642,12 @@ public:
 	void addRootSignatures()
 	{
 		Shader*           shaders[] = { pBasicShader };
-		const char*       pStaticSamplers[] = { "Sampler" };
+		const char*       pStaticSamplers[] = { "uSampler" };
 		RootSignatureDesc rootDesc = {};
 		rootDesc.mStaticSamplerCount = 1;
 		rootDesc.ppStaticSamplerNames = pStaticSamplers;
 		rootDesc.ppStaticSamplers = &pSampler;
-		rootDesc.mShaderCount = COUNT_OF(shaders);
+		rootDesc.mShaderCount = ARRAY_LENGTH(shaders);
 		rootDesc.ppShaders = shaders;
 		addRootSignature(pRenderer, &rootDesc, &pRootSignature);
 	}
@@ -1716,7 +1716,7 @@ public:
 	void prepareDescriptorSets()
 	{
 		DescriptorData param = {};
-		param.pName = "Texture";
+		param.pName = "uTexture";
 		switch (gConstantData.deviceType)
 		{
 		case InputDeviceType::INPUT_DEVICE_GAMEPAD:
