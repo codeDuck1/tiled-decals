@@ -3682,10 +3682,6 @@ class ScreenSpaceReflections: public IApp
 		depthRT.mWidth = mSettings.mWidth;
         depthRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		depthRT.pName = "Depth Buffer";
-		//fixes flickering issues related to depth buffer being recycled.
-#ifdef METAL
-		depthRT.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
-#endif
 		addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
 		return pDepthBuffer != NULL;
