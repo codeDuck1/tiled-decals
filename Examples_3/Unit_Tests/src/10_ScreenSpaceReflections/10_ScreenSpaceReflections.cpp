@@ -115,8 +115,8 @@ struct UniformPPRProData
 
 	float intensity;
 	float useFadeEffect;
+	float debugNonProjected;
 	float padding01;
-	float padding02;
 };
 
 // Have a uniform for object data
@@ -215,6 +215,7 @@ static bool gUseExpensiveHolePatching = true;
 
 static bool gUseNormalMap = false;
 static bool gUseFadeEffect = true;
+static bool gDebugNonProjectedPixels = false;
 
 static uint32_t gRenderMode = SCENE_WITH_REFLECTIONS;
 static uint32_t gReflectionType = SSS_REFLECTION;
@@ -223,6 +224,7 @@ static uint32_t gLastReflectionType = gReflectionType;
 static uint32_t gPlaneNumber = 1;
 static float    gPlaneSize = 75.0f;
 static float    gRRP_Intensity = 0.2f;
+static float    gPlaneRotationOffset = 0.0f;
 
 static bool gUseSPD = true;
 
@@ -1136,6 +1138,16 @@ class ScreenSpaceReflections: public IApp
 		mainPlaneSizeSlider.mMax = 100.0f;
 		luaRegisterWidget(uiCreateDynamicWidgets(&PPR_Widgets, "Size of Main Plane", &mainPlaneSizeSlider, WIDGET_TYPE_SLIDER_FLOAT));
 
+		SliderFloatWidget nonMainPlaneRotSlider;
+		nonMainPlaneRotSlider.pData = &gPlaneRotationOffset;
+		nonMainPlaneRotSlider.mMin = -180.0f;
+		nonMainPlaneRotSlider.mMax = 180.0f;
+		luaRegisterWidget(uiCreateDynamicWidgets(&PPR_Widgets, "Rotation of Non-Main Planes", &nonMainPlaneRotSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+		CheckboxWidget debugNonProjected;
+		debugNonProjected.pData = &gDebugNonProjectedPixels;
+		luaRegisterWidget(uiCreateDynamicWidgets(&PPR_Widgets, "Debug Non Projected Pixels", &debugNonProjected, WIDGET_TYPE_CHECKBOX));
+
 		if (gSSSRSupported)
 		{
 			OneLineCheckboxWidget olCheckbox;
@@ -1836,6 +1848,7 @@ class ScreenSpaceReflections: public IApp
 		gUniformPPRProData.useExpensiveHolePatching = gUseExpensiveHolePatching == true ? 1.0f : 0.0f;
 		gUniformPPRProData.useNormalMap = gUseNormalMap == true ? 1.0f : 0.0f;
 		gUniformPPRProData.useFadeEffect = gUseFadeEffect == true ? 1.0f : 0.0f;
+		gUniformPPRProData.debugNonProjected = gDebugNonProjectedPixels == true ? 1.0f : 0.0f;
 		gUniformPPRProData.intensity = (gReflectionType == PP_REFLECTION || !gSSSRSupported) ? gRRP_Intensity : 1.0f;
 
 		//Planes
@@ -1860,9 +1873,9 @@ class ScreenSpaceReflections: public IApp
 
 		gUniformDataPlaneInfo.planeInfo[0].rotMat = basicMat;
 
-		gUniformDataPlaneInfo.planeInfo[1].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * -80.0f);
-		gUniformDataPlaneInfo.planeInfo[2].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * -100.0f);
-		gUniformDataPlaneInfo.planeInfo[3].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * 90.0f);
+		gUniformDataPlaneInfo.planeInfo[1].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (-80.0f + gPlaneRotationOffset));
+		gUniformDataPlaneInfo.planeInfo[2].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (-100.0f + gPlaneRotationOffset));
+		gUniformDataPlaneInfo.planeInfo[3].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (90.0f + gPlaneRotationOffset));
 
 		gUniformSSSRConstantsData.g_prev_view_proj =
             CameraMatrix::transpose(CameraMatrix::transpose(gUniformSSSRConstantsData.g_proj) * transpose(gUniformSSSRConstantsData.g_view));

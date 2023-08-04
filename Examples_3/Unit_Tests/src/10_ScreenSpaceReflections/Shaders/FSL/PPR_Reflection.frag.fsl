@@ -70,8 +70,8 @@ CBUFFER(cbProperties, UPDATE_FREQ_PER_FRAME, b5, binding = 5)
 
 	DATA(float, intensity, None);
 	DATA(float, useFadeEffect, None);
+	DATA(float, debugNonProjected, None);
 	DATA(float, padding01, None);
-	DATA(float, padding02, None);
 };
 
 RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s6, binding = 6);
@@ -316,6 +316,9 @@ float4 PS_MAIN( VSOutput In )
 	}
 	else
 	{
+		if(Get(debugNonProjected) > 0.5)
+			outColor = float4(0.5f, 0.0f, 0.5f, 0.0f);
+
 		outColor.w = FLT_MAX;
 	}
 
