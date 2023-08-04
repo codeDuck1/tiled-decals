@@ -46,8 +46,8 @@ CBUFFER(cbProperties, UPDATE_FREQ_PER_FRAME, b3, binding = 3)
 
 	DATA(float, intensity, None);
 	DATA(float, useFadeEffect, None);
+	DATA(float, debugNonProjected, None);
 	DATA(float, padding01, None);
-	DATA(float, padding02, None);
 };
 
 RES(SamplerState, nearestSampler, UPDATE_FREQ_NONE, s4, binding = 4);
