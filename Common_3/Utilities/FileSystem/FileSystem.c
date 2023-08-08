@@ -1092,6 +1092,15 @@ void fsSetPathForResourceDir(IFileSystem* pIO, ResourceMount mount, ResourceDire
 		return;
 	}
 
+#if !defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
+	// Ignore RM_DEBUG on shipping builds, it's only supposed to be used in testing
+	if (mount == RM_DEBUG)
+	{
+		LOGF(eWARNING, "RM_DEBUG is not available on shipping builds");
+		return;
+	}
+#endif
+
 	dir->mMount = mount;
 
 	if (RM_CONTENT == mount)
