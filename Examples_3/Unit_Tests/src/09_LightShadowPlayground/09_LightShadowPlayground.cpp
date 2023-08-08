@@ -648,9 +648,10 @@ typedef struct MeshSDFConstants
 	vec4 mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT];
 	//store min & max distance for x y, for z it stores the two sided world space mesh distance bias
 	vec4 mSDFMAD[SDF_MAX_OBJECT_COUNT];
-	uint32_t mNumObjects = 0;
 }MeshSDFConstants;
 
+
+uint32_t gSDFNumObjects = 0;
 
 typedef struct UpdateSDFVolumeTextureAtlasConstants
 {
@@ -6199,7 +6200,7 @@ class LightShadowPlayground: public IApp
 			1.f / (float) SDF_VOLUME_TEXTURE_ATLAS_DEPTH
 		);
 
-		gMeshSDFConstants.mNumObjects = (uint32_t)arrlen(gSDFVolumeInstances) - (uint32_t)(arrlenu(pSDFVolumeTextureAtlas->mPendingNodeQueue) - pSDFVolumeTextureAtlas->mNextNodeIndex);
+		gSDFNumObjects = (uint32_t)arrlen(gSDFVolumeInstances) - (uint32_t)(arrlenu(pSDFVolumeTextureAtlas->mPendingNodeQueue) - pSDFVolumeTextureAtlas->mNextNodeIndex);
 		for (size_t i = 0; i < arrlenu(gSDFVolumeInstances); ++i)
 		{
 			//const mat4& meshModelMat = gMeshInfoUniformData[0].mWorldMat;
@@ -6473,6 +6474,7 @@ class LightShadowPlayground: public IApp
 		cmdBindPipeline(cmd, pPipelineSDFMeshVisualization);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetSDFMeshVisualization[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSDFMeshVisualization[1]);
+		cmdBindPushConstants(cmd, pRootSignatureSDFMeshVisualization, getDescriptorIndexFromName(pRootSignatureSDFMeshVisualization, "meshSDFPushConstant"), &gSDFNumObjects);
 		cmdDispatch(cmd,
 			(uint32_t) ceil((float)(pRenderTargetSDFMeshVisualization->mWidth) / (float)(SDF_MESH_VISUALIZATION_THREAD_X)),
 			(uint32_t) ceil((float)(pRenderTargetSDFMeshVisualization->mHeight) / (float)(SDF_MESH_VISUALIZATION_THREAD_Y)),
@@ -6486,6 +6488,7 @@ class LightShadowPlayground: public IApp
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw SDF mesh shadow");
 
 		cmdBindPipeline(cmd, pPipelineSDFMeshShadow);
+		cmdBindPushConstants(cmd, pRootSignatureSDFMeshShadow, getDescriptorIndexFromName(pRootSignatureSDFMeshShadow, "meshSDFPushConstant"), &gSDFNumObjects);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetSDFMeshShadow[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSDFMeshShadow[1]);
 
@@ -7339,7 +7342,7 @@ class LightShadowPlayground: public IApp
 		sdfMeshVisualizationRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 		sdfMeshVisualizationRTDesc.mClearValue = colorClearBlack;
 		sdfMeshVisualizationRTDesc.mDepth = 1;
-		sdfMeshVisualizationRTDesc.mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+		sdfMeshVisualizationRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT] ? TinyImageFormat_R32G32B32A32_SFLOAT : TinyImageFormat_R16G16B16A16_SFLOAT;
 		sdfMeshVisualizationRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		sdfMeshVisualizationRTDesc.mWidth = mSettings.mWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
 		sdfMeshVisualizationRTDesc.mHeight = mSettings.mHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
@@ -7354,7 +7357,8 @@ class LightShadowPlayground: public IApp
 		sdfMeshShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 		sdfMeshShadowRTDesc.mClearValue = colorClearBlack;
 		sdfMeshShadowRTDesc.mDepth = 1;
-		sdfMeshShadowRTDesc.mFormat = TinyImageFormat_R32G32_SFLOAT;
+
+		sdfMeshShadowRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT] ? TinyImageFormat_R32G32_SFLOAT : TinyImageFormat_R16G16_SFLOAT;
 		sdfMeshShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 #if ENABLE_SDF_SHADOW_DOWNSAMPLE
 		sdfMeshShadowRTDesc.mWidth = mSettings.mWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
@@ -7483,7 +7487,7 @@ class LightShadowPlayground: public IApp
 		DEMAtlasRTDesc.mArraySize = 1;
 		DEMAtlasRTDesc.mClearValue = colorClearBlack;
 		DEMAtlasRTDesc.mDepth = 1;
-		DEMAtlasRTDesc.mFormat = TinyImageFormat_R32_SFLOAT;
+		DEMAtlasRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32_SFLOAT] ? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
 		DEMAtlasRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		DEMAtlasRTDesc.mWidth = gs_ASMDEMAtlasTextureWidth;
 		DEMAtlasRTDesc.mHeight = gs_ASMDEMAtlasTextureHeight;

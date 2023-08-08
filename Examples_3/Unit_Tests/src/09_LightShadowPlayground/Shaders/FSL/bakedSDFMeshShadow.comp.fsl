@@ -71,7 +71,6 @@ CBUFFER(meshSDFUniformBlock, UPDATE_FREQ_PER_FRAME, b1, binding = 6)
 	DATA(float4, mLocalPositionExtent[SDF_MAX_OBJECT_COUNT], None);
 	DATA(float4, mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT], None);
 	DATA(float4, mSDFMAD[SDF_MAX_OBJECT_COUNT], None);
-	DATA(uint, mNumObjects, None);
 };
 
 CBUFFER(lightUniformBlock, UPDATE_FREQ_PER_FRAME, b2, binding = 7)
@@ -82,6 +81,11 @@ CBUFFER(lightUniformBlock, UPDATE_FREQ_PER_FRAME, b2, binding = 7)
 	DATA(float4, mLightUpVec, None);
 	DATA(float4, mTanLightAngleAndThresholdValue, None);
 	DATA(float3, mLightDir, None);
+};
+
+PUSH_CONSTANT(meshSDFPushConstant, b3)
+{
+	DATA(uint, mNumObjects, None);
 };
 
 float2 LineBoxIntersect(float3 RayOrigin, float3 RayEnd, float3 BoxMin, float3 BoxMax)
