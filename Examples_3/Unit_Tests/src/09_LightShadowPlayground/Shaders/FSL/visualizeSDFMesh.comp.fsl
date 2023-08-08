@@ -66,6 +66,10 @@ CBUFFER(meshSDFUniformBlock, UPDATE_FREQ_PER_FRAME, b1, binding = 6)
 	DATA(float4, mLocalPositionExtent[SDF_MAX_OBJECT_COUNT], None);
 	DATA(float4, mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT], None);
 	DATA(float4, mSDFMAD[SDF_MAX_OBJECT_COUNT], None);
+};
+
+PUSH_CONSTANT(meshSDFPushConstant, b3)
+{
 	DATA(uint, mNumObjects, None);
 };
 
@@ -189,7 +193,7 @@ void CS_MAIN( SV_GroupID(uint3) GroupID, SV_DispatchThreadID(uint3) DispatchThre
 	RayTraceScene(cameraWorldPos, rayEndPos, traceDistance, 
 		minRayTime, totalStepsTaken);
 
-	float saturatedStepsTaken =  saturate(totalStepsTaken / 200.0f);
+	float saturatedStepsTaken = saturate(totalStepsTaken / 200.0f);
 
 	float3 Result = float3(saturatedStepsTaken, saturatedStepsTaken, saturatedStepsTaken);
 
