@@ -902,8 +902,9 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				command.append("-b")
 				command.append(str(benchmarkFrames))
 
-			# force Metal validation layer for iOS
-			command.append("-s METAL_DEVICE_WRAPPER_TYPE=1")
+			# enable Metal validation layer on iOS
+			command += ["-s", "MTL_SHADER_VALIDATION=1"]
+			command += ["-s", "MTL_DEBUG_LAYER=1"]
 
 			retCode = ExecuteTest(command, filename, False,printStdout=True, is_iOS=True)
 
@@ -947,6 +948,15 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 			if benchmarkFrames > 0:
 				command.append("-b")
 				command.append(str(benchmarkFrames))
+
+			# force Metal validation layer for macOS
+			os.environ['MTL_DEBUG_LAYER'] = '1'
+			os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'nslog'
+			os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
+			os.environ['MTL_SHADER_VALIDATION'] = '1'
+			os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
+			# disable os crash dialog
+			subprocess.run('defaults write com.apple.CrashReporter DialogType none'.split())
 
 			retCode = ExecuteTest(command, filename, False, check_ub_error=True)
 

@@ -402,13 +402,14 @@ void CS_MAIN( SV_DispatchThreadID(uint3) did, SV_GroupID(uint3) gid, SV_GroupInd
 	}
 
     int2 image_size = GetDimensions(Get(g_downsampled_depth_buffer)[0], NO_SAMPLER);
-    float mips_count = GetMipsCount(image_size);
+    // reduce by 1 since we skip the first mip and offset spd writes
+    float spd_mips_count = GetMipsCount(image_size) - 1;
     uint threadgroup_count = GetThreadgroupCount(image_size);
 
 	SpdDownsample(
 		uint2(gid.xy),
 		uint(gi),
-		uint(mips_count),
+		uint(spd_mips_count),
 		uint(threadgroup_count));
 	RETURN();
 }
