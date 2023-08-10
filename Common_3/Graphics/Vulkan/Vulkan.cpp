@@ -1264,15 +1264,19 @@ static void add_default_resources(Renderer* pRenderer)
 		textureDesc.mStartState = RESOURCE_STATE_COMMON;
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		textureDesc.mWidth = 1;
+		textureDesc.pName = "DefaultTextureSRV_1D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_1D]);
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+		textureDesc.pName = "DefaultTextureUAV_1D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureUAV[i][TEXTURE_DIM_1D]);
 
 		// 1D texture array
 		textureDesc.mArraySize = 2;
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		textureDesc.pName = "DefaultTextureSRV_1D_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_1D_ARRAY]);
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+		textureDesc.pName = "DefaultTextureUAV_1D_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureUAV[i][TEXTURE_DIM_1D_ARRAY]);
 
 		// 2D texture
@@ -1280,41 +1284,51 @@ static void add_default_resources(Renderer* pRenderer)
 		textureDesc.mHeight = 2;
 		textureDesc.mArraySize = 1;
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		textureDesc.pName = "DefaultTextureSRV_2D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_2D]);
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+		textureDesc.pName = "DefaultTextureUAV_2D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureUAV[i][TEXTURE_DIM_2D]);
 
 		// 2D MS texture
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		textureDesc.mSampleCount = SAMPLE_COUNT_4;
+		textureDesc.pName = "DefaultTextureSRV_2DMS";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_2DMS]);
 		textureDesc.mSampleCount = SAMPLE_COUNT_1;
 
 		// 2D texture array
 		textureDesc.mArraySize = 2;
+		textureDesc.pName = "DefaultTextureSRV_2D_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_2D_ARRAY]);
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+		textureDesc.pName = "DefaultTextureUAV_2D_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureUAV[i][TEXTURE_DIM_2D_ARRAY]);
 
 		// 2D MS texture array
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		textureDesc.mSampleCount = SAMPLE_COUNT_4;
+		textureDesc.pName = "DefaultTextureSRV_2DMS_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_2DMS_ARRAY]);
 		textureDesc.mSampleCount = SAMPLE_COUNT_1;
 
 		// 3D texture
 		textureDesc.mDepth = 2;
 		textureDesc.mArraySize = 1;
+		textureDesc.pName = "DefaultTextureSRV_3D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_3D]);
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+		textureDesc.pName = "DefaultTextureUAV_3D";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureUAV[i][TEXTURE_DIM_3D]);
 
 		// Cube texture
 		textureDesc.mDepth = 1;
 		textureDesc.mArraySize = 6;
 		textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		textureDesc.pName = "DefaultTextureSRV_CUBE";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_CUBE]);
 		textureDesc.mArraySize = 6 * 2;
+		textureDesc.pName = "DefaultTextureSRV_CUBE_ARRAY";
 		addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_CUBE_ARRAY]);
 
 		BufferDesc bufferDesc = {};
@@ -1327,8 +1341,10 @@ static void add_default_resources(Renderer* pRenderer)
 		bufferDesc.mElementCount = 1;
 		bufferDesc.mStructStride = sizeof(uint32_t);
 		bufferDesc.mFormat = TinyImageFormat_R32_UINT;
+		bufferDesc.pName = "DefaultBufferSRV";
 		addBuffer(pRenderer, &bufferDesc, &pRenderer->pNullDescriptors->pDefaultBufferSRV[i]);
 		bufferDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
+		bufferDesc.pName = "DefaultBufferUAV";
 		addBuffer(pRenderer, &bufferDesc, &pRenderer->pNullDescriptors->pDefaultBufferUAV[i]);
 	}
 

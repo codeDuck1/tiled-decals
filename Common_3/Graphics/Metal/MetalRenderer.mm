@@ -967,27 +967,31 @@ void mtl_updateDescriptorSet(
 							for (uint32_t j = 0; j < arrayCount; ++j)
 							{
 								const Texture* texture = pParam->ppTextures[j];
+								NOREFS id<MTLTexture> untracked = nil;
 								
 								if (pParam->mBindStencilResource)
 								{
-									[pDescriptorSet->mArgumentEncoder setTexture:pParam->ppTextures[j]->pStencilTexture
+									[pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture
 																		 atIndex:pDesc->mHandleIndex + arrayStart + j];
+									untracked = texture->pStencilTexture;
 								}
 								else if (pParam->mUAVMipSlice)
 								{
 									[pDescriptorSet->mArgumentEncoder
 										setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
 											atIndex:pDesc->mHandleIndex + arrayStart + j];
+									untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
 								}
 								else
 								{
-									[pDescriptorSet->mArgumentEncoder setTexture:pParam->ppTextures[j]->pTexture
+									[pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture
 																		 atIndex:pDesc->mHandleIndex + arrayStart + j];
+									untracked = texture->pTexture;
 								}
 								
 								if (texture->mRT || texture->mUav || !texture->pAllocation)
 								{
-									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pTexture);
+									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, untracked);
 								}
 							}
 						}
@@ -1026,23 +1030,22 @@ void mtl_updateDescriptorSet(
 							{
 								for (uint32_t j = 0; j < pParam->ppTextures[0]->mMipLevels; ++j)
 								{
-									[pDescriptorSet->mArgumentEncoder setTexture:pParam->ppTextures[0]->pUAVDescriptors[j]
-																		 atIndex:pDesc->mHandleIndex + arrayStart + j];
+									const Texture* texture = pParam->ppTextures[0];
+									[pDescriptorSet->mArgumentEncoder
+										setTexture:texture->pUAVDescriptors[j]
+											atIndex:pDesc->mHandleIndex + arrayStart + j];
+									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[j]);
 								}
-								
-								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, pParam->ppTextures[0]->pTexture);
 							}
 							else
 							{
 								for (uint32_t j = 0; j < arrayCount; ++j)
 								{
 									const Texture* texture = pParam->ppTextures[j];
-									
 									[pDescriptorSet->mArgumentEncoder
 										setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
 										   atIndex:pDesc->mHandleIndex + arrayStart + j];
-									
-									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pTexture);
+									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
 								}
 							}
 						}
@@ -4922,7 +4925,7 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	@autoreleasepool
 	{
 		// set the queue built-in semaphore to signal when all command lists finished their execution
-		__block uint32_t commandsFinished = 0;
+		__block tfrg_atomic32_t commandsFinished = 0;
 		__block Fence* completedFence = NULL;
 
 		if (pFence)
@@ -4935,7 +4938,7 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		{
 			__block Cmd* pCmd = ppCmds[i];
 			[pCmd->pCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
-				commandsFinished++;
+				uint32_t handlersCalled = 1u + tfrg_atomic32_add_relaxed(&commandsFinished, 1);
 
 #if defined(ENABLE_GPU_TIMESTAMPS)
 				if (pCmd->pLastFrameQuery)
@@ -4953,7 +4956,7 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 				}
 #endif
 
-				if (commandsFinished == cmdCount)
+				if (handlersCalled == cmdCount)
 				{
 					if (completedFence)
 					{
