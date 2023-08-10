@@ -341,14 +341,14 @@ typedef struct AppSettings
 	float mRetinaScaling = 1.5f;
 
 	DynamicUIWidgets mSCurve;
-	float             SCurveScaleFactor = 1.0f;
+	float             SCurveScaleFactor = 2.6f;
 	float             SCurveSMin = 0.00f;
-	float             SCurveSMid = 0.84f;
-	float             SCurveSMax = 65.65f;
+	float             SCurveSMid = 12.0f;
+	float             SCurveSMax = 99.0f;
 	float             SCurveTMin = 0.0f;
-	float             SCurveTMid = 139.76f;
-	float             SCurveTMax = 1100.0f;
-	float             SCurveSlopeFactor = 2.2f;
+	float             SCurveTMid = 11.0f;
+	float             SCurveTMax = 400.0f;
+	float             SCurveSlopeFactor = 1.475f;
 
 	DynamicUIWidgets mLinearScale;
 	float             LinearScale = 260.0f;
@@ -365,11 +365,6 @@ typedef struct AppSettings
 	uint32_t mMsaaIndexRequested = mMsaaIndex;
 
 	CurveConversionMode mCurveConversionMode = CurveConversion_LinearScale;
-
-	float MaxOutputNits = 1000.0f;
-	float MinOutputNits = 0.03f;
-	float MaxCLL = 1000.0f;
-	float MaxFALL = 20.0f;
 
 	//Camera Walking
 	bool  cameraWalking = false;
@@ -828,14 +823,19 @@ void RunScript(void* pUserData)
 static uint32_t gSceneWidth = 0;
 static uint32_t gSceneHeight = 0;
 
+
 class VisibilityBufferOIT : public IApp
 {
 public:
 
-	void SetHDRMetaData(float MaxOutputNits, float MinOutputNits, float MaxCLL, float MaxFALL)
+	void SetHDRMetaData()
 	{
 #if defined(DIRECT3D12)
 #if !defined(XBOX)
+		// Currently only D3D12 is supported
+		if (pRenderer->mRendererApi != RendererApi::RENDERER_API_D3D12)
+			return;
+
 		// Clean the hdr metadata if the display doesn't support HDR
 
 		DXGI_COLOR_SPACE_TYPE colorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
@@ -901,6 +901,7 @@ public:
 		memset(&settings, 0, sizeof(settings));
 		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
+
 		//check for init success
 		if (!pRenderer)
 			return false;
@@ -2004,13 +2005,9 @@ public:
 
 			addRenderTargets();
 
-			if (pReloadDesc->mType & RELOAD_TYPE_RENDERTARGET)
+			if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
 			{
-				if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
-				{
-					SetHDRMetaData(gAppSettings.MaxOutputNits, gAppSettings.MinOutputNits, gAppSettings.MaxCLL, gAppSettings.MaxFALL);
-				}
-
+				SetHDRMetaData();
 			}
 
 			SetupDebugTexturesWindow();
