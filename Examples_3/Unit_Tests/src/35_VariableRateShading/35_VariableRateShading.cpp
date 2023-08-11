@@ -312,10 +312,13 @@ public:
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
 
+#if defined(FORGE_DEBUG) || defined(AUTOMATED_TESTING)
+			// Screenshots aren't supported on non-debug builds, since they require the RM_DEBUG mounting point
 			ButtonWidget screenshot;
 			UIWidget* pScreenshot = uiCreateComponentWidget(pGuiWindow, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
 			uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
 			luaRegisterWidget(pScreenshot);
+#endif
 
 			CheckboxWidget toggleVRSCheckbox;
 			toggleVRSCheckbox.pData = &bToggleVRS;
@@ -825,6 +828,11 @@ public:
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.ppWaitSemaphores = &elem.pSemaphore;
 		presentDesc.mSubmitDone = true;
+
+#ifndef AUTOMATED_TESTING
+		// Captures a screenshot if takeScreenshot() was called, otherwise this is a no-op
+		captureScreenshot(pSwapChain, swapchainImageIndex, true, false);
+#endif
 
 		queuePresent(pGraphicsQueue, &presentDesc);
 		flipProfiler();
