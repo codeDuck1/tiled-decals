@@ -46,8 +46,8 @@ float4 GetVertexClipPosFromIndex(uint index)
 {
 	float3 vpos = asfloat(LoadByte4(Get(vertexPos), index * 12)).xyz;
 
-	// TODO: add world matrix
-	float4 pos = mul(Get(ViewProject), float4(vpos, 1.0f));
+	// TODO: add world matrix, remove the hardcoded scale transform
+	float4 pos = mul(Get(ViewProject), float4(vpos * 10.f, 1.0f));
 
 	return pos;
 }
@@ -154,7 +154,7 @@ void CaclGradTexCoords(GradientInterpolationResults results, float mip, out(floa
 {
 	texCoordDX = results.dx * mip;
 	texCoordDY = results.dy * mip;
-	texCoord = results.interp ;
+	texCoord = results.interp;
 }
 
 float3 GetInterpolatedNormal(uint3 indices, BarycentricDeriv derivatives)
@@ -175,13 +175,24 @@ float3 GetInterpolatedNormal(uint3 indices, BarycentricDeriv derivatives)
 
 float3 GetAlbedo(uint materialID, float2 texCoord, float2 texCoordDX, float2 texCoordDY)
 {
-	float4 diffuseColor  = f4(0);
+	float4 diffuseColor = f4(0);
 
 	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
 		diffuseColor  = SampleGradTex2D(Get(diffuseMaps)[materialID],  Get(textureSampler), texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	return diffuseColor.rgb;
+}
+
+float4 GetAlbedoWithAlpha(uint materialID, float2 texCoord, float2 texCoordDX, float2 texCoordDY)
+{
+	float4 diffuseColor = f4(0);
+
+	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(Get(diffuseMaps)[materialID],  Get(textureSampler), texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+	return diffuseColor;
 }
 
 #endif /* vb_helpers_h */

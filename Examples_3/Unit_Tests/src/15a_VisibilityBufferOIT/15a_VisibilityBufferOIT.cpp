@@ -51,7 +51,10 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/ClipController.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/Rig.h"
 
-#include "Geometry.h"
+#include "../../../Visibility_Buffer/src/SanMiguel.h"
+
+#define NO_FSL_DEFINITIONS
+#include "Shaders/FSL/shader_defs.h.fsl"
 
 #if defined(XBOX)
 #include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
@@ -375,7 +378,6 @@ typedef struct AppSettings
 /************************************************************************/
 // Constants
 /************************************************************************/
-const char* gSceneName = "SanMiguel.bin";
 const char* gSunName = "sun.bin";
 
 // Constants
@@ -1172,11 +1174,11 @@ public:
 
 		// Main Scene
 		GeometryLoadDesc sceneLoadDesc = {};
-		sceneLoadDesc.pFileName = gSceneName;
 		sceneLoadDesc.pVertexLayout = &vertexLayout;
 		sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
 		sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-		Scene* pScene = loadScene(50.0f, -20.0f, 0.0f, 0.0f, &sceneLoadDesc);
+		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, true);
 		if (!pScene)
 			return false;
 
@@ -1319,13 +1321,13 @@ public:
 		uint32_t meshIndex = 0;
 		for (uint32_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
 		{
-			const Material* material = pScene->materials + i;
+			const MaterialFlags materialFlags = pScene->materialFlags[ i ];
 
 			uint32_t geomSet = GEOMSET_OPAQUE;
-			if (material->alphaTested) geomSet = GEOMSET_ALPHA_CUTOUT;
-			if (material->transparent) geomSet = GEOMSET_ALPHA_BLEND;
+			if (materialFlags & MATERIAL_FLAG_ALPHA_TESTED) geomSet = GEOMSET_ALPHA_CUTOUT;
+			if (materialFlags & MATERIAL_FLAG_TRANSPARENT) geomSet = GEOMSET_ALPHA_BLEND;
 
-			const bool twoSided = pScene->materials[i].twoSided;
+			const bool twoSided = (materialFlags & MATERIAL_FLAG_TWO_SIDED) != 0;
 			const float3* pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			const uint32_t* pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
 			AddVisBuffFilterContainer(pSanMiguelGeometry, i, meshIndex++, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE, twoSided, &pFilterContainers[i], pPositions, pIndices);
@@ -1783,7 +1785,7 @@ public:
 		LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
 		removeResource(pScene->geomData);
-		removeScene(pScene);
+		unloadSanMiguel(pScene);
 
 		/************************************************************************/
 		// Setup the fps camera for navigating through the scene
@@ -4094,11 +4096,11 @@ public:
 			// Static objects don't have instance data, their positions are already in world space
 			const uint32_t instanceDataIndex = INSTANCE_INDEX_NONE;
 
-			Material* mat = &pScene->materials[i];
+			const MaterialFlags materialFlags = pScene->materialFlags[i];
 			uint32_t geomSet = GEOMSET_OPAQUE;
-			if (mat->alphaTested)
+			if (materialFlags & MATERIAL_FLAG_ALPHA_TESTED)
 				geomSet = GEOMSET_ALPHA_CUTOUT;
-			else if (mat->transparent)
+			else if (materialFlags & MATERIAL_FLAG_TRANSPARENT)
 				geomSet = GEOMSET_ALPHA_BLEND;
 			else
 				geomSet = GEOMSET_OPAQUE;
@@ -4191,7 +4193,7 @@ public:
 
 				// In pDrawArgs first we store the arguments to draw pScene, therefore we take the material from there
 				if(pi == 0)
-					meshConstants[meshCount].flags |= pScene->materials[meshCount].twoSided ? MESH_CONSTANT_FLAG_TWO_SIDED : 0;
+					meshConstants[meshCount].flags |= ( pScene->materialFlags[meshCount] & MATERIAL_FLAG_TWO_SIDED ) ? MESH_CONSTANT_FLAG_TWO_SIDED : 0;
 				else // This is an static mesh, we currently don't have any mesh that uses two sided meshes
 					meshConstants[meshCount].flags = 0;
 

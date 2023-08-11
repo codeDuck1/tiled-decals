@@ -37,7 +37,7 @@
 
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/shader_defs.h"
-#include "Geometry.h"
+#include "../../../Visibility_Buffer/src/SanMiguel.h"
 
 struct GTAOConsts
 {
@@ -167,8 +167,6 @@ UniformObjData gUniformDataMVP;
 
 SyncToken gResourceSyncToken = {};
 SyncToken gResourceSyncStartToken = {};
-
-const char* gSceneName = "SanMiguel.bin";
 
 Texture** gDiffuseMapsStorage = NULL;
 
@@ -377,8 +375,8 @@ public:
 		/************************************************************************/
 		// Load the scene using the SceneLoader class
 		/************************************************************************/
-
-		Scene* pScene = addScene(gSceneName, gResourceSyncToken);
+		GeometryLoadDesc sceneLoadDesc = {};
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 		if (!pScene)
 			return false;
 
@@ -513,7 +511,9 @@ public:
 		gFrameIndex = 0;
 		waitForAllResourceLoads();
 
-		removeScene(pScene);
+		removeResource(pScene->geomData);
+		pScene->geomData = NULL;
+		unloadSanMiguel(pScene);
 
 		return true;
 	}
@@ -1733,9 +1733,9 @@ public:
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
-			Material* mat = &pScene->materials[matID];
+			const MaterialFlags materialFlags = pScene->materialFlags[matID];
 
-			const uint32_t geomset = mat->alphaTested ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+			const uint32_t geomset = ( materialFlags & MATERIAL_FLAG_ALPHA_TESTED ) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
 			const uint32_t draw = geomsetDrawCounts[geomset];
 			
 			uint32_t indirectArgsDwordsIndex = geomset * MAX_DRAWS_INDIRECT_ELEMENTS + draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
@@ -1796,7 +1796,7 @@ public:
 
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			isTwoSidedMaterialBuffer[i] = pScene->materials[i].twoSided ? 1 : 0;
+			isTwoSidedMaterialBuffer[i] = ( pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED ) ? 1 : 0;
 		}
 
 		BufferLoadDesc meshConstantDesc = {};

@@ -23,7 +23,7 @@
     <ClCompile Include="..\src\AuraMiddlewareImpl\AuraMemoryManagerImpl.cpp" />
     <ClCompile Include="..\src\AuraMiddlewareImpl\AuraTaskManagerImpl.cpp" />
     <ClCompile Include="..\src\AuraMiddlewareImpl\TaskManager.cpp" />
-    <ClCompile Include="..\src\Geometry.cpp" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Aura.cpp" />
     <ClCompile Include="..\src\Shadows.cpp" />
   </ItemGroup>
@@ -48,7 +48,7 @@
     <ClInclude Include="..\..\..\..\Custom-Middleware\Aura\Shaders\Shared.h" />
     <ClInclude Include="..\src\AuraMiddlewareImpl\TaskManager.h" />
     <ClInclude Include="..\src\Camera.hpp" />
-    <ClInclude Include="..\src\Geometry.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\lightPropagation_example.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\lpvCommon_example.h.fsl" />

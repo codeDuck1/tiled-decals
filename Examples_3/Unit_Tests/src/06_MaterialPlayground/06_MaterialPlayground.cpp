@@ -3159,7 +3159,7 @@ public:
 
 		static const int skyboxIndex = 0;
 		const char* skyboxNames[] = {
-			"LA_Helipad.tex",
+			"LA_Helipad3D.tex",
 		};
 		// PBR Texture values (these values are mirrored on the shaders).
 		static const uint32_t gBRDFIntegrationSize = 512;

@@ -21,7 +21,7 @@
 		B2C19CF727B3418C002A446D /* shader_defs.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CCF27B3418C002A446D /* shader_defs.h.fsl */; };
 		B2C19CF927B3418C002A446D /* shading.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2C19CD127B3418C002A446D /* shading.h.fsl */; };
 		D2B157271F1CD2CA0037A8C8 /* 15a_VisibilityBufferOIT.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* 15a_VisibilityBufferOIT.cpp */; };
-		D2C8A3CE1F1394F10099B68D /* Geometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* Geometry.cpp */; };
+		D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */; };
 		E94B94B5234C3589006EA1F3 /* macOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = E94B94AC234C3589006EA1F3 /* macOSAppDelegate.m */; };
 		E9A43928233DD6B0005BF1C7 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43927233DD6B0005BF1C7 /* CoreGraphics.framework */; };
 		E9A4392A233DD6BE005BF1C7 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43929233DD6BE005BF1C7 /* IOKit.framework */; };
@@ -169,8 +169,8 @@
 		D26E80651F471B2300C043F1 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		D26E80671F471B2300C043F1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D2C8A3CA1F138C410099B68D /* 15a_VisibilityBufferOIT.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = 15a_VisibilityBufferOIT.cpp; path = ../../src/15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.cpp; sourceTree = SOURCE_ROOT; };
-		D2C8A3CC1F1394F10099B68D /* Geometry.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; name = Geometry.cpp; path = ../../../src/15a_VisibilityBufferOIT/Geometry.cpp; sourceTree = "<group>"; };
-		D2C8A3CD1F1394F10099B68D /* Geometry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Geometry.h; path = ../../../src/15a_VisibilityBufferOIT/Geometry.h; sourceTree = "<group>"; };
+		D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; name = SanMiguel.cpp; path = ../../../../Visibility_Buffer/src/SanMiguel.cpp; sourceTree = "<group>"; };
+		D2C8A3CD1F1394F10099B68D /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguel.h; path = ../../../../Visibility_Buffer/src/SanMiguel.h; sourceTree = "<group>"; };
 		E94B94AC234C3589006EA1F3 /* macOSAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = macOSAppDelegate.m; path = ../../../../../Common_3/OS/Darwin/macOSAppDelegate.m; sourceTree = "<group>"; };
 		E94B94B8234C35BC006EA1F3 /* iOSAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = iOSAppDelegate.m; path = ../../../../../Common_3/OS/Darwin/iOSAppDelegate.m; sourceTree = "<group>"; };
 		E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
@@ -358,8 +358,8 @@
 				EA463C951EF81E8F005AC8C7 /* Assets.xcassets */,
 				EA463CA61EF81E8F005AC8C7 /* MainMenu.xib */,
 				EA463CA91EF81E8F005AC8C7 /* Info.plist */,
-				D2C8A3CC1F1394F10099B68D /* Geometry.cpp */,
-				D2C8A3CD1F1394F10099B68D /* Geometry.h */,
+				D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */,
+				D2C8A3CD1F1394F10099B68D /* SanMiguel.h */,
 			);
 			path = 15a_VisibilityBufferOIT;
 			sourceTree = SOURCE_ROOT;
@@ -553,7 +553,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E94B94B5234C3589006EA1F3 /* macOSAppDelegate.m in Sources */,
-				D2C8A3CE1F1394F10099B68D /* Geometry.cpp in Sources */,
+				D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */,
 				D2B157271F1CD2CA0037A8C8 /* 15a_VisibilityBufferOIT.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

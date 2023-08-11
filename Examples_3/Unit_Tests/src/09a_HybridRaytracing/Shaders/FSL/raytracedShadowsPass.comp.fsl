@@ -41,7 +41,7 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 
 	// calculate normal from the visibility buffer
 	uint drawID = 0;
-	uint alpha1_opaque0 = 0; // for this UT all geometry is opaque
+	uint alpha1_opaque0 = 0;
 	const uint3 indices = GetVertexIndicesFromVB(DTid.xy, drawID, alpha1_opaque0);
 	
 	if (indices[0] != ~0u)
@@ -109,21 +109,57 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 				}
 				else if (offsetToNextNode > 0)
 				{
-					float4 element2 = Get(BVHTree)[dataOffset++].xyzw;
+					LOOP
+					for(uint i = 0; i < uint(element1.w); i++)
+					{
+						float4 element2 = Get(BVHTree)[dataOffset++].xyzw;
+						uint4 element3 = asuint(Get(BVHTree)[dataOffset++].xyzw);
+						if (!collision)
+						{
+							float3 vertex0 = element0.xyz;
+							float3 vertex1MinusVertex0 = element1.xyz;
+							float3 vertex2MinusVertex0 = element2.xyz;
 
-					float3 vertex0 = element0.xyz;
-					float3 vertex1MinusVertex0 = element1.xyz;
-					float3 vertex2MinusVertex0 = element2.xyz;
+							//leaf node check for intersection with triangle
+							collision = RayTriangleIntersect(worldPos.xyz, rayDir, vertex0.xyz, vertex1MinusVertex0.xyz, vertex2MinusVertex0.xyz, t, bCoord);
 
-					//leaf node check for intersection with triangle
-					collision = RayTriangleIntersect(worldPos.xyz, rayDir, vertex0.xyz, vertex1MinusVertex0.xyz, vertex2MinusVertex0.xyz, t, bCoord);
+							if (collision)
+							{
+								uint materialID = asuint(element2.w);
+
+								if ((materialID & 0x80000000) > 0)
+								{
+									materialID = materialID & 0x7fffffff;
+									float2 uv0 = unpack2Floats(element3.x);
+									float2 uv1 = unpack2Floats(element3.y);
+									float2 uv2 = unpack2Floats(element3.z);
+
+									float2 sampleUv = bCoord.x * uv1 + bCoord.y * uv2 + (1.0 - (bCoord.x + bCoord.y)) * uv0;
+
+									float4 albedoAndAlpha;
+									BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+    								albedoAndAlpha = SampleLvlTex2D(Get(diffuseMaps)[materialID], Get(textureSampler), sampleUv, 0);
+									EndNonUniformResourceIndex();
+									if (albedoAndAlpha.a < 0.5)
+									{
+										collision = false;
+									}
+								}
+							}
+						}
+
+						if (i != uint(element1.w) - 1)
+						{
+							element0 = Get(BVHTree)[dataOffset++].xyzw;
+							element1 = Get(BVHTree)[dataOffset++].xyzw;
+						}
+					}
 
 					if (collision)
 					{
 						break;
 					}
 				}
-
 			};
 		}
 	}

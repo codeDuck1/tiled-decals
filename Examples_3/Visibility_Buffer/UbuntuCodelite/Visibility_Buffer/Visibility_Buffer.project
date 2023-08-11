@@ -8,8 +8,8 @@
   <Description/>
   <Dependencies/>
   <VirtualDirectory Name="src">
-    <File Name="../../src/Geometry.cpp"/>
-    <File Name="../../src/Geometry.h"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
     <File Name="../../src/Visibility_Buffer.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">

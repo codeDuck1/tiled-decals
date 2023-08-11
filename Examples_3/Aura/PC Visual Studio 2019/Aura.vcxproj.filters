@@ -49,6 +49,12 @@
     <Filter Include="The-Forge\Examples_3">
       <UniqueIdentifier>{bd149d48-d4ac-49c2-b5a5-3e5c143e8468}</UniqueIdentifier>
     </Filter>
+    <Filter Include="The-Forge\Examples_3\Visibility_Buffer\src">
+      <UniqueIdentifier>{a3978b4f-ddfd-49a3-9d84-dd8434a26ba4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="The-Forge\Examples_3\Visibility_Buffer">
+      <UniqueIdentifier>{dc58c4eb-ddfa-47c0-99fc-9e7a218695a8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Custom-Middleware\Aura\Config">
       <UniqueIdentifier>{6d726682-2444-4579-bd18-c613b4a4edd0}</UniqueIdentifier>
     </Filter>
@@ -105,8 +111,8 @@
     <ClCompile Include="..\src\AuraMiddlewareImpl\TaskManager.cpp">
       <Filter>The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\Geometry.cpp">
-      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
+      <Filter>The-Forge\Examples_3\Visibility_Buffer\src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\Aura.cpp">
       <Filter>The-Forge\Examples_3\Aura\src</Filter>
@@ -174,8 +180,8 @@
     <ClInclude Include="..\src\Camera.hpp">
       <Filter>The-Forge\Examples_3\Aura\src</Filter>
     </ClInclude>
-    <ClInclude Include="..\src\Geometry.h">
-      <Filter>The-Forge\Examples_3\Aura\src</Filter>
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
+      <Filter>The-Forge\Examples_3\Visibility_Buffer\src</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\lightPropagation_example.h.fsl">
       <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>

@@ -28,7 +28,7 @@
 		B2B3E2ED285F9F9A00D71D88 /* fillFSQ.vert.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2B3E2E0285F9F9900D71D88 /* fillFSQ.vert.fsl */; };
 		B2B3E2EE285F9F9A00D71D88 /* Triangular.vert.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2B3E2E1285F9F9900D71D88 /* Triangular.vert.fsl */; };
 		B2B3E2EF285F9F9A00D71D88 /* visibilityBuffer_pass.frag.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2B3E2E2285F9F9900D71D88 /* visibilityBuffer_pass.frag.fsl */; };
-		B2EE09A727B56D840045BC4D /* Geometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2EE09A427B56D840045BC4D /* Geometry.cpp */; };
+		B2EE09A727B56D840045BC4D /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2EE09A427B56D840045BC4D /* SanMiguel.cpp */; };
 		B2EE09A827B56D840045BC4D /* 38_AmbientOcclusion_GTAO.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2EE09A627B56D840045BC4D /* 38_AmbientOcclusion_GTAO.cpp */; };
 		D28782F01F0A7F52004DC624 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D28782EF1F0A7F52004DC624 /* Assets.xcassets */; };
 		D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */; };
@@ -109,8 +109,8 @@
 		B2B3E2E0285F9F9900D71D88 /* fillFSQ.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = fillFSQ.vert.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/fillFSQ.vert.fsl; sourceTree = "<group>"; };
 		B2B3E2E1285F9F9900D71D88 /* Triangular.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = Triangular.vert.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/Triangular.vert.fsl; sourceTree = "<group>"; };
 		B2B3E2E2285F9F9900D71D88 /* visibilityBuffer_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass.frag.fsl; path = ../../../src/38_AmbientOcclusion_GTAO/Shaders/FSL/visibilityBuffer_pass.frag.fsl; sourceTree = "<group>"; };
-		B2EE09A427B56D840045BC4D /* Geometry.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Geometry.cpp; path = ../../../src/38_AmbientOcclusion_GTAO/Geometry.cpp; sourceTree = "<group>"; };
-		B2EE09A527B56D840045BC4D /* Geometry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Geometry.h; path = ../../../src/38_AmbientOcclusion_GTAO/Geometry.h; sourceTree = "<group>"; };
+		B2EE09A427B56D840045BC4D /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = SanMiguel.cpp; path = ../../../../Visibility_Buffer/src/SanMiguel.cpp; sourceTree = "<group>"; };
+		B2EE09A527B56D840045BC4D /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguel.h; path = ../../../../Visibility_Buffer/src/SanMiguel.h; sourceTree = "<group>"; };
 		B2EE09A627B56D840045BC4D /* 38_AmbientOcclusion_GTAO.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = 38_AmbientOcclusion_GTAO.cpp; path = ../../../src/38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.cpp; sourceTree = "<group>"; };
 		D28782EF1F0A7F52004DC624 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../02_Compute/02_Compute/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -217,8 +217,8 @@
 				B23389B527B6538100483051 /* macOSAppDelegate.h */,
 				B23389B627B6538100483051 /* macOSAppDelegate.m */,
 				B2EE09A627B56D840045BC4D /* 38_AmbientOcclusion_GTAO.cpp */,
-				B2EE09A427B56D840045BC4D /* Geometry.cpp */,
-				B2EE09A527B56D840045BC4D /* Geometry.h */,
+				B2EE09A427B56D840045BC4D /* SanMiguel.cpp */,
+				B2EE09A527B56D840045BC4D /* SanMiguel.h */,
 				D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */,
 				D28782EF1F0A7F52004DC624 /* Assets.xcassets */,
 				EADF9D661EFD160E00B2008B /* Info.plist */,
@@ -358,7 +358,7 @@
 			files = (
 				B23389B727B6538100483051 /* macOSAppDelegate.m in Sources */,
 				B2EE09A827B56D840045BC4D /* 38_AmbientOcclusion_GTAO.cpp in Sources */,
-				B2EE09A727B56D840045BC4D /* Geometry.cpp in Sources */,
+				B2EE09A727B56D840045BC4D /* SanMiguel.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

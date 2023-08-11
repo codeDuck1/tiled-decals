@@ -22,38 +22,20 @@
  * under the License.
 */
 
-#ifndef Geometry_h
-#define Geometry_h
+#ifndef SanMiguel_SDF_h
+#define SanMiguel_SDF_h
 
 #define MAX_MESH_NAME_LEN 128
 
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
-
-#include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
-#include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
-
-#define NO_FSL_DEFINITIONS
-#include "Shaders/FSL/Shader_Defs.h.fsl"
-#include "Shaders/FSL/ASMShader_Defs.h.fsl"
-#include "Shaders/FSL/SDF_Constant.h.fsl"
-
+#include "../../../Common_3/Utilities/Math/MathTypes.h"
+#include "SanMiguel.h"
 /************************************************************************/
 // Meshes
 /************************************************************************/
 struct SDFVolumeData;
 struct MeshInfo;
 
-typedef uint32_t MaterialFlags;
 typedef bool(*GenerateVolumeDataFromFileFunc) (SDFVolumeData**, MeshInfo*);
-
-enum MaterialFlagBits
-{
-	MATERIAL_FLAG_NONE              = 0,
-	MATERIAL_FLAG_TWO_SIDED         = (1 << 0),
-	MATERIAL_FLAG_ALPHA_TESTED      = (1 << 1),
-	MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 2),
-	MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
-};
 
 struct MeshInfo
 {
@@ -70,16 +52,6 @@ struct MeshInfo
         sdfGenerated(false)
     {}
 };
-
-typedef struct Scene
-{
-	Geometry*      geom;
-	GeometryData*  geomData;
-	MaterialFlags* materialFlags;
-	char**         textures;
-	char**         normalMaps;
-	char**         specularMaps;
-} Scene;
 
 struct SDFMesh
 {
@@ -99,10 +71,11 @@ vec3 calculateAABBSize(const AABB* ownerAABB);
 vec3 calculateAABBExtent(const AABB* ownerAABB);
 vec3 calculateAABBCenter(const AABB* ownerAABB);
 
-Scene* loadScene(const char* fileName, SyncToken* token, float scale, float offsetX, float offsetY, float offsetZ);
-void removeScene(Scene* scene);
+
 
 void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, SDFVolumeData** sdfVolumeInstances,
 	GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc);
 
+
 #endif
+

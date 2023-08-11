@@ -11,11 +11,11 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\Geometry.cpp" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\Geometry.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl" />

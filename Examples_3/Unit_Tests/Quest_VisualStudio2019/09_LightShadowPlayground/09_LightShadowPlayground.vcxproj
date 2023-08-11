@@ -11,11 +11,13 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\09_LightShadowPlayground\Geometry.h" />
+    <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguelSDF.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp" />
-    <ClCompile Include="..\..\src\09_LightShadowPlayground\Geometry.cpp" />
+    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp" />
+    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguelSDF.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />

@@ -1,133 +1,160 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{0f23c3cf-82f4-40e6-98b0-efa6afe90d93}</UniqueIdentifier>
+    <Filter Include="Visibility_Buffer\src">
+      <UniqueIdentifier>{71d48b00-0538-4884-8595-a078dc3c3fa6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{39bf8b45-553e-4b14-9879-a8183f1b84c3}</UniqueIdentifier>
+    <Filter Include="Visibility_Buffer">
+      <UniqueIdentifier>{8045a433-0bf5-4d71-bde2-9808841ab178}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\src\09_LightShadowPlayground">
+      <UniqueIdentifier>{499a8d12-a822-4754-825b-c74cafba64de}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\src">
+      <UniqueIdentifier>{48b3d84d-40b9-46c5-951a-d3ece7f75c1c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests">
+      <UniqueIdentifier>{f1c55a9b-4f2e-453a-a12f-6ebd286a4211}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL">
+      <UniqueIdentifier>{9584981c-36ce-43c8-8967-e90347e03241}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Shaders">
+      <UniqueIdentifier>{2e0a07f1-defa-496a-b54b-e21fc5fd394e}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp" />
-    <ClCompile Include="..\src\09_LightShadowPlayground\Geometry.cpp" />
-    <ClInclude Include="..\src\09_LightShadowPlayground\Geometry.h" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
+      <Filter>Visibility_Buffer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguelSDF.cpp">
+      <Filter>Visibility_Buffer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
+      <Filter>Visibility_Buffer\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguelSDF.h">
+      <Filter>Visibility_Buffer\src</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ASMShader_Defs.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\bakedSDFMeshShadow.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\batchCompaction.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\clearVisibilityBuffers.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDEMQuads.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDEMQuads.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDepthQuads.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDepthQuads.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\display.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\display.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\fill_Indirection.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\fill_Indirection.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\generateAsmDEM.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\generateAsmDEM.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPassAlpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPassAlpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\SDF_Constant.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\Shader_Defs.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\shading.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\triangleFiltering.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\updateRegion3DTexture.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\upsampleSDFShadow.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\upsampleSDFShadow.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\vb_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferPass.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferPass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferPassAlpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferPassAlpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferShade.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferShade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

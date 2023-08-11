@@ -9,8 +9,10 @@
   <Dependencies/>
   <VirtualDirectory Name="src">
     <File Name="../../src/09_LightShadowPlayground/09_LightShadowPlayground.cpp"/>
-    <File Name="../../src/09_LightShadowPlayground/Geometry.cpp"/>
-    <File Name="../../src/09_LightShadowPlayground/Geometry.h"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguelSDF.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguelSDF.h"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
     <File Name="../../src/09_LightShadowPlayground/Shaders/FSL/bakedSDFMeshShadow.comp.fsl"/>

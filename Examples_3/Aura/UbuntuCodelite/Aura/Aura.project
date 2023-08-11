@@ -9,10 +9,10 @@
   <Dependencies/>
   <VirtualDirectory Name="Source Files">
     <File Name="../../src/Aura.cpp"/>
-    <File Name="../../src/Geometry.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
     <File Name="../../src/Shadows.cpp"/>
     <File Name="../../src/Camera.hpp"/>
-    <File Name="../../src/Geometry.h"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
     <File Name="../../src/Shadows.hpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="AuraMiddleware">

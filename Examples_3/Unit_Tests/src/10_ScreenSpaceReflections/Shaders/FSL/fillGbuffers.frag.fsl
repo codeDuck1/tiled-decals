@@ -38,31 +38,33 @@ CBUFFER(cbObject, UPDATE_FREQ_PER_DRAW, b1, binding = 0)
 	DATA(int, pbrMaterials, None);
 };
 
-RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s2, binding = 7);
+RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s2, binding = 9);
 
 // material parameters
 #if defined(USE_TEXTURES_FALLBACK)
-	RES(Tex2D(float4), albedoMap,    UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), normalMap,    UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), metallicMap,  UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), roughnessMap, UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), aoMap,        UPDATE_FREQ_PER_DRAW, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMap, UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), normalMap, UPDATE_FREQ_NONE, t4, binding = 7);
+	RES(Tex2D(float4), specularMap, UPDATE_FREQ_NONE, t5, binding = 8);
 #elif defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-	RES(Tex2D(float4), textureMaps[TOTAL_IMGS], UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMaps[256], UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), normalMaps[256], UPDATE_FREQ_NONE, t4, binding = 7);
+	RES(Tex2D(float4), specularMaps[256], UPDATE_FREQ_NONE, t5, binding = 8);
 #else
-	RES(Tex2D(float4), textureMaps[TOTAL_IMGS], space4, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMaps[256], space4, t3, binding = 6);
+	RES(Tex2D(float4), normalMaps[256], space5, t4, binding = 7);
+	RES(Tex2D(float4), specularMaps[256], space6, t5, binding = 8);
 #endif
 
 PUSH_CONSTANT(cbTextureRootConstants, b2)
 {
-	DATA(uint, textureMapIds, None);
+	DATA(uint, materialId, None);
 };
 
 
 float3 reconstructNormal(float4 sampleNormal)
 {
 	float3 tangentNormal;
-	tangentNormal.xy = sampleNormal.rg * 2 - 1;
+	tangentNormal.xy = sampleNormal.ga * 2 - 1;
 	tangentNormal.z = sqrt(1 - saturate(dot(tangentNormal.xy, tangentNormal.xy)));
 	return tangentNormal;
 }
@@ -113,16 +115,12 @@ PSOut PS_MAIN( PsIn In )
 {	
 	INIT_MAIN;
 	PSOut Out;
+	const uint matId = Get(materialId);
 	//cut off
 #if defined(USE_TEXTURES_FALLBACK)
-	float4 albedoAndAlpha = SampleTex2D(Get(albedoMap), Get(defaultSampler),In.uv);
+	float4 albedoAndAlpha = SampleTex2D(Get(diffuseMap), Get(defaultSampler),In.uv);
 #else
-	const uint albedoMapId    = ((Get(textureMapIds) >> 0) & 0xFF);
-	const uint normalMapId    = ((Get(textureMapIds) >> 8) & 0xFF);
-	const uint metallicMapId  = ((Get(textureMapIds) >> 16) & 0xFF);
-	const uint roughnessMapId = ((Get(textureMapIds) >> 24) & 0xFF);
-	const uint aoMapId        = 5;
-	float4 albedoAndAlpha = SampleTex2D(Get(textureMaps)[albedoMapId], Get(defaultSampler),In.uv);
+	float4 albedoAndAlpha = SampleTex2D(Get(diffuseMaps)[matId], Get(defaultSampler),In.uv);
 #endif
 	const float alpha = albedoAndAlpha.a;
 
@@ -141,16 +139,14 @@ PSOut PS_MAIN( PsIn In )
 	{
 		albedo = albedoAndAlpha.rgb;
 #if defined(USE_TEXTURES_FALLBACK)
-		N          = getNormalFromMap(Get(normalMap), -V, In.normal, In.uv);
-		_metalness = SampleTex2D(Get(metallicMap),  Get(defaultSampler),In.uv).r;
-		_roughness = SampleTex2D(Get(roughnessMap), Get(defaultSampler),In.uv).r;
-		ao         = SampleLvlTex2D(Get(aoMap),     Get(defaultSampler),In.uv, 0).r;
+		N                  = getNormalFromMap(Get(normalMap), -V, In.normal, In.uv);
+		float4 specularM = SampleTex2D(Get(specularMap),  Get(defaultSampler),In.uv).rgba;
 #else
-		N          = getNormalFromMap(Get(textureMaps)[normalMapId], -V, In.normal, In.uv);
-		_metalness = SampleTex2D(Get(textureMaps)[metallicMapId], Get(defaultSampler),In.uv).r;
-		_roughness = SampleTex2D(Get(textureMaps)[roughnessMapId], Get(defaultSampler),In.uv).r;
-		ao         = SampleLvlTex2D(Get(textureMaps)[aoMapId], Get(defaultSampler),In.uv, 0).r;
+		N                  = getNormalFromMap(Get(normalMaps)[matId], -V, In.normal, In.uv);
+		float4 specularM = SampleTex2D(Get(specularMaps)[matId], Get(defaultSampler),In.uv).rgba;
 #endif
+		_metalness = specularM.b;
+		_roughness = specularM.a;
 	}
 	// move alpha testing to here to fix steam deck flickering on alpha testing objects
 	if(alpha < 0.5)
@@ -164,11 +160,10 @@ PSOut PS_MAIN( PsIn In )
 		ao = 1.0f;
 	}
 
-#if !defined(USE_TEXTURES_FALLBACK)
-	if(roughnessMapId == 6) {
+	if(matId == 203) {
 		_roughness = 0.05f;
+		_metalness = 1.f;
 	}
-#endif
 
 	Out.albedo = float4(albedo, alpha);
 	Out.normal = float4(N, _metalness);

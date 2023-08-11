@@ -67,19 +67,15 @@
 #include "fillGbuffers.vert.fsl"
 #end
 
-#if defined(TARGET_IOS)
-
 #frag FT_MULTIVIEW fillGbuffers_TEX_FALLBACK.frag
 #define USE_TEXTURES_FALLBACK
 #include "fillGbuffers.frag.fsl"
 #end
 
-#frag FT_MULTIVIEW fillGbuffers_TEX_FALLBACK.vert
+#vert FT_MULTIVIEW fillGbuffers_TEX_FALLBACK.vert
 #define USE_TEXTURES_FALLBACK
 #include "fillGbuffers.vert.fsl"
 #end
-
-#endif
 
 #comp FT_MULTIVIEW generateMips.comp
 #include "generateMips.comp.fsl"

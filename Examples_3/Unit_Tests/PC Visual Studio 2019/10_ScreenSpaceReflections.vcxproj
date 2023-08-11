@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -41,10 +42,12 @@
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveSpatial.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveTemporal.comp.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{DA983663-04B7-47D2-8EFC-DD627FD14403}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    
     <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -121,10 +124,12 @@
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
+%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
+
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
@@ -187,10 +192,12 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scrip
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
+%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
 
-xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
+xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
+
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
