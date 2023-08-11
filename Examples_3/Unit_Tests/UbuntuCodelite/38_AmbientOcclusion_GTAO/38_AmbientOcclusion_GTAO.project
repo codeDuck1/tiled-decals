@@ -8,8 +8,8 @@
   <Description/>
   <Dependencies/>
   <VirtualDirectory Name="src">
-    <File Name="../../src/38_AmbientOcclusion_GTAO/Geometry.cpp"/>
-    <File Name="../../src/38_AmbientOcclusion_GTAO/Geometry.h"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
     <File Name="../../src/38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">

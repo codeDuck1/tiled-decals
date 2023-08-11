@@ -12,10 +12,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp" />
-    <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\Geometry.cpp" />
+    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Geometry.h" />
+    <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\batch_compaction.comp.fsl" />

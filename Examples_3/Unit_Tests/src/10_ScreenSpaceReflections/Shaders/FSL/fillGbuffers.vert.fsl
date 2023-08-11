@@ -38,26 +38,28 @@ CBUFFER(cbObject, UPDATE_FREQ_PER_DRAW, b1, binding = 0)
 	DATA(int, pbrMaterials, None);
 };
 
-RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s2, binding = 7);
+RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s2, binding = 9);
 
 // material parameters
 #if defined(USE_TEXTURES_FALLBACK)
-	RES(Tex2D(float4), albedoMap,    UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), normalMap,    UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), metallicMap,  UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), roughnessMap, UPDATE_FREQ_PER_DRAW, t3, binding = 6);
-	RES(Tex2D(float4), aoMap,        UPDATE_FREQ_PER_DRAW, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMap, UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), normalMap, UPDATE_FREQ_NONE, t4, binding = 7);
+	RES(Tex2D(float4), specularMap, UPDATE_FREQ_NONE, t5, binding = 8);
 #elif defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-RES(Tex2D(float4), textureMaps[TOTAL_IMGS], UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMaps[256], UPDATE_FREQ_NONE, t3, binding = 6);
+	RES(Tex2D(float4), normalMaps[256], UPDATE_FREQ_NONE, t4, binding = 7);
+	RES(Tex2D(float4), specularMaps[256], UPDATE_FREQ_NONE, t5, binding = 8);
 #else
-RES(Tex2D(float4), textureMaps[TOTAL_IMGS], space4, t3, binding = 6);
+	RES(Tex2D(float4), diffuseMaps[256], space4, t3, binding = 6);
+	RES(Tex2D(float4), normalMaps[256], space5, t4, binding = 7);
+	RES(Tex2D(float4), specularMaps[256], space6, t5, binding = 8);
 #endif
 
 STRUCT(VsIn)
 {
     DATA(float3, position, POSITION);
-	DATA(float3, normal, NORMAL);
     DATA(float2, texCoord, TEXCOORD);
+	DATA(float3, normal, NORMAL);
 };
 
 STRUCT(PsIn)

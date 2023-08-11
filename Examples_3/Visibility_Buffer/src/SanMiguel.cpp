@@ -22,18 +22,17 @@
  * under the License.
 */
 
-#include "Geometry.h"
+#include "SanMiguel.h"
 
-#include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
-#include "../../../../Common_3/Utilities/Interfaces/ILog.h"
-
-#include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
-#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
+#include "../../../Common_3/Utilities/Interfaces/IFileSystem.h"
+#include "../../../Common_3/Utilities/Interfaces/ILog.h"
+#include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define DEFAULT_ALBEDO "Default"
 #define DEFAULT_NORMAL "Default_NRM"
 #define DEFAULT_SPEC "Default_SPEC"
 #define DEFAULT_SPEC_TRANSPARENT "Default_SPEC_TRANS"
+
 
 static void setTextures(Scene* pScene, int index, const char* albedo, const char* specular, const char* normal, uint32_t matFlags)
 {
@@ -54,12 +53,20 @@ static void setDefaultTextures(Scene* pScene, int index)
 	setTextures(pScene, index, DEFAULT_ALBEDO, DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_NONE);
 }
 
-static void SetMaterials(Scene* pScene)
+static void SetMaterials(Scene* pScene, bool transparentFlags )
 {
 	int index = 0;
 
 	// 0	flags
-	setTextures(pScene, index++, "ForgeFlags", DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED);
+	if ( transparentFlags )
+	{
+		setTextures(pScene, index++, "ForgeFlags", DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_TRANSPARENT);	
+	}
+	else
+	{
+		setTextures(pScene, index++, "ForgeFlags", DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED);
+	}
+	
 
 	// 0	arc034
 	setTextures(pScene, index++, "arco_frente", "arco_frente_SPEC", "arco_frente_NRM", MATERIAL_FLAG_NONE);
@@ -752,49 +759,54 @@ static void SetMaterials(Scene* pScene)
 }
 
 // Loads a scene and returns a Scene object with scene information
-Scene* loadScene(const char* fileName, SyncToken* token, float scale, float offsetX, float offsetY, float offsetZ)
+Scene* loadSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool transparentFlags)
 {
 	Scene* scene = (Scene*)tf_calloc(1, sizeof(Scene));
 
+	GeometryLoadDesc loadDesc = *pTemplate;
+
 	VertexLayout vertexLayout = {};
-	vertexLayout.mAttribCount = 3;
-	vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-	vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-	vertexLayout.mAttribs[0].mBinding = 0;
-	vertexLayout.mAttribs[0].mLocation = 0;
-	vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-	vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
-	vertexLayout.mAttribs[1].mBinding = 1;
-	vertexLayout.mAttribs[1].mLocation = 1;
-	vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-	vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
-	vertexLayout.mAttribs[2].mBinding = 2;
-	vertexLayout.mAttribs[2].mLocation = 2;
+	if (!loadDesc.pVertexLayout)
+	{
+		vertexLayout.mAttribCount = 3;
+		vertexLayout.mBindingCount = 3;
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 1;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
+		vertexLayout.mAttribs[2].mBinding = 2;
+		vertexLayout.mAttribs[2].mLocation = 2;
+		loadDesc.pVertexLayout = &vertexLayout;
+	}
 
-	GeometryLoadDesc loadDesc = {};
-	loadDesc.pFileName = fileName;
-	loadDesc.ppGeometry = &scene->geom;
-	loadDesc.ppGeometryData = &scene->geomData;
-	loadDesc.pVertexLayout = &vertexLayout;
-	loadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
-	loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
-	addResource(&loadDesc, token);
+	loadDesc.pFileName = "SanMiguel.bin";
+	loadDesc.ppGeometryData  = &scene->geomData;
+	loadDesc.ppGeometry      = &scene->geom;
 
-	waitForToken(token);
+	addResource(&loadDesc, &token);
 
+	waitForToken(&token);
+
+	scene->materialCount = scene->geom->mDrawArgCount;
 	scene->materialFlags = (MaterialFlags*)tf_calloc(scene->geom->mDrawArgCount, sizeof(MaterialFlags));
 	scene->textures = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
 	scene->normalMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
 	scene->specularMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
 
-	SetMaterials(scene);
+	SetMaterials(scene, transparentFlags);
 
 	return scene;
 }
 
-void removeScene(Scene* scene)
+void unloadSanMiguel(Scene* scene)
 {
-	for (uint32_t i = 0; i < scene->geom->mDrawArgCount; ++i)
+	for (uint32_t i = 0; i < scene->materialCount; ++i)
 	{
 		if (scene->textures[i])
 		{
@@ -815,100 +827,41 @@ void removeScene(Scene* scene)
 		}
 	}
 
-	//tf_free(scene->positions);
-	//tf_free(scene->texCoords);
-	//tf_free(scene->normals);
-	//tf_free(scene->indices);
-
 	tf_free(scene->textures);
 	tf_free(scene->normalMaps);
 	tf_free(scene->specularMaps);
-	//tf_free(scene->meshes);
 	tf_free(scene->materialFlags);
 	tf_free(scene);
 }
 
-void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, SDFVolumeData** sdfVolumeInstances,
-	GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc)
+void createCubeBuffers(Renderer* pRenderer, Buffer** ppVertexBuffer, Buffer** ppIndexBuffer)
 {
-	uint32_t idxFirstMeshInGroup = 0;
+	UNREF_PARAM(pRenderer);
+	// Create vertex buffer
+	float vertexData[] = {
+		-1, -1, -1, 1, 1, -1, -1, 1, 1, 1, -1, 1, -1, 1, -1, 1, -1, -1, 1, 1, 1, -1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1,
+	};
 
-	// for each submesh group.
-	// in case there is no submesh groups, numSubMeshesGroups = numSubMeshes in the geometry
-	for (uint32_t groupNum = 0; groupNum < outMesh->numSubMeshesGroups; ++groupNum)
-	{
-		MeshInfo& meshInfo = outMesh->pSubMeshesInfo[idxFirstMeshInGroup];
-		uint32_t meshGroupSize = outMesh->pSubMeshesGroupsSizes ? outMesh->pSubMeshesGroupsSizes[groupNum] : 1;
-		SDFVolumeData* volumeData = NULL;
+	BufferLoadDesc vbDesc = {};
+	vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
+	vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	vbDesc.mDesc.mSize = sizeof(vertexData);
+	vbDesc.pData = vertexData;
+	vbDesc.ppBuffer = ppVertexBuffer;
+	vbDesc.mDesc.pName = "VB Desc";
+	addResource(&vbDesc, NULL);
 
-		(*generateVolumeDataFromFileFunc)(&volumeData, &meshInfo);
+	// Create index buffer
+	uint16_t indices[6 * 6] = {
+		0, 1, 3, 3, 1, 2, 1, 5, 2, 2, 5, 6, 5, 4, 6, 6, 4, 7, 4, 0, 7, 7, 0, 3, 3, 2, 7, 7, 2, 6, 4, 5, 0, 0, 5, 1
+	};
 
-		sdfVolumeInstances[startIdx++] = volumeData;
-
-		if (volumeData)
-		{
-			meshInfo.sdfGenerated = true;
-			++outMesh->numGeneratedSDFMeshes;
-		}
-
-		idxFirstMeshInGroup += meshGroupSize;
-	}
+	BufferLoadDesc ibDesc = {};
+	ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
+	ibDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+	ibDesc.mDesc.mSize = sizeof(indices);
+	ibDesc.pData = indices;
+	ibDesc.ppBuffer = ppIndexBuffer;
+	ibDesc.mDesc.pName = "IB Desc";
+	addResource(&ibDesc, NULL);
 }
-
-void adjustAABB(AABB* ownerAABB, const vec3& point)
-{
-	ownerAABB->minBounds.setX(fmin(point.getX(),
-		ownerAABB->minBounds.getX()));
-	ownerAABB->minBounds.setY(fmin(point.getY(),
-		ownerAABB->minBounds.getY()));
-	ownerAABB->minBounds.setZ(fmin(point.getZ(),
-		ownerAABB->minBounds.getZ()));
-
-	ownerAABB->maxBounds.setX(fmax(point.getX(),
-		ownerAABB->maxBounds.getX()));
-	ownerAABB->maxBounds.setY(fmax(point.getY(),
-		ownerAABB->maxBounds.getY()));
-	ownerAABB->maxBounds.setZ(fmax(point.getZ(),
-		ownerAABB->maxBounds.getZ()));
-}
-void adjustAABB(AABB* ownerAABB, const AABB& otherAABB)
-{
-	ownerAABB->minBounds.setX(fmin(otherAABB.minBounds.getX(),
-		ownerAABB->minBounds.getX()));
-	ownerAABB->minBounds.setY(fmin(otherAABB.minBounds.getY(),
-		ownerAABB->minBounds.getY()));
-	ownerAABB->minBounds.setZ(fmin(otherAABB.minBounds.getZ(),
-		ownerAABB->minBounds.getZ()));
-
-	ownerAABB->maxBounds.setX(fmax(otherAABB.maxBounds.getX(),
-		ownerAABB->maxBounds.getX()));
-	ownerAABB->maxBounds.setY(fmax(otherAABB.maxBounds.getY(),
-		ownerAABB->maxBounds.getY()));
-	ownerAABB->maxBounds.setZ(fmax(otherAABB.maxBounds.getZ(),
-		ownerAABB->maxBounds.getZ()));
-}
-
-void alignAABB(AABB* ownerAABB, float alignment)
-{
-	vec3 boxMin = ownerAABB->minBounds / alignment;
-	boxMin = vec3(floorf(boxMin.getX()) * alignment, floorf(boxMin.getY()) * alignment, 0.0f);
-	vec3 boxMax = ownerAABB->maxBounds / alignment;
-	boxMax = vec3(ceilf(boxMax.getX()) * alignment, ceilf(boxMax.getY()) * alignment, 0.0f);
-	*ownerAABB = AABB(boxMin, boxMax);
-}
-
-vec3 calculateAABBSize(const AABB* ownerAABB)
-{
-	return ownerAABB->maxBounds - ownerAABB->minBounds;
-}
-
-vec3 calculateAABBExtent(const AABB* ownerAABB)
-{
-	return 0.5f * (ownerAABB->maxBounds - ownerAABB->minBounds);
-}
-
-vec3 calculateAABBCenter(const AABB* ownerAABB)
-{
-	return (ownerAABB->maxBounds + ownerAABB->minBounds) * 0.5f;
-}
-

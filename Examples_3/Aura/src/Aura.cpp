@@ -32,7 +32,10 @@
 #include "../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
-#include "Geometry.h"
+#define NO_FSL_DEFINITIONS
+#include "Shaders/FSL/shader_defs.h.fsl"
+
+#include "../../Visibility_Buffer/src/SanMiguel.h"
 #include "Shadows.hpp"
 #include "Camera.hpp"
 
@@ -724,7 +727,12 @@ public:
 		HiresTimer      sceneLoadTimer;
 		initHiresTimer(&sceneLoadTimer);
 
-		Scene* pScene = loadScene(gSceneName, 50.0f, -20.0f, 0.0f, 0.0f);
+		GeometryLoadDesc sceneLoadDesc = {};
+		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
+
+		SyncToken token = {};
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, false);
+
 		if (!pScene)
 			return false;
 		LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
@@ -781,19 +789,19 @@ public:
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
-			Material* material = pScene->materials + i;
+			MaterialFlags material = pScene->materialFlags[i];
 
 			FilterContainerDescriptor desc = {};
 			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
 			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
 			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
 			desc.mGeometrySet = GEOMSET_OPAQUE;
-			if (material->alphaTested) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+			if (material & MATERIAL_FLAG_ALPHA_TESTED) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
 
 			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
 			desc.mMeshIndex = i;
 
-			desc.mIsTwoSided = material->twoSided;
+			desc.mIsTwoSided = material & MATERIAL_FLAG_TWO_SIDED;
 			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
 
@@ -875,7 +883,7 @@ public:
 
 		LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
-		removeScene(pScene);
+		unloadSanMiguel(pScene);
 
 		// Camera Walking
 		FileStream fh = {};
@@ -2522,7 +2530,7 @@ public:
 		uint32_t* alphaTestMaterials = (uint32_t*)tf_malloc(gMaterialCount * sizeof(uint32_t));
 		for (uint32_t i = 0; i < gMaterialCount; ++i)
 		{
-			alphaTestMaterials[i] = pScene->materials[i].alphaTested ? 1 : 0;
+			alphaTestMaterials[i] = (pScene->materialFlags[i] & MATERIAL_FLAG_ALPHA_TESTED) ? 1 : 0;
 		}
 
 		BufferLoadDesc materialPropDesc = {};
@@ -2547,9 +2555,9 @@ public:
 		for (uint32_t i = 0; i < numBatches; ++i)
 		{
 			uint matID = i;
-			Material* mat = &pScene->materials[matID];
+			MaterialFlags mat = pScene->materialFlags[matID];
 
-			const uint32_t geomset = mat->alphaTested ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+			const uint32_t geomset = (mat & MATERIAL_FLAG_ALPHA_TESTED) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
 			const uint32_t draw = geomsetDrawCounts[geomset];
 			
 			uint32_t indirectArgsDwordsIndex = geomset * MAX_DRAWS_INDIRECT_ELEMENTS + draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
@@ -2613,7 +2621,7 @@ public:
 			meshConstants[i].indexOffset = pScene->geom->pDrawArgs[i].mStartIndex;
 			meshConstants[i].vertexOffset = pScene->geom->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
-			meshConstants[i].twoSided = pScene->materials[i].twoSided ? 1 : 0;
+			meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
 		}
 
 		BufferLoadDesc meshConstantDesc = {};

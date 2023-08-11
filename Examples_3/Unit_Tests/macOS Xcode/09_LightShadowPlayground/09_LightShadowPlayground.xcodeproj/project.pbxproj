@@ -13,10 +13,11 @@
 		650CCC612223C8BB003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC602223C8BB003533D9 /* MetalPerformanceShaders.framework */; };
 		997EE4E82A37F42B00FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE4E62A37F42B00FB75C1 /* GameController.framework */; };
 		997EE5042A37F4CC00FB75C1 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5032A37F4CC00FB75C1 /* CoreHaptics.framework */; };
+		AC29F9C72A617E2300868119 /* SanMiguelSDF.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC29F9C62A617E2300868119 /* SanMiguelSDF.cpp */; };
 		B2087DF321421A66006F372D /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DF121421A66006F372D /* MetalKit.framework */; };
 		B2087DF421421A66006F372D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DF221421A66006F372D /* Metal.framework */; };
 		B261158C22ED19D800F1B035 /* ModelIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B261158B22ED19D800F1B035 /* ModelIO.framework */; };
-		B263CCAD22EE53AA00359273 /* Geometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B263CCA722EE53A900359273 /* Geometry.cpp */; };
+		B263CCAD22EE53AA00359273 /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B263CCA722EE53A900359273 /* SanMiguel.cpp */; };
 		D28782F01F0A7F52004DC624 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D28782EF1F0A7F52004DC624 /* Assets.xcassets */; };
 		D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */; };
 /* End PBXBuildFile section */
@@ -94,6 +95,8 @@
 		97E941EA25BF456D009F2F2B /* SDF_Constant.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SDF_Constant.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/SDF_Constant.h.fsl; sourceTree = "<group>"; };
 		997EE4E62A37F42B00FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
 		997EE5032A37F4CC00FB75C1 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
+		AC29F9C52A617E2300868119 /* SanMiguelSDF.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguelSDF.h; path = ../../../../Visibility_Buffer/src/SanMiguelSDF.h; sourceTree = "<group>"; };
+		AC29F9C62A617E2300868119 /* SanMiguelSDF.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = SanMiguelSDF.cpp; path = ../../../../Visibility_Buffer/src/SanMiguelSDF.cpp; sourceTree = "<group>"; };
 		B2087DF121421A66006F372D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B2087DF221421A66006F372D /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		B21F76E521420EDB00DF2297 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS12.0.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
@@ -104,8 +107,8 @@
 		B261158922ED19C600F1B035 /* libgainputstatic.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libgainputstatic.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		B261158B22ED19D800F1B035 /* ModelIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ModelIO.framework; path = System/Library/Frameworks/ModelIO.framework; sourceTree = SDKROOT; };
 		B261158D22ED19E900F1B035 /* libzlibstatic.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libzlibstatic.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		B263CCA722EE53A900359273 /* Geometry.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Geometry.cpp; path = ../../../src/09_LightShadowPlayground/Geometry.cpp; sourceTree = "<group>"; usesTabs = 1; };
-		B263CCA922EE53AA00359273 /* Geometry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Geometry.h; path = ../../../src/09_LightShadowPlayground/Geometry.h; sourceTree = "<group>"; };
+		B263CCA722EE53A900359273 /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = SanMiguel.cpp; path = ../../../../Visibility_Buffer/src/SanMiguel.cpp; sourceTree = "<group>"; usesTabs = 1; };
+		B263CCA922EE53AA00359273 /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguel.h; path = ../../../../Visibility_Buffer/src/SanMiguel.h; sourceTree = "<group>"; };
 		D28782EF1F0A7F52004DC624 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../02_Compute/02_Compute/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		E9A43912233DCF5D005BF1C7 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
@@ -232,8 +235,10 @@
 		EA463C941EF81E8F005AC8C7 /* 09_LightShadowPlayground */ = {
 			isa = PBXGroup;
 			children = (
-				B263CCA722EE53A900359273 /* Geometry.cpp */,
-				B263CCA922EE53AA00359273 /* Geometry.h */,
+				AC29F9C62A617E2300868119 /* SanMiguelSDF.cpp */,
+				AC29F9C52A617E2300868119 /* SanMiguelSDF.h */,
+				B263CCA722EE53A900359273 /* SanMiguel.cpp */,
+				B263CCA922EE53AA00359273 /* SanMiguel.h */,
 				5C172FA621414B560074EE71 /* AppDelegate.h */,
 				5C172FA521414B560074EE71 /* AppDelegate.m */,
 				28EE9FF6201B30B200D42AD7 /* 09_LightShadowPlayground.cpp */,
@@ -381,8 +386,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				5C172FA721414B560074EE71 /* AppDelegate.m in Sources */,
-				B263CCAD22EE53AA00359273 /* Geometry.cpp in Sources */,
+				B263CCAD22EE53AA00359273 /* SanMiguel.cpp in Sources */,
 				28EE9FF7201B30B200D42AD7 /* 09_LightShadowPlayground.cpp in Sources */,
+				AC29F9C72A617E2300868119 /* SanMiguelSDF.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

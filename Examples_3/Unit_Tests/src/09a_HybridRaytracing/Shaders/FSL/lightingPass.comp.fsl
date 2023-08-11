@@ -33,7 +33,7 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 
 	// calculate normal from the visibility buffer
 	uint drawID = 0;
-	uint alpha1_opaque0 = 0; // for this UT all geometry is opaque
+	uint alpha1_opaque0 = 0;
 	const uint3 indices = GetVertexIndicesFromVB(DTid.xy, drawID, alpha1_opaque0);
 
 	if (indices[0] != ~0u)

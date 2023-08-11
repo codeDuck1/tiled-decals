@@ -11,8 +11,9 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguelSDF.cpp" />
     <ClCompile Include="..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp" />
-    <ClCompile Include="..\src\09_LightShadowPlayground\Geometry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ASMShader_Defs.h.fsl" />
@@ -56,12 +57,12 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\09_LightShadowPlayground\Geometry.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguelSDF.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{57CC1131-660E-458B-A41F-29D60F3ECE41}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    
     <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

@@ -61,7 +61,13 @@
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
-#include "Geometry.h"
+#define NO_FSL_DEFINITIONS
+#include "Shaders/FSL/Shader_Defs.h.fsl"
+#include "Shaders/FSL/ASMShader_Defs.h.fsl"
+#include "Shaders/FSL/SDF_Constant.h.fsl"
+
+#include "../../../Visibility_Buffer/src/SanMiguel.h"
+#include "../../../Visibility_Buffer/src/SanMiguelSDF.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -677,7 +683,7 @@ UniformDataSkybox gUniformDataSky;
 static ThreadSystem gThreadSystem = NULL;
 
 static float asmCurrentTime = 0.0f;
-const char* gSceneName = "SanMiguel.bin";
+
 
 static bool shouldExitSDFGeneration = false;
 
@@ -5541,8 +5547,11 @@ class LightShadowPlayground: public IApp
 
 		SyncToken token = {};
 
-		//pScene = loadScene(sceneFullPath.c_str(), MESH_SCALE, SAN_MIGUEL_OFFSETX, 0.0f, 0.0f);
-		Scene* pScene = loadScene(gSceneName, &token, SAN_MIGUEL_ORIGINAL_SCALE, SAN_MIGUEL_ORIGINAL_OFFSETX, 0.0f, 0.0f);
+		GeometryLoadDesc sceneLoadDesc = {};
+
+		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, false);
 		loadSDFMeshes(&token);
 
 		waitForToken(&token);
@@ -5786,7 +5795,7 @@ class LightShadowPlayground: public IApp
 
 		GuiController::addGui();
 
-		removeScene(pScene);
+		unloadSanMiguel(pScene);
 
 		CameraMotionParameters cmp{ 146.0f, 300.0f, 140.0f };
 		vec3 camPos = vec3(120.f + SAN_MIGUEL_OFFSETX, 98.f, 14.f);
@@ -9170,5 +9179,4 @@ void GuiController::removeGui()
 	uiDestroyDynamicWidgets(&asmDynamicWidgets);
 	uiDestroyDynamicWidgets(&bakedSDFDynamicWidgets);
 }
-
 DEFINE_APPLICATION_MAIN(LightShadowPlayground)

@@ -9,9 +9,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\Geometry.cpp" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
-    <ClInclude Include="..\src\Geometry.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </ClInclude>

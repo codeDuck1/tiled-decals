@@ -22,42 +22,39 @@
  * under the License.
 */
 
-#ifndef Geometry_h
-#define Geometry_h
+#ifndef SanMiguel_h
+#define SanMiguel_h
 
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
-#define NO_FSL_DEFINITIONS
-#include "Shaders/FSL/shader_defs.h.fsl"
-
 // Type definitions
 
-typedef struct SceneVertexPos
-{
-	float x, y, z;
-} SceneVertexPos;
+typedef uint32_t MaterialFlags;
 
-typedef struct Material
+enum MaterialFlagBits
 {
-	bool twoSided;
-	bool alphaTested;
-} Material;
+	MATERIAL_FLAG_NONE              = 0,
+	MATERIAL_FLAG_TWO_SIDED         = (1 << 0),
+	MATERIAL_FLAG_ALPHA_TESTED      = (1 << 1),
+    MATERIAL_FLAG_TRANSPARENT       = (1 << 2),
+	MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 3),
+	MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
+};
 
 typedef struct Scene
 {
-	Geometry*                          geom;
-	GeometryData*                      geomData;
-	Material*                          materials;
-	char**                             textures;
-	char**                             normalMaps;
-	char**                             specularMaps;
+	Geometry*      geom;
+	GeometryData*  geomData;
+	MaterialFlags* materialFlags;
+	char**         textures;
+	char**         normalMaps;
+	char**         specularMaps;
+	uint32_t       materialCount;
 } Scene;
 
-// Exposed functions
-
-Scene* loadScene(const char* pFileName, float scale, float offsetX, float offsetY, float offsetZ);
-void   removeScene(Scene* scene);
+Scene* loadSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool transparentFlags);
+void   unloadSanMiguel(Scene* scene);
 
 void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);
 

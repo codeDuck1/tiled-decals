@@ -11,8 +11,8 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\38_AmbientOcclusion_GTAO\38_AmbientOcclusion_GTAO.cpp" />
-    <ClCompile Include="..\src\38_AmbientOcclusion_GTAO\Geometry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\denoiseAO.comp.fsl" />
@@ -30,14 +30,13 @@
     <FSLShader Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\ShaderList.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Geometry.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\shader_defs.h" />
     <ClInclude Include="..\src\38_AmbientOcclusion_GTAO\Shaders\FSL\triangle_helper.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{8355F790-D4F0-473C-9E6A-B2D31FF35972}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    
     <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

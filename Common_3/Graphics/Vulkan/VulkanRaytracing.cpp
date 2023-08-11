@@ -847,8 +847,6 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 				stageCreateInfo.module = pDesc->pHitGroups[i].pIntersectionShader->mVk.pShaderModules[0];
 				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pIntersectionShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
 				groupInfo.intersectionShader = (uint32_t)arrlen(stages) - 1;
@@ -859,8 +857,6 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 				stageCreateInfo.module = pDesc->pHitGroups[i].pAnyHitShader->mVk.pShaderModules[0];
 				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pAnyHitShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
 				groupInfo.anyHitShader = (uint32_t)arrlen(stages) - 1;
@@ -871,12 +867,13 @@ void vk_addRaytracingPipeline(const PipelineDesc* pMainDesc, Pipeline** ppPipeli
 				stageCreateInfo.module = pDesc->pHitGroups[i].pClosestHitShader->mVk.pShaderModules[0];
 				stageCreateInfo.pSpecializationInfo = pDesc->pHitGroups[i].pClosestHitShader->mVk.pSpecializationInfo;
 				arrpush(stages, stageCreateInfo);
-				pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
-				pResult->mVk.mShaderStageCount += 1;
 
 				groupInfo.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
 				groupInfo.closestHitShader = (uint32_t)arrlen(stages) - 1;
 			}
+
+			pResult->mVk.ppShaderStageNames[pResult->mVk.mShaderStageCount] = pDesc->pHitGroups[i].pHitGroupName;
+			pResult->mVk.mShaderStageCount += 1;
 			arrpush(groups, groupInfo);
 		}
 	}

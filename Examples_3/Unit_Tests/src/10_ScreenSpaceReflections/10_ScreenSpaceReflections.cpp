@@ -54,10 +54,11 @@
 
 #include "Shaders/Shared.h"
 
+//Geometry
+#include "../../../Visibility_Buffer/src/SanMiguel.h"
+
 #define DEFERRED_RT_COUNT 4
 #define MAX_PLANES 4
-
-
 
 #define FOREACH_SETTING(X) \
 		X(UseTextureFallback, 0)
@@ -222,7 +223,7 @@ static uint32_t gReflectionType = SSS_REFLECTION;
 static uint32_t gLastReflectionType = gReflectionType;
 
 static uint32_t gPlaneNumber = 1;
-static float    gPlaneSize = 75.0f;
+static float    gPlaneSize = 260.0f;
 static float    gRRP_Intensity = 0.2f;
 static float    gPlaneRotationOffset = 0.0f;
 
@@ -240,141 +241,6 @@ static float    gSSSR_RougnessThreshold = 0.1f;
 static bool     gSSSR_SkipDenoiser = false;
 
 bool gSSSRSupported = false;
-
-const char* pMaterialImageFileNames[] = {
-	"SponzaPBR_Textures/ao.tex",
-	"SponzaPBR_Textures/ao.tex",
-	"SponzaPBR_Textures/ao.tex",
-	"SponzaPBR_Textures/ao.tex",
-	"SponzaPBR_Textures/ao.tex",
-
-	//common
-	"SponzaPBR_Textures/ao.tex",
-	"SponzaPBR_Textures/Dielectric_metallic.tex",
-	"SponzaPBR_Textures/Metallic_metallic.tex",
-	"SponzaPBR_Textures/gi_flag.tex",
-
-	//Background
-	"SponzaPBR_Textures/Background/Background_Albedo.tex",
-	"SponzaPBR_Textures/Background/Background_Normal.tex",
-	"SponzaPBR_Textures/Background/Background_Roughness.tex",
-
-	//ChainTexture
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Albedo.tex",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Metallic.tex",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Normal.tex",
-	"SponzaPBR_Textures/ChainTexture/ChainTexture_Roughness.tex",
-
-	//Lion
-	"SponzaPBR_Textures/Lion/Lion_Albedo.tex",
-	"SponzaPBR_Textures/Lion/Lion_Normal.tex",
-	"SponzaPBR_Textures/Lion/Lion_Roughness.tex",
-
-	//Sponza_Arch
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_normal.tex",
-	"SponzaPBR_Textures/Sponza_Arch/Sponza_Arch_roughness.tex",
-
-	//Sponza_Bricks
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Albedo.tex",
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Normal.tex",
-	"SponzaPBR_Textures/Sponza_Bricks/Sponza_Bricks_a_Roughness.tex",
-
-	//Sponza_Ceiling
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_normal.tex",
-	"SponzaPBR_Textures/Sponza_Ceiling/Sponza_Ceiling_roughness.tex",
-
-	//Sponza_Column
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_normal.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_a_roughness.tex",
-
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_normal.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_b_roughness.tex",
-
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_normal.tex",
-	"SponzaPBR_Textures/Sponza_Column/Sponza_Column_c_roughness.tex",
-
-	//Sponza_Curtain
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Blue_normal.tex",
-
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Green_normal.tex",
-
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_Red_normal.tex",
-
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_metallic.tex",
-	"SponzaPBR_Textures/Sponza_Curtain/Sponza_Curtain_roughness.tex",
-
-	//Sponza_Details
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_metallic.tex",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_normal.tex",
-	"SponzaPBR_Textures/Sponza_Details/Sponza_Details_roughness.tex",
-
-	//Sponza_Fabric
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Blue_normal.tex",
-
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Green_normal.tex",
-
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_metallic.tex",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_roughness.tex",
-
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Fabric/Sponza_Fabric_Red_normal.tex",
-
-	//Sponza_FlagPole
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_normal.tex",
-	"SponzaPBR_Textures/Sponza_FlagPole/Sponza_FlagPole_roughness.tex",
-
-	//Sponza_Floor
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_normal.tex",
-	"SponzaPBR_Textures/Sponza_Floor/Sponza_Floor_roughness.tex",
-
-	//Sponza_Roof
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_normal.tex",
-	"SponzaPBR_Textures/Sponza_Roof/Sponza_Roof_roughness.tex",
-
-	//Sponza_Thorn
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_diffuse.tex",
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_normal.tex",
-	"SponzaPBR_Textures/Sponza_Thorn/Sponza_Thorn_roughness.tex",
-
-	//Vase
-	"SponzaPBR_Textures/Vase/Vase_diffuse.tex",
-	"SponzaPBR_Textures/Vase/Vase_normal.tex",
-	"SponzaPBR_Textures/Vase/Vase_roughness.tex",
-
-	//VaseHanging
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_diffuse.tex",
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_normal.tex",
-	"SponzaPBR_Textures/VaseHanging/VaseHanging_roughness.tex",
-
-	//VasePlant
-	"SponzaPBR_Textures/VasePlant/VasePlant_diffuse.tex",
-	"SponzaPBR_Textures/VasePlant/VasePlant_normal.tex",
-	"SponzaPBR_Textures/VasePlant/VasePlant_roughness.tex",
-
-	//VaseRound
-	"SponzaPBR_Textures/VaseRound/VaseRound_diffuse.tex",
-	"SponzaPBR_Textures/VaseRound/VaseRound_normal.tex",
-	"SponzaPBR_Textures/VaseRound/VaseRound_roughness.tex",
-
-	"lion/lion_albedo.tex",
-	"lion/lion_specular.tex",
-	"lion/lion_normal.tex",
-
-};
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -521,25 +387,13 @@ Texture* pSpecularMap = NULL;
 
 Buffer* pIntermediateBuffer = NULL;
 
-Texture* pMaterialTextures[TOTAL_IMGS];
-
-int gSponzaTextureIndexForMaterial[26][5] = {};
-
 //For clearing Intermediate Buffer
 uint32_t* gInitializeVal = NULL;
 /************************************************************************/
 // Vertex buffers for the model
 /************************************************************************/
 
-enum
-{
-	SPONZA_MODEL,
-	LION_MODEL,
-	MODEL_COUNT
-};
-
-Buffer* pSponzaBuffer;
-Buffer* pLionBuffer;
+Buffer* pSanMiguelBuffer;
 
 Buffer*        pBufferUniformCamera[gDataBufferCount] = { NULL };
 UniformCamData gUniformDataCamera;
@@ -585,19 +439,15 @@ DynamicUIWidgets SSSR_Widgets;
 SyncToken gResourceSyncStartToken = {};
 SyncToken gResourceSyncToken = {};
 
-const char* pTextureName[] = { "albedoMap", "normalMap", "metallicMap", "roughnessMap", "aoMap" };
+Texture** gDiffuseMapsStorage = NULL;
+Texture** gNormalMapsStorage = NULL;
+Texture** gSpecularMapsStorage = NULL;
 
-const char* gModelNames[2] = { "Sponza.bin", "lion.bin" };
-Geometry*   gModels[2];
-uint32_t    gMaterialIds[] = {
-    0,  3,  1,  4,  5,  6,  7,  8,  6,  9,  7,  6, 10, 5, 7,  5, 6, 7,  6, 7,  6,  7,  6,  7,  6,  7,  6,  7,  6,  7,  6,  7,  6,  7,  6,
-    5,  6,  5,  11, 5,  11, 5,  11, 5,  10, 5,  9, 8,  6, 12, 2, 5, 13, 0, 14, 15, 16, 14, 15, 14, 16, 15, 13, 17, 18, 19, 18, 19, 18, 17,
-    19, 18, 17, 20, 21, 20, 21, 20, 21, 20, 21, 3, 1,  3, 1,  3, 1, 3,  1, 3,  1,  3,  1,  3,  1,  22, 23, 4,  23, 4,  5,  24, 5,
-};
+Geometry*   pSanMiguelModel;
+uint32_t    gMeshCount = 0;
+uint32_t    gMaterialCount = 0;
 
 VertexLayout gVertexLayoutModel = {};
-
-void assignSponzaTextures();
 
 bool gHasReset = false;
 const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua", "Test_RenderSceneExReflections.lua" };
@@ -745,23 +595,14 @@ class ScreenSpaceReflections: public IApp
 						ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
 		addSampler(pRenderer, &nearstSamplerDesc, &pSamplerNearest);
 
-		BufferLoadDesc sponza_buffDesc = {};
-		sponza_buffDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		sponza_buffDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		sponza_buffDesc.mDesc.mSize = sizeof(UniformObjData);
-		sponza_buffDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		sponza_buffDesc.pData = NULL;
-		sponza_buffDesc.ppBuffer = &pSponzaBuffer;
-		addResource(&sponza_buffDesc, NULL);
-
-		BufferLoadDesc lion_buffDesc = {};
-		lion_buffDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		lion_buffDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		lion_buffDesc.mDesc.mSize = sizeof(UniformObjData);
-		lion_buffDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		lion_buffDesc.pData = NULL;
-		lion_buffDesc.ppBuffer = &pLionBuffer;
-		addResource(&lion_buffDesc, NULL);
+		BufferLoadDesc sanMiguel_buffDesc = {};
+		sanMiguel_buffDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		sanMiguel_buffDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		sanMiguel_buffDesc.mDesc.mSize = sizeof(UniformObjData);
+		sanMiguel_buffDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		sanMiguel_buffDesc.pData = NULL;
+		sanMiguel_buffDesc.ppBuffer = &pSanMiguelBuffer;
+		addResource(&sanMiguel_buffDesc, NULL);
 
 		//Generate sky box vertex buffer
 		float skyBoxPoints[] = {
@@ -1007,33 +848,19 @@ class ScreenSpaceReflections: public IApp
 		// prepare resources
 
 		// Update the uniform buffer for the objects
-		mat4 sponza_modelmat = mat4::translation(vec3(0.0f, -6.0f, 0.0f)) * mat4::scale(vec3(0.02f, 0.02f, 0.02f));
-		UniformObjData sponzaUniform = {};
-		sponzaUniform.mWorldMat = sponza_modelmat;
-		sponzaUniform.mPrevWorldMat = sponzaUniform.mWorldMat;
-		sponzaUniform.mMetallic = 0;
-		sponzaUniform.mRoughness = 0.5f;
-		sponzaUniform.pbrMaterials = 1;
-		BufferUpdateDesc sponza_objBuffUpdateDesc = { pSponzaBuffer };
-		beginUpdateResource(&sponza_objBuffUpdateDesc);
-		memcpy(sponza_objBuffUpdateDesc.pMappedData, &sponzaUniform, sizeof(sponzaUniform));
-		endUpdateResource(&sponza_objBuffUpdateDesc);
-
-		// Update the uniform buffer for the objects
-		mat4 lion_modelmat = mat4::translation(vec3(0.0f, -6.0f, 1.0f)) * mat4::rotationY(-1.5708f) * mat4::scale(vec3(0.2f, 0.2f, -0.2f));
-		UniformObjData lionUniform = {};
-		lionUniform.mWorldMat = lion_modelmat;
-		lionUniform.mPrevWorldMat = lionUniform.mWorldMat;
-		lionUniform.mMetallic = 0;
-		lionUniform.mRoughness = 0.5f;
-		lionUniform.pbrMaterials = 1;
-		BufferUpdateDesc lion_objBuffUpdateDesc = { pLionBuffer };
-		beginUpdateResource(&lion_objBuffUpdateDesc);
-		memcpy(lion_objBuffUpdateDesc.pMappedData, &lionUniform, sizeof(lionUniform));
-		endUpdateResource(&lion_objBuffUpdateDesc);
+		mat4 sandMiguel_modelmat = mat4::scale({ 10, 10, 10 }) * mat4::identity();
+		UniformObjData sanMiguelUniform = {};
+		sanMiguelUniform.mWorldMat = sandMiguel_modelmat;
+		sanMiguelUniform.mPrevWorldMat = sanMiguelUniform.mWorldMat;
+		sanMiguelUniform.mMetallic = 0;
+		sanMiguelUniform.mRoughness = 0.5f;
+		sanMiguelUniform.pbrMaterials = 1;
+		BufferUpdateDesc sanMiguel_objBuffUpdateDesc = { pSanMiguelBuffer };
+		beginUpdateResource(&sanMiguel_objBuffUpdateDesc);
+		memcpy(sanMiguel_objBuffUpdateDesc.pMappedData, &sanMiguelUniform, sizeof(sanMiguelUniform));
+		endUpdateResource(&sanMiguel_objBuffUpdateDesc);
 
 		// Add light to scene
-
 		//Point light
 		Light light = {};
 		light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
@@ -1070,11 +897,6 @@ class ScreenSpaceReflections: public IApp
 		beginUpdateResource(&lightBuffUpdateDesc);
 		memcpy(lightBuffUpdateDesc.pMappedData, &gUniformDataLights, sizeof(gUniformDataLights));
 		endUpdateResource(&lightBuffUpdateDesc);
-
-		for (size_t i = 0; i < TOTAL_IMGS; i += 1)
-		{
-			loadTexture(i);
-		}
 
 		//Directional light
 		DirectionalLight dLight;
@@ -1135,7 +957,7 @@ class ScreenSpaceReflections: public IApp
 		SliderFloatWidget mainPlaneSizeSlider;
 		mainPlaneSizeSlider.pData = &gPlaneSize;
 		mainPlaneSizeSlider.mMin = 5.0f;
-		mainPlaneSizeSlider.mMax = 100.0f;
+		mainPlaneSizeSlider.mMax = 500.0;
 		luaRegisterWidget(uiCreateDynamicWidgets(&PPR_Widgets, "Size of Main Plane", &mainPlaneSizeSlider, WIDGET_TYPE_SLIDER_FLOAT));
 
 		SliderFloatWidget nonMainPlaneRotSlider;
@@ -1243,37 +1065,58 @@ class ScreenSpaceReflections: public IApp
 		}
 		// fill Gbuffers
 		// Create vertex layout
-		gVertexLayoutModel.mBindingCount = 1;
+		gVertexLayoutModel.mBindingCount = 3;
 		gVertexLayoutModel.mAttribCount = 3;
-
 		gVertexLayoutModel.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		gVertexLayoutModel.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
 		gVertexLayoutModel.mAttribs[0].mBinding = 0;
 		gVertexLayoutModel.mAttribs[0].mLocation = 0;
-		gVertexLayoutModel.mAttribs[0].mOffset = 0;
-
-		//normals
-		gVertexLayoutModel.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutModel.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutModel.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		gVertexLayoutModel.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		gVertexLayoutModel.mAttribs[1].mBinding = 1;
 		gVertexLayoutModel.mAttribs[1].mLocation = 1;
-		gVertexLayoutModel.mAttribs[1].mBinding = 0;
-		gVertexLayoutModel.mAttribs[1].mOffset = 3 * sizeof(float);
-
-		//texture
-		gVertexLayoutModel.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutModel.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		gVertexLayoutModel.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+		gVertexLayoutModel.mAttribs[2].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutModel.mAttribs[2].mBinding = 2;
 		gVertexLayoutModel.mAttribs[2].mLocation = 2;
-		gVertexLayoutModel.mAttribs[2].mBinding = 0;
-		gVertexLayoutModel.mAttribs[2].mOffset = 6 * sizeof(float);    // first attribute contains 3 floats
 
-		for (size_t i = 0; i < 2; i += 1)
+		GeometryLoadDesc sceneLoadDesc = {};
+		sceneLoadDesc.pVertexLayout = &gVertexLayoutModel;
+		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
+		
+		gMeshCount = pScene->geom->mDrawArgCount;
+		gMaterialCount = pScene->geom->mDrawArgCount;
+		pSanMiguelModel = pScene->geom;
+
+		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+		gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+		gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
 		{
-			loadMesh(i);
+			TextureLoadDesc desc = {};
+			desc.pFileName = pScene->textures[i];
+			desc.ppTexture = &gDiffuseMapsStorage[i];
+			// Textures representing color should be stored in SRGB or HDR format
+			desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+
+			addResource(&desc, NULL);
+
+			TextureLoadDesc descNormal = {};
+			descNormal.pFileName = pScene->normalMaps[i];
+			descNormal.ppTexture = &gNormalMapsStorage[i];
+			addResource(&descNormal, NULL);
+
+			TextureLoadDesc descSpec = {};
+			descSpec.pFileName = pScene->specularMaps[i];
+			descSpec.ppTexture = &gSpecularMapsStorage[i];
+			addResource(&descSpec, NULL);
 		}
 
 		CameraMotionParameters camParameters{ 100.0f, 150.0f, 300.0f };
-		vec3                   camPos{ 20.0f, -2.0f, 0.9f };
-		vec3                   lookAt{ 0.0f, -2.0f, 0.9f };
+		vec3                   camPos{ 80.0f, 60.0f, 40.0f };
+		vec3                   lookAt{ 1.0f, 20.5f, 30.0f };
 
 		pCameraController = initFpsCameraController(camPos, lookAt);
 		pCameraController->setMotionParameters(camParameters);
@@ -1329,9 +1172,11 @@ class ScreenSpaceReflections: public IApp
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		assignSponzaTextures();
-
 		waitForAllResourceLoads();
+
+		removeResource(pScene->geomData);
+		pScene->geomData = NULL;
+		unloadSanMiguel(pScene);
 
 		gFrameIndex = 0;
 
@@ -1352,21 +1197,23 @@ class ScreenSpaceReflections: public IApp
 
 		exitProfiler();
 
-		for (uint i = 0; i < TOTAL_IMGS; ++i)
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
 		{
-			if (pMaterialTextures[i])
-			{
-				removeResource(pMaterialTextures[i]);
-			}
+			removeResource(gDiffuseMapsStorage[i]);
+			removeResource(gNormalMapsStorage[i]);
+			removeResource(gSpecularMapsStorage[i]);
 		}
+
+		tf_free(gDiffuseMapsStorage);
+		tf_free(gNormalMapsStorage);
+		tf_free(gSpecularMapsStorage);
 
 		removeResource(pSpecularMap);
 		removeResource(pIrradianceMap);
 		removeResource(pSkybox);
 		removeResource(pBRDFIntegrationMap);
 
-		removeResource(pSponzaBuffer);
-		removeResource(pLionBuffer);
+		removeResource(pSanMiguelBuffer);
 
 		removeResource(pSPD_AtomicCounterBuffer);
 		removeResource(pSSSR_RayCounterBuffer);
@@ -1392,11 +1239,7 @@ class ScreenSpaceReflections: public IApp
 		removeResource(pSkyboxVertexBuffer);
 		removeResource(pScreenQuadVertexBuffer);
 
-		for (uint32_t i = 0; i < TF_ARRAY_COUNT(gModels); ++i)
-		{
-			removeResource(gModels[i]);
-			gModels[i] = nullptr;
-		}
+		removeResource(pSanMiguelModel);
 
 		uiDestroyDynamicWidgets(&PPR_Widgets);
 		uiDestroyDynamicWidgets(&SSSR_Widgets);
@@ -1438,7 +1281,7 @@ class ScreenSpaceReflections: public IApp
 
 		static const int skyboxIndex = 0;
 		const char*      skyboxNames[] = {
-            "LA_Helipad.tex",
+            "LA_Helipad3D.tex",
 		};
 		// PBR Texture values (these values are mirrored on the shaders).
 		static const uint32_t gBRDFIntegrationSize = 512;
@@ -1706,30 +1549,6 @@ class ScreenSpaceReflections: public IApp
 		removeSampler(pRenderer, pSkyboxSampler);
 	}
 
-	void loadMesh(size_t index)
-	{
-		//Load Sponza
-		GeometryLoadDesc loadDesc = {};
-		loadDesc.pFileName = gModelNames[index];
-		loadDesc.ppGeometry = &gModels[index];
-		loadDesc.pVertexLayout = &gVertexLayoutModel;
-		loadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
-		addResource(&loadDesc, &gResourceSyncToken);
-	}
-
-	void loadTexture(size_t index)
-	{
-		TextureLoadDesc textureDesc = {};
-		textureDesc.pFileName = pMaterialImageFileNames[index];
-		textureDesc.ppTexture = &pMaterialTextures[index];
-		if (strstr(pMaterialImageFileNames[index], "Albedo") || strstr(pMaterialImageFileNames[index], "diffuse"))
-		{
-			// Textures representing color should be stored in SRGB or HDR format
-			textureDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-		}
-		addResource(&textureDesc, &gResourceSyncToken);
-	}
-
 	bool Load(ReloadDesc* pReloadDesc)
 	{
 		gResourceSyncStartToken = getLastTokenCompleted();
@@ -1853,17 +1672,17 @@ class ScreenSpaceReflections: public IApp
 
 		//Planes
 		gUniformDataPlaneInfo.numPlanes = gPlaneNumber;
-		gUniformDataPlaneInfo.planeInfo[0].centerPoint = vec4(0.0, -6.0f, 0.9f, 0.0);
+		gUniformDataPlaneInfo.planeInfo[0].centerPoint = vec4(0.0, 24.0f, 0.0f, 0.0);
 		gUniformDataPlaneInfo.planeInfo[0].size = vec4(gPlaneSize);
 
-		gUniformDataPlaneInfo.planeInfo[1].centerPoint = vec4(10.0, -5.0f, -1.25f, 0.0);
-		gUniformDataPlaneInfo.planeInfo[1].size = vec4(9.0f, 2.0f, 0.0f, 0.0f);
+		gUniformDataPlaneInfo.planeInfo[1].centerPoint = vec4(10.0, 40.0f, 20.0f, 0.0);
+		gUniformDataPlaneInfo.planeInfo[1].size = vec4(90.0f, 20.0f, 0.0f, 0.0f);
 
-		gUniformDataPlaneInfo.planeInfo[2].centerPoint = vec4(10.0, -5.0f, 3.0f, 0.0);
-		gUniformDataPlaneInfo.planeInfo[2].size = vec4(9.0f, 2.0f, 0.0f, 0.0f);
+		gUniformDataPlaneInfo.planeInfo[2].centerPoint = vec4(10.0, 40.0f, 70.f, 0.0);
+		gUniformDataPlaneInfo.planeInfo[2].size = vec4(90.0f, 20.0f, 0.0f, 0.0f);
 
-		gUniformDataPlaneInfo.planeInfo[3].centerPoint = vec4(10.0, 1.0f, 0.9f, 0.0);
-		gUniformDataPlaneInfo.planeInfo[3].size = vec4(10.0f);
+		gUniformDataPlaneInfo.planeInfo[3].centerPoint = vec4(10.0, 50.0f, 0.9f, 0.0);
+		gUniformDataPlaneInfo.planeInfo[3].size = vec4(100.f);
 
 		mat4 basicMat;
 		basicMat[0] = vec4(1.0, 0.0, 0.0, 0.0);     //tan
@@ -2067,7 +1886,7 @@ class ScreenSpaceReflections: public IApp
 		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0][0]->mWidth, pRenderTargetDeferredPass[0][0]->mHeight);
 
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		// Draw Sponza
+		// Draw San Miguel
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Fill GBuffers");
 		//The default code path we have if not iOS uses an array of texture of size 81
 		//iOS only supports 31 max texture units in a fragment shader for most devices.
@@ -2077,108 +1896,52 @@ class ScreenSpaceReflections: public IApp
 		bool dataLoaded = isTokenCompleted(&gResourceSyncToken);
 		if (dataLoaded)
 		{
-			Geometry& sponzaMesh = *gModels[SPONZA_MODEL];
+			Geometry& sanMiguelMesh = *pSanMiguelModel;
 
-			cmdBindIndexBuffer(cmd, sponzaMesh.pIndexBuffer, sponzaMesh.mIndexType, 0);
-			Buffer* pSponzaVertexBuffers[] = { sponzaMesh.pVertexBuffers[0] };
-			cmdBindVertexBuffer(cmd, 1, pSponzaVertexBuffers, sponzaMesh.mVertexStrides, NULL);
+			cmdBindIndexBuffer(cmd, sanMiguelMesh.pIndexBuffer, sanMiguelMesh.mIndexType, 0);
+			Buffer* pSanMiguelVertexBuffers[] = { sanMiguelMesh.pVertexBuffers[0], sanMiguelMesh.pVertexBuffers[1], sanMiguelMesh.pVertexBuffers[2] };
+			cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
 
 			struct MaterialMaps
 			{
-				uint textureMaps;
+				uint materialId;
 			} data;
 
-			const uint32_t drawCount = (uint32_t)sponzaMesh.mDrawArgCount;
+			const uint32_t drawCount = (uint32_t)sanMiguelMesh.mDrawArgCount;
 
 			if (gSettings.mUseTextureFallback)
 			{
 				cmdBindPipeline(cmd, pPipelineGbuffers);
-				cmdBindVertexBuffer(cmd, 1, pSponzaVertexBuffers, sponzaMesh.mVertexStrides, NULL);
+				cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
 				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGbuffers[1]);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[2]);
-				DescriptorData params[8] = {};
 
 				for (uint32_t i = 0; i < drawCount; ++i)
 				{
-					int materialID = gMaterialIds[i];
-
-					for (int j = 0; j < 5; ++j)
-					{
-						params[j].pName = pTextureName[j];
-						params[j].ppTextures = &pMaterialTextures[gSponzaTextureIndexForMaterial[materialID][j]];
-					}
-					updateDescriptorSet(pRenderer, i, pDescriptorSetGbuffers[0], 5, params);
+					data.materialId = i;
+					cmdBindPushConstants(cmd, pRootSigGbuffers, gMapIDRootConstantIndex, &data);
 					cmdBindDescriptorSet(cmd, i, pDescriptorSetGbuffers[0]);
 
-					IndirectDrawIndexArguments& cmdData = sponzaMesh.pDrawArgs[i];
+					IndirectDrawIndexArguments& cmdData = sanMiguelMesh.pDrawArgs[i];
 					cmdDrawIndexed(cmd, cmdData.mIndexCount, cmdData.mStartIndex, cmdData.mVertexOffset);
 				}
 			}
 			else
 			{
 				cmdBindPipeline(cmd, pPipelineGbuffers);
-				cmdBindVertexBuffer(cmd, 1, pSponzaVertexBuffers, sponzaMesh.mVertexStrides, NULL);
+				cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[0]);
 				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGbuffers[1]);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[2]);
 
 				for (uint32_t i = 0; i < drawCount; ++i)
 				{
-					int materialID = gMaterialIds[i];
-
-					data.textureMaps = ((gSponzaTextureIndexForMaterial[materialID][0] & 0xFF) << 0) |
-									   ((gSponzaTextureIndexForMaterial[materialID][1] & 0xFF) << 8) |
-									   ((gSponzaTextureIndexForMaterial[materialID][2] & 0xFF) << 16) |
-									   ((gSponzaTextureIndexForMaterial[materialID][3] & 0xFF) << 24);
-
+					data.materialId = i;
 					cmdBindPushConstants(cmd, pRootSigGbuffers, gMapIDRootConstantIndex, &data);
-					IndirectDrawIndexArguments& cmdData = sponzaMesh.pDrawArgs[i];
+
+					IndirectDrawIndexArguments& cmdData = sanMiguelMesh.pDrawArgs[i];
 					cmdDrawIndexed(cmd, cmdData.mIndexCount, cmdData.mStartIndex, cmdData.mVertexOffset);
 				}
-			}
-
-			Geometry& lionMesh = *gModels[LION_MODEL];
-
-			//Draw Lion
-			if (gSettings.mUseTextureFallback)
-			{
-				DescriptorData params[5] = {};
-
-				params[0].pName = pTextureName[0];
-				params[0].ppTextures = &pMaterialTextures[81];
-
-				params[1].pName = pTextureName[1];
-				params[1].ppTextures = &pMaterialTextures[83];
-
-				params[2].pName = pTextureName[2];
-				params[2].ppTextures = &pMaterialTextures[6];
-
-				params[3].pName = pTextureName[3];
-				params[3].ppTextures = &pMaterialTextures[6];
-
-				params[4].pName = pTextureName[4];
-				params[4].ppTextures = &pMaterialTextures[0];
-
-				updateDescriptorSet(pRenderer, drawCount + 1, pDescriptorSetGbuffers[0], 5, params);
-				cmdBindDescriptorSet(cmd, drawCount + 1, pDescriptorSetGbuffers[0]);
-			}
-			else
-			{
-				data.textureMaps = ((81 & 0xFF) << 0) | ((83 & 0xFF) << 8) | ((6 & 0xFF) << 16) | ((6 & 0xFF) << 24);
-
-				cmdBindPushConstants(cmd, pRootSigGbuffers, gMapIDRootConstantIndex, &data);
-			}
-
-			cmdBindDescriptorSet(cmd, 1, pDescriptorSetGbuffers[2]);
-
-			Buffer* pLionVertexBuffers[] = { lionMesh.pVertexBuffers[0] };
-			cmdBindVertexBuffer(cmd, 1, pLionVertexBuffers, lionMesh.mVertexStrides, NULL);
-			cmdBindIndexBuffer(cmd, lionMesh.pIndexBuffer, lionMesh.mIndexType, 0);
-
-			for (uint32_t i = 0; i < (uint32_t)lionMesh.mDrawArgCount; ++i)
-			{
-				IndirectDrawIndexArguments& cmdData = lionMesh.pDrawArgs[i];
-				cmdDrawIndexed(cmd, cmdData.mIndexCount, cmdData.mStartIndex, cmdData.mVertexOffset);
 			}
 		}
 
@@ -2537,12 +2300,39 @@ class ScreenSpaceReflections: public IApp
 		{
 			DescriptorData params[8] = {};
 
-			if (!gSettings.mUseTextureFallback)
+			if (gSettings.mUseTextureFallback)
 			{
-				params[0].pName = "textureMaps";
-				params[0].ppTextures = pMaterialTextures;
-				params[0].mCount = TOTAL_IMGS;
-				updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[0], 1, params);
+				const uint32_t drawCount = (uint32_t)pSanMiguelModel->mDrawArgCount;
+
+				for (uint32_t i = 0; i < drawCount; ++i)
+				{
+					params[0].pName = "diffuseMap";
+					params[0].ppTextures = &gDiffuseMapsStorage[i];
+
+					params[1].pName = "normalMap";
+					params[1].ppTextures = &gNormalMapsStorage[i];
+
+					params[2].pName = "specularMap";
+					params[2].ppTextures = &gSpecularMapsStorage[i];
+
+					updateDescriptorSet(pRenderer, i, pDescriptorSetGbuffers[0], 3, params);
+				}
+			}
+			else
+			{
+				params[0].pName = "diffuseMaps";
+				params[0].ppTextures = gDiffuseMapsStorage;
+				params[0].mCount = gMaterialCount;
+
+				params[1].pName = "normalMaps";
+				params[1].ppTextures = gNormalMapsStorage;
+				params[1].mCount = gMaterialCount;
+
+				params[2].pName = "specularMaps";
+				params[2].ppTextures = gSpecularMapsStorage;
+				params[2].mCount = gMaterialCount;
+
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[0], 3, params);
 			}
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -2553,10 +2343,8 @@ class ScreenSpaceReflections: public IApp
 				updateDescriptorSet(pRenderer, i, pDescriptorSetGbuffers[1], 1, params);
 			}
 			params[0].pName = "cbObject";
-			params[0].ppBuffers = &pSponzaBuffer;
+			params[0].ppBuffers = &pSanMiguelBuffer;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[2], 1, params);
-			params[0].ppBuffers = &pLionBuffer;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetGbuffers[2], 1, params);
 		}
 		// Shading
 		{
@@ -2890,7 +2678,6 @@ class ScreenSpaceReflections: public IApp
 			addDescriptorSet(pRenderer, &setDesc, &pDescriptorSPD);
 		}
 
-
 		// Skybox
 		DescriptorSetDesc setDesc = { pSkyboxRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
@@ -2908,7 +2695,7 @@ class ScreenSpaceReflections: public IApp
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[0]);
 		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[1]);
-		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 2 };
+		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[2]);
 		// BRDF
 		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
@@ -3009,7 +2796,7 @@ class ScreenSpaceReflections: public IApp
 
 		if (!gSettings.mUseTextureFallback)
 		{
-			gBuffersRootDesc.mMaxBindlessTextures = TOTAL_IMGS;
+			gBuffersRootDesc.mMaxBindlessTextures = gMaterialCount;
 		}
 		addRootSignature(pRenderer, &gBuffersRootDesc, &pRootSigGbuffers);
 		gMapIDRootConstantIndex = getDescriptorIndexFromName(pRootSigGbuffers, "cbTextureRootConstants");
@@ -3826,193 +3613,5 @@ class ScreenSpaceReflections: public IApp
 		return pSSSR_TileListBuffer != NULL;
 	}
 };
-
-void assignSponzaTextures()
-{
-	int AO = 5;
-	int NoMetallic = 6;
-
-	//00 : leaf
-	gSponzaTextureIndexForMaterial[0][0] = 66;
-	gSponzaTextureIndexForMaterial[0][1] = 67;
-	gSponzaTextureIndexForMaterial[0][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[0][3] = 68;
-	gSponzaTextureIndexForMaterial[0][4] = AO;
-
-	//01 : vase_round
-	gSponzaTextureIndexForMaterial[1][0] = 78;
-	gSponzaTextureIndexForMaterial[1][1] = 79;
-	gSponzaTextureIndexForMaterial[1][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[1][3] = 80;
-	gSponzaTextureIndexForMaterial[1][4] = AO;
-
-	// 02 : 16___Default (gi_flag)
-	gSponzaTextureIndexForMaterial[2][0] = 8;
-	gSponzaTextureIndexForMaterial[2][1] = 8;    // !!!!!!
-	gSponzaTextureIndexForMaterial[2][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[2][3] = 8;    // !!!!!
-	gSponzaTextureIndexForMaterial[2][4] = AO;
-
-	//03 : Material__57 (Plant)
-	gSponzaTextureIndexForMaterial[3][0] = 75;
-	gSponzaTextureIndexForMaterial[3][1] = 76;
-	gSponzaTextureIndexForMaterial[3][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[3][3] = 77;
-	gSponzaTextureIndexForMaterial[3][4] = AO;
-
-	// 04 : Material__298
-	gSponzaTextureIndexForMaterial[4][0] = 9;
-	gSponzaTextureIndexForMaterial[4][1] = 10;
-	gSponzaTextureIndexForMaterial[4][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[4][3] = 11;
-	gSponzaTextureIndexForMaterial[4][4] = AO;
-
-	// 05 : bricks
-	gSponzaTextureIndexForMaterial[5][0] = 22;
-	gSponzaTextureIndexForMaterial[5][1] = 23;
-	gSponzaTextureIndexForMaterial[5][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[5][3] = 24;
-	gSponzaTextureIndexForMaterial[5][4] = AO;
-
-	// 06 :  arch
-	gSponzaTextureIndexForMaterial[6][0] = 19;
-	gSponzaTextureIndexForMaterial[6][1] = 20;
-	gSponzaTextureIndexForMaterial[6][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[6][3] = 21;
-	gSponzaTextureIndexForMaterial[6][4] = AO;
-
-	// 07 : ceiling
-	gSponzaTextureIndexForMaterial[7][0] = 25;
-	gSponzaTextureIndexForMaterial[7][1] = 26;
-	gSponzaTextureIndexForMaterial[7][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[7][3] = 27;
-	gSponzaTextureIndexForMaterial[7][4] = AO;
-
-	// 08 : column_a
-	gSponzaTextureIndexForMaterial[8][0] = 28;
-	gSponzaTextureIndexForMaterial[8][1] = 29;
-	gSponzaTextureIndexForMaterial[8][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[8][3] = 30;
-	gSponzaTextureIndexForMaterial[8][4] = AO;
-
-	// 09 : Floor
-	gSponzaTextureIndexForMaterial[9][0] = 60;
-	gSponzaTextureIndexForMaterial[9][1] = 61;
-	gSponzaTextureIndexForMaterial[9][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[9][3] = 6;
-	gSponzaTextureIndexForMaterial[9][4] = AO;
-
-	// 10 : column_c
-	gSponzaTextureIndexForMaterial[10][0] = 34;
-	gSponzaTextureIndexForMaterial[10][1] = 35;
-	gSponzaTextureIndexForMaterial[10][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[10][3] = 36;
-	gSponzaTextureIndexForMaterial[10][4] = AO;
-
-	// 11 : details
-	gSponzaTextureIndexForMaterial[11][0] = 45;
-	gSponzaTextureIndexForMaterial[11][1] = 47;
-	gSponzaTextureIndexForMaterial[11][2] = 46;
-	gSponzaTextureIndexForMaterial[11][3] = 48;
-	gSponzaTextureIndexForMaterial[11][4] = AO;
-
-	// 12 : column_b
-	gSponzaTextureIndexForMaterial[12][0] = 31;
-	gSponzaTextureIndexForMaterial[12][1] = 32;
-	gSponzaTextureIndexForMaterial[12][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[12][3] = 33;
-	gSponzaTextureIndexForMaterial[12][4] = AO;
-
-	// 13 : flagpole
-	gSponzaTextureIndexForMaterial[13][0] = 57;
-	gSponzaTextureIndexForMaterial[13][1] = 58;
-	gSponzaTextureIndexForMaterial[13][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[13][3] = 59;
-	gSponzaTextureIndexForMaterial[13][4] = AO;
-
-	// 14 : fabric_e (green)
-	gSponzaTextureIndexForMaterial[14][0] = 51;
-	gSponzaTextureIndexForMaterial[14][1] = 52;
-	gSponzaTextureIndexForMaterial[14][2] = 53;
-	gSponzaTextureIndexForMaterial[14][3] = 54;
-	gSponzaTextureIndexForMaterial[14][4] = AO;
-
-	// 15 : fabric_d (blue)
-	gSponzaTextureIndexForMaterial[15][0] = 49;
-	gSponzaTextureIndexForMaterial[15][1] = 50;
-	gSponzaTextureIndexForMaterial[15][2] = 53;
-	gSponzaTextureIndexForMaterial[15][3] = 54;
-	gSponzaTextureIndexForMaterial[15][4] = AO;
-
-	// 16 : fabric_a (red)
-	gSponzaTextureIndexForMaterial[16][0] = 55;
-	gSponzaTextureIndexForMaterial[16][1] = 56;
-	gSponzaTextureIndexForMaterial[16][2] = 53;
-	gSponzaTextureIndexForMaterial[16][3] = 54;
-	gSponzaTextureIndexForMaterial[16][4] = AO;
-
-	// 17 : fabric_g (curtain_blue)
-	gSponzaTextureIndexForMaterial[17][0] = 37;
-	gSponzaTextureIndexForMaterial[17][1] = 38;
-	gSponzaTextureIndexForMaterial[17][2] = 43;
-	gSponzaTextureIndexForMaterial[17][3] = 44;
-	gSponzaTextureIndexForMaterial[17][4] = AO;
-
-	// 18 : fabric_c (curtain_red)
-	gSponzaTextureIndexForMaterial[18][0] = 41;
-	gSponzaTextureIndexForMaterial[18][1] = 42;
-	gSponzaTextureIndexForMaterial[18][2] = 43;
-	gSponzaTextureIndexForMaterial[18][3] = 44;
-	gSponzaTextureIndexForMaterial[18][4] = AO;
-
-	// 19 : fabric_f (curtain_green)
-	gSponzaTextureIndexForMaterial[19][0] = 39;
-	gSponzaTextureIndexForMaterial[19][1] = 40;
-	gSponzaTextureIndexForMaterial[19][2] = 43;
-	gSponzaTextureIndexForMaterial[19][3] = 44;
-	gSponzaTextureIndexForMaterial[19][4] = AO;
-
-	// 20 : chain
-	gSponzaTextureIndexForMaterial[20][0] = 12;
-	gSponzaTextureIndexForMaterial[20][1] = 14;
-	gSponzaTextureIndexForMaterial[20][2] = 13;
-	gSponzaTextureIndexForMaterial[20][3] = 15;
-	gSponzaTextureIndexForMaterial[20][4] = AO;
-
-	// 21 : vase_hanging
-	gSponzaTextureIndexForMaterial[21][0] = 72;
-	gSponzaTextureIndexForMaterial[21][1] = 73;
-	gSponzaTextureIndexForMaterial[21][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[21][3] = 74;
-	gSponzaTextureIndexForMaterial[21][4] = AO;
-
-	// 22 : vase
-	gSponzaTextureIndexForMaterial[22][0] = 69;
-	gSponzaTextureIndexForMaterial[22][1] = 70;
-	gSponzaTextureIndexForMaterial[22][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[22][3] = 71;
-	gSponzaTextureIndexForMaterial[22][4] = AO;
-
-	// 23 : Material__25 (lion)
-	gSponzaTextureIndexForMaterial[23][0] = 16;
-	gSponzaTextureIndexForMaterial[23][1] = 17;
-	gSponzaTextureIndexForMaterial[23][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[23][3] = 18;
-	gSponzaTextureIndexForMaterial[23][4] = AO;
-
-	// 24 : roof
-	gSponzaTextureIndexForMaterial[24][0] = 63;
-	gSponzaTextureIndexForMaterial[24][1] = 64;
-	gSponzaTextureIndexForMaterial[24][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[24][3] = 65;
-	gSponzaTextureIndexForMaterial[24][4] = AO;
-
-	// 25 : Material__47 - it seems missing
-	gSponzaTextureIndexForMaterial[25][0] = 19;
-	gSponzaTextureIndexForMaterial[25][1] = 20;
-	gSponzaTextureIndexForMaterial[25][2] = NoMetallic;
-	gSponzaTextureIndexForMaterial[25][3] = 21;
-	gSponzaTextureIndexForMaterial[25][4] = AO;
-}
 
 DEFINE_APPLICATION_MAIN(ScreenSpaceReflections)

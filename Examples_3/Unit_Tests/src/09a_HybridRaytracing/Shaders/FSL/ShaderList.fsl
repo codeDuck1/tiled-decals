@@ -49,6 +49,13 @@
 #include "visibilityBufferPass.vert.fsl"
 #end
 
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
+#include "visibilityBufferPassAlpha.vert.fsl"
+#end
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
+#include "visibilityBufferPassAlpha.frag.fsl"
+#end
+
 #comp lightingPass.comp
 #include "lightingPass.comp.fsl"
 #end
