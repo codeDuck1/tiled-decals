@@ -3513,7 +3513,6 @@ def CheckCopyright(directory_path):
 		'licenseheaders',
 
 		# Copyright - Kostas Anagnostou
-		'09a_HybridRaytracing',
 		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
 
 		# Sony files
