@@ -2928,9 +2928,11 @@ typedef struct GPUSettings
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
+#if defined(VULKAN) || defined(DIRECT3D12)
+	uint32_t            mMaxPerStageDescriptorSampledImages;
+#endif
 #if defined(VULKAN)
 	uint32_t            mSamplerAnisotropySupported : 1;
-	uint32_t            mMaxPerStageDescriptorSampledImages;
 	bool                mGraphicsQueueNotSupported;
 #endif
 #if defined(METAL)

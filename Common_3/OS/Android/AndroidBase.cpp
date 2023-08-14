@@ -638,6 +638,29 @@ int AndroidMain(void* param, IApp* app)
 				initTimer(&t);
                 if (!pApp->Init())
                 {
+					if (pApp->mUnsupported)
+					{
+						android_app->onAppCmd = NULL;
+						android_app->onInputEvent = NULL;
+						static bool popupClosed = false;
+						errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = true; });
+						while (!popupClosed)
+						{
+							// Used to poll the events in the main loop
+							int                  events;
+							android_poll_source* source;
+							if (ALooper_pollAll(windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
+							{
+								if (source != NULL)
+									source->process(android_app, source);
+							}
+						}
+							exitLog();
+				#ifdef AUTOMATED_TESTING
+							while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
+				#endif
+							exit(0);
+					}
                     abort();
                 }
 
