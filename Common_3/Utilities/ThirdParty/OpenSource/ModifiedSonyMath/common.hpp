@@ -38,17 +38,11 @@ inline const float * toFloatPtr(const Matrix3 & m)    { return reinterpret_cast<
 inline const float * toFloatPtr(const Matrix4 & m)    { return reinterpret_cast<const float *>(&m); }
 inline const float * toFloatPtr(const Transform3 & t) { return reinterpret_cast<const float *>(&t); }
 
-// Shorthand to discard the last element of a Vector4 and get a Point3.
-inline Point3 toPoint3(const Vector4 & v4)
-{
-    return Point3(v4[0], v4[1], v4[2]);
-}
-
 // Convert from world (global) coordinates to local model coordinates.
 // Input matrix must be the inverse of the model matrix, e.g.: 'inverse(modelMatrix)'.
 inline Point3 worldPointToModel(const Matrix4 & invModelToWorldMatrix, const Point3 & point)
 {
-    return toPoint3(invModelToWorldMatrix * point);
+    return Point3(invModelToWorldMatrix * point);
 }
 
 // Makes a plane projection matrix that can be used for simple object shadow effects.
@@ -1198,24 +1192,24 @@ inline float rsqrtf(const float v) {
 #endif
 }
 
-inline float sqrf(const float x) { return x * x; }
+inline constexpr float sqrf(const float x) { return x * x; }
 inline float sincf(const float x) { return (x == 0) ? 1 : sinf(x) / x; }
 //inline float roundf(float x) { return floorf((x)+0.5f); }
 
 template <class T> 
 inline T clamp(const T& value, const T& minV, const T& maxV){ return min(max(value, minV), maxV); }
 
-inline float intAdjustf(const float x, const float diff = 0.01f) 
+inline float intAdjustf(const float x, const float diff = 0.01f)
 {
 	float f = roundf(x);
 	return (fabsf(f - x) < diff) ? f : x;
 }
 
-inline float degToRad(float degrees) { 	return (degrees * PI / 180.0f); }
-inline float radToDeg(float radians) { 	return (radians * 180.0f / PI); }
-inline bool isPowerOf2(const int x) { return (x & (x - 1)) == 0; } // Note: returns true for 0
+inline constexpr float degToRad(float degrees) { 	return (degrees * PI / 180.0f); }
+inline constexpr float radToDeg(float radians) { 	return (radians * 180.0f / PI); }
+inline constexpr bool isPowerOf2(const int x) { return (x & (x - 1)) == 0; } // Note: returns true for 0
 
-inline unsigned int getClosestPowerOfTwo(const unsigned int x) 
+inline unsigned int getClosestPowerOfTwo(const unsigned int x)
 {
 	unsigned int i = 1;
 	while (i < x) i += i;
@@ -1224,7 +1218,7 @@ inline unsigned int getClosestPowerOfTwo(const unsigned int x)
 	return i;
 }
 
-inline unsigned int getUpperPowerOfTwo(const unsigned int x) 
+inline unsigned int getUpperPowerOfTwo(const unsigned int x)
 {
 	unsigned int i = 1;
 	while (i < x) i += i;
@@ -1232,7 +1226,7 @@ inline unsigned int getUpperPowerOfTwo(const unsigned int x)
 	return i;
 }
 
-inline unsigned int getLowerPowerOfTwo(const unsigned int x) 
+inline unsigned int getLowerPowerOfTwo(const unsigned int x)
 {
 	unsigned int i = 1;
 	while (i <= x) i += i;
@@ -1240,11 +1234,11 @@ inline unsigned int getLowerPowerOfTwo(const unsigned int x)
 	return i >> 1;
 }
 
-static inline uint32_t round_up(uint32_t value, uint32_t multiple) { return ((value + multiple - 1) / multiple) * multiple; }
-static inline uint64_t round_up_64(uint64_t value, uint64_t multiple) { return ((value + multiple - 1) / multiple) * multiple; }
+static inline constexpr uint32_t round_up(uint32_t value, uint32_t multiple) { return ((value + multiple - 1) / multiple) * multiple; }
+static inline constexpr uint64_t round_up_64(uint64_t value, uint64_t multiple) { return ((value + multiple - 1) / multiple) * multiple; }
 
-static inline uint32_t round_down(uint32_t value, uint32_t multiple) { return value  - value % multiple; }
-static inline uint64_t round_down_64(uint64_t value, uint64_t multiple) { return value - value % multiple; }
+static inline constexpr uint32_t round_down(uint32_t value, uint32_t multiple) { return value  - value % multiple; }
+static inline constexpr uint64_t round_down_64(uint64_t value, uint64_t multiple) { return value - value % multiple; }
 
 template<typename T>
 static inline size_t tf_mem_hash(const T* mem, size_t size, size_t prev = 2166136261U)
@@ -1259,17 +1253,17 @@ static inline size_t tf_mem_hash(const T* mem, size_t size, size_t prev = 216613
 //----------------------------------------------------------------------------
 // Color conversions / packing / unpacking
 //----------------------------------------------------------------------------
-static const float gGammaValue = 2.4f;
+static constexpr float gGammaValue = 2.4f;
 
-inline float srgbToLinearf(float val)
+inline constexpr float srgbToLinearf(float val)
 {
-	static const float threshold = 0.04045f;
+	const float threshold = 0.04045f;
 	if (val <= threshold)
 		return val / 12.92f;
 
 	return powf((val + 0.055f) / 1.055f, gGammaValue);
 }
-inline float3 srgbToLinearf3(float3 val)
+inline constexpr float3 srgbToLinearf3(float3 val)
 {
 	return float3(
 		srgbToLinearf(val.x),
@@ -1277,7 +1271,7 @@ inline float3 srgbToLinearf3(float3 val)
 		srgbToLinearf(val.z)
 	);
 }
-inline float4 srgbToLinearf4(float4 val)
+inline constexpr float4 srgbToLinearf4(float4 val)
 {
 	return float4(
 		srgbToLinearf(val.x),
@@ -1286,14 +1280,14 @@ inline float4 srgbToLinearf4(float4 val)
 		val.w
 	);
 }
-inline float linearToSrgbf(float val)
+inline constexpr float linearToSrgbf(float val)
 {
-	static const float threshold = 0.0031308f;
+	const float threshold = 0.0031308f;
 	if (val <= threshold)
 		return val * 12.92f;
 	return 1.055f * powf(val, 1.f / gGammaValue) - 0.055f;
 }
-inline float3 linearToSrgbf3(float3 val)
+inline constexpr float3 linearToSrgbf3(float3 val)
 {
 	return float3(
 		linearToSrgbf(val.x),
@@ -1301,7 +1295,7 @@ inline float3 linearToSrgbf3(float3 val)
 		linearToSrgbf(val.z)
 	);
 }
-inline float4 linearToSrgbf4(float4 val)
+inline constexpr float4 linearToSrgbf4(float4 val)
 {
 	return float4(
 		linearToSrgbf(val.x),
