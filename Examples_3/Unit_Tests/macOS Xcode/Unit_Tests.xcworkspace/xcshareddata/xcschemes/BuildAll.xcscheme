@@ -71,34 +71,6 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
-               BuildableName = "04_ExecuteIndirect.app"
-               BlueprintName = "04_ExecuteIndirect"
-               ReferencedContainer = "container:04_ExecuteIndirect/04_ExecuteIndirect.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "28A5AC78201F682F000E571F"
-               BuildableName = "04_ExecuteIndirect_iOS.app"
-               BlueprintName = "04_ExecuteIndirect_iOS"
-               ReferencedContainer = "container:04_ExecuteIndirect/04_ExecuteIndirect.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
                BuildableName = "06_MaterialPlayground.app"
                BlueprintName = "06_MaterialPlayground"
                ReferencedContainer = "container:06_MaterialPlayground/06_MaterialPlayground.xcodeproj">
@@ -494,34 +466,6 @@
                BuildableName = "36_AlgorithmsAndContainers_iOS.app"
                BlueprintName = "36_AlgorithmsAndContainers_iOS"
                ReferencedContainer = "container:36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
-               BuildableName = "37_PrecomputedVolumeDLUT.app"
-               BlueprintName = "37_PrecomputedVolumeDLUT"
-               ReferencedContainer = "container:37_PrecomputedVolumeDLUT/37_PrecomputedVolumeDLUT.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "28A5AE07201F7D41000E571F"
-               BuildableName = "37_PrecomputedVolumeDLUT_iOS.app"
-               BlueprintName = "37_PrecomputedVolumeDLUT_iOS"
-               ReferencedContainer = "container:37_PrecomputedVolumeDLUT/37_PrecomputedVolumeDLUT.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>

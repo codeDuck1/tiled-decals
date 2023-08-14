@@ -18,9 +18,6 @@
          location = "group:03_MultiThread/03_MultiThread.xcodeproj">
       </FileRef>
       <FileRef
-         location = "group:04_ExecuteIndirect/04_ExecuteIndirect.xcodeproj">
-      </FileRef>
-      <FileRef
          location = "group:06_MaterialPlayground/06_MaterialPlayground.xcodeproj">
       </FileRef>
       <FileRef
@@ -64,12 +61,6 @@
       </FileRef>
       <FileRef
          location = "group:35_VariableRateShading/35_VariableRateShading.xcodeproj">
-      </FileRef>
-      <FileRef
-         location = "group:37_PrecomputedVolumeDLUT/37_PrecomputedVolumeDLUT.xcodeproj">
-      </FileRef>
-      <FileRef
-         location = "group:38_AmbientOcclusion_GTAO/38_AmbientOcclusion_GTAO.xcodeproj">
       </FileRef>
    </Group>
    <Group

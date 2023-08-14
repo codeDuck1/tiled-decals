@@ -42,7 +42,6 @@ def BuildShaders() -> int:
 		'Examples_3/Unit_Tests/src/01_Transformations/Shaders/FSL/',
 		'Examples_3/Unit_Tests/src/02_Compute/Shaders/FSL/',
 		'Examples_3/Unit_Tests/src/03_MultiThread/Shaders/FSL/',
-		'Examples_3/Unit_Tests/src/04_ExecuteIndirect/Shaders/FSL/',
 	]
 
 	output_dir = 'GeneratedShaders'
