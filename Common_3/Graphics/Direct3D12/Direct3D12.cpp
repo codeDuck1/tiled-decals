@@ -2443,6 +2443,10 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 
 		pContext->mGpus[i].mDx.pGpu = gpuDesc[i].pGpu;
 		pContext->mGpus[i].mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+		pContext->mGpus[i].mSettings.mMaxPerStageDescriptorSampledImages
+			= gpuDesc[i].mFeatureDataOptions.ResourceBindingTier == D3D12_RESOURCE_BINDING_TIER::D3D12_RESOURCE_BINDING_TIER_1 ?
+			128 :
+			1000000;
 
 		LOGF(
 			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,

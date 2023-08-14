@@ -547,16 +547,16 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 {
 	switch (field)
 	{
-
-#ifdef ANDROID
-	case Field::MaxPerStageDescriptorSampledImages:
-		return pSettings->mMaxPerStageDescriptorSampledImages;
-#endif
 	case Field::DeviceID:
 		return pSettings->mGpuVendorPreset.mModelId;
 
 	case Field::GpuPresetLevel:
 		return (uint64_t)pSettings->mGpuVendorPreset.mPresetLevel;
+
+#if defined(VULKAN) || defined(DIRECT3D12)
+	case Field::MaxPerStageDescriptorSampledImages:
+		return pSettings->mMaxPerStageDescriptorSampledImages;
+#endif
 
 #ifdef VULKAN
 	case Field::GraphicQueueSupported:

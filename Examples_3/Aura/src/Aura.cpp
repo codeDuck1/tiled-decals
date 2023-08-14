@@ -47,11 +47,14 @@
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define FOREACH_SETTING(X) \
-	X(AddGeometryPassThrough, 0)
+	X(AddGeometryPassThrough, 0) \
+	X(BindlessSupported, 1) \
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
 #define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+#define GENERATE_VALUE(x, y) y,
+#define INIT_STRUCT(s) s = { FOREACH_SETTING(GENERATE_VALUE) }
 
 typedef enum ESettings
 {
@@ -543,6 +546,7 @@ public:
 		/************************************************************************/
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
+		INIT_STRUCT(gGpuSettings);
 		ExtendedSettings extendedSettings = {};
 		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
@@ -559,6 +563,12 @@ public:
 		//check for init success
 		if (!pRenderer)
 			return false;
+
+		if (!gGpuSettings.mBindlessSupported)
+		{
+			ShowUnsupportedMessage("Aura does not run on this device. GPU does not support enough bindless texture entries");
+			return false;
+		}
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;

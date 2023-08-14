@@ -893,7 +893,6 @@ public:
 		// Initialize the Forge renderer with the appropriate parameters.
 		/************************************************************************/
 		INIT_STRUCT(gGpuSettings);
-
 		ExtendedSettings extendedSettings = {};
 		extendedSettings.mNumSettings = ESettings::Count;
 		extendedSettings.pSettings = (uint32_t*)&gGpuSettings;

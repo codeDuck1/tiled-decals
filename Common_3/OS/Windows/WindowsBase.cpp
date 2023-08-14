@@ -603,7 +603,15 @@ int WindowsMain(int argc, char** argv, IApp* app)
 				Timer t;
 				initTimer(&t);
 				if (!pApp->Init())
+				{
+					if (pApp->mUnsupported)
+					{
+						errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, NULL);
+						exitLog();
+						return 0;
+					}
 					return EXIT_FAILURE;
+				}
 
 				setupPlatformUI(pSettings);
 				pSettings->mInitialized = true;
