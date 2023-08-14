@@ -3514,6 +3514,7 @@ def CheckCopyright(directory_path):
 
 		# Copyright - Kostas Anagnostou
 		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
+		os.path.join('Examples_3', 'Unit_Tests', 'src', '09a_HybridRaytracing', '09a_HybridRaytracing.cpp'),
 
 		# Sony files
 		os.path.join('Prospero', 'Common_3', 'OS', 'Prospero', 'user_malloc.c'),
