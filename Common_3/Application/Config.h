@@ -219,10 +219,7 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 	#define _WIN32_WINNT _WIN32_WINNT_WIN7
 
 	// Whitelist of compiler versions
-	#if ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930145 && _MSC_BUILD == 0 )
-	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930146 && _MSC_BUILD == 0 )
-	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930147 && _MSC_BUILD == 0 )
-	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930148 && _MSC_BUILD == 0 )
+	#if (_MSC_VER == 1929) // VS 2019 all VC++ compilers
 	#else
 	#pragma message( "Bad Visual Studio version: (" QUOTE( _MSC_VER ) " " QUOTE( _MSC_FULL_VER ) " " QUOTE( _MSC_BUILD ) ")." )
 	#error "Bad Visual Studio version"
