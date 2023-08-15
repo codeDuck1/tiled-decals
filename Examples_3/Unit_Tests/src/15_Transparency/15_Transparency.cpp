@@ -50,7 +50,7 @@
 #include "Shaders/Shared.h"
 
 #define FOREACH_SETTING(X) \
-	X(EnableAOIT, 0) 
+	X(EnableAOIT, 0)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -1455,7 +1455,7 @@ public:
 		cmdBindPipeline(pCmd, pPipelinePTShadow);
 		cmdBindDescriptorSet(pCmd, SHADE_PT_SHADOW, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_SHADOW, GEOM_TRANSPARENT), pDescriptorSetUniforms);
-		DrawObjects(pCmd, gTransparentDrawCalls.size(), gTransparentDrawCalls.data(), pRootSignature);
+		DrawObjects(pCmd, gTransparentDrawCallCount, gTransparentDrawCalls, pRootSignature);
 		cmdEndDebugMarker(pCmd);
 
 		// Downsample shadow map
@@ -2228,8 +2228,10 @@ public:
 
 		// Shadow map copy shader
 		ShaderLoadDesc copyShadowDepthShaderDesc = {};
-		copyShadowDepthShaderDesc.mStages[0].pFileName = { "fullscreen.vert", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		copyShadowDepthShaderDesc.mStages[1].pFileName = { "copy.frag", NULL, 0, NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		copyShadowDepthShaderDesc.mStages[0].pFileName = { "fullscreen.vert", };
+		copyShadowDepthShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		copyShadowDepthShaderDesc.mStages[1].pFileName = { "copy.frag",	 };
+		copyShadowDepthShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &copyShadowDepthShaderDesc, &pShaderPTCopyShadowDepth);
 #endif
 #endif
