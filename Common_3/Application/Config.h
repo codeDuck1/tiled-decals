@@ -60,6 +60,11 @@
 #define FORGE_EXTERN_C
 #endif
 
+#if !defined(QUOTE)
+#define _QUOTE(x)	#x
+#define QUOTE(x)	_QUOTE(x)
+#endif
+
 #if defined(__cplusplus) && (defined(__clang__) || _MSC_VER >= 1900)
 // Taken from https://randomascii.wordpress.com/2011/09/13/analyze-for-visual-studio-the-ugly-part-5/
 // "+ 0" avoids warning C6260: sizeof * sizeof is usually wrong.
@@ -212,6 +217,17 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 	#define NTDDI_VERSION NTDDI_WIN7
 	#define WINVER _WIN32_WINNT_WIN7
 	#define _WIN32_WINNT _WIN32_WINNT_WIN7
+
+	// Whitelist of compiler versions
+	#if ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930145 && _MSC_BUILD == 0 )
+	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930146 && _MSC_BUILD == 0 )
+	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930147 && _MSC_BUILD == 0 )
+	#elif ( _MSC_VER == 1929 && _MSC_FULL_VER == 192930148 && _MSC_BUILD == 0 )
+	#else
+	#pragma message( "Bad Visual Studio version: (" QUOTE( _MSC_VER ) " " QUOTE( _MSC_FULL_VER ) " " QUOTE( _MSC_BUILD ) ")." )
+	#error "Bad Visual Studio version"
+	#endif
+
 	#endif
 
 #elif defined(__APPLE__)
