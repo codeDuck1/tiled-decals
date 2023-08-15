@@ -24,10 +24,6 @@
 
 #include "SpirvTools.h"
 
-#ifndef SPIRV_CROSS_EXCEPTIONS_TO_ASSERTIONS
-#define SPIRV_CROSS_EXCEPTIONS_TO_ASSERTIONS
-#endif
-
 #if defined(_MSC_VER)
 #pragma warning(push)
 #pragma warning(disable : 4996)    // warning C4996: 'std::move_backward::_Unchecked_iterators::_Deprecate'

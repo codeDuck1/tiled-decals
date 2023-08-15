@@ -758,7 +758,8 @@ static wchar_t* cr_utf8_to_wstring(const char* str)
     wchar_t* wpath = (wchar_t*)tf_malloc(sizeof(wchar_t) * wlen);
     if (MultiByteToWideChar(CP_UTF8, 0, str, -1, wpath, wlen) != wlen)
     {
-        return L"";
+        static wchar_t failBuf[1] = L"";
+        return failBuf;
     }
     return wpath;
 }
