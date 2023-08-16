@@ -17,11 +17,11 @@
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = Update-VMA
+	branch = master
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = Update-VMA
+	branch = master
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
