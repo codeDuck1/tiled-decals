@@ -59,6 +59,9 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.frag.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

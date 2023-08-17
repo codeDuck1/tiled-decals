@@ -124,6 +124,15 @@
     <None Include="..\src\06_MaterialPlayground\Materials\ground_and_nameplate.fmat">
       <Filter>Materials</Filter>
     </None>
+    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Hair.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Metal.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Wood.lua">
+      <Filter>Scripts</Filter>
+    </None>
     <None Include="..\src\06_MaterialPlayground\Scripts\updateCamera.lua">
       <Filter>Scripts</Filter>
     </None>

@@ -135,6 +135,7 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\ClipMask.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Rig.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\CustomUIWidgets.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IFileSystem.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\ILog.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMemory.h" />
@@ -147,10 +148,13 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\RTree.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\NoMemoryDefines.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\Atomics.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h" />
     <ClInclude Include="..\..\..\..\..\Middleware_3\PaniniProjection\Shaders\FSL\resources.h" />
   </ItemGroup>

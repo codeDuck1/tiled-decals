@@ -177,6 +177,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
       <Filter>Resources\ResourceLoader\Interfaces</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\TextureContainers.h">
+      <Filter>Resources\ResourceLoader</Filter>
+    </ClInclude>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>

@@ -22,6 +22,9 @@
     <Filter Include="Unit_Tests\src\15a_VisibilityBufferOIT\Shaders">
       <UniqueIdentifier>{7e0f03ed-4c12-4249-8e0a-ebfb062efff3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\src\15a_VisibilityBufferOIT\Scripts">
+      <UniqueIdentifier>{b4649736-c5a8-4f01-996b-7584ef03970e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -153,5 +156,8 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

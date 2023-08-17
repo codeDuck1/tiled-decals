@@ -24,6 +24,10 @@
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test0.lua" />
+    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test1.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{765fe836-821c-4ae9-8465-3640dd8fb33f}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

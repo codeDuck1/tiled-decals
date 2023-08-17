@@ -543,6 +543,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.h">
       <Filter>Common_3\Resources\AnimationSystem\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\CustomUIWidgets.h">
+      <Filter>Common_3\Utilities</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IFileSystem.h">
       <Filter>Common_3\Utilities\Interfaces</Filter>
     </ClInclude>
@@ -579,17 +582,26 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h">
       <Filter>Common_3\Utilities\Math</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\RTree.h">
+      <Filter>Common_3\Utilities\Math</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h">
       <Filter>Common_3\Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl">
       <Filter>Common_3\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\NoMemoryDefines.h">
+      <Filter>Common_3\Utilities\MemoryTracking</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\RingBuffer.h">
       <Filter>Common_3\Utilities</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h">
       <Filter>Common_3\Utilities\ThirdParty\OpenSource\bstrlib</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\Atomics.h">
+      <Filter>Common_3\Utilities\Threading</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h">
       <Filter>Common_3\Utilities\Threading</Filter>

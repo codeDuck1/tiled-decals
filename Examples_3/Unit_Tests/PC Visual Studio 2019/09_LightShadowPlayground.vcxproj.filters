@@ -22,6 +22,9 @@
     <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Shaders">
       <UniqueIdentifier>{2e0a07f1-defa-496a-b54b-e21fc5fd394e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Scripts">
+      <UniqueIdentifier>{b2cb4643-e1f0-4d14-b7b8-8380fce1b66c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -156,5 +159,14 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl">
       <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

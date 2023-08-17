@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{cf3594ca-c642-4451-8382-55bad1106edb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{6f4de43b-2e5e-4358-9809-c7235fe1d86c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\07_Tessellation\07_Tessellation.cpp" />
@@ -31,5 +34,8 @@
     <FSLShader Include="..\src\07_Tessellation\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\07_Tessellation\Scripts\Test.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

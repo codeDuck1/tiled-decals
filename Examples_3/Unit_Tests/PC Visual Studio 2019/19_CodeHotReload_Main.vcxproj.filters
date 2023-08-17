@@ -34,6 +34,9 @@
     <Filter Include="Examples_3\Unit_Tests\src\19_CodeHotReload\Shaders">
       <UniqueIdentifier>{41e6ba3e-0379-452e-b50e-b15fdd4a39fa}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Examples_3\Unit_Tests\src\19_CodeHotReload\Scripts">
+      <UniqueIdentifier>{961fbf92-2e54-4ab3-878f-aa84ab7cf27a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.c">
@@ -57,5 +60,8 @@
     <FSLShader Include="..\src\19_CodeHotReload\Shaders\FSL\ShaderList.fsl">
       <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\19_CodeHotReload\Scripts\Test_HotReload.lua">
+      <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

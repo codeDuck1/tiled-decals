@@ -22,6 +22,9 @@
     <FSLShader Include="..\src\07_Tessellation\Shaders\FSL\resources.h.fsl" />
     <FSLShader Include="..\src\07_Tessellation\Shaders\FSL\ShaderList.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\07_Tessellation\Scripts\Test.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{95AEBEE2-4980-4C6D-A4A9-B78B9A469E67}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
