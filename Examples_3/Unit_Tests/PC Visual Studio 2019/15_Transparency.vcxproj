@@ -41,6 +41,13 @@
     <FSLShader Include="..\src\15_Transparency\Shaders\FSL\weightedBlendedOITVolition.frag.fsl" />
     <FSLShader Include="..\src\15_Transparency\Shaders\FSL\weightedBlendedOITVolitionComposite.frag.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\15_Transparency\Scripts\Test_AdaptiveOIT.lua" />
+    <None Include="..\src\15_Transparency\Scripts\Test_AlphaBlend.lua" />
+    <None Include="..\src\15_Transparency\Scripts\Test_Phenomenological.lua" />
+    <None Include="..\src\15_Transparency\Scripts\Test_WeightedBlendedOIT.lua" />
+    <None Include="..\src\15_Transparency\Scripts\Test_WeightedBlendedOITVolition.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{69CBDFA9-4368-4749-9417-08F68C856C94}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

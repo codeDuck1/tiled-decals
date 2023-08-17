@@ -25,6 +25,9 @@
     <Filter Include="Examples_3\Unit_Tests\src\11_MultiGPU\Shaders">
       <UniqueIdentifier>{4b4622be-fa55-4ed2-8da5-68cf06803a25}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Examples_3\Unit_Tests\src\11_MultiGPU\Scripts">
+      <UniqueIdentifier>{1e31a4c9-3576-4b6e-8bde-9d14211948fe}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Middleware_3\PaniniProjection\Panini.cpp">
@@ -51,5 +54,11 @@
     <FSLShader Include="..\src\11_MultiGPU\Shaders\FSL\skybox.vert.fsl">
       <Filter>Examples_3\Unit_Tests\src\11_MultiGPU\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\11_MultiGPU\Scripts\Test0.lua">
+      <Filter>Examples_3\Unit_Tests\src\11_MultiGPU\Scripts</Filter>
+    </None>
+    <None Include="..\src\11_MultiGPU\Scripts\Test1.lua">
+      <Filter>Examples_3\Unit_Tests\src\11_MultiGPU\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{bedc3931-6b61-4abc-a7de-18cf330f544f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{b8d41caf-46e7-4882-8d56-81e08a1cc539}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Shaders\D3D12">
       <UniqueIdentifier>{079b39d0-adfa-411e-8786-73ec20c8f785}</UniqueIdentifier>
     </Filter>
@@ -37,6 +40,9 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique.lua">
+      <Filter>Scripts</Filter>
+    </None>
     <None Include="..\src\16_Raytracing\Shaders\D3D12\ClosestHit.rchit">
       <Filter>Shaders\D3D12</Filter>
     </None>

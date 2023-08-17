@@ -45,6 +45,13 @@
   <ItemGroup>
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_DeviceReset.lua" />
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderReflections.lua" />
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderScene.lua" />
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneExReflections.lua" />
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneReflections.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{DA983663-04B7-47D2-8EFC-DD627FD14403}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

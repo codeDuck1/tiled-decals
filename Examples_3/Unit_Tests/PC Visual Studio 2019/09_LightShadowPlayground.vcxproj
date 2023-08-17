@@ -60,6 +60,11 @@
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguelSDF.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{57CC1131-660E-458B-A41F-29D60F3ECE41}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

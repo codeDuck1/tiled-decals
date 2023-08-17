@@ -22,6 +22,9 @@
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.frag.fsl" />
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\03_MultiThread\Scripts\Test_TurnOffPlots.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{50434FC0-BDB1-4AC6-9A49-ABB92E7CBB13}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
