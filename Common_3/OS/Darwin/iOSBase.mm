@@ -490,6 +490,12 @@ char benchmarkOutput[1024] = { "\0" };
 
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_LOG, "");
 		initLog(pApp->GetName(), DEFAULT_LOG_LEVEL);
+		
+		NSString *strSysName = [[UIDevice currentDevice] systemName];
+		NSString *strSysVersion = [[UIDevice currentDevice] systemVersion];
+		NSString *strModel = [[UIDevice currentDevice] model];
+				
+		LOGF(LogLevel::eINFO, "Operating System: %s %s, %s", strSysName.UTF8String, strSysVersion.UTF8String, strModel.UTF8String);
 
 		pSettings = &pApp->mSettings;
 

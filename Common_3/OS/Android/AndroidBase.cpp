@@ -30,7 +30,12 @@
 #include <android/looper.h>
 #include <android/native_activity.h>
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <memory_advice/memory_advice.h>
+
+#if !defined(PROP_VALUE_MAX)
+#define PROP_VALUE_MAX 255
+#endif
 
 #if defined(GLES)
 #include <GLES2/gl2.h>
@@ -467,6 +472,12 @@ int AndroidMain(void* param, IApp* app)
 	fsSetPathForResourceDir(pSystemFileIO, RM_SYSTEM, RD_SYSTEM, "");
 
 	initLog(app->GetName(), DEFAULT_LOG_LEVEL);
+
+	char sdkVersionStr[PROP_VALUE_MAX + 1] = {};
+	char modelStr[PROP_VALUE_MAX + 1] = {};
+	bool knownVersion = __system_property_get("ro.build.version.sdk", sdkVersionStr);
+	bool knownModel = __system_property_get("ro.product.model", modelStr);
+	LOGF(LogLevel::eINFO, "Operating System: Android %s, %s", knownVersion ? sdkVersionStr : "Unknown Version", knownModel ? modelStr : "Unknown Model");
 
     JNIEnv* pJavaEnv;
     android_app->activity->vm->AttachCurrentThread(&pJavaEnv, NULL);

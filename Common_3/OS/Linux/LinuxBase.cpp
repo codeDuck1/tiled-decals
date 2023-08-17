@@ -34,6 +34,8 @@
 #include <X11/Xresource.h>
 #include <X11/extensions/Xrandr.h>
 
+#include <sys/utsname.h>
+
 #include <gtk/gtk.h>
 
 #include "../../Utilities/ThirdParty/OpenSource/rmem/inc/rmem.h"
@@ -278,6 +280,20 @@ int LinuxMain(int argc, char** argv, IApp* app)
 #endif
 
 	initLog(app->GetName(), DEFAULT_LOG_LEVEL);
+
+	{
+		struct utsname details;
+    	int ret = uname(&details);
+
+		if (ret == 0)
+    	{
+			LOGF(LogLevel::eINFO, "Operating System: Linux, %s, %s, %s, %s", details.sysname, details.release, details.version, details.machine);
+		}
+		else
+		{
+			LOGF(LogLevel::eINFO, "Operating System: Linux Unknown");
+		}
+	}
 
 	pApp = app;
     pWindowAppRef = app; 

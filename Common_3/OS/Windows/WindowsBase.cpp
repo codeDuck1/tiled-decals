@@ -151,6 +151,24 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 CpuInfo* getCpuInfo() {
 	return &gCpu;
 }
+
+void getOsVersion(ULONG& majorVersion, ULONG& minorVersion, ULONG& buildNumber)
+{
+	void (WINAPI * pfnRtlGetNtVersionNumbers)(
+		__out_opt ULONG * pNtMajorVersion,
+		__out_opt ULONG * pNtMinorVersion,
+		__out_opt ULONG * pNtBuildNumber
+		);
+
+	(FARPROC&)pfnRtlGetNtVersionNumbers =
+		GetProcAddress(GetModuleHandle(L"ntdll.dll"), "RtlGetNtVersionNumbers");
+
+	if (pfnRtlGetNtVersionNumbers)
+	{
+		pfnRtlGetNtVersionNumbers(&majorVersion, &minorVersion, &buildNumber);
+		buildNumber = buildNumber & ~0xF0000000;
+	}
+}
 //------------------------------------------------------------------------
 // PLATFORM LAYER CORE SUBSYSTEMS
 //------------------------------------------------------------------------
@@ -376,6 +394,12 @@ int WindowsMain(int argc, char** argv, IApp* app)
 #endif
 
 	initLog(app->GetName(), DEFAULT_LOG_LEVEL);
+	
+	ULONG majorVersion = 0;
+	ULONG minorVersion = 0;
+	ULONG buildNumber = 0;
+	getOsVersion(majorVersion, minorVersion, buildNumber);
+	LOGF(LogLevel::eINFO, "Operating System: Windows (PC) %lu.%lu (Build: %lu)", majorVersion, minorVersion, buildNumber);
 
 #ifdef ENABLE_FORGE_STACKTRACE_DUMP
 	if (!WindowsStackTrace::Init())
