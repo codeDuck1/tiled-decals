@@ -2974,15 +2974,15 @@ public:
 		vertexLayoutDefault.mAttribs[0].mLocation = 0;
 		vertexLayoutDefault.mAttribs[0].mOffset = 0;
 		vertexLayoutDefault.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		vertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		vertexLayoutDefault.mAttribs[1].mBinding = 0;
 		vertexLayoutDefault.mAttribs[1].mLocation = 1;
 		vertexLayoutDefault.mAttribs[1].mOffset = 3 * sizeof(float);
 		vertexLayoutDefault.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		vertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		vertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		vertexLayoutDefault.mAttribs[2].mBinding = 0;
 		vertexLayoutDefault.mAttribs[2].mLocation = 2;
-		vertexLayoutDefault.mAttribs[2].mOffset = 6 * sizeof(float);
+		vertexLayoutDefault.mAttribs[2].mOffset = 3 * sizeof(float) + sizeof(uint32_t);
 
 		for (size_t i = 0; i < MESH_COUNT; i += 1)
 		{

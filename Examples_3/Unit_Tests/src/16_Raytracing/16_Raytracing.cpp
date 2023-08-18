@@ -455,17 +455,13 @@ bool initSponza()
 	vertexLayout.mAttribs[0].mBinding = 0;
 	vertexLayout.mAttribs[0].mLocation = 0;
 	vertexLayout.mAttribs[0].mOffset = 0;
-
-	//normals
 	vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-	vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+	vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 	vertexLayout.mAttribs[1].mLocation = 1;
 	vertexLayout.mAttribs[1].mBinding = 1;
 	vertexLayout.mAttribs[1].mOffset = 0;
-
-	//texture
 	vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-	vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+	vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 	vertexLayout.mAttribs[2].mLocation = 2;
 	vertexLayout.mAttribs[2].mBinding = 2;
 	vertexLayout.mAttribs[2].mOffset = 0;

@@ -1433,15 +1433,15 @@ public:
 		gVertexLayoutSun.mAttribs[0].mLocation = 0;
 		gVertexLayoutSun.mAttribs[0].mOffset = 0;
 		gVertexLayoutSun.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutSun.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutSun.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutSun.mAttribs[1].mBinding = 0;
 		gVertexLayoutSun.mAttribs[1].mLocation = 1;
 		gVertexLayoutSun.mAttribs[1].mOffset = sizeof(float3);
 		gVertexLayoutSun.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutSun.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		gVertexLayoutSun.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutSun.mAttribs[2].mBinding = 0;
 		gVertexLayoutSun.mAttribs[2].mLocation = 2;
-		gVertexLayoutSun.mAttribs[2].mOffset = sizeof(float3) * 2;
+		gVertexLayoutSun.mAttribs[2].mOffset = sizeof(float3) + sizeof(uint32_t);
 
 		GeometryLoadDesc loadDesc = {};
 		loadDesc.pFileName = gSunName;

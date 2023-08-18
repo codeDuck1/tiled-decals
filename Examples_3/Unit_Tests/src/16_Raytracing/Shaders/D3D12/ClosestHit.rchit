@@ -1,3 +1,7 @@
+
+#include "../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/d3d.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
 RaytracingAccelerationStructure		gRtScene	: register(t0);
 
 #define TOTAL_IMGS 84
@@ -164,18 +168,18 @@ void chs(inout RayPayload payload : SV_RayPayload, IntersectionAttribs attribs :
 		asfloat(positions.Load4((i1 * 3) << 2)),
 		asfloat(positions.Load4((i2 * 3) << 2))
 	};
-	float4 normal012[3] = {
-		asfloat(normals.Load4((i0 * 3) << 2)),
-		asfloat(normals.Load4((i1 * 3) << 2)),
-		asfloat(normals.Load4((i2 * 3) << 2))
+	float3 normal012[3] = {
+		decodeDir(unpackUnorm2x16(normals.Load(i0 << 2))),
+		decodeDir(unpackUnorm2x16(normals.Load(i1 << 2))),
+		decodeDir(unpackUnorm2x16(normals.Load(i2 << 2)))
 	};
 	float2 uv012[3] = {
-		asfloat(uvs.Load2((i0 * 1) << 3)),
-		asfloat(uvs.Load2((i1 * 1) << 3)),
-		asfloat(uvs.Load2((i2 * 1) << 3))
+		unpack2Floats(uvs.Load(i0 << 2)),
+		unpack2Floats(uvs.Load(i1 << 2)),
+		unpack2Floats(uvs.Load(i2 << 2))
 	};
 	float3 position = uvw.x * position012[0].xyz + uvw.y * position012[1].xyz + uvw.z * position012[2].xyz;
-	float3 normal = normalize(uvw.x * normal012[0].xyz + uvw.y * normal012[1].xyz + uvw.z * normal012[2].xyz);
+	float3 normal = normalize(uvw.x * normal012[0] + uvw.y * normal012[1] + uvw.z * normal012[2]);
 	float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
 	uint materialIndex = materialIndices.Load(triangleIndex << 2);

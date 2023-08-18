@@ -119,7 +119,7 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Hair/ $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Hair/ $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
         <Command Enabled="no"># Animation</Command>
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.ozz' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../UnitTestResources/Animation/ $(ProjectPath)/$(ConfigurationName)/Animation/</Command>
         <Command Enabled="no"># Fonts</Command>
@@ -208,7 +208,7 @@ shaders:&#xD;
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Hair/ $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Hair/ $(ProjectPath)/$(ConfigurationName)/Meshes/Hair/</Command>
         <Command Enabled="no"># Animation</Command>
         <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.ozz' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../UnitTestResources/Animation/ $(ProjectPath)/$(ConfigurationName)/Animation/</Command>
         <Command Enabled="no"># Fonts</Command>

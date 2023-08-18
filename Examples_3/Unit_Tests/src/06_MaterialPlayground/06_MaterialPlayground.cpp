@@ -3084,15 +3084,15 @@ public:
 		gVertexLayoutDefault.mAttribs[0].mLocation = 0;
 		gVertexLayoutDefault.mAttribs[0].mOffset = 0;
 		gVertexLayoutDefault.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutDefault.mAttribs[1].mLocation = 1;
 		gVertexLayoutDefault.mAttribs[1].mBinding = 0;
 		gVertexLayoutDefault.mAttribs[1].mOffset = 3 * sizeof(float);
 		gVertexLayoutDefault.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		gVertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutDefault.mAttribs[2].mLocation = 2;
 		gVertexLayoutDefault.mAttribs[2].mBinding = 0;
-		gVertexLayoutDefault.mAttribs[2].mOffset = 6 * sizeof(float);
+		gVertexLayoutDefault.mAttribs[2].mOffset = 3 * sizeof(float) + sizeof(uint32_t);
 
 		bool modelsAreLoaded = false;
 		gLuaManager.SetFunction("LoadModel", [this](ILuaStateWrap* state) -> int {
@@ -3585,31 +3585,31 @@ public:
 		}
 
 		addHairMesh(
-			HAIR_TYPE_PONYTAIL, "ponytail", "Hair/tail.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &ponytailHairShadingParameters,
+			HAIR_TYPE_PONYTAIL, "ponytail", "Hair/tail.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &ponytailHairShadingParameters,
 			&ponytailHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_PONYTAIL, "top", "Hair/front_top.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_PONYTAIL, "top", "Hair/front_top.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&stiffHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_PONYTAIL, "side", "Hair/side.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_PONYTAIL, "side", "Hair/side.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&stiffHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_PONYTAIL, "back", "Hair/back.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_PONYTAIL, "back", "Hair/back.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&staticHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_FEMALE_1, "Female hair 1", "Hair/female_hair_1.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_FEMALE_1, "Female hair 1", "Hair/female_hair_1.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&hairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_FEMALE_2, "Female hair 2", "Hair/female_hair_2.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_FEMALE_2, "Female hair 2", "Hair/female_hair_2.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&hairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_FEMALE_3, "Female hair 3", "Hair/female_hair_3.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
+			HAIR_TYPE_FEMALE_3, "Female hair 3", "Hair/female_hair_3.bin", (uint)(5 * gpuPresetScore), 0.5f, 0, &hairShadingParameters,
 			&stiffHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_FEMALE_6, "female hair 6 top", "Hair/female_hair_6_top.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0,
+			HAIR_TYPE_FEMALE_6, "female hair 6 top", "Hair/female_hair_6_top.bin", (uint)(5 * gpuPresetScore), 0.5f, 0,
 			&hairShadingParameters, &staticHairSimulationParameters);
 		addHairMesh(
-			HAIR_TYPE_FEMALE_6, "female hair 6 tail", "Hair/female_hair_6_tail.gltf", (uint)(5 * gpuPresetScore), 0.5f, 0,
+			HAIR_TYPE_FEMALE_6, "female hair 6 tail", "Hair/female_hair_6_tail.bin", (uint)(5 * gpuPresetScore), 0.5f, 0,
 			&ponytailHairShadingParameters, &ponytailHairSimulationParameters);
 
 		// Create skeleton buffers

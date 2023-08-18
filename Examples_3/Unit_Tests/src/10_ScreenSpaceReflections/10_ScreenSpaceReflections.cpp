@@ -1072,11 +1072,11 @@ class ScreenSpaceReflections: public IApp
 		gVertexLayoutModel.mAttribs[0].mBinding = 0;
 		gVertexLayoutModel.mAttribs[0].mLocation = 0;
 		gVertexLayoutModel.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutModel.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+		gVertexLayoutModel.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutModel.mAttribs[1].mBinding = 1;
 		gVertexLayoutModel.mAttribs[1].mLocation = 1;
 		gVertexLayoutModel.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutModel.mAttribs[2].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutModel.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutModel.mAttribs[2].mBinding = 2;
 		gVertexLayoutModel.mAttribs[2].mLocation = 2;
 

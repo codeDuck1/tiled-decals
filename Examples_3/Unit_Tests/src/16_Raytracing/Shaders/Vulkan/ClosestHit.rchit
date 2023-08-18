@@ -1,6 +1,10 @@
 #version 460
 #extension GL_EXT_ray_tracing : enable
 #extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_GOOGLE_include_directive : enable
+
+#include "../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/vulkan.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
 #define TOTAL_IMGS 84
 #define M_PI_F 3.141592653589793
@@ -39,12 +43,12 @@ layout(binding=3, set=0, std430) buffer positions
 
 layout(binding=4, set=0, std430) buffer normals
 {
-    packed_vec3 gNormals[];
+    uint gNormals[];
 };
 
 layout(binding=5, set=0, std430) buffer uvs
 {
-    vec2 gUVs[];
+    uint gUVs[];
 };
 
 layout(binding=6, set=0, std430) buffer materialIndices
@@ -191,9 +195,17 @@ void main()
 	uint i1 = gIndices[3 * triangleIndex + 1];
 	uint i2 = gIndices[3 * triangleIndex + 2];
 
+	vec3 n0 = decodeDir(unpackUnorm2x16(gNormals[i0]));
+	vec3 n1 = decodeDir(unpackUnorm2x16(gNormals[i1]));
+	vec3 n2 = decodeDir(unpackUnorm2x16(gNormals[i2]));
+
+	vec2 uv0 = unpack2Floats(gUVs[i0]);
+	vec2 uv1 = unpack2Floats(gUVs[i1]);
+	vec2 uv2 = unpack2Floats(gUVs[i2]);
+
 	vec3 position = uvw.x * to_vec3(gPositions[i0]) + uvw.y * to_vec3(gPositions[i1]) + uvw.z * to_vec3(gPositions[i2]);
-	vec3 normal = normalize(uvw.x * to_vec3(gNormals[i0]) + uvw.y * to_vec3(gNormals[i1]) + uvw.z * to_vec3(gNormals[i2]));
-	vec2 uv = uvw.x * gUVs[i0] + uvw.y * gUVs[i1] + uvw.z * gUVs[i2];
+	vec3 normal = normalize(uvw.x * n0 + uvw.y * n1 + uvw.z * n2);
+	vec2 uv = uvw.x * uv0 + uvw.y * uv1 + uvw.z * uv2;
 
 	uint materialIndex = gMaterialIndices[triangleIndex];
 	uint albedoTextureIndex = gMaterialTextureIndices[5 * materialIndex];

@@ -568,45 +568,6 @@ static inline ResourceState ResourceStartState(const BufferDesc* pDesc)
 	}
 }
 
-static inline void util_pack_float2_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
-{
-	COMPILE_ASSERT(sizeof(float2) == sizeof(float[2]));
-	ASSERT(srcStride == sizeof(float2));
-	ASSERT(dstStride == sizeof(uint32_t));
-
-	float2* f = (float2*)src;
-	for (uint32_t e = 0; e < count; ++e)
-	{
-		*(uint32_t*)(dst + e * sizeof(uint32_t) + offset) = packFloat2ToHalf2(f[e]);
-	}
-}
-
-static inline void util_pack_float3_direction_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
-{
-	COMPILE_ASSERT(sizeof(float3) == sizeof(float[3]));
-	ASSERT(dstStride == sizeof(uint32_t));
-	for (uint32_t e = 0; e < count; ++e)
-	{
-		float3 f = *(float3*)(src + e * srcStride);
-		*(uint32_t*)(dst + e * dstStride + offset) = packFloat3DirectionToHalf2(f);
-	}
-}
-
-static inline void util_unpack_uint8_to_uint16_joints(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
-{
-	ASSERT(srcStride == 4 && "Expecting stride of 4 (sizeof(uint8_t) * 4 joints)");
-
-	for (uint32_t e = 0; e < count; ++e)
-	{
-		const uint8_t* srcBase = (const uint8_t*)(src + e * srcStride);
-		uint16_t* dstBase = (uint16_t*)(dst + e * dstStride + offset);
-		dstBase[0] = srcBase[0];
-		dstBase[1] = srcBase[1];
-		dstBase[2] = srcBase[2];
-		dstBase[3] = srcBase[3];
-	}
-}
-
 /************************************************************************/
 // Internal Structures
 /************************************************************************/
@@ -1737,91 +1698,6 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 }
 #endif
 
-static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
-{
-	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
-	if (!VERIFYMSG(stride <= UINT32_MAX, "ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated"))
-	{
-		return UINT32_MAX;
-	}
-	return (uint32_t)stride;
-}
-
-static inline constexpr ShaderSemantic util_cgltf_attrib_type_to_semantic(cgltf_attribute_type type, uint32_t index)
-{
-	switch (type)
-	{
-		case cgltf_attribute_type_position: return SEMANTIC_POSITION;
-		case cgltf_attribute_type_normal: return SEMANTIC_NORMAL;
-		case cgltf_attribute_type_tangent: return SEMANTIC_TANGENT;
-		case cgltf_attribute_type_color: return SEMANTIC_COLOR;
-		case cgltf_attribute_type_joints: return SEMANTIC_JOINTS;
-		case cgltf_attribute_type_weights: return SEMANTIC_WEIGHTS;
-		case cgltf_attribute_type_texcoord: return (ShaderSemantic)(SEMANTIC_TEXCOORD0 + index);
-		default: return SEMANTIC_TEXCOORD0;
-	}
-}
-
-static inline constexpr TinyImageFormat util_cgltf_type_to_image_format(cgltf_type type, cgltf_component_type compType)
-{
-	switch (type)
-	{
-		case cgltf_type_scalar:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32_UINT;
-		case cgltf_type_vec2:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32_UINT;
-		case cgltf_type_vec3:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8B8_SINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16B16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16B16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32B32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32B32_UINT;
-		case cgltf_type_vec4:
-			if (cgltf_component_type_r_8 == compType)
-				return TinyImageFormat_R8G8B8A8_SINT;
-			else if (cgltf_component_type_r_8u == compType)
-				return TinyImageFormat_R8G8B8A8_UINT;
-			else if (cgltf_component_type_r_16 == compType)
-				return TinyImageFormat_R16G16B16A16_SINT;
-			else if (cgltf_component_type_r_16u == compType)
-				return TinyImageFormat_R16G16B16A16_UINT;
-			else if (cgltf_component_type_r_32f == compType)
-				return TinyImageFormat_R32G32B32A32_SFLOAT;
-			else if (cgltf_component_type_r_32u == compType)
-				return TinyImageFormat_R32G32B32A32_UINT;
-			// #NOTE: Not applicable to vertex formats
-		case cgltf_type_mat2:
-		case cgltf_type_mat3:
-		case cgltf_type_mat4:
-		default: return TinyImageFormat_UNDEFINED;
-	}
-}
-
-typedef void (*PackingFunction)(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst);
-
 static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc, Geometry* geom, uint32_t* indexStride,
                                    BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1])
 {
@@ -1902,7 +1778,6 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
 
 			vertexUpdateDesc[i].pBuffer         = geom->pVertexBuffers[bufferCounter];
 			vertexUpdateDesc[i].mDstOffset      = 0;
-			geom->mVertexStrides[bufferCounter] = geom->mVertexStrides[i];
 		}
 
 		vertexUpdateDesc[i].mSize = size;
@@ -2011,21 +1886,20 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 		geomData->pJointRemaps = (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(geomData->mJointCount * sizeof(*geomData->pInverseBindPoses), 16));
 	}
 
+	if (geomData->mUserDataSize > 0)
+	{
+		geomData->pUserData = geomData->mJointCount > 0 ? ((uint8_t*)geomData->pJointRemaps + round_up(geomData->mJointCount * sizeof(uint32_t), 16)) : (uint8_t*)(geomData + 1);
+	}
+
 	// Determine index stride
 	const uint32_t indexStride = geom->mVertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
 
 	geomData->pShadow->pIndices = geomData->pShadow + 1;
+
 	geomData->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geomData->pShadow->pIndices + (geom->mIndexCount * indexStride);
-	geomData->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] +
-		(geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] * geom->mVertexCount);
-	geomData->pShadow->pAttributes[SEMANTIC_TANGENT] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_NORMAL] +
-		(geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] * geom->mVertexCount);
-	geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TANGENT] +
-		(geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] * geom->mVertexCount);
-	geomData->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] +
-		(geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * geom->mVertexCount);
-	geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_JOINTS] +
-		(geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] * geom->mVertexCount);
+
+	for (uint32_t s = SEMANTIC_POSITION + 1; s < MAX_SEMANTICS; ++s)
+		geomData->pShadow->pAttributes[s] = (uint8_t*)geomData->pShadow->pAttributes[s - 1] + geomData->pShadow->mVertexStrides[s - 1] * geomData->pShadow->mAttributeCount[s - 1];
 
 	for (uint32_t i = 0; i < TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides); ++i)
 	{
@@ -2033,11 +1907,10 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 			geomData->pShadow->pAttributes[i] = nullptr;
 	}
 
-	uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
-	uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};      // offset in the GPU layout
-	uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
-	PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
-	for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
+	uint32_t         vertexAttribCount[MAX_SEMANTICS] = {};
+	uint32_t         vertexOffsets[MAX_SEMANTICS] = {};      // offset in the GPU layout
+	uint32_t         vertexBindings[MAX_SEMANTICS] = {};
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(vertexOffsets); ++i)
 		vertexOffsets[i] = UINT_MAX;
 
 	uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
@@ -2049,11 +1922,14 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 
 		const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) / 8;
 
-		if (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9)
+		if (defaultTexcoordSemantic == SEMANTIC_UNDEFINED) // #nocheckin Revisit this if statement
 		{
-			// Make sure there are only 1 set of default texcoords
-			ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
-			defaultTexcoordSemantic = attr->mSemantic;
+			if (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9)
+			{
+				// Make sure there are only 1 set of default texcoords
+				ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
+				defaultTexcoordSemantic = attr->mSemantic;
+			}
 		}
 
 		const uint32_t srcFormatSize = (uint32_t)geomData->pShadow->mVertexStrides[attr->mSemantic];    //-V522
@@ -2065,50 +1941,8 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 		vertexBindings[attr->mSemantic] = binding;
 		++vertexAttribCount[binding];
 
-		// In the ideal case these should match, if they don't then we'll be converting formats in runtime.
-		if (dstFormatSize != srcFormatSize)
-		{
-			// Select appropriate packing function which will be used when filling the vertex buffer
-			switch (attr->mSemantic)
-			{
-			case SEMANTIC_TEXCOORD0:
-			case SEMANTIC_TEXCOORD1:
-			case SEMANTIC_TEXCOORD2:
-			case SEMANTIC_TEXCOORD3:
-			case SEMANTIC_TEXCOORD4:
-			case SEMANTIC_TEXCOORD5:
-			case SEMANTIC_TEXCOORD6:
-			case SEMANTIC_TEXCOORD7:
-			case SEMANTIC_TEXCOORD8:
-			case SEMANTIC_TEXCOORD9:
-			{
-				if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
-					vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
-				// #TODO: Add more variations if needed
-				break;
-			}
-			case SEMANTIC_NORMAL:
-			case SEMANTIC_TANGENT:
-			{
-				if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
-					vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
-				// #TODO: Add more variations if needed
-				break;
-			}
-			case SEMANTIC_JOINTS:
-			{
-				if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
-					vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
-				else
-				{
-					LOGF(eERROR, "Joint size doesn't match");
-					ASSERT(false);
-				}
-				break;
-			}
-			default: break;
-			}
-		}
+		// src and dst formats must match because the AssetPipeline converts to the destination formats already
+		ASSERT(dstFormatSize == 0 || dstFormatSize == srcFormatSize);
 	}
 
 	uint32_t dstIndexStride = indexStride;
@@ -2133,7 +1967,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 		}
 	}
 
-	for (uint32_t i = 0; i < MAX_VERTEX_ATTRIBS; ++i)
+	for (uint32_t i = 0; i < MAX_SEMANTICS; ++i)
 	{
 		if (!geomData->pShadow->pAttributes[i])
 			continue;
@@ -2153,24 +1987,15 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 		// In this case a simple memcpy will be enough to transfer the data to the buffer
 		if (1 == vertexAttribCount[binding])
 		{
-			if (vertexPacking[i])
-				vertexPacking[i](geom->mVertexCount, geomData->pShadow->mVertexStrides[i], stride, 0, src, dst);
-			else
-				memcpy(dst, src, geomData->pShadow->mVertexStrides[i] * geom->mVertexCount);
+			memcpy(dst, src, geomData->pShadow->mVertexStrides[i] * geomData->pShadow->mAttributeCount[i]);
 		}
 		else
 		{
 			// Loop through all vertices copying into the correct place in the vertex buffer
 			// Example:
 			// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
-
-			if (vertexPacking[i])
-				vertexPacking[i](geom->mVertexCount, geomData->pShadow->mVertexStrides[i], stride, offset, src, dst);
-			else
-			{
-				for (uint32_t e = 0; e < geom->mVertexCount; ++e)
-					memcpy(dst + e * stride + offset, src + e * geomData->pShadow->mVertexStrides[i], geomData->pShadow->mVertexStrides[i]);
-			}
+			for (uint32_t e = 0; e < geomData->pShadow->mAttributeCount[i]; ++e)
+				memcpy(dst + e * stride + offset, src + e * geomData->pShadow->mVertexStrides[i], geomData->pShadow->mVertexStrides[i]);
 		}
 	}
 
@@ -2202,497 +2027,6 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 
-static UploadFunctionResult loadGeometryGltf(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc,
-	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1],
-	uint32_t *outPositionBinding, void** outPositionPointer)
-{
-	*outPositionBinding = 0;
-	*outPositionPointer = NULL;
-
-	FileStream file = {};
-	if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
-	{
-		LOGF(eERROR, "Failed to open gltf file %s", pDesc->pFileName);
-		ASSERT(false);
-		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-	}
-
-	ssize_t fileSize = fsGetStreamFileSize(&file);
-	void* fileData = tf_malloc(fileSize);
-
-	fsReadFromStream(&file, fileData, fileSize);
-
-	cgltf_options options = {};
-	cgltf_data* data = NULL;
-	options.memory_alloc = [](void* user, cgltf_size size) { return tf_malloc(size); };
-	options.memory_free = [](void* user, void* ptr) { tf_free(ptr); };
-	options.rd = RD_MESHES;
-	cgltf_result result = cgltf_parse(&options, fileData, fileSize, &data);
-	fsCloseStream(&file);
-
-	if (!VERIFYMSG(cgltf_result_success == result,
-		"Failed to parse gltf file %s with error %u", pDesc->pFileName, (uint32_t)result))
-	{
-		tf_free(fileData);
-		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-	}
-
-#if defined(FORGE_DEBUG)
-	result = cgltf_validate(data);
-	if (cgltf_result_success != result)
-	{
-		LOGF(eWARNING, "GLTF validation finished with error %u for file %s", (uint32_t)result, pDesc->pFileName);
-	}
-#endif
-
-	// Load buffers located in separate files (.bin) using our file system
-	for (uint32_t i = 0; i < data->buffers_count; ++i)
-	{
-		const char* uri = data->buffers[i].uri;
-
-		if (!uri || data->buffers[i].data)
-		{
-			continue;
-		}
-
-		if (strncmp(uri, "data:", 5) != 0 && !strstr(uri, "://"))
-		{
-			char parent[FS_MAX_PATH] = { 0 };
-			fsGetParentPath(pDesc->pFileName, parent);
-			char path[FS_MAX_PATH] = { 0 };
-			fsMergeDirAndFileName(parent, uri, '/', sizeof path, path);
-			FileStream fs = {};
-			if (fsOpenStreamFromPath(RD_MESHES, path, FM_READ, &fs))
-			{
-				ASSERT(fsGetStreamFileSize(&fs) >= (ssize_t)data->buffers[i].size);
-				data->buffers[i].data = tf_malloc(data->buffers[i].size);
-				fsReadFromStream(&fs, data->buffers[i].data, data->buffers[i].size);
-				fsCloseStream(&fs);
-			}
-		}
-	}
-
-	result = cgltf_load_buffers(&options, data, pDesc->pFileName);
-	if (!VERIFYMSG(cgltf_result_success == result,
-		"Failed to load buffers from gltf file %s with error %u", pDesc->pFileName, (uint32_t)result))
-	{
-		tf_free(fileData);
-		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
-	}
-
-	uint32_t         vertexAttribCount[SEMANTIC_TEXCOORD9 + 1] = {};
-	uint32_t         vertexOffsets[SEMANTIC_TEXCOORD9 + 1] = {};
-	uint32_t         vertexBindings[SEMANTIC_TEXCOORD9 + 1] = {};
-	cgltf_attribute* vertexAttribs[SEMANTIC_TEXCOORD9 + 1] = {};
-	PackingFunction  vertexPacking[SEMANTIC_TEXCOORD9 + 1] = {};
-	for (uint32_t i = 0; i < SEMANTIC_TEXCOORD9 + 1; ++i)
-		vertexOffsets[i] = UINT_MAX;
-
-	uint32_t indexCount = 0;
-	uint32_t vertexCount = 0;
-	uint32_t drawCount = 0;
-	uint32_t jointCount = 0;
-	uint32_t vertexBufferCount = 0;
-
-	// Find number of traditional draw calls required to draw this piece of geometry
-	// Find total index count, total vertex count
-	for (uint32_t i = 0; i < data->meshes_count; ++i)
-	{
-		for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
-		{
-			const cgltf_primitive* prim = &data->meshes[i].primitives[p];
-			indexCount += (uint32_t)prim->indices->count;
-			vertexCount += (uint32_t)prim->attributes->data->count;
-			++drawCount;
-
-			for (uint32_t j = 0; j < prim->attributes_count; ++j)
-			{
-				if (prim->attributes[j].data->count != prim->attributes[0].data->count)
-				{
-					LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %u", pDesc->pFileName, j);
-				}
-				vertexAttribs[util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index)] = &prim->attributes[j];
-			}
-		}
-	}
-
-	uint32_t defaultTexcoordSemantic = SEMANTIC_UNDEFINED;
-	uint32_t defaultTexcoordStride = 0;
-
-	uint32_t totalSize = 0;
-	totalSize += round_up(sizeof(Geometry), 16);
-	totalSize += round_up(drawCount * sizeof(IndirectDrawIndexArguments), 16);
-
-	Geometry* geom = (Geometry*)tf_calloc(1, totalSize);
-	ASSERT(geom);
-
-	// Determine vertex stride for each binding
-	for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
-	{
-		const VertexAttrib* attr = &pDesc->pVertexLayout->mAttribs[i];
-		const cgltf_attribute* cgltfAttr = vertexAttribs[attr->mSemantic];
-
-		bool defaultTexcoords = !cgltfAttr && (attr->mSemantic >= SEMANTIC_TEXCOORD0 && attr->mSemantic <= SEMANTIC_TEXCOORD9);
-		ASSERT(cgltfAttr || defaultTexcoords);
-
-		const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) >> 3;
-
-		if (defaultTexcoords)
-		{
-			// Make sure there are only 1 set of default texcoords
-			ASSERT(defaultTexcoordSemantic == SEMANTIC_UNDEFINED);
-
-			defaultTexcoordStride = dstFormatSize ? dstFormatSize : 2 * sizeof(float);    // (0.f, 0.f)
-			defaultTexcoordSemantic = attr->mSemantic;
-
-			geom->mVertexStrides[attr->mBinding] += defaultTexcoordStride;
-			vertexOffsets[defaultTexcoordSemantic] = attr->mOffset;
-			vertexBindings[defaultTexcoordSemantic] = attr->mBinding;
-			++vertexAttribCount[attr->mBinding];
-
-			continue;
-		}
-
-		const uint32_t srcFormatSize = (uint32_t)cgltfAttr->data->stride;    //-V522
-
-		geom->mVertexStrides[attr->mBinding] += dstFormatSize ? dstFormatSize : srcFormatSize;
-		vertexOffsets[attr->mSemantic] = attr->mOffset;
-		vertexBindings[attr->mSemantic] = attr->mBinding;
-		++vertexAttribCount[attr->mBinding];
-
-		// Compare vertex attrib format to the gltf attrib type
-		// Select a packing function if dst format is packed version
-		// Texcoords - Pack float2 to half2
-		// Directions - Pack float3 to float2 to unorm2x16 (Normal, Tangent)
-		// Position - No packing yet
-		const TinyImageFormat srcFormat = util_cgltf_type_to_image_format(cgltfAttr->data->type, cgltfAttr->data->component_type);
-		const TinyImageFormat dstFormat = attr->mFormat == TinyImageFormat_UNDEFINED ? srcFormat : attr->mFormat;
-
-		if (dstFormat != srcFormat)
-		{
-			// Select appropriate packing function which will be used when filling the vertex buffer
-			switch (cgltfAttr->type)
-			{
-			case cgltf_attribute_type_texcoord:
-			{
-				if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
-					vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
-				// #TODO: Add more variations if needed
-				break;
-			}
-			case cgltf_attribute_type_normal:
-			case cgltf_attribute_type_tangent:
-			{
-				if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
-					vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
-				// #TODO: Add more variations if needed
-				break;
-			}
-			case cgltf_attribute_type_joints:
-			{
-				if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
-					vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
-				else
-				{
-					LOGF(eERROR, "Joint size doesn't match");
-					ASSERT(false);
-				}
-				break;
-			}
-			default: break;
-			}
-		}
-	}
-
-	// Determine number of vertex buffers needed based on number of unique bindings found
-	// For each unique binding the vertex stride will be non zero
-	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
-		if (geom->mVertexStrides[i])
-			++vertexBufferCount;
-
-	for (uint32_t i = 0; i < data->skins_count; ++i)
-		jointCount += (uint32_t)data->skins[i].joints_count;
-
-	// Determine index stride
-	// This depends on vertex count rather than the stride specified in gltf
-	// since gltf assumes we have index buffer per primitive which is non optimal
-	const uint32_t indexStride = vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
-	uint32_t dstIndexStride = indexStride;
-
-	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
-
-	uint32_t totalDataSize = 0;
-	totalDataSize += round_up(sizeof(GeometryData), 16);
-	totalDataSize += round_up(jointCount * sizeof(mat4), 16);
-	totalDataSize += round_up(jointCount * sizeof(uint32_t), 16);
-
-	GeometryData* geomData = (GeometryData*)tf_calloc(1, totalDataSize);
-	ASSERT(geomData);
-
-	if (jointCount > 0)
-	{
-		geomData->pInverseBindPoses = (mat4*)((uint8_t*)geomData + round_up(sizeof(*geomData), 16));     //-V1027
-		geomData->pJointRemaps = (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(jointCount * sizeof(*geomData->pInverseBindPoses), 16));
-	}
-
-	uint32_t shadowSize = 0;
-	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
-	{
-		shadowSize += sizeof(GeometryData::ShadowData);
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS) * vertexCount;
-		shadowSize += indexCount * indexStride;
-
-		geomData->pShadow = (GeometryData::ShadowData*)tf_calloc(1, shadowSize);
-		geomData->pShadow->pIndices = geomData->pShadow + 1;
-
-		geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
-		geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
-		geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] = gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT);
-		geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
-		geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
-		geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
-
-		geomData->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geomData->pShadow->pIndices + (indexCount * indexStride);
-		geomData->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] + geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_TANGENT] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_NORMAL] + geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TANGENT] + geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_JOINTS] + geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
-		ASSERT(((const char*)geomData->pShadow) + shadowSize == ((char*)geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
-		// #TODO: Add more if needed
-
-		for (uint32_t i = 0; i < TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides); ++i)
-		{
-			if (geomData->pShadow->mVertexStrides[i] == 0)
-				geomData->pShadow->pAttributes[i] = nullptr;
-		}
-	}
-
-	geom->mVertexBufferCount = vertexBufferCount;
-	geom->mDrawArgCount = drawCount;
-	geom->mIndexCount = indexCount;
-	geom->mVertexCount = vertexCount;
-	geom->mIndexType = (sizeof(uint16_t) == dstIndexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
-	geomData->mJointCount = jointCount;
-
-	fillGeometryUpdateDesc(pRenderer, pCopyEngine, pDesc, geom, &dstIndexStride, vertexUpdateDesc, indexUpdateDesc);
-
-	indexCount = 0;
-	vertexCount = 0;
-	drawCount = 0;
-
-	for (uint32_t i = 0; i < data->meshes_count; ++i)
-	{
-		for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
-		{
-			const cgltf_primitive* prim = &data->meshes[i].primitives[p];
-			/************************************************************************/
-			// Fill index buffer for this primitive
-			/************************************************************************/
-			if (sizeof(uint16_t) == dstIndexStride)
-			{
-				uint16_t* dst = (uint16_t*)indexUpdateDesc->pMappedData;
-				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-					dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
-			}
-			else
-			{
-				uint32_t* dst = (uint32_t*)indexUpdateDesc->pMappedData;
-				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-					dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
-			}
-			/************************************************************************/
-			// Fill vertex buffers for this primitive
-			/************************************************************************/
-			for (uint32_t a = 0; a < prim->attributes_count; ++a)
-			{
-				cgltf_attribute* attr = &prim->attributes[a];
-				uint32_t         index = util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
-
-				if (vertexOffsets[index] != UINT_MAX)
-				{
-					const uint32_t binding = vertexBindings[index];
-					const uint32_t offset = vertexOffsets[index];
-					const uint32_t stride = geom->mVertexStrides[binding];
-					const uint8_t* src =
-						(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-					uint8_t* dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
-
-					// If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
-					// In this case a simple memcpy will be enough to transfer the data to the buffer
-					if (1 == vertexAttribCount[binding])
-					{
-						if (vertexPacking[index])
-							vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, 0, src, dst);
-						else
-							memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-					else
-					{
-						// Loop through all vertices copying into the correct place in the vertex buffer
-						// Example:
-						// [ POSITION | NORMAL | TEXCOORD ] => [ 0 | 12 | 24 ], [ 32 | 44 | 52 ], ... (vertex stride of 32 => 12 + 12 + 8)
-						if (vertexPacking[index])
-							vertexPacking[index]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, offset, src, dst);
-						else
-							for (uint32_t e = 0; e < attr->data->count; ++e)
-								memcpy(dst + e * stride + offset, src + e * attr->data->stride, attr->data->stride);
-					}
-				}
-			}
-
-			// If used, set default texcoords in buffer to (0.f, 0.f) - assume copy engine does not give us zero'd memory
-			if (defaultTexcoordSemantic != SEMANTIC_UNDEFINED)
-			{
-				const uint32_t binding = vertexBindings[defaultTexcoordSemantic];
-				const uint32_t offset = vertexOffsets[defaultTexcoordSemantic];
-				const uint32_t stride = geom->mVertexStrides[binding];
-
-				uint8_t*       dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData + vertexCount * stride;
-				const uint32_t count = (uint32_t)prim->attributes[0].data->count;
-
-				for (uint32_t i = 0; i < count; ++i)
-					memset(dst + i * stride + offset, 0, defaultTexcoordStride);
-			}
-
-			/************************************************************************/
-			// Fill draw arguments for this primitive
-			/************************************************************************/
-			geom->pDrawArgs[drawCount].mIndexCount = (uint32_t)prim->indices->count;
-			geom->pDrawArgs[drawCount].mInstanceCount = 1;
-			geom->pDrawArgs[drawCount].mStartIndex = indexCount;
-			geom->pDrawArgs[drawCount].mStartInstance = 0;
-			// Since we already offset indices when creating the index buffer, vertex offset will be zero
-			// With this approach, we can draw everything in one draw call or use the traditional draw per subset without the
-			// need for changing shader code
-			geom->pDrawArgs[drawCount].mVertexOffset = 0;
-
-			indexCount += (uint32_t)prim->indices->count;
-			vertexCount += (uint32_t)prim->attributes->data->count;
-			++drawCount;
-		}
-	}
-
-	// Load the remap joint indices generated in the offline process
-	uint32_t remapCount = 0;
-	for (uint32_t i = 0; i < data->skins_count; ++i)
-	{
-		const cgltf_skin* skin = &data->skins[i];
-		uint32_t          extrasSize = (uint32_t)(skin->extras.end_offset - skin->extras.start_offset);
-		if (extrasSize)
-		{
-			const char* jointRemaps = (const char*)data->json + skin->extras.start_offset;
-			jsmn_parser parser = {};
-			jsmntok_t*  tokens = (jsmntok_t*)tf_malloc((skin->joints_count + 1) * sizeof(jsmntok_t));
-			jsmn_parse(&parser, (const char*)jointRemaps, extrasSize, tokens, skin->joints_count + 1);
-			ASSERT(tokens[0].size == (int)skin->joints_count + 1);
-			cgltf_accessor_unpack_floats(
-				skin->inverse_bind_matrices, (cgltf_float*)geomData->pInverseBindPoses,
-				skin->joints_count * sizeof(float[16]) / sizeof(float));
-			for (uint32_t r = 0; r < skin->joints_count; ++r)
-				geomData->pJointRemaps[remapCount + r] = atoi(jointRemaps + tokens[1 + r].start);
-			tf_free(tokens);
-		}
-
-		remapCount += (uint32_t)skin->joints_count;
-	}
-
-	// Load the tressfx specific data generated in the offline process
-	if (stricmp(data->asset.generator, "tressfx") == 0)
-	{
-		// { "mVertexCountPerStrand" : "16", "mGuideCountPerStrand" : "3456" }
-		uint32_t    extrasSize = (uint32_t)(data->asset.extras.end_offset - data->asset.extras.start_offset);
-		const char* json = data->json + data->asset.extras.start_offset;
-		jsmn_parser parser = {};
-		jsmntok_t   tokens[5] = {};
-		jsmn_parse(&parser, (const char*)json, extrasSize, tokens, 5);
-		geomData->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
-		geomData->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
-	}
-
-	if (pDesc->mFlags & GEOMETRY_LOAD_FLAG_SHADOWED)
-	{
-		indexCount = 0;
-		vertexCount = 0;
-
-		for (uint32_t i = 0; i < data->meshes_count; ++i)
-		{
-			for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
-			{
-				const cgltf_primitive* prim = &data->meshes[i].primitives[p];
-
-				/************************************************************************/
-				// Fill index buffer for this primitive
-				/************************************************************************/
-				if (sizeof(uint16_t) == dstIndexStride)
-				{
-					uint16_t* dst = (uint16_t*)geomData->pShadow->pIndices;
-					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-						dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
-				}
-				else
-				{
-					uint32_t* dst = (uint32_t*)geomData->pShadow->pIndices;
-					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-						dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
-				}
-
-				for (uint32_t a = 0; a < prim->attributes_count; ++a)
-				{
-					cgltf_attribute * attr = &prim->attributes[a];
-					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
-					ASSERT(semanticIdx < TF_ARRAY_COUNT(geomData->pShadow->pAttributes));
-
-					// TODO: this should probably be an ASSERT, we don't want to loose data when using pShadow
-					if (geomData->pShadow->pAttributes[semanticIdx] != nullptr)
-					{
-						const uint8_t * src =
-						(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t * dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
-					}
-				}
-
-				indexCount += (uint32_t)prim->indices->count;
-				vertexCount += (uint32_t)prim->attributes->data->count;
-			}
-		}
-	}
-
-	//fill the vertexPointer only if the final layout is a float
-	for (size_t i = 0; i < pDesc->pVertexLayout->mAttribCount; i++)
-	{
-		TinyImageFormat v = pDesc->pVertexLayout->mAttribs[i].mFormat;
-
-		if (pDesc->pVertexLayout->mAttribs[i].mSemantic == SEMANTIC_POSITION &&
-			(v == TinyImageFormat_R32G32B32_SFLOAT || v == TinyImageFormat_R32G32B32A32_SFLOAT))
-		{
-			*outPositionBinding = vertexBindings[SEMANTIC_POSITION];
-			*outPositionPointer = (char*)vertexUpdateDesc[*outPositionBinding].pMappedData + vertexOffsets[SEMANTIC_POSITION];
-		}
-	}
-
-	data->file_data = fileData;
-	cgltf_free(data);
-
-	geom->pGeometryBuffer = pDesc->pGeometryBuffer;
-	*pDesc->ppGeometry   = geom;
-
-	if (pDesc->ppGeometryData)
-		*pDesc->ppGeometryData = geomData;
-	else
-		tf_free(geomData);
-
-	tf_free((void*)pDesc->pVertexLayout);
-
-	return UPLOAD_FUNCTION_RESULT_COMPLETED;
-}
-
 static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyEngine, UpdateRequest& pGeometryLoad)
 {
 	GeometryLoadDesc* pDesc = &pGeometryLoad.geomLoadDesc;
@@ -2704,21 +2038,9 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 	uint32_t positionBinding = 0;
 	void* positionPointer = NULL;
 
-	size_t nameLen = strlen(pDesc->pFileName);
-	if ((nameLen >= 5 && strcmp(pDesc->pFileName + nameLen - 5, ".gltf") == 0)
-		||
-		(nameLen >= 4 && strcmp(pDesc->pFileName + nameLen - 4, ".glb") == 0))
-	{
-		UploadFunctionResult res = loadGeometryGltf(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc, &positionBinding, &positionPointer);
-		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
-			return res;
-	}
-	else
-	{
-		UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc);
-		if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
-			return res;
-	}
+	UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc);
+	if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
+		return res;
 
 #if defined(ENABLE_MESHOPTIMIZER)
 	if (!(*pDesc->ppGeometry)->pGeometryBuffer)

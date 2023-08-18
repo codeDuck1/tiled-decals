@@ -134,11 +134,11 @@
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
@@ -207,11 +207,11 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scrip
     </CustomBuildStep>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Hair\*" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
 xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
+xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"

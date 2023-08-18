@@ -1302,6 +1302,7 @@ def TestAssetPipeline():
 	processAnimations = [exeLoc, "-pa", "--input", os.path.join(artSubmoduleRelativePath, os.path.normpath("Meshes/GLTF/stormtrooper")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
 	processTextures = [exeLoc, "-pt", "--input", os.path.join(examplesRelativeResourcePath,"Textures"), "--output", os.path.join(examplesRelativeProcessedPath,"Textures"), "--force"] + textureArgs
 	processGltf = [exeLoc, "-pgltf", "--input", os.path.join(artSubmoduleRelativePath, "Meshes", "GLTF"), "--output", os.path.join(examplesRelativeProcessedPath,"Meshes"), "--force", "--recursive"]
+	processGltfHair = [exeLoc, "-pgltf", "--input", os.path.join(artSubmoduleRelativePath, "Hair", "GLTF"), "--output", os.path.join(examplesRelativeProcessedPath,"Hair"), "--hair", "--force", "--recursive"]
 	processWriteZipAll = [exeLoc, "-pwza", "--input", examplesRelativeProcessedPath, "--output", os.path.join(examplesRelativeResourcePath,"ZipFiles"), "--name", "28-ArchiveFileSystem.buny", "--force"]
 
 	# Temporal untill we can process all textures at once
@@ -1339,6 +1340,7 @@ def TestAssetPipeline():
 		{"Command":processAnimations,"Label":"Process Animations"},
 		#{"Command":processTextures,"Label":"Process Textures"},
 		{"Command":processGltf,"Label":"Process GLTF"},
+		{"Command":processGltfHair,"Label":"Process GLTF Hair"},
 		{"Command":tempProcessTextureDDS, "Label":"Test Process Texture DDS"},
 		{"Command":tempProcessTextureKTX, "Label":"Test Process Texture KTX"},
 

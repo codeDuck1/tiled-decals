@@ -447,6 +447,7 @@ typedef enum ShaderSemantic
 	SEMANTIC_TEXCOORD7,
 	SEMANTIC_TEXCOORD8,
 	SEMANTIC_TEXCOORD9,
+	MAX_SEMANTICS
 } ShaderSemantic;
 
 typedef enum BlendConstant
