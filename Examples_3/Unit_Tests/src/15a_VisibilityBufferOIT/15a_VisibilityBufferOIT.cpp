@@ -2203,18 +2203,21 @@ public:
 
 		uint32_t presentIndex = 0;
 		uint32_t frameIdx = gFrameCount % gDataBufferCount;
+
+		GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
+		GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+
 		/************************************************************************/
 		// Async compute pass
 		/************************************************************************/
 		if (gAppSettings.mAsyncCompute && (gAppSettings.mFilterTriangles || gAppSettings.mUpdateSimulation))
 		{
-			GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
-
 			// check to see if we can use the cmd buffer
 			FenceStatus fenceStatus;
 			getFenceStatus(pRenderer, computeElem.pFence, &fenceStatus);
 			if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 				waitForFences(pRenderer, 1, &computeElem.pFence);
+
 			/************************************************************************/
 			// Update uniform buffer to gpu
 			/************************************************************************/
@@ -2320,8 +2323,6 @@ public:
 			queueSubmit(pComputeQueue, &submitDesc);
 
 			gComputeSemaphores[frameIdx] = computeElem.pSemaphore;
-			/************************************************************************/
-			/************************************************************************/
 		}
 		/************************************************************************/
 		// Draw Pass - Skip first frame since draw will always be one frame behind compute
@@ -2329,8 +2330,6 @@ public:
 		if (!gAppSettings.mAsyncCompute || gFrameCount > 0)
 		{
 			frameIdx = gAppSettings.mAsyncCompute ? ((gFrameCount - 1) % gDataBufferCount) : frameIdx;
-
-			GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
 			// check to see if we can use the cmd buffer
 			FenceStatus fenceStatus;
@@ -2523,12 +2522,6 @@ public:
 				barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 			}
 
-			if (gAppSettings.mAsyncCompute)
-			{
-				barriers2[barrierCount++] = { pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-				barriers2[barrierCount++] = { pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-			}
-
 			cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, rtBarriersCount, rtBarriers);
 
 			drawScene(graphicsCmd, frameIdx);
@@ -2556,12 +2549,6 @@ public:
 						RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				}
 				barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-			}
-
-			if (gAppSettings.mAsyncCompute)
-			{
-				barriers2[barrierCount++] = { pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-				barriers2[barrierCount++] = { pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			}
 
 			cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 0, NULL);
