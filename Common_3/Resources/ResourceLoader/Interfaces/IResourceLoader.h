@@ -194,18 +194,21 @@ typedef struct GeometryData
 	struct ShadowData
 	{
 		void* pIndices;
-		void* pAttributes[MAX_VERTEX_ATTRIBS];
+		void* pAttributes[MAX_SEMANTICS];
 
 		// Strides for the data in pAttributes, this might not match Geometry::mVertexStrides since those are generated based on GeometryLoadDesc::pVertexLayout,
 		// e.g. if the normals are packed on the GPU as half2 then:
 		//         - Geometry::mVertexStrides will be sizeof(half2)
 		//         - ShadowData::mVertexStrides might be sizeof(float3) = 12 (or maybe sizeof(float4) = 16)
 		// If the data readed from the file in pAttributes is already packed then ShadowData::mVertexStrides[i] == Geometry::mVertexStrides[i]
-		uint32_t mVertexStrides[MAX_VERTEX_ATTRIBS];
+		uint32_t mVertexStrides[MAX_SEMANTICS];
+
+		// We might have a different number of attributes than mVertexCount.
+		// This happens for example for Hair
+		uint32_t mAttributeCount[MAX_SEMANTICS];
 
 		// TODO: Consider if we want to store here mIndexStride to access ShadowData::pIndices,
 		//       right now it depends on the number of vertexes in the mesh (uint16_t if mVertexCount < 64k otherwise uint32_t)
-		uint32_t mPad; // Pad because MAX_VERTEX_ATTRIBS is 15
 	};
 
 	/// Shadow copy of the geometry vertex and index data if requested through the load flags
@@ -221,6 +224,11 @@ typedef struct GeometryData
 
 	/// Hair data
 	Hair mHair;
+
+	// Custom data imported by the user in custom AssetPipelines, this can be data that was exported from a custom tool/plugin 
+	// specific to the engine/game. See AssetPipeline: callbacks in ProcessGLTFParams for more information.
+	void* pUserData;
+	uint32_t mUserDataSize;
 
 	uint32_t mPad[3];
 } GeometryData;

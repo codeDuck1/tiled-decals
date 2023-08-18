@@ -46,8 +46,8 @@ PUSH_CONSTANT(CapsuleRootConstant, b1)
 STRUCT(VSInput)
 {
 	DATA(float3, Position, POSITION);
-	DATA(float3, Normal, NORMAL);
-	DATA(float2, Uv, TEXCOORD0);
+	DATA(uint, Normal, NORMAL);
+	DATA(uint, Uv, TEXCOORD0);
 };
 
 STRUCT(VSOutput)

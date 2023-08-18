@@ -27,8 +27,8 @@
 STRUCT(VSInput)
 {
 	DATA(float4, Position, POSITION);
-	DATA(float3, Normal, NORMAL);
-	DATA(float2, UV, TEXCOORD0);
+	DATA(uint, Normal, NORMAL);
+	DATA(uint, UV, TEXCOORD0);
 };
 
 STRUCT(VSOutput)

@@ -22,6 +22,8 @@
  * under the License.
 */
 
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
 CBUFFER(cbCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 {
 	DATA(float4x4, projView, None);
@@ -58,8 +60,8 @@ RES(SamplerState, defaultSampler, UPDATE_FREQ_NONE, s2, binding = 9);
 STRUCT(VsIn)
 {
     DATA(float3, position, POSITION);
-    DATA(float2, texCoord, TEXCOORD);
-	DATA(float3, normal, NORMAL);
+    DATA(uint, texCoord, TEXCOORD);
+	DATA(uint, normal, NORMAL);
 };
 
 STRUCT(PsIn)
@@ -81,9 +83,9 @@ PsIn VS_MAIN( VsIn In )
 	Out.position = mul(Get(projView), mul(Get(worldMat), float4(In.position.xyz, 1.0f)));
 	Out.curPosition = Out.position;
 	Out.prevPosition = mul(Get(prevProjView), mul(Get(prevWorldMat), float4(In.position.xyz, 1.0f)));
-	Out.normal = normalize(mul(Get(worldMat), float4(In.normal, 0.0f)).rgb);
+	Out.normal = normalize(mul(Get(worldMat), float4(decodeDir(unpackUnorm2x16(In.normal)), 0.0f)).rgb);
 	Out.pos = mul(Get(worldMat), float4(In.position.xyz, 1.0f)).rgb;
-	Out.uv = In.texCoord;
+	Out.uv = unpack2Floats(In.texCoord);
 
 	RETURN(Out);
 }

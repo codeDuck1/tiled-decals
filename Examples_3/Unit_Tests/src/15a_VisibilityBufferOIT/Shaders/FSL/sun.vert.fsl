@@ -31,8 +31,8 @@ CBUFFER(UniformBufferSunMatrices, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 
 STRUCT(VSInput) {
 	DATA(float3, Position, POSITION);
-	DATA(float3, Normal, NORMAL);
-	DATA(float2, UV, TEXCOORD0);
+	DATA(uint, Normal, NORMAL);
+	DATA(uint, UV, TEXCOORD0);
 };
 
 STRUCT(VSOutput) {

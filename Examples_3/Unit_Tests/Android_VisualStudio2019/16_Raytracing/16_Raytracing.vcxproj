@@ -77,9 +77,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -112,11 +110,12 @@ xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platf
 set input_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\ANDROID_VULKAN\
 set output_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\ANDROID_VULKAN\
 set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
+set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
 xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Shaders\Vulkan\*" %input_dir%
-%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID"
-%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"
-%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"
-%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"</Command>
+%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"</Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
@@ -138,8 +137,6 @@ xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Shaders\Vulkan\*" %input_d
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      
-
     </Link>
     <FxCompile>
       <EntryPointName>
@@ -176,11 +173,12 @@ xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platf
 set input_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\ANDROID_VULKAN\
 set output_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\ANDROID_VULKAN\
 set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
+set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
 xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Shaders\Vulkan\*" %input_dir%
-%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID"
-%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"
-%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"
-%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID"</Command>
+%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
+%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"</Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -26,6 +26,7 @@
 
 // Math
 #include "../../../Utilities/ThirdParty/OpenSource/ModifiedSonyMath/vectormath.hpp"
+#include "../../../Utilities/Math/ShaderUtilities.h"
 
 // OZZ
 #include "../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/include/ozz/base/io/archive.h"
@@ -59,7 +60,6 @@
 #endif
 #include "../../../Resources/ResourceLoader/TextureContainers.h"
 
-#include "../../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../OS/Interfaces/IOperatingSystem.h"
 #include "../../../Utilities/Interfaces/IFileSystem.h"
 #include "../../../Utilities/Interfaces/ILog.h"
@@ -1248,15 +1248,103 @@ static inline constexpr ShaderSemantic util_cgltf_attrib_type_to_semantic(cgltf_
 	}
 }
 
-static uint32_t gltfAttributeStride(const cgltf_attribute* const* attributes, ShaderSemantic semantic)
+static inline constexpr TinyImageFormat util_cgltf_type_to_image_format(cgltf_type type, cgltf_component_type compType)
 {
-	const cgltf_size stride = attributes[semantic] ? attributes[semantic]->data->stride : 0;
-	if (!VERIFYMSG(stride < UINT32_MAX,
-		"ShaderSemantic stride of this gltf_attribute is too big to store in uint32, value will be truncated"))
+	switch (type)
 	{
-		return UINT32_MAX;
+	case cgltf_type_scalar:
+		if (cgltf_component_type_r_8 == compType)
+			return TinyImageFormat_R8_SINT;
+		else if (cgltf_component_type_r_16 == compType)
+			return TinyImageFormat_R16_SINT;
+		else if (cgltf_component_type_r_16u == compType)
+			return TinyImageFormat_R16_UINT;
+		else if (cgltf_component_type_r_32f == compType)
+			return TinyImageFormat_R32_SFLOAT;
+		else if (cgltf_component_type_r_32u == compType)
+			return TinyImageFormat_R32_UINT;
+	case cgltf_type_vec2:
+		if (cgltf_component_type_r_8 == compType)
+			return TinyImageFormat_R8G8_SINT;
+		else if (cgltf_component_type_r_16 == compType)
+			return TinyImageFormat_R16G16_SINT;
+		else if (cgltf_component_type_r_16u == compType)
+			return TinyImageFormat_R16G16_UINT;
+		else if (cgltf_component_type_r_32f == compType)
+			return TinyImageFormat_R32G32_SFLOAT;
+		else if (cgltf_component_type_r_32u == compType)
+			return TinyImageFormat_R32G32_UINT;
+	case cgltf_type_vec3:
+		if (cgltf_component_type_r_8 == compType)
+			return TinyImageFormat_R8G8B8_SINT;
+		else if (cgltf_component_type_r_16 == compType)
+			return TinyImageFormat_R16G16B16_SINT;
+		else if (cgltf_component_type_r_16u == compType)
+			return TinyImageFormat_R16G16B16_UINT;
+		else if (cgltf_component_type_r_32f == compType)
+			return TinyImageFormat_R32G32B32_SFLOAT;
+		else if (cgltf_component_type_r_32u == compType)
+			return TinyImageFormat_R32G32B32_UINT;
+	case cgltf_type_vec4:
+		if (cgltf_component_type_r_8 == compType)
+			return TinyImageFormat_R8G8B8A8_SINT;
+		else if (cgltf_component_type_r_8u == compType)
+			return TinyImageFormat_R8G8B8A8_UINT;
+		else if (cgltf_component_type_r_16 == compType)
+			return TinyImageFormat_R16G16B16A16_SINT;
+		else if (cgltf_component_type_r_16u == compType)
+			return TinyImageFormat_R16G16B16A16_UINT;
+		else if (cgltf_component_type_r_32f == compType)
+			return TinyImageFormat_R32G32B32A32_SFLOAT;
+		else if (cgltf_component_type_r_32u == compType)
+			return TinyImageFormat_R32G32B32A32_UINT;
+		// #NOTE: Not applicable to vertex formats
+	case cgltf_type_mat2:
+	case cgltf_type_mat3:
+	case cgltf_type_mat4:
+	default: return TinyImageFormat_UNDEFINED;
 	}
-	return (uint32_t)stride;
+}
+
+typedef void (*PackingFunction)(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst);
+
+static inline void util_pack_float2_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
+{
+	COMPILE_ASSERT(sizeof(float2) == sizeof(float[2]));
+	ASSERT(srcStride == sizeof(float2));
+	ASSERT(dstStride == sizeof(uint32_t));
+
+	float2* f = (float2*)src;
+	for (uint32_t e = 0; e < count; ++e)
+	{
+		*(uint32_t*)(dst + e * sizeof(uint32_t) + offset) = packFloat2ToHalf2(f[e]);
+	}
+}
+
+static inline void util_pack_float3_direction_to_half2(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
+{
+	COMPILE_ASSERT(sizeof(float3) == sizeof(float[3]));
+	ASSERT(dstStride == sizeof(uint32_t));
+	for (uint32_t e = 0; e < count; ++e)
+	{
+		float3 f = *(float3*)(src + e * srcStride);
+		*(uint32_t*)(dst + e * dstStride + offset) = packFloat3DirectionToHalf2(f);
+	}
+}
+
+static inline void util_unpack_uint8_to_uint16_joints(uint32_t count, uint32_t srcStride, uint32_t dstStride, uint32_t offset, const uint8_t* src, uint8_t* dst)
+{
+	ASSERT(srcStride == 4 && "Expecting stride of 4 (sizeof(uint8_t) * 4 joints)");
+
+	for (uint32_t e = 0; e < count; ++e)
+	{
+		const uint8_t* srcBase = (const uint8_t*)(src + e * srcStride);
+		uint16_t* dstBase = (uint16_t*)(dst + e * dstStride + offset);
+		dstBase[0] = srcBase[0];
+		dstBase[1] = srcBase[1];
+		dstBase[2] = srcBase[2];
+		dstBase[3] = srcBase[3];
+	}
 }
 
 
@@ -1303,8 +1391,11 @@ void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gl
 	tf_free(fileData);
 }
 
-bool ProcessGLTF(AssetPipelineParams* assetParams)
+bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams)
 {
+	VertexLayout* pVertexLayout = glTFParams->pVertexLayout;
+	ASSERT(pVertexLayout);
+
 	bool error = false;
 
 	// Get all gltf files
@@ -1428,37 +1519,50 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 			continue;
 		}
 
-		cgltf_attribute* vertexAttribs[MAX_VERTEX_ATTRIBS] = {};
+		cgltf_attribute* vertexAttribs[MAX_SEMANTICS] = {};
 
 		uint32_t indexCount = 0;
 		uint32_t vertexCount = 0;
 		uint32_t drawCount = 0;
 		uint32_t jointCount = 0;
+		uint32_t vertexAttribCount[MAX_SEMANTICS] = {};
 
 		// Find number of traditional draw calls required to draw this piece of geometry
 		// Find total index count, total vertex count
 		for (uint32_t i = 0; i < data->meshes_count; ++i)
 		{
-			for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
+			const cgltf_mesh* mesh = &data->meshes[i];
+			const uint32_t meshExtrasLength = (uint32_t)(mesh->extras.end_offset - mesh->extras.start_offset);
+			if (glTFParams->pReadExtrasCallback && meshExtrasLength)
 			{
-				const cgltf_primitive* prim = &data->meshes[i].primitives[p];
+				glTFParams->pReadExtrasCallback(i, (uint32_t)data->meshes_count, data->json + mesh->extras.start_offset, meshExtrasLength, glTFParams->pCallbackUserData);
+			}
+
+			for (uint32_t p = 0; p < mesh->primitives_count; ++p)
+			{
+				const cgltf_primitive* prim = &mesh->primitives[p];
 				indexCount += (uint32_t)(prim->indices->count);
 				vertexCount += (uint32_t)(prim->attributes[0].data->count);
 				++drawCount;
 
 				for (uint32_t j = 0; j < prim->attributes_count; ++j)
 				{
-					if(prim->attributes[j].data->count != prim->attributes[0].data->count)
-					{
-						LOGF(eERROR, "Mismatched vertex attribute count for %s, attribute index %u", fileName, j);
-						ASSERT(false);
-					}
 					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(prim->attributes[j].type, prim->attributes[j].index);
-					ASSERT(semanticIdx < MAX_VERTEX_ATTRIBS);
+					ASSERT(semanticIdx < MAX_SEMANTICS);
 					vertexAttribs[semanticIdx] = &prim->attributes[j];
+					vertexAttribCount[semanticIdx] += (uint32_t)prim->attributes[j].data->count;
 				}
 			}
 		}
+
+		// Request the size that the user will need to load it's custom fields
+		uint32_t userDataSize = 0;
+		if (glTFParams->pWriteExtrasCallback)
+			glTFParams->pWriteExtrasCallback(&userDataSize, NULL, glTFParams->pCallbackUserData);
+
+		PackingFunction  vertexPacking[MAX_SEMANTICS] = {};
+		uint32_t         vertexAttrStrides[MAX_SEMANTICS] = {};
+
 		for (uint32_t i = 0; i < data->skins_count; ++i)
 			jointCount += (uint32_t)data->skins[i].joints_count;
 
@@ -1475,6 +1579,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 		totalGeomDataSize += round_up(sizeof(GeometryData), 16);
 		totalGeomDataSize += round_up(jointCount * sizeof(mat4), 16);
 		totalGeomDataSize += round_up(jointCount * sizeof(uint32_t), 16);
+		totalGeomDataSize += round_up(userDataSize, 16);
 
 		Geometry* geom = (Geometry*)tf_calloc(1, totalGeomSize);
 		ASSERT(geom);
@@ -1490,54 +1595,126 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 			geomData->pJointRemaps = (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(jointCount * sizeof(*geomData->pInverseBindPoses), 16));
 		}
 
+		if (userDataSize > 0)
+		{
+			uint8_t* pUserData = jointCount > 0 ? ((uint8_t*)geomData->pJointRemaps + round_up(jointCount * sizeof(uint32_t), 16)) : (uint8_t*)(geomData + 1);
+			geomData->pUserData = pUserData;
+			geomData->mUserDataSize = userDataSize;
+			glTFParams->pWriteExtrasCallback(&userDataSize, pUserData, glTFParams->pCallbackUserData);
+		}
+
+		// Determine vertex stride for each binding
+		for (uint32_t attrIdx = 0; attrIdx < pVertexLayout->mAttribCount; ++attrIdx)
+		{
+			const VertexAttrib* attr = &pVertexLayout->mAttribs[attrIdx];
+			const cgltf_attribute* cgltfAttr = vertexAttribs[attr->mSemantic];
+
+			if (!cgltfAttr)
+			{
+				if (glTFParams->mIgnoreMissingAttributes)
+					continue; // This attribute is not in the GLTF file, just ignore it
+				else
+				{
+					LOGF(eERROR, "Missing attribute at index %u of pVertexLayout", attrIdx);
+					error = true;
+					continue;
+				}
+			}
+
+			const uint32_t dstFormatSize = TinyImageFormat_BitSizeOfBlock(attr->mFormat) >> 3;
+			const uint32_t srcFormatSize = (uint32_t)cgltfAttr->data->stride;    //-V522
+
+			const uint32_t thisAttrStride = dstFormatSize ? dstFormatSize : srcFormatSize;
+			ASSERT(vertexAttrStrides[attr->mSemantic] == 0);
+			vertexAttrStrides[attr->mSemantic] = thisAttrStride;
+
+			// Compare vertex attrib format to the gltf attrib type
+			// Select a packing function if dst format is packed version
+			// Texcoords - Pack float2 to half2
+			// Directions - Pack float3 to float2 to unorm2x16 (Normal, Tangent)
+			// Position - No packing yet
+			const TinyImageFormat srcFormat = util_cgltf_type_to_image_format(cgltfAttr->data->type, cgltfAttr->data->component_type);
+			const TinyImageFormat dstFormat = attr->mFormat == TinyImageFormat_UNDEFINED ? srcFormat : attr->mFormat;
+
+			if (dstFormat != srcFormat)
+			{
+				// Select appropriate packing function which will be used when filling the vertex buffer
+				switch (cgltfAttr->type)
+				{
+				case cgltf_attribute_type_texcoord:
+				{
+					if (sizeof(uint32_t) == dstFormatSize && sizeof(float[2]) == srcFormatSize)
+						vertexPacking[attr->mSemantic] = util_pack_float2_to_half2;
+					// #TODO: Add more variations if needed
+					break;
+				}
+				case cgltf_attribute_type_normal:
+				case cgltf_attribute_type_tangent:
+				{
+					if (sizeof(uint32_t) == dstFormatSize && (sizeof(float[3]) == srcFormatSize || sizeof(float[4]) == srcFormatSize))
+						vertexPacking[attr->mSemantic] = util_pack_float3_direction_to_half2;
+					// #TODO: Add more variations if needed
+					break;
+				}
+				case cgltf_attribute_type_joints:
+				{
+					if (srcFormatSize == sizeof(uint8_t) * 4 && dstFormatSize == sizeof(uint16_t) * 4)
+						vertexPacking[attr->mSemantic] = util_unpack_uint8_to_uint16_joints;
+					else
+					{
+						LOGF(eERROR, "Joint size doesn't match");
+						ASSERT(false);
+					}
+					break;
+				}
+				default: break;
+				}
+			}
+		}
+
 		uint32_t shadowSize = 0;
 		shadowSize += sizeof(GeometryData::ShadowData);
 		shadowSize += indexCount * indexStride;
 
-		// TODO: We should take a VertexLayout as input parameter to this function so that we can pack attributes based on that, we usually pack normals
-		//       from float3 into half2. This way when we load this data in runtime we can just memcpy instead of having to do the conversions.
-		//       The variable shadowSize should also be computed based on the strides from VertexLayout, not the input gltf file.
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS) * vertexCount;
-		shadowSize += gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS) * vertexCount;
+		for (uint32_t s = 0; s < MAX_SEMANTICS; ++s)
+		{
+			// Only copy attribute count if we care about this attribute
+			if (vertexAttrStrides[s] == 0)
+				vertexAttribCount[s] = 0;
+
+			shadowSize += vertexAttrStrides[s] * vertexAttribCount[s];
+		}
 
 		geomData->pShadow = (GeometryData::ShadowData*)tf_calloc(1, shadowSize);
 		geomData->pShadow->pIndices = geomData->pShadow + 1;
 
-		geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] = gltfAttributeStride(vertexAttribs, SEMANTIC_POSITION);
-		geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] = gltfAttributeStride(vertexAttribs, SEMANTIC_NORMAL);
-		geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] = gltfAttributeStride(vertexAttribs, SEMANTIC_TANGENT);
-		geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] = gltfAttributeStride(vertexAttribs, SEMANTIC_TEXCOORD0);
-		geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_JOINTS);
-		geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] = gltfAttributeStride(vertexAttribs, SEMANTIC_WEIGHTS);
+		// Same strides as the ones used in the GPU
+		for (uint32_t s = 0; s < MAX_SEMANTICS; ++s)
+		{
+			geomData->pShadow->mVertexStrides[s] = vertexAttrStrides[s];
+			geomData->pShadow->mAttributeCount[s] = vertexAttribCount[s];
+		}
 
 		geomData->pShadow->pAttributes[SEMANTIC_POSITION] = (uint8_t*)geomData->pShadow->pIndices + (indexCount * indexStride);
-		geomData->pShadow->pAttributes[SEMANTIC_NORMAL] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] + geomData->pShadow->mVertexStrides[SEMANTIC_POSITION] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_TANGENT] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_NORMAL] + geomData->pShadow->mVertexStrides[SEMANTIC_NORMAL] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TANGENT] + geomData->pShadow->mVertexStrides[SEMANTIC_TANGENT] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_JOINTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0] + geomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] * vertexCount;
-		geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] = (uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_JOINTS] + geomData->pShadow->mVertexStrides[SEMANTIC_JOINTS] * vertexCount;
-		ASSERT(((const char*)geomData->pShadow) + shadowSize == ((char*)geomData->pShadow->pAttributes[SEMANTIC_WEIGHTS] + geomData->pShadow->mVertexStrides[SEMANTIC_WEIGHTS] * vertexCount));
-		// #TODO: Add more if needed
+
+		for (uint32_t s = SEMANTIC_POSITION + 1; s < MAX_SEMANTICS; ++s)
+			geomData->pShadow->pAttributes[s] = (uint8_t*)geomData->pShadow->pAttributes[s - 1] + geomData->pShadow->mVertexStrides[s - 1] * geomData->pShadow->mAttributeCount[s - 1];
+
+		ASSERT(((const char*)geomData->pShadow) + shadowSize == ((char*)geomData->pShadow->pAttributes[MAX_SEMANTICS-1] + geomData->pShadow->mVertexStrides[MAX_SEMANTICS-1] * geomData->pShadow->mAttributeCount[MAX_SEMANTICS-1]));
+
+		COMPILE_ASSERT(TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides) == TF_ARRAY_COUNT(geomData->pShadow->pAttributes));
+		for (uint32_t i = 1; i < TF_ARRAY_COUNT(geomData->pShadow->mVertexStrides); ++i)
+		{
+			// If the attribute is not present in the gltf file we just don't save anything
+			if (geomData->pShadow->mVertexStrides[i] == 0)
+				geomData->pShadow->pAttributes[i] = nullptr;
+		}
 
 		geom->mDrawArgCount = drawCount;
 		geom->mIndexCount = indexCount;
 		geom->mVertexCount = vertexCount;
 		geom->mIndexType = (sizeof(uint16_t) == indexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
 		geomData->mJointCount = jointCount;
-
-		COMPILE_ASSERT(TF_ARRAY_COUNT(vertexAttribs) <= TF_ARRAY_COUNT(geom->mVertexStrides));
-		for (uint32_t i = 1; i < TF_ARRAY_COUNT(vertexAttribs); ++i)
-		{
-			geomData->pShadow->mVertexStrides[i] = gltfAttributeStride(vertexAttribs, (ShaderSemantic)i);
-
-			// If the attribute is not present in the gltf file we just don't save anything
-			if (geomData->pShadow->mVertexStrides[i] == 0)
-				geomData->pShadow->pAttributes[i] = nullptr;
-		}
 
 		indexCount = 0;
 		vertexCount = 0;
@@ -1575,7 +1752,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 			const char* json = data->json + data->asset.extras.start_offset;
 			jsmn_parser parser = {};
 			jsmntok_t   tokens[5] = {};
-			jsmn_parse(&parser, (const char*)json, extrasSize, tokens, 5);
+			jsmn_parse(&parser, (const char*)json, extrasSize, tokens, TF_ARRAY_COUNT(tokens));
 			geomData->mHair.mVertexCountPerStrand = atoi(json + tokens[2].start);
 			geomData->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
 		}
@@ -1601,20 +1778,31 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 						dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 
+				/************************************************************************/
+				// Fill vertex buffers for this primitive
+				/************************************************************************/
 				for (uint32_t a = 0; a < prim->attributes_count; ++a)
 				{
 					cgltf_attribute* attr = &prim->attributes[a];
-					
-					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
-					ASSERT(semanticIdx < TF_ARRAY_COUNT(geomData->pShadow->pAttributes));
+					uint32_t         semanticIdx = util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
 
-					// TODO: this should probably be an ASSERT, we don't want to loose data when using pShadow
-					if(geomData->pShadow->pAttributes[semanticIdx] != nullptr)
+					if (geomData->pShadow->mVertexStrides[semanticIdx] != 0)
 					{
-						const uint8_t* src =
-							(uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + vertexCount * attr->data->stride;
-						memcpy(dst, src, attr->data->count * attr->data->stride);
+						const uint32_t stride = geomData->pShadow->mVertexStrides[semanticIdx];
+
+						const uint8_t* src = (uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
+						uint8_t* dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + vertexCount * stride;
+
+						// For now we just copy attributes to it's own buffer, in case of interleaved attributes we pack them in the ResourceLoader during load
+						// TODO: Consider adding an option to make the attributes interleaved here in the AssetPipeline so that we don't have to do it in runtime.
+						//       The inconvenience in that case would be that in order to get the pShadow data we would have to unpack the interleaved attributes, another
+						//       option would be to store interleaved buffers AND pShadow buffers (duplicate some data). If we duplicate data would be better to only 
+						//       store pShadow data for the meshes that require it rather than all of them, that would require more configuration parameters per mesh 
+						//       while running the AssetPipeline.
+						if (vertexPacking[semanticIdx])
+							vertexPacking[semanticIdx]((uint32_t)attr->data->count, (uint32_t)attr->data->stride, stride, 0, src, dst);
+						else
+							memcpy(dst, src, attr->data->count * attr->data->stride);
 					}
 				}
 
@@ -1636,6 +1824,9 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 			}
 		}
 
+		for (uint32_t j = 0; j < TF_ARRAY_COUNT(geom->mVertexStrides); ++j)
+			ASSERT(geom->mVertexStrides[j] == 0);
+
 		CreateDirectoryForFile(assetParams->mRDOutput, newFileName);
 
 		FileStream fStream = {};
@@ -1651,11 +1842,15 @@ bool ProcessGLTF(AssetPipelineParams* assetParams)
 			fsWriteToStream(&fStream, &totalGeomSize, sizeof(uint32_t));
 			fsWriteToStream(&fStream, geom, totalGeomSize);
 
-			GeometryData::ShadowData* temp = geomData->pShadow;
-			geomData->pShadow = NULL; // Write null value to file
+			// Write null values to file since the pointers are set afterwars
+			GeometryData::ShadowData* pTempShadow = geomData->pShadow;
+			void* pTempUserData = geomData->pUserData;
+			geomData->pShadow = NULL;
+			geomData->pUserData = NULL;
 			fsWriteToStream(&fStream, &totalGeomDataSize, sizeof(uint32_t));
 			fsWriteToStream(&fStream, geomData, totalGeomDataSize);
-			geomData->pShadow = temp;
+			geomData->pShadow = pTempShadow;
+			geomData->pUserData = pTempUserData;
 
 			fsWriteToStream(&fStream, &shadowSize, sizeof(uint32_t));
 			fsWriteToStream(&fStream, geomData->pShadow, shadowSize);
@@ -1950,8 +2145,75 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 
 	if (assetParams->mProcessType == PROCESS_GLTF)
 	{
+		bool isHair = false;
+		for (int32_t i = 0; i < assetParams->mFlagsCount; ++i)
+		{
+			if (strcmp(assetParams->mFlags[i], "--hair") == 0)
+				isHair = true;
+		}
+		
+		VertexLayout vertexLayout = {};
+
+		// Hair mesh for UT06
+		if (isHair)
+		{
+			vertexLayout.mAttribCount = 7;
+			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+			vertexLayout.mAttribs[0].mBinding = 0;
+			vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TANGENT;
+			vertexLayout.mAttribs[1].mBinding = 1;
+			vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
+			vertexLayout.mAttribs[2].mBinding = 2;
+			vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TEXCOORD2;
+			vertexLayout.mAttribs[3].mBinding = 4;
+			vertexLayout.mAttribs[4].mSemantic = SEMANTIC_TEXCOORD3;
+			vertexLayout.mAttribs[4].mBinding = 5;
+			vertexLayout.mAttribs[5].mSemantic = SEMANTIC_TEXCOORD6;
+			vertexLayout.mAttribs[5].mBinding = 8;
+			vertexLayout.mAttribs[6].mSemantic = SEMANTIC_TEXCOORD7;
+			vertexLayout.mAttribs[6].mBinding = 9;
+		}
+		else
+		{
+			vertexLayout.mAttribCount = 6;
+			vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+			vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+			vertexLayout.mAttribs[0].mBinding = 0;
+			vertexLayout.mAttribs[0].mLocation = 0;
+			vertexLayout.mAttribs[0].mOffset = 0;
+			vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+			vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
+			vertexLayout.mAttribs[1].mBinding = 1;
+			vertexLayout.mAttribs[1].mLocation = 1;
+			vertexLayout.mAttribs[1].mOffset = 0;
+			vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TANGENT;
+			vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
+			vertexLayout.mAttribs[2].mBinding = 2;
+			vertexLayout.mAttribs[2].mLocation = 2;
+			vertexLayout.mAttribs[2].mOffset = 0;
+			vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TEXCOORD0;
+			vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32_UINT;
+			vertexLayout.mAttribs[3].mBinding = 3;
+			vertexLayout.mAttribs[3].mLocation = 3;
+			vertexLayout.mAttribs[3].mOffset = 0;
+			vertexLayout.mAttribs[4].mSemantic = SEMANTIC_JOINTS;
+			vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+			vertexLayout.mAttribs[4].mBinding = 4;
+			vertexLayout.mAttribs[4].mLocation = 4;
+			vertexLayout.mAttribs[4].mOffset = 0;
+			vertexLayout.mAttribs[5].mSemantic = SEMANTIC_WEIGHTS;
+			vertexLayout.mAttribs[5].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+			vertexLayout.mAttribs[5].mBinding = 5;
+			vertexLayout.mAttribs[5].mLocation = 5;
+			vertexLayout.mAttribs[5].mOffset = 0;
+		}
+
+		ProcessGLTFParams glTFParams = {};
+		glTFParams.pVertexLayout = &vertexLayout;
+		glTFParams.mIgnoreMissingAttributes = true;
+
 		BeginAssetPipelineSection("ProcessGLTF");
-		bool result = ProcessGLTF(assetParams);
+		bool result = ProcessGLTF(assetParams, &glTFParams);
 		EndAssetPipelineSection("ProcessGLTF");
 		return result;
 	}

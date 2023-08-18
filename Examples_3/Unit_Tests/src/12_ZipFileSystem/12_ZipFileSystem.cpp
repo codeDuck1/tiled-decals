@@ -773,15 +773,15 @@ class FileSystemUnitTest : public IApp
 		gVertexLayoutDefault.mAttribs[0].mLocation = 0;
 		gVertexLayoutDefault.mAttribs[0].mOffset = 0;
 		gVertexLayoutDefault.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		gVertexLayoutDefault.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutDefault.mAttribs[1].mBinding = 0;
 		gVertexLayoutDefault.mAttribs[1].mLocation = 1;
 		gVertexLayoutDefault.mAttribs[1].mOffset = sizeof(float) * 3;
 		gVertexLayoutDefault.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		gVertexLayoutDefault.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		gVertexLayoutDefault.mAttribs[2].mBinding = 0;
 		gVertexLayoutDefault.mAttribs[2].mLocation = 2;
-		gVertexLayoutDefault.mAttribs[2].mOffset = sizeof(float) * 6;
+		gVertexLayoutDefault.mAttribs[2].mOffset = sizeof(float) * 3 + sizeof(uint32_t);
 
 		if (!runTests())
 			LOGF(eERROR, "Couldn't run tests successfully.");
@@ -812,7 +812,7 @@ class FileSystemUnitTest : public IApp
 		RendererDesc settings;
 		memset(&settings, 0, sizeof(settings));
 		settings.mD3D11Supported = true;
-		settings.mGLESSupported = true;
+		settings.mGLESSupported = false; // We're using bitwise operations to unpack vertex attributes on the vertex shader and GLES 2.0 doesn't support it
 		initRenderer(GetName(), &settings, &pRenderer);
 
 		//check for init success

@@ -60,6 +60,7 @@
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/Shader_Defs.h.fsl"
@@ -1332,7 +1333,8 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
 	uint32_t idxFirstMeshInGroup, AABB* pAABBFirstMeshInGroup, const mat4& meshWorldMat)
 {
 	float3* positions = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_POSITION];
-	float3* normals   = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
+	uint32_t* normals   = (uint32_t*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
+	ASSERT(pMesh->pGeometryData->pShadow->mVertexStrides[SEMANTIC_NORMAL] == sizeof(uint32_t));
 
 	// handle individual submesh in current submesh group
 	for (uint32_t meshNum = 0; meshNum < meshGroupSize; ++meshNum)
@@ -1354,9 +1356,9 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
 			vec3 pos2 = (meshWorldMat * vec4(f3Tov3(positions[idx2]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 
 			//TODO: multiply normal by world mat
-			vec3 n0 = f3Tov3(normals[idx0]);
-			vec3 n1 = f3Tov3(normals[idx1]);
-			vec3 n2 = f3Tov3(normals[idx2]);
+			vec3 n0 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx0])));
+			vec3 n1 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx1])));
+			vec3 n2 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx2])));
 
 			adjustAABB(pAABBFirstMeshInGroup, pos0);
 			adjustAABB(pAABBFirstMeshInGroup, pos1);
@@ -1377,7 +1379,8 @@ void AddMeshInstanceToBBOX32(BVHTree* pBvhTree, SDFMesh* pMesh, uint32_t* pMeshI
 	uint32_t idxFirstMeshInGroup, AABB* pAABBFirstMeshInGroup, const mat4& meshWorldMat)
 {
 	float3* positions = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_POSITION];
-	float3* normals = (float3*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
+	uint32_t* normals = (uint32_t*)pMesh->pGeometryData->pShadow->pAttributes[SEMANTIC_NORMAL];
+	ASSERT(pMesh->pGeometryData->pShadow->mVertexStrides[SEMANTIC_NORMAL] == sizeof(uint32_t));
 
 	// handle individual submesh in current submesh group
 	for (uint32_t meshNum = 0; meshNum < meshGroupSize; ++meshNum)
@@ -1399,9 +1402,9 @@ void AddMeshInstanceToBBOX32(BVHTree* pBvhTree, SDFMesh* pMesh, uint32_t* pMeshI
 			vec3 pos2 = (meshWorldMat * vec4(f3Tov3(positions[idx2]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 
 			//TODO: multiply normal by world mat
-			vec3 n0 = f3Tov3(normals[idx0]);
-			vec3 n1 = f3Tov3(normals[idx1]);
-			vec3 n2 = f3Tov3(normals[idx2]);
+			vec3 n0 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx0])));
+			vec3 n1 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx1])));
+			vec3 n2 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx2])));
 
 			adjustAABB(pAABBFirstMeshInGroup, pos0);
 			adjustAABB(pAABBFirstMeshInGroup, pos1);
@@ -5084,14 +5087,14 @@ class LightShadowPlayground: public IApp
 		vertexLayout.mAttribs[0].mOffset = 0;
 		vertexLayout.mAttribs[0].mBinding = 0;
 		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 		vertexLayout.mAttribs[1].mLocation = 1;
 		vertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
 		vertexLayout.mAttribs[2].mBinding = 0;
 		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32G32_SFLOAT;
+		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 		vertexLayout.mAttribs[2].mLocation = 2;
-		vertexLayout.mAttribs[2].mOffset = 6 * sizeof(float);
+		vertexLayout.mAttribs[2].mOffset = 3 * sizeof(float) + sizeof(uint32_t);
 		vertexLayout.mAttribs[2].mBinding = 0;
 
 		GeometryLoadDesc geomLoadDesc = {};

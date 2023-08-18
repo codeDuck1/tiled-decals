@@ -29,13 +29,15 @@ CBUFFER(UniformBufferSunMatrices, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 	DATA(float4, mLightColor, None);
 };
 
-STRUCT(VSInput) {
+STRUCT(VSInput)
+{
 	DATA(float3, Position, POSITION);
-	DATA(float3, Normal, NORMAL);
-	DATA(float2, UV, TEXCOORD0);
+	DATA(uint, Normal, NORMAL);
+	DATA(uint, UV, TEXCOORD0);
 };
 
-STRUCT(VSOutput) {
+STRUCT(VSOutput)
+{
 	DATA(float4, Position, SV_Position);
 };
 

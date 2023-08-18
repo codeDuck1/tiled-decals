@@ -47,6 +47,7 @@
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 
 //ui
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
@@ -373,7 +374,8 @@ BVHNode* buildBVH(const PropData& prop, uint& nodesUsed, Triangle** triangles, u
 	uint noofIndices = prop.pGeom->mIndexCount;
 	uint32_t* indices = (uint32_t*)prop.pGeomData->pShadow->pIndices;
 	float3* positions = (float3*)prop.pGeomData->pShadow->pAttributes[SEMANTIC_POSITION];
-	float2* uvs = (float2*)prop.pGeomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0];
+	ASSERT(prop.pGeomData->pShadow->mVertexStrides[SEMANTIC_TEXCOORD0] == sizeof(uint32_t));
+	uint32_t* uvs = (uint32_t*)prop.pGeomData->pShadow->pAttributes[SEMANTIC_TEXCOORD0];
 
 	uint numTriangles = noofIndices / 3;
 
@@ -393,9 +395,9 @@ BVHNode* buildBVH(const PropData& prop, uint& nodesUsed, Triangle** triangles, u
 		tri[j / 3].vertex1 = (prop.mWorldMatrix * vec4(f3Tov3(positions[index1]), 1)).getXYZ();
 		tri[j / 3].vertex2 = (prop.mWorldMatrix * vec4(f3Tov3(positions[index2]), 1)).getXYZ();
 
-		tri[j / 3].uv0 = packFloat2ToHalf2(uvs[index0]);
-		tri[j / 3].uv1 = packFloat2ToHalf2(uvs[index1]);
-		tri[j / 3].uv2 = packFloat2ToHalf2(uvs[index2]);
+		tri[j / 3].uv0 = uvs[index0];
+		tri[j / 3].uv1 = uvs[index1];
+		tri[j / 3].uv2 = uvs[index2];
 	}
 
 	COMPILE_ASSERT(sizeof(uint32_t) == sizeof(float));
@@ -1025,15 +1027,15 @@ public:
 			vertexLayout.mAttribs[0].mBinding = 0;
 			vertexLayout.mAttribs[0].mLocation = 0;
 			vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-			vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+			vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
 			vertexLayout.mAttribs[1].mBinding = 1;
 			vertexLayout.mAttribs[1].mLocation = 1;
 			vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-			vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
+			vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
 			vertexLayout.mAttribs[2].mBinding = 2;
 			vertexLayout.mAttribs[2].mLocation = 2;
 			vertexLayout.mAttribs[3].mSemantic = SEMANTIC_TANGENT;
-			vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R16G16_UNORM;
+			vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32_UINT;
 			vertexLayout.mAttribs[3].mBinding = 3;
 			vertexLayout.mAttribs[3].mLocation = 3;
 		}

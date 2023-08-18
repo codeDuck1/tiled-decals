@@ -31,6 +31,8 @@
 
 #include "fsl_ext.h"
 
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
 #define TOTAL_IMGS 84
 #ifndef M_PI_F
 #define M_PI_F float(3.141592653589793)
@@ -238,20 +240,18 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 			asfloat(LoadByte4(Get(positions), ((i1 * 3) << 2))),
 			asfloat(LoadByte4(Get(positions), ((i2 * 3) << 2)))
 		};
-		float4 normal012[3] =
-		{
-			asfloat(LoadByte4(Get(normals), ((i0 * 3) << 2))),
-			asfloat(LoadByte4(Get(normals), ((i1 * 3) << 2))),
-			asfloat(LoadByte4(Get(normals), ((i2 * 3) << 2)))
+		float3 normal012[3] = {
+			decodeDir(unpackUnorm2x16(LoadByte(Get(normals), i0 << 2))),
+			decodeDir(unpackUnorm2x16(LoadByte(Get(normals), i1 << 2))),
+			decodeDir(unpackUnorm2x16(LoadByte(Get(normals), i2 << 2)))
 		};
-		float2 uv012[3] =
-		{
-			asfloat(LoadByte2(Get(uvs), ((i0 * 1) << 3))),
-			asfloat(LoadByte2(Get(uvs), ((i1 * 1) << 3))),
-			asfloat(LoadByte2(Get(uvs), ((i2 * 1) << 3)))
+		float2 uv012[3] = {
+			unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
+			unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
+			unpack2Floats(LoadByte(Get(uvs), i2 << 2))
 		};
 		float3 position = uvw.x * position012[0].xyz + uvw.y * position012[1].xyz + uvw.z * position012[2].xyz;
-		float3 normal = normalize(uvw.x * normal012[0].xyz + uvw.y * normal012[1].xyz + uvw.z * normal012[2].xyz);
+		float3 normal = normalize(uvw.x * normal012[0] + uvw.y * normal012[1] + uvw.z * normal012[2]);
 		float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
 		uint materialIndex = LoadByte(Get(materialIndices), triangleIndex << 2);
