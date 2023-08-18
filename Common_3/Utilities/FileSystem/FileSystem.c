@@ -1092,7 +1092,7 @@ void fsSetPathForResourceDir(IFileSystem* pIO, ResourceMount mount, ResourceDire
 		return;
 	}
 
-#if !defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
+#if !defined(FORGE_DEBUG) && !defined(ENABLE_LOGGING)
 	// Ignore RM_DEBUG on shipping builds, it's only supposed to be used in testing
 	if (mount == RM_DEBUG)
 	{
