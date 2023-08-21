@@ -32,33 +32,34 @@
 // RENDERER
 #include "../../Graphics/Interfaces/IGraphics.h"
 
-
 // PREPROCESSOR DEFINES
 #define MAX_LUA_STR_LEN 256
-#define MAX_NUM_SCRIPTS  16
-
-#define SCRIPTING_START_FRAME  100
-#define AUTOMATEDSCRIPTING_WAIT_INTERVAL  5
+#define MAX_NUM_SCRIPTS 16
+#define SCRIPTING_START_FRAME 100
+#ifdef AUTOMATED_TESTING
+#define AUTOMATEDSCRIPTING_WAIT_INTERVAL 5
+#endif
 
 typedef struct ScriptInfo
 {
-	char* pFileName;
-}ScriptInfo;
-
+	char* pFileName = NULL;
+	const bool* pWaitCondition = NULL;
+} ScriptInfo;
 
 static LuaManager* pLuaManager = NULL;
-static bool        localLuaManager = false;
-int32_t            luaCounter = SCRIPTING_START_FRAME;
+static bool        sLocalLuaManager = false;
+static int32_t     sLuaScriptIntervalCounter = SCRIPTING_START_FRAME;
 
-static ScriptInfo* pTestScripts    = NULL;
-static uint32_t    mTestScriptCount = 0;
-#if defined(AUTOMATED_TESTING)
-static uint32_t    mTestScriptIter  = 0;
+static ScriptInfo* pTestScripts = NULL;
+static uint32_t    sTestScriptCount = 0;
+#ifdef AUTOMATED_TESTING
+static uint32_t    sTestScriptIter = 0;
+bool               gAutomatedTestingScriptsFinished = false;
 #endif
 
-static ScriptInfo* pRuntimeScripts    = NULL;
-static uint32_t    mRuntimeScriptCount = 0;
-static uint32_t    mRuntimeScriptIter  = 0;
+static ScriptInfo* pRuntimeScripts = NULL;
+static uint32_t    sRuntimeScriptCount = 0;
+static uint32_t    sRuntimeScriptIter = 0;
 
 #ifdef ENABLE_FORGE_UI
 
@@ -73,8 +74,7 @@ static void fixLuaName(bstring* str)
 	const char* end = (const char*)&str->data[str->slen];
 
 	// Skip begining of the string, until letter is found
-	for (; right < end && !isalpha(*right); ++right)
-	{}
+	for (; right < end && !isalpha(*right); ++right);
 
 	// Do 2 pointer traversal, filling string with valid content
 	for (; right < end; ++right)
@@ -334,9 +334,9 @@ void registerDropdownWidgetLua(const UIWidget* pWidget)
 
 	pLuaManager->SetFunction((const char*)functionName.data,
 		[size = pOriginalWidget->mCount](ILuaStateWrap* state) -> int {
-			state->PushResultInteger((int)size);
-			return 1;
-		});
+		state->PushResultInteger((int)size);
+		return 1;
+	});
 	bdestroy(&functionName);
 }
 
@@ -510,7 +510,10 @@ void platformInitLuaScriptingSystem()
 
 	pLuaManager = tf_new(LuaManager);
 	pLuaManager->Init();
-	localLuaManager = true;
+	sLocalLuaManager = true;
+#ifdef AUTOMATED_TESTING
+	gAutomatedTestingScriptsFinished = false;
+#endif
 
 	pLuaManager->SetFunction("LOGINFO", [](ILuaStateWrap* state) -> int {
 		const char* str;
@@ -523,7 +526,7 @@ void platformInitLuaScriptingSystem()
 	});
 
 	pLuaManager->SetFunction("SetCounter", [](ILuaStateWrap* state) -> int {
-		luaCounter = (int32_t)state->GetIntegerArg(1);
+		sLuaScriptIntervalCounter = (int32_t)state->GetIntegerArg(1);
 		return 0;
 	});
 
@@ -545,7 +548,6 @@ void platformExitLuaScriptingSystem()
 	for (uint32_t i = 0; i < MAX_NUM_SCRIPTS; ++i)
 	{
 		tf_free(pTestScripts[i].pFileName);
-
 		tf_free(pRuntimeScripts[i].pFileName);
 	}
 
@@ -555,66 +557,76 @@ void platformExitLuaScriptingSystem()
 	pTestScripts = NULL;
 	pRuntimeScripts = NULL;
 
-	mTestScriptCount = 0;
-	mRuntimeScriptCount = 0;
+	sTestScriptCount = 0;
+	sRuntimeScriptCount = 0;
 
-#if defined(AUTOMATED_TESTING)
-	mTestScriptIter = 0;
+#ifdef AUTOMATED_TESTING
+	sTestScriptIter = 0;
+	gAutomatedTestingScriptsFinished = true;
 #endif
-	mRuntimeScriptIter = 0;
+	sRuntimeScriptIter = 0;
 
-	if (localLuaManager)
+	if (sLocalLuaManager)
 	{
 		pLuaManager->Exit();
 		tf_delete(pLuaManager);
-		localLuaManager = false;
+		sLocalLuaManager = false;
 	}
 
 	pLuaManager = NULL;
-	luaCounter = 0;
+	sLuaScriptIntervalCounter = 0;
 #endif
 }
 
 void platformUpdateLuaScriptingSystem(bool appDrawn)
 {
 #ifdef ENABLE_FORGE_SCRIPTING
-	if (appDrawn && luaCounter > 0)
-		--luaCounter;
+	if (appDrawn && sLuaScriptIntervalCounter > 0)
+		--sLuaScriptIntervalCounter;
 
-#if defined(AUTOMATED_TESTING)
-	if (mTestScriptCount > 0 && !luaCounter)
+#ifdef AUTOMATED_TESTING
+	if (sTestScriptCount > 0 && !sLuaScriptIntervalCounter)
 	{
-		char* pCurrentTestScript = pTestScripts[mTestScriptIter].pFileName;
+		ASSERT(sTestScriptIter >= 0 && sTestScriptIter < sTestScriptCount);
+		ScriptInfo testScript = pTestScripts[sTestScriptIter];
 
-		LOGF(eINFO, "Automated Test Script %s is running...", pCurrentTestScript);
-
-		pLuaManager->RunScript(pCurrentTestScript);
-
-		++mTestScriptIter;
-
-		if (mTestScriptIter == mTestScriptCount)
+		if (!testScript.pWaitCondition || *testScript.pWaitCondition)
 		{
-			mTestScriptCount = 0;
-			mTestScriptIter = 0;
-		}
+			LOGF(eINFO, "Automated Test Script %s is running...", testScript.pFileName);
+			pLuaManager->RunScript(testScript.pFileName);
 
-		luaCounter += AUTOMATEDSCRIPTING_WAIT_INTERVAL;
+			++sTestScriptIter;
+
+			if (sTestScriptIter == sTestScriptCount)
+			{
+				sTestScriptCount = 0;
+				sTestScriptIter = 0;
+			}
+
+			sLuaScriptIntervalCounter += AUTOMATEDSCRIPTING_WAIT_INTERVAL;
+		}
 	}
+
+	gAutomatedTestingScriptsFinished = !sTestScriptCount;
 #endif
 
-	if (mRuntimeScriptCount > 0 && !luaCounter)
+	if (sRuntimeScriptCount > 0 && !sLuaScriptIntervalCounter)
 	{
-		char* pCurrentRuntimeScript = pRuntimeScripts[mRuntimeScriptIter].pFileName;
+		ASSERT(sRuntimeScriptIter >= 0 && sRuntimeScriptIter < sRuntimeScriptCount);
+		ScriptInfo runtimeScript = pRuntimeScripts[sRuntimeScriptIter];
 
-		LOGF(LogLevel::eINFO, "Script %s is running...", pCurrentRuntimeScript);
-		pLuaManager->RunScript(pCurrentRuntimeScript);
-
-		++mRuntimeScriptIter;
-
-		if (mRuntimeScriptIter == mRuntimeScriptCount)
+		if (!runtimeScript.pWaitCondition || *runtimeScript.pWaitCondition)
 		{
-			mRuntimeScriptCount = 0;
-			mRuntimeScriptIter = 0;
+			LOGF(LogLevel::eINFO, "Script %s is running...", runtimeScript.pFileName);
+			pLuaManager->RunScript(runtimeScript.pFileName);
+
+			++sRuntimeScriptIter;
+
+			if (sRuntimeScriptIter == sRuntimeScriptCount)
+			{
+				sRuntimeScriptCount = 0;
+				sRuntimeScriptIter = 0;
+			}
 		}
 	}
 #endif
@@ -625,7 +637,7 @@ void luaDestroyCurrentManager()
 #ifdef ENABLE_FORGE_SCRIPTING
 	pLuaManager->Exit();
 	tf_delete(pLuaManager);
-	localLuaManager = false;
+	sLocalLuaManager = false;
 #else
 	LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
 	LOGF(LogLevel::eWARNING, "Make sure to define 'ENABLE_FORGE_SCRIPTING' for Scripting to work!");
@@ -648,12 +660,12 @@ void luaAssignCustomManager(LuaManager* pNewManager)
 	});
 
 	pNewManager->SetFunction("SetCounter", [](ILuaStateWrap* state) -> int {
-		luaCounter = (int32_t)state->GetIntegerArg(1);
+		sLuaScriptIntervalCounter = (int32_t)state->GetIntegerArg(1);
 		return 0;
 	});
 
 	pLuaManager = pNewManager;
-	localLuaManager = false;
+	sLocalLuaManager = false;
 #else
 	LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
 	LOGF(LogLevel::eWARNING, "Make sure to define 'ENABLE_FORGE_SCRIPTING' for Scripting to work!");
@@ -663,14 +675,18 @@ void luaAssignCustomManager(LuaManager* pNewManager)
 void luaDefineScripts(LuaScriptDesc* pDescs, uint32_t count)
 {
 #ifdef ENABLE_FORGE_SCRIPTING
-	ASSERT(mTestScriptCount + count < MAX_NUM_SCRIPTS);
+	ASSERT(pDescs);
+	ASSERT(sTestScriptCount + count < MAX_NUM_SCRIPTS);
 
 	for (uint32_t i = 0; i < count; ++i)
 	{
 		if (pDescs[i].pScriptFileName)
-			strcpy(pTestScripts[mTestScriptCount].pFileName, pDescs[i].pScriptFileName);
+		{
+			strcpy(pTestScripts[sTestScriptCount].pFileName, pDescs[i].pScriptFileName);
+			pTestScripts[sTestScriptCount].pWaitCondition = pDescs[i].pWaitCondition;
+		}
 
-		++mTestScriptCount;
+		++sTestScriptCount;
 	}
 #else
 	LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
@@ -681,12 +697,16 @@ void luaDefineScripts(LuaScriptDesc* pDescs, uint32_t count)
 void luaQueueScriptToRun(LuaScriptDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_SCRIPTING
-	ASSERT(mRuntimeScriptCount < MAX_NUM_SCRIPTS - 1);
+	ASSERT(pDesc);
+	ASSERT(sRuntimeScriptCount < MAX_NUM_SCRIPTS);
 
 	if (pDesc->pScriptFileName)
-		strcpy(pRuntimeScripts[mRuntimeScriptCount].pFileName, pDesc->pScriptFileName);
+	{
+		strcpy(pRuntimeScripts[sRuntimeScriptCount].pFileName, pDesc->pScriptFileName);
+		pRuntimeScripts[sRuntimeScriptCount].pWaitCondition = pDesc->pWaitCondition;
+	}
 
-	++mRuntimeScriptCount;
+	++sRuntimeScriptCount;
 #else
 	LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
 	LOGF(LogLevel::eWARNING, "Make sure to define 'ENABLE_FORGE_SCRIPTING' for Scripting to work!");
@@ -891,4 +911,3 @@ void luaRegisterWidget(const void* pWidgetHandle)
 #endif
 #endif
 }
-

@@ -21,9 +21,6 @@
 * specific language governing permissions and limitations
 * under the License.
 */
-#define ESM_MSAA_SAMPLES 1
-#define ESM_SHADOWMAP_RES 2048u
-#define NUM_SDF_MESHES 3
 
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
@@ -39,19 +36,18 @@
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
-#include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 #include "../../../../Common_3/Application/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
-
+#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
-
-#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
+#include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 #if defined(XBOX)
 #include "../../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
@@ -70,6 +66,8 @@
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 #include "../../../Visibility_Buffer/src/SanMiguelSDF.h"
 
+#include <string.h>
+
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define Epilson (1.e-4f)
@@ -77,13 +75,15 @@
 #define SAN_MIGUEL_ORIGINAL_SCALE 50.0f
 #define SAN_MIGUEL_ORIGINAL_OFFSETX -20.f
 
-
 #define SAN_MIGUEL_OFFSETX 150.f
 #define MESH_COUNT 1
 #define MESH_SCALE 10.f
 
 #define ASM_SUN_SPEED 0.001f
 
+#define ESM_MSAA_SAMPLES 1
+#define ESM_SHADOWMAP_RES 2048u
+#define NUM_SDF_MESHES 3
 
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported , 1) \
@@ -685,8 +685,8 @@ static ThreadSystem gThreadSystem = NULL;
 
 static float asmCurrentTime = 0.0f;
 
-
-static bool shouldExitSDFGeneration = false;
+static bool sShouldExitSDFGeneration = false;
+static bool sSDFGenerationFinished = false;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -2074,7 +2074,7 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
 void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainMesh, MeshInfo* pMeshGroupInfo, uint32_t groupNum,
 	uint32_t meshGroupSize, uint32_t idxFirstMeshInGroup, float sdfResolutionScale)
 {
-	if (shouldExitSDFGeneration)
+	if (sShouldExitSDFGeneration)
 		return;
 
 	if (GenerateVolumeDataFromFile(ppOutVolumeData, pMeshGroupInfo))
@@ -2201,7 +2201,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 
 	for (int32_t zIndex = 0; zIndex < finalSDFVolumeDimension.getZ(); ++zIndex)
 	{
-		if (shouldExitSDFGeneration) break;
+		if (sShouldExitSDFGeneration) break;
 
 		calculateMeshSDFTask.mZIndex = zIndex;
 		DoCalculateMeshSDFTask(&calculateMeshSDFTask, 0);
@@ -2211,7 +2211,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	arrfree(bvhTree.mBBOXDataList);
 	bvhTree.mBBOXDataList = NULL;
 
-	if (shouldExitSDFGeneration) return;
+	if (sShouldExitSDFGeneration) return;
 
 	FileStream portDataFile = {};
 	fsOpenStreamFromPath(RD_OTHER_FILES, pMeshGroupInfo->name, FM_WRITE, &portDataFile);
@@ -2288,7 +2288,8 @@ static void generateMissingSDFTask(void* user, uint64_t)
 	}
 }
 
-size_t gSDFProgressValue = 0;
+static size_t sSDFProgressValue = 0;
+static size_t sSDFProgressMaxValue = 0;
 
 /*--------------------ASM main logic-------------*/
 
@@ -5060,7 +5061,7 @@ class LightShadowPlayground: public IApp
 		loadBakedSDFData(data->pSDFMesh, data->startIdx, ENABLE_SDF_MESH_GENERATION, gSDFVolumeInstances, &GenerateVolumeDataFromFile);
 	}
 
-	void loadSDFMeshes(SyncToken* pToken)
+	void loadSDFMeshes()
 	{
 		const char* sdfModels[3] = {
 			"SanMiguel_Opaque.bin",
@@ -5106,11 +5107,11 @@ class LightShadowPlayground: public IApp
 			geomLoadDesc.ppGeometry = &SDFMeshes[i].pGeometry;
 			geomLoadDesc.ppGeometryData = &SDFMeshes[i].pGeometryData;
 			geomLoadDesc.pFileName = sdfModels[i];
-			addResource(&geomLoadDesc, pToken);
+			addResource(&geomLoadDesc, NULL);
 		}
 	}
 
-	void loadSDFDataFromFile()
+	void loadSDFDataFromFileAsync()
 	{
 		uint32_t start = 0;
 		for (uint32_t i = 0; i < NUM_SDF_MESHES; ++i)
@@ -5120,10 +5121,11 @@ class LightShadowPlayground: public IApp
 			start += SDFMeshes[i].numSubMeshesGroups;
 		}
 		arrsetlen(gSDFVolumeInstances, start);
+		memset(gSDFVolumeInstances, 0, start * sizeof(*gSDFVolumeInstances));
 		threadSystemAddTaskGroup(gThreadSystem, loadSDFDataTask, NUM_SDF_MESHES, sdfLoadData);
 	}
 
-	static void checkForMissingSDFData(void*)
+	static void checkForMissingSDFDataAsync(void*)
 	{
 		if (gAppSettings.mIsGeneratingSDF)
 		{
@@ -5136,10 +5138,10 @@ class LightShadowPlayground: public IApp
 
 	static void calculateCurSDFMeshesProgress()
 	{
-		gSDFProgressValue = 0;
+		sSDFProgressValue = 0;
 		for (int32_t i = 0; i < NUM_SDF_MESHES; ++i)
 		{
-			gSDFProgressValue += SDFMeshes[i].numGeneratedSDFMeshes;
+			sSDFProgressValue += SDFMeshes[i].numGeneratedSDFMeshes;
 		}
 	}
 
@@ -5244,7 +5246,12 @@ class LightShadowPlayground: public IApp
 		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
+		{
 			scriptDescs[i].pScriptFileName = gTestScripts[i];
+
+			if (strstr(gTestScripts[i], "SDF"))
+				scriptDescs[i].pWaitCondition = &sSDFGenerationFinished;
+		}
 		luaDefineScripts(scriptDescs, numScripts);
 
 		InputSystemDesc inputDesc = {};
@@ -5549,17 +5556,16 @@ class LightShadowPlayground: public IApp
 		threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
 		SyncToken token = {};
-
 		GeometryLoadDesc sceneLoadDesc = {};
-
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, false);
-		loadSDFMeshes(&token);
-
 		waitForToken(&token);
 
-		loadSDFDataFromFile();
+		threadSystemWaitIdle(gThreadSystem);
+
+		loadSDFMeshes();
+		loadSDFDataFromFileAsync();
 
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
@@ -5654,13 +5660,6 @@ class LightShadowPlayground: public IApp
 		meshConstantDesc.pData = meshConstants;
 		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
 		addResource(&meshConstantDesc, NULL);
-
-		/************************************************************************/
-		/************************************************************************/
-		threadSystemWaitIdle(gThreadSystem);
-
-		for (uint32_t i = 0; i < NUM_SDF_MESHES; ++i)
-			sdfLoadData[i].pSDFMesh = NULL;
 
 		/************************************************************************/
 		// Indirect data for the scene
@@ -5786,13 +5785,14 @@ class LightShadowPlayground: public IApp
 		/*************************************************/
 
 		calculateCurSDFMeshesProgress();
+		sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
 
 		UIComponentDesc guiDesc2 = {};
 		guiDesc2.mStartPosition = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
 		uiCreateComponent("Generating SDF", &guiDesc2, &pLoadingGui);
 		ProgressBarWidget ProgressBar;
-		ProgressBar.pData = &gSDFProgressValue;
-		ProgressBar.mMaxProgress = LightShadowPlayground::getMaxSDFMeshesProgress();
+		ProgressBar.pData = &sSDFProgressValue;
+		ProgressBar.mMaxProgress = sSDFProgressMaxValue;
 		luaRegisterWidget(uiCreateComponentWidget(pLoadingGui, "               [ProgressBar]               ", &ProgressBar, WIDGET_TYPE_PROGRESS_BAR));
 
 
@@ -6192,7 +6192,7 @@ class LightShadowPlayground: public IApp
 
 		if (pReloadDesc->mType == RELOAD_TYPE_ALL)
 		{
-			shouldExitSDFGeneration = true;
+			sShouldExitSDFGeneration = true;
 		}
 
 		exitScreenshotInterface();
@@ -6325,13 +6325,15 @@ class LightShadowPlayground: public IApp
 
 		gCurrentShadowType = gRenderSettings.mShadowType;
 
+		calculateCurSDFMeshesProgress();
+
 		if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
 		{
-			calculateCurSDFMeshesProgress();
 			gAppSettings.mIsGeneratingSDF = !threadSystemIsIdle(gThreadSystem);
 			initSDFVolumeTextureAtlasData();
 		}
 
+		sSDFGenerationFinished = sSDFProgressValue == sSDFProgressMaxValue;
 
 		/************************************************************************/
 		// Scene Render Settings
@@ -9131,7 +9133,7 @@ void GuiController::addGui()
 
 		ButtonWidget generateSDFButtonWidget;
 		UIWidget* pGenerateSDF = uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF", &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
-		uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFData);
+		uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFDataAsync);
 		luaRegisterWidget(pGenerateSDF);
 
 		checkbox.pData = &gLightCpuSettings.mAutomaticSunMovement;
