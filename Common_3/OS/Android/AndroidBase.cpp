@@ -744,8 +744,9 @@ int AndroidMain(void* param, IApp* app)
 		}
 
 #ifdef AUTOMATED_TESTING
-		//used in automated tests only.
-		if (testingFrameCount >= targetFrameCount)
+		extern bool gAutomatedTestingScriptsFinished;
+		// wait for the automated testing if it hasn't managed to finish in time
+		if (gAutomatedTestingScriptsFinished && testingFrameCount >= targetFrameCount)
 		{
 			ANativeActivity_finish(android_app->activity);
 			pApp->mSettings.mQuit = true;

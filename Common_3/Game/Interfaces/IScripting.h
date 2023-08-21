@@ -44,9 +44,8 @@
 
 typedef struct LuaScriptDesc
 {
-
 	const char* pScriptFileName = NULL;
-
+	const bool* pWaitCondition = NULL; // if pWaitCondition is not NULL, the script will not be executed until *pWaitCondition == true
 } LuaScriptDesc;
 
 /****************************************************************************/

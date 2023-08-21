@@ -456,9 +456,11 @@ int LinuxMain(int argc, char** argv, IApp* app)
 		}
 
 #ifdef AUTOMATED_TESTING
-		//used in automated tests only.
-		if (frameCounter >= targetFrameCount)
+		extern bool gAutomatedTestingScriptsFinished;
+		// wait for the automated testing if it hasn't managed to finish in time
+		if (gAutomatedTestingScriptsFinished && frameCounter >= targetFrameCount)
 			gQuit = true;
+
 		frameCounter++;
 #endif
 	}

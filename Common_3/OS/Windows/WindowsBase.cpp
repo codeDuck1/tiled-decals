@@ -185,19 +185,16 @@ bool initBaseSubsystems()
 	pApp->pWindow = gWindowDesc; 
 
 #ifdef ENABLE_FORGE_FONTS
-	extern bool platformInitFontSystem(); 
 	if (!platformInitFontSystem())
 		return false;
 #endif
 
 #ifdef ENABLE_FORGE_UI
-	extern bool platformInitUserInterface();
 	if (!platformInitUserInterface())
 		return false;
 #endif
 
 #ifdef ENABLE_FORGE_SCRIPTING
-	extern void platformInitLuaScriptingSystem();
 	platformInitLuaScriptingSystem();
 #endif
 
@@ -214,12 +211,10 @@ void updateBaseSubsystems(float deltaTime, bool appDrawn)
 	platformUpdateWindowSystem(); 
 
 #ifdef ENABLE_FORGE_SCRIPTING
-	extern void platformUpdateLuaScriptingSystem(bool appDrawn);
 	platformUpdateLuaScriptingSystem(appDrawn);
 #endif
 
 #ifdef ENABLE_FORGE_UI
-	extern void platformUpdateUserInterface(float deltaTime);
 	platformUpdateUserInterface(deltaTime);
 #endif
 }
@@ -667,7 +662,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 		// If window is minimized let other processes take over
 		if (gWindow->minimized)
 		{
-            // Call update once after minimize so app can react.
+			// Call update once after minimize so app can react.
 			if (lastMinimized != gWindow->minimized)
 			{
 				pApp->Update(deltaTime);
@@ -686,11 +681,11 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 		
-#if defined(AUTOMATED_TESTING)
-		if (frameCounter > targetFrameCount)
-		{
+#ifdef AUTOMATED_TESTING
+		extern bool gAutomatedTestingScriptsFinished;
+		// wait for the automated testing if it hasn't managed to finish in time
+		if (gAutomatedTestingScriptsFinished && frameCounter >= targetFrameCount)
 			quit = true;
-		}
 		frameCounter++;
 #endif
 	}

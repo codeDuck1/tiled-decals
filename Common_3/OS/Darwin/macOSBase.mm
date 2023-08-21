@@ -792,7 +792,9 @@ char benchmarkOutput[1024] = { "\0" };
 	}
 
 #ifdef AUTOMATED_TESTING
-	if (frameCounter >= targetFrameCount)
+	extern bool gAutomatedTestingScriptsFinished;
+	// wait for the automated testing if it hasn't managed to finish in time
+	if (gAutomatedTestingScriptsFinished && frameCounter >= targetFrameCount)
 	{
 		for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
 		{
