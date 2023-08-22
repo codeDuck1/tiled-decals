@@ -6626,6 +6626,10 @@ class LightShadowPlayground: public IApp
 		{
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw Skybox");
 
+			// Android Mali G-77 NaN precision workaround
+			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDestRenderTarget->mWidth, (float)pDestRenderTarget->mHeight, 1.0f, 1.0f);
+
+
 			BufferUpdateDesc updateDesc = { pBufferSkyboxUniform[gFrameIndex] };
 			beginUpdateResource(&updateDesc);
 			memcpy(updateDesc.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
