@@ -541,10 +541,6 @@ void InputDevicePadImplGCKit::UpdateGamepad_()
 			};
 		}
 
-		controller.controllerPausedHandler = ^(GCController * _Nonnull controller) {
-			//do nothing
-		};
-
 		if (GCMotion* motion = [controller motion])
 		{
 			motion.valueChangedHandler = ^(GCMotion * _Nonnull motion)

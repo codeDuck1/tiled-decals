@@ -299,10 +299,10 @@ void parseGPUSelectionRules(GPUComparisonChoice* pGpuComparisonChoices, uint32_t
 			GPUComparisonRule* currentRule = &currentGPUChoice->gpuComparisonRules[ruleIndex];
 			if (currentRule->comparatorValue != INVALID_OPTION)
 			{
-				sprintf(ruleStr, "%s %s %u", fieldToString(currentRule->field), currentRule->comparator, uint32_t(currentRule->comparatorValue));
+				snprintf(ruleStr, 128, "%s %s %u", fieldToString(currentRule->field), currentRule->comparator, uint32_t(currentRule->comparatorValue));
 			}
 			else {
-				sprintf(ruleStr, "%s", fieldToString(currentRule->field));
+				snprintf(ruleStr, 128, "%s", fieldToString(currentRule->field));
 			}
 			if (ruleIndex > 0)
 				strcat(choiceStr, " && ");

@@ -716,7 +716,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.14;
 				ONLY_ACTIVE_ARCH = NO;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.confetti.Unit-Tests.-16a-SphereTracing";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.The-Forge.Unit-Tests.-16a-SphereTracing";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
@@ -750,7 +750,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.14;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.confetti.Unit-Tests.-16a-SphereTracing";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.The-Forge.Unit-Tests.-16a-SphereTracing";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
