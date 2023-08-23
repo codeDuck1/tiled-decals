@@ -1060,11 +1060,10 @@ public:
 			resetMarkers(cmd);
 		}
 
-		cmdResetQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], 0, 2);
-
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
 		{
+			cmdResetQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], 0, 2);
 			QueryDesc queryDesc = { 0 };
 			cmdBeginQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
 		}
