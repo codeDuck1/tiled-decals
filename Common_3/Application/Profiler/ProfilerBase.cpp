@@ -1119,16 +1119,19 @@ void profileUpdateTimerModeData(Profile& S, uint32_t groupIndex, uint32_t timerI
 	uint32_t nAggregateFrames = S.nAggregateFrames ? S.nAggregateFrames : 1;
 	uint32_t nAggregateCount = S.Aggregate[timerIndex].nCount ? S.Aggregate[timerIndex].nCount : 1;
 
+	// 6 because we're only showing that much in the UI.
+	FORGE_CONSTEXPR float precision = 6.0f;
+
 	// Data to append to the horizontal list of times.
-	float    fTime = profileUtilRoundFloatByPrecision(fToMs * S.Frame[timerIndex].nTicks);
-	float    fAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateFrames));
-	float    fCallAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateCount));
-	float    fMax = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMax[timerIndex]));
-	float    fMin = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMin[timerIndex]));
+	float    fTime = profileUtilRoundFloatByPrecision(fToMs * S.Frame[timerIndex].nTicks, precision);
+	float    fAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateFrames), precision);
+	float    fCallAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateCount), precision);
+	float    fMax = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMax[timerIndex]), precision);
+	float    fMin = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMin[timerIndex]), precision);
 	uint32_t fCallCount = S.Frame[timerIndex].nCount;
-	float    fFrameMsExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.FrameExclusive[timerIndex]));
-	float    fAverageExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateExclusive[timerIndex] / nAggregateFrames));
-	float    fMaxExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMaxExclusive[timerIndex]));
+	float    fFrameMsExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.FrameExclusive[timerIndex]), precision);
+	float    fAverageExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateExclusive[timerIndex] / nAggregateFrames), precision);
+	float    fMaxExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMaxExclusive[timerIndex]), precision);
 
 	TimerRowData* pRow = gTimerData[tableLocation];
 
