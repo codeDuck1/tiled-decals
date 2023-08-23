@@ -742,16 +742,17 @@ typedef struct ReadRange
 typedef enum QueryType
 {
 	QUERY_TYPE_TIMESTAMP = 0,
-	QUERY_TYPE_PIPELINE_STATISTICS,
 	QUERY_TYPE_OCCLUSION,
+	QUERY_TYPE_PIPELINE_STATISTICS,
 	QUERY_TYPE_COUNT,
 } QueryType;
 
 typedef struct QueryPoolDesc
 {
-	QueryType mType;
-	uint32_t  mQueryCount;
-	uint32_t  mNodeIndex;
+	const char* pName;
+	QueryType   mType;
+	uint32_t    mQueryCount;
+	uint32_t    mNodeIndex;
 } QueryPoolDesc;
 
 typedef struct QueryDesc
@@ -769,6 +770,7 @@ typedef struct QueryPool
 		struct
 		{
 			ID3D12QueryHeap* pQueryHeap;
+			Buffer*          pReadbackBuffer;
 			D3D12_QUERY_TYPE mType;
 		} mDx;
 #endif
@@ -799,7 +801,6 @@ typedef struct QueryPool
 		{
 			uint32_t* pQueries;
 			uint32_t  mType;
-			int32_t   mDisjointOccurred;
 		} mGLES;
 #endif
 #if defined(ORBIS)
@@ -820,7 +821,41 @@ typedef struct QueryPool
 	};
 #endif
 	uint32_t mCount;
+	uint32_t mStride;
 } QueryPool;
+
+typedef struct PipelineStatisticsQueryData
+{
+	uint64_t mIAVertices;
+	uint64_t mIAPrimitives;
+	uint64_t mVSInvocations;
+	uint64_t mGSInvocations;
+	uint64_t mGSPrimitives;
+	uint64_t mCInvocations;
+	uint64_t mCPrimitives;
+	uint64_t mPSInvocations;
+	uint64_t mHSInvocations;
+	uint64_t mDSInvocations;
+	uint64_t mCSInvocations;
+} PipelineStatisticsQueryData;
+
+typedef struct QueryData
+{
+	union
+	{
+		struct
+		{
+			PipelineStatisticsQueryData mPipelineStats;
+		};
+		struct
+		{
+			uint64_t                mBeginTimestamp;
+			uint64_t                mEndTimestamp;
+		};
+		uint64_t                    mOcclusionCounts;
+	};
+	bool mValid;
+} QueryData;
 
 #if defined(VULKAN)
 typedef enum SamplerRange
@@ -1876,6 +1911,10 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			uint16_t                   mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint32_t                   mNodeIndex : 4;
 			uint32_t                   mType : 3;
+#if defined(XBOX)
+			// Required for setting occlusion query control
+			uint32_t                   mSampleCount : 5;
+#endif
 			CmdPool*                   pCmdPool;
 		} mDx;
 #endif
@@ -2934,6 +2973,8 @@ typedef struct GPUSettings
 	uint32_t            mGpuBreadcrumbs : 1;
 	uint32_t            mHDRSupported : 1;
 	uint32_t            mTimestampQueries : 1;
+	uint32_t            mOcclusionQueries : 1;
+	uint32_t            mPipelineStatsQueries : 1;
 	uint32_t            mAllowBufferTextureInSameHeap : 1;
 	uint32_t            mRaytracingSupported : 1;
 	uint32_t            mRayPipelineSupported : 1;
@@ -3442,7 +3483,9 @@ DECLARE_RENDERER_FUNCTION(void, addQueryPool, Renderer* pRenderer, const QueryPo
 DECLARE_RENDERER_FUNCTION(void, removeQueryPool, Renderer* pRenderer, QueryPool* pQueryPool)
 DECLARE_RENDERER_FUNCTION(void, cmdBeginQuery, Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 DECLARE_RENDERER_FUNCTION(void, cmdEndQuery, Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
-DECLARE_RENDERER_FUNCTION(void, cmdResolveQuery, Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+DECLARE_RENDERER_FUNCTION(void, cmdResolveQuery, Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+DECLARE_RENDERER_FUNCTION(void, cmdResetQuery, Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+DECLARE_RENDERER_FUNCTION(void, getQueryData, Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
 /************************************************************************/
 // Stats Info Interface
 /************************************************************************/

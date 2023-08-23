@@ -1977,6 +1977,8 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		pOutSettings->mTimestampQueries = true;
 	}
 #endif
+	pOutSettings->mOcclusionQueries = false;
+	pOutSettings->mPipelineStatsQueries = false;
 
 	const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
 	pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
@@ -5224,10 +5226,25 @@ uint32_t mtl_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerVal
 	return 0;
 }
 
-void mtl_getTimestampFrequency(Queue* pQueue, double* pFrequency) { *pFrequency = GPU_FREQUENCY; }
+void mtl_getTimestampFrequency(Queue* pQueue, double* pFrequency)
+{
+	*pFrequency = GPU_FREQUENCY;
+}
 
 void mtl_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
 {
+	if (QUERY_TYPE_TIMESTAMP != pDesc->mType)
+	{
+		ASSERT(false && "Not supported");
+		return;
+	}
+
+	if (!pRenderer->pGpu->mSettings.mTimestampQueries)
+	{
+		ASSERT(false && "Not supported");
+		return;
+	}
+	
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(pQueryPool);
 
@@ -5238,15 +5255,33 @@ void mtl_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool
 	*ppQueryPool = pQueryPool;
 }
 
-void mtl_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool) { SAFE_FREE(pQueryPool); }
-
-void mtl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) { pCmd->pLastFrameQuery = pQueryPool; }
-
-void mtl_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) {}
-
-void mtl_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+void mtl_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
-	uint64_t* data = (uint64_t*)((uint8_t*)pReadbackBuffer->pBuffer.contents + pReadbackBuffer->mOffset);
+	SAFE_FREE(pQueryPool);
+}
+
+void mtl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+{
+	pCmd->pLastFrameQuery = pQueryPool;
+}
+
+void mtl_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+{
+}
+
+void mtl_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+}
+
+void mtl_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+}
+
+void mtl_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+{
+	ASSERT(pRenderer);
+	ASSERT(pQueryPool);
+	ASSERT(pOutData);
 	
 	// Temporary workaround for a race condition: sometimes the command list
 	// completion handler which populates these variables has not yet run,
@@ -5254,16 +5289,16 @@ void mtl_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuff
 	// from trying to cast a too-large or too-small double value to a uint64_t.
 	double timestampStart = pQueryPool->mGpuTimestampStart;
 	double timestampEnd = pQueryPool->mGpuTimestampEnd;
-	if (timestampStart != DBL_MAX)
+	pOutData->mValid = DBL_MAX != timestampStart && DBL_MIN != timestampEnd;
+	if (!pOutData->mValid)
 	{
-		data[0] = (uint64_t)timestampStart;
-		pQueryPool->mGpuTimestampStart = DBL_MAX;
+		return;
 	}
-	if (timestampEnd != DBL_MIN)
-	{
-		data[1] = (uint64_t)timestampEnd;
-		pQueryPool->mGpuTimestampEnd = DBL_MIN;
-	}
+
+	pOutData->mBeginTimestamp = (uint64_t)timestampStart;
+	pOutData->mEndTimestamp = (uint64_t)timestampEnd;
+	pQueryPool->mGpuTimestampStart = DBL_MAX;
+	pQueryPool->mGpuTimestampEnd = DBL_MIN;
 }
 /************************************************************************/
 // Resource Debug Naming Interface
@@ -6129,6 +6164,8 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	cmdBeginQuery = mtl_cmdBeginQuery;
 	cmdEndQuery = mtl_cmdEndQuery;
 	cmdResolveQuery = mtl_cmdResolveQuery;
+	cmdResetQuery = mtl_cmdResetQuery;
+	getQueryData = mtl_getQueryData;
 	/************************************************************************/
 	// Stats Info Interface
 	/************************************************************************/

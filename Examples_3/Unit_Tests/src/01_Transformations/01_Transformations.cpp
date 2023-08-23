@@ -132,6 +132,8 @@ UIComponent*    pGuiWindow = NULL;
 
 uint32_t gFontID = 0;
 
+QueryPool* pPipelineStatsQueryPool[gDataBufferCount] = {};
+
 /// Breadcrumb
 /* Markers to be used to pinpoint which command has caused GPU hang.
  * In this example, two markers get injected into the command list.
@@ -187,6 +189,9 @@ const float gSkyBoxPoints[] = {
 	10.0f,  -10.0f, -10.0f, 4.0f,   -10.0f, -10.0f, -10.0f, 4.0f,   -10.0f, -10.0f,
 	-10.0f, 4.0f,   -10.0f, -10.0f, 10.0f,  4.0f,   10.0f,  -10.0f, 10.0f,  4.0f,
 };
+
+static unsigned char gPipelineStatsCharArray[2048] = {};
+static bstring gPipelineStats = bfromarr(gPipelineStatsCharArray);
 
 void reloadRequest(void*)
 {
@@ -479,6 +484,17 @@ public:
 		if (!pRenderer)
 			return false;
 
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			QueryPoolDesc poolDesc = {};
+			poolDesc.mQueryCount = 2;
+			poolDesc.mType = QUERY_TYPE_PIPELINE_STATISTICS;
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				addQueryPool(pRenderer, &poolDesc, &pPipelineStatsQueryPool[i]);
+			}
+		}
+
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -584,6 +600,15 @@ public:
 		vertexLayoutWidget.pData = &gSphereLayoutType;
 		UIWidget* pVLw = uiCreateComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
 		uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
+
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			static float4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
+			DynamicTextWidget statsWidget;
+			statsWidget.pText = &gPipelineStats;
+			statsWidget.pColor = &color;
+			uiCreateComponentWidget(pGuiWindow, "Pipeline Stats", &statsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
+		}
 
 		if (pRenderer->pGpu->mSettings.mGpuBreadcrumbs)
 		{
@@ -800,6 +825,10 @@ public:
 		{
 			removeResource(pProjViewUniformBuffer[i]);
 			removeResource(pSkyboxUniformBuffer[i]);
+			if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+			{
+				removeQueryPool(pRenderer, pPipelineStatsQueryPool[i]);
+			}
 		}
 
 		removeResource(pSkyBoxVertexBuffer);
@@ -998,6 +1027,30 @@ public:
 		// Reset cmd pool for this frame
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			QueryData data3D = {};
+			QueryData data2D = {};
+			getQueryData(pRenderer, pPipelineStatsQueryPool[gFrameIndex], 0, &data3D);
+			getQueryData(pRenderer, pPipelineStatsQueryPool[gFrameIndex], 1, &data2D);
+			bformat(&gPipelineStats, "\n"
+				"Pipeline Stats 3D:\n"
+				"    VS invocations:      %u\n"
+				"    PS invocations:      %u\n"
+				"    Clipper invocations: %u\n"
+				"    IA primitives:       %u\n"
+				"    Clipper primitives:  %u\n"
+				"\n"
+				"Pipeline Stats 2D UI:\n"
+				"    VS invocations:      %u\n"
+				"    PS invocations:      %u\n"
+				"    Clipper invocations: %u\n"
+				"    IA primitives:       %u\n"
+				"    Clipper primitives:  %u\n",
+				data3D.mPipelineStats.mVSInvocations, data3D.mPipelineStats.mPSInvocations, data3D.mPipelineStats.mCInvocations, data3D.mPipelineStats.mIAPrimitives, data3D.mPipelineStats.mCPrimitives,
+				data2D.mPipelineStats.mVSInvocations, data2D.mPipelineStats.mPSInvocations, data2D.mPipelineStats.mCInvocations, data2D.mPipelineStats.mIAPrimitives, data2D.mPipelineStats.mCPrimitives);
+		}
+
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
@@ -1007,7 +1060,14 @@ public:
 			resetMarkers(cmd);
 		}
 
+		cmdResetQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], 0, 2);
+
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			QueryDesc queryDesc = { 0 };
+			cmdBeginQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
+		}
 
 		RenderTargetBarrier barriers[] = {
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
@@ -1072,6 +1132,15 @@ public:
 
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			QueryDesc queryDesc = { 0 };
+			cmdEndQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
+
+			queryDesc = { 1 };
+			cmdBeginQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
+		}
+
 		loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 		cmdBindRenderTargets(cmd, 1, &pRenderTarget, nullptr, &loadActions, NULL, NULL, -1, -1);
@@ -1092,6 +1161,14 @@ public:
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
+
+		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+		{
+			QueryDesc queryDesc = { 1 };
+			cmdEndQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
+			cmdResolveQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], 0, 2);
+		}
+
 		endCmd(cmd);
 
 		FlushResourceUpdateDesc flushUpdateDesc = {};

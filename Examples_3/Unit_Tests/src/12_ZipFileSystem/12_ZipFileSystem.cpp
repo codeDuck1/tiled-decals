@@ -59,6 +59,7 @@ struct UniformBlock
 	CameraMatrix mProjectView;
 	mat4 mModelMatCapsule;
 	mat4 mModelMatCube;
+	mat4 mModelOcclusion;
 };
 
 struct Vertex
@@ -73,6 +74,12 @@ const uint32_t gDataBufferCount = 2;
 
 ProfileToken   gGpuProfileToken;
 Renderer*      pRenderer = NULL;
+
+const int gSphereResolution = 128;
+const float gSphereDiameter = 0.5f;
+
+int gNumberOfSpherePoints = 0;
+float *pSpherePoints = nullptr;
 
 Queue*   pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
@@ -94,8 +101,23 @@ Texture*       pSkyboxTextures[6];
 //Zip File Test Texture
 Texture*  pZipTexture[1];
 Shader*   pZipTextureShader = NULL;
+Shader*   pOcclusionShader = NULL;
 Buffer*   pZipTextureVertexBuffer = NULL;
 Pipeline* pZipTexturePipeline = NULL;
+
+// Occlusion Query
+const uint32_t gMaxOcclusionQueries = 2;
+const uint32_t gOccTestOccuionSphereMaxIndex = 0;
+const uint32_t gOccTestOccuionSphereIndex = 1;
+
+QueryPool* pOcclusionQueryPool[gDataBufferCount] = {};
+Pipeline* pOcclusionMax = NULL;
+Pipeline* pOcclusionTest = NULL;
+Buffer *pSphereVertexBuffer = NULL;
+
+unsigned char gOcclsuionText[256];
+bstring gOcclusionbstr = bemptyfromarr(gOcclsuionText);
+float4 gOccluion1Color = float4(1.0f,0.0f,0.0f,1.0f);
 
 Buffer* pProjViewUniformBuffer[gDataBufferCount] = { NULL };
 
@@ -129,7 +151,7 @@ FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
 UIComponent* pGui_TextData = NULL;
-
+UIComponent* pGui_OcclusionData = NULL;
 UIComponent* pGui_ZipData = NULL;
 
 //Zip file for testing
@@ -735,11 +757,17 @@ static bool runTests()
 
 class FileSystemUnitTest : public IApp
 {
-	public:
+public:
 	bool Init()
 	{
 		//testFindReverseStream();
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
+
+	// Generate sphere vertex buffer
+		if (!pSpherePoints) {
+			generateSpherePoints(&pSpherePoints, &gNumberOfSpherePoints,
+				gSphereResolution, gSphereDiameter);
+		}
 
 		// FILE PATHS
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "ZipFiles");
@@ -794,11 +822,11 @@ class FileSystemUnitTest : public IApp
 		}
 
 		ssize_t textFileSize = fsGetStreamFileSize(&textFileHandle);
-        if (textFileSize < 0)
-        {
-            LOGF(LogLevel::eERROR, "\"%s\": Error in reading file.", pTextFileName[0]);
+		if (textFileSize < 0)
+		{
+			LOGF(LogLevel::eERROR, "\"%s\": Error in reading file.", pTextFileName[0]);
 			return false;
-        }
+		}
 		size_t bytesRead = fsReadBstringFromStream(&textFileHandle, &gText, textFileSize);
 		fsCloseStream(&textFileHandle);
 
@@ -832,6 +860,17 @@ class FileSystemUnitTest : public IApp
 		addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
 		addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			QueryPoolDesc queryPoolDesc = {};
+			queryPoolDesc.mType = QUERY_TYPE_OCCLUSION;
+			queryPoolDesc.mQueryCount = gMaxOcclusionQueries;
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				addQueryPool(pRenderer, &queryPoolDesc, &pOcclusionQueryPool[i]);
+			}
+		}
 
 		initResourceLoaderInterface(pRenderer);
 
@@ -990,6 +1029,15 @@ class FileSystemUnitTest : public IApp
 		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubDesc.pData = NULL;
 
+		uint64_t sphereDataSize = gNumberOfSpherePoints * sizeof(float);
+		BufferLoadDesc sphereVbDesc = {};
+		sphereVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
+		sphereVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		sphereVbDesc.mDesc.mSize = sphereDataSize;
+		sphereVbDesc.pData = pSpherePoints;
+		sphereVbDesc.ppBuffer = &pSphereVertexBuffer;
+		addResource(&sphereVbDesc, NULL);
+
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
@@ -1007,6 +1055,23 @@ class FileSystemUnitTest : public IApp
 		LabelWidget textWidget;
 		luaRegisterWidget(uiCreateComponentWidget(pGui_TextData, (const char*)gText.data, &textWidget, WIDGET_TYPE_LABEL));
 
+
+		//--------------------------------
+
+		UIComponentDesc guiOcclusionDesc = {};
+		guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
+		uiCreateComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
+
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			DynamicTextWidget occlusionRedWidget;
+			occlusionRedWidget.pText = &gOcclusionbstr;
+			occlusionRedWidget.pColor = &gOccluion1Color;
+			UIWidget* pOcclusionWidget = uiCreateComponentWidget(
+				pGui_OcclusionData, "Sphere Occlusion:", &occlusionRedWidget,
+				WIDGET_TYPE_DYNAMIC_TEXT);
+			luaRegisterWidget(pOcclusionWidget);
+		}
 		//--------------------------------
 
 		//CameraMotionParameters cmp{ 160.0f, 600.0f, 200.0f };
@@ -1023,18 +1088,18 @@ class FileSystemUnitTest : public IApp
 			return false;
 
 		// App Actions
-		InputActionDesc actionDesc = {DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer};
+		InputActionDesc actionDesc = { DefaultInputActions::DUMP_PROFILE_DATA, [](InputActionContext* ctx) {  dumpProfileData(((Renderer*)ctx->pUserData)->pName); return true; }, pRenderer };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
+		actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN, [](InputActionContext* ctx) {
 			WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-			if(winDesc->fullScreen)
+			if (winDesc->fullScreen)
 				winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect)) : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
 			else
 				setFullscreen(winDesc);
 			return true;
-		}, this};
+		}, this };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; }};
+		actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx) { requestShutdown(); return true; } };
 		addInputAction(&actionDesc);
 		InputActionCallback onUIInput = [](InputActionContext* ctx)
 		{
@@ -1055,15 +1120,15 @@ class FileSystemUnitTest : public IApp
 			}
 			return true;
 		};
-		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL};
+		actionDesc = { DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL};
+		actionDesc = { DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL};
+		actionDesc = { DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL };
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
+		actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; } };
 		addInputAction(&actionDesc);
-		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
+		GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
 		setGlobalInputAction(&globalInputActionDesc);
 
 		gFrameIndex = 0;
@@ -1074,6 +1139,12 @@ class FileSystemUnitTest : public IApp
 
 	void Exit()
 	{
+		if (pSpherePoints)
+		{
+			tf_free(pSpherePoints);
+			pSpherePoints = nullptr;
+		}
+
 		fsArchiveClose(&gArchiveFileSystem);
 
 		bdestroy(&gText);
@@ -1093,6 +1164,7 @@ class FileSystemUnitTest : public IApp
 			removeResource(pProjViewUniformBuffer[i]);
 		}
 
+		removeResource(pSphereVertexBuffer);
 		removeResource(pSkyboxVertexBuffer);
 		removeResource(pZipTextureVertexBuffer);
 
@@ -1112,6 +1184,13 @@ class FileSystemUnitTest : public IApp
 		removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 		exitResourceLoaderInterface(pRenderer);
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				removeQueryPool(pRenderer, pOcclusionQueryPool[i]);
+			}
+		}
 		removeQueue(pRenderer, pGraphicsQueue);
 		exitRenderer(pRenderer);
 		pRenderer = NULL;
@@ -1272,6 +1351,7 @@ class FileSystemUnitTest : public IApp
 		mScaleMat_Zip = mat4::scale(vec3(10.5f));
 		gUniformData.mModelMatCube = mTranslationMat_Zip * mScaleMat_Zip;
 
+		gUniformData.mModelOcclusion = mat4::translation(vec3(-10.5f, 2.5f, -10.0f)) * mat4::scale(vec3(10.5f));
 		viewMat.setTranslation(vec3(0));
 	}
 
@@ -1295,6 +1375,17 @@ class FileSystemUnitTest : public IApp
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			QueryData occlusionData = {};
+			getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOccuionSphereMaxIndex, &occlusionData);
+			const uint64_t maxOcclusion = occlusionData.mOcclusionCounts;
+			getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOccuionSphereIndex, &occlusionData);
+			const uint64_t testOcclusion = occlusionData.mOcclusionCounts;
+			float visibility = ((maxOcclusion == 0.0f) ? 0.0f : (((float)testOcclusion) / ((float)maxOcclusion))) * 100.0f;
+			bformat(&gOcclusionbstr, "Visible texels %u | Total texels %u | (%f%%)", testOcclusion, maxOcclusion, visibility);
+		}
+
 		resetCmdPool(pRenderer, elem.pCmdPool);
 
 		// Update uniform buffers
@@ -1315,6 +1406,8 @@ class FileSystemUnitTest : public IApp
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
+		cmdResetQuery(cmd, pOcclusionQueryPool[gFrameIndex], 0, gMaxOcclusionQueries);
+
 		RenderTargetBarrier barriers[] = {
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 		};
@@ -1324,8 +1417,28 @@ class FileSystemUnitTest : public IApp
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
+		// draw occlusion max queries
+		QueryDesc occlusionQueryDesc = {};
+
+		const uint32_t sphereStride = sizeof(float) * 6;
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw occlsuion Max");
+			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
+			cmdBindPipeline(cmd, pOcclusionMax);
+
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
+
+			occlusionQueryDesc.mIndex = gOccTestOccuionSphereMaxIndex;
+			cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
+			cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereStride, NULL);
+			cmdDraw(cmd, gNumberOfSpherePoints / 6, 0);
+			cmdEndQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
+
+			cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+		}
+
 		//// draw skybox
-#pragma region Skybox_Draw
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw skybox");
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
 		cmdBindPipeline(cmd, pPipelineSkybox);
@@ -1338,10 +1451,8 @@ class FileSystemUnitTest : public IApp
 		cmdDraw(cmd, 36, 0);
 		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-#pragma endregion
 
 		////// draw Zip Model
-#pragma region Zip_Model_Draw
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Zip Model");
 		cmdBindPipeline(cmd, pBasicPipeline);
 
@@ -1349,10 +1460,8 @@ class FileSystemUnitTest : public IApp
 		cmdBindIndexBuffer(cmd, pMesh->pIndexBuffer, pMesh->mIndexType, 0);
 		cmdDrawIndexed(cmd, pMesh->mIndexCount, 0, 0);
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-#pragma endregion
 
 		////draw Cube with Zip texture
-#pragma region Cube_Zip_Texture_Draw
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Zip File Texture");
 		cmdBindPipeline(cmd, pZipTexturePipeline);
 
@@ -1360,7 +1469,23 @@ class FileSystemUnitTest : public IApp
 		cmdBindVertexBuffer(cmd, 1, &pZipTextureVertexBuffer, &cubeStride, NULL);
 		cmdDraw(cmd, 36, 0);
 		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-#pragma endregion
+
+		//// draw occlusion test
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Occlusion Test");
+			cmdBindPipeline(cmd, pOcclusionTest);
+
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
+
+			occlusionQueryDesc.mIndex = gOccTestOccuionSphereIndex;
+			cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
+			cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereStride, NULL);
+			cmdDraw(cmd, gNumberOfSpherePoints / 6, 0);
+			cmdEndQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
+
+			cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+		}
 
 		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 		{
@@ -1384,6 +1509,10 @@ class FileSystemUnitTest : public IApp
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
+		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+		{
+			cmdResolveQuery(cmd, pOcclusionQueryPool[gFrameIndex], 0, gMaxOcclusionQueries);
+		}
 		endCmd(cmd);
 
 		FlushResourceUpdateDesc flushUpdateDesc = {};
@@ -1412,9 +1541,9 @@ class FileSystemUnitTest : public IApp
 		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 
 		/// Exit if quick exit is enabled
-		#if ZIP_TESTS_QUICK_EXIT
+#if ZIP_TESTS_QUICK_EXIT
 		mSettings.mQuit = true;
-		#endif
+#endif
 	}
 
 	const char* GetName() { return "12_ZipFileSystem"; }
@@ -1438,14 +1567,14 @@ class FileSystemUnitTest : public IApp
 
 	void addRootSignatures()
 	{
-		Shader* shaders[] = { pSkyboxShader, pBasicShader, pZipTextureShader };
+		Shader* shaders[] = { pSkyboxShader, pBasicShader, pZipTextureShader, pOcclusionShader };
 
-		const char*       pStaticSamplers[] = { "uSampler0" };
+		const char* pStaticSamplers[] = { "uSampler0" };
 		RootSignatureDesc skyboxRootDesc = { &pSkyboxShader, 1 };
 		skyboxRootDesc.mStaticSamplerCount = 1;
 		skyboxRootDesc.ppStaticSamplerNames = pStaticSamplers;
 		skyboxRootDesc.ppStaticSamplers = &pSamplerSkybox;
-		skyboxRootDesc.mShaderCount = 3;
+		skyboxRootDesc.mShaderCount = 4;
 		skyboxRootDesc.ppShaders = shaders;
 		addRootSignature(pRenderer, &skyboxRootDesc, &pRootSignature);
 	}
@@ -1457,29 +1586,36 @@ class FileSystemUnitTest : public IApp
 
 	void addShaders()
 	{
-		ShaderLoadDesc skyShader              = {};
-		skyShader.mStages[0].pFileName        = "skybox.vert";
-		skyShader.mStages[0].mFlags           = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		skyShader.mStages[1].pFileName        = "skybox.frag";
-		skyShader.mStages[1].mFlags           = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		ShaderLoadDesc basicShader            = {};
-		basicShader.mStages[0].pFileName      = "basic.vert";
-		basicShader.mStages[0].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		basicShader.mStages[1].pFileName      = "basic.frag";
-		basicShader.mStages[1].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
-		ShaderLoadDesc zipTextureShader       = {};
+		ShaderLoadDesc skyShader = {};
+		skyShader.mStages[0].pFileName = "skybox.vert";
+		skyShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		skyShader.mStages[1].pFileName = "skybox.frag";
+		skyShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc basicShader = {};
+		basicShader.mStages[0].pFileName = "basic.vert";
+		basicShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		basicShader.mStages[1].pFileName = "basic.frag";
+		basicShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc occlusionShader = {};
+		occlusionShader.mStages[0].pFileName = "occlusion.vert";
+		occlusionShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		occlusionShader.mStages[1].pFileName = "occlusion.frag";
+		occlusionShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		ShaderLoadDesc zipTextureShader = {};
 		zipTextureShader.mStages[0].pFileName = "zipTexture.vert";
-		zipTextureShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		zipTextureShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		zipTextureShader.mStages[1].pFileName = "zipTexture.frag";
-		zipTextureShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+		zipTextureShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &skyShader, &pSkyboxShader);
 		addShader(pRenderer, &basicShader, &pBasicShader);
 		addShader(pRenderer, &zipTextureShader, &pZipTextureShader);
+		addShader(pRenderer, &occlusionShader, &pOcclusionShader);
 	}
 
 	void removeShaders()
 	{
+		removeShader(pRenderer, pOcclusionShader);
 		removeShader(pRenderer, pBasicShader);
 		removeShader(pRenderer, pSkyboxShader);
 		removeShader(pRenderer, pZipTextureShader);
@@ -1487,6 +1623,14 @@ class FileSystemUnitTest : public IApp
 
 	void addPipelines()
 	{
+
+		DepthStateDesc noDepthStateDesc = {};
+		BlendStateDesc blendStateNoWriteDesc{};
+
+		RasterizerStateDesc rasterizerStateFrontDesc = {};
+		rasterizerStateFrontDesc.mFillMode = FILL_MODE_SOLID;
+		rasterizerStateFrontDesc.mCullMode = CULL_MODE_FRONT;
+
 		//layout and pipeline for zip model draw
 		RasterizerStateDesc rasterizerStateDesc = {};
 		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
@@ -1560,6 +1704,39 @@ class FileSystemUnitTest : public IApp
 		pipelineSettings.pRasterizerState = &cubeRasterizerStateDesc;
 		pipelineSettings.pShaderProgram = pZipTextureShader;
 		addPipeline(pRenderer, &desc, &pZipTexturePipeline);
+
+		vertexLayout = {};
+		vertexLayout.mBindingCount = 1;
+		vertexLayout.mAttribCount = 2;
+		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[0].mBinding = 0;
+		vertexLayout.mAttribs[0].mLocation = 0;
+		vertexLayout.mAttribs[0].mOffset = 0;
+		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayout.mAttribs[1].mBinding = 0;
+		vertexLayout.mAttribs[1].mLocation = 1;
+		vertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
+
+		desc.mType = PIPELINE_TYPE_GRAPHICS;
+		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		pipelineSettings.mRenderTargetCount = 1;
+		pipelineSettings.pDepthState = &depthStateDesc;
+		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
+		pipelineSettings.pRootSignature = pRootSignature;
+		pipelineSettings.pVertexLayout = &vertexLayout;
+		pipelineSettings.pRasterizerState = &rasterizerStateFrontDesc;
+		pipelineSettings.pShaderProgram = pOcclusionShader;
+		addPipeline(pRenderer, &desc, &pOcclusionTest);
+
+		pipelineSettings.pDepthState = &noDepthStateDesc;
+		pipelineSettings.pBlendState = &blendStateNoWriteDesc;
+		pipelineSettings.pRasterizerState = &rasterizerStateFrontDesc;
+		addPipeline(pRenderer, &desc, &pOcclusionMax);
 	}
 
 	void removePipelines()
@@ -1567,6 +1744,8 @@ class FileSystemUnitTest : public IApp
 		removePipeline(pRenderer, pZipTexturePipeline);
 		removePipeline(pRenderer, pPipelineSkybox);
 		removePipeline(pRenderer, pBasicPipeline);
+		removePipeline(pRenderer, pOcclusionTest);
+		removePipeline(pRenderer, pOcclusionMax);
 	}
 
 	bool addDepthBuffer()

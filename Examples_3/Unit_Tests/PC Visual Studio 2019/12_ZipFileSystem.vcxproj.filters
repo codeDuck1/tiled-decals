@@ -16,6 +16,12 @@
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\basic.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\occlusion.frag.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\occlusion.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

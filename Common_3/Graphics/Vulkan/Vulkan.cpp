@@ -2332,6 +2332,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mIndirectRootConstant = false;
 	pGpu->mSettings.mBuiltinDrawID = true;
 	pGpu->mSettings.mTimestampQueries = gpuProperties.properties.limits.timestampPeriod > 0 && gpuProperties.properties.limits.timestampComputeAndGraphics;
+	pGpu->mSettings.mOcclusionQueries = true;
+	pGpu->mSettings.mPipelineStatsQueries = gpuFeatures2.features.pipelineStatisticsQuery;
 #if !defined(NX64) && !defined(__ANDROID__)
 	pGpu->mSettings.mHDRSupported = true;
 #endif
@@ -8497,14 +8499,37 @@ void vk_cmdExecuteIndirect(
 /************************************************************************/
 // Query Heap Implementation
 /************************************************************************/
-VkQueryType util_to_vk_query_type(QueryType type)
+static inline FORGE_CONSTEXPR VkQueryType ToVkQueryType(QueryType type)
 {
 	switch (type)
 	{
 		case QUERY_TYPE_TIMESTAMP: return VK_QUERY_TYPE_TIMESTAMP;
 		case QUERY_TYPE_PIPELINE_STATISTICS: return VK_QUERY_TYPE_PIPELINE_STATISTICS;
 		case QUERY_TYPE_OCCLUSION: return VK_QUERY_TYPE_OCCLUSION;
-		default: ASSERT(false && "Invalid query heap type"); return VK_QUERY_TYPE_MAX_ENUM;
+		default: return VK_QUERY_TYPE_MAX_ENUM;
+	}
+}
+
+// All flags used by DX12 (11 fields)
+static const FORGE_CONSTEXPR VkQueryPipelineStatisticFlags gPipelineStatsFlags =
+VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT |
+VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
+VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT |
+VK_QUERY_PIPELINE_STATISTIC_GEOMETRY_SHADER_INVOCATIONS_BIT |
+VK_QUERY_PIPELINE_STATISTIC_GEOMETRY_SHADER_PRIMITIVES_BIT |
+VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |
+VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT |
+VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT |
+VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT |
+VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_EVALUATION_SHADER_INVOCATIONS_BIT |
+VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT;
+
+static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
+{
+	switch (type)
+	{
+	case QUERY_TYPE_PIPELINE_STATISTICS: return VMA_COUNT_BITS_SET(gPipelineStatsFlags) * sizeof(uint64_t);
+	default: return sizeof(uint64_t);
 	}
 }
 
@@ -8530,19 +8555,31 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(ppQueryPool);
 
-	pQueryPool->mVk.mType = util_to_vk_query_type(pDesc->mType);
-	pQueryPool->mCount = pDesc->mQueryCount;
+	const uint32_t queryCount = pDesc->mQueryCount * (QUERY_TYPE_TIMESTAMP == pDesc->mType ? 2 : 1);
+
+	pQueryPool->mVk.mType = ToVkQueryType(pDesc->mType);
+	pQueryPool->mCount = queryCount;
+	pQueryPool->mStride = ToQueryWidth(pDesc->mType);
 	pQueryPool->mVk.mNodeIndex = pDesc->mNodeIndex;
+
+	VkQueryPipelineStatisticFlags pipelineStatsFlags = gPipelineStatsFlags;
+	if (QUERY_TYPE_PIPELINE_STATISTICS == pDesc->mType && !pRenderer->pGpu->mSettings.mTessellationSupported)
+	{
+		pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT;
+		pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_EVALUATION_SHADER_INVOCATIONS_BIT;
+		pQueryPool->mStride = VMA_COUNT_BITS_SET(pipelineStatsFlags);
+	}
 
 	VkQueryPoolCreateInfo createInfo = {};
 	createInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
 	createInfo.pNext = NULL;
-	createInfo.queryCount = pDesc->mQueryCount;
-	createInfo.queryType = util_to_vk_query_type(pDesc->mType);
+	createInfo.queryCount = queryCount;
+	createInfo.queryType = pQueryPool->mVk.mType;
 	createInfo.flags = 0;
-	createInfo.pipelineStatistics = 0;
+	createInfo.pipelineStatistics = VK_QUERY_TYPE_PIPELINE_STATISTICS == pQueryPool->mVk.mType ? pipelineStatsFlags : 0;
 	CHECK_VKRESULT(
 		vkCreateQueryPool(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &pQueryPool->mVk.pQueryPool));
+	SetVkObjectName(pRenderer, (uint64_t)pQueryPool->mVk.pQueryPool, VK_OBJECT_TYPE_QUERY_POOL, VK_DEBUG_REPORT_OBJECT_TYPE_QUERY_POOL_EXT, pDesc->pName);
 	ResetQueryPool(pRenderer, pQueryPool);
 
 	*ppQueryPool = pQueryPool;
@@ -8559,46 +8596,111 @@ void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 
 void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	VkQueryType type = pQueryPool->mVk.mType;
+	const VkQueryType type = pQueryPool->mVk.mType;
 	switch (type)
 	{
 		case VK_QUERY_TYPE_TIMESTAMP:
+		{
+			const uint32_t index = pQuery->mIndex * 2;
 			vkCmdWriteTimestamp(
-				pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, pQuery->mIndex);
+				pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, index);
 			break;
-		case VK_QUERY_TYPE_PIPELINE_STATISTICS: break;
-		case VK_QUERY_TYPE_OCCLUSION: break;
-		default: break;
+		}
+		case VK_QUERY_TYPE_OCCLUSION:
+		case VK_QUERY_TYPE_PIPELINE_STATISTICS:
+		{
+			const uint32_t index = pQuery->mIndex;
+			vkCmdBeginQuery(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, index, 0);
+			break;
+		}
+		default: ASSERT(false && "Not implemented");
 	}
 }
 
 void vk_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	VkQueryType type = pQueryPool->mVk.mType;
+	const VkQueryType type = pQueryPool->mVk.mType;
 	switch (type)
 	{
 	case VK_QUERY_TYPE_TIMESTAMP:
+	{
+		const uint32_t index = pQuery->mIndex * 2 + 1;
 		vkCmdWriteTimestamp(
-			pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, pQuery->mIndex);
+			pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pQueryPool->mVk.pQueryPool, index);
 		break;
-	case VK_QUERY_TYPE_PIPELINE_STATISTICS: break;
-	case VK_QUERY_TYPE_OCCLUSION: break;
-	default: break;
+	}
+	case VK_QUERY_TYPE_OCCLUSION:
+	case VK_QUERY_TYPE_PIPELINE_STATISTICS:
+	{
+		const uint32_t index = pQuery->mIndex;
+		vkCmdEndQuery(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, index);
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
 	}
 }
 
-void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
-	if (!queryCount)
-	{
-		return;
-	}
+}
 
-	VkQueryResultFlags flags = VK_QUERY_RESULT_64_BIT;
-	vkCmdCopyQueryPoolResults(
-		pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery, queryCount, pReadbackBuffer->mVk.pBuffer, 0,
-		sizeof(uint64_t), flags);
-	vkCmdResetQueryPool(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery, queryCount);
+void vk_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+	ASSERT(pCmd);
+	ASSERT(pQueryPool);
+	ASSERT(queryCount);
+
+	const uint32_t pairQueryCount = (VK_QUERY_TYPE_TIMESTAMP == pQueryPool->mVk.mType ? 2 : 1);
+	vkCmdResetQueryPool(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery * pairQueryCount, queryCount * pairQueryCount);
+}
+
+void vk_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+{
+	ASSERT(pRenderer);
+	ASSERT(pQueryPool);
+	ASSERT(pOutData);
+
+	const VkQueryType type = pQueryPool->mVk.mType;
+	*pOutData = {};
+	pOutData->mValid = true;
+
+	switch (type)
+	{
+	case VK_QUERY_TYPE_TIMESTAMP:
+	{
+		vkGetQueryPoolResults(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool,
+			queryIndex * 2, 2,
+			pQueryPool->mStride * 2, &pOutData->mBeginTimestamp, pQueryPool->mStride,
+			VK_QUERY_RESULT_64_BIT);
+		break;
+	}
+	case VK_QUERY_TYPE_OCCLUSION:
+	{
+		vkGetQueryPoolResults(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool,
+			queryIndex, 1,
+			pQueryPool->mStride, &pOutData->mOcclusionCounts, pQueryPool->mStride,
+			VK_QUERY_RESULT_64_BIT);
+		break;
+	}
+	case VK_QUERY_TYPE_PIPELINE_STATISTICS:
+	{
+		uint64_t data[sizeof(PipelineStatisticsQueryData) / sizeof(uint64_t)] = {};
+		vkGetQueryPoolResults(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool,
+			queryIndex, 1,
+			pQueryPool->mStride, data, pQueryPool->mStride,
+			VK_QUERY_RESULT_64_BIT);
+		memcpy(&pOutData->mPipelineStats, data, pQueryPool->mStride);
+		if (!pRenderer->pGpu->mSettings.mTessellationSupported)
+		{
+			COMPILE_ASSERT(VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT == 0x00000080);
+			COMPILE_ASSERT(VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT == 0x00000100);
+			// Final entry depends on whether tessellation is supported
+			pOutData->mPipelineStats.mCSInvocations = data[8];
+		}
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
+	}
 }
 /************************************************************************/
 // Memory Stats Implementation
@@ -8869,6 +8971,8 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	cmdBeginQuery = vk_cmdBeginQuery;
 	cmdEndQuery = vk_cmdEndQuery;
 	cmdResolveQuery = vk_cmdResolveQuery;
+	cmdResetQuery = vk_cmdResetQuery;
+	getQueryData = vk_getQueryData;
 	/************************************************************************/
 	// Stats Info Interface
 	/************************************************************************/

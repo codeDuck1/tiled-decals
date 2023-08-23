@@ -922,7 +922,10 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
 
 	util_init_extension_support(&gExtensionSupport, glExtensions);
+
 	gpuSettings.mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
+	gpuSettings.mOcclusionQueries = false;
+	gpuSettings.mPipelineStatsQueries = false;
 
 	glCapsBuilder(&context.mGpus[0], glExtensions);
 
@@ -4013,16 +4016,34 @@ void gl_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	ASSERT(pDesc);
 	ASSERT(ppQueryPool);
 
-	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool) + pDesc->mQueryCount * sizeof(uint32_t));
-	ASSERT(pQueryPool);
-	pQueryPool->mGLES.pQueries = (uint32_t*)(pQueryPool + 1);
-	pQueryPool->mCount = pDesc->mQueryCount;
-	pQueryPool->mGLES.mType = util_to_gl_query_type(pDesc->mType);
-	pQueryPool->mGLES.mDisjointOccurred = 0;
+	if (QUERY_TYPE_TIMESTAMP != pDesc->mType)
+	{
+		ASSERT(false && "Not supported");
+		return;
+	}
 
 	// Only available as extension in OpenGL ES 2.0
-	if (glGenQueriesEXT)
-		CHECK_GLRESULT(glGenQueriesEXT(pDesc->mQueryCount, pQueryPool->mGLES.pQueries));
+	if (!pRenderer->pGpu->mSettings.mTimestampQueries)
+	{
+		ASSERT(false && "Not supported");
+		return;
+	}
+
+	uint32_t queryCount = pDesc->mQueryCount * 2;
+
+	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool) + queryCount * sizeof(uint32_t));
+	ASSERT(pQueryPool);
+	pQueryPool->mGLES.pQueries = (uint32_t*)(pQueryPool + 1);
+	pQueryPool->mCount = queryCount;
+	pQueryPool->mGLES.mType = util_to_gl_query_type(pDesc->mType);
+
+	// Only available as extension in OpenGL ES 2.0
+	CHECK_GLRESULT(glGenQueriesEXT(queryCount, pQueryPool->mGLES.pQueries));
+
+	for (uint32_t i = 0; i < queryCount; ++i)
+	{
+		CHECK_GLRESULT(glQueryCounterEXT(pQueryPool->mGLES.pQueries[i], pQueryPool->mGLES.mType));
+	}
 
 	*ppQueryPool = pQueryPool;
 }
@@ -4032,59 +4053,56 @@ void gl_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 	ASSERT(pRenderer);
 	ASSERT(pQueryPool);
 
-	// Only available as extension in OpenGL ES 2.0
-	if (glDeleteQueriesEXT)
-		CHECK_GLRESULT(glDeleteQueriesEXT(pQueryPool->mCount, pQueryPool->mGLES.pQueries));
+	CHECK_GLRESULT(glDeleteQueriesEXT(pQueryPool->mCount, pQueryPool->mGLES.pQueries));
 
 	SAFE_FREE(pQueryPool);
 }
 
-void gl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+static void QueryCounter(Cmd* pCmd, QueryPool* pQueryPool, uint32_t index)
 {
 	ASSERT(pCmd);
-	ASSERT(pQuery);
 	ASSERT(pQueryPool);
 	ASSERT(pCmd->mGLES.pCmdPool->pCmdCache->isStarted);
-	ASSERT(pQuery->mIndex < pQueryPool->mCount);
+	ASSERT(index < pQueryPool->mCount);
 
 	// Only available as extension in OpenGL ES 2.0
-	if (glQueryCounterEXT)
-		CHECK_GLRESULT(glQueryCounterEXT(pQueryPool->mGLES.pQueries[pQuery->mIndex], pQueryPool->mGLES.mType));
+	CHECK_GLRESULT(glQueryCounterEXT(pQueryPool->mGLES.pQueries[index], pQueryPool->mGLES.mType));
+}
+
+void gl_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+{
+	ASSERT(pQuery);
+	QueryCounter(pCmd, pQueryPool, pQuery->mIndex * 2);
 }
 
 void gl_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	cmdBeginQuery(pCmd, pQueryPool, pQuery);
+	ASSERT(pQuery);
+	QueryCounter(pCmd, pQueryPool, pQuery->mIndex * 2 + 1);
 }
 
-void gl_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+void gl_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
-	ASSERT(pCmd);
-	ASSERT(pQueryPool);
-	ASSERT(pReadbackBuffer);
-	ASSERT(pCmd->mGLES.pCmdPool->pCmdCache->isStarted);
+}
 
-	// Only available as extension in OpenGL ES 2.0
-	if (glGetQueryObjectivEXT && queryCount)
+void gl_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+}
+
+void gl_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+{
+	GLint available = 0;
+	CHECK_GLRESULT(glGetQueryObjectivEXT(pQueryPool->mGLES.pQueries[queryIndex * 2 + 1], GL_QUERY_RESULT_AVAILABLE_EXT, &available));
+
+	int32_t disjointOccurred;
+	CHECK_GLRESULT(glGetIntegerv(GL_GPU_DISJOINT_EXT, &disjointOccurred));
+	pOutData->mValid = available && !disjointOccurred;
+	if (pOutData->mValid)
 	{
-		GLint available = 0;
-		/* Wait for the query result to become available */
-		while (!available) {
-			CHECK_GLRESULT(glGetQueryObjectivEXT(pQueryPool->mGLES.pQueries[startQuery + queryCount -1], GL_QUERY_RESULT_AVAILABLE_EXT, &available));
-		}
-
-		CHECK_GLRESULT(glGetIntegerv(GL_GPU_DISJOINT_EXT, &pQueryPool->mGLES.mDisjointOccurred));
-
-		if (!pQueryPool->mGLES.mDisjointOccurred)
-		{
-			for (uint32_t i = 0 ; i <  queryCount; ++i)
-			{
-				CHECK_GLRESULT(glGetQueryObjectui64vEXT(pQueryPool->mGLES.pQueries[i + startQuery], GL_QUERY_RESULT_EXT, (GLuint64*)pReadbackBuffer->mGLES.pGLCpuMappedAddress + i));
-			}
-		}
+		CHECK_GLRESULT(glGetQueryObjectui64vEXT(pQueryPool->mGLES.pQueries[queryIndex * 2], GL_QUERY_RESULT_EXT, &pOutData->mBeginTimestamp));
+		CHECK_GLRESULT(glGetQueryObjectui64vEXT(pQueryPool->mGLES.pQueries[queryIndex * 2 + 1], GL_QUERY_RESULT_EXT, &pOutData->mEndTimestamp));
 	}
 }
-
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
@@ -4309,6 +4327,8 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	cmdBeginQuery = gl_cmdBeginQuery;
 	cmdEndQuery = gl_cmdEndQuery;
 	cmdResolveQuery = gl_cmdResolveQuery;
+	cmdResetQuery = gl_cmdResetQuery;
+	getQueryData = gl_getQueryData;
 	/************************************************************************/
 	// Stats Info Interface
 	/************************************************************************/
