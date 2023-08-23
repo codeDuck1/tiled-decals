@@ -574,7 +574,7 @@ void platformExitLuaScriptingSystem()
 	}
 
 	pLuaManager = NULL;
-	sLuaScriptIntervalCounter = 0;
+	sLuaScriptIntervalCounter = SCRIPTING_START_FRAME;
 #endif
 }
 

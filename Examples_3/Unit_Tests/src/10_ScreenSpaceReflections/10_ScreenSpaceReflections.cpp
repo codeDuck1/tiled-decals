@@ -186,6 +186,7 @@ struct UniformSSSRConstantsData
     CameraMatrix g_prev_view_proj;
 
 	uint32_t g_frame_index;
+	bool	 g_clear_targets;
 	uint32_t g_max_traversal_intersections;
 	uint32_t g_min_traversal_occupancy;
 	uint32_t g_most_detailed_mip;
@@ -272,7 +273,6 @@ DescriptorSet* pDescriptorSetBRDF[2] = { NULL };
 Buffer*        pSkyboxVertexBuffer = NULL;
 Shader*        pSkyboxShader = NULL;
 Pipeline*      pSkyboxPipeline = NULL;
-Pipeline*      pSkyboxWithClearTexturesPipeline = NULL;
 RootSignature* pSkyboxRootSignature = NULL;
 DescriptorSet* pDescriptorSetSkybox[2] = { NULL };
 
@@ -425,6 +425,7 @@ Sampler* pSamplerBilinear = NULL;
 Sampler* pSamplerNearest = NULL;
 
 uint32_t gFrameIndex = 0;
+uint32_t gFrameCount = 0;
 COMPILE_ASSERT(gDataBufferCount == TF_ARRAY_COUNT(pRenderTargetDeferredPass));
 
 ICameraController* pCameraController = NULL;
@@ -459,8 +460,6 @@ void RunScript(void* pUserData)
 	runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
 	luaQueueScriptToRun(&runDesc);
 }
-
-bool gClearTextures = false;
 
 class ScreenSpaceReflections: public IApp
 {
@@ -502,11 +501,15 @@ class ScreenSpaceReflections: public IApp
 		if (!pRenderer)
 			return false;
 
+// Andorid: Some devices might have support for all wave ops we use in this UT but tha results the WaveReadLaneAt gives us might be incorrect.
+#if defined(ANDROID)
+		gSSSRSupported = false;
+#else
 		gSSSRSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) &&
 			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
-
+#endif 
 		gLastReflectionType = gReflectionType = gSSSRSupported ? SSS_REFLECTION : PP_REFLECTION;
 
 		QueueDesc queueDesc = {};
@@ -1179,6 +1182,7 @@ class ScreenSpaceReflections: public IApp
 		unloadSanMiguel(pScene);
 
 		gFrameIndex = 0;
+		gFrameCount = 0;
 
 		return true;
 	}
@@ -1191,6 +1195,7 @@ class ScreenSpaceReflections: public IApp
 		gInitializeVal = NULL;
 
 		gFrameIndex = 0;
+		gFrameCount = 0;
 
 		removeGpuProfiler(gSSSRGpuProfileToken);
 		removeGpuProfiler(gPPRGpuProfileToken);
@@ -1704,7 +1709,8 @@ class ScreenSpaceReflections: public IApp
 		gUniformSSSRConstantsData.g_view = transpose(gUniformDataExtenedCamera.mViewMat);
 		gUniformSSSRConstantsData.g_inv_view = transpose(inverse(gUniformDataExtenedCamera.mViewMat));
 
-		gUniformSSSRConstantsData.g_frame_index++;
+		gUniformSSSRConstantsData.g_frame_index = gFrameCount;
+		gUniformSSSRConstantsData.g_clear_targets = gFrameCount < gDataBufferCount; // clear both temporal denoise buffers
 		gUniformSSSRConstantsData.g_max_traversal_intersections = gSSSR_MaxTravelsalIntersections;
 		gUniformSSSRConstantsData.g_min_traversal_occupancy = gSSSR_MinTravelsalOccupancy;
 		gUniformSSSRConstantsData.g_most_detailed_mip = gSSSR_MostDetailedMip;
@@ -1813,36 +1819,12 @@ class ScreenSpaceReflections: public IApp
 		}
 
 		RenderTarget* renderTargets[4] = {};
-		uint32_t rtCount = 1;
 		renderTargets[0] = *(pRenderTargetDeferredPass[gFrameIndex]);
-
-		Pipeline* skyboxPipeline = pSkyboxPipeline;
-
-		if (gClearTextures)
-		{
-			for (uint32_t i = 0; i < 3; ++i)
-			{
-				loadActions.mLoadActionsColor[1 + i] = LOAD_ACTION_CLEAR;
-				loadActions.mClearColorValues[1 + i] = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-			}
-
-			rtBarriers[DEFERRED_RT_COUNT + 1] = { pSSSR_TemporalResults[0], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-			rtBarriers[DEFERRED_RT_COUNT + 2] = { pSSSR_TemporalResults[1], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-			rtBarriers[DEFERRED_RT_COUNT + 3] = { pSSSR_RayLength , RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-			rtBarriersCount += 3;
-
-			renderTargets[1] = pSSSR_TemporalResults[0];
-			renderTargets[2] = pSSSR_TemporalResults[1];
-			renderTargets[3] = pSSSR_RayLength;
-			rtCount += 3;
-
-			skyboxPipeline = pSkyboxWithClearTexturesPipeline;
-		}
-
+		
 		// Transfer DepthBuffer to a DephtWrite State
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, rtBarriersCount, rtBarriers);
 
-		cmdBindRenderTargets(cmd, rtCount, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+		cmdBindRenderTargets(cmd, 1, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 		cmdSetViewport(
 			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 1.0f, 1.0f);
 		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0][0]->mWidth, pRenderTargetDeferredPass[0][0]->mHeight);
@@ -1851,24 +1833,11 @@ class ScreenSpaceReflections: public IApp
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Render SkyBox");
 
 		const uint32_t skyboxStride = sizeof(float) * 4;
-		cmdBindPipeline(cmd, skyboxPipeline);
+		cmdBindPipeline(cmd, pSkyboxPipeline);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetSkybox[0]);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSkybox[1]);
 		cmdBindVertexBuffer(cmd, 1, &pSkyboxVertexBuffer, &skyboxStride, NULL);
 		cmdDraw(cmd, 36, 0);
-
-		if (gClearTextures)
-		{
-			cmdBindRenderTargets(cmd, 0, NULL, NULL, &loadActions, NULL, NULL, -1, -1);
-
-			RenderTargetBarrier barriers[3] = {};
-			barriers[0] = { pSSSR_TemporalResults[0], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_UNORDERED_ACCESS };
-			barriers[1] = { pSSSR_TemporalResults[1], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_UNORDERED_ACCESS };
-			barriers[2] = { pSSSR_RayLength, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_UNORDERED_ACCESS };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
-
-			gClearTextures = false;
-		}
 
 		cmdSetViewport(
 			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 0.0f, 1.0f);
@@ -2086,9 +2055,9 @@ class ScreenSpaceReflections: public IApp
 			bufferBarriers[3] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			textureBarriers[0] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-			textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
-								   RESOURCE_STATE_UNORDERED_ACCESS };
-			cmdResourceBarrier(cmd, 4, bufferBarriers, 2, textureBarriers, 1, rtBarriers);
+			textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+			textureBarriers[2] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+			cmdResourceBarrier(cmd, 4, bufferBarriers, 3, textureBarriers, 1, rtBarriers);
 
 			cmdBindPipeline(cmd, pSSSR_ClassifyTilesPipeline);
 			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ClassifyTiles);
@@ -2118,9 +2087,10 @@ class ScreenSpaceReflections: public IApp
 			bufferBarriers[2] = { pSSSR_RayListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			textureBarriers[0] = { pSSSR_DepthHierarchy, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
 			textureBarriers[1] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+			textureBarriers[2] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			rtBarriers[1] = { pSceneBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-			cmdResourceBarrier(cmd, 3, bufferBarriers, 2, textureBarriers, 2, rtBarriers);
+			cmdResourceBarrier(cmd, 3, bufferBarriers, 3, textureBarriers, 2, rtBarriers);
 
 			cmdBindPipeline(cmd, pSSSR_IntersectPipeline);
 			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_Intersect);
@@ -2134,8 +2104,7 @@ class ScreenSpaceReflections: public IApp
 
 				bufferBarriers[0] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				textureBarriers[0] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
-									   RESOURCE_STATE_UNORDERED_ACCESS };
+				textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				textureBarriers[2] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, 1, bufferBarriers, 3, textureBarriers, 1, rtBarriers);
@@ -2146,25 +2115,27 @@ class ScreenSpaceReflections: public IApp
 
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
-				cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR Temporal Denoise");
+				if (gFrameCount > 0)  // do not apply temporal denoise as long as we do not have the historical data from previous frame
+				{
+					cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR Temporal Denoise");
 
-				textureBarriers[0] = { pSSSR_TemporalResults[0]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				textureBarriers[1] = { pSSSR_TemporalResults[1]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				textureBarriers[2] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				textureBarriers[3] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-				cmdResourceBarrier(cmd, 0, NULL, 4, textureBarriers, 1, rtBarriers);
+					textureBarriers[0] = { pSSSR_TemporalResults[0]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+					textureBarriers[1] = { pSSSR_TemporalResults[1]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+					textureBarriers[2] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+					textureBarriers[3] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+					rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+					cmdResourceBarrier(cmd, 0, NULL, 4, textureBarriers, 1, rtBarriers);
 
-				cmdBindPipeline(cmd, pSSSR_ResolveTemporalPipeline);
-				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveTemporal);
-				cmdExecuteIndirect(cmd, pSSSR_ResolveTemporalCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+					cmdBindPipeline(cmd, pSSSR_ResolveTemporalPipeline);
+					cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveTemporal);
+					cmdExecuteIndirect(cmd, pSSSR_ResolveTemporalCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
-				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+					cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+				}
 
 				cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 1");
 
-				textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
-									   RESOURCE_STATE_UNORDERED_ACCESS };
+				textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
@@ -2178,8 +2149,7 @@ class ScreenSpaceReflections: public IApp
 				{
 					cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 2");
 
-					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
-										   RESOURCE_STATE_UNORDERED_ACCESS };
+					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
@@ -2191,8 +2161,7 @@ class ScreenSpaceReflections: public IApp
 
 					cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "SSSR EAW Denoise Pass 3");
 
-					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
-										   RESOURCE_STATE_UNORDERED_ACCESS };
+					textureBarriers[0] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 					cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
 
@@ -2279,6 +2248,7 @@ class ScreenSpaceReflections: public IApp
 		flipProfiler();
 
 		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
+		++gFrameCount;
 	}
 
 	const char* GetName() { return "10_ScreenSpaceReflections"; }
@@ -2447,6 +2417,7 @@ class ScreenSpaceReflections: public IApp
 				DescriptorData params[2] = {};
 				params[0].pName = "Source";
 				params[0].ppTextures = &pDepthBuffer->pTexture;
+				params[0].mUAVMipSlice = 0;
 				params[1].pName = "Destination";
 				params[1].ppTextures = &pSSSR_DepthHierarchy;
 				params[1].mUAVMipSlice = 0;
@@ -2459,6 +2430,7 @@ class ScreenSpaceReflections: public IApp
 					DescriptorData params[2] = {};
 					params[0].pName = "Source";
 					params[0].ppTextures = &pSSSR_DepthHierarchy;
+					params[0].mUAVMipSlice = i - 1;
 					params[1].pName = "Destination";
 					params[1].ppTextures = &pSSSR_DepthHierarchy;
 					params[1].mUAVMipSlice = i;
@@ -2560,7 +2532,7 @@ class ScreenSpaceReflections: public IApp
 					SSSR_ResolveSpatialParams[8].pName = "Constants";
 					SSSR_ResolveSpatialParams[8].ppBuffers = &pSSSR_ConstantsBuffer[i];
 					updateDescriptorSet(
-							pRenderer, i, pDescriptorSetSSSR_ResolveSpatial, 9, SSSR_ResolveSpatialParams);
+						pRenderer, i, pDescriptorSetSSSR_ResolveSpatial, 9, SSSR_ResolveSpatialParams);
 				}
 			}
 			{
@@ -3034,7 +3006,7 @@ class ScreenSpaceReflections: public IApp
 
 			ShaderLoadDesc SSSR_ResolveTemporalShaderDesc       = {};
 			SSSR_ResolveTemporalShaderDesc.mStages[0].pFileName = "SSSR_ResolveTemporal.comp";
-			SSSR_ResolveTemporalShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
+			SSSR_ResolveTemporalShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveTemporalShaderDesc, &pSSSR_ResolveTemporalShader);
 
 			ShaderLoadDesc SSSR_ResolveEAWShaderDesc       = {};
@@ -3143,16 +3115,6 @@ class ScreenSpaceReflections: public IApp
 		deferredPassPipelineSettings.pVertexLayout = &vertexLayoutSkybox;
 		deferredPassPipelineSettings.pRasterizerState = &rasterizerStateDesc;
 		addPipeline(pRenderer, &desc, &pSkyboxPipeline);
-
-		TinyImageFormat formats[4] = {};
-		formats[0] = pRenderTargetDeferredPass[0][0]->mFormat;
-		formats[1] = pSSSR_TemporalResults[0]->mFormat;
-		formats[2] = pSSSR_TemporalResults[1]->mFormat;
-		formats[3] = pSSSR_RayLength->mFormat;
-
-		deferredPassPipelineSettings.mRenderTargetCount = 4;
-		deferredPassPipelineSettings.pColorFormats = formats;
-		addPipeline(pRenderer, &desc, &pSkyboxWithClearTexturesPipeline);
 
 		// BRDF
 		//Position
@@ -3296,7 +3258,6 @@ class ScreenSpaceReflections: public IApp
 	void removePipelines()
 	{
 		removePipeline(pRenderer, pPipelineBRDF);
-		removePipeline(pRenderer, pSkyboxWithClearTexturesPipeline);
 		removePipeline(pRenderer, pSkyboxPipeline);
 		removePipeline(pRenderer, pPPR_ProjectionPipeline);
 		removePipeline(pRenderer, pPPR_ReflectionPipeline);
@@ -3528,7 +3489,7 @@ class ScreenSpaceReflections: public IApp
 		intersectResultsDesc.mWidth = mSettings.mWidth;
 		intersectResultsDesc.mMipLevels = 1;
 		intersectResultsDesc.mSampleCount = SAMPLE_COUNT_1;
-		intersectResultsDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		intersectResultsDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		intersectResultsDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
 		intersectResultsDesc.pName = "pSSSR_TemporalResults";
 		intersectResultsDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -3543,10 +3504,13 @@ class ScreenSpaceReflections: public IApp
 		if (pSSSR_TemporalResults[1] == NULL)
 			return false;
 
+		const bool isR16SFSupported = pRenderer->pGpu->mCapBits.mCanShaderReadFrom[TinyImageFormat_R16_SFLOAT]
+			&& pRenderer->pGpu->mCapBits.mCanShaderWriteTo[TinyImageFormat_R16_SFLOAT];
+
 		TextureDesc temporalVarianceDesc = {};
 		temporalVarianceDesc.mArraySize = 1;
 		temporalVarianceDesc.mDepth = 1;
-		temporalVarianceDesc.mFormat = TinyImageFormat_R16_SFLOAT;
+		temporalVarianceDesc.mFormat = isR16SFSupported ? TinyImageFormat_R16_SFLOAT : TinyImageFormat_R32_SFLOAT;
 		temporalVarianceDesc.mHeight = mSettings.mHeight;
 		temporalVarianceDesc.mWidth = mSettings.mWidth;
 		temporalVarianceDesc.mMipLevels = 1;
@@ -3567,12 +3531,12 @@ class ScreenSpaceReflections: public IApp
 		RenderTargetDesc rayLengthDesc = {};
 		rayLengthDesc.mArraySize = 1;
 		rayLengthDesc.mDepth = 1;
-		rayLengthDesc.mFormat = TinyImageFormat_R16_SFLOAT;
+		rayLengthDesc.mFormat = isR16SFSupported ? TinyImageFormat_R16_SFLOAT : TinyImageFormat_R32_SFLOAT;
 		rayLengthDesc.mHeight = mSettings.mHeight;
 		rayLengthDesc.mWidth = mSettings.mWidth;
 		rayLengthDesc.mMipLevels = 1;
 		rayLengthDesc.mSampleCount = SAMPLE_COUNT_1;
-		rayLengthDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		rayLengthDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		rayLengthDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
 		rayLengthDesc.pName = "SSSR_RayLength";
 		rayLengthDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -3581,8 +3545,6 @@ class ScreenSpaceReflections: public IApp
 
 		if (pSSSR_RayLength == NULL)
 			return false;
-
-		gClearTextures = true;
 
 		BufferLoadDesc SSSR_RayListDesc = {};
 		SSSR_RayListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;

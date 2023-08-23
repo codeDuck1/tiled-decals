@@ -78,7 +78,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) did, SV_GroupIndex(uint) group_index )
 
     // Disable offscreen pixels
     bool needs_ray = !(did.x >= screen_size.x || did.y >= screen_size.y);
-    
+
     // Dont shoot a ray on very rough surfaces.
     float roughness = FfxSssrUnpackRoughness(LoadTex2D(Get(g_roughness), NO_SAMPLER, did.xy, 0));
     needs_ray = needs_ray && IsGlossy(roughness);
@@ -135,14 +135,14 @@ void CS_MAIN( SV_DispatchThreadID(uint3) did, SV_GroupIndex(uint) group_index )
         uint tile_index;
         uint ray_base_index = 0;
 
-        AtomicAdd(Get(g_tile_counter)[0], denoise_count, tile_index); 
+        AtomicAdd(Get(g_tile_counter)[0], denoise_count, tile_index);
         AtomicAdd(Get(g_ray_counter)[0], ray_count, ray_base_index);
 
         int cleaned_index = must_denoise ? int(tile_index) : -1;
-	if(must_denoise)
-	{
+	    if(must_denoise)
+	    {
         	Get(g_tile_list)[cleaned_index] = Pack(did.xy); // Write out pixel coords of upper left pixel
-	}
+	    }
         g_ray_base_index = ray_base_index;
     }
     GroupMemoryBarrier(); // Wait for ray base index to become available
@@ -151,11 +151,17 @@ void CS_MAIN( SV_DispatchThreadID(uint3) did, SV_GroupIndex(uint) group_index )
     {
         int ray_index = int(g_ray_base_index + local_ray_index_of_wave + local_ray_index_in_wave);
         Get(g_ray_list)[ray_index] = Pack(did.xy); // Write out pixel to trace
+    }
+
+    if(Get(g_clear_targets))
+    {
         // Clear intersection targets as there wont be any ray that overwrites them
         Write2D(Get(g_temporally_denoised_reflections), did.xy, f4(0));
-        Write2D(Get(g_ray_lengths), did.xy, 0.0f);
     }
+
+    Write2D(Get(g_ray_lengths), did.xy, 0.0f);
     Write2D(Get(g_denoised_reflections), did.xy, f4(0));
+
     // Re-purpose g_temporal_variance to hold the information for the spatial pass if a ray has been shot. Always write 0 if no denoiser is running.
     Write2D(Get(g_temporal_variance), did.xy, needs_ray ? (1.0f - Get(g_skip_denoiser)) : 0.0f);
 	RETURN();

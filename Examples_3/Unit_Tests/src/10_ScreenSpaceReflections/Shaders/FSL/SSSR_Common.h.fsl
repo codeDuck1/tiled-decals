@@ -123,6 +123,7 @@ CBUFFER(Constants, UPDATE_FREQ_NONE, b0, binding = 0)
     DATA(float4x4, g_prev_view_proj, None);
 
     DATA(uint, g_frame_index, None);
+    DATA(bool, g_clear_targets, None);
     DATA(uint, g_max_traversal_intersections, None);
     DATA(uint, g_min_traversal_occupancy, None);
     DATA(uint, g_most_detailed_mip, None);
@@ -267,7 +268,16 @@ uint GetBaseLane(uint lane, uint samples_per_quad)
     case 1u:
         return lane & ~3u; // Map to upper left
     case 2u:
-        return lane ^ 1u; // Toggle horizontal
+        if((lane & 1u) == 0u) { // even column
+            if((lane & 2u) == 2u) { // odd line
+                return lane + 1u;
+            }
+        } else { // odd column
+            if((lane & 3u) == 1u) { // even line
+                return lane - 1u;
+            }
+        }
+        return lane;
     default: // case 4:
         return lane; // Identity
     }
