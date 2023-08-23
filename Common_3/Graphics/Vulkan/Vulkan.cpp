@@ -8567,7 +8567,7 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
 	{
 		pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT;
 		pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_EVALUATION_SHADER_INVOCATIONS_BIT;
-		pQueryPool->mStride = VMA_COUNT_BITS_SET(pipelineStatsFlags);
+		pQueryPool->mStride = VMA_COUNT_BITS_SET(pipelineStatsFlags) * sizeof(uint64_t);
 	}
 
 	VkQueryPoolCreateInfo createInfo = {};
