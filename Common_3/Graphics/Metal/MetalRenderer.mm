@@ -1464,12 +1464,36 @@ void remove_default_resources(Renderer* pRenderer)
 // API functions
 // -------------------------------------------------------------------------------------------------
 
-TinyImageFormat mtl_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB) 
+TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 { 
-	if (hintSRGB)
+	if (COLOR_SPACE_SDR_SRGB == colorSpace)
 		return TinyImageFormat_B8G8R8A8_SRGB;
-	else
+	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_B8G8R8A8_UNORM;
+	
+	bool outputSupportsHDR = false;
+#ifdef TARGET_IOS
+	if(@available(iOS 16, *))
+	{
+		outputSupportsHDR = true;
+	}
+#else
+	if (@available(macOS 10.15, *))
+	{
+		outputSupportsHDR = [[NSScreen mainScreen] maximumPotentialExtendedDynamicRangeColorComponentValue] > 1.0f;
+	}
+#endif
+	
+	if(outputSupportsHDR)
+	{
+		if(COLOR_SPACE_P2020 == colorSpace)
+			return TinyImageFormat_R10G10B10A2_UNORM;
+		if(COLOR_SPACE_EXTENDED_SRGB == colorSpace)
+			return TinyImageFormat_R16G16B16A16_SFLOAT;
+	}
+	
+	return TinyImageFormat_UNDEFINED;
+	
 }
 
 uint32_t mtl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*)
@@ -1927,6 +1951,10 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mMultiDrawIndirect = false;    // multi draw indirect is not supported on Metal: only single draw indirect
 	pOutSettings->mIndirectRootConstant = false;
 	pOutSettings->mBuiltinDrawID = false;
+	if (@available(macOS 10.15.4, iOS 16.0, *))
+	{
+		pOutSettings->mHDRSupported = true;
+	}
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 	if (@available(macOS 10.14, iOS 12.0, *))
 	{
@@ -2586,6 +2614,37 @@ void mtl_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapchain)
 #endif
 }
 
+const CFStringRef util_mtl_colorspace(ColorSpace colorSpace)
+{
+	if (@available(macOS 10.15.4, iOS 16.0, *))
+	{
+		if(COLOR_SPACE_P2020 == colorSpace)
+			return kCGColorSpaceITUR_2020_PQ;
+		if(COLOR_SPACE_EXTENDED_SRGB == colorSpace)
+			return kCGColorSpaceExtendedLinearSRGB;
+	}
+	return kCGColorSpaceSRGB;
+}
+
+static void util_set_colorspace(SwapChain* pSwapChain, ColorSpace colorSpace)
+{
+#ifdef ENABLE_EXTENDED_DYNAMIC_RANGE_CONTENT
+	if (@available(macOS 10.15.4, iOS 16.0, *))
+	{
+		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+		layer.wantsExtendedDynamicRangeContent = false;
+		layer.colorspace = nil;
+		if(COLOR_SPACE_SDR_SRGB < colorSpace)
+		{
+			layer.wantsExtendedDynamicRangeContent = true;
+			CGColorSpaceRef colorspace = CGColorSpaceCreateWithName(util_mtl_colorspace(colorSpace));
+			layer.colorspace = colorspace;
+			CGColorSpaceRelease(colorspace);
+		}
+	}
+#endif
+}
+
 void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
 {
 	ASSERT(pRenderer);
@@ -2612,6 +2671,7 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 		LOGF(eWARNING, "Metal: CAMetalLayer device and Renderer device are not matching. Fixing by assigning Renderer device to CAMetalLayer device");
 		layer.device = pRenderer->pDevice;
 	}
+	util_set_colorspace(pSwapChain, pDesc->mColorSpace);
 	
 	//only available on mac OS.
 	//VSync seems to be necessary on iOS.
@@ -2642,6 +2702,7 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
 		// Set the view pixel format to match the swapchain's pixel format.
 		layer.pixelFormat = (MTLPixelFormat)TinyImageFormat_ToMTLPixelFormat(pDesc->mColorFormat);
+		util_set_colorspace(pSwapChain, pDesc->mColorSpace);
 	}
 #endif
 
@@ -2668,8 +2729,10 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 		pSwapChain->ppRenderTargets[i]->pTexture->pTexture = nil;
 	}
 
-	pSwapChain->mImageCount = pDesc->mImageCount;
+	pSwapChain->mImageCount  = pDesc->mImageCount;
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
+	pSwapChain->mFormat      = pDesc->mColorFormat;
+	pSwapChain->mColorSpace  = pDesc->mColorSpace;
 
 	*ppSwapChain = pSwapChain;
 }
@@ -6049,7 +6112,7 @@ void initMetalRenderer(const char* appName, const RendererDesc* pSettings, Rende
 	waitForFences = mtl_waitForFences;
 	toggleVSync = mtl_toggleVSync;
 
-	getRecommendedSwapchainFormat = mtl_getRecommendedSwapchainFormat;
+	getSupportedSwapchainFormat = mtl_getSupportedSwapchainFormat;
 	getRecommendedSwapchainImageCount = mtl_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions

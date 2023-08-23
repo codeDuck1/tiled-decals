@@ -3148,7 +3148,8 @@ public:
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		// This unit test doesn't support SRGB swapchain
 		// TODO: Add tone mapping as a separate pass
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, false);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_LINEAR);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_LINEAR;
 		swapChainDesc.mColorClearValue = { {1, 0, 1, 1} };
 
 		swapChainDesc.mEnableVsync = false;

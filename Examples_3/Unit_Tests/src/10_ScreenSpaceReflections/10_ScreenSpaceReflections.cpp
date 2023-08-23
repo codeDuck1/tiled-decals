@@ -2662,7 +2662,8 @@ class ScreenSpaceReflections: public IApp
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -3424,7 +3425,7 @@ class ScreenSpaceReflections: public IApp
 			else if (i == 3)
 				deferredRTDesc.mFormat = TinyImageFormat_R16G16_SFLOAT;
 			else
-				deferredRTDesc.mFormat = getRecommendedSwapchainFormat(true, true);
+				deferredRTDesc.mFormat = pSwapChain->mFormat;
 
 			if (i == 2)
 				deferredRTDesc.mClearValue = { { 1.0f, 0.0f, 0.0f, 0.0f } };

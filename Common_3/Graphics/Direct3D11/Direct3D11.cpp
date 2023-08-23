@@ -4136,12 +4136,13 @@ void d3d11_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat d3d11_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
+TinyImageFormat d3d11_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
-	if (hintSRGB)
-		return TinyImageFormat_B8G8R8A8_SRGB;
-	else
+	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_B8G8R8A8_UNORM;
+	else if (COLOR_SPACE_SDR_SRGB == colorSpace)
+		return TinyImageFormat_B8G8R8A8_SRGB;
+	return TinyImageFormat_UNDEFINED;
 }
 
 uint32_t d3d11_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
@@ -4464,7 +4465,7 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	waitForFences = d3d11_waitForFences;
 	toggleVSync = d3d11_toggleVSync;
 
-	getRecommendedSwapchainFormat = d3d11_getRecommendedSwapchainFormat;
+	getSupportedSwapchainFormat = d3d11_getSupportedSwapchainFormat;
 	getRecommendedSwapchainImageCount = d3d11_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions

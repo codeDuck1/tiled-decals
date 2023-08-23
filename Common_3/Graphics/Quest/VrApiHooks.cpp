@@ -184,7 +184,7 @@ void hook_add_swap_chain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCh
     ovrTextureSwapChain* swapChainTexture = vrapi_CreateTextureSwapChain4(&createInfo);
     ASSERT(swapChainTexture);
 
-	if (pDesc->mColorFormat == getRecommendedSwapchainFormat(true, true))
+	if (pDesc->mColorFormat == getSupportedSwapchainFormat(pRenderer, pDesc, COLOR_SPACE_SDR_SRGB))
 	{
 		pQuest->isSrgb = true; 
 	}

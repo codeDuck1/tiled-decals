@@ -583,7 +583,8 @@ class WaveIntrinsics: public IApp
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mEnableVsync = false;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -723,7 +724,7 @@ class WaveIntrinsics: public IApp
 		rtDesc.mClearValue = { { 0.001f, 0.001f, 0.001f, 0.001f } }; // This is a temporary workaround for AMD cards on macOS. Setting this to (0,0,0,0) will introduce weird behavior.
 		rtDesc.mDepth = 1;
 		rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		rtDesc.mFormat = getRecommendedSwapchainFormat(true, true);
+		rtDesc.mFormat = pSwapChain->mFormat;
 		rtDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		rtDesc.mHeight = mSettings.mHeight;
 		rtDesc.mSampleCount = SAMPLE_COUNT_1;

@@ -40,6 +40,9 @@
 	}
 #endif
 
+extern DXGI_FORMAT util_to_dx12_swapchain_format(TinyImageFormat format);
+extern DXGI_COLOR_SPACE_TYPE util_to_dx12_colorspace(ColorSpace colorspace);
+
 HMODULE hook_get_d3d12_module_handle()
 {
 	return GetModuleHandle(TEXT("d3d12.dll"));
@@ -131,12 +134,81 @@ HRESULT hook_create_placed_resource(
 		pDesc, startState, pClearValue, IID_PPV_ARGS(ppOutResource));
 }
 
-TinyImageFormat hook_get_recommended_swapchain_format(bool hintHDR, bool hintSRGB)
+TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
-	if (hintSRGB)
-		return TinyImageFormat_B8G8R8A8_SRGB;
-	else
+	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_B8G8R8A8_UNORM;
+	if( COLOR_SPACE_SDR_SRGB == colorSpace )
+		return TinyImageFormat_B8G8R8A8_SRGB;
+
+	TinyImageFormat format = TinyImageFormat_UNDEFINED;
+	if (COLOR_SPACE_P2020 == colorSpace)
+		format = TinyImageFormat_R10G10B10A2_UNORM;
+	if (COLOR_SPACE_EXTENDED_SRGB == colorSpace)
+		format = TinyImageFormat_R16G16B16A16_SFLOAT;
+
+	// check adapter
+	RECT windowBounds = {};
+	GetWindowRect((HWND)pDesc->mWindowHandle.window, &windowBounds);
+	IDXGIAdapter1* dxgiAdapter = NULL;
+	CHECK_HRESULT(pRenderer->pContext->mDx.pDXGIFactory->EnumAdapters1(0, &dxgiAdapter));
+	UINT i = 0;
+	IDXGIOutput *currentOutput, *bestOutput;
+	LONG bestIntersection = -1;
+	while (dxgiAdapter->EnumOutputs(i, &currentOutput) != DXGI_ERROR_NOT_FOUND)
+	{
+		DXGI_OUTPUT_DESC desc;
+		currentOutput->GetDesc(&desc);
+		LONG a0 = windowBounds.left, a1=windowBounds.right, b0= desc.DesktopCoordinates.left, b1= desc.DesktopCoordinates.right;
+		if (b0 > a1 || a0 > b1)
+			continue;
+		LONG intersection = (a1 < b1 ? a1 : b1) - (a0 > b0 ? a0 : b0);
+		if (intersection > bestIntersection)
+		{
+			bestIntersection = intersection;
+			bestOutput = currentOutput;
+		}
+		i++;
+	}
+	IDXGIOutput6* output6;
+	CHECK_HRESULT(bestOutput->QueryInterface(IID_PPV_ARGS(&output6)));
+	DXGI_OUTPUT_DESC1 desc1;
+	CHECK_HRESULT(output6->GetDesc1(&desc1));
+	const bool outputSupportsHDR = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 == desc1.ColorSpace;
+	if(outputSupportsHDR)
+	{
+		// check swapchain
+		DXGI_SWAP_CHAIN_DESC1 desc = {};
+		desc.Width = 1;
+		desc.Height = 1;
+		desc.Format = util_to_dx12_swapchain_format(format);
+		desc.Stereo = false;
+		desc.SampleDesc.Count = 1;    // If multisampling is needed, we'll resolve it later
+		desc.SampleDesc.Quality = 0;
+		desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+		desc.BufferCount = 3;
+		desc.Scaling = DXGI_SCALING_STRETCH;
+		desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+		desc.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
+		desc.Flags = 0;
+
+		IDXGISwapChain1* tmpSwapchain1;
+		Queue* pQueue = pDesc->ppPresentQueues[0];
+		CHECK_HRESULT(pRenderer->pContext->mDx.pDXGIFactory->CreateSwapChainForComposition(pQueue->mDx.pQueue, &desc, NULL, &tmpSwapchain1));
+
+		IDXGISwapChain3* tmpSwapchain3;
+		CHECK_HRESULT(tmpSwapchain1->QueryInterface(IID_PPV_ARGS(&tmpSwapchain3)));
+		UINT colorSpaceSupport = 0;
+		CHECK_HRESULT(tmpSwapchain3->CheckColorSpaceSupport(util_to_dx12_colorspace(colorSpace), &colorSpaceSupport));
+		tmpSwapchain1->Release();
+
+		if (colorSpaceSupport & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)
+		{
+			return format;
+		}
+	}
+
+	return TinyImageFormat_UNDEFINED;
 }
 
 uint32_t hook_get_swapchain_image_index(SwapChain* pSwapChain)

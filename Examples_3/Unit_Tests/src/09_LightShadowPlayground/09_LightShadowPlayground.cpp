@@ -7278,7 +7278,8 @@ class LightShadowPlayground: public IApp
 		swapChainDesc.mWidth = width;
 		swapChainDesc.mHeight = height;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mColorClearValue = {{0,0,0,0}};
 
 		swapChainDesc.mEnableVsync = false;
@@ -7325,7 +7326,7 @@ class LightShadowPlayground: public IApp
 		postProcRTDesc.mClearValue = {{0.0f, 0.0f, 0.0f, 0.0f}};
 		postProcRTDesc.mDepth = 1;
 		postProcRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		postProcRTDesc.mFormat = getRecommendedSwapchainFormat(true, true);
+		postProcRTDesc.mFormat = pSwapChain->mFormat;
 		postProcRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		postProcRTDesc.mHeight = mSettings.mHeight;
 		postProcRTDesc.mWidth = mSettings.mWidth;
@@ -7469,7 +7470,7 @@ class LightShadowPlayground: public IApp
 		msaaRTDesc.mClearValue = optimizedColorClearBlack;
 		msaaRTDesc.mDepth = 1;
 		msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		msaaRTDesc.mFormat = getRecommendedSwapchainFormat(true, true);
+		msaaRTDesc.mFormat = pSwapChain->mFormat;
 		msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		msaaRTDesc.mHeight = height;
 		msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;

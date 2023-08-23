@@ -1651,6 +1651,22 @@ DXGI_FORMAT util_to_dx12_swapchain_format(TinyImageFormat const format)
 	return result;
 }
 
+DXGI_COLOR_SPACE_TYPE util_to_dx12_colorspace(ColorSpace colorspace)
+{
+	switch (colorspace)
+	{
+	case COLOR_SPACE_SDR_LINEAR:
+	case COLOR_SPACE_SDR_SRGB: return DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+	case COLOR_SPACE_P2020: return DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+	case COLOR_SPACE_EXTENDED_SRGB: return DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
+	default: break;
+	}
+
+	LOGF(LogLevel::eERROR, "Color Space (%u) not supported for creating swapchain buffer", (uint32_t)colorspace);
+
+	return DXGI_COLOR_SPACE_CUSTOM;
+}
+
 D3D12_SHADER_VISIBILITY util_to_dx12_shader_visibility(ShaderStage stages)
 {
 	D3D12_SHADER_VISIBILITY res = D3D12_SHADER_VISIBILITY_ALL;
@@ -2983,6 +2999,8 @@ void d3d12_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 	pSwapChain->mDx.mSyncInterval = (pSwapChain->mDx.mSyncInterval + 1) % 2;
 }
 
+bool d3d12_getSwapchainFormatSupport(Renderer* pRenderer, Queue* pQueue, TinyImageFormat format, ColorSpace colorspace);
+
 void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
 {
 	ASSERT(pRenderer);
@@ -2996,6 +3014,9 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 	ASSERT(pSwapChain);
 	pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
 	ASSERT(pSwapChain->ppRenderTargets);
+
+	pSwapChain->mColorSpace = pDesc->mColorSpace;
+	pSwapChain->mFormat = pDesc->mColorFormat;
 
 #if !defined(XBOX)
 	pSwapChain->mDx.mSyncInterval = pDesc->mEnableVsync ? 1 : 0;
@@ -3055,6 +3076,13 @@ void d3d12_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 		CHECK_HRESULT(pSwapChain->mDx.pSwapChain->GetBuffer(i, IID_ARGS(&buffers[i])));
 	}
 
+	DXGI_COLOR_SPACE_TYPE colorSpace = util_to_dx12_colorspace(pDesc->mColorSpace);
+	UINT colorSpaceSupport = 0;
+	CHECK_HRESULT(pSwapChain->mDx.pSwapChain->CheckColorSpaceSupport(colorSpace, &colorSpaceSupport));
+	if ((colorSpaceSupport & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)
+	{
+		pSwapChain->mDx.pSwapChain->SetColorSpace1(colorSpace);
+	}
 #endif
 
 	RenderTargetDesc descColor = {};
@@ -6482,9 +6510,9 @@ void d3d12_waitQueueIdle(Queue* pQueue)
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat d3d12_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
+TinyImageFormat d3d12_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
-	return hook_get_recommended_swapchain_format(hintHDR, hintSRGB);
+	return hook_get_recommended_swapchain_format(pRenderer, pDesc, colorSpace);
 }
 
 uint32_t d3d12_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
@@ -6941,7 +6969,7 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	waitForFences = d3d12_waitForFences;
 	toggleVSync = d3d12_toggleVSync;
 
-	getRecommendedSwapchainFormat = d3d12_getRecommendedSwapchainFormat;
+	getSupportedSwapchainFormat = d3d12_getSupportedSwapchainFormat;
 	getRecommendedSwapchainImageCount = d3d12_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions

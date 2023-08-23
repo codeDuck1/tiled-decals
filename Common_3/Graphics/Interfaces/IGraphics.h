@@ -667,6 +667,15 @@ typedef enum TextureCreationFlags
 } TextureCreationFlags;
 MAKE_ENUM_FLAG(uint32_t, TextureCreationFlags)
 
+// Used for swapchain
+typedef enum ColorSpace
+{
+    COLOR_SPACE_SDR_LINEAR = 0x0,
+	COLOR_SPACE_SDR_SRGB,
+    COLOR_SPACE_P2020, // BT2020 color space with PQ EOTF
+    COLOR_SPACE_EXTENDED_SRGB, // Extended sRGB with linear EOTF
+} ColorSpace;
+
 typedef enum GPUPresetLevel
 {
 	GPU_PRESET_NONE = 0,
@@ -2644,6 +2653,8 @@ typedef struct SwapChainDesc
 	bool mEnableVsync;
 	/// We can toggle to using FLIP model if app desires.
 	bool mUseFlipSwapEffect;
+	/// Optional colorspace for HDR
+	ColorSpace mColorSpace;
 } SwapChainDesc;
 
 typedef struct SwapChain
@@ -2735,8 +2746,10 @@ typedef struct SwapChain
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
 #endif
-	uint32_t mImageCount : 8;
-	uint32_t mEnableVsync : 1;
+	uint32_t mImageCount   : 8;
+	uint32_t mEnableVsync  : 1;
+	ColorSpace mColorSpace : 4;
+	TinyImageFormat mFormat: 8;
 } SwapChain;
 
 typedef enum ShaderTarget
@@ -3413,7 +3426,7 @@ DECLARE_RENDERER_FUNCTION(void, toggleVSync, Renderer* pRenderer, SwapChain** pp
 //If false is passed or the platform does not support HDR a non HDR format is returned.
 //If true is passed for the hintSrgb parameter, it will return format that is will do gamma correction automatically
 //If false is passed for the hintSrgb parameter the gamma correction should be done as a postprocess step before submitting image to swapchain
-DECLARE_RENDERER_FUNCTION(TinyImageFormat, getRecommendedSwapchainFormat, bool hintHDR, bool hintSRGB)
+DECLARE_RENDERER_FUNCTION(TinyImageFormat, getSupportedSwapchainFormat, Renderer *pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 DECLARE_RENDERER_FUNCTION(uint32_t, getRecommendedSwapchainImageCount, Renderer* pRenderer, const WindowHandle* hwnd)
 
 //indirect Draw functions

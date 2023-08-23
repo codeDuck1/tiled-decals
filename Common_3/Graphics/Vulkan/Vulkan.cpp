@@ -399,6 +399,9 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 // Internal utility functions (may become external one day)
 VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount);
 
+VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace);
+ColorSpace util_from_vk_colorspace(VkColorSpaceKHR colorSpace);
+
 DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
 DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
@@ -2329,6 +2332,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mIndirectRootConstant = false;
 	pGpu->mSettings.mBuiltinDrawID = true;
 	pGpu->mSettings.mTimestampQueries = gpuProperties.properties.limits.timestampPeriod > 0 && gpuProperties.properties.limits.timestampComputeAndGraphics;
+#if !defined(NX64) && !defined(__ANDROID__)
+	pGpu->mSettings.mHDRSupported = true;
+#endif
 	/************************************************************************/
 	// To find VRAM in Vulkan, loop through all the heaps and find if the
 	// heap has the DEVICE_LOCAL_BIT flag set
@@ -4062,10 +4068,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	}
 	else
 	{
-		VkSurfaceFormatKHR hdrSurfaceFormat = { VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_COLOR_SPACE_HDR10_ST2084_EXT };
 		VkFormat           requested_format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
-		VkColorSpaceKHR    requested_color_space =
-			requested_format == hdrSurfaceFormat.format ? hdrSurfaceFormat.colorSpace : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+		VkColorSpaceKHR    requested_color_space = util_to_vk_colorspace(pDesc->mColorSpace);
 		for (uint32_t i = 0; i < surfaceFormatCount; ++i)
 		{
 			if ((requested_format == formats[i].format) && (requested_color_space == formats[i].colorSpace))
@@ -4079,7 +4083,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		// Default to VK_FORMAT_B8G8R8A8_UNORM if requested format isn't found
 		if (VK_FORMAT_UNDEFINED == surface_format.format)
 		{
+#if !defined(VK_USE_PLATFORM_ANDROID_KHR) && !defined(VK_USE_PLATFORM_VI_NN)
 			surface_format.format = VK_FORMAT_B8G8R8A8_UNORM;
+#else
+			surface_format.format = VK_FORMAT_R8G8B8A8_UNORM;
+#endif
 			surface_format.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 		}
 	}
@@ -4293,6 +4301,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	*pSwapChain->mVk.pDesc = *pDesc;
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
 	pSwapChain->mImageCount = imageCount;
+	pSwapChain->mColorSpace = util_from_vk_colorspace(surface_format.colorSpace);
+	pSwapChain->mFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surface_format.format);
 	pSwapChain->mVk.pSurface = vkSurface;
 	pSwapChain->mVk.mPresentQueueFamilyIndex = finalPresentQueueFamilyIndex;
 	pSwapChain->mVk.pPresentQueue = presentQueue;
@@ -8311,20 +8321,75 @@ void vk_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceSt
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat vk_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
+
+
+VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace)
+{
+	switch (colorSpace)
+	{
+	case COLOR_SPACE_SDR_LINEAR:;
+	case COLOR_SPACE_SDR_SRGB: return VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+	case COLOR_SPACE_P2020: return VK_COLOR_SPACE_HDR10_ST2084_EXT;
+	case COLOR_SPACE_EXTENDED_SRGB: return VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+	default: break;
+	}
+	LOGF(LogLevel::eERROR, "Color Space (%u) not supported for creating swapchain buffer", (uint32_t)colorSpace);
+
+	return VK_COLOR_SPACE_MAX_ENUM_KHR;
+}
+
+ColorSpace util_from_vk_colorspace(VkColorSpaceKHR colorSpace)
+{
+	switch (colorSpace)
+	{
+	case VK_COLOR_SPACE_SRGB_NONLINEAR_KHR: return COLOR_SPACE_SDR_SRGB;
+	case VK_COLOR_SPACE_HDR10_ST2084_EXT: return COLOR_SPACE_P2020;
+	case VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT: return COLOR_SPACE_EXTENDED_SRGB;
+	default: break;
+	}
+	return COLOR_SPACE_SDR_LINEAR;
+}
+
+TinyImageFormat vk_getSupportedSwapchainFormat(Renderer *pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
 	//TODO: figure out this properly. BGRA not supported on android
 #if !defined(VK_USE_PLATFORM_ANDROID_KHR) && !defined(VK_USE_PLATFORM_VI_NN)
-	if (hintSRGB)
-		return TinyImageFormat_B8G8R8A8_SRGB;
-	else
+	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_B8G8R8A8_UNORM;
+	else if (COLOR_SPACE_SDR_SRGB == colorSpace)
+		return TinyImageFormat_B8G8R8A8_SRGB;
 #else
-	if (hintSRGB)
-		return TinyImageFormat_R8G8B8A8_SRGB;
-	else
+	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_R8G8B8A8_UNORM;
+	else if (COLOR_SPACE_SDR_SRGB == colorSpace)
+		return TinyImageFormat_R8G8B8A8_SRGB;
 #endif
+
+	VkSurfaceKHR vkSurface;
+	CreateSurface(pRenderer, pDesc->mWindowHandle, &vkSurface);
+
+	// Get surface formats
+	VkSurfaceFormatKHR* formats = NULL;
+	uint32_t            surfaceFormatCount = 0;
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
+	formats = (VkSurfaceFormatKHR*)alloca(surfaceFormatCount * sizeof(*formats));
+	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
+
+	VkColorSpaceKHR requested_color_space = util_to_vk_colorspace(colorSpace);
+	TinyImageFormat format = TinyImageFormat_UNDEFINED;
+
+	for (uint32_t i = 0; i < surfaceFormatCount; ++i)
+	{
+		if(requested_color_space == formats[i].colorSpace)
+		{
+			format = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)formats[i].format);
+			break;
+		}
+	}
+
+	vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, vkSurface, &gVkAllocationCallbacks);
+
+	return format;
 }
 
 uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
@@ -8787,7 +8852,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	waitForFences = vk_waitForFences;
 	toggleVSync = vk_toggleVSync;
 
-	getRecommendedSwapchainFormat = vk_getRecommendedSwapchainFormat;
+	getSupportedSwapchainFormat = vk_getSupportedSwapchainFormat;
 	getRecommendedSwapchainImageCount = vk_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions

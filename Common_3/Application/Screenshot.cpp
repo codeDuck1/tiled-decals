@@ -32,6 +32,7 @@
 #include "../Utilities/Interfaces/ILog.h"
 #include "../Utilities/Interfaces/IFileSystem.h"
 #include "../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
+#include "../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_decode.h"
 
 #if defined(ORBIS)
 #include "../../PS4/Common_3/OS/Orbis/OrbisScreenshot.h"
@@ -363,6 +364,18 @@ bool prepareScreenshot(SwapChain*  pSwapChain)
 	return true;
 }
 
+typedef struct {
+	uint8_t* pBuffer;
+	int mOffset;
+} stbiw_ctx;
+
+static void stbiw_func(void* context, void* data, int size)
+{
+	stbiw_ctx* ctx = (stbiw_ctx*)context;
+	memcpy(ctx->pBuffer + ctx->mOffset, data, size);
+	ctx->mOffset += size;
+}
+
 void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool noAlpha, bool forceFlipRedBlue)
 {
 	if (!gCaptureFlag)
@@ -398,64 +411,89 @@ void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool no
 	// Allocate temp space
 	uint16_t byteSize = TinyImageFormat_BitSizeOfBlock(pRenderTarget->mFormat) / 8;
 	uint8_t  channelCount = TinyImageFormat_ChannelCount(pRenderTarget->mFormat);
-	void*    alloc = tf_malloc(pRenderTarget->mWidth * pRenderTarget->mHeight * byteSize);
+	uint32_t size = pRenderTarget->mWidth * pRenderTarget->mHeight * max((uint16_t)4U, byteSize);
+	uint8_t* alloc = (uint8_t*)tf_malloc(size);
 
 	resetCmdPool(pRendererRef, pCmdPool);
 
 	// Generate image data buffer.
 	mapRenderTarget(pRendererRef, pCmdPool->pQueue, pCmd, pRenderTarget, RESOURCE_STATE_PRESENT, alloc);
 
-	// Flip the BGRA to RGBA
-	const bool flipRedBlueChannel = forceFlipRedBlue ||
-		!(pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_UNORM ||
-		  pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_SRGB);
+	char screenshotFileName[FS_MAX_PATH] = {};
+	strcat(screenshotFileName, gScreenshotName);
+	strcat(screenshotFileName, (COLOR_SPACE_SDR_SRGB < pSwapChain->mColorSpace) ? ".hdr" : ".png");
+	void* pEncoded = NULL;
+	int encodedSize = 0;
 
-	if (flipRedBlueChannel)
+	if (COLOR_SPACE_SDR_SRGB < pSwapChain->mColorSpace)
 	{
-		int8_t* imageData = ((int8_t*)alloc);
+		// decode pixels
+		ASSERT(TinyImageFormat_CanDecodeLogicalPixelsF(pRenderTarget->mFormat));
+		TinyImageFormat_FetchInput fetchInput = { {(void*)alloc} };
+		uint32_t floatBufferSize = pRenderTarget->mWidth * pRenderTarget->mHeight * sizeof(float4);
+		float* pDecoded = (float*)tf_malloc(floatBufferSize);
+		const bool result = TinyImageFormat_DecodeLogicalPixelsF(pRenderTarget->mFormat, &fetchInput, pRenderTarget->mWidth * pRenderTarget->mHeight, pDecoded);
+		ASSERT(result);
 
-		for (uint32_t h = 0; h < pRenderTarget->mHeight; ++h)
+		pEncoded = tf_malloc(floatBufferSize);
+		stbiw_ctx ctx = {(uint8_t*)pEncoded};
+		stbi_write_hdr_to_func(stbiw_func, &ctx, pRenderTarget->mWidth, pRenderTarget->mHeight, 4, pDecoded);
+		tf_free(pDecoded);
+		encodedSize = ctx.mOffset;
+	}
+	else
+	{
+		// Flip the BGRA to RGBA
+		const bool flipRedBlueChannel = forceFlipRedBlue ||
+			!(pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_UNORM ||
+				pRenderTarget->mFormat == TinyImageFormat_R8G8B8A8_SRGB);
+
+		if (flipRedBlueChannel)
 		{
-			for (uint32_t w = 0; w < pRenderTarget->mWidth; ++w)
-			{
-				uint32_t pixelIndex = (h * pRenderTarget->mWidth + w) * channelCount;
-				int8_t*  pixel = imageData + pixelIndex;
+			int8_t* imageData = ((int8_t*)alloc);
 
-				// Swap blue and red.
-				int8_t r = pixel[0];
-				pixel[0] = pixel[2];
-				pixel[2] = r;
+			for (uint32_t h = 0; h < pRenderTarget->mHeight; ++h)
+			{
+				for (uint32_t w = 0; w < pRenderTarget->mWidth; ++w)
+				{
+					uint32_t pixelIndex = (h * pRenderTarget->mWidth + w) * channelCount;
+					int8_t* pixel = imageData + pixelIndex;
+
+					// Swap blue and red.
+					int8_t r = pixel[0];
+					pixel[0] = pixel[2];
+					pixel[2] = r;
+				}
 			}
 		}
-	}
 
-	if (noAlpha)
-	{
-		uint8_t* imageData = ((uint8_t*)alloc);
-
-		for (uint32_t i = 0; i < pRenderTarget->mWidth * pRenderTarget->mHeight; i++)
+		if (noAlpha)
 		{
-			void* dst = &imageData[i * 3]; //RGB
-			void* src = &imageData[i * 4]; //RGBA
-			memmove(dst, src, byteSize);
+			uint8_t* imageData = ((uint8_t*)alloc);
+
+			for (uint32_t i = 0; i < pRenderTarget->mWidth * pRenderTarget->mHeight; i++)
+			{
+				void* dst = &imageData[i * 3]; //RGB
+				void* src = &imageData[i * 4]; //RGBA
+				memmove(dst, src, byteSize);
+			}
+
+			byteSize = byteSize - 1;
+			channelCount = channelCount - 1;
 		}
 
-		byteSize = byteSize - 1;
-		channelCount = channelCount - 1;
+		// Convert image data to png. Use global stbi_write_png_compression_level to configure compression level
+		stbi_write_png_compression_level = 4; // Default is 8, which takes longer to process
+		pEncoded = stbi_write_png_to_mem(
+			(unsigned char*)alloc, pRenderTarget->mWidth * byteSize, pRenderTarget->mWidth, pRenderTarget->mHeight, channelCount, &encodedSize);
 	}
 
-	// Convert image data to png. Use global stbi_write_png_compression_level to configure compression level
-	stbi_write_png_compression_level = 4; // Default is 8, which takes longer to process
-	int            len = 0;
-	unsigned char* png = stbi_write_png_to_mem(
-		(unsigned char*)alloc, pRenderTarget->mWidth * byteSize, pRenderTarget->mWidth, pRenderTarget->mHeight, channelCount, &len);
-
-	// Save png to disk.
+	// Save screenshot to disk.
 	FileStream fs = {};
-	if (fsOpenStreamFromPath(RD_SCREENSHOTS, gScreenshotName, FM_WRITE, &fs))
+	if (fsOpenStreamFromPath(RD_SCREENSHOTS, screenshotFileName, FM_WRITE, &fs))
 	{
-		LOGF(eINFO, "Writing screenshot to %s", gScreenshotName);
-		VERIFY(fsWriteToStream(&fs, png, (size_t)len) == (size_t)len);
+		LOGF(eINFO, "Writing screenshot to %s", screenshotFileName);
+		VERIFY(fsWriteToStream(&fs, pEncoded, (size_t)encodedSize) == (size_t)encodedSize);
 		VERIFY(fsCloseStream(&fs));
 	}
 	else
@@ -464,7 +502,7 @@ void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool no
 	}
 
 	tf_free(alloc);
-	tf_free(png);
+	tf_free(pEncoded);
 
 #if defined(METAL)
 	if(@available(ios 13.0, *))

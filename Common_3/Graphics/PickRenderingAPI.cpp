@@ -108,7 +108,7 @@ getFenceStatusFn				getFenceStatus;
 waitForFencesFn					waitForFences;
 toggleVSyncFn					toggleVSync;
 
-getRecommendedSwapchainFormatFn getRecommendedSwapchainFormat;
+getSupportedSwapchainFormatFn getSupportedSwapchainFormat;
 getRecommendedSwapchainImageCountFn getRecommendedSwapchainImageCount;
 
 //indirect Draw functions

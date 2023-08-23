@@ -1266,7 +1266,8 @@ public:
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer[0], &pWindow->handle);
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer[0], &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mEnableVsync = false;
 		::addSwapChain(pRenderer[0], &swapChainDesc, &pSwapChain);
 
@@ -1493,7 +1494,7 @@ public:
 		colorRT.mArraySize = 1;
 		colorRT.mClearValue = gClearColor;
 		colorRT.mDepth = 1;
-		colorRT.mFormat = getRecommendedSwapchainFormat(true, true);
+		colorRT.mFormat = pSwapChain->mFormat;
 		colorRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		colorRT.mHeight = mSettings.mHeight;
 		colorRT.mSampleCount = SAMPLE_COUNT_1;
