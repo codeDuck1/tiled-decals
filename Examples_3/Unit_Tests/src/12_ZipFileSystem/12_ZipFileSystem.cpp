@@ -1406,8 +1406,6 @@ public:
 
 		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
-		cmdResetQuery(cmd, pOcclusionQueryPool[gFrameIndex], 0, gMaxOcclusionQueries);
-
 		RenderTargetBarrier barriers[] = {
 			{ pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
 		};
@@ -1423,6 +1421,8 @@ public:
 		const uint32_t sphereStride = sizeof(float) * 6;
 		if (pRenderer->pGpu->mSettings.mOcclusionQueries)
 		{
+			cmdResetQuery(cmd, pOcclusionQueryPool[gFrameIndex], 0, gMaxOcclusionQueries);
+
 			cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw occlsuion Max");
 			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
 			cmdBindPipeline(cmd, pOcclusionMax);
