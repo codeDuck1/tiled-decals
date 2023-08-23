@@ -44,6 +44,7 @@ CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 #endif
     DATA(float4x4, ModelMatrixCapsule, None);
     DATA(float4x4, ModelMatrixCube, None);
+    DATA(float4x4, ModelMatrixOcclusion, None);
 };
 
 VSOutput VS_MAIN(VSInput In)

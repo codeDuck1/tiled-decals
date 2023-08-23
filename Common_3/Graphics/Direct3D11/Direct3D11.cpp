@@ -1337,6 +1337,8 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		gpu->mSettings.mIndirectRootConstant = false;
 		gpu->mSettings.mBuiltinDrawID = false;
 		gpu->mSettings.mTimestampQueries = true;
+		gpu->mSettings.mOcclusionQueries = true;
+		gpu->mSettings.mPipelineStatsQueries = true;
 		gpu->mSettings.mVRAM = gpuDesc[i].mDedicatedVideoMemory;
 
 		//assign device ID
@@ -4166,14 +4168,23 @@ void d3d11_cmdExecuteIndirect(
 /************************************************************************/
 // GPU Query Implementation
 /************************************************************************/
-D3D11_QUERY util_to_dx_query(QueryType type)
+static inline FORGE_CONSTEXPR D3D11_QUERY ToDXQuery(QueryType type)
 {
 	switch (type)
 	{
 		case QUERY_TYPE_TIMESTAMP: return D3D11_QUERY_TIMESTAMP;
 		case QUERY_TYPE_PIPELINE_STATISTICS: return D3D11_QUERY_PIPELINE_STATISTICS;
 		case QUERY_TYPE_OCCLUSION: return D3D11_QUERY_OCCLUSION;
-		default: ASSERT(false && "Invalid query type"); return D3D11_QUERY_OCCLUSION;
+		default: return (D3D11_QUERY)-1;
+	}
+}
+
+static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
+{
+	switch (type)
+	{
+	case QUERY_TYPE_PIPELINE_STATISTICS: return sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS);
+	default: return sizeof(uint64_t);
 	}
 }
 
@@ -4193,7 +4204,9 @@ void d3d11_getTimestampFrequency(Queue* pQueue, double* pFrequency)
 	pContext->End(pDisjointQuery);
 	D3D11_QUERY_DATA_TIMESTAMP_DISJOINT data = {};
 	while (pContext->GetData(pDisjointQuery, &data, sizeof(data), 0) != S_OK)
+	{
 		threadSleep(0);
+	}
 	*pFrequency = (double)data.Frequency;
 
 	SAFE_RELEASE(pDevice);
@@ -4206,19 +4219,21 @@ void d3d11_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 	ASSERT(pDesc);
 	ASSERT(ppQueryPool);
 
-	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool) + pDesc->mQueryCount * sizeof(ID3D11Query*));
+	const uint32_t queryCount = pDesc->mQueryCount * (QUERY_TYPE_TIMESTAMP == pDesc->mType ? 2 : 1);
+
+	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool) + queryCount * sizeof(ID3D11Query*));
 	ASSERT(pQueryPool);
 
-	pQueryPool->mCount = pDesc->mQueryCount;
-	pQueryPool->mDx11.mType = util_to_dx_query(pDesc->mType);
-
+	pQueryPool->mCount = queryCount;
+	pQueryPool->mStride = ToQueryWidth(pDesc->mType);
+	pQueryPool->mDx11.mType = ToDXQuery(pDesc->mType);
 	pQueryPool->mDx11.ppQueries = (ID3D11Query**)(pQueryPool + 1);
 
 	D3D11_QUERY_DESC desc = {};
 	desc.MiscFlags = 0;
-	desc.Query = util_to_dx_query(pDesc->mType);
+	desc.Query = pQueryPool->mDx11.mType;
 
-	for (uint32_t i = 0; i < pDesc->mQueryCount; ++i)
+	for (uint32_t i = 0; i < queryCount; ++i)
 	{
 		pRenderer->mDx11.pDevice->CreateQuery(&desc, &pQueryPool->mDx11.ppQueries[i]);
 	}
@@ -4243,8 +4258,24 @@ void d3d11_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 
 	Renderer*            pRenderer = pCmd->pRenderer;
 	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
-
-	pContext->End(pQueryPool->mDx11.ppQueries[pQuery->mIndex]);
+	D3D11_QUERY type = pQueryPool->mDx11.mType;
+	switch (type)
+	{
+	case D3D11_QUERY_TIMESTAMP:
+	{
+		const uint32_t index = pQuery->mIndex * 2;
+		pContext->End(pQueryPool->mDx11.ppQueries[index]);
+		break;
+	}
+	case D3D11_QUERY_OCCLUSION:
+	case D3D11_QUERY_PIPELINE_STATISTICS:
+	{
+		const uint32_t index = pQuery->mIndex;
+		pContext->Begin(pQueryPool->mDx11.ppQueries[index]);
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
+	}
 }
 
 void d3d11_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)    //-V524
@@ -4255,30 +4286,66 @@ void d3d11_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)    /
 	Renderer*            pRenderer = pCmd->pRenderer;
 	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
-	pContext->End(pQueryPool->mDx11.ppQueries[pQuery->mIndex]);
+	D3D11_QUERY type = pQueryPool->mDx11.mType;
+	switch (type)
+	{
+	case D3D11_QUERY_TIMESTAMP:
+	{
+		const uint32_t index = pQuery->mIndex * 2 + 1;
+		pContext->End(pQueryPool->mDx11.ppQueries[index]);
+		break;
+	}
+	case D3D11_QUERY_OCCLUSION:
+	case D3D11_QUERY_PIPELINE_STATISTICS:
+	{
+		const uint32_t index = pQuery->mIndex;
+		pContext->End(pQueryPool->mDx11.ppQueries[index]);
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
+	}
 }
 
-void d3d11_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+void d3d11_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
-	ASSERT(pCmd);
-	ASSERT(pReadbackBuffer);
+}
 
-	Renderer*            pRenderer = pCmd->pRenderer;
+void d3d11_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+}
+
+void d3d11_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+{
+	ASSERT(pRenderer);
+	ASSERT(pQueryPool);
+	ASSERT(pOutData);
+
+	const D3D11_QUERY type = pQueryPool->mDx11.mType;
+	*pOutData = {};
+
 	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 
-	if (queryCount)
+	switch (type)
 	{
-		D3D11_MAPPED_SUBRESOURCE sub = {};
-		pContext->Map(pReadbackBuffer->mDx11.pResource, 0, D3D11_MAP_READ, 0, &sub);
-		uint64_t* pResults = (uint64_t*)sub.pData;
-
-		for (uint32_t i = startQuery; i < startQuery + queryCount; ++i)
-		{
-			while (pContext->GetData(pQueryPool->mDx11.ppQueries[i], &pResults[i], sizeof(uint64_t), 0) != S_OK)
-				threadSleep(0);
-		}
-
-		pContext->Unmap(pReadbackBuffer->mDx11.pResource, 0);
+	case D3D11_QUERY_TIMESTAMP:
+	{
+		HRESULT valid1 = pContext->GetData(pQueryPool->mDx11.ppQueries[queryIndex * 2], &pOutData->mBeginTimestamp, pQueryPool->mStride, 0);
+		HRESULT valid2 = pContext->GetData(pQueryPool->mDx11.ppQueries[queryIndex * 2 + 1], &pOutData->mEndTimestamp, pQueryPool->mStride, 0);
+		pOutData->mValid = S_OK == valid1 && S_OK == valid2;
+		break;
+	}
+	case D3D11_QUERY_OCCLUSION:
+	{
+		pOutData->mValid = S_OK == pContext->GetData(pQueryPool->mDx11.ppQueries[queryIndex], &pOutData->mOcclusionCounts, pQueryPool->mStride, 0);
+		break;
+	}
+	case D3D11_QUERY_PIPELINE_STATISTICS:
+	{
+		COMPILE_ASSERT(sizeof(pOutData->mPipelineStats) == sizeof(D3D11_QUERY_DATA_PIPELINE_STATISTICS));
+		pOutData->mValid = S_OK == pContext->GetData(pQueryPool->mDx11.ppQueries[queryIndex], &pOutData->mPipelineStats, pQueryPool->mStride, 0);
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
 	}
 }
 /************************************************************************/
@@ -4482,6 +4549,8 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	cmdBeginQuery = d3d11_cmdBeginQuery;
 	cmdEndQuery = d3d11_cmdEndQuery;
 	cmdResolveQuery = d3d11_cmdResolveQuery;
+	cmdResetQuery = d3d11_cmdResetQuery;
+	getQueryData = d3d11_getQueryData;
 	/************************************************************************/
 	// Stats Info Interface
 	/************************************************************************/

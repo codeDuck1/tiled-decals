@@ -1774,25 +1774,34 @@ D3D12_RESOURCE_STATES util_to_dx12_resource_state(ResourceState state)
 	return ret;
 }
 
-D3D12_QUERY_HEAP_TYPE util_to_dx12_query_heap_type(QueryType type)
+static inline FORGE_CONSTEXPR D3D12_QUERY_HEAP_TYPE ToDX12QueryHeapType(QueryType type)
 {
 	switch (type)
 	{
 		case QUERY_TYPE_TIMESTAMP: return D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
 		case QUERY_TYPE_PIPELINE_STATISTICS: return D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS;
 		case QUERY_TYPE_OCCLUSION: return D3D12_QUERY_HEAP_TYPE_OCCLUSION;
-		default: ASSERT(false && "Invalid query heap type"); return D3D12_QUERY_HEAP_TYPE_OCCLUSION;
+		default: return (D3D12_QUERY_HEAP_TYPE)-1;
 	}
 }
 
-D3D12_QUERY_TYPE util_to_dx12_query_type(QueryType type)
+static inline FORGE_CONSTEXPR D3D12_QUERY_TYPE ToDX12QueryType(QueryType type)
 {
 	switch (type)
 	{
 		case QUERY_TYPE_TIMESTAMP: return D3D12_QUERY_TYPE_TIMESTAMP;
 		case QUERY_TYPE_PIPELINE_STATISTICS: return D3D12_QUERY_TYPE_PIPELINE_STATISTICS;
 		case QUERY_TYPE_OCCLUSION: return D3D12_QUERY_TYPE_OCCLUSION;
-		default: ASSERT(false && "Invalid query heap type"); return D3D12_QUERY_TYPE_OCCLUSION;
+		default: return (D3D12_QUERY_TYPE)-1;
+	}
+}
+
+static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
+{
+	switch (type)
+	{
+	case QUERY_TYPE_PIPELINE_STATISTICS: return sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS);
+	default: return sizeof(uint64_t);
 	}
 }
 
@@ -1931,6 +1940,8 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mIndirectRootConstant = true;
 	gpuSettings.mBuiltinDrawID = false;
 	gpuSettings.mTimestampQueries = true;
+	gpuSettings.mOcclusionQueries = true;
+	gpuSettings.mPipelineStatsQueries = true;
 	gpuSettings.mSoftwareVRSSupported = true;
 	gpuSettings.mAllowBufferTextureInSameHeap = pGpuDesc->mFeatureDataOptions.ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2;
 	// compute shader group count
@@ -5716,6 +5727,10 @@ void d3d12_beginCmd(Cmd* pCmd)
 		pCmd->mDx.pBoundDescriptorSets[i] = NULL;
 		pCmd->mDx.mBoundDescriptorSetIndices[i] = -1;
 	}
+
+#if defined(XBOX)
+	pCmd->mDx.mSampleCount = 0;
+#endif
 }
 
 void d3d12_endCmd(Cmd* pCmd)
@@ -5742,6 +5757,9 @@ void d3d12_cmdBindRenderTargets(
 
 	for (uint32_t i = 0; i < renderTargetCount; ++i)
 	{
+#if defined(XBOX)
+		pCmd->mDx.mSampleCount = pRenderTargets[i]->mSampleCount;
+#endif
 		if (!pColorMipSlices && !pColorArraySlices)
 		{
 			rtvs[i] = descriptor_id_to_cpu_handle(
@@ -5771,6 +5789,10 @@ void d3d12_cmdBindRenderTargets(
 
 	if (pDepthStencil)
 	{
+#if defined(XBOX)
+		pCmd->mDx.mSampleCount = pDepthStencil->mSampleCount;
+#endif
+
 		if (-1 == depthMipSlice && -1 == depthArraySlice)
 		{
 			dsv = descriptor_id_to_cpu_handle(
@@ -6711,14 +6733,27 @@ void d3d12_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(pQueryPool);
 
-	pQueryPool->mDx.mType = util_to_dx12_query_type(pDesc->mType);
-	pQueryPool->mCount = pDesc->mQueryCount;
+	const uint32_t queryCount = pDesc->mQueryCount * (QUERY_TYPE_TIMESTAMP == pDesc->mType ? 2 : 1);
+
+	pQueryPool->mDx.mType = ToDX12QueryType(pDesc->mType);
+	pQueryPool->mCount = queryCount;
+	pQueryPool->mStride = ToQueryWidth(pDesc->mType);
 
 	D3D12_QUERY_HEAP_DESC desc = {};
-	desc.Count = pDesc->mQueryCount;
+	desc.Count = queryCount;
 	desc.NodeMask = util_calculate_node_mask(pRenderer, pDesc->mNodeIndex);
-	desc.Type = util_to_dx12_query_heap_type(pDesc->mType);
+	desc.Type = ToDX12QueryHeapType(pDesc->mType);
 	pRenderer->mDx.pDevice->CreateQueryHeap(&desc, IID_ARGS(&pQueryPool->mDx.pQueryHeap));
+	SetObjectName(pQueryPool->mDx.pQueryHeap, pDesc->pName);
+
+	BufferDesc bufDesc = {};
+	bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
+	bufDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+	bufDesc.mSize = queryCount * pQueryPool->mStride;
+	bufDesc.pName = pDesc->pName;
+	bufDesc.mNodeIndex = pDesc->mNodeIndex;
+	bufDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+	addBuffer(pRenderer, &bufDesc, &pQueryPool->mDx.pReadbackBuffer);
 
 	*ppQueryPool = pQueryPool;
 }
@@ -6727,34 +6762,133 @@ void d3d12_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
 	UNREF_PARAM(pRenderer);
 	SAFE_RELEASE(pQueryPool->mDx.pQueryHeap);
+	removeBuffer(pRenderer, pQueryPool->mDx.pReadbackBuffer);
 
 	SAFE_FREE(pQueryPool);
 }
 
 void d3d12_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
-	D3D12_QUERY_TYPE type = pQueryPool->mDx.mType;
+	const D3D12_QUERY_TYPE type = pQueryPool->mDx.mType;
 	switch (type)
 	{
-		case D3D12_QUERY_TYPE_OCCLUSION: break;
-		case D3D12_QUERY_TYPE_BINARY_OCCLUSION: break;
-		case D3D12_QUERY_TYPE_TIMESTAMP: pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, pQuery->mIndex); break;
-		case D3D12_QUERY_TYPE_PIPELINE_STATISTICS: break;
-		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM0: break;
-		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM1: break;
-		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM2: break;
-		case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM3: break;
-		default: break;
+		case D3D12_QUERY_TYPE_TIMESTAMP:
+		{
+			const uint32_t index = pQuery->mIndex * 2;
+			pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, index);
+			break;
+		}
+		case D3D12_QUERY_TYPE_OCCLUSION:
+		{
+#if defined(XBOX)
+			extern void SetOcclusionQueryControl(Cmd * pCmd, uint32_t sampleCount);
+			ASSERT(pCmd->mDx.mSampleCount);
+			SetOcclusionQueryControl(pCmd, pCmd->mDx.mSampleCount);
+#endif
+			const uint32_t index = pQuery->mIndex;
+			pCmd->mDx.pCmdList->BeginQuery(pQueryPool->mDx.pQueryHeap, type, index);
+			break;
+		}
+		case D3D12_QUERY_TYPE_PIPELINE_STATISTICS:
+		{
+			const uint32_t index = pQuery->mIndex;
+			pCmd->mDx.pCmdList->BeginQuery(pQueryPool->mDx.pQueryHeap, type, index);
+			break;
+		}
+		default: ASSERT(false && "Not implemented");
 	}
 }
 
-void d3d12_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery) { cmdBeginQuery(pCmd, pQueryPool, pQuery); }
+void d3d12_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+{ 
+	const D3D12_QUERY_TYPE type = pQueryPool->mDx.mType;
+	const uint32_t         index = pQuery->mIndex * 2 + 1;
+	switch (type)
+	{
+	case D3D12_QUERY_TYPE_TIMESTAMP:
+	{
+		const uint32_t index = pQuery->mIndex * 2 + 1;
+		pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, index);
+		break;
+	}
+	case D3D12_QUERY_TYPE_OCCLUSION:
+	{
+#if defined(XBOX)
+		extern void SetOcclusionQueryControl(Cmd * pCmd, uint32_t sampleCount);
+		SetOcclusionQueryControl(pCmd, 0);
+#endif
+		const uint32_t index = pQuery->mIndex;
+		pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, index);
+		break;
+	}
+	case D3D12_QUERY_TYPE_PIPELINE_STATISTICS:
+	{
+		const uint32_t index = pQuery->mIndex;
+		pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, index);
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
+	}
+}
 
-void d3d12_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, Buffer* pReadbackBuffer, uint32_t startQuery, uint32_t queryCount)
+void d3d12_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
+	ASSERT(pCmd);
+	ASSERT(pQueryPool);
+	ASSERT(queryCount);
+
+	const uint32_t internalQueryCount = (D3D12_QUERY_TYPE_TIMESTAMP == pQueryPool->mDx.mType ? 2 : 1);
 	pCmd->mDx.pCmdList->ResolveQueryData(
-		pQueryPool->mDx.pQueryHeap, pQueryPool->mDx.mType, startQuery, queryCount, pReadbackBuffer->mDx.pResource,
-		startQuery * 8);
+		pQueryPool->mDx.pQueryHeap, pQueryPool->mDx.mType,
+		startQuery * internalQueryCount, queryCount * internalQueryCount,
+		pQueryPool->mDx.pReadbackBuffer->mDx.pResource,
+		(uint64_t)startQuery * internalQueryCount * pQueryPool->mStride);
+}
+
+void d3d12_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+{
+}
+
+void d3d12_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+{
+	ASSERT(pRenderer);
+	ASSERT(pQueryPool);
+	ASSERT(pOutData);
+
+	const D3D12_QUERY_TYPE type = pQueryPool->mDx.mType;
+	*pOutData = {};
+	pOutData->mValid = true;
+
+	const uint32_t queryCount = (D3D12_QUERY_TYPE_TIMESTAMP == pQueryPool->mDx.mType ? 2 : 1);
+	ReadRange range = {};
+	range.mOffset = queryIndex * queryCount * pQueryPool->mStride;
+	range.mSize = queryCount * pQueryPool->mStride;
+	mapBuffer(pRenderer, pQueryPool->mDx.pReadbackBuffer, &range);
+	uint64_t* queries = (uint64_t*)((uint8_t*)pQueryPool->mDx.pReadbackBuffer->pCpuMappedAddress + range.mOffset);
+
+	switch (type)
+	{
+	case D3D12_QUERY_TYPE_TIMESTAMP:
+	{
+		pOutData->mBeginTimestamp = queries[0];
+		pOutData->mEndTimestamp = queries[1];
+		break;
+	}
+	case D3D12_QUERY_TYPE_OCCLUSION:
+	{
+		pOutData->mOcclusionCounts = queries[0];
+		break;
+	}
+	case D3D12_QUERY_TYPE_PIPELINE_STATISTICS:
+	{
+		COMPILE_ASSERT(sizeof(pOutData->mPipelineStats) == sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS));
+		memcpy(&pOutData->mPipelineStats, queries, sizeof(pOutData->mPipelineStats));
+		break;
+	}
+	default: ASSERT(false && "Not implemented");
+	}
+
+	unmapBuffer(pRenderer, pQueryPool->mDx.pReadbackBuffer);
 }
 /************************************************************************/
 // Memory Stats Implementation
@@ -6986,6 +7120,8 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	cmdBeginQuery = d3d12_cmdBeginQuery;
 	cmdEndQuery = d3d12_cmdEndQuery;
 	cmdResolveQuery = d3d12_cmdResolveQuery;
+	cmdResetQuery = d3d12_cmdResetQuery;
+	getQueryData = d3d12_getQueryData;
 	/************************************************************************/
 	// Stats Info Interface
 	/************************************************************************/

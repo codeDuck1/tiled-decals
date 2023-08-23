@@ -125,6 +125,8 @@ removeQueryPoolFn				removeQueryPool;
 cmdBeginQueryFn					cmdBeginQuery;
 cmdEndQueryFn					cmdEndQuery;
 cmdResolveQueryFn				cmdResolveQuery;
+cmdResetQueryFn					cmdResetQuery;
+getQueryDataFn					getQueryData;
 /************************************************************************/
 // Stats Info Interface
 /************************************************************************/

@@ -78,24 +78,24 @@ static void calculateTimes(Cmd* pCmd, GpuProfiler* pGpuProfiler, uint32_t index)
 	if (!pRoot || !pRoot->mStarted)
 		return;
 
-	ASSERT(pGpuProfiler->pTimeStamp != NULL && "Time stamp readback buffer is not mapped");
-
 	uint64_t       elapsedTime = 0;
 	const uint32_t historyIndex = pRoot->mHistoryIndex;
 
 	const uint32_t id = pRoot->mIndex;
-	const uint64_t timeStamp1 = pGpuProfiler->pTimeStamp[id * 2];
-	const uint64_t timeStamp2 = pGpuProfiler->pTimeStamp[id * 2 + 1];
+	QueryData timestamp = {};
+	getQueryData(pGpuProfiler->pRenderer, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], id, &timestamp);
+	const uint64_t timestamp1 = timestamp.mBeginTimestamp;
+	const uint64_t timestamp2 = timestamp.mEndTimestamp;
 
-	elapsedTime = timeStamp2 - timeStamp1;
-	if (timeStamp2 <= timeStamp1)
+	elapsedTime = timestamp2 - timestamp1;
+	if (timestamp2 <= timestamp1)
 	{
 		elapsedTime = 0;
 	}
 	else
 	{
-		pRoot->mStartGpuTime = timeStamp1;
-		pRoot->mEndGpuTime = timeStamp2;
+		pRoot->mStartGpuTime = timestamp1;
+		pRoot->mEndGpuTime = timestamp2;
 		pRoot->mGpuTime = elapsedTime;
 		pRoot->mGpuMinTime = min(pRoot->mGpuMinTime, elapsedTime);
 		pRoot->mGpuMaxTime = max(pRoot->mGpuMaxTime, elapsedTime);
@@ -165,29 +165,12 @@ void addGpuProfiler(Renderer* pRenderer, Queue* pQueue, GpuProfiler** ppGpuProfi
 	const uint32_t nodeIndex = pQueue->mNodeIndex;
 	QueryPoolDesc  queryHeapDesc = {};
 	queryHeapDesc.mNodeIndex = nodeIndex;
-	queryHeapDesc.mQueryCount = GpuProfiler::MAX_TIMERS * 2;
+	queryHeapDesc.mQueryCount = GpuProfiler::MAX_TIMERS;
 	queryHeapDesc.mType = QUERY_TYPE_TIMESTAMP;
-
-	BufferDesc bufDesc = {};
-#if defined(METAL)
-	bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_ONLY;
-#else
-	bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
-#endif
-
-	bufDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-	bufDesc.mSize = GpuProfiler::MAX_TIMERS * sizeof(uint64_t) * 2;
-	bufDesc.pName = "GPU Profiler ReadBack Buffer";
-	bufDesc.mNodeIndex = nodeIndex;
-	bufDesc.mStartState = RESOURCE_STATE_COPY_DEST;
 
 	for (uint32_t i = 0; i < GpuProfiler::NUM_OF_FRAMES; ++i)
 	{
 		addQueryPool(pRenderer, &queryHeapDesc, &pGpuProfiler->pQueryPool[i]);
-		BufferLoadDesc loadDesc = {};
-		loadDesc.mDesc = bufDesc;
-		loadDesc.ppBuffer = &pGpuProfiler->pReadbackBuffer[i];
-		addResource(&loadDesc, NULL);
 	}
 
 	getTimestampFrequency(pQueue, &pGpuProfiler->mGpuTimeStampFrequency);
@@ -208,7 +191,6 @@ void removeGpuProfiler(struct GpuProfiler* pGpuProfiler)
 {
 	for (uint32_t i = 0; i < GpuProfiler::NUM_OF_FRAMES; ++i)
 	{
-		removeResource(pGpuProfiler->pReadbackBuffer[i]);
 		removeQueryPool(pGpuProfiler->pRenderer, pGpuProfiler->pQueryPool[i]);
 	}
 
@@ -282,7 +264,7 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	if (isRoot)
 #endif
 	{
-		QueryDesc desc = { 2 * node->mIndex };
+		QueryDesc desc = { node->mIndex };
 		cmdBeginQuery(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], &desc);
 	}
 
@@ -304,7 +286,7 @@ void cmdEndGpuTimestampQuery(Cmd* pCmd, struct GpuProfiler* pGpuProfiler, bool i
 #endif
 	{
 		// Record gpu time
-		QueryDesc desc = { 2 * pGpuProfiler->pCurrentNode->mIndex + 1 };
+		QueryDesc desc = { pGpuProfiler->pCurrentNode->mIndex };
 		cmdEndQuery(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], &desc);
 	}
 
@@ -388,17 +370,19 @@ void cmdBeginGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken, bool bUseMar
 	if (!pGpuProfiler)
 		return;
 
+	uint32_t nextIndex = (pGpuProfiler->mBufferIndex + 1) % GpuProfiler::NUM_OF_FRAMES;
+	pGpuProfiler->mBufferIndex = nextIndex;
+
+	calculateTimes(pCmd, pGpuProfiler, 0);
+
+	if (pGpuProfiler->mCurrentTimerCount)
+	{
+		cmdResetQuery(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0, pGpuProfiler->mCurrentTimerCount);
+	}
+
 	// Use the max timer count so that Vulkan doesn't fail to reset queries dynamically removed and added at runtime.
 	if (pGpuProfiler->mMaxTimerCount < pGpuProfiler->mCurrentTimerCount)
 		pGpuProfiler->mMaxTimerCount = pGpuProfiler->mCurrentTimerCount;
-
-	// resolve last frame
-	cmdResolveQuery(
-		pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], pGpuProfiler->pReadbackBuffer[pGpuProfiler->mBufferIndex], 0,
-		pGpuProfiler->mCurrentTimerCount * 2);
-
-	uint32_t nextIndex = (pGpuProfiler->mBufferIndex + 1) % GpuProfiler::NUM_OF_FRAMES;
-	pGpuProfiler->mBufferIndex = nextIndex;
 
 	pGpuProfiler->mCurrentTimerCount = 0;
 
@@ -414,21 +398,9 @@ void cmdEndGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken)
 
 	cmdEndGpuTimestampQuery(pCmd, pGpuProfiler, true);
 
-	// readback n + 1 frame
-	ReadRange range = {};
-	range.mOffset = 0;
-	range.mSize = max(sizeof(uint64_t) * 2, (pGpuProfiler->mCurrentTimerCount) * sizeof(uint64_t) * 2);
-
-	Buffer* buffer = pGpuProfiler->pReadbackBuffer[pGpuProfiler->mBufferIndex];
-	mapBuffer(pCmd->pRenderer, buffer, &range);
-	if (buffer->pCpuMappedAddress)
-	{
-		pGpuProfiler->pTimeStamp = (uint64_t*)buffer->pCpuMappedAddress;
-		calculateTimes(pCmd, pGpuProfiler, 0);
-		unmapBuffer(pCmd->pRenderer, buffer);
-	}
-
-	pGpuProfiler->pTimeStamp = NULL;
+	cmdResolveQuery(
+		pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0,
+		pGpuProfiler->mCurrentTimerCount);
 }
 
 ProfileToken cmdBeginGpuTimestampQuery(Cmd* pCmd, ProfileToken nProfileToken, const char* pName, bool bUseMarker)

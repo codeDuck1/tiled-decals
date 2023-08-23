@@ -16,6 +16,8 @@
   <ItemGroup>
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\basic.frag.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\basic.vert.fsl" />
+    <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\occlusion.frag.fsl" />
+    <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\occlusion.vert.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\skybox.vert.fsl" />

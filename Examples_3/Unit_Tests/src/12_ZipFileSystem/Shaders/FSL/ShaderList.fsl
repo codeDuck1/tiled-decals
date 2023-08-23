@@ -22,3 +22,11 @@
 #include "zipTexture.vert.fsl"
 #end
 
+#frag FT_MULTIVIEW occlusion.frag
+#include "occlusion.frag.fsl"
+#end
+
+#vert FT_MULTIVIEW occlusion.vert
+#include "occlusion.vert.fsl"
+#end
+

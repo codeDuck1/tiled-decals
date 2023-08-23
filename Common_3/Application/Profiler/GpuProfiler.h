@@ -65,9 +65,7 @@ typedef struct GpuProfiler
 	static const uint32_t MAX_TIMERS = 512;
 
 	Renderer*             pRenderer = {};
-	Buffer*               pReadbackBuffer[NUM_OF_FRAMES] = {};
 	QueryPool*            pQueryPool[NUM_OF_FRAMES] = {};
-	uint64_t*             pTimeStamp = NULL;
 	double                mGpuTimeStampFrequency = 0.0;
 
 	uint32_t mProfilerIndex = 0;
