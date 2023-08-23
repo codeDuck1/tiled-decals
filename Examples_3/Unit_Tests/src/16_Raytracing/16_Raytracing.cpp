@@ -1367,7 +1367,6 @@ public:
 	{
 		SwapChainDesc swapChainDesc = {};
 		swapChainDesc.mColorClearValue = {};
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
 		swapChainDesc.mEnableVsync = false;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
@@ -1375,6 +1374,8 @@ public:
 		swapChainDesc.ppPresentQueues = &pQueue;
 		swapChainDesc.mPresentQueueCount = 1;
 		swapChainDesc.mWindowHandle = pWindow->handle;
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
 		return pSwapChain != NULL;

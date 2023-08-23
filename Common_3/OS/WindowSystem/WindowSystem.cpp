@@ -195,7 +195,7 @@ void wndUpdateClipCursor(void* pUserData)
 void wndTakeScreenshot(void* pUserData)
 {
 	char screenShotName[256];
-	snprintf(screenShotName, sizeof(screenShotName), "%s_%s.png", gAppName, gScriptNameBuffer);
+	snprintf(screenShotName, sizeof(screenShotName), "%s_%s", gAppName, gScriptNameBuffer);
 
 	setCaptureScreenshot(screenShotName);
 }

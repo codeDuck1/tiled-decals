@@ -852,7 +852,7 @@ public:
 		desc.mMipLevels = 1;
 		desc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
 		desc.mSampleCount = SAMPLE_COUNT_4;
-		desc.mFormat = getRecommendedSwapchainFormat(true, true);
+		desc.mFormat = pSwapChain->mFormat;
 		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		desc.mClearValue.r = 0.0f;
 		desc.mClearValue.g = 0.0f;
@@ -947,7 +947,8 @@ public:
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
-		swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(true, true);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 

@@ -3958,7 +3958,7 @@ void gl_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 /************************************************************************/
 // Utility functions
 /************************************************************************/
-TinyImageFormat gl_getRecommendedSwapchainFormat(bool hintHDR, bool hintSRGB)
+TinyImageFormat gl_getSupportedSwapchainFormat(Renderer *pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
 	return TinyImageFormat_R8G8B8A8_UNORM;
 }
@@ -4292,7 +4292,7 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	waitForFences = gl_waitForFences;
 	toggleVSync = gl_toggleVSync;
 
-	getRecommendedSwapchainFormat = gl_getRecommendedSwapchainFormat;
+	getSupportedSwapchainFormat = gl_getSupportedSwapchainFormat;
 	getRecommendedSwapchainImageCount = gl_getRecommendedSwapchainImageCount;
 
 	//indirect Draw functions

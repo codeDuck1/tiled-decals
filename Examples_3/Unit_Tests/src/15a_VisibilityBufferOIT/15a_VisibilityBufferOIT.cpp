@@ -102,13 +102,6 @@ struct ConfigSettings
 
 #define SCENE_SCALE 50.0f
 
-// Rendering modes
-typedef enum RenderMode
-{
-	RENDERMODE_VISBUFF = 0,
-	RENDERMODE_COUNT = 1
-} RenderMode;
-
 typedef enum OutputMode
 {
 	OUTPUT_MODE_SDR = 0,
@@ -301,9 +294,6 @@ float gTotalElpasedTime;
 typedef struct AppSettings
 {
 	OutputMode mOutputMode = OUTPUT_MODE_SDR;
-
-	// Current active rendering mode
-	RenderMode mRenderMode = RENDERMODE_VISBUFF;
 
 	LightingMode mLightingMode = LIGHTING_PBR;
 
@@ -751,10 +741,7 @@ void SetupDebugTexturesWindow()
 	static const Texture* VBRTs[6];
 	int textureCount = 0;
 
-	if (gAppSettings.mRenderMode == RENDERMODE_VISBUFF)
-	{
-		VBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
-	}
+	VBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
 	VBRTs[textureCount++] = pRenderTargetShadow->pTexture;
 	ASSERT(textureCount <= (int)(sizeof(VBRTs)/sizeof(VBRTs[0])));
 
@@ -829,37 +816,6 @@ static uint32_t gSceneHeight = 0;
 class VisibilityBufferOIT : public IApp
 {
 public:
-
-	void SetHDRMetaData()
-	{
-#if defined(DIRECT3D12)
-#if !defined(XBOX)
-		// Currently only D3D12 is supported
-		if (pRenderer->mRendererApi != RendererApi::RENDERER_API_D3D12)
-			return;
-
-		// Clean the hdr metadata if the display doesn't support HDR
-
-		DXGI_COLOR_SPACE_TYPE colorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
-
-		if (gAppSettings.mCurrentSwapChainColorSpace == ColorSpace_Rec2020)
-		{
-			colorSpace = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
-		}
-		else if (gAppSettings.mCurrentSwapChainColorSpace == ColorSpace_P3D65)
-		{
-		}
-
-		UINT colorSpaceSupport = 0;
-		if (SUCCEEDED(pSwapChain->mDx.pSwapChain->CheckColorSpaceSupport(colorSpace, &colorSpaceSupport)) &&
-			((colorSpaceSupport & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT))
-		{
-			pSwapChain->mDx.pSwapChain->SetColorSpace1(colorSpace);
-		}
-#endif
-#endif
-	}
-
 	bool Init()
 	{
 		// When we change RenderAPI we need to reset these because otherwise we won't populate the PreSkin data in the vertex buffers buffers
@@ -1589,8 +1545,6 @@ public:
 
 		/************************************************************************/
 		/************************************************************************/
-		// DirectX 12 Only
-#if defined(DIRECT3D12)
 		if ( pRenderer->pGpu->mSettings.mHDRSupported )
 		{
 			static const char*      outputModeNames[] = { "SDR", "HDR10" };
@@ -1601,7 +1555,6 @@ public:
 			outputMode.mCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
 			luaRegisterWidget( uiCreateComponentWidget( pGuiWindow, "Output Mode", &outputMode, WIDGET_TYPE_DROPDOWN ) );
 		}
-#endif
 
 		static const char* lightingModeNames[] = { "Phong", "Physically Based Rendering" };
 
@@ -2005,11 +1958,6 @@ public:
 				return false;
 
 			addRenderTargets();
-
-			if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
-			{
-				SetHDRMetaData();
-			}
 
 			SetupDebugTexturesWindow();
 
@@ -3053,10 +3001,14 @@ public:
 		swapChainDesc.mWidth = gSceneWidth;
 		swapChainDesc.mHeight = gSceneHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
+
 		if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
+		{
 			swapChainDesc.mColorFormat = TinyImageFormat_R10G10B10A2_UNORM;
-		else
-			swapChainDesc.mColorFormat = getRecommendedSwapchainFormat(false, true);
+			swapChainDesc.mColorSpace = COLOR_SPACE_P2020;
+		}
 
 		swapChainDesc.mColorClearValue = { {1, 1, 1, 1} };
 		swapChainDesc.mEnableVsync = false;
@@ -3159,7 +3111,7 @@ public:
 		msaaRTDesc.mClearValue = optimizedColorClearBlack;
 		msaaRTDesc.mDepth = 1;
 		msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		msaaRTDesc.mFormat = gAppSettings.mOutputMode == OutputMode::OUTPUT_MODE_SDR ? getRecommendedSwapchainFormat(false, true) : TinyImageFormat_R10G10B10A2_UNORM;
+		msaaRTDesc.mFormat = pSwapChain->mFormat;
 		msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		msaaRTDesc.mHeight = height;
 		msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
@@ -3177,7 +3129,7 @@ public:
 		postProcRTDesc.mClearValue = {{0.0f, 0.0f, 0.0f, 0.0f}};
 		postProcRTDesc.mDepth = 1;
 		postProcRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		postProcRTDesc.mFormat = gAppSettings.mOutputMode == OutputMode::OUTPUT_MODE_SDR ? getRecommendedSwapchainFormat(false, true) : TinyImageFormat_R10G10B10A2_UNORM;
+		postProcRTDesc.mFormat = pSwapChain->mFormat;
 		postProcRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		postProcRTDesc.mHeight = height;
 		postProcRTDesc.mWidth = width;
@@ -3195,7 +3147,7 @@ public:
 		GRRTDesc.mClearValue = {{0.0f, 0.0f, 0.0f, 1.0f}};
 		GRRTDesc.mDepth = 1;
 		GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		GRRTDesc.mFormat = gAppSettings.mOutputMode == OutputMode::OUTPUT_MODE_SDR ? getRecommendedSwapchainFormat(false, true) : TinyImageFormat_R10G10B10A2_UNORM;
+		GRRTDesc.mFormat = pSwapChain->mFormat;
 		GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 		GRRTDesc.mHeight = height;
 		GRRTDesc.mWidth = width;
@@ -3962,6 +3914,7 @@ public:
 		pipelineSettingsCurveConversion.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		pipelineSettingsCurveConversion.pRootSignature = pRootSigCurveConversionPass;
 		pipelineSettingsCurveConversion.pShaderProgram = pShaderCurveConversion;
+		pipelineDesc.pName = "Curve Conversion";
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineCurveConversionPass);
 
 		/************************************************************************/
@@ -4701,16 +4654,6 @@ public:
 				memset(gComputeSemaphores, 0, sizeof(gComputeSemaphores));
 			}
 		}
-
-		// Render mode
-		{
-			static RenderMode gPrevRenderMode = gAppSettings.mRenderMode;
-			if (gPrevRenderMode != gAppSettings.mRenderMode)
-			{
-				SetupDebugTexturesWindow();
-				gPrevRenderMode = gAppSettings.mRenderMode;
-			}
-		}
 	}
 	/************************************************************************/
 	// Rendering
@@ -4945,14 +4888,11 @@ public:
 	{
 		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Shadow Pass");
 
-		if (gAppSettings.mRenderMode == RENDERMODE_VISBUFF)
-		{
-			RenderTargetBarrier rtBarriers[] = {
-					{ pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-					{ pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rtBarriers);
-		}
+		RenderTargetBarrier rtBarriers[] = {
+				{ pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+				{ pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
+		};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rtBarriers);
 
 		drawShadowMapPass(cmd, gGraphicsProfileToken, frameIdx);
 		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
@@ -4960,25 +4900,22 @@ public:
 		BufferBarrier oitGeomCountBarrier = { pGeometryCountBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 		cmdResourceBarrier(cmd, 1, &oitGeomCountBarrier, 0, NULL, 0, NULL);
 
-		if (gAppSettings.mRenderMode == RENDERMODE_VISBUFF)
-		{
-			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Filling Pass");
-			drawVisibilityBufferPass(cmd, gGraphicsProfileToken, frameIdx);
-			RenderTargetBarrier barriers[] = {
-				{ pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-				{ pRenderTargetShadow, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-				{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pDepthBufferOIT, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, barriers);
-			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Filling Pass");
+		drawVisibilityBufferPass(cmd, gGraphicsProfileToken, frameIdx);
+		RenderTargetBarrier barriers[] = {
+			{ pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+			{ pRenderTargetShadow, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+			{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
+			{ pDepthBufferOIT, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
+		};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, barriers);
+		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 
-			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Shading Pass");
+		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Shading Pass");
 
-			drawVisibilityBufferShade(cmd, frameIdx);
+		drawVisibilityBufferShade(cmd, frameIdx);
 
-			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-		}
+		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 	}
 
 	void drawSkybox(Cmd* cmd, int frameIdx)

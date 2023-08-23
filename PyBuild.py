@@ -224,7 +224,7 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		outputImagePath = os.path.join(resultsUTDirectory, outputImage)
 		shutil.copy(outputImagePath, shotImagesDir)
 		# Check if an image is not part of the reference set.
-		if outputImage not in referenceImageSet:
+		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
 			print("FAILED:", outputImage, "not in reference set. Add it to JenkinsReferenceImages.")
 			result = False
 	
