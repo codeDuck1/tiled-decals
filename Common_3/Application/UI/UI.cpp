@@ -2595,6 +2595,13 @@ void exitUserInterface()
 		removeResource(pUserInterface->mFontTextures[i]);
 
 	arrfree(pUserInterface->mFontTextures);
+
+	// Resources can no longer be used. Force ImGui to clear all use:
+	{
+		ImGui::SetCurrentContext(pUserInterface->context);
+		ImGui::NewFrame();
+		ImGui::EndFrame();
+	}
 #endif
 }
 
