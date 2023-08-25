@@ -85,6 +85,7 @@ static bool    gShowPlatformUI = true;
 
 /// CPU
 static CpuInfo gCpu;
+static OSInfo gOsInfo = {};
 
 /// VSync Toggle
 static UIComponent* pToggleVSyncWindow = NULL;
@@ -94,6 +95,11 @@ static UIComponent* pToggleVSyncWindow = NULL;
 //------------------------------------------------------------------------
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+OSInfo* getOsInfo()
+{
+	return &gOsInfo;
 }
 
 ThermalStatus getThermalStatus()
@@ -287,12 +293,18 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
 		if (ret == 0)
     	{
-			LOGF(LogLevel::eINFO, "Operating System: Linux, %s, %s, %s, %s", details.sysname, details.release, details.version, details.machine);
+			snprintf(gOsInfo.osName, 256, "%s %s", details.sysname, details.release);
+			snprintf(gOsInfo.osVersion, 256, "%s", details.version);
+			snprintf(gOsInfo.osDeviceName, 256, "%s", details.machine);
 		}
 		else
 		{
-			LOGF(LogLevel::eINFO, "Operating System: Linux Unknown");
+			snprintf(gOsInfo.osName, 256, "Linux Unknown");
+			snprintf(gOsInfo.osVersion, 256, "Unknown");
+			snprintf(gOsInfo.osDeviceName, 256, "Unknown");
 		}
+
+		LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, gOsInfo.osVersion, gOsInfo.osDeviceName);
 	}
 
 	pApp = app;

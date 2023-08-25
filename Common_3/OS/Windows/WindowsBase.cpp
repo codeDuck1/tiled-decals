@@ -69,6 +69,7 @@ static ResetDesc gResetDescriptor = { RESET_TYPE_NONE };
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
 /// CPU
 static CpuInfo gCpu;
+static OSInfo gOsInfo = {};
 
 // UI
 static UIComponent* pAPISwitchingComponent = NULL;
@@ -150,6 +151,11 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+OSInfo* getOsInfo()
+{
+	return &gOsInfo;
 }
 
 void getOsVersion(ULONG& majorVersion, ULONG& minorVersion, ULONG& buildNumber)
@@ -394,7 +400,10 @@ int WindowsMain(int argc, char** argv, IApp* app)
 	ULONG minorVersion = 0;
 	ULONG buildNumber = 0;
 	getOsVersion(majorVersion, minorVersion, buildNumber);
-	LOGF(LogLevel::eINFO, "Operating System: Windows (PC) %lu.%lu (Build: %lu)", majorVersion, minorVersion, buildNumber);
+	snprintf(gOsInfo.osName, 256, "Windows PC");
+	snprintf(gOsInfo.osVersion, 256, "%lu.%lu (Build: %lu)", majorVersion, minorVersion, buildNumber);
+	snprintf(gOsInfo.osDeviceName, 256, "Unknown");
+	LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, gOsInfo.osVersion, gOsInfo.osDeviceName);
 
 #ifdef ENABLE_FORGE_STACKTRACE_DUMP
 	if (!WindowsStackTrace::Init())

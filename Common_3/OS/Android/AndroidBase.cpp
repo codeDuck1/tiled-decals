@@ -33,10 +33,6 @@
 #include <sys/system_properties.h>
 #include <memory_advice/memory_advice.h>
 
-#if !defined(PROP_VALUE_MAX)
-#define PROP_VALUE_MAX 255
-#endif
-
 #if defined(GLES)
 #include <GLES2/gl2.h>
 #include <EGL/egl.h>
@@ -78,6 +74,7 @@ static errorMessagePopupCallbackFn gErrorMessagePopupCallback = NULL;
 
 /// CPU
 static CpuInfo gCpu;
+static OSInfo gOsInfo = {};
 
 /// UI
 static UIComponent* pAPISwitchingWindow = NULL;
@@ -102,6 +99,11 @@ extern bool isLoaded;
 //------------------------------------------------------------------------
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+OSInfo* getOsInfo()
+{
+	return &gOsInfo;
 }
 
 extern "C"
@@ -473,13 +475,12 @@ int AndroidMain(void* param, IApp* app)
 
 	initLog(app->GetName(), DEFAULT_LOG_LEVEL);
 
-	char sdkVersionStr[PROP_VALUE_MAX + 1] = {};
-	char modelStr[PROP_VALUE_MAX + 1] = {};
-	bool knownVersion = __system_property_get("ro.build.version.sdk", sdkVersionStr);
-	bool knownModel = __system_property_get("ro.product.model", modelStr);
-	LOGF(LogLevel::eINFO, "Operating System: Android %s, %s", knownVersion ? sdkVersionStr : "Unknown Version", knownModel ? modelStr : "Unknown Model");
-
-    JNIEnv* pJavaEnv;
+	snprintf(gOsInfo.osName, 256, "Android");
+	bool knownVersion = __system_property_get("ro.build.version.sdk", gOsInfo.osVersion);
+	bool knownModel = __system_property_get("ro.product.model", gOsInfo.osDeviceName);
+	LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, knownVersion ? gOsInfo.osVersion : "Unknown Version", knownModel ? gOsInfo.osDeviceName : "Unknown Model");
+    
+	JNIEnv* pJavaEnv;
     android_app->activity->vm->AttachCurrentThread(&pJavaEnv, NULL);
 
 	// Set the callback to process system events
