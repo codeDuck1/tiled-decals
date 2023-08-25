@@ -77,6 +77,7 @@ static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 
 /// CPU
 static CpuInfo gCpu;
+static OSInfo gOsInfo = {};
 
 static IApp* pApp = NULL;
 extern IApp* pWindowAppRef;
@@ -256,6 +257,11 @@ unsigned getTimeSinceStart()
 
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+OSInfo* getOsInfo()
+{
+	return &gOsInfo;
 }
 //-----//------------------------------------------------------------------------
 // MARK: PLATFORM LAYER CORE SUBSYSTEMS
@@ -495,7 +501,10 @@ char benchmarkOutput[1024] = { "\0" };
 		NSString *strSysVersion = [[UIDevice currentDevice] systemVersion];
 		NSString *strModel = [[UIDevice currentDevice] model];
 				
-		LOGF(LogLevel::eINFO, "Operating System: %s %s, %s", strSysName.UTF8String, strSysVersion.UTF8String, strModel.UTF8String);
+		snprintf(gOsInfo.osName, 256, "%s", strSysName.UTF8String);
+		snprintf(gOsInfo.osVersion, 256, "%s", strSysVersion.UTF8String);
+		snprintf(gOsInfo.osDeviceName, 256, "%s", strModel.UTF8String);
+		LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, gOsInfo.osVersion, gOsInfo.osDeviceName);
 
 		pSettings = &pApp->mSettings;
 

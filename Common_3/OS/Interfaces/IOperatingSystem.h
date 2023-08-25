@@ -375,6 +375,15 @@ inline const char* getMemoryStateString(MemoryState state)
 FORGE_API MemoryState getMemoryState(void);
 #endif
 
+typedef struct OSInfo
+{
+	char osName[256];
+	char osVersion[256];
+	char osDeviceName[256];
+} OSInfo;
+
+FORGE_API OSInfo* getOsInfo(void);
+
 //------------------------------------------------------------------------
 // PLATFORM LAYER
 //------------------------------------------------------------------------

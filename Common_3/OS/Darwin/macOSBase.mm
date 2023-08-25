@@ -73,6 +73,7 @@ static bool    gBaseSubsystemAppDrawn = false;
 
 /// CPU
 static CpuInfo gCpu;
+static OSInfo gOsInfo = {};
 
 extern MonitorDesc* gMonitors;
 extern uint32_t      gMonitorCount;
@@ -264,6 +265,11 @@ unsigned getTimeSinceStart() { return (unsigned)time(NULL); }
 
 CpuInfo* getCpuInfo() {
 	return &gCpu;
+}
+
+OSInfo* getOsInfo()
+{
+	return &gOsInfo;
 }
 //------------------------------------------------------------------------
 // MARK: PLATFORM LAYER CORE SUBSYSTEMS
@@ -585,8 +591,11 @@ char benchmarkOutput[1024] = { "\0" };
 		initLog(pApp->GetName(), DEFAULT_LOG_LEVEL);
 
 		NSString *version = [[NSProcessInfo processInfo] operatingSystemVersionString];
-
-		LOGF(LogLevel::eINFO, "Operating System: MacOS %s", version.UTF8String);
+		
+		snprintf(gOsInfo.osName, 256, "MacOS");
+		snprintf(gOsInfo.osVersion, 256, "%s", version.UTF8String);
+		snprintf(gOsInfo.osDeviceName, 256, "Unknown");
+		LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, gOsInfo.osVersion, gOsInfo.osDeviceName);
 
 		collectMonitorInfo();
 
