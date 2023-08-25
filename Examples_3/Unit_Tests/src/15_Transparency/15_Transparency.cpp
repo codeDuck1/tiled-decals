@@ -43,11 +43,13 @@
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
+
+#include "Shaders/Shared.h"
+
 
 //input
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
-
-#include "Shaders/Shared.h"
 
 #define FOREACH_SETTING(X) \
 	X(EnableAOIT, 0)
@@ -81,8 +83,8 @@ const uint32_t gDataBufferCount = 2;
 typedef struct ParticleVertex
 {
 	float3 mPosition;
-	float3 mNormal;
-	float2 mUV;
+	uint32_t mNormal; // packed normal
+	uint32_t mUV; // packed uv
 } ParticleVertex;
 
 typedef struct Material
@@ -708,7 +710,6 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 
-
 		INIT_STRUCT(gGpuSettings);
 
 		ExtendedSettings extendedSettings = {};
@@ -1078,6 +1079,14 @@ public:
 			}
 
 			// Update vertex buffers
+			static uint packedNorm = packFloat3DirectionToHalf2(float3(0.0f, 1.0f, 0.0f));
+			static uint packedUV0 = packFloat2ToHalf2(float2(0.0f, 0.0f));
+			static uint packedUV1 = packFloat2ToHalf2(float2(0.0f, 1.0f));
+			static uint packedUV2 = packFloat2ToHalf2(float2(1.0f, 0.0f));
+			static uint packedUV3 = packFloat2ToHalf2(float2(1.0f, 1.0f));
+			static uint packedUV4 = packFloat2ToHalf2(float2(1.0f, 0.0f));
+			static uint packedUV5 = packFloat2ToHalf2(float2(0.0f, 1.0f));
+
 			if (gTransparencyType == TRANSPARENCY_TYPE_ALPHA_BLEND && gAlphaBlendSettings.mSortParticles)
 			{
 				float2* sortedArray = (float2*)tf_malloc(pParticleSystem->mLifeParticleCount * sizeof(float2));
@@ -1090,12 +1099,12 @@ public:
 				for (uint j = 0; j < pParticleSystem->mLifeParticleCount; ++j)
 				{
 					vec3 pos = pParticleSystem->mParticlePositions[(int)sortedArray[pParticleSystem->mLifeParticleCount - j - 1][1]];
-					particleVertexData[j * 6 + 0] = { v3ToF3(pos - camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 0.0f) };
-					particleVertexData[j * 6 + 1] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
-					particleVertexData[j * 6 + 2] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
-					particleVertexData[j * 6 + 3] = { v3ToF3(pos + camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 1.0f) };
-					particleVertexData[j * 6 + 4] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
-					particleVertexData[j * 6 + 5] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
+					particleVertexData[j * 6 + 0] = { v3ToF3(pos - camUp - camRight), packedNorm, packedUV0 };
+					particleVertexData[j * 6 + 1] = { v3ToF3(pos + camUp - camRight), packedNorm, packedUV1 };
+					particleVertexData[j * 6 + 2] = { v3ToF3(pos - camUp + camRight), packedNorm, packedUV2 };
+					particleVertexData[j * 6 + 3] = { v3ToF3(pos + camUp + camRight), packedNorm, packedUV3 };
+					particleVertexData[j * 6 + 4] = { v3ToF3(pos - camUp + camRight), packedNorm, packedUV4 };
+					particleVertexData[j * 6 + 5] = { v3ToF3(pos + camUp - camRight), packedNorm, packedUV5 };
 				}
 
 				tf_free(sortedArray);
@@ -1105,12 +1114,12 @@ public:
 				for (uint j = 0; j < pParticleSystem->mLifeParticleCount; ++j)
 				{
 					vec3 pos = pParticleSystem->mParticlePositions[j];
-					particleVertexData[j * 6 + 0] = { v3ToF3(pos - camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 0.0f) };
-					particleVertexData[j * 6 + 1] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
-					particleVertexData[j * 6 + 2] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
-					particleVertexData[j * 6 + 3] = { v3ToF3(pos + camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 1.0f) };
-					particleVertexData[j * 6 + 4] = { v3ToF3(pos - camUp + camRight), float3(0.0f, 1.0f, 0.0f), float2(1.0f, 0.0f) };
-					particleVertexData[j * 6 + 5] = { v3ToF3(pos + camUp - camRight), float3(0.0f, 1.0f, 0.0f), float2(0.0f, 1.0f) };
+					particleVertexData[j * 6 + 0] = { v3ToF3(pos - camUp - camRight), packedNorm, packedUV0 };
+					particleVertexData[j * 6 + 1] = { v3ToF3(pos + camUp - camRight), packedNorm, packedUV1 };
+					particleVertexData[j * 6 + 2] = { v3ToF3(pos - camUp + camRight), packedNorm, packedUV2 };
+					particleVertexData[j * 6 + 3] = { v3ToF3(pos + camUp + camRight), packedNorm, packedUV3 };
+					particleVertexData[j * 6 + 4] = { v3ToF3(pos - camUp + camRight), packedNorm, packedUV4 };
+					particleVertexData[j * 6 + 5] = { v3ToF3(pos + camUp - camRight), packedNorm, packedUV5 };
 				}
 			}
 
