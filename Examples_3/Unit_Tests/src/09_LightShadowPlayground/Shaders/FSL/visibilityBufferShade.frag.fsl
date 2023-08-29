@@ -39,6 +39,8 @@
 #define SHADOW_TYPE_ESM				0
 #define SHADOW_TYPE_ASM				1
 #define SHADOW_TYPE_MESH_BAKED_SDF	2
+#define SHADOW_TYPE_VSM	3
+#define SHADOW_TYPE_MSM	4
 
 CBUFFER(lightUniformBlock, UPDATE_FREQ_PER_FRAME, b1, binding = 15)
 {
@@ -90,9 +92,23 @@ CBUFFER(renderSettingUniformBlock, UPDATE_FREQ_PER_FRAME, b4, binding = 16)
     DATA(int, ShadowType, None);
 };
 
-CBUFFER(ESMInputConstants, UPDATE_FREQ_PER_FRAME, b5, binding = 0)
+CBUFFER(ESMInputConstants, UPDATE_FREQ_PER_FRAME, b5, binding = 30)
 {
     DATA(float, mEsmControl, None);
+};
+
+CBUFFER(VSMInputConstants, UPDATE_FREQ_PER_FRAME, b6, binding = 31)
+{
+    DATA(float2, mBleedingReduction, None);
+    DATA(float, mMinVariance, None);
+    DATA(float, mFinalShadowFactor, None);
+};
+
+CBUFFER(MSMInputConstants, UPDATE_FREQ_PER_FRAME, b7, binding = 32)
+{
+	DATA(float2, padding, None);
+    DATA(float, mRoundingErrorCorrection, None);
+    DATA(float, mBleedingReductionMultiplier, None);
 };
 
 RES(Tex2D(float4), IndexTexture[10], UPDATE_FREQ_NONE, t20, binding = 20);
@@ -100,6 +116,8 @@ RES(Depth2D(float), DepthAtlasTexture, UPDATE_FREQ_NONE, t30, binding = 21);
 RES(Tex2D(float), DEMTexture, UPDATE_FREQ_NONE, t31, binding = 22);
 RES(Tex2D(float), PrerenderLodClampTexture, UPDATE_FREQ_NONE, t32, binding = 23);
 RES(Tex2D(float), ESMShadowTexture, UPDATE_FREQ_NONE, t33, binding = 24);
+RES(Tex2D(float2), VSMShadowTexture, UPDATE_FREQ_NONE, t34, binding = 28);
+RES(Tex2D(float4), MSMShadowTexture, UPDATE_FREQ_NONE, t35, binding = 29);
 RES(Tex2D(float2), SDFShadowTexture, UPDATE_FREQ_NONE, t19, binding = 19);
 
 #if SAMPLE_COUNT > 1
@@ -182,6 +200,96 @@ float calcESMShadowFactor(float3 worldPos)
 	float avgShadowDepthSample = (shadowDepthSample.x + shadowDepthSample.y + shadowDepthSample.z + shadowDepthSample.w) * 0.25f;
 	shadowFactor = saturate(2.0 - exp((posLS.z - avgShadowDepthSample) * Get(mEsmControl)));
 	return shadowFactor;
+}
+
+float2 calcVsmMoments(float2 depth)
+{
+	float2 moments = f2(0);
+	moments.x = depth.x;
+	moments.y = max(depth.y - depth.x*depth.x, Get(mMinVariance));
+	return moments;
+}
+
+float calcVSMShadowFactor(float3 worldPos)
+{
+	float4 posLS = mul(Get(mLightViewProj), float4(worldPos.xyz, 1.0));
+	posLS /= posLS.w;
+	posLS.y *= -1;
+	posLS.xy = posLS.xy * 0.5 + f2(0.5);
+
+	float2 depth = SampleLvlTex2D(Get(VSMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0).rg;
+	
+	float2 moments = calcVsmMoments(depth);
+
+	float lit = float(posLS.z <= moments.x);
+
+	float shadingFactor =  moments.y / (moments.y + (posLS.z - moments.x)*(posLS.z - moments.x));
+	shadingFactor = smoothstep(Get(mBleedingReduction).x, Get(mBleedingReduction).y, shadingFactor) * Get(mFinalShadowFactor);
+	return max(lit, shadingFactor);
+}
+
+float4 UnpackMoments(float4 packedMoments)
+{
+	packedMoments -= float4(0.5f, 0.0f, 0.5f, 0.0f);
+
+	float4x4 inv = make_f4x4_row_elems(-1.0f/3.0f,  0.0f,   sqrt(3.0f),         0.0f,
+										0.0f,       0.125f, 0.0f,               1.0f,
+									   -0.75f,      0.0f,   0.75f * sqrt(3.0f), 0.0f,
+										0.0f,      -1.125f, 0.0f,               1.0f);
+
+	float4 unpackedMoments = mul(inv, packedMoments);
+	return lerp(unpackedMoments, float4(0.0f, 0.63f, 0.0f, 0.63f), Get(mRoundingErrorCorrection));
+}
+
+float3x3 inverse3x3(float3x3 A)
+{
+    float3x3 result;
+    float detA = dot(A[0], cross(A[1], A[2]));
+    float invDetA = 1.0 / detA;
+    result[0] = invDetA * cross(A[1], A[2]);
+    result[1] = invDetA * cross(A[2], A[0]);
+    result[2] = invDetA * cross(A[0], A[1]);
+    result = transpose(result);
+    return result;
+}
+
+float ComputeMSMShadowIntensity(float4 b, float zf)
+{
+	//https://momentsingraphics.de/Media/I3D2015/MomentShadowMapping.pdf, Page 6, Algorithm 3: Hamburger 4MSM
+	float3x3 B = float3x3(float3(1.0f, b.x, b.y),
+						  float3(b.x,  b.y, b.z),
+						  float3(b.y,  b.z, b.w));
+
+	float3 c = mul(inverse3x3(B), float3(1.0f, zf, zf*zf));
+
+	// Solve the quadratic equation c3*z^2 + c2*z + c1 = 0
+	float discriminant = sqrt(c.y * c.y - 4 * c.z * c.x);
+
+	float z2 = (-c.y - discriminant) / (2 * c.z);
+	float z3 = (-c.y + discriminant) / (2 * c.z);
+
+	float case2 = step(z2, zf) * step(zf, z3);
+	float case3 = step(z3, zf);
+
+	float result2 =		   (zf * z3 - b.x * (zf + z3) + b.y) / ((z3 - z2) * (zf - z2));
+	float result3 = 1.0f - (z2 * z3 - b.x * (z2 + z3) + b.y) / ((zf - z2) * (zf - z3));
+
+	return saturate(case2 * result2 + case3 * result3);
+}
+
+float calcMSMShadowFactor(float3 worldPos)
+{
+	float4 posLS = mul(Get(mLightViewProj), float4(worldPos.xyz, 1.0));
+	posLS /= posLS.w;
+	posLS.y *= -1;
+	posLS.xy = posLS.xy * 0.5 + f2(0.5);
+
+	float4 depthSample = SampleLvlTex2D(Get(MSMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0);
+	float4 moments = UnpackMoments(depthSample);
+
+	float depth = posLS.z;
+	float shadingFactor = ComputeMSMShadowIntensity(moments, depth);
+	return 1.0f - saturate(shadingFactor / Get(mBleedingReductionMultiplier));
 }
 
 
@@ -604,6 +712,13 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	else if(Get(ShadowType) == SHADOW_TYPE_MESH_BAKED_SDF)
 	{
 		shadowFactor = LoadTex2D(Get(SDFShadowTexture), Get(clampMiplessNearSampler), uint2(In.Position.xy), 0).r;
+	}
+	else if(Get(ShadowType) == SHADOW_TYPE_VSM) {
+		shadowFactor = calcVSMShadowFactor(WorldPos);
+	}
+	else if(Get(ShadowType) == SHADOW_TYPE_MSM)
+	{
+		shadowFactor = calcMSMShadowFactor(WorldPos);
 	}
 
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);

@@ -95,6 +95,26 @@
 #include "meshDepthPassAlpha.frag.fsl"
 #end
 
+#frag meshVSMDepthPass.frag
+#include "meshVSMDepthPass.frag.fsl"
+#end
+
+#frag meshVSMDepthPassAlpha.frag
+#include "meshVSMDepthPassAlpha.frag.fsl"
+#end
+
+#frag meshMSMDepthPass.frag
+#include "meshMSMDepthPass.frag.fsl"
+#end
+
+#frag meshMSMDepthPassAlpha.frag
+#include "meshMSMDepthPassAlpha.frag.fsl"
+#end
+
+#comp gaussianBlur.comp
+#include "gaussianBlur.comp.fsl"
+#end
+
 #vert meshDepthPassAlpha.vert
 #include "meshDepthPassAlpha.vert.fsl"
 #end
