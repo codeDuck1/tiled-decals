@@ -498,6 +498,13 @@ class CodeHotReload : public IApp
 		if (!pRenderer)
 			return false;
 
+		// Code Hot Reload only supported in Debug mode.
+		if (fsGetResourceDirectory(RD_LOG)[0] == 0)
+		{
+			ShowUnsupportedMessage("Code Hot Reload is not supported in Release mode.");
+			return false;
+		}
+
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
