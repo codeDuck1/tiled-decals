@@ -19,6 +19,7 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ASMShader_Defs.h.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\bakedSDFMeshShadow.comp.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\batchCompaction.comp.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\blur_resources.h.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\clearVisibilityBuffers.comp.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDEMQuads.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\copyDEMQuads.vert.fsl" />
@@ -28,11 +29,16 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\display.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\fill_Indirection.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\fill_Indirection.vert.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\gaussianBlur.comp.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\generateAsmDEM.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\generateAsmDEM.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPass.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPassAlpha.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshDepthPassAlpha.vert.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshMSMDepthPass.frag.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshMSMDepthPassAlpha.frag.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshVSMDepthPass.frag.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshVSMDepthPassAlpha.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.frag.fsl" />

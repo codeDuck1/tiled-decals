@@ -21,6 +21,12 @@
 * specific language governing permissions and limitations
 * under the License.
 */
+#define ESM_MSAA_SAMPLES 1
+#define SHADOWMAP_RES 2048u
+#define ESM_SHADOWMAP_RES SHADOWMAP_RES
+#define VSM_SHADOWMAP_RES SHADOWMAP_RES
+#define NUM_SDF_MESHES 3
+#define MAX_BLUR_KERNEL_SIZE 16
 
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
@@ -80,10 +86,6 @@
 #define MESH_SCALE 10.f
 
 #define ASM_SUN_SPEED 0.001f
-
-#define ESM_MSAA_SAMPLES 1
-#define ESM_SHADOWMAP_RES 2048u
-#define NUM_SDF_MESHES 3
 
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported , 1) \
@@ -478,8 +480,18 @@ enum ShadowType
 	SHADOW_TYPE_ESM,    //Exponential Shadow Map
 	SHADOW_TYPE_ASM, //Adaptive Shadow Map, has Parallax Corrected Cache algorithm that approximate moving sun's shadow
 	SHADOW_TYPE_MESH_BAKED_SDF, // Signed Distance field shadow for mesh using generated baked data
+	SHADOW_TYPE_VSM, //Variance Shadow Map
+	SHADOW_TYPE_MSM, //Moments Shadow Map
 	SHADOW_TYPE_COUNT
 };
+
+enum BlurPassType
+{
+	BLUR_PASS_TYPE_HORIZONTAL,
+	BLUR_PASS_TYPE_VERTICAL,
+	BLUR_PASS_TYPE_COUNT
+};
+
 typedef struct RenderSettingsUniformData
 {
 	vec4 mWindowDimension = { 1, 1, 0, 0 };    //only first two are used to represents window width and height, z and w are paddings
@@ -571,6 +583,30 @@ typedef struct ESMInputConstants
 	float mEsmControl = 80.f;
 } ESMInputConstants;
 
+struct VSMInputConstants
+{
+	float2 mBleedingReduction = float2(0.5f, 1.0f);
+	float mMinVariance = 0.0002f;
+	float mShadowMultiplier = 0.95f;
+};
+
+struct MSMInputConstants
+{
+	float2 padding;
+	float mRoundingErrorCorrection = 6.0e-5f;
+	float mBleedingReduction = 0.98f;
+};
+
+struct BlurConstant
+{
+	uint32_t mBlurPassType; // Horizontal or Vertical pass
+	uint32_t mFilterRadius;
+};
+
+struct BlurWeights
+{
+	float mBlurWeights[MAX_BLUR_KERNEL_SIZE];
+};
 
 struct QuadDataUniform
 {
@@ -697,6 +733,8 @@ const uint32_t gDataBufferCount = 2;
 RenderTarget* pRenderTargetScreen;
 RenderTarget* pRenderTargetDepth = NULL;
 RenderTarget* pRenderTargetShadowMap = NULL;
+RenderTarget* pRenderTargetVSM[2] = { NULL };
+RenderTarget* pRenderTargetMSM[2] = { NULL };
 
 RenderTarget* pRenderTargetASMColorPass = NULL;
 RenderTarget* pRenderTargetASMDepthPass = NULL;
@@ -780,19 +818,36 @@ RootSignature*    pRootSignatureBatchCompaction = NULL;
 DescriptorSet*    pDescriptorSetBatchCompaction = NULL;
 
 /************************************************************************/
+// Gaussian Blur pipelines
+/************************************************************************/
+Shader* pShaderBlurComp = NULL;
+Pipeline* pPipelineBlur = NULL;
+RootSignature* pRootSignatureBlurCompute = NULL;
+DescriptorSet* pDescriptorSetBlurVSMCompute = NULL;
+DescriptorSet* pDescriptorSetBlurMSMCompute = NULL;
+
+/************************************************************************/
 // indirect vib buffer depth pass Shader Pack
 /************************************************************************/
 Shader* pShaderIndirectDepthPass = NULL;
+Shader* pShaderIndirectVSMDepthPass = NULL;
+Shader* pShaderIndirectMSMDepthPass = NULL;
 Pipeline* pPipelineIndirectDepthPass = NULL;
 
 Pipeline* pPipelineESMIndirectDepthPass = NULL;
+Pipeline* pPipelineVSMIndirectDepthPass = NULL;
+Pipeline* pPipelineMSMIndirectDepthPass = NULL;
 /************************************************************************/
 // indirect vib buffer alpha depth pass Shader Pack
 /************************************************************************/
 Shader* pShaderIndirectAlphaDepthPass = NULL;
+Shader* pShaderIndirectVSMAlphaDepthPass = NULL;
+Shader* pShaderIndirectMSMAlphaDepthPass = NULL;
 Pipeline* pPipelineIndirectAlphaDepthPass = NULL;
 
 Pipeline* pPipelineESMIndirectAlphaDepthPass = NULL;
+Pipeline* pPipelineVSMIndirectAlphaDepthPass = NULL;
+Pipeline* pPipelineMSMIndirectAlphaDepthPass = NULL;
 /************************************************************************/
 // ASM copy quads pass Shader Pack
 /************************************************************************/
@@ -916,6 +971,9 @@ Buffer* pBufferMeshShadowProjectionTransforms[MESH_COUNT][gDataBufferCount] = { 
 
 Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferESMUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferVSMUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferMSMUniform[gDataBufferCount] = { NULL };
+Buffer* pBufferBlurWeights = NULL;
 Buffer* pBufferRenderSettings[gDataBufferCount] = { NULL };
 Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
 
@@ -934,6 +992,7 @@ Buffer* pBufferASMClearIndirectionQuadsUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferASMDataUniform[gDataBufferCount] = { NULL };
 
 Buffer* pBufferMeshConstants = NULL;
+Buffer* pBufferBlurConstants = NULL;
 
 Buffer* pBufferMaterialProperty = NULL;
 
@@ -1007,6 +1066,7 @@ MeshInfoUniformBlock   gMeshInfoUniformData[MESH_COUNT][gDataBufferCount];
 
 PerFrameData gPerFrameData[gDataBufferCount] = {};
 
+uint32_t gBlurConstantsIndex = 0;
 ///
 MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gDataBufferCount];
 
@@ -1016,6 +1076,12 @@ bool preRenderSwap = false;
 LightUniformBlock      gLightUniformData;
 CameraUniform          gCameraUniformData;
 ESMInputConstants      gESMUniformData;
+VSMInputConstants	   gVSMUniformData;
+MSMInputConstants	   gMSMUniformData;
+BlurConstant		   gBlurConstantsData;
+BlurWeights	   gBlurWeightsUniform;
+float gGaussianBlurSigma[2] = { 1.0f, 1.0f };
+
 //TODO remove this
 QuadDataUniform gQuadUniformData;
 MeshInfoStruct gMeshInfoData[MESH_COUNT] = {};
@@ -5001,6 +5067,8 @@ struct GuiController
 	static void updateDynamicUI();
 
 	static DynamicUIWidgets esmDynamicWidgets;
+	static DynamicUIWidgets vsmDynamicWidgets;
+	static DynamicUIWidgets msmDynamicWidgets;
 	static DynamicUIWidgets sdfDynamicWidgets;
 	static DynamicUIWidgets asmDynamicWidgets;
 	static DynamicUIWidgets bakedSDFDynamicWidgets;
@@ -5010,6 +5078,8 @@ struct GuiController
 };
 ShadowType        GuiController::currentlyShadowType;
 DynamicUIWidgets GuiController::esmDynamicWidgets;
+DynamicUIWidgets GuiController::vsmDynamicWidgets;
+DynamicUIWidgets GuiController::msmDynamicWidgets;
 DynamicUIWidgets GuiController::sdfDynamicWidgets;
 DynamicUIWidgets GuiController::asmDynamicWidgets;
 DynamicUIWidgets GuiController::bakedSDFDynamicWidgets;
@@ -5017,7 +5087,7 @@ SliderFloat3Widget* GuiController::mLightPosWidget = NULL;
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
 
-const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua", "Test_SDF.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
+const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua", "Test_SDF.lua", "Test_VSM.lua", "Test_MSM.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
 uint32_t gCurrentScriptIndex = 0;
 void RunScript(void* pUserData)
 {
@@ -5166,6 +5236,13 @@ class LightShadowPlayground: public IApp
 			}
 			pSDFVolumeTextureAtlas->AddVolumeTextureNode(&gSDFVolumeInstances[i]->mSDFVolumeTextureNode);
 		}
+	}
+
+	static float gaussian(float x, float m, float sigma)
+	{
+		x = abs(x - m) / sigma;
+		x *= x;
+		return exp(-0.5f * x);
 	}
 
 	bool Init() override
@@ -5326,6 +5403,39 @@ class LightShadowPlayground: public IApp
 			ubEsmBlurDesc.ppBuffer = &pBufferESMUniform[i];
 			addResource(&ubEsmBlurDesc, NULL);
 		}
+
+		BufferLoadDesc ubVsmBlurDesc = {};
+		ubVsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		ubVsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		ubVsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		ubVsmBlurDesc.mDesc.mSize = sizeof(VSMInputConstants);
+		ubVsmBlurDesc.pData = &gVSMUniformData;
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			ubVsmBlurDesc.ppBuffer = &pBufferVSMUniform[i];
+			addResource(&ubVsmBlurDesc, NULL);
+		}
+
+		BufferLoadDesc ubMsmBlurDesc = {};
+		ubMsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		ubMsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		ubMsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		ubMsmBlurDesc.mDesc.mSize = sizeof(MSMInputConstants);
+		ubMsmBlurDesc.pData = &gMSMUniformData;
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			ubMsmBlurDesc.ppBuffer = &pBufferMSMUniform[i];
+			addResource(&ubMsmBlurDesc, NULL);
+		}
+
+		BufferLoadDesc ubBlurDesc = {};
+		ubBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		ubBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		ubBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		ubBlurDesc.mDesc.mSize = sizeof(BlurConstant);
+		ubBlurDesc.pData = &gBlurConstantsData;
+		ubBlurDesc.ppBuffer = &pBufferBlurConstants;
+		addResource(&ubBlurDesc, NULL);
 
 		BufferLoadDesc quadUbDesc = {};
 		quadUbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -5921,6 +6031,20 @@ class LightShadowPlayground: public IApp
 			addResource(&skyboxUBDesc, NULL);
 		}
 
+		for (int i = 0; i < MAX_BLUR_KERNEL_SIZE; i++)
+		{
+			gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, 0.0f, gGaussianBlurSigma[0]);
+		}
+
+		BufferLoadDesc blurWeightsUBDesc = {};
+		blurWeightsUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		blurWeightsUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		blurWeightsUBDesc.mDesc.mSize = sizeof(BlurWeights);
+		blurWeightsUBDesc.ppBuffer = &pBufferBlurWeights;
+		blurWeightsUBDesc.pData = &gBlurWeightsUniform;
+		blurWeightsUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		addResource(&blurWeightsUBDesc, NULL);
+
 		waitForToken(&token);
 	}
 
@@ -5945,6 +6069,14 @@ class LightShadowPlayground: public IApp
 
 		removeRenderTarget(pRenderer, pRenderTargetDepth);
 		removeRenderTarget(pRenderer, pRenderTargetShadowMap);
+
+
+		removeRenderTarget(pRenderer, pRenderTargetVSM[0]);
+		removeRenderTarget(pRenderer, pRenderTargetVSM[1]);
+
+		removeRenderTarget(pRenderer, pRenderTargetMSM[0]);
+		removeRenderTarget(pRenderer, pRenderTargetMSM[1]);
+
 
 		removeResource(pTextureSDFMeshShadow);
 		removeRenderTarget(pRenderer, pRenderTargetSDFMeshVisualization);
@@ -6004,6 +6136,8 @@ class LightShadowPlayground: public IApp
 		{
 			removeResource(pBufferLightUniform[i]);
 			removeResource(pBufferESMUniform[i]);
+			removeResource(pBufferVSMUniform[i]);
+			removeResource(pBufferMSMUniform[i]);
 			removeResource(pBufferRenderSettings[i]);
 			removeResource(pBufferCameraUniform[i]);
 
@@ -6036,6 +6170,8 @@ class LightShadowPlayground: public IApp
 			removeResource(pBufferUpdateSDFVolumeTextureAtlasConstants[i]);
 			removeResource(pBufferSDFVolumeData[i]);
 		}
+		removeResource(pBufferBlurConstants);
+		removeResource(pBufferBlurWeights);
 
 		removeResource(pBufferMaterialProperty);
 		removeResource(pBufferMeshConstants);
@@ -6397,9 +6533,18 @@ class LightShadowPlayground: public IApp
 			pASM->Tick(gASMCpuSettings, pLightView,  asmLightDir, halfWayLightDir, static_cast<uint32_t>(currentTime),
 				newDelta, false, false, updateDeltaTime);
 		}
+
+		if (gGaussianBlurSigma[1] != gGaussianBlurSigma[0])
+		{
+			gGaussianBlurSigma[1] = gGaussianBlurSigma[0];
+			for (int i = 0; i < MAX_BLUR_KERNEL_SIZE; i++)
+			{
+				gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, 0.0f, gGaussianBlurSigma[0]);
+			}
+		}
 	}
 
-	static void drawEsmShadowMap(Cmd* cmd)
+	static void drawShadowMap(Cmd* cmd)
 	{
 		BufferUpdateDesc bufferUpdate = { pBufferMeshShadowProjectionTransforms[0][gFrameIndex] };
 		beginUpdateResource(&bufferUpdate);
@@ -6410,17 +6555,57 @@ class LightShadowPlayground: public IApp
 		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
 		loadActions.mClearDepth = pRenderTargetShadowMap->mClearValue;
 
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw ESM Shadow Map");
+		uint32_t pRenderTargetCount = 0;
+		RenderTarget* pRenderTarget = NULL;
+		Pipeline* pPipelineDepthPass = NULL, * pPipelineAlphaDepthPass = NULL;
+		const char* pTimestampQueryString = "";
+
+		switch (gCurrentShadowType) 
+		{
+		case SHADOW_TYPE_ESM:
+			pPipelineDepthPass = pPipelineESMIndirectDepthPass;
+			pPipelineAlphaDepthPass = pPipelineESMIndirectAlphaDepthPass;
+			pTimestampQueryString = "Draw ESM Shadow Map";
+			break;
+		case SHADOW_TYPE_VSM:
+			pRenderTargetCount = 1;
+			pRenderTarget = pRenderTargetVSM[0];
+			pPipelineDepthPass = pPipelineVSMIndirectDepthPass;
+			pPipelineAlphaDepthPass = pPipelineVSMIndirectAlphaDepthPass;
+			pTimestampQueryString = "Draw VSM Shadow Map";
+			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+			loadActions.mClearColorValues[0] = pRenderTarget->mClearValue;
+			break;
+		case SHADOW_TYPE_MSM:
+			pRenderTargetCount = 1;
+			pRenderTarget = pRenderTargetMSM[0];
+			pPipelineDepthPass = pPipelineMSMIndirectDepthPass;
+			pPipelineAlphaDepthPass = pPipelineMSMIndirectAlphaDepthPass;
+			pTimestampQueryString = "Draw MSM Shadow Map";
+			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+			loadActions.mClearColorValues[0] = pRenderTarget->mClearValue;
+			break;
+		default:
+			ASSERT(false);
+		}
+
+		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, pTimestampQueryString);
+
+		if (pRenderTarget)
+		{
+			RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
+		}
+
 		// Start render pass and apply load actions
-		setRenderTarget(cmd, 0, NULL, pRenderTargetShadowMap, &loadActions);
+		setRenderTarget(cmd, pRenderTargetCount, &pRenderTarget, pRenderTargetShadowMap, &loadActions);
 
 		cmdBindIndexBuffer(cmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
-		Pipeline* pPipelines[] = { pPipelineESMIndirectDepthPass, pPipelineESMIndirectAlphaDepthPass };
+		Pipeline* pPipelines[] = { pPipelineDepthPass, pPipelineAlphaDepthPass };
 		COMPILE_ASSERT(TF_ARRAY_COUNT(pPipelines) == NUM_GEOMETRY_SETS);
 
-		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0],
-			pGeom->pVertexBuffers[1] };
+		Buffer* pVertexBuffersPosTex[] = { pGeom->pVertexBuffers[0], pGeom->pVertexBuffers[1] };
 
 		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
 		{
@@ -6443,6 +6628,54 @@ class LightShadowPlayground: public IApp
 		}
 
 		setRenderTarget(cmd, 0, NULL, NULL, NULL);
+		if (pRenderTarget)
+		{
+			RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
+		}
+		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+	}
+
+	static void blurShadowMap(Cmd* cmd) {
+
+		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Shadow Map Blur");
+		BufferUpdateDesc bufferUpdate = { pBufferBlurWeights };
+		beginUpdateResource(&bufferUpdate);
+		memcpy(bufferUpdate.pMappedData, &gBlurWeightsUniform, sizeof(gBlurWeightsUniform));
+		endUpdateResource(&bufferUpdate);
+
+		RenderTarget** pRenderTargets = (gCurrentShadowType == SHADOW_TYPE_VSM ? pRenderTargetVSM : pRenderTargetMSM);
+		DescriptorSet* pDescriptorSet = (gCurrentShadowType == SHADOW_TYPE_VSM ? pDescriptorSetBlurVSMCompute : pDescriptorSetBlurMSMCompute);
+
+		RenderTargetBarrier rt[2];
+		rt[0] = { pRenderTargets[0], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+		rt[1] = { pRenderTargets[1], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+
+		cmdBindPipeline(cmd, pPipelineBlur);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSet);
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rt);
+
+		const uint32_t threadGroupSizeX = VSM_SHADOWMAP_RES / 16 + 1;
+		const uint32_t threadGroupSizeY = VSM_SHADOWMAP_RES / 16 + 1;
+
+		// Horizontal Pass
+		gBlurConstantsData.mBlurPassType = BLUR_PASS_TYPE_HORIZONTAL;
+		cmdBindPushConstants(cmd, pRootSignatureBlurCompute, gBlurConstantsIndex, &gBlurConstantsData);
+		cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+
+		rt[0] = { pRenderTargets[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		rt[1] = { pRenderTargets[1], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rt);
+
+		// Vertical Pass
+		gBlurConstantsData.mBlurPassType = BLUR_PASS_TYPE_VERTICAL;
+		cmdBindPushConstants(cmd, pRootSignatureBlurCompute, gBlurConstantsIndex, &gBlurConstantsData);
+		cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+
+		rt[0] = { pRenderTargets[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+		rt[1] = { pRenderTargets[1], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rt);
+
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 	}
 
@@ -6848,7 +7081,9 @@ class LightShadowPlayground: public IApp
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = mat4::identity();
             }
-            else if (gCurrentShadowType == SHADOW_TYPE_ESM)
+            else if (gCurrentShadowType == SHADOW_TYPE_ESM || 
+					 gCurrentShadowType == SHADOW_TYPE_VSM ||
+					 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gLightUniformData.mLightViewProj * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
             }
@@ -6890,7 +7125,9 @@ class LightShadowPlayground: public IApp
 		{
 			prepareASM();
 		}
-		else if (gCurrentShadowType == SHADOW_TYPE_ESM)
+		else if (gCurrentShadowType == SHADOW_TYPE_ESM || 
+				 gCurrentShadowType == SHADOW_TYPE_VSM ||
+				 gCurrentShadowType == SHADOW_TYPE_MSM)
 		{
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
 				(inverse(gLightUniformData.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
@@ -6898,7 +7135,7 @@ class LightShadowPlayground: public IApp
 			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
-			vec2 windowSize(ESM_SHADOWMAP_RES, ESM_SHADOWMAP_RES);
+			vec2 windowSize = vec2(SHADOWMAP_RES, SHADOWMAP_RES);
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
 		}
 		else if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
@@ -6939,10 +7176,24 @@ class LightShadowPlayground: public IApp
 
 		if (gCurrentShadowType == SHADOW_TYPE_ESM)
 		{
-			BufferUpdateDesc esmBlurCbv = { pBufferESMUniform[gFrameIndex] };
-			beginUpdateResource(&esmBlurCbv);
-			memcpy(esmBlurCbv.pMappedData, &gESMUniformData, sizeof(gESMUniformData));
-			endUpdateResource(&esmBlurCbv);
+			BufferUpdateDesc esmUniformCbv = { pBufferESMUniform[gFrameIndex] };
+			beginUpdateResource(&esmUniformCbv);
+			memcpy(esmUniformCbv.pMappedData, &gESMUniformData, sizeof(gESMUniformData));
+			endUpdateResource(&esmUniformCbv);
+		}
+		else if (gCurrentShadowType == SHADOW_TYPE_VSM)
+		{
+			BufferUpdateDesc vsmUniformCbv = { pBufferVSMUniform[gFrameIndex] };
+			beginUpdateResource(&vsmUniformCbv);
+			memcpy(vsmUniformCbv.pMappedData, &gVSMUniformData, sizeof(gVSMUniformData));
+			endUpdateResource(&vsmUniformCbv);
+		}
+		else if (gCurrentShadowType == SHADOW_TYPE_MSM)
+		{
+			BufferUpdateDesc msmUniformCbv = { pBufferMSMUniform[gFrameIndex] };
+			beginUpdateResource(&msmUniformCbv);
+			memcpy(msmUniformCbv.pMappedData, &gMSMUniformData, sizeof(gMSMUniformData));
+			endUpdateResource(&msmUniformCbv);
 		}
 
 		BufferUpdateDesc quadUniformCbv = { pBufferQuadUniform[gFrameIndex] };
@@ -7009,7 +7260,7 @@ class LightShadowPlayground: public IApp
 				barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
 			}
-			RenderTargetBarrier barriers[17] = {};
+			RenderTargetBarrier barriers[19] = {};
 			uint32_t barrierCount = 0;
 
 			barriers[barrierCount++] = { pRenderTargetShadowMap, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
@@ -7034,7 +7285,11 @@ class LightShadowPlayground: public IApp
 			}
 			else if (gCurrentShadowType == SHADOW_TYPE_ESM)
 			{
-				drawEsmShadowMap(cmd);
+				drawShadowMap(cmd);
+			}
+			else if (gCurrentShadowType == SHADOW_TYPE_VSM || gCurrentShadowType == SHADOW_TYPE_MSM) {
+				drawShadowMap(cmd);
+				blurShadowMap(cmd);
 			}
 
 			barriers[barrierCount++] = { pRenderTargetShadowMap, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
@@ -7062,7 +7317,10 @@ class LightShadowPlayground: public IApp
 			barriers[barrierCount++] = { pRenderTargetASMDEMAtlas, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, barrierCount, barriers);
 
-			if (gCurrentShadowType == SHADOW_TYPE_ASM || gCurrentShadowType == SHADOW_TYPE_ESM)
+			if (gCurrentShadowType == SHADOW_TYPE_ASM ||
+				gCurrentShadowType == SHADOW_TYPE_ESM ||
+				gCurrentShadowType == SHADOW_TYPE_VSM ||
+				gCurrentShadowType == SHADOW_TYPE_MSM)
 			{
 				drawVisibilityBufferPass(cmd);
 				drawVisibilityBufferShade(cmd, gFrameIndex);
@@ -7353,6 +7611,45 @@ class LightShadowPlayground: public IApp
 		shadowRTDesc.mSampleQuality = 0;
 		shadowRTDesc.pName = "Shadow Map RT";
 		addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadowMap);
+
+		/************************************************************************/
+		// VSM Render Target
+		/************************************************************************/
+		RenderTargetDesc VSMRTDesc = {};
+		VSMRTDesc.mArraySize = 1;
+		VSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
+		VSMRTDesc.mDepth = 1;
+		VSMRTDesc.mFormat = TinyImageFormat_R16G16_UNORM;
+		VSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		VSMRTDesc.mWidth = VSM_SHADOWMAP_RES;
+		VSMRTDesc.mHeight = VSM_SHADOWMAP_RES;
+		VSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
+		VSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+		VSMRTDesc.mSampleQuality = 0;
+		VSMRTDesc.pName = "VSM RT 0";
+		addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[0]);
+		VSMRTDesc.pName = "VSM RT 1";
+		addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[1]);
+
+		/************************************************************************/
+		// MSM Render Target
+		/************************************************************************/
+		RenderTargetDesc MSMRTDesc = {};
+		MSMRTDesc.mArraySize = 1;
+		MSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
+		MSMRTDesc.mDepth = 1;
+		MSMRTDesc.mFormat = TinyImageFormat_R16G16B16A16_UNORM;
+		MSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		MSMRTDesc.mWidth = SHADOWMAP_RES;
+		MSMRTDesc.mHeight = SHADOWMAP_RES;
+		MSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
+		MSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+		MSMRTDesc.mSampleQuality = 0;
+		MSMRTDesc.pName = "MSM RT 0";
+		addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[0]);
+		MSMRTDesc.pName = "MSM RT 1";
+		addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[1]);
+
 		/*************************************/
 		//SDF mesh visualization render target
 		/*************************************/
@@ -7573,6 +7870,12 @@ class LightShadowPlayground: public IApp
 		// Batch compaction
 		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
+
+		// Gaussian blur
+		setDesc = { pRootSignatureBlurCompute, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBlurVSMCompute);
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBlurMSMCompute);		
+
 		// VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
@@ -7692,6 +7995,8 @@ class LightShadowPlayground: public IApp
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[2]);
+		removeDescriptorSet(pRenderer, pDescriptorSetBlurVSMCompute);
+		removeDescriptorSet(pRenderer, pDescriptorSetBlurMSMCompute);
 	}
 
 	void prepareDescriptorSets()
@@ -7732,6 +8037,21 @@ class LightShadowPlayground: public IApp
 				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
 			}
 		}
+		// Gaussian Blur
+		{
+			DescriptorData BlurDescParams[3] = {};
+			Texture* textures[] = { pRenderTargetVSM[0]->pTexture, pRenderTargetVSM[1]->pTexture };
+			BlurDescParams[0].pName = "ShadowMapTextures";
+			BlurDescParams[0].ppTextures = textures;
+			BlurDescParams[0].mCount = 2;
+			BlurDescParams[1].pName = "BlurWeights";
+			BlurDescParams[1].ppBuffers = &pBufferBlurWeights;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBlurVSMCompute, 2, BlurDescParams);
+
+			textures[0] = pRenderTargetMSM[0]->pTexture;
+			textures[1] = pRenderTargetMSM[1]->pTexture;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBlurMSMCompute, 2, BlurDescParams);
+		}
 		// Batch Compaction
 		{
 			uint32_t batchCompactionParams = 0;
@@ -7762,6 +8082,8 @@ class LightShadowPlayground: public IApp
 			Texture* sdfShadowTexture = pTextureSDFMeshShadow;
 #endif
 			Texture* esmShadowMap = pRenderTargetShadowMap->pTexture;
+			Texture* vsmShadowMap = pRenderTargetVSM[0]->pTexture;
+			Texture* msmShadowMap = pRenderTargetMSM[0]->pTexture;
 
 			RenderTarget*const* indirectionTexMips =
 				pASM->m_longRangeShadows->m_indirectionTexturesMips;
@@ -7782,7 +8104,7 @@ class LightShadowPlayground: public IApp
 				prerenderIndirectionTexMips[4]->pTexture
 			};
 
-			DescriptorData vbShadeParams[14] = {};
+			DescriptorData vbShadeParams[16] = {};
 			vbShadeParams[0].pName = "vbPassTexture";
 			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
 			vbShadeParams[1].pName = "diffuseMaps";
@@ -7813,16 +8135,20 @@ class LightShadowPlayground: public IApp
 			vbShadeParams[11].ppTextures = &pASM->m_longRangePreRender->m_lodClampTexture->pTexture;
 			vbShadeParams[12].pName = "ESMShadowTexture";
 			vbShadeParams[12].ppTextures = &esmShadowMap;
-			vbShadeParams[13].pName = "SDFShadowTexture";
-			vbShadeParams[13].ppTextures = &sdfShadowTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 14, vbShadeParams);
+			vbShadeParams[13].pName = "VSMShadowTexture";
+			vbShadeParams[13].ppTextures = &vsmShadowMap;
+			vbShadeParams[14].pName = "MSMShadowTexture";
+			vbShadeParams[14].ppTextures = &msmShadowMap;
+			vbShadeParams[15].pName = "SDFShadowTexture";
+			vbShadeParams[15].ppTextures = &sdfShadowTexture;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 16, vbShadeParams);
 
 			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
 					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				DescriptorData vbShadeParams[15] = {};
+				DescriptorData vbShadeParams[16] = {};
 				vbShadeParams[0].pName = "objectUniformBlock";
 				vbShadeParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
 				vbShadeParams[1].pName = "indirectMaterialBuffer";
@@ -7839,11 +8165,15 @@ class LightShadowPlayground: public IApp
 				vbShadeParams[6].ppBuffers = &pBufferRenderSettings[i];
 				vbShadeParams[7].pName = "ESMInputConstants";
 				vbShadeParams[7].ppBuffers = &pBufferESMUniform[i];
-				vbShadeParams[8].pName = "indirectDrawArgs";
-				vbShadeParams[8].pRanges = &dataRange;
-				vbShadeParams[8].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 9, vbShadeParams);
-			}
+				vbShadeParams[8].pName = "VSMInputConstants";
+				vbShadeParams[8].ppBuffers = &pBufferVSMUniform[i];
+				vbShadeParams[9].pName = "MSMInputConstants";
+				vbShadeParams[9].ppBuffers = &pBufferMSMUniform[i];
+				vbShadeParams[10].pName = "indirectDrawArgs";
+				vbShadeParams[10].pRanges = &dataRange;
+				vbShadeParams[10].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 11, vbShadeParams);
+			}		
 		}
 		// Quad
 		{
@@ -8161,18 +8491,22 @@ class LightShadowPlayground: public IApp
 		//ASMVBShadeRootDesc.mSignatureType = ROOT_SIGN
 
 
-		Shader* pVisibilityBufferPassListShaders[gNumGeomSets + 2] = {};
+		Shader* pVisibilityBufferPassListShaders[gNumGeomSets + 6] = {};
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
 			pVisibilityBufferPassListShaders[i] = pShaderVBBufferPass[i];
 		}
 		pVisibilityBufferPassListShaders[2] = pShaderIndirectDepthPass;
 		pVisibilityBufferPassListShaders[3] = pShaderIndirectAlphaDepthPass;
+		pVisibilityBufferPassListShaders[4] = pShaderIndirectVSMDepthPass;
+		pVisibilityBufferPassListShaders[5] = pShaderIndirectVSMAlphaDepthPass;
+		pVisibilityBufferPassListShaders[6] = pShaderIndirectMSMDepthPass;
+		pVisibilityBufferPassListShaders[7] = pShaderIndirectMSMAlphaDepthPass;
 
 
 		const char* vbPassSamplerNames[] = { "nearClampSampler", "textureFilter" };
 		Sampler* vbPassSamplers[] = { pSamplerMiplessNear, pSamplerMiplessNear };
-		RootSignatureDesc vbPassRootDesc = { pVisibilityBufferPassListShaders, gNumGeomSets + 2 };
+		RootSignatureDesc vbPassRootDesc = { pVisibilityBufferPassListShaders, gNumGeomSets + 6 };
 		vbPassRootDesc.mMaxBindlessTextures = gMaterialCount;
 		//vbPassRootDesc.ppStaticSamplerNames = indirectSamplerNames;
 		vbPassRootDesc.ppStaticSamplerNames = vbPassSamplerNames;
@@ -8195,6 +8529,11 @@ class LightShadowPlayground: public IApp
 
 		RootSignatureDesc triangleFilteringRootDesc = { &pShaderTriangleFiltering, 1 };
 		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
+
+		Shader* blurShaders[] = { pShaderBlurComp };
+		RootSignatureDesc BlurRootDesc = { blurShaders, 1 };
+		addRootSignature(pRenderer, &BlurRootDesc, &pRootSignatureBlurCompute);
+		gBlurConstantsIndex = getDescriptorIndexFromName(pRootSignatureBlurCompute, "BlurRootConstants");
 
 		RootSignatureDesc batchCompactionRootDesc = { &pShaderBatchCompaction, 1 };
 		addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
@@ -8297,6 +8636,7 @@ class LightShadowPlayground: public IApp
 
 
 		removeRootSignature(pRenderer, pRootSignatureUpsampleSDFShadow);
+		removeRootSignature(pRenderer, pRootSignatureBlurCompute);
 
 		removeRootSignature(pRenderer, pRootSignatureVBShade);
 
@@ -8318,6 +8658,22 @@ class LightShadowPlayground: public IApp
 		ShaderLoadDesc indirectAlphaDepthPassShaderDesc       = {};
 		indirectAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
 		indirectAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshDepthPassAlpha.frag";
+
+		ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
+		indirectVSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
+		indirectVSMDepthPassShaderDesc.mStages[1].pFileName = "meshVSMDepthPass.frag";
+
+		ShaderLoadDesc indirectMSMDepthPassShaderDesc = {};
+		indirectMSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
+		indirectMSMDepthPassShaderDesc.mStages[1].pFileName = "meshMSMDepthPass.frag";
+
+		ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
+		indirectVSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
+		indirectVSMAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshVSMDepthPassAlpha.frag";
+
+		ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
+		indirectMSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
+		indirectMSMAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshMSMDepthPassAlpha.frag";
 
 		ShaderLoadDesc ASMCopyDepthQuadsShaderDesc       = {};
 		ASMCopyDepthQuadsShaderDesc.mStages[0].pFileName = "copyDepthQuads.vert";
@@ -8390,6 +8746,11 @@ class LightShadowPlayground: public IApp
 		triangleFilteringShaderDesc.mStages[0].pFileName =
 		  pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
 		addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+		ShaderLoadDesc BlurCompShaderDesc = {};
+
+		BlurCompShaderDesc.mStages[0].pFileName = "gaussianBlur.comp";
+		addShader(pRenderer, &BlurCompShaderDesc, &pShaderBlurComp);
 
 		ShaderLoadDesc batchCompactionShaderDesc = {};
 		batchCompactionShaderDesc.mStages[0].pFileName =
@@ -8479,6 +8840,13 @@ class LightShadowPlayground: public IApp
 		addShader(pRenderer, &indirectAlphaDepthPassShaderDesc, &pShaderIndirectAlphaDepthPass);
 		addShader(pRenderer, &indirectDepthPassShaderDesc, &pShaderIndirectDepthPass);
 
+		addShader(pRenderer, &indirectVSMAlphaDepthPassShaderDesc, &pShaderIndirectVSMAlphaDepthPass);
+		addShader(pRenderer, &indirectVSMDepthPassShaderDesc, &pShaderIndirectVSMDepthPass);
+
+		addShader(pRenderer, &indirectMSMAlphaDepthPassShaderDesc, &pShaderIndirectMSMAlphaDepthPass);
+		addShader(pRenderer, &indirectMSMDepthPassShaderDesc, &pShaderIndirectMSMDepthPass);
+
+
 		addShader(pRenderer, &ASMCopyDepthQuadsShaderDesc, &pShaderASMCopyDepthQuadPass);
 		addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirection);
 #if defined(ORBIS) || defined(PROSPERO)
@@ -8498,6 +8866,13 @@ class LightShadowPlayground: public IApp
 		removeShader(pRenderer, pShaderASMCopyDepthQuadPass);
 		removeShader(pRenderer, pShaderIndirectDepthPass);
 		removeShader(pRenderer, pShaderIndirectAlphaDepthPass);
+
+		removeShader(pRenderer, pShaderIndirectVSMDepthPass);
+		removeShader(pRenderer, pShaderIndirectVSMAlphaDepthPass);
+
+		removeShader(pRenderer, pShaderIndirectMSMDepthPass);
+		removeShader(pRenderer, pShaderIndirectMSMAlphaDepthPass);
+		removeShader(pRenderer, pShaderBlurComp);
 
 		removeShader(pRenderer, pShaderASMFillIndirection);
 #if defined(ORBIS) || defined(PROSPERO)
@@ -8743,6 +9118,12 @@ class LightShadowPlayground: public IApp
 		batchCompactionPipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
 		addPipeline(pRenderer, &desc, &pPipelineBatchCompaction);
 
+		desc.mComputeDesc = {};
+		ComputePipelineDesc& BlurCompPipelineSettings = desc.mComputeDesc;
+		BlurCompPipelineSettings.pRootSignature = pRootSignatureBlurCompute;
+		BlurCompPipelineSettings.pShaderProgram = pShaderBlurComp;
+		addPipeline(pRenderer, &desc, &pPipelineBlur);
+
 
 		/*-----------------------------------------------------------*/
 		// Setup the resources needed SDF volume texture update
@@ -8850,6 +9231,49 @@ class LightShadowPlayground: public IApp
 
 		addPipeline(pRenderer, &desc, &pPipelineESMIndirectAlphaDepthPass);
 
+		desc.mGraphicsDesc = {};
+		GraphicsPipelineDesc& indirectVSMDepthPassPipelineDesc = desc.mGraphicsDesc;
+		indirectVSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		indirectVSMDepthPassPipelineDesc.mRenderTargetCount = 1;
+		indirectVSMDepthPassPipelineDesc.pDepthState = &depthStateLEQUALEnabledDesc;
+		indirectVSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
+		indirectVSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetVSM[0]->mFormat;
+		indirectVSMDepthPassPipelineDesc.mSampleCount = pRenderTargetVSM[0]->mSampleCount;
+		indirectVSMDepthPassPipelineDesc.mSampleQuality = pRenderTargetVSM[0]->mSampleQuality;
+		indirectVSMDepthPassPipelineDesc.pRootSignature = pRootSignatureVBPass;
+		indirectVSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+		indirectVSMDepthPassPipelineDesc.pVertexLayout = &vertexLayoutPositionOnly;
+		indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMDepthPass;
+		indirectVSMDepthPassPipelineDesc.mSupportIndirectCommandBuffer = true;
+		addPipeline(pRenderer, &desc, &pPipelineVSMIndirectDepthPass);
+
+
+		indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMAlphaDepthPass;
+		indirectVSMDepthPassPipelineDesc.pVertexLayout = &vertexLayoutPosAndTex;
+
+		addPipeline(pRenderer, &desc, &pPipelineVSMIndirectAlphaDepthPass);
+
+		desc.mGraphicsDesc = {};
+		GraphicsPipelineDesc& indirectMSMDepthPassPipelineDesc = desc.mGraphicsDesc;
+		indirectMSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		indirectMSMDepthPassPipelineDesc.mRenderTargetCount = 1;
+		indirectMSMDepthPassPipelineDesc.pDepthState = &depthStateLEQUALEnabledDesc;
+		indirectMSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
+		indirectMSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetMSM[0]->mFormat;
+		indirectMSMDepthPassPipelineDesc.mSampleCount = pRenderTargetMSM[0]->mSampleCount;
+		indirectMSMDepthPassPipelineDesc.mSampleQuality = pRenderTargetMSM[0]->mSampleQuality;
+		indirectMSMDepthPassPipelineDesc.pRootSignature = pRootSignatureVBPass;
+		indirectMSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+		indirectMSMDepthPassPipelineDesc.pVertexLayout = &vertexLayoutPositionOnly;
+		indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMDepthPass;
+		indirectMSMDepthPassPipelineDesc.mSupportIndirectCommandBuffer = true;
+		addPipeline(pRenderer, &desc, &pPipelineMSMIndirectDepthPass);
+
+
+		indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMAlphaDepthPass;
+		indirectMSMDepthPassPipelineDesc.pVertexLayout = &vertexLayoutPosAndTex;
+
+		addPipeline(pRenderer, &desc, &pPipelineMSMIndirectAlphaDepthPass);
 
 		desc.mGraphicsDesc = {};
 		GraphicsPipelineDesc& quadPipelineDesc = desc.mGraphicsDesc;
@@ -8978,6 +9402,12 @@ class LightShadowPlayground: public IApp
 		removePipeline(pRenderer, pPipelineESMIndirectDepthPass);
 		removePipeline(pRenderer, pPipelineESMIndirectAlphaDepthPass);
 
+		removePipeline(pRenderer, pPipelineVSMIndirectDepthPass);
+		removePipeline(pRenderer, pPipelineVSMIndirectAlphaDepthPass);
+
+		removePipeline(pRenderer, pPipelineMSMIndirectDepthPass);
+		removePipeline(pRenderer, pPipelineMSMIndirectAlphaDepthPass);
+		removePipeline(pRenderer, pPipelineBlur);
 
 		removePipeline(pRenderer, pPipelineASMCopyDEM);
 		removePipeline(pRenderer, pPipelineASMCopyDepthQuadPass);
@@ -9012,6 +9442,10 @@ void GuiController::updateDynamicUI()
 	{
 		if (GuiController::currentlyShadowType == SHADOW_TYPE_ESM)
 			uiHideDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
+		else if (GuiController::currentlyShadowType == SHADOW_TYPE_VSM)
+			uiHideDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
+		else if (GuiController::currentlyShadowType == SHADOW_TYPE_MSM)
+			uiHideDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
 		else if (GuiController::currentlyShadowType == SHADOW_TYPE_ASM)
 			uiHideDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
 		else if (GuiController::currentlyShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
@@ -9021,8 +9455,14 @@ void GuiController::updateDynamicUI()
 		{
 			uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
 		}
-
-
+		else if (gRenderSettings.mShadowType == SHADOW_TYPE_VSM)
+		{
+			uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
+		}
+		else if (gRenderSettings.mShadowType == SHADOW_TYPE_MSM)
+		{
+			uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
+		}
 		else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
 		{
 			uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
@@ -9044,7 +9484,7 @@ void GuiController::addGui()
 	//const float minusXPosBias = -150.f;
 
 	static const char* shadowTypeNames[] = {
-		"(ESM) Exponential Shadow Mapping",  "(ASM) Adaptive Shadow Map", "(SDF) Signed Distance Field Mesh Shadow",
+		"(ESM) Exponential Shadow Mapping",  "(ASM) Adaptive Shadow Map", "(SDF) Signed Distance Field Mesh Shadow", "(VSM) Variance Shadow Mapping", "(MSM) Moments Shadow Mapping"
 	};
 
 	static const uint32_t shadowTypeCount = sizeof(shadowTypeNames) / sizeof(shadowTypeNames[0]);
@@ -9059,6 +9499,49 @@ void GuiController::addGui()
 	esmControlUI.pData = &gEsmCpuSettings.mEsmControl;
 	esmControlUI.mMin = 1.f;
 	esmControlUI.mMax = 300.0f;
+
+	SliderUintWidget BlurKernelSizeControlUI;
+	BlurKernelSizeControlUI.pData = &gBlurConstantsData.mFilterRadius;
+	BlurKernelSizeControlUI.mMin = 1;
+	BlurKernelSizeControlUI.mMax = 16;
+
+	SliderFloatWidget GaussianBlurSigmaControlUI;
+	GaussianBlurSigmaControlUI.pData = &gGaussianBlurSigma[0];
+	GaussianBlurSigmaControlUI.mMin = 0.1f;
+	GaussianBlurSigmaControlUI.mMax = 5.0f;
+	GaussianBlurSigmaControlUI.mStep = 0.1f;
+
+
+	SliderFloatWidget vsmMinVarianceControlUI;
+	vsmMinVarianceControlUI.pData = &gVSMUniformData.mMinVariance;
+	vsmMinVarianceControlUI.mMin = 0.0f;
+	vsmMinVarianceControlUI.mMax = 0.1f;
+	vsmMinVarianceControlUI.mStep = 0.0001f;
+	strncpy(vsmMinVarianceControlUI.mFormat, "%.4f", 5);
+
+	SliderFloat2Widget vsmBleedingControlUI;
+	vsmBleedingControlUI.pData = &gVSMUniformData.mBleedingReduction;
+	vsmBleedingControlUI.mMin = float2(0.0f);
+	vsmBleedingControlUI.mMax = float2(1.0f);
+
+	SliderFloatWidget vsmShadowFactorControlUI;
+	vsmShadowFactorControlUI.pData = &gVSMUniformData.mShadowMultiplier;
+	vsmShadowFactorControlUI.mMin = 0.0f;
+	vsmShadowFactorControlUI.mMax = 1.0f;
+
+	SliderFloatWidget msmRoundingErrorCorrectionControlUI;
+	msmRoundingErrorCorrectionControlUI.pData = &gMSMUniformData.mRoundingErrorCorrection;
+	msmRoundingErrorCorrectionControlUI.mMin = 1.0e-6f;
+	msmRoundingErrorCorrectionControlUI.mMax = 6.0e-5f;
+	msmRoundingErrorCorrectionControlUI.mStep = 1.0e-7f;
+	strncpy(msmRoundingErrorCorrectionControlUI.mFormat, "%.8f", 5);
+
+
+	SliderFloatWidget msmBleedingReductionFactorControlUI;
+	msmBleedingReductionFactorControlUI.pData = &gMSMUniformData.mBleedingReduction;
+	msmBleedingReductionFactorControlUI.mMin = 0.0f;
+	msmBleedingReductionFactorControlUI.mMax = 1.0f;
+	msmBleedingReductionFactorControlUI.mStep = 0.01f;
 
 	CheckboxWidget checkbox;
 	checkbox.pData = &gAppSettings.mHoldFilteredTriangles;
@@ -9087,6 +9570,23 @@ void GuiController::addGui()
 	{
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "ESM Control", &esmControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+	}
+
+	{
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Min Variance", &vsmMinVarianceControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "VSM Bleeding Reduction", &vsmBleedingControlUI, WIDGET_TYPE_SLIDER_FLOAT2));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Final Shadow Factor", &vsmShadowFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI, WIDGET_TYPE_SLIDER_UINT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+	}
+
+	{
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Rounding Error Correction", &msmRoundingErrorCorrectionControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "MSM Bleeding Reduction", &msmBleedingReductionFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI, WIDGET_TYPE_SLIDER_UINT));
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI, WIDGET_TYPE_SLIDER_FLOAT));
 	}
 
 	{
@@ -9170,6 +9670,16 @@ void GuiController::addGui()
 		GuiController::currentlyShadowType = SHADOW_TYPE_ESM;
 		uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
 	}
+	else if (gRenderSettings.mShadowType == SHADOW_TYPE_VSM)
+	{
+		GuiController::currentlyShadowType = SHADOW_TYPE_VSM;
+		uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
+	}
+	else if (gRenderSettings.mShadowType == SHADOW_TYPE_MSM)
+	{
+		GuiController::currentlyShadowType = SHADOW_TYPE_MSM;
+		uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
+	}
 	else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
 	{
 		GuiController::currentlyShadowType = SHADOW_TYPE_ASM;
@@ -9185,6 +9695,8 @@ void GuiController::addGui()
 void GuiController::removeGui()
 {
 	uiDestroyDynamicWidgets(&esmDynamicWidgets);
+	uiDestroyDynamicWidgets(&vsmDynamicWidgets);
+	uiDestroyDynamicWidgets(&msmDynamicWidgets);
 	uiDestroyDynamicWidgets(&sdfDynamicWidgets);
 	uiDestroyDynamicWidgets(&asmDynamicWidgets);
 	uiDestroyDynamicWidgets(&bakedSDFDynamicWidgets);
