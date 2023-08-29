@@ -4468,7 +4468,7 @@ void ASMTileCache::RenderTiles(
 
 		LoadActionsDesc copyDepthQuadLoadAction = {};
 		copyDepthQuadLoadAction.mClearColorValues[0] = pRenderTargetASMDepthAtlas->mClearValue;
-		copyDepthQuadLoadAction.mLoadActionsColor[0] = LOAD_ACTION_DONTCARE;
+		copyDepthQuadLoadAction.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 
 #if defined(XBOX)
 		if (mDepthFirstTimeRender)
@@ -4479,9 +4479,9 @@ void ASMTileCache::RenderTiles(
 #endif
 
 		copyDepthQuadLoadAction.mClearDepth = pRenderTargetASMDepthAtlas->mClearValue;
-		copyDepthQuadLoadAction.mLoadActionStencil = LOAD_ACTION_DONTCARE;
+		copyDepthQuadLoadAction.mLoadActionStencil = LOAD_ACTION_LOAD;
 
-		copyDepthQuadLoadAction.mLoadActionDepth = LOAD_ACTION_DONTCARE;
+		copyDepthQuadLoadAction.mLoadActionDepth = LOAD_ACTION_LOAD;
 
 		setRenderTarget(pCurCmd, 1, &pRenderTargetASMDepthAtlas, NULL,
 			&copyDepthQuadLoadAction, vec2(0.f, 0.f),
@@ -4525,11 +4525,11 @@ void ASMTileCache::RenderTiles(
 	{
 		LoadActionsDesc copyDEMQuadLoadAction = {};
 		copyDEMQuadLoadAction.mClearColorValues[0] = pRenderTargetASMDepthAtlas->mClearValue;
-		copyDEMQuadLoadAction.mLoadActionsColor[0] = LOAD_ACTION_DONTCARE;
+		copyDEMQuadLoadAction.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
 		copyDEMQuadLoadAction.mClearDepth = pRenderTargetASMDepthAtlas->mClearValue;
-		copyDEMQuadLoadAction.mLoadActionStencil = LOAD_ACTION_DONTCARE;
+		copyDEMQuadLoadAction.mLoadActionStencil = LOAD_ACTION_LOAD;
 
-		copyDEMQuadLoadAction.mLoadActionDepth = LOAD_ACTION_DONTCARE;
+		copyDEMQuadLoadAction.mLoadActionDepth = LOAD_ACTION_LOAD;
 
 		setRenderTarget(pCurCmd, 1, &pRenderTargetASMDEMAtlas, NULL,
 			&copyDEMQuadLoadAction, vec2(0.f, 0.f), vec2((float)pRenderTargetASMDEMAtlas->mWidth,
