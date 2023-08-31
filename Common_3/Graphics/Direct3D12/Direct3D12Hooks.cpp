@@ -28,6 +28,7 @@
 #include "../Interfaces/IGraphics.h"
 #include "Direct3D12Hooks.h"
 #include "../ThirdParty/OpenSource/D3D12MemoryAllocator/Direct3D12MemoryAllocator.h"
+#include "../../../Common_3/Utilities/Math/MathTypes.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
@@ -134,6 +135,14 @@ HRESULT hook_create_placed_resource(
 		pDesc, startState, pClearValue, IID_PPV_ARGS(ppOutResource));
 }
 
+static inline LONG util_compute_intersection(const RECT rect1, const RECT rect2)
+{
+	LONG x_intersection = max(0L, min(rect1.right, rect2.right) - max(rect1.left, rect2.left));
+	LONG y_intersection = max(0L, min(rect1.bottom, rect2.bottom) - max(rect1.top, rect2.top));
+	LONG intersection = x_intersection * y_intersection;
+	return intersection;
+}
+
 TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
 	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
@@ -159,16 +168,13 @@ TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const
 	{
 		DXGI_OUTPUT_DESC desc;
 		currentOutput->GetDesc(&desc);
-		LONG a0 = windowBounds.left, a1=windowBounds.right, b0= desc.DesktopCoordinates.left, b1= desc.DesktopCoordinates.right;
-		if (b0 > a1 || a0 > b1)
-			continue;
-		LONG intersection = (a1 < b1 ? a1 : b1) - (a0 > b0 ? a0 : b0);
+		LONG intersection = util_compute_intersection(windowBounds, desc.DesktopCoordinates);
 		if (intersection > bestIntersection)
 		{
 			bestIntersection = intersection;
 			bestOutput = currentOutput;
 		}
-		i++;
+		++i;
 	}
 	IDXGIOutput6* output6;
 	CHECK_HRESULT(bestOutput->QueryInterface(IID_PPV_ARGS(&output6)));
