@@ -1988,6 +1988,8 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 		break;
 	}
 
+	gpuSettings.mMaxBoundTextures = UINT32_MAX;
+
 	QueryRaytracingSupport(pDevice, pSettings);
 }
 
@@ -2470,7 +2472,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 
 		pContext->mGpus[i].mDx.pGpu = gpuDesc[i].pGpu;
 		pContext->mGpus[i].mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
-		pContext->mGpus[i].mSettings.mMaxPerStageDescriptorSampledImages
+		pContext->mGpus[i].mSettings.mMaxBoundTextures
 			= gpuDesc[i].mFeatureDataOptions.ResourceBindingTier == D3D12_RESOURCE_BINDING_TIER::D3D12_RESOURCE_BINDING_TIER_1 ?
 			128 :
 			1000000;

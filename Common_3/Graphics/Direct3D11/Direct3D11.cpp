@@ -1334,6 +1334,7 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		gpu->mSettings.mUploadBufferTextureRowAlignment = 1;
 		gpu->mSettings.mMultiDrawIndirect = false;    // no such thing
 		gpu->mSettings.mMaxVertexInputBindings = 32U;
+		gpu->mSettings.mMaxBoundTextures = 128;
 		gpu->mSettings.mIndirectRootConstant = false;
 		gpu->mSettings.mBuiltinDrawID = false;
 		gpu->mSettings.mTimestampQueries = true;

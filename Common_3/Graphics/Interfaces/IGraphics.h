@@ -2983,15 +2983,12 @@ typedef struct GPUSettings
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
-#if defined(VULKAN) || defined(DIRECT3D12)
-	uint32_t            mMaxPerStageDescriptorSampledImages;
-#endif
+	uint32_t            mMaxBoundTextures;
 #if defined(VULKAN)
 	uint32_t            mSamplerAnisotropySupported : 1;
 	bool                mGraphicsQueueNotSupported;
 #endif
 #if defined(METAL)
-	uint32_t            mArgumentBufferMaxTextures;
 	uint32_t            mHeaps : 1;
 	uint32_t            mPlacementHeaps : 1;
 	uint32_t            mTessellationIndirectDrawSupported : 1;
@@ -3001,9 +2998,6 @@ typedef struct GPUSettings
 #else
 	uint32_t            mIsHeadLess : 1; // indicates whether a GPU device does not have a connection to a display.
 #endif
-#endif
-#if defined(GLES)
-	uint32_t            mMaxTextureImageUnits;
 #endif
 } GPUSettings;
 

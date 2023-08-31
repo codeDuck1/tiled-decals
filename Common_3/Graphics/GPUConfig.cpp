@@ -47,13 +47,12 @@ extern uint32_t gPreferredGPUDeviceId;
 typedef enum Field
 {
 	Invalid = -1,
-	ArgBufferMaxTextures,
 	DeviceID,
 	DirectXFeatureLevel,
 	GpuPresetLevel,
 	GraphicQueueSupported,
 	IsHeadLess, // A Boolean value that indicates whether a GPU device does not have a connection to a display.
-	MaxPerStageDescriptorSampledImages,
+	MaxBoundTextures, // Vulkan - Max per-stage descriptor set sampled images; D3D12 - Max Shader Resource Views; Metal - Max Arg. Buffer Textures; PS, XBOX - UINT32_MAX
 	RasterOrderViewSupport,
 	RayTracingSupported,
 	RayQuerySupported,
@@ -502,13 +501,12 @@ GPUPresetLevel stringToPresetLevel(const char* presetLevel)
 // --- Interpreting Helpers --- //
 Field stringToField(const char* str)
 {
-	if (strcmp(str, "argbuffermaxtextures") == 0)				return Field::ArgBufferMaxTextures;
 	if (strcmp(str, "deviceid") == 0)							return Field::DeviceID;
 	if (strcmp(str, "directxfeaturelevel") == 0)				return Field::DirectXFeatureLevel;
 	if (strcmp(str, "gpupresetlevel") == 0)						return Field::GpuPresetLevel;
 	if (strcmp(str, "graphicqueuesupported") == 0)				return Field::GraphicQueueSupported;
 	if (strcmp(str, "isheadless") == 0)							return Field::IsHeadLess;
-	if (strcmp(str, "maxperstagedescriptorsampledimages") == 0)	return Field::MaxPerStageDescriptorSampledImages;
+	if (strcmp(str, "maxboundtextures") == 0)					return Field::MaxBoundTextures;
 	if (strcmp(str, "raytracingsupported") == 0)				return Field::RayTracingSupported;
 	if (strcmp(str, "rayquerysupported") == 0)					return Field::RayQuerySupported;
 	if (strcmp(str, "rasterorderviewsupport") == 0)				return Field::RasterOrderViewSupport;
@@ -524,13 +522,12 @@ const char* fieldToString(Field field)
 {
 	switch (field)
 	{
-		case Field::ArgBufferMaxTextures: return "argbuffermaxtextures";
 		case Field::DeviceID: return "deviceid";
 		case Field::DirectXFeatureLevel: return "directxfeaturelevel";
 		case Field::GpuPresetLevel: return "gpupresetlevel";
 		case Field::GraphicQueueSupported: return "graphicqueuesupported";
 		case Field::IsHeadLess: return "isheadless";
-		case Field::MaxPerStageDescriptorSampledImages: return "maxperstagedescriptorsampledimages";
+		case Field::MaxBoundTextures: return "maxboundtextures";
 		case Field::RayTracingSupported: return "raytracingsupported";
 		case Field::RayQuerySupported: return "rayquerysupported";
 		case Field::RasterOrderViewSupport: return "rasterorderviewsupport";
@@ -553,10 +550,8 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 	case Field::GpuPresetLevel:
 		return (uint64_t)pSettings->mGpuVendorPreset.mPresetLevel;
 
-#if defined(VULKAN) || defined(DIRECT3D12)
-	case Field::MaxPerStageDescriptorSampledImages:
-		return pSettings->mMaxPerStageDescriptorSampledImages;
-#endif
+	case Field::MaxBoundTextures:
+		return pSettings->mMaxBoundTextures;
 
 #ifdef VULKAN
 	case Field::GraphicQueueSupported:
@@ -583,11 +578,6 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 
 	case Field::WaveOpsSupport:
 		return (uint64_t)pSettings->mWaveOpsSupportFlags;
-
-#ifdef METAL
-	case Field::ArgBufferMaxTextures:
-		return pSettings->mArgumentBufferMaxTextures;
-#endif
 
 #if defined(METAL) && !defined(TARGET_IOS)
 	case Field::IsHeadLess:

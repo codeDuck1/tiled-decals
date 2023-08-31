@@ -2055,7 +2055,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 
 		if (abTier == MTLArgumentBuffersTier2)
 		{
-			pOutSettings->mArgumentBufferMaxTextures = 500000;
+			pOutSettings->mMaxBoundTextures = 1000000;
 		}
 		else
 		{
@@ -2066,27 +2066,27 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 				// iOS caps
 				if ([gpu supportsFamily:MTLGPUFamilyApple4])    // A11 and higher
 				{
-					pOutSettings->mArgumentBufferMaxTextures = 96;
+					pOutSettings->mMaxBoundTextures = 96;
 				}
 				else
 				{
-					pOutSettings->mArgumentBufferMaxTextures = 31;
+					pOutSettings->mMaxBoundTextures = 31;
 				}
 			}
 			else if (@available(iOS 12.0, *))
 			{
 				if ([gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v2])
 				{
-					pOutSettings->mArgumentBufferMaxTextures = 96;
+					pOutSettings->mMaxBoundTextures = 96;
 				}
 			}
 			else
 			{
-				pOutSettings->mArgumentBufferMaxTextures = 31;
+				pOutSettings->mMaxBoundTextures = 31;
 			}
 #endif
 #else
-			pOutSettings->mArgumentBufferMaxTextures = 128;
+			pOutSettings->mMaxBoundTextures = 128;
 #endif
 		}
 	}
@@ -2190,7 +2190,7 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	{
 		MTLArgumentBuffersTier abTier = pRenderer->pDevice.argumentBuffersSupport;
 		LOGF(LogLevel::eINFO, "Metal: Argument Buffer Tier: %lu", abTier);
-		LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pGpu->mSettings.mArgumentBufferMaxTextures);
+		LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pGpu->mSettings.mMaxBoundTextures);
 	}
 #endif
 

@@ -2325,7 +2325,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mUploadBufferTextureRowAlignment = (uint32_t)gpuProperties.properties.limits.optimalBufferCopyRowPitchAlignment;
 	pGpu->mSettings.mMaxVertexInputBindings = gpuProperties.properties.limits.maxVertexInputBindings;
 	pGpu->mSettings.mMultiDrawIndirect = gpuFeatures2.features.multiDrawIndirect;
-	pGpu->mSettings.mMaxPerStageDescriptorSampledImages = gpuProperties.properties.limits.maxPerStageDescriptorSampledImages;
+	pGpu->mSettings.mMaxBoundTextures = gpuProperties.properties.limits.maxPerStageDescriptorSampledImages;
 	pGpu->mSettings.mMaxTotalComputeThreads = gpuProperties.properties.limits.maxComputeWorkGroupInvocations;
 	COMPILE_ASSERT(sizeof(pGpu->mSettings.mMaxComputeThreads) == sizeof(gpuProperties.properties.limits.maxComputeWorkGroupSize));
 	memcpy(pGpu->mSettings.mMaxComputeThreads, gpuProperties.properties.limits.maxComputeWorkGroupSize, sizeof(gpuProperties.properties.limits.maxComputeWorkGroupSize));
@@ -6299,7 +6299,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 				binding.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
 			{
 				perStageDescriptorSampledImages += binding.descriptorCount;
-				ASSERT(perStageDescriptorSampledImages <= pRenderer->pGpu->mSettings.mMaxPerStageDescriptorSampledImages);
+				ASSERT(perStageDescriptorSampledImages <= pRenderer->pGpu->mSettings.mMaxBoundTextures);
 			}
 
 			// If a user specified a uniform buffer to be used as a dynamic uniform buffer change its type to VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC
