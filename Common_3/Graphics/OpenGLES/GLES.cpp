@@ -903,7 +903,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	gpuSettings.mUploadBufferTextureAlignment = unpackAlignment;
 	gpuSettings.mUploadBufferTextureRowAlignment = unpackAlignment;
 	gpuSettings.mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
-	gpuSettings.mMaxTextureImageUnits = maxCombinedTextureImageUnits;
+	gpuSettings.mMaxBoundTextures = maxCombinedTextureImageUnits;
 
 	gpuSettings.mMultiDrawIndirect = 0;
 	gpuSettings.mROVsSupported = 0;
@@ -1185,7 +1185,7 @@ void gl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mGLES.pCmdCache->mActiveVAO = GL_NONE;
 
 	// Texture Samplers
-	pQueue->mGLES.pCmdCache->pTextureSampler = (Sampler*)tf_calloc(pRenderer->pGpu->mSettings.mMaxTextureImageUnits, sizeof(Sampler));
+	pQueue->mGLES.pCmdCache->pTextureSampler = (Sampler*)tf_calloc(pRenderer->pGpu->mSettings.mMaxBoundTextures, sizeof(Sampler));
 	pQueue->mGLES.pCmdCache->mActiveTexture = -1;
 
 	// Provided description for queue creation.
@@ -2080,9 +2080,9 @@ void gl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		}
 	}
 
-	if (uniqueTextureCount >= pRenderer->pGpu->mSettings.mMaxTextureImageUnits)
+	if (uniqueTextureCount >= pRenderer->pGpu->mSettings.mMaxBoundTextures)
 	{
-		LOGF(LogLevel::eERROR, "Exceed maximum amount of texture units! required: {%d}, max: {%d}", uniqueTextureCount, pRenderer->pGpu->mSettings.mMaxTextureImageUnits);
+		LOGF(LogLevel::eERROR, "Exceed maximum amount of texture units! required: {%d}, max: {%d}", uniqueTextureCount, pRenderer->pGpu->mSettings.mMaxBoundTextures);
 		ASSERT(false);
 	}
 
