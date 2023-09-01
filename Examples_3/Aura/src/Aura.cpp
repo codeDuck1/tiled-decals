@@ -128,6 +128,8 @@ typedef struct AppSettings
 	bool mDrawRSMTargets = false;
 	#endif
 
+	float mEsmControl = 80.0f;
+
 	float nearPlane = 10.0f;
 	float farPlane = 3000.0f;
 
@@ -2835,6 +2837,7 @@ public:
 		currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
 		currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
 		currentFrame->gPerFrameUniformData.specularQuality = gAppSettings.useSpecular ? gAppSettings.specularQuality : 0;
+		currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
 		/************************************************************************/
 		// Matrix data
 		/************************************************************************/
