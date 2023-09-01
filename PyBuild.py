@@ -182,8 +182,8 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		psnrThreshold = 20.0
 	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2"):
 		psnrThreshold = 20.0
-	if utName.lower() == "10_screenspacereflections" or utName.lower() == "10_ssr" or utName.lower() == "10_screespacereflections": # Switch project name is 10_ssr, macOS/iOS is 10_screespacereflections
-		psnrThreshold = 30.0
+	if utName.lower() == "10_screenspacereflections" and arguments.xbox == True:
+		psnrThreshold = 40.0
 	if utName.lower() == "15_transparency" and arguments.prospero == True:
 		psnrThreshold = 50.0
 	if utName.lower() == "28_skinning" and arguments.xbox == True:
