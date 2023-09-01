@@ -190,6 +190,8 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		psnrThreshold = 40.0  # Shadow issue on xbox
 	if utName.lower() == "34_input" and (systemOS == "linux" or systemOS == "linux2"):
 		psnrThreshold = 25.0  # Issue #755
+	if utName.lower() == "10_screenspacereflections" and (systemOS == "linux" or systemOS == "linux2"):
+		psnrThreshold = 30.0  # steam deck non deterministic still
 
 	systemOS = platform.system()
 
