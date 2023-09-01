@@ -231,7 +231,11 @@ static float    gPlaneRotationOffset = 0.0f;
 static bool gUseSPD = true;
 
 static uint32_t gSSSR_MaxTravelsalIntersections = 128;
+#if defined(AUTOMATED_TESTING)
+static uint32_t gSSSR_MinTravelsalOccupancy = 0;
+#else
 static uint32_t gSSSR_MinTravelsalOccupancy = 4;
+#endif
 static uint32_t gSSSR_MostDetailedMip = 1;
 static float    pSSSR_TemporalStability = 0.99f;
 static float    gSSSR_DepthThickness = 0.15f;
