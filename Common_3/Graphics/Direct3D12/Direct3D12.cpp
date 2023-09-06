@@ -6784,7 +6784,7 @@ void d3d12_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 		{
 #if defined(XBOX)
 			extern void SetOcclusionQueryControl(Cmd * pCmd, uint32_t sampleCount);
-			ASSERT(pCmd->mDx.mSampleCount);
+			ASSERT(pCmd->mDx.mSampleCount != 0);
 			SetOcclusionQueryControl(pCmd, pCmd->mDx.mSampleCount);
 #endif
 			const uint32_t index = pQuery->mIndex;
