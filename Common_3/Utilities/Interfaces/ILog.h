@@ -78,6 +78,7 @@ extern "C"
 #define ASSERTMSG(b, msgFmt, ...)												\
 	do																			\
 	{																			\
+		(void)sizeof(b); /* This sizeof must compile, otherwise when disabling ASSERTs the code won't compile */				\
 		if (!(b))																\
 		{																		\
 			_FailedAssert(__FILE__, __LINE__, #b, "" msgFmt, ##__VA_ARGS__);	\
@@ -92,7 +93,7 @@ extern "C"
 
 //-V:ASSERT:627
 //-V:ASSERT:568
-#define ASSERTMSG(b, msgFmt, ...)	do { ((void)(b)); } while(0)
+#define ASSERTMSG(b, msgFmt, ...)	do { ((void)sizeof(b)); } while(0)
 #define VERIFYMSG(b, msgFmt, ...)	((b) || (LOGF(eERROR, "VERIFY(" #b ") failed. " msgFmt, ##__VA_ARGS__), false))
 
 #endif
