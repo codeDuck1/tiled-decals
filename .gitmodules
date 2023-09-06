@@ -25,7 +25,7 @@
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = fix_uniform_buffer_update_on_xbox_one
+	branch = master
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git
