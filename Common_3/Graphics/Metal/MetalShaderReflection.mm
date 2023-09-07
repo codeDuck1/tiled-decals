@@ -388,7 +388,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 			reflectShaderTextureArgument(info, arg);
 		}
 #if defined(MTL_RAYTRACING_AVAILABLE)
-		else if (@available(macOS 11.0, iOS 14.0, *))
+		else if (@available(macOS 12.0, iOS 15.0, *))
 		{
 			if (arg.type == MTLArgumentTypeInstanceAccelerationStructure ||
 				arg.type == MTLArgumentTypePrimitiveAccelerationStructure)

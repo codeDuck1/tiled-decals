@@ -23,9 +23,9 @@
 */
 
 /*
- iOS 14.0+
- macOS 11.0+
- Xcode 10.0+
+ iOS 15.0+
+ macOS 12.0+
+ Xcode 13.0+
  */
 
 #include "../../Graphics/GraphicsConfig.h"
@@ -567,7 +567,7 @@ void mtl_cmdSSVGFDenoise(Cmd* pCmd, SSVGFDenoiser* pDenoiser, Texture* pSourceTe
 
 void initMetalRaytracingFunctions()
 {
-	if (@available(macOS 11.0, iOS 14.0, *))
+	if (@available(macOS 12.0, iOS 15.0, *))
 	{
 		initRaytracing = mtl_initRaytracing;
 		removeRaytracing = mtl_removeRaytracing;

@@ -24,6 +24,9 @@
 
 #if defined(DIRECT3D12)
 #include "d3d12_ext.h"
+#if defined(TARGET_XBOX) || defined(TARGET_SCARLETT)
+#include "xbox_ext.h"
+#endif // #if defined(TARGET_XBOX) || defined(TARGET_SCARLETT)
 #elif defined(VULKAN) // #if defined(DIRECT3D12)
 #include "vulkan_ext.h"
 #elif defined(METAL) // #elif defined(VULKAN) // #if defined(DIRECT3D12)

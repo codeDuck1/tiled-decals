@@ -382,7 +382,7 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 			if (pHandle->mAccelerationStructure)
 			{
 #if defined(MTL_RAYTRACING_AVAILABLE)
-				if (@available(macOS 11.0, iOS 14.0, *))
+				if (@available(macOS 12.0, iOS 15.0, *))
 				{
 					if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
 					{
@@ -391,16 +391,13 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 					else
 					{
 #if defined(ENABLE_GFX_CMD_SET_ACCELERATION_STRUCTURE)
-						if (@available(macOS 12.0, iOS 15.0, *))
+						if (pHandle->mStage & SHADER_STAGE_VERT)
 						{
-							if (pHandle->mStage & SHADER_STAGE_VERT)
-							{
-								[pCmd->pRenderEncoder setVertexAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
-							}
-							if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
-							{
-								[pCmd->pRenderEncoder setFragmentAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
-							}
+							[pCmd->pRenderEncoder setVertexAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+						}
+						if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
+						{
+							[pCmd->pRenderEncoder setFragmentAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
 						}
 #else
 						ASSERT(false);
@@ -1135,7 +1132,7 @@ void mtl_updateDescriptorSet(
 #if defined(MTL_RAYTRACING_AVAILABLE)
 				case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 				{
-					if (@available(macOS 11.0, iOS 14.0, *))
+					if (@available(macOS 12.0, iOS 15.0, *))
 					{
 #if defined(ENABLE_ARGUMENT_BUFFERS)
 						if (pDesc->mIsArgumentBufferField)
@@ -2131,7 +2128,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 #endif
 	
 #if defined(MTL_RAYTRACING_AVAILABLE)
-	if (@available(macOS 11.0, iOS 14.0, *))
+	if (@available(macOS 12.0, iOS 15.0, *))
 	{
 		pOutSettings->mRayQuerySupported = [gpu supportsRaytracing];
 		pOutSettings->mRayPipelineSupported = false;
@@ -3058,7 +3055,7 @@ void mtl_removeTexture(Renderer* pRenderer, Texture* pTexture)
 #if defined(MTL_RAYTRACING_AVAILABLE)
 	if (pTexture->mpsTextureAllocator)
 	{
-		if (@available(macOS 10.15, iOS 13.0, *))
+		if (@available(macOS 12.0, iOS 15.0, *))
 		{
 			[(id<MPSSVGFTextureAllocator>)pTexture->mpsTextureAllocator returnTexture:pTexture->pTexture];
 			pTexture->mpsTextureAllocator = nil;
@@ -5576,7 +5573,7 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 	}
 	
 #if defined(MTL_RAYTRACING_AVAILABLE)
-	if (@available(macOS 11.0, iOS 14.0, *))
+	if (@available(macOS 12.0, iOS 15.0, *))
 	{
 		if (pCmd->pASEncoder != nil)
 		{
@@ -5606,7 +5603,7 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 			if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
 			{
 #if defined(MTL_RAYTRACING_AVAILABLE)
-				if (@available(macOS 11.0, iOS 14.0, *))
+				if (@available(macOS 12.0, iOS 15.0, *))
 				{
 					if (pCmd->pASEncoder != nil)
 					{
