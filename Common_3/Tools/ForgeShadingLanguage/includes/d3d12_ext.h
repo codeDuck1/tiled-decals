@@ -24,7 +24,7 @@
 
 #pragma once
 
-#if FT_RAYTRACING
+#if FT_RAYTRACING && !defined(TARGET_SCARLETT)
 
 // Ray query interface
 
@@ -47,15 +47,22 @@
 #define RayQueryClosestHit(tlas, traversalFlags, rayFlags, ray, mask, hit)   \
 RayQuery<rayFlags> hit;                                                      \
 hit.TraceRayInline( tlas, 0, mask, ray);                                     \
-hit.Proceed();
+bool hit##HasHitCandidates = hit.Proceed();                                    
 
 #define RayQueryAnyHit(tlas, traversalFlags, rayFlags, ray, mask, hit)       \
 RayQuery<rayFlags | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> hit;           \
 hit.TraceRayInline( tlas, 0, mask, ray);                                     \
-hit.Proceed();
+bool hit##HasHitCandidates = hit.Proceed();                                    
 
+#define RayQueryBeginForEachCandidate(hit) while (hit##HasHitCandidates)
+#define RayQueryEndForEachCandidate(hit)
 #define RayQueryIsHit(hit) (hit.CommittedStatus() != COMMITTED_NOTHING)
+#define RayQueryIsHitNonOpaqueTriangle(hit) (hit.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
+#define RayQueryCommitCandidate(hit) hit.CommitNonOpaqueTriangleHit();
+#define RayQueryProceed(hit) hit##HasHitCandidates = hit.Proceed();
 #define RayQueryBarycentrics(hit) (hit.CommittedTriangleBarycentrics())
 #define RayQueryPrimitiveIndex(hit) (hit.CommittedPrimitiveIndex())
+#define RayQueryCandidateBarycentrics(hit) (hit.CandidateTriangleBarycentrics())
+#define RayQueryCandidatePrimitiveIndex(hit) (hit.CandidatePrimitiveIndex())
 
 #endif

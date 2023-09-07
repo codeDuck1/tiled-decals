@@ -129,7 +129,7 @@ class ShaderBinary:
         self.output_types_mask = 0
 
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
-    if condition: return
+    if condition: return False
 
     if platform in [Platforms.ANDROID_VULKAN, Platforms.VULKAN]:
         for error in message.split('ERROR: '):
@@ -156,9 +156,16 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
                             break
             message = f'{error_src}({line}): ERROR: {desc}'
             break
+    
+    if platform in [Platforms.MACOS, Platforms.IOS]:
+        if "metal2.4" in message:
+            print("Failed to compile a raytracing shader. Xcode version needs to be >= 13.0")
+            print(message)
+            return True
 
     print(message)
     sys.exit(1)
+    return True
 
 def fsl_assert(condition, filename=None, _line_no=None, message=''):
     if not condition:
@@ -684,6 +691,9 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
     if Platforms.PROSPERO in platforms:
         import prospero as prospero_utils
         include_dirs += [prospero_utils.include_dir()]
+    if Platforms.XBOX in platforms or Platforms.SCARLETT in platforms:
+        import xbox as xbox_utils
+        include_dirs += xbox_utils.include_dirs()
 
     if args.includes:
         include_dirs += [ f'-I{d}' for d in args.includes ]

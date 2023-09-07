@@ -66,66 +66,75 @@ struct RayDesc
 #define RAY_FLAG_SKIP_AABB                       0x200
 
 template<uint rayFlags>
-inline intersector<triangle_data, instancing> ToMetalIntersector()
+inline intersection_params GetMetalIntersectionParams()
 {
-	intersector<triangle_data, instancing> ret;
+	intersection_params params;
 
 	// Force opacity
 	static_assert(!((rayFlags & RAY_FLAG_FORCE_OPAQUE) && (rayFlags & RAY_FLAG_FORCE_NON_OPAQUE)), "Forcing both Opaque and Non-Opaque not allowed");
-	if constexpr((rayFlags & RAY_FLAG_FORCE_OPAQUE) != 0)
+	if((rayFlags & RAY_FLAG_FORCE_OPAQUE) != 0)
 	{
-		ret.force_opacity(forced_opacity::opaque);
+		params.force_opacity(forced_opacity::opaque);
 	}
-	if constexpr((rayFlags & RAY_FLAG_FORCE_NON_OPAQUE) != 0)
+	if((rayFlags & RAY_FLAG_FORCE_NON_OPAQUE) != 0)
 	{
-		ret.force_opacity(forced_opacity::non_opaque);
+		params.force_opacity(forced_opacity::non_opaque);
 	}
 
 	// Accept any hit
-	if constexpr((rayFlags & RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH) != 0)
+	if((rayFlags & RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH) != 0)
 	{
-		ret.accept_any_intersection(true);
+		params.accept_any_intersection(true);
 	}
 
 	// Cull opacity
 	static_assert(!((rayFlags & RAY_FLAG_CULL_OPAQUE) && (rayFlags & RAY_FLAG_CULL_NON_OPAQUE)), "Culling both Opaque and Non-Opaque not allowed");
-	if constexpr((rayFlags & RAY_FLAG_CULL_OPAQUE) != 0)
+	if((rayFlags & RAY_FLAG_CULL_OPAQUE) != 0)
 	{
-		ret.set_opacity_cull_mode(opacity_cull_mode::opaque);
-		ret.force_opacity(forced_opacity::non_opaque);
+		params.set_opacity_cull_mode(opacity_cull_mode::opaque);
+		params.force_opacity(forced_opacity::non_opaque);
 	}
-	if constexpr((rayFlags & RAY_FLAG_CULL_NON_OPAQUE) != 0)
+	if((rayFlags & RAY_FLAG_CULL_NON_OPAQUE) != 0)
 	{
-		ret.set_opacity_cull_mode(opacity_cull_mode::non_opaque);
-		ret.force_opacity(forced_opacity::opaque);
+		params.set_opacity_cull_mode(opacity_cull_mode::non_opaque);
+		params.force_opacity(forced_opacity::opaque);
 	}
 
 	// Cull, Force geometry type
 	static_assert(!((rayFlags & RAY_FLAG_SKIP_TRIANGLES) && (rayFlags & RAY_FLAG_SKIP_AABB)), "Skipping both Triangles and AABB not allowed");
-	if constexpr((rayFlags & RAY_FLAG_SKIP_TRIANGLES) != 0)
+	if((rayFlags & RAY_FLAG_SKIP_TRIANGLES) != 0)
 	{
-		ret.set_geometry_cull_mode(geometry_cull_mode::triangle);
-		ret.assume_geometry_type(geometry_type::bounding_box);
+		params.set_geometry_cull_mode(geometry_cull_mode::triangle);
+		params.assume_geometry_type(geometry_type::bounding_box);
 	}
-	if constexpr((rayFlags & RAY_FLAG_SKIP_AABB) != 0)
+	if((rayFlags & RAY_FLAG_SKIP_AABB) != 0)
 	{
-		ret.set_geometry_cull_mode(geometry_cull_mode::bounding_box);
-		ret.assume_geometry_type(geometry_type::triangle);
+		params.set_geometry_cull_mode(geometry_cull_mode::bounding_box);
+		params.assume_geometry_type(geometry_type::triangle);
 	}
 	
-	return ret;
+	return params;
 }
 
 #define RayQueryClosestHit(tlas, traversalFlags, rayFlags, ray, mask, hit)        \
-typename intersector<triangle_data, instancing>::result_type hit;                 \
-hit = ToMetalIntersector<(rayFlags)>().intersect(ray.ToMetal(), tlas, mask);
+intersection_query<triangle_data, instancing> hit;                                \
+hit.reset(ray.ToMetal(), tlas, mask, GetMetalIntersectionParams<(rayFlags)>());   \
+bool hit##HasHitCandidates = hit.next();
 
-#define RayQueryAnyHit(tlas, traversalFlags, rayFlags, ray, mask, hit)                                                   \
-typename intersector<triangle_data, instancing>::result_type hit;                                                        \
-hit = ToMetalIntersector<(rayFlags | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH)>().intersect(ray.ToMetal(), tlas, mask);
+#define RayQueryAnyHit(tlas, traversalFlags, rayFlags, ray, mask, hit)                                                       \
+intersection_query<triangle_data, instancing> hit;                                                                           \
+hit.reset(ray.ToMetal(), tlas, mask, GetMetalIntersectionParams<(rayFlags  | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH)>());  \
+bool hit##HasHitCandidates = hit.next();
 
-#define RayQueryIsHit(hit) (hit.type != intersection_type::none)
-#define RayQueryBarycentrics(hit) (hit.triangle_barycentric_coord)
-#define RayQueryPrimitiveIndex(hit) (hit.primitive_id)
+#define RayQueryBeginForEachCandidate(hit) while (hit##HasHitCandidates)
+#define RayQueryEndForEachCandidate(hit)
+#define RayQueryIsHit(hit) (hit.get_committed_intersection_type() != intersection_type::none)
+#define RayQueryIsHitNonOpaqueTriangle(hit) (hit.get_candidate_intersection_type() == intersection_type::triangle)
+#define RayQueryCommitCandidate(hit) hit.commit_triangle_intersection();
+#define RayQueryProceed(hit) hit##HasHitCandidates = hit.next();
+#define RayQueryBarycentrics(hit) (hit.get_committed_triangle_barycentric_coord())
+#define RayQueryPrimitiveIndex(hit) (hit.get_committed_primitive_id())
+#define RayQueryCandidateBarycentrics(hit) (hit.get_candidate_triangle_barycentric_coord())
+#define RayQueryCandidatePrimitiveIndex(hit) (hit.get_candidate_primitive_id())
 
 #endif

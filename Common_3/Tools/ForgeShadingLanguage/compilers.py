@@ -105,11 +105,11 @@ def util_spirv_target(features):
     return 'spirv1.3' # vulkan1.1 default
 
 def util_shadertarget_metal(platform : Platforms, binary: ShaderBinary):
+    if Features.RAYTRACING in binary.features:
+        return '2.4'
     if platform == Platforms.IOS:
         if WaveopsFlags.WAVE_OPS_ARITHMETIC_BIT in binary.waveops_flags or Features.PRIM_ID in binary.features:
             return '2.3'
-    if Features.RAYTRACING in binary.features:
-        return '2.3'
     return '2.2' # default
 
 def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, dst):
@@ -229,9 +229,11 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
             import xbox as xbox_utils
             params += xbox_utils.compiler_args(binary.features)
+            params += xbox_utils.include_dirs()
             if debug: params += ['/Zi', '-Qembed_debug']
             params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
-            params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
+            params += ['/I', fsl_basepath]
+            params += ['/Fo', compiled_filepath, src]
 
         elif platform == Platforms.ANDROID_GLES:
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.glsl'
@@ -284,9 +286,10 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         stages = [(bin, params)] + stages
 
         for bin, params in stages:
-            cp = subprocess.run([bin] + params, stdout=subprocess.PIPE)
-            fsl_platform_assert(platform, cp.returncode == 0, binary.fsl_filepath, message=cp.stdout.decode())
-
+            cp = subprocess.run([bin] + params, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if (fsl_platform_assert(platform, cp.returncode == 0, binary.fsl_filepath, message=cp.stdout.decode())):
+                return
+        
         with open(compiled_filepath, 'rb') as compiled_binary:
             cd = CompiledDerivative()
             cd.hash = derivative_index # hash(''.join(derivative)) #TODO If we use a hash it needs to be the same as in C++

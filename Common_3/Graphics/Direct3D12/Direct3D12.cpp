@@ -1892,7 +1892,11 @@ static void QueryRaytracingSupport(ID3D12Device* pDevice, GPUSettings* pGpuSetti
 	if (SUCCEEDED(hres))
 	{
 		pGpuSettings->mRayPipelineSupported = (opts5.RaytracingTier != D3D12_RAYTRACING_TIER_NOT_SUPPORTED);
+#if defined(SCARLETT)
+		pGpuSettings->mRayQuerySupported = true;
+#else
 		pGpuSettings->mRayQuerySupported = (opts5.RaytracingTier > D3D12_RAYTRACING_TIER_1_0);
+#endif
 		pGpuSettings->mRaytracingSupported = pGpuSettings->mRayPipelineSupported || pGpuSettings->mRayQuerySupported;
 	}
 #endif

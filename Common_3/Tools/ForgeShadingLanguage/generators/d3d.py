@@ -73,7 +73,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     if Platforms.XBOX == platform or Platforms.SCARLETT == platform:
         is_xbox = True
         import xbox as xbox_utils
-        shader_src += xbox_utils.preamble()
+        shader_src += xbox_utils.preamble(platform, binary)
 
     shader_src += [f'#define {platform.name}\n']
     shader_src += [f'#define {platform_langs[platform]}\n']
@@ -91,6 +91,9 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
     # tesselation
     pcf_returnType = None
+
+    # ray query
+    awaiting_ray_query_calls = []
 
     # for SV_PrimitiveID usage in pixel shaders, generate a pass-through gs
     passthrough_gs = False
@@ -127,6 +130,27 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
         if line.strip().startswith('//'):
             shader_src += [line]
             continue
+
+        if pssl:
+            if 'RayQueryCallBegin(' in line:
+                l_index = line.find('(')
+                r_index = line.find(')')
+                if l_index > -1 and r_index > -1:
+                    hit_name = line[l_index + 1 : r_index]
+                    line = line.replace(f'RayQueryCallBegin({hit_name})', '')
+                    line = line.replace('RayQueryCallEnd', '')
+                    awaiting_ray_query_calls += [[hit_name, line, len(shader_src)]]
+                    line = '{}\n'
+
+            if 'RayQueryEndForEachCandidate' in line:
+                    hit_name = getMacro(line)
+                    for awaiting_call in awaiting_ray_query_calls:
+                        if awaiting_call[0] == hit_name:
+                            line = ';'
+                            line += awaiting_call[1]
+                            awaiting_ray_query_calls.remove(awaiting_call)
+                            print(line)
+                            break
 
         if is_groupshared_decl(line):
             dtype, dname = getMacro(line)
@@ -317,6 +341,9 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
         shader_src += [line]
 
     if pssl:
+        for awaiting_call in awaiting_ray_query_calls:
+            lastCharacter = awaiting_call[1].find(f', {awaiting_call[0]}Callback', )
+            shader_src[awaiting_call[2]] = awaiting_call[1][0:lastCharacter] + ");}\n"
         if srt_loc > 0: # skip srt altogether if no declared resourced or not requested
             srt = pssl.gen_srt(srt_resources, srt_free_resources)
             open(dst + '.srt.h', 'w').write(srt)
