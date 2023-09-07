@@ -105,6 +105,13 @@ public:
 					HandleButton(device_, state_, delta, PadButtonLeft, value < 0.0f);
 					HandleButton(device_, state_, delta, PadButtonRight, value > 0.0f);
 				}
+				// The-Forge's modification
+				// Left and Right trigger should return a value between [0, 1] for compliance
+				else if (buttonId == PadButtonAxis4 || buttonId == PadButtonAxis5)
+				{
+					float updatedValue = 0.5f * (value + 1.0f);
+					HandleAxis(device_, state_, delta, buttonId, updatedValue);
+				}
 				else
 				{
 					HandleAxis(device_, state_, delta, buttonId, value);

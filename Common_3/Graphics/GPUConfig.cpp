@@ -347,8 +347,26 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 						}
 					}
 
-					if (testPass != refPass)
+					if (testPass != refPass) {
+						// log rule selection
+						GPUSettings* chosenSettings = testPass ? testSettings : refSettings;
+						GPUSettings* nonChosenSettings = testPass ? refSettings : testSettings;
+						uint64_t chosenValue = testPass ? testValue : refValue;
+						uint64_t nonChosenValue = testPass ? refValue : testValue;
+						LOGF(eINFO, "Choosing GPU: %s", chosenSettings->mGpuVendorPreset.mGpuName);
+						if (currentRule->comparatorValue != INVALID_OPTION) {
+							LOGF(eINFO, "%s::%s: %llu %s %llu return true", chosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field),
+								chosenValue, currentRule->comparator, currentRule->comparatorValue);
+							LOGF(eINFO, "%s::%s: %llu %s %llu return false", nonChosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field),
+								nonChosenValue, currentRule->comparator, currentRule->comparatorValue);
+						}
+						else {
+							LOGF(eINFO, "%s::%s: %llu >= %s::%s: %llu return true", chosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field), chosenValue, 
+																				  nonChosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field), nonChosenValue);
+						}
+						// return if test is better than ref
 						return testPass && !refPass;
+					}
 				}
 			}
 		}
