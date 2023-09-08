@@ -345,6 +345,7 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color)
 	{
 		float4 color;
 		float2 scaleBias;
+		int    _pad[2];
 	} data = {};
 
 
