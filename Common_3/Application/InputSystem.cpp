@@ -1357,18 +1357,13 @@ struct InputSystemImpl: public gainput::InputListener
 						pControl->mTarget = 1;
 						break;
 					case TOUCH_GESTURE_PAN:
-						arrpush(mControls[mTouchDeviceID][gainput::Touch0Down], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch0X], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch0Y], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch1Down], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch1X], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch1Y], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch2Down], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch2X], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch2Y], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch3Down], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch3X], pControl);
-						arrpush(mControls[mTouchDeviceID][gainput::Touch3Y], pControl);
+						for (int finger = 0; finger < MAX_INPUT_MULTI_TOUCHES; finger++)
+						{
+							int idxOffset = finger*GAINPUT_TOUCH_BUTTONS_PER_FINGER;
+							arrpush(mControls[mTouchDeviceID][gainput::Touch0Down + idxOffset], pControl);
+							arrpush(mControls[mTouchDeviceID][gainput::Touch0X + idxOffset], pControl);
+							arrpush(mControls[mTouchDeviceID][gainput::Touch0Y + idxOffset], pControl);
+						}
 						pControl->mTarget = 1;
 						break;
 					case TOUCH_GESTURE_SWIPE:
@@ -2405,8 +2400,8 @@ struct InputSystemImpl: public gainput::InputListener
 			pPosition = &mMousePosition;
 		}
 #endif
-
-		if (arrlen(mControls[device]))
+		ptrdiff_t deviceButtonCount = arrlen(mControls[device]);
+		if (deviceButtonCount > 0 && deviceButton < deviceButtonCount)
 		{
 			bool executeNext = true;
 

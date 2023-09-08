@@ -31,7 +31,7 @@
 typedef struct Renderer Renderer;
 
 const uint32_t MAX_INPUT_GAMEPADS = 4;
-const uint32_t MAX_INPUT_MULTI_TOUCHES = 4;
+const uint32_t MAX_INPUT_MULTI_TOUCHES = 8;
 const uint32_t MAX_INPUT_ACTIONS = 256;
 const int32_t  BUILTIN_DEVICE_HAPTICS = -1000;
 
