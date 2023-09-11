@@ -1557,7 +1557,7 @@ public:
 			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA];
 
-		gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[VIEW_CAMERA].transform[VIEW_SHADOW].mvp;
+		gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp;
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
 
 		/************************************************************************/

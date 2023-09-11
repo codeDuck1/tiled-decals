@@ -73,6 +73,7 @@ struct TextureInfo
 	MTLTextureType type;
 	int            slotIndex;
 	bool           isUAV;
+	int            arrayLength;
 };
 
 struct ShaderReflectionInfo
@@ -316,10 +317,8 @@ static void reflectShaderBufferArgument(ShaderReflectionInfo* info, MTLArgument*
 		}
 		reflectShaderStruct(info, (uint32_t)arg.index, 0, theStruct);
 	}
-	else if (arg.bufferDataType == MTLDataTypeArray)
-	{
-		ASSERT(!"TODO: Implement");
-	}
+
+	if ([arg.name hasPrefix:@"_fslS"]) return;
 
 	// Reflect buffer info
 	BufferInfo bufferInfo = {};
@@ -353,6 +352,10 @@ static void reflectShaderTextureArgument(ShaderReflectionInfo* info, MTLArgument
 	textureInfo.slotIndex = (uint32_t)arg.index;
 	textureInfo.type = arg.textureType;
 	textureInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+	if (@available(macOS 10.13, iOS 11.0, *))
+	{
+		textureInfo.arrayLength = (int)arg.arrayLength;
+	}
 	arrpush(info->textures, textureInfo);
 }
 
@@ -448,8 +451,25 @@ void addShaderResource(
 	ShaderResource* pResources, uint32_t idx, DescriptorType type, uint32_t bindingPoint, size_t sizeInBytes, size_t alignment,
 	ShaderStage shaderStage, char** ppCurrentName, char* name)
 {
+	
+	uint32_t set = DESCRIPTOR_UPDATE_FREQ_NONE + 10;
+	if( 0 == strncmp(name, "_fsl", 4) )
+	{
+		set = name[5] - '0';
+		name += 6;
+		if(name[-2] == 'A')
+		{
+			char arrsize[32] = {};
+			char* delimiter = strstr(name, "_");
+			strncpy(arrsize, name, delimiter - name);
+			sizeInBytes = atoi(arrsize);
+			name = delimiter;
+		}
+		name++;
+	}
+	
 	pResources[idx].type = type;
-	pResources[idx].set = DESCRIPTOR_UPDATE_FREQ_NONE + 10;
+	pResources[idx].set = set;
 	pResources[idx].reg = bindingPoint;
 	pResources[idx].size = (uint32_t)sizeInBytes;
 	pResources[idx].alignment = (uint32_t)alignment;
@@ -774,7 +794,7 @@ void mtl_createShaderReflection(
 			const TextureInfo& texInfo = reflectionInfo.textures[i];
 			addShaderResource(
 				pResources, resourceIdx, texInfo.isUAV ? DESCRIPTOR_TYPE_RW_TEXTURE : DESCRIPTOR_TYPE_TEXTURE, texInfo.slotIndex,
-				0 /*size*/, 0, shaderStage, &pCurrentName, (char*)texInfo.name);
+				texInfo.arrayLength, 0, shaderStage, &pCurrentName, (char*)texInfo.name);
 
 			pResources[resourceIdx].dim = getTextureDimFromType(texInfo.type);
 			pResources[resourceIdx].mIsArgumentBufferField = false;

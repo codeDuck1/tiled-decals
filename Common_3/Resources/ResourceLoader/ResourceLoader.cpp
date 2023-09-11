@@ -139,6 +139,7 @@ struct FSLDerivative
 struct FSLMetadata
 {
 	uint32_t mUseMultiView;
+	uint32_t mICBCompatible;
 	uint32_t mNumThreadsPerGroup[4];
 	uint32_t mOutputRenderTargetTypesMask;
 };
@@ -853,6 +854,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 		bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_ONLY;
 		bufferDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		bufferDesc.mNodeIndex = pRenderer->mUnlinkedRendererIndex;
+		bufferDesc.pName = "temporary staging buffer";
 		addBuffer(pRenderer, &bufferDesc, &buffer);
 	}
 	return { (uint8_t*)buffer->pCpuMappedAddress, buffer, 0, memoryRequirement, MAPPED_RANGE_FLAG_TEMP_BUFFER };
@@ -4293,6 +4295,10 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	char bytecodeStack[ShaderByteCodeBuffer::kStackSize] = {};
 	shaderByteCodeBuffer.pStackMemory = bytecodeStack;
 #endif
+	
+#if defined(METAL)
+	bool bIsICBCompatible = true;
+#endif
 
 	ShaderStage stages = SHADER_STAGE_NONE;
 	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
@@ -4339,6 +4345,10 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 		// TODO: remove this assert after testing on Quest
 		ASSERT(((pDesc->mStages[i].mFlags& SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == metadata.mUseMultiView);
 #endif
+		
+#if defined(METAL)
+		bIsICBCompatible &= metadata.mICBCompatible;
+#endif
 
 #if defined(METAL)
 		if (pDesc->mStages[i].pEntryPointName)
@@ -4372,18 +4382,28 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 
 	addShaderBinary(pRenderer, &binaryDesc, ppShader);
 	freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
+	
+	Shader* pShader = *ppShader;
 
 #if defined(QUEST_VR)
 	ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == binaryDesc.mIsMultiviewVR);
 #endif
 
-#if !defined(METAL)
+#if defined(METAL)
+	pShader->mICB = bIsICBCompatible;
+#else
 	if (SHADER_STAGE_COMP == binaryDesc.mStages)
 	{
-		Shader* shader = *ppShader;
-		shader->mNumThreadsPerGroup[0] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[0];
-		shader->mNumThreadsPerGroup[1] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[1];
-		shader->mNumThreadsPerGroup[2] = shader->pReflection->mStageReflections[0].mNumThreadsPerGroup[2];
+		pShader->mNumThreadsPerGroup[0] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[0];
+		pShader->mNumThreadsPerGroup[1] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[1];
+		pShader->mNumThreadsPerGroup[2] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[2];
+	}
+#endif
+	
+#if defined(METAL)
+	if (ppShader)
+	{
+		(*ppShader)->mICB = bIsICBCompatible;
 	}
 #endif
 }

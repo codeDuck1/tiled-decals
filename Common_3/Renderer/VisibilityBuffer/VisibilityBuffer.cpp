@@ -915,7 +915,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	uncompactedDesc.mDesc.mStructStride = sizeof(UncompactedDrawArguments);
 	uncompactedDesc.mDesc.mSize = uncompactedDesc.mDesc.mElementCount * uncompactedDesc.mDesc.mStructStride;
 	uncompactedDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-	uncompactedDesc.mDesc.pName = "Uncompacted Draw Arguments Desc";
+	uncompactedDesc.mDesc.pName = "UncompactedDrawArgumentsBuffer";
 	uncompactedDesc.pData = NULL;
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
@@ -961,7 +961,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	filterIndirectDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 	filterIndirectDesc.mDesc.mICBDrawType = INDIRECT_DRAW_INDEX;
 	filterIndirectDesc.mDesc.mICBMaxCommandCount = gVBSettings.mMaxDrawsIndirect * gVBSettings.mNumViews * gVBSettings.mNumGeomSets;
-	filterIndirectDesc.mDesc.pName = "Filtered Indirect Desc";
+	filterIndirectDesc.mDesc.pName = "FilteredIndirectDrawArgumentsBuffer";
 	filterIndirectDesc.pData = indirectArgsDwords;
 	SyncToken token = {};
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)
@@ -980,7 +980,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	filterIbDesc.mDesc.mStructStride = sizeof(uint32_t);
 	filterIbDesc.mDesc.mSize = filterIbDesc.mDesc.mElementCount * filterIbDesc.mDesc.mStructStride;
 	filterIbDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-	filterIbDesc.mDesc.pName = "Filtered IB Desc";
+	filterIbDesc.mDesc.pName = "FilteredIndexBuffer";
 	filterIbDesc.pData = NULL;
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers * pDesc->mNumViews; ++i)
@@ -999,7 +999,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
 	indirectDataDesc.mDesc.mStructStride = sizeof(uint32_t);
 	indirectDataDesc.mDesc.mSize = indirectDataDesc.mDesc.mElementCount * indirectDataDesc.mDesc.mStructStride;
 	indirectDataDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-	indirectDataDesc.mDesc.pName = "Indirect Data Index Buffer";
+	indirectDataDesc.mDesc.pName = "IndirectDataIndexBuffer";
 	indirectDataDesc.pData = nullptr;
 
 	for (uint32_t i = 0; i < pDesc->mNumBuffers; ++i)

@@ -7142,7 +7142,7 @@ class LightShadowPlayground: public IApp
 		{
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA];
 
-			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[VIEW_CAMERA].transform[VIEW_SHADOW].mvp;
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp;
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
 		}
 

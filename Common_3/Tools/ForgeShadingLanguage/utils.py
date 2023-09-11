@@ -80,14 +80,11 @@ class Features(Enum):
     VRS = 2,
     MULTIVIEW = 3,
     ORBIS_TESC = 4,
+    NO_AB = 5,
+    ICB = 6,
 
-feature_mask = {
-    Features.PRIM_ID    : [],
-    Features.RAYTRACING : [],
-    Features.VRS        : [],
-    Features.MULTIVIEW  : [Platforms.QUEST],
-    Features.ORBIS_TESC : [],
-}
+feature_mask = { f: [] for f in Features }
+feature_mask[Features.MULTIVIEW] = [Platforms.QUEST]
 
 # Same enum WaveopsFlags in C++, make sure values match in case we want to store these flags in the compiled shader file to read in runtime
 class WaveopsFlags(Flag):
@@ -701,8 +698,22 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
     current_stage = Stages.NONE
     vs_reference_found = False
 
+    global_features = set()
+
     for i, line in enumerate(source):
         line = line.strip()
+
+        if line.startswith('#pragma '):
+            fts = line[8:].split()
+            for ftt in fts:
+                ft = ftt.strip('FT_').strip('~FT_')
+                if not ft in Features._member_names_: continue
+                feature = Features[ft]
+                if ftt[0] == '~' and feature in global_features:
+                    global_features.remove( feature )
+                if ftt[0] == 'F':
+                    global_features.add( feature )
+
         stage = Stages.NONE
         if line.startswith('#frag'):
             stage = Stages.FRAG
@@ -729,6 +740,7 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                 print('ERROR: Invalid binary declaration: ', line)
                 sys.exit(1)
             binary.filename, _ = decl.pop(), decl.pop(0)
+            binary.features = list(global_features)
             for flag in [ f[3:] for f in decl if f.startswith('FT_')]:
                 if flag in Features._member_names_:
                     binary.features += [Features[flag]]

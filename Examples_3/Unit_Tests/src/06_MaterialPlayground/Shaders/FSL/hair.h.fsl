@@ -129,15 +129,6 @@ CBUFFER(cbCamera, UPDATE_FREQ_PER_BATCH, b0, binding = 0)
 };
 #endif
 
-#ifdef SHORT_CUT_FILL_COLOR
-CBUFFER(cbDirectionalLightShadowCameras, UPDATE_FREQ_PER_BATCH, b6, binding = 10)
-{
-	DATA(Camera, ShadowCameras[MAX_NUM_DIRECTIONAL_LIGHTS], None);
-};
-
-RES(Tex2D(float), DirectionalLightShadowMaps[MAX_NUM_DIRECTIONAL_LIGHTS],  UPDATE_FREQ_PER_BATCH, t3, binding = 8);
-#endif
-
 // UPDATE_FREQ_PER_DRAW
 CBUFFER(cbHair, UPDATE_FREQ_PER_DRAW, b2, binding = 1)
 {
@@ -157,6 +148,15 @@ CBUFFER(cbHair, UPDATE_FREQ_PER_DRAW, b2, binding = 1)
 RES(Buffer(float4), GuideHairVertexPositions,  UPDATE_FREQ_PER_DRAW, t0, binding = 3);
 RES(Buffer(float4), GuideHairVertexTangents,   UPDATE_FREQ_PER_DRAW, t1, binding = 4);
 RES(Buffer(float),  HairThicknessCoefficients, UPDATE_FREQ_PER_DRAW, t2, binding = 5);
+
+#ifdef SHORT_CUT_FILL_COLOR
+CBUFFER(cbDirectionalLightShadowCameras, UPDATE_FREQ_PER_BATCH, b6, binding = 10)
+{
+    DATA(Camera, ShadowCameras[MAX_NUM_DIRECTIONAL_LIGHTS], None);
+};
+
+RES(Tex2D(float), DirectionalLightShadowMaps[MAX_NUM_DIRECTIONAL_LIGHTS],  UPDATE_FREQ_PER_BATCH, t3, binding = 8);
+#endif
 
 // Common functions
 float3 ScreenPosToNDC(float3 screenPos, float4 viewport)

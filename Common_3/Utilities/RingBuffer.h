@@ -100,6 +100,7 @@ static inline void addGPURingBuffer(Renderer* pRenderer, const BufferDesc* pBuff
 	pRingBuffer->mBufferAlignment = sizeof(float[4]);
 	BufferLoadDesc loadDesc = {};
 	loadDesc.mDesc = *pBufferDesc;
+	loadDesc.mDesc.pName = "GPURingBuffer";
 	loadDesc.ppBuffer = &pRingBuffer->pBuffer;
 	addResource(&loadDesc, NULL);
 }
@@ -123,6 +124,7 @@ static inline void addUniformGPURingBuffer(Renderer* pRenderer, uint32_t require
 	if (ownMemory)
 		ubDesc.mFlags |= BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 	ubDesc.mSize = maxUniformBufferSize;
+	ubDesc.pName = "UniformGPURingBuffer";
 	BufferLoadDesc loadDesc = {};
 	loadDesc.mDesc = ubDesc;
 	loadDesc.ppBuffer = &pRingBuffer->pBuffer;

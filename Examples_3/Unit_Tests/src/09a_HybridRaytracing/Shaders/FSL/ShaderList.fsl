@@ -41,18 +41,18 @@
 #include "batchCompaction.comp.fsl"
 #end
 
-#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.frag
+#frag FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.frag
 #include "visibilityBufferPass.frag.fsl"
 #end
 
-#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.vert
+#vert FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.vert
 #include "visibilityBufferPass.vert.fsl"
 #end
 
-#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
+#vert FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
 #include "visibilityBufferPassAlpha.vert.fsl"
 #end
-#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
+#frag FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
 #include "visibilityBufferPassAlpha.frag.fsl"
 #end
 

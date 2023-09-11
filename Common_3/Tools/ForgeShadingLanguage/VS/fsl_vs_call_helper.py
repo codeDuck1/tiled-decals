@@ -28,25 +28,26 @@ if __name__ == '__main__':
     sys.path.append(parent_dir)
     from fsl import main
 
-    assert len(sys.argv) == 9
-    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config = sys.argv
+    assert len(sys.argv) == 10
+    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform = sys.argv
 
     windowsSDKPaths = windowsSDK.split(';')
     if windowsSDKPaths:
         os.environ['FSL_COMPILER_FXC'] = windowsSDKPaths[0]
 
-    if 'Auto' == lang:
-        if config.endswith('Dx11'):
-            lang = 'DIRECT3D11'
-        elif config.endswith('Dx'):
-            lang = 'DIRECT3D12'
-        elif config.endswith('Vk'):
-            lang = 'VULKAN'
-        elif config.endswith('GLES'):
-            lang = 'GLES'
-        else:
-            print(src+': error FSL: Could not deduce target lang from current VS Config.')
-            sys.exit(1)
+    # if no platform specified, use these defaults
+    if not lang and 'ANDROID' in platform.upper():
+        lang = 'ANDROID'
+    elif not lang and 'NX64' in platform.upper():
+        lang = 'SWITCH'
+    elif not lang and 'ORBIS' in platform.upper():
+        lang = 'ORBIS'
+    elif not lang and 'PROSPERO' in platform.upper():
+        lang = 'PROSPERO'
+    elif not lang and 'SCARLETT' in platform.upper():
+        lang = 'SCARLETT'
+    elif not lang and 'XBOX' in platform.upper():
+        lang = 'XBOX'
 
     sys.argv = [
         script,
