@@ -58,8 +58,6 @@
 
 #include "../../../Utilities/Interfaces/IMemory.h"    //NOTE: this should be the last include in a .cpp
 
-
-#define MAX_MIPLEVELS TINYDDS_MAX_MIPMAPLEVELS
 #define IS_POWER_OF_TWO(x) ((x) != 0 && ((x) & ((x) - 1)) == 0)
 
 const char* gExtensions[] = {
@@ -870,7 +868,17 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		/////////////////////////////////
 		// Generate mipmaps
 		/////////////////////////////////
-		if (texturesParams->mGenerateMipmaps && textureDesc.mMipLevels <= 1 && !isCompressedInput)
+		if (texturesParams->mGenerateMipmaps == MIPMAP_CUSTOM)
+		{
+			ASSERT(texturesParams->pGenerateMipmapsCallback && "MIPMAP_CUSTOM requires pGenerateMipmapsCallback to be set");
+			if (pImageData[0])
+			{
+				uint32_t channels = TinyImageFormat_ChannelCount(textureDesc.mFormat);
+				texturesParams->pGenerateMipmapsCallback(pImageData, imageDataSize, &textureDesc, channels, texturesParams->pCallbackUserData);
+			}
+		}
+
+		if (texturesParams->mGenerateMipmaps == MIPMAP_DEFAULT && textureDesc.mMipLevels <= 1 && !isCompressedInput)
 		{
 			if (pImageData[0])
 			{

@@ -40,6 +40,8 @@
 #define MAX_FLAGS 100
 #define MAX_FILTERS 100
 
+#define MAX_MIPLEVELS 16 //= TINYDDS_MAX_MIPMAPLEVELS
+
 // Error codes returned by AssetPipelineRun
 typedef enum AssetPipelineErrorCode
 {
@@ -137,6 +139,13 @@ typedef enum TextureContainer
 #endif
 } TextureContainer;
 
+typedef enum TextureMipmap
+{
+	MIPMAP_DEFAULT,
+	MIPMAP_CUSTOM,
+	MIPMAP_NONE
+} TextureMipmap;
+
 typedef struct ProcessedTextureData
 {
 	bstring mOutputFilePath;
@@ -148,13 +157,19 @@ typedef struct ProcessedTextureData
 	uint32_t mFormat;
 } ProcessedTextureData;
 
+void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextDesc);
+
+typedef void(*GenerateMipmapsCallback)(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextureDesc, uint32_t channelsCount, void* pUserData);
+
 typedef struct ProcessTexturesParams
 {
 	const char* mInExt;
 	TextureContainer mContainer;
 	TextureCompression mCompression;
-	bool mGenerateMipmaps;
+	TextureMipmap mGenerateMipmaps;
 	bool mConvertToSrgb;
+	GenerateMipmapsCallback pGenerateMipmapsCallback;
+	void* pCallbackUserData;
 
 	// Optional, leave null if you don't want this data
 	// User is in charge of freeing the memory of this array and internal elements

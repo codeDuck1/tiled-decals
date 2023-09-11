@@ -2225,7 +2225,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		texturesParams.mInExt = assetParams->mInExt;
 		texturesParams.mCompression = COMPRESSION_NONE;
 		texturesParams.mContainer = CONTAINER_DDS; // default container
-		texturesParams.mGenerateMipmaps = false;
+		texturesParams.mGenerateMipmaps = MIPMAP_NONE;
 		texturesParams.mConvertToSrgb = false;
 
 		bool error = false;
@@ -2317,7 +2317,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			}
 			else if (STRCMP(flag, "--genmips"))
 			{
-				texturesParams.mGenerateMipmaps = true;
+				texturesParams.mGenerateMipmaps = MIPMAP_DEFAULT;
 			}
 			else if (STRCMP(flag, "--srgb"))
 			{
