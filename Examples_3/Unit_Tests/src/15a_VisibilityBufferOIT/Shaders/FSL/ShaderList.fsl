@@ -89,23 +89,23 @@
 #include "resolveGodray.frag.fsl"
 #end
 
-#vert shadow_pass.vert
+#vert FT_ICB shadow_pass.vert
 #include "shadow_pass.vert.fsl"
 #end
 
-#frag shadow_pass_alpha.frag
+#frag FT_ICB shadow_pass_alpha.frag
 #include "shadow_pass_alpha.frag.fsl"
 #end
 
-#vert shadow_pass_alpha.vert
+#vert FT_ICB shadow_pass_alpha.vert
 #include "shadow_pass_alpha.vert.fsl"
 #end
 
-#frag shadow_pass_transparent.frag
+#frag FT_ICB shadow_pass_transparent.frag
 #include "shadow_pass_transparent.frag.fsl"
 #end
 
-#vert shadow_pass_transparent.vert
+#vert FT_ICB shadow_pass_transparent.vert
 #include "shadow_pass_transparent.vert.fsl"
 #end
 
@@ -125,33 +125,33 @@
 #include "sun.vert.fsl"
 #end
 
-#vert FT_PRIM_ID visibilityBuffer_pass.vert
+#vert FT_PRIM_ID FT_ICB visibilityBuffer_pass.vert
 #include "visibilityBuffer_pass.vert.fsl"
 #end
 
-#frag FT_PRIM_ID visibilityBuffer_pass.frag
+#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass.frag
 #include "visibilityBuffer_pass.frag.fsl"
 #end
 
-#vert FT_PRIM_ID visibilityBuffer_pass_alpha.vert
+#vert FT_PRIM_ID FT_ICB visibilityBuffer_pass_alpha.vert
 #include "visibilityBuffer_pass_alpha.vert.fsl"
 #end
 
-#frag FT_PRIM_ID visibilityBuffer_pass_alpha.frag
+#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass_alpha.frag
 #include "visibilityBuffer_pass_alpha.frag.fsl"
 #end
 
-#vert FT_PRIM_ID visibilityBuffer_pass_transparent_ret.vert
+#vert FT_PRIM_ID FT_ICB visibilityBuffer_pass_transparent_ret.vert
 #include "visibilityBuffer_pass_transparent_ret.vert.fsl"
 #end
 
 #if !defined(ORBIS) && !defined(PROSPERO)
-#frag FT_PRIM_ID visibilityBuffer_pass_transparent_void.frag
+#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass_transparent_void.frag
 #include "visibilityBuffer_pass_transparent_void.frag.fsl"
 #end
 #endif
 
-#frag FT_PRIM_ID visibilityBuffer_pass_transparent_ret.frag
+#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass_transparent_ret.frag
 #include "visibilityBuffer_pass_transparent_ret.frag.fsl"
 #end
 

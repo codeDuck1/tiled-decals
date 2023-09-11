@@ -311,6 +311,7 @@ class Tessellation: public IApp
 
 		sbBladeDesc.pData = blades;
 		sbBladeDesc.ppBuffer = &pBladeStorageBuffer;
+		sbBladeDesc.mDesc.pName = "Blades Buffer";
 		addResource(&sbBladeDesc, NULL);
 
 		BufferLoadDesc sbCulledBladeDesc = {};
@@ -324,6 +325,7 @@ class Tessellation: public IApp
 
 		sbCulledBladeDesc.pData = blades;
 		sbCulledBladeDesc.ppBuffer = &pCulledBladeStorageBuffer;
+		sbCulledBladeDesc.mDesc.pName = "Culled Blades Buffer";
 		addResource(&sbCulledBladeDesc, NULL);
 
 		BufferLoadDesc sbBladeNumDesc = {};
@@ -336,6 +338,7 @@ class Tessellation: public IApp
 		sbBladeNumDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		sbBladeNumDesc.pData = &indirectDraw;
 		sbBladeNumDesc.ppBuffer = &pBladeNumBuffer;
+		sbBladeNumDesc.mDesc.pName = "NumBlades Buffer";
 		addResource(&sbBladeNumDesc, NULL);
 
 #ifdef METAL
@@ -348,6 +351,7 @@ class Tessellation: public IApp
 		tessFactorBufferDesc.mDesc.mSize = NUM_BLADES * sizeof(PatchTess);
 		tessFactorBufferDesc.pData = NULL;
 		tessFactorBufferDesc.ppBuffer = &pTessFactorsBuffer;
+		tessFactorBufferDesc.mDesc.pName = "TessFactor Buffer";
 		addResource(&tessFactorBufferDesc, NULL);
 
 		BufferLoadDesc hullOutputBufferDesc = {};
@@ -359,6 +363,7 @@ class Tessellation: public IApp
 		hullOutputBufferDesc.mDesc.mSize = NUM_BLADES * sizeof(HullOut);
 		hullOutputBufferDesc.pData = NULL;
 		hullOutputBufferDesc.ppBuffer = &pHullOutputBuffer;
+		hullOutputBufferDesc.mDesc.pName = "HullOutput Buffer";
 		addResource(&hullOutputBufferDesc, NULL);
 #endif
 

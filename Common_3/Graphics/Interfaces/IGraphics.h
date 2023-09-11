@@ -1640,9 +1640,9 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 		{
 			NSMutableArray<MTLArgumentDescriptor*>*
 					 mArgumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] API_AVAILABLE(macos(10.13), ios(11.0));
-			uint32_t mRootTextureCount : 10;
-			uint32_t mRootBufferCount : 10;
-			uint32_t mRootSamplerCount : 10;
+			uint8_t mRootTextureCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t mRootBufferCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t mRootSamplerCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 		};
 #endif
 #if defined(DIRECT3D11)
@@ -2271,6 +2271,7 @@ typedef struct Shader
 			id<MTLFunction> pFragmentShader;
 			id<MTLFunction> pComputeShader;
 			uint32_t        mTessellation : 1;
+			uint32_t        mICB : 1;
 		};
 #endif
 #if defined(DIRECT3D11)

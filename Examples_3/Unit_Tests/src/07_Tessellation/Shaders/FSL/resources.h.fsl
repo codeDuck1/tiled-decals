@@ -25,7 +25,9 @@
 #ifndef RESOURCES_H
 #define RESOURCES_H
 
-CBUFFER(GrassUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+#define NUM_BLADES (1 << 16)
+
+CBUFFER(GrassUniformBlock, UPDATE_FREQ_PER_FRAME, b4, binding = 0)
 {
 	DATA(float4x4, world, None);
 	DATA(float4x4, view, None);

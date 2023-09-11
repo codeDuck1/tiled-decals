@@ -547,9 +547,11 @@ public:
 		ubDesc.pData = NULL;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
+            ubDesc.mDesc.pName = "ProjViewUniformBuffer";
 			ubDesc.mDesc.mSize = sizeof(UniformBlock);
 			ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
 			addResource(&ubDesc, NULL);
+            ubDesc.mDesc.pName = "SkyboxUniformBuffer";
 			ubDesc.mDesc.mSize = sizeof(UniformBlockSky);
 			ubDesc.ppBuffer = &pSkyboxUniformBuffer[i];
 			addResource(&ubDesc, NULL);

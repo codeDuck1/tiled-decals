@@ -214,7 +214,10 @@ void CS_MAIN(SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupThr
 		uint NewIndex;
 
 		AtomicAdd(Get(NumBlades)[0].vertexCount, 1, NewIndex);
-		Get(CulledBlades)[NewIndex] = blade;
+		if(NewIndex < NUM_BLADES)
+		{
+			Get(CulledBlades)[NewIndex] = blade;
+		}
 	}
 	
 	RETURN();

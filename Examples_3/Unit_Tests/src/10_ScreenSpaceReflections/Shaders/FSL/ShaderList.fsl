@@ -55,7 +55,9 @@
 #include "copyDepth.comp.fsl"
 #end
 
-#comp DepthDownsample.comp
+// force AB usage here, because the total number of rw textures in
+// this shader exceeds the metal limit (8) for direct bindings
+#comp FT_ICB DepthDownsample.comp
 #include "DepthDownsample.comp.fsl"
 #end
 

@@ -69,7 +69,7 @@ float length(int2 x)
 #define UPDATE_FREQ_PER_FRAME 1
 #define UPDATE_FREQ_PER_BATCH 2
 #define UPDATE_FREQ_PER_DRAW  3
-#define UPDATE_FREQ_USER      4
+
 #define MAX_BUFFER_BINDINGS  31
 
 #define STATIC constant

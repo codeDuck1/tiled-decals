@@ -87,27 +87,27 @@
 #include "generateAsmDEM.vert.fsl"
 #end
 
-#vert meshDepthPass.vert
+#vert FT_ICB meshDepthPass.vert
 #include "meshDepthPass.vert.fsl"
 #end
 
-#frag meshDepthPassAlpha.frag
+#frag FT_ICB meshDepthPassAlpha.frag
 #include "meshDepthPassAlpha.frag.fsl"
 #end
 
-#frag meshVSMDepthPass.frag
+#frag FT_ICB meshVSMDepthPass.frag
 #include "meshVSMDepthPass.frag.fsl"
 #end
 
-#frag meshVSMDepthPassAlpha.frag
+#frag FT_ICB meshVSMDepthPassAlpha.frag
 #include "meshVSMDepthPassAlpha.frag.fsl"
 #end
 
-#frag meshMSMDepthPass.frag
+#frag FT_ICB meshMSMDepthPass.frag
 #include "meshMSMDepthPass.frag.fsl"
 #end
 
-#frag meshMSMDepthPassAlpha.frag
+#frag FT_ICB meshMSMDepthPassAlpha.frag
 #include "meshMSMDepthPassAlpha.frag.fsl"
 #end
 
@@ -115,7 +115,7 @@
 #include "gaussianBlur.comp.fsl"
 #end
 
-#vert meshDepthPassAlpha.vert
+#vert FT_ICB meshDepthPassAlpha.vert
 #include "meshDepthPassAlpha.vert.fsl"
 #end
 
@@ -173,19 +173,19 @@
 #include "upsampleSDFShadow.vert.fsl"
 #end
 
-#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.vert
+#vert FT_MULTIVIEW FT_PRIM_ID FT_ICB visibilityBufferPass.vert
 #include "visibilityBufferPass.vert.fsl"
 #end
 
-#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.frag
+#frag FT_MULTIVIEW FT_PRIM_ID FT_ICB visibilityBufferPass.frag
 #include "visibilityBufferPass.frag.fsl"
 #end
 
 
-#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
+#vert FT_MULTIVIEW FT_PRIM_ID FT_ICB visibilityBufferPassAlpha.vert
 #include "visibilityBufferPassAlpha.vert.fsl"
 #end
-#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
+#frag FT_MULTIVIEW FT_PRIM_ID FT_ICB visibilityBufferPassAlpha.frag
 #include "visibilityBufferPassAlpha.frag.fsl"
 #end
 

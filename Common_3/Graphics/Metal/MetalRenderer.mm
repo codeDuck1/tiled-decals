@@ -332,12 +332,20 @@ enum BarrierFlag
 
 typedef struct RootDescriptorHandle
 {
-	NOREFS id pResource;
+	NOREFS id* pArr;
+	NSUInteger* pOffsets;
+	uint16_t  mCount;
 	uint32_t  mStage : 5;
 	uint32_t  mBinding : 26;
 	uint32_t  mAccelerationStructure : 1;
-	uint32_t  mOffset;
 } RootDescriptorHandle;
+
+void resize_roothandle(RootDescriptorHandle* pHandle, uint32_t newsize)
+{
+	pHandle->mCount = newsize;
+	pHandle->pArr = (NOREFS id<MTLResource>*)tf_realloc(pHandle->pArr, pHandle->mCount * sizeof(pHandle->pArr[0]));
+	pHandle->pOffsets = (NSUInteger*)tf_realloc(pHandle->pOffsets, pHandle->mCount * sizeof(pHandle->pOffsets[0]));
+}
 
 typedef struct RootDescriptorData
 {
@@ -386,18 +394,18 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 				{
 					if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
 					{
-						[pCmd->pComputeEncoder setAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+						[pCmd->pComputeEncoder setAccelerationStructure:pHandle->pArr[0] atBufferIndex:pHandle->mBinding];
 					}
 					else
 					{
 #if defined(ENABLE_GFX_CMD_SET_ACCELERATION_STRUCTURE)
 						if (pHandle->mStage & SHADER_STAGE_VERT)
 						{
-							[pCmd->pRenderEncoder setVertexAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+							[pCmd->pRenderEncoder setVertexAccelerationStructure:pHandle->pArr[0] atBufferIndex:pHandle->mBinding];
 						}
 						if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
 						{
-							[pCmd->pRenderEncoder setFragmentAccelerationStructure:pHandle->pResource atBufferIndex:pHandle->mBinding];
+							[pCmd->pRenderEncoder setFragmentAccelerationStructure:pHandle->pArr[0] atBufferIndex:pHandle->mBinding];
 						}
 #else
 						ASSERT(false);
@@ -415,37 +423,42 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 		for (uint32_t i = 0; i < pDescriptorSet->mRootTextureCount; ++i)
 		{
 			const RootDescriptorHandle* pHandle = &pData->pTextures[i];
-
 			if (pHandle->mStage & SHADER_STAGE_VERT)
 			{
-				[pCmd->pRenderEncoder setVertexTexture:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pRenderEncoder setVertexTextures:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
 			if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
 			{
-				[pCmd->pRenderEncoder setFragmentTexture:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pRenderEncoder setFragmentTextures:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
 			if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
 			{
-				[pCmd->pComputeEncoder setTexture:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pComputeEncoder setTextures:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
 		}
 
 		for (uint32_t i = 0; i < pDescriptorSet->mRootSamplerCount; ++i)
 		{
 			const RootDescriptorHandle* pHandle = &pData->pSamplers[i];
-
 			if (pHandle->mStage & SHADER_STAGE_VERT)
 			{
-				[pCmd->pRenderEncoder setVertexSamplerState:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pRenderEncoder setVertexSamplerStates:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
 			if (pData->pSamplers[i].mStage & SHADER_STAGE_FRAG)
 			{
-				[pCmd->pRenderEncoder setFragmentSamplerState:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pRenderEncoder setFragmentSamplerStates:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
 			if (pData->pSamplers[i].mStage & SHADER_STAGE_COMP)
 			{
-				[pCmd->pComputeEncoder setSamplerState:pHandle->pResource atIndex:pHandle->mBinding];
+				[pCmd->pComputeEncoder setSamplerStates:pHandle->pArr
+												withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 			}
+
 		}
 	}
 
@@ -570,9 +583,12 @@ void mtl_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorS
 		
 		RootDescriptorHandle handle = {};
 		handle.mBinding = pDesc->mReg;
-		handle.pResource = pParam->ppBuffers[0]->pBuffer;
 		handle.mStage = pDesc->mUsedStages;
-		handle.mOffset = (uint32_t)(pParam->ppBuffers[0]->mOffset + range.mOffset);
+		NOREFS id resource = pParam->ppBuffers[0]->pBuffer;
+		NSUInteger offset = pParam->ppBuffers[0]->mOffset + range.mOffset;
+		handle.pArr = &resource;
+		handle.pOffsets = &offset;
+		handle.mCount = 1;
 		util_bind_root_cbv(pCmd, &handle);
 	}
 }
@@ -590,16 +606,16 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 	const RootSignature* pRootSignature(pDesc->pRootSignature);
 	const uint32_t       updateFreq(pDesc->mUpdateFrequency + DESCRIPTOR_UPDATE_FREQ_PADDING);
 	const uint32_t       nodeIndex = pDesc->mNodeIndex;
-	const bool needRootData = (pRootSignature->mRootBufferCount || pRootSignature->mRootTextureCount || pRootSignature->mRootSamplerCount);
+	const bool needRootData = (pRootSignature->mRootBufferCounts[updateFreq] || pRootSignature->mRootTextureCounts[updateFreq] || pRootSignature->mRootSamplerCounts[updateFreq]);
 
 	uint32_t totalSize = sizeof(DescriptorSet);
 
 	if (needRootData)
 	{
 		totalSize += pDesc->mMaxSets * sizeof(RootDescriptorData);
-		totalSize += pDesc->mMaxSets * pRootSignature->mRootTextureCount * sizeof(RootDescriptorHandle);
-		totalSize += pDesc->mMaxSets * pRootSignature->mRootBufferCount * sizeof(RootDescriptorHandle);
-		totalSize += pDesc->mMaxSets * pRootSignature->mRootSamplerCount * sizeof(RootDescriptorHandle);
+		totalSize += pDesc->mMaxSets * pRootSignature->mRootTextureCounts[updateFreq] * sizeof(RootDescriptorHandle);
+		totalSize += pDesc->mMaxSets * pRootSignature->mRootBufferCounts[updateFreq] * sizeof(RootDescriptorHandle);
+		totalSize += pDesc->mMaxSets * pRootSignature->mRootSamplerCounts[updateFreq] * sizeof(RootDescriptorHandle);
 	}
 	
 #if defined(ENABLE_ARGUMENT_BUFFERS)
@@ -619,9 +635,9 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 	pDescriptorSet->mUpdateFrequency = updateFreq;
 	pDescriptorSet->mNodeIndex = nodeIndex;
 	pDescriptorSet->mMaxSets = pDesc->mMaxSets;
-	pDescriptorSet->mRootTextureCount = pRootSignature->mRootTextureCount;
-	pDescriptorSet->mRootBufferCount = pRootSignature->mRootBufferCount;
-	pDescriptorSet->mRootSamplerCount = pRootSignature->mRootSamplerCount;
+	pDescriptorSet->mRootTextureCount = pRootSignature->mRootTextureCounts[updateFreq];
+	pDescriptorSet->mRootBufferCount = pRootSignature->mRootBufferCounts[updateFreq];
+	pDescriptorSet->mRootSamplerCount = pRootSignature->mRootSamplerCounts[updateFreq];
 
 	uint8_t* mem = (uint8_t*)(pDescriptorSet + 1);
 	
@@ -633,13 +649,13 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 		for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
 		{
 			pDescriptorSet->pRootDescriptorData[i].pTextures = (RootDescriptorHandle*)mem;
-			mem += pRootSignature->mRootTextureCount * sizeof(RootDescriptorHandle);
+			mem += pRootSignature->mRootTextureCounts[updateFreq] * sizeof(RootDescriptorHandle);
 
 			pDescriptorSet->pRootDescriptorData[i].pBuffers = (RootDescriptorHandle*)mem;
-			mem += pRootSignature->mRootBufferCount * sizeof(RootDescriptorHandle);
+			mem += pRootSignature->mRootBufferCounts[updateFreq] * sizeof(RootDescriptorHandle);
 
 			pDescriptorSet->pRootDescriptorData[i].pSamplers = (RootDescriptorHandle*)mem;
-			mem += pRootSignature->mRootSamplerCount * sizeof(RootDescriptorHandle);
+			mem += pRootSignature->mRootSamplerCounts[updateFreq] * sizeof(RootDescriptorHandle);
 		}
 	}
 
@@ -663,6 +679,11 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 			bufferDesc.mAlignment = 256;
 			bufferDesc.mSize = argumentBufferSize * pDesc->mMaxSets;
 			bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+#if defined(ENABLE_GRAPHICS_DEBUG)
+			char debugName[FS_MAX_PATH] = {};
+			snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mUpdateFrequency);
+			bufferDesc.pName = debugName;
+#endif
 			addBuffer(pRenderer, &bufferDesc, &pDescriptorSet->mArgumentBuffer);
 
 			pDescriptorSet->mStride = argumentBufferSize;
@@ -702,14 +723,15 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 				}
 #endif
 			}
-			else
+			else if(desc->mUpdateFrequency == updateFreq)
 			{
 				for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
 				{
 					RootDescriptorHandle* handle = &pDescriptorSet->pRootDescriptorData[i].pSamplers[desc->mHandleIndex];
 					handle->mBinding = desc->mReg;
 					handle->mStage = desc->mUsedStages;
-					handle->pResource = desc->pStaticSampler;
+					resize_roothandle(handle, 1);
+					handle->pArr[0] = desc->pStaticSampler;
 				}
 			}
 		}
@@ -833,6 +855,26 @@ void mtl_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 		}
 	}
 #endif
+	
+	for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
+	{
+		RootDescriptorData* pRootDescriptorData = pDescriptorSet->pRootDescriptorData + i;
+		for (uint32_t j = 0; j < pDescriptorSet->mRootSamplerCount; ++j)
+		{
+			SAFE_FREE(pRootDescriptorData->pSamplers[j].pArr);
+			SAFE_FREE(pRootDescriptorData->pSamplers[j].pOffsets);
+		}
+		for (uint32_t j = 0; j < pDescriptorSet->mRootBufferCount; ++j)
+		{
+			SAFE_FREE(pRootDescriptorData->pBuffers[j].pArr);
+			SAFE_FREE(pRootDescriptorData->pBuffers[j].pOffsets);
+		}
+		for (uint32_t j = 0; j < pDescriptorSet->mRootTextureCount; ++j)
+		{
+			SAFE_FREE(pRootDescriptorData->pTextures[j].pArr);
+			SAFE_FREE(pRootDescriptorData->pTextures[j].pOffsets);
+		}
+	}
 
 	SAFE_FREE(pDescriptorSet);
 }
@@ -945,11 +987,14 @@ void mtl_updateDescriptorSet(
 					else
 #endif
 					{
-						ASSERT(arrayCount == 1 && "Array not supported");
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pSamplers[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
 						pData->mStage = pDesc->mUsedStages;
-						pData->pResource = pParam->ppSamplers[0]->pSamplerState;
+						resize_roothandle(pData, arrayCount);
+						for (uint32_t j = 0; j < arrayCount; ++j)
+						{
+							pData->pArr[j] = pParam->ppSamplers[j]->pSamplerState;
+						}
 					}
 
 					break;
@@ -996,22 +1041,24 @@ void mtl_updateDescriptorSet(
 					else
 #endif
 					{
-						ASSERT(arrayCount == 1 && "Array not supported");
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
 						pData->mStage = pDesc->mUsedStages;
-
-						if (pParam->mBindStencilResource)
+						resize_roothandle(pData, arrayCount);
+						for (uint32_t j = 0; j < arrayCount; ++j)
 						{
-							pData->pResource = pParam->ppTextures[0]->pStencilTexture;
-						}
-						else if (pParam->mUAVMipSlice)
-						{
-							pData->pResource = pParam->ppTextures[0]->pUAVDescriptors[pParam->mUAVMipSlice];
-						}
-						else
-						{
-							pData->pResource = pParam->ppTextures[0]->pTexture;
+							if (pParam->mBindStencilResource)
+							{
+								pData->pArr[j] = pParam->ppTextures[j]->pStencilTexture;
+							}
+							else if (pParam->mUAVMipSlice)
+							{
+								pData->pArr[j] = pParam->ppTextures[j]->pUAVDescriptors[pParam->mUAVMipSlice];
+							}
+							else
+							{
+								pData->pArr[j] = pParam->ppTextures[j]->pTexture;
+							}
 						}
 					}
 					break;
@@ -1050,11 +1097,15 @@ void mtl_updateDescriptorSet(
 					else
 #endif
 					{
-						ASSERT(arrayCount == 1 && "Array not supported");
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
 						pData->mStage = pDesc->mUsedStages;
-						pData->pResource = pParam->ppTextures[0]->pUAVDescriptors[pParam->mUAVMipSlice];
+						pData->mCount = arrayCount;
+						resize_roothandle(pData, arrayCount);
+						for (uint32_t j = 0; j < arrayCount; ++j)
+						{
+							pData->pArr[j] = pParam->ppTextures[j]->pUAVDescriptors[pParam->mUAVMipSlice];
+						}
 					}
 					break;
 				}
@@ -1119,12 +1170,34 @@ void mtl_updateDescriptorSet(
 					else
 #endif
 					{
-						ASSERT(arrayCount == 1 && "Array not supported");
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
 						pData->mStage = pDesc->mUsedStages;
-						pData->pResource = pParam->ppBuffers[0]->pBuffer;
-						pData->mOffset = (uint32_t)(pParam->ppBuffers[0]->mOffset + (pParam->pRanges ? pParam->pRanges[0].mOffset : 0));
+						resize_roothandle(pData, arrayCount);
+						for (uint32_t j = 0; j < arrayCount; ++j)
+						{
+							pData->pArr[j] = pParam->ppBuffers[j]->pBuffer;
+							pData->pOffsets[j] = pParam->ppBuffers[j]->mOffset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0);
+						}
+						
+						if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
+						{
+							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
+							{
+							     BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+							}
+							else if (pParam->mBindICB)
+							{
+								const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
+								const DescriptorInfo* pDesc = (paramIndex != UINT32_MAX) ?
+									pRootSignature->pDescriptors + paramIndex :
+									get_descriptor(pRootSignature, pParam->pICBName);
+								if (pDesc)
+								{
+									BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+								}
+							}
+						}
 					}
 
 					break;
@@ -1168,7 +1241,8 @@ void mtl_updateDescriptorSet(
 							pData->mAccelerationStructure = true;
 							pData->mBinding = pDesc->mReg;
 							pData->mStage = pDesc->mUsedStages;
-							pData->pResource = getMTLAccelerationStructure(pParam->ppAccelerationStructures[0]);
+							resize_roothandle(pData, arrayCount);
+							pData->pArr[0] = getMTLAccelerationStructure(pParam->ppAccelerationStructures[0]);
 							
 							extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences);
 							uint32_t bottomRefCount = 0;
@@ -1359,39 +1433,48 @@ void add_default_resources(Renderer* pRenderer)
 	texture1DDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 	texture1DDesc.mWidth = 4;
 	texture1DDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+	texture1DDesc.pName = "DefaultTexture_1D";
 	addTexture(pRenderer, &texture1DDesc, &pDefaultTextures[TEXTURE_DIM_1D]);
 
 	TextureDesc texture1DArrayDesc = texture1DDesc;
 	texture1DArrayDesc.mArraySize = 2;
+	texture1DArrayDesc.pName = "DefaultTexture_1D_ARRAY";
 	addTexture(pRenderer, &texture1DArrayDesc, &pDefaultTextures[TEXTURE_DIM_1D_ARRAY]);
 
 	TextureDesc texture2DDesc = texture1DDesc;
 	texture2DDesc.mHeight = 4;
+	texture2DDesc.pName = "DefaultTexture_2D";
 	addTexture(pRenderer, &texture2DDesc, &pDefaultTextures[TEXTURE_DIM_2D]);
 	
 	TextureDesc texture2DMSDesc = texture2DDesc;
 	texture2DMSDesc.mSampleCount = SAMPLE_COUNT_2;
+	texture2DMSDesc.pName = "DefaultTexture_2DMS";
 	addTexture(pRenderer, &texture2DMSDesc, &pDefaultTextures[TEXTURE_DIM_2DMS]);
 
 	TextureDesc texture2DArrayDesc = texture2DDesc;
 	texture2DArrayDesc.mArraySize = 2;
+	texture2DArrayDesc.pName = "DefaultTexture_2D_ARRAY";
 	addTexture(pRenderer, &texture2DArrayDesc, &pDefaultTextures[TEXTURE_DIM_2D_ARRAY]);
 	
 	TextureDesc texture2DMSArrayDesc = texture2DMSDesc;
 	texture2DMSArrayDesc.mSampleCount = SAMPLE_COUNT_2;
+	texture2DMSArrayDesc.pName = "DefaultTexture_2DMS_ARRAY";
 	addTexture(pRenderer, &texture2DMSArrayDesc, &pDefaultTextures[TEXTURE_DIM_2DMS_ARRAY]);
 
 	TextureDesc texture3DDesc = texture2DDesc;
 	texture3DDesc.mDepth = 4;
+	texture3DDesc.pName = "DefaultTexture_3D";
 	addTexture(pRenderer, &texture3DDesc, &pDefaultTextures[TEXTURE_DIM_3D]);
 
 	TextureDesc textureCubeDesc = texture2DDesc;
 	textureCubeDesc.mArraySize = 6;
 	textureCubeDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
+	textureCubeDesc.pName = "DefaultTexture_CUBE";
 	addTexture(pRenderer, &textureCubeDesc, &pDefaultTextures[TEXTURE_DIM_CUBE]);
 
 	TextureDesc textureCubeArrayDesc = textureCubeDesc;
 	textureCubeArrayDesc.mArraySize *= 2;
+	textureCubeArrayDesc.pName = "DefaultTexture_CUBE_ARRAY";
 #ifndef TARGET_IOS
 	addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
 #elif defined(ENABLE_TEXTURE_CUBE_ARRAYS)
@@ -1707,6 +1790,18 @@ VkResult vkAllocateMemory(
 		VkDeviceMemory_T* memory = (VkDeviceMemory_T*)pAllocator->pfnAllocation(NULL, sizeof(VkDeviceMemory_T), alignof(VkDeviceMemory_T), 0);
 		memset(memory, 0, sizeof(VkDeviceMemory_T));
 		memory->pHeap = [device->pDevice newHeapWithDescriptor:heapDesc];
+		
+#if defined(ENABLE_GRAPHICS_DEBUG)
+		switch (pAllocateInfo->memoryTypeIndex)
+		{
+			case MEMORY_TYPE_GPU_ONLY: [memory->pHeap setLabel:@"MTLHEAP_GPU_ONLY"]; break;
+			case MEMORY_TYPE_GPU_ONLY_COLOR_RTS: [memory->pHeap setLabel:@"MTLHEAP_GPU_ONLY_COLOR_RTS"]; break;
+			case MEMORY_TYPE_CPU_TO_GPU: [memory->pHeap setLabel:@"MTLHEAP_CPU_TO_GPU"]; break;
+			case MEMORY_TYPE_GPU_TO_CPU: [memory->pHeap setLabel:@"MTLHEAP_GPU_TO_CPU"]; break;
+			default: break;
+		}
+#endif
+		
 		ASSERT(memory->pHeap);
 		// need to return out of device memory here as well
 		// as new heap will return null with no error message
@@ -3311,6 +3406,7 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 		{
 			pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
 			pShaderProgram->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
+			// ASSERT(pShaderProgram->mNumThreadsPerGroup[i]);
 		}
 	}
 
@@ -3519,7 +3615,7 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 			//
 			DescriptorInfo* pDesc = &pRootSignature->pDescriptors[i];
 
-			uint32_t                        setIndex = pRes->reg;
+			uint32_t                        setIndex = pRes->mIsArgumentBufferField ? pRes->reg : pRes->set;
 			const DescriptorUpdateFrequency updateFreq((DescriptorUpdateFrequency)setIndex);
 
 			shgetp_null(pRootSignature->pDescriptorNameToIndexMap, pRes->name)->value = (uint32_t)i;
@@ -3542,7 +3638,6 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 			else if (pDesc->mType != DESCRIPTOR_TYPE_ROOT_CONSTANT)
 			{
 				pDesc->mRootDescriptor = 1;
-				pDesc->mSize = 1;
 				
 				if (isDescriptorRootCbv(pDesc->pName))
 				{
@@ -3552,16 +3647,16 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 				switch (pDesc->mType)
 				{
 					case DESCRIPTOR_TYPE_SAMPLER:
-						pDesc->mHandleIndex = pRootSignature->mRootSamplerCount++;
+						pDesc->mHandleIndex = pRootSignature->mRootSamplerCounts[updateFreq]++;
 						break;
 					case DESCRIPTOR_TYPE_TEXTURE:
 					case DESCRIPTOR_TYPE_RW_TEXTURE:
-						pDesc->mHandleIndex = pRootSignature->mRootTextureCount++;
+						pDesc->mHandleIndex = pRootSignature->mRootTextureCounts[updateFreq]++;
 						break;
 						// Everything else is a buffer
 					case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 					default:
-						pDesc->mHandleIndex = pRootSignature->mRootBufferCount++;
+						pDesc->mHandleIndex = pRootSignature->mRootBufferCounts[updateFreq]++;
 						break;
 				}
 			}
@@ -3725,6 +3820,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 #if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 	if (@available(macOS 10.14, iOS 12.0, *))
 	{
+		ASSERT(!pDesc->mSupportIndirectCommandBuffer || pDesc->pShaderProgram->mICB);
 		renderPipelineDesc.supportIndirectCommandBuffers = pDesc->mSupportIndirectCommandBuffer;
 	}
 #endif
@@ -5054,6 +5150,9 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 			if (waitCommandBufferRequired)
 			{
 				id<MTLCommandBuffer> waitCommandBuffer = [pQueue->pCommandQueue commandBufferWithUnretainedReferences];
+#if defined(ENABLE_GRAPHICS_DEBUG)
+				waitCommandBuffer.label = @"WAIT_COMMAND_BUFFER";
+#endif
 				for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
 				{
 					Semaphore* semaphore = ppWaitSemaphores[i];
@@ -5311,7 +5410,7 @@ void mtl_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 	{
 		NSString* str = [NSString stringWithUTF8String:pName];
 		
-#if !defined(TARGET_IOS)
+#if !defined(TARGET_APPLE_ARM64)
 		if (RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pBuffer->mMemoryUsage)
 		{
 			if (@available(macOS 10.12, iOS 10.0, *))
@@ -5374,20 +5473,26 @@ void util_bind_push_constant(Cmd* pCmd, const DescriptorInfo* pDesc, const void*
 
 void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle)
 {
-	if (pHandle->mStage & SHADER_STAGE_VERT)
-	{
-		[pCmd->pRenderEncoder setVertexBuffer:pHandle->pResource offset:pHandle->mOffset atIndex:	pHandle->mBinding];
-	}
-
-	if (pHandle->mStage & SHADER_STAGE_FRAG)
-	{
-		[pCmd->pRenderEncoder setFragmentBuffer:pHandle->pResource offset:pHandle->mOffset atIndex:	pHandle->mBinding];
-	}
-
-	if (pHandle->mStage & SHADER_STAGE_COMP)
-	{
-		[pCmd->pComputeEncoder setBuffer:pHandle->pResource offset:pHandle->mOffset atIndex:	pHandle->mBinding];
-	}
+		if (pHandle->mStage & SHADER_STAGE_VERT)
+		{
+			[pCmd->pRenderEncoder setVertexBuffers:pHandle->pArr
+											offsets:pHandle->pOffsets
+											withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+		}
+		
+		if (pHandle->mStage & SHADER_STAGE_FRAG)
+		{
+			[pCmd->pRenderEncoder setFragmentBuffers:pHandle->pArr
+											offsets:pHandle->pOffsets
+											withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+		}
+		
+		if (pHandle->mStage & SHADER_STAGE_COMP)
+		{
+			[pCmd->pComputeEncoder setBuffers:pHandle->pArr
+											offsets:pHandle->pOffsets
+											withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+		}
 }
 
 void util_set_heaps_graphics(Cmd* pCmd)
