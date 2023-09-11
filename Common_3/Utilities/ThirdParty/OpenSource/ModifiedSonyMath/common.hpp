@@ -801,6 +801,11 @@ inline const int2& operator/=(int2&a, const int2& b) { return a = a / b; }
 inline const bool operator==(const int2& a, const int2& b) { return a.x == b.x && a.y == b.y; }
 inline const bool operator!=(const int2& a, const int2& b) { return !(a == b); }
 
+inline bool operator<(const int2& a, const int2& b) { return a.x < b.x && a.y < b.y; }
+inline bool operator<=(const int2& a, const int2& b) { return a.x <= b.x&& a.y <= b.y; }
+inline bool operator>(const int2& a, const int2& b) { return a.x > b.x&& a.y > b.y; }
+inline bool operator>=(const int2& a, const int2& b) { return a.x >= b.x && a.y >= b.y; }
+
 //----------------------------------------------------------------------------
 // int3
 //----------------------------------------------------------------------------
@@ -853,6 +858,12 @@ inline const int3& operator/=(int3&a, const int3& b) { return a = a / b; }
 
 inline const bool operator==(const int3& a, const int3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
 inline const bool operator!=(const int3& a, const int3& b) { return !(a == b); }
+
+inline bool operator<(const int3& a, const int3& b) { return a.x < b.x&& a.y < b.y && a.z < b.z; }
+inline bool operator<=(const int3& a, const int3& b) { return a.x <= b.x && a.y <= b.y && a.z <= b.z; }
+inline bool operator>(const int3& a, const int3& b) { return a.x > b.x && a.y > b.y && a.z > b.z; }
+inline bool operator>=(const int3& a, const int3& b) { return a.x >= b.x && a.y >= b.y && a.z >= b.z; }
+
 //----------------------------------------------------------------------------
 // int4
 //----------------------------------------------------------------------------
@@ -902,6 +913,11 @@ inline const int4& operator/=(int4& a, int b) { return a = a / b; }
 
 inline const bool operator==(const int4& a, const int4& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }
 inline const bool operator!=(const int4& a, const int4& b) { return !(a == b); }
+
+inline bool operator<(const int4& a, const int4& b) { return a.x < b.x&& a.y < b.y&& a.z < b.z && a.w < b.w; }
+inline bool operator<=(const int4& a, const int4& b) { return a.x <= b.x && a.y <= b.y && a.z <= b.z && a.w <= b.w; }
+inline bool operator>(const int4& a, const int4& b) { return a.x > b.x && a.y > b.y && a.z > b.z && a.w > b.w; }
+inline bool operator>=(const int4& a, const int4& b) { return a.x >= b.x && a.y >= b.y && a.z >= b.z && a.w >= b.w; }
 
 #endif
 
@@ -958,6 +974,11 @@ inline const uint2& operator/=(uint2&a, const uint2& b) { return a = a / b; }
 inline const bool operator==(const uint2& a, const uint2& b) { return a.x == b.x && a.y == b.y; }
 inline const bool operator!=(const uint2& a, const uint2& b) { return !(a == b); }
 
+inline bool operator<(const uint2& a, const uint2& b) { return a.x < b.x&& a.y < b.y; }
+inline bool operator<=(const uint2& a, const uint2& b) { return a.x <= b.x && a.y <= b.y; }
+inline bool operator>(const uint2& a, const uint2& b) { return a.x > b.x && a.y > b.y; }
+inline bool operator>=(const uint2& a, const uint2& b) { return a.x >= b.x && a.y >= b.y; }
+
 //----------------------------------------------------------------------------
 // uint3
 //----------------------------------------------------------------------------
@@ -1009,6 +1030,11 @@ inline const uint3& operator/=(uint3&a, const uint3& b) { return a = a / b; }
 
 inline const bool operator==(const uint3& a, const uint3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
 inline const bool operator!=(const uint3& a, const uint3& b) { return !(a == b); }
+
+inline bool operator<(const uint3& a, const uint3& b) { return a.x < b.x&& a.y < b.y&& a.z < b.z; }
+inline bool operator<=(const uint3& a, const uint3& b) { return a.x <= b.x && a.y <= b.y && a.z <= b.z; }
+inline bool operator>(const uint3& a, const uint3& b) { return a.x > b.x && a.y > b.y && a.z > b.z; }
+inline bool operator>=(const uint3& a, const uint3& b) { return a.x >= b.x && a.y >= b.y && a.z >= b.z; }
 //----------------------------------------------------------------------------
 // uint4
 //----------------------------------------------------------------------------
@@ -1057,6 +1083,11 @@ inline const uint4& operator/=(uint4& a, uint b) { return a = a / b; }
 
 inline const bool operator==(const uint4& a, const uint4& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }
 inline const bool operator!=(const uint4& a, const uint4& b) { return !(a == b); }
+
+inline bool operator<(const uint4& a, const uint4& b) { return a.x < b.x&& a.y < b.y&& a.z < b.z&& a.w < b.w; }
+inline bool operator<=(const uint4& a, const uint4& b) { return a.x <= b.x && a.y <= b.y && a.z <= b.z && a.w <= b.w; }
+inline bool operator>(const uint4& a, const uint4& b) { return a.x > b.x && a.y > b.y && a.z > b.z && a.w > b.w; }
+inline bool operator>=(const uint4& a, const uint4& b) { return a.x >= b.x && a.y >= b.y && a.z >= b.z && a.w >= b.w; }
 //----------------------------------------------------------------------------
 // uint* to vec* conversions
 //----------------------------------------------------------------------------
