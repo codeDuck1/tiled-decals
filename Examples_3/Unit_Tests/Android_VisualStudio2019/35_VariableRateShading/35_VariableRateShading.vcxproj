@@ -96,7 +96,7 @@
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>%(Command) xcopy $(ProjectDir)..\..\..\..\Art\Sponza\Textures\ktx\SponzaPBR_Textures\Lion\Lion_Albedo.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
+      <Command>%(Command) xcopy $(ProjectDir)..\..\..\..\Art\Lion\Textures\ktx\Lion_Albedo.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Textures\ktx\colorPalette.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Fonts\*.ttf $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\ /s /y
@@ -153,7 +153,7 @@ xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platf
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>%(Command) xcopy $(ProjectDir)..\..\..\..\Art\Sponza\Textures\ktx\SponzaPBR_Textures\Lion\Lion_Albedo.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
+      <Command>%(Command) xcopy $(ProjectDir)..\..\..\..\Art\Lion\Textures\ktx\Lion_Albedo.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Textures\ktx\colorPalette.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
 xcopy $(ProjectDir)..\..\UnitTestResources\Fonts\*.ttf $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\ /s /y

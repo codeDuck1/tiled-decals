@@ -1,0 +1,88 @@
+/*
+ * Copyright (c) 2017-2023 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#version 460
+#extension GL_EXT_ray_tracing : enable
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_GOOGLE_include_directive : enable
+
+#include "../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/vulkan.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
+#define TOTAL_IMGS 256
+
+layout(binding=2, set=0) buffer indices
+{
+    uint gIndices[];
+};
+
+layout(binding=5, set=0, std430) buffer uvs
+{
+    uint gUVs[];
+};
+
+layout(binding=6, set=0, std430) buffer materialIndices
+{
+    uint gMaterialIndices[];
+};
+
+layout(binding=7, set=0) uniform texture2D materialTextures[TOTAL_IMGS];
+
+layout(binding=8, set=0) uniform sampler linearSampler;
+
+hitAttributeEXT vec2 baryCoord;
+layout(location = 2) rayPayloadInEXT bool shadowMiss;
+
+void main()
+{
+    vec3 uvw;
+	uvw.yz = baryCoord;
+	uvw.x = 1.0f - uvw.y - uvw.z;
+
+	uint triangleIndex = gl_PrimitiveID;
+
+	uint i0 = gIndices[3 * triangleIndex + 0];
+	uint i1 = gIndices[3 * triangleIndex + 1];
+	uint i2 = gIndices[3 * triangleIndex + 2];
+
+	vec2 uv0 = unpack2Floats(gUVs[i0]);
+	vec2 uv1 = unpack2Floats(gUVs[i1]);
+	vec2 uv2 = unpack2Floats(gUVs[i2]);
+
+	vec2 uv = uvw.x * uv0 + uvw.y * uv1 + uvw.z * uv2;
+
+	uint materialIndexAndFlag = gMaterialIndices[triangleIndex];
+	if ((materialIndexAndFlag & 0x80000000) == 0)
+	{
+		terminateRayEXT;
+	}
+
+	uint matId = materialIndexAndFlag & 0x7fffffff;
+	float alpha = textureLod(sampler2D(materialTextures[matId], linearSampler), uv, 0).a;
+
+    if (alpha < 0.5)
+        ignoreIntersectionEXT;
+    else
+        terminateRayEXT;
+}

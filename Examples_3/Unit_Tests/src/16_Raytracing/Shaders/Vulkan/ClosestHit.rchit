@@ -6,7 +6,7 @@
 #include "../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/vulkan.h"
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
-#define TOTAL_IMGS 84
+#define TOTAL_IMGS 256
 #define M_PI_F 3.141592653589793
 #define M_1_PI_F 0.318309886183790
 
@@ -56,14 +56,9 @@ layout(binding=6, set=0, std430) buffer materialIndices
     uint gMaterialIndices[];
 };
 
-layout(binding=7, set=0, std430) buffer materialTextureIndices
-{
-    uint gMaterialTextureIndices[];
-};
+layout(binding=7, set=0) uniform texture2D materialTextures[TOTAL_IMGS];
 
-layout(binding=8, set=0) uniform texture2D materialTextures[TOTAL_IMGS];
-
-layout(binding=9, set=0) uniform sampler linearSampler;
+layout(binding=8, set=0) uniform sampler linearSampler;
 
 layout(binding=0, set=1, std140) uniform gSettings
 {
@@ -71,6 +66,7 @@ layout(binding=0, set=1, std140) uniform gSettings
 	mat4 mWorldToCamera;
 	mat4 mWorldToCameraPrevious;
 	mat4 mCameraToProjection;
+	mat4 mWorldMatrix;
 	vec2 mRtInvSize;
 	vec2 mZ1PlaneSize;
 	float mProjNear;
@@ -207,17 +203,17 @@ void main()
 	vec3 normal = normalize(uvw.x * n0 + uvw.y * n1 + uvw.z * n2);
 	vec2 uv = uvw.x * uv0 + uvw.y * uv1 + uvw.z * uv2;
 
-	uint materialIndex = gMaterialIndices[triangleIndex];
-	uint albedoTextureIndex = gMaterialTextureIndices[5 * materialIndex];
+	position = vec3(gl_ObjectToWorldEXT * vec4(position, 1.0));
 
-	vec3 surfaceAlbedo = textureLod(sampler2D(materialTextures[albedoTextureIndex], linearSampler), uv, 0).rgb;
+	uint materialIndex = (gMaterialIndices[triangleIndex]) & 0x7fffffff;
+	vec3 surfaceAlbedo = textureLod(sampler2D(materialTextures[materialIndex], linearSampler), uv, 0).rgb;
 
 	vec3 rayOrigin = position + normal * 0.001;
 	vec3 lightDir = mLightDirection;
 
     uint rayFlags 	= gl_RayFlagsNoneEXT;
     uint cullMask 	= 0xff;
-    float tMin = 0.0;
+    float tMin = 0.001;
     float tMax = 10000.0;
 
 	shadowMiss = false;

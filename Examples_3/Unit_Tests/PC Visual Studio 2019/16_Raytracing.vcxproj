@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\16_Raytracing\16_Raytracing.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -19,13 +20,18 @@
     <None Include="..\src\16_Raytracing\Shaders\D3D12\Miss.rmiss" />
     <None Include="..\src\16_Raytracing\Shaders\D3D12\MissShadow.rmiss" />
     <None Include="..\src\16_Raytracing\Shaders\D3D12\RayGen.rgen" />
+    <None Include="..\src\16_Raytracing\Shaders\D3D12\AnyHit.rahit" />
+    <None Include="..\src\16_Raytracing\Shaders\D3D12\AnyHitShadow.rahit" />
     <None Include="..\src\16_Raytracing\Shaders\Vulkan\ClosestHit.rchit" />
     <None Include="..\src\16_Raytracing\Shaders\Vulkan\Miss.rmiss" />
     <None Include="..\src\16_Raytracing\Shaders\Vulkan\MissShadow.rmiss" />
     <None Include="..\src\16_Raytracing\Shaders\Vulkan\RayGen.rgen" />
+    <None Include="..\src\16_Raytracing\Shaders\Vulkan\AnyHit.rahit" />
+    <None Include="..\src\16_Raytracing\Shaders\Vulkan\AnyHitShadow.rahit" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl" />
@@ -132,8 +138,8 @@
     </Manifest>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
@@ -159,6 +165,8 @@ set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\D3D12"
 %dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\ClosestHit.rchit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\ClosestHit.rchit"
 %dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
 %dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\AnyHit.rahit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\AnyHit.rahit"
+%dxc% -D D3D12 -Zi -Qembed_debug -Od -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\AnyHitShadow.rahit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\AnyHitShadow.rahit"
 
 set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
 set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
@@ -166,7 +174,8 @@ set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\Vulkan
 %glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
 %glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
 %glslv% -V "%input_dir%\Vulkan\MissShadow.rmiss" -o "%output_dir%\VULKAN\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
-  </Command>
+%glslv% -V "%input_dir%\Vulkan\AnyHit.rahit" -o "%output_dir%\VULKAN\AnyHit.rahit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
+%glslv% -V "%input_dir%\Vulkan\AnyHitShadow.rahit" -o "%output_dir%\VULKAN\AnyHitShadow.rahit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%</Command>
     </PostBuildEvent>
     <CustomBuildStep>
       <Command>%(Command) 
@@ -212,8 +221,8 @@ set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\Vulkan
     </Manifest>
     <PostBuildEvent>
       <Command>%(Command) :: Copy Art files
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\Sponza\Meshes\*" "$(OutDir)Meshes\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
 
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
@@ -239,6 +248,8 @@ set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\D3D12"
 %dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\ClosestHit.rchit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\ClosestHit.rchit"
 %dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\Miss.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\Miss.rmiss"
 %dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\MissShadow.rmiss" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\MissShadow.rmiss"
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\AnyHit.rahit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\AnyHit.rahit"
+%dxc% -D D3D12 -Zi -Qembed_debug -O3 -all_resources_bound -I %includePath% "%input_dir%\DIRECT3D12\AnyHitShadow.rahit" -T lib_6_3 -Fo "%output_dir%\DIRECT3D12\AnyHitShadow.rahit"
 
 set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
 set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
@@ -246,6 +257,8 @@ set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\Vulkan
 %glslv% -V "%input_dir%\Vulkan\ClosestHit.rchit" -o "%output_dir%\VULKAN\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
 %glslv% -V "%input_dir%\Vulkan\Miss.rmiss" -o "%output_dir%\VULKAN\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
 %glslv% -V "%input_dir%\Vulkan\MissShadow.rmiss" -o "%output_dir%\VULKAN\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
+%glslv% -V "%input_dir%\Vulkan\AnyHit.rahit" -o "%output_dir%\VULKAN\AnyHit.rahit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
+%glslv% -V "%input_dir%\Vulkan\AnyHitShadow.rahit" -o "%output_dir%\VULKAN\AnyHitShadow.rahit" --target-env vulkan1.1 --target-env spirv1.4 "-D WINDOWS" -I%includePath%
   </Command>
     </PostBuildEvent>
     <CustomBuildStep>
