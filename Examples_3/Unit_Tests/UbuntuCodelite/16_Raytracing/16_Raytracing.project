@@ -9,6 +9,8 @@
   <Dependencies/>
   <VirtualDirectory Name="src">
     <File Name="../../src/16_Raytracing/16_Raytracing.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
+    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
   </VirtualDirectory>
   <Dependencies Name="Debug">
     <Project Name="SpirVTools"/>
@@ -80,9 +82,9 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/GPUCfg/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/Graphics/gpu.data $(ProjectPath)/$(ConfigurationName)/GPUCfg/gpu.data</Command>
         <Command Enabled="no"># Textures</Command>
-        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Sponza/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/SanMiguel_3/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Meshes</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Sponza/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/SanMiguel_3/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/RayGen.rgen \
@@ -93,6 +95,10 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/AnyHit.rahit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/AnyHit.rahit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/AnyHitShadow.rahit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/AnyHitShadow.rahit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
@@ -166,9 +172,9 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/GPUCfg/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/Graphics/gpu.data $(ProjectPath)/$(ConfigurationName)/GPUCfg/gpu.data</Command>
         <Command Enabled="no"># Textures</Command>
-        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Sponza/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/SanMiguel_3/Textures/dds/ $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
         <Command Enabled="no"># Meshes</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Sponza/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/SanMiguel_3/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/RayGen.rgen \
@@ -179,6 +185,10 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/Miss.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
         <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/MissShadow.rmiss \
 	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/MissShadow.rmiss --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/AnyHit.rahit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/AnyHit.rahit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
+        <Command Enabled="yes">$(VULKAN_SDK)/bin/glslangValidator -V $(ProjectPath)/$(ConfigurationName)/Shaders/VULKAN/AnyHitShadow.rahit \
+	-o $(ProjectPath)/$(ConfigurationName)/CompiledShaders/VULKAN/AnyHitShadow.rahit --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D LINUX" -I"$(WorkspacePath)/../src/16_Raytracing/Shaders/Vulkan"</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>

@@ -35,6 +35,7 @@ struct ShadersConfigBlock
 	float4x4 mWorldToCamera;
 	float4x4 mCameraToProjection;
 	float4x4 mWorldToProjectionPrevious;
+	float4x4 mWorldMatrix;
 	float2 mRtInvSize;
 	float2 mZ1PlaneSize;
 	float mProjNear;

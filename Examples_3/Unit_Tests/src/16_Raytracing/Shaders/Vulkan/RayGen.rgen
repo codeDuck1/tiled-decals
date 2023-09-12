@@ -34,6 +34,7 @@ layout(binding = 0, set=1, std140) uniform gSettings
 	mat4 mWorldToCamera;
 	mat4 mWorldToCameraPrevious;
 	mat4 mCameraToProjection;
+	mat4 mWorldMatrix;
 	vec2 mRtInvSize;
 	vec2 mZ1PlaneSize;
 	float mProjNear;
@@ -73,7 +74,7 @@ void main()
 
     uint rayFlags = gl_RayFlagsNoneEXT ;//gl_RayFlagsOpaqueEXT;
     uint cullMask = 0xFF;
-    float tmin = 0.000;
+    float tmin = 0.001;
     float tmax = 10000.0;
 
 	payload.radiance = vec3(0);

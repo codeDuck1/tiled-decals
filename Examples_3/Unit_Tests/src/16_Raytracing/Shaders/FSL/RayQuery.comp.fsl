@@ -31,9 +31,9 @@
 
 #include "fsl_ext.h"
 
+#define TOTAL_IMGS 256
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 
-#define TOTAL_IMGS 84
 #ifndef M_PI_F
 #define M_PI_F float(3.141592653589793)
 #endif
@@ -55,25 +55,24 @@ RES(ByteBuffer, positions, UPDATE_FREQ_NONE, t2, binding = 2);
 RES(ByteBuffer, normals, UPDATE_FREQ_NONE, t3, binding = 3);
 RES(ByteBuffer, uvs, UPDATE_FREQ_NONE, t4, binding = 4);
 RES(ByteBuffer, materialIndices, UPDATE_FREQ_NONE, t5, binding = 5);
-RES(ByteBuffer, materialTextureIndices, UPDATE_FREQ_NONE, t6, binding = 6);
-RES(SamplerState, linearSampler, UPDATE_FREQ_NONE, s0, binding = 7);
-RES(Tex2D(float4), materialTextures[TOTAL_IMGS], UPDATE_FREQ_NONE, t7, binding = 8);
+RES(SamplerState, linearSampler, UPDATE_FREQ_NONE, s0, binding = 6);
+RES(Tex2D(float4), materialTextures[TOTAL_IMGS], UPDATE_FREQ_NONE, t7, binding = 7);
 CBUFFER(gSettings, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 {
 	DATA(ShadersConfigBlock, gSettingsData, None);
 };
 #if UAV_RW_FALLBACK
-RES(WTex2D(float4), gOutput, UPDATE_FREQ_NONE, u0, binding = 9);
-RES(RTex2D(float4), gInput, UPDATE_FREQ_NONE, u1, binding = 10);
+RES(WTex2D(float4), gOutput, UPDATE_FREQ_NONE, u0, binding = 8);
+RES(RTex2D(float4), gInput, UPDATE_FREQ_NONE, u1, binding = 9);
 #else
-RES(RWTex2D(float4), gOutput, UPDATE_FREQ_NONE, u0, binding = 9);
+RES(RWTex2D(float4), gOutput, UPDATE_FREQ_NONE, u0, binding = 8);
 #endif
 #if DENOISER_ENABLED
 #if UAV_RW_FALLBACK
-RES(WTex2D(float4), gAlbedoOutput, UPDATE_FREQ_NONE, u2, binding = 11);
-RES(RTex2D(float4), gAlbedoInput, UPDATE_FREQ_NONE, u3, binding = 12);
+RES(WTex2D(float4), gAlbedoOutput, UPDATE_FREQ_NONE, u2, binding = 10);
+RES(RTex2D(float4), gAlbedoInput, UPDATE_FREQ_NONE, u3, binding = 11);
 #else
-RES(RWTex2D(float4), gAlbedoOutput, UPDATE_FREQ_NONE, u1, binding = 10);
+RES(RWTex2D(float4), gAlbedoOutput, UPDATE_FREQ_NONE, u1, binding = 9);
 #endif
 #endif
 
@@ -184,7 +183,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 	float3 directionWS = mul(float3x3(Get(gSettingsData).mCameraToWorld[0].xyz, Get(gSettingsData).mCameraToWorld[1].xyz, Get(gSettingsData).mCameraToWorld[2].xyz), direction);
 
 	RayDesc ray;
-	ray.TMin = 0.1;
+	ray.TMin = 0.001;
 	ray.TMax = 10000;
 	ray.Direction = directionWS;
 	ray.Origin = getCol(Get(gSettingsData).mCameraToWorld, 3).xyz + directionWS * Get(gSettingsData).mProjNear;
@@ -202,39 +201,86 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 
 	const RayTraversalFlags traversalFlags = RAY_TRAVERSAL_FLAG_USE_SHARED_STACK | RAY_TRAVERSAL_FLAG_NO_AABB_GEOMETRY | RAY_TRAVERSAL_FLAG_NO_AABB_INSTANCE;
 	
+	float4x4 worldMatrix = Get(gSettingsData).mWorldMatrix;
+
 	UNROLL
 	for (uint bounce = 0; bounce < maxBounce; ++bounce)
 	{
 		surfaceAlbedo[bounce] = f3(0.0f);
 		bounceRadiance[bounce] = f3(0.0f);
 
-		RayQueryClosestHit(Get(gRtScene),
-			traversalFlags,
-			RAY_FLAG_CULL_NON_OPAQUE | RAY_FLAG_SKIP_AABB,
-			ray, 0xFF, hit);
-
-		if (!RayQueryIsHit(hit))
-		{
-			float3 skyColor = float3(0.3f, 0.6f, 1.2f);
-			surfaceAlbedo[bounce] = f3(1.0f);
-			bounceRadiance[bounce] = skyColor;
-			break;
-		}
-
-		uint triangleIndex = RayQueryPrimitiveIndex(hit);
-		float2 barycentricCoords = RayQueryBarycentrics(hit);
-
-		// Barycentric coordinates sum to one
-		float3 uvw;
-		uvw.yz = barycentricCoords;
-		uvw.x = 1.0f - uvw.y - uvw.z;
+        float3 uvw;
+		float3 position;
+		float3 normal;
+		float2 uv;
 		
-		uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
-		uint i0 = i012[0];
-		uint i1 = i012[1];
-		uint i2 = i012[2];
+		uint triangleIndex;
+        float2 barycentricCoords;
+        
+		uint i0;
+        uint i1;
+        uint i2;
 
-		float4 position012[3] =
+		uint materialIndexAndFlag;
+        uint matId;
+		float4 matColor;
+
+        RayQueryClosestHit(Get(gRtScene),
+				traversalFlags,
+				RAY_FLAG_SKIP_AABB,
+				ray, 0xFF, hit);
+        
+		LOOP
+		RayQueryBeginForEachCandidate(hit)
+		{
+			if (RayQueryIsHitNonOpaqueTriangle(hit))
+            {
+                triangleIndex = RayQueryCandidatePrimitiveIndex(hit);
+                barycentricCoords = RayQueryCandidateBarycentrics(hit);
+
+                // Barycentric coordinates sum to one
+                uvw.yz = barycentricCoords;
+                uvw.x = 1.0f - uvw.y - uvw.z;
+            
+                uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
+                i0 = i012[0];
+                i1 = i012[1];
+                i2 = i012[2];
+
+                float2 uv012[3] = {
+					unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
+					unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
+					unpack2Floats(LoadByte(Get(uvs), i2 << 2))
+				};
+
+                uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
+                
+				materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
+				matId = materialIndexAndFlag & 0x7fffffff;
+
+                BeginNonUniformResourceIndex(matId, TOTAL_IMGS);
+                matColor = SampleLvlTex2D(Get(materialTextures)[matId], Get(linearSampler), uv, 0).rgba;
+                EndNonUniformResourceIndex();
+
+                if ((materialIndexAndFlag & 0x80000000) == 0 || matColor.a > 0.5)
+                {
+                    RayQueryCommitCandidate(hit);
+                }
+            }
+
+			RayQueryProceed(hit);
+        }
+		RayQueryEndForEachCandidate(hit);
+
+        if (!RayQueryIsHit(hit))
+        {
+            float3 skyColor = float3(0.3f, 0.6f, 1.2f);
+            surfaceAlbedo[bounce] = f3(1.0f);
+            bounceRadiance[bounce] = skyColor;
+            break;
+        }
+
+        float4 position012[3] =
 		{
 			asfloat(LoadByte4(Get(positions), ((i0 * 3) << 2))),
 			asfloat(LoadByte4(Get(positions), ((i1 * 3) << 2))),
@@ -245,20 +291,11 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 			decodeDir(unpackUnorm2x16(LoadByte(Get(normals), i1 << 2))),
 			decodeDir(unpackUnorm2x16(LoadByte(Get(normals), i2 << 2)))
 		};
-		float2 uv012[3] = {
-			unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
-			unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
-			unpack2Floats(LoadByte(Get(uvs), i2 << 2))
-		};
-		float3 position = uvw.x * position012[0].xyz + uvw.y * position012[1].xyz + uvw.z * position012[2].xyz;
-		float3 normal = normalize(uvw.x * normal012[0] + uvw.y * normal012[1] + uvw.z * normal012[2]);
-		float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
-		uint materialIndex = LoadByte(Get(materialIndices), triangleIndex << 2);
-		uint materialTextureIndex = LoadByte(Get(materialTextureIndices), (5 * materialIndex) << 2);
-		BeginNonUniformResourceIndex(materialTextureIndex, TOTAL_IMGS);
-		surfaceAlbedo[bounce] = SampleLvlTex2D(Get(materialTextures)[materialTextureIndex], Get(linearSampler), uv, 0).rgb;
-		EndNonUniformResourceIndex();
+        position = uvw.x * position012[0].xyz + uvw.y * position012[1].xyz + uvw.z * position012[2].xyz;
+        position = mul(worldMatrix, float4(position, 1.0f)).xyz;
+        normal = normalize(uvw.x * normal012[0].xyz + uvw.y * normal012[1].xyz + uvw.z * normal012[2].xyz);    
+        surfaceAlbedo[bounce] = matColor.rgb;
 
 		float3 rayOrigin = position + normal * 0.001;
 
@@ -269,14 +306,64 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 			RayDesc shadowRay;
 			shadowRay.Origin = rayOrigin;
 			shadowRay.Direction = lightDir;
-			shadowRay.TMin = 0.1;
+			shadowRay.TMin = 0.001;
 			shadowRay.TMax = 10000;
-
+			
 			RayQueryAnyHit(Get(gRtScene),
 				traversalFlags,
-				RAY_FLAG_CULL_NON_OPAQUE | RAY_FLAG_SKIP_AABB,
+				RAY_FLAG_SKIP_AABB | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH,
 				shadowRay, 0xFF, shadowHit);
 
+			LOOP
+			RayQueryBeginForEachCandidate(shadowHit)
+			{
+				if (RayQueryIsHitNonOpaqueTriangle(shadowHit))
+				{
+					uint triangleIndex = RayQueryCandidatePrimitiveIndex(shadowHit);
+					float2 barycentricCoords = RayQueryCandidateBarycentrics(shadowHit);
+
+					uint materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
+					if ((materialIndexAndFlag & 0x80000000) == 0)
+					{
+						RayQueryCommitCandidate(shadowHit);
+					}
+					else
+					{
+						// Barycentric coordinates sum to one
+						float3 uvw;
+						uvw.yz = barycentricCoords;
+						uvw.x = 1.0f - uvw.y - uvw.z;
+            
+						uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
+						uint i0 = i012[0];
+						uint i1 = i012[1];
+						uint i2 = i012[2];
+
+						float2 uv012[3] = {
+							unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
+							unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
+							unpack2Floats(LoadByte(Get(uvs), i2 << 2))
+						};
+
+						float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
+						uint matId = materialIndexAndFlag & 0x7fffffff;
+
+						float alpha;
+						BeginNonUniformResourceIndex(matId, TOTAL_IMGS);
+						alpha = SampleLvlTex2D(Get(materialTextures)[matId], Get(linearSampler), uv, 0).a;
+						EndNonUniformResourceIndex();
+
+						if (alpha > 0.5)
+						{
+							RayQueryCommitCandidate(shadowHit);
+						}
+					}
+				}
+
+				RayQueryProceed(shadowHit);
+			}
+			RayQueryEndForEachCandidate(shadowHit)
+				
 			if (!RayQueryIsHit(shadowHit))
 			{
 				float3 lightSample = 5.0f * saturate(dot(lightDir, normal)) * surfaceAlbedo[bounce] * M_1_PI_F;

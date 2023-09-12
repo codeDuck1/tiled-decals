@@ -4,7 +4,7 @@
 
 RaytracingAccelerationStructure		gRtScene	: register(t0);
 
-#define TOTAL_IMGS 84
+#define TOTAL_IMGS 256
 #define M_PI_F ((float)3.141592653589793)
 #define M_1_PI_F ((float)0.318309886183790)
 
@@ -14,8 +14,7 @@ ByteAddressBuffer normals : register(t3);
 ByteAddressBuffer uvs : register(t4);
 
 ByteAddressBuffer materialIndices : register(t5);
-ByteAddressBuffer materialTextureIndices : register(t6);
-Texture2D<float4> materialTextures[TOTAL_IMGS] : register(t7);
+Texture2D<float4> materialTextures[TOTAL_IMGS] : register(t6);
 
 SamplerState linearSampler : register(s0);
 
@@ -25,6 +24,7 @@ cbuffer gSettings : register(b0, space1)
 	float4x4 mWorldToCamera;
 	float4x4 mWorldToCameraPrevious;
 	float4x4 mCameraToProjection;
+	float4x4 mWorldMatrix;
 	float2 mRtInvSize;
 	float2 mZ1PlaneSize;
 	float mProjNear;
@@ -182,8 +182,10 @@ void chs(inout RayPayload payload : SV_RayPayload, IntersectionAttribs attribs :
 	float3 normal = normalize(uvw.x * normal012[0] + uvw.y * normal012[1] + uvw.z * normal012[2]);
 	float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
-	uint materialIndex = materialIndices.Load(triangleIndex << 2);
-	Texture2D<float4> albedoTexture = materialTextures[materialTextureIndices.Load((5 * materialIndex) << 2)];
+	position = mul(ObjectToWorld3x4(), float4(position, 1.0)).xyz;
+
+	uint materialIndex = (materialIndices.Load(triangleIndex << 2)) & 0x7fffffff;
+	Texture2D<float4> albedoTexture = materialTextures[materialIndex];
 
 	float3 surfaceAlbedo = albedoTexture.SampleLevel(linearSampler, uv, 0).rgb;
 
@@ -194,7 +196,7 @@ void chs(inout RayPayload payload : SV_RayPayload, IntersectionAttribs attribs :
 	RayDesc shadowRay;
 	shadowRay.Origin = rayOrigin;
 	shadowRay.Direction = lightDir;
-	shadowRay.TMin = 0.0;
+	shadowRay.TMin = 0.001;
 	shadowRay.TMax = 10000;
 	
 	ShadowRayPayload shadowPayload;
@@ -216,7 +218,7 @@ void chs(inout RayPayload payload : SV_RayPayload, IntersectionAttribs attribs :
 		RayDesc indirectRay;
 		indirectRay.Origin = rayOrigin;
 		indirectRay.Direction = sampleDir;
-		indirectRay.TMin = 0.0;
+		indirectRay.TMin = 0.001;
 		indirectRay.TMax = 10000;
 
 		RayPayload indirectRayPayload;
