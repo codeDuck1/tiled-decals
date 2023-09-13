@@ -186,8 +186,6 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		psnrThreshold = 40.0
 	if utName.lower() == "15_transparency" and arguments.prospero == True:
 		psnrThreshold = 50.0
-	if utName.lower() == "28_skinning" and arguments.xbox == True:
-		psnrThreshold = 40.0  # Shadow issue on xbox
 	if utName.lower() == "10_screenspacereflections" and (systemOS == "linux" or systemOS == "linux2"):
 		psnrThreshold = 30.0  # steam deck non deterministic still
 
