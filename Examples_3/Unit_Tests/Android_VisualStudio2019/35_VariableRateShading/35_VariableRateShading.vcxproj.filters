@@ -28,6 +28,12 @@
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillStencil.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.frag.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\resolve.comp.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

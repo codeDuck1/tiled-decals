@@ -20,6 +20,8 @@
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\cube.vert.fsl" />
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillStencil.frag.fsl" />
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillStencil.vert.fsl" />
+    <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.frag.fsl" />
+    <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\fillVelocity.vert.fsl" />
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\resolve.comp.fsl" />
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\..\src\35_VariableRateShading\Shaders\FSL\resolve.vert.fsl" />
