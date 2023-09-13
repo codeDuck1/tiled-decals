@@ -1693,7 +1693,7 @@ COMPILE_ASSERT(sizeof(RootSignature) <= 72 * sizeof(uint64_t));
 COMPILE_ASSERT(sizeof(RootSignature) <= 16 * sizeof(uint64_t));
 #else
 // 1 cache line
-COMPILE_ASSERT(sizeof(RootSignature) == 8 * sizeof(uint64_t));
+COMPILE_ASSERT(sizeof(RootSignature) == 16 * sizeof(uint64_t));
 #endif
 
 typedef struct DescriptorDataRange
