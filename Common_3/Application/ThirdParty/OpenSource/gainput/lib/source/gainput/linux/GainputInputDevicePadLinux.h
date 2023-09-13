@@ -301,6 +301,39 @@ private:
 			axisDialect_[-1] = PadButtonDown;
 			axisDialect_[-2] = PadButtonRight;
 		}
+		// The-Forge's modification
+		// On steam deck, inside the device lists (System Settings->Input Devices->Game Controller)
+		// The entry can become in desktop mode: Steam Deck
+		else if (strstr(name, "Steam Deck") != NULL)
+		{
+#ifdef GAINPUT_DEBUG
+			GAINPUT_LOG("  --> known controller\n");
+#endif
+			// L2 & R2
+			axisDialect_[8] = PadButtonAxis5;
+			axisDialect_[9] = PadButtonAxis4;
+			// Left touch pad
+			axisDialect_[4] = PadButtonAxis6;
+			axisDialect_[5] = PadButtonAxis7;
+			// Right touch pad
+			axisDialect_[6] = PadButtonAxis8;
+			axisDialect_[7] = PadButtonAxis9;
+
+			buttonDialect_[3] = PadButtonA;
+			buttonDialect_[4] = PadButtonB;
+			buttonDialect_[5] = PadButtonX;
+			buttonDialect_[6] = PadButtonY;
+
+			buttonDialect_[7] = PadButtonL1;
+			buttonDialect_[8] = PadButtonR1;
+			buttonDialect_[9] = PadButtonL2;
+			buttonDialect_[10] = PadButtonR2;
+
+			buttonDialect_[16] = PadButtonUp;
+			buttonDialect_[17] = PadButtonDown;
+			buttonDialect_[18] = PadButtonLeft;
+			buttonDialect_[19] = PadButtonRight;
+		}
 
 		deviceState_ = InputDevice::DS_OK;
 
