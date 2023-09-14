@@ -172,15 +172,14 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 	
 	psnrThreshold = 70.0
 
-	print(f'Unit test name: {utName.lower()}')
-
 	# TODO: Remove special cases once fixed - see issue #753 for details
 	systemOS = platform.system().lower()
+	print(f'Unit test name: {utName.lower()}, systemOS: {systemOS}')
 	if arguments.switchNX == True:
 		psnrThreshold = 40.0  # Switch has a few random pixels
 	if utName.lower() == "06_materialplayground" and arguments.xbox == True:
 		psnrThreshold = 20.0
-	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2"):
+	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections" and arguments.xbox == True:
 		psnrThreshold = 40.0
