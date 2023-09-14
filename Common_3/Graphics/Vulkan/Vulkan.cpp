@@ -963,6 +963,12 @@ static VkBool32 VKAPI_PTR DebugUtilsCallback(
 			// It is impossible to avoid this error with resizable window on X11
 			// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/1340
 			2094043421,
+			// The only way to ensure that image acquire semaphore is safe to delete is
+			// to use VK_EXT_swapchain_maintenance1 which is not widely support at the time.
+			// More information on issue can be found here:
+			// https://github.com/KhronosGroup/Vulkan-Docs/issues/152
+			// https://www.khronos.org/blog/resolving-longstanding-issues-with-wsi
+			-1588160456,
 		};
 
 		bool ignoreError = false;
