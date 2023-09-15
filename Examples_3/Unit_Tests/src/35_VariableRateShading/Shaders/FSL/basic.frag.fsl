@@ -49,10 +49,10 @@ float4 PS_MAIN(PsIn In, SV_SampleIndex(uint) i)
 
     float2 texCoords = In.uv.xy + uvOffsets[i].x * uv_dx + uvOffsets[i].y * uv_dy;
 
-    float4 color = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    float4 color = float4(0.0, 0.0, 0.0, 0.0);
 
-    const float blurSizeX = 1.0f / Get(width);
-    const float blurSizeY = 1.0f / Get(height);
+    const float blurSizeX = 1.0 / Get(width);
+    const float blurSizeY = 1.0 / Get(height);
 
     const int kernelRadius = int(Get(kernelSize)/2);
     const float totalSamples = Get(kernelSize) * Get(kernelSize);
@@ -60,8 +60,8 @@ float4 PS_MAIN(PsIn In, SV_SampleIndex(uint) i)
     for (int y = -kernelRadius; y < kernelRadius + 1; y++) {
         for (int x = -kernelRadius; x < kernelRadius + 1; x++) {
             float2 coords = float2(texCoords.x + x * blurSizeX, texCoords.y + y * blurSizeY);
-            coords = clamp(coords, float2(0.f, 0.f), float2(0.9999f, 0.9999f));
-            color += float4(SampleTex2D(Get(uTexture), Get(uSampler), coords).rgb, 1.0f) / totalSamples;
+            coords = clamp(coords, float2(0.0, 0.0), float2(0.9999, 0.9999));
+            color += float4(SampleTex2D(Get(uTexture), Get(uSampler), coords).rgb, 1.0) / totalSamples;
         }
     }
     

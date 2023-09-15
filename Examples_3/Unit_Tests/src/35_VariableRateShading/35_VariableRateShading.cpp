@@ -113,6 +113,7 @@ Semaphore*          pImageAcquiredSemaphore                   = NULL;
 uint32_t            gShadingRateRootConstantIndex             = 0;
 uint32_t            gScreenSettingsConstantIndex			  = 0;
 uint32_t            gKernelSizeConstantIndex				  = 0;
+uint32_t            gVelocityScreenSettingsConstantIndex	  = 0;
 
 Shader*             pResolveShader                            = NULL;
 Shader*             pPlaneShader                              = NULL;
@@ -653,7 +654,7 @@ public:
 					if (bDrawCubes)
 					{
 						cmdBindPipeline(cmd, pFillVelocityPipeline);
-						cmdBindPushConstants(cmd, pRootSignatureFillStencil, gScreenSettingsConstantIndex, &gBGData.size);
+						cmdBindPushConstants(cmd, pRootSignatureVelocity, gVelocityScreenSettingsConstantIndex, &gBGData.size);
 						cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetMatrices);
 						static uint32_t stride = sizeof(float) * 8;
 						cmdBindVertexBuffer(cmd, 1, &pCuboidVertexBuffer, &stride, NULL);
@@ -881,7 +882,7 @@ public:
 		desc.mClearValue.r = 0.0f;
 		desc.mSampleQuality = 0;
 		desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		desc.pName = "Color RT";
+		desc.pName = "Color History RT";
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			addRenderTarget(pRenderer, &desc, &pHistoryRenderTarget[i]);
@@ -1015,6 +1016,7 @@ public:
 		rootDesc.mShaderCount = 1;
 		rootDesc.ppShaders = &pVelocityShader;
 		addRootSignature(pRenderer, &rootDesc, &pRootSignatureVelocity);
+		gVelocityScreenSettingsConstantIndex = getDescriptorIndexFromName(pRootSignatureVelocity, "cbRootConstant");
 		
 		rootDesc = {};
 		rootDesc.mStaticSamplerCount = 0;
