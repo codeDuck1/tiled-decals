@@ -139,10 +139,18 @@ uint calcRate4Samples(int2 pixelPos, float qualityThreshold, float black)
 
 SET_OUTPUT_FORMAT(0, FMT_32_R)
 
-PSOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
+#if USE_SINGLE_SAMPLE
+PSOut PS_MAIN( PsIn In )
+#else
+PSOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i)
+#endif
 {
     INIT_MAIN;
     PSOut Out;
+
+#if USE_SINGLE_SAMPLE
+	uint i = 0;
+#endif
 
 	int2 pixelPos = int2(In.position.xy);
 	float2 vel = LoadTex2DMS(Get(velocityTex), NO_SAMPLER, pixelPos, i).rg;

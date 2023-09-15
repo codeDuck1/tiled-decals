@@ -54,20 +54,20 @@ float4 PS_MAIN( PsIn In )
 
     if (rate == SHADING_RATE_1X2)
     {
-        color.rgb = float3(1., 0., 0.0);
+        color.rgb = float3(1.0, 0.0, 0.0);
         RETURN(color);
     }
     if (rate == SHADING_RATE_2X1)
     {
-        color.rgb = float3(0., 0., 1);
+        color.rgb = float3(0.0, 0.0, 1.0);
         RETURN(color);
     }
     if (rate == SHADING_RATE_2X2)
     {
-        color.rgb = float3(1., 1., 1.0);
+        color.rgb = float3(1.0, 1.0, 1.0);
         RETURN(color);
     }
 
-    color.rgb = float3(0., 1.0, 0.);
+    color.rgb = float3(0.0, 1.0, 0.0);
     RETURN(color);
 }

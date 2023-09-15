@@ -25,6 +25,13 @@
 #ifndef SHADER_DEFS_H
 #define SHADER_DEFS_H
 
+//WA for driver issue on Scarlett: SV_SampleIndex and multisampled stencil test interaction causes issues on AMD GPU used for Scarlett
+#if defined(TARGET_SCARLETT)
+#define USE_SINGLE_SAMPLE 1
+#else
+#define USE_SINGLE_SAMPLE 0
+#endif
+
 #define CUBES_COUNT 9
 
 #define SHADING_RATE_2X2 0
@@ -56,8 +63,8 @@ STATIC out_coverage coverage[] = {
 		0xf,
 };
 
-STATIC float qualityThreshold = 0.1f;
-STATIC float black = 1.f/255.f;
+STATIC float qualityThreshold = 0.1;
+STATIC float black = 1.0/255.0;
 
 uint GetConservativeRate(uint history)
 {
