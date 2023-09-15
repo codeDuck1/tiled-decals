@@ -22,11 +22,11 @@
 
 """ metal shader generation """
 
-from utils import Stages, getHeader, getShader, getMacro, genFnCall, getMacroName, isBaseType
-from utils import isArray, getArrayLen , getArrayBaseName, resolveName, DescriptorSets, Features
-from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, getArrayLenFlat, Platforms, ShaderBinary
-from utils import get_array_decl, visibility_from_stage, get_fn_table, is_groupshared_decl, collect_shader_decl
-from utils import WaveopsFlags
+from utils import WaveopsFlags, Stages, DescriptorSets, Features, Platforms, ShaderBinary
+from utils import getHeader, getShader, getMacro, getMacroName
+from utils import isArray, getArrayLen , getArrayBaseName, get_interpolation_modifier
+from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, getArrayLenFlat
+from utils import get_array_decl, get_fn_table, is_groupshared_decl, collect_shader_decl
 import os, sys, re
 from shutil import copyfile
 
@@ -389,6 +389,11 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 sem = sem.upper()
                 base_name = getArrayBaseName(name)
 
+                
+                interpolation_modifier = get_interpolation_modifier(dtype)
+                if interpolation_modifier: # consume modifier for metal vert
+                    dtype = getMacro(dtype)
+
                 output_semantic = ''
                 if 'SV_POSITION' in sem:
                     output_semantic = '[[position]]'
@@ -432,10 +437,14 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                     attribute_index += 1
                 elif shader.stage == Stages.FRAG:
                     attribute = ''
+                    interpolation_modifier = get_interpolation_modifier(dtype)
                     if 'SV_POSITION' in sem:
                         attribute = '[[position]]'
                     elif 'SV_RENDERTARGETARRAYINDEX' in sem:
                         attribute = '[[render_target_array_index]]'
+                    elif interpolation_modifier:
+                        attribute = f'[[{interpolation_modifier}]]'
+                        dtype = getMacro(dtype) # consume modifier
                 shader_src += ['#line {}\n'.format(line_index)]
                 shader_src += [get_whitespace(line), dtype, ' ', name, ' ', attribute, ';\n']
                 continue

@@ -923,6 +923,13 @@ def isBaseType(dtype):
         return True
     return False
 
+# maps CENTROID(X)/FLAT(X) to centroid/flat
+def get_interpolation_modifier(dtype):
+    dtype = dtype.lower()
+    if 'flat' in dtype: return 'flat'
+    if 'centroid' in dtype: return 'centroid'
+    return None
+
 def is_input_struct(struct: str, shader):
     for dtype, _ in shader.struct_args:
         if struct == dtype:
