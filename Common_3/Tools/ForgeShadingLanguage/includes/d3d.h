@@ -432,6 +432,7 @@ _DECL_TYPES(_DECL_AtomicStore)
 #define UPDATE_FREQ_USER      UPDATE_FREQ_NONE
 
 #define FLAT(X) nointerpolation X
+#define CENTROID(X) centroid X
 
 #define STRUCT(NAME) struct NAME
 

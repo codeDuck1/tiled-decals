@@ -340,11 +340,14 @@ typedef struct RootDescriptorHandle
 	uint32_t  mAccelerationStructure : 1;
 } RootDescriptorHandle;
 
-void resize_roothandle(RootDescriptorHandle* pHandle, uint32_t newsize)
+void resize_roothandle(RootDescriptorHandle* pHandle, uint32_t newCount)
 {
-	pHandle->mCount = newsize;
-	pHandle->pArr = (NOREFS id<MTLResource>*)tf_realloc(pHandle->pArr, pHandle->mCount * sizeof(pHandle->pArr[0]));
-	pHandle->pOffsets = (NSUInteger*)tf_realloc(pHandle->pOffsets, pHandle->mCount * sizeof(pHandle->pOffsets[0]));
+	if(newCount > pHandle->mCount)
+	{
+		pHandle->mCount = newCount;
+		pHandle->pArr = (NOREFS id<MTLResource>*)tf_realloc(pHandle->pArr, pHandle->mCount * sizeof(pHandle->pArr[0]));
+		pHandle->pOffsets = (NSUInteger*)tf_realloc(pHandle->pOffsets, pHandle->mCount * sizeof(pHandle->pOffsets[0]));
+	}
 }
 
 typedef struct RootDescriptorData
@@ -1100,7 +1103,6 @@ void mtl_updateDescriptorSet(
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
 						pData->mStage = pDesc->mUsedStages;
-						pData->mCount = arrayCount;
 						resize_roothandle(pData, arrayCount);
 						for (uint32_t j = 0; j < arrayCount; ++j)
 						{

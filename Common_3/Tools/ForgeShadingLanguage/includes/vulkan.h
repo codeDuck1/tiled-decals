@@ -113,7 +113,10 @@
 
 #define STRUCT(NAME) struct NAME
 #define DATA(TYPE, NAME, SEM) TYPE NAME
+
+// these are handled by vulkan.py
 #define FLAT(TYPE) TYPE
+#define CENTROID(TYPE) TYPE
 
 #define AnyLessThan(X, Y)         any( LessThan((X), (Y)) )
 #define AnyLessThanEqual(X, Y)    any( LessThanEqual((X), (Y)) )

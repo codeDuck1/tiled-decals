@@ -75,7 +75,10 @@ float length(int2 x)
 #define STATIC constant
 #define INLINE inline
 
-#define FLAT(X) X
+// these are handled by metal.py
+#define FLAT(TYPE) TYPE
+#define CENTROID(TYPE) TYPE
+#define centroid centroid_perspective
 
 // #define SHADER_VIS_VS   1
 // #define SHADER_VIS_TC   2

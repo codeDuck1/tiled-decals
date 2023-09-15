@@ -22,9 +22,9 @@
 
 """ GLSL shader generation """
 
-from utils import Stages, getHeader, getShader, getMacro, genFnCall, Platforms, platform_langs, get_whitespace
-from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, DescriptorSets, is_groupshared_decl, ShaderBinary
-from utils import WaveopsFlags, getMacroFirstArg
+from utils import Stages, DescriptorSets, WaveopsFlags, ShaderBinary, Platforms
+from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, is_groupshared_decl
+from utils import getMacroFirstArg, getHeader, getShader, getMacro, platform_langs, get_whitespace
 import os, re
 
 def direct3d11(*args):

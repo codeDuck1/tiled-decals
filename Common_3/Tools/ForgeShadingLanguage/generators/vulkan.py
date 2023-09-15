@@ -22,12 +22,11 @@
 
 """ GLSL shader generation """
 
-from utils import Stages, getHeader, getMacro, Platforms, getShader, getMacroName, get_whitespace
-from utils import isArray, getArrayLen, Features, getArrayBaseName, fsl_assert, ShaderBinary
-from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl
-from utils import WaveopsFlags, getMacroFirstArg
-import os, sys, re
-from shutil import copyfile
+from utils import Stages, WaveopsFlags, Features, ShaderBinary, Platforms
+from utils import isArray, getArrayLen, getArrayBaseName, fsl_assert, getHeader, getMacro
+from utils import is_input_struct, get_input_struct_var, is_groupshared_decl, getShader
+from utils import getMacroFirstArg, get_interpolation_modifier, getMacroName, get_whitespace
+import os, re
 
 def BeginNonUniformResourceIndex(index, max_index=None):
     case_list = ['#define CASE_LIST ']
@@ -382,9 +381,10 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             if shader.returnType and parsing_struct in shader.returnType:
                 var = 'out_'+shader.returnType
                 elem_dtype, elem_name, sem = getMacro(line)
+
                 sem = sem.upper()
-                flat_modifier = 'FLAT(' in line
-                if flat_modifier:
+                interpolation_modifier = get_interpolation_modifier(elem_dtype)
+                if interpolation_modifier:
                     elem_dtype = getMacro(elem_dtype)
                     line = get_whitespace(line) + getMacro(elem_dtype)+' '+elem_name+';\n'
 
@@ -410,8 +410,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                         if shader.input_patch_arg:
                             out_location_inc = int(shader.input_patch_arg[1])
                             out_postfix = f'[{out_location_inc}]'
-                    if flat_modifier:
-                        output_prefix = 'flat '+output_prefix
+                    if interpolation_modifier:
+                        output_prefix = f'{interpolation_modifier} '+output_prefix
                     reference = ['layout(location = ', str(out_location),') ', output_prefix, 'out(', elem_dtype, ') ', output_datapath, out_postfix, ';']
                 
 
@@ -454,9 +454,9 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 var = get_input_struct_var(parsing_struct, shader)
                 elem_dtype, elem_name, sem = getMacro(line)
                 sem = sem.upper()
-                flat_modifier = 'FLAT(' in line
+                interpolation_modifier = get_interpolation_modifier(elem_dtype)
                 in_location_inc = 1
-                if flat_modifier:
+                if interpolation_modifier:
                     elem_dtype = getMacro(elem_dtype)
                     line = get_whitespace(line) + getMacro(elem_dtype)+' '+elem_name+';\n'
                 is_array = isArray(elem_name)
@@ -478,8 +478,8 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                         in_location_inc = int(shader.output_patch_arg[1])
                         in_postfix = f'[{in_location_inc}]'
 
-                if flat_modifier:
-                    in_prefix = 'flat '+in_prefix
+                if interpolation_modifier:
+                    in_prefix = f' {interpolation_modifier} '+in_prefix
 
                 reference = ['layout(location = ', str(in_location),')', in_prefix, ' in(', elem_dtype, ') ', input_value, in_postfix, ';']
 
