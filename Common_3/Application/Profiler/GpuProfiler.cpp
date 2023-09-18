@@ -208,7 +208,7 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	size_t nameHash = tf_mem_hash<char>(pName, strlen(pName));
 	for (uint32_t i = 0; i < pGpuProfiler->mCurrentPoolIndex; ++i)
 	{
-		size_t nodeHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount, 1, nameHash);
+		size_t nodeHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex], 1, nameHash);
 		GpuTimer* tNode = &pGpuProfiler->pGpuTimerPool[i];
 		if (nodeHash == tNode->mHash)
 		{
@@ -224,7 +224,7 @@ ProfileToken cmdBeginGpuTimestampQuery(
 		node = &pGpuProfiler->pGpuTimerPool[pGpuProfiler->mCurrentPoolIndex];
 		strncpy(node->mName, pName, sizeof node->mName - 1);
 		node->mName[sizeof node->mName - 1] = 0;
-		node->mHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount, 1, nameHash);
+		node->mHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex], 1, nameHash);
 		node->mHistoryIndex = 0;
 		node->mGpuMaxTime = 0;
 		node->mGpuMinTime = -1;
@@ -248,7 +248,7 @@ ProfileToken cmdBeginGpuTimestampQuery(
 	}
 
 	// Record gpu time
-	node->mIndex = pGpuProfiler->mCurrentTimerCount;
+	node->mIndex = pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex];
 	node->pParent = isRoot ? NULL : pGpuProfiler->pCurrentNode;
 	node->mDepth = isRoot ? 0 : node->pParent->mDepth + 1;    //-V522
 	node->mStarted = true;
@@ -273,8 +273,8 @@ ProfileToken cmdBeginGpuTimestampQuery(
 		cmdBeginDebugMarker(pCmd, color.getX(), color.getY(), color.getZ(), pName);
 	}
 
-	ASSERT(pGpuProfiler->mCurrentTimerCount < pGpuProfiler->mCurrentPoolIndex && "Duplicate timers found in one gpu frame");
-	++pGpuProfiler->mCurrentTimerCount;
+	ASSERT(pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex] < pGpuProfiler->mCurrentPoolIndex && "Duplicate timers found in one gpu frame");
+	++pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex];
 	return node->mToken;
 }
 
@@ -375,16 +375,12 @@ void cmdBeginGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken, bool bUseMar
 
 	calculateTimes(pCmd, pGpuProfiler, 0);
 
-	if (pGpuProfiler->mCurrentTimerCount)
+	if (pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex])
 	{
-		cmdResetQuery(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0, pGpuProfiler->mCurrentTimerCount);
+		cmdResetQuery(pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0, pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex]);
 	}
 
-	// Use the max timer count so that Vulkan doesn't fail to reset queries dynamically removed and added at runtime.
-	if (pGpuProfiler->mMaxTimerCount < pGpuProfiler->mCurrentTimerCount)
-		pGpuProfiler->mMaxTimerCount = pGpuProfiler->mCurrentTimerCount;
-
-	pGpuProfiler->mCurrentTimerCount = 0;
+	pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex] = 0;
 
 	cmdBeginGpuTimestampQuery(pCmd, pGpuProfiler, pGpuProfiler->mGroupName, bUseMarker, { 1, 1, 0 }, true);
 	pGpuProfiler->pCurrentNode = &pGpuProfiler->pGpuTimerPool[0];
@@ -400,7 +396,7 @@ void cmdEndGpuFrameProfile(Cmd* pCmd, ProfileToken nProfileToken)
 
 	cmdResolveQuery(
 		pCmd, pGpuProfiler->pQueryPool[pGpuProfiler->mBufferIndex], 0,
-		pGpuProfiler->mCurrentTimerCount);
+		pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex]);
 }
 
 ProfileToken cmdBeginGpuTimestampQuery(Cmd* pCmd, ProfileToken nProfileToken, const char* pName, bool bUseMarker)
