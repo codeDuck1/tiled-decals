@@ -1500,43 +1500,6 @@ VkSamplerAddressMode util_to_vk_address_mode(AddressMode addressMode)
 	}
 }
 
-VkShaderStageFlags util_to_vk_shader_stages(ShaderStage shader_stages)
-{
-	VkShaderStageFlags result = 0;
-	if (SHADER_STAGE_ALL_GRAPHICS == (shader_stages & SHADER_STAGE_ALL_GRAPHICS))
-	{
-		result = VK_SHADER_STAGE_ALL_GRAPHICS;
-	}
-	else
-	{
-		if (SHADER_STAGE_VERT == (shader_stages & SHADER_STAGE_VERT))
-		{
-			result |= VK_SHADER_STAGE_VERTEX_BIT;
-		}
-		if (SHADER_STAGE_TESC == (shader_stages & SHADER_STAGE_TESC))
-		{
-			result |= VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
-		}
-		if (SHADER_STAGE_TESE == (shader_stages & SHADER_STAGE_TESE))
-		{
-			result |= VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-		}
-		if (SHADER_STAGE_GEOM == (shader_stages & SHADER_STAGE_GEOM))
-		{
-			result |= VK_SHADER_STAGE_GEOMETRY_BIT;
-		}
-		if (SHADER_STAGE_FRAG == (shader_stages & SHADER_STAGE_FRAG))
-		{
-			result |= VK_SHADER_STAGE_FRAGMENT_BIT;
-		}
-		if (SHADER_STAGE_COMP == (shader_stages & SHADER_STAGE_COMP))
-		{
-			result |= VK_SHADER_STAGE_COMPUTE_BIT;
-		}
-	}
-	return result;
-}
-
 VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount)
 {
 	VkSampleCountFlagBits result = VK_SAMPLE_COUNT_1_BIT;
@@ -1985,7 +1948,7 @@ VkDescriptorType util_to_vk_descriptor_type(DescriptorType type)
 VkShaderStageFlags util_to_vk_shader_stage_flags(ShaderStage stages)
 {
 	VkShaderStageFlags res = 0;
-	if (stages & SHADER_STAGE_ALL_GRAPHICS)
+	if (SHADER_STAGE_ALL_GRAPHICS == (stages & SHADER_STAGE_ALL_GRAPHICS))
 		return VK_SHADER_STAGE_ALL_GRAPHICS;
 
 	if (stages & SHADER_STAGE_VERT)
@@ -1996,6 +1959,8 @@ VkShaderStageFlags util_to_vk_shader_stage_flags(ShaderStage stages)
 		res |= VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
 	if (stages & SHADER_STAGE_TESC)
 		res |= VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
+	if (stages & SHADER_STAGE_FRAG)
+		res |= VK_SHADER_STAGE_FRAGMENT_BIT;
 	if (stages & SHADER_STAGE_COMP)
 		res |= VK_SHADER_STAGE_COMPUTE_BIT;
 	if (stages & SHADER_STAGE_RAYTRACING)
