@@ -66,12 +66,11 @@ typedef struct GpuProfiler
 
 	Renderer*             pRenderer = {};
 	QueryPool*            pQueryPool[NUM_OF_FRAMES] = {};
+	uint32_t              mCurrentTimerCount[NUM_OF_FRAMES] = {};
 	double                mGpuTimeStampFrequency = 0.0;
 
 	uint32_t mProfilerIndex = 0;
 	uint32_t mBufferIndex = 0;
-	uint32_t mCurrentTimerCount = 0;
-	uint32_t mMaxTimerCount = 0;
 	uint32_t mCurrentPoolIndex = 0;
 
     GpuTimer*                    pGpuTimerPool = NULL;
