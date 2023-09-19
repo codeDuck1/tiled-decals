@@ -15,7 +15,8 @@
     <ClCompile Include="..\src\16_Raytracing\16_Raytracing.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique.lua" />
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayPipeline.lua" />
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua" />
     <None Include="..\src\16_Raytracing\Shaders\D3D12\ClosestHit.rchit" />
     <None Include="..\src\16_Raytracing\Shaders\D3D12\Miss.rmiss" />
     <None Include="..\src\16_Raytracing\Shaders\D3D12\MissShadow.rmiss" />

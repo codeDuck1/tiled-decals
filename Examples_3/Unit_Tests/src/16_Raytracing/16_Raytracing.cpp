@@ -99,12 +99,21 @@ PropData SanMiguelProp;
 
 uint32_t gFontID = 0;
 
-struct PathTracingData {
-	mat4 mHistoryProjView;
+struct PathTracingData
+{
+	mat4   mHistoryProjView;
 	float3 mHistoryLightDirection;
-	uint mFrameIndex;
-	uint mHaltonIndex;
-	uint mLastCameraMoveFrame;
+	uint   mFrameIndex;
+	uint   mHaltonIndex;
+	uint   mLastCameraMoveFrame;
+	mat4   mWorldToCamera;
+	mat4   mProjMat;
+	mat4   mProjectView;
+	mat4   mCameraToWorld;
+	float  mProjNear;
+	float  mProjFarMinusNear;
+	float2 mZ1PlaneSize;
+	float  mRandomSeed;
 };
 
 static float haltonSequence(uint index, uint base)
@@ -226,7 +235,7 @@ public:
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.15f);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
 
-		static const char* testScripts[] = { "Test_RaytracingTechnique.lua" };
+		static const char* testScripts[] = { "Test_RaytracingTechnique_RayQuery.lua", "Test_RaytracingTechnique_RayPipeline.lua" };
 		const uint32_t numScripts = TF_ARRAY_COUNT(testScripts);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
@@ -666,6 +675,8 @@ public:
 		fontLoad.mLoadType = pReloadDesc->mType;
 		loadFontSystem(&fontLoad);
 
+		updateUIVisibility();
+
 		initScreenshotInterface(pRenderer, pQueue);
 
 		return true;
@@ -733,15 +744,27 @@ public:
 			mFrameIdx = 0;
 			prevRaytracingTechnique = gRaytracingTechnique;
 			mPathTracingData = {};
-
-			uiHideDynamicWidgets(&mDynamicWidgets[0], pGuiWindow);
-			uiHideDynamicWidgets(&mDynamicWidgets[1], pGuiWindow);
-
-			bool raytracingTechniqueSupported = !((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
-				(!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
-			uiShowDynamicWidgets(&mDynamicWidgets[raytracingTechniqueSupported], pGuiWindow);
-			uiHideDynamicWidgets(&mDynamicWidgets[!raytracingTechniqueSupported], pGuiWindow);
+			updateUIVisibility();
 		}
+
+		mat4 viewMat = pCameraController->getViewMatrix();
+
+		const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
+		const float horizontalFOV = PI / 2.0f;
+		const float nearPlane = 0.1f;
+		const float farPlane = 6000.f;
+		mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
+		mat4        projectView = projMat * viewMat;
+
+		mPathTracingData.mWorldToCamera = viewMat;
+		mPathTracingData.mProjMat = projMat;
+		mPathTracingData.mProjectView = projectView;
+		mPathTracingData.mCameraToWorld = inverse(viewMat);
+		mPathTracingData.mProjNear = nearPlane;
+		mPathTracingData.mProjFarMinusNear = farPlane - nearPlane;
+		mPathTracingData.mZ1PlaneSize = float2(1.0f / projMat.getElem(0, 0), 1.0f / projMat.getElem(1, 1));
+
+		mPathTracingData.mRandomSeed = randomFloat01();
 	}
 
 	void Draw()
@@ -771,22 +794,14 @@ public:
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
 
-		bool raytracingTechniqueSupported = !((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
-			(!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
+		bool raytracingTechniqueSupported =
+			!((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
+			  (!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
 
 		if (raytracingTechniqueSupported)
 		{
-			mat4 viewMat = pCameraController->getViewMatrix();
-
-			const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
-			const float horizontalFOV = PI / 2.0f;
-			const float nearPlane = 0.1f;
-			const float farPlane = 6000.f;
-			mat4 projMat = mat4::perspectiveLH_ReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
-			mat4 projectView = projMat * viewMat;
-
-			bool cameraMoved = memcmp(&projectView, &mPathTracingData.mHistoryProjView, sizeof(mat4)) != 0;
-			bool lightMoved = memcmp(&mLightDirection, &mPathTracingData.mHistoryLightDirection, sizeof(float3)) != 0; //-V1014
+			bool cameraMoved = memcmp(&mPathTracingData.mProjectView, &mPathTracingData.mHistoryProjView, sizeof(mat4)) != 0;
+			bool lightMoved = memcmp(&mLightDirection, &mPathTracingData.mHistoryLightDirection, sizeof(float3)) != 0;    //-V1014
 
 #if USE_DENOISER
 			if (lightMoved)
@@ -806,26 +821,26 @@ public:
 			}
 
 			ShadersConfigBlock cb;
-			cb.mCameraToWorld = inverse(viewMat);
-			cb.mProjNear = nearPlane;
-			cb.mProjFarMinusNear = farPlane - nearPlane;
-			cb.mZ1PlaneSize = float2(1.0f / projMat.getElem(0, 0), 1.0f / projMat.getElem(1, 1));
+			cb.mCameraToWorld = mPathTracingData.mCameraToWorld;
+			cb.mProjNear = mPathTracingData.mProjNear;
+			cb.mProjFarMinusNear = mPathTracingData.mProjFarMinusNear;
+			cb.mZ1PlaneSize = mPathTracingData.mZ1PlaneSize;
 			cb.mLightDirection = v3ToF3(normalize(f3Tov3(mLightDirection)));
 
-			cb.mRandomSeed = randomFloat01();
+			cb.mRandomSeed = mPathTracingData.mRandomSeed;
 
 			// Loop through the first 16 items in the Halton sequence.
 			// The Halton sequence takes one-based indices.
-			cb.mSubpixelJitter = float2(haltonSequence(mPathTracingData.mHaltonIndex + 1, 2),
-				haltonSequence(mPathTracingData.mHaltonIndex + 1, 3));
+			cb.mSubpixelJitter =
+				float2(haltonSequence(mPathTracingData.mHaltonIndex + 1, 2), haltonSequence(mPathTracingData.mHaltonIndex + 1, 3));
 
 			cb.mFrameIndex = mPathTracingData.mFrameIndex;
 
 			cb.mFramesSinceCameraMove = mPathTracingData.mFrameIndex - mPathTracingData.mLastCameraMoveFrame;
 			cb.mWidth = mSettings.mWidth;
 			cb.mHeight = mSettings.mHeight;
-			cb.mWorldToCamera = viewMat;
-			cb.mCameraToProjection = projMat;
+			cb.mWorldToCamera = mPathTracingData.mWorldToCamera;
+			cb.mCameraToProjection = mPathTracingData.mProjMat;
 			cb.mWorldToProjectionPrevious = mPathTracingData.mHistoryProjView;
 			cb.mRtInvSize = float2(1.0f / mSettings.mWidth, 1.0f / mSettings.mHeight);
 
@@ -836,7 +851,7 @@ public:
 			memcpy(bufferUpdate.pMappedData, &cb, sizeof(cb));
 			endUpdateResource(&bufferUpdate);
 
-			mPathTracingData.mHistoryProjView = projectView;
+			mPathTracingData.mHistoryProjView = mPathTracingData.mProjectView;
 			mPathTracingData.mHistoryLightDirection = mLightDirection;
 			mPathTracingData.mFrameIndex += 1;
 			mPathTracingData.mHaltonIndex = (mPathTracingData.mHaltonIndex + 1) % 16;
@@ -1441,11 +1456,22 @@ public:
 #endif
 	}
 
+	void updateUIVisibility()
+	{
+		uiHideDynamicWidgets(&mDynamicWidgets[0], pGuiWindow);
+		uiHideDynamicWidgets(&mDynamicWidgets[1], pGuiWindow);
+
+		bool raytracingTechniqueSupported =
+			!((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
+			  (!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
+		uiShowDynamicWidgets(&mDynamicWidgets[raytracingTechniqueSupported], pGuiWindow);
+		uiHideDynamicWidgets(&mDynamicWidgets[!raytracingTechniqueSupported], pGuiWindow);
+	}
+
 	const char* GetName()
 	{
 		return "16_Raytracing";
 	}
-
 	/************************************************************************/
 	// Data
 	/************************************************************************/
