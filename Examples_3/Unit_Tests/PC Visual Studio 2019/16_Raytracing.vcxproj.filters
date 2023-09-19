@@ -63,7 +63,10 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
       <Filter>Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
     </FSLShader>
-    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique.lua">
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayPipeline.lua">
+      <Filter>Unit_Tests\src\16_Raytracing\Scripts</Filter>
+    </None>
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua">
       <Filter>Unit_Tests\src\16_Raytracing\Scripts</Filter>
     </None>
     <None Include="..\src\16_Raytracing\Shaders\D3D12\ClosestHit.rchit">
