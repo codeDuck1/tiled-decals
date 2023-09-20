@@ -13,19 +13,19 @@
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = 761-replace-weird-fullscreen-shader-implementations-in-09-ut
+	branch = master
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = 761-replace-weird-fullscreen-shader-implementations-in-09-ut
+	branch = master
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = 761-replace-weird-fullscreen-shader-implementations-in-09-ut
+	branch = master
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = 761-replace-weird-fullscreen-shader-implementations-in-09-ut
+	branch = master
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git
