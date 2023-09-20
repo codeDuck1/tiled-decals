@@ -51,14 +51,18 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexID )
 	INIT_MAIN;
 	VSOutput Out;
 
-	float2 pos = float2(-1.0,1.0 );
+	const float2 positions[6] =
+	{
+		float2(-1.0,1.0 ),
+		float2(-1.0, -1.0 ),
+		float2( 1.0,-1.0 ),
+		float2( 1.0,-1.0 ),
+		float2(1.0, 1.0 ),
+		float2( -1.0, 1.0 ),
+	};
 
-	if( vertexID == 1 ) pos = float2(-1.0, -1.0 );
-    if( vertexID == 2 ) pos = float2( 1.0,-1.0 );
-    if( vertexID == 3 ) pos = float2( 1.0,-1.0 );
-    if( vertexID == 4 ) pos = float2(1.0, 1.0 );
-    if( vertexID == 5 ) pos = float2( -1.0, 1.0 );
-	
+	float2 pos = positions[vertexID];
+
 	Out.Position = float4(ScaleOffset(pos, Get(mPosData)), 0.0, 1.0);
 	Out.MiscData = Get(mMiscData);
 	Out.UV = ScaleOffset(float2(0.5, -0.5) * pos + 0.5, Get(mTexCoordData));

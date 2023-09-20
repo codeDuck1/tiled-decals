@@ -39,8 +39,6 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshMSMDepthPassAlpha.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshVSMDepthPass.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\meshVSMDepthPassAlpha.frag.fsl" />
-    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.frag.fsl" />
-    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\quad.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\SDF_Constant.h.fsl" />

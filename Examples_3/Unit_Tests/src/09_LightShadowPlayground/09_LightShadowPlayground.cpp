@@ -933,13 +933,6 @@ Pipeline* pPipelineUpsampleSDFShadow = NULL;
 RootSignature* pRootSignatureUpsampleSDFShadow = NULL;
 DescriptorSet* pDescriptorSetUpsampleSDFShadow[2] = { NULL };
 /************************************************************************/
-// Display quad texture shader pack
-/************************************************************************/
-Shader* pShaderQuad = NULL;
-Pipeline* pPipelineQuad = NULL;
-RootSignature* pRootSignatureQuad = NULL;
-DescriptorSet* pDescriptorSetQuad[2] = { NULL };
-/************************************************************************/
 // Resolve pipeline
 /************************************************************************/
 Shader*           pShaderResolve[MSAA_LEVELS_COUNT] = { NULL };
@@ -5272,7 +5265,7 @@ class LightShadowPlayground: public IApp
 		memset(&settings, 0, sizeof(settings));
 		settings.pExtendedSettings = &extendedSettings;
 		initRenderer(GetName(), &settings, &pRenderer);
-		
+
 		if (!gGpuSettings.mBindlessSupported)
 		{
 			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
@@ -6560,7 +6553,7 @@ class LightShadowPlayground: public IApp
 		Pipeline* pPipelineDepthPass = NULL, * pPipelineAlphaDepthPass = NULL;
 		const char* pTimestampQueryString = "";
 
-		switch (gCurrentShadowType) 
+		switch (gCurrentShadowType)
 		{
 		case SHADOW_TYPE_ESM:
 			pPipelineDepthPass = pPipelineESMIndirectDepthPass;
@@ -7081,7 +7074,7 @@ class LightShadowPlayground: public IApp
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = mat4::identity();
             }
-            else if (gCurrentShadowType == SHADOW_TYPE_ESM || 
+            else if (gCurrentShadowType == SHADOW_TYPE_ESM ||
 					 gCurrentShadowType == SHADOW_TYPE_VSM ||
 					 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
@@ -7125,7 +7118,7 @@ class LightShadowPlayground: public IApp
 		{
 			prepareASM();
 		}
-		else if (gCurrentShadowType == SHADOW_TYPE_ESM || 
+		else if (gCurrentShadowType == SHADOW_TYPE_ESM ||
 				 gCurrentShadowType == SHADOW_TYPE_VSM ||
 				 gCurrentShadowType == SHADOW_TYPE_MSM)
 		{
@@ -7874,18 +7867,13 @@ class LightShadowPlayground: public IApp
 		// Gaussian blur
 		setDesc = { pRootSignatureBlurCompute, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBlurVSMCompute);
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBlurMSMCompute);		
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBlurMSMCompute);
 
 		// VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
-		// Quad
-		setDesc = { pRootSignatureQuad, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetQuad[0]);
-		setDesc = { pRootSignatureQuad, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetQuad[1]);
 		// Resolve
 		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetResolve);
@@ -7966,8 +7954,6 @@ class LightShadowPlayground: public IApp
 		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
-		removeDescriptorSet(pRenderer, pDescriptorSetQuad[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetQuad[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
 		removeDescriptorSet(pRenderer, pDescriptorSetPresentPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMDEMAtlasToColor[0]);
@@ -8173,19 +8159,6 @@ class LightShadowPlayground: public IApp
 				vbShadeParams[10].pRanges = &dataRange;
 				vbShadeParams[10].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 11, vbShadeParams);
-			}		
-		}
-		// Quad
-		{
-			DescriptorData descriptorData[2] = {};
-			descriptorData[0].pName = "screenTexture";
-			descriptorData[0].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetQuad[0], 1, descriptorData);
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				descriptorData[0].pName = "UniformQuadData";
-				descriptorData[0].ppBuffers = &pBufferQuadUniform[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetQuad[1], 1, descriptorData);
 			}
 		}
 		// Resolve
@@ -8421,15 +8394,6 @@ class LightShadowPlayground: public IApp
 		ASMCopyDEMQuadsRootDesc.ppStaticSamplerNames = copyDEMQuadsSamplerNames;
 
 
-		RootSignatureDesc quadRootDesc = {};
-		quadRootDesc.ppShaders = &pShaderQuad;
-		quadRootDesc.mShaderCount = 1;
-		quadRootDesc.ppStaticSamplers = &pSamplerMiplessNear;
-		quadRootDesc.mStaticSamplerCount = 1;
-		const char*  quadRootSamplerNames[] = { "clampNearSampler" };
-		quadRootDesc.ppStaticSamplerNames = quadRootSamplerNames;
-
-
 		RootSignatureDesc ASMFillIndirectionRootDesc = {};
 		ASMFillIndirectionRootDesc.mShaderCount = 1;
 		ASMFillIndirectionRootDesc.ppShaders = &pShaderASMFillIndirection;
@@ -8592,8 +8556,6 @@ class LightShadowPlayground: public IApp
 		addRootSignature(pRenderer,
 			&upSampleSDFShadowRootDesc, &pRootSignatureUpsampleSDFShadow);
 
-		addRootSignature(pRenderer, &quadRootDesc, &pRootSignatureQuad);
-
 		uint32_t indirectArgCount = 0;
 		IndirectArgumentDescriptor indirectArgs[2] = {};
 		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
@@ -8621,7 +8583,6 @@ class LightShadowPlayground: public IApp
 
 		removeRootSignature(pRenderer, pRootSignatureASMFillIndirection);
 		removeRootSignature(pRenderer, pRootSignatureASMFillLodClamp);
-		removeRootSignature(pRenderer, pRootSignatureQuad);
 
 		removeRootSignature(pRenderer, pRootSignatureVBPass);
 
@@ -8678,11 +8639,6 @@ class LightShadowPlayground: public IApp
 		ShaderLoadDesc ASMCopyDepthQuadsShaderDesc       = {};
 		ASMCopyDepthQuadsShaderDesc.mStages[0].pFileName = "copyDepthQuads.vert";
 		ASMCopyDepthQuadsShaderDesc.mStages[1].pFileName = "copyDepthQuads.frag";
-
-		ShaderLoadDesc quadShaderDesc       = {};
-		quadShaderDesc.mStages[0].pFileName = "quad.vert";
-		quadShaderDesc.mStages[1].pFileName = "quad.frag";
-
 
 		ShaderLoadDesc ASMFillIndirectionShaderDesc       = {};
 		ASMFillIndirectionShaderDesc.mStages[0].pFileName = "fill_Indirection.vert";
@@ -8853,7 +8809,6 @@ class LightShadowPlayground: public IApp
 		ASMFillIndirectionShaderDesc.mStages[1].pFileName = "fill_Indirection_fp16.frag";
 		addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirectionFP16);
 #endif
-		addShader(pRenderer, &quadShaderDesc, &pShaderQuad);
 	}
 
 	void removeShaders()
@@ -8879,7 +8834,6 @@ class LightShadowPlayground: public IApp
 		removeShader(pRenderer, pShaderASMFillIndirectionFP16);
 #endif
 		removeShader(pRenderer, pShaderASMGenerateDEM);
-		removeShader(pRenderer, pShaderQuad);
 
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
@@ -9276,24 +9230,6 @@ class LightShadowPlayground: public IApp
 		addPipeline(pRenderer, &desc, &pPipelineMSMIndirectAlphaDepthPass);
 
 		desc.mGraphicsDesc = {};
-		GraphicsPipelineDesc& quadPipelineDesc = desc.mGraphicsDesc;
-		quadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		quadPipelineDesc.mRenderTargetCount = 1;
-		quadPipelineDesc.pDepthState = &depthStateDisableDesc;
-		quadPipelineDesc.pColorFormats = &pRenderTargetIntermediate->mFormat;
-		quadPipelineDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-		quadPipelineDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		quadPipelineDesc.mDepthStencilFormat = pRenderTargetDepth->mFormat;
-		quadPipelineDesc.pRootSignature = pRootSignatureQuad;
-		// END COMMON DATA
-
-		quadPipelineDesc.pShaderProgram = pShaderQuad;
-		quadPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-		quadPipelineDesc.pVertexLayout = &vertexLayoutQuad;
-
-		addPipeline(pRenderer, &desc, &pPipelineQuad);
-
-		desc.mGraphicsDesc = {};
 		GraphicsPipelineDesc& ASMCopyDepthQuadPipelineDesc = desc.mGraphicsDesc;
 		ASMCopyDepthQuadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 		ASMCopyDepthQuadPipelineDesc.mRenderTargetCount = 1;
@@ -9431,7 +9367,6 @@ class LightShadowPlayground: public IApp
 		removePipeline(pRenderer, pPipelineUpdateSDFVolumeTextureAtlas);
 		removePipeline(pRenderer, pPipelineSDFMeshVisualization);
 		removePipeline(pRenderer, pPipelineSDFMeshShadow);
-		removePipeline(pRenderer, pPipelineQuad);
 		removePipeline(pRenderer, pPipelineUpsampleSDFShadow);
 	}
 };
