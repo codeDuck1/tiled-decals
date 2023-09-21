@@ -499,6 +499,35 @@ void registerDynamicTextWidgetLua(const UIWidget* pWidget)
 
 #endif
 
+static void RegisterDefaultLuaFunctions(LuaManager* pManager)
+{
+	pManager->SetFunction("LOGINFO", [](ILuaStateWrap* state) -> int {
+		const char* str;
+		state->GetStringArg(1, &str);
+		if (!str)
+			str = "";
+
+		LOGF(LogLevel::eINFO, "%s", str);
+		return 0;
+	});
+
+	pManager->SetFunction("SetCounter", [](ILuaStateWrap* state) -> int {
+		sLuaScriptIntervalCounter = (int32_t)state->GetIntegerArg(1);
+		return 0;
+	});
+
+	pManager->SetFunction("GetDefaultAutomationFrameCount", [](ILuaStateWrap* state) -> int {
+#ifdef DEFAULT_AUTOMATION_FRAME_COUNT
+		state->PushResultInteger(DEFAULT_AUTOMATION_FRAME_COUNT);
+#else
+		// If we didn't compile with AUTOMATED_TESTING means that DEFAULT_AUTOMATION_FRAME_COUNT might not be defined,
+		// in that case we just return a magic value, don't really matter since we are not doing AUTOMATED_TESTING
+		state->PushResultInteger(240);
+#endif
+		return 1;
+	});
+}
+
 ////////////////////////////////
 // PUBLIC INTERFACE FUNCTIONS //
 ////////////////////////////////
@@ -515,20 +544,7 @@ void platformInitLuaScriptingSystem()
 	gAutomatedTestingScriptsFinished = false;
 #endif
 
-	pLuaManager->SetFunction("LOGINFO", [](ILuaStateWrap* state) -> int {
-		const char* str;
-		state->GetStringArg(1, &str);
-		if (!str)
-			str = "";
-
-		LOGF(LogLevel::eINFO, "%s", str);
-		return 0;
-	});
-
-	pLuaManager->SetFunction("SetCounter", [](ILuaStateWrap* state) -> int {
-		sLuaScriptIntervalCounter = (int32_t)state->GetIntegerArg(1);
-		return 0;
-	});
+	RegisterDefaultLuaFunctions(pLuaManager);
 
 	pTestScripts = (ScriptInfo*)tf_calloc(MAX_NUM_SCRIPTS, sizeof(ScriptInfo));
 	pRuntimeScripts = (ScriptInfo*)tf_calloc(MAX_NUM_SCRIPTS, sizeof(ScriptInfo));
@@ -649,20 +665,7 @@ void luaAssignCustomManager(LuaManager* pNewManager)
 #ifdef ENABLE_FORGE_SCRIPTING
 	ASSERT(pNewManager && "Invalid Manager Handle provided!");
 
-	pNewManager->SetFunction("LOGINFO", [](ILuaStateWrap* state) -> int {
-		const char* str;
-		state->GetStringArg(1, &str);
-		if (!str)
-			str = "";
-
-		LOGF(LogLevel::eINFO, "%s", str);
-		return 0;
-	});
-
-	pNewManager->SetFunction("SetCounter", [](ILuaStateWrap* state) -> int {
-		sLuaScriptIntervalCounter = (int32_t)state->GetIntegerArg(1);
-		return 0;
-	});
+	RegisterDefaultLuaFunctions(pNewManager);
 
 	pLuaManager = pNewManager;
 	sLocalLuaManager = false;

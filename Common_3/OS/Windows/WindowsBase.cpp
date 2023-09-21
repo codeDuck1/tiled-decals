@@ -202,6 +202,18 @@ bool initBaseSubsystems()
 
 #ifdef ENABLE_FORGE_SCRIPTING
 	platformInitLuaScriptingSystem();
+
+#if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
+	// Tests below are executed first, before any tests registered in IApp::Init
+	const char* sFirstTestScripts[] = { "Test_Default.lua" };
+	const uint32_t numScripts = sizeof(sFirstTestScripts) / sizeof(sFirstTestScripts[0]);
+	LuaScriptDesc scriptDescs[numScripts] = {};
+	for (uint32_t i = 0; i < numScripts; ++i)
+	{
+		scriptDescs[i].pScriptFileName = sFirstTestScripts[i];
+	}
+	luaDefineScripts(scriptDescs, numScripts);
+#endif
 #endif
 
 	return true; 
@@ -334,13 +346,15 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	pSelectGraphicCardWidget = uiCreateComponentWidget(pAPISwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
 	pSelectGraphicCardWidget->pOnEdited = [](void* pUserData) {ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH }; requestReset(&resetDescriptor); };
 	REGISTER_LUA_WIDGET(pSelectGraphicCardWidget);
-#ifdef ENABLE_FORGE_SCRIPTING
-	const char* sDefaultLuaScripts[] = { "Test_Default.lua", "Test_API_Switching.lua" };
-	const uint32_t numScripts = sizeof(sDefaultLuaScripts) / sizeof(sDefaultLuaScripts[0]);
+
+#if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
+	// Tests below are executed last, after tests registered in IApp::Init have executed
+	const char* sLastTestScripts[] = { "Test_API_Switching.lua" };
+	const uint32_t numScripts = sizeof(sLastTestScripts) / sizeof(sLastTestScripts[0]);
 	LuaScriptDesc scriptDescs[numScripts] = {};
 	for (uint32_t i = 0; i < numScripts; ++i) 
 	{
-		scriptDescs[i].pScriptFileName = sDefaultLuaScripts[i];
+		scriptDescs[i].pScriptFileName = sLastTestScripts[i];
 	}
 	luaDefineScripts(scriptDescs, numScripts);
 #endif

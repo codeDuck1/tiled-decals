@@ -298,6 +298,18 @@ bool initBaseSubsystems()
 
 #ifdef ENABLE_FORGE_SCRIPTING
 	platformInitLuaScriptingSystem();
+
+#if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
+	// Tests below are executed first, before any tests registered in IApp::Init
+	const char* sFirstTestScripts[] = { "Test_Default.lua" };
+	const uint32_t numScripts = sizeof(sFirstTestScripts) / sizeof(sFirstTestScripts[0]);
+	LuaScriptDesc scriptDescs[numScripts] = {};
+	for (uint32_t i = 0; i < numScripts; ++i)
+	{
+		scriptDescs[i].pScriptFileName = sFirstTestScripts[i];
+	}
+	luaDefineScripts(scriptDescs, numScripts);
+#endif
 #endif
 
 	return true;
@@ -379,15 +391,18 @@ void setupPlatformUI(int32_t width, int32_t height)
 	REGISTER_LUA_WIDGET(pShaderReload);
 #endif
 
-#ifdef ENABLE_FORGE_SCRIPTING
-	const char* sDefaultLuaScripts[] = { "Test_Default.lua" };
-	const uint32_t numScripts = sizeof(sDefaultLuaScripts) / sizeof(sDefaultLuaScripts[0]);
+#if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
+	// Tests below are executed last, after tests registered in IApp::Init have executed
+	#if 0 // For now we don't have any tests that require running after UT tests for this platform
+	const char* sLastTestScripts[] = { "" };
+	const uint32_t numScripts = sizeof(sLastTestScripts) / sizeof(sLastTestScripts[0]);
 	LuaScriptDesc scriptDescs[numScripts] = {};
-	for (uint32_t i = 0; i < numScripts; ++i) 
+	for (uint32_t i = 0; i < numScripts; ++i)
 	{
-		scriptDescs[i].pScriptFileName = sDefaultLuaScripts[i];
+		scriptDescs[i].pScriptFileName = sLastTestScripts[i];
 	}
 	luaDefineScripts(scriptDescs, numScripts);
+	#endif
 #endif
 }
 

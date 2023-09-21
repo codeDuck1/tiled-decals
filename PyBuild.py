@@ -177,12 +177,12 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 	print(f'Unit test name: {utName.lower()}, systemOS: {systemOS}')
 	if utName.lower() == "06_materialplayground" and arguments.xbox == True:
 		psnrThreshold = 20.0
-	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
-		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections" and arguments.xbox == True:
 		psnrThreshold = 40.0
 	if utName.lower() == "15_transparency" and arguments.prospero == True:
 		psnrThreshold = 50.0
+	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2"):
+		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections" and (systemOS == "linux" or systemOS == "linux2"):
 		psnrThreshold = 30.0  # steam deck non deterministic still
 
