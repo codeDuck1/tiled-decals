@@ -456,6 +456,11 @@ static FORGE_CONSTEXPR const bool gUma = false;
 static FORGE_CONSTEXPR const bool gUma = false;
 #endif
 
+bool isUma()
+{
+	return gUma;
+}
+
 #if defined(DIRECT3D12)
 #define STRICT_QUEUE_TYPE_BARRIERS
 #endif
@@ -3797,8 +3802,8 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
 	ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
 	if (gUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
 	{
-		// #NOTE: No point in staging buffer when we are directly writing into dst buffer
-		ASSERT(!pBufferUpdate->pSrcBuffer);
+		ASSERTMSG(!pBufferUpdate->pSrcBuffer,	"No point in staging buffer when we are directly writing into dst buffer. "
+			"If this is not a GPU_ONLY buffer you can use use isUma() to handle this case, no need to create this staging buffer on the App side.");
 		bool map = !pBuffer->pCpuMappedAddress;
 		if (map)
 		{
