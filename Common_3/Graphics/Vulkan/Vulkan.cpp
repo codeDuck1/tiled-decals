@@ -452,7 +452,6 @@ VkPipelineBindPoint gPipelineBindPoint[PIPELINE_TYPE_COUNT] =
 	VK_PIPELINE_BIND_POINT_MAX_ENUM,
 	VK_PIPELINE_BIND_POINT_COMPUTE,
 	VK_PIPELINE_BIND_POINT_GRAPHICS,
-	VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR
 };
 
 struct DynamicUniformData
@@ -1963,10 +1962,6 @@ VkShaderStageFlags util_to_vk_shader_stage_flags(ShaderStage stages)
 		res |= VK_SHADER_STAGE_FRAGMENT_BIT;
 	if (stages & SHADER_STAGE_COMP)
 		res |= VK_SHADER_STAGE_COMPUTE_BIT;
-	if (stages & SHADER_STAGE_RAYTRACING)
-		res |=
-			(VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR |
-			 VK_SHADER_STAGE_MISS_BIT_KHR | VK_SHADER_STAGE_INTERSECTION_BIT_KHR | VK_SHADER_STAGE_CALLABLE_BIT_KHR);
 
 	ASSERT(res != 0);
 	return res;
@@ -5800,7 +5795,6 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 				case SHADER_STAGE_TESE: totalSize += (strlen(pDesc->mDomain.pEntryPoint) + 1) * sizeof(char); break;    //-V814
 				case SHADER_STAGE_GEOM: totalSize += (strlen(pDesc->mGeom.pEntryPoint) + 1) * sizeof(char); break;      //-V814
 				case SHADER_STAGE_FRAG: totalSize += (strlen(pDesc->mFrag.pEntryPoint) + 1) * sizeof(char); break;      //-V814
-				case SHADER_STAGE_RAYTRACING:
 				case SHADER_STAGE_COMP: totalSize += (strlen(pDesc->mComp.pEntryPoint) + 1) * sizeof(char); break;    //-V814
 				default: break;
 			}
@@ -5926,7 +5920,6 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 				}
 				break;
 				case SHADER_STAGE_COMP:
-				case SHADER_STAGE_RAYTRACING:
 				{
 					vk_createShaderReflection(
 						(const uint8_t*)pDesc->mComp.pByteCode, (uint32_t)pDesc->mComp.mByteCodeSize, stage_mask,
@@ -6050,10 +6043,6 @@ void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 	{
 		vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0], &gVkAllocationCallbacks);
 	}
-	if (pShaderProgram->mStages & SHADER_STAGE_RAYTRACING)
-	{
-		vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0], &gVkAllocationCallbacks);
-	}
 
 	destroyPipelineReflection(pShaderProgram->pReflection);
 	SAFE_FREE(pShaderProgram);
@@ -6134,8 +6123,6 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 		if (pReflection->mShaderStages & SHADER_STAGE_COMP)
 			pipelineType = PIPELINE_TYPE_COMPUTE;
-		else if (pReflection->mShaderStages & SHADER_STAGE_RAYTRACING)
-			pipelineType = PIPELINE_TYPE_RAYTRACING;
 		else
 			pipelineType = PIPELINE_TYPE_GRAPHICS;
 
@@ -6909,11 +6896,6 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 			addGraphicsPipeline(pRenderer, pDesc, ppPipeline);
 			break;
 		}
-		case (PIPELINE_TYPE_RAYTRACING):
-		{
-			vk_addRaytracingPipeline(pDesc, ppPipeline);
-			break;
-		}
 		default:
 		{
 			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
@@ -6938,8 +6920,6 @@ void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 	ASSERT(pPipeline);
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 	ASSERT(VK_NULL_HANDLE != pPipeline->mVk.pPipeline);
-
-	SAFE_FREE(pPipeline->mVk.ppShaderStageNames);
 
 	vkDestroyPipeline(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, &gVkAllocationCallbacks);
 

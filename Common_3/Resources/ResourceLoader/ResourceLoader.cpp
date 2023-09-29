@@ -4270,17 +4270,6 @@ static bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDe
 		*pOutStage = &pBinaryDesc->mComp;
 		*pStage = SHADER_STAGE_COMP;
 	}
-	else if (
-		(stricmp(extension, "rgen") == 0) || (stricmp(extension, "rmiss") == 0) || (stricmp(extension, "rchit") == 0) ||
-		(stricmp(extension, "rint") == 0) || (stricmp(extension, "rahit") == 0) || (stricmp(extension, "rcall") == 0))
-	{
-		*pOutStage = &pBinaryDesc->mComp;
-#ifndef METAL
-		*pStage = SHADER_STAGE_RAYTRACING;
-#else
-		*pStage = SHADER_STAGE_COMP;
-#endif
-	}
 	else
 	{
 		return false;

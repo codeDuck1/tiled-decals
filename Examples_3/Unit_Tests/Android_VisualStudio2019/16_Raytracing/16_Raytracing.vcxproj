@@ -37,12 +37,6 @@
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\ClosestHit.rchit" />
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\Miss.rmiss" />
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\MissShadow.rmiss" />
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\RayGen.rgen" />
-  </ItemGroup>
-  <ItemGroup>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
@@ -103,17 +97,7 @@ xcopy $(ProjectDir)..\..\..\..\Art\SanMiguel_3\Meshes $(SolutionDir)$(Platform)\
 xcopy "$(ProjectDir)..\..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\" /s /y /d
 
 xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
-
-set input_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\ANDROID_VULKAN\
-set output_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\ANDROID_VULKAN\
-set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
-set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
-xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Shaders\Vulkan\*" %input_dir%
-%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"</Command>
+xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d</Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
@@ -162,17 +146,7 @@ xcopy $(ProjectDir)..\..\..\..\Art\SanMiguel_3\Meshes $(SolutionDir)$(Platform)\
 xcopy "$(ProjectDir)..\..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\" /s /y /d
 
 xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
-
-set input_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\ANDROID_VULKAN\
-set output_dir=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\ANDROID_VULKAN\
-set glslv="$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\glslangValidator.exe"
-set includePath="$(SolutionDir)..\src\16_Raytracing\Shaders\Vulkan"
-xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Shaders\Vulkan\*" %input_dir%
-%glslv% -V "%input_dir%\RayGen.rgen" -o "%output_dir%\RayGen.rgen" --target-env vulkan1.1 --target-env spirv1.4 -e "main" "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\ClosestHit.rchit" -o "%output_dir%\ClosestHit.rchit" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\Miss.rmiss" -o "%output_dir%\Miss.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"
-%glslv% -V "%input_dir%\MissShadow.rmiss" -o "%output_dir%\MissShadow.rmiss" --target-env vulkan1.1 --target-env spirv1.4 "-D ANDROID" "-I%includePath%"</Command>
+xcopy $(ProjectDir)..\..\..\..\Common_3\Graphics\gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d</Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

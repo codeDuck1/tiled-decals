@@ -38,14 +38,10 @@ typedef struct Texture Texture;
 typedef struct Cmd Cmd;
 typedef struct AccelerationStructure AccelerationStructure;
 typedef struct AccelerationStructureDescBottom AccelerationStructureDescBottom;
-typedef struct RaytracingPipeline RaytracingPipeline;
-typedef struct RaytracingShaderTable RaytracingShaderTable;
 typedef struct RootSignature RootSignature;
-typedef struct RootSignatureDesc RootSignatureDesc;
 typedef struct ShaderResource ShaderResource;
 typedef struct DescriptorData DescriptorData;
 typedef struct ID3D12Device5 ID3D12Device5;
-typedef struct ParallelPrimitives ParallelPrimitives;
 typedef struct SSVGFDenoiser SSVGFDenoiser;
 
 typedef enum AccelerationStructureType
@@ -142,24 +138,6 @@ typedef struct AccelerationStructureDesc
 	};
 } AccelerationStructureDesc;
 
-typedef struct RaytracingShaderTableDesc
-{
-	Pipeline*                           pPipeline;
-	RootSignature*                      pGlobalRootSignature;
-	const char*                         pRayGenShader;
-	const char**                        pMissShaders;
-	const char**                        pHitGroups;
-	uint32_t                            mMissShaderCount;
-	uint32_t                            mHitGroupCount;
-} RaytracingShaderTableDesc;
-
-typedef struct RaytracingDispatchDesc
-{
-	uint32_t                mWidth;
-	uint32_t                mHeight;
-	RaytracingShaderTable*  pShaderTable;
-} RaytracingDispatchDesc;
-
 typedef struct RaytracingBuildASDesc
 {
 	AccelerationStructure* pAccelerationStructure;
@@ -176,11 +154,7 @@ DECLARE_RENDERER_FUNCTION(void, removeAccelerationStructure, Raytracing* pRaytra
 /// Does not free acceleration structure
 DECLARE_RENDERER_FUNCTION(void, removeAccelerationStructureScratch, Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 
-DECLARE_RENDERER_FUNCTION(void, addRaytracingShaderTable, Raytracing* pRaytracing, const RaytracingShaderTableDesc* pDesc, RaytracingShaderTable** ppTable)
-DECLARE_RENDERER_FUNCTION(void, removeRaytracingShaderTable, Raytracing* pRaytracing, RaytracingShaderTable* pTable)
-
 DECLARE_RENDERER_FUNCTION(void, cmdBuildAccelerationStructure, Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc)
-DECLARE_RENDERER_FUNCTION(void, cmdDispatchRays, Cmd* pCmd, Raytracing* pRaytracing, const RaytracingDispatchDesc* pDesc)
 
 #ifdef METAL
 DECLARE_RENDERER_FUNCTION(void, addSSVGFDenoiser, Renderer* pRenderer, SSVGFDenoiser** ppDenoiser);

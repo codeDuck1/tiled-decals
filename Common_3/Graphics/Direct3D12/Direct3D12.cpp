@@ -102,9 +102,7 @@ extern void
 
 //stubs for durango because Direct3D12Raytracing.cpp is not used on XBOX
 #if defined(D3D12_RAYTRACING_AVAILABLE)
-extern void addRaytracingPipeline(const RaytracingPipelineDesc* pDesc, Pipeline** ppPipeline);
 extern void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationStructure, DxDescriptorID* pOutId);
-extern void cmdBindRaytracingPipeline(Cmd* pCmd, Pipeline* pPipeline);
 #endif
 //Enabling DRED
 #if defined(_WIN32) && defined(_DEBUG) && defined(DRED)
@@ -1701,12 +1699,6 @@ D3D12_SHADER_VISIBILITY util_to_dx12_shader_visibility(ShaderStage stages)
 		res = D3D12_SHADER_VISIBILITY_PIXEL;
 		++stageCount;
 	}
-#ifdef D3D12_RAYTRACING_AVAILABLE
-	if (stages == SHADER_STAGE_RAYTRACING)
-	{
-		return D3D12_SHADER_VISIBILITY_ALL;
-	}
-#endif
 	ASSERT(stageCount > 0);
 	return stageCount > 1 ? D3D12_SHADER_VISIBILITY_ALL : res;
 }
@@ -4015,9 +4007,6 @@ void d3d12_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 				case SHADER_STAGE_DOMN: pStage = &pDesc->mDomain; break;
 				case SHADER_STAGE_GEOM: pStage = &pDesc->mGeom; break;
 				case SHADER_STAGE_FRAG: pStage = &pDesc->mFrag; break;
-#ifdef D3D12_RAYTRACING_AVAILABLE
-				case SHADER_STAGE_RAYTRACING:
-#endif
 				case SHADER_STAGE_COMP: pStage = &pDesc->mComp; break;
 				default: LOGF(LogLevel::eERROR, "Unknown shader stage %i", stage_mask); break;
 			}
@@ -4054,10 +4043,6 @@ void d3d12_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 				case SHADER_STAGE_DOMN: pStage = &pDesc->mDomain; break;
 				case SHADER_STAGE_GEOM: pStage = &pDesc->mGeom; break;
 				case SHADER_STAGE_FRAG: pStage = &pDesc->mFrag; break;
-
-#ifdef D3D12_RAYTRACING_AVAILABLE
-				case SHADER_STAGE_RAYTRACING:
-#endif
 				case SHADER_STAGE_COMP: pStage = &pDesc->mComp; break;
 
 				default: LOGF(LogLevel::eERROR, "Unknown shader stage %i", stage_mask); break;
@@ -4154,11 +4139,6 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 		if (pReflection->mShaderStages & SHADER_STAGE_COMP)
 			pipelineType = PIPELINE_TYPE_COMPUTE;
-#ifdef D3D12_RAYTRACING_AVAILABLE
-		// All raytracing shader bindings use the SetComputeXXX methods to bind descriptors
-		else if (pReflection->mShaderStages == SHADER_STAGE_RAYTRACING)
-			pipelineType = PIPELINE_TYPE_COMPUTE;
-#endif
 		else
 			pipelineType = PIPELINE_TYPE_GRAPHICS;
 
@@ -4368,7 +4348,7 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 			arrpush(layouts[setIndex].mCbvSrvUavTable, param);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
-			if (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE == pDesc->mType && pipelineType != PIPELINE_TYPE_RAYTRACING)
+			if (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE == pDesc->mType)
 			{
 				pRootSignature->mDx.mHasRayQueryAccelerationStructure = true;
 			}
@@ -4590,10 +4570,6 @@ void d3d12_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 		rootSignatureFlags |= D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
 	if (!(shaderStages & SHADER_STAGE_FRAG))
 		rootSignatureFlags |= D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS;
-#ifdef D3D12_RAYTRACING_AVAILABLE
-	if (pRootSignatureDesc->mFlags & ROOT_SIGNATURE_FLAG_LOCAL_BIT)
-		rootSignatureFlags |= D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE;
-#endif
 
 	hook_modify_rootsignature_flags(shaderStages, &rootSignatureFlags);
 
@@ -5585,13 +5561,6 @@ void d3d12_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 			addGraphicsPipeline(pRenderer, pDesc, ppPipeline);
 			break;
 		}
-#ifdef D3D12_RAYTRACING_AVAILABLE
-		case (PIPELINE_TYPE_RAYTRACING):
-		{
-			addRaytracingPipeline(&pDesc->mRaytracingDesc, ppPipeline);
-			break;
-		}
-#endif
 		default:
 		{
 			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
@@ -5612,9 +5581,6 @@ void d3d12_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 
 	//delete pipeline from device
 	hook_remove_pipeline(pPipeline);
-#ifdef D3D12_RAYTRACING_AVAILABLE
-	SAFE_RELEASE(pPipeline->mDx.pDxrPipeline);
-#endif
 
 	SAFE_FREE(pPipeline);
 }
@@ -5935,13 +5901,6 @@ void d3d12_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 		pCmd->mDx.pCmdList->IASetPrimitiveTopology(pPipeline->mDx.mPrimitiveTopology);
 		pCmd->mDx.pCmdList->SetPipelineState(pPipeline->mDx.pPipelineState);
 	}
-#ifdef D3D12_RAYTRACING_AVAILABLE
-	else if (pPipeline->mDx.mType == PIPELINE_TYPE_RAYTRACING)
-	{
-		ResetRootSignature(pCmd, pPipeline->mDx.mType, pPipeline->mDx.pRootSignature);
-		cmdBindRaytracingPipeline(pCmd, pPipeline);
-	}
-#endif
 	else
 	{
 		ASSERT(pPipeline->mDx.pPipelineState);
