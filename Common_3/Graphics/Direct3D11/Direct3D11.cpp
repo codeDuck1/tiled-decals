@@ -3190,11 +3190,6 @@ void d3d11_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 			addGraphicsPipeline(pRenderer, &pDesc->mGraphicsDesc, ppPipeline);
 			break;
 		}
-		case (PIPELINE_TYPE_RAYTRACING):
-		{
-			ASSERTFAIL("Raytracing pipelines are not supported on D3D11");
-			break;
-		}
 		default:
 		{
 			ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);

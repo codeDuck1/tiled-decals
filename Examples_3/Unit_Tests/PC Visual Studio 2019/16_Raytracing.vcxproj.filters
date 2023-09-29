@@ -22,15 +22,6 @@
     <Filter Include="Unit_Tests\src\16_Raytracing\Shaders">
       <UniqueIdentifier>{af560e34-5174-495d-a350-ade6854d1a1f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\16_Raytracing\Scripts">
-      <UniqueIdentifier>{839c6fcd-0c2c-40bc-87f8-33ddac110829}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Unit_Tests\src\16_Raytracing\Shaders\D3D12">
-      <UniqueIdentifier>{585547b7-42b2-4a5d-86ff-a354c670a464}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Unit_Tests\src\16_Raytracing\Shaders\Vulkan">
-      <UniqueIdentifier>{ff0c9f23-b948-4c1e-9dec-855a0ee54b89}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -63,47 +54,5 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
       <Filter>Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
     </FSLShader>
-    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayPipeline.lua">
-      <Filter>Unit_Tests\src\16_Raytracing\Scripts</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua">
-      <Filter>Unit_Tests\src\16_Raytracing\Scripts</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\ClosestHit.rchit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\Miss.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\MissShadow.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\RayGen.rgen">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\AnyHit.rahit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\D3D12\AnyHitShadow.rahit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\D3D12</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\ClosestHit.rchit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\Miss.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\MissShadow.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\RayGen.rgen">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\AnyHit.rahit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\src\16_Raytracing\Shaders\Vulkan\AnyHitShadow.rahit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
   </ItemGroup>
 </Project>

@@ -394,13 +394,12 @@ typedef enum ShaderStage
 	SHADER_STAGE_GEOM = 0X00000008,
 	SHADER_STAGE_FRAG = 0X00000010,
 	SHADER_STAGE_COMP = 0X00000020,
-	SHADER_STAGE_RAYTRACING = 0X00000040,
 	SHADER_STAGE_ALL_GRAPHICS =
 		((uint32_t)SHADER_STAGE_VERT | (uint32_t)SHADER_STAGE_TESC | (uint32_t)SHADER_STAGE_TESE | (uint32_t)SHADER_STAGE_GEOM |
 		 (uint32_t)SHADER_STAGE_FRAG),
 	SHADER_STAGE_HULL = SHADER_STAGE_TESC,
 	SHADER_STAGE_DOMN = SHADER_STAGE_TESE,
-	SHADER_STAGE_COUNT = 7,
+	SHADER_STAGE_COUNT = 6,
 } ShaderStage;
 #endif
 MAKE_ENUM_FLAG(uint32_t, ShaderStage)
@@ -559,7 +558,6 @@ typedef enum PipelineType
 	PIPELINE_TYPE_UNDEFINED = 0,
 	PIPELINE_TYPE_COMPUTE,
 	PIPELINE_TYPE_GRAPHICS,
-	PIPELINE_TYPE_RAYTRACING,
 	PIPELINE_TYPE_COUNT,
 } PipelineType;
 
@@ -1578,8 +1576,6 @@ typedef enum RootSignatureFlags
 {
 	/// Default flag
 	ROOT_SIGNATURE_FLAG_NONE = 0,
-	/// Local root signature used mainly in raytracing shaders
-	ROOT_SIGNATURE_FLAG_LOCAL_BIT = 0x1,
 } RootSignatureFlags;
 MAKE_ENUM_FLAG(uint32_t, RootSignatureFlags)
 
@@ -2401,57 +2397,6 @@ typedef struct VertexLayout
 	uint32_t      mAttribCount;
 } VertexLayout;
 
-/************************************************************************/
-// Defines which shaders will be used by this hit group
-// #pIntersectionShaderName - Name of shader used to test intersection with ray
-//	  This will be NULL as long as user does not specify ACCELERATION_STRUCTURE_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS
-// #pAnyHitShaderName - Name of shader executed when a ray hits
-//	  This will be NULL if user specifies ACCELERATION_STRUCTURE_GEOMETRY_FLAG_OPAQUE in geometry creation
-//	  This shader is usually used for work like alpha testing geometry to see if an intersection is valid
-// #pClosestHitShaderName - Name of shader executed for the intersection closest to the ray
-//	  This shader will do most of the work like shading
-// #pHitGroupName - User defined name of the hit group. Use the same name when creating the shader table
-/************************************************************************/
-typedef struct RaytracingHitGroup
-{
-	RootSignature* pRootSignature;
-	Shader* pIntersectionShader;
-	Shader* pAnyHitShader;
-	Shader* pClosestHitShader;
-	const char* pHitGroupName;
-} RaytracingHitGroup;
-
-/************************************************************************/
-// #pGlobalRootSignature - Root Signature used by all shaders in the ppShaders array
-// #ppShaders - Array of all shaders which can be called during the raytracing operation
-//	  This includes the ray generation shader, all miss, any hit, closest hit shaders
-// #pHitGroups - Name of the hit groups which will tell the pipeline about which combination of hit shaders to use
-// #mPayloadSize - Size of the payload struct for passing data to and from the shaders.
-//	  Example - float4 payload sent by raygen shader which will be filled by miss shader as a skybox color
-//				  or by hit shader as shaded color
-// #mAttributeSize - Size of the intersection attribute. As long as user uses the default intersection shader
-//	  this size is sizeof(float2) which represents the ZW of the barycentric co-ordinates of the intersection
-/************************************************************************/
-typedef struct RaytracingPipelineDesc
-{
-	Raytracing*         pRaytracing;
-	RootSignature*      pGlobalRootSignature;
-	Shader*             pRayGenShader;
-	RootSignature*      pRayGenRootSignature;
-	Shader**            ppMissShaders;
-	RootSignature**     ppMissRootSignatures;
-	RaytracingHitGroup* pHitGroups;
-	RootSignature*      pEmptyRootSignature;
-	unsigned            mMissShaderCount;
-	unsigned            mHitGroupCount;
-	// #TODO : Remove this after adding shader reflection for raytracing shaders
-	unsigned mPayloadSize;
-	// #TODO : Remove this after adding shader reflection for raytracing shaders
-	unsigned mAttributeSize;
-	unsigned mMaxTraceRecursionDepth;
-	unsigned mMaxRaysCount;
-} RaytracingPipelineDesc;
-
 typedef struct GraphicsPipelineDesc
 {
 	Shader*              pShaderProgram;
@@ -2487,7 +2432,6 @@ typedef struct PipelineDesc
 	{
 		ComputePipelineDesc    mComputeDesc;
 		GraphicsPipelineDesc   mGraphicsDesc;
-		RaytracingPipelineDesc mRaytracingDesc;
 	};
 	PipelineCache* pCache;
 	void*          pPipelineExtensions;
@@ -2495,10 +2439,6 @@ typedef struct PipelineDesc
 	PipelineType   mType;
 	uint32_t       mExtensionCount;
 } PipelineDesc;
-
-#ifdef METAL
-typedef struct RaytracingPipeline RaytracingPipeline;
-#endif
 
 typedef struct DEFINE_ALIGNED(Pipeline, 64)
 {
@@ -2509,10 +2449,7 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #if defined(DIRECT3D12)
 		struct
 		{
-			ID3D12PipelineState* pPipelineState;
-#ifdef ENABLE_RAYTRACING
-			ID3D12StateObject* pDxrPipeline;
-#endif
+			ID3D12PipelineState*   pPipelineState;
 			const RootSignature*   pRootSignature;
 			PipelineType           mType;
 			D3D_PRIMITIVE_TOPOLOGY mPrimitiveTopology;
@@ -2524,9 +2461,6 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 			VkPipeline   pPipeline;
 			PipelineType mType;
 			uint32_t     mShaderStageCount;
-			//In DX12 this information is stored in ID3D12StateObject.
-			//But for Vulkan we need to store it manually
-			const char** ppShaderStageNames;
 		} mVk;
 #endif
 #if defined(METAL)

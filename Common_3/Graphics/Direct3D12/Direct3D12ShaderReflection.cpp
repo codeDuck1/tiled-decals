@@ -328,7 +328,6 @@ void d3d12_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 	}
 
 	//Run the D3D12 shader reflection on the compiled shader
-	ID3D12LibraryReflection* d3d12LibReflection = NULL;
 	ID3D12ShaderReflection* d3d12reflection = NULL;
 
 	IDxcLibrary* pLibrary = NULL;
@@ -344,10 +343,7 @@ void d3d12_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 	pReflection->Load(pBlob);
 	(pReflection->FindFirstPartKind(DXIL_FOURCC('D', 'X', 'I', 'L'), &shaderIdx));
 
-	if (shaderStage == SHADER_STAGE_RAYTRACING)
-		CHECK_HRESULT(pReflection->GetPartReflection(shaderIdx, IID_PPV_ARGS(&d3d12LibReflection)));
-	else
-		CHECK_HRESULT(pReflection->GetPartReflection(shaderIdx, IID_PPV_ARGS(&d3d12reflection)));
+	CHECK_HRESULT(pReflection->GetPartReflection(shaderIdx, IID_PPV_ARGS(&d3d12reflection)));
 
 	pBlob->Release();
 	pLibrary->Release();
@@ -356,21 +352,11 @@ void d3d12_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 	//Allocate our internal shader reflection structure on the stack
 	ShaderReflection reflection = {};    //initialize the struct to 0
 
-	if (shaderStage == SHADER_STAGE_RAYTRACING)
-	{
-		ASSERT(d3d12LibReflection);
-		d3d12_createShaderReflection(d3d12LibReflection, shaderStage, reflection);
-		d3d12LibReflection->Release();
-	}
-	else
-	{
-		ASSERT(d3d12reflection);
-		d3d12_createShaderReflection(d3d12reflection, shaderStage, reflection);
-		d3d12reflection->Release();
-	}
+	ASSERT(d3d12reflection);
+	d3d12_createShaderReflection(d3d12reflection, shaderStage, reflection);
+	d3d12reflection->Release();
 
 	reflection.mShaderStage = shaderStage;
-
 
 	//Copy the shader reflection data to the output variable
 	*pOutReflection = reflection;

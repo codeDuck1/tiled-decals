@@ -156,11 +156,8 @@ removeRaytracingFn				removeRaytracing;
 addAccelerationStructureFn		addAccelerationStructure;
 removeAccelerationStructureFn	removeAccelerationStructure;
 removeAccelerationStructureScratchFn	removeAccelerationStructureScratch;
-addRaytracingShaderTableFn		addRaytracingShaderTable;
-removeRaytracingShaderTableFn	removeRaytracingShaderTable;
 
 cmdBuildAccelerationStructureFn	cmdBuildAccelerationStructure;
-cmdDispatchRaysFn				cmdDispatchRays;
 
 #if defined(METAL)
 addSSVGFDenoiserFn					addSSVGFDenoiser;

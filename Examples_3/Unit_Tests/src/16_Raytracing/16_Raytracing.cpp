@@ -78,13 +78,11 @@ ProfileToken gGpuProfileToken;
 enum RaytracingTechnique
 {
 	RAY_QUERY = 0,
-	RAY_PIPELINE,
+	// #NOTE: Extend enum when you add new raytracing technique
 	RAYTRACING_TECHNIQUE_COUNT
 };
-bool gRaytracingSupported = false;
-bool gRayPipelineSupported = false;
-bool gRayQuerySupported = false;
 uint32_t gRaytracingTechnique = RAY_QUERY;
+bool gRaytracingTechniqueSupported[RAYTRACING_TECHNIQUE_COUNT] = {};
 
 struct PropData
 {
@@ -174,11 +172,9 @@ public:
 		settings.mShaderTarget = SHADER_TARGET_6_3;
 		initRenderer(GetName(), &settings, &pRenderer);
 
-		gRaytracingSupported = pRenderer->pGpu->mSettings.mRaytracingSupported;
-		gRayQuerySupported = pRenderer->pGpu->mSettings.mRayQuerySupported;
-		gRayPipelineSupported = pRenderer->pGpu->mSettings.mRayPipelineSupported;
+		gRaytracingTechniqueSupported[RAY_QUERY] = pRenderer->pGpu->mSettings.mRayQuerySupported;
 
-		if (!gRaytracingSupported)
+		if (!gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			ShowUnsupportedMessage("GPU does not support hardware raytracing");
 			return false;
@@ -235,14 +231,8 @@ public:
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.15f);
 		uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
 
-		static const char* testScripts[] = { "Test_RaytracingTechnique_RayQuery.lua", "Test_RaytracingTechnique_RayPipeline.lua" };
-		const uint32_t numScripts = TF_ARRAY_COUNT(testScripts);
-		LuaScriptDesc scriptDescs[numScripts] = {};
-		for (uint32_t i = 0; i < numScripts; ++i)
-			scriptDescs[i].pScriptFileName = testScripts[i];
-		luaDefineScripts(scriptDescs, numScripts);
-
-		static const char* raytracingOptions[] = { "Ray Query", "Ray Pipeline" };
+		static const char* raytracingOptions[] = { "Ray Query" };
+		COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
 		DropdownWidget raytracingDropdown;
 		raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
 		raytracingDropdown.pNames = raytracingOptions;
@@ -254,7 +244,7 @@ public:
 		uiCreateDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel, WIDGET_TYPE_LABEL);
 
 		Scene* pScene = NULL;
-		if (gRaytracingSupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			SliderFloatWidget lightDirXSlider;
 			lightDirXSlider.pData = &mLightDirection.x;
@@ -276,11 +266,6 @@ public:
 			lightDirZSlider.mMax = 2.0f;
 			lightDirZSlider.mStep = 0.001f;
 			luaRegisterWidget(uiCreateDynamicWidgets(&mDynamicWidgets[1], "Light Direction Z", &lightDirZSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-			if (!(gRayQuerySupported && gRayPipelineSupported))
-			{
-				gRaytracingTechnique = !gRayQuerySupported ? RAY_PIPELINE : RAY_QUERY;
-			}
 			/************************************************************************/
 			/************************************************************************/
 			SamplerDesc samplerDesc = { FILTER_NEAREST,
@@ -546,7 +531,7 @@ public:
 
 		exitFontSystem();
 
-		if (gRaytracingSupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 #if USE_DENOISER
 			removeSSVGFDenoiser(pDenoiser);
@@ -593,7 +578,7 @@ public:
 				return false;
 		}
 
-		if (gRaytracingSupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 			{
@@ -694,7 +679,7 @@ public:
 			removeSwapChain(pRenderer, pSwapChain);
 		}
 
-		if (gRaytracingSupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 			{
@@ -794,9 +779,7 @@ public:
 
 		RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
 
-		bool raytracingTechniqueSupported =
-			!((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
-			  (!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
+		const bool raytracingTechniqueSupported = gRaytracingTechniqueSupported[gRaytracingTechnique];
 
 		if (raytracingTechniqueSupported)
 		{
@@ -919,14 +902,6 @@ public:
 				uint32_t groupX = round_up(mSettings.mWidth, numThreads[0]) / numThreads[0];
 				uint32_t groupY = round_up(mSettings.mHeight, numThreads[1]) / numThreads[1];
 				cmdDispatch(pCmd, groupX, groupY, 1);
-			}
-			else
-			{
-				RaytracingDispatchDesc dispatchDesc = {};
-				dispatchDesc.mHeight = mSettings.mHeight;
-				dispatchDesc.mWidth = mSettings.mWidth;
-				dispatchDesc.pShaderTable = pShaderTable;
-				cmdDispatchRays(pCmd, pRaytracing, &dispatchDesc);
 			}
 			/************************************************************************/
 			// Transition UAV to be used as source and swapchain as destination in copy operation
@@ -1111,19 +1086,11 @@ public:
 		signatureDesc.ppStaticSamplerNames = pStaticSamplers;
 		signatureDesc.ppStaticSamplers = &pLinearSampler;
 		signatureDesc.mStaticSamplerCount = 1;
-		if (gRayQuerySupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			signatureDesc.ppShaders = &pShaderRayQuery;
 			signatureDesc.mShaderCount = 1;
 			addRootSignature(pRenderer, &signatureDesc, &pRootSignature[RAY_QUERY]);
-		}
-		if (gRayPipelineSupported)
-		{
-			Shader* pShaders[] = { pShaderRayGen, pShaderClosestHit, pShaderMiss, pShaderMissShadow, pShaderAnyHit, pShaderAnyHitShadow };
-			signatureDesc.ppShaders = pShaders;
-			signatureDesc.mShaderCount = TF_ARRAY_COUNT(pShaders);
-			addRootSignature(pRenderer, &signatureDesc, &pRootSignature[RAY_PIPELINE]);
-			signatureDesc.ppShaders = NULL;
 		}
 
 #if USE_DENOISER
@@ -1155,38 +1122,11 @@ public:
 		/************************************************************************/
 		// Create Raytracing Shaders
 		/************************************************************************/
-		if (gRayQuerySupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			ShaderLoadDesc desc = {};
 			desc.mStages[0].pFileName = USE_DENOISER ? "RayQuery_USE_DENOISER.comp" : "RayQuery.comp";
 			addShader(pRenderer, &desc, &pShaderRayQuery);
-		}
-		if (gRayPipelineSupported)
-		{
-			ShaderLoadDesc desc = {};
-			desc.mStages[0].pFileName = "RayGen.rgen";
-			desc.mStages[0].pEntryPointName = "rayGen";
-			addShader(pRenderer, &desc, &pShaderRayGen);
-
-			desc.mStages[0].pFileName = "ClosestHit.rchit";
-			desc.mStages[0].pEntryPointName = "chs";
-			addShader(pRenderer, &desc, &pShaderClosestHit);
-
-			desc.mStages[0].pFileName = "Miss.rmiss";
-			desc.mStages[0].pEntryPointName = "miss";
-			addShader(pRenderer, &desc, &pShaderMiss);
-
-			desc.mStages[0].pFileName = "MissShadow.rmiss";
-			desc.mStages[0].pEntryPointName = "missShadow";
-			addShader(pRenderer, &desc, &pShaderMissShadow);
-
-			desc.mStages[0].pFileName = "AnyHit.rahit";
-			desc.mStages[0].pEntryPointName = "ahit";
-			addShader(pRenderer, &desc, &pShaderAnyHit);
-
-			desc.mStages[0].pFileName = "AnyHitShadow.rahit";
-			desc.mStages[0].pEntryPointName = "ahitShadow";
-			addShader(pRenderer, &desc, &pShaderAnyHitShadow);
 		}
 
 #if USE_DENOISER
@@ -1224,18 +1164,9 @@ public:
 #endif
 		removeShader(pRenderer, pDisplayTextureShader);
 
-		if (gRayQuerySupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			removeShader(pRenderer, pShaderRayQuery);
-		}
-		if (gRayPipelineSupported)
-		{
-			removeShader(pRenderer, pShaderRayGen);
-			removeShader(pRenderer, pShaderClosestHit);
-			removeShader(pRenderer, pShaderMiss);
-			removeShader(pRenderer, pShaderMissShadow);
-			removeShader(pRenderer, pShaderAnyHit);
-			removeShader(pRenderer, pShaderAnyHitShadow);
 		}
 	}
 
@@ -1244,7 +1175,7 @@ public:
 		/************************************************************************/
 		//  Create Raytracing Pipelines
 		/************************************************************************/
-		if (gRayQuerySupported)
+		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			PipelineDesc rtPipelineDesc = {};
 			rtPipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
@@ -1252,46 +1183,6 @@ public:
 			pipelineDesc.pRootSignature = pRootSignature[RAY_QUERY];
 			pipelineDesc.pShaderProgram = pShaderRayQuery;
 			addPipeline(pRenderer, &rtPipelineDesc, &pPipeline[RAY_QUERY]);
-		}
-		if (gRayPipelineSupported)
-		{
-			RaytracingHitGroup hitGroups[2] = {};
-			hitGroups[0].pClosestHitShader = pShaderClosestHit;
-			hitGroups[0].pAnyHitShader = pShaderAnyHit;
-			hitGroups[0].pHitGroupName = "hitGroup";
-
-			hitGroups[1].pHitGroupName = "missHitGroup";
-			hitGroups[1].pAnyHitShader = pShaderAnyHitShadow;
-
-			Shader* pMissShaders[] = { pShaderMiss, pShaderMissShadow };
-			PipelineDesc rtPipelineDesc = {};
-			rtPipelineDesc.mType = PIPELINE_TYPE_RAYTRACING;
-			RaytracingPipelineDesc& pipelineDesc = rtPipelineDesc.mRaytracingDesc;
-			pipelineDesc.mAttributeSize = sizeof(float2);
-			pipelineDesc.mMaxTraceRecursionDepth = 5;
-			pipelineDesc.mPayloadSize = sizeof(float4);
-			pipelineDesc.pGlobalRootSignature = pRootSignature[RAY_PIPELINE];
-			pipelineDesc.pRayGenShader = pShaderRayGen;
-			pipelineDesc.pRayGenRootSignature = nullptr;// pRayGenSignature; //nullptr to bind empty LRS
-			pipelineDesc.ppMissShaders = pMissShaders;
-			pipelineDesc.mMissShaderCount = 2;
-			pipelineDesc.pHitGroups = hitGroups;
-			pipelineDesc.mHitGroupCount = 2;
-			pipelineDesc.pRaytracing = pRaytracing;
-			pipelineDesc.mMaxRaysCount = mSettings.mHeight * mSettings.mWidth;
-			addPipeline(pRenderer, &rtPipelineDesc, &pPipeline[RAY_PIPELINE]);
-
-			const char* hitGroupNames[2] = { "hitGroup", "missHitGroup" };
-			const char* missShaderNames[2] = { "miss", "missShadow" };
-
-			RaytracingShaderTableDesc shaderTableDesc = {};
-			shaderTableDesc.pPipeline = pPipeline[RAY_PIPELINE];
-			shaderTableDesc.pRayGenShader = "rayGen";
-			shaderTableDesc.mMissShaderCount = 2;
-			shaderTableDesc.pMissShaders = missShaderNames;
-			shaderTableDesc.mHitGroupCount = 2;
-			shaderTableDesc.pHitGroups = hitGroupNames;
-			addRaytracingShaderTable(pRaytracing, &shaderTableDesc, &pShaderTable);
 		}
 
 #if USE_DENOISER
@@ -1363,12 +1254,6 @@ public:
 #if USE_DENOISER
 		removePipeline(pRenderer, pDenoiserInputsPipeline);
 #endif
-
-		if (pShaderTable)
-		{
-			removeRaytracingShaderTable(pRaytracing, pShaderTable);
-			pShaderTable = NULL;
-		}
 		for (uint32_t t = 0; t < RAYTRACING_TECHNIQUE_COUNT; ++t)
 		{
 			if (!pRootSignature[t])
@@ -1461,9 +1346,7 @@ public:
 		uiHideDynamicWidgets(&mDynamicWidgets[0], pGuiWindow);
 		uiHideDynamicWidgets(&mDynamicWidgets[1], pGuiWindow);
 
-		bool raytracingTechniqueSupported =
-			!((!gRayQuerySupported && (RAY_QUERY == gRaytracingTechnique)) ||
-			  (!gRayPipelineSupported && (RAY_PIPELINE == gRaytracingTechnique)));
+		const bool raytracingTechniqueSupported = gRaytracingTechniqueSupported[gRaytracingTechnique];
 		uiShowDynamicWidgets(&mDynamicWidgets[raytracingTechniqueSupported], pGuiWindow);
 		uiHideDynamicWidgets(&mDynamicWidgets[!raytracingTechniqueSupported], pGuiWindow);
 	}
@@ -1488,13 +1371,6 @@ private:
 	AccelerationStructure* pSanMiguelAS = NULL;
 	Shader* pShaderRayQuery = NULL;
 
-	Shader* pShaderRayGen = NULL;
-	Shader* pShaderClosestHit = NULL;
-	Shader* pShaderMiss = NULL;
-	Shader* pShaderMissShadow = NULL;
-	Shader* pShaderAnyHit = NULL;
-	Shader* pShaderAnyHitShadow = NULL;
-
 	Shader* pDisplayTextureShader = NULL;
 	Sampler* pSampler = NULL;
 	Sampler* pLinearSampler = NULL;
@@ -1505,7 +1381,6 @@ private:
 	DescriptorSet* pDescriptorSetTexture = NULL;
 	Pipeline* pPipeline[RAYTRACING_TECHNIQUE_COUNT] = {};
 	Pipeline* pDisplayTexturePipeline = NULL;
-	RaytracingShaderTable* pShaderTable = NULL;
 	SwapChain* pSwapChain = NULL;
 	Texture* pComputeOutput = NULL;
 	Semaphore* pImageAcquiredSemaphore = NULL;

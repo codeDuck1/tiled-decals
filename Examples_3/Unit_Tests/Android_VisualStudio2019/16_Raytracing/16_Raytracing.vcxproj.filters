@@ -22,9 +22,6 @@
     <Filter Include="Unit_Tests\src\16_Raytracing\Shaders">
       <UniqueIdentifier>{61a54d62-8ade-46fc-a948-2249183f91d5}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\16_Raytracing\Shaders\Vulkan">
-      <UniqueIdentifier>{28c2d479-4c27-4fa2-9999-f95537018f34}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\16_Raytracing\16_Raytracing.cpp">
@@ -57,17 +54,5 @@
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
       <Filter>Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
     </FSLShader>
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\ClosestHit.rchit">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\Miss.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\MissShadow.rmiss">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
-    <None Include="..\..\src\16_Raytracing\Shaders\Vulkan\RayGen.rgen">
-      <Filter>Unit_Tests\src\16_Raytracing\Shaders\Vulkan</Filter>
-    </None>
   </ItemGroup>
 </Project>

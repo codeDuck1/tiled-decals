@@ -97,46 +97,7 @@ void addPipelineDependencies(Pipeline* pPipeline, const PipelineDesc* pPipelineD
 		hmput(pPipelineDesc->mComputeDesc.pRootSignature->pPipelineDependencies, pPipeline, 0);
 		hmput(pPipeline->pRootSignatureDependencies, pPipelineDesc->mComputeDesc.pRootSignature, 0);
 		break;
-
-	case PIPELINE_TYPE_RAYTRACING:
-		{
-			hmput(pPipelineDesc->mRaytracingDesc.pGlobalRootSignature->pPipelineDependencies, pPipeline, 0);
-			hmput(pPipeline->pRootSignatureDependencies, pPipelineDesc->mRaytracingDesc.pGlobalRootSignature, 0);
-
-			if (pPipelineDesc->mRaytracingDesc.pRayGenRootSignature != NULL)
-			{
-				hmput(pPipelineDesc->mRaytracingDesc.pRayGenRootSignature->pPipelineDependencies, pPipeline, 0);
-				hmput(pPipeline->pRootSignatureDependencies, pPipelineDesc->mRaytracingDesc.pRayGenRootSignature, 0);
-			}
-
-			if (pPipelineDesc->mRaytracingDesc.ppMissRootSignatures != NULL)
-			{
-				for (uint32_t missRootSignatureIndex = 0; missRootSignatureIndex < pPipelineDesc->mRaytracingDesc.mMissShaderCount; ++missRootSignatureIndex)
-				{
-					RootSignature* pMissRootSignature = pPipelineDesc->mRaytracingDesc.ppMissRootSignatures[missRootSignatureIndex];
-					hmput(pMissRootSignature->pPipelineDependencies, pPipeline, 0);
-					hmput(pPipeline->pRootSignatureDependencies, pMissRootSignature, 0);
-				}
-			}
-
-			for (uint32_t hitGroupIndex = 0; hitGroupIndex < pPipelineDesc->mRaytracingDesc.mHitGroupCount; ++hitGroupIndex)
-			{
-				RootSignature* pHitGroupRootSignature = pPipelineDesc->mRaytracingDesc.pHitGroups[hitGroupIndex].pRootSignature;
-				if (pHitGroupRootSignature != NULL)
-				{
-					hmput(pHitGroupRootSignature->pPipelineDependencies, pPipeline, 0);
-					hmput(pPipeline->pRootSignatureDependencies, pHitGroupRootSignature, 0);
-				}
-			}
-
-			if (pPipelineDesc->mRaytracingDesc.pEmptyRootSignature != NULL)
-			{
-				hmput(pPipelineDesc->mRaytracingDesc.pEmptyRootSignature->pPipelineDependencies, pPipeline, 0);
-				hmput(pPipeline->pRootSignatureDependencies, pPipelineDesc->mRaytracingDesc.pEmptyRootSignature, 0);
-			}
-		} break;
-
-		default: ASSERT(false && "Unknown pipeline type"); break;
+	default: ASSERT(false && "Unknown pipeline type"); break;
 	}
 }
 
