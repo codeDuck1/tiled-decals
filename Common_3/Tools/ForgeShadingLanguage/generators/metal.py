@@ -575,6 +575,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                     is_embedded = False
                 if 'COMMAND_BUFFER' == resType:
                     is_embedded = True
+                if 'RasterizerOrderedTex2D' in resType:
+                    is_embedded = True
             if 'USE_AB' == resource[-1]:
                 is_embedded = True
 
