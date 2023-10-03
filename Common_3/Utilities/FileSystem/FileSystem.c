@@ -503,11 +503,14 @@ FORGE_API void fsReplacePathExtension(
 // output size is FS_MAX_PATH
 FORGE_API void fsGetParentPath(const char* path, char* output)
 {
-	output[0] = 0;
-
 	size_t pathLength = strlen(path);
 	if (!pathLength)
+	{
+		// We do this just before exit instead of at the beggining of the function to support calls 
+		// like fsGetParentPath(path, path), were the output path points to the same memory as the input path
+		output[0] = 0;
 		return;
+	}
 
 	const char* dirSeperatorLoc = NULL;
 	for (const char* cur = path + pathLength - 1; cur >= path; --cur)
@@ -519,7 +522,12 @@ FORGE_API void fsGetParentPath(const char* path, char* output)
 	}
 
 	if (!dirSeperatorLoc)
+	{
+		// We do this just before exit instead of at the beggining of the function to support calls 
+		// like fsGetParentPath(path, path), were the output path points to the same memory as the input path
+		output[0] = 0;
 		return;
+	}
 
 	size_t outputLength = (size_t)(dirSeperatorLoc - path);
 
