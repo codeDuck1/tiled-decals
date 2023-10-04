@@ -58,18 +58,10 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
-
-// USE_DENOISER to 1 in the #if block below.
-#if defined(METAL)
 #define USE_DENOISER 0
-// Cannot have read_write access on texture on some GPUs
-#define UAV_RW_FALLBACK 1
-#else
-#define USE_DENOISER 0
-#define UAV_RW_FALLBACK 0
-#endif
-
 #define USE_RAY_QUERY 1
+
+bool gUseUavRwFallback = false;
 
 ICameraController* pCameraController = NULL;
 
@@ -179,6 +171,8 @@ public:
 			ShowUnsupportedMessage("GPU does not support hardware raytracing");
 			return false;
 		}
+
+		gUseUavRwFallback = !pRenderer->pGpu->mCapBits.mCanShaderReadWrite[TinyImageFormat_R16G16B16A16_SFLOAT];
 
 		initResourceLoaderInterface(pRenderer);
 
@@ -1125,7 +1119,9 @@ public:
 		if (gRaytracingTechniqueSupported[RAY_QUERY])
 		{
 			ShaderLoadDesc desc = {};
-			desc.mStages[0].pFileName = USE_DENOISER ? "RayQuery_USE_DENOISER.comp" : "RayQuery.comp";
+			desc.mStages[0].pFileName = USE_DENOISER
+				? (gUseUavRwFallback ? "RayQuery_denoise_rw_fallback.comp" : "RayQuery_denoise.comp")
+				: (gUseUavRwFallback ? "RayQuery_rw_fallback.comp" : "RayQuery.comp");
 			addShader(pRenderer, &desc, &pShaderRayQuery);
 		}
 
@@ -1266,7 +1262,7 @@ public:
 
 	void prepareDescriptorSets()
 	{
-		DescriptorData params[8 + UAV_RW_FALLBACK + (USE_DENOISER * (UAV_RW_FALLBACK + 1))] = {};
+		DescriptorData params[11] = {};
 
 		params[0].pName = "indices";
 		params[0].ppBuffers = &SanMiguelProp.pGeom->pIndexBuffer;
@@ -1285,23 +1281,23 @@ public:
 		params[6].ppAccelerationStructures = &pSanMiguelAS;
 		params[7].pName = "gOutput";
 		params[7].ppTextures = &pComputeOutput;
-#if UAV_RW_FALLBACK || USE_DENOISER
 		uint32_t paramIndex = 8;
-#if UAV_RW_FALLBACK
-		params[paramIndex].pName = "gInput";
-		params[paramIndex].ppTextures = &pComputeOutput;
-		++paramIndex;
-#endif
+		if (gUseUavRwFallback)
+		{
+			params[paramIndex].pName = "gInput";
+			params[paramIndex].ppTextures = &pComputeOutput;
+			++paramIndex;
+		}
 #if USE_DENOISER
 		params[paramIndex].pName = "gAlbedoOutput";
 		params[paramIndex].ppTextures = &pAlbedoTexture;
 		++paramIndex;
-#if UAV_RW_FALLBACK
-		params[paramIndex].pName = "gAlbedoInput";
-		params[paramIndex].ppTextures = &pAlbedoTexture;
-		++paramIndex;
-#endif
-#endif
+		if (gUseUavRwFallback)
+		{
+			params[paramIndex].pName = "gAlbedoInput";
+			params[paramIndex].ppTextures = &pAlbedoTexture;
+			++paramIndex;
+		}
 #endif
 		for (uint32_t t = 0; t < RAYTRACING_TECHNIQUE_COUNT; ++t)
 		{
@@ -1309,7 +1305,7 @@ public:
 			{
 				continue;
 			}
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetRaytracing[t], TF_ARRAY_COUNT(params), params);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetRaytracing[t], paramIndex, params);
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{

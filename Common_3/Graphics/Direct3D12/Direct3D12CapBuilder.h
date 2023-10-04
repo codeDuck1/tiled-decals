@@ -33,6 +33,9 @@
 
 inline void d3d12CapsBuilder(ID3D12Device* pDevice, GPUCapBits* pCapBits)
 {
+	// While DirectX-Specs state that any format that reports load support must also report store support
+	// I think it's just better to double check for both.
+	D3D12_FORMAT_SUPPORT2 loadStore = D3D12_FORMAT_SUPPORT2_UAV_TYPED_LOAD | D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE;
 	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
 	{
 		DXGI_FORMAT fmt = (DXGI_FORMAT) TinyImageFormat_ToDXGI_FORMAT((TinyImageFormat)i);
@@ -44,6 +47,7 @@ inline void d3d12CapsBuilder(ID3D12Device* pDevice, GPUCapBits* pCapBits)
 		pCapBits->mCanShaderSampleLinear[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
 		pCapBits->mCanShaderReadFrom[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
 		pCapBits->mCanShaderWriteTo[i] = (formatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE) != 0;
+		pCapBits->mCanShaderReadWrite[i] = (formatSupport.Support2 & loadStore) == loadStore;
 		pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET)  != 0;
 	}
 }

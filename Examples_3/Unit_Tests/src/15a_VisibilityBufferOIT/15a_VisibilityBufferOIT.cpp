@@ -550,6 +550,7 @@ Shader*           pGodRayPass = nullptr;
 Pipeline*         pPipelineGodRayPass = nullptr;
 RootSignature*    pRootSigGodRayPass = nullptr;
 DescriptorSet*    pDescriptorSetGodRayPass = NULL;
+DescriptorSet*    pDescriptorSetGodRayPassPerDraw = NULL;
 uint32_t          gGodRayRootConstantIndex = 0;
 Geometry*         pSun = NULL;
 /************************************************************************/
@@ -862,7 +863,7 @@ public:
 		//check for init success
 		if (!pRenderer)
 			return false;
-		
+
 		if (!gGpuSettings.mBindlessSupported)
 		{
 			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
@@ -2123,7 +2124,7 @@ public:
 			}
 		}
 
-		// We have to update bone matrixes always because if we do it in the if(gAppSettings.mUpdateSimulation) above each frameIdx will have 
+		// We have to update bone matrixes always because if we do it in the if(gAppSettings.mUpdateSimulation) above each frameIdx will have
 		// different values for these matrixes when gAppSettings.mUpdateSimulation == false
 		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
 		{
@@ -2194,7 +2195,7 @@ public:
 			preSkinDesc.pDescriptorSetPreSkinVertexesPerFrame = pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC][1];
 
 			Buffer* pPreSkinnedVertexBuffers[] =
-			{ 
+			{
 				pAsyncComputeVertexBuffers->mPositions.pPreSkinBuffers[frameIdx],
 				pAsyncComputeVertexBuffers->mNormals.pPreSkinBuffers[frameIdx],
 			};
@@ -2415,7 +2416,7 @@ public:
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
 				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			}
-			
+
 			if (!gAppSettings.mFilterTriangles)
 			{
 				for (uint32_t g = 0; g < NUM_GEOMETRY_SETS; ++g)
@@ -2586,12 +2587,12 @@ public:
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetLightClusters[0]);
 		setDesc = { pRootSignatureLightClusters, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetLightClusters[1]);
-        // VB, Shadow
+		// VB, Shadow
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[0]);
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
-        // VB Shade
+		// VB Shade
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
@@ -2603,8 +2604,10 @@ public:
 		setDesc = { pRootSigSunPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSunPass);
 		// God Ray
-		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPass);
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerDraw);
 		// Curve Conversion
 		setDesc = { pRootSigCurveConversionPass, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCurveConversionPass);
@@ -2627,8 +2630,9 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
 		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerDraw);
 		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
-        removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[1]);
@@ -2895,12 +2899,12 @@ public:
 
 			GodrayParams[0].ppTextures = gAppSettings.mMsaaLevel > 1 ? &pRenderTargetSunResolved->pTexture : &pRenderTargetSun->pTexture;
 
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPass, 1, GodrayParams);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[0]->pTexture;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPass, 1, GodrayParams);
+			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[1]->pTexture;
-			updateDescriptorSet(pRenderer, 2, pDescriptorSetGodRayPass, 1, GodrayParams);
+			updateDescriptorSet(pRenderer, 2, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 		}
 		// Curve conversion
 		{
@@ -4516,13 +4520,13 @@ public:
 		/************************************************************************/
 		// Animation Data
 		/************************************************************************/
-		
+
 		// When we use Async Compute we need one PreSkinned buffer per frame, this is the offset to the first pre-skinned
 		// vertex for the current frame we are rendering.
 		// If we don't use Async Compute we don't need different offsets, just use one buffer and write to it every frame
-		const uint32_t preSkinnedVertexStartOffsetInUnifiedBuffer = 
+		const uint32_t preSkinnedVertexStartOffsetInUnifiedBuffer =
 			(gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles)
-			? gPreSkinnedVertexStartOffset + gPreSkinnedVertexCountPerFrame * frameIdx 
+			? gPreSkinnedVertexStartOffset + gPreSkinnedVertexCountPerFrame * frameIdx
 			: gPreSkinnedVertexStartOffset;
 
 		for (uint32_t i = 0; i < gMaxAnimatedInstances; ++i)
@@ -5021,6 +5025,7 @@ public:
 		cmdBindPipeline(cmd, pPipelineGodRayPass);
 		cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPassPerDraw);
 		cmdDraw(cmd, 3, 0);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
@@ -5041,14 +5046,13 @@ public:
 			cmdSetViewport(
 				cmd, 0.0f, 0.0f, (float)pRenderTargetGodRay[!(loop & 0x1)]->mWidth, (float)pRenderTargetGodRay[!(loop & 0x1)]->mHeight, 0.0f, 1.0f);
 			cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[!(loop & 0x1)]->mWidth, pRenderTargetGodRay[!(loop & 0x1)]->mHeight);
-
-#if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-			cmdBindPipeline(cmd, pPipelineGodRayPass);
 #if defined(METAL)
+			// Each call to cmdBindRenderTargets starts new encoder effectively resetting state.
+			cmdBindPipeline(cmd, pPipelineGodRayPass);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
 			cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
 #endif
-#endif
-			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPass);
+			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPassPerDraw);
 			cmdDraw(cmd, 3, 0);
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
