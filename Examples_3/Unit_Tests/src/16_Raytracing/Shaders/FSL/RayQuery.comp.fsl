@@ -24,7 +24,7 @@
 
 /*
  See LICENSE folder for this sample’s licensing information.
- 
+
  Abstract:
  DX12 shaders used for ray tracing
  */
@@ -39,12 +39,6 @@
 #endif
 #ifndef M_1_PI_F
 #define M_1_PI_F float(0.318309886183790)
-#endif
-
-#if defined(METAL)
-#define UAV_RW_FALLBACK 1
-#else
-#define UAV_RW_FALLBACK 0
 #endif
 
 #include "Shared.fsl.h"
@@ -82,13 +76,13 @@ RES(RWTex2D(float4), gAlbedoOutput, UPDATE_FREQ_NONE, u1, binding = 9);
 float3 sampleCosineWeightedHemisphere(float2 u)
 {
 	float phi = 2.0f * M_PI_F * u.x;
-	
+
 	float sin_phi, cos_phi;
 	sincos(phi, sin_phi, cos_phi);
-	
+
 	float cos_theta = sqrt(u.y);
 	float sin_theta = sqrt(1.0f - cos_theta * cos_theta);
-	
+
 	return float3(sin_theta * cos_phi, cos_theta, sin_theta * sin_phi);
 }
 
@@ -98,15 +92,15 @@ float3 alignHemisphereWithNormal(float3 sampleVal, float3 normal)
 {
 	// Set the "up" vector to the normal
 	float3 up = normal;
-	
+
 	// Find an arbitrary direction perpendicular to the normal. This will become the
 	// "right" vector.
 	float3 right = normalize(cross(normal, float3(0.0072f, 1.0f, 0.0034f)));
-	
+
 	// Find a third vector perpendicular to the previous two. This will be the
 	// "forward" vector.
 	float3 forward = cross(right, up);
-	
+
 	// Map the direction on the unit hemisphere to the coordinate system aligned
 	// with the normal.
 	return sampleVal.x * right + sampleVal.y * up + sampleVal.z * forward;
@@ -170,9 +164,9 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 	{
 		RETURN();
 	}
-	
+
 	uint2 launchDim = uint2(Get(gSettingsData).mWidth, Get(gSettingsData).mHeight);
-		
+
 	float2 crd = float2(tid) + Get(gSettingsData).mSubpixelJitter;
 	float2 dims = float2(launchDim);
 
@@ -187,7 +181,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 	ray.TMax = 10000;
 	ray.Direction = directionWS;
 	ray.Origin = getCol(Get(gSettingsData).mCameraToWorld, 3).xyz + directionWS * Get(gSettingsData).mProjNear;
-	
+
 	const uint maxBounce = 2;
 	float3 surfaceAlbedo[maxBounce];
 	float3 bounceRadiance[maxBounce];
@@ -200,7 +194,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 	}
 
 	const RayTraversalFlags traversalFlags = RAY_TRAVERSAL_FLAG_USE_SHARED_STACK | RAY_TRAVERSAL_FLAG_NO_AABB_GEOMETRY | RAY_TRAVERSAL_FLAG_NO_AABB_INSTANCE;
-	
+
 	float4x4 worldMatrix = Get(gSettingsData).mWorldMatrix;
 
 	UNROLL
@@ -213,10 +207,10 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 		float3 position;
 		float3 normal;
 		float2 uv;
-		
+
 		uint triangleIndex;
         float2 barycentricCoords;
-        
+
 		uint i0;
         uint i1;
         uint i2;
@@ -229,7 +223,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 				traversalFlags,
 				RAY_FLAG_SKIP_AABB,
 				ray, 0xFF, hit);
-        
+
 		LOOP
 		RayQueryBeginForEachCandidate(hit)
 		{
@@ -241,7 +235,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
                 // Barycentric coordinates sum to one
                 uvw.yz = barycentricCoords;
                 uvw.x = 1.0f - uvw.y - uvw.z;
-            
+
                 uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
                 i0 = i012[0];
                 i1 = i012[1];
@@ -254,7 +248,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 				};
 
                 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
-                
+
 				materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
 				matId = materialIndexAndFlag & 0x7fffffff;
 
@@ -324,7 +318,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 
         position = uvw.x * position012[0].xyz + uvw.y * position012[1].xyz + uvw.z * position012[2].xyz;
         position = mul(worldMatrix, float4(position, 1.0f)).xyz;
-        normal = normalize(uvw.x * normal012[0].xyz + uvw.y * normal012[1].xyz + uvw.z * normal012[2].xyz);    
+        normal = normalize(uvw.x * normal012[0].xyz + uvw.y * normal012[1].xyz + uvw.z * normal012[2].xyz);
         surfaceAlbedo[bounce] = matColor.rgb;
 
 		float3 rayOrigin = position + normal * 0.001;
@@ -338,7 +332,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 			shadowRay.Direction = lightDir;
 			shadowRay.TMin = 0.001;
 			shadowRay.TMax = 10000;
-			
+
 			RayQueryAnyHit(Get(gRtScene),
 				traversalFlags,
 				RAY_FLAG_SKIP_AABB | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH,
@@ -363,7 +357,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 						float3 uvw;
 						uvw.yz = barycentricCoords;
 						uvw.x = 1.0f - uvw.y - uvw.z;
-            
+
 						uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
 						uint i0 = i012[0];
 						uint i1 = i012[1];
@@ -393,31 +387,31 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 				RayQueryProceed(shadowHit);
 			}
 			RayQueryEndForEachCandidate(shadowHit)
-				
+
 			if (!RayQueryIsHit(shadowHit))
 			{
 				float3 lightSample = 5.0f * saturate(dot(lightDir, normal)) * surfaceAlbedo[bounce] * M_1_PI_F;
 				bounceRadiance[bounce] += lightSample;
 			}
 		}
-		
+
 		float2 pixelUV = (float2(tid) + f2(0.5)) / float2(launchDim.xy);
 		float2 sampleVal = uniformNoiseToTriangular(PDnrand2(pixelUV.xy + Get(gSettingsData).mRandomSeed + bounce)) * 0.5 + 0.5;
 		float3 sampleDirLocal = sampleCosineWeightedHemisphere(sampleVal);
 		float3 sampleDir = alignHemisphereWithNormal(sampleDirLocal, normal);
-	
+
 		ray.Origin = rayOrigin;
 		ray.Direction = sampleDir;
 	}
-	
+
 	UNROLL
 	for (int i = int(maxBounce) - 2; i >= 0; --i)
 	{
 		bounceRadiance[i] += bounceRadiance[i + 1] * surfaceAlbedo[i];
 	}
-	
+
 	float3 payloadRadiance = bounceRadiance[0];
-	
+
 	float4 accumulatedRadiance = f4(0.0f);
 	if (Get(gSettingsData).mFrameIndex == 0)
 	{
@@ -433,9 +427,9 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 		accumulatedRadiance.w += 1.0;
 		accumulatedRadiance.rgb += (payloadRadiance - accumulatedRadiance.rgb) / accumulatedRadiance.w;
 	}
-		
+
 	Write2D(Get(gOutput), tid, accumulatedRadiance);
-	
+
 #if DENOISER_ENABLED
 	float3 accumulatedAlbedo = f3(0.0f);
 	if (Get(gSettingsData).mFramesSinceCameraMove == 0)
@@ -452,7 +446,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 #endif
 		accumulatedAlbedo += (surfaceAlbedo[0] - accumulatedAlbedo) / invWeight;
 	}
-	
+
 	Write2D(Get(gAlbedoOutput), tid, float4(accumulatedAlbedo, 1.0));
 #endif
 

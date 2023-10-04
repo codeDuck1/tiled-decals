@@ -2861,6 +2861,7 @@ typedef struct GPUCapBits
 	bool mCanShaderReadFrom[TinyImageFormat_Count];
 	bool mCanShaderWriteTo[TinyImageFormat_Count];
 	bool mCanRenderTargetWriteTo[TinyImageFormat_Count];
+	bool mCanShaderReadWrite[TinyImageFormat_Count];
 } GPUCapBits;
 
 typedef enum DefaultResourceAlignment
@@ -2886,7 +2887,7 @@ MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 
 typedef struct GPUSettings
 {
-	uint64_t            mVRAM; // set to 0 on OpenGLES platform 
+	uint64_t            mVRAM; // set to 0 on OpenGLES platform
 	uint32_t            mUniformBufferAlignment;
 	uint32_t            mUploadBufferTextureAlignment;
 	uint32_t            mUploadBufferTextureRowAlignment;

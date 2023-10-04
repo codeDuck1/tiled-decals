@@ -33,20 +33,23 @@
 
 inline void d3d11CapsBuilder(ID3D11Device* pDevice, GPUCapBits* pCapBits)
 {
-	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
+	D3D11_FORMAT_SUPPORT2 loadStore = (D3D11_FORMAT_SUPPORT2)(D3D11_FORMAT_SUPPORT2_UAV_TYPED_LOAD | D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE);
+	for (uint32_t i = 0; i < TinyImageFormat_Count; ++i)
 	{
 		DXGI_FORMAT fmt = (DXGI_FORMAT) TinyImageFormat_ToDXGI_FORMAT((TinyImageFormat)i);
 		if (fmt == DXGI_FORMAT_UNKNOWN)
 		{
 			continue;
 		}
-
-		UINT formatSupport = 0;
-		pDevice->CheckFormatSupport(fmt, &formatSupport);
-		pCapBits->mCanShaderSampleLinear[i] = (formatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
-		pCapBits->mCanShaderReadFrom[i] = (formatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
-		pCapBits->mCanShaderWriteTo[i] = (formatSupport & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW) != 0;
-		pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport & D3D11_FORMAT_SUPPORT_RENDER_TARGET) != 0;
+		D3D11_FEATURE_DATA_FORMAT_SUPPORT formatSupport = { fmt };
+		D3D11_FEATURE_DATA_FORMAT_SUPPORT2 formatSupport2 = { fmt };
+		pDevice->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
+		pDevice->CheckFeatureSupport(D3D11_FEATURE_FORMAT_SUPPORT2, &formatSupport2, sizeof(formatSupport2));
+		pCapBits->mCanShaderSampleLinear[i] = (formatSupport.OutFormatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
+		pCapBits->mCanShaderReadFrom[i] = (formatSupport.OutFormatSupport & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) != 0;
+		pCapBits->mCanShaderWriteTo[i] = (formatSupport2.OutFormatSupport2 & D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE) != 0;
+		pCapBits->mCanShaderReadWrite[i] = (formatSupport2.OutFormatSupport2 & loadStore) == loadStore;
+		pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport.OutFormatSupport & D3D11_FORMAT_SUPPORT_RENDER_TARGET) != 0;
 	}
 }
 #endif

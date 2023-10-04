@@ -53,11 +53,13 @@ inline void vkCapsBuilder(GpuInfo* pGpu)
 		pGpu->mCapBits.mCanShaderSampleLinear[i] =
 			(formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
 		pGpu->mCapBits.mCanShaderReadFrom[i] =
-				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
 		pGpu->mCapBits.mCanShaderWriteTo[i] =
-				(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
+			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
+		pGpu->mCapBits.mCanShaderReadWrite[i] =
+			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
 		pGpu->mCapBits.mCanRenderTargetWriteTo[i] =
-				(formatSupport.optimalTilingFeatures & 
-					(VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) != 0;
+			(formatSupport.optimalTilingFeatures &
+				(VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) != 0;
 	}
 }

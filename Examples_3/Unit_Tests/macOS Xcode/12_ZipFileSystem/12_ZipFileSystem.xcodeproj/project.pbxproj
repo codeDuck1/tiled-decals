@@ -435,35 +435,35 @@
 		ED6095DA286F3DF300331537 /* libozz_animation.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_animation.a;
+			path = ozz_animation.a;
 			remoteRef = ED6095D9286F3DF300331537 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		ED6095DC286F3DF300331537 /* libozz_base.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_base.a;
+			path = ozz_base.a;
 			remoteRef = ED6095DB286F3DF300331537 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		ED6095DE286F3DF300331537 /* libozz_animation_IOS.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_animation_IOS.a;
+			path = ozz_animation_IOS.a;
 			remoteRef = ED6095DD286F3DF300331537 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		ED6095E0286F3DF300331537 /* libozz_base_IOS.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_base_IOS.a;
+			path = ozz_base_IOS.a;
 			remoteRef = ED6095DF286F3DF300331537 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		ED6095E2286F3DF300331537 /* libozz_animation offline.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = "libozz_animation offline.a";
+			path = "ozz_animation offline.a";
 			remoteRef = ED6095E1286F3DF300331537 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
@@ -634,6 +634,7 @@
 					../,
 					"$(PROJECT_DIR)/../../../../",
 				);
+				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -657,6 +658,7 @@
 					../,
 					"$(PROJECT_DIR)/../../../../",
 				);
+				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

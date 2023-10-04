@@ -33,11 +33,11 @@
 		D0296BEC211EE433000C9281 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D0296BEA211EE433000C9281 /* LaunchScreen.storyboard */; };
 		D28782F01F0A7F52004DC624 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D28782EF1F0A7F52004DC624 /* Assets.xcassets */; };
 		D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */; };
-		ED609586286F384700331537 /* libozz_animation offline.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483037286EE32800BF1613 /* libozz_animation offline.a */; };
-		ED609587286F384700331537 /* libozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED48302F286EE32800BF1613 /* libozz_animation.a */; };
-		ED609588286F384700331537 /* libozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483031286EE32800BF1613 /* libozz_base.a */; };
-		ED609590286F385800331537 /* libozz_animation_IOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483033286EE32800BF1613 /* libozz_animation_IOS.a */; };
-		ED609591286F385800331537 /* libozz_base_IOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483035286EE32800BF1613 /* libozz_base_IOS.a */; };
+		ED609586286F384700331537 /* ozz_animation offline.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483037286EE32800BF1613 /* ozz_animation offline.a */; };
+		ED609587286F384700331537 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED48302F286EE32800BF1613 /* ozz_animation.a */; };
+		ED609588286F384700331537 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483031286EE32800BF1613 /* ozz_base.a */; };
+		ED609590286F385800331537 /* ozz_animation_IOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483033286EE32800BF1613 /* ozz_animation_IOS.a */; };
+		ED609591286F385800331537 /* ozz_base_IOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED483035286EE32800BF1613 /* ozz_base_IOS.a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -196,8 +196,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				7F6E015F2A940A3300981E7B /* QuartzCore.framework in Frameworks */,
-				ED609590286F385800331537 /* libozz_animation_IOS.a in Frameworks */,
-				ED609591286F385800331537 /* libozz_base_IOS.a in Frameworks */,
+				ED609590286F385800331537 /* ozz_animation_IOS.a in Frameworks */,
+				ED609591286F385800331537 /* ozz_base_IOS.a in Frameworks */,
 				650CCC882223CF17003533D9 /* MetalPerformanceShaders.framework in Frameworks */,
 				99E0AC9128594E4C00AB602D /* CoreHaptics.framework in Frameworks */,
 				B2541CFD21751B5B00F702BB /* libThe-Forge_iOS.a in Frameworks */,
@@ -214,9 +214,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				7F6E00972A93F67900981E7B /* QuartzCore.framework in Frameworks */,
-				ED609586286F384700331537 /* libozz_animation offline.a in Frameworks */,
-				ED609587286F384700331537 /* libozz_animation.a in Frameworks */,
-				ED609588286F384700331537 /* libozz_base.a in Frameworks */,
+				ED609586286F384700331537 /* ozz_animation offline.a in Frameworks */,
+				ED609587286F384700331537 /* ozz_animation.a in Frameworks */,
+				ED609588286F384700331537 /* ozz_base.a in Frameworks */,
 				B22D906920E2EDCE0036B88E /* Metal.framework in Frameworks */,
 				B22D906A20E2EDCE0036B88E /* MetalKit.framework in Frameworks */,
 				7F6E009B2A93F69B00981E7B /* AppKit.framework in Frameworks */,
@@ -343,11 +343,11 @@
 		ED483024286EE32800BF1613 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				ED48302F286EE32800BF1613 /* libozz_animation.a */,
-				ED483031286EE32800BF1613 /* libozz_base.a */,
-				ED483033286EE32800BF1613 /* libozz_animation_IOS.a */,
-				ED483035286EE32800BF1613 /* libozz_base_IOS.a */,
-				ED483037286EE32800BF1613 /* libozz_animation offline.a */,
+				ED48302F286EE32800BF1613 /* ozz_animation.a */,
+				ED483031286EE32800BF1613 /* ozz_base.a */,
+				ED483033286EE32800BF1613 /* ozz_animation_IOS.a */,
+				ED483035286EE32800BF1613 /* ozz_base_IOS.a */,
+				ED483037286EE32800BF1613 /* ozz_animation offline.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -463,38 +463,38 @@
 			remoteRef = B2541CFB21751B4E00F702BB /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		ED48302F286EE32800BF1613 /* libozz_animation.a */ = {
+		ED48302F286EE32800BF1613 /* ozz_animation.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_animation.a;
+			path = ozz_animation.a;
 			remoteRef = ED48302E286EE32800BF1613 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		ED483031286EE32800BF1613 /* libozz_base.a */ = {
+		ED483031286EE32800BF1613 /* ozz_base.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_base.a;
+			path = ozz_base.a;
 			remoteRef = ED483030286EE32800BF1613 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		ED483033286EE32800BF1613 /* libozz_animation_IOS.a */ = {
+		ED483033286EE32800BF1613 /* ozz_animation_IOS.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_animation_IOS.a;
+			path = ozz_animation_IOS.a;
 			remoteRef = ED483032286EE32800BF1613 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		ED483035286EE32800BF1613 /* libozz_base_IOS.a */ = {
+		ED483035286EE32800BF1613 /* ozz_base_IOS.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = libozz_base_IOS.a;
+			path = ozz_base_IOS.a;
 			remoteRef = ED483034286EE32800BF1613 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		ED483037286EE32800BF1613 /* libozz_animation offline.a */ = {
+		ED483037286EE32800BF1613 /* ozz_animation offline.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
-			path = "libozz_animation offline.a";
+			path = "ozz_animation offline.a";
 			remoteRef = ED483036286EE32800BF1613 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
@@ -682,6 +682,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -699,6 +700,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

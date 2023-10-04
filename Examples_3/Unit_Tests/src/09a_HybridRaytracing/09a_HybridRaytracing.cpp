@@ -644,19 +644,6 @@ void writeBVHTree(BVHNode* root, Triangle** triangles, uint** trianglesIdxs, uin
 class HybridRaytracing : public IApp
 {
 public:
-	HybridRaytracing()
-	{
-#ifndef METAL
-		//set window size
-		mSettings.mWidth = 1920;
-		mSettings.mHeight = 1080;
-#endif
-
-#ifdef TARGET_IOS
-		mSettings.mContentScaleFactor = 1.f;
-#endif
-	}
-
 	bool Init()
 	{
 		// FILE PATHS
@@ -1052,7 +1039,7 @@ public:
 		SanMiguelProp.pGeomData = pScene->geomData;
 		SanMiguelProp.mWorldMatrix = mat4::scale({ 10, 10, 10 }) * mat4::identity();
 		SanMiguelProp.pTextureStorage = (Texture**)tf_malloc(sizeof(Texture*) * SanMiguelProp.mMaterialCount);
-		
+
 		for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
 		{
 			TextureLoadDesc desc = {};
@@ -1510,7 +1497,7 @@ public:
 
 		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
 		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
-		
+
 		Buffer* pVertexBuffersPosTex[] = { SanMiguelProp.pGeom->pVertexBuffers[0],
 			SanMiguelProp.pGeom->pVertexBuffers[1] };
 
@@ -2126,9 +2113,7 @@ public:
 		rootCompDesc.mStaticSamplerCount = 2;
 		rootCompDesc.ppStaticSamplers = compSamplers;
 		rootCompDesc.ppStaticSamplerNames = pStaticCompSamplers;
-#ifndef TARGET_IOS
 		rootCompDesc.mMaxBindlessTextures = TOTAL_IMGS;
-#endif
 		addRootSignature(pRenderer, &rootCompDesc, &pRootSignatureComp);
 	}
 

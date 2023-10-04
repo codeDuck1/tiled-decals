@@ -24,9 +24,6 @@
          location = "group:06_MaterialPlayground/06_MaterialPlayground.xcodeproj">
       </FileRef>
       <FileRef
-         location = "group:07_Tessellation/07_Tessellation.xcodeproj">
-      </FileRef>
-      <FileRef
          location = "group:09_LightShadowPlayground/09_LightShadowPlayground.xcodeproj">
       </FileRef>
       <FileRef

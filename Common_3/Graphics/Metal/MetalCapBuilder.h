@@ -81,16 +81,21 @@ inline void mtlCapsBuilder(id<MTLDevice> pDevice, GPUCapBits* pCapBits)
 	// this is however a lie when compressed texture formats
 	for(uint32_t i = 0; i < TinyImageFormat_Count;++i)
 	{
+		pCapBits->mCanRenderTargetWriteTo[i]
+			= pCapBits->mCanShaderWriteTo[i]
+			= pCapBits->mCanShaderSampleLinear[i]
+			= pCapBits->mCanShaderReadWrite[i]
+			= false;
 		TinyImageFormat_MTLPixelFormat mtlFmt = TinyImageFormat_ToMTLPixelFormat((TinyImageFormat) i);
 
 		if(mtlFmt != TIF_MTLPixelFormatInvalid)
 		{
+			// Metal Feature Set Tables:
+			// All graphics and compute kernels can read or sample a texture with any pixel format.
 #ifndef TARGET_IOS
 			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
-			pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
 #else
 			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
-			pCapBits->mCanShaderSampleLinear[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
 #endif
 		}
 		else
@@ -98,239 +103,402 @@ inline void mtlCapsBuilder(id<MTLDevice> pDevice, GPUCapBits* pCapBits)
 			pCapBits->mCanShaderReadFrom[i] = false;
 		}
 	}
+
+#define CAN_SHADER_SAMPLE_LINEAR(x) pCapBits->mCanShaderSampleLinear[TinyImageFormat_##x] = true;
 #define CAN_SHADER_WRITE(x) pCapBits->mCanShaderWriteTo[TinyImageFormat_##x] = true;
 #define CAN_RENDER_TARGET_WRITE(x) pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_##x] = true;
-
-#if defined(ENABLE_TEXTURE_READ_WRITE)
-	if (@available(macOS 10.13, iOS 11.0, *))
+#define CAN_SHADER_READ_WRITE(x) pCapBits->mCanShaderReadWrite[TinyImageFormat_##x] = true;
+// Read-write capability needs special treatment.
+#define CAN_SHADER_AND_RENDER_TARGET_WRITE(x) CAN_SHADER_WRITE(x) \
+	CAN_RENDER_TARGET_WRITE(x)
+#define CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(x) CAN_SHADER_SAMPLE_LINEAR(x) \
+	CAN_RENDER_TARGET_WRITE(x)
+#define CAN_ALL(x) CAN_SHADER_SAMPLE_LINEAR(x) \
+	CAN_SHADER_WRITE(x) \
+	CAN_RENDER_TARGET_WRITE(x)
+	
+	MTLGPUFamily highestAppleFamily = MTLGPUFamilyApple1;
+	int currentFamily = HIGHEST_GPU_FAMILY;
+	for (; currentFamily >= (int)MTLGPUFamilyApple1; currentFamily--)
 	{
-		// this call is supported on mac and ios
-		// technically I think you can write but not read some texture, this is telling
-		// you you can do both. TODO work out the semantics behind write vs read/write.
-		MTLReadWriteTextureTier rwTextureTier = [pDevice readWriteTextureSupport];
-		// intentional fall through on this switch
-		switch(rwTextureTier)
+			if ([pDevice supportsFamily:highestAppleFamily])
+			{
+				highestAppleFamily = (MTLGPUFamily)currentFamily;
+				break;
+			}
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple2)
+	{
+		// Ordinary 8-bit pixel formats
+		CAN_SHADER_SAMPLE_LINEAR(A8_UNORM)
+		CAN_ALL(R8_UNORM)
+		CAN_ALL(R8_SRGB)
+		CAN_ALL(R8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8_SINT)
+		// Ordinary 16-bit pixel formats
+		CAN_ALL(R16_UNORM)
+		CAN_ALL(R16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16_SINT)
+		CAN_ALL(R16_SFLOAT)
+		CAN_ALL(R8G8_UNORM)
+		CAN_ALL(R8G8_SRGB)
+		CAN_ALL(R8G8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8_SINT)
+		// Packed 16-bit pixel formats
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(R5G6B5_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(R5G5B5A1_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(R4G4B4A4_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(A1R5G5B5_UNORM)
+		// Ordinary 32-bit pixel formats
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32_SINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32_SFLOAT)
+		CAN_ALL(R16G16_UNORM)
+		CAN_ALL(R16G16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16_SINT)
+		CAN_ALL(R16G16_SFLOAT)
+		CAN_ALL(R8G8B8A8_UNORM)
+		CAN_ALL(R8G8B8A8_SRGB)
+		CAN_ALL(R8G8B8A8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8B8A8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8B8A8_SINT)
+		CAN_ALL(B8G8R8A8_UNORM)
+		CAN_ALL(B8G8R8A8_SRGB)
+		// Packed 32-bit pixel formats
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(R10G10B10A2_UNORM)
+		CAN_ALL(B10G10R10A2_UNORM)
+		CAN_RENDER_TARGET_WRITE(R10G10B10A2_UINT)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(B10G11R11_UFLOAT)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(E5B9G9R9_UFLOAT)
+		// Ordinary 64-bit pixel formats
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32_SINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32_SFLOAT)
+		CAN_ALL(R16G16B16A16_UNORM)
+		CAN_ALL(R16G16B16A16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16B16A16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16B16A16_SINT)
+		CAN_ALL(R16G16B16A16_SFLOAT)
+		// Ordinary 128-bit pixel formats
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32B32A32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32B32A32_SINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32B32A32_SFLOAT)
+		// Compressed pixel formats
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_2BPP_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_2BPP_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_4BPP_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_4BPP_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_2BPP_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_2BPP_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_4BPP_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(PVRTC1_4BPP_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_EAC_R11_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_EAC_R11_SNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_EAC_R11G11_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_EAC_R11G11_SNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8A8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8A8_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8A1_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ETC2_R8G8B8A1_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_4x4_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_5x4_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_5x4_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_6x5_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_6x6_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x5_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x6_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x8_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x5_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x6_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x8_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x10_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_12x10_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_12x12_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_4x4_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_5x4_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_5x4_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_6x5_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_6x6_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x5_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x6_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_8x8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x5_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x6_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_10x10_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_12x10_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(ASTC_12x12_UNORM)
+		// TinyImage doesn't support HDR ASTC formats.
+		// YUV pixel formats - not supported by TinyImage.
+		// Depth and stencil pixel formats.
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D16_UNORM)
+		// Extended range and wide color pixel formats - not supported by TinyImage.
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple3)
+	{
+		// Ordinary 8-bit pixel formats.
+		CAN_ALL(A8_UNORM)
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		CAN_ALL(R10G10B10A2_UNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R10G10B10A2_UINT)
+		CAN_ALL(B10G11R11_UFLOAT)
+		CAN_ALL(E5B9G9R9_UFLOAT)
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple4)
+	{
+		// Ordinary 8-bit pixel formats.
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple5)
+	{
+		// Ordinary 8-bit pixel formats.
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+#ifdef ENABLE_GPU_FAMILY_6
+	if (highestAppleFamily >= MTLGPUFamilyApple6)
+	{
+		// Ordinary 8-bit pixel formats.
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+#endif // ENABLE_GPU_FAMILY_6
+#ifdef ENABLE_GPU_FAMILY_7
+	if (highestAppleFamily >= MTLGPUFamilyApple7)
+	{
+		// Ordinary 8-bit pixel formats.
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+#ifdef TARGET_MACOS
+		if (@available(macOS 11.0, iOS 16.4, *))
 		{
-		default:
-		case MTLReadWriteTextureTier2:
-			CAN_SHADER_WRITE(R32G32B32A32_SFLOAT);
-			CAN_SHADER_WRITE(R32G32B32A32_UINT);
-			CAN_SHADER_WRITE(R32G32B32A32_SINT);
-			CAN_SHADER_WRITE(R16G16B16A16_SFLOAT);
-			CAN_SHADER_WRITE(R16G16B16A16_UINT);
-			CAN_SHADER_WRITE(R16G16B16A16_SINT);
-			CAN_SHADER_WRITE(R8G8B8A8_UNORM);
-			CAN_SHADER_WRITE(R8G8B8A8_UINT);
-			CAN_SHADER_WRITE(R8G8B8A8_SINT);
-			CAN_SHADER_WRITE(R16_SFLOAT);
-			CAN_SHADER_WRITE(R16_UINT);
-			CAN_SHADER_WRITE(R16_SINT);
-			CAN_SHADER_WRITE(R8_UNORM);
-			CAN_SHADER_WRITE(R8_UINT);
-			CAN_SHADER_WRITE(R8_SINT);
-		case MTLReadWriteTextureTier1:
-			CAN_SHADER_WRITE(R32_SFLOAT);
-			CAN_SHADER_WRITE(R32_UINT);
-			CAN_SHADER_WRITE(R32_SINT);
-		case MTLReadWriteTextureTierNone: break;
+			if ([pDevice supportsBCTextureCompression])
+			{
+				CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGB_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGB_SRGB)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGBA_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGBA_SRGB)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC2_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC2_SRGB)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC3_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC3_SRGB)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC4_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC4_SNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC5_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC5_SNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC6H_UFLOAT)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC6H_SFLOAT)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC7_UNORM)
+				CAN_SHADER_SAMPLE_LINEAR(DXBC7_SRGB)
+			}
+		}
+#endif // TARGET_IOS
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+#endif // ENABLE_GPU_FAMILY_7
+#ifdef ENABLE_GPU_FAMILY_8
+	if (highestAppleFamily >= MTLGPUFamilyApple8)
+	{
+		// Ordinary 8-bit pixel formats.
+		// Ordinary 16-bit pixel formats.
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		// Packed 32-bit pixel formats.
+		// Ordinary 64-bit pixel formats.
+		// Ordinary 128-bit pixel formats.
+		// Compressed pixel formats.
+		// YUV pixel formats.
+		// Depth and stencil pixel formats.
+		// Extended range and wide color pixel formats.
+	}
+#endif // ENABLE_GPU_FAMILY_8
+	if ([pDevice supportsFamily:MTLGPUFamilyMac2])
+	{
+		// Ordinary 8-bit pixel formats.
+		CAN_ALL(A8_UNORM)
+		CAN_ALL(R8_UNORM)
+		CAN_ALL(R8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8_SINT)
+		// Ordinary 16-bit pixel formats.
+		CAN_ALL(R16_UNORM)
+		CAN_ALL(R16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16_SINT)
+		CAN_ALL(R16_SFLOAT)
+		CAN_ALL(R8G8_UNORM)
+		CAN_ALL(R8G8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8_SINT)
+		// Packed 16-bit pixel formats.
+		// Ordinary 32-bit pixel formats.
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32_SINT)
+		CAN_ALL(R32_SFLOAT)
+		CAN_ALL(R16G16_UNORM)
+		CAN_ALL(R16G16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16_SINT)
+		CAN_ALL(R16G16_SFLOAT)
+		CAN_ALL(R8G8B8A8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(R8G8B8A8_SRGB)
+		CAN_ALL(R8G8B8A8_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8B8A8_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R8G8B8A8_SINT)
+		CAN_ALL(B8G8R8A8_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(B8G8R8A8_SRGB)
+		// Packed 32-bit pixel formats
+		CAN_ALL(R10G10B10A2_UNORM)
+		CAN_ALL(B10G10R10A2_UNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R10G10B10A2_UINT)
+		CAN_ALL(B10G11R11_UFLOAT)
+		CAN_SHADER_SAMPLE_LINEAR(E5B9G9R9_UFLOAT)
+		// Ordinary 64-bit pixel formats
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32_SINT)
+		CAN_ALL(R32G32_SFLOAT)
+		CAN_ALL(R16G16B16A16_UNORM)
+		CAN_ALL(R16G16B16A16_SNORM)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16B16A16_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R16G16B16A16_SINT)
+		CAN_ALL(R16G16B16A16_SFLOAT)
+		// Ordinary 128-bit pixel formats
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32B32A32_UINT)
+		CAN_SHADER_AND_RENDER_TARGET_WRITE(R32G32B32A32_SINT)
+		CAN_ALL(R32G32B32A32_SFLOAT)
+		// Compressed pixel formats
+		CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGB_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGB_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGBA_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC1_RGBA_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC2_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC2_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC3_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC3_SRGB)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC4_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC4_SNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC5_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC5_SNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC6H_UFLOAT)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC6H_SFLOAT)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC7_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR(DXBC7_SRGB)
+		// YUV pixel formats - not supported by TinyImage.
+		// Depth and stencil pixel formats.
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D16_UNORM)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D32_SFLOAT)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D24_UNORM_S8_UINT)
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D32_SFLOAT_S8_UINT)
+		// Extended range and wide color pixel formats - not supported by TinyImage.
+	}
+#ifdef TARGET_MACOS
+	if ([pDevice isDepth24Stencil8PixelFormatSupported])
+	{
+		CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE(D24_UNORM_S8_UINT)
+	}
+#endif // TARGET_MACOS
+	// this call is supported on mac and ios
+	// technically I think you can write but not read some texture, this is telling
+	// you you can do both.
+	MTLReadWriteTextureTier rwTextureTier = [pDevice readWriteTextureSupport];
+	// intentional fall through on this switch
+	switch(rwTextureTier)
+	{
+	default:
+	case MTLReadWriteTextureTier2:
+		CAN_SHADER_READ_WRITE(R32G32B32A32_SFLOAT);
+		CAN_SHADER_READ_WRITE(R32G32B32A32_UINT);
+		CAN_SHADER_READ_WRITE(R32G32B32A32_SINT);
+		CAN_SHADER_READ_WRITE(R16G16B16A16_SFLOAT);
+		CAN_SHADER_READ_WRITE(R16G16B16A16_UINT);
+		CAN_SHADER_READ_WRITE(R16G16B16A16_SINT);
+		CAN_SHADER_READ_WRITE(R8G8B8A8_UNORM);
+		CAN_SHADER_READ_WRITE(R8G8B8A8_UINT);
+		CAN_SHADER_READ_WRITE(R8G8B8A8_SINT);
+		CAN_SHADER_READ_WRITE(R16_SFLOAT);
+		CAN_SHADER_READ_WRITE(R16_UINT);
+		CAN_SHADER_READ_WRITE(R16_SINT);
+		CAN_SHADER_READ_WRITE(R8_UNORM);
+		CAN_SHADER_READ_WRITE(R8_UINT);
+		CAN_SHADER_READ_WRITE(R8_SINT);
+	case MTLReadWriteTextureTier1:
+		CAN_SHADER_READ_WRITE(R32_SFLOAT);
+		CAN_SHADER_READ_WRITE(R32_UINT);
+		CAN_SHADER_READ_WRITE(R32_SINT);
+	case MTLReadWriteTextureTierNone: break;
+	}
+#if defined(ENABLE_32_BIT_FLOAT_FILTERING)
+	if (@available(macOS 11.0, iOS 14.0, *))
+	{
+		if ([pDevice supports32BitFloatFiltering])
+		{
+			CAN_SHADER_SAMPLE_LINEAR(R32_SFLOAT);
+			CAN_SHADER_SAMPLE_LINEAR(R32G32_SFLOAT);
+			CAN_SHADER_SAMPLE_LINEAR(R32G32B32A32_SFLOAT);
 		}
 	}
-#endif
-
-#ifndef TARGET_IOS
-	uint32_t familyTier = 0;
-	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v1] ? 1 : familyTier;
-#if defined(ENABLE_GPU_FAMILY_1_V2)
-	if (@available(macOS 10.12, *))
+#elif defined(ENABLE_GPU_FAMILY_7)
+	// We use iOS SDK 14.0 for testing so need a workaround.
+	if (highestAppleFamily >= MTLGPUFamilyApple7)
 	{
-		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v2] ? 1 : familyTier;
-	}
-#endif
-#if defined(ENABLE_GPU_FAMILY_1_V3)
-	if (@available(macOS 10.13, *))
-	{
-		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v3] ? 1 : familyTier;
-	}
-#endif
-#if defined(ENABLE_GPU_FAMILY_1_V4)
-    if (@available(macOS 10.14, *))
-    {
-        familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v4] ? 1 : familyTier;
-    }
-#endif
-
-	if (familyTier >= 1)
-	{
-		CAN_RENDER_TARGET_WRITE(R8_UNORM); // this has a subscript 8 which makes no sense
-		CAN_RENDER_TARGET_WRITE(R8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8_UINT);
-		CAN_RENDER_TARGET_WRITE(R8_SINT);
-
-		CAN_RENDER_TARGET_WRITE(R16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R16_UINT);
-		CAN_RENDER_TARGET_WRITE(R16_SINT);
-
-		CAN_RENDER_TARGET_WRITE(R8G8_UNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8_UINT);
-		CAN_RENDER_TARGET_WRITE(R8G8_SINT);
-
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_UNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_SRGB);
-		CAN_RENDER_TARGET_WRITE(B8G8R8A8_UNORM);
-		CAN_RENDER_TARGET_WRITE(B8G8R8A8_SRGB);
-		CAN_RENDER_TARGET_WRITE(R16G16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R32_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(A2R10G10B10_UNORM);
-		CAN_RENDER_TARGET_WRITE(A2B10G10R10_UNORM);
-		CAN_RENDER_TARGET_WRITE(B10G11R11_UFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R32G32_SFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(R32G32B32A32_SFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(D16_UNORM);
-		CAN_RENDER_TARGET_WRITE(D32_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(S8_UINT);
-		CAN_RENDER_TARGET_WRITE(D32_SFLOAT_S8_UINT);
-	};
-    
-    bool depth24Stencil8Supported = [pDevice isDepth24Stencil8PixelFormatSupported];
-    
-    pCapBits->mCanShaderReadFrom[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pCapBits->mCanShaderReadFrom[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pCapBits->mCanShaderWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pCapBits->mCanShaderWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D24_UNORM_S8_UINT] = depth24Stencil8Supported;
-    pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_X8_D24_UNORM] = depth24Stencil8Supported;
-    
-#else // iOS
-	uint32_t familyTier = 0;
-	
-	// Tier 1
-	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily1_v1] ? 1 : familyTier;
-	
-	// Tier 2
-	familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily2_v1] ? 2 : familyTier;
-	
-	// Tier 3
-#if defined(ENABLE_GPU_FAMILY_3)
-	if (@available(iOS 9.0, *))
-	{
-		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily3_v1] ? 3 : familyTier;
-	}
-#endif
-#if defined(ENABLE_GPU_FAMILY_4)
-	// Tier 4
-	if (@available(iOS 11.0, *))
-	{
-		familyTier = [pDevice supportsFeatureSet: MTLFeatureSet_iOS_GPUFamily4_v1] ? 4 : familyTier;
+		CAN_SHADER_SAMPLE_LINEAR(R32_SFLOAT);
+		CAN_SHADER_SAMPLE_LINEAR(R32G32_SFLOAT);
+		CAN_SHADER_SAMPLE_LINEAR(R32G32B32A32_SFLOAT);
 	}
 #endif
 
-    if (familyTier == 1)
-	{
-		// this is a tier 1 decide so no astc and XR
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_4x4_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x4_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_5x5_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x5_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_6x6_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x5_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x6_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_8x8_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x5_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x6_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x8_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_10x10_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x10_SRGB] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_UNORM] = false;
-		pCapBits->mCanShaderReadFrom[TinyImageFormat_ASTC_12x12_SRGB] = false;
-
-		// TODO when TinyImageFormat supports XR formats exclude them here for tier 1
-	}
-
-    if(familyTier >= 1)
-	{
-		CAN_RENDER_TARGET_WRITE(R8_UNORM); // this has a subscript 8 which makes no sense
-		CAN_RENDER_TARGET_WRITE(R8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8_UINT);
-		CAN_RENDER_TARGET_WRITE(R8_SINT);
-		CAN_RENDER_TARGET_WRITE(R8_SRGB);
-
-		CAN_RENDER_TARGET_WRITE(R16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R16_UINT);
-		CAN_RENDER_TARGET_WRITE(R16_SINT);
-
-		CAN_RENDER_TARGET_WRITE(R8G8_UNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8_SRGB);
-		CAN_RENDER_TARGET_WRITE(R8G8_UINT);
-		CAN_RENDER_TARGET_WRITE(R8G8_SINT);
-
-		CAN_RENDER_TARGET_WRITE(B5G6R5_UNORM);
-		CAN_RENDER_TARGET_WRITE(A1R5G5B5_UNORM);
-		CAN_RENDER_TARGET_WRITE(A4B4G4R4_UNORM);
-		CAN_RENDER_TARGET_WRITE(R5G6B5_UNORM);
-		CAN_RENDER_TARGET_WRITE(B5G5R5A1_UNORM);
-
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_UNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_SNORM);
-		CAN_RENDER_TARGET_WRITE(R8G8B8A8_SRGB);
-		CAN_RENDER_TARGET_WRITE(B8G8R8A8_UNORM);
-		CAN_RENDER_TARGET_WRITE(B8G8R8A8_SRGB);
-		CAN_RENDER_TARGET_WRITE(R16G16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R32_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(A2R10G10B10_UNORM);
-		CAN_RENDER_TARGET_WRITE(A2B10G10R10_UNORM);
-		CAN_RENDER_TARGET_WRITE(B10G11R11_UFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_UNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_SNORM);
-		CAN_RENDER_TARGET_WRITE(R16G16B16A16_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(R32G32_SFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(R32G32B32A32_SFLOAT);
-
-		CAN_RENDER_TARGET_WRITE(D32_SFLOAT);
-		CAN_RENDER_TARGET_WRITE(S8_UINT);
-		CAN_RENDER_TARGET_WRITE(D32_SFLOAT_S8_UINT);
-		CAN_RENDER_TARGET_WRITE(D32_SFLOAT_S8_UINT);
-	}
-
-	if (@available(iOS 13, *))
-	{
-		pCapBits->mCanShaderWriteTo[TinyImageFormat_D16_UNORM] = true;
-		pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_D16_UNORM] = true;
-	}
-
-#endif
-
+#undef CAN_SHADER_SAMPLE_LINEAR
 #undef CAN_SHADER_WRITE
 #undef CAN_RENDER_TARGET_WRITE
+#undef CAN_SHADER_READ_WRITE
+#undef CAN_SHADER_AND_RENDER_TARGET_WRITE
+#undef CAN_SHADER_SAMPLE_LINEAR_AND_RENDER_TARGET_WRITE
+#undef CAN_ALL
 }
