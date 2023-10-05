@@ -384,6 +384,13 @@ typedef enum ShaderStage
 	SHADER_STAGE_ALL_GRAPHICS = ((uint32_t)SHADER_STAGE_VERT | (uint32_t)SHADER_STAGE_FRAG),
 	SHADER_STAGE_COUNT = 3,
 } ShaderStage;
+
+typedef enum ShaderStageIndex
+{
+	SHADER_STAGE_INDEX_VERT = 0,
+	SHADER_STAGE_INDEX_FRAG,
+	SHADER_STAGE_INDEX_COMP,
+} ShaderStageIndex;
 #else
 typedef enum ShaderStage
 {
@@ -401,6 +408,18 @@ typedef enum ShaderStage
 	SHADER_STAGE_DOMN = SHADER_STAGE_TESE,
 	SHADER_STAGE_COUNT = 6,
 } ShaderStage;
+
+typedef enum ShaderStageIndex
+{
+	SHADER_STAGE_INDEX_VERT = 0,
+	SHADER_STAGE_INDEX_TESC,
+	SHADER_STAGE_INDEX_TESE,
+	SHADER_STAGE_INDEX_GEOM,
+	SHADER_STAGE_INDEX_FRAG,
+	SHADER_STAGE_INDEX_COMP,
+	SHADER_STAGE_INDEX_HULL = SHADER_STAGE_INDEX_TESC,
+	SHADER_STAGE_INDEX_DOMN = SHADER_STAGE_INDEX_TESE,
+} ShaderStageIndex;
 #endif
 MAKE_ENUM_FLAG(uint32_t, ShaderStage)
 
@@ -2458,9 +2477,11 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #if defined(VULKAN)
 		struct
 		{
-			VkPipeline   pPipeline;
-			PipelineType mType;
-			uint32_t     mShaderStageCount;
+			VkPipeline         pPipeline;
+			PipelineType       mType;
+#if defined(SHADER_STATS_AVAILABLE)
+			ShaderStage        mShaderStages;
+#endif
 		} mVk;
 #endif
 #if defined(METAL)
@@ -2595,6 +2616,42 @@ typedef struct PipelineCache
 	};
 #endif
 } PipelineCache;
+
+#if defined(SHADER_STATS_AVAILABLE)
+typedef struct ShaderStats
+{
+#if defined(USE_MULTIPLE_RENDER_APIS)
+	union
+	{
+#endif
+#if defined(VULKAN)
+		struct
+		{
+			void*                     pDisassemblyAMD;
+			uint32_t                  mDisassemblySize;
+		} mVk;
+#endif
+#if defined(USE_MULTIPLE_RENDER_APIS)
+	};
+#endif
+	uint32_t mUsedVgprs;
+	uint32_t mUsedSgprs;
+	uint32_t mLdsSizePerLocalWorkGroup;
+	uint32_t mLdsUsageSizeInBytes;
+	uint32_t mScratchMemUsageInBytes;
+	uint32_t mPhysicalVgprs;
+	uint32_t mPhysicalSgprs;
+	uint32_t mAvailableVgprs;
+	uint32_t mAvailableSgprs;
+	uint32_t mComputeWorkGroupSize[3];
+	bool     mValid;
+} ShaderStats;
+
+typedef struct PipelineStats
+{
+	ShaderStats mStats[SHADER_STAGE_COUNT];
+} PipelineStats;
+#endif
 
 typedef enum SwapChainCreationFlags
 {
@@ -2820,6 +2877,9 @@ typedef struct RendererDesc
 	/// This results in new validation not possible during API calls on the CPU, by creating patched shaders that have validation added directly to the shader.
 	/// However, it can slow things down a lot, especially for applications with numerous PSOs. Time to see the first render frame may take several minutes
 	bool mEnableGpuBasedValidation;
+#if defined(SHADER_STATS_AVAILABLE)
+	bool mEnableShaderStats;
+#endif
 
 	bool mD3D11Supported;
 	bool mGLESSupported;
@@ -3077,6 +3137,9 @@ typedef struct RendererContextDesc
 	};
 #endif
 	bool mEnableGpuBasedValidation;
+#if defined(SHADER_STATS_AVAILABLE)
+	bool mEnableShaderStats;
+#endif
 	bool mD3D11Supported;
 	bool mGLESSupported;
 #if defined(VULKAN) && defined(ANDROID)
@@ -3111,6 +3174,7 @@ typedef struct GpuInfo
 			uint32_t                     mKHRRayQueryExtension : 1;
 			uint32_t                     mAMDGCNShaderExtension : 1;
 			uint32_t                     mAMDDrawIndirectCountExtension : 1;
+			uint32_t                     mAMDShaderInfoExtension : 1;
 			uint32_t                     mDescriptorIndexingExtension : 1;
 			uint32_t                     mDynamicRenderingExtension : 1;
 			uint32_t                     mDynamicRenderingSupported : 1;
@@ -3352,6 +3416,10 @@ DECLARE_RENDERER_FUNCTION(void, addPipeline, Renderer* pRenderer, const Pipeline
 DECLARE_RENDERER_FUNCTION(void, removePipeline, Renderer* pRenderer, Pipeline* p_pipeline)
 DECLARE_RENDERER_FUNCTION(void, addPipelineCache, Renderer* pRenderer, const PipelineCacheDesc* pDesc, PipelineCache** ppPipelineCache)
 DECLARE_RENDERER_FUNCTION(void, getPipelineCacheData, Renderer* pRenderer, PipelineCache* pPipelineCache, size_t* pSize, void* pData)
+#if defined(SHADER_STATS_AVAILABLE)
+DECLARE_RENDERER_FUNCTION(void, getPipelineStats, Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats);
+DECLARE_RENDERER_FUNCTION(void, freePipelineStats, Renderer* pRenderer, PipelineStats* pStats);
+#endif
 DECLARE_RENDERER_FUNCTION(void, removePipelineCache, Renderer* pRenderer, PipelineCache* pPipelineCache)
 
 // Descriptor Set functions

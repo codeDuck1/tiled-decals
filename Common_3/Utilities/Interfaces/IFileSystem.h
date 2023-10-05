@@ -78,6 +78,7 @@ typedef enum ResourceDirectory
 	RD_LOG,
 	RD_SCRIPTS,
 	RD_SCREENSHOTS,
+	RD_DEBUG,
 #if defined(ANDROID)
 	// #TODO: Add for others if necessary
 	RD_SYSTEM,
