@@ -578,12 +578,8 @@ RenderTarget* pRenderTargetDepth = NULL;
 RenderTarget* pRenderTargetDepthPeeling = NULL;
 RenderTarget* pRenderTargetFillColors = NULL;
 RenderTarget* pRenderTargetHairShadows[HAIR_TYPE_COUNT][MAX_NUM_DIRECTIONAL_LIGHTS] = { { NULL } };
-#ifndef METAL
 Texture* pTextureHairDepth = NULL;
-#else
-// Metal does not support atomics on textures so we have to use a buffer
 Buffer* pBufferHairDepth = NULL;
-#endif
 
 //--------------------------------------------------------------------------------------------
 // VERTEX BUFFERS
@@ -704,6 +700,11 @@ bool           gFirstHairSimulationFrame = true;
 GPUPresetLevel gGPUPresetLevel;
 
 bool gSupportLinearSamplingBRDFTextures = true;
+#ifdef METAL
+bool gSupportTextureAtomics = false;
+#else
+bool gSupportTextureAtomics = true;
+#endif
 
 CameraMatrix                gTextProjView;
 mat4 gTextWorldMats[MATERIAL_INSTANCE_COUNT] = {};
@@ -763,11 +764,7 @@ DynamicUIWidgets                                 GuiController::materialDynamicW
 MaterialType                                     GuiController::currentMaterialType;
 uint                                             GuiController::currentHairType = 0;
 
-const char* gTestScripts[] = { "Test_Metal.lua", "Test_Wood.lua",
-#if !defined(METAL)
-							   "Test_Hair.lua"
-#endif
-};
+const char* gTestScripts[] = { "Test_Metal.lua", "Test_Wood.lua", "Test_Hair.lua" };
 
 uint32_t gCurrentScriptIndex = 0;
 
@@ -1598,7 +1595,7 @@ public:
 		}
 
 		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);    // Shadow Pass
-		
+
 		// DRAW SKYBOX
 		//
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Skybox Pass");
@@ -1871,9 +1868,7 @@ public:
 			uint32_t            shadowDescriptorSetIndex[2] = { gFrameIndex * MAX_NUM_DIRECTIONAL_LIGHTS * HAIR_TYPE_COUNT,
 													 gFrameIndex * gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS };
 			RenderTargetBarrier rtBarriers[2] = {};
-#if defined(METAL)
 			BufferBarrier bufferBarrier[1] = {};
-#endif
 
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Hair shadow");
 
@@ -1927,19 +1922,22 @@ public:
 
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
-#ifndef METAL
 			TextureBarrier textureBarriers[2] = {};
-			textureBarriers[0].pTexture = pTextureHairDepth;
-			textureBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
-			textureBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
-			cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
-#else
-			bufferBarrier[0].pBuffer = pBufferHairDepth;
-			bufferBarrier[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
-			bufferBarrier[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
-			cmdResourceBarrier(cmd, 1, bufferBarrier, 0, NULL, 0, NULL);
-#endif
 
+			if (gSupportTextureAtomics)
+			{
+				textureBarriers[0].pTexture = pTextureHairDepth;
+				textureBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
+				textureBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
+			}
+			else
+			{
+				bufferBarrier[0].pBuffer = pBufferHairDepth;
+				bufferBarrier[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
+				bufferBarrier[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+				cmdResourceBarrier(cmd, 1, bufferBarrier, 0, NULL, 0, NULL);
+			}
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Hair clear");
 
 			loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
@@ -1961,7 +1959,20 @@ public:
 			rtBarriers[0].pRenderTarget = pRenderTargetDepthPeeling;
 			rtBarriers[0].mCurrentState = RESOURCE_STATE_SHADER_RESOURCE;
 			rtBarriers[0].mNewState = RESOURCE_STATE_RENDER_TARGET;
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, rtBarriers);
+			if (gSupportTextureAtomics)
+			{
+				textureBarriers[0].pTexture = pTextureHairDepth;
+				textureBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+				textureBarriers[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, rtBarriers);
+			}
+			else
+			{
+				bufferBarrier[0].pBuffer = pBufferHairDepth;
+				bufferBarrier[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+				bufferBarrier[0].mNewState = RESOURCE_STATE_UNORDERED_ACCESS;
+				cmdResourceBarrier(cmd, 1, bufferBarrier, 0, NULL, 1, rtBarriers);
+			}
 
 			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 			loadActions.mClearColorValues[0] = pRenderTargetDepthPeeling->mClearValue;
@@ -2004,17 +2015,20 @@ public:
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Hair depth resolve");
 
 			// Draw hair - depth resolve
-#ifndef METAL
-			textureBarriers[0].pTexture = pTextureHairDepth;
-			textureBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
-			textureBarriers[0].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
-			cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
-#else
-			bufferBarrier[0].pBuffer = pBufferHairDepth;
-			bufferBarrier[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
-			bufferBarrier[0].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
-			cmdResourceBarrier(cmd, 1, bufferBarrier, 0, NULL, 0, NULL);
-#endif
+			if (gSupportTextureAtomics)
+			{
+				textureBarriers[0].pTexture = pTextureHairDepth;
+				textureBarriers[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+				textureBarriers[0].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
+				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
+			}
+			else
+			{
+				bufferBarrier[0].pBuffer = pBufferHairDepth;
+				bufferBarrier[0].mCurrentState = RESOURCE_STATE_UNORDERED_ACCESS;
+				bufferBarrier[0].mNewState = RESOURCE_STATE_SHADER_RESOURCE;
+				cmdResourceBarrier(cmd, 1, bufferBarrier, 0, NULL, 0, NULL);
+			}
 
 			cmdBindRenderTargets(cmd, 0, NULL, pRenderTargetDepth, &loadActions, NULL, NULL, -1, -1);
 			cmdBindPipeline(cmd, pPipelineHairDepthResolve);
@@ -2140,7 +2154,7 @@ public:
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 		// SET UP DRAW COMMANDS (UI)
-		//		
+		//
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;    //-V1048
 		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
 
@@ -2859,15 +2873,18 @@ public:
 		{
 			DescriptorData hairParams[7] = {};
 			hairParams[0].pName = "DepthsTexture";
-#ifndef METAL
-			hairParams[0].ppTextures = &pTextureHairDepth;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetHairClear, 1, hairParams);
-#else
-			hairParams[0].ppBuffers = &pBufferHairDepth;
-			hairParams[1].pName = "cbHairGlobal";
-			hairParams[1].ppBuffers = &pUniformBufferHairGlobal;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetHairClear, 2, hairParams);
-#endif
+			if (gSupportTextureAtomics)
+			{
+				hairParams[0].ppTextures = &pTextureHairDepth;
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetHairClear, 1, hairParams);
+			}
+			else
+			{
+				hairParams[0].ppBuffers = &pBufferHairDepth;
+				hairParams[1].pName = "cbHairGlobal";
+				hairParams[1].ppBuffers = &pUniformBufferHairGlobal;
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetHairClear, 2, hairParams);
+			}
 
 			uint32_t descriptorSetIndex = 0;
 			uint32_t shadowDescriptorSetIndex[2] = { 0 };
@@ -3027,20 +3044,26 @@ public:
 			}
 
 			hairParams[0].pName = "DepthsTexture";
-#ifndef METAL
-			hairParams[0].ppTextures = &pTextureHairDepth;
-#else
-			hairParams[0].ppBuffers = &pBufferHairDepth;
-#endif
+			if (gSupportTextureAtomics)
+			{
+				hairParams[0].ppTextures = &pTextureHairDepth;
+			}
+			else
+			{
+				hairParams[0].ppBuffers = &pBufferHairDepth;
+			}
 			hairParams[1].pName = "cbHairGlobal";
 			hairParams[1].ppBuffers = &pUniformBufferHairGlobal;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetHairDepthPeeling[0], 2, hairParams);
 
-#ifndef METAL
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetHairDepthResolve, 1, hairParams);
-#else
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetHairDepthResolve, 2, hairParams);
-#endif
+			if (gSupportTextureAtomics)
+			{
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetHairDepthResolve, 1, hairParams);
+			}
+			else
+			{
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetHairDepthResolve, 2, hairParams);
+			}
 
 			hairParams[0].pName = "cbPointLights";
 			hairParams[0].ppBuffers = &pUniformBufferPointLights;
@@ -4452,40 +4475,43 @@ public:
 		depthPeelingRenderTargetDesc.pName = "Depth peeling RT";
 		addRenderTarget(pRenderer, &depthPeelingRenderTargetDesc, &pRenderTargetDepthPeeling);
 
-#ifndef METAL
-		TextureDesc hairDepthsTextureDesc = {};
-		hairDepthsTextureDesc.mWidth = mSettings.mWidth;
-		hairDepthsTextureDesc.mHeight = mSettings.mHeight;
-		hairDepthsTextureDesc.mDepth = 1;
-		hairDepthsTextureDesc.mArraySize = 3;
-		hairDepthsTextureDesc.mMipLevels = 1;
-		hairDepthsTextureDesc.mSampleCount = SAMPLE_COUNT_1;
-		hairDepthsTextureDesc.mFormat = TinyImageFormat_R32_UINT;
-		hairDepthsTextureDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-		hairDepthsTextureDesc.mClearValue.r = 1.0f;
-		hairDepthsTextureDesc.mClearValue.g = 1.0f;
-		hairDepthsTextureDesc.mClearValue.b = 1.0f;
-		hairDepthsTextureDesc.mClearValue.a = 1.0f;
-		hairDepthsTextureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
-		hairDepthsTextureDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-		hairDepthsTextureDesc.pName = "Hair depths texture";
+		if (gSupportTextureAtomics)
+		{
+			TextureDesc hairDepthsTextureDesc = {};
+			hairDepthsTextureDesc.mWidth = mSettings.mWidth;
+			hairDepthsTextureDesc.mHeight = mSettings.mHeight;
+			hairDepthsTextureDesc.mDepth = 1;
+			hairDepthsTextureDesc.mArraySize = 3;
+			hairDepthsTextureDesc.mMipLevels = 1;
+			hairDepthsTextureDesc.mSampleCount = SAMPLE_COUNT_1;
+			hairDepthsTextureDesc.mFormat = TinyImageFormat_R32_UINT;
+			hairDepthsTextureDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+			hairDepthsTextureDesc.mClearValue.r = 1.0f;
+			hairDepthsTextureDesc.mClearValue.g = 1.0f;
+			hairDepthsTextureDesc.mClearValue.b = 1.0f;
+			hairDepthsTextureDesc.mClearValue.a = 1.0f;
+			hairDepthsTextureDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+			hairDepthsTextureDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+			hairDepthsTextureDesc.pName = "Hair depths texture";
 
-		TextureLoadDesc hairDepthsTextureLoadDesc = {};
-		hairDepthsTextureLoadDesc.pDesc = &hairDepthsTextureDesc;
-		hairDepthsTextureLoadDesc.ppTexture = &pTextureHairDepth;
-		addResource(&hairDepthsTextureLoadDesc, NULL);
-#else
-		BufferLoadDesc hairDepthsBufferLoadDesc = {};
-		hairDepthsBufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-		hairDepthsBufferLoadDesc.mDesc.mElementCount = mSettings.mWidth * mSettings.mHeight * 3;
-		hairDepthsBufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-		hairDepthsBufferLoadDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-		hairDepthsBufferLoadDesc.mDesc.mStructStride = sizeof(uint);
-		hairDepthsBufferLoadDesc.mDesc.mSize = hairDepthsBufferLoadDesc.mDesc.mElementCount * hairDepthsBufferLoadDesc.mDesc.mStructStride;
-		hairDepthsBufferLoadDesc.mDesc.pName = "Hair depths buffer";
-		hairDepthsBufferLoadDesc.ppBuffer = &pBufferHairDepth;
-		addResource(&hairDepthsBufferLoadDesc, NULL);
-#endif
+			TextureLoadDesc hairDepthsTextureLoadDesc = {};
+			hairDepthsTextureLoadDesc.pDesc = &hairDepthsTextureDesc;
+			hairDepthsTextureLoadDesc.ppTexture = &pTextureHairDepth;
+			addResource(&hairDepthsTextureLoadDesc, NULL);
+		}
+		else
+		{
+			BufferLoadDesc hairDepthsBufferLoadDesc = {};
+			hairDepthsBufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+			hairDepthsBufferLoadDesc.mDesc.mElementCount = mSettings.mWidth * mSettings.mHeight * 3;
+			hairDepthsBufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+			hairDepthsBufferLoadDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+			hairDepthsBufferLoadDesc.mDesc.mStructStride = sizeof(uint);
+			hairDepthsBufferLoadDesc.mDesc.mSize = hairDepthsBufferLoadDesc.mDesc.mElementCount * hairDepthsBufferLoadDesc.mDesc.mStructStride;
+			hairDepthsBufferLoadDesc.mDesc.pName = "Hair depths buffer";
+			hairDepthsBufferLoadDesc.ppBuffer = &pBufferHairDepth;
+			addResource(&hairDepthsBufferLoadDesc, NULL);
+		}
 
 		RenderTargetDesc fillColorsRenderTargetDesc = {};
 		fillColorsRenderTargetDesc.mWidth = mSettings.mWidth;
@@ -4575,11 +4601,14 @@ public:
 
 		removeRenderTarget(pRenderer, pRenderTargetFillColors);
 
-#ifndef METAL
-		removeResource(pTextureHairDepth);
-#else
-		removeResource(pBufferHairDepth);
-#endif
+		if (gSupportTextureAtomics)
+		{
+			removeResource(pTextureHairDepth);
+		}
+		else
+		{
+			removeResource(pBufferHairDepth);
+		}
 
 		removeRenderTarget(pRenderer, pRenderTargetDepthPeeling);
 	}

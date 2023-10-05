@@ -29,6 +29,7 @@
 #define PI 3.1415926
 #define e 2.71828183
 #define EPSILON 1e-7f
+#define TEXTURE_ATOMIC_SUPPORTED !defined(METAL)
 
 struct PointLight
 {
@@ -60,7 +61,7 @@ struct Camera
 #ifndef METAL
 	float __dumm;
 #endif
-	
+
 	float fAmbientLightIntensity;
 	int bUseEnvironmentLight;
 	float fEnvironmentLightIntensity;
@@ -97,14 +98,14 @@ RES(Tex2D(float), InvAlphaTexture,  UPDATE_FREQ_NONE, t6, binding = 7);
 #endif
 
 // TODO: fix this
-#ifdef METAL
-	RES(RWBuffer(uint), DepthsTexture,  UPDATE_FREQ_NONE, u0, binding = 6);
-#else
+#if TEXTURE_ATOMIC_SUPPORTED
 	#ifdef SHORT_CUT_RESOLVE_DEPTH
 		RES(Tex2DArray(uint), DepthsTexture,  UPDATE_FREQ_NONE, t4, binding = 6);
 	#elif defined(SHORT_CUT_DEPTH_PEELING) || defined(SHORT_CUT_CLEAR)
 		RES(RWTex2DArray(uint), DepthsTexture,  UPDATE_FREQ_NONE, u1, binding = 6);
 	#endif
+#else
+	RES(RWBuffer(uint), DepthsTexture,  UPDATE_FREQ_NONE, u0, binding = 6);
 #endif
 
 #endif
