@@ -762,6 +762,7 @@ public:
 	{
 		//testFindReverseStream();
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
 
 	// Generate sphere vertex buffer
 		if (!pSpherePoints) {

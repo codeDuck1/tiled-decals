@@ -2126,16 +2126,22 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 		initialCount -= pContext->mVk.mDebugUtilsExtension ? 1 : 0;
 		const uint32_t	userRequestedCount = (uint32_t)pDesc->mVk.mDeviceExtensionCount;
 		const char** wantedDeviceExtensions = NULL;
-		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount);
-		for (uint32_t i = 0; i < initialCount; ++i)
+		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount + 1);
+		uint32_t wantedExtensionCount = 0;
+		for (uint32_t i = 0; i < initialCount; ++i, ++wantedExtensionCount)
 		{
 			wantedDeviceExtensions[i] = gVkWantedDeviceExtensions[i];
 		}
-		for (uint32_t i = 0; i < userRequestedCount; ++i)
+		for (uint32_t i = 0; i < userRequestedCount; ++i, ++wantedExtensionCount)
 		{
 			wantedDeviceExtensions[initialCount + i] = pDesc->mVk.ppDeviceExtensions[i];
 		}
-		const uint32_t wanted_extension_count = (uint32_t)arrlen(wantedDeviceExtensions);
+#if defined(SHADER_STATS_AVAILABLE)
+		if (pDesc->mEnableShaderStats)
+		{
+			wantedDeviceExtensions[wantedExtensionCount++] = VK_AMD_SHADER_INFO_EXTENSION_NAME;
+		}
+#endif
 		uint32_t       count = 0;
 		vkEnumerateDeviceExtensionProperties(pGpu->mVk.pGpu, layer_name, &count, NULL);
 		if (count > 0)
@@ -2145,7 +2151,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 			vkEnumerateDeviceExtensionProperties(pGpu->mVk.pGpu, layer_name, &count, properties);
 			for (uint32_t j = 0; j < count; ++j)
 			{
-				for (uint32_t k = 0; k < wanted_extension_count; ++k)
+				for (uint32_t k = 0; k < wantedExtensionCount; ++k)
 				{
 					if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
 					{
@@ -2167,6 +2173,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 							pGpu->mVk.mAMDDrawIndirectCountExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_AMD_GCN_SHADER_EXTENSION_NAME) == 0)
 							pGpu->mVk.mAMDGCNShaderExtension = true;
+						if (strcmp(wantedDeviceExtensions[k], VK_AMD_SHADER_INFO_EXTENSION_NAME) == 0)
+							pGpu->mVk.mAMDShaderInfoExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) == 0)
 							pGpu->mVk.mDescriptorIndexingExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) == 0)
@@ -3000,16 +3008,22 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		initialCount -= pRenderer->pContext->mVk.mDebugUtilsExtension ? 1 : 0;
 		const uint32_t	userRequestedCount = (uint32_t)pDesc->mVk.mDeviceExtensionCount;
 		const char**	wantedDeviceExtensions = NULL;
-		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount);
-		for (uint32_t i = 0; i < initialCount; ++i)
+		arrsetlen(wantedDeviceExtensions, initialCount + userRequestedCount + 1);
+		uint32_t wantedExtensionCount = 0;
+		for (uint32_t i = 0; i < initialCount; ++i, ++wantedExtensionCount)
 		{
 			wantedDeviceExtensions[i] = gVkWantedDeviceExtensions[i];
 		}
-		for (uint32_t i = 0; i < userRequestedCount; ++i)
+		for (uint32_t i = 0; i < userRequestedCount; ++i, ++wantedExtensionCount)
 		{
 			wantedDeviceExtensions[initialCount + i] = pDesc->mVk.ppDeviceExtensions[i];
 		}
-		const uint32_t wanted_extension_count = (uint32_t)arrlen(wantedDeviceExtensions);
+#if defined(SHADER_STATS_AVAILABLE)
+		if (pDesc->mEnableShaderStats)
+		{
+			wantedDeviceExtensions[wantedExtensionCount++] = VK_AMD_SHADER_INFO_EXTENSION_NAME;
+		}
+#endif
 		uint32_t       count = 0;
 		vkEnumerateDeviceExtensionProperties(pRenderer->pGpu->mVk.pGpu, layer_name, &count, NULL);
 		if (count > 0)
@@ -3019,7 +3033,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			vkEnumerateDeviceExtensionProperties(pRenderer->pGpu->mVk.pGpu, layer_name, &count, properties);
 			for (uint32_t j = 0; j < count; ++j)
 			{
-				for (uint32_t k = 0; k < wanted_extension_count; ++k)
+				for (uint32_t k = 0; k < wantedExtensionCount; ++k)
 				{
 					if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
 					{
@@ -3194,6 +3208,11 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	if (pGpu->mVk.mAMDGCNShaderExtension)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded AMD GCN Shader extension");
+	}
+
+	if (pGpu->mVk.mAMDShaderInfoExtension)
+	{
+		LOGF(LogLevel::eINFO, "Successfully loaded AMD Shader Info extension");
 	}
 
 	if (pGpu->mVk.mDescriptorIndexingExtension)
@@ -3409,6 +3428,9 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 		{
 			RendererContextDesc contextDesc = {};
 			contextDesc.mEnableGpuBasedValidation = pDesc->mEnableGpuBasedValidation;
+#if defined(SHADER_STATS_AVAILABLE)
+			contextDesc.mEnableShaderStats = pDesc->mEnableShaderStats;
+#endif
 			contextDesc.mD3D11Supported = pDesc->mD3D11Supported;
 			contextDesc.mGLESSupported = pDesc->mGLESSupported;
 #if defined(ANDROID)
@@ -6904,6 +6926,10 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 		}
 	}
 
+#if defined(SHADER_STATS_AVAILABLE)
+	// Both members in union have pShaderProgram at same offset
+	(*ppPipeline)->mVk.mShaderStages = pDesc->mComputeDesc.pShaderProgram->mStages;
+#endif
 	addPipelineDependencies(*ppPipeline, pDesc);
 
 	if (*ppPipeline && pDesc->pName)
@@ -6969,6 +6995,75 @@ void vk_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache,
 		CHECK_VKRESULT(vkGetPipelineCacheData(pRenderer->mVk.pDevice, pPipelineCache->mVk.pCache, pSize, pData));
 	}
 }
+
+#if defined(SHADER_STATS_AVAILABLE)
+void vk_getPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
+{
+	*pOutStats = {};
+	if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
+	{
+		return;
+	}
+
+	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
+	{
+		if (!(pPipeline->mVk.mShaderStages & (1 << i)))
+		{
+			continue;
+		}
+		VkShaderStageFlagBits stage = (VkShaderStageFlagBits)util_to_vk_shader_stage_flags(ShaderStage(1 << i));
+		VkShaderStatisticsInfoAMD statsAMD = {};
+		size_t dataSize = sizeof(statsAMD);
+		VkResult res = vkGetShaderInfoAMD(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, stage, VK_SHADER_INFO_TYPE_STATISTICS_AMD, &dataSize, &statsAMD);
+		if (VK_SUCCESS != res)
+		{
+			continue;
+		}
+		ShaderStats* stats = &pOutStats->mStats[i];
+		stats->mValid = true;
+		stats->mUsedVgprs = statsAMD.resourceUsage.numUsedVgprs;
+		stats->mUsedSgprs = statsAMD.resourceUsage.numUsedSgprs;
+		stats->mLdsSizePerLocalWorkGroup = statsAMD.resourceUsage.ldsSizePerLocalWorkGroup;
+		stats->mLdsUsageSizeInBytes = (uint32_t)statsAMD.resourceUsage.ldsUsageSizeInBytes;
+		stats->mScratchMemUsageInBytes = (uint32_t)statsAMD.resourceUsage.scratchMemUsageInBytes;
+		stats->mPhysicalVgprs = statsAMD.numPhysicalVgprs;
+		stats->mPhysicalSgprs = statsAMD.numPhysicalSgprs;
+		stats->mAvailableVgprs = statsAMD.numAvailableVgprs;
+		stats->mAvailableVgprs = statsAMD.numAvailableSgprs;
+		COMPILE_ASSERT(sizeof(stats->mComputeWorkGroupSize) == sizeof(statsAMD.computeWorkGroupSize));
+		memcpy(stats->mComputeWorkGroupSize, statsAMD.computeWorkGroupSize, sizeof(statsAMD.computeWorkGroupSize));
+
+		if (generateDisassembly)
+		{
+			dataSize = 0;
+			res = vkGetShaderInfoAMD(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, stage, VK_SHADER_INFO_TYPE_DISASSEMBLY_AMD, &dataSize, NULL);
+			if (VK_SUCCESS != res)
+			{
+				continue;
+			}
+			pOutStats->mStats[i].mVk.mDisassemblySize = (uint32_t)dataSize;
+			pOutStats->mStats[i].mVk.pDisassemblyAMD = tf_malloc(dataSize);
+			vkGetShaderInfoAMD(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, stage, VK_SHADER_INFO_TYPE_DISASSEMBLY_AMD, &dataSize, pOutStats->mStats[i].mVk.pDisassemblyAMD);
+		}
+	}
+}
+
+void vk_freePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
+{
+	if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
+	{
+		return;
+	}
+
+	for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
+	{
+		if (!pStats->mStats[i].mVk.pDisassemblyAMD)
+		{
+			tf_free(pStats->mStats[i].mVk.pDisassemblyAMD);
+		}
+	}
+}
+#endif
 /************************************************************************/
 // Command buffer functions
 /************************************************************************/
@@ -8866,6 +8961,10 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	addPipelineCache = vk_addPipelineCache;
 	getPipelineCacheData = vk_getPipelineCacheData;
 	removePipelineCache = vk_removePipelineCache;
+#if defined(SHADER_STATS_AVAILABLE)
+	getPipelineStats = vk_getPipelineStats;
+	freePipelineStats = vk_freePipelineStats;
+#endif
 
 	// Descriptor Set functions
 	addDescriptorSet = vk_addDescriptorSet;

@@ -69,6 +69,10 @@ removePipelineFn				removePipeline;
 addPipelineCacheFn				addPipelineCache;
 getPipelineCacheDataFn			getPipelineCacheData;
 removePipelineCacheFn			removePipelineCache;
+#if defined(SHADER_STATS_AVAILABLE)
+getPipelineStatsFn				getPipelineStats;
+freePipelineStatsFn				freePipelineStats;
+#endif
 
 // Descriptor Set functions
 addDescriptorSetFn				addDescriptorSet;

@@ -7029,6 +7029,10 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	addPipelineCache = d3d12_addPipelineCache;
 	getPipelineCacheData = d3d12_getPipelineCacheData;
 	removePipelineCache = d3d12_removePipelineCache;
+#if defined(SHADER_STATS_AVAILABLE)
+	getPipelineStats = NULL;
+	freePipelineStats = NULL;
+#endif
 
 	// Descriptor Set functions
 	addDescriptorSet = d3d12_addDescriptorSet;

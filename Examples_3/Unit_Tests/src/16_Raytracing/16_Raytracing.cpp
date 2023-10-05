@@ -157,11 +157,16 @@ public:
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
+		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+
 		/************************************************************************/
 		// 01 Init Raytracing
 		/************************************************************************/
 		RendererDesc settings = {};
 		settings.mShaderTarget = SHADER_TARGET_6_3;
+#if defined(SHADER_STATS_AVAILABLE)
+		settings.mEnableShaderStats = true;
+#endif
 		initRenderer(GetName(), &settings, &pRenderer);
 
 		gRaytracingTechniqueSupported[RAY_QUERY] = pRenderer->pGpu->mSettings.mRayQuerySupported;
@@ -1179,6 +1184,30 @@ public:
 			pipelineDesc.pRootSignature = pRootSignature[RAY_QUERY];
 			pipelineDesc.pShaderProgram = pShaderRayQuery;
 			addPipeline(pRenderer, &rtPipelineDesc, &pPipeline[RAY_QUERY]);
+
+#if defined(SHADER_STATS_AVAILABLE)
+			if (getPipelineStats)
+			{
+				PipelineStats pipelineStats = {};
+				getPipelineStats(pRenderer, pPipeline[RAY_QUERY], false, &pipelineStats);
+				ShaderStats& stats = pipelineStats.mStats[SHADER_STAGE_INDEX_COMP];
+				if (stats.mValid)
+				{
+					LOGF(eINFO, "Ray query shader stats\n"
+						"    VGPRS         : Used %u / Physical %u / Available %u\n"
+						"    SGPRS         : Used %u / Physical %u / Available %u\n"
+						"    LDS size      : %u\n"
+						"    LDS usage     : %u\n"
+						"    Scratch usage : %u\n",
+						stats.mUsedVgprs, stats.mPhysicalVgprs, stats.mAvailableVgprs,
+						stats.mUsedSgprs, stats.mPhysicalSgprs, stats.mAvailableSgprs,
+						stats.mLdsSizePerLocalWorkGroup,
+						stats.mLdsUsageSizeInBytes,
+						stats.mScratchMemUsageInBytes);
+				}
+				freePipelineStats(pRenderer, &pipelineStats);
+			}
+#endif
 		}
 
 #if USE_DENOISER
