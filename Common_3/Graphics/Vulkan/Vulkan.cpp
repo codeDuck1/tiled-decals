@@ -7029,7 +7029,7 @@ void vk_getPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generate
 		stats->mPhysicalVgprs = statsAMD.numPhysicalVgprs;
 		stats->mPhysicalSgprs = statsAMD.numPhysicalSgprs;
 		stats->mAvailableVgprs = statsAMD.numAvailableVgprs;
-		stats->mAvailableVgprs = statsAMD.numAvailableSgprs;
+		stats->mAvailableSgprs = statsAMD.numAvailableSgprs;
 		COMPILE_ASSERT(sizeof(stats->mComputeWorkGroupSize) == sizeof(statsAMD.computeWorkGroupSize));
 		memcpy(stats->mComputeWorkGroupSize, statsAMD.computeWorkGroupSize, sizeof(statsAMD.computeWorkGroupSize));
 
