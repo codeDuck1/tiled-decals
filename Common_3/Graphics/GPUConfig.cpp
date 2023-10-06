@@ -60,11 +60,25 @@ typedef enum Field
 	VendorID,
 	VRAM,
 	WaveOpsSupport,
+	MultiDrawIndirect,
+	IndirectRootConstant,
+	BuiltinDrawID,
+	IndirectCommandBuffer,
+	GeometryShaderSupported,
+	HDRSupported,
+	TimestampQueries,
+	OcclusionQueries,
+	PipelineStatsQueries,
+	AllowBufferTextureInSameHeap,
+	RayPipelineSupported,
+	SoftwareVRSSupported,
+	TessellationIndirectDrawSupported,
+	CubeMapTextureArraySupported,
 } Field;
 
 // ------ Interpreting Helpers ------ //
 Field stringToField(const char* str);
-const char* fieldToString(Field field); 
+const char* fieldToString(Field field);
 uint64_t getFieldValue(Field, GPUSettings const*);
 bool compare(const char* cmp, uint64_t, uint64_t);
 bool compare(const char* cmp, const char*, const char*);
@@ -137,7 +151,7 @@ GpuVendor getVendorID(const char* vendorName)
 	}
 	else if (contains(lowerCase, "amd")) {
 		return GPU_VENDOR_AMD;
-	} 
+	}
 	else if (contains(lowerCase, "qualcomm"))
 	{
 		return GPU_VENDOR_QCOM;
@@ -268,7 +282,7 @@ void parseGPUSelectionRules(GPUComparisonChoice* pGpuComparisonChoices, uint32_t
 							LOGF(eDEBUG, "Extended Config| GPU selection invalid Field name: '%s'.", fieldName);
 						}
 
-						// finish current rule  
+						// finish current rule
 						currentRule += strspn(currentRule, " <=>!,");
 						rulesBegin = currentRule;
 					}
@@ -323,7 +337,7 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 
 	typedef bool (*DeviceBetterFn)(GPUSettings* testSettings, GPUSettings* refSettings, GPUComparisonChoice* choices, uint32_t nbChoices);
 	DeviceBetterFn isDeviceBetterThan = [](GPUSettings* testSettings, GPUSettings* refSettings, GPUComparisonChoice* choices, uint32_t nbChoices) -> bool {
-		
+
 		for (uint32_t choiceIndex = 0; choiceIndex < nbChoices; choiceIndex++)
 		{
 			GPUComparisonChoice* currentGPUChoice = &choices[choiceIndex];
@@ -361,7 +375,7 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 								nonChosenValue, currentRule->comparator, currentRule->comparatorValue);
 						}
 						else {
-							LOGF(eINFO, "%s::%s: %llu >= %s::%s: %llu return true", chosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field), chosenValue, 
+							LOGF(eINFO, "%s::%s: %llu >= %s::%s: %llu return true", chosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field), chosenValue,
 																				  nonChosenSettings->mGpuVendorPreset.mGpuName, fieldToString(currentRule->field), nonChosenValue);
 						}
 						// return if test is better than ref
@@ -532,6 +546,20 @@ Field stringToField(const char* str)
 	if (strcmp(str, "vendorid") == 0)							return Field::VendorID;
 	if (strcmp(str, "vram") == 0)								return Field::VRAM;
 	if (strcmp(str, "waveopssupport") == 0)						return Field::WaveOpsSupport;
+	if (strcmp(str, "multidrawindirect") == 0)					return Field::MultiDrawIndirect;
+	if (strcmp(str, "indirectrootconstant") == 0)				return Field::IndirectRootConstant;
+	if (strcmp(str, "builtindrawid") == 0)						return Field::BuiltinDrawID;
+	if (strcmp(str, "indirectcommandbuffer") == 0)				return Field::IndirectCommandBuffer;
+	if (strcmp(str, "geometryshadersupported") == 0)			return Field::GeometryShaderSupported;
+	if (strcmp(str, "hdrsupported") == 0)						return Field::HDRSupported;
+	if (strcmp(str, "timestampqueries") == 0)					return Field::TimestampQueries;
+	if (strcmp(str, "occlusionqueries") == 0)					return Field::OcclusionQueries;
+	if (strcmp(str, "pipelinestatsqueries") == 0)				return Field::PipelineStatsQueries;
+	if (strcmp(str, "allowbuffertextureinsameheap") == 0)		return Field::AllowBufferTextureInSameHeap;
+	if (strcmp(str, "raypipelinesupported") == 0)				return Field::RayPipelineSupported;
+	if (strcmp(str, "softwarevrssupported") == 0)				return Field::SoftwareVRSSupported;
+	if (strcmp(str, "tessellationindirectdrawsupported") == 0)	return Field::TessellationIndirectDrawSupported;
+	if (strcmp(str, "cubemaptexturearraysupported") == 0)		return Field::CubeMapTextureArraySupported;
 
 	return Field::Invalid;
 }
@@ -553,6 +581,20 @@ const char* fieldToString(Field field)
 		case Field::VendorID: return "vendorid";
 		case Field::VRAM: return "vram";
 		case Field::WaveOpsSupport: return "waveopssupport";
+		case Field::MultiDrawIndirect: return "multidrawindirect";
+		case Field::IndirectRootConstant: return "indirectrootconstant";
+		case Field::BuiltinDrawID: return "builtindrawid";
+		case Field::IndirectCommandBuffer: return "indirectcommandbuffer";
+		case Field::GeometryShaderSupported: return "geometryshadersupported";
+		case Field::HDRSupported: return "hdrsupported";
+		case Field::TimestampQueries: return "timestampqueries";
+		case Field::OcclusionQueries: return "occlusionqueries";
+		case Field::PipelineStatsQueries: return "pipelinestatsqueries";
+		case Field::AllowBufferTextureInSameHeap: return "allowbuffertextureinsameheap";
+		case Field::RayPipelineSupported: return "raypipelinesupported";
+		case Field::SoftwareVRSSupported: return "softwarevrssupported";
+		case Field::TessellationIndirectDrawSupported: return "tessellationindirectdrawsupported";
+		case Field::CubeMapTextureArraySupported: return "cubemaptexturearraysupported";
 
 		default: return "invalid";
 	}
@@ -597,10 +639,52 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 	case Field::WaveOpsSupport:
 		return (uint64_t)pSettings->mWaveOpsSupportFlags;
 
-#if defined(METAL) && !defined(TARGET_IOS)
+	case Field::MultiDrawIndirect:
+		return (uint64_t)pSettings->mMultiDrawIndirect;
+
+	case Field::IndirectRootConstant:
+		return (uint64_t)pSettings->mIndirectRootConstant;
+
+	case Field::BuiltinDrawID:
+		return (uint64_t)pSettings->mBuiltinDrawID;
+
+	case Field::IndirectCommandBuffer:
+		return (uint64_t)pSettings->mIndirectCommandBuffer;
+
+	case Field::GeometryShaderSupported:
+		return (uint64_t)pSettings->mGeometryShaderSupported;
+
+	case Field::HDRSupported:
+		return (uint64_t)pSettings->mHDRSupported;
+
+	case Field::TimestampQueries:
+		return (uint64_t)pSettings->mTimestampQueries;
+
+	case Field::OcclusionQueries:
+		return (uint64_t)pSettings->mOcclusionQueries;
+
+	case Field::PipelineStatsQueries:
+		return (uint64_t)pSettings->mPipelineStatsQueries;
+
+	case Field::AllowBufferTextureInSameHeap:
+		return (uint64_t)pSettings->mAllowBufferTextureInSameHeap;
+
+	case Field::RayPipelineSupported:
+		return (uint64_t)pSettings->mRayPipelineSupported;
+
+	case Field::SoftwareVRSSupported:
+		return (uint64_t)pSettings->mSoftwareVRSSupported;
+#if defined(METAL)
+	case Field::TessellationIndirectDrawSupported:
+		return (uint64_t)pSettings->mTessellationIndirectDrawSupported;
+
+	case Field::CubeMapTextureArraySupported:
+		return (uint64_t)pSettings->mCubeMapTextureArraySupported;
+#if defined(TARGET_MACOS)
 	case Field::IsHeadLess:
 		return pSettings->mIsHeadLess;
-#endif
+#endif // TARGET_MACOS
+#endif // METAL
 
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	case Field::DirectXFeatureLevel:
