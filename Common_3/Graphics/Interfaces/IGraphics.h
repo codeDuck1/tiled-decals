@@ -2988,10 +2988,9 @@ typedef struct GPUSettings
 	uint32_t            mHeaps : 1;
 	uint32_t            mPlacementHeaps : 1;
 	uint32_t            mTessellationIndirectDrawSupported : 1;
-#if defined(TARGET_IOS)
-	/// Whether or not this iOS device can handle vertex-offset drawIndexed calls.
 	uint32_t            mDrawIndexVertexOffsetSupported : 1;
-#else
+	uint32_t            mCubeMapTextureArraySupported: 1;
+#if !defined(TARGET_IOS)
 	uint32_t            mIsHeadLess : 1; // indicates whether a GPU device does not have a connection to a display.
 #endif
 #endif

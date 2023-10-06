@@ -155,22 +155,16 @@ int getSizeFromDataType(MTLDataType dataType)
 		case MTLDataTypeBool2: return 2;
 		case MTLDataTypeBool3: return 3;
 		case MTLDataTypeBool4: return 4;
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 		case MTLDataTypeTexture: return 8;
 		case MTLDataTypePointer: return 8;
 		case MTLDataTypeSampler: return 0;
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 		case MTLDataTypeIndirectCommandBuffer: return 0;
-#endif
 #if defined(MTL_RAYTRACING_AVAILABLE)
 		case MTLDataTypeInstanceAccelerationStructure:
 		case MTLDataTypePrimitiveAccelerationStructure:
 			return 0;
 #endif
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFER_INHERIT_PIPELINE)
 		case MTLDataTypeRenderPipeline: return 0;
-#endif
-#endif
 		default: break;
 	}
 	ASSERT(0 && "Unknown metal type");
@@ -190,22 +184,16 @@ inline FORGE_CONSTEXPR TextureDimension getTextureDimFromType(MTLTextureType typ
 		case MTLTextureType3D: return TEXTURE_DIM_3D;
 		default: break;
 	}
-	
-	if (@available(macOS 10.11, iOS 11.0, *))
+
+	if (MTLTextureTypeCubeArray == type)
 	{
-		if (MTLTextureTypeCubeArray == type)
-		{
-			return TEXTURE_DIM_CUBE_ARRAY;
-		}
-		if (@available(macOS 10.14, iOS 14.0, *))
-		{
-			if (MTLTextureType2DMultisampleArray == type)
-			{
-				return TEXTURE_DIM_2DMS_ARRAY;
-			}
-		}
+		return TEXTURE_DIM_CUBE_ARRAY;
 	}
-	
+	if (MTLTextureType2DMultisampleArray == type)
+	{
+		return TEXTURE_DIM_2DMS_ARRAY;
+	}
+
 	return TEXTURE_DIM_UNDEFINED;
 }
 
@@ -220,86 +208,81 @@ bool isInputVertexBuffer(const BufferInfo& bufferInfo, ShaderStage shaderStage)
 static uint32_t reflectShaderStruct(ShaderReflectionInfo* info, unsigned int bufferIndex, unsigned long parentOffset, MTLStructType* structObj)
 {
 	uint32_t totalSize = 0;
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	for (MTLStructMember* member in structObj.members)
 	{
-		for (MTLStructMember* member in structObj.members)
+		BufferStructMember bufferMember;
+		strlcpy(bufferMember.name, [member.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+		bufferMember.bufferIndex = bufferIndex;
+		bufferMember.offset = member.offset + parentOffset;
+		bufferMember.descriptor.mDataType = member.dataType;
+		bufferMember.descriptor.mArgumentIndex = (uint32_t)member.argumentIndex;
+		bufferMember.descriptor.mBufferIndex = bufferIndex;
+		bufferMember.descriptor.mTextureType = MTLTextureType1D;
+		bufferMember.descriptor.mAccessType = MTLArgumentAccessReadOnly;
+		bufferMember.descriptor.mAlignment = 0;
+		bufferMember.descriptor.mArrayLength = 0;
+
+		//  process each MTLStructMember
+		if (member.dataType == MTLDataTypeStruct)
 		{
-			BufferStructMember bufferMember;
-			strlcpy(bufferMember.name, [member.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-			bufferMember.bufferIndex = bufferIndex;
-			bufferMember.offset = member.offset + parentOffset;
-			bufferMember.descriptor.mDataType = member.dataType;
-			bufferMember.descriptor.mArgumentIndex = (uint32_t)member.argumentIndex;
-			bufferMember.descriptor.mBufferIndex = bufferIndex;
-			bufferMember.descriptor.mTextureType = MTLTextureType1D;
-			bufferMember.descriptor.mAccessType = MTLArgumentAccessReadOnly;
-			bufferMember.descriptor.mAlignment = 0;
-			bufferMember.descriptor.mArrayLength = 0;
+			MTLStructType* nestedStruct = member.structType;
+			if (nestedStruct != nil)
+				bufferMember.sizeInBytes = reflectShaderStruct(info, bufferIndex, bufferMember.offset, nestedStruct);
+			else
+				bufferMember.sizeInBytes = getSizeFromDataType(bufferMember.descriptor.mDataType);
+		}
+		else if (member.dataType == MTLDataTypeArray)
+		{
+			bufferMember.descriptor.mArrayLength = (uint32_t)member.arrayType.arrayLength;
 
-			//  process each MTLStructMember
-			if (member.dataType == MTLDataTypeStruct)
+			bufferMember.descriptor.mDataType = member.arrayType.elementType;
+
+			ASSERT(member.arrayType != nil);
+			int arrayLength = (int)member.arrayType.arrayLength;
+			if (member.arrayType.elementType == MTLDataTypeStruct)
 			{
-				MTLStructType* nestedStruct = member.structType;
-				if (nestedStruct != nil)
-					bufferMember.sizeInBytes = reflectShaderStruct(info, bufferIndex, bufferMember.offset, nestedStruct);
-				else
-					bufferMember.sizeInBytes = getSizeFromDataType(bufferMember.descriptor.mDataType);
-			}
-			else if (member.dataType == MTLDataTypeArray)
-			{
-				bufferMember.descriptor.mArrayLength = (uint32_t)member.arrayType.arrayLength;
-
-				bufferMember.descriptor.mDataType = member.arrayType.elementType;
-
-				ASSERT(member.arrayType != nil);
-				int arrayLength = (int)member.arrayType.arrayLength;
-				if (member.arrayType.elementType == MTLDataTypeStruct)
-				{
-					MTLStructType* nestedStruct = member.arrayType.elementStructType;
-					bufferMember.sizeInBytes = reflectShaderStruct(info, bufferIndex, bufferMember.offset, nestedStruct) * arrayLength;
-				}
-				else
-				{
-					if (MTLDataTypePointer == member.arrayType.elementType)
-					{
-						bufferMember.descriptor.mAccessType = member.arrayType.elementPointerType.access;
-						bufferMember.descriptor.mAlignment = member.arrayType.elementPointerType.alignment;
-					}
-					else if (MTLDataTypeTexture == member.arrayType.elementType)
-					{
-						bufferMember.descriptor.mAccessType = member.arrayType.elementTextureReferenceType.access;
-						bufferMember.descriptor.mTextureType = member.arrayType.elementTextureReferenceType.textureType;
-					}
-					bufferMember.sizeInBytes = getSizeFromDataType(member.arrayType.elementType) * arrayLength;
-				}
-			}
-			else if (member.dataType == MTLDataTypeTexture)
-			{
-				bufferMember.descriptor.mAccessType = member.textureReferenceType.access;
-				bufferMember.descriptor.mTextureType = member.textureReferenceType.textureType;
-
-				bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
-			}
-			else if (member.dataType == MTLDataTypePointer)
-			{
-				bufferMember.descriptor.mAccessType = member.pointerType.access;
-				bufferMember.descriptor.mAlignment = member.pointerType.alignment;
-
-				bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
+				MTLStructType* nestedStruct = member.arrayType.elementStructType;
+				bufferMember.sizeInBytes = reflectShaderStruct(info, bufferIndex, bufferMember.offset, nestedStruct) * arrayLength;
 			}
 			else
 			{
-				// member is neither struct nor array
-				// analyze it; no need to drill down further
-				bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
+				if (MTLDataTypePointer == member.arrayType.elementType)
+				{
+					bufferMember.descriptor.mAccessType = member.arrayType.elementPointerType.access;
+					bufferMember.descriptor.mAlignment = member.arrayType.elementPointerType.alignment;
+				}
+				else if (MTLDataTypeTexture == member.arrayType.elementType)
+				{
+					bufferMember.descriptor.mAccessType = member.arrayType.elementTextureReferenceType.access;
+					bufferMember.descriptor.mTextureType = member.arrayType.elementTextureReferenceType.textureType;
+				}
+				bufferMember.sizeInBytes = getSizeFromDataType(member.arrayType.elementType) * arrayLength;
 			}
-
-			arrpush(info->variableMembers, bufferMember);
-			totalSize += bufferMember.sizeInBytes;
 		}
+		else if (member.dataType == MTLDataTypeTexture)
+		{
+			bufferMember.descriptor.mAccessType = member.textureReferenceType.access;
+			bufferMember.descriptor.mTextureType = member.textureReferenceType.textureType;
+
+			bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
+		}
+		else if (member.dataType == MTLDataTypePointer)
+		{
+			bufferMember.descriptor.mAccessType = member.pointerType.access;
+			bufferMember.descriptor.mAlignment = member.pointerType.alignment;
+
+			bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
+		}
+		else
+		{
+			// member is neither struct nor array
+			// analyze it; no need to drill down further
+			bufferMember.sizeInBytes = getSizeFromDataType(member.dataType);
+		}
+
+		arrpush(info->variableMembers, bufferMember);
+		totalSize += bufferMember.sizeInBytes;
 	}
-#endif
 
 	return totalSize;
 }
@@ -327,12 +310,7 @@ static void reflectShaderBufferArgument(ShaderReflectionInfo* info, MTLArgument*
 	bufferInfo.sizeInBytes = arg.bufferDataSize;
 	bufferInfo.alignment = arg.bufferAlignment;
 	bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		bufferInfo.isArgBuffer = arg.bufferPointerType.elementIsArgumentBuffer;
-	}
-#endif
+	bufferInfo.isArgBuffer = arg.bufferPointerType.elementIsArgumentBuffer;
 
 	arrpush(info->buffers, bufferInfo);
 }
@@ -352,10 +330,7 @@ static void reflectShaderTextureArgument(ShaderReflectionInfo* info, MTLArgument
 	textureInfo.slotIndex = (uint32_t)arg.index;
 	textureInfo.type = arg.textureType;
 	textureInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		textureInfo.arrayLength = (int)arg.arrayLength;
-	}
+	textureInfo.arrayLength = (int)arg.arrayLength;
 	arrpush(info->textures, textureInfo);
 }
 
@@ -402,6 +377,103 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 #endif
 	}
 }
+
+#ifdef ENABLE_REFLECTION_BINDING_API
+// Even though calling API is available since macOS 13.0 and iOS 16.0
+// corresponding SDKs are broken - they have wrong enumeration name.
+API_AVAILABLE(macos(14.0), ios(17.0))
+static void reflectShaderBufferArgument(ShaderReflectionInfo* info, id<MTLBufferBinding> binding)
+{
+	if (binding.bufferDataType == MTLDataTypeStruct)
+	{
+		// We do this for constant buffer initialization. Constant buffers are always defined in structs,
+		// so we only care about structs here.
+		MTLStructType* theStruct = binding.bufferStructType;
+		if (!theStruct)
+		{
+			return;
+		}
+		reflectShaderStruct(info, (uint32_t)binding.index, 0, theStruct);
+	}
+
+	if ([binding.name hasPrefix:@"_fslS"]) return;
+
+	// Reflect buffer info
+	BufferInfo bufferInfo = {};
+	strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+	bufferInfo.bufferIndex = (uint32_t)binding.index;
+	bufferInfo.sizeInBytes = binding.bufferDataSize;
+	bufferInfo.alignment = binding.bufferAlignment;
+	bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+	bufferInfo.isArgBuffer = binding.bufferPointerType.elementIsArgumentBuffer;
+
+	arrpush(info->buffers, bufferInfo);
+}
+
+API_AVAILABLE(macos(14.0), ios(17.0))
+static void reflectShaderSamplerArgument(ShaderReflectionInfo* info, id<MTLBinding> binding)
+{
+	SamplerInfo samplerInfo;
+	strlcpy(samplerInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+	samplerInfo.slotIndex = (uint32_t)binding.index;
+	arrpush(info->samplers, samplerInfo);
+}
+
+API_AVAILABLE(macos(14.0), ios(17.0))
+static void reflectShaderTextureArgument(ShaderReflectionInfo* info, id<MTLTextureBinding> binding)
+{
+	TextureInfo textureInfo;
+	strlcpy(textureInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+	textureInfo.slotIndex = (uint32_t)binding.index;
+	textureInfo.type = binding.textureType;
+	textureInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+	textureInfo.arrayLength = (int)binding.arrayLength;
+	arrpush(info->textures, textureInfo);
+}
+
+#if defined(MTL_RAYTRACING_AVAILABLE)
+API_AVAILABLE(macos(14.0), ios(17.0))
+static void reflectShaderASArgument(ShaderReflectionInfo* info, id<MTLBinding> binding)
+{
+	// Reflect buffer info
+	BufferInfo bufferInfo = {};
+	strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+	bufferInfo.bufferIndex = (uint32_t)binding.index;
+	bufferInfo.sizeInBytes = 0;
+	bufferInfo.alignment = 0;
+	bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+	bufferInfo.isAccelerationStructure = true;
+	arrpush(info->buffers, bufferInfo);
+}
+#endif
+
+API_AVAILABLE(macos(14.0), ios(17.0))
+static void reflectShader(ShaderReflectionInfo* info, NSArray<id<MTLBinding>>* 	bindings)
+{
+	for (id<MTLBinding> binding in bindings)
+	{
+		if (binding.type == MTLBindingTypeBuffer)
+		{
+			reflectShaderBufferArgument(info, binding);
+		}
+		else if (binding.type == MTLBindingTypeSampler)
+		{
+			reflectShaderSamplerArgument(info, binding);
+		}
+		else if (binding.type == MTLBindingTypeTexture)
+		{
+			reflectShaderTextureArgument(info, binding);
+		}
+#if defined(MTL_RAYTRACING_AVAILABLE)
+		else if (binding.type == MTLBindingTypeInstanceAccelerationStructure ||
+				binding.type == MTLBindingTypePrimitiveAccelerationStructure)
+		{
+			reflectShaderASArgument(info, binding);
+		}
+#endif
+	}
+}
+#endif // ENABLE_REFLECTION_BINDING_API
 
 static uint32_t calculateNamePoolSize(const ShaderReflectionInfo* shaderReflectionInfo)
 {
@@ -451,7 +523,7 @@ void addShaderResource(
 	ShaderResource* pResources, uint32_t idx, DescriptorType type, uint32_t bindingPoint, size_t sizeInBytes, size_t alignment,
 	ShaderStage shaderStage, char** ppCurrentName, char* name)
 {
-	
+
 	uint32_t set = DESCRIPTOR_UPDATE_FREQ_NONE + 10;
 	if( 0 == strncmp(name, "_fsl", 4) )
 	{
@@ -467,7 +539,7 @@ void addShaderResource(
 		}
 		name++;
 	}
-	
+
 	pResources[idx].type = type;
 	pResources[idx].set = set;
 	pResources[idx].reg = bindingPoint;
@@ -515,7 +587,16 @@ void mtl_createShaderReflection(
 			return;
 		}
 
-		reflectShader(&reflectionInfo, ref.arguments);
+#ifdef ENABLE_REFLECTION_BINDING_API
+		if (@available(macOS 14.0, iOS 17.0, *))
+		{
+			reflectShader(&reflectionInfo, ref.bindings);
+		}
+		else
+#endif // ENABLE_REFLECTION_BINDING_API
+		{
+			reflectShader(&reflectionInfo, ref.arguments);
+		}
 
 		shader->mNumThreadsPerGroup[0] = pOutReflection->mNumThreadsPerGroup[0];
 		shader->mNumThreadsPerGroup[1] = pOutReflection->mNumThreadsPerGroup[1];
@@ -530,7 +611,7 @@ void mtl_createShaderReflection(
 
 		uint maxColorAttachments = MAX_RENDER_TARGET_ATTACHMENTS;
 #ifdef TARGET_IOS
-		if (![pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily2_v1])
+		if (![pRenderer->pDevice supportsFamily:MTLGPUFamilyApple2])
 			maxColorAttachments = 4;
 #endif
 		for (uint i = 0; i < maxColorAttachments; i++)
@@ -591,14 +672,9 @@ void mtl_createShaderReflection(
 
 		vertexDesc.layouts[0].stride = MAX_VERTEX_ATTRIBS * sizeof(float);
 		vertexDesc.layouts[0].stepRate = 1;
-#if defined(ENABLE_TESSELLATION)
-		if (@available(macOS 10.12, iOS 10.0, *))
-		{
-			vertexDesc.layouts[0].stepFunction = shader->pVertexShader.patchType != MTLPatchTypeNone
-													 ? MTLVertexStepFunctionPerPatchControlPoint
-													 : MTLVertexStepFunctionPerVertex;
-		}
-#endif
+		vertexDesc.layouts[0].stepFunction = shader->pVertexShader.patchType != MTLPatchTypeNone
+													? MTLVertexStepFunctionPerPatchControlPoint
+													: MTLVertexStepFunctionPerVertex;
 
 		renderPipelineDesc.vertexDescriptor = vertexDesc;
 
@@ -606,10 +682,7 @@ void mtl_createShaderReflection(
 		// for layered rendering, metal requires the primitive topology beforehand.
 		// if no prim. topo. is specified and shader reflection finds 'render_target_array_index'
 		// pipelineState won't be created.
-		if (@available(macOS 10.11, iOS 12.0, *))
-		{
-			renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
-		}
+		renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint;
 
 		MTLRenderPipelineReflection* ref;
 		id<MTLRenderPipelineState>   pipelineState = [pRenderer->pDevice newRenderPipelineStateWithDescriptor:renderPipelineDesc
@@ -624,17 +697,37 @@ void mtl_createShaderReflection(
 			return;
 		}
 
-		if (shaderStage == SHADER_STAGE_VERT)
+#ifdef ENABLE_REFLECTION_BINDING_API
+		if (@available(macOS 14.0, iOS 17.0, *))
 		{
-			reflectShader(&reflectionInfo, ref.vertexArguments);
-		}
-		else if (shaderStage == SHADER_STAGE_FRAG)
-		{
-			reflectShader(&reflectionInfo, ref.fragmentArguments);
+			if (shaderStage == SHADER_STAGE_VERT)
+			{
+				reflectShader(&reflectionInfo, ref.vertexBindings);
+			}
+			else if (shaderStage == SHADER_STAGE_FRAG)
+			{
+				reflectShader(&reflectionInfo, ref.fragmentBindings);
+			}
+			else
+			{
+				ASSERT(!"No reflection information found in shader!");
+			}
 		}
 		else
+#endif // ENABLE_REFLECTION_BINDING_API
 		{
-			ASSERT(!"No reflection information found in shader!");
+			if (shaderStage == SHADER_STAGE_VERT)
+			{
+				reflectShader(&reflectionInfo, ref.vertexArguments);
+			}
+			else if (shaderStage == SHADER_STAGE_FRAG)
+			{
+				reflectShader(&reflectionInfo, ref.fragmentArguments);
+			}
+			else
+			{
+				ASSERT(!"No reflection information found in shader!");
+			}
 		}
 	}
 
@@ -711,7 +804,6 @@ void mtl_createShaderReflection(
 			{
 				if (bufferInfo.isArgBuffer)
 				{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 					// argument buffer info
 					addShaderResource(
 						pResources, resourceIdx, DESCRIPTOR_TYPE_UNDEFINED, bufferInfo.bufferIndex, bufferInfo.sizeInBytes,
@@ -742,9 +834,7 @@ void mtl_createShaderReflection(
 								case MTLDataTypeSampler: descriptorType = DESCRIPTOR_TYPE_SAMPLER; break;
 								case MTLDataTypeArray:
 								case MTLDataTypePointer: descriptorType = DESCRIPTOR_TYPE_BUFFER; break;
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 								case MTLDataTypeIndirectCommandBuffer: descriptorType = DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER; break;
-#endif
 #if defined(MTL_RAYTRACING_AVAILABLE)
 								case MTLDataTypeInstanceAccelerationStructure:
 								case MTLDataTypePrimitiveAccelerationStructure:
@@ -768,7 +858,6 @@ void mtl_createShaderReflection(
 							resourceIdx++;
 						}
 					}
-#endif
 				}
 				else
 				{

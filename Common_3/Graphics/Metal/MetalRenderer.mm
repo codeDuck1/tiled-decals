@@ -171,7 +171,6 @@ namespace RENDERER_CPP_NAMESPACE {
 	};
 
 #if defined(ENABLE_SAMPLER_CLAMP_TO_BORDER)
-	API_AVAILABLE(macos(10.12))
 	static const MTLSamplerAddressMode gMtlAddressModeTranslator[] =
 	{
 		MTLSamplerAddressModeMirrorRepeat,
@@ -179,7 +178,7 @@ namespace RENDERER_CPP_NAMESPACE {
 		MTLSamplerAddressModeClampToEdge,
 		MTLSamplerAddressModeClampToBorderColor,
 	};
-#endif
+#else
 
 	static const MTLSamplerAddressMode gMtlAddressModeTranslatorFallback[] =
 	{
@@ -188,6 +187,7 @@ namespace RENDERER_CPP_NAMESPACE {
 		MTLSamplerAddressModeClampToEdge,
 		MTLSamplerAddressModeClampToEdge,
 	};
+#endif
 
 // clang-format on
 
@@ -231,14 +231,7 @@ static inline FORGE_CONSTEXPR MTLStoreAction util_to_mtl_store_action(const Stor
 		case STORE_ACTION_DONTCARE: return MTLStoreActionDontCare;
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 		case STORE_ACTION_RESOLVE_STORE:
-			if (@available(macOS 10.12, iOS 10.0, *))
-			{
-				return MTLStoreActionStoreAndMultisampleResolve;
-			}
-			else
-			{
-				return MTLStoreActionMultisampleResolve;
-			}
+			return MTLStoreActionStoreAndMultisampleResolve;
 		case STORE_ACTION_RESOLVE_DONTCARE: return MTLStoreActionMultisampleResolve;
 #endif
 		default: return MTLStoreActionStore;
@@ -306,9 +299,9 @@ static RasterizerStateDesc      gDefaultRasterizerState = {};
 const DescriptorInfo* get_descriptor(const RootSignature* pRootSignature, const char* pResName)
 {
 	const DescriptorIndexMap* pMap = pRootSignature->pDescriptorNameToIndexMap;
-	
+
 	const DescriptorIndexMap* pNode = shgetp_null(pMap, pResName);
-	
+
 	if (pNode != NULL)
 	{
 		return &pRootSignature->pDescriptors[pNode->value];
@@ -465,64 +458,59 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 		}
 	}
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	if (!pDescriptorSet->mArgumentBuffer)
 	{
-		if (!pDescriptorSet->mArgumentBuffer)
-		{
-			return;
-		}
+		return;
+	}
 
-		const id<MTLBuffer> buffer = pDescriptorSet->mArgumentBuffer->pBuffer;
-		const uint64_t      offset = pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride;
+	const id<MTLBuffer> buffer = pDescriptorSet->mArgumentBuffer->pBuffer;
+	const uint64_t      offset = pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride;
 
-		// argument buffers
-		if (pDescriptorSet->mStages & SHADER_STAGE_VERT)
-		{
-			[pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-		}
+	// argument buffers
+	if (pDescriptorSet->mStages & SHADER_STAGE_VERT)
+	{
+		[pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
+	}
 
-		if (pDescriptorSet->mStages & SHADER_STAGE_FRAG)
-		{
-			[pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-		}
+	if (pDescriptorSet->mStages & SHADER_STAGE_FRAG)
+	{
+		[pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
+	}
 
+	if (pDescriptorSet->mStages & SHADER_STAGE_COMP)
+	{
+		[pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
+	}
+
+	// useResource on the untracked resources (UAVs, RTs)
+	// useHeap doc
+	// You may only read or sample resources within the specified heaps. This method ignores render targets (textures that specify a MTLTextureUsageRenderTarget usage option) and writable textures (textures that specify a MTLTextureUsageShaderWrite usage option) within the array of heaps. To use these resources, you must call the useResource:usage:stages: method instead.
+	if (pDescriptorSet->ppUntrackedData[index])
+	{
+		const UntrackedResourceData* untracked = pDescriptorSet->ppUntrackedData[index];
 		if (pDescriptorSet->mStages & SHADER_STAGE_COMP)
 		{
-			[pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-		}
-		
-		// useResource on the untracked resources (UAVs, RTs)
-		// useHeap doc
-		// You may only read or sample resources within the specified heaps. This method ignores render targets (textures that specify a MTLTextureUsageRenderTarget usage option) and writable textures (textures that specify a MTLTextureUsageShaderWrite usage option) within the array of heaps. To use these resources, you must call the useResource:usage:stages: method instead.
-		if (pDescriptorSet->ppUntrackedData[index])
-		{
-			const UntrackedResourceData* untracked = pDescriptorSet->ppUntrackedData[index];
-			if (pDescriptorSet->mStages & SHADER_STAGE_COMP)
+			if (untracked->mData.mCount)
 			{
-				if (untracked->mData.mCount)
-				{
-					[pCmd->pComputeEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
-				}
-				if (untracked->mRWData.mCount)
-				{
-					[pCmd->pComputeEncoder useResources:untracked->mRWData.pResources count:untracked->mRWData.mCount usage:MTLResourceUsageRead|MTLResourceUsageWrite];
-				}
+				[pCmd->pComputeEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
 			}
-			else
+			if (untracked->mRWData.mCount)
 			{
-				if (untracked->mData.mCount)
-				{
-					[pCmd->pRenderEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
-				}
-				if (untracked->mRWData.mCount)
-				{
-					[pCmd->pRenderEncoder useResources:untracked->mRWData.pResources count:untracked->mRWData.mCount usage:MTLResourceUsageRead|MTLResourceUsageWrite];
-				}
+				[pCmd->pComputeEncoder useResources:untracked->mRWData.pResources count:untracked->mRWData.mCount usage:MTLResourceUsageRead|MTLResourceUsageWrite];
+			}
+		}
+		else
+		{
+			if (untracked->mData.mCount)
+			{
+				[pCmd->pRenderEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
+			}
+			if (untracked->mRWData.mCount)
+			{
+				[pCmd->pRenderEncoder useResources:untracked->mRWData.pResources count:untracked->mRWData.mCount usage:MTLResourceUsageRead|MTLResourceUsageWrite];
 			}
 		}
 	}
-#endif
 }
 
 //
@@ -553,9 +541,9 @@ void mtl_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t
 void mtl_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
 {
 	mtl_cmdBindDescriptorSet(pCmd, index, pDescriptorSet);
-	
+
 	const RootSignature* pRootSignature = pDescriptorSet->pRootSignature;
-	
+
 	for (uint32_t i = 0; i < count; ++i)
 	{
 		const DescriptorData* pParam = pParams + i;
@@ -583,7 +571,7 @@ void mtl_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorS
 		DescriptorDataRange range = pParam->pRanges[0];
 
 		VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRanges->mSize is zero", pDesc->pName);
-		
+
 		RootDescriptorHandle handle = {};
 		handle.mBinding = pDesc->mReg;
 		handle.mStage = pDesc->mUsedStages;
@@ -620,16 +608,11 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 		totalSize += pDesc->mMaxSets * pRootSignature->mRootBufferCounts[updateFreq] * sizeof(RootDescriptorHandle);
 		totalSize += pDesc->mMaxSets * pRootSignature->mRootSamplerCounts[updateFreq] * sizeof(RootDescriptorHandle);
 	}
-	
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+
+	if (pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency].count)
 	{
-		if (pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency].count)
-		{
-			totalSize += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
-		}
+		totalSize += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
 	}
-#endif
 
 	DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
 	ASSERT(pDescriptorSet);
@@ -643,7 +626,7 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 	pDescriptorSet->mRootSamplerCount = pRootSignature->mRootSamplerCounts[updateFreq];
 
 	uint8_t* mem = (uint8_t*)(pDescriptorSet + 1);
-	
+
 	if (needRootData)
 	{
 		pDescriptorSet->pRootDescriptorData = (RootDescriptorData*)mem;
@@ -662,41 +645,36 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 		}
 	}
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	NSMutableArray<MTLArgumentDescriptor*>* descriptors = pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency];
+
+	if (descriptors.count)
 	{
-		NSMutableArray<MTLArgumentDescriptor*>* descriptors = pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency];
+		ShaderStage shaderStages =
+			(pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
 
-		if (descriptors.count)
-		{
-			ShaderStage shaderStages =
-				(pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
+		// create encoder
+		pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:descriptors];
+		ASSERT(pDescriptorSet->mArgumentEncoder);
 
-			// create encoder
-			pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:descriptors];
-			ASSERT(pDescriptorSet->mArgumentEncoder);
-
-			// Create argument buffer
-			uint32_t   argumentBufferSize = (uint32_t)round_up_64(pDescriptorSet->mArgumentEncoder.encodedLength, 256);
-			BufferDesc bufferDesc = {};
-			bufferDesc.mAlignment = 256;
-			bufferDesc.mSize = argumentBufferSize * pDesc->mMaxSets;
-			bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		// Create argument buffer
+		uint32_t   argumentBufferSize = (uint32_t)round_up_64(pDescriptorSet->mArgumentEncoder.encodedLength, 256);
+		BufferDesc bufferDesc = {};
+		bufferDesc.mAlignment = 256;
+		bufferDesc.mSize = argumentBufferSize * pDesc->mMaxSets;
+		bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
 #if defined(ENABLE_GRAPHICS_DEBUG)
-			char debugName[FS_MAX_PATH] = {};
-			snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mUpdateFrequency);
-			bufferDesc.pName = debugName;
+		char debugName[FS_MAX_PATH] = {};
+		snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mUpdateFrequency);
+		bufferDesc.pName = debugName;
 #endif
-			addBuffer(pRenderer, &bufferDesc, &pDescriptorSet->mArgumentBuffer);
+		addBuffer(pRenderer, &bufferDesc, &pDescriptorSet->mArgumentBuffer);
 
-			pDescriptorSet->mStride = argumentBufferSize;
-			pDescriptorSet->mStages = shaderStages;
-			
-			pDescriptorSet->ppUntrackedData = (UntrackedResourceData**)mem;
-			mem += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
-		}
+		pDescriptorSet->mStride = argumentBufferSize;
+		pDescriptorSet->mStages = shaderStages;
+
+		pDescriptorSet->ppUntrackedData = (UntrackedResourceData**)mem;
+		mem += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
 	}
-#endif
 
 	// bind static samplers
 	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
@@ -707,24 +685,19 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 		{
 			if (desc->mIsArgumentBufferField)
 			{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-				if (@available(macOS 10.13, iOS 11.0, *))
+				if (desc->mReg != updateFreq)
 				{
-					if (desc->mReg != updateFreq)
-					{
-						continue;
-					}
-
-					for (uint32_t j = 0; j < pDescriptorSet->mMaxSets; ++j)
-					{
-						[pDescriptorSet->mArgumentEncoder
-							setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
-									   offset:pDescriptorSet->mArgumentBuffer->mOffset + j * pDescriptorSet->mStride];
-						[pDescriptorSet->mArgumentEncoder setSamplerState:desc->pStaticSampler
-																  atIndex:desc->mHandleIndex];
-					}
+					continue;
 				}
-#endif
+
+				for (uint32_t j = 0; j < pDescriptorSet->mMaxSets; ++j)
+				{
+					[pDescriptorSet->mArgumentEncoder
+						setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
+									offset:pDescriptorSet->mArgumentBuffer->mOffset + j * pDescriptorSet->mStride];
+					[pDescriptorSet->mArgumentEncoder setSamplerState:desc->pStaticSampler
+																atIndex:desc->mHandleIndex];
+				}
 			}
 			else if(desc->mUpdateFrequency == updateFreq)
 			{
@@ -740,95 +713,85 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 		}
 		else if (desc->mIsArgumentBufferField)
 		{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-			if (@available(macOS 10.13, iOS 11.0, *))
+			if (desc->mUpdateFrequency != updateFreq)
 			{
-				if (desc->mUpdateFrequency != updateFreq)
-				{
-					continue;
-				}
+				continue;
+			}
 
-				for (uint32_t index = 0; index < pDescriptorSet->mMaxSets; ++index)
-				{
-					[pDescriptorSet->mArgumentEncoder
-						setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
-								   offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
-					
-					const DescriptorType type((DescriptorType)desc->mType);
-					const uint32_t       arrayStart = 0;
-					const uint32_t       arrayCount = desc->mSize;
+			for (uint32_t index = 0; index < pDescriptorSet->mMaxSets; ++index)
+			{
+				[pDescriptorSet->mArgumentEncoder
+					setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
+								offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
 
-					switch (type)
+				const DescriptorType type((DescriptorType)desc->mType);
+				const uint32_t       arrayStart = 0;
+				const uint32_t       arrayCount = desc->mSize;
+
+				switch (type)
+				{
+					case DESCRIPTOR_TYPE_SAMPLER:
 					{
-						case DESCRIPTOR_TYPE_SAMPLER:
+						for (uint32_t j = 0; j < arrayCount; ++j)
 						{
-							for (uint32_t j = 0; j < arrayCount; ++j)
-							{
-								[pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
-																		  atIndex:desc->mHandleIndex + arrayStart + j];
-							}
-							break;
+							[pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
+																		atIndex:desc->mHandleIndex + arrayStart + j];
 						}
-						case DESCRIPTOR_TYPE_TEXTURE:
-						case DESCRIPTOR_TYPE_RW_TEXTURE:
+						break;
+					}
+					case DESCRIPTOR_TYPE_TEXTURE:
+					case DESCRIPTOR_TYPE_RW_TEXTURE:
+					{
+						for (uint32_t j = 0; j < arrayCount; ++j)
 						{
-							for (uint32_t j = 0; j < arrayCount; ++j)
-							{
-								const Texture* texture = pDefaultTextures[desc->mDim];
-								[pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture
-																	 atIndex:desc->mHandleIndex + arrayStart + j];
-							}
-							break;
+							const Texture* texture = pDefaultTextures[desc->mDim];
+							[pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture
+																	atIndex:desc->mHandleIndex + arrayStart + j];
 						}
-						case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
-						case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
-						case DESCRIPTOR_TYPE_BUFFER:
-						case DESCRIPTOR_TYPE_BUFFER_RAW:
-						case DESCRIPTOR_TYPE_RW_BUFFER:
-						case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+						break;
+					}
+					case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
+					case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+					case DESCRIPTOR_TYPE_BUFFER:
+					case DESCRIPTOR_TYPE_BUFFER_RAW:
+					case DESCRIPTOR_TYPE_RW_BUFFER:
+					case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+					{
+						if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
 						{
-							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
-							{
-								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
-								{
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-									if (@available(macOS 10.14, iOS 12.0, *))
-									{
-										for (uint32_t j = 0; j < arrayCount; ++j)
-										{
-											[pDescriptorSet->mArgumentEncoder
-												setIndirectCommandBuffer:pDefaultICB->pIndirectCommandBuffer
-																 atIndex:desc->mHandleIndex + arrayStart + j];
-										}
-									}
-#endif
-								}
-							}
-							else
+							if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 							{
 								for (uint32_t j = 0; j < arrayCount; ++j)
 								{
-									Buffer* buffer = pDefaultBuffer;
-
 									[pDescriptorSet->mArgumentEncoder
-										setBuffer:buffer->pBuffer
-										   offset:0 atIndex:desc->mHandleIndex + arrayStart + j];
+										setIndirectCommandBuffer:pDefaultICB->pIndirectCommandBuffer
+															atIndex:desc->mHandleIndex + arrayStart + j];
 								}
 							}
-
-							break;
 						}
-						case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
-							break;
-						default:
+						else
 						{
-							ASSERT(false);    // unsupported descriptor type
-							break;
+							for (uint32_t j = 0; j < arrayCount; ++j)
+							{
+								Buffer* buffer = pDefaultBuffer;
+
+								[pDescriptorSet->mArgumentEncoder
+									setBuffer:buffer->pBuffer
+										offset:0 atIndex:desc->mHandleIndex + arrayStart + j];
+							}
 						}
+
+						break;
+					}
+					case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+						break;
+					default:
+					{
+						ASSERT(false);    // unsupported descriptor type
+						break;
 					}
 				}
 			}
-#endif
 		}
 	}
 
@@ -837,28 +800,23 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
 
 void mtl_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 {
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		pDescriptorSet->mArgumentEncoder = nil;
+	pDescriptorSet->mArgumentEncoder = nil;
 
-		if (pDescriptorSet->mArgumentBuffer)
+	if (pDescriptorSet->mArgumentBuffer)
+	{
+		removeBuffer(pRenderer, pDescriptorSet->mArgumentBuffer);
+
+		for (uint32_t set = 0; set < pDescriptorSet->mMaxSets; ++set)
 		{
-			removeBuffer(pRenderer, pDescriptorSet->mArgumentBuffer);
-			
-			for (uint32_t set = 0; set < pDescriptorSet->mMaxSets; ++set)
+			if (pDescriptorSet->ppUntrackedData[set])
 			{
-				if (pDescriptorSet->ppUntrackedData[set])
-				{
-					SAFE_FREE(pDescriptorSet->ppUntrackedData[set]->mData.pResources);
-					SAFE_FREE(pDescriptorSet->ppUntrackedData[set]->mRWData.pResources);
-					SAFE_FREE(pDescriptorSet->ppUntrackedData[set]);
-				}
+				SAFE_FREE(pDescriptorSet->ppUntrackedData[set]->mData.pResources);
+				SAFE_FREE(pDescriptorSet->ppUntrackedData[set]->mRWData.pResources);
+				SAFE_FREE(pDescriptorSet->ppUntrackedData[set]);
 			}
 		}
 	}
-#endif
-	
+
 	for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
 	{
 		RootDescriptorData* pRootDescriptorData = pDescriptorSet->pRootDescriptorData + i;
@@ -891,10 +849,10 @@ static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index
 	{
 		pDescriptorSet->ppUntrackedData[index] = (UntrackedResourceData*)tf_calloc(1, sizeof(UntrackedResourceData));
 	}
-	
+
 	UntrackedResourceData* untracked = pDescriptorSet->ppUntrackedData[index];
 	UntrackedResourceArray* dataArray = (usage & MTLResourceUsageWrite) ? &untracked->mRWData : &untracked->mData;
-	
+
 	if (dataArray->mCount >= dataArray->mCapacity)
 	{
 		++dataArray->mCapacity;
@@ -906,19 +864,14 @@ static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index
 
 static void BindICBDescriptor(DescriptorSet* pDescriptorSet, uint32_t index, const DescriptorInfo* pDesc, uint32_t arrayStart, uint32_t arrayCount, const DescriptorData* pParam)
 {
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-	if (@available(macOS 10.14, iOS 12.0, *))
+	for (uint32_t j = 0; j < arrayCount; ++j)
 	{
-		for (uint32_t j = 0; j < arrayCount; ++j)
-		{
-			[pDescriptorSet->mArgumentEncoder
-				setIndirectCommandBuffer:pParam->ppBuffers[j]->pIndirectCommandBuffer
-								 atIndex:pDesc->mHandleIndex + arrayStart + j];
-			
-			TrackUntrackedResource(pDescriptorSet, index, MTLResourceUsageWrite, pParam->ppBuffers[j]->pIndirectCommandBuffer);
-		}
+		[pDescriptorSet->mArgumentEncoder
+			setIndirectCommandBuffer:pParam->ppBuffers[j]->pIndirectCommandBuffer
+							 atIndex:pDesc->mHandleIndex + arrayStart + j];
+
+		TrackUntrackedResource(pDescriptorSet, index, MTLResourceUsageWrite, pParam->ppBuffers[j]->pIndirectCommandBuffer);
 	}
-#endif
 }
 
 void mtl_updateDescriptorSet(
@@ -930,24 +883,19 @@ void mtl_updateDescriptorSet(
 
 	const RootSignature* pRootSignature = pDescriptorSet->pRootSignature;
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	if (pDescriptorSet->mArgumentEncoder)
 	{
-		if (pDescriptorSet->mArgumentEncoder)
+		// set argument buffer to update
+		[pDescriptorSet->mArgumentEncoder
+			setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
+						offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
+
+		if (pDescriptorSet->ppUntrackedData[index])
 		{
-			// set argument buffer to update
-			[pDescriptorSet->mArgumentEncoder
-				setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
-						   offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
-			
-			if (pDescriptorSet->ppUntrackedData[index])
-			{
-				pDescriptorSet->ppUntrackedData[index]->mData.mCount = 0;
-				pDescriptorSet->ppUntrackedData[index]->mRWData.mCount = 0;
-			}
+			pDescriptorSet->ppUntrackedData[index]->mData.mCount = 0;
+			pDescriptorSet->ppUntrackedData[index]->mRWData.mCount = 0;
 		}
 	}
-#endif
 
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -975,20 +923,15 @@ void mtl_updateDescriptorSet(
 			{
 				case DESCRIPTOR_TYPE_SAMPLER:
 				{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 					if (pDesc->mIsArgumentBufferField)
 					{
-						if (@available(macOS 10.13, iOS 11.0, *))
+						for (uint32_t j = 0; j < arrayCount; ++j)
 						{
-							for (uint32_t j = 0; j < arrayCount; ++j)
-							{
-								[pDescriptorSet->mArgumentEncoder setSamplerState:pParam->ppSamplers[j]->pSamplerState
-																		  atIndex:pDesc->mHandleIndex + arrayStart + j];
-							}
+							[pDescriptorSet->mArgumentEncoder setSamplerState:pParam->ppSamplers[j]->pSamplerState
+																		atIndex:pDesc->mHandleIndex + arrayStart + j];
 						}
 					}
 					else
-#endif
 					{
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pSamplers[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
@@ -1004,45 +947,40 @@ void mtl_updateDescriptorSet(
 				}
 				case DESCRIPTOR_TYPE_TEXTURE:
 				{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 					if (pDesc->mIsArgumentBufferField)
 					{
-						if (@available(macOS 10.13, iOS 11.0, *))
+						for (uint32_t j = 0; j < arrayCount; ++j)
 						{
-							for (uint32_t j = 0; j < arrayCount; ++j)
+							const Texture* texture = pParam->ppTextures[j];
+							NOREFS id<MTLTexture> untracked = nil;
+
+							if (pParam->mBindStencilResource)
 							{
-								const Texture* texture = pParam->ppTextures[j];
-								NOREFS id<MTLTexture> untracked = nil;
-								
-								if (pParam->mBindStencilResource)
-								{
-									[pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture
-																		 atIndex:pDesc->mHandleIndex + arrayStart + j];
-									untracked = texture->pStencilTexture;
-								}
-								else if (pParam->mUAVMipSlice)
-								{
-									[pDescriptorSet->mArgumentEncoder
-										setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
-											atIndex:pDesc->mHandleIndex + arrayStart + j];
-									untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
-								}
-								else
-								{
-									[pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture
-																		 atIndex:pDesc->mHandleIndex + arrayStart + j];
-									untracked = texture->pTexture;
-								}
-								
-								if (texture->mRT || texture->mUav || !texture->pAllocation)
-								{
-									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, untracked);
-								}
+								[pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture
+																		atIndex:pDesc->mHandleIndex + arrayStart + j];
+								untracked = texture->pStencilTexture;
+							}
+							else if (pParam->mUAVMipSlice)
+							{
+								[pDescriptorSet->mArgumentEncoder
+									setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
+										atIndex:pDesc->mHandleIndex + arrayStart + j];
+								untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
+							}
+							else
+							{
+								[pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture
+																		atIndex:pDesc->mHandleIndex + arrayStart + j];
+								untracked = texture->pTexture;
+							}
+
+							if (texture->mRT || texture->mUav || !texture->pAllocation)
+							{
+								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, untracked);
 							}
 						}
 					}
 					else
-#endif
 					{
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
@@ -1068,37 +1006,32 @@ void mtl_updateDescriptorSet(
 				}
 				case DESCRIPTOR_TYPE_RW_TEXTURE:
 				{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 					if (pDesc->mIsArgumentBufferField)
 					{
-						if (@available(macOS 10.13, iOS 11.0, *))
+						if (pParam->mBindMipChain)
 						{
-							if (pParam->mBindMipChain)
+							for (uint32_t j = 0; j < pParam->ppTextures[0]->mMipLevels; ++j)
 							{
-								for (uint32_t j = 0; j < pParam->ppTextures[0]->mMipLevels; ++j)
-								{
-									const Texture* texture = pParam->ppTextures[0];
-									[pDescriptorSet->mArgumentEncoder
-										setTexture:texture->pUAVDescriptors[j]
-											atIndex:pDesc->mHandleIndex + arrayStart + j];
-									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[j]);
-								}
+								const Texture* texture = pParam->ppTextures[0];
+								[pDescriptorSet->mArgumentEncoder
+									setTexture:texture->pUAVDescriptors[j]
+										atIndex:pDesc->mHandleIndex + arrayStart + j];
+								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[j]);
 							}
-							else
+						}
+						else
+						{
+							for (uint32_t j = 0; j < arrayCount; ++j)
 							{
-								for (uint32_t j = 0; j < arrayCount; ++j)
-								{
-									const Texture* texture = pParam->ppTextures[j];
-									[pDescriptorSet->mArgumentEncoder
-										setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
-										   atIndex:pDesc->mHandleIndex + arrayStart + j];
-									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
-								}
+								const Texture* texture = pParam->ppTextures[j];
+								[pDescriptorSet->mArgumentEncoder
+									setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
+										atIndex:pDesc->mHandleIndex + arrayStart + j];
+								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
 							}
 						}
 					}
 					else
-#endif
 					{
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
@@ -1118,59 +1051,54 @@ void mtl_updateDescriptorSet(
 				case DESCRIPTOR_TYPE_RW_BUFFER:
 				case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
 				{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 					if (pDesc->mIsArgumentBufferField)
 					{
-						if (@available(macOS 10.13, iOS 11.0, *))
+						if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
 						{
-							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
+							if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 							{
-								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
+								BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+							}
+						}
+						else
+						{
+							for (uint32_t j = 0; j < arrayCount; ++j)
+							{
+								Buffer* buffer = pParam->ppBuffers[j];
+								uint64_t      offset = pParam->ppBuffers[j]->mOffset;
+
+								[pDescriptorSet->mArgumentEncoder
+									setBuffer:buffer->pBuffer
+										offset:offset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0) atIndex:pDesc->mHandleIndex + arrayStart + j];
+
+								if ((pDesc->mUsage & MTLResourceUsageWrite) || !buffer->pAllocation)
 								{
-									BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+									TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, buffer->pBuffer);
 								}
 							}
-							else
+
+							if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer && pParam->mBindICB)
 							{
-								for (uint32_t j = 0; j < arrayCount; ++j)
-								{
-									Buffer* buffer = pParam->ppBuffers[j];
-									uint64_t      offset = pParam->ppBuffers[j]->mOffset;
+								const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
+								const DescriptorInfo* pDesc = NULL;
 
-									[pDescriptorSet->mArgumentEncoder
-										setBuffer:buffer->pBuffer
-										   offset:offset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0) atIndex:pDesc->mHandleIndex + arrayStart + j];
-									
-									if ((pDesc->mUsage & MTLResourceUsageWrite) || !buffer->pAllocation)
-									{
-										TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, buffer->pBuffer);
-									}
+								if (paramIndex != UINT32_MAX)
+								{
+									pDesc = &pRootSignature->pDescriptors[paramIndex];
 								}
-								
-								if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer && pParam->mBindICB)
+								else
 								{
-									const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
-									const DescriptorInfo* pDesc = NULL;
+									pDesc = get_descriptor(pRootSignature, pParam->pICBName);
+								}
 
-									if (paramIndex != UINT32_MAX)
-									{
-										pDesc = &pRootSignature->pDescriptors[paramIndex];
-									}
-									else
-									{
-										pDesc = get_descriptor(pRootSignature, pParam->pICBName);
-									}
-									
-									if (pDesc)
-									{
-										BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
-									}
+								if (pDesc)
+								{
+									BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
 								}
 							}
 						}
 					}
 					else
-#endif
 					{
 						RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[pDesc->mHandleIndex];
 						pData->mBinding = pDesc->mReg;
@@ -1181,7 +1109,7 @@ void mtl_updateDescriptorSet(
 							pData->pArr[j] = pParam->ppBuffers[j]->pBuffer;
 							pData->pOffsets[j] = pParam->ppBuffers[j]->mOffset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0);
 						}
-						
+
 						if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 						{
 							if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
@@ -1209,11 +1137,10 @@ void mtl_updateDescriptorSet(
 				{
 					if (@available(macOS 12.0, iOS 15.0, *))
 					{
-#if defined(ENABLE_ARGUMENT_BUFFERS)
 						if (pDesc->mIsArgumentBufferField)
 						{
 							ASSERT(pParam->ppAccelerationStructures);
-							
+
 							for (uint32_t j = 0; j < arrayCount; ++j)
 							{
 								ASSERT(pParam->ppAccelerationStructures[j]);
@@ -1221,7 +1148,7 @@ void mtl_updateDescriptorSet(
 								id as = getMTLAccelerationStructure(pParam->ppAccelerationStructures[j]);
 								[pDescriptorSet->mArgumentEncoder setAccelerationStructure:as
 																				   atIndex:pDesc->mHandleIndex + arrayStart + j];
-								
+
 								TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, as);
 								extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences);
 								uint32_t bottomRefCount = 0;
@@ -1235,7 +1162,6 @@ void mtl_updateDescriptorSet(
 							}
 						}
 						else
-#endif
 						{
 							ASSERT(arrayCount == 1 && "Array not supported");
 							extern id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure*);
@@ -1245,7 +1171,7 @@ void mtl_updateDescriptorSet(
 							pData->mStage = pDesc->mUsedStages;
 							resize_roothandle(pData, arrayCount);
 							pData->pArr[0] = getMTLAccelerationStructure(pParam->ppAccelerationStructures[0]);
-							
+
 							extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences);
 							uint32_t bottomRefCount = 0;
 							NOREFS id* bottomRefs = NULL;
@@ -1312,7 +1238,7 @@ static void util_specialize_function(id<MTLLibrary> lib, const ShaderConstant* p
 			}
 		}
 	}
-	
+
 	*inOutFunction = [lib newFunctionWithName:[function name] constantValues:values error:nil];
 }
 /************************************************************************/
@@ -1447,7 +1373,7 @@ void add_default_resources(Renderer* pRenderer)
 	texture2DDesc.mHeight = 4;
 	texture2DDesc.pName = "DefaultTexture_2D";
 	addTexture(pRenderer, &texture2DDesc, &pDefaultTextures[TEXTURE_DIM_2D]);
-	
+
 	TextureDesc texture2DMSDesc = texture2DDesc;
 	texture2DMSDesc.mSampleCount = SAMPLE_COUNT_2;
 	texture2DMSDesc.pName = "DefaultTexture_2DMS";
@@ -1457,7 +1383,7 @@ void add_default_resources(Renderer* pRenderer)
 	texture2DArrayDesc.mArraySize = 2;
 	texture2DArrayDesc.pName = "DefaultTexture_2D_ARRAY";
 	addTexture(pRenderer, &texture2DArrayDesc, &pDefaultTextures[TEXTURE_DIM_2D_ARRAY]);
-	
+
 	TextureDesc texture2DMSArrayDesc = texture2DMSDesc;
 	texture2DMSArrayDesc.mSampleCount = SAMPLE_COUNT_2;
 	texture2DMSArrayDesc.pName = "DefaultTexture_2DMS_ARRAY";
@@ -1477,17 +1403,10 @@ void add_default_resources(Renderer* pRenderer)
 	TextureDesc textureCubeArrayDesc = textureCubeDesc;
 	textureCubeArrayDesc.mArraySize *= 2;
 	textureCubeArrayDesc.pName = "DefaultTexture_CUBE_ARRAY";
-#ifndef TARGET_IOS
-	addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
-#elif defined(ENABLE_TEXTURE_CUBE_ARRAYS)
-	if (@available(iOS 11.0, *))
+	if (pRenderer->pGpu->mSettings.mCubeMapTextureArraySupported)
 	{
-		if ([pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v1])
-		{
-			addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
-		}
+		addTexture(pRenderer, &textureCubeArrayDesc, &pDefaultTextures[TEXTURE_DIM_CUBE_ARRAY]);
 	}
-#endif
 
 	BufferDesc bufferDesc = {};
 	bufferDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1500,7 +1419,7 @@ void add_default_resources(Renderer* pRenderer)
 	bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
 	bufferDesc.pName = "Default buffer";
 	addBuffer(pRenderer, &bufferDesc, &pDefaultBuffer);
-	
+
 	bufferDesc.mICBMaxCommandCount = 1;
 	bufferDesc.pName = "Default ICB";
 	addBuffer(pRenderer, &bufferDesc, &pDefaultICB);
@@ -1547,12 +1466,12 @@ void remove_default_resources(Renderer* pRenderer)
 // -------------------------------------------------------------------------------------------------
 
 TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
-{ 
+{
 	if (COLOR_SPACE_SDR_SRGB == colorSpace)
 		return TinyImageFormat_B8G8R8A8_SRGB;
 	if (COLOR_SPACE_SDR_LINEAR == colorSpace)
 		return TinyImageFormat_B8G8R8A8_UNORM;
-	
+
 	bool outputSupportsHDR = false;
 #ifdef TARGET_IOS
 	if(@available(iOS 16, *))
@@ -1560,12 +1479,9 @@ TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapC
 		outputSupportsHDR = true;
 	}
 #else
-	if (@available(macOS 10.15, *))
-	{
-		outputSupportsHDR = [[NSScreen mainScreen] maximumPotentialExtendedDynamicRangeColorComponentValue] > 1.0f;
-	}
+	outputSupportsHDR = [[NSScreen mainScreen] maximumPotentialExtendedDynamicRangeColorComponentValue] > 1.0f;
 #endif
-	
+
 	if(outputSupportsHDR)
 	{
 		if(COLOR_SPACE_P2020 == colorSpace)
@@ -1573,9 +1489,9 @@ TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapC
 		if(COLOR_SPACE_EXTENDED_SRGB == colorSpace)
 			return TinyImageFormat_R16G16B16A16_SFLOAT;
 	}
-	
+
 	return TinyImageFormat_UNDEFINED;
-	
+
 }
 
 uint32_t mtl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*)
@@ -1611,11 +1527,11 @@ static uint32_t GetEntryProperty(io_registry_entry_t entry, CFStringRef property
 void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 {
 	strncpy(gpuVendor.mGpuName, [gpu.name UTF8String], MAX_GPU_VENDOR_STRING_LENGTH);
-	
+
 	uint32_t familyTier = getFamilyTier(gpu);
 	NSString *version = [[NSProcessInfo processInfo] operatingSystemVersionString];
 	snprintf(gpuVendor.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "GpuFamily: %d OSVersion: %s", familyTier, version.UTF8String);
-	
+
 #ifdef TARGET_IOS
 	constexpr uint32_t kAppleVendorId = 0x106b;
 	gpuVendor.mVendorId = kAppleVendorId;
@@ -1623,10 +1539,7 @@ void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 #else
 	io_registry_entry_t entry;
 	uint64_t regID = 0;
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		regID = [gpu registryID];
-	}
+	regID = [gpu registryID];
 	if (regID)
 	{
 		entry = IOServiceGetMatchingService(kIOMasterPortDefault, IORegistryEntryIDMatching(regID));
@@ -1710,7 +1623,6 @@ static MTLStorageMode gMemoryStorageModes[VK_MAX_MEMORY_TYPES] =
 	MTLStorageModeShared,
 };
 
-#if defined(ENABLE_HEAPS)
 void vkGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceProperties* pProperties)
 {
 	pProperties->limits.bufferImageGranularity = 64;
@@ -1720,12 +1632,12 @@ void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhys
 {
 	pMemoryProperties->memoryHeapCount = VK_MAX_MEMORY_HEAPS;
 	pMemoryProperties->memoryTypeCount = VK_MAX_MEMORY_TYPES;
-	
+
 	constexpr uint32_t sharedHeapIndex = VK_MAX_MEMORY_HEAPS - 1;
 
 	pMemoryProperties->memoryHeaps[0].size = physicalDevice->pGpu->mSettings.mVRAM;
 	pMemoryProperties->memoryHeaps[0].flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
-	
+
 #ifndef TARGET_APPLE_ARM64
 	pMemoryProperties->memoryHeaps[1].size = [[NSProcessInfo processInfo] physicalMemory];
 #endif
@@ -1759,28 +1671,12 @@ VkResult vkAllocateMemory(
 	UNREF_PARAM(cacheMode);
 	UNREF_PARAM(storageMode);
 
-#if defined(ENABLE_HEAP_PLACEMENT)
-	if (@available(macOS 10.15, iOS 13.0, *))
+	if (device->pGpu->mSettings.mPlacementHeaps)
 	{
-		if (device->pGpu->mSettings.mPlacementHeaps)
-		{
-			[heapDesc setType:MTLHeapTypePlacement];
-		}
+		[heapDesc setType:MTLHeapTypePlacement];
 	}
-#endif
 
-	if (@available(macOS 10.15, iOS 13.0, *))
-	{
-#if defined(ENABLE_HEAP_RESOURCE_OPTIONS)
-		[heapDesc setResourceOptions:resourceOptions];
-#endif
-	}
-	else
-	{
-		// Fallback on earlier versions
-		[heapDesc setStorageMode:storageMode];
-		[heapDesc setCpuCacheMode:cacheMode];
-	}
+	[heapDesc setResourceOptions:resourceOptions];
 
 	// We cannot create heap with MTLStorageModeShared in macOS
 	// Instead we allocate a big buffer which acts as our heap
@@ -1792,7 +1688,7 @@ VkResult vkAllocateMemory(
 		VkDeviceMemory_T* memory = (VkDeviceMemory_T*)pAllocator->pfnAllocation(NULL, sizeof(VkDeviceMemory_T), alignof(VkDeviceMemory_T), 0);
 		memset(memory, 0, sizeof(VkDeviceMemory_T));
 		memory->pHeap = [device->pDevice newHeapWithDescriptor:heapDesc];
-		
+
 #if defined(ENABLE_GRAPHICS_DEBUG)
 		switch (pAllocateInfo->memoryTypeIndex)
 		{
@@ -1803,7 +1699,7 @@ VkResult vkAllocateMemory(
 			default: break;
 		}
 #endif
-		
+
 		ASSERT(memory->pHeap);
 		// need to return out of device memory here as well
 		// as new heap will return null with no error message
@@ -1832,7 +1728,7 @@ VkResult vkAllocateMemory(
 			device->pHeaps[device->mHeapCount++] = memory->pHeap;
 		}
 	}
-	
+
 #if !defined(TARGET_APPLE_ARM64)
 	if (!(*pMemory) && MTLStorageModeShared == storageMode)
 	{
@@ -1856,32 +1752,29 @@ VkResult vkAllocateMemory(
 
 void vkFreeMemory(VkDevice device, VkDeviceMemory memory, const VkAllocationCallbacks* pAllocator)
 {
-	if (@available(macOS 10.13, iOS 10.0, *))
+	uint32_t heapIndex = UINT32_MAX;
+	for (uint32_t i = 0; i < device->mHeapCount; ++i)
 	{
-		uint32_t heapIndex = UINT32_MAX;
-		for (uint32_t i = 0; i < device->mHeapCount; ++i)
+		if ([memory->pHeap isEqual:device->pHeaps[i]])
 		{
-			if ([memory->pHeap isEqual:device->pHeaps[i]])
-			{
-				heapIndex = i;
-				break;
-			}
+			heapIndex = i;
+			break;
 		}
-
-		if (heapIndex != UINT32_MAX)
-		{
-			// Put the null heap at the end
-			for (uint32_t i = heapIndex + 1; i < device->mHeapCount; ++i)
-			{
-				device->pHeaps[i - 1] = device->pHeaps[i];
-			}
-			--device->mHeapCount;
-		}
-
-		[memory->pHeap setPurgeableState:MTLPurgeableStateEmpty];
-		memory->pHeap = nil;
-		pAllocator->pfnFree(NULL, memory);
 	}
+
+	if (heapIndex != UINT32_MAX)
+	{
+		// Put the null heap at the end
+		for (uint32_t i = heapIndex + 1; i < device->mHeapCount; ++i)
+		{
+			device->pHeaps[i - 1] = device->pHeaps[i];
+		}
+		--device->mHeapCount;
+	}
+
+	[memory->pHeap setPurgeableState:MTLPurgeableStateEmpty];
+	memory->pHeap = nil;
+	pAllocator->pfnFree(NULL, memory);
 }
 
 // Stub functions to prevent VMA from asserting during runtime
@@ -1935,54 +1828,50 @@ static uint32_t util_find_heap_with_space(Renderer* pRenderer, MemoryType memUsa
 	MTLStorageMode  storageMode = gMemoryStorageModes[memUsage];
 	MTLCPUCacheMode cacheMode = gMemoryCacheModes[memUsage];
 
-	if (@available(macOS 10.13, iOS 10.0, *))
+	MutexLock lock(*pRenderer->pHeapMutex);
+
+	for (uint32_t i = 0; i < pRenderer->mHeapCount; ++i)
 	{
-		MutexLock lock(*pRenderer->pHeapMutex);
-
-		for (uint32_t i = 0; i < pRenderer->mHeapCount; ++i)
+		if ([pRenderer->pHeaps[i] storageMode] == storageMode && [pRenderer->pHeaps[i] cpuCacheMode] == cacheMode)
 		{
-			if ([pRenderer->pHeaps[i] storageMode] == storageMode && [pRenderer->pHeaps[i] cpuCacheMode] == cacheMode)
-			{
-				uint64_t maxAllocationSize = [pRenderer->pHeaps[i] maxAvailableSizeWithAlignment:sizeAlign.align];
+			uint64_t maxAllocationSize = [pRenderer->pHeaps[i] maxAvailableSizeWithAlignment:sizeAlign.align];
 
-				if (maxAllocationSize >= sizeAlign.size)
-				{
-					return i;
-				}
+			if (maxAllocationSize >= sizeAlign.size)
+			{
+				return i;
 			}
 		}
-
-		// Allocate 1/8, 1/4, 1/2 as first blocks.
-		uint64_t       newBlockSize = VMA_SMALL_HEAP_MAX_SIZE;
-		const uint32_t NEW_BLOCK_SIZE_SHIFT_MAX = 3;
-
-		const VkDeviceSize maxExistingBlockSize = 0;
-		for (uint32_t i = 0; i < NEW_BLOCK_SIZE_SHIFT_MAX; ++i)
-		{
-			const VkDeviceSize smallerNewBlockSize = newBlockSize / 2;
-			if (smallerNewBlockSize > maxExistingBlockSize && smallerNewBlockSize >= sizeAlign.size * 2)
-			{
-				newBlockSize = smallerNewBlockSize;
-			}
-			else
-			{
-				break;
-			}
-		}
-
-		VkDeviceMemory       heap = nil;
-		VkMemoryAllocateInfo allocInfo = {};
-		allocInfo.allocationSize = max((uint64_t)sizeAlign.size, newBlockSize);
-		allocInfo.memoryTypeIndex = memUsage;
-		VkResult res = vkAllocateMemory(pRenderer, &allocInfo, &gMtlAllocationCallbacks, &heap);
-		gMtlAllocationCallbacks.pfnFree(NULL, heap);
-		UNREF_PARAM(res);
-		ASSERT(VK_SUCCESS == res);
 	}
+
+	// Allocate 1/8, 1/4, 1/2 as first blocks.
+	uint64_t       newBlockSize = VMA_SMALL_HEAP_MAX_SIZE;
+	const uint32_t NEW_BLOCK_SIZE_SHIFT_MAX = 3;
+
+	const VkDeviceSize maxExistingBlockSize = 0;
+	for (uint32_t i = 0; i < NEW_BLOCK_SIZE_SHIFT_MAX; ++i)
+	{
+		const VkDeviceSize smallerNewBlockSize = newBlockSize / 2;
+		if (smallerNewBlockSize > maxExistingBlockSize && smallerNewBlockSize >= sizeAlign.size * 2)
+		{
+			newBlockSize = smallerNewBlockSize;
+		}
+		else
+		{
+			break;
+		}
+	}
+
+	VkDeviceMemory       heap = nil;
+	VkMemoryAllocateInfo allocInfo = {};
+	allocInfo.allocationSize = max((uint64_t)sizeAlign.size, newBlockSize);
+	allocInfo.memoryTypeIndex = memUsage;
+	VkResult res = vkAllocateMemory(pRenderer, &allocInfo, &gMtlAllocationCallbacks, &heap);
+	gMtlAllocationCallbacks.pfnFree(NULL, heap);
+	UNREF_PARAM(res);
+	ASSERT(VK_SUCCESS == res);
 
 	return index;
 }
-#endif
 
 #ifdef TARGET_IOS
 static uint64_t util_get_free_memory()
@@ -2009,16 +1898,13 @@ static uint64_t util_get_free_memory()
 
 static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 {
-	*pOutSettings = {}; 
+	*pOutSettings = {};
 	GPUVendorPreset& gpuVendor = pOutSettings->mGpuVendorPreset;
 	FillGPUVendorPreset(gpu, gpuVendor);
-	
+
 #ifdef TARGET_IOS
 #if defined(ENABLE_OS_PROC_MEMORY)
-	if (@available(iOS 13.0, *))
-	{
-		pOutSettings->mVRAM = os_proc_available_memory();
-	}
+	pOutSettings->mVRAM = os_proc_available_memory();
 #endif
 
 	if (pOutSettings->mVRAM <= 0)
@@ -2030,13 +1916,10 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		}
 	}
 #else
-	if (@available(macOS 10.12, *))
-	{
-		pOutSettings->mVRAM = [gpu recommendedMaxWorkingSetSize];
-	}
+	pOutSettings->mVRAM = [gpu recommendedMaxWorkingSetSize];
 #endif
 	ASSERT(pOutSettings->mVRAM);
-	
+
 	pOutSettings->mUniformBufferAlignment = 256;
 	pOutSettings->mUploadBufferTextureAlignment = 16;
 	pOutSettings->mUploadBufferTextureRowAlignment = 1;
@@ -2049,28 +1932,20 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	{
 		pOutSettings->mHDRSupported = true;
 	}
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-	if (@available(macOS 10.14, iOS 12.0, *))
-	{
 #if defined(TARGET_IOS)
-		pOutSettings->mIndirectCommandBuffer = [gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily3_v1];
+	pOutSettings->mMaxBoundTextures = 31;
+	pOutSettings->mDrawIndexVertexOffsetSupported = false;
+	BOOL isiOSAppOnMac = [NSProcessInfo processInfo].isiOSAppOnMac;
+	pOutSettings->mHeaps = !isiOSAppOnMac;
+	pOutSettings->mPlacementHeaps = !isiOSAppOnMac;
 #else
-		pOutSettings->mIndirectCommandBuffer = [gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1];
-		pOutSettings->mIsHeadLess = [gpu isHeadless];
-#endif
-	}
-#else
-	pOutSettings->mIndirectCommandBuffer = false;
+	pOutSettings->mIsHeadLess = [gpu isHeadless];
+	pOutSettings->mMaxBoundTextures = 128;
+	pOutSettings->mHeaps = [gpu isLowPower] ? 0 : 1;
 #endif
 
 	pOutSettings->mAllowBufferTextureInSameHeap = true;
-
-#if defined(ENABLE_GPU_TIMESTAMPS)
-	if (@available(macOS 10.15, iOS 10.3, *))
-	{
-		pOutSettings->mTimestampQueries = true;
-	}
-#endif
+	pOutSettings->mTimestampQueries = true;
 	pOutSettings->mOcclusionQueries = false;
 	pOutSettings->mPipelineStatsQueries = false;
 
@@ -2079,151 +1954,95 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
 	pOutSettings->mMaxComputeThreads[1] = (uint32_t)maxThreadsPerThreadgroup.height;
 	pOutSettings->mMaxComputeThreads[2] = (uint32_t)maxThreadsPerThreadgroup.depth;
-	
+
 	// Features
 	// https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf
-
-#if defined(ENABLE_ROVS)
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		pOutSettings->mROVsSupported = [gpu areRasterOrderGroupsSupported];
-	}
-#endif
+	pOutSettings->mROVsSupported = [gpu areRasterOrderGroupsSupported];
 	pOutSettings->mTessellationSupported = true;
 	pOutSettings->mGeometryShaderSupported = false;
 	pOutSettings->mWaveLaneCount = queryThreadExecutionWidth(gpu);
 
 	// Note: disabled for now, due to issues with MS stencil testing - We are getting no performance benefit for stencil samples other than first
 	bool disableVRS = true;
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		pOutSettings->mSoftwareVRSSupported = [gpu areProgrammableSamplePositionsSupported] && !disableVRS;
-	}
+	pOutSettings->mSoftwareVRSSupported = [gpu areProgrammableSamplePositionsSupported] && !disableVRS;
 
 	// Wave ops crash the compiler if not supported by gpu
 	pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
+	pOutSettings->mIndirectCommandBuffer = false;
+	pOutSettings->mTessellationIndirectDrawSupported = false;
+	pOutSettings->mCubeMapTextureArraySupported = false;
+	MTLGPUFamily highestAppleFamily = MTLGPUFamilyApple1;
+	int currentFamily = HIGHEST_GPU_FAMILY;
+	for (; currentFamily >= (int)MTLGPUFamilyApple1; currentFamily--)
+	{
+			if ([gpu supportsFamily:(MTLGPUFamily)currentFamily])
+			{
+				highestAppleFamily = (MTLGPUFamily)currentFamily;
+				break;
+			}
+	}
+
+	if (highestAppleFamily >= MTLGPUFamilyApple1)
+	{
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple2)
+	{
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple3)
+	{
+		pOutSettings->mIndirectCommandBuffer = true;
 #ifdef TARGET_IOS
-	pOutSettings->mDrawIndexVertexOffsetSupported = [gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily3_v1];
+		pOutSettings->mDrawIndexVertexOffsetSupported = true;
+#endif
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple4)
+	{
+		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
+		pOutSettings->mMaxBoundTextures = 96;
+		pOutSettings->mCubeMapTextureArraySupported = true;
+	}
+	if (highestAppleFamily >= MTLGPUFamilyApple5)
+	{
+		pOutSettings->mTessellationIndirectDrawSupported = true;
+	}
+#ifdef ENABLE_GPU_FAMILY_6
+	if (highestAppleFamily >= MTLGPUFamilyApple6)
+	{
+		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_BASIC_BIT
+			| WAVE_OPS_SUPPORT_FLAG_VOTE_BIT
+			| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
+			| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT
+			| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_RELATIVE_BIT;
+	}
+#endif // ENABLE_GPU_FAMILY_6
+#ifdef ENABLE_GPU_FAMILY_7
+	if (highestAppleFamily >= MTLGPUFamilyApple7)
+	{
+		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
+	}
+#endif // ENABLE_GPU_FAMILY_7
+#ifdef ENABLE_GPU_FAMILY_8
+	if (highestAppleFamily >= MTLGPUFamilyApple8)
+	{
+	}
+#endif // ENABLE_GPU_FAMILY_8
+	if ([gpu supportsFamily:MTLGPUFamilyMac2])
+	{
+		pOutSettings->mIndirectCommandBuffer = true;
+		pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
+		pOutSettings->mTessellationIndirectDrawSupported = true;
+		pOutSettings->mPlacementHeaps = pOutSettings->mHeaps ? 1 : 0;
+		pOutSettings->mCubeMapTextureArraySupported = true;
+	}
 
-	if (@available(iOS 12.0, *))
-	{
-		pOutSettings->mTessellationIndirectDrawSupported = [gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily5_v1];
-	}
-	
-	if (@available(iOS 13.0, *))
-	{
-		if ([gpu supportsFamily:MTLGPUFamilyApple4])
-		{
-			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
-		}
-		if ([gpu supportsFamily:MTLGPUFamilyApple6])
-		{
-			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_BASIC_BIT
-				| WAVE_OPS_SUPPORT_FLAG_VOTE_BIT
-				| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
-				| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT
-				| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_RELATIVE_BIT;
-		}
-		if ([gpu supportsFamily:MTLGPUFamilyApple7])
-		{
-			pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
-		}
-	}
-#else
-	pOutSettings->mTessellationIndirectDrawSupported = true;
-	
-	if (@available(macOS 10.14, *))
-	{
-		if ([gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1])
-		{
-			pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
-		}
-	}
-#endif
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	// argument buffer capabilities
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		MTLArgumentBuffersTier abTier = gpu.argumentBuffersSupport;
+	MTLArgumentBuffersTier abTier = gpu.argumentBuffersSupport;
 
-		if (abTier == MTLArgumentBuffersTier2)
-		{
-			pOutSettings->mMaxBoundTextures = 1000000;
-		}
-		else
-		{
-#if defined(TARGET_IOS)
-#if defined(ENABLE_GPU_FAMILY)
-			if (@available(macOS 10.15, iOS 13.0, *))
-			{
-				// iOS caps
-				if ([gpu supportsFamily:MTLGPUFamilyApple4])    // A11 and higher
-				{
-					pOutSettings->mMaxBoundTextures = 96;
-				}
-				else
-				{
-					pOutSettings->mMaxBoundTextures = 31;
-				}
-			}
-			else if (@available(iOS 12.0, *))
-			{
-				if ([gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v2])
-				{
-					pOutSettings->mMaxBoundTextures = 96;
-				}
-			}
-			else
-			{
-				pOutSettings->mMaxBoundTextures = 31;
-			}
-#endif
-#else
-			pOutSettings->mMaxBoundTextures = 128;
-#endif
-		}
-	}
-#endif
-
-	// Heap and Placement heap support
-#if defined(ENABLE_HEAPS)
-#if defined(TARGET_IOS)
-	// Heaps and Placement heaps supported on all iOS devices. Only restriction is iOS version
-	if (@available(iOS 10.0, *))
+	if (abTier == MTLArgumentBuffersTier2)
 	{
-		BOOL isiOSAppOnMac = false;
-		if (@available(iOS 14.0, *))
-		{
-			isiOSAppOnMac = [NSProcessInfo processInfo].isiOSAppOnMac;
-		}
-		pOutSettings->mHeaps = !isiOSAppOnMac;
+		pOutSettings->mMaxBoundTextures = 1000000;
+	}
 
-#if defined(ENABLE_HEAP_PLACEMENT)
-		if (@available(iOS 13.0, *))
-		{
-			pOutSettings->mPlacementHeaps = !isiOSAppOnMac;
-		}
-#endif
-	}
-#else
-	// Disable heaps on low power devices due to driver bugs
-	if (@available(macOS 10.13, *))
-	{
-		pOutSettings->mHeaps = [gpu isLowPower] ? 0 : 1;
-		if (pOutSettings->mHeaps)
-		{
-#if defined(ENABLE_HEAP_PLACEMENT)
-			if (@available(macOS 10.15, *))
-			{
-				pOutSettings->mPlacementHeaps = ([gpu supportsFeatureSet:MTLFeatureSet_macOS_GPUFamily2_v1] ? 1 : 0);
-			}
-#endif
-		}
-	}
-#endif
-#endif
-	
 #if defined(MTL_RAYTRACING_AVAILABLE)
 	if (@available(macOS 12.0, iOS 15.0, *))
 	{
@@ -2232,13 +2051,13 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		pOutSettings->mRaytracingSupported = pOutSettings->mRayQuerySupported || pOutSettings->mRayPipelineSupported;
 	}
 #endif
-	
+
 	gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorId, gpuVendor.mModelId, gpuVendor.mRevisionId);
 }
 
 static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 {
-	RendererContext* pContext = pRenderer->pContext;	
+	RendererContext* pContext = pRenderer->pContext;
 	const GpuInfo* gpus = pContext->mGpus;
 	uint32_t gpuCount = pContext->mGpuCount;
 	uint32_t gpuIndex = settings->pContext ? settings->mGpuIndex : UINT32_MAX;
@@ -2248,7 +2067,7 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	{
 		gpuSettings[i] = gpus[i].mSettings;
 	}
-	
+
 #ifdef TARGET_IOS
 	gpuIndex = 0;
 #else
@@ -2277,16 +2096,10 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 	LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mVendorId);
 	LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mSettings.mGpuVendorPreset.mModelId);
 	LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel));
-	
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	// argument buffer capabilities
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		MTLArgumentBuffersTier abTier = pRenderer->pDevice.argumentBuffersSupport;
-		LOGF(LogLevel::eINFO, "Metal: Argument Buffer Tier: %lu", abTier);
-		LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pGpu->mSettings.mMaxBoundTextures);
-	}
-#endif
+
+	MTLArgumentBuffersTier abTier = pRenderer->pDevice.argumentBuffersSupport;
+	LOGF(LogLevel::eINFO, "Metal: Argument Buffer Tier: %lu", abTier);
+	LOGF(LogLevel::eINFO, "Metal: Max Arg Buffer Textures: %u", pRenderer->pGpu->mSettings.mMaxBoundTextures);
 
 	return true;
 }
@@ -2319,13 +2132,13 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
 		pContext->mGpus[i].pGPU = gpus[i];
 		QueryGPUSettings(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mSettings);
 		mtlCapsBuilder(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mCapBits);
-		
+
 		LOGF(
 			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
 			pContext->mGpus[i].mSettings.mGpuVendorPreset.mVendorId, pContext->mGpus[i].mSettings.mGpuVendorPreset.mModelId,
 			presetLevelToString(pContext->mGpus[i].mSettings.mGpuVendorPreset.mPresetLevel), pContext->mGpus[i].mSettings.mGpuVendorPreset.mGpuName);
 	}
-	
+
 	*ppContext = pContext;
 }
 
@@ -2344,7 +2157,7 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 	pRenderer->mRendererApi = RENDERER_API_METAL;
 	pRenderer->mGpuMode = settings->mGpuMode;
 	pRenderer->mShaderTarget = settings->mShaderTarget;
-	
+
 	if (settings->pContext)
 	{
 		pRenderer->pContext = settings->pContext;
@@ -2364,25 +2177,6 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 
 		LOGF(LogLevel::eINFO, "Metal: Heaps: %s", pRenderer->pGpu->mSettings.mHeaps ? "true" : "false");
 		LOGF(LogLevel::eINFO, "Metal: Placement Heaps: %s", pRenderer->pGpu->mSettings.mPlacementHeaps ? "true" : "false");
-
-#ifndef TARGET_IOS
-		MTLFeatureSet featureSet = MTLFeatureSet_macOS_GPUFamily1_v1;
-#else
-		MTLFeatureSet featureSet = MTLFeatureSet_iOS_GPUFamily1_v1;
-#endif
-		while (1)
-		{
-			BOOL supports = [pRenderer->pDevice supportsFeatureSet:featureSet];
-			if (!supports)
-			{
-				featureSet = (MTLFeatureSet)((uint64_t)featureSet - 1);
-				break;
-			}
-
-			featureSet = (MTLFeatureSet)((uint64_t)featureSet + 1);
-		}
-
-		LOGF(LogLevel::eINFO, "Metal: GPU Family: %lu", featureSet);
 
 		if (!pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
@@ -2412,49 +2206,44 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
 		}
 
 		// Create allocator
-#if defined(ENABLE_HEAP_PLACEMENT)
 		if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
-			if (@available(macOS 10.15, iOS 13.0, *))
-			{
-				VmaAllocatorCreateInfo createInfo = {};
-				VmaVulkanFunctions     vulkanFunctions = {};
-				// Only 3 relevant functions for our memory allocation. The rest are there to just keep VMA from asserting failure
-				vulkanFunctions.vkAllocateMemory = vkAllocateMemory;
-				vulkanFunctions.vkGetPhysicalDeviceMemoryProperties = vkGetPhysicalDeviceMemoryProperties;
-				vulkanFunctions.vkGetPhysicalDeviceProperties = vkGetPhysicalDeviceProperties;
-				// Stub
-				vulkanFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
-				vulkanFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
-				vulkanFunctions.vkBindBufferMemory = vkBindBufferMemory;
-				vulkanFunctions.vkBindImageMemory = vkBindImageMemory;
-				vulkanFunctions.vkCreateBuffer = vkCreateBuffer;
-				vulkanFunctions.vkCreateImage = vkCreateImage;
-				vulkanFunctions.vkDestroyBuffer = vkDestroyBuffer;
-				vulkanFunctions.vkDestroyImage = vkDestroyImage;
-				vulkanFunctions.vkFreeMemory = vkFreeMemory;
-				vulkanFunctions.vkGetBufferMemoryRequirements = vkGetBufferMemoryRequirements;
-				vulkanFunctions.vkGetImageMemoryRequirements = vkGetImageMemoryRequirements;
-				vulkanFunctions.vkMapMemory = vkMapMemory;
-				vulkanFunctions.vkUnmapMemory = vkUnmapMemory;
-				vulkanFunctions.vkFlushMappedMemoryRanges = vkFlushMappedMemoryRanges;
-				vulkanFunctions.vkInvalidateMappedMemoryRanges = vkInvalidateMappedMemoryRanges;
-				vulkanFunctions.vkCmdCopyBuffer = vkCmdCopyBuffer;
+			VmaAllocatorCreateInfo createInfo = {};
+			VmaVulkanFunctions     vulkanFunctions = {};
+			// Only 3 relevant functions for our memory allocation. The rest are there to just keep VMA from asserting failure
+			vulkanFunctions.vkAllocateMemory = vkAllocateMemory;
+			vulkanFunctions.vkGetPhysicalDeviceMemoryProperties = vkGetPhysicalDeviceMemoryProperties;
+			vulkanFunctions.vkGetPhysicalDeviceProperties = vkGetPhysicalDeviceProperties;
+			// Stub
+			vulkanFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
+			vulkanFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
+			vulkanFunctions.vkBindBufferMemory = vkBindBufferMemory;
+			vulkanFunctions.vkBindImageMemory = vkBindImageMemory;
+			vulkanFunctions.vkCreateBuffer = vkCreateBuffer;
+			vulkanFunctions.vkCreateImage = vkCreateImage;
+			vulkanFunctions.vkDestroyBuffer = vkDestroyBuffer;
+			vulkanFunctions.vkDestroyImage = vkDestroyImage;
+			vulkanFunctions.vkFreeMemory = vkFreeMemory;
+			vulkanFunctions.vkGetBufferMemoryRequirements = vkGetBufferMemoryRequirements;
+			vulkanFunctions.vkGetImageMemoryRequirements = vkGetImageMemoryRequirements;
+			vulkanFunctions.vkMapMemory = vkMapMemory;
+			vulkanFunctions.vkUnmapMemory = vkUnmapMemory;
+			vulkanFunctions.vkFlushMappedMemoryRanges = vkFlushMappedMemoryRanges;
+			vulkanFunctions.vkInvalidateMappedMemoryRanges = vkInvalidateMappedMemoryRanges;
+			vulkanFunctions.vkCmdCopyBuffer = vkCmdCopyBuffer;
 
-				createInfo.pVulkanFunctions = &vulkanFunctions;
-				createInfo.pAllocationCallbacks = &gMtlAllocationCallbacks;
-				createInfo.instance = pRenderer;
-				createInfo.device = pRenderer;
-				createInfo.physicalDevice = pRenderer;
-				createInfo.instance = pRenderer;
-				VkResult result = vmaCreateAllocator(&createInfo, &pRenderer->pVmaAllocator);
-				UNREF_PARAM(result);
-				ASSERT(VK_SUCCESS == result);
-			}
+			createInfo.pVulkanFunctions = &vulkanFunctions;
+			createInfo.pAllocationCallbacks = &gMtlAllocationCallbacks;
+			createInfo.instance = pRenderer;
+			createInfo.device = pRenderer;
+			createInfo.physicalDevice = pRenderer;
+			createInfo.instance = pRenderer;
+			VkResult result = vmaCreateAllocator(&createInfo, &pRenderer->pVmaAllocator);
+			UNREF_PARAM(result);
+			ASSERT(VK_SUCCESS == result);
 		}
 
 		LOGF(LogLevel::eINFO, "Renderer: VMA Allocator: %s", pRenderer->pVmaAllocator ? "true" : "false");
-#endif
 
 		// Create default resources.
 		add_default_resources(pRenderer);
@@ -2470,15 +2259,10 @@ void mtl_exitRenderer(Renderer* pRenderer)
 
 	remove_default_resources(pRenderer);
 
-#if defined(ENABLE_HEAP_PLACEMENT)
-	if (@available(macOS 10.15, iOS 13.0, *))
+	if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
-		if (pRenderer->pGpu->mSettings.mPlacementHeaps)
-		{
-			vmaDestroyAllocator(pRenderer->pVmaAllocator);
-		}
+		vmaDestroyAllocator(pRenderer->pVmaAllocator);
 	}
-#endif
 
 	pRenderer->pDevice = nil;
 
@@ -2488,12 +2272,7 @@ void mtl_exitRenderer(Renderer* pRenderer)
 	}
 
 	SAFE_FREE(pRenderer->pHeapMutex);
-#if defined(ENABLE_HEAPS)
-	if (@available(macOS 10.13, iOS 10.0, *))
-	{
-		SAFE_FREE(pRenderer->pHeaps);
-	}
-#endif
+	SAFE_FREE(pRenderer->pHeaps);
 
 	if (pRenderer->mOwnsContext)
 	{
@@ -2534,14 +2313,9 @@ void mtl_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 	Semaphore* pSemaphore = (Semaphore*)tf_calloc(1, sizeof(Semaphore));
 	ASSERT(pSemaphore);
 
-#if defined(ENABLE_EVENT_SEMAPHORE)
-	if (@available(macOS 10.14, iOS 12.0, *))
-	{
-		pSemaphore->pSemaphore = [pRenderer->pDevice newEvent];
-		pSemaphore->mValue = 0;
-		pSemaphore->mSignaled = false;
-	}
-#endif
+	pSemaphore->pSemaphore = [pRenderer->pDevice newEvent];
+	pSemaphore->mValue = 0;
+	pSemaphore->mSignaled = false;
 
 	*ppSemaphore = pSemaphore;
 }
@@ -2550,12 +2324,7 @@ void mtl_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
 	ASSERT(pSemaphore);
 
-#if defined(ENABLE_EVENT_SEMAPHORE)
-	if (@available(macOS 10.14, iOS 12.0, *))
-	{
-		pSemaphore->pSemaphore = nil;
-	}
-#endif
+	pSemaphore->pSemaphore = nil;
 
 	SAFE_FREE(pSemaphore);
 }
@@ -2567,7 +2336,7 @@ void mtl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
 	Queue* pQueue = (Queue*)tf_calloc(1, sizeof(Queue));
 	ASSERT(pQueue);
-	
+
 	const char* queueNames[] =
 	{
 		"GRAPHICS",
@@ -2580,14 +2349,9 @@ void mtl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mType = pDesc->mType;
 	pQueue->pCommandQueue = [pRenderer->pDevice newCommandQueueWithMaxCommandBufferCount:512];
 	[pQueue->pCommandQueue setLabel:[NSString stringWithUTF8String:(pDesc->pName ? pDesc->pName : queueNames[pDesc->mType])]];
-	
+
 	pQueue->mBarrierFlags = 0;
-#if defined(ENABLE_FENCES)
-	if (@available(macOS 10.13, iOS 10.0, *))
-	{
-		pQueue->pQueueFence = [pRenderer->pDevice newFence];
-	}
-#endif
+	pQueue->pQueueFence = [pRenderer->pDevice newFence];
 	ASSERT(pQueue->pCommandQueue != nil);
 
 	*ppQueue = pQueue;
@@ -2596,13 +2360,9 @@ void mtl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 void mtl_removeQueue(Renderer* pRenderer, Queue* pQueue)
 {
 	ASSERT(pQueue);
+
 	pQueue->pCommandQueue = nil;
-#if defined(ENABLE_FENCES)
-	if (@available(macOS 10.13, iOS 10.0, *))
-	{
-		pQueue->pQueueFence = nil;
-	}
-#endif
+	pQueue->pQueueFence = nil;
 
 	SAFE_FREE(pQueue);
 }
@@ -2696,16 +2456,13 @@ void mtl_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapchain)
 	//only available on mac OS.
 	//VSync seems to be necessary on iOS.
 
-	if (@available(macOS 10.13, *))
+	if (!pSwapchain->mEnableVsync)
 	{
-		if (!pSwapchain->mEnableVsync)
-		{
-			layer.displaySyncEnabled = false;
-		}
-		else
-		{
-			layer.displaySyncEnabled = true;
-		}
+		layer.displaySyncEnabled = false;
+	}
+	else
+	{
+		layer.displaySyncEnabled = true;
 	}
 #endif
 }
@@ -2768,23 +2525,20 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 		layer.device = pRenderer->pDevice;
 	}
 	util_set_colorspace(pSwapChain, pDesc->mColorSpace);
-	
+
 	//only available on mac OS.
 	//VSync seems to be necessary on iOS.
 #if defined(ENABLE_DISPLAY_SYNC_TOGGLE)
-	if (@available(macOS 10.13, *))
+	if (!pDesc->mEnableVsync)
 	{
-		if (!pDesc->mEnableVsync)
-		{
-			//This needs to be set to false to have working non-vsync
-			//otherwise present drawables will wait on vsync.
-			layer.displaySyncEnabled = false;
-		}
-		else
-		{
-			//This needs to be set to false to have working vsync
-			layer.displaySyncEnabled = true;
-		}
+		//This needs to be set to false to have working non-vsync
+		//otherwise present drawables will wait on vsync.
+		layer.displaySyncEnabled = false;
+	}
+	else
+	{
+		//This needs to be set to false to have working vsync
+		layer.displaySyncEnabled = true;
 	}
 #endif
 	// Set the view pixel format to match the swapchain's pixel format.
@@ -2793,13 +2547,10 @@ void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain
 	pSwapChain->pForgeView = (__bridge UIView*)pDesc->mWindowHandle.window;
 	pSwapChain->pForgeView.autoresizesSubviews = TRUE;
 
-	if(@available(ios 13.0, *))
-	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-		// Set the view pixel format to match the swapchain's pixel format.
-		layer.pixelFormat = (MTLPixelFormat)TinyImageFormat_ToMTLPixelFormat(pDesc->mColorFormat);
-		util_set_colorspace(pSwapChain, pDesc->mColorSpace);
-	}
+	CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+	// Set the view pixel format to match the swapchain's pixel format.
+	layer.pixelFormat = (MTLPixelFormat)TinyImageFormat_ToMTLPixelFormat(pDesc->mColorFormat);
+	util_set_colorspace(pSwapChain, pDesc->mColorSpace);
 #endif
 
 	pSwapChain->mMTKDrawable = nil;
@@ -2852,64 +2603,57 @@ void mtl_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Res
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(ppHeap);
-	
-#if defined(ENABLE_HEAPS)
+
 	if(!pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
 		return;
 	}
-	
-	if (@available(macOS 10.13, iOS 10.0, *))
+
+	VmaAllocationCreateInfo vma_mem_reqs = {};
+	vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
+	vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+
+	VkMemoryRequirements vkMemReq = {};
+	vkMemReq.size = pDesc->mSize;
+	vkMemReq.alignment = pDesc->mAlignment;
+	vkMemReq.memoryTypeBits = UINT32_MAX;
+
+	VmaAllocationInfo alloc_info = {};
+	VmaAllocation alloc = {};
+
+	VkResult res = vmaAllocateMemory(pRenderer->pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info);
+	ASSERT(VK_SUCCESS == res);
+	if (VK_SUCCESS != res)
 	{
-		VmaAllocationCreateInfo vma_mem_reqs = {};
-		vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
-		vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
-
-		VkMemoryRequirements vkMemReq = {};
-		vkMemReq.size = pDesc->mSize;
-		vkMemReq.alignment = pDesc->mAlignment;
-		vkMemReq.memoryTypeBits = UINT32_MAX;
-
-		VmaAllocationInfo alloc_info = {};
-		VmaAllocation alloc = {};
-		
-		VkResult res = vmaAllocateMemory(pRenderer->pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info);
-		ASSERT(VK_SUCCESS == res);
-		if (VK_SUCCESS != res)
-		{
-			LOGF(eERROR, "Failed to allocate memory for ResourceHeap");
-			return;
-		}
-		
-		ASSERT(alloc_info.size >= pDesc->mSize);
-		ASSERT(alloc_info.offset == 0);
-		
-		ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
-		pHeap->pAllocation = alloc;
-		pHeap->pHeap = alloc_info.deviceMemory->pHeap;
-		pHeap->mSize = pDesc->mSize;
-		*ppHeap = pHeap;
+		LOGF(eERROR, "Failed to allocate memory for ResourceHeap");
+		return;
 	}
-#endif
+
+	ASSERT(alloc_info.size >= pDesc->mSize);
+	ASSERT(alloc_info.offset == 0);
+
+	ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
+	pHeap->pAllocation = alloc;
+	pHeap->pHeap = alloc_info.deviceMemory->pHeap;
+	pHeap->mSize = pDesc->mSize;
+	*ppHeap = pHeap;
 }
 
 void mtl_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
 {
-#if defined(ENABLE_HEAPS)
 	if(!pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
 		return;
 	}
-	
+
 	ASSERT(pHeap);
-	
+
 	if (pHeap->pAllocation)
 	{
 		vmaFreeMemory(pRenderer->pVmaAllocator, pHeap->pAllocation);
 	}
 
 	SAFE_FREE(pHeap);
-#endif
 }
 
 void mtl_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
@@ -2918,23 +2662,20 @@ void mtl_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, Resour
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(pOut);
-	
-	if (@available(macOS 10.13, iOS 10.0, *))
-	{
-		uint64_t allocationSize = pDesc->mSize;
-		// Align the buffer size to multiples of the dynamic uniform buffer minimum size
-		if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
-		{
-			const uint64_t minAlignment = pRenderer->pGpu->mSettings.mUniformBufferAlignment;
-			allocationSize = round_up_64(allocationSize, minAlignment);
-		}
 
-		const MemoryType   memoryType = util_to_memory_type(pDesc->mMemoryUsage);
-		MTLResourceOptions resourceOptions = gMemoryOptions[memoryType];
-		MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapBufferSizeAndAlignWithLength:allocationSize options:resourceOptions];
-		pOut->mSize = sizeAlign.size;
-		pOut->mAlignment = sizeAlign.align;
+	uint64_t allocationSize = pDesc->mSize;
+	// Align the buffer size to multiples of the dynamic uniform buffer minimum size
+	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+	{
+		const uint64_t minAlignment = pRenderer->pGpu->mSettings.mUniformBufferAlignment;
+		allocationSize = round_up_64(allocationSize, minAlignment);
 	}
+
+	const MemoryType   memoryType = util_to_memory_type(pDesc->mMemoryUsage);
+	MTLResourceOptions resourceOptions = gMemoryOptions[memoryType];
+	MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapBufferSizeAndAlignWithLength:allocationSize options:resourceOptions];
+	pOut->mSize = sizeAlign.size;
+	pOut->mAlignment = sizeAlign.align;
 }
 
 void mtl_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
@@ -2943,18 +2684,14 @@ void mtl_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, Reso
 	ASSERT(pRenderer);
 	ASSERT(pDesc);
 	ASSERT(pOut);
+	const uint32_t pixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
 
-	if (@available(macOS 10.13, iOS 10.0, *))
-	{
-		const uint32_t pixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
+	MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
+	initialize_texture_desc(pRenderer, pDesc, false, pixelFormat, textureDesc);
 
-		MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
-		initialize_texture_desc(pRenderer, pDesc, false, pixelFormat, textureDesc);
-
-		const MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapTextureSizeAndAlignWithDescriptor:textureDesc];
-		pOut->mSize = sizeAlign.size;
-		pOut->mAlignment = sizeAlign.align;
-	}
+	const MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapTextureSizeAndAlignWithDescriptor:textureDesc];
+	pOut->mSize = sizeAlign.size;
+	pOut->mAlignment = sizeAlign.align;
 }
 
 void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
@@ -2991,102 +2728,79 @@ void mtl_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuff
 	// Directly allocated through device
 	if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer && (pDesc->mDescriptors & DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER))
 	{
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-		if (@available(macOS 10.14, iOS 12.0, *))
+		MTLIndirectCommandBufferDescriptor* icbDescriptor = [MTLIndirectCommandBufferDescriptor alloc];
+
+		switch (pDesc->mICBDrawType)
 		{
-			MTLIndirectCommandBufferDescriptor* icbDescriptor = [MTLIndirectCommandBufferDescriptor alloc];
-
-			switch (pDesc->mICBDrawType)
-			{
-				case INDIRECT_DRAW: icbDescriptor.commandTypes = MTLIndirectCommandTypeDraw; break;
-				case INDIRECT_DRAW_INDEX: icbDescriptor.commandTypes = MTLIndirectCommandTypeDrawIndexed; break;
-				default: ASSERT(false);    // unsupported command type
-			}
-
-			icbDescriptor.inheritBuffers = true;
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFER_INHERIT_PIPELINE)
-			if (@available(macOS 10.14, iOS 13.0, *))
-			{
-				icbDescriptor.inheritPipelineState = true;
-			}
-#endif
-
-			pBuffer->pIndirectCommandBuffer = [pRenderer->pDevice newIndirectCommandBufferWithDescriptor:icbDescriptor
-																						   maxCommandCount:pDesc->mICBMaxCommandCount
-																								   options:0];
+			case INDIRECT_DRAW: icbDescriptor.commandTypes = MTLIndirectCommandTypeDraw; break;
+			case INDIRECT_DRAW_INDEX: icbDescriptor.commandTypes = MTLIndirectCommandTypeDrawIndexed; break;
+			default: ASSERT(false);    // unsupported command type
 		}
-#endif
+
+		icbDescriptor.inheritBuffers = true;
+		icbDescriptor.inheritPipelineState = true;
+
+		pBuffer->pIndirectCommandBuffer = [pRenderer->pDevice newIndirectCommandBufferWithDescriptor:icbDescriptor
+																					   maxCommandCount:pDesc->mICBMaxCommandCount
+																							   options:0];
 	}
-	
+
 	if (pDesc->pPlacement && pRenderer->pGpu->mSettings.mPlacementHeaps)
 	{
-		if (@available(macOS 10.15, iOS 13.0, *))
-		{
-			pBuffer->pBuffer = [pDesc->pPlacement->pHeap->pHeap newBufferWithLength:allocationSize options:resourceOptions offset:pDesc->pPlacement->mOffset];
-		}
+		pBuffer->pBuffer = [pDesc->pPlacement->pHeap->pHeap newBufferWithLength:allocationSize options:resourceOptions offset:pDesc->pPlacement->mOffset];
 	}
 
 	if (!pBuffer->pBuffer && (!pRenderer->pGpu->mSettings.mHeaps || (RESOURCE_MEMORY_USAGE_GPU_ONLY != pDesc->mMemoryUsage && RESOURCE_MEMORY_USAGE_CPU_TO_GPU != pDesc->mMemoryUsage)))
 	{
 		pBuffer->pBuffer = [pRenderer->pDevice newBufferWithLength:allocationSize options:resourceOptions];
 	}
-#if defined(ENABLE_HEAPS)
 	else if (!pBuffer->pBuffer)
 	{
-		if (@available(macOS 10.13, iOS 10.0, *))
-		{
-			// We cannot use heaps on macOS for upload buffers.
-			// Instead we sub-allocate out of a buffer resource
-			// which we treat as a pseudo-heap
+		// We cannot use heaps on macOS for upload buffers.
+		// Instead we sub-allocate out of a buffer resource
+		// which we treat as a pseudo-heap
 #if defined(TARGET_APPLE_ARM64)
-			bool canUseHeaps = true;
+		bool canUseHeaps = true;
 #else
-			bool canUseHeaps = RESOURCE_MEMORY_USAGE_GPU_ONLY == pDesc->mMemoryUsage;
+		bool canUseHeaps = RESOURCE_MEMORY_USAGE_GPU_ONLY == pDesc->mMemoryUsage;
 #endif
 
-			MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapBufferSizeAndAlignWithLength:allocationSize options:resourceOptions];
-			sizeAlign.align = max((NSUInteger)pDesc->mAlignment, sizeAlign.align);
+		MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapBufferSizeAndAlignWithLength:allocationSize options:resourceOptions];
+		sizeAlign.align = max((NSUInteger)pDesc->mAlignment, sizeAlign.align);
 
-			if (canUseHeaps)
-			{
-				if (pRenderer->pGpu->mSettings.mPlacementHeaps)
-				{
-#if defined(ENABLE_HEAP_PLACEMENT)
-					if (@available(macOS 10.15, iOS 13.0, *))
-					{
-						VmaAllocationInfo allocInfo =
-							util_render_alloc(pRenderer, pDesc->mMemoryUsage, memoryType, sizeAlign.size, sizeAlign.align, &pBuffer->pAllocation);
-
-						pBuffer->pBuffer = [allocInfo.deviceMemory->pHeap newBufferWithLength:allocationSize
-																						options:resourceOptions
-																						 offset:allocInfo.offset];
-						ASSERT(pBuffer->pBuffer);
-					}
-#endif
-				}
-				else
-				{
-					// If placement heaps are not supported we cannot use VMA
-					// Instead we have to rely on MTLHeap automatic placement
-					uint32_t heapIndex = util_find_heap_with_space(pRenderer, memoryType, sizeAlign);
-
-					// Fallback on earlier versions
-					pBuffer->pBuffer = [pRenderer->pHeaps[heapIndex] newBufferWithLength:allocationSize options:resourceOptions];
-					ASSERT(pBuffer->pBuffer);
-				}
-			}
-			else
+		if (canUseHeaps)
+		{
+			if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 			{
 				VmaAllocationInfo allocInfo =
 					util_render_alloc(pRenderer, pDesc->mMemoryUsage, memoryType, sizeAlign.size, sizeAlign.align, &pBuffer->pAllocation);
 
-				pBuffer->pBuffer = (id<MTLBuffer>)allocInfo.deviceMemory->pHeap;
-				pBuffer->mOffset = allocInfo.offset;
+				pBuffer->pBuffer = [allocInfo.deviceMemory->pHeap newBufferWithLength:allocationSize
+																				options:resourceOptions
+																					offset:allocInfo.offset];
+				ASSERT(pBuffer->pBuffer);
+			}
+			else
+			{
+				// If placement heaps are not supported we cannot use VMA
+				// Instead we have to rely on MTLHeap automatic placement
+				uint32_t heapIndex = util_find_heap_with_space(pRenderer, memoryType, sizeAlign);
+
+				// Fallback on earlier versions
+				pBuffer->pBuffer = [pRenderer->pHeaps[heapIndex] newBufferWithLength:allocationSize options:resourceOptions];
+				ASSERT(pBuffer->pBuffer);
 			}
 		}
+		else
+		{
+			VmaAllocationInfo allocInfo =
+				util_render_alloc(pRenderer, pDesc->mMemoryUsage, memoryType, sizeAlign.size, sizeAlign.align, &pBuffer->pAllocation);
+
+			pBuffer->pBuffer = (id<MTLBuffer>)allocInfo.deviceMemory->pHeap;
+			pBuffer->mOffset = allocInfo.offset;
+		}
 	}
-#endif
-	
+
 	if (pBuffer->pBuffer && !(resourceOptions & MTLResourceStorageModePrivate) &&
 		(pDesc->mFlags & BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT))
 	{
@@ -3116,13 +2830,7 @@ void mtl_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 	}
 
 	pBuffer->pBuffer = nil;
-
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-	if (@available(macOS 10.14, iOS 12.0, *))
-	{
-		pBuffer->pIndirectCommandBuffer = nil;
-	}
-#endif
+	pBuffer->pIndirectCommandBuffer = nil;
 
 	if (pBuffer->pAllocation)
 	{
@@ -3161,7 +2869,7 @@ void mtl_removeTexture(Renderer* pRenderer, Texture* pTexture)
 #endif
 
 	pTexture->pTexture = nil;
-    
+
 	// Destroy descriptors
 	if (pTexture->pUAVDescriptors && !TinyImageFormat_HasStencil((TinyImageFormat)pTexture->mFormat))
 	{
@@ -3224,7 +2932,7 @@ void mtl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Ren
 	pRenderTarget->mSampleQuality = pDesc->mSampleQuality;
 	pRenderTarget->mFormat = pDesc->mFormat;
 	pRenderTarget->mDescriptors = pDesc->mDescriptors;
-	
+
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 	if (pDesc->mFlags & TEXTURE_CREATION_FLAG_CREATE_RESOLVE_ATTACHMENT)
 	{
@@ -3241,14 +2949,14 @@ void mtl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Ren
 void mtl_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
 	removeTexture(pRenderer, pRenderTarget->pTexture);
-	
+
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 	if (pRenderTarget->pResolveAttachment)
 	{
 		removeRenderTarget(pRenderer, pRenderTarget->pResolveAttachment);
 	}
 #endif
-	
+
 	SAFE_FREE(pRenderTarget);
 }
 
@@ -3261,7 +2969,7 @@ void mtl_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppS
 
 	Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, alignof(Sampler), sizeof(Sampler));
 	ASSERT(pSampler);
-	
+
 	//default sampler lod values
 	//used if not overriden by mSetLodRange or not Linear mipmaps
 	float minSamplerLod = 0;
@@ -3284,26 +2992,15 @@ void mtl_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppS
 
 	const MTLSamplerAddressMode* addressModeTable = NULL;
 #if defined(ENABLE_SAMPLER_CLAMP_TO_BORDER)
-	if (@available(macOS 10.12, *))
-	{
-		addressModeTable = gMtlAddressModeTranslator;
-	}
-	else
+	addressModeTable = gMtlAddressModeTranslator;
+#else
+	addressModeTable = gMtlAddressModeTranslatorFallback;
 #endif
-	{
-		addressModeTable = gMtlAddressModeTranslatorFallback;
-	}
-
 	samplerDesc.sAddressMode = addressModeTable[pDesc->mAddressU];
 	samplerDesc.tAddressMode = addressModeTable[pDesc->mAddressV];
 	samplerDesc.rAddressMode = addressModeTable[pDesc->mAddressW];
 	samplerDesc.compareFunction = gMtlComparisonFunctionTranslator[pDesc->mCompareFunc];
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
-	{
-		samplerDesc.supportArgumentBuffers = YES;
-	}
-#endif
+	samplerDesc.supportArgumentBuffers = YES;
 
 	pSampler->pSamplerState = [pRenderer->pDevice newSamplerStateWithDescriptor:samplerDesc];
 
@@ -3375,24 +3072,21 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 			}
 			id<MTLFunction> function = [lib newFunctionWithName:entryPointNStr];
 			ASSERT(function);
-			
+
 			if (pDesc->mConstantCount)
 			{
 				@autoreleasepool
 				{
-					if (@available(macOS 10.12, iOS 10.0, *))
-					{
-						util_specialize_function(lib, pDesc->pConstants, pDesc->mConstantCount, &function);
-					}
+					util_specialize_function(lib, pDesc->pConstants, pDesc->mConstantCount, &function);
 				}
 			}
-			
+
 			*compiled_code = function;
 
 			mtl_createShaderReflection(
 				pRenderer, pShaderProgram, stage_mask,
 				&pShaderProgram->pReflection->mStageReflections[reflectionCount++]);
-				
+
 			if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
 			{
 				pShaderProgram->pReflection->mStageReflections[reflectionCount].mOutputRenderTargetTypesMask = pDesc->mFrag.mOutputRenderTargetTypesMask;
@@ -3412,16 +3106,11 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 		}
 	}
 
-#if defined(ENABLE_TESSELLATION)
-	if (@available(macOS 10.12, iOS 10.0, *))
+	if (pShaderProgram->pVertexShader)
 	{
-		if (pShaderProgram->pVertexShader)
-		{
-			pShaderProgram->mTessellation = pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone;
-		}
+		pShaderProgram->mTessellation = pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone;
 	}
-#endif
-	
+
 	addShaderDependencies(pShaderProgram, pDesc);
 
 	*ppShaderProgram = pShaderProgram;
@@ -3430,9 +3119,9 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 void mtl_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
 	ASSERT(pShaderProgram);
-	
+
 	removeShaderDependencies(pShaderProgram);
-	
+
 	pShaderProgram->pVertexShader = nil;
 	pShaderProgram->pFragmentShader = nil;
 	pShaderProgram->pComputeShader = nil;
@@ -3526,7 +3215,7 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 						break;
 					}
 				}
-				
+
 				if (it == NULL)
 				{
 					shput(indexMap, pRes->name, (uint32_t)arrlen(shaderResources));
@@ -3640,12 +3329,12 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 			else if (pDesc->mType != DESCRIPTOR_TYPE_ROOT_CONSTANT)
 			{
 				pDesc->mRootDescriptor = 1;
-				
+
 				if (isDescriptorRootCbv(pDesc->pName))
 				{
 					continue;
 				}
-				
+
 				switch (pDesc->mType)
 				{
 					case DESCRIPTOR_TYPE_SAMPLER:
@@ -3665,23 +3354,18 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 
 			pDesc->pStaticSampler = nil;
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-			if (@available(macOS 10.13, iOS 11.0, *))
+			if (MTLArgumentAccessWriteOnly == pRes->mArgumentDescriptor.mAccessType)
 			{
-				if (MTLArgumentAccessWriteOnly == pRes->mArgumentDescriptor.mAccessType)
-				{
-					pDesc->mUsage = MTLResourceUsageWrite;
-				}
-				else if (MTLArgumentAccessReadWrite == pRes->mArgumentDescriptor.mAccessType)
-				{
-					pDesc->mUsage = MTLResourceUsageRead | MTLResourceUsageWrite;
-				}
-				else
-				{
-					pDesc->mUsage = MTLResourceUsageRead;
-				}
+				pDesc->mUsage = MTLResourceUsageWrite;
 			}
-#endif
+			else if (MTLArgumentAccessReadWrite == pRes->mArgumentDescriptor.mAccessType)
+			{
+				pDesc->mUsage = MTLResourceUsageRead | MTLResourceUsageWrite;
+			}
+			else
+			{
+				pDesc->mUsage = MTLResourceUsageRead;
+			}
 
 			// In case we're binding a texture, we need to specify the texture type so the bound resource type matches the one defined in the shader.
 			if (pRes->type == DESCRIPTOR_TYPE_TEXTURE || pRes->type == DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -3701,55 +3385,50 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 		}
 	}
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	NSMutableArray<MTLArgumentDescriptor*>* argumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] = {};
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		NSMutableArray<MTLArgumentDescriptor*>* argumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] = {};
-		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-		{
-			argumentDescriptors[i] = [[NSMutableArray alloc] init];
-		}
+		argumentDescriptors[i] = [[NSMutableArray alloc] init];
+	}
 
-		// Create argument buffer descriptors (update template)
-		for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-		{
-			const DescriptorInfo& descriptorInfo(pRootSignature->pDescriptors[i]);
+	// Create argument buffer descriptors (update template)
+	for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
+	{
+		const DescriptorInfo& descriptorInfo(pRootSignature->pDescriptors[i]);
 
-			if (descriptorInfo.mIsArgumentBufferField)
+		if (descriptorInfo.mIsArgumentBufferField)
+		{
+			const ArgumentDescriptor& memberDescriptor(shaderResources[i].mArgumentDescriptor);
+
+			DescriptorUpdateFrequency updateFreq =
+				(DescriptorUpdateFrequency)(memberDescriptor.mBufferIndex - DESCRIPTOR_UPDATE_FREQ_PADDING);
+
+			if (updateFreq < (uint32_t)DESCRIPTOR_UPDATE_FREQ_COUNT)
 			{
-				const ArgumentDescriptor& memberDescriptor(shaderResources[i].mArgumentDescriptor);
+				MTLArgumentDescriptor* argDescriptor = [MTLArgumentDescriptor argumentDescriptor];
+				argDescriptor.access = memberDescriptor.mAccessType;
+				argDescriptor.arrayLength = memberDescriptor.mArrayLength;
+				argDescriptor.constantBlockAlignment = memberDescriptor.mAlignment;
+				argDescriptor.dataType = memberDescriptor.mDataType;
+				argDescriptor.index = memberDescriptor.mArgumentIndex;
+				argDescriptor.textureType = memberDescriptor.mTextureType;
 
-				DescriptorUpdateFrequency updateFreq =
-					(DescriptorUpdateFrequency)(memberDescriptor.mBufferIndex - DESCRIPTOR_UPDATE_FREQ_PADDING);
+				ASSERT(argDescriptor.dataType != MTLDataTypeNone);
 
-				if (updateFreq < (uint32_t)DESCRIPTOR_UPDATE_FREQ_COUNT)
-				{
-					MTLArgumentDescriptor* argDescriptor = [MTLArgumentDescriptor argumentDescriptor];
-					argDescriptor.access = memberDescriptor.mAccessType;
-					argDescriptor.arrayLength = memberDescriptor.mArrayLength;
-					argDescriptor.constantBlockAlignment = memberDescriptor.mAlignment;
-					argDescriptor.dataType = memberDescriptor.mDataType;
-					argDescriptor.index = memberDescriptor.mArgumentIndex;
-					argDescriptor.textureType = memberDescriptor.mTextureType;
-
-					ASSERT(argDescriptor.dataType != MTLDataTypeNone);
-
-					[argumentDescriptors[updateFreq] addObject:argDescriptor];
-				}
+				[argumentDescriptors[updateFreq] addObject:argDescriptor];
 			}
 		}
-
-		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-		{
-			pRootSignature->mArgumentDescriptors[i] = [[argumentDescriptors[i] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-				MTLArgumentDescriptor* first = a;
-				MTLArgumentDescriptor* second = b;
-				return (NSComparisonResult)(first.index > second.index);
-			}] mutableCopy];
-		}
 	}
-#endif
-	
+
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
+	{
+		pRootSignature->mArgumentDescriptors[i] = [[argumentDescriptors[i] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+			MTLArgumentDescriptor* first = a;
+			MTLArgumentDescriptor* second = b;
+			return (NSComparisonResult)(first.index > second.index);
+		}] mutableCopy];
+	}
+
 	addRootSignatureDependencies(pRootSignature, pRootSignatureDesc);
 
 	*ppRootSignature = pRootSignature;
@@ -3761,18 +3440,13 @@ void mtl_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
 	ASSERT(pRenderer);
 	ASSERT(pRootSignature);
-	
+
 	removeRootSignatureDependencies(pRootSignature);
 
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
-		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-		{
-			pRootSignature->mArgumentDescriptors[i] = nil;
-		}
+		pRootSignature->mArgumentDescriptors[i] = nil;
 	}
-#endif
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 	SAFE_FREE(pRootSignature);
@@ -3805,13 +3479,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 
 	pPipeline->mType = PIPELINE_TYPE_GRAPHICS;
 	pPipeline->mTessellation = pDesc->pShaderProgram->mTessellation;
-	
-#if defined(ENABLE_TESSELLATION)
-	if (@available(macOS 10.12, iOS 10.0, *))
-	{
-		pPipeline->mPatchControlPointCount = (uint32_t) pDesc->pShaderProgram->pVertexShader.patchControlPointCount;
-	}
-#endif
+	pPipeline->mPatchControlPointCount = (uint32_t) pDesc->pShaderProgram->pVertexShader.patchControlPointCount;
 
 	// create metal pipeline descriptor
 	MTLRenderPipelineDescriptor* renderPipelineDesc = [[MTLRenderPipelineDescriptor alloc] init];
@@ -3819,13 +3487,8 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 	renderPipelineDesc.fragmentFunction = pDesc->pShaderProgram->pFragmentShader;
 	renderPipelineDesc.sampleCount = pDesc->mSampleCount;
 
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
-	if (@available(macOS 10.14, iOS 12.0, *))
-	{
-		ASSERT(!pDesc->mSupportIndirectCommandBuffer || pDesc->pShaderProgram->mICB);
-		renderPipelineDesc.supportIndirectCommandBuffers = pDesc->mSupportIndirectCommandBuffer;
-	}
-#endif
+	ASSERT(!pDesc->mSupportIndirectCommandBuffer || pDesc->pShaderProgram->mICB);
+	renderPipelineDesc.supportIndirectCommandBuffers = pDesc->mSupportIndirectCommandBuffer;
 
 	// add vertex layout to descriptor
 	if (pDesc->pVertexLayout)
@@ -3843,10 +3506,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 
 			if (pDesc->pShaderProgram->mTessellation)
 			{
-				if (@available(macOS 10.12, iOS 10.0, *))
-				{
-					renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerPatchControlPoint;
-				}
+				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerPatchControlPoint;
 			}
 			else if (VERTEX_BINDING_RATE_INSTANCE == binding->mRate)
 			{
@@ -3857,7 +3517,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 				renderPipelineDesc.vertexDescriptor.layouts[bufferIndex].stepFunction = MTLVertexStepFunctionPerVertex;
 			}
 		}
-		
+
 		// setup vertex attributes
 		for (uint32_t i = 0; i < pDesc->pVertexLayout->mAttribCount; ++i)
 		{
@@ -3880,18 +3540,15 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 	}
 
 	//available on ios 12.0 and required for render_target_array_index semantics
-	if (@available(*, iOS 12.0))
+	// add pipeline settings to descriptor
+	switch (pDesc->mPrimitiveTopo)
 	{
-		// add pipeline settings to descriptor
-		switch (pDesc->mPrimitiveTopo)
-		{
-			case PRIMITIVE_TOPO_POINT_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint; break;
-			case PRIMITIVE_TOPO_LINE_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassLine; break;
-			case PRIMITIVE_TOPO_LINE_STRIP: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassLine; break;
-			case PRIMITIVE_TOPO_TRI_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
-			case PRIMITIVE_TOPO_TRI_STRIP: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
-			default: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
-		}
+		case PRIMITIVE_TOPO_POINT_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassPoint; break;
+		case PRIMITIVE_TOPO_LINE_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassLine; break;
+		case PRIMITIVE_TOPO_LINE_STRIP: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassLine; break;
+		case PRIMITIVE_TOPO_TRI_LIST: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
+		case PRIMITIVE_TOPO_TRI_STRIP: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
+		default: renderPipelineDesc.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle; break;
 	}
 
 	// assign blend state
@@ -3921,7 +3578,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 	{
 		// assign depth state
 		pPipeline->pDepthStencilState = pDesc->pDepthState ? util_to_depth_state(pRenderer, pDesc->pDepthState) : pDefaultDepthState;
-		
+
 		renderPipelineDesc.depthAttachmentPixelFormat = (MTLPixelFormat)TinyImageFormat_ToMTLPixelFormat(pDesc->mDepthStencilFormat);
 		if (pDesc->mDepthStencilFormat == TinyImageFormat_D24_UNORM_S8_UINT ||
 			pDesc->mDepthStencilFormat == TinyImageFormat_D32_SFLOAT_S8_UINT)
@@ -3929,28 +3586,23 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 	}
 
 	// assign common tesselation configuration if needed.
-#if defined(ENABLE_TESSELLATION)
-	if (@available(macOS 10.12, iOS 10.0, *))
+	if (pDesc->pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone)
 	{
-		if (pDesc->pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone)
-		{
-			renderPipelineDesc.tessellationFactorScaleEnabled = NO;
-			renderPipelineDesc.tessellationFactorFormat = MTLTessellationFactorFormatHalf;
-			renderPipelineDesc.tessellationControlPointIndexType = MTLTessellationControlPointIndexTypeNone;
-			renderPipelineDesc.tessellationFactorStepFunction = MTLTessellationFactorStepFunctionConstant;
-			renderPipelineDesc.tessellationOutputWindingOrder = MTLWindingClockwise;
-			renderPipelineDesc.tessellationPartitionMode = MTLTessellationPartitionModeFractionalEven;
+		renderPipelineDesc.tessellationFactorScaleEnabled = NO;
+		renderPipelineDesc.tessellationFactorFormat = MTLTessellationFactorFormatHalf;
+		renderPipelineDesc.tessellationControlPointIndexType = MTLTessellationControlPointIndexTypeNone;
+		renderPipelineDesc.tessellationFactorStepFunction = MTLTessellationFactorStepFunctionConstant;
+		renderPipelineDesc.tessellationOutputWindingOrder = MTLWindingClockwise;
+		renderPipelineDesc.tessellationPartitionMode = MTLTessellationPartitionModeFractionalEven;
 #if TARGET_OS_IOS
-			// In iOS, the maximum tessellation factor is 16
-			renderPipelineDesc.maxTessellationFactor = 16;
+		// In iOS, the maximum tessellation factor is 16
+		renderPipelineDesc.maxTessellationFactor = 16;
 #elif TARGET_OS_OSX
-			// In OS X, the maximum tessellation factor is 64
-			renderPipelineDesc.maxTessellationFactor = 64;
+		// In OS X, the maximum tessellation factor is 64
+		renderPipelineDesc.maxTessellationFactor = 64;
 #endif
-		}
 	}
-#endif
-	
+
 #if defined(ENABLE_GRAPHICS_DEBUG)
 	if (pName)
 	{
@@ -3999,7 +3651,7 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
 	pPipeline->mType = PIPELINE_TYPE_COMPUTE;
 	const uint32_t* numThreadsPerGroup = pDesc->pShaderProgram->mNumThreadsPerGroup;
 	pPipeline->mNumThreadsPerGroup = MTLSizeMake(numThreadsPerGroup[0], numThreadsPerGroup[1], numThreadsPerGroup[2]);
-	
+
 	MTLComputePipelineDescriptor* pipelineDesc = [[MTLComputePipelineDescriptor alloc] init];
 	pipelineDesc.computeFunction = pDesc->pShaderProgram->pComputeShader;
 #if defined(ENABLE_GRAPHICS_DEBUG)
@@ -4008,7 +3660,7 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
 		pipelineDesc.label = [NSString stringWithUTF8String:pName];
 	}
 #endif
-	
+
 	NSError* error = nil;
 	pPipeline->pComputePipelineState = [pRenderer->pDevice newComputePipelineStateWithDescriptor:pipelineDesc options:MTLPipelineOptionNone reflection:NULL error:&error];
 	if (!pPipeline->pComputePipelineState)
@@ -4042,16 +3694,16 @@ void mtl_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** 
 			ASSERT(false);    // unknown pipeline type
 			break;
 	}
-	
+
 	addPipelineDependencies(*ppPipeline, pDesc);
 }
 
 void mtl_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
 	ASSERT(pPipeline);
-	
+
 	removePipelineDependencies(pPipeline);
-	
+
 	pPipeline->pRenderPipelineState = nil;
 	pPipeline->pComputePipelineState = nil;
 	pPipeline->pDepthStencilState = nil;
@@ -4070,11 +3722,11 @@ void mtl_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignature
 	ASSERT(pRenderer != nil);
 	ASSERT(pDesc != nil);
 	ASSERT(pDesc->mIndirectArgCount == 1);
-	
+
 	CommandSignature* pCommandSignature =
 		(CommandSignature*)tf_calloc(1, sizeof(CommandSignature) + sizeof(IndirectArgument) * pDesc->mIndirectArgCount);
 	ASSERT(pCommandSignature);
-	
+
 	pCommandSignature->mDrawType = pDesc->pArgDescs[0].mType;
 	switch (pDesc->pArgDescs[0].mType)
 	{
@@ -4195,34 +3847,20 @@ void mtl_cmdBindRenderTargets(
 			}
 			else if (ppRenderTargets[i]->mArraySize > 1)
 			{
-				if (@available(macOS 10.11, iOS 12.0, *))
-				{
-					renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mArraySize;
-				}
-				else
-				{
-					ASSERT(false);
-				}
+				renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mArraySize;
 			}
 			else if (ppRenderTargets[i]->mDepth > 1)
 			{
-				if (@available(macOS 10.11, iOS 12.0, *))
-				{
-					renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mDepth;
-				}
-				else
-				{
-					ASSERT(false);
-				}
+				renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mDepth;
 			}
-			
+
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 			bool resolveAttachment = pLoadActions && (STORE_ACTION_RESOLVE_STORE == pLoadActions->mStoreActionsColor[i] || STORE_ACTION_RESOLVE_DONTCARE == pLoadActions->mStoreActionsColor[i]);
-			
+
 			if(resolveAttachment)
 			{
 				ASSERT(ppRenderTargets[i]->pResolveAttachment);
-				
+
 				id<MTLTexture> resolveAttachment = ppRenderTargets[i]->pResolveAttachment->pTexture->pTexture;
 				renderPassDesc.colorAttachments[i].resolveTexture = resolveAttachment;
 				renderPassDesc.colorAttachments[i].resolveLevel = pColorMipSlices ? pColorMipSlices[i] : 0;
@@ -4242,7 +3880,7 @@ void mtl_cmdBindRenderTargets(
 
 			renderPassDesc.colorAttachments[i].loadAction =
 				(pLoadActions ? util_to_mtl_load_action(pLoadActions->mLoadActionsColor[i]) : MTLLoadActionDontCare);
-			
+
 			// For on-tile (memoryless) textures, we never need to store.
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 			if (resolveAttachment)
@@ -4316,15 +3954,12 @@ void mtl_cmdBindRenderTargets(
 			renderPassDesc.depthAttachment.storeAction = MTLStoreActionDontCare;
 			renderPassDesc.stencilAttachment.storeAction = MTLStoreActionDontCare;
 		}
-		
-		if (@available(macOS 10.13, iOS 11.0, *))
+
+		if (pCmd->mSampleLocationsCount > 0 && renderTargetCount > 0)
 		{
-			if (pCmd->mSampleLocationsCount > 0 && renderTargetCount > 0)
+			if(ppRenderTargets[0]->mSampleCount > SAMPLE_COUNT_1)
 			{
-				if(ppRenderTargets[0]->mSampleCount > SAMPLE_COUNT_1)
-				{
-					[renderPassDesc setSamplePositions:pCmd->mSamplePositions count:pCmd->mSampleLocationsCount];
-				}
+				[renderPassDesc setSamplePositions:pCmd->mSamplePositions count:pCmd->mSampleLocationsCount];
 			}
 		}
 
@@ -4339,17 +3974,14 @@ void mtl_cmdBindRenderTargets(
 // Note: setSamplePositions in Metal is incosistent with other APIs: it cannot be called inside the renderpass
 void mtl_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
 {
-	if (@available(macOS 10.13, iOS 11.0, *))
+	uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
+	ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
+
+	for (int i = 0; i < sampleLocationsCount; ++i)
 	{
-		uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
-		ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
-		
-		for (int i = 0; i < sampleLocationsCount; ++i)
-		{
-			pCmd->mSamplePositions[i] = util_to_mtl_locations(locations[i]);;
-		}
-		pCmd->mSampleLocationsCount = sampleLocationsCount;
+		pCmd->mSamplePositions[i] = util_to_mtl_locations(locations[i]);;
 	}
+	pCmd->mSampleLocationsCount = sampleLocationsCount;
 }
 
 void mtl_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -4429,12 +4061,7 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 			[pCmd->pRenderEncoder setTriangleFillMode:(MTLTriangleFillMode)pPipeline->mFillMode];
 			[pCmd->pRenderEncoder setFrontFacingWinding:(MTLWinding)pPipeline->mWinding];
 			[pCmd->pRenderEncoder setDepthBias:pPipeline->mDepthBias slopeScale:pPipeline->mSlopeScale clamp:0.0f];
-#ifdef ENABLE_DEPTH_CLIP_MODE
-			if (@available(macOS 10.11, iOS 11.0, *))
-			{
-				[pCmd->pRenderEncoder setDepthClipMode:(MTLDepthClipMode)pPipeline->mDepthClipMode];
-			}
-#endif
+			[pCmd->pRenderEncoder setDepthClipMode:(MTLDepthClipMode)pPipeline->mDepthClipMode];
 
 			if (pPipeline->pDepthStencilState)
 			{
@@ -4480,17 +4107,12 @@ void mtl_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers
 
 	// When using a poss-tessellation vertex shader, the first vertex buffer bound is used as the tessellation factors buffer.
 	uint32_t startIdx = 0;
-#if defined(ENABLE_TESSELLATION)
-	if (@available(macOS 10.12, iOS 10.0, *))
+	if (pCmd->pBoundPipeline && pCmd->pBoundPipeline->mTessellation)
 	{
-		if (pCmd->pBoundPipeline && pCmd->pBoundPipeline->mTessellation)
-		{
-			startIdx = 1;
-			[pCmd->pRenderEncoder setTessellationFactorBuffer:ppBuffers[0]->pBuffer
-														 offset:ppBuffers[0]->mOffset + (pOffsets ? pOffsets[0] : 0)instanceStride:0];
-		}
+		startIdx = 1;
+		[pCmd->pRenderEncoder setTessellationFactorBuffer:ppBuffers[0]->pBuffer
+														offset:ppBuffers[0]->mOffset + (pOffsets ? pOffsets[0] : 0)instanceStride:0];
 	}
-#endif
 
 	for (uint32_t i = 0; i < bufferCount - startIdx; i++)
 	{
@@ -4509,15 +4131,14 @@ void mtl_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers
 void mtl_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 {
 	ASSERT(pCmd);
-	
+
 	if (!pCmd->pBoundPipeline->mTessellation)
 	{
 		[pCmd->pRenderEncoder drawPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
 								   vertexStart:firstVertex
 								   vertexCount:vertexCount];
 	}
-#if defined(ENABLE_TESSELLATION)
-	else if (@available(macOS 10.12, iOS 10.0, *))    // Tessellated draw version.
+	else   // Tessellated draw version.
 	{
 		[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
 								 patchStart:firstVertex
@@ -4527,7 +4148,6 @@ void mtl_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 							  instanceCount:1
 							   baseInstance:0];
 	}
-#endif
 }
 
 void mtl_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
@@ -4552,8 +4172,7 @@ void mtl_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex,
 									  baseInstance:firstInstance];
 		}
 	}
-#if defined(ENABLE_TESSELLATION)
-	else if (@available(macOS 10.12, iOS 10.0, *))    // Tessellated draw version.
+	else // Tessellated draw version.
 	{
 		[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
 								 patchStart:firstVertex
@@ -4563,7 +4182,6 @@ void mtl_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex,
 							  instanceCount:instanceCount
 							   baseInstance:firstInstance];
 	}
-#endif
 }
 
 void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t firstVertex)
@@ -4585,7 +4203,7 @@ void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uin
 			{
 				uint32_t offset = pCmd->mOffsets[i];
 				uint32_t stride = pCmd->mStrides[i];
-				
+
 				if (stride != 0)
 				{
 					[pCmd->pRenderEncoder
@@ -4593,7 +4211,7 @@ void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uin
 				}
 			}
 		}
-		
+
 		[pCmd->pRenderEncoder
 			drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
 										indexCount:indexCount
@@ -4611,24 +4229,16 @@ void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uin
 		}
 		else
 		{
-			//only ios devices supporting gpu family 3_v1 and above can use baseVertex and baseInstance
-			//if lower than 3_v1 render without base info but artifacts will occur if used.
-			if ([pCmd->pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily3_v1])
-			{
-				[pCmd->pRenderEncoder drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
-												   indexCount:indexCount
-													indexType:indexType
-												  indexBuffer:indexBuffer
-											indexBufferOffset:offset
-												instanceCount:1
-												   baseVertex:firstVertex
-												 baseInstance:0];
-			}
-			else
-			{
-				LOGF(LogLevel::eERROR, "Current device does not support firstVertex and firstInstance (3_v1 feature set)");
-				return;
-			}
+			// sizeof can't be applied to bitfield.
+			ASSERT((bool)pCmd->pRenderer->pGpu->mSettings.mDrawIndexVertexOffsetSupported);
+			[pCmd->pRenderEncoder drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
+											   indexCount:indexCount
+												indexType:indexType
+											  indexBuffer:indexBuffer
+										indexBufferOffset:offset
+											instanceCount:1
+											   baseVertex:firstVertex
+											 baseInstance:0];
 		}
 #endif
 #else
@@ -4642,8 +4252,7 @@ void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uin
 										 baseInstance:0];
 #endif
 	}
-#if defined(ENABLE_TESSELLATION)
-	else if (@available(macOS 10.12, iOS 10.0, *))    // Tessellated draw version.
+	else // Tessellated draw version.
 	{
 		//to suppress warning passing nil to controlPointIndexBuffer
 		//todo: Add control point index buffer to be passed when necessary
@@ -4658,7 +4267,6 @@ void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uin
 									 instanceCount:1
 									  baseInstance:0];
 	}
-#endif
 }
 
 void mtl_cmdDrawIndexedInstanced(
@@ -4689,7 +4297,7 @@ void mtl_cmdDrawIndexedInstanced(
 				{
 					uint32_t offset = pCmd->mOffsets[i];
 					uint32_t stride = pCmd->mStrides[i];
-					
+
 					if (stride != 0)
 					{
 						[pCmd->pRenderEncoder
@@ -4697,7 +4305,7 @@ void mtl_cmdDrawIndexedInstanced(
 					}
 				}
 			}
-			
+
 			[pCmd->pRenderEncoder
 				drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
 											indexCount:indexCount
@@ -4728,7 +4336,7 @@ void mtl_cmdDrawIndexedInstanced(
 											instanceCount:instanceCount];
 		}
 #endif
-		
+
 #else
 		[pCmd->pRenderEncoder drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
 										   indexCount:indexCount
@@ -4740,8 +4348,7 @@ void mtl_cmdDrawIndexedInstanced(
 										 baseInstance:firstInstance];
 #endif
 	}
-#if defined(ENABLE_TESSELLATION)
-	else if (@available(macOS 10.12, iOS 10.0, *))    // Tessellated draw version.
+	else // Tessellated draw version.
 	{
 		//to supress warning passing nil to controlPointIndexBuffer
 		//todo: Add control point index buffer to be passed when necessary
@@ -4756,7 +4363,6 @@ void mtl_cmdDrawIndexedInstanced(
 									 instanceCount:instanceCount
 									  baseInstance:firstInstance];
 	}
-#endif
 }
 
 void mtl_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
@@ -4782,48 +4388,43 @@ void mtl_cmdExecuteIndirect(
 
 	const IndirectArgumentType drawType = pCommandSignature->mDrawType;
 
-#if defined(ENABLE_INDIRECT_COMMAND_BUFFERS)
 	if (pCmd->pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 	{
-		if (@available(macOS 10.14, iOS 12.0, *))
+		ASSERT(pCommandSignature->mStride);
+		uint64_t rangeOffset = bufferOffset / pCommandSignature->mStride;
+
+		if (drawType == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
 		{
-			ASSERT(pCommandSignature->mStride);
-			uint64_t rangeOffset = bufferOffset / pCommandSignature->mStride;
+			if (!pCmd->pBlitEncoder)
+			{
+				util_end_current_encoders(pCmd, false);
+				pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+				util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
+			}
 
-			if (drawType == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
+			[pCmd->pBlitEncoder optimizeIndirectCommandBuffer:pIndirectBuffer->pIndirectCommandBuffer
+														withRange:NSMakeRange(rangeOffset, maxCommandCount)];
+			return;
+		}
+		else if (drawType == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
+		{
+			if (!pCmd->pBlitEncoder)
 			{
-				if (!pCmd->pBlitEncoder)
-				{
-					util_end_current_encoders(pCmd, false);
-					pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
-					util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
-				}
-
-				[pCmd->pBlitEncoder optimizeIndirectCommandBuffer:pIndirectBuffer->pIndirectCommandBuffer
-														  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
-				return;
+				util_end_current_encoders(pCmd, false);
+				pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+				util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
 			}
-			else if (drawType == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
-			{
-				if (!pCmd->pBlitEncoder)
-				{
-					util_end_current_encoders(pCmd, false);
-					pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
-					util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
-				}
-				[pCmd->pBlitEncoder resetCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
-												  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
-				return;
-			}
-			else if ((pIndirectBuffer->pIndirectCommandBuffer || drawType == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
-			{
-				[pCmd->pRenderEncoder executeCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
-													  withRange:NSMakeRange(rangeOffset, maxCommandCount)];
-				return;
-			}
+			[pCmd->pBlitEncoder resetCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
+												withRange:NSMakeRange(rangeOffset, maxCommandCount)];
+			return;
+		}
+		else if ((pIndirectBuffer->pIndirectCommandBuffer || drawType == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
+		{
+			[pCmd->pRenderEncoder executeCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
+													withRange:NSMakeRange(rangeOffset, maxCommandCount)];
+			return;
 		}
 	}
-#endif
 
 	if (drawType == INDIRECT_DRAW)
 	{
@@ -4837,27 +4438,19 @@ void mtl_cmdExecuteIndirect(
 								  indirectBufferOffset:indirectBufferOffset];
 			}
 		}
-#if defined(ENABLE_TESSELLATION)
-		else if (@available(macOS 10.12, iOS 12.0, *))    // Tessellated indirect draw version.
+		else // Tessellated indirect draw version.
 		{
-			if (pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported)
+			ASSERT((bool)pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported);
+			for (uint32_t i = 0; i < maxCommandCount; i++)
 			{
-				for (uint32_t i = 0; i < maxCommandCount; i++)
-				{
-					uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
-					[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
-									   patchIndexBuffer:nil
-								 patchIndexBufferOffset:0
-										 indirectBuffer:pIndirectBuffer->pBuffer
-								   indirectBufferOffset:indirectBufferOffset];
-				}
-			}
-			else
-			{
-				LOGF(eWARNING, "GPU does not support drawPatches with indirect buffer. Skipping draw");
+				uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+				[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
+								   patchIndexBuffer:nil
+							 patchIndexBufferOffset:0
+									 indirectBuffer:pIndirectBuffer->pBuffer
+							   indirectBufferOffset:indirectBufferOffset];
 			}
 		}
-#endif
 	}
 	else if (drawType == INDIRECT_DRAW_INDEX)
 	{
@@ -4877,28 +4470,20 @@ void mtl_cmdExecuteIndirect(
 										 indirectBufferOffset:indirectBufferOffset];
 			}
 		}
-#if defined(ENABLE_TESSELLATION)
-		else if (@available(macOS 10.12, iOS 12.0, *))    // Tessellated indirect draw version.
+		else // Tessellated indirect draw version.
 		{
-			if (pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported)
+			ASSERT((bool)pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported);
+			for (uint32_t i = 0; i < maxCommandCount; ++i)
 			{
-				for (uint32_t i = 0; i < maxCommandCount; ++i)
-				{
-					id       indexBuffer = pCmd->mBoundIndexBuffer;
-					uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
-					[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
-									   patchIndexBuffer:indexBuffer
-								 patchIndexBufferOffset:0
-										 indirectBuffer:pIndirectBuffer->pBuffer
-								   indirectBufferOffset:indirectBufferOffset];
-				}
-			}
-			else
-			{
-				LOGF(eWARNING, "GPU does not support drawPatches with indirect buffer. Skipping draw");
+				id       indexBuffer = pCmd->mBoundIndexBuffer;
+				uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+				[pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
+								   patchIndexBuffer:indexBuffer
+							 patchIndexBufferOffset:0
+									 indirectBuffer:pIndirectBuffer->pBuffer
+							   indirectBufferOffset:indirectBufferOffset];
 			}
 		}
-#endif
 	}
 	else if (drawType == INDIRECT_DISPATCH)
 	{
@@ -4906,7 +4491,7 @@ void mtl_cmdExecuteIndirect(
 		// This only applies to dispatch since you can issue barriers inside compute pass but this is not possible inside render pass
 		// For render pass, barriers are issued in cmdBindRenderTargets after beginning new encoder
 		util_barrier_required(pCmd, QUEUE_TYPE_COMPUTE);
-		
+
 		for (uint32_t i = 0; i < maxCommandCount; ++i)
 		{
 			[pCmd->pComputeEncoder dispatchThreadgroupsWithIndirectBuffer:pIndirectBuffer->pBuffer
@@ -5045,11 +4630,8 @@ void mtl_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore*
 
 	@autoreleasepool
 	{
-		if(@available(ios 13.0, *))
-		{
-			CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-			pSwapChain->mMTKDrawable = [layer nextDrawable];
-		}
+		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+		pSwapChain->mMTKDrawable = [layer nextDrawable];
 
 		pSwapChain->mIndex = (pSwapChain->mIndex + 1) % pSwapChain->mImageCount;
 		*pImageIndex = pSwapChain->mIndex;
@@ -5100,21 +4682,16 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 			[pCmd->pCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
 				uint32_t handlersCalled = 1u + tfrg_atomic32_add_relaxed(&commandsFinished, 1);
 
-#if defined(ENABLE_GPU_TIMESTAMPS)
 				if (pCmd->pLastFrameQuery)
 				{
-					if (@available(macOS 10.15, iOS 10.3, *))
-					{
-						const double gpuStartTime([buffer GPUStartTime]);
-						const double gpuEndTime([buffer GPUEndTime]);
+					const double gpuStartTime([buffer GPUStartTime]);
+					const double gpuEndTime([buffer GPUEndTime]);
 
-						pCmd->pLastFrameQuery->mGpuTimestampStart =
-							min(pCmd->pLastFrameQuery->mGpuTimestampStart, gpuStartTime * GPU_FREQUENCY);
+					pCmd->pLastFrameQuery->mGpuTimestampStart =
+						min(pCmd->pLastFrameQuery->mGpuTimestampStart, gpuStartTime * GPU_FREQUENCY);
 
-						pCmd->pLastFrameQuery->mGpuTimestampEnd = max(pCmd->pLastFrameQuery->mGpuTimestampEnd, gpuEndTime * GPU_FREQUENCY);
-					}
+					pCmd->pLastFrameQuery->mGpuTimestampEnd = max(pCmd->pLastFrameQuery->mGpuTimestampEnd, gpuEndTime * GPU_FREQUENCY);
 				}
-#endif
 
 				if (handlersCalled == cmdCount)
 				{
@@ -5127,49 +4704,44 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 		}
 
 		// Signal the signal semaphores after the last command buffer has finished execution
-#if defined(ENABLE_EVENT_SEMAPHORE)
-		if (@available(macOS 10.14, iOS 12.0, *))
+		for (uint32_t i = 0; i < signalSemaphoreCount; i++)
 		{
-			for (uint32_t i = 0; i < signalSemaphoreCount; i++)
-			{
-				Semaphore* semaphore = ppSignalSemaphores[i];
-				[ppCmds[cmdCount - 1]->pCommandBuffer encodeSignalEvent:semaphore->pSemaphore value:++semaphore->mValue];
-				semaphore->mSignaled = true;
-			}
+			Semaphore* semaphore = ppSignalSemaphores[i];
+			[ppCmds[cmdCount - 1]->pCommandBuffer encodeSignalEvent:semaphore->pSemaphore value:++semaphore->mValue];
+			semaphore->mSignaled = true;
+		}
 
-			bool waitCommandBufferRequired = false;
-			for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
+		bool waitCommandBufferRequired = false;
+		for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
+		{
+			if (ppWaitSemaphores[i]->mSignaled)
 			{
-				if (ppWaitSemaphores[i]->mSignaled)
-				{
-					waitCommandBufferRequired = true;
-					break;
-				}
-			}
-
-			// Commit a wait command buffer if there are wait semaphores
-			// To make sure command buffers from different queues get executed in correct order
-			if (waitCommandBufferRequired)
-			{
-				id<MTLCommandBuffer> waitCommandBuffer = [pQueue->pCommandQueue commandBufferWithUnretainedReferences];
-#if defined(ENABLE_GRAPHICS_DEBUG)
-				waitCommandBuffer.label = @"WAIT_COMMAND_BUFFER";
-#endif
-				for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
-				{
-					Semaphore* semaphore = ppWaitSemaphores[i];
-					if (semaphore->mSignaled)
-					{
-						[waitCommandBuffer encodeWaitForEvent:semaphore->pSemaphore value:semaphore->mValue];
-						semaphore->mSignaled = false;
-					}
-				}
-
-				[waitCommandBuffer commit];
-				waitCommandBuffer = nil;
+				waitCommandBufferRequired = true;
+				break;
 			}
 		}
+
+		// Commit a wait command buffer if there are wait semaphores
+		// To make sure command buffers from different queues get executed in correct order
+		if (waitCommandBufferRequired)
+		{
+			id<MTLCommandBuffer> waitCommandBuffer = [pQueue->pCommandQueue commandBufferWithUnretainedReferences];
+#if defined(ENABLE_GRAPHICS_DEBUG)
+			waitCommandBuffer.label = @"WAIT_COMMAND_BUFFER";
 #endif
+			for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
+			{
+				Semaphore* semaphore = ppWaitSemaphores[i];
+				if (semaphore->mSignaled)
+				{
+					[waitCommandBuffer encodeWaitForEvent:semaphore->pSemaphore value:semaphore->mValue];
+					semaphore->mSignaled = false;
+				}
+			}
+
+			[waitCommandBuffer commit];
+			waitCommandBuffer = nil;
+		}
 
 		// commit the command lists
 		for (uint32_t i = 0; i < cmdCount; i++)
@@ -5269,43 +4841,25 @@ void getRawTextureHandle(Renderer* pRenderer, Texture* pTexture, void** ppHandle
 /************************************************************************/
 void mtl_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-#if defined(ENABLE_COMMAND_BUFFER_DEBUG_MARKERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	if(pCmd->pRenderEncoder)
 	{
-        if(pCmd->pRenderEncoder)
-        {
-            [pCmd->pRenderEncoder pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
-        }
-        else
-        {
-            [pCmd->pCommandBuffer pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
-        }
+		[pCmd->pRenderEncoder pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
 	}
 	else
-#endif
 	{
-		// #TODO: Figure out how to synchronize use command encoder debug markers
+		[pCmd->pCommandBuffer pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
 	}
 }
 
 void mtl_cmdEndDebugMarker(Cmd* pCmd)
 {
-#if defined(ENABLE_COMMAND_BUFFER_DEBUG_MARKERS)
-	if (@available(macOS 10.13, iOS 11.0, *))
+	if(pCmd->pRenderEncoder)
 	{
-        if(pCmd->pRenderEncoder)
-        {
-            [pCmd->pRenderEncoder popDebugGroup];
-        }
-        else
-        {
-            [pCmd->pCommandBuffer popDebugGroup];
-        }
+		[pCmd->pRenderEncoder popDebugGroup];
 	}
 	else
-#endif
 	{
-		// #TODO: Figure out how to synchronize use command encoder debug markers
+		[pCmd->pCommandBuffer popDebugGroup];
 	}
 }
 
@@ -5342,7 +4896,7 @@ void mtl_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool
 		ASSERT(false && "Not supported");
 		return;
 	}
-	
+
 	QueryPool* pQueryPool = (QueryPool*)tf_calloc(1, sizeof(QueryPool));
 	ASSERT(pQueryPool);
 
@@ -5380,7 +4934,7 @@ void mtl_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t query
 	ASSERT(pRenderer);
 	ASSERT(pQueryPool);
 	ASSERT(pOutData);
-	
+
 	// Temporary workaround for a race condition: sometimes the command list
 	// completion handler which populates these variables has not yet run,
 	// so they are still DBL_MAX/DBL_MIN. These checks prevent undefined behavior
@@ -5411,14 +4965,11 @@ void mtl_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 	if (pBuffer->pBuffer)
 	{
 		NSString* str = [NSString stringWithUTF8String:pName];
-		
+
 #if !defined(TARGET_APPLE_ARM64)
 		if (RESOURCE_MEMORY_USAGE_CPU_TO_GPU == pBuffer->mMemoryUsage)
 		{
-			if (@available(macOS 10.12, iOS 10.0, *))
-			{
-				[pBuffer->pBuffer addDebugMarker:str range:NSMakeRange(pBuffer->mOffset, pBuffer->mSize)];
-			}
+			[pBuffer->pBuffer addDebugMarker:str range:NSMakeRange(pBuffer->mOffset, pBuffer->mSize)];
 		}
 		else
 #endif
@@ -5481,14 +5032,14 @@ void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle)
 											offsets:pHandle->pOffsets
 											withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 		}
-		
+
 		if (pHandle->mStage & SHADER_STAGE_FRAG)
 		{
 			[pCmd->pRenderEncoder setFragmentBuffers:pHandle->pArr
 											offsets:pHandle->pOffsets
 											withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
 		}
-		
+
 		if (pHandle->mStage & SHADER_STAGE_COMP)
 		{
 			[pCmd->pComputeEncoder setBuffers:pHandle->pArr
@@ -5499,32 +5050,14 @@ void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle)
 
 void util_set_heaps_graphics(Cmd* pCmd)
 {
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-#if defined(ENABLE_ARGUMENT_BUFFER_USE_STAGES)
-	if (@available(macOS 10.15, iOS 14.0, *))
-	{
-		[pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps
-                                   count:pCmd->pRenderer->mHeapCount
-								  stages:MTLRenderStageVertex | MTLRenderStageFragment];
-	}
-#else
-	if (@available(macOS 10.13, iOS 14.0, *))
-	{
-		// Fallback on earlier versions
-		[pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount];
-	}
-#endif
-#endif
+	[pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps
+							   count:pCmd->pRenderer->mHeapCount
+							  stages:MTLRenderStageVertex | MTLRenderStageFragment];
 }
 
 void util_set_heaps_compute(Cmd* pCmd)
 {
-#if defined(ENABLE_ARGUMENT_BUFFERS)
-	if (@available(macOS 10.13, iOS 14.0, *))
-	{
-		[pCmd->pComputeEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount];
-	}
-#endif
+	[pCmd->pComputeEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount];
 }
 
 MTLVertexFormat util_to_mtl_vertex_format(const TinyImageFormat format)
@@ -5589,24 +5122,20 @@ MTLVertexFormat util_to_mtl_vertex_format(const TinyImageFormat format)
 			//		case TinyImageFormat_RGB10A2: return MTLVertexFormatUInt1010102Normalized;
 		default: break;
 	}
-	
-	if (@available(macOS 10.13, iOS 11.0, *))
+	switch(format)
 	{
-		switch(format)
-		{
-		case TinyImageFormat_R8_UINT: return MTLVertexFormatUChar;
-		case TinyImageFormat_R8_SINT: return MTLVertexFormatChar;
-		case TinyImageFormat_R8_UNORM: return MTLVertexFormatUCharNormalized;
-		case TinyImageFormat_R8_SNORM: return MTLVertexFormatCharNormalized;
-		case TinyImageFormat_R16_UNORM: return MTLVertexFormatUShortNormalized;
-		case TinyImageFormat_R16_SNORM: return MTLVertexFormatShortNormalized;
-		case TinyImageFormat_R16_SINT: return MTLVertexFormatShort;
-		case TinyImageFormat_R16_UINT: return MTLVertexFormatUShort;
-		case TinyImageFormat_R16_SFLOAT: return MTLVertexFormatHalf;
-		default: break;
-		}
+	case TinyImageFormat_R8_UINT: return MTLVertexFormatUChar;
+	case TinyImageFormat_R8_SINT: return MTLVertexFormatChar;
+	case TinyImageFormat_R8_UNORM: return MTLVertexFormatUCharNormalized;
+	case TinyImageFormat_R8_SNORM: return MTLVertexFormatCharNormalized;
+	case TinyImageFormat_R16_UNORM: return MTLVertexFormatUShortNormalized;
+	case TinyImageFormat_R16_SNORM: return MTLVertexFormatShortNormalized;
+	case TinyImageFormat_R16_SINT: return MTLVertexFormatShort;
+	case TinyImageFormat_R16_UINT: return MTLVertexFormatUShort;
+	case TinyImageFormat_R16_SFLOAT: return MTLVertexFormatHalf;
+	default: break;
 	}
-	
+
 	LOGF(LogLevel::eERROR, "Unknown vertex format: %d", format);
 	return MTLVertexFormatInvalid;
 }
@@ -5626,16 +5155,11 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 	{
 		ASSERT(pCmd->pComputeEncoder == nil && pCmd->pBlitEncoder == nil);
 
-#if defined(ENABLE_FENCES)
-		if (@available(macOS 10.13, iOS 10.0, *))
+		if (barrierRequired || forceBarrier)
 		{
-			if (barrierRequired || forceBarrier)
-			{
-				[pCmd->pRenderEncoder updateFence:pCmd->pQueue->pQueueFence afterStages:MTLRenderStageFragment];
-				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
-			}
+			[pCmd->pRenderEncoder updateFence:pCmd->pQueue->pQueueFence afterStages:MTLRenderStageFragment];
+			pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
 		}
-#endif
 
 		[pCmd->pRenderEncoder endEncoding];
 		pCmd->pRenderEncoder = nil;
@@ -5645,16 +5169,11 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 	{
 		ASSERT(pCmd->pRenderEncoder == nil && pCmd->pBlitEncoder == nil);
 
-#if defined(ENABLE_FENCES)
-		if (@available(macOS 10.13, iOS 10.0, *))
+		if (barrierRequired || forceBarrier)
 		{
-			if (barrierRequired || forceBarrier)
-			{
-				[pCmd->pComputeEncoder updateFence:pCmd->pQueue->pQueueFence];
-				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
-			}
+			[pCmd->pComputeEncoder updateFence:pCmd->pQueue->pQueueFence];
+			pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
 		}
-#endif
 
 		[pCmd->pComputeEncoder endEncoding];
 		pCmd->pComputeEncoder = nil;
@@ -5664,21 +5183,16 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 	{
 		ASSERT(pCmd->pRenderEncoder == nil && pCmd->pComputeEncoder == nil);
 
-#if defined(ENABLE_FENCES)
-		if (@available(macOS 10.13, iOS 10.0, *))
+		if (barrierRequired || forceBarrier)
 		{
-			if (barrierRequired || forceBarrier)
-			{
-				[pCmd->pBlitEncoder updateFence:pCmd->pQueue->pQueueFence];
-				pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
-			}
+			[pCmd->pBlitEncoder updateFence:pCmd->pQueue->pQueueFence];
+			pCmd->pQueue->mBarrierFlags |= BARRIER_FLAG_FENCE;
 		}
-#endif
 
 		[pCmd->pBlitEncoder endEncoding];
 		pCmd->pBlitEncoder = nil;
 	}
-	
+
 #if defined(MTL_RAYTRACING_AVAILABLE)
 	if (@available(macOS 12.0, iOS 15.0, *))
 	{
@@ -5701,112 +5215,93 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 {
-#if defined(ENABLE_FENCES)
-	if (@available(macOS 10.13, iOS 10.0, *))
+	if (pCmd->pQueue->mBarrierFlags)
 	{
-		if (pCmd->pQueue->mBarrierFlags)
+		bool issuedWait = false;
+		if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
 		{
-			bool issuedWait = false;
-			if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
-			{
 #if defined(MTL_RAYTRACING_AVAILABLE)
-				if (@available(macOS 12.0, iOS 15.0, *))
+			if (@available(macOS 12.0, iOS 15.0, *))
+			{
+				if (pCmd->pASEncoder != nil)
 				{
-					if (pCmd->pASEncoder != nil)
-					{
-						[pCmd->pASEncoder waitForFence:pCmd->pQueue->pQueueFence];
-						issuedWait = true;
-					}
-				}
-#endif
-				if (!issuedWait)
-				{
-					switch (encoderType)
-					{
-						case QUEUE_TYPE_GRAPHICS:
-							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageVertex];
-							break;
-						case QUEUE_TYPE_COMPUTE: [pCmd->pComputeEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
-						case QUEUE_TYPE_TRANSFER: [pCmd->pBlitEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
-						default: ASSERT(false);
-					}
+					[pCmd->pASEncoder waitForFence:pCmd->pQueue->pQueueFence];
+					issuedWait = true;
 				}
 			}
-			else
+#endif
+			if (!issuedWait)
 			{
 				switch (encoderType)
 				{
 					case QUEUE_TYPE_GRAPHICS:
-						if (@available(macOS 10.14, *))
-						{
-#if defined(ENABLE_MEMORY_BARRIERS_GRAPHICS)
-							if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_BUFFERS)
-							{
-								[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeBuffers
-																   afterStages:MTLRenderStageFragment
-																  beforeStages:MTLRenderStageVertex];
-							}
-
-							if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_TEXTURES)
-							{
-								[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeTextures
-																   afterStages:MTLRenderStageFragment
-																  beforeStages:MTLRenderStageVertex];
-							}
-
-							if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_RENDERTARGETS)
-							{
-								[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeRenderTargets
-																   afterStages:MTLRenderStageFragment
-																  beforeStages:MTLRenderStageVertex];
-							}
-#endif
-						}
-						else
-						{
-							// memoryBarriers not available before macOS 10.14 and iOS 12.0
-							[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageVertex];
-						}
+						[pCmd->pRenderEncoder waitForFence:pCmd->pQueue->pQueueFence beforeStages:MTLRenderStageVertex];
 						break;
-
-					case QUEUE_TYPE_COMPUTE:
-						if (@available(macOS 10.14, iOS 12.0, *))
-						{
-#if defined(ENABLE_MEMORY_BARRIERS_COMPUTE)
-							if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_BUFFERS)
-							{
-								[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
-							}
-
-							if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_TEXTURES)
-							{
-								[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
-							}
-#endif
-						}
-						else
-						{
-							// memoryBarriers not available before macOS 10.14 and iOS 12.0
-							[pCmd->pComputeEncoder waitForFence:pCmd->pQueue->pQueueFence];
-						}
-						break;
-
-					case QUEUE_TYPE_TRANSFER:
-						// we cant use barriers with blit encoder, only fence if available
-						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
-						{
-							[pCmd->pBlitEncoder waitForFence:pCmd->pQueue->pQueueFence];
-						}
-						break;
-
+					case QUEUE_TYPE_COMPUTE: [pCmd->pComputeEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
+					case QUEUE_TYPE_TRANSFER: [pCmd->pBlitEncoder waitForFence:pCmd->pQueue->pQueueFence]; break;
 					default: ASSERT(false);
 				}
 			}
-
-			pCmd->pQueue->mBarrierFlags = 0;
 		}
-	}
+		else
+		{
+			switch (encoderType)
+			{
+				case QUEUE_TYPE_GRAPHICS:
+					{
+#if defined(ENABLE_MEMORY_BARRIERS_GRAPHICS)
+						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_BUFFERS)
+						{
+							[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeBuffers
+																afterStages:MTLRenderStageFragment
+																beforeStages:MTLRenderStageVertex];
+						}
+
+						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_TEXTURES)
+						{
+							[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeTextures
+																afterStages:MTLRenderStageFragment
+																beforeStages:MTLRenderStageVertex];
+						}
+
+						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_RENDERTARGETS)
+						{
+							[pCmd->pRenderEncoder memoryBarrierWithScope:MTLBarrierScopeRenderTargets
+																afterStages:MTLRenderStageFragment
+																beforeStages:MTLRenderStageVertex];
+						}
 #endif
+					}
+					break;
+
+				case QUEUE_TYPE_COMPUTE:
+					{
+						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_BUFFERS)
+						{
+							[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeBuffers];
+						}
+
+						if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_TEXTURES)
+						{
+							[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
+						}
+					}
+					break;
+
+				case QUEUE_TYPE_TRANSFER:
+					// we cant use barriers with blit encoder, only fence if available
+					if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
+					{
+						[pCmd->pBlitEncoder waitForFence:pCmd->pQueue->pQueueFence];
+					}
+					break;
+
+				default: ASSERT(false);
+			}
+		}
+
+		pCmd->pQueue->mBarrierFlags = 0;
+	}
 }
 
 void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, const bool isRT, uint32_t pixelFormat, MTLTextureDescriptor* textureDesc)
@@ -5873,32 +5368,12 @@ void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, cons
 					textureDesc.textureType = MTLTextureTypeCube;
 					textureDesc.arrayLength = 1;
 				}
-#ifndef TARGET_IOS
 				else
 				{
+					ASSERT((bool)pRenderer->pGpu->mSettings.mCubeMapTextureArraySupported);
 					textureDesc.textureType = MTLTextureTypeCubeArray;
 					textureDesc.arrayLength /= 6;
 				}
-#else
-				else if (@available(iOS 11.0, *))
-				{
-#if defined(ENABLE_TEXTURE_CUBE_ARRAYS)
-					if ([pRenderer->pDevice supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily4_v1])
-					{
-						textureDesc.textureType = MTLTextureTypeCubeArray;
-						textureDesc.arrayLength /= 6;
-					}
-					else
-#endif
-					{
-						internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
-					}
-				}
-				else
-				{
-					internal_log(eERROR, "Cube Array textures are not supported on this iOS device", "addTexture");
-				}
-#endif
 			}
 			else
 			{
@@ -5949,7 +5424,7 @@ void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, cons
 void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture, const bool isRT)
 {
 	ASSERT(ppTexture);
-	
+
 	if (!(pDesc->mFlags & (TEXTURE_CREATION_FLAG_FORCE_2D | TEXTURE_CREATION_FLAG_FORCE_3D) ) && pDesc->mHeight == 1)
 		((TextureDesc*)pDesc)->mMipLevels = 1;
 
@@ -5961,7 +5436,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 	ASSERT(pTexture);
 
 	void* mem = (pTexture + 1);
-	
+
 	const MemoryType memoryType = isRT ? MEMORY_TYPE_GPU_ONLY_COLOR_RTS : MEMORY_TYPE_GPU_ONLY;
 
 	if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -5984,7 +5459,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 	else if (pDesc->pNativeHandle)
 	{
 		pTexture->mOwnsImage = false;
-		
+
 		struct MetalNativeTextureHandle
 		{
 			id<MTLTexture>    pTexture;
@@ -6017,90 +5492,67 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 
 		// For memoryless textures, we dont need any backing memory
 #if defined(ENABLE_MEMORYLESS_TEXTURES)
-		if (@available(iOS 10.0, *))
+		if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ON_TILE)
 		{
-			if (pDesc->mFlags & TEXTURE_CREATION_FLAG_ON_TILE)
-			{
-				textureDesc.resourceOptions = MTLResourceStorageModeMemoryless;
+			textureDesc.resourceOptions = MTLResourceStorageModeMemoryless;
 
-				pTexture->pTexture = [pRenderer->pDevice newTextureWithDescriptor:textureDesc];
-				pTexture->mLazilyAllocated = true;
-				ASSERT(pTexture->pTexture);
+			pTexture->pTexture = [pRenderer->pDevice newTextureWithDescriptor:textureDesc];
+			pTexture->mLazilyAllocated = true;
+			ASSERT(pTexture->pTexture);
 #if defined(ENABLE_GRAPHICS_DEBUG)
-				setTextureName(pRenderer, pTexture, "Memoryless Texture");
+			setTextureName(pRenderer, pTexture, "Memoryless Texture");
 #endif
-			}
 		}
 #endif
-		
+
 		if (pDesc->pPlacement && pRenderer->pGpu->mSettings.mPlacementHeaps)
 		{
-			if (@available(macOS 10.15, iOS 13.0, *))
-			{
-				pTexture->pTexture = [pDesc->pPlacement->pHeap->pHeap newTextureWithDescriptor:textureDesc offset:pDesc->pPlacement->mOffset];
-			}
+			pTexture->pTexture = [pDesc->pPlacement->pHeap->pHeap newTextureWithDescriptor:textureDesc offset:pDesc->pPlacement->mOffset];
 		}
-		
+
 		if (!pTexture->pTexture)
 		{
-#if defined(ENABLE_HEAPS)
 			if (pRenderer->pGpu->mSettings.mHeaps)
 			{
-				if (@available(macOS 10.13, iOS 10.0, *))
+				MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapTextureSizeAndAlignWithDescriptor:textureDesc];
+				bool useHeapPlacementHeaps = false;
+
+				// Need to check mPlacementHeaps since it depends on gpu family as well as macOS/iOS version
+				if (pRenderer->pGpu->mSettings.mPlacementHeaps)
 				{
-					MTLSizeAndAlign sizeAlign = [pRenderer->pDevice heapTextureSizeAndAlignWithDescriptor:textureDesc];
-#if defined(ENABLE_HEAP_PLACEMENT)
-					bool useHeapPlacementHeaps = false;
+					VmaAllocationInfo allocInfo = util_render_alloc(
+						pRenderer, RESOURCE_MEMORY_USAGE_GPU_ONLY, memoryType, sizeAlign.size, sizeAlign.align, &pTexture->pAllocation);
 
-					// Need to check mPlacementHeaps since it depends on gpu family as well as macOS/iOS version
-					if (@available(macOS 10.15, iOS 13.0, *))
-					{
-						if (pRenderer->pGpu->mSettings.mPlacementHeaps)
-						{
-							VmaAllocationInfo allocInfo = util_render_alloc(
-								pRenderer, RESOURCE_MEMORY_USAGE_GPU_ONLY, memoryType, sizeAlign.size, sizeAlign.align, &pTexture->pAllocation);
+					pTexture->pTexture = [allocInfo.deviceMemory->pHeap newTextureWithDescriptor:textureDesc
+																							offset:allocInfo.offset];
 
-							pTexture->pTexture = [allocInfo.deviceMemory->pHeap newTextureWithDescriptor:textureDesc
-																									offset:allocInfo.offset];
-
-							useHeapPlacementHeaps = true;
-						}
-					}
-
-					if (!useHeapPlacementHeaps)
-#endif
-					{
-						// If placement heaps are not supported we cannot use VMA
-						// Instead we have to rely on MTLHeap automatic placement
-						uint32_t heapIndex = util_find_heap_with_space(pRenderer, memoryType, sizeAlign);
-
-						pTexture->pTexture = [pRenderer->pHeaps[heapIndex] newTextureWithDescriptor:textureDesc];
-					}
+					useHeapPlacementHeaps = true;
 				}
-				else
+
+				if (!useHeapPlacementHeaps)
 				{
-					pTexture->pTexture = [pRenderer->pDevice newTextureWithDescriptor:textureDesc];
+					// If placement heaps are not supported we cannot use VMA
+					// Instead we have to rely on MTLHeap automatic placement
+					uint32_t heapIndex = util_find_heap_with_space(pRenderer, memoryType, sizeAlign);
+
+					pTexture->pTexture = [pRenderer->pHeaps[heapIndex] newTextureWithDescriptor:textureDesc];
 				}
 			}
 			else
-#endif
 			{
 				pTexture->pTexture = [pRenderer->pDevice newTextureWithDescriptor:textureDesc];
 			}
 
 			ASSERT(pTexture->pTexture);
-                
+
 			if(TinyImageFormat_IsDepthAndStencil(pDesc->mFormat))
 			{
-				if (@available(macOS 10.12, iOS 10.0, *))
-				{
 #ifndef TARGET_IOS
-					pTexture->pStencilTexture = [pTexture->pTexture newTextureViewWithPixelFormat:(pTexture->pPixelFormat == MTLPixelFormatDepth32Float_Stencil8 ? MTLPixelFormatX32_Stencil8 : MTLPixelFormatX24_Stencil8)];
+				pTexture->pStencilTexture = [pTexture->pTexture newTextureViewWithPixelFormat:(pTexture->pPixelFormat == MTLPixelFormatDepth32Float_Stencil8 ? MTLPixelFormatX32_Stencil8 : MTLPixelFormatX24_Stencil8)];
 #else
-					pTexture->pStencilTexture = [pTexture->pTexture newTextureViewWithPixelFormat:MTLPixelFormatX32_Stencil8];
+				pTexture->pStencilTexture = [pTexture->pTexture newTextureViewWithPixelFormat:MTLPixelFormatX32_Stencil8];
 #endif
-					ASSERT(pTexture->pStencilTexture);
-				}
+				ASSERT(pTexture->pStencilTexture);
 			}
 		}
 	}
@@ -6114,15 +5566,13 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 		{
 			uavType = MTLTextureType2DArray;
 		}
-#if defined(ENABLE_TEXTURE_CUBE_ARRAYS)
-		else if (@available(macOS 10.11, iOS 11.0, *))
+		else
 		{
 			if (pTexture->pTexture.textureType == MTLTextureTypeCubeArray)
 			{
 				uavType = MTLTextureType2DArray;
 			}
 		}
-#endif
 
 		for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
 		{

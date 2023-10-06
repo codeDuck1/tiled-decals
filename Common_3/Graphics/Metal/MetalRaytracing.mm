@@ -162,21 +162,18 @@ static inline FORGE_CONSTEXPR MTLAttributeFormat ToMTLAttributeFormat(TinyImageF
 	default: break;
 	}
 	
-	if (@available(macOS 10.13, iOS 11.0, *))
+	switch(fmt)
 	{
-		switch(fmt)
-		{
-		case TinyImageFormat_R8_UINT: return MTLAttributeFormatUChar;
-		case TinyImageFormat_R8_SINT: return MTLAttributeFormatChar;
-		case TinyImageFormat_R8_UNORM: return MTLAttributeFormatUCharNormalized;
-		case TinyImageFormat_R8_SNORM: return MTLAttributeFormatCharNormalized;
-		case TinyImageFormat_R16_UNORM: return MTLAttributeFormatUShortNormalized;
-		case TinyImageFormat_R16_SNORM: return MTLAttributeFormatShortNormalized;
-		case TinyImageFormat_R16_SINT: return MTLAttributeFormatShort;
-		case TinyImageFormat_R16_UINT: return MTLAttributeFormatUShort;
-		case TinyImageFormat_R16_SFLOAT: return MTLAttributeFormatHalf;
-		default: break;
-		}
+	case TinyImageFormat_R8_UINT: return MTLAttributeFormatUChar;
+	case TinyImageFormat_R8_SINT: return MTLAttributeFormatChar;
+	case TinyImageFormat_R8_UNORM: return MTLAttributeFormatUCharNormalized;
+	case TinyImageFormat_R8_SNORM: return MTLAttributeFormatCharNormalized;
+	case TinyImageFormat_R16_UNORM: return MTLAttributeFormatUShortNormalized;
+	case TinyImageFormat_R16_SNORM: return MTLAttributeFormatShortNormalized;
+	case TinyImageFormat_R16_SINT: return MTLAttributeFormatShort;
+	case TinyImageFormat_R16_UINT: return MTLAttributeFormatUShort;
+	case TinyImageFormat_R16_SFLOAT: return MTLAttributeFormatHalf;
+	default: break;
 	}
 	
 	return MTLAttributeFormatInvalid;
@@ -438,16 +435,9 @@ struct SSVGFDenoiser
 
 void mtl_addSSVGFDenoiser(Renderer* pRenderer, SSVGFDenoiser** ppDenoiser)
 {
-	if (@available(macOS 10.15, iOS 13, *))
-	{
-		SSVGFDenoiser *denoiser = (SSVGFDenoiser*)tf_calloc(1, sizeof(SSVGFDenoiser));
-		denoiser->pDenoiser = [[MPSSVGFDenoiser alloc] initWithDevice:pRenderer->pDevice];
-		*ppDenoiser = denoiser;
-	}
-	else
-	{
-		*ppDenoiser = NULL;
-	}
+	SSVGFDenoiser *denoiser = (SSVGFDenoiser*)tf_calloc(1, sizeof(SSVGFDenoiser));
+	denoiser->pDenoiser = [[MPSSVGFDenoiser alloc] initWithDevice:pRenderer->pDevice];
+	*ppDenoiser = denoiser;
 }
 
 void mtl_removeSSVGFDenoiser(SSVGFDenoiser* pDenoiser)
@@ -464,62 +454,50 @@ void mtl_removeSSVGFDenoiser(SSVGFDenoiser* pDenoiser)
 void mtl_clearSSVGFDenoiserTemporalHistory(SSVGFDenoiser* pDenoiser)
 {
 	ASSERT(pDenoiser);
-	
-	if (@available(macOS 10.15, iOS 13, *))
-	{
-		[(MPSSVGFDenoiser*)pDenoiser->pDenoiser clearTemporalHistory];
-	}
+
+	[(MPSSVGFDenoiser*)pDenoiser->pDenoiser clearTemporalHistory];
 }
 
 void mtl_cmdSSVGFDenoise(Cmd* pCmd, SSVGFDenoiser* pDenoiser, Texture* pSourceTexture, Texture* pMotionVectorTexture, Texture* pDepthNormalTexture, Texture* pPreviousDepthNormalTexture, Texture** ppOut)
 {
 	ASSERT(pDenoiser);
+	if (pCmd->pComputeEncoder)
+	{
+		[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
+	}
 	
-	if (@available(macOS 10.15, iOS 13, *))
+	util_end_current_encoders(pCmd, false);
+	
+	MPSSVGFDenoiser* denoiser = (MPSSVGFDenoiser*)pDenoiser->pDenoiser;
+	
+	id<MTLTexture> resultTexture = [denoiser encodeToCommandBuffer:pCmd->pCommandBuffer sourceTexture:pSourceTexture->pTexture motionVectorTexture:pMotionVectorTexture->pTexture depthNormalTexture:pDepthNormalTexture->pTexture previousDepthNormalTexture:pPreviousDepthNormalTexture->pTexture];
+	
+	struct MetalNativeTextureHandle
 	{
-		if (pCmd->pComputeEncoder)
-		{
-			[pCmd->pComputeEncoder memoryBarrierWithScope:MTLBarrierScopeTextures];
-		}
-		
-		util_end_current_encoders(pCmd, false);
-		
-		MPSSVGFDenoiser* denoiser = (MPSSVGFDenoiser*)pDenoiser->pDenoiser;
-		
-		id<MTLTexture> resultTexture = [denoiser encodeToCommandBuffer:pCmd->pCommandBuffer sourceTexture:pSourceTexture->pTexture motionVectorTexture:pMotionVectorTexture->pTexture depthNormalTexture:pDepthNormalTexture->pTexture previousDepthNormalTexture:pPreviousDepthNormalTexture->pTexture];
-		
-		struct MetalNativeTextureHandle
-		{
-			id<MTLTexture>    pTexture;
-			CVPixelBufferRef  pPixelBuffer;
-		};
-		MetalNativeTextureHandle handle = { resultTexture };
-		
-		TextureDesc resultTextureDesc = {};
-		resultTextureDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
-		resultTextureDesc.mWidth = (uint32_t)resultTexture.width;
-		resultTextureDesc.mHeight = (uint32_t)resultTexture.height;
-		resultTextureDesc.mDepth = (uint32_t)resultTexture.depth;
-		resultTextureDesc.mArraySize = (uint32_t)resultTexture.arrayLength;
-		resultTextureDesc.mMipLevels = (uint32_t)resultTexture.mipmapLevelCount;
-		resultTextureDesc.mSampleCount = SAMPLE_COUNT_1;
-		resultTextureDesc.mSampleQuality = 0;
-		resultTextureDesc.mFormat = TinyImageFormat_FromMTLPixelFormat((TinyImageFormat_MTLPixelFormat)resultTexture.pixelFormat);
-		resultTextureDesc.mClearValue = {};
-		resultTextureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		resultTextureDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-		resultTextureDesc.pNativeHandle = &handle;
+		id<MTLTexture>    pTexture;
+		CVPixelBufferRef  pPixelBuffer;
+	};
+	MetalNativeTextureHandle handle = { resultTexture };
+	
+	TextureDesc resultTextureDesc = {};
+	resultTextureDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
+	resultTextureDesc.mWidth = (uint32_t)resultTexture.width;
+	resultTextureDesc.mHeight = (uint32_t)resultTexture.height;
+	resultTextureDesc.mDepth = (uint32_t)resultTexture.depth;
+	resultTextureDesc.mArraySize = (uint32_t)resultTexture.arrayLength;
+	resultTextureDesc.mMipLevels = (uint32_t)resultTexture.mipmapLevelCount;
+	resultTextureDesc.mSampleCount = SAMPLE_COUNT_1;
+	resultTextureDesc.mSampleQuality = 0;
+	resultTextureDesc.mFormat = TinyImageFormat_FromMTLPixelFormat((TinyImageFormat_MTLPixelFormat)resultTexture.pixelFormat);
+	resultTextureDesc.mClearValue = {};
+	resultTextureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+	resultTextureDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+	resultTextureDesc.pNativeHandle = &handle;
 
-		resultTextureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+	resultTextureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 
-		add_texture(pCmd->pRenderer, &resultTextureDesc, ppOut, false);
-		(*ppOut)->mpsTextureAllocator = denoiser.textureAllocator;
-	}
-	else
-	{
-		*ppOut = {};
-		return;
-	}
+	add_texture(pCmd->pRenderer, &resultTextureDesc, ppOut, false);
+	(*ppOut)->mpsTextureAllocator = denoiser.textureAllocator;
 }
 
 #else

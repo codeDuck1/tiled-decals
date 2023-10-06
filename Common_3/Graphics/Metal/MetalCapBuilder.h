@@ -27,7 +27,7 @@
 inline uint32_t getFamilyTier(id<MTLDevice> device)
 {
 	uint32_t familyTier = 0;
-	
+
 #if !defined(TARGET_IOS) //macOS
 	familyTier = [device supportsFeatureSet: MTLFeatureSet_macOS_GPUFamily1_v1] ? 1 : familyTier;
 	#if defined(ENABLE_GPU_FAMILY_1_V2)
@@ -67,7 +67,7 @@ inline uint32_t getFamilyTier(id<MTLDevice> device)
 #endif
 
 #endif
-	
+
 	return familyTier;
 }
 
