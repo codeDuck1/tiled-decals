@@ -376,6 +376,19 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 	ASSERT(pCmd);
 	ASSERT(pDescriptorSet);
 	ASSERT(index < pDescriptorSet->mMaxSets);
+	
+	if (pDescriptorSet->pRootSignature != pCmd->pUsedRootSignature)
+	{
+		pCmd->mShouldRebindDescriptorSets = 0;
+		pCmd->pUsedRootSignature = pDescriptorSet->pRootSignature;
+		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+		{
+			pCmd->mBoundDescriptorSets[i] = NULL;
+		}
+	}
+	pCmd->mBoundDescriptorSets[pDescriptorSet->mUpdateFrequency] = pDescriptorSet;
+	pCmd->mBoundDescriptorSetIndices[pDescriptorSet->mUpdateFrequency] = index;
+	pCmd->mShouldRebindDescriptorSets &= ~(1 << (int)pDescriptorSet->mUpdateFrequency);
 
 	if (pDescriptorSet->pRootDescriptorData)
 	{
@@ -525,6 +538,15 @@ void mtl_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t
 	const DescriptorInfo* pDesc = pRootSignature->pDescriptors + paramIndex;
 	ASSERT(pDesc);
 	ASSERT(DESCRIPTOR_TYPE_ROOT_CONSTANT == pDesc->mType);
+	if (pRootSignature != pCmd->pUsedRootSignature)
+	{
+		pCmd->mShouldRebindDescriptorSets = 0;
+		pCmd->pUsedRootSignature = pRootSignature;
+		for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+		{
+			pCmd->mBoundDescriptorSets[i] = NULL;
+		}
+	}
 	util_bind_push_constant(pCmd, pDesc, pConstants);
 }
 
@@ -3801,6 +3823,14 @@ void mtl_beginCmd(Cmd* pCmd)
 		[pCmd->pCommandBuffer setLabel:[pCmd->pQueue->pCommandQueue label]];
 	}
 
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+	{
+		pCmd->mBoundDescriptorSets[i] = NULL;
+		pCmd->mBoundDescriptorSetIndices[i] = UINT32_MAX;
+	}
+	pCmd->pUsedRootSignature = NULL;
+	pCmd->mShouldRebindDescriptorSets = false;
+	pCmd->mShouldRebindPipeline = false;
 	pCmd->mPipelineType = PIPELINE_TYPE_UNDEFINED;
 }
 
@@ -3822,7 +3852,20 @@ void mtl_cmdBindRenderTargets(
 	{
 		return;
 	}
-
+	
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+	{
+		if (pCmd->mBoundDescriptorSets[i])
+		{
+			ASSERT(pCmd->mBoundDescriptorSets[i]->pRootSignature == pCmd->pUsedRootSignature);
+			pCmd->mShouldRebindDescriptorSets |= 1 << i;
+		}
+	}
+	if (pCmd->pBoundPipeline)
+	{
+		pCmd->mShouldRebindPipeline = 1;
+	}
+	
 	@autoreleasepool
 	{
 		MTLRenderPassDescriptor* renderPassDesc = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -4038,8 +4081,9 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 {
 	ASSERT(pCmd);
 	ASSERT(pPipeline);
-
+	
 	pCmd->pBoundPipeline = pPipeline;
+	pCmd->mShouldRebindPipeline = 0;
 
 	bool barrierRequired = pCmd->mPipelineType != pPipeline->mType;
 	pCmd->mPipelineType = pPipeline->mType;
@@ -4128,10 +4172,29 @@ void mtl_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers
 	}
 }
 
+void RebindState(Cmd* pCmd)
+{
+	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+	{
+		if (pCmd->mShouldRebindDescriptorSets & (1 << i))
+		{
+			cmdBindDescriptorSet(pCmd, pCmd->mBoundDescriptorSetIndices[i], pCmd->mBoundDescriptorSets[i]);
+		}
+	}
+	if (pCmd->mShouldRebindPipeline)
+	{
+		cmdBindPipeline(pCmd, pCmd->pBoundPipeline);
+	}
+	pCmd->mShouldRebindDescriptorSets = 0;
+	pCmd->mShouldRebindPipeline = 0;
+}
+
 void mtl_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 {
 	ASSERT(pCmd);
-
+	
+	RebindState(pCmd);
+	
 	if (!pCmd->pBoundPipeline->mTessellation)
 	{
 		[pCmd->pRenderEncoder drawPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
@@ -4153,6 +4216,8 @@ void mtl_cmdDraw(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 void mtl_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
 {
 	ASSERT(pCmd);
+	
+	RebindState(pCmd);
 
 	if (!pCmd->pBoundPipeline->mTessellation)
 	{
@@ -4187,6 +4252,8 @@ void mtl_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex,
 void mtl_cmdDrawIndexed(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t firstVertex)
 {
 	ASSERT(pCmd);
+	
+	RebindState(pCmd);
 
 	id           indexBuffer = pCmd->mBoundIndexBuffer;
 	MTLIndexType indexType = (MTLIndexType)pCmd->mIndexType;
@@ -4273,6 +4340,8 @@ void mtl_cmdDrawIndexedInstanced(
 	Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
 {
 	ASSERT(pCmd);
+	
+	RebindState(pCmd);
 
 	id           indexBuffer = pCmd->mBoundIndexBuffer;
 	MTLIndexType indexType = (MTLIndexType)pCmd->mIndexType;
@@ -4385,6 +4454,8 @@ void mtl_cmdExecuteIndirect(
 	Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
 	ASSERT(pCmd);
+
+	RebindState(pCmd);
 
 	const IndirectArgumentType drawType = pCommandSignature->mDrawType;
 

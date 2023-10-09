@@ -406,7 +406,6 @@ struct PerFrameData
 	UniformDataSkybox gUniformDataSky;
 	UniformDataSkyboxTri gUniformDataSkyTri;
 	UniformDataSunMatrices gUniformDataSunMatrices;
-	GodrayInfo        gGodrayInfo = {};
 
 	InstanceData gInstanceData[gMaxMeshInstances] = {};
 	mat4 gJointMatrixes[gMaxJointMatrixes] = {};
@@ -550,8 +549,9 @@ Shader*           pGodRayPass = nullptr;
 Pipeline*         pPipelineGodRayPass = nullptr;
 RootSignature*    pRootSigGodRayPass = nullptr;
 DescriptorSet*    pDescriptorSetGodRayPass = NULL;
+DescriptorSet*    pDescriptorSetGodRayPassPerFrame = NULL;
 DescriptorSet*    pDescriptorSetGodRayPassPerDraw = NULL;
-uint32_t          gGodRayRootConstantIndex = 0;
+Buffer*           pGodrayInfoBuffer[gDataBufferCount] = { NULL };
 Geometry*         pSun = NULL;
 /************************************************************************/
 // Curve Conversion pipeline
@@ -985,6 +985,18 @@ public:
 		addSampler(pRenderer, &bilinearDesc, &pSamplerBilinear);
 		addSampler(pRenderer, &pointDesc, &pSamplerPointClamp);
 		addSampler(pRenderer, &bilinearClampDesc, &pSamplerBilinearClamp);
+
+		BufferLoadDesc godrayInfoBufferDesc = {};
+		godrayInfoBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		godrayInfoBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		godrayInfoBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		godrayInfoBufferDesc.mDesc.mSize = sizeof(GodrayInfo);
+		godrayInfoBufferDesc.mDesc.pName = "godrayInfo";
+		for (uint32_t i = 0; i < gDataBufferCount; i++)
+		{
+			godrayInfoBufferDesc.ppBuffer = &pGodrayInfoBuffer[i];
+			addResource(&godrayInfoBufferDesc, NULL);
+		}
 
 		/************************************************************************/
 		// Load resources for skybox
@@ -1806,6 +1818,10 @@ public:
 
 		exitCameraController(pCameraController);
 
+		for (uint32_t i = 0; i < gDataBufferCount; i++)
+		{
+			removeResource(pGodrayInfoBuffer[i]);
+		}
 		removeResource(pSkyboxTri);
 		removeTriangleFilteringBuffers();
 		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
@@ -2607,6 +2623,8 @@ public:
 		// God Ray
 		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPass);
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerFrame);
 		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerDraw);
 		// Curve Conversion
@@ -2631,6 +2649,7 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
 		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerFrame);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerDraw);
 		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
@@ -2896,12 +2915,16 @@ public:
 		// God Ray
 		{
 			DescriptorData GodrayParams[1] = {};
+			GodrayParams[0].pName = "godrayInfo";
+			for (uint32_t i = 0; i < gDataBufferCount; i++) {
+				GodrayParams[0].ppBuffers = &pGodrayInfoBuffer[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetGodRayPassPerFrame, 1, GodrayParams);
+			}
+			GodrayParams[0] = {};
+
 			GodrayParams[0].pName = "uTex0";
-
 			GodrayParams[0].ppTextures = gAppSettings.mMsaaLevel > 1 ? &pRenderTargetSunResolved->pTexture : &pRenderTargetSun->pTexture;
-
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
-
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[0]->pTexture;
 			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[1]->pTexture;
@@ -3292,7 +3315,6 @@ public:
 		godrayPassShaderRootSigDesc.ppStaticSamplerNames = pGodRayStaticSamplerNames;
 		godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
 		addRootSignature(pRenderer, &godrayPassShaderRootSigDesc, &pRootSigGodRayPass);
-		gGodRayRootConstantIndex = getDescriptorIndexFromName(pRootSigGodRayPass, "RootConstantGodrayInfo");
 
 		RootSignatureDesc oitHeadIndexClearRootSigDesc = { &pShaderClearHeadIndexOIT, 1 };
 		addRootSignature(pRenderer, &oitHeadIndexClearRootSigDesc, &pRootSignatureClearHeadIndexOIT);
@@ -4476,7 +4498,10 @@ public:
 		lightPosSS.y = (1.0f - lightPos.getY()) * 0.5f;
 
 		gAppSettings.gGodrayInfo.lightPosInSS = lightPosSS;
-		currentFrame->gGodrayInfo = gAppSettings.gGodrayInfo;
+		BufferUpdateDesc godrayInfoUpdateDesc = { pGodrayInfoBuffer[frameIdx] };
+		beginUpdateResource(&godrayInfoUpdateDesc);
+		memcpy(godrayInfoUpdateDesc.pMappedData, &gAppSettings.gGodrayInfo, sizeof(GodrayInfo));
+		endUpdateResource(&godrayInfoUpdateDesc);
 		/************************************************************************/
 		// Skybox
 		/************************************************************************/
@@ -5024,8 +5049,8 @@ public:
 		cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[0]->mWidth, pRenderTargetGodRay[0]->mHeight);
 
 		cmdBindPipeline(cmd, pPipelineGodRayPass);
-		cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
+		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetGodRayPassPerFrame);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPassPerDraw);
 		cmdDraw(cmd, 3, 0);
 
@@ -5047,12 +5072,6 @@ public:
 			cmdSetViewport(
 				cmd, 0.0f, 0.0f, (float)pRenderTargetGodRay[!(loop & 0x1)]->mWidth, (float)pRenderTargetGodRay[!(loop & 0x1)]->mHeight, 0.0f, 1.0f);
 			cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[!(loop & 0x1)]->mWidth, pRenderTargetGodRay[!(loop & 0x1)]->mHeight);
-#if defined(METAL)
-			// Each call to cmdBindRenderTargets starts new encoder effectively resetting state.
-			cmdBindPipeline(cmd, pPipelineGodRayPass);
-			cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
-			cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
-#endif
 			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPassPerDraw);
 			cmdDraw(cmd, 3, 0);
 
