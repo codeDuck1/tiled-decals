@@ -1974,7 +1974,12 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			uint32_t                     mPipelineType : 3;
 			//To store sample locations provided by cmdSetSampleLocations and used in cmdBindRenderTargets
 			uint32_t					 mSampleLocationsCount : 5;
+			uint32_t                     mShouldRebindDescriptorSets : DESCRIPTOR_UPDATE_FREQ_COUNT;
+			uint32_t                     mShouldRebindPipeline : 1;
 			MTLSamplePosition            mSamplePositions[MAX_SAMPLE_LOCATIONS];
+			const RootSignature*         pUsedRootSignature;
+			DescriptorSet*               mBoundDescriptorSets[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint32_t                     mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
 #ifdef ENABLE_DRAW_INDEX_BASE_VERTEX_FALLBACK
 			// When first vertex is not supported for indexed draw, we have to offset the
 			// vertex buffer manually using setVertexBufferOffset

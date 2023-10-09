@@ -327,7 +327,6 @@ struct PerFrameData
 	PerFrameVBConstants gPerFrameVBUniformData = {};
 	UniformDataSkybox gUniformDataSky;
 	UniformDataSunMatrices gUniformDataSunMatrices;
-	GodrayInfo        gGodrayInfo = {};
 
 	// These are just used for statistical information
 	uint32_t gTotalClusters = 0;
@@ -452,7 +451,9 @@ Shader*           pGodRayPass = nullptr;
 Pipeline*         pPipelineGodRayPass = nullptr;
 RootSignature*    pRootSigGodRayPass = nullptr;
 DescriptorSet*    pDescriptorSetGodRayPass = NULL;
-uint32_t          gGodRayRootConstantIndex = 0;
+DescriptorSet*    pDescriptorSetGodRayPassPerFrame = NULL;
+DescriptorSet*    pDescriptorSetGodRayPassPerDraw = NULL;
+Buffer*           pGodrayInfoBuffer[gDataBufferCount] = { NULL };
 Geometry*         pSun = NULL;
 /************************************************************************/
 // Curve Conversion pipeline
@@ -702,7 +703,7 @@ public:
 		//check for init success
 		if (!pRenderer)
 			return false;
-		
+
 		if(!gGpuSettings.mBindlessSupported)
 		{
 			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
@@ -824,6 +825,17 @@ public:
 		addSampler(pRenderer, &bilinearDesc, &pSamplerBilinear);
 		addSampler(pRenderer, &pointDesc, &pSamplerPointClamp);
 		addSampler(pRenderer, &bilinearClampDesc, &pSamplerBilinearClamp);
+		BufferLoadDesc godrayInfoBufferDesc = {};
+		godrayInfoBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		godrayInfoBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		godrayInfoBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		godrayInfoBufferDesc.mDesc.mSize = sizeof(GodrayInfo);
+		godrayInfoBufferDesc.mDesc.pName = "godrayInfo";
+		for (uint32_t i = 0; i < gDataBufferCount; i++)
+		{
+			godrayInfoBufferDesc.ppBuffer = &pGodrayInfoBuffer[i];
+			addResource(&godrayInfoBufferDesc, NULL);
+		}
 
 		/************************************************************************/
 		// Load resources for skybox
@@ -1336,6 +1348,11 @@ public:
 
 		exitCameraController(pCameraController);
 
+		for (uint32_t i = 0; i < gDataBufferCount; i++)
+		{
+			removeResource(pGodrayInfoBuffer[i]);
+		}
+
 		removeResource(pSkybox);
 		removeTriangleFilteringBuffers();
 		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
@@ -1780,7 +1797,7 @@ public:
 				gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
 				gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
 			}
-			
+
 			if (!gAppSettings.mFilterTriangles)
 			{
 				for (uint32_t g = 0; g < gNumGeomSets; ++g)
@@ -1945,8 +1962,12 @@ public:
 		setDesc = { pRootSigSunPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSunPass);
 		// God Ray
-		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPass);
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerFrame);
+		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerDraw);
 		// Curve Conversion
 		setDesc = { pRootSigCurveConversionPass, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCurveConversionPass);
@@ -1970,6 +1991,8 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
 		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerFrame);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerDraw);
 		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
@@ -2168,16 +2191,20 @@ public:
 		// God Ray
 		{
 			DescriptorData GodrayParams[1] = {};
+			GodrayParams[0].pName = "godrayInfo";
+			for (uint32_t i = 0; i < gDataBufferCount; i++) {
+				GodrayParams[0].ppBuffers = &pGodrayInfoBuffer[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetGodRayPassPerFrame, 1, GodrayParams);
+			}
+			GodrayParams[0] = {};
+
 			GodrayParams[0].pName = "uTex0";
-
 			GodrayParams[0].ppTextures = gAppSettings.mMsaaLevel > 1 ? &pRenderTargetSunResolved->pTexture : &pRenderTargetSun->pTexture;
-
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPass, 1, GodrayParams);
-
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[0]->pTexture;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPass, 1, GodrayParams);
+			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 			GodrayParams[0].ppTextures = &pRenderTargetGodRay[1]->pTexture;
-			updateDescriptorSet(pRenderer, 2, pDescriptorSetGodRayPass, 1, GodrayParams);
+			updateDescriptorSet(pRenderer, 2, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
 		}
 		// Curve conversion
 		{
@@ -2439,7 +2466,7 @@ public:
 		const char* pTextureSamplerName = "textureFilter";
 		const char* pShadingSamplerNames[] = { "depthSampler", "textureSampler" };
 		Sampler*    pShadingSamplers[] = { pSamplerBilinearClamp, pSamplerBilinear };
-		
+
 		Shader* pShaders[gNumGeomSets * 2] = {};
 		for (uint32_t i = 0; i < gNumGeomSets; ++i)
 		{
@@ -2496,7 +2523,6 @@ public:
 		godrayPassShaderRootSigDesc.ppStaticSamplerNames = pGodRayStaticSamplerNames;
 		godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
 		addRootSignature(pRenderer, &godrayPassShaderRootSigDesc, &pRootSigGodRayPass);
-		gGodRayRootConstantIndex = getDescriptorIndexFromName(pRootSigGodRayPass, "RootConstantGodrayInfo");
 
 		const char* pPresentStaticSamplerNames[] = { "uSampler0" };
 		RootSignatureDesc finalShaderRootSigDesc = { &pShaderPresentPass, 1 };
@@ -3163,7 +3189,7 @@ public:
 
 			const uint32_t geomset = (mat & MATERIAL_FLAG_ALPHA_TESTED) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
 			const uint32_t draw = geomsetDrawCounts[geomset];
-			
+
 			uint32_t indirectArgsDwordsIndex = geomset * MAX_DRAWS_INDIRECT_ELEMENTS + draw * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + argOffset;
 
 			IndirectDrawIndexArguments* arg = (IndirectDrawIndexArguments*)&indirectArgsDwords[indirectArgsDwordsIndex];
@@ -3506,7 +3532,10 @@ public:
 		lightPosSS.y = (1.0f - lightPos.getY()) * 0.5f;
 
 		gAppSettings.gGodrayInfo.lightPosInSS = lightPosSS;
-		currentFrame->gGodrayInfo = gAppSettings.gGodrayInfo;
+		BufferUpdateDesc godrayInfoUpdateDesc = { pGodrayInfoBuffer[currentFrameIdx] };
+		beginUpdateResource(&godrayInfoUpdateDesc);
+		memcpy(godrayInfoUpdateDesc.pMappedData, &gAppSettings.gGodrayInfo, sizeof(GodrayInfo));
+		endUpdateResource(&godrayInfoUpdateDesc);
 		/************************************************************************/
 		// Skybox
 		/************************************************************************/
@@ -3669,7 +3698,7 @@ public:
 				gFrameCount = 0;
 			}
 		}
-		
+
 		// AO
 		gAppSettings.mVisualizeAO &= gAppSettings.mEnableAO;
 	}
@@ -3995,8 +4024,9 @@ public:
 		cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[0]->mWidth, pRenderTargetGodRay[0]->mHeight);
 
 		cmdBindPipeline(cmd, pPipelineGodRayPass);
-		cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
+		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetGodRayPassPerFrame);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPassPerDraw);
 		cmdDraw(cmd, 3, 0);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
@@ -4017,14 +4047,7 @@ public:
 			cmdSetViewport(
 				cmd, 0.0f, 0.0f, (float)pRenderTargetGodRay[!(loop & 0x1)]->mWidth, (float)pRenderTargetGodRay[!(loop & 0x1)]->mHeight, 0.0f, 1.0f);
 			cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[!(loop & 0x1)]->mWidth, pRenderTargetGodRay[!(loop & 0x1)]->mHeight);
-
-#if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-			cmdBindPipeline(cmd, pPipelineGodRayPass);
-#if defined(METAL)
-			cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayRootConstantIndex, &gPerFrame[frameIdx].gGodrayInfo);
-#endif
-#endif
-			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPass);
+			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPassPerDraw);
 			cmdDraw(cmd, 3, 0);
 
 			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
