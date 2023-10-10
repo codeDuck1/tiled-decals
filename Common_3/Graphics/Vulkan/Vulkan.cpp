@@ -2570,7 +2570,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
 			// then bits other than VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
 			// and VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT must not be set
 			add_info.usage &= (VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT);
-			
+
 			pExtras->mLazilyAllocated = true;
 		}
 	}
@@ -3993,7 +3993,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	ASSERT(ppSwapChain);
 	ASSERT(pDesc->mImageCount <= MAX_SWAPCHAIN_IMAGES);
 	ASSERT(pDesc->ppPresentQueues);
-	
+
 	LOGF(LogLevel::eINFO, "Adding Vulkan swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
 
 #if defined(QUEST_VR)
@@ -4341,7 +4341,7 @@ void vk_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Reso
 	VmaAllocationInfo alloc_info = {};
 	VmaAllocation alloc = {};
 	CHECK_VKRESULT(vmaAllocateMemory(pRenderer->mVk.pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info));
-	
+
 	ASSERT(alloc_info.size >= pDesc->mSize);
 	ASSERT(alloc_info.offset == 0);
 
@@ -4449,7 +4449,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
 		ResourceHeap* pHeap = pDesc->pPlacement->pHeap;
 		const uint64_t placementOffset = pDesc->pPlacement->mOffset;
 		ASSERT(pHeap);
-		
+
 		CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVk.pBuffer));
 		CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, pHeap->mVk.pMemory, placementOffset));
 		alloc_info.deviceMemory = pHeap->mVk.pMemory;
@@ -5005,6 +5005,13 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 		resolveRTDesc.mFlags &= ~(TEXTURE_CREATION_FLAG_CREATE_RESOLVE_ATTACHMENT | TEXTURE_CREATION_FLAG_ON_TILE);
 		resolveRTDesc.mSampleCount = SAMPLE_COUNT_1;
 		addRenderTarget(pRenderer, &resolveRTDesc, &pRenderTarget->pResolveAttachment);
+	}
+#endif
+
+#if defined(ENABLE_GRAPHICS_DEBUG)
+	if (pDesc->pName)
+	{
+		setRenderTargetName(pRenderer, pRenderTarget, pDesc->pName);
 	}
 #endif
 
@@ -5873,7 +5880,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
-					
+
 					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mVert.pName);
 				}
 				break;
@@ -5889,7 +5896,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
-					
+
 					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mHull.pName);
 				}
 				break;
@@ -5921,7 +5928,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
-					
+
 					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mGeom.pName);
 				}
 				break;
@@ -5937,7 +5944,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
-					
+
 					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mFrag.pName);
 				}
 				break;
@@ -5953,7 +5960,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 					CHECK_VKRESULT(vkCreateShaderModule(
 						pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
 						&(pShaderProgram->mVk.pShaderModules[counter])));
-					
+
 					SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mComp.pName);
 				}
 				break;
@@ -7115,7 +7122,7 @@ void vk_endCmd(Cmd* pCmd)
 		vkCmdEndRenderPass(pCmd->mVk.pCmdBuf);
 		pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
 	}
-	
+
 	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
 }
 
@@ -8892,11 +8899,47 @@ void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName
 	ASSERT(pTexture);
 	ASSERT(pName);
 	SetVkObjectName(pRenderer, (uint64_t)pTexture->mVk.pImage, VK_OBJECT_TYPE_IMAGE, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT, pName);
+	if (pTexture->mVk.pSRVDescriptor)
+	{
+		SetVkObjectName(pRenderer, (uint64_t)pTexture->mVk.pSRVDescriptor, VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
+	}
+	if (pTexture->mVk.pSRVStencilDescriptor)
+	{
+		SetVkObjectName(pRenderer, (uint64_t)pTexture->mVk.pSRVStencilDescriptor, VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
+	}
+	if (pTexture->mVk.pUAVDescriptors)
+	{
+		for (uint32_t i = 0; i < pTexture->mMipLevels; i++)
+		{
+			SetVkObjectName(pRenderer, (uint64_t)pTexture->mVk.pUAVDescriptors[i], VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
+		}
+	}
 }
 
 void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName)
 {
+	ASSERT(pRenderer);
+	ASSERT(pRenderTarget);
+	ASSERT(pName);
 	setTextureName(pRenderer, pRenderTarget->pTexture, pName);
+	SetVkObjectName(pRenderer, (uint64_t)pRenderTarget->mVk.pDescriptor, VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
+	uint arraySize = pRenderTarget->mArraySize;
+#if defined(QUEST_VR)
+	if (pRenderTarget->mVRMultiview)
+	{
+		ASSERT(arraySize == 1 && pRenderTarget->mDepth == 1);
+		arraySize = 2; // TODO: Support non multiview rendering
+	}
+#endif
+	uint32_t depthOrArraySize = arraySize * pRenderTarget->mDepth;
+	uint32_t numRTVs = pRenderTarget->mMipLevels;
+	if ((pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
+		(pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES))
+		numRTVs *= depthOrArraySize;
+	for (uint32_t i = 0; i < numRTVs; i++)
+	{
+		SetVkObjectName(pRenderer, (uint64_t)pRenderTarget->mVk.pSliceDescriptors[i], VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
+	}
 }
 
 void vk_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName)
