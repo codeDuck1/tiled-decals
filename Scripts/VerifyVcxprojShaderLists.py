@@ -24,13 +24,21 @@
 import os
 import re
 import sys
+from typing import TextIO
 
 scriptDirPath = os.path.dirname(os.path.abspath(__file__))
 theForgePath = os.path.dirname(scriptDirPath)
 missingShadersFilepath = os.path.join(scriptDirPath, "missing-shaders.txt")
 dirExcludeRegex = re.compile("\.(git|vs|cache|codelite)|ThirdParty")
-missingShadersList = []
+missingShadersPerProject = dict[str, set[str]]()
 shaderListsCount = 0
+
+def printDict(dict: dict, file: TextIO) -> None:
+    for key in sorted(dict.keys()):
+        print("{}:".format(key), file=file)
+
+        for value in sorted(dict[key]):
+            print("    {}".format(value), file=file)
 
 def normalizeQuotedFilepath(string: str, rootPath: str) -> str:
     relPath = string.split("\"")[1]
@@ -56,7 +64,6 @@ def verifyVcxprojShaderList(vcxprojPath: str) -> None:
 
     global shaderListsCount
     shaderListsCount += len(shaderListPaths)
-    missingShadersSet = set()
 
     for shaderListPath in shaderListPaths:
         print("Found ShaderList.fsl at", shaderListPath, "for project", vcxprojPath)
@@ -70,13 +77,13 @@ def verifyVcxprojShaderList(vcxprojPath: str) -> None:
                     shaderPath = normalizeQuotedFilepath(line, shaderListDirPath)
 
                     if shaderPath.endswith(".fsl") and \
-                    not shaderPath in vcxprojShadersSet and \
-                    not shaderPath in missingShadersSet:
-                        missingShadersSet.add(shaderPath)
-                        shaderRelPath = os.path.relpath(shaderPath, theForgePath)
-                        missingPairString = vcxprojRelPath + " -> " + shaderRelPath
-                        print("Missing shader:", missingPairString)
-                        missingShadersList.append(missingPairString)
+                    not shaderPath in vcxprojShadersSet:
+                        shaderName = os.path.basename(shaderPath)
+
+                        if not vcxprojRelPath in missingShadersPerProject:
+                            missingShadersPerProject[vcxprojRelPath] = set[str]()
+
+                        missingShadersPerProject[vcxprojRelPath].add(shaderName)
                     
 if __name__ == "__main__":
     print("Started .vcxproj ShaderList.fsl verification")
@@ -92,13 +99,13 @@ if __name__ == "__main__":
                 filepath = os.path.join(dirpath, filename)
                 verifyVcxprojShaderList(filepath)
 
-    if missingShadersList:
+    if missingShadersPerProject:
         print("Missing shaders written to:", missingShadersFilepath)
         with open(missingShadersFilepath, "w") as f:
-            f.write("\n".join(missingShadersList))
+            printDict(missingShadersPerProject, f)
     
     if shaderListsCount == 0:
         print("No ShaderList.fsl files found. Something is wrong, fix this script: {}.".format(__file__), file=sys.stderr)
         exit(1)
 
-    exit(len(missingShadersList) != 0)
+    exit(len(missingShadersPerProject) != 0)

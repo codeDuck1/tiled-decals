@@ -22,6 +22,15 @@
     <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Shaders">
       <UniqueIdentifier>{75d62f2d-b95d-400b-9891-924c52518db2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Scripts">
+      <UniqueIdentifier>{1d06ed1f-2945-4e91-8658-fe485f31323d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\UnitTestResources\Scripts">
+      <UniqueIdentifier>{7f99fc9e-ddbc-4927-896e-a3a665caf840}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\UnitTestResources">
+      <UniqueIdentifier>{bc02b3ed-628d-4cb3-8e39-852e90678ead}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp">
@@ -165,5 +174,29 @@
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl">
       <Filter>Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_0.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
+    </None>
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_2.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
+    </None>
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_4.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

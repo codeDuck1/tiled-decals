@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{2a8ada03-3448-42f1-b396-c50da7602d32}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{a77d3e9e-631f-4131-b233-cf60eb472816}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\03_MultiThread\03_MultiThread.cpp" />
@@ -34,5 +37,8 @@
     <FSLShader Include="..\..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\03_MultiThread\Scripts\Test_TurnOffPlots.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

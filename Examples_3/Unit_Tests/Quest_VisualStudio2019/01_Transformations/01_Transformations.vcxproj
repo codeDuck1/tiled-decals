@@ -42,6 +42,12 @@
       <Project>{5e22ffea-7871-4e40-96b0-269809340c5f}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\UnitTestResources\Scripts\TestBorderless.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\TestCenteredWindow.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\TestFullScreen.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\TestNonCenteredWindow.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5938554B-1112-4A6D-9CA0-EDEA01CB7F3F}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

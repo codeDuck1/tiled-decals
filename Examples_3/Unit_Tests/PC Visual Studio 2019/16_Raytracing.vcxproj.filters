@@ -22,6 +22,9 @@
     <Filter Include="Unit_Tests\src\16_Raytracing\Shaders">
       <UniqueIdentifier>{af560e34-5174-495d-a350-ade6854d1a1f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\src\16_Raytracing\Scripts">
+      <UniqueIdentifier>{2274d26b-8c29-42c2-81f9-1c4a60f21489}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -54,5 +57,8 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl">
       <Filter>Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua">
+      <Filter>Unit_Tests\src\16_Raytracing\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>
