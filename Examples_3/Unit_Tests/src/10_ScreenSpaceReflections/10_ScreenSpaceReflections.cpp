@@ -1186,9 +1186,6 @@ class ScreenSpaceReflections: public IApp
 		pScene->geomData = NULL;
 		unloadSanMiguel(pScene);
 
-		gFrameIndex = 0;
-		gFrameCount = 0;
-
 		return true;
 	}
 
@@ -1567,7 +1564,6 @@ class ScreenSpaceReflections: public IApp
 		{
 			addShaders();
 			addRootSignatures();
-			addDescriptorSets();
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
@@ -1576,6 +1572,7 @@ class ScreenSpaceReflections: public IApp
 				return false;
 
 			addRenderTargets();
+			addDescriptorSets();
 		}
 
 		if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -1602,6 +1599,9 @@ class ScreenSpaceReflections: public IApp
 
 		initScreenshotInterface(pRenderer, pGraphicsQueue);
 
+		gFrameIndex = 0;
+		gFrameCount = 0;
+
 		return true;
 	}
 
@@ -1624,13 +1624,13 @@ class ScreenSpaceReflections: public IApp
 
 			gResourceSyncToken = 0;
 
+			removeDescriptorSets();
 			removeSwapChain(pRenderer, pSwapChain);
 			removeRenderTargets();
 		}
 
 		if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
 		{
-			removeDescriptorSets();
 			removeRootSignatures();
 			removeShaders();
 		}
