@@ -77,6 +77,16 @@
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\visibilityBufferShade.vert.fsl" />
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_0.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_2.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_4.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

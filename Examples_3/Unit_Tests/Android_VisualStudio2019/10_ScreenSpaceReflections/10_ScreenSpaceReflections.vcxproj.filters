@@ -22,6 +22,9 @@
     <Filter Include="Unit_Tests\src\10_ScreenSpaceReflections\Shaders">
       <UniqueIdentifier>{b88af41e-eedf-4152-901b-ea987e155374}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\src\10_ScreenSpaceReflections\Scripts">
+      <UniqueIdentifier>{5d3c3221-5604-496b-b30b-529eb1503b4d}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp">
@@ -111,5 +114,20 @@
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveTemporal.comp.fsl">
       <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_DeviceReset.lua">
+      <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderReflections.lua">
+      <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderScene.lua">
+      <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneExReflections.lua">
+      <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Scripts</Filter>
+    </None>
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneReflections.lua">
+      <Filter>Unit_Tests\src\10_ScreenSpaceReflections\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

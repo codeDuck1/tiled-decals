@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{90c4a4d0-1756-46c3-8f21-63dbbef95372}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{0b2d2cd8-5088-40ae-b123-3b81e87a99a2}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\21_Animations\21_Animations.cpp" />
@@ -25,5 +28,8 @@
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\ShaderList.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\21_Animations\Scripts\Test0.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

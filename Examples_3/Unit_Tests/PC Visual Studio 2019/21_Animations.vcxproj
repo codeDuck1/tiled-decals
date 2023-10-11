@@ -152,6 +152,9 @@ xcopy /Y /S /D "$(ProjectDir)..\UnitTestResources\Scripts\*.lua" "$(OutDir)Scrip
   <ItemGroup>
     <ClCompile Include="..\src\21_Animations\21_Animations.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\21_Animations\Scripts\Test0.lua" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\..\Common_3\Tools\ForgeShadingLanguage\VS\fsl.targets" />

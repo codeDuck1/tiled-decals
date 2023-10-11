@@ -40,6 +40,9 @@
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{E4E20BF1-2A51-455C-9FE9-EF63EE34C28B}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

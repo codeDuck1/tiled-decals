@@ -22,7 +22,12 @@
   <ItemGroup>
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua" />
     <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_0.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_2.lua" />
+    <None Include="..\..\UnitTestResources\Scripts\Test_MSAA_4.lua" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

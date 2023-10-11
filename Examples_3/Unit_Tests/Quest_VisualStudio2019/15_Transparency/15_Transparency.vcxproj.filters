@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{b35ccefb-82ef-4e61-a9bc-9cafd2329148}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{05865937-d9af-4dd5-9913-517c4116a8a4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\15_Transparency\15_Transparency.cpp" />
@@ -88,5 +91,20 @@
     <FSLShader Include="..\..\src\15_Transparency\Shaders\FSL\weightedBlendedOITVolitionComposite.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\15_Transparency\Scripts\Test_AdaptiveOIT.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\15_Transparency\Scripts\Test_AlphaBlend.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\15_Transparency\Scripts\Test_Phenomenological.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\15_Transparency\Scripts\Test_WeightedBlendedOIT.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\15_Transparency\Scripts\Test_WeightedBlendedOITVolition.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

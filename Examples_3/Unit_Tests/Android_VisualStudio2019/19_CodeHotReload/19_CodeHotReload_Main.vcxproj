@@ -36,6 +36,9 @@
   <ItemGroup>
     <ClInclude Include="..\..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\19_CodeHotReload\Scripts\Test_HotReload.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{20D3F062-EB43-4696-9005-EF3F7FA3747B}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

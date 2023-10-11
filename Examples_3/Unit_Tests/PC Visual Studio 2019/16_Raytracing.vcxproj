@@ -26,6 +26,9 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl" />
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>15.0</VCProjectVersion>
     <ProjectGuid>{FC4F42A0-3A4A-4C1D-887A-E09BFAF1C3A0}</ProjectGuid>

@@ -25,6 +25,12 @@
     <Filter Include="Unit_Tests\src\09_LightShadowPlayground\Scripts">
       <UniqueIdentifier>{b2cb4643-e1f0-4d14-b7b8-8380fce1b66c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Unit_Tests\UnitTestResources\Scripts">
+      <UniqueIdentifier>{158e9547-d6ae-4d1b-951c-1419d78852e4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Unit_Tests\UnitTestResources">
+      <UniqueIdentifier>{ae3aed3d-d400-466d-a6b4-9da3bc7fc7bc}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -177,8 +183,23 @@
     <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua">
       <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
     </None>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
     <None Include="..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua">
       <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua">
+      <Filter>Unit_Tests\src\09_LightShadowPlayground\Scripts</Filter>
+    </None>
+    <None Include="..\UnitTestResources\Scripts\Test_MSAA_0.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
+    </None>
+    <None Include="..\UnitTestResources\Scripts\Test_MSAA_2.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
+    </None>
+    <None Include="..\UnitTestResources\Scripts\Test_MSAA_4.lua">
+      <Filter>Unit_Tests\UnitTestResources\Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>
