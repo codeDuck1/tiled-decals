@@ -576,9 +576,10 @@ class ScreenSpaceReflections: public IApp
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
 		// albedo texture use TinyImageFormat_DXBC1_RGBA_UNORM, might need an other sampler
-		bool supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT]
-			&& pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT];
-		
+		bool supportLinearFiltering =
+			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER)
+			&& (pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER);
+
 		SamplerDesc samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
 		samplerDesc.mMagFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -588,7 +589,8 @@ class ScreenSpaceReflections: public IApp
 		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
 		addSampler(pRenderer, &samplerDesc, &pSamplerBilinear);
 
-		supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_DXBC1_RGBA_UNORM];
+		supportLinearFiltering =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_DXBC1_RGBA_UNORM] & FORMAT_CAP_LINEAR_FILTER;
 
 		samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -1298,7 +1300,8 @@ class ScreenSpaceReflections: public IApp
 		static const uint32_t gSpecularMips = (uint)log2(gSpecularSize) + 1;
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, D32_SFLOAT, R32G32B32A32_SFLOAT)
-		bool supportLinearFiltering = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+		bool supportLinearFiltering =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER;
 
 		SamplerDesc samplerDesc = {};
 		samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
@@ -3509,8 +3512,8 @@ class ScreenSpaceReflections: public IApp
 		if (pSSSR_TemporalResults[1] == NULL)
 			return false;
 
-		const bool isR16SFSupported = pRenderer->pGpu->mCapBits.mCanShaderReadFrom[TinyImageFormat_R16_SFLOAT]
-			&& pRenderer->pGpu->mCapBits.mCanShaderWriteTo[TinyImageFormat_R16_SFLOAT];
+		const bool isR16SFSupported = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16_SFLOAT]
+			& (FORMAT_CAP_READ | FORMAT_CAP_WRITE);
 
 		TextureDesc temporalVarianceDesc = {};
 		temporalVarianceDesc.mArraySize = 1;

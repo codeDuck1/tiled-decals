@@ -50,16 +50,23 @@ inline void vkCapsBuilder(GpuInfo* pGpu)
 		}
 
 		vkGetPhysicalDeviceFormatProperties(pGpu->mVk.pGpu, fmt, &formatSupport);
-		pGpu->mCapBits.mCanShaderSampleLinear[i] =
-			(formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
-		pGpu->mCapBits.mCanShaderReadFrom[i] =
-			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
-		pGpu->mCapBits.mCanShaderWriteTo[i] =
-			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
-		pGpu->mCapBits.mCanShaderReadWrite[i] =
-			(formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
-		pGpu->mCapBits.mCanRenderTargetWriteTo[i] =
-			(formatSupport.optimalTilingFeatures &
-				(VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) != 0;
+
+		if (formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER;
+		}
+		if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_READ;
+		}
+		if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_WRITE | FORMAT_CAP_READ_WRITE;
+		}
+		if (formatSupport.optimalTilingFeatures & (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_RENDER_TARGET;
+		}
+
 	}
 }

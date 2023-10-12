@@ -846,8 +846,9 @@ public:
 		gGPUPresetLevel = pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel;
 
 		// Some texture format are not well covered on android devices (R32G32_SFLOAT, R32G32B32A32_SFLOAT)
-		gSupportLinearSamplingBRDFTextures = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT]
-			&& pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT];
+		gSupportLinearSamplingBRDFTextures =
+			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER)
+			&& (pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER);
 
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;

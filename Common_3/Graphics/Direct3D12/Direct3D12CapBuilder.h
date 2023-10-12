@@ -44,11 +44,22 @@ inline void d3d12CapsBuilder(ID3D12Device* pDevice, GPUCapBits* pCapBits)
 		D3D12_FEATURE_DATA_FORMAT_SUPPORT formatSupport = { fmt };
 
 		pDevice->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
-		pCapBits->mCanShaderSampleLinear[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
-		pCapBits->mCanShaderReadFrom[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
-		pCapBits->mCanShaderWriteTo[i] = (formatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE) != 0;
-		pCapBits->mCanShaderReadWrite[i] = (formatSupport.Support2 & loadStore) == loadStore;
-		pCapBits->mCanRenderTargetWriteTo[i] = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET)  != 0;
+		if (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE)
+		{
+			pCapBits->mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER | FORMAT_CAP_READ;
+		}
+		if (formatSupport.Support2 & D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE)
+		{
+			pCapBits->mFormatCaps[i] |= FORMAT_CAP_WRITE;
+		}
+		if (formatSupport.Support2 & loadStore)
+		{
+			pCapBits->mFormatCaps[i] |= FORMAT_CAP_READ_WRITE;
+		}
+		if (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET)
+		{
+			pCapBits->mFormatCaps[i] |= FORMAT_CAP_RENDER_TARGET;
+		}
 	}
 }
 #endif
