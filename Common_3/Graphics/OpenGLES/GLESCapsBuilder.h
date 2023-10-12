@@ -44,7 +44,7 @@ inline void glCapsBuilder(GpuInfo* pGpu, const char* availableExtensions)
 	glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS, pCompressedTextureSupport);
 
 	GLuint format, typeSize, internalFormat, type;
-	for (uint32_t i = 0; i < TinyImageFormat_Count; ++i) 
+	for (uint32_t i = 0; i < TinyImageFormat_Count; ++i)
 	{
 		TinyImageFormat imgFormat = (TinyImageFormat)i;
 		if (TinyImageFormat_IsCompressed(imgFormat))
@@ -60,7 +60,7 @@ inline void glCapsBuilder(GpuInfo* pGpu, const char* availableExtensions)
 			if (j == nCompressedTextureFormats)
 				continue;
 		}
-		
+
 		bool shaderResult = 1;
 		bool renderTargetResult = 1;
 
@@ -83,12 +83,14 @@ inline void glCapsBuilder(GpuInfo* pGpu, const char* availableExtensions)
 				renderTargetResult = supportFloatColorBuffer;
 			}
 
-			pGpu->mCapBits.mCanShaderSampleLinear[i] = supportSampleFloatLinear;
-
+			if (supportSampleFloatLinear)
+			{
+				pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER;
+			}
 		}
 		else
 		{
-			pGpu->mCapBits.mCanShaderSampleLinear[i] = true;
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER;
 		}
 
 		if (imgFormat == TinyImageFormat_D32_SFLOAT && !supportDepth32)
@@ -98,10 +100,15 @@ inline void glCapsBuilder(GpuInfo* pGpu, const char* availableExtensions)
 			renderTargetResult = 0;
 		}
 
-		pGpu->mCapBits.mCanShaderReadFrom[i] = shaderResult;
-		pGpu->mCapBits.mCanShaderWriteTo[i] = shaderResult;
+		if (shaderResult)
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_READ | FORMAT_CAP_WRITE | FORMAT_CAP_READ_WRITE;
+		}
 
-		pGpu->mCapBits.mCanRenderTargetWriteTo[i] = renderTargetResult;
+		if (renderTargetResult)
+		{
+			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_RENDER_TARGET;
+		}
 	}
 
 	tf_free(pCompressedTextureSupport);

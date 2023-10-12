@@ -5515,7 +5515,8 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
 
 	pTexture->pPixelFormat = (uint32_t)TinyImageFormat_ToMTLPixelFormat(pDesc->mFormat);
 
-	if (pDesc->mFormat == TinyImageFormat_D24_UNORM_S8_UINT && !pRenderer->pGpu->mCapBits.mCanRenderTargetWriteTo[pDesc->mFormat])
+	if (pDesc->mFormat == TinyImageFormat_D24_UNORM_S8_UINT
+		&& !(pRenderer->pGpu->mCapBits.mFormatCaps[pDesc->mFormat] & FORMAT_CAP_RENDER_TARGET))
 	{
 		internal_log(eWARNING, "Format D24S8 is not supported on this device. Using D32S8 instead", "addTexture");
 		pTexture->pPixelFormat = MTLPixelFormatDepth32Float_Stencil8;

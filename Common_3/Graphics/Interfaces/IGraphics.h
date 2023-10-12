@@ -2920,13 +2920,20 @@ typedef struct GPUVendorPreset
 	uint32_t       mRTCoresCount;
 } GPUVendorPreset;
 
+typedef enum FormatCapability
+{
+	FORMAT_CAP_NONE = 0,
+	FORMAT_CAP_LINEAR_FILTER = 0x1,
+	FORMAT_CAP_READ = 0x2,
+	FORMAT_CAP_WRITE = 0x4,
+	FORMAT_CAP_READ_WRITE = 0x8,
+	FORMAT_CAP_RENDER_TARGET= 0x10,
+} FormatCapability;
+MAKE_ENUM_FLAG(uint32_t, FormatCapability);
+
 typedef struct GPUCapBits
 {
-	bool mCanShaderSampleLinear[TinyImageFormat_Count];
-	bool mCanShaderReadFrom[TinyImageFormat_Count];
-	bool mCanShaderWriteTo[TinyImageFormat_Count];
-	bool mCanRenderTargetWriteTo[TinyImageFormat_Count];
-	bool mCanShaderReadWrite[TinyImageFormat_Count];
+	FormatCapability mFormatCaps[TinyImageFormat_Count];
 } GPUCapBits;
 
 typedef enum DefaultResourceAlignment

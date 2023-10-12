@@ -177,7 +177,7 @@ public:
 			return false;
 		}
 
-		gUseUavRwFallback = !pRenderer->pGpu->mCapBits.mCanShaderReadWrite[TinyImageFormat_R16G16B16A16_SFLOAT];
+		gUseUavRwFallback = !(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16B16A16_SFLOAT] & FORMAT_CAP_READ_WRITE);
 
 		initResourceLoaderInterface(pRenderer);
 

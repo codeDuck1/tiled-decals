@@ -2498,7 +2498,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
 		add_info.usage |= (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 	}
 
-	ASSERT(pRenderer->pGpu->mCapBits.mCanShaderReadFrom[pDesc->mFormat] && "GPU shader can't' read from this format");
+	ASSERT((pRenderer->pGpu->mCapBits.mFormatCaps[pDesc->mFormat] & FORMAT_CAP_READ) && "GPU shader can't' read from this format");
 
 	DECLARE_ZERO(VkFormatProperties, format_props);
 	vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, add_info.format, &format_props);

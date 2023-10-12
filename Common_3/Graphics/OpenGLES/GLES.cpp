@@ -1385,7 +1385,7 @@ void gl_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
 	}
 
 	TinyImageFormat targetFormat = pDesc->mFormat;
-	if (!pRenderer->pGpu->mCapBits.mCanRenderTargetWriteTo[pDesc->mFormat])
+	if (!(pRenderer->pGpu->mCapBits.mFormatCaps[pDesc->mFormat] & FORMAT_CAP_RENDER_TARGET))
 	{
 		if (!isDepth)
 		{
@@ -1815,7 +1815,7 @@ void gl_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 	if (TinyImageFormat_IsSRGB(format))
 		format = TinyImageFormat_ToUNORM(format);
 	// Check image support
-	if (!pRenderer->pGpu->mCapBits.mCanShaderReadFrom[format])
+	if (!(pRenderer->pGpu->mCapBits.mFormatCaps[format] & FORMAT_CAP_READ))
 	{
 		if (TinyImageFormat_IsCompressed(format))
 		{

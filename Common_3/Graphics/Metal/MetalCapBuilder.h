@@ -81,11 +81,6 @@ inline void mtlCapsBuilder(id<MTLDevice> pDevice, GPUCapBits* pCapBits)
 	// this is however a lie when compressed texture formats
 	for(uint32_t i = 0; i < TinyImageFormat_Count;++i)
 	{
-		pCapBits->mCanRenderTargetWriteTo[i]
-			= pCapBits->mCanShaderWriteTo[i]
-			= pCapBits->mCanShaderSampleLinear[i]
-			= pCapBits->mCanShaderReadWrite[i]
-			= false;
 		TinyImageFormat_MTLPixelFormat mtlFmt = TinyImageFormat_ToMTLPixelFormat((TinyImageFormat) i);
 
 		if(mtlFmt != TIF_MTLPixelFormatInvalid)
@@ -93,21 +88,23 @@ inline void mtlCapsBuilder(id<MTLDevice> pDevice, GPUCapBits* pCapBits)
 			// Metal Feature Set Tables:
 			// All graphics and compute kernels can read or sample a texture with any pixel format.
 #ifndef TARGET_IOS
-			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt);
+			pCapBits->mFormatCaps[i] = TinyImageFormat_MTLPixelFormatOnMac(mtlFmt)
+				? FORMAT_CAP_READ : FORMAT_CAP_NONE;
 #else
-			pCapBits->mCanShaderReadFrom[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt);
+			pCapBits->mFormatCaps[i] = TinyImageFormat_MTLPixelFormatOnIOS(mtlFmt)
+				? FORMAT_CAP_READ : FORMAT_CAP_NONE;
 #endif
 		}
 		else
 		{
-			pCapBits->mCanShaderReadFrom[i] = false;
+			pCapBits->mFormatCaps[i] = FORMAT_CAP_NONE;
 		}
 	}
 
-#define CAN_SHADER_SAMPLE_LINEAR(x) pCapBits->mCanShaderSampleLinear[TinyImageFormat_##x] = true;
-#define CAN_SHADER_WRITE(x) pCapBits->mCanShaderWriteTo[TinyImageFormat_##x] = true;
-#define CAN_RENDER_TARGET_WRITE(x) pCapBits->mCanRenderTargetWriteTo[TinyImageFormat_##x] = true;
-#define CAN_SHADER_READ_WRITE(x) pCapBits->mCanShaderReadWrite[TinyImageFormat_##x] = true;
+#define CAN_SHADER_SAMPLE_LINEAR(x) pCapBits->mFormatCaps[TinyImageFormat_##x] |= FORMAT_CAP_LINEAR_FILTER;
+#define CAN_SHADER_WRITE(x) pCapBits->mFormatCaps[TinyImageFormat_##x] |= FORMAT_CAP_WRITE;
+#define CAN_RENDER_TARGET_WRITE(x) pCapBits->mFormatCaps[TinyImageFormat_##x] |= FORMAT_CAP_RENDER_TARGET;
+#define CAN_SHADER_READ_WRITE(x) pCapBits->mFormatCaps[TinyImageFormat_##x] |= FORMAT_CAP_READ_WRITE;
 // Read-write capability needs special treatment.
 #define CAN_SHADER_AND_RENDER_TARGET_WRITE(x) CAN_SHADER_WRITE(x) \
 	CAN_RENDER_TARGET_WRITE(x)

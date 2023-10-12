@@ -7596,8 +7596,9 @@ class LightShadowPlayground: public IApp
 		shadowRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
 		shadowRTDesc.mDepth = 1;
 		shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		shadowRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_D32_SFLOAT] ?
-			TinyImageFormat_D32_SFLOAT : TinyImageFormat_D24_UNORM_S8_UINT;
+		shadowRTDesc.mFormat =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_D32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_D32_SFLOAT : TinyImageFormat_D24_UNORM_S8_UINT;
 		shadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		shadowRTDesc.mWidth = ESM_SHADOWMAP_RES;
 		shadowRTDesc.mHeight = ESM_SHADOWMAP_RES;
@@ -7652,7 +7653,9 @@ class LightShadowPlayground: public IApp
 		sdfMeshVisualizationRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 		sdfMeshVisualizationRTDesc.mClearValue = colorClearBlack;
 		sdfMeshVisualizationRTDesc.mDepth = 1;
-		sdfMeshVisualizationRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32B32A32_SFLOAT] ? TinyImageFormat_R32G32B32A32_SFLOAT : TinyImageFormat_R16G16B16A16_SFLOAT;
+		sdfMeshVisualizationRTDesc.mFormat =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_R32G32B32A32_SFLOAT : TinyImageFormat_R16G16B16A16_SFLOAT;
 		sdfMeshVisualizationRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		sdfMeshVisualizationRTDesc.mWidth = mSettings.mWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
 		sdfMeshVisualizationRTDesc.mHeight = mSettings.mHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
@@ -7668,7 +7671,9 @@ class LightShadowPlayground: public IApp
 		sdfMeshShadowRTDesc.mClearValue = colorClearBlack;
 		sdfMeshShadowRTDesc.mDepth = 1;
 
-		sdfMeshShadowRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32G32_SFLOAT] ? TinyImageFormat_R32G32_SFLOAT : TinyImageFormat_R16G16_SFLOAT;
+		sdfMeshShadowRTDesc.mFormat =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_R32G32_SFLOAT : TinyImageFormat_R16G16_SFLOAT;
 		sdfMeshShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 #if ENABLE_SDF_SHADOW_DOWNSAMPLE
 		sdfMeshShadowRTDesc.mWidth = mSettings.mWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
@@ -7797,7 +7802,9 @@ class LightShadowPlayground: public IApp
 		DEMAtlasRTDesc.mArraySize = 1;
 		DEMAtlasRTDesc.mClearValue = colorClearBlack;
 		DEMAtlasRTDesc.mDepth = 1;
-		DEMAtlasRTDesc.mFormat = pRenderer->pGpu->mCapBits.mCanShaderSampleLinear[TinyImageFormat_R32_SFLOAT] ? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
+		DEMAtlasRTDesc.mFormat =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
 		DEMAtlasRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		DEMAtlasRTDesc.mWidth = gs_ASMDEMAtlasTextureWidth;
 		DEMAtlasRTDesc.mHeight = gs_ASMDEMAtlasTextureHeight;
