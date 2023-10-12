@@ -111,14 +111,14 @@ extern "C"
 // Usage: LOGF(LogLevel::eINFO | LogLevel::eDEBUG, "Whatever string %s, this is an int %d", "This is a string", 1)
 #define LOGF(log_level, ...) writeLog((log_level), __FILE__, __LINE__, __VA_ARGS__)
 // Usage: LOGF_IF(LogLevel::eINFO | LogLevel::eDEBUG, boolean_value && integer_value == 5, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define LOGF_IF(log_level, condition, ...) ((condition) ? writeLog((log_level), __FILE__, __LINE__, __VA_ARGS__) : (void)0)
+#define LOGF_IF(log_level, condition, ...) ((condition) ? writeLog((log_level), __FILE__, __LINE__, __VA_ARGS__) : (void)sizeof(condition)) //-V568 
 //
 //#define LOGF_SCOPE(log_level, ...) LogLogScope ANONIMOUS_VARIABLE_LOG(scope_log_){ (log_level), __FILE__, __LINE__, __VA_ARGS__ }
 
 // Usage: RAW_LOGF(LogLevel::eINFO | LogLevel::eDEBUG, "Whatever string %s, this is an int %d", "This is a string", 1)
 #define RAW_LOGF(log_level, ...) writeRawLog((log_level), false, __VA_ARGS__)
 // Usage: RAW_LOGF_IF(LogLevel::eINFO | LogLevel::eDEBUG, boolean_value && integer_value == 5, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define RAW_LOGF_IF(log_level, condition, ...) ((condition) ? writeRawLog((log_level), false, __VA_ARGS__))
+#define RAW_LOGF_IF(log_level, condition, ...) ((condition) ? writeRawLog((log_level), false, __VA_ARGS__) : (void)sizeof(condition)) //-V568 
 
 #if defined(FORGE_DEBUG)
 
@@ -135,13 +135,13 @@ extern "C"
 #else
 
 // Usage: DLOGF(LogLevel::eINFO | LogLevel::eDEBUG, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define DLOGF(log_value, ...)
+#define DLOGF(log_value, ...) do {} while(0)
 // Usage: DLOGF_IF(LogLevel::eINFO | LogLevel::eDEBUG, boolean_value && integer_value == 5, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define DLOGF_IF(log_value, condition, ...)
+#define DLOGF_IF(log_value, condition, ...) do { ((void)sizeof(condition)); } while(0)
 
 // Usage: DRAW_LOGF(LogLevel::eINFO | LogLevel::eDEBUG, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define DRAW_LOGF(log_level, ...)
+#define DRAW_LOGF(log_level, ...) do {} while(0)
 // Usage: DRAW_LOGF_IF(LogLevel::eINFO | LogLevel::eDEBUG, boolean_value && integer_value == 5, "Whatever string %s, this is an int %d", "This is a string", 1)
-#define DRAW_LOGF_IF(log_level, condition, ...)
+#define DRAW_LOGF_IF(log_level, condition, ...) do { ((void)sizeof(condition)); } while(0)
 
 #endif
