@@ -38,10 +38,11 @@ const char* getResourceMount(ResourceMount mount) {
 	return gResourceMounts[mount];
 }
 
-static NSURL* gSaveUrl;
-static NSURL* gDebugUrl;
+static char gSaveUrl[FS_MAX_PATH] = {};
 #ifndef TARGET_IOS
 static char gApplicationPath[FS_MAX_PATH] = {};
+#else
+static char gDebugUrl[FS_MAX_PATH] = {};
 #endif
 
 extern "C"
@@ -73,11 +74,13 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
 
 	// Get save directory
     NSError* error = nil;
-    gSaveUrl = [fileManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
+    NSURL* pSaveUrl = [fileManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
 
     if (!error)
 	{
-		gResourceMounts[RM_DOCUMENTS] = [[gSaveUrl path] UTF8String];
+		const char* pSaveUrlStr = [[pSaveUrl path] UTF8String];
+		strcpy(gSaveUrl, pSaveUrlStr);
+		gResourceMounts[RM_DOCUMENTS] = gSaveUrl;
     }
 	else
 	{
@@ -88,11 +91,13 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
 	// Get debug directory
 #ifdef TARGET_IOS
 	// Place log files in the application support directory on iOS.
-	gDebugUrl = [fileManager URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
+	NSURL* pDebugUrl = [fileManager URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
 	if (!error)
 	{
-		gResourceMounts[RM_DEBUG] = [[gDebugUrl path] UTF8String];
-		gResourceMounts[RM_SAVE_0] = [[gDebugUrl path] UTF8String];
+		const char* pDebugUrlStr = [[pDebugUrl path] UTF8String];
+		strcpy(gDebugUrl, pDebugUrlStr);
+		gResourceMounts[RM_DEBUG] = gDebugUrl;
+		gResourceMounts[RM_SAVE_0] = gDebugUrl;
 	}
 	else
 	{
