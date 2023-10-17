@@ -64,6 +64,19 @@ int util_extract_array_index(char* uniformName)
 	return 0;
 }
 
+char* util_extract_update_freq(char* resourceName, uint32_t* pSet)
+{
+	if (0 ==  strncmp("_fslF", resourceName, 5)) 
+	{
+		if (NULL != pSet)
+		{
+			*pSet = (uint32_t)resourceName[5] - '0';
+		}
+		return resourceName + 7;
+	}
+	return resourceName;
+}
+
 void d3d11_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection)
 {
 	//Check to see if parameters are valid
@@ -103,6 +116,8 @@ void d3d11_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 		D3D11_SHADER_INPUT_BIND_DESC bindDesc;
 		d3d11reflection->GetResourceBindingDesc(i, &bindDesc);
 		util_extract_array_index((char*)bindDesc.Name);
+		bindDesc.Name = util_extract_update_freq((char*)bindDesc.Name, NULL);
+
 		reflection.mNamePoolSize += (uint32_t)strlen(bindDesc.Name) + 1;
 	}
 
@@ -211,10 +226,12 @@ void d3d11_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize
 			D3D11_SHADER_INPUT_BIND_DESC bindDesc;
 			d3d11reflection->GetResourceBindingDesc(i, &bindDesc);
 			util_extract_array_index((char*)bindDesc.Name);
+			uint32_t set = 0U;
+			bindDesc.Name = util_extract_update_freq((char*)bindDesc.Name, &set);
 			uint32_t len = (uint32_t)strlen(bindDesc.Name);
 
 			reflection.pShaderResources[i].type = sD3D11_TO_DESCRIPTOR[bindDesc.Type];
-			reflection.pShaderResources[i].set = 0U;    // not used in dx11
+			reflection.pShaderResources[i].set = set;
 			reflection.pShaderResources[i].reg = bindDesc.BindPoint;
 			reflection.pShaderResources[i].size = bindDesc.BindCount;
 			reflection.pShaderResources[i].used_stages = shaderStage;

@@ -1667,11 +1667,12 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 			uint32_t*            pStaticSamplerSlots;
 			ShaderStage*         pStaticSamplerStages;
 			uint32_t             mStaticSamplerCount;
-			uint32_t             mSrvCount : 10;
-			uint32_t             mUavCount : 10;
-			uint32_t             mCbvCount : 10;
-			uint32_t             mSamplerCount : 10;
-			uint32_t             mDynamicCbvCount : 10;
+			uint8_t              mSrvCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t              mUavCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t              mCbvCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t              mSamplerCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
+			uint8_t              mDynamicCbvCount[DESCRIPTOR_UPDATE_FREQ_COUNT];
+
 		} mDx11;
 #endif
 #if defined(GLES)
@@ -1835,6 +1836,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 			struct DescriptorDataArray* pHandles;
 			const RootSignature*        pRootSignature;
 			uint16_t                    mMaxSets;
+			uint32_t                    mUpdateFrequency : 3;
 		} mDx11;
 #endif
 #if defined(GLES)
