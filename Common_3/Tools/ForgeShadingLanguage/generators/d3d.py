@@ -57,6 +57,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     pssl = None
 
     is_xbox = False
+    d3d11 = Platforms.DIRECT3D11 == platform
 
     dependencies = []
     
@@ -178,6 +179,11 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
                 else:
                     srt_resources[res_freq] += [pssl.declare_cbuffer(struct_name)]
 
+            if d3d11 and 'CBUFFER' in line:
+                name, freq, reg, _ = parsing_struct
+                freq = DescriptorSets[freq].value
+                shader_src += [f'#define {name} _fslF{freq}_{name}\n']
+
         if parsing_struct and line.strip().startswith('DATA('):
             data_decl = getMacro(line)
             if skip_semantics or data_decl[-1] == 'None':
@@ -209,6 +215,11 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
         resource_decl = None
         if line.strip().startswith('RES('):
             resource_decl = getMacro(line)
+
+        if d3d11 and resource_decl:
+            dtype, name, freq, reg, _ = resource_decl
+            freq = DescriptorSets[freq].value
+            shader_src += [f'#define {name} _fslF{freq}_{name}\n']
 
         if pssl and resource_decl:
             _, res_name, res_freq, _, _ = resource_decl

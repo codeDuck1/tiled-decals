@@ -2862,11 +2862,6 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 
 	pRootSignature->mPipelineType = pipelineType;
 
-	uint32_t srvCount = 0;
-	uint32_t uavCount = 0;
-	uint32_t cbvCount = 0;
-	uint32_t samplerCount = 0;
-	uint32_t dynamicCbvCount = 0;
 
 
 	// Fill the descriptor array to be stored in the root signature
@@ -2893,10 +2888,10 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 		{
 			case DESCRIPTOR_TYPE_TEXTURE:
 			case DESCRIPTOR_TYPE_BUFFER:
-			case DESCRIPTOR_TYPE_BUFFER_RAW: pDesc->mHandleIndex = srvCount++; break;
+			case DESCRIPTOR_TYPE_BUFFER_RAW: pDesc->mHandleIndex = pRootSignature->mDx11.mSrvCounts[updateFreq]++; break;
 			case DESCRIPTOR_TYPE_RW_TEXTURE:
 			case DESCRIPTOR_TYPE_RW_BUFFER:
-			case DESCRIPTOR_TYPE_RW_BUFFER_RAW: pDesc->mHandleIndex = uavCount++; break;
+			case DESCRIPTOR_TYPE_RW_BUFFER_RAW: pDesc->mHandleIndex = pRootSignature->mDx11.mUavCounts[updateFreq]++; break;
 			default: break;
 		}
 
@@ -2916,7 +2911,7 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 			}
 			else
 			{
-				pDesc->mHandleIndex = samplerCount++;
+				pDesc->mHandleIndex = pRootSignature->mDx11.mSamplerCounts[updateFreq]++;
 			}
 		}
 		// No support for arrays of constant buffers to be used as root descriptors as this might bloat the root signature size
@@ -2933,19 +2928,14 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 			else if (isDescriptorRootCbv(pRes->name))
 			{
 				pDesc->mRootDescriptor = true;
-				pDesc->mHandleIndex = dynamicCbvCount++;
+				pDesc->mHandleIndex = pRootSignature->mDx11.mDynamicCbvCount[updateFreq]++;
 			}
 		}
 
 		if (DESCRIPTOR_TYPE_UNIFORM_BUFFER == pDesc->mType && !pDesc->mRootDescriptor)
-			pDesc->mHandleIndex = cbvCount++;
+			pDesc->mHandleIndex = pRootSignature->mDx11.mCbvCounts[updateFreq]++;
 	}
 
-	pRootSignature->mDx11.mSrvCount = srvCount;
-	pRootSignature->mDx11.mUavCount = uavCount;
-	pRootSignature->mDx11.mCbvCount = cbvCount;
-	pRootSignature->mDx11.mSamplerCount = samplerCount;
-	pRootSignature->mDx11.mDynamicCbvCount = dynamicCbvCount;
 
 	pRootSignature->mDx11.mStaticSamplerCount = (uint32_t)arrlenu(staticSamplers);
 	if (pRootSignature->mDx11.mStaticSamplerCount)
@@ -3270,17 +3260,19 @@ void d3d11_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 	ASSERT(ppDescriptorSet);
 
 	const RootSignature* pRootSignature = pDesc->pRootSignature;
+	const DescriptorUpdateFrequency updateFreq = pDesc->mUpdateFrequency;
 
 	size_t totalSize = sizeof(DescriptorSet);
 	totalSize += pDesc->mMaxSets * sizeof(DescriptorDataArray);
-	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSrvCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mUavCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSamplerCount * sizeof(DescriptorHandle);
-	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mCbvCount * sizeof(CBV);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSrvCounts[updateFreq] * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mUavCounts[updateFreq] * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSamplerCounts[updateFreq] * sizeof(DescriptorHandle);
+	totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mCbvCounts[updateFreq] * sizeof(CBV);
 
 	DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
 	pDescriptorSet->mDx11.mMaxSets = pDesc->mMaxSets;
 	pDescriptorSet->mDx11.pRootSignature = pRootSignature;
+	pDescriptorSet->mDx11.mUpdateFrequency = updateFreq;
 
 	pDescriptorSet->mDx11.pHandles = (DescriptorDataArray*)(pDescriptorSet + 1);    //-V1027
 
@@ -3289,16 +3281,16 @@ void d3d11_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc,
 	for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
 	{
 		pDescriptorSet->mDx11.pHandles[i].pSRVs = (DescriptorHandle*)mem;
-		mem += pRootSignature->mDx11.mSrvCount * sizeof(DescriptorHandle);
+		mem += pRootSignature->mDx11.mSrvCounts[updateFreq] * sizeof(DescriptorHandle);
 
 		pDescriptorSet->mDx11.pHandles[i].pUAVs = (DescriptorHandle*)mem;
-		mem += pRootSignature->mDx11.mUavCount * sizeof(DescriptorHandle);
+		mem += pRootSignature->mDx11.mUavCounts[updateFreq] * sizeof(DescriptorHandle);
 
 		pDescriptorSet->mDx11.pHandles[i].pSamplers = (DescriptorHandle*)mem;
-		mem += pRootSignature->mDx11.mSamplerCount * sizeof(DescriptorHandle);
+		mem += pRootSignature->mDx11.mSamplerCounts[updateFreq] * sizeof(DescriptorHandle);
 
 		pDescriptorSet->mDx11.pHandles[i].pCBVs = (CBV*)mem;
-		mem += pRootSignature->mDx11.mCbvCount * sizeof(CBV);
+		mem += pRootSignature->mDx11.mCbvCounts[updateFreq] * sizeof(CBV);
 	}
 
 	*ppDescriptorSet = pDescriptorSet;
@@ -3787,6 +3779,7 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 	Renderer*            pRenderer = pCmd->pRenderer;
 	ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
 	ID3D11DeviceContext1* pContext1 = pRenderer->mDx11.pContext1;
+	const uint32_t updateFreq = pDescriptorSet->mDx11.mUpdateFrequency;
 
 	const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
 
@@ -3799,7 +3792,7 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 	}
 
 	// Shader resources.
-	for (uint32_t i = 0; i < pRootSignature->mDx11.mSrvCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mSrvCounts[updateFreq]; ++i)
 	{
 		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSRVs[i];
 		if (pHandle->pHandle)
@@ -3807,7 +3800,7 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 	}
 
 	// UAVs
-	for (uint32_t i = 0; i < pRootSignature->mDx11.mUavCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mUavCounts[updateFreq]; ++i)
 	{
 		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pUAVs[i];
 		if (pHandle->pHandle)
@@ -3815,7 +3808,7 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 	}
 
 	// Constant buffers(Uniform buffers)
-	for (uint32_t i = 0; i < pRootSignature->mDx11.mCbvCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mCbvCounts[updateFreq]; ++i)
 	{
 		CBV* pHandle = &pDescriptorSet->mDx11.pHandles[index].pCBVs[i];
 		if (pHandle->pHandle)
@@ -3832,7 +3825,7 @@ void d3d11_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescr
 		}
 	}
 
-	for (uint32_t i = 0; i < pRootSignature->mDx11.mSamplerCount; ++i)
+	for (uint32_t i = 0; i < pRootSignature->mDx11.mSamplerCounts[updateFreq]; ++i)
 	{
 		DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSamplers[i];
 		if (pHandle->pHandle)
