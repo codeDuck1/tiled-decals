@@ -48,11 +48,15 @@ typedef uint32_t ThreadID;
 #define INVALID_THREAD_ID 0
 
 #if defined(_WINDOWS) || defined(XBOX)
+#if !defined(THREAD_LOCAL)
 #define THREAD_LOCAL __declspec( thread )
+#endif
 #define INIT_CALL_ONCE_GUARD INIT_ONCE_STATIC_INIT
 typedef INIT_ONCE CallOnceGuard;
 #else
+#if !defined(THREAD_LOCAL)
 #define THREAD_LOCAL __thread
+#endif
 #define INIT_CALL_ONCE_GUARD PTHREAD_ONCE_INIT
 typedef pthread_once_t CallOnceGuard;
 #endif
