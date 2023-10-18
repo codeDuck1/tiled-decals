@@ -115,11 +115,11 @@ char(*array_counter(const T(&)[N]))[N];
 
 	#ifdef __OPTIMIZE__
 		// Some platforms define NDEBUG for Release builds
-		#ifndef NDEBUG
+		#if !defined(NDEBUG) && !defined(_DEBUG)
 		#define NDEBUG
 		#endif
 	#else
-		#ifndef _DEBUG
+		#if !defined(_DEBUG) && !defined(NDEBUG)
 			#define _DEBUG
 		#endif
 	#endif
@@ -155,6 +155,11 @@ char(*array_counter(const T(&)[N]))[N];
 		#define ARCH_ARM_FAMILY
 	#else
 		#error "Unsupported architecture for gcc compiler"
+	#endif
+
+	#if defined(_WIN32)
+		#include <BaseTsd.h>
+		typedef SSIZE_T ssize_t;
 	#endif
 
 #define OPT_COMMA_VA_ARGS(...) ,##__VA_ARGS__

@@ -1613,7 +1613,7 @@ void d3d11_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapCha
 
 	HRESULT         hres = E_FAIL;
 	IDXGISwapChain* swapchain = NULL;
-	uint32_t        swapEffectsCount = (sizeof swapEffects / sizeof DXGI_SWAP_EFFECT);
+	uint32_t        swapEffectsCount = (sizeof(swapEffects) / sizeof(DXGI_SWAP_EFFECT));
 	uint32_t        i = pDesc->mUseFlipSwapEffect ? 0 : swapEffectsCount - 2;
 
 	for (; i < swapEffectsCount; ++i)
