@@ -198,15 +198,23 @@ const char* gVkWantedInstanceExtensions[] =
 	VK_KHR_SURFACE_EXTENSION_NAME,
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 	VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
-#elif defined(VK_USE_PLATFORM_XLIB_KHR)
+#endif
+#if defined(VK_USE_PLATFORM_XLIB_KHR)
 	VK_KHR_XLIB_SURFACE_EXTENSION_NAME,
-#elif defined(VK_USE_PLATFORM_XCB_KHR)
+#endif
+#if defined(VK_USE_PLATFORM_XCB_KHR)
 	VK_KHR_XCB_SURFACE_EXTENSION_NAME,
-#elif defined(VK_USE_PLATFORM_ANDROID_KHR)
+#endif
+#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+	VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,
+#endif
+#if defined(VK_USE_PLATFORM_ANDROID_KHR)
 	VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
-#elif defined(VK_USE_PLATFORM_GGP)
+#endif
+#if defined(VK_USE_PLATFORM_GGP)
 	VK_GGP_STREAM_DESCRIPTOR_SURFACE_EXTENSION_NAME,
-#elif defined(VK_USE_PLATFORM_VI_NN)
+#endif
+#if defined(VK_USE_PLATFORM_VI_NN)
 	VK_NN_VI_SURFACE_EXTENSION_NAME,
 #endif
 	VK_NV_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
@@ -3940,50 +3948,82 @@ void vk_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* outSurface)
 {
 	// Create a WSI surface for the window:
+	switch(hwnd.type)
+	{
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-	DECLARE_ZERO(VkWin32SurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.hinstance = ::GetModuleHandle(NULL);
-	add_info.hwnd = (HWND)hwnd.window;
-	CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
-#elif defined(VK_USE_PLATFORM_XLIB_KHR)
-	DECLARE_ZERO(VkXlibSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.dpy = hwnd.display;      //TODO
-	add_info.window = hwnd.window;    //TODO
-	CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
-#elif defined(VK_USE_PLATFORM_XCB_KHR)
-	DECLARE_ZERO(VkXcbSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.connection = hwnd.connection;    //TODO
-	add_info.window = hwnd.window;            //TODO
-	CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pContext->pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
-#elif defined(VK_USE_PLATFORM_IOS_MVK)
-	// Add IOS support here
-#elif defined(VK_USE_PLATFORM_MACOS_MVK)
-	// Add MacOS support here
-#elif defined(VK_USE_PLATFORM_ANDROID_KHR)
-	DECLARE_ZERO(VkAndroidSurfaceCreateInfoKHR, add_info);
-	add_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
-	add_info.pNext = NULL;
-	add_info.flags = 0;
-	add_info.window = hwnd.window;
-	CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
-#elif defined(VK_USE_PLATFORM_GGP)
-	extern VkResult ggpCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(ggpCreateSurface(pRenderer->pContext->pInstance, outSurface));
-#elif defined(VK_USE_PLATFORM_VI_NN)
-	extern VkResult nxCreateSurface(VkInstance, VkSurfaceKHR * surface);
-	CHECK_VKRESULT(nxCreateSurface(pRenderer->pContext->mVk.pInstance, outSurface));
-#else
-#error PLATFORM NOT SUPPORTED
+		case WINDOW_HANDLE_TYPE_WIN32:
+		{
+			VkWin32SurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.hinstance = ::GetModuleHandle(NULL);
+			add_info.hwnd = (HWND)hwnd.window;
+			CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
 #endif
+#if defined(VK_USE_PLATFORM_XLIB_KHR)
+		case WINDOW_HANDLE_TYPE_XLIB:
+		{
+			VkXlibSurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.dpy = hwnd.display;      //TODO
+			add_info.window = hwnd.window;    //TODO
+			CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
+#endif
+#if defined(VK_USE_PLATFORM_XCB_KHR)
+		case WINDOW_HANDLE_TYPE_XCB:
+		{
+			VkXcbSurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.connection = hwnd.connection;    //TODO
+			add_info.window = hwnd.window;            //TODO
+			CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
+#endif
+#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+		case WINDOW_HANDLE_TYPE_WAYLAND:
+		{
+			VkWaylandSurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.display = hwnd.wl_display;
+			add_info.surface = hwnd.wl_surface;
+			CHECK_VKRESULT(vkCreateWaylandSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
+#endif
+#if defined(VK_USE_PLATFORM_ANDROID_KHR)
+		case WINDOW_HANDLE_TYPE_ANDROID:
+		{
+			VkAndroidSurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.window = hwnd.window;
+			CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
+#endif
+#if defined(VK_USE_PLATFORM_VI_NN)
+		case WINDOW_HANDLE_TYPE_VI_NN:
+		{
+			VkViSurfaceCreateInfoNN add_info = { VK_STRUCTURE_TYPE_VI_SURFACE_CREATE_INFO_NN };
+			add_info.pNext = NULL;
+			add_info.flags = 0;
+			add_info.window = hwnd.window;
+			CHECK_VKRESULT(vkCreateViSurfaceNN(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			break;
+		}
+#endif
+		default:
+			LOGF(eERROR, "Unsupported window handle type %d", (int)hwnd.type);
+			ASSERT(false);
+	}
 }
 
 void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)

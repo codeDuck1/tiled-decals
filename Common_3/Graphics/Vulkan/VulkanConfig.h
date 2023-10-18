@@ -39,6 +39,7 @@
 #elif defined(__linux__) && !defined(VK_USE_PLATFORM_GGP)
 // TODO: Separate vulkan ext from choosing xlib vs xcb
 #define VK_USE_PLATFORM_XLIB_KHR    //Use Xlib or Xcb as display server, defaults to Xlib
+#define VK_USE_PLATFORM_WAYLAND_KHR
 #elif defined(NX64)
 #define VK_USE_PLATFORM_VI_NN
 #else

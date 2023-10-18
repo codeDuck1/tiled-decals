@@ -497,6 +497,7 @@ int AndroidMain(void* param, IApp* app)
     android_app->activity->vm->AttachCurrentThread(&pJavaEnv, NULL);
 
 	// Set the callback to process system events
+	gWindow.handle.type = WINDOW_HANDLE_TYPE_ANDROID;
 	gWindow.handle.activity = android_app->activity;
 	gWindow.handle.configuration = android_app->config;
 	gWindow.cursorCaptured = false;

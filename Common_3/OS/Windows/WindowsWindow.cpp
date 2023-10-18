@@ -583,6 +583,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 
 	if (hwnd != NULL)
 	{
+		winDesc->handle.type = WINDOW_HANDLE_TYPE_WIN32;
 		winDesc->handle.window = hwnd;
 
 		GetClientRect(hwnd, &rect);
