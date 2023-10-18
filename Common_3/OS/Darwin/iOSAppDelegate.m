@@ -72,12 +72,15 @@
     
     self.displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawFunc:)];
     
-    [self.displayLink setPreferredFramesPerSecond:framerateTarget];
 #if defined(ENABLE_PREFERRED_FRAME_RATE_RANGE)
     if (@available(iOS 15.0, *)) {
         self.displayLink.preferredFrameRateRange = CAFrameRateRangeMake(1,framerateTarget,framerateTarget);
     }
+	else
 #endif
+	{
+		[self.displayLink setPreferredFramesPerSecond:framerateTarget];
+	}
     self.displayLink.paused = false;
     // add the display link to the run loop (will be called 60 times per second)
     [self.displayLink addToRunLoop: [NSRunLoop mainRunLoop] forMode:NSDefaultRunLoopMode];
