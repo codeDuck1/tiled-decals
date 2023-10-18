@@ -439,6 +439,7 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 	windowAttributes.border_pixel = 0;
 	windowAttributes.event_mask = KeyPressMask | KeyReleaseMask | StructureNotifyMask | ExposureMask | FocusChangeMask | PropertyChangeMask;
 
+	winDesc->handle.type = WINDOW_HANDLE_TYPE_XLIB;
 	winDesc->handle.window = XCreateWindow(
 		winDesc->handle.display, RootWindow(winDesc->handle.display, vInfoTemplate.screen), winDesc->windowedRect.left,
 		winDesc->windowedRect.top, winDesc->windowedRect.right - winDesc->windowedRect.left,

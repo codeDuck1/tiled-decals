@@ -46,6 +46,7 @@ typedef uint64_t uint64;
 #include <android/log.h>
 #elif defined(__linux__) && !defined(VK_USE_PLATFORM_GGP)
 #define VK_USE_PLATFORM_XLIB_KHR
+#define VK_USE_PLATFORM_WAYLAND_KHR
 #if defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_XCB_KHR)
 #include <X11/Xutil.h>
 // X11 defines primitive types which conflict with Forge libraries
@@ -112,31 +113,59 @@ typedef struct RectDesc
 	int32_t bottom;
 } RectDesc;
 
+typedef enum WindowHandleType
+{
+	WINDOW_HANDLE_TYPE_UNKNOWN,
+	WINDOW_HANDLE_TYPE_WIN32,
+	WINDOW_HANDLE_TYPE_XLIB,
+	WINDOW_HANDLE_TYPE_XCB,
+	WINDOW_HANDLE_TYPE_WAYLAND,
+	WINDOW_HANDLE_TYPE_ANDROID,
+	WINDOW_HANDLE_TYPE_VI_NN,
+} WindowHandleType;
+
 typedef struct WindowHandle
 {
-	// TODO: Separate vulkan ext from choosing xlib vs xcb
-#if defined(VK_USE_PLATFORM_XLIB_KHR)
-	Display* display;
-	Window   window;
-	Atom     xlib_wm_delete_window;
-	Colormap colormap;
+	WindowHandleType type;
+
+#if defined(_WIN32)
+	HWND window;
+#elif defined(ANDROID)
+	ANativeWindow*   window;
+	ANativeActivity* activity;
+	AConfiguration*  configuration;
+#elif defined(__APPLE__) || defined(NX64) || defined(ORBIS) || defined(PROSPERO)
+	void* window;
 #elif defined(VK_USE_PLATFORM_XCB_KHR)
 	xcb_connection_t*        connection;
 	xcb_window_t             window;
 	xcb_screen_t*            screen;
 	xcb_intern_atom_reply_t* atom_wm_delete_window;
-#elif defined(__ANDROID__)
-	ANativeWindow*           window;
-	ANativeActivity*         activity;
-	AConfiguration*			 configuration;
-#else
-	void* window;    //hWnd
+#elif defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
+	union
+	{
+#if defined(VK_USE_PLATFORM_XLIB_KHR)
+		struct
+		{
+			Display* display;
+			Window   window;
+			Atom     xlib_wm_delete_window;
+			Colormap colormap;
+		};
+#endif
+#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+		struct
+		{
+			struct wl_display* wl_display;
+			struct wl_surface* wl_surface;
+		};
+#endif
+	};
 #endif
 } WindowHandle;
 
 typedef struct WindowDesc
 {
-
 	WindowHandle handle;
 	RectDesc     windowedRect;
 	RectDesc     fullscreenRect;
