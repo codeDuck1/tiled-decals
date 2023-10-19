@@ -3512,8 +3512,8 @@ class ScreenSpaceReflections: public IApp
 		if (pSSSR_TemporalResults[1] == NULL)
 			return false;
 
-		const bool isR16SFSupported = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16_SFLOAT]
-			& (FORMAT_CAP_READ | FORMAT_CAP_WRITE);
+		const uint32_t capMask = FORMAT_CAP_READ | FORMAT_CAP_WRITE;
+		const bool isR16SFSupported = (pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16_SFLOAT] & capMask) == capMask;
 
 		TextureDesc temporalVarianceDesc = {};
 		temporalVarianceDesc.mArraySize = 1;
