@@ -3039,7 +3039,7 @@ public:
 		}
 
 		swapChainDesc.mColorClearValue = { {1, 1, 1, 1} };
-		swapChainDesc.mEnableVsync = false;
+		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
 		return pSwapChain != NULL;

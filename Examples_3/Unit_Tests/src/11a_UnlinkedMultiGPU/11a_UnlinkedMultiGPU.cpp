@@ -1269,7 +1269,7 @@ public:
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer[0], &pWindow->handle);
 		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer[0], &swapChainDesc, COLOR_SPACE_SDR_SRGB);
 		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
-		swapChainDesc.mEnableVsync = false;
+		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer[0], &swapChainDesc, &pSwapChain);
 
 		return pSwapChain != NULL;
