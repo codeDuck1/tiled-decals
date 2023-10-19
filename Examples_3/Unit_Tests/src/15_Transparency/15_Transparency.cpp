@@ -3147,22 +3147,19 @@ public:
 	/************************************************************************/
 	bool addSwapChain()
 	{
-		const uint32_t width = mSettings.mWidth;
-		const uint32_t height = mSettings.mHeight;
 		SwapChainDesc  swapChainDesc = {};
 		swapChainDesc.mWindowHandle = pWindow->handle;
 		swapChainDesc.mPresentQueueCount = 1;
 		swapChainDesc.ppPresentQueues = &pGraphicsQueue;
-		swapChainDesc.mWidth = width;
-		swapChainDesc.mHeight = height;
+		swapChainDesc.mWidth = mSettings.mWidth;
+		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		// This unit test doesn't support SRGB swapchain
 		// TODO: Add tone mapping as a separate pass
 		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_LINEAR);
 		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_LINEAR;
 		swapChainDesc.mColorClearValue = { {1, 0, 1, 1} };
-
-		swapChainDesc.mEnableVsync = false;
+		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
 		return pSwapChain != NULL;
