@@ -79,10 +79,16 @@ bool hit##HasHitCandidates = rayQueryProceedEXT(hit);
 #define RayQueryIsHitNonOpaqueTriangle(hit) (rayQueryGetIntersectionTypeEXT(hit, false) == gl_RayQueryCandidateIntersectionTriangleEXT)
 #define RayQueryCommitCandidate(hit) rayQueryConfirmIntersectionEXT(hit);
 #define RayQueryProceed(hit) hit##HasHitCandidates = rayQueryProceedEXT(hit);
+
 #define RayQueryBarycentrics(hit) (rayQueryGetIntersectionBarycentricsEXT(hit, true))
 #define RayQueryPrimitiveIndex(hit) (rayQueryGetIntersectionPrimitiveIndexEXT(hit, true))
+#define RayQueryInstanceID(hit) (rayQueryGetIntersectionInstanceIdEXT(hit, true))
+#define RayQueryGeometryIndex(hit) (rayQueryGetIntersectionGeometryIndexEXT(hit, true))
+
 #define RayQueryCandidateBarycentrics(hit) (rayQueryGetIntersectionBarycentricsEXT(hit, false))
 #define RayQueryCandidatePrimitiveIndex(hit) (rayQueryGetIntersectionPrimitiveIndexEXT(hit, false))
+#define RayQueryCandidateInstanceID(hit) (rayQueryGetIntersectionInstanceIdEXT(hit, false))
+#define RayQueryCandidateGeometryIndex(hit) (rayQueryGetIntersectionGeometryIndexEXT(hit, false))
 
 #endif
 

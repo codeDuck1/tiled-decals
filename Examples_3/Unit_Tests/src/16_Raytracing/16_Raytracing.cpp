@@ -80,7 +80,7 @@ struct PropData
 {
 	Geometry* pGeom = NULL;
 	uint32_t  mMaterialCount = 0;
-	Buffer* pMaterialIdStream = NULL; // one per primitive
+	Buffer* pIndexBufferOffsetStream = NULL; // one per geometry
 	Texture** pTextureStorage = NULL;
 	mat4      mWorldMatrix;
 };
@@ -314,31 +314,21 @@ public:
 			desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW;
 			desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 			desc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-			desc.mDesc.mSize = SanMiguelProp.pGeom->mIndexCount / 3 * sizeof(uint32_t);
-			desc.mDesc.mElementCount = SanMiguelProp.pGeom->mIndexCount / 3;
-			desc.ppBuffer = &SanMiguelProp.pMaterialIdStream;
+			desc.mDesc.mSize = SanMiguelProp.pGeom->mDrawArgCount * sizeof(uint32_t);
+			desc.mDesc.mElementCount = SanMiguelProp.pGeom->mDrawArgCount;
+			desc.ppBuffer = &SanMiguelProp.pIndexBufferOffsetStream;
 			addResource(&desc, NULL);
 
 			BufferUpdateDesc updateDesc = {};
-			updateDesc.pBuffer = SanMiguelProp.pMaterialIdStream;
+			updateDesc.pBuffer = SanMiguelProp.pIndexBufferOffsetStream;
 			updateDesc.mCurrentState = desc.mDesc.mStartState;
 			beginUpdateResource(&updateDesc);
 			for (uint32_t i = 0, count = 0; i < SanMiguelProp.pGeom->mDrawArgCount; ++i)
 			{
-				MaterialFlags materialFlag = pScene->materialFlags[i];
-				uint32_t materialId = i;
-				if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
-				{
-					materialId = materialId | (1 << 31);
-				}
-
-				size_t meshPrimitiveCount = SanMiguelProp.pGeom->pDrawArgs[i].mIndexCount / 3;
-				for (uint32_t j = 0; j < meshPrimitiveCount; ++j)
-				{
-					((uint32_t*)updateDesc.pMappedData)[count++] = materialId;
-				}
+				((uint32_t*)updateDesc.pMappedData)[count++] = SanMiguelProp.pGeom->pDrawArgs[i].mStartIndex;
 			}
 			endUpdateResource(&updateDesc);
+
 
 			for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
 			{
@@ -359,18 +349,26 @@ public:
 			// 02 Creation Acceleration Structure
 			/************************************************************************/
 			AccelerationStructureDesc asDesc = {};
-			AccelerationStructureGeometryDesc geomDesc = {};
-			geomDesc.mFlags = ACCELERATION_STRUCTURE_GEOMETRY_FLAG_NONE;
-			geomDesc.pVertexBuffer = SanMiguelProp.pGeom->pVertexBuffers[0];
-			geomDesc.mVertexCount = (uint32_t)SanMiguelProp.pGeom->mVertexCount;
-			geomDesc.mVertexStride = SanMiguelProp.pGeom->mVertexStrides[0];
-			geomDesc.mVertexFormat = TinyImageFormat_R32G32B32_SFLOAT;
-			geomDesc.pIndexBuffer = SanMiguelProp.pGeom->pIndexBuffer;
-			geomDesc.mIndexCount = (uint32_t)SanMiguelProp.pGeom->mIndexCount;
-			geomDesc.mIndexType = INDEX_TYPE_UINT32;
+			AccelerationStructureGeometryDesc geomDescs[1024] = {};
 
-			asDesc.mBottom.mDescCount = 1;
-			asDesc.mBottom.pGeometryDescs = &geomDesc;
+			for (uint32_t i = 0; i < SanMiguelProp.pGeom->mDrawArgCount; i++)
+			{
+				IndirectDrawIndexArguments& drawArg = SanMiguelProp.pGeom->pDrawArgs[i];
+				MaterialFlags materialFlag = pScene->materialFlags[i];
+
+				geomDescs[i].mFlags = (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) ? ACCELERATION_STRUCTURE_GEOMETRY_FLAG_NO_DUPLICATE_ANYHIT_INVOCATION : ACCELERATION_STRUCTURE_GEOMETRY_FLAG_OPAQUE;
+				geomDescs[i].pVertexBuffer = SanMiguelProp.pGeom->pVertexBuffers[0];
+				geomDescs[i].mVertexCount = (uint32_t)SanMiguelProp.pGeom->mVertexCount;
+				geomDescs[i].mVertexStride = SanMiguelProp.pGeom->mVertexStrides[0];
+				geomDescs[i].mVertexFormat = TinyImageFormat_R32G32B32_SFLOAT;
+				geomDescs[i].pIndexBuffer = SanMiguelProp.pGeom->pIndexBuffer;
+				geomDescs[i].mIndexCount = drawArg.mIndexCount;
+				geomDescs[i].mIndexOffset = drawArg.mStartIndex * sizeof(uint32_t);
+				geomDescs[i].mIndexType = INDEX_TYPE_UINT32;
+			}
+
+			asDesc.mBottom.mDescCount = SanMiguelProp.pGeom->mDrawArgCount;
+			asDesc.mBottom.pGeometryDescs = geomDescs;
 			asDesc.mType = ACCELERATION_STRUCTURE_TYPE_BOTTOM;
 			asDesc.mFlags = ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
 			addAccelerationStructure(pRaytracing, &asDesc, &pSanMiguelBottomAS);
@@ -389,6 +387,7 @@ public:
 
 			asDesc = {};
 			asDesc.mType = ACCELERATION_STRUCTURE_TYPE_TOP;
+			asDesc.mFlags = ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
 			asDesc.mTop.mDescCount = 1;
 			asDesc.mTop.pInstanceDescs = &instanceDesc;
 			addAccelerationStructure(pRaytracing, &asDesc, &pSanMiguelAS);
@@ -553,7 +552,7 @@ public:
 			removeAccelerationStructure(pRaytracing, pSanMiguelBottomAS);
 			removeRaytracing(pRenderer, pRaytracing);
 			removeResource(SanMiguelProp.pGeom);
-			removeResource(SanMiguelProp.pMaterialIdStream);
+			removeResource(SanMiguelProp.pIndexBufferOffsetStream);
 
 			removeSampler(pRenderer, pSampler);
 		}
@@ -1301,8 +1300,8 @@ public:
 		params[2].ppBuffers = &SanMiguelProp.pGeom->pVertexBuffers[1];
 		params[3].pName = "uvs";
 		params[3].ppBuffers = &SanMiguelProp.pGeom->pVertexBuffers[2];
-		params[4].pName = "materialIndices";
-		params[4].ppBuffers = &SanMiguelProp.pMaterialIdStream;
+		params[4].pName = "indexOffsets";
+		params[4].ppBuffers = &SanMiguelProp.pIndexBufferOffsetStream;
 		params[5].pName = "materialTextures";
 		params[5].ppTextures = SanMiguelProp.pTextureStorage;
 		params[5].mCount = SanMiguelProp.mMaterialCount;
@@ -1310,6 +1309,7 @@ public:
 		params[6].ppAccelerationStructures = &pSanMiguelAS;
 		params[7].pName = "gOutput";
 		params[7].ppTextures = &pComputeOutput;
+
 		uint32_t paramIndex = 8;
 		if (gUseUavRwFallback)
 		{
