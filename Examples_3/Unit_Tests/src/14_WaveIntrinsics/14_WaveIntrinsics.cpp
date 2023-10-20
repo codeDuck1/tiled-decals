@@ -628,16 +628,12 @@ class WaveIntrinsics: public IApp
 	{
 		ShaderLoadDesc waveShader = {};
 		waveShader.mStages[0].pFileName = "wave.vert";
-		waveShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		waveShader.mStages[1].pFileName = "wave.frag";
-		waveShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &waveShader, &pShaderWave);
 
 		ShaderLoadDesc magnifyShader = {};
 		magnifyShader.mStages[0].pFileName = "magnify.vert";
-		magnifyShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		magnifyShader.mStages[1].pFileName = "magnify.frag";
-		magnifyShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &magnifyShader, &pShaderMagnify);
 	}
 

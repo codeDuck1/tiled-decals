@@ -2632,10 +2632,10 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 				"imgui_SAMPLE_COUNT_16.frag",
 			};
 			ShaderLoadDesc texturedShaderDesc = {};
-			texturedShaderDesc.mStages[0] = { "imgui.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			texturedShaderDesc.mStages[0] = { "imgui.vert" };
 			for (uint32_t s = 0; s < TF_ARRAY_COUNT(imguiFrag); ++s)
 			{
-				texturedShaderDesc.mStages[1] = { imguiFrag[s], NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+				texturedShaderDesc.mStages[1] = { imguiFrag[s] };
 				addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
 			}
 #endif

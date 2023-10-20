@@ -2161,11 +2161,7 @@ public:
 
 		ShaderLoadDesc shaderVBrepass = {};
 		shaderVBrepass.mStages[0].pFileName = "visibilityBufferPass.vert";
-		shaderVBrepass.mStages[0].mFlags =
-			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		shaderVBrepass.mStages[1].pFileName = "visibilityBufferPass.frag";
-		shaderVBrepass.mStages[1].mFlags =
-			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		if (addGeometryPassThrough)
 		{
 			// a passthrough gs
@@ -2175,11 +2171,7 @@ public:
 
 		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
 		visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
-		visibilityBufferPassAlphaShaderDesc.mStages[0].mFlags =
-			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
-		visibilityBufferPassAlphaShaderDesc.mStages[1].mFlags =
-			SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		if (addGeometryPassThrough) {
 			// a passthrough gs
 			visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";

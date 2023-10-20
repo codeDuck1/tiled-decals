@@ -2347,10 +2347,8 @@ public:
 	{
 		ShaderLoadDesc skyboxShaderDesc = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-		skyboxShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
-		skyboxShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
 		ShaderLoadDesc shadowPassShaderDesc = {};
@@ -2360,37 +2358,27 @@ public:
 
 		ShaderLoadDesc hairClearShaderDesc = {};
 		hairClearShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairClearShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairClearShaderDesc.mStages[1].pFileName = "hair_short_cut_clear.frag";
-		hairClearShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairClearShaderDesc, &pShaderHairClear);
 
 		ShaderLoadDesc hairDepthPeelingShaderDesc = {};
 		hairDepthPeelingShaderDesc.mStages[0].pFileName = "hair.vert";
-		hairDepthPeelingShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairDepthPeelingShaderDesc.mStages[1].pFileName = "hair_short_cut_depth_peeling.frag";
-		hairDepthPeelingShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthPeelingShaderDesc, &pShaderHairDepthPeeling);
 
 		ShaderLoadDesc hairDepthResolveShaderDesc = {};
 		hairDepthResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairDepthResolveShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairDepthResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_depth.frag";
-		hairDepthResolveShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairDepthResolveShaderDesc, &pShaderHairDepthResolve);
 
 		ShaderLoadDesc hairFillColorShaderDesc = {};
 		hairFillColorShaderDesc.mStages[0].pFileName = "hair.vert";
-		hairFillColorShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairFillColorShaderDesc.mStages[1].pFileName = "hair_short_cut_fill_color.frag";
-		hairFillColorShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairFillColorShaderDesc, &pShaderHairFillColors);
 
 		ShaderLoadDesc hairColorResolveShaderDesc = {};
 		hairColorResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		hairColorResolveShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		hairColorResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_color.frag";
-		hairColorResolveShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &hairColorResolveShaderDesc, &pShaderHairResolveColor);
 
 		ShaderLoadDesc hairShadowShaderDesc = {};
@@ -2424,9 +2412,7 @@ public:
 
 		ShaderLoadDesc showCapsulesShaderDesc = {};
 		showCapsulesShaderDesc.mStages[0].pFileName = "showCapsules.vert";
-		showCapsulesShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		showCapsulesShaderDesc.mStages[1].pFileName = "showCapsules.frag";
-		showCapsulesShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &showCapsulesShaderDesc, &pShaderShowCapsules);
 	}
 

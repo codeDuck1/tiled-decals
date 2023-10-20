@@ -1592,24 +1592,16 @@ public:
 	{
 		ShaderLoadDesc skyShader = {};
 		skyShader.mStages[0].pFileName = "skybox.vert";
-		skyShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyShader.mStages[1].pFileName = "skybox.frag";
-		skyShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		ShaderLoadDesc basicShader = {};
 		basicShader.mStages[0].pFileName = "basic.vert";
-		basicShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		basicShader.mStages[1].pFileName = "basic.frag";
-		basicShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		ShaderLoadDesc occlusionShader = {};
 		occlusionShader.mStages[0].pFileName = "occlusion.vert";
-		occlusionShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		occlusionShader.mStages[1].pFileName = "occlusion.frag";
-		occlusionShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		ShaderLoadDesc zipTextureShader = {};
 		zipTextureShader.mStages[0].pFileName = "zipTexture.vert";
-		zipTextureShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		zipTextureShader.mStages[1].pFileName = "zipTexture.frag";
-		zipTextureShader.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &skyShader, &pSkyboxShader);
 		addShader(pRenderer, &basicShader, &pBasicShader);

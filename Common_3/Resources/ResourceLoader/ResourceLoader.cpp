@@ -4282,8 +4282,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 {
 	BinaryShaderDesc binaryDesc = {};
 
-	ShaderStageLoadFlags combinedFlags = SHADER_STAGE_LOAD_FLAG_NONE;
-
 	ShaderByteCodeBuffer shaderByteCodeBuffer = {};
 #if !defined(PROSPERO)
 	char bytecodeStack[ShaderByteCodeBuffer::kStackSize] = {};
@@ -4322,8 +4320,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 				continue;
 		}
 
-		combinedFlags |= pDesc->mStages[i].mFlags;
-
 		FSLMetadata metadata = {};
 		if (!load_shader_stage_byte_code(pRenderer, fileName, stage, pStage, &shaderByteCodeBuffer, &metadata))
 		{
@@ -4335,9 +4331,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 		pStage->pName = fileName; 
 #if defined(QUEST_VR)
 		binaryDesc.mIsMultiviewVR |= metadata.mUseMultiView;
-
-		// TODO: remove this assert after testing on Quest
-		ASSERT(((pDesc->mStages[i].mFlags& SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == metadata.mUseMultiView);
 #endif
 		
 #if defined(METAL)
@@ -4378,10 +4371,6 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 	freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
 	
 	Shader* pShader = *ppShader;
-
-#if defined(QUEST_VR)
-	ASSERT(((combinedFlags & SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW) != 0) == binaryDesc.mIsMultiviewVR);
-#endif
 
 #if defined(METAL)
 	pShader->mICB = bIsICBCompatible;

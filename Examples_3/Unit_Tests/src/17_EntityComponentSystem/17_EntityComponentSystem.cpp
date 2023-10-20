@@ -854,9 +854,7 @@ class EntityComponentSystem: public IApp
 		// TODO: rename to sprite
 		ShaderLoadDesc spriteShader       = {};
 		spriteShader.mStages[0].pFileName = "basic.vert";
-		spriteShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		spriteShader.mStages[1].pFileName = "basic.frag";
-		spriteShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &spriteShader, &pSpriteShader);
 	}
