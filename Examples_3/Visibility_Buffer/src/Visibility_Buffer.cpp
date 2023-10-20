@@ -2598,13 +2598,9 @@ public:
 		shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
 
 		vbPass.mStages[0].pFileName      = "visibilityBuffer_pass.vert";
-		vbPass.mStages[0].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 		vbPass.mStages[1].pFileName      = "visibilityBuffer_pass.frag";
-		vbPass.mStages[1].mFlags         = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 		vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
-		vbPassAlpha.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 		vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
-		vbPassAlpha.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID;
 
 #if defined(VULKAN)
 		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)

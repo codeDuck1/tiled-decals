@@ -2198,7 +2198,6 @@ public:
 		// Skybox shader
 		ShaderLoadDesc skyboxShaderDesc       = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
@@ -2206,42 +2205,32 @@ public:
 		// Shadow mapping shader
 		ShaderLoadDesc shadowShaderDesc       = {};
 		shadowShaderDesc.mStages[0].pFileName = "shadow.vert";
-		shadowShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		shadowShaderDesc.mStages[1].pFileName = "shadow.frag";
-		shadowShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &shadowShaderDesc, &pShaderShadow);
 
 		// Gaussian blur shader
 		ShaderLoadDesc blurShaderDesc       = {};
 		blurShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		blurShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		blurShaderDesc.mStages[1].pFileName = "gaussianBlur.frag";
-		blurShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &blurShaderDesc, &pShaderGaussianBlur);
 
 #if PT_USE_CAUSTICS != 0
 		// Stochastic shadow mapping shader
 		ShaderLoadDesc stochasticShadowShaderDesc       = {};
 		stochasticShadowShaderDesc.mStages[0].pFileName = "forward.vert";
-		stochasticShadowShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		stochasticShadowShaderDesc.mStages[1].pFileName = "stochasticShadow.frag";
-		stochasticShadowShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &stochasticShadowShaderDesc, &pShaderPTShadow);
 
 		// Downsample shader
 		ShaderLoadDesc downsampleShaderDesc       = {};
 		downsampleShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-		downsampleShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		downsampleShaderDesc.mStages[1].pFileName = "downsample.frag";
-		downsampleShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &downsampleShaderDesc, &pShaderPTDownsample);
 
 		// Shadow map copy shader
 		ShaderLoadDesc copyShadowDepthShaderDesc = {};
 		copyShadowDepthShaderDesc.mStages[0].pFileName = { "fullscreen.vert", };
-		copyShadowDepthShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		copyShadowDepthShaderDesc.mStages[1].pFileName = { "copy.frag",	 };
-		copyShadowDepthShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &copyShadowDepthShaderDesc, &pShaderPTCopyShadowDepth);
 #endif
 #endif
@@ -2249,59 +2238,55 @@ public:
 		// Forward shading shader
 		ShaderLoadDesc forwardShaderDesc       = {};
 		forwardShaderDesc.mStages[0].pFileName = "forward.vert";
-		forwardShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		forwardShaderDesc.mStages[1].pFileName = "forward.frag";
-		forwardShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &forwardShaderDesc, &pShaderForward);
 
 		// WBOIT shade shader
 		ShaderLoadDesc wboitShadeShaderDesc = {};
 		wboitShadeShaderDesc.mStages[0].pFileName = "forward.vert";
-		wboitShadeShaderDesc.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		wboitShadeShaderDesc.mStages[1].pFileName = "weightedBlendedOIT.frag";
-		wboitShadeShaderDesc.mStages[1].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &wboitShadeShaderDesc, &pShaderWBOITShade);
 
 		// WBOIT composite shader
 		ShaderLoadDesc wboitCompositeShaderDesc = {};
-		wboitCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		wboitCompositeShaderDesc.mStages[1] = { "weightedBlendedOITComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		wboitCompositeShaderDesc.mStages[0] = { "fullscreen.vert" };
+		wboitCompositeShaderDesc.mStages[1] = { "weightedBlendedOITComposite.frag" };
 		addShader(pRenderer, &wboitCompositeShaderDesc, &pShaderWBOITComposite);
 
 		// WBOIT Volition shade shader
 		ShaderLoadDesc wboitVolitionShadeShaderDesc = {};
-		wboitVolitionShadeShaderDesc.mStages[0] = { "forward.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		wboitVolitionShadeShaderDesc.mStages[1] = { "weightedBlendedOITVolition.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		wboitVolitionShadeShaderDesc.mStages[0] = { "forward.vert" };
+		wboitVolitionShadeShaderDesc.mStages[1] = { "weightedBlendedOITVolition.frag" };
 		addShader(pRenderer, &wboitVolitionShadeShaderDesc, &pShaderWBOITVShade);
 
 		// WBOIT Volition composite shader
 		ShaderLoadDesc wboitVolitionCompositeShaderDesc = {};
-		wboitVolitionCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		wboitVolitionCompositeShaderDesc.mStages[1] = { "weightedBlendedOITVolitionComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		wboitVolitionCompositeShaderDesc.mStages[0] = { "fullscreen.vert" };
+		wboitVolitionCompositeShaderDesc.mStages[1] = { "weightedBlendedOITVolitionComposite.frag" };
 		addShader(pRenderer, &wboitVolitionCompositeShaderDesc, &pShaderWBOITVComposite);
 
 		// PT shade shader
 		ShaderLoadDesc ptShadeShaderDesc = {};
-		ptShadeShaderDesc.mStages[0] = { "forward.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ptShadeShaderDesc.mStages[1] = { "phenomenologicalTransparency.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptShadeShaderDesc.mStages[0] = { "forward.vert" };
+		ptShadeShaderDesc.mStages[1] = { "phenomenologicalTransparency.frag" };
 		addShader(pRenderer, &ptShadeShaderDesc, &pShaderPTShade);
 
 		// PT composite shader
 		ShaderLoadDesc ptCompositeShaderDesc = {};
-		ptCompositeShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ptCompositeShaderDesc.mStages[1] = { "phenomenologicalTransparencyComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptCompositeShaderDesc.mStages[0] = { "fullscreen.vert" };
+		ptCompositeShaderDesc.mStages[1] = { "phenomenologicalTransparencyComposite.frag" };
 		addShader(pRenderer, &ptCompositeShaderDesc, &pShaderPTComposite);
 
 #if PT_USE_DIFFUSION != 0
 		// PT copy depth shader
 		ShaderLoadDesc ptCopyShaderDesc = {};
-		ptCopyShaderDesc.mStages[0] = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-		ptCopyShaderDesc.mStages[1] = { "copy.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptCopyShaderDesc.mStages[0] = { "fullscreen.vert" };
+		ptCopyShaderDesc.mStages[1] = { "copy.frag" };
 		addShader(pRenderer, &ptCopyShaderDesc, &pShaderPTCopyDepth);
 
 		// PT generate mips shader
 		ShaderLoadDesc ptGenMipsShaderDesc = {};
-		ptGenMipsShaderDesc.mStages[0] = { "generateMips.comp", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+		ptGenMipsShaderDesc.mStages[0] = { "generateMips.comp" };
 		addShader(pRenderer, &ptGenMipsShaderDesc, &pShaderPTGenMips);
 #endif
 
@@ -2309,20 +2294,20 @@ public:
 		{
 			// AOIT shade shader
 			ShaderLoadDesc aoitShadeShaderDesc = {};
-			aoitShadeShaderDesc.mStages[0]     = { "forward.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			aoitShadeShaderDesc.mStages[1]     = { "AdaptiveOIT.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			aoitShadeShaderDesc.mStages[0]     = { "forward.vert" };
+			aoitShadeShaderDesc.mStages[1]     = { "AdaptiveOIT.frag" };
 			addShader(pRenderer, &aoitShadeShaderDesc, &pShaderAOITShade);
 
 			// AOIT composite shader
 			ShaderLoadDesc aoitCompositeShaderDesc = {};
-			aoitCompositeShaderDesc.mStages[0]     = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			aoitCompositeShaderDesc.mStages[1]     = { "AdaptiveOITComposite.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			aoitCompositeShaderDesc.mStages[0]     = { "fullscreen.vert" };
+			aoitCompositeShaderDesc.mStages[1]     = { "AdaptiveOITComposite.frag" };
 			addShader(pRenderer, &aoitCompositeShaderDesc, &pShaderAOITComposite);
 
 			// AOIT clear shader
 			ShaderLoadDesc aoitClearShaderDesc = {};
-			aoitClearShaderDesc.mStages[0]     = { "fullscreen.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			aoitClearShaderDesc.mStages[1]     = { "AdaptiveOITClear.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			aoitClearShaderDesc.mStages[0]     = { "fullscreen.vert" };
+			aoitClearShaderDesc.mStages[1]     = { "AdaptiveOITClear.frag" };
 			addShader(pRenderer, &aoitClearShaderDesc, &pShaderAOITClear);
 		}
 	}

@@ -137,19 +137,16 @@ void SkeletonBatcher::Load(const SkeletonBatcherLoadDesc* pDesc)
 		if (mJointVertShaderName && mJointFragShaderName)
 		{
 			jointShader.mStages[0].pFileName = mJointVertShaderName;
-			jointShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			jointShader.mStages[1].pFileName = mJointFragShaderName;
 		}
 		else
 		{
 			jointShader.mStages[0].pFileName = "joint.vert";
-			jointShader.mStages[0].mFlags = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			jointShader.mStages[1].pFileName = "joint.frag";
 		}
 
 		ShaderLoadDesc boneShader       = {};
 		boneShader.mStages[0].pFileName = "bone.vert";
-		boneShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		boneShader.mStages[1].pFileName = "bone.frag";
 
 		addShader(mRenderer, &jointShader, &mJointShader);

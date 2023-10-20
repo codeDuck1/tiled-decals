@@ -356,11 +356,11 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
 			addShaderBinary(gFontstash.pRenderer, &binaryShaderDesc, &gFontstash.pShaders[1]);
 #else
 			ShaderLoadDesc text2DShaderDesc = {};
-			text2DShaderDesc.mStages[0] = { "fontstash2D.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			text2DShaderDesc.mStages[1] = { "fontstash.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text2DShaderDesc.mStages[0] = { "fontstash2D.vert" };
+			text2DShaderDesc.mStages[1] = { "fontstash.frag" };
 			ShaderLoadDesc text3DShaderDesc = {};
-			text3DShaderDesc.mStages[0] = { "fontstash3D.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
-			text3DShaderDesc.mStages[1] = { "fontstash.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW };
+			text3DShaderDesc.mStages[0] = { "fontstash3D.vert" };
+			text3DShaderDesc.mStages[1] = { "fontstash.frag" };
 
 			addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
 			addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);

@@ -8613,7 +8613,6 @@ class LightShadowPlayground: public IApp
 	{
 		ShaderLoadDesc skyboxShaderDesc       = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 
 		addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
@@ -8674,11 +8673,7 @@ class LightShadowPlayground: public IApp
 
 		ShaderLoadDesc visibilityBufferPassShaderDesc       = {};
 		visibilityBufferPassShaderDesc.mStages[0].pFileName = "visibilityBufferPass.vert";
-		visibilityBufferPassShaderDesc.mStages[0].mFlags =
-		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		visibilityBufferPassShaderDesc.mStages[1].pFileName = "visibilityBufferPass.frag";
-		visibilityBufferPassShaderDesc.mStages[1].mFlags =
-		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		if (addGeometryPassThrough) {
 			// a passthrough gs
 			visibilityBufferPassShaderDesc.mStages[2].pFileName = "visibilityBufferPass.geom";
@@ -8687,11 +8682,7 @@ class LightShadowPlayground: public IApp
 
 		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc       = {};
 		visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
-		visibilityBufferPassAlphaShaderDesc.mStages[0].mFlags =
-		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
-		visibilityBufferPassAlphaShaderDesc.mStages[1].mFlags =
-		  SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID | SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		if (addGeometryPassThrough) {
 			// a passthrough gs
 			visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
@@ -8762,37 +8753,28 @@ class LightShadowPlayground: public IApp
 
 			ShaderLoadDesc sdfShadowMeshShaderDesc       = {};
 			sdfShadowMeshShaderDesc.mStages[0].pFileName = bakedSDFMeshShadow[i];
-			sdfShadowMeshShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &sdfShadowMeshShaderDesc, &pShaderSDFMeshShadow[i]);
 
 			ShaderLoadDesc upSampleSDFShadowShaderDesc       = {};
 			upSampleSDFShadowShaderDesc.mStages[0].pFileName = "upsampleSDFShadow.vert";
-			upSampleSDFShadowShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			upSampleSDFShadowShaderDesc.mStages[1].pFileName = upsampleSDFShadow[i];
-			upSampleSDFShadowShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &upSampleSDFShadowShaderDesc, &pShaderUpsampleSDFShadow[i]);
 
 			ShaderLoadDesc visibilityBufferShadeShaderDesc       = {};
 			visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
-			visibilityBufferShadeShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			visibilityBufferShadeShaderDesc.mStages[1].pFileName = visibilityBufferShade[i];
-			visibilityBufferShadeShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
 
 			// Resolve shader
 			ShaderLoadDesc resolvePass       = {};
 			resolvePass.mStages[0].pFileName = "resolve.vert";
-			resolvePass.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			resolvePass.mStages[1].pFileName = resolve[i];
-			resolvePass.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 		}
 
 		ShaderLoadDesc presentShaderDesc       = {};
 		presentShaderDesc.mStages[0].pFileName = "display.vert";
-		presentShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		presentShaderDesc.mStages[1].pFileName = "display.frag";
-		presentShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
 
 		/************************************************************************/

@@ -1286,12 +1286,10 @@ public:
 	{
 		ShaderLoadDesc skyShader       = {};
 		skyShader.mStages[0].pFileName = "skybox.vert";
-		skyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyShader.mStages[1].pFileName = "skybox.frag";
 
 		ShaderLoadDesc basicShader       = {};
 		basicShader.mStages[0].pFileName = "basic.vert";
-		basicShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		basicShader.mStages[1].pFileName = "basic.frag";
 
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);

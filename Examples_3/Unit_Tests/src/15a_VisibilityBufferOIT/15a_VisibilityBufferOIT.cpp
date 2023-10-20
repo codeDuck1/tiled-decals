@@ -3397,11 +3397,11 @@ public:
 		shadowPassTrans.mStages[0] = { "shadow_pass_transparent.vert" };
 		shadowPassTrans.mStages[1] = { "shadow_pass_transparent.frag" };
 
-		vbPass.mStages[0] = { "visibilityBuffer_pass.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPass.mStages[1] = { "visibilityBuffer_pass.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		vbPass.mStages[0] = { "visibilityBuffer_pass.vert" };
+		vbPass.mStages[1] = { "visibilityBuffer_pass.frag" };
 
-		vbPassAlpha.mStages[0] = { "visibilityBuffer_pass_alpha.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-		vbPassAlpha.mStages[1] = { "visibilityBuffer_pass_alpha.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+		vbPassAlpha.mStages[0] = { "visibilityBuffer_pass_alpha.vert" };
+		vbPassAlpha.mStages[1] = { "visibilityBuffer_pass_alpha.frag" };
 
 #if defined(VULKAN)
 		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
@@ -3420,13 +3420,13 @@ public:
 			vbPass.mStages[2] = { "visibilityBuffer_pass.geom" };
 			vbPassAlpha.mStages[2] = { "visibilityBuffer_pass_alpha.geom" };
 
-			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_ret.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert" };
+			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_ret.frag" };
 			vbPassTrans.mStages[2] = { "visibilityBuffer_pass_transparent_ret.geom" };
 		}
 		else {
-			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
-			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_void.frag", NULL, SHADER_STAGE_LOAD_FLAG_ENABLE_PS_PRIMITIVEID };
+			vbPassTrans.mStages[0] = { "visibilityBuffer_pass_transparent_ret.vert" };
+			vbPassTrans.mStages[1] = { "visibilityBuffer_pass_transparent_void.frag" };
 		}
 
 		const char* visibilityBuffer_shade[] = {

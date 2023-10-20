@@ -3027,12 +3027,10 @@ public:
 	{
 		ShaderLoadDesc planeShader       = {};
 		planeShader.mStages[0].pFileName = "plane.vert";
-		planeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		planeShader.mStages[1].pFileName = "plane.frag";
 
 		ShaderLoadDesc cubeShader       = {};
 		cubeShader.mStages[0].pFileName = "cube.vert";
-		cubeShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		cubeShader.mStages[1].pFileName = "cube.frag";
 
 		addShader(pRenderer, &planeShader, &pPlaneDrawShader);

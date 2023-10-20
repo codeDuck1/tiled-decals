@@ -2926,9 +2926,7 @@ class ScreenSpaceReflections: public IApp
 		// GBuffer
 		ShaderLoadDesc gBuffersShaderDesc       = {};
 		gBuffersShaderDesc.mStages[0].pFileName = "fillGbuffers.vert";
-		gBuffersShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		gBuffersShaderDesc.mStages[1].pFileName = "fillGbuffers.frag";
-		gBuffersShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		if (gSettings.mUseTextureFallback)
 		{
@@ -2939,97 +2937,77 @@ class ScreenSpaceReflections: public IApp
 
 		ShaderLoadDesc skyboxShaderDesc       = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-		skyboxShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
-		skyboxShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &skyboxShaderDesc, &pSkyboxShader);
 
 		// BRDF
 		ShaderLoadDesc brdfRenderSceneShaderDesc       = {};
 		brdfRenderSceneShaderDesc.mStages[0].pFileName = "renderSceneBRDF.vert";
-		brdfRenderSceneShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		brdfRenderSceneShaderDesc.mStages[1].pFileName = "renderSceneBRDF.frag";
-		brdfRenderSceneShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &brdfRenderSceneShaderDesc, &pShaderBRDF);
 
 		//PPR_Projection
 		ShaderLoadDesc PPR_ProjectionShaderDesc = {};
 		PPR_ProjectionShaderDesc.mStages[0].pFileName = "PPR_Projection.comp";
-		PPR_ProjectionShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &PPR_ProjectionShaderDesc, &pPPR_ProjectionShader);
 
 		//PPR_Reflection
 		ShaderLoadDesc PPR_ReflectionShaderDesc       = {};
 		PPR_ReflectionShaderDesc.mStages[0].pFileName = "PPR_Reflection.vert";
-		PPR_ReflectionShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		PPR_ReflectionShaderDesc.mStages[1].pFileName = "PPR_Reflection.frag";
-		PPR_ReflectionShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &PPR_ReflectionShaderDesc, &pPPR_ReflectionShader);
 
 		//PPR_HolePatching
 		ShaderLoadDesc PPR_HolePatchingShaderDesc       = {};
 		PPR_HolePatchingShaderDesc.mStages[0].pFileName = "PPR_Holepatching.vert";
-		PPR_HolePatchingShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		PPR_HolePatchingShaderDesc.mStages[1].pFileName = "PPR_Holepatching.frag";
-		PPR_HolePatchingShaderDesc.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		addShader(pRenderer, &PPR_HolePatchingShaderDesc, &pPPR_HolePatchingShader);
 
 		if (gSSSRSupported)
 		{
 			ShaderLoadDesc SPDDesc       = {};
 			SPDDesc.mStages[0].pFileName = "DepthDownsample.comp";
-			SPDDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SPDDesc, &pSPDShader);
 
 			ShaderLoadDesc CopyDepthShaderDesc       = {};
 			CopyDepthShaderDesc.mStages[0].pFileName = "copyDepth.comp";
-			CopyDepthShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &CopyDepthShaderDesc, &pCopyDepthShader);
 
 			ShaderLoadDesc GenerateMipShaderDesc = {};
 			GenerateMipShaderDesc.mStages[0].pFileName = "generateMips.comp";
-			GenerateMipShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &GenerateMipShaderDesc, &pGenerateMipShader);
 
 			// SSSR
 			ShaderLoadDesc SSSR_ClassifyTilesShaderDesc       = {};
 			SSSR_ClassifyTilesShaderDesc.mStages[0].pFileName = "SSSR_ClassifyTiles.comp";
-			SSSR_ClassifyTilesShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ClassifyTilesShaderDesc, &pSSSR_ClassifyTilesShader);
 
 			ShaderLoadDesc SSSR_PrepareIndirectArgsShaderDesc = {};
 			SSSR_PrepareIndirectArgsShaderDesc.mStages[0].pFileName = "SSSR_PrepareIndirectArgs.comp";
-			SSSR_PrepareIndirectArgsShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_PrepareIndirectArgsShaderDesc, &pSSSR_PrepareIndirectArgsShader);
 
 			ShaderLoadDesc SSSR_IntersectShaderDesc       = {};
 			SSSR_IntersectShaderDesc.mStages[0].pFileName = "SSSR_Intersect.comp";
-			SSSR_IntersectShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_IntersectShaderDesc, &pSSSR_IntersectShader);
 
 			ShaderLoadDesc SSSR_ResolveSpatialShaderDesc       = {};
 			SSSR_ResolveSpatialShaderDesc.mStages[0].pFileName = "SSSR_ResolveSpatial.comp";
-			SSSR_ResolveSpatialShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveSpatialShaderDesc, &pSSSR_ResolveSpatialShader);
 
 			ShaderLoadDesc SSSR_ResolveTemporalShaderDesc       = {};
 			SSSR_ResolveTemporalShaderDesc.mStages[0].pFileName = "SSSR_ResolveTemporal.comp";
-			SSSR_ResolveTemporalShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveTemporalShaderDesc, &pSSSR_ResolveTemporalShader);
 
 			ShaderLoadDesc SSSR_ResolveEAWShaderDesc       = {};
 			SSSR_ResolveEAWShaderDesc.mStages[0].pFileName = "SSSR_ResolveEaw.comp";
-			SSSR_ResolveEAWShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveEAWShaderDesc, &pSSSR_ResolveEAWShader);
 
 			ShaderLoadDesc SSSR_ResolveEAWStride2ShaderDesc       = {};
 			SSSR_ResolveEAWStride2ShaderDesc.mStages[0].pFileName = "SSSR_ResolveEawStride_2.comp";
-			SSSR_ResolveEAWStride2ShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveEAWStride2ShaderDesc, &pSSSR_ResolveEAWStride2Shader);
 
 			ShaderLoadDesc SSSR_ResolveEAWStride4ShaderDesc       = {};
 			SSSR_ResolveEAWStride4ShaderDesc.mStages[0].pFileName = "SSSR_ResolveEawStride_4.comp";
-			SSSR_ResolveEAWStride4ShaderDesc.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 			addShader(pRenderer, &SSSR_ResolveEAWStride4ShaderDesc, &pSSSR_ResolveEAWStride4Shader);
 		}
 	}

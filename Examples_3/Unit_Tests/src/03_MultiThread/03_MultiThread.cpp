@@ -1060,15 +1060,11 @@ class MultiThread: public IApp
 
 		ShaderLoadDesc particleShader       = {};
 		particleShader.mStages[0].pFileName = "Particle.vert";
-		particleShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		particleShader.mStages[1].pFileName = "Particle.frag";
-		particleShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		ShaderLoadDesc skyShader       = {};
 		skyShader.mStages[0].pFileName = "Skybox.vert";
-		skyShader.mStages[0].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 		skyShader.mStages[1].pFileName = "Skybox.frag";
-		skyShader.mStages[1].mFlags    = SHADER_STAGE_LOAD_FLAG_ENABLE_VR_MULTIVIEW;
 
 		addShader(pRenderer, &particleShader, &pShader);
 		addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);
