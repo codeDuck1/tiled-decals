@@ -48,7 +48,7 @@ RES(ByteBuffer, indices, UPDATE_FREQ_NONE, t1, binding = 1);
 RES(ByteBuffer, positions, UPDATE_FREQ_NONE, t2, binding = 2);
 RES(ByteBuffer, normals, UPDATE_FREQ_NONE, t3, binding = 3);
 RES(ByteBuffer, uvs, UPDATE_FREQ_NONE, t4, binding = 4);
-RES(ByteBuffer, materialIndices, UPDATE_FREQ_NONE, t5, binding = 5);
+RES(ByteBuffer, indexOffsets, UPDATE_FREQ_NONE, t5, binding = 5);
 RES(SamplerState, linearSampler, UPDATE_FREQ_NONE, s0, binding = 6);
 RES(Tex2D(float4), materialTextures[TOTAL_IMGS], UPDATE_FREQ_NONE, t7, binding = 7);
 CBUFFER(gSettings, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
@@ -208,15 +208,15 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 		float3 normal;
 		float2 uv;
 
+		uint geometryIndex;
 		uint triangleIndex;
+		uint indexOffset;
         float2 barycentricCoords;
 
 		uint i0;
         uint i1;
         uint i2;
 
-		uint materialIndexAndFlag;
-        uint matId;
 		float4 matColor;
 
         RayQueryClosestHit(Get(gRtScene),
@@ -229,14 +229,16 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 		{
 			if (RayQueryIsHitNonOpaqueTriangle(hit))
             {
+				geometryIndex = RayQueryCandidateGeometryIndex(hit);
                 triangleIndex = RayQueryCandidatePrimitiveIndex(hit);
                 barycentricCoords = RayQueryCandidateBarycentrics(hit);
+				indexOffset = LoadByte(Get(indexOffsets), geometryIndex << 2);
 
                 // Barycentric coordinates sum to one
                 uvw.yz = barycentricCoords;
                 uvw.x = 1.0f - uvw.y - uvw.z;
 
-                uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
+                uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex + indexOffset) << 2));
                 i0 = i012[0];
                 i1 = i012[1];
                 i2 = i012[2];
@@ -249,14 +251,11 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 
                 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
-				materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
-				matId = materialIndexAndFlag & 0x7fffffff;
-
-                BeginNonUniformResourceIndex(matId, TOTAL_IMGS);
-                matColor = SampleLvlTex2D(Get(materialTextures)[matId], Get(linearSampler), uv, 0).rgba;
+                BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
+                matColor = SampleLvlTex2D(Get(materialTextures)[geometryIndex], Get(linearSampler), uv, 0).rgba;
                 EndNonUniformResourceIndex();
 
-                if ((materialIndexAndFlag & 0x80000000) == 0 || matColor.a > 0.5)
+                if (matColor.a > 0.5)
                 {
                     RayQueryCommitCandidate(hit);
                 }
@@ -274,16 +273,20 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
             break;
         }
 
+		uint hitGeometryIndex = RayQueryGeometryIndex(hit);
 		uint hitTriangleIndex = RayQueryPrimitiveIndex(hit);
 		float2 hitBarycentricCoords = RayQueryBarycentrics(hit);
-		if (hitTriangleIndex != triangleIndex || hitBarycentricCoords.x != barycentricCoords.x || hitBarycentricCoords.y != barycentricCoords.y)
+		if (hitGeometryIndex != geometryIndex || hitTriangleIndex != triangleIndex || hitBarycentricCoords.x != barycentricCoords.x || hitBarycentricCoords.y != barycentricCoords.y)
 		{
 			triangleIndex = hitTriangleIndex;
 			barycentricCoords = hitBarycentricCoords;
+			geometryIndex = hitGeometryIndex;
+			indexOffset = LoadByte(Get(indexOffsets), geometryIndex << 2);
+
 		    uvw.yz = barycentricCoords;
             uvw.x = 1.0f - uvw.y - uvw.z;
             
-            uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
+            uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex + indexOffset) << 2));
             i0 = i012[0];
             i1 = i012[1];
             i2 = i012[2];
@@ -296,11 +299,8 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 
             uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
                 
-			materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
-			matId = materialIndexAndFlag & 0x7fffffff;
-
-            BeginNonUniformResourceIndex(matId, TOTAL_IMGS);
-            matColor = SampleLvlTex2D(Get(materialTextures)[matId], Get(linearSampler), uv, 0).rgba;
+            BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
+            matColor = SampleLvlTex2D(Get(materialTextures)[geometryIndex], Get(linearSampler), uv, 0).rgba;
             EndNonUniformResourceIndex();
 		}
 
@@ -345,42 +345,35 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 				{
 					uint triangleIndex = RayQueryCandidatePrimitiveIndex(shadowHit);
 					float2 barycentricCoords = RayQueryCandidateBarycentrics(shadowHit);
+					uint geometryIndex = RayQueryCandidateGeometryIndex(shadowHit);
+					uint indexOffset = LoadByte(Get(indexOffsets), geometryIndex << 2);
 
-					uint materialIndexAndFlag = LoadByte(Get(materialIndices), triangleIndex << 2);
-					if ((materialIndexAndFlag & 0x80000000) == 0)
+					// Barycentric coordinates sum to one
+					float3 uvw;
+					uvw.yz = barycentricCoords;
+					uvw.x = 1.0f - uvw.y - uvw.z;
+
+					uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex + indexOffset) << 2));
+					uint i0 = i012[0];
+					uint i1 = i012[1];
+					uint i2 = i012[2];
+
+					float2 uv012[3] = {
+						unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
+						unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
+						unpack2Floats(LoadByte(Get(uvs), i2 << 2))
+					};
+
+					float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
+
+					float alpha;
+					BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
+					alpha = SampleLvlTex2D(Get(materialTextures)[geometryIndex], Get(linearSampler), uv, 0).a;
+					EndNonUniformResourceIndex();
+
+					if (alpha > 0.5)
 					{
 						RayQueryCommitCandidate(shadowHit);
-					}
-					else
-					{
-						// Barycentric coordinates sum to one
-						float3 uvw;
-						uvw.yz = barycentricCoords;
-						uvw.x = 1.0f - uvw.y - uvw.z;
-
-						uint4 i012 = LoadByte4(Get(indices), ((3 * triangleIndex) << 2));
-						uint i0 = i012[0];
-						uint i1 = i012[1];
-						uint i2 = i012[2];
-
-						float2 uv012[3] = {
-							unpack2Floats(LoadByte(Get(uvs), i0 << 2)),
-							unpack2Floats(LoadByte(Get(uvs), i1 << 2)),
-							unpack2Floats(LoadByte(Get(uvs), i2 << 2))
-						};
-
-						float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
-						uint matId = materialIndexAndFlag & 0x7fffffff;
-
-						float alpha;
-						BeginNonUniformResourceIndex(matId, TOTAL_IMGS);
-						alpha = SampleLvlTex2D(Get(materialTextures)[matId], Get(linearSampler), uv, 0).a;
-						EndNonUniformResourceIndex();
-
-						if (alpha > 0.5)
-						{
-							RayQueryCommitCandidate(shadowHit);
-						}
 					}
 				}
 

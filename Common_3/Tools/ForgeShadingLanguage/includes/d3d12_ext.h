@@ -60,9 +60,15 @@ bool hit##HasHitCandidates = hit.Proceed();
 #define RayQueryIsHitNonOpaqueTriangle(hit) (hit.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
 #define RayQueryCommitCandidate(hit) hit.CommitNonOpaqueTriangleHit();
 #define RayQueryProceed(hit) hit##HasHitCandidates = hit.Proceed();
+
 #define RayQueryBarycentrics(hit) (hit.CommittedTriangleBarycentrics())
 #define RayQueryPrimitiveIndex(hit) (hit.CommittedPrimitiveIndex())
+#define RayQueryInstanceID(hit) (hit.CommittedInstanceID())
+#define RayQueryGeometryIndex(hit) (hit.CommittedGeometryIndex())
+
 #define RayQueryCandidateBarycentrics(hit) (hit.CandidateTriangleBarycentrics())
 #define RayQueryCandidatePrimitiveIndex(hit) (hit.CandidatePrimitiveIndex())
+#define RayQueryCandidateInstanceID(hit) (hit.CandidateInstanceID())
+#define RayQueryCandidateGeometryIndex(hit) (hit.CandidateGeometryIndex())
 
 #endif

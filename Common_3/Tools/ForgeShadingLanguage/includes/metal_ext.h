@@ -132,9 +132,15 @@ bool hit##HasHitCandidates = hit.next();
 #define RayQueryIsHitNonOpaqueTriangle(hit) (hit.get_candidate_intersection_type() == intersection_type::triangle)
 #define RayQueryCommitCandidate(hit) hit.commit_triangle_intersection();
 #define RayQueryProceed(hit) hit##HasHitCandidates = hit.next();
+
 #define RayQueryBarycentrics(hit) (hit.get_committed_triangle_barycentric_coord())
 #define RayQueryPrimitiveIndex(hit) (hit.get_committed_primitive_id())
+#define RayQueryInstanceID(hit) (hit.get_committed_instance_id())
+#define RayQueryGeometryIndex(hit) (hit.get_committed_geometry_id())
+
 #define RayQueryCandidateBarycentrics(hit) (hit.get_candidate_triangle_barycentric_coord())
 #define RayQueryCandidatePrimitiveIndex(hit) (hit.get_candidate_primitive_id())
+#define RayQueryCandidateInstanceID(hit) (hit.get_candidate_instance_id())
+#define RayQueryCandidateGeometryIndex(hit) (hit.get_candidate_geometry_id())
 
 #endif
