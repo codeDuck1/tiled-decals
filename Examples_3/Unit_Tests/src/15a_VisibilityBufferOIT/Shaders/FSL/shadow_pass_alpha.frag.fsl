@@ -32,13 +32,7 @@ void PS_MAIN( PsInAlphaTested In )
 {
     INIT_MAIN;
     
-    uint materialID = 0;
-
-#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
-	materialID = In.materialID;
-#else
-	materialID = GetMaterialID(GEOMSET_ALPHA_CUTOUT, VIEW_SHADOW, getDrawID());
-#endif
+    uint materialID = In.materialID;
 
     float alpha = 0.0f;
     BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
