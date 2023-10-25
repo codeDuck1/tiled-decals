@@ -54,7 +54,8 @@ void Decimate(const _Track& _src, const _Adapter& _adapter, float _tolerance,
               _Track* _dest) {
   // Early out if not enough data.
   if ((uint32_t)arrlen(_src) < 2) {
-    *_dest = _src;
+    arrsetlen(*_dest, 1);
+    (*_dest)[0] =  _src[0];
     return;
   }
 
