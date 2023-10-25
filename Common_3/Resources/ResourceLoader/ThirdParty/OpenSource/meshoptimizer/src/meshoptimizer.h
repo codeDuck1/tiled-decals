@@ -519,6 +519,7 @@ MESHOPTIMIZER_EXPERIMENTAL void meshopt_spatialSortTriangles(unsigned int* desti
 MESHOPTIMIZER_API void meshopt_setAllocator();
 
 MESHOPTIMIZER_API void meshopt_SetScratchMemory(size_t size, void* memory);
+MESHOPTIMIZER_API void meshopt_FreeScratchMemory();
 
 #ifdef __cplusplus
 } /* extern "C" */
