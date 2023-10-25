@@ -1572,13 +1572,10 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 
 	size_t optimizerScratchSize = 128 * 1024 * 1024;
 	size_t remapSize = (geom->mVertexCount * sizeof(uint32_t));
-	size_t totalScratchSize = remapSize + optimizerScratchSize;
 
-	//remap + optimizer scratch
-	uint32_t* scratchMemory = (uint32_t*)tf_malloc(totalScratchSize);
-	uint32_t* remap = scratchMemory;
+	uint32_t* optimizerScratch = (uint32_t*)tf_malloc(optimizerScratchSize);
+	uint32_t* remap = (uint32_t*)tf_malloc(remapSize);
 
-	void* optimizerScratch = &scratchMemory[geom->mVertexCount];
 	meshopt_SetScratchMemory(optimizerScratchSize, optimizerScratch);
 
 	meshopt_Stream streams[MAX_VERTEX_BINDINGS];
@@ -1701,7 +1698,9 @@ geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateD
 	{
 		vertexUpdateDesc[i].mSize = newVertCount * geom->mVertexStrides[i];
 	}
-	tf_free(scratchMemory);
+
+	meshopt_FreeScratchMemory();
+	tf_free(remap);
 }
 #endif
 
