@@ -22,6 +22,7 @@
  * under the License.
 */
 
+#define NO_MATERIALID_ON_PIXEL_SHADER_INPUT
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"

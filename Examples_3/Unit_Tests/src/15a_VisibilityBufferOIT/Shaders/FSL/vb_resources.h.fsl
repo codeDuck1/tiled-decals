@@ -68,21 +68,15 @@ STRUCT(VsInAlphaTested)
     DATA(uint, texCoord, TEXCOORD);
 };
 
-// TODO: This should be enabled by all platforms, it fetches materialID on the vertex shader instead of the pixel shader (this means less buffer reads on the PS)
-//       The problem is that if we pass materialID in STRUCT(PsInAlphaTested) on XBox the primitiveID in the PS becomes always 0, we need to debug why that happens.
-#if !defined(TARGET_XBOX) && !defined(TARGET_SCARLETT)
-#define FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
-#endif
-
 STRUCT(PsInAlphaTested)
 {
 	DATA(float4, position, SV_Position);
 	DATA(float2, texCoord, TEXCOORD0);
-#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
+#if !defined(NO_MATERIALID_ON_PIXEL_SHADER_INPUT)
 	DATA(FLAT(uint), materialID, TEXCOORD1);
 #endif
 #if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
+    DATA(FLAT(uint), drawId, TEXCOORD2);
 #endif
 };
 
@@ -113,17 +107,5 @@ float4x4 GetModelViewProjAndMaterialID(uint geomSet, uint view, uint drawId, out
 	materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
 	return mvp;
 }
-
-// TODO: Remove this function. It's temporary function to get materialID from PS
-//       See comment in the definition of FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
-#ifndef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
-uint GetMaterialID(uint geomSet, uint view, uint drawId)
-{
-    uint instanceBaseSlot = BaseInstanceBuffer(geomSet, view);
-    uint instanceIndexPacked = Get(indirectInstanceIndexBuffer)[instanceBaseSlot + drawId];
-    uint meshIndex = (instanceIndexPacked & INSTANCE_MESH_MASK) >> INSTANCE_MESH_LOW_BIT;
-	return Get(meshConstantsBuffer)[meshIndex].materialID;
-}
-#endif
 
 #endif /* vb_resources_h */

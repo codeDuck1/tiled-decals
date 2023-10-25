@@ -31,13 +31,7 @@ float4 PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveId )
     INIT_MAIN;
     float4 Out;
 
-    uint materialID = 0;
-
-#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
-	materialID = In.materialID;
-#else
-	materialID = GetMaterialID(GEOMSET_ALPHA_CUTOUT, VIEW_CAMERA, getDrawID());
-#endif
+    uint materialID = In.materialID;
 
     float alpha = 0.0f;
     BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);

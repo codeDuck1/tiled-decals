@@ -36,9 +36,8 @@ PsInAlphaTested VS_MAIN( VsInAlphaTested In, SV_InstanceID(uint) instanceId )
 	PsInAlphaTested Out;
     Out.position = mul(mvp, float4(In.position, 1.0f));
     Out.texCoord = unpack2Floats(In.texCoord);
-#ifdef FETCH_ALPHA_TESTED_MATERIALID_ON_VERTEX_SHADER
     Out.materialID = materialID;
-#endif
+
     SET_DRAW_ID(Out, drawId, instanceId);
     RETURN(Out);
 }
