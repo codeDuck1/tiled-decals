@@ -4749,19 +4749,19 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 
 		for (uint32_t i = 0; i < cmdCount; i++)
 		{
-			__block Cmd* pCmd = ppCmds[i];
-			[pCmd->pCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
+			__block QueryPool* pCmdQueryPool = ppCmds[i]->pLastFrameQuery;
+			[ppCmds[i]->pCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
 				uint32_t handlersCalled = 1u + tfrg_atomic32_add_relaxed(&commandsFinished, 1);
 
-				if (pCmd->pLastFrameQuery)
+				if (pCmdQueryPool)
 				{
 					const double gpuStartTime([buffer GPUStartTime]);
 					const double gpuEndTime([buffer GPUEndTime]);
 
-					pCmd->pLastFrameQuery->mGpuTimestampStart =
-						min(pCmd->pLastFrameQuery->mGpuTimestampStart, gpuStartTime * GPU_FREQUENCY);
+					pCmdQueryPool->mGpuTimestampStart =
++							min(pCmdQueryPool->mGpuTimestampStart, gpuStartTime * GPU_FREQUENCY);
 
-					pCmd->pLastFrameQuery->mGpuTimestampEnd = max(pCmd->pLastFrameQuery->mGpuTimestampEnd, gpuEndTime * GPU_FREQUENCY);
+					pCmdQueryPool->mGpuTimestampEnd = max(pCmdQueryPool->mGpuTimestampEnd, gpuEndTime * GPU_FREQUENCY);
 				}
 
 				if (handlersCalled == cmdCount)
