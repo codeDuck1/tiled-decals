@@ -28,7 +28,6 @@
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\computeSpecularMap.comp.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\fullscreen.vert.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.comp.h.fsl" />
-    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.frag.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.h.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.vert.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_integrate.comp.fsl" />

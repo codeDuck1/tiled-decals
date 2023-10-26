@@ -105,10 +105,6 @@
 #include "resolve.vert.fsl"
 #end
 
-#vert HDAO.vert
-#include "HDAO.vert.fsl"
-#end
-
 // We should have a better way of generating these
 #frag visibilityBuffer_shade_SAMPLE_1.frag
 #define SAMPLE_COUNT 1

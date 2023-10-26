@@ -60,14 +60,6 @@
 #include "godray.frag.fsl"
 #end
 
-#frag HDAO.frag
-#include "HDAO.frag.fsl"
-#end
-
-#vert HDAO.vert
-#include "HDAO.vert.fsl"
-#end
-
 #frag oitClear.frag
 #include "oitClear.frag.fsl"
 #end
