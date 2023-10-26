@@ -48,12 +48,6 @@
     <FSLShader Include="..\src\Shaders\FSL\godray.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\HDAO.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\HDAO.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\resolve.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

@@ -55,10 +55,6 @@
 #include "fullscreen.vert.fsl"
 #end
 
-#frag FT_MULTIVIEW hair.frag
-#include "hair.frag.fsl"
-#end
-
 #vert FT_MULTIVIEW hair.vert
 #include "hair.vert.fsl"
 #end

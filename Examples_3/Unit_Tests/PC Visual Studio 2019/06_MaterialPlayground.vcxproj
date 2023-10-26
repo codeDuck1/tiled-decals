@@ -31,7 +31,6 @@
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_update_follow_hairs.comp.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_integrate.comp.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_pre_warm.comp.fsl" />
-    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair.vert.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_shadow.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_shadow.vert.fsl" />
