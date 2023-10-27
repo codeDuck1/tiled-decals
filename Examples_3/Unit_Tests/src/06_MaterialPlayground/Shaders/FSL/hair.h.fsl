@@ -29,7 +29,11 @@
 #define PI 3.1415926
 #define e 2.71828183
 #define EPSILON 1e-7f
-#define TEXTURE_ATOMIC_SUPPORTED !defined(METAL)
+#if defined(METAL)
+#define TEXTURE_ATOMIC_SUPPORTED 0
+#else
+#define TEXTURE_ATOMIC_SUPPORTED 1
+#endif // defined(METAL)
 
 struct PointLight
 {

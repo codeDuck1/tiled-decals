@@ -96,7 +96,12 @@ def process_binary_declaration(job):
         return 0
 
     generator = getattr(generators, platform.name.lower())
-    status, deps = generator(args.debug, binary, out_filepath)
+    try:
+        status, deps = generator(args.debug, binary, out_filepath)
+    except Exception as e:
+        for arg in e.args:
+            print(arg)
+        return 1
     if status != 0: return 1
 
     # compile
@@ -184,7 +189,7 @@ def main():
         for binary in binary_declarations:
             job = (args, regen, binary, platform, dst_dir, bin_dir)
             jobs[binary.stage] += [job]
-
+    exit_code = 0
     if args.mp:
         nprocess = cpu_count() if args.mp == -1 else args.mp
         for stagejobs in jobs.values():
@@ -193,16 +198,15 @@ def main():
                 ret = pool.map(process_binary_declaration, stagejobs)
                 pool.close()
                 pool.join()
-                if max(ret) > 0:
-                    return max(ret)
+                exit_code = next((ret_code for ret_code in ret if ret_code != 0), exit_code)
     else:
         for stagejobs in jobs.values():
             for job in stagejobs:
                 ret = process_binary_declaration(job)
                 if ret != 0: 
-                    return ret
+                    exit_code = ret
 
-    return 0
+    return exit_code
 
 if __name__ == '__main__':
     sys.exit(main())

@@ -25,7 +25,7 @@
 from utils import Stages, WaveopsFlags, Features, ShaderBinary, Platforms
 from utils import isArray, getArrayLen, getArrayBaseName, fsl_assert, getHeader, getMacro
 from utils import is_input_struct, get_input_struct_var, is_groupshared_decl, getShader
-from utils import getMacroFirstArg, get_interpolation_modifier, getMacroName, get_whitespace
+from utils import getMacroFirstArg, get_interpolation_modifier, getMacroName, get_whitespace, get_fn_table
 import os, re
 
 def BeginNonUniformResourceIndex(index, max_index=None):
@@ -224,6 +224,9 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     binary.derivatives[platform] = [['VK_EXT_DESCRIPTOR_INDEXING_ENABLED=0', 'VK_FEATURE_TEXTURE_ARRAY_DYNAMIC_INDEXING_ENABLED=0']]
 
     shader = getShader(platform, binary.fsl_filepath, binary.preprocessed_srcs[platform], dst)
+    # check for function overloading.
+    get_fn_table(shader.lines)
+
     binary.waveops_flags = shader.waveops_flags
 
     dependencies = []

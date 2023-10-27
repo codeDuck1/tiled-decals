@@ -223,7 +223,7 @@ float3 SpecularGGX(float Roughness, inout(float3) SpecularColor, float NoL, floa
 	return (D * Vis) * SpecularColor;
 }
 
-float3 PBR(float NoL, float NoV, float3 LightVec, float3 ViewVec,
+float3 PBR_shadowFactor(float NoL, float NoV, float3 LightVec, float3 ViewVec,
 	float3 HalfVec, float3 NormalVec, float3 ReflectVec, inout(float3) albedo,
 	inout(float3) specColor, float Roughness, float Metallic, bool isBackface, float shadowFactor)
 {
@@ -381,7 +381,7 @@ float3 calculateIllumination(
 
 	if (isPBR > 0.5f)
 	{
-		finalColor = PBR(NoL, NoV, -normalizedDirToLight, ViewVec, HalfVec, normal, ReflectVec, albedo, specularColor, Roughness, Metallic, isBackface, shadowFactor);
+		finalColor = PBR_shadowFactor(NoL, NoV, -normalizedDirToLight, ViewVec, HalfVec, normal, ReflectVec, albedo, specularColor, Roughness, Metallic, isBackface, shadowFactor);
 	}
 	else
 	{

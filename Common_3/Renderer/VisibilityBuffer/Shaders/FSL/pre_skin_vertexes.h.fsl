@@ -85,7 +85,7 @@ void PreSkinVertex(const uint groupIdX_batchIndex, const uint threadIdX_vertexIn
 
 #ifdef PRE_SKIN_NORMALS
     float3 normal = decodeDir(unpackUnorm2x16(In.normal));
-    normal = mul(adjoint(boneTransform), normal);
+    normal = mul(adjoint_float4x4(boneTransform), normal);
     uint packedNormal = packUnorm2x16(encodeDir(normal));
     StoreByte(Get(vertexNormalBuffer), vertexOutputOffset << 2, packedNormal);
 #endif

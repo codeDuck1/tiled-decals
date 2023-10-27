@@ -24,7 +24,7 @@
 
 from utils import Platforms, Stages, getHeader, getMacro, genFnCall, getShader, getMacroName, get_whitespace
 from utils import isArray, getArrayLen, resolveName, getArrayBaseName, fsl_assert, ShaderBinary
-from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl
+from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl, get_fn_table
 import os, sys, re, math
 from shutil import copyfile
 
@@ -271,6 +271,8 @@ def android_gles(debug, binary: ShaderBinary, dst):
 
     shader = getShader(Platforms.ANDROID_GLES, binary.fsl_filepath, fsl, dst, line_directives=False)
     binary.waveops_flags = shader.waveops_flags
+    # check for function overloading.
+    get_fn_table(shader.lines)
 
     #Only vertex and fragment shaders are valid for OpenGL ES 2.0
     if shader.stage != Stages.VERT and shader.stage != Stages.FRAG:

@@ -154,7 +154,7 @@ BarycentricDeriv CalcFullBary(float4 pt0, float4 pt1, float4 pt2, float2 pixelNd
 // Helper functions to interpolate vertex attributes using derivatives.
 
 // Interpolate a float3 vector.
-float InterpolateWithDeriv(BarycentricDeriv deriv, float3 v)
+float InterpolateWithDeriv_float3(BarycentricDeriv deriv, float3 v)
 {
 	return dot(v,deriv.m_lambda);
 }
@@ -162,12 +162,12 @@ float InterpolateWithDeriv(BarycentricDeriv deriv, float3 v)
 float InterpolateWithDeriv(BarycentricDeriv deriv, float v0, float v1, float v2)
 {
 	float3 mergedV = float3(v0, v1, v2);
-	return InterpolateWithDeriv(deriv,mergedV);
+	return InterpolateWithDeriv_float3(deriv,mergedV);
 }
 
 // Interpolate a float3 attribute for each vertex of the triangle.
 // Attribute parameters: a 3x3 matrix (Row denotes attributes per vertex).
-float3 InterpolateWithDeriv(BarycentricDeriv deriv,f3x3 attributes)
+float3 InterpolateWithDeriv_float3x3(BarycentricDeriv deriv,f3x3 attributes)
 {
 	float3 attr0 = getCol0(attributes);
 	float3 attr1 = getCol1(attributes);
@@ -184,8 +184,8 @@ GradientInterpolationResults Interpolate2DWithDeriv(BarycentricDeriv deriv,f3x2 
 	
 	GradientInterpolationResults result;
 	// independently interpolate x and y attributes.
-	result.interp.x = InterpolateWithDeriv(deriv,attr0);
-	result.interp.y = InterpolateWithDeriv(deriv,attr1);
+	result.interp.x = InterpolateWithDeriv_float3(deriv,attr0);
+	result.interp.y = InterpolateWithDeriv_float3(deriv,attr1);
 
 	// Calculate attributes' dx and dy (for texture sampling).
 	result.dx.x = dot(attr0,deriv.m_ddx);

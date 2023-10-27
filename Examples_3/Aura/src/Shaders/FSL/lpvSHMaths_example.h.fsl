@@ -167,7 +167,7 @@ float4 SHRotate(float3 vcDir, const float2 vZHCoeffs)
 	return vResult;
 }
 
-float4 SHProjectCone(const float3 vcDir, const float angle)
+float4 SHProjectCone_angle(const float3 vcDir, const float angle)
 {
 	const float2 vZHCoeffs = SHProjectionScale * float2(0.5f * (1.0f - cos(angle)), 0.75f * sin(angle) * sin(angle));
 
@@ -191,11 +191,11 @@ float4 SHProjectCone(const float3 vcDir)
 
 SHCoeffs Cone90Degree(const float3 vcDir)
 {
-	return SHProjectCone(vcDir, float(PI / 4.0f));
+	return SHProjectCone_angle(vcDir, float(PI / 4.0f));
 }
 
 //	Calculate data
-float SHEvaluateFunction(const float3 vcDir, const float4 data)
+float SHEvaluateFunction_float4(const float3 vcDir, const float4 data)
 {
 	return dot(data, float4(1.0f, vcDir.yzx) * SHBasis);
 }

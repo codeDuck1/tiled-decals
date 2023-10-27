@@ -972,7 +972,7 @@ def get_fn_table(lines):
     import re
     table = {}
     scope_counter = 0
-    in_scope = False
+    overloading_detected = False
     for i, line in enumerate(lines):
         if line.strip().startswith('//'): continue
         for _ in re.finditer('{', line):
@@ -981,17 +981,17 @@ def get_fn_table(lines):
                 counter = 0
                 function = None
                 insert = None
-                for j, _line in enumerate(reversed(lines[:i])):
-                    if 'struct ' in _line or '=' in _line:
+                for j, _line in enumerate(reversed(lines[:i + 1])):
+                    if 'STRUCT' in _line or 'struct' in _line or '=' in _line:
                         break
                     for k, c in enumerate(reversed(_line)):
                         if c == ')':
-                            counter-=1
+                            counter -= 1
                         if c == '(':
-                            counter+=1
+                            counter += 1
                             if counter == 0:
                                 function = _line
-                                insert = i-j-1, len(_line)-k
+                                insert = i - j, len(_line) - k
                                 break
                     if function: break
                 def skip_keyword(fn):
@@ -1009,6 +1009,9 @@ def get_fn_table(lines):
                     # print('fn: ', function)
                     if 'PatchTess(' in _line:
                         function = _line.split('(')[1].split()[-1]
+                    if function in table:
+                        overloading_detected = True
+                        print(f'error: function "{function}" is already defined.')
                     table[function] = (lines[insert[0]], insert)
         for _ in re.finditer('}', line):
             scope_counter -= 1
@@ -1017,4 +1020,6 @@ def get_fn_table(lines):
     # for k, v in table.items():
     #     print(k, v)
     # sys.exit(0)
+    if overloading_detected:
+        raise Exception('error: function overloading is not supported.')
     return table
