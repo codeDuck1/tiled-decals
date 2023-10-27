@@ -68,7 +68,7 @@ inline float3x3 adjoint(CONST_REF(float3x3) m)
 
 // Utility to transform normals from model to world.
 // Adjoint matrix is the same as transpose(inverse(m)) as long as the model matrix doesn't have shears.
-inline float3x3 adjoint(CONST_REF(float4x4) m)
+inline float3x3 adjoint_float4x4(CONST_REF(float4x4) m)
 {
 	return adjoint(to_f3x3(m));
 }
@@ -83,7 +83,7 @@ inline float linearizeDepthReverseZ(float depth, float nearPlane, float farPlane
 	return (farPlane * nearPlane) / (depth * (farPlane - nearPlane) + nearPlane);
 }
 
-inline float2 octWrap(float2 v)
+inline float2 octWrap_float2(float2 v)
 {
 	return (float2(1.f, 1.f) - float2(abs(v.y), abs(v.x))) * float2(v.x >= 0.f ? 1.f : -1.f, v.y >= 0.f ? 1.f : -1.f);
 }
@@ -99,7 +99,7 @@ inline float2 encodeDir(float3 n)
 
 	float2 result = float2(n.x, n.y);
 	if (n.z < 0.f)
-		result = octWrap(result);
+		result = octWrap_float2(result);
 	result = result * 0.5f + float2(0.5f, 0.5f);
 	return result;
 }
@@ -111,7 +111,7 @@ inline float3 decodeDir(float2 encN)
 	float3 n;
 	n.z = 1.0f - abs(encN.x) - abs(encN.y);
 #if defined(FSL_SHADER_LIB)
-	n.xy = n.z >= 0.0f ? encN.xy : octWrap(encN.xy);
+	n.xy = n.z >= 0.0f ? encN.xy : octWrap_float2(encN.xy);
 	n = normalize(n);
 #else
 	if (n.z >= 0.0f)
@@ -121,7 +121,7 @@ inline float3 decodeDir(float2 encN)
 	}
 	else
 	{
-		float2 wrap = octWrap(float2(encN.x, encN.y));
+		float2 wrap = octWrap_float2(float2(encN.x, encN.y));
 		n.x = wrap.x;
 		n.y = wrap.y;
 	}

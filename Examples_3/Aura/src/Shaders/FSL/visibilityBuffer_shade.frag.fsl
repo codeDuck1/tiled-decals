@@ -213,7 +213,7 @@ float4 PS_MAIN(PsIn In)
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2))) 
 	);
 
-	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));
+	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
 
 	if (materialID == CLOTH_ID)
 	{

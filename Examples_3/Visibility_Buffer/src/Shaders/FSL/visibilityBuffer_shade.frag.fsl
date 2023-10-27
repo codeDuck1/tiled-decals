@@ -221,7 +221,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index1 << 2))),
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2)))
 	);
-	float3 normal = normalize(InterpolateWithDeriv(derivativesOut, normals));
+	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
 	
 	//Calculate pixel normal and tangent vectors
 	f3x3 wPositions = make_f3x3_cols(

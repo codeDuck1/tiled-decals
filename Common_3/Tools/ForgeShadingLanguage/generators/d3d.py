@@ -20,11 +20,12 @@
 # specific language governing permissions and limitations
 # under the License.
 
-""" GLSL shader generation """
+""" HLSL shader generation """
 
 from utils import Stages, DescriptorSets, WaveopsFlags, ShaderBinary, Platforms
 from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, is_groupshared_decl
 from utils import getMacroFirstArg, getHeader, getShader, getMacro, platform_langs, get_whitespace
+from utils import get_fn_table
 import os, re
 
 def direct3d11(*args):
@@ -51,6 +52,8 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
     shader = getShader(platform, binary.fsl_filepath, fsl, dst)
     binary.waveops_flags = shader.waveops_flags
+    # check for function overloading.
+    get_fn_table(shader.lines)
 
     shader_src = getHeader(fsl)
 

@@ -141,7 +141,7 @@ float3 GetInterpolatedVertexTangentFromIndices(uint3 indices, BarycentricDeriv d
 			decodeDir(unpackUnorm2x16(LoadByte(Get(vertexTangent), indices[2] << 2))) 
 	);
 
-	float3 tangent = normalize(InterpolateWithDeriv(derivatives,tangents));;
+	float3 tangent = normalize(InterpolateWithDeriv_float3x3(derivatives,tangents));;
 	return tangent;
 }
 
@@ -188,7 +188,7 @@ float3 GetInterpolatedNormal(uint3 indices, BarycentricDeriv derivatives)
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), indices[1] << 2))) ,
 		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), indices[2] << 2))) 
 	);
-	float3 normal = normalize(InterpolateWithDeriv(derivatives, normals));;
+	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivatives, normals));;
 
 	return normal;
 }
