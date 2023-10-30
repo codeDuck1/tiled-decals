@@ -451,6 +451,25 @@ void togglePlatformUI()
 #endif
 }
 
+void processAllEvents(android_app* app, bool* windowReady, int* cancelationToken)
+{
+	ASSERT(app);
+	ASSERT(windowReady);
+	ASSERT(cancelationToken);
+
+	while (!(*cancelationToken))
+	{
+		// Used to poll the events in the main loop
+		int                  events;
+		android_poll_source* source;
+		if (ALooper_pollAll(*windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
+		{
+			if (source != NULL)
+				source->process(app, source);
+		}
+	}
+}
+
 //------------------------------------------------------------------------
 // APP ENTRY POINT
 //------------------------------------------------------------------------
@@ -569,19 +588,13 @@ int AndroidMain(void* param, IApp* app)
 		{
 			android_app->onAppCmd = NULL;
 			android_app->onInputEvent = NULL;
-			static bool popupClosed = false;
-			errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = true; });
-			while (!popupClosed)
-			{
-				// Used to poll the events in the main loop
-				int                  events;
-				android_poll_source* source;
-				if (ALooper_pollAll(windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
-				{
-					if (source != NULL)
-						source->process(android_app, source);
-				}
-			}
+			static int popupClosed = 0;
+			errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = 1; });
+			processAllEvents(android_app, &windowReady, &popupClosed);
+
+			ANativeActivity_finish(android_app->activity);
+			processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
+
 			exitLog();
 #ifdef AUTOMATED_TESTING
 			while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
@@ -668,24 +681,18 @@ int AndroidMain(void* param, IApp* app)
 					{
 						android_app->onAppCmd = NULL;
 						android_app->onInputEvent = NULL;
-						static bool popupClosed = false;
-						errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = true; });
-						while (!popupClosed)
-						{
-							// Used to poll the events in the main loop
-							int                  events;
-							android_poll_source* source;
-							if (ALooper_pollAll(windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
-							{
-								if (source != NULL)
-									source->process(android_app, source);
-							}
-						}
-							exitLog();
+						static int popupClosed = 0;
+						errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = 1; });
+						processAllEvents(android_app, &windowReady, &popupClosed);
+						
+						ANativeActivity_finish(android_app->activity);
+						processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
+
+						exitLog();
 				#ifdef AUTOMATED_TESTING
-							while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
+						while (0 > __android_log_print(ANDROID_LOG_INFO, "The-Forge", "Success terminating application"));
 				#endif
-							exit(0);
+						exit(0);
 					}
                     abort();
                 }
