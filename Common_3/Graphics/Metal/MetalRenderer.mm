@@ -5122,8 +5122,7 @@ void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle)
 void util_set_heaps_graphics(Cmd* pCmd)
 {
 	[pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps
-							   count:pCmd->pRenderer->mHeapCount
-							  stages:MTLRenderStageVertex | MTLRenderStageFragment];
+							   count:pCmd->pRenderer->mHeapCount];
 }
 
 void util_set_heaps_compute(Cmd* pCmd)
