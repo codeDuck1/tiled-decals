@@ -66,6 +66,8 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b3, binding = 14)
 	DATA(float, mFarNear, None);
 	DATA(float, paddingForAlignment0, None);
 	DATA(float2, mTwoOverRes, None);
+	DATA(float2, mWindowSize, None);
+	DATA(float4, mDeviceZToWorldZ, None);
 };
 
 CBUFFER(ASMUniformBlock, UPDATE_FREQ_PER_FRAME, b2, binding = 17)
@@ -83,7 +85,6 @@ CBUFFER(ASMUniformBlock, UPDATE_FREQ_PER_FRAME, b2, binding = 17)
 CBUFFER(objectUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 13)
 {
     DATA(float4x4, WorldViewProjMat, None);
-    DATA(float4x4, WorldMat, None);
 };
 
 CBUFFER(renderSettingUniformBlock, UPDATE_FREQ_PER_FRAME, b4, binding = 16)
@@ -141,9 +142,9 @@ RES(Buffer(uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, t12, binding = 12);
 	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t26, binding = 26);
 	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t27, binding = 27);
 #else
-	 RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  space4, t0,   binding = 25);
-	 RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   space5, t257, binding = 26);
-	 RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t514, binding = 27);
+	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t40,  binding = 25); // 0   + 40
+	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t296, binding = 26); // 256 + 40
+	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t552, binding = 27); // 512 + 40
 #endif
 
 RES(SamplerComparisonState, ShadowCmpSampler, UPDATE_FREQ_NONE, s4, binding = 11);
@@ -726,7 +727,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float3 camPos = Get(mCameraPos).xyz;
 
-	float3 ViewVec = normalize(Get(mCameraPos).xyz - WorldPos.xyz);
+	float3 ViewVec = normalize(camPos.xyz - WorldPos.xyz);
 
 	bool isTwoSided = (alpha1_opaque0 == 1) && (Get(meshConstantsBuffer)[materialID].twoSided == 1);
 	bool isBackFace = false;
@@ -740,11 +741,10 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float3 lightDir = -Get(mLightDir);
 
-	float3 HalfVec = normalize(ViewVec - lightDir);
-	float3 ReflectVec = reflect(-ViewVec, normal);
+	float3 HalfVec = normalize(ViewVec + lightDir);
 	float NoV = saturate(dot(normal, ViewVec));
 
-	float NoL = dot(normal, -lightDir);	
+	float NoL = dot(normal, lightDir);	
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
@@ -752,26 +752,22 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float3 shadedColor;
 
 	// float3 F0 = specularColor.xyz;
-	float3 DiffuseColor = diffuseColor.xyz;
-	
-	float fLightingMode = 1.f;
 
 	shadedColor = calculateIllumination(
 		    normal,
 		    ViewVec,
 			HalfVec,
-			ReflectVec,
 			NoL,
 			NoV,
 			camPos.xyz,
 			lightDir.xyz,
 			WorldPos,
-			DiffuseColor,
-			DiffuseColor,
+			diffuseColor.xyz,
+			diffuseColor.xyz,
 			Roughness,
 			Metallic,
 			isBackFace,
-			fLightingMode,
+			true,
 			shadowFactor);
 
 	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL;

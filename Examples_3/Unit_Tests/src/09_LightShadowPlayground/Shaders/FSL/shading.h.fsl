@@ -136,8 +136,8 @@ float3 SpecularGGX(float Roughness, inout(float3) SpecularColor, float NoL, floa
 	return (D * Vis) * SpecularColor;
 }
 
-float3 PBR_shadowFactor(float NoL, float NoV, float3 LightVec, float3 ViewVec,
-	float3 HalfVec, float3 NormalVec, float3 ReflectVec, inout(float3) albedo,
+float3 PBR(float NoL, float NoV, float3 LightVec, float3 ViewVec,
+	float3 HalfVec, float3 NormalVec, inout(float3) albedo,
 	inout(float3) specColor, float Roughness, float Metallic, bool isBackface, float shadowFactor)
 {
 	//float3 diffuseTerm = float3(0.0f, 0.0f, 0.0f);
@@ -156,30 +156,6 @@ float3 PBR_shadowFactor(float NoL, float NoV, float3 LightVec, float3 ViewVec,
 	//SPECULAR
 	if (!isBackface)
 		specularTerm = lerp(float3(0.0f, 0.0f, 0.0f), SpecularGGX(Roughness, specColor, NoL, NoV, NoH, VoH), shadowFactor);
-
-	return (albedo + specularTerm);
-}
-
-float3 PBR(float NoL, float NoV, float3 LightVec, float3 ViewVec,
-	float3 HalfVec, float3 NormalVec, float3 ReflectVec, inout(float3) albedo,
-	inout(float3) specColor, float Roughness, float Metallic, bool isBackface)
-{
-	//float3 diffuseTerm = float3(0.0f, 0.0f, 0.0f);
-	float3 specularTerm = float3(0.0f, 0.0f, 0.0f);
-
-	//float LoH = clamp(dot(LightVec, HalfVec), 0.0f, 1.0f);
-
-	float NoH = saturate(dot(NormalVec, HalfVec));
-	float VoH = saturate(dot(ViewVec, HalfVec));
-
-	//DIFFUSE
-	specColor = lerp(0.08 * specColor.rgb, albedo, Metallic);
-	albedo = (1.0 - Metallic) * albedo;
-
-
-	//SPECULAR
-	if (!isBackface)
-		specularTerm = SpecularGGX(Roughness, specColor, NoL, NoV, NoH, VoH);
 
 	return (albedo + specularTerm);
 }
@@ -205,7 +181,6 @@ float3 calculateIllumination(
 	float3 normal,
 	float3 ViewVec,
 	float3 HalfVec,
-	float3 ReflectVec,
 	float NoL,
 	float NoV,
 	float3 camPos,
@@ -215,18 +190,18 @@ float3 calculateIllumination(
 	float Roughness,
 	float Metallic,
 	bool isBackface,
-	float isPBR,
+	bool isPBR,
 	float shadowFactor)
 {
 	float3 finalColor;
 
-	if (isPBR > 0.5f)
+	if (isPBR)
 	{
-		finalColor = PBR_shadowFactor(NoL, NoV, -normalizedDirToLight, ViewVec, HalfVec, normal, ReflectVec, albedo, specularColor, Roughness, Metallic, isBackface, shadowFactor);
+		finalColor = PBR(NoL, NoV, normalizedDirToLight, ViewVec, HalfVec, normal, albedo, specularColor, Roughness, Metallic, isBackface, shadowFactor);
 	}
 	else
 	{
-		specularColor = calculateSpecular(specularColor, camPos, position, -normalizedDirToLight, normal);
+		specularColor = calculateSpecular(specularColor, camPos, position, normalizedDirToLight, normal);
 
 		finalColor = albedo + lerp(float3(0.0, 0.0, 0.0), specularColor, shadowFactor);
 	}
@@ -235,43 +210,3 @@ float3 calculateIllumination(
 
 	return finalColor;
 }
-
-float3 pointLightShade(
-	float3 normal,
-	float3 ViewVec,
-	float3 HalfVec,
-	float3 ReflectVec,
-	float NoL,
-	float NoV,
-	float3 lightPos,
-	float3 lightCol,
-	float3 camPos,
-	float3 normalizedDirToLight, float3 position,
-	float3 albedo,
-	float3 specularColor,
-	float Roughness,
-	float Metallic,
-	bool isBackface,
-	float isPBR)
-{
-	float3 lVec = (lightPos - position) * (1.0 / 2.f);
-	// float3 lightVec = normalize(lVec);
-	float atten = saturate(1.0f - dot(lVec, lVec));
-	
-	float3 finalColor;
-
-	if (isPBR > 0.5f)
-	{
-		finalColor = PBR(NoL, NoV, -normalizedDirToLight, ViewVec, HalfVec, normal, ReflectVec, albedo, specularColor, Roughness, Metallic, isBackface);
-	}
-	else
-	{
-		specularColor = calculateSpecular(specularColor, camPos, position, -normalizedDirToLight, normal);
-
-		finalColor = albedo + specularColor;
-	}
-	   
-	return lightCol * finalColor * atten;
-}
-
-

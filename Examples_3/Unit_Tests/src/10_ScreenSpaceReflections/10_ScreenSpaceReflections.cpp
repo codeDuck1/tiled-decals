@@ -52,8 +52,6 @@
 
 #include "samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_2spp.cpp"
 
-#include "Shaders/Shared.h"
-
 //Geometry
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
@@ -454,10 +452,9 @@ uint32_t    gMaterialCount = 0;
 
 VertexLayout gVertexLayoutModel = {};
 
-bool gHasReset = false;
 const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua", "Test_RenderSceneExReflections.lua" };
-uint32_t gScriptIndexes[] = { 0, 1, 2, 3, 4 };
 uint32_t gCurrentScriptIndex = 0;
+
 void RunScript(void* pUserData)
 {
 	LuaScriptDesc runDesc = {};
@@ -548,14 +545,11 @@ class ScreenSpaceReflections: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
-		if (!gHasReset)
-		{
-			const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-			LuaScriptDesc scriptDescs[numScripts] = {};
-			for (uint32_t i = 0; i < numScripts; ++i)
-				scriptDescs[i].pScriptFileName = gTestScripts[i];
-			luaDefineScripts(scriptDescs, numScripts);
-		}
+		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		LuaScriptDesc scriptDescs[numScripts] = {};
+		for (uint32_t i = 0; i < numScripts; ++i)
+			scriptDescs[i].pScriptFileName = gTestScripts[i];
+		luaDefineScripts(scriptDescs, numScripts);
 
 		UIComponentDesc guiDesc = {};
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.25f);

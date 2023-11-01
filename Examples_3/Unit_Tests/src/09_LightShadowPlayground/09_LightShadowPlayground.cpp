@@ -536,6 +536,7 @@ typedef struct MeshInfoStruct
 	float3 mScale;
 	mat4 mTranslationMat;
 	mat4 mScaleMat;
+	mat4 mWorldMat;
 } MeshInfoStruct;
 
 
@@ -559,22 +560,18 @@ typedef struct LightUniformBlock
 typedef struct CameraUniform
 {
 	mat4  mView;
-	CameraMatrix  mProject;
-    CameraMatrix  mViewProject;
+	mat4  mProject;
+    mat4  mViewProject;
 	mat4  mInvView;
-    CameraMatrix  mInvProj;
-    CameraMatrix  mInvViewProject;
+	mat4  mInvProj;
+	mat4  mInvViewProject;
 	vec4  mCameraPos;
 	float mNear;
 	float mFarNearDiff;
 	float mFarNear;
 	float paddingForAlignment0;
 	vec2 mTwoOverRes;
-	float _pad1;
-	float _pad2;
 	vec2 mWindowSize;
-	float _pad3;
-	float _pad4;
 	vec4 mDeviceZToWorldZ;
 } CameraUniform;
 
@@ -616,39 +613,12 @@ struct QuadDataUniform
 struct UniformDataSkybox
 {
 	CameraMatrix mProjectView;
-	vec3 mCamPos;
 };
 
 struct MeshInfoUniformBlock
 {
-	CameraMatrix mWorldViewProjMat;
-	mat4 mWorldMat;
-
-	CullingViewPort cullingViewports[2];
-
-	MeshInfoUniformBlock() :
-		cullingViewports()
-	{
-		mWorldViewProjMat = CameraMatrix::identity();
-		mWorldMat = mat4::identity();
-	}
-};
-
-struct MeshASMInfoUniformBlock
-{
     mat4 mWorldViewProjMat;
-    mat4 mWorldMat;
-
-    CullingViewPort cullingViewports[2];
-
-    MeshASMInfoUniformBlock() :
-        cullingViewports()
-    {
-        mWorldViewProjMat = mat4::identity();
-        mWorldMat = mat4::identity();
-    }
 };
-
 
 struct ASMAtlasQuadsUniform
 {
@@ -730,7 +700,6 @@ const uint32_t gDataBufferCount = 2;
 /************************************************************************/
 // Render targets
 /************************************************************************/
-RenderTarget* pRenderTargetScreen;
 RenderTarget* pRenderTargetDepth = NULL;
 RenderTarget* pRenderTargetShadowMap = NULL;
 RenderTarget* pRenderTargetVSM[2] = { NULL };
@@ -1061,7 +1030,7 @@ PerFrameData gPerFrameData[gDataBufferCount] = {};
 
 uint32_t gBlurConstantsIndex = 0;
 ///
-MeshASMInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gDataBufferCount];
+MeshInfoUniformBlock   gMeshASMProjectionInfoUniformData[MESH_COUNT][gDataBufferCount];
 
 ASMUniformBlock gAsmModelUniformBlockData = {};
 bool preRenderSwap = false;
@@ -3196,8 +3165,7 @@ public:
 
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
-			mat4& worldMat = gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldMat;
-			gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat = renderProjectionData.mViewProjMat * worldMat;
+			gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat = renderProjectionData.mViewProjMat * gMeshInfoData[i].mWorldMat;
 		}
 
 		BufferUpdateDesc updateDesc = { pBufferMeshShadowProjectionTransforms[0][gFrameIndex] };
@@ -3215,7 +3183,7 @@ public:
 
 			cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
 			cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
-			cmdBindDescriptorSet(pCurCmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
+			cmdBindDescriptorSet(pCurCmd, gFrameIndex * 2 + 1, pDescriptorSetVBPass[2]);
 
 			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
 			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
@@ -5044,12 +5012,11 @@ static void createScene()
 	/************************************************************************/
 	gMeshInfoData[0].mColor = vec4(1.f);
 	gMeshInfoData[0].mScale = float3(MESH_SCALE);
-	gMeshInfoData[0].mScaleMat = mat4::scale(vec3(gMeshInfoData[0].mScale.x, gMeshInfoData[0].mScale.y, gMeshInfoData[0].mScale.z));
+	gMeshInfoData[0].mScaleMat = mat4::scale(f3Tov3(gMeshInfoData[0].mScale));
 	float finalXTranslation = SAN_MIGUEL_OFFSETX;
 	gMeshInfoData[0].mTranslation = float3(finalXTranslation, 0.f, 0.f);
 	gMeshInfoData[0].mOffsetTranslation = float3(0.0f, 0.f, 0.f);
-	gMeshInfoData[0].mTranslationMat = mat4::translation(vec3(gMeshInfoData[0].mTranslation.x,
-		gMeshInfoData[0].mTranslation.y, gMeshInfoData[0].mTranslation.z));
+	gMeshInfoData[0].mTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[0].mTranslation));
 }
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
@@ -5717,6 +5684,9 @@ class LightShadowPlayground: public IApp
 		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
 		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
+		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
+		uint32_t iAlpha = 0, iNoAlpha = 0;
+
 		// Calculate clusters
 		for (uint32_t i = 0; i < gMeshCount; ++i)
 		{
@@ -5724,35 +5694,35 @@ class LightShadowPlayground: public IApp
 
 			FilterContainerDescriptor desc = {};
 			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mMeshIndex = i;
+			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+			desc.mGeometrySet = GEOMSET_OPAQUE;
 			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
 			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
-
-			desc.mGeometrySet = GEOMSET_OPAQUE;
-			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-
-			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
-			desc.mMeshIndex = i;
-
-			desc.mIsTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
 			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
+			desc.mIsTwoSided = materialFlag & MATERIAL_FLAG_TWO_SIDED;
+
+			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
+			{
+				desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+				++iAlpha;
+			}
+			else
+			{
+				++iNoAlpha;
+			}
+
 			addVBFilterContainer(&desc, &pFilterContainers[i]);
-		}
 
-		removeResource(pScene->geomData);
-		pScene->geomData = NULL;
-
-		MeshConstants* meshConstants =
-			(MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
-
-
-		for (uint32_t i = 0; i < gMeshCount; ++i)
-		{
 			meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
 			meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
 			meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
 		}
+
+		removeResource(pScene->geomData);
+		pScene->geomData = NULL;
 
 		BufferLoadDesc meshConstantDesc = {};
 		meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -5768,8 +5738,7 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		// Indirect data for the scene
 		/************************************************************************/
-		uint32_t* materialAlphaData = (uint32_t*)tf_malloc(
-			gMaterialCount * sizeof(uint32_t));
+		uint32_t* materialAlphaData = (uint32_t*)tf_malloc(gMaterialCount * sizeof(uint32_t));
 
 		for (uint32_t i = 0; i < gMaterialCount; ++i)
 		{
@@ -5781,31 +5750,11 @@ class LightShadowPlayground: public IApp
 		materialPropDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		materialPropDesc.mDesc.mElementCount = gMaterialCount;
 		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
-		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount *
-			materialPropDesc.mDesc.mStructStride;
+		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * materialPropDesc.mDesc.mStructStride;
 		materialPropDesc.pData = materialAlphaData;
 		materialPropDesc.ppBuffer = &pBufferMaterialProperty;
 		materialPropDesc.mDesc.pName = "Material Prop Desc";
 		addResource(&materialPropDesc, NULL);
-
-		const uint32_t numBatches = (const uint32_t)gMeshCount;
-		uint32_t iAlpha = 0, iNoAlpha = 0;
-
-		for (uint32_t i = 0; i < numBatches; ++i)
-		{
-			uint matID = i;
-			MaterialFlags matFlag = pScene->materialFlags[matID];
-
-			if (matFlag & MATERIAL_FLAG_ALPHA_TESTED)
-			{
-				++iAlpha;
-			}
-			else
-			{
-				++iNoAlpha;
-
-			}
-		}
 
 		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
@@ -6608,7 +6557,7 @@ class LightShadowPlayground: public IApp
 
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 2, pDescriptorSetVBPass[2]);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 1, pDescriptorSetVBPass[2]);
 
 			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
 			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
@@ -6801,7 +6750,7 @@ class LightShadowPlayground: public IApp
 
 			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
 			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
-			cmdBindDescriptorSet(cmd, gFrameIndex * 3 + 0, pDescriptorSetVBPass[2]);
+			cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 0, pDescriptorSetVBPass[2]);
 			cmdBindVertexBuffer(cmd, i == GEOMSET_OPAQUE ? 1 : 2, pVertexBuffersPosTex, pGeom->mVertexStrides, NULL);
 
 			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
@@ -6833,7 +6782,7 @@ class LightShadowPlayground: public IApp
 
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB Shade Pass");
 
-		RenderTarget* pDestRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pRenderTargetScreen;
+		RenderTarget* pDestRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pRenderTargetIntermediate;
 
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
@@ -6905,7 +6854,7 @@ class LightShadowPlayground: public IApp
 
 		ASMProjectionData mainViewProjection;
 		mainViewProjection.mViewMat = gCameraUniformData.mView;
-        mainViewProjection.mProjMat = gCameraUniformData.mProject.getPrimaryMatrix();
+		mainViewProjection.mProjMat = gCameraUniformData.mProject;
 		mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
 		mainViewProjection.mInvProjMat = inverse(mainViewProjection.mProjMat);
 		mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
@@ -6919,7 +6868,7 @@ class LightShadowPlayground: public IApp
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
 				(firstRenderBatchProjection->mInvViewProjMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = firstRenderBatchProjection->mViewProjMat * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = firstRenderBatchProjection->mViewProjMat * gMeshInfoData[0].mWorldMat;
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
 			vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
@@ -6931,7 +6880,7 @@ class LightShadowPlayground: public IApp
 	{
 		ASMProjectionData mainViewProjection;
 		mainViewProjection.mViewMat = gCameraUniformData.mView;
-		mainViewProjection.mProjMat = gCameraUniformData.mProject.getPrimaryMatrix();
+		mainViewProjection.mProjMat = gCameraUniformData.mProject;
 		mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
 		mainViewProjection.mInvProjMat = inverse(mainViewProjection.mProjMat);
 		mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
@@ -6982,14 +6931,14 @@ class LightShadowPlayground: public IApp
 			constexpr float horizontal_fov = PI / 2.0f;
 			constexpr float nearValue = 0.1f;
 			constexpr float farValue = 1000.f;
-            CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
+			mat4 projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue).getPrimaryMatrix();
 
 			gCameraUniformData.mView = viewMat;
 			gCameraUniformData.mProject = projMat;
 			gCameraUniformData.mViewProject = projMat * viewMat;
-			gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
+			gCameraUniformData.mInvProj = inverse(projMat);
 			gCameraUniformData.mInvView = inverse(viewMat);
-			gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
+			gCameraUniformData.mInvViewProject = inverse(gCameraUniformData.mViewProject);
 			gCameraUniformData.mNear = nearValue;
 			gCameraUniformData.mFarNearDiff = farValue - nearValue;    // if OpenGL convention was used this would be 2x the value
 			gCameraUniformData.mFarNear = nearValue * farValue;
@@ -6997,9 +6946,8 @@ class LightShadowPlayground: public IApp
 
 			gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
 
-            mat4 primaryProjMat = projMat.getPrimaryMatrix();
-			float depthMul = primaryProjMat[2][2];
-			float depthAdd = primaryProjMat[3][2];
+			float depthMul = projMat[2][2];
+			float depthAdd = projMat[3][2];
 
 			if (depthAdd == 0.f)
 			{
@@ -7007,7 +6955,7 @@ class LightShadowPlayground: public IApp
 				depthAdd = 0.00000001f;
 			}
 
-			if (primaryProjMat[3][3] < 1.0f)
+			if (projMat[3][3] < 1.0f)
 			{
 				float subtractValue = depthMul / depthAdd;
 				subtractValue -= 0.00000001f;
@@ -7019,7 +6967,6 @@ class LightShadowPlayground: public IApp
 			// Skybox
 			/************************************************************************/
 			viewMat.setTranslation(vec3(0));
-			gUniformDataSky.mCamPos = pCameraController->getViewPosition();
 			gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
 
 			/************************************************************************/
@@ -7034,7 +6981,7 @@ class LightShadowPlayground: public IApp
 			mat4 translation = mat4::translation(-vec3(lightSourcePos));
 
 
-			vec3 newLightDir = vec4((inverse(rotation) * vec4(0, 0, 1, 0))).getXYZ() * -1.f;
+			vec3 newLightDir = vec4(inverse(rotation) * vec4(0, 0, 1, 0)).getXYZ();
 			mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
 			mat4 lightView = rotation * translation;
 
@@ -7057,19 +7004,12 @@ class LightShadowPlayground: public IApp
 
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
-			gMeshInfoData[i].mTranslationMat = mat4::translation(vec3(gMeshInfoData[i].mTranslation.x,
-				gMeshInfoData[i].mTranslation.y, gMeshInfoData[i].mTranslation.z));
-
-			gMeshInfoData[i].mScaleMat = mat4::scale(vec3(gMeshInfoData[i].mScale.x,
-				gMeshInfoData[i].mScale.y, gMeshInfoData[i].mScale.z));
-
+			gMeshInfoData[i].mTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mTranslation));
+			gMeshInfoData[i].mScaleMat = mat4::scale(f3Tov3(gMeshInfoData[i].mScale));
 			mat4 offsetTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mOffsetTranslation));
+			gMeshInfoData[i].mWorldMat = gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
 
-			gMeshInfoUniformData[i][gFrameIndex].mWorldMat =  gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
-
-			gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldMat = gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
-
-            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
+            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
 
             if (gCurrentShadowType == SHADOW_TYPE_ASM)
             {
@@ -7079,7 +7019,7 @@ class LightShadowPlayground: public IApp
 					 gCurrentShadowType == SHADOW_TYPE_VSM ||
 					 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
-                gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gLightUniformData.mLightViewProj * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
+                gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gLightUniformData.mLightViewProj * gMeshInfoData[i].mWorldMat;
             }
 		}
 
@@ -7087,7 +7027,7 @@ class LightShadowPlayground: public IApp
 		gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView
 			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject * gMeshInfoData[0].mWorldMat;
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
 	}
@@ -7126,7 +7066,7 @@ class LightShadowPlayground: public IApp
 			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
 				(inverse(gLightUniformData.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoData[0].mWorldMat;
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
 			vec2 windowSize = vec2(SHADOWMAP_RES, SHADOWMAP_RES);
@@ -7205,7 +7145,6 @@ class LightShadowPlayground: public IApp
 		// Get command list to store rendering commands for this frame
 		{
 			Cmd* cmd = elem.pCmds[0];
-			pRenderTargetScreen = pRenderTargetIntermediate;
 			beginCmd(cmd);
 
 			gCurrentGpuProfileToken = gCurrentGpuProfileTokens[gCurrentShadowType];
@@ -7241,18 +7180,15 @@ class LightShadowPlayground: public IApp
 				gPerFrameData[gFrameIndex].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
 			}
 			{
-				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 5;
-				uint32_t       index = 0;
+				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
 				BufferBarrier  barriers2[numBarriers] = {};
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-					RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+				barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
+					barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
-				barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
+				barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+				cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 0, NULL);
 			}
 			RenderTargetBarrier barriers[19] = {};
 			uint32_t barrierCount = 0;
@@ -7288,7 +7224,7 @@ class LightShadowPlayground: public IApp
 
 			barriers[barrierCount++] = { pRenderTargetShadowMap, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
 			// Draw To Screen
-			barriers[barrierCount++] = { pRenderTargetScreen, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+			barriers[barrierCount++] = { pRenderTargetIntermediate, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
 
 			if (gAppSettings.mMsaaLevel > 1)
 			{
@@ -7388,7 +7324,7 @@ class LightShadowPlayground: public IApp
 			{
 				// Pixel Puzzle needs the unresolved MSAA texture
 				cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "MSAA Resolve Pass");
-				resolveMSAA(cmd, pRenderTargetMSAA, pRenderTargetScreen);
+				resolveMSAA(cmd, pRenderTargetMSAA, pRenderTargetIntermediate);
 				cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 			}
 
@@ -7402,28 +7338,25 @@ class LightShadowPlayground: public IApp
 			}
 			else
 			{
-				pSrcRT = pRenderTargetScreen;
+				pSrcRT = pRenderTargetIntermediate;
 			}
 
 			barriers[0] = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
-			barriers[1] = { pRenderTargetScreen, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+			barriers[1] = { pRenderTargetIntermediate, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
 			presentImage(cmd, pSrcRT->pTexture, index, pRenderTarget);
 
 			drawGUI(cmd, swapchainImageIndex);
 			{
 				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
-				uint32_t index = 0;
 				RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 				BufferBarrier barriers2[numBarriers] = {};
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-						RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+				barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-						RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+					barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				}
-				barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+				barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 				cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
 			}
 			cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
@@ -7481,11 +7414,10 @@ class LightShadowPlayground: public IApp
 	{
 		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw UI");
 
-		pRenderTargetScreen = pSwapChain->ppRenderTargets[frameIdx];
 #if !defined(TARGET_IOS)
 		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
-		cmdBindRenderTargets(cmd, 1, &pRenderTargetScreen, NULL, &loadActions, NULL, NULL, -1, -1);
+		cmdBindRenderTargets(cmd, 1, &pSwapChain->ppRenderTargets[frameIdx], NULL, &loadActions, NULL, NULL, -1, -1);
 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
@@ -7900,7 +7832,7 @@ class LightShadowPlayground: public IApp
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[0]);
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
-		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 3 };
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[2]);
 		// ASM Fill LOD Clamp
 		setDesc = { pRootSignatureASMFillLodClamp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
@@ -7994,13 +7926,12 @@ class LightShadowPlayground: public IApp
 	{
 		// Clear Buffers
 		{
-			uint32_t clearParamsCount = 0;
 			DescriptorData clearParams[2] = {};
-			clearParams[clearParamsCount].pName = "indirectDrawArgsBuffer";
-			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-			clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
-			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
+			clearParams[0].pName = "indirectDrawArgsBuffer";
+			clearParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			clearParams[1].pName = "uncompactedDrawArgsRW";
+			clearParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, 2, clearParams);
 		}
 		// Triangle Filtering
 		{
@@ -8045,25 +7976,26 @@ class LightShadowPlayground: public IApp
 		}
 		// Batch Compaction
 		{
-			uint32_t batchCompactionParams = 0;
+			uint32_t paramsCount = 3;
 			DescriptorData compactParams[4] = {};
-			compactParams[batchCompactionParams].pName = "indirectDrawArgsBuffer";
-			compactParams[batchCompactionParams].mBindICB = true;
-			compactParams[batchCompactionParams].pICBName = "icb";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-			compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
-			compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+			compactParams[0].pName = "indirectDrawArgsBuffer";
+			compactParams[0].mBindICB = true;
+			compactParams[0].pICBName = "icb";
+			compactParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			compactParams[1].pName = "uncompactedDrawArgs";
+			compactParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			compactParams[2].pName = "indirectMaterialBuffer";
+			compactParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 			if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 			{
 				// Required to generate ICB (to bind index buffer)
-				compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
-				compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				compactParams[3].pName = "filteredIndicesBuffer";
+				compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				paramsCount++;
 			}
 
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, paramsCount, compactParams);
 		}
 		// VB Shade
 		{
@@ -8134,8 +8066,10 @@ class LightShadowPlayground: public IApp
 			vbShadeParams[15].ppTextures = &sdfShadowTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 16, vbShadeParams);
 
-			DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
-					MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
+			DescriptorDataRange dataRange = {};
+			dataRange.mOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t);
+			dataRange.mSize = MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t);
+			dataRange.mStructStride = sizeof(uint32_t);
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
@@ -8224,15 +8158,11 @@ class LightShadowPlayground: public IApp
 
 				objectParams[0].pName = "objectUniformBlock";
 				objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
-				updateDescriptorSet(pRenderer, i * 3 + 0, pDescriptorSetVBPass[2], 1, objectParams);
+				updateDescriptorSet(pRenderer, i * 2 + 0, pDescriptorSetVBPass[2], 1, objectParams);
 
 				objectParams[0].pName = "objectUniformBlock";
 				objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][i];
-				updateDescriptorSet(pRenderer, i * 3 + 1, pDescriptorSetVBPass[2], 1, objectParams);
-
-				objectParams[0].pName = "objectUniformBlock";
-				objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][i];
-				updateDescriptorSet(pRenderer, i * 3 + 2, pDescriptorSetVBPass[2], 1, objectParams);
+				updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetVBPass[2], 1, objectParams);
 			}
 		}
 		// ASM Fill LOD Clamp
@@ -8465,21 +8395,21 @@ class LightShadowPlayground: public IApp
 		{
 			pVisibilityBufferPassListShaders[i] = pShaderVBBufferPass[i];
 		}
-		pVisibilityBufferPassListShaders[2] = pShaderIndirectDepthPass;
-		pVisibilityBufferPassListShaders[3] = pShaderIndirectAlphaDepthPass;
-		pVisibilityBufferPassListShaders[4] = pShaderIndirectVSMDepthPass;
-		pVisibilityBufferPassListShaders[5] = pShaderIndirectVSMAlphaDepthPass;
-		pVisibilityBufferPassListShaders[6] = pShaderIndirectMSMDepthPass;
-		pVisibilityBufferPassListShaders[7] = pShaderIndirectMSMAlphaDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 0] = pShaderIndirectDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 1] = pShaderIndirectAlphaDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 2] = pShaderIndirectVSMDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 3] = pShaderIndirectVSMAlphaDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 4] = pShaderIndirectMSMDepthPass;
+		pVisibilityBufferPassListShaders[gNumGeomSets + 5] = pShaderIndirectMSMAlphaDepthPass;
 
 
-		const char* vbPassSamplerNames[] = { "nearClampSampler", "textureFilter" };
-		Sampler* vbPassSamplers[] = { pSamplerMiplessNear, pSamplerMiplessNear };
+		const char* vbPassSamplerNames[] = { "nearClampSampler" };
+		Sampler* vbPassSamplers[] = { pSamplerMiplessNear };
 		RootSignatureDesc vbPassRootDesc = { pVisibilityBufferPassListShaders, gNumGeomSets + 6 };
 		vbPassRootDesc.mMaxBindlessTextures = gMaterialCount;
 		//vbPassRootDesc.ppStaticSamplerNames = indirectSamplerNames;
 		vbPassRootDesc.ppStaticSamplerNames = vbPassSamplerNames;
-		vbPassRootDesc.mStaticSamplerCount = 2;
+		vbPassRootDesc.mStaticSamplerCount = TF_ARRAY_COUNT(vbPassSamplers);
 		//vbPassRootDesc.ppStaticSamplers = &pSamplerTrilinearAniso;
 		vbPassRootDesc.ppStaticSamplers = vbPassSamplers;
 

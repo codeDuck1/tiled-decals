@@ -56,11 +56,7 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 5)
 	DATA(float, mFarNear, None);
 	DATA(float, paddingForAlignment0, None);
 	DATA(float2, mTwoOverRes, None);
-	DATA(float, _pad1, None);
-	DATA(float, _pad2, None);
 	DATA(float2, mWindowSize, None);
-	DATA(float, _pad3, None);
-	DATA(float, _pad4, None);
 	DATA(float4, mDeviceZToWorldZ, None);
 };
 
@@ -270,7 +266,7 @@ void CS_MAIN( SV_GroupID(uint3) GroupID, SV_DispatchThreadID(uint3) DispatchThre
 	float traceDistance = 10000;
 	float3 rayOrigin = worldPos;
 	//float3 rayDir = normalize(lightPosition.xyz - float3(0.0, 0.0, 0.0));
-	float3 rayDir = Get(mLightDir);
+	float3 rayDir = -Get(mLightDir);
 	rayOrigin += RayStartOffset * rayDir;
 	float3 rayEnd = worldPos + rayDir * traceDistance;
 
