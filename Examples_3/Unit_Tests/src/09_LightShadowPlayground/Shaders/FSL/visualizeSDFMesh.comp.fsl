@@ -54,9 +54,8 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 5)
 	DATA(float, mFarNear, None);
 	DATA(float, paddingForAlignment0, None);
 	DATA(float2, mTwoOverRes, None);
-	DATA(float, _pad1, None);
-	DATA(float, _pad2, None);
 	DATA(float2, mWindowSize, None);
+	DATA(float4, mDeviceZToWorldZ, None);
 };
 
 CBUFFER(meshSDFUniformBlock, UPDATE_FREQ_PER_FRAME, b1, binding = 6)

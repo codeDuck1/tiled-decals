@@ -63,6 +63,7 @@
 #include "Shaders/FSL/Shader_Defs.h.fsl"
 
 #define MESH_COUNT 1
+#define TOTAL_IMGS 84
 
 Timer      gAccumTimer;
 
@@ -198,8 +199,6 @@ RootSignature* pRootSignatureComp;
 
 CommandSignature* pCmdSignatureVBPass = NULL;
 
-uint32_t gMapIDRootConstantIndex = 0;
-
 DescriptorSet* pDescriptorSetNonFreq;
 DescriptorSet* pDescriptorSetCompNonFreq;
 DescriptorSet* pDescriptorSetCompFreq;
@@ -233,17 +232,7 @@ PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
 
 struct MeshInfoUniformBlock
 {
-	CameraMatrix mWorldViewProjMat;
-	mat4 mWorldMat;
-
-	CullingViewPort cullingViewports[2];
-
-	MeshInfoUniformBlock() :
-		cullingViewports()
-	{
-		mWorldViewProjMat = CameraMatrix::identity();
-		mWorldMat = mat4::identity();
-	}
+	CameraMatrix mWorldViewProjMat = CameraMatrix::identity();
 };
 
 typedef struct CameraUniform
@@ -355,8 +344,6 @@ float gLightRotationX = 0.0f;
 float gLightRotationZ = 0.0f;
 
 PropData SanMiguelProp;
-
-#include "Shaders/Shared.h"
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -1084,6 +1071,8 @@ public:
 		// Calculate clusters
 		SanMiguelProp.mMaterialFlags = (MaterialFlags*)tf_calloc(SanMiguelProp.mMeshCount, sizeof(MaterialFlags));
 		SanMiguelProp.pFilterContainers = (FilterContainer*)tf_calloc(SanMiguelProp.mMeshCount, sizeof(FilterContainer));
+		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(SanMiguelProp.mMeshCount * sizeof(MeshConstants));
+
 		for (uint32_t i = 0; i < SanMiguelProp.mMeshCount; ++i)
 		{
 			MaterialFlags materialFlag = pScene->materialFlags[i];
@@ -1091,26 +1080,27 @@ public:
 
 			FilterContainerDescriptor desc = {};
 			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mMeshIndex = i;
+			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+			desc.mGeometrySet = GEOMSET_OPAQUE;
 			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
 			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
-
-			desc.mGeometrySet = GEOMSET_OPAQUE;
-			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED) desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-
-			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
-			desc.mMeshIndex = i;
-
-			desc.mIsTwoSided = (materialFlag & MATERIAL_FLAG_TWO_SIDED);
 			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
 			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
+			desc.mIsTwoSided = materialFlag & MATERIAL_FLAG_TWO_SIDED;
+
+			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
+			{
+				desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+				++SanMiguelProp.numAlpha;
+			}
+			else
+			{
+				++SanMiguelProp.numNoAlpha;
+			}
+
 			addVBFilterContainer(&desc, &SanMiguelProp.pFilterContainers[i]);
-		}
 
-		MeshConstants* meshConstants =
-			(MeshConstants*)tf_malloc(SanMiguelProp.mMeshCount * sizeof(MeshConstants));
-
-		for (uint32_t i = 0; i < SanMiguelProp.mMeshCount; ++i)
-		{
 			meshConstants[i].indexOffset = SanMiguelProp.pGeom->pDrawArgs[i].mStartIndex;
 			meshConstants[i].vertexOffset = SanMiguelProp.pGeom->pDrawArgs[i].mVertexOffset;
 			meshConstants[i].materialID = i;
@@ -1128,8 +1118,7 @@ public:
 		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
 		addResource(&meshConstantDesc, NULL);
 
-		uint32_t* materialAlphaData = (uint32_t*)tf_malloc(
-			SanMiguelProp.mMaterialCount * sizeof(uint32_t));
+		uint32_t* materialAlphaData = (uint32_t*)tf_malloc(SanMiguelProp.mMaterialCount * sizeof(uint32_t));
 		for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
 		{
 			materialAlphaData[i] = (pScene->materialFlags[i] & MATERIAL_FLAG_ALPHA_TESTED) ? 1 : 0;
@@ -1140,28 +1129,11 @@ public:
 		materialPropDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		materialPropDesc.mDesc.mElementCount = SanMiguelProp.mMaterialCount;
 		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
-		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount *
-			materialPropDesc.mDesc.mStructStride;
+		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * sizeof(uint32_t);
 		materialPropDesc.pData = materialAlphaData;
 		materialPropDesc.ppBuffer = &pBufferMaterialProperty;
 		materialPropDesc.mDesc.pName = "Material Prop Desc";
 		addResource(&materialPropDesc, NULL);
-
-		for (uint32_t i = 0; i < SanMiguelProp.mMeshCount; ++i)
-		{
-			uint matID = i;
-			MaterialFlags matFlag = pScene->materialFlags[matID];
-
-			if (matFlag & MATERIAL_FLAG_ALPHA_TESTED)
-			{
-				++SanMiguelProp.numAlpha;
-			}
-			else
-			{
-				++SanMiguelProp.numNoAlpha;
-
-			}
-		}
 
 		waitForAllResourceLoads();
 		unloadSanMiguel(pScene);
@@ -1310,6 +1282,7 @@ public:
 	void removeRenderTargets()
 	{
 		removeRenderTarget(pRenderer, pRenderTargetVBPass);
+		removeRenderTarget(pRenderer, pRenderTargetDepth);
 
 		removeResource(pTextures[Texture_Lighting]);
 		removeResource(pTextures[Texture_Composite]);
@@ -1381,7 +1354,6 @@ public:
 		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
 		{
 			removeSwapChain(pRenderer, pSwapChain);
-			removeRenderTarget(pRenderer, pRenderTargetDepth);
 			removeRenderTargets();
 		}
 
@@ -1434,8 +1406,7 @@ public:
 
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
-			gMeshInfoUniformData[i][gFrameIndex].mWorldMat = SanMiguelProp.mWorldMatrix;
-			gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoUniformData[i][gFrameIndex].mWorldMat;
+			gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * SanMiguelProp.mWorldMatrix;
 		}
 
 		//update Shadow pass constant buffer
@@ -1468,7 +1439,7 @@ public:
 				1.0f / mSettings.mHeight);
 		}
 
-		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * gMeshInfoUniformData[0][gFrameIndex].mWorldMat;
+		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject.getPrimaryMatrix() * SanMiguelProp.mWorldMatrix;
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 
@@ -1541,8 +1512,7 @@ public:
 		if (FENCE_STATUS_INCOMPLETE == fenceStatus)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
-		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView
-			* vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA];
 
 		gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp;
@@ -1615,17 +1585,14 @@ public:
 			gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
 			{
 				const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
-				uint32_t       index = 0;
 				BufferBarrier  barriers2[numBarriers] = {};
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-					RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+				barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
 				for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 				{
-					barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-						RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
+					barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 				}
-				barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-				cmdResourceBarrier(cmd, index, barriers2, 0, NULL, 0, NULL);
+				barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+				cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 0, NULL);
 			}
 
 			drawVisibilityBufferPass(cmd);
@@ -1647,8 +1614,8 @@ public:
 			cmdBindDescriptorSet(cmd, Texture_RaytracedShadows, pDescriptorSetCompNonFreq);
 			cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_RaytracedShadows + gFrameIndex, pDescriptorSetCompFreq);
 
-			const uint32_t threadGroupSizeX = mSettings.mWidth / 8 + 1;
-			const uint32_t threadGroupSizeY = mSettings.mHeight / 8 + 1;
+			const uint32_t threadGroupSizeX = (mSettings.mWidth + 8 - 1) / 8;
+			const uint32_t threadGroupSizeY = (mSettings.mHeight + 8 - 1) / 8;
 
 			cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
 
@@ -1672,8 +1639,8 @@ public:
 			cmdBindDescriptorSet(cmd, Texture_Lighting, pDescriptorSetCompNonFreq);
 			cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_Lighting + gFrameIndex, pDescriptorSetCompFreq);
 
-			const uint32_t threadGroupSizeX = mSettings.mWidth / 16 + 1;
-			const uint32_t threadGroupSizeY = mSettings.mHeight / 16 + 1;
+			const uint32_t threadGroupSizeX = (mSettings.mWidth + 16 - 1) / 16;
+			const uint32_t threadGroupSizeY = (mSettings.mHeight + 16 - 1) / 16;
 
 			cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
 
@@ -1695,8 +1662,8 @@ public:
 			cmdBindPipeline(cmd, pPipeline[Composite]);
 			cmdBindDescriptorSet(cmd, Texture_Composite, pDescriptorSetCompNonFreq);
 
-			const uint32_t threadGroupSizeX = mSettings.mWidth / 16 + 1;
-			const uint32_t threadGroupSizeY = mSettings.mHeight / 16 + 1;
+			const uint32_t threadGroupSizeX = (mSettings.mWidth + 16 - 1) / 16;
+			const uint32_t threadGroupSizeY = (mSettings.mHeight + 16 - 1) / 16;
 
 			cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
 
@@ -1742,19 +1709,17 @@ public:
 
 		{
 			const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
-			uint32_t index = 0;
 			RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 			BufferBarrier barriers2[numBarriers] = {};
-			barriers2[index++] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-					RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 			{
-				barriers2[index++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-					RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+				barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			}
-			barriers2[index++] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
 		}
+
 		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
@@ -1790,13 +1755,12 @@ public:
 	{
 		// Clear Buffers
 		{
-			uint32_t clearParamsCount = 0;
 			DescriptorData clearParams[2] = {};
-			clearParams[clearParamsCount].pName = "indirectDrawArgsBuffer";
-			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-			clearParams[clearParamsCount].pName = "uncompactedDrawArgsRW";
-			clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
+			clearParams[0].pName = "indirectDrawArgsBuffer";
+			clearParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			clearParams[1].pName = "uncompactedDrawArgsRW";
+			clearParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, 2, clearParams);
 		}
 		// Triangle Filtering
 		{
@@ -1826,25 +1790,26 @@ public:
 		}
 		// Batch Compaction
 		{
-			uint32_t batchCompactionParams = 0;
+			uint32_t paramsCount = 3;
 			DescriptorData compactParams[4] = {};
-			compactParams[batchCompactionParams].pName = "indirectDrawArgsBuffer";
-			compactParams[batchCompactionParams].mBindICB = true;
-			compactParams[batchCompactionParams].pICBName = "icb";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
-			compactParams[batchCompactionParams].pName = "uncompactedDrawArgs";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
-			compactParams[batchCompactionParams].pName = "indirectMaterialBuffer";
-			compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+			compactParams[0].pName = "indirectDrawArgsBuffer";
+			compactParams[0].mBindICB = true;
+			compactParams[0].pICBName = "icb";
+			compactParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			compactParams[1].pName = "uncompactedDrawArgs";
+			compactParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			compactParams[2].pName = "indirectMaterialBuffer";
+			compactParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
 			if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
 			{
 				// Required to generate ICB (to bind index buffer)
-				compactParams[batchCompactionParams].pName = "filteredIndicesBuffer";
-				compactParams[batchCompactionParams].mCount = NUM_CULLING_VIEWPORTS;
-				compactParams[batchCompactionParams++].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				compactParams[3].pName = "filteredIndicesBuffer";
+				compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				paramsCount++;
 			}
 
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, batchCompactionParams, compactParams);
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, paramsCount, compactParams);
 		}
 
 		// VB Pass
@@ -1858,14 +1823,12 @@ public:
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				DescriptorData objectParams[1] = {};
+				DescriptorData objectParams[2] = {};
 				objectParams[0].pName = "objectUniformBlock";
 				objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 1, objectParams);
-
-				objectParams[0].pName = "indirectMaterialBuffer";
-				objectParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 1, objectParams);
+				objectParams[1].pName = "indirectMaterialBuffer";
+				objectParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 2, objectParams);
 			}
 		}
 
@@ -2064,19 +2027,12 @@ public:
 		RootSignatureDesc batchCompactionRootDesc = { &pShaderBatchCompaction, 1 };
 		addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
 
-
-		Shader* pVisibilityBufferPassListShaders[gNumGeomSets] = {};
-		for (uint32_t i = 0; i < gNumGeomSets; ++i)
-		{
-			pVisibilityBufferPassListShaders[i] = pShaderVBBufferPass[i];
-		}
-
-		const char* vbPassSamplerNames[] = { "nearClampSampler", "textureFilter" };
-		Sampler* vbPassSamplers[] = { pSamplerMiplessNear, pSamplerMiplessNear };
-		RootSignatureDesc vbPassRootDesc = { pVisibilityBufferPassListShaders, gNumGeomSets };
+		const char* vbPassSamplerNames[] = { "nearClampSampler" };
+		Sampler* vbPassSamplers[] = { pSamplerMiplessNear };
+		RootSignatureDesc vbPassRootDesc = { pShaderVBBufferPass, gNumGeomSets };
 		vbPassRootDesc.mMaxBindlessTextures = SanMiguelProp.mMaterialCount;
 		vbPassRootDesc.ppStaticSamplerNames = vbPassSamplerNames;
-		vbPassRootDesc.mStaticSamplerCount = 2;
+		vbPassRootDesc.mStaticSamplerCount = TF_ARRAY_COUNT(vbPassSamplers);
 		vbPassRootDesc.ppStaticSamplers = vbPassSamplers;
 		addRootSignature(pRenderer, &vbPassRootDesc, &pRootSignatureVBPass);
 

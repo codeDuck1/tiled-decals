@@ -1,5 +1,3 @@
-#include "../Shared.h"
-
 #comp BRDFIntegration_SAMPLES_0.comp
 #define IMPORTANCE_SAMPLE_COUNT 0
 #include "BRDFIntegration.comp.fsl"
