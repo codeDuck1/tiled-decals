@@ -234,9 +234,16 @@ def get_unique_declaration_key(lineno, line):
 def get_declarations(name, src):
     structs = {}
     struct = None
-    for lineno, line in enumerate(src):
-        if line.isspace() or line.strip().startswith('//') or line.strip().startswith('#'):
+    file, lineno = None, 0
+    for line in src:
+
+        if line.startswith('#line '):
+            _, lineno, file = line.split(maxsplit=3)
+            lineno, file = int(lineno) - 1, file.strip('"')
             continue
+        else:
+            lineno += 1
+
         if struct:
             if 'DATA('in line:
                 fsl_assert(';' in line, message='Data decl, needs to end with semicolon: ' + line)
@@ -244,18 +251,19 @@ def get_declarations(name, src):
                 element_decl = tuple(getMacro(line))
                 fsl_assert(len(element_decl) == 3, message='Invalid Struct Element declaration: ' + line)
                 structs[struct] += [element_decl]
+
+                if 'PUSH_CONSTANT(' == name and isArray(element_decl[1]):
+                    print(f"{file}({lineno}): ERROR: PUSH_CONSTANT \"{struct[0]}\" field \"{element_decl[1]}\": arrays not supported in push constants")
+                    assert False
+
             elif '};' in line:
                 if not structs[struct]:
-                    print(f'NONE ({lineno}) WARN : Empty struct \'{struct}\'')
+                    print(f"{file}({lineno}): WARN: Empty decl \"{struct}\"")
                 struct = None
             continue
         elif name in line:
-            # struct = get_unique_declaration_key(lineno, line)
-            # print(struct)
-            # sys.exit(1)
             arg = getMacro(line)
             struct = tuple(arg) if type(arg) is list else arg
-            # struct = arg
             structs[struct] = []
             continue
     return structs
@@ -345,7 +353,7 @@ def isMacro(line):
     return line.find('(') > -1 and line.rfind(')') > -1
 
 def isArray(name):
-    return '[' and ']' in name
+    return '[' in name and ']' in name
 
 def resolveName(defines, name):
     if isArray(name):
@@ -434,18 +442,7 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     incSet = set()
     lines = fsl
 
-    # print(dst)
-    # open(dst, 'w').writelines(lines)
-
-    # sys.exit(1)
-
     cbuffers, pushConstant, structs, resources, defines = collect_resources(lines, incSet)
-    # rpc = [ res for res in resources if 'PUSH_CONSTANT' in res[0] ]
-    # if rpc:
-    #     rpc = rpc[0]
-    #     resources.remove(rpc)
-    #     pushConstant = { getMacro(rpc[0]): rpc[1] }
-        # pushConstant = {rpc[1]: structs[getMacro(rpc[0])]}
 
     # copy included files to destination
     # if dst:
