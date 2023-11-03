@@ -4186,10 +4186,39 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
 
 	// Check if hardware provides dedicated present queue
-	if (queueFamilyPropertyCount)
+	if (queueFamilyPropertyCount > 1)
 	{
+		// Ignore dedicated video encode/decode queues for presenting -> caused hang on Intel GPUs
+		const uint32_t ignoredQueueFamilyFlags[] = { VK_QUEUE_VIDEO_DECODE_BIT_KHR, VK_QUEUE_VIDEO_ENCODE_BIT_KHR };
+		const GpuVendor gpuVendor = getGPUVendor(pRenderer->pGpu->mVk.mGpuProperties.properties.vendorID);
+
+		bool* compatiblePresentQueueFamilies = (bool*)alloca(queueFamilyPropertyCount * sizeof(bool));
 		for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
 		{
+			compatiblePresentQueueFamilies[index] = true;
+			if (gpuVendor != GPU_VENDOR_INTEL)
+			{
+				continue;
+			}
+
+			const VkQueueFamilyProperties* queueFamilyProps = &queueFamilyProperties[index];
+			for (size_t i = 0; i < TF_ARRAY_COUNT(ignoredQueueFamilyFlags); ++i)
+			{
+				if (ignoredQueueFamilyFlags[i] == queueFamilyProps->queueFlags)
+				{
+					compatiblePresentQueueFamilies[index] = false;
+					break;
+				}
+			}
+		}
+
+		for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
+		{
+			if (!compatiblePresentQueueFamilies[index])
+			{
+				continue;
+			}
+
 			VkBool32 supports_present = VK_FALSE;
 			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, index, vkSurface, &supports_present);
 			if ((VK_SUCCESS == res) && (VK_TRUE == supports_present) && pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex != index)
@@ -4204,6 +4233,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		{
 			for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
 			{
+				if (!compatiblePresentQueueFamilies[index])
+				{
+					continue;
+				}
+
 				VkBool32 supports_present = VK_FALSE;
 				VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, index, vkSurface, &supports_present);
 				if ((VK_SUCCESS == res) && (VK_TRUE == supports_present))
@@ -4226,8 +4260,9 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	if (presentQueueFamilyIndex != UINT32_MAX && queue_family_indices[0] != presentQueueFamilyIndex)
 	{
 		queue_family_indices[0] = presentQueueFamilyIndex;
-		vkGetDeviceQueue(pRenderer->mVk.pDevice, queue_family_indices[0], 0, &presentQueue);
-		queue_family_index_count = 1;
+		vkGetDeviceQueue(pRenderer->mVk.pDevice, presentQueueFamilyIndex, 0, &presentQueue);
+		queue_family_index_count = 2;
+		sharing_mode = VK_SHARING_MODE_CONCURRENT;
 		finalPresentQueueFamilyIndex = presentQueueFamilyIndex;
 	}
 	else
