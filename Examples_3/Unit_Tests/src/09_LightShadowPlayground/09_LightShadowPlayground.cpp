@@ -1150,12 +1150,6 @@ static void setRenderTarget(
 	}
 }
 
-
-#if defined(XBOX)
-#include "../../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
-#endif
-
-
 struct Triangle
 {
 	Triangle() = default;
@@ -7667,7 +7661,6 @@ class LightShadowPlayground: public IApp
 		sdfMeshShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 		sdfMeshShadowRTDesc.mClearValue = colorClearBlack;
 		sdfMeshShadowRTDesc.mDepth = 1;
-
 		sdfMeshShadowRTDesc.mFormat =
 			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
 				? TinyImageFormat_R32G32_SFLOAT : TinyImageFormat_R16G16_SFLOAT;
@@ -7728,7 +7721,9 @@ class LightShadowPlayground: public IApp
 		ASMColorPassRT.mArraySize = 1;
 		ASMColorPassRT.mClearValue = colorClearWhite;
 		ASMColorPassRT.mDepth = 1;
-		ASMColorPassRT.mFormat = TinyImageFormat_R32_SFLOAT;
+		ASMColorPassRT.mFormat = 
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
 		ASMColorPassRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		ASMColorPassRT.mMipLevels = 1;
 		ASMColorPassRT.mSampleCount = SAMPLE_COUNT_1;
@@ -7785,7 +7780,9 @@ class LightShadowPlayground: public IApp
 		depthAtlasRTDesc.mArraySize = 1;
 		depthAtlasRTDesc.mClearValue = colorClearBlack;
 		depthAtlasRTDesc.mDepth = 1;
-		depthAtlasRTDesc.mFormat = TinyImageFormat_R32_SFLOAT;
+		depthAtlasRTDesc.mFormat =
+			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+				? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
 		depthAtlasRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		depthAtlasRTDesc.mWidth = gs_ASMDepthAtlasTextureWidth;
 		depthAtlasRTDesc.mHeight = gs_ASMDepthAtlasTextureHeight;
