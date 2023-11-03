@@ -972,13 +972,15 @@ def get_fn_table(lines):
     overloading_detected = False
     for i, line in enumerate(lines):
         if line.strip().startswith('//'): continue
-        for _ in re.finditer('{', line):
+        for m in re.finditer('{', line):
             scope_counter += 1
             if scope_counter == 1:
                 counter = 0
                 function = None
                 insert = None
                 for j, _line in enumerate(reversed(lines[:i + 1])):
+                    if j == 0:
+                        _line = _line[:m.end()]
                     if 'STRUCT' in _line or 'struct' in _line or '=' in _line:
                         break
                     for k, c in enumerate(reversed(_line)):
