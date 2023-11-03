@@ -2435,6 +2435,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	gpuDesc.pGpu = gpu->mDx.pGpu;
 	hook_fill_gpu_desc(device, D3D_FEATURE_LEVEL_12_1, &gpuDesc);
 	QueryGPUSettings(device, &gpuDesc, &gpu->mSettings);
+	d3d12CapsBuilder(device, &gpu->mCapBits);
 	gpu->mDx.pDevice = device;
 #else
 	InitCommon(pDesc, pContext);
