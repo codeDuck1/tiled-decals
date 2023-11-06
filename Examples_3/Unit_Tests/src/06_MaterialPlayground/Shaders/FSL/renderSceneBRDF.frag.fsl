@@ -43,8 +43,9 @@ INLINE bool HasNormalTexture(int _textureConfig)    { return (_textureConfig & (
 INLINE bool HasMetallicTexture(int _textureConfig)  { return (_textureConfig & (1 << 2)) != 0; }
 INLINE bool HasRoughnessTexture(int _textureConfig) { return (_textureConfig & (1 << 3)) != 0; }
 INLINE bool HasAOTexture(int _textureConfig)        { return (_textureConfig & (1 << 4)) != 0; }
+INLINE bool HasVMFTexture(int _textureConfig)        { return (_textureConfig & (1 << 5)) != 0; }
 
-INLINE bool IsOrenNayarDiffuse(int _textureConfig)  { return (_textureConfig & (1 << 5)) != 0; }
+INLINE bool IsOrenNayarDiffuse(int _textureConfig)  { return (_textureConfig & (1 << 6)) != 0; }
 
 float3 ReconstructNormal(float4 sampleNormal, float intensity)
 {
@@ -300,8 +301,10 @@ float4 PS_MAIN(VSOutput In)
 		? SampleTex2D(Get(aoMap), Get(materialSampler), uv).r
 		: 1.0f;
 
+	float3 normalvMF = UnpackNormals(uv, -V, Get(vmfMap), Get(materialSampler), In.normal, Get(fNormalMapIntensity));
+	float3 normal = UnpackNormals(uv, -V, Get(normalMap), Get(materialSampler), In.normal, Get(fNormalMapIntensity));
 	float3 N = HasNormalTexture(Get(textureConfig))
-		? UnpackNormals(uv, -V, Get(normalMap), Get(materialSampler), In.normal, Get(fNormalMapIntensity))
+		?  (HasVMFTexture(Get(textureConfig)) ? normalvMF : normal)
 		: normalize(In.normal);
 	
 	const int isOrenNayar = IsOrenNayarDiffuse(Get(textureConfig)) ? 1 : 0;

@@ -48,10 +48,11 @@ void PrintHelp()
 	printf("\t\t--maxradius | -maxradius\t\t: Max radius of the random distribution to generate follow hairs\n");
 	printf("\n\t%s\t(GLTF to bin)\tProcessGLTF\n", gAssetPipelineCommands[PROCESS_GLTF].mCommandString);
 	printf("\n\t%s\t(PNG/DDS/KTX to DDS/KTX)\tProcess Textures\n", gAssetPipelineCommands[PROCESS_TEXTURES].mCommandString);
-	printf("\n\t\t--astc\t\t Perform ASTC compression \n");
-	printf("\n\t\t--bc\t\t Perform BC1|3|4|5|6H|7 compression \n");
+	printf("\n\t\t--astc\t\t Perform ASTC compression | default astc4x4 | overrides --astc4x4 --astc8x8 \n");
+	printf("\n\t\t--bc\t\t Perform DXT BC compression | default bc1 | overrides --bc1 --bc3 --bc4 --bc5 --bc7\n");
 	printf("\n\t\t--genmips\t Generate mip maps if not existing \n");
 	printf("\n\t\t--srgb\t\t Convert linear image to srgb \n");
+	printf("\n\t\t--vmf [RoughnessFileName]\t\t Create vMF filtered normal mipmaps using given roughness texture \n");
 	printf("\n\t%s\t(filtered zip)\tProcessWriteZip\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP].mCommandString);
 	printf("\n\t\t--filter [extension filters]\t: Only zip files with the chosen extensions\n");
 	printf("\n\t%s\t(folder to zip)\tProcessWriteZipAll\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP_ALL].mCommandString);

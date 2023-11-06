@@ -127,12 +127,30 @@ typedef enum TextureCompression
 	COMPRESSION_BC,
 } TextureCompression;
 
+typedef enum DXT
+{
+	DXT_NONE,
+	DXT_BC1, // RGB + 1A 
+	DXT_BC3, // RGB + 8A
+	DXT_BC4, // Single Channel
+	DXT_BC5, // Two channels
+	DXT_BC7,
+} DXT;
+
+typedef enum ASTC
+{
+	ASTC_NONE,
+	ASTC_4x4,
+	ASTC_8x8,
+} ASTC;
+
 typedef enum TextureContainer
 {
 	CONTAINER_DDS
 	,CONTAINER_KTX
 #ifdef PROSPERO_GNF
-	,CONTAINER_GNF
+	,CONTAINER_GNF_ORBIS
+	,CONTAINER_GNF_PROSPERO
 #endif
 #ifdef XBOX_SCARLETT_DDS
 	,CONTAINER_SCARLETT_DDS
@@ -166,10 +184,15 @@ typedef struct ProcessTexturesParams
 	const char* mInExt;
 	TextureContainer mContainer;
 	TextureCompression mCompression;
+	ASTC mOverrideASTC;
+	DXT mOverrideBC;
 	TextureMipmap mGenerateMipmaps;
 	bool mConvertToSrgb;
 	GenerateMipmapsCallback pGenerateMipmapsCallback;
 	void* pCallbackUserData;
+
+	// Used for vMF with a normal texture (only single file mode for now)
+	const char* pRoughnessFilePath;
 
 	// Optional, leave null if you don't want this data
 	// User is in charge of freeing the memory of this array and internal elements

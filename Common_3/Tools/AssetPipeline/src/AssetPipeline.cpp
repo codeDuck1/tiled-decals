@@ -2291,10 +2291,18 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			{
 				texturesParams.mContainer = CONTAINER_DDS;
 			}
-			else if (STRCMP(flag, "--out-gnf"))
+			else if (STRCMP(flag, "--out-gnf-orbis"))
 			{
 #ifdef PROSPERO_GNF
-				texturesParams.mContainer = CONTAINER_GNF;
+				texturesParams.mContainer = CONTAINER_GNF_ORBIS;
+#else
+				LOGF(eERROR, "AssetPipeline wasn't compiled with Pospero GNF texture conversion support.");
+#endif
+			}
+			else if (STRCMP(flag, "--out-gnf-prospero"))
+			{
+#ifdef PROSPERO_GNF
+				texturesParams.mContainer = CONTAINER_GNF_PROSPERO;
 #else
 				LOGF(eERROR, "AssetPipeline wasn't compiled with Prospero GNF texture conversion support.");
 #endif
@@ -2311,9 +2319,44 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			{
 				texturesParams.mCompression = COMPRESSION_ASTC;
 			}
+			else if (STRCMP(flag, "--astc4x4"))
+			{
+				texturesParams.mCompression = COMPRESSION_ASTC;
+				texturesParams.mOverrideASTC = ASTC_4x4;
+			}
+			else if (STRCMP(flag, "--astc8x8"))
+			{
+				texturesParams.mCompression = COMPRESSION_ASTC;
+				texturesParams.mOverrideASTC = ASTC_8x8;
+			}
 			else if (STRCMP(flag, "--bc"))
 			{
 				texturesParams.mCompression = COMPRESSION_BC;
+			}
+			else if (STRCMP(flag, "--bc1"))
+			{
+				texturesParams.mCompression = COMPRESSION_BC;
+				texturesParams.mOverrideBC = DXT_BC1;
+			}
+			else if (STRCMP(flag, "--bc3"))
+			{
+				texturesParams.mCompression = COMPRESSION_BC;
+				texturesParams.mOverrideBC = DXT_BC3;
+			}
+			else if (STRCMP(flag, "--bc4"))
+			{
+				texturesParams.mCompression = COMPRESSION_BC;
+				texturesParams.mOverrideBC = DXT_BC4;
+			}
+			else if (STRCMP(flag, "--bc5"))
+			{
+				texturesParams.mCompression = COMPRESSION_BC;
+				texturesParams.mOverrideBC = DXT_BC5;
+			}
+			else if (STRCMP(flag, "--bc7"))
+			{
+				texturesParams.mCompression = COMPRESSION_BC;
+				texturesParams.mOverrideBC = DXT_BC7;
 			}
 			else if (STRCMP(flag, "--genmips"))
 			{
@@ -2322,6 +2365,10 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			else if (STRCMP(flag, "--srgb"))
 			{
 				texturesParams.mConvertToSrgb = true;
+			}
+			else if (STRCMP(flag, "--vmf"))
+			{
+				texturesParams.pRoughnessFilePath = assetParams->mFlags[++i];
 			}
 			else
 			{
