@@ -65,6 +65,7 @@ const char* gExtensions[] = {
 	"ktx"
 #ifdef PROSPERO_GNF
 	,"gnf"
+	,"gnf"
 #endif
 #ifdef XBOX_SCARLETT_DDS
 	,"dds"
@@ -107,18 +108,19 @@ TinyKtx_Callbacks ktxReadCallbacks
 	[](void* user) { return (int64_t)fsGetStreamSeekPosition((FileStream*)user); }
 };
 
-typedef struct ASTCCompressTextureParams
+typedef struct InputTextureData
 {
-	// ASTC block sizes
-	uint32_t mBlockX = 4;
-	uint32_t mBlockY = 4;
-	uint32_t mBlockZ = 1;
-} ASTCCompressTextureParams;
+	TextureDesc mDesc;
+	uint8_t* pData[MAX_MIPLEVELS];
+	uint32_t mDataSize[MAX_MIPLEVELS];
+	bool isCompressed;
+} InputTextureData;
 
 typedef struct CompressImageDescriptor
 {
-	ASTCCompressTextureParams mAstcParams;
 	TextureCompression mCompression;
+	ASTC mASTCCompression;
+	DXT mDXTCompression;
 } CompressImageDescriptor;
 
 uint8_t* ResizeImage(uint8_t* ppData, const uint32_t width, const uint32_t height, const uint32_t newWidth, const uint32_t newHeight, const uint32_t components, const uint32_t mip)
@@ -130,91 +132,295 @@ uint8_t* ResizeImage(uint8_t* ppData, const uint32_t width, const uint32_t heigh
 	return pResizedImageData;
 }
 
-TinyImageFormat GetAstcFormat(uint32_t blockX, uint32_t blockY, bool isSrgb)
+TinyImageFormat GetASTCFormat(ASTC astc, bool isSrgb)
 {
-	switch (blockX)
+	TinyImageFormat outFormat = TinyImageFormat_UNDEFINED;
+	switch (astc)
 	{
-	case 4:
-	{
-		return isSrgb ? TinyImageFormat_ASTC_4x4_SRGB : TinyImageFormat_ASTC_4x4_UNORM;
-	}
-	case 5:
-	{
-		switch (blockY)
-		{
-		case 4:
-			return isSrgb ? TinyImageFormat_ASTC_5x4_SRGB : TinyImageFormat_ASTC_5x4_UNORM;
-		case 5:
-			return isSrgb ? TinyImageFormat_ASTC_5x5_SRGB : TinyImageFormat_ASTC_5x5_UNORM;
-		default:
-			LOGF(eERROR, "Unsupported astc block size %ux%u", blockX, blockY);
-			return TinyImageFormat_UNDEFINED;
-		}
-	}
-	case 6:
-		switch (blockY)
-		{
-		case 5:
-			return isSrgb ? TinyImageFormat_ASTC_6x5_SRGB : TinyImageFormat_ASTC_6x5_UNORM;
-		case 6:
-			return isSrgb ? TinyImageFormat_ASTC_6x6_SRGB : TinyImageFormat_ASTC_6x6_UNORM;
-		default:
-			LOGF(eERROR, "Unsupported astc block size %ux%u", blockX, blockY);
-			return TinyImageFormat_UNDEFINED;
-		}
-	case 8:
-		switch (blockY)
-		{
-		case 5:
-			return isSrgb ? TinyImageFormat_ASTC_8x5_SRGB : TinyImageFormat_ASTC_8x5_UNORM;
-		case 6:
-			return isSrgb ? TinyImageFormat_ASTC_8x6_SRGB : TinyImageFormat_ASTC_8x6_UNORM;
-		case 8:
-			return isSrgb ? TinyImageFormat_ASTC_8x8_SRGB : TinyImageFormat_ASTC_8x8_UNORM;
-		default:
-			LOGF(eERROR, "Unsupported astc block size %ux%u", blockX, blockY);
-			return TinyImageFormat_UNDEFINED;
-		}
+	case ASTC_4x4:
+		outFormat = isSrgb ? TinyImageFormat_ASTC_4x4_SRGB : TinyImageFormat_ASTC_4x4_UNORM;
+		break;
+	case ASTC_8x8:
+		outFormat = isSrgb ? TinyImageFormat_ASTC_8x8_SRGB : TinyImageFormat_ASTC_8x8_UNORM;
+		break;
 	default:
-		LOGF(eERROR, "Unsupported astc block size %ux%u", blockX, blockY);
-		return TinyImageFormat_UNDEFINED;
+		LOGF(eERROR, "Unknown ASTC compression!");
 	}
+	return outFormat;
 }
 
-TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, TextureDesc* pDesc, ASTCCompressTextureParams* pAstcParams)
+TinyImageFormat GetBCFormat(DXT dxt, uint32_t channels, bool isSrgb, bool isSigned)
+{
+	TinyImageFormat outFormat = TinyImageFormat_UNDEFINED;
+	switch (dxt)
+	{
+	case DXT_BC1:
+		outFormat = isSrgb ? (channels < 4 ? TinyImageFormat_DXBC1_RGB_SRGB : TinyImageFormat_DXBC1_RGBA_SRGB)
+			: (channels < 4 ? TinyImageFormat_DXBC1_RGB_UNORM : TinyImageFormat_DXBC1_RGBA_UNORM);
+		break;
+	case DXT_BC3:
+		outFormat = isSrgb ? TinyImageFormat_DXBC3_SRGB : TinyImageFormat_DXBC3_UNORM;
+		break;
+	case DXT_BC4:
+		outFormat = isSigned ? TinyImageFormat_DXBC4_SNORM : TinyImageFormat_DXBC4_UNORM;
+		break;
+	case DXT_BC5:
+		outFormat = isSigned ? TinyImageFormat_DXBC5_SNORM : TinyImageFormat_DXBC5_UNORM;
+		break;
+	case DXT_BC7:
+		outFormat = isSrgb ? TinyImageFormat_DXBC7_SRGB : TinyImageFormat_DXBC7_UNORM;
+		break;
+	default:
+		LOGF(eERROR, "Unknown DXT compression!");
+	}
+
+	return outFormat;
+}
+
+
+TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, TextureDesc* pDesc, CompressImageDescriptor* pOutCompressImageDescriptor)
 {
 	const uint32_t channels = TinyImageFormat_ChannelCount(pDesc->mFormat);
 	TinyImageFormat outFormat = TinyImageFormat_UNDEFINED;
 	bool isSigned = TinyImageFormat_IsSigned(pDesc->mFormat);
 	bool isSrgb = TinyImageFormat_IsSRGB(pDesc->mFormat);
 
+	ASTC astcCompression = pTexturesParams->mOverrideASTC != ASTC_NONE ? pTexturesParams->mOverrideASTC : ASTC_4x4; // Default to ASTC_4x4
+	DXT dxtCopmression = DXT_NONE;
+
+	if (pTexturesParams->mOverrideBC == DXT_NONE)
+	{
+		if (channels == 1)
+		{
+			dxtCopmression = DXT_BC4;
+		}
+		else if (channels == 2)
+		{
+			dxtCopmression = DXT_BC5;
+		}
+		else
+		{
+			dxtCopmression = DXT_BC1; // Default to DXT_BC1
+		}
+	}
+	else
+	{
+		dxtCopmression = pTexturesParams->mOverrideBC;
+	}
+
+	pOutCompressImageDescriptor->mCompression = pTexturesParams->mCompression;
+	pOutCompressImageDescriptor->mASTCCompression = astcCompression;
+	pOutCompressImageDescriptor->mDXTCompression = dxtCopmression;
+
 	switch (pTexturesParams->mCompression)
 	{
 	case COMPRESSION_ASTC:
-		outFormat = GetAstcFormat(pAstcParams->mBlockX, pAstcParams->mBlockY, isSrgb);
+		outFormat = GetASTCFormat(astcCompression, isSrgb);
 		break;
 	case COMPRESSION_BC:
-		switch (channels)
-		{
-		case 1: outFormat = isSigned ? TinyImageFormat_DXBC4_SNORM : TinyImageFormat_DXBC4_UNORM; break;
-		default:
-		{
-			//TODO: handle DXBC formats
-			//TinyImageFormat_DXBC1_RGB_SRGB
-			//TinyImageFormat_DXBC1_RGBA_SRGB
-			//TinyImageFormat_DXBC3_SRGB
-			//TinyImageFormat_DXBC6H_SFLOAT
-			//TinyImageFormat_DXBC7_SRGB
-			outFormat = isSrgb ? TinyImageFormat_DXBC7_SRGB : TinyImageFormat_DXBC7_UNORM;
-		}
-		}
+		outFormat = GetBCFormat(dxtCopmression, channels, isSrgb, isSigned);
 		break;
 	default:
+		//TODO: handle DXBC formats
+		//TinyImageFormat_DXBC6H_SFLOAT
 		outFormat = pDesc->mFormat;
 		break;
 	}
 
 	return outFormat;
+}
+
+bool LoadTextureData(
+	ResourceDirectory resourceDir, 
+	const char* pFilepath,
+	const char* pExtension,
+	const ProcessTexturesParams* pTextureParams,
+	InputTextureData* pOut)
+{
+	ASSERT(pFilepath);
+	ASSERT(pOut);
+	ASSERT(pExtension);
+	ASSERT(pTextureParams);
+
+	bool success = true;
+
+	// Read input file
+	FileStream file = {};
+	if (!fsOpenStreamFromPath(resourceDir, pFilepath, FileMode(FM_READ | FM_ALLOW_READ), &file))
+	{
+		LOGF(eERROR, "Could not open file '%s'.", pFilepath);
+		success = false;
+		return success;
+	}
+
+	ssize_t fileSize = fsGetStreamFileSize(&file);
+	if (fileSize > INT32_MAX)
+	{
+		LOGF(eWARNING, "File '%s' exceeds max handled filesize, size: %zi max: %i", pFilepath, fileSize, INT32_MAX);
+		success = false;
+	}
+
+	if (STRCMP(pExtension, gExtensions[CONTAINER_KTX]))
+	{
+		TinyKtx_ContextHandle tinyKTXCtx = TinyKtx_CreateContext(&ktxReadCallbacks, (void*)&file);
+		bool headerOkay = TinyKtx_ReadHeader(tinyKTXCtx);
+		if (!headerOkay)
+		{
+			TinyKtx_DestroyContext(tinyKTXCtx);
+			success = false;
+			return success;
+		}
+
+		pOut->mDesc.mWidth = TinyKtx_Width(tinyKTXCtx);
+		pOut->mDesc.mHeight = TinyKtx_Height(tinyKTXCtx);
+		pOut->mDesc.mDepth = max(1U, TinyKtx_Depth(tinyKTXCtx));
+		pOut->mDesc.mArraySize = max(1U, TinyKtx_ArraySlices(tinyKTXCtx));
+		pOut->mDesc.mMipLevels = max(1U, TinyKtx_NumberOfMipmaps(tinyKTXCtx));
+		pOut->mDesc.mFormat = TinyImageFormat_FromTinyKtxFormat(TinyKtx_GetFormat(tinyKTXCtx));
+		pOut->mDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		pOut->mDesc.mSampleCount = SAMPLE_COUNT_1;
+
+		if (pOut->mDesc.mFormat == TinyImageFormat_UNDEFINED)
+		{
+			TinyKtx_DestroyContext(tinyKTXCtx);
+			success = false;
+		}
+
+		if (TinyKtx_IsCubemap(tinyKTXCtx))
+		{
+			pOut->mDesc.mArraySize *= 6;
+			pOut->mDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		}
+
+		pOut->isCompressed = TinyImageFormat_IsCompressed(pOut->mDesc.mFormat);
+
+		for (uint32_t mip = 0; mip < pOut->mDesc.mMipLevels; ++mip)
+		{
+			pOut->mDataSize[mip] = TinyKtx_ImageSize(tinyKTXCtx, mip);
+			pOut->pData[mip] = (uint8_t*)tf_malloc(pOut->mDataSize[mip]);
+			memcpy(pOut->pData[mip], (uint8_t*)TinyKtx_ImageRawData(tinyKTXCtx, mip), pOut->mDataSize[mip]);
+		}
+
+		TinyKtx_DestroyContext(tinyKTXCtx);
+	}
+	else if (STRCMP(pExtension, gExtensions[CONTAINER_DDS]))
+	{
+		TinyDDS_ContextHandle tinyDDSCtx = TinyDDS_CreateContext(&ddsReadCallbacks, (void*)&file);
+		bool headerOkay = TinyDDS_ReadHeader(tinyDDSCtx);
+		if (!headerOkay)
+		{
+			TinyDDS_DestroyContext(tinyDDSCtx);
+			LOGF(eERROR, "Could not load dds texture information '%s'.", pFilepath);
+			success = false;
+		}
+
+		pOut->mDesc.mWidth = TinyDDS_Width(tinyDDSCtx);
+		pOut->mDesc.mHeight = TinyDDS_Height(tinyDDSCtx);
+		pOut->mDesc.mDepth = max(1U, TinyDDS_Depth(tinyDDSCtx));
+		pOut->mDesc.mArraySize = max(1U, TinyDDS_ArraySlices(tinyDDSCtx));
+		pOut->mDesc.mMipLevels = max(1U, TinyDDS_NumberOfMipmaps(tinyDDSCtx));
+		pOut->mDesc.mFormat = TinyImageFormat_FromTinyDDSFormat(TinyDDS_GetFormat(tinyDDSCtx));
+		pOut->mDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		pOut->mDesc.mSampleCount = SAMPLE_COUNT_1;
+
+		if (pOut->mDesc.mFormat == TinyImageFormat_UNDEFINED)
+		{
+			TinyDDS_DestroyContext(tinyDDSCtx);
+			success = false;
+		}
+
+		if (TinyDDS_IsCubemap(tinyDDSCtx))
+		{
+			pOut->mDesc.mArraySize *= 6;
+			pOut->mDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		}
+
+		pOut->isCompressed = TinyImageFormat_IsCompressed(pOut->mDesc.mFormat);
+
+		for (uint32_t mip = 0; mip < pOut->mDesc.mMipLevels; ++mip)
+		{
+			pOut->mDataSize[mip] = TinyDDS_ImageSize(tinyDDSCtx, mip);
+			pOut->pData[mip] = (uint8_t*)tf_malloc(pOut->mDataSize[mip]);
+			memcpy(pOut->pData[mip], (uint8_t*)TinyDDS_ImageRawData(tinyDDSCtx, mip), pOut->mDataSize[mip]);
+		}
+
+		TinyDDS_DestroyContext(tinyDDSCtx);
+	}
+	else
+	{	
+		uint8_t* pFileData = (uint8_t*)tf_malloc(fileSize);
+		ssize_t fileReadBytes = fsReadFromStream(&file, pFileData, fileSize);
+
+		if (fileSize != fileReadBytes)
+		{
+			LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", pFilepath , fileReadBytes, fileSize);
+			success = false;
+
+		}
+
+		// TODO: Adjust output format based on HDR image or not
+		// Check if input texture is a HDR image
+		//if (pInFileData)
+		//{
+		//	isHdr = (stbi_is_hdr_from_memory(pInFileData, (int32_t)inFileSize) != 0);
+		//}
+		int32_t componentCount = 0;
+		int32_t forceComponents = 0; // Optional to foce loading a certain amount of channels
+
+		int32_t imageWidth = 0;
+		int32_t imageHeight = 0;
+		int32_t imageDepth = 1; //TODO: support loading 3D images stbi_image seems not to support this?
+		stbi_info_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount);
+
+		// TODO: Check which combinations needs forced channels
+		if (pTextureParams->mCompression != TextureCompression::COMPRESSION_NONE)
+		{
+			if (componentCount == 2 || componentCount == 3)
+				forceComponents = 4;
+		}
+		else
+		{
+			// DDS container srgb only supports 4 components
+			// KTX container with srgb doesn't support 3 components (at least gives some issues on Android)
+			if (pTextureParams->mConvertToSrgb)
+			{
+				forceComponents = 4;
+			}
+		}
+
+		pOut->pData[0] = stbi_load_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+		pOut->mDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
+
+		pOut->mDesc.mWidth = imageWidth;
+		pOut->mDesc.mHeight = imageHeight;
+		pOut->mDesc.mDepth = imageDepth;
+
+		pOut->mDesc.mMipLevels = 1;
+		pOut->mDesc.mArraySize = 1;
+		pOut->mDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+
+		switch (forceComponents ? forceComponents : componentCount)
+		{
+		case 1: pOut->mDesc.mFormat = TinyImageFormat_R8_UNORM; break;
+		case 2: pOut->mDesc.mFormat = TinyImageFormat_R8G8_UNORM; break;
+		case 3: pOut->mDesc.mFormat = TinyImageFormat_R8G8B8_UNORM; break;
+		case 4: pOut->mDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM; break;
+
+		default:
+			LOGF(LogLevel::eERROR, "Unknown component count {%d} from input texture {%s}", componentCount, pFilepath);
+		}
+
+
+		// Release loaded input file data
+		if (pFileData)
+		{
+			tf_free(pFileData);
+		}
+	}
+
+	fsCloseStream(&file);
+
+	return success;
 }
 
 bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_MIPLEVELS], uint32_t* pCompressedSize, CompressImageDescriptor* pDesc, TextureDesc* pTexDesc)
@@ -223,10 +429,8 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 	ASSERT(pDesc);
 	ASSERT(pTexDesc->mWidth && pTexDesc->mHeight); // widht/height cannot be 0
 
-	//TODO: variable block size for ISPC texture encoder (supports up to blocksize 8x8)
-	const uint32_t blockSizeX = pDesc->mAstcParams.mBlockX;
-	const uint32_t blockSizeY = pDesc->mAstcParams.mBlockY;
-	const uint32_t blockSizeZ = pDesc->mAstcParams.mBlockZ;
+	const uint32_t blockSizeX = pDesc->mASTCCompression == ASTC_4x4 ? 4 : 8;
+	const uint32_t blockSizeY = pDesc->mASTCCompression == ASTC_4x4 ? 4 : 8;
 	const uint32_t channels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
 	ASSERT(channels >= 3); // ISPC astc compression requires atleast 3 channels
 
@@ -251,7 +455,6 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 	{
 		uint32_t width = max(1u, (pTexDesc->mWidth >> i));
 		uint32_t height = max(1u, (pTexDesc->mHeight >> i));
-		const uint32_t depth = max(1u, (pTexDesc->mDepth >> i));
 		uint8_t* pData = NULL;
 
 		bool padded = false;
@@ -293,10 +496,9 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 
 		const uint32_t xblocks = (width + blockSizeX - 1) / blockSizeX;
 		const uint32_t yblocks = (height + blockSizeY - 1) / blockSizeY;
-		const uint32_t zblocks = (depth + blockSizeZ - 1) / blockSizeZ;
 		const uint32_t bytesPerBlock = 16;
 
-		pCompressedSize[i] = xblocks * yblocks * zblocks * bytesPerBlock;
+		pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
 		ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
 
 		rgba_surface input;
@@ -359,30 +561,44 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 {
 	ASSERT(ppData[0]);
 	ASSERT(pDesc);
-	ASSERT(pTexDesc->mWidth && pTexDesc->mHeight); // widht/height cannot be 0
+	ASSERT(pTexDesc->mWidth && pTexDesc->mHeight); // width/height cannot be 0
 
+	const uint32_t blockSize = 4;
 	BCCompressionFunc bcCompress = CompressBlocksBC7_alpha_fast;
 	uint32_t bytesPerBlock = 16;
 
-	uint32_t channels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
-	switch (channels)
+	uint32_t inputChannels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
+	uint32_t requiredInputChannels = 4;
+
+	//-LDR input is 32 bit / pixel(sRGB), HDR is 64 bit / pixel(half float)
+	//	- for BC4 input is 8bit / pixel(R8), for BC5 input is 16bit / pixel(RG8)
+	//	- dst buffer must be allocated with enough space for the compressed texture
+
+	switch (pDesc->mDXTCompression)
 	{
-	case 1: bcCompress = CompressBlocksBC4; bytesPerBlock = 8; break;
-	case 2: LOGF(LogLevel::eWARNING, "Two channel input texture compression not yet supported!");  ASSERT(false); break;
+	case DXT_BC1:
+		bcCompress = CompressBlocksBC1;
+		bytesPerBlock = 8;
+		break;
+	case DXT_BC3:
+		bcCompress = CompressBlocksBC3;
+		break;
+	case DXT_BC4:
+		bcCompress = CompressBlocksBC4; 
+		bytesPerBlock = 8; 
+		requiredInputChannels = 1;
+		break;
+	case DXT_BC5:
+		bcCompress = CompressBlocksBC5;
+		requiredInputChannels = 2;
+		break;
+	case DXT_BC7:
+		bcCompress = inputChannels > 3 ? CompressBlocksBC7_alpha_fast : CompressBlocksBC7_fast;
+		break;
 	default:
-		//TODO:
-		// - selectable profiles
-		// - alpha or non alpha (ignored)
-		// - BC3 or BC1 if requested
-
-		// For now use BC7 compression as default
-		bcCompress = CompressBlocksBC7_alpha_fast;
-		bytesPerBlock = 16;
+		ASSERT(false || "Unknown BC compression request");
 	}
-
-	const uint32_t blockSizeX = 4;
-	const uint32_t blockSizeY = 4;
-	const uint32_t blockSizeZ = 4;
+	ASSERT(requiredInputChannels <= inputChannels || "Input should always have more data available");
 
 	// Store if texture mip 0 is padded and use that in the and for the texture descriptor
 	uint32_t adjustedWidth = pTexDesc->mWidth;
@@ -392,26 +608,25 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 	{
 		uint32_t width = max(1u, (pTexDesc->mWidth >> i));
 		uint32_t height = max(1u, (pTexDesc->mHeight >> i));
-		const uint32_t depth = max(1u, (pTexDesc->mDepth >> i));
 		uint8_t* pData = NULL;
 		bool padded = false;
 
-		if (width % blockSizeX != 0 || height % blockSizeY != 0)
+		if (width % blockSize != 0 || height % blockSize != 0)
 		{
 			rgba_surface input;
 			input.width = width;
 			input.height = height;
-			input.stride = width * channels;
+			input.stride = width * inputChannels;
 			input.ptr = ppData[i];
 
-			uint32_t resizedImageWidth = width % blockSizeX == 0 ? width : width + (blockSizeX - width % blockSizeX);
-			uint32_t resizedImageHeight = height % blockSizeY == 0 ? height : height + (blockSizeY - height % blockSizeY);
+			uint32_t resizedImageWidth = width % blockSize == 0 ? width : width + (blockSize - width % blockSize);
+			uint32_t resizedImageHeight = height % blockSize == 0 ? height : height + (blockSize - height % blockSize);
 
-			pData = (uint8_t*)tf_malloc(resizedImageWidth*resizedImageHeight*channels);
+			pData = (uint8_t*)tf_malloc(resizedImageWidth*resizedImageHeight* inputChannels);
 			rgba_surface input_padded;
 			input_padded.width = resizedImageWidth;
 			input_padded.height = resizedImageHeight;
-			input_padded.stride = resizedImageWidth * channels;
+			input_padded.stride = resizedImageWidth * inputChannels;
 			input_padded.ptr = pData;
 
 			ReplicateBorders(&input_padded, &input, 0, 0, 32 /* or 64 */);
@@ -432,19 +647,32 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 			pData = ppData[i];
 		}
 
-		const uint32_t xblocks = (width + blockSizeX - 1) / blockSizeX;
-		const uint32_t yblocks = (height + blockSizeY - 1) / blockSizeY;
-		const uint32_t zblocks = (depth + blockSizeZ - 1) / blockSizeZ;
+		const uint32_t xblocks = (width + blockSize - 1) / blockSize;
+		const uint32_t yblocks = (height + blockSize - 1) / blockSize;
 
 
-		pCompressedSize[i] = xblocks * yblocks * zblocks * bytesPerBlock;
+		pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
 		ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
 
+		// Reorder data
+		if (requiredInputChannels != inputChannels)
+		{
+			const uint32_t pixelCount = width * height;
+			for (uint32_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex)
+			{
+				uint32_t inputDataIndex = pixelIndex * inputChannels;
+				uint32_t outputDataIndex = pixelIndex * requiredInputChannels;
+				for (uint32_t reorderChannel = 0; reorderChannel < requiredInputChannels; ++reorderChannel)
+				{
+					pData[outputDataIndex + reorderChannel] = pData[inputDataIndex + reorderChannel];
+				}
+			}
+		}
 
 		rgba_surface input;
 		input.width = width;
 		input.height = height;
-		input.stride = width * channels;
+		input.stride = width * requiredInputChannels;
 		input.ptr = pData;
 
 		bcCompress(&input, ppOutCompressed[i]);
@@ -533,10 +761,145 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
 
 }
 
-typedef struct TextureFoundData
+void GenerateVMFFilteredMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextureDesc, uint32_t channelCount, void* pUserData)
 {
+	ASSERT(channelCount > 2 || "Minimum of 3 channels input is required");
 
-} TextureFoundData;
+	const uint32_t width = pTextureDesc->mWidth;
+	const uint32_t height = pTextureDesc->mHeight;
+	const uint32_t numLevels = max((uint32_t)log2(width), (uint32_t)log2(height)) + 1u;
+	pTextureDesc->mMipLevels = numLevels;
+
+	vec3* rData[MAX_MIPLEVELS];
+	rData[0] = (vec3*)pUserData;
+
+	for (uint32_t mipMap = 1; mipMap < numLevels; ++mipMap)
+	{
+		uint32_t prevWidth = max(width >> (mipMap - 1u), 1u);
+		uint32_t prevHeight = max(height >> (mipMap - 1u), 1u);
+		uint32_t mipWidth = max(width >> mipMap, 1u);
+		uint32_t mipHeight = max(height >> mipMap, 1u);
+		rData[mipMap] = (vec3*)tf_malloc(mipWidth * mipHeight * sizeof(vec3));
+		ppData[mipMap] = (uint8_t*)tf_malloc(mipWidth * mipHeight * channelCount);
+
+		for (uint32_t y = 0; y < mipHeight; ++y)
+		{
+			for (uint32_t x = 0; x < mipWidth; ++x)
+			{
+				const uint32_t mipPixelIndex = x + y * mipWidth;
+				const float xCenter =clamp((x << 1) + 0.5f, 0.0f, prevWidth - 1.0f);
+				const float yCenter = clamp((y << 1) + 0.5f, 0.0f, prevHeight - 1.0f);
+				float xl = floorf(xCenter);
+				float xu = ceilf(xCenter);
+				float yl = floorf(yCenter);
+				float yu = ceilf(yCenter);
+				
+				// bilinear interpolation
+				vec3 xlValue = rData[mipMap - 1][(uint32_t)(xl + yl * prevWidth)];
+				vec3 xuValue = rData[mipMap - 1][(uint32_t)(xu + yl * prevWidth)];
+
+				vec3 ylValue = rData[mipMap - 1][(uint32_t)(xl + yu * prevWidth)];
+				vec3 yuValue = rData[mipMap - 1][(uint32_t)(xu + yu * prevWidth)];
+
+				vec3 horizontalL = xlValue * (xu - xCenter) / (xu - xl) + xuValue * (xCenter - xl) / (xu - xl);
+				vec3 horizontalU = ylValue* (xu - xCenter) / (xu - xl) + yuValue * (xCenter - xl) / (xu - xl);
+
+				vec3 rFiltered = horizontalL* (yu - yCenter) / (yu - yl) + horizontalU * (yCenter - yl) / (yu - yl);
+
+				rData[mipMap][mipPixelIndex] = rFiltered;
+				rFiltered = normalize(rFiltered);
+				// Move normal back to range [0, 1]
+				rFiltered = rFiltered * 0.5f + vec3(0.5f);
+
+				const uint32_t mipChannelIndex = mipPixelIndex * channelCount;
+				ppData[mipMap][mipChannelIndex + 0] = (uint8_t)(fmaxf(fminf(1.0f, rFiltered[0]), 0.0f) * (float)UINT8_MAX + 0.5f);
+				ppData[mipMap][mipChannelIndex + 1] = (uint8_t)(fmaxf(fminf(1.0f, rFiltered[1]), 0.0f) * (float)UINT8_MAX + 0.5f);
+				ppData[mipMap][mipChannelIndex + 3] = (uint8_t)(fmaxf(fminf(1.0f, rFiltered[2]), 0.0f) * (float)UINT8_MAX + 0.5f);
+			} 
+		}
+	}
+
+	for (uint32_t mipMap = 1; mipMap < numLevels; ++mipMap)
+	{
+		tf_free(rData[mipMap]);
+	}
+}
+
+bool GenerateVMFLayer(InputTextureData* pNormalTextureData, InputTextureData* pRoughnessTextureData, vec3* rData)
+{
+	ASSERT(pNormalTextureData);
+	ASSERT(pRoughnessTextureData);
+
+	bool success = true;
+
+	/////////////////////////////////
+	// Validate input
+	/////////////////////////////////
+	if (pNormalTextureData->isCompressed || pRoughnessTextureData->isCompressed)
+	{
+		LOGF(LogLevel::eERROR, "%s: Compressed input data given, requires uncompressed texture data!", __FUNCTION__);
+		success = false;
+	}
+
+	if (pNormalTextureData->mDesc.mWidth != pRoughnessTextureData->mDesc.mWidth || pNormalTextureData->mDesc.mHeight != pRoughnessTextureData->mDesc.mHeight)
+	{
+		LOGF(LogLevel::eERROR, "%s: width/height of normal {%u/%u} and roughness {%u/%u} texture do not match!",
+			__FUNCTION__,
+			pNormalTextureData->mDesc.mWidth,
+			pNormalTextureData->mDesc.mHeight,
+			pRoughnessTextureData->mDesc.mWidth,
+			pRoughnessTextureData->mDesc.mHeight);
+
+		success = false;
+	}
+
+	const uint32_t normalTextureChannels = TinyImageFormat_ChannelCount(pNormalTextureData->mDesc.mFormat);
+	const uint32_t roughnessTextureChannels = TinyImageFormat_ChannelCount(pRoughnessTextureData->mDesc.mFormat);
+	if (normalTextureChannels < 3)
+	{
+		LOGF(LogLevel::eERROR, "%s: Normal input texture has to few channels %u!",
+			__FUNCTION__, normalTextureChannels);
+		success = false;
+	}
+
+	/////////////////////////////////
+	// Generate layer
+	/////////////////////////////////
+	if (success)
+	{
+		for (uint32_t y = 0; y < pNormalTextureData->mDesc.mHeight; ++y)
+		{
+			for (uint32_t x = 0; x < pNormalTextureData->mDesc.mWidth; ++x)
+			{
+				const uint32_t pixelIndex = x + y * pNormalTextureData->mDesc.mWidth;
+				const uint32_t pixelIndexNormal = pixelIndex * normalTextureChannels;
+				const uint32_t pixelIndexRoughness = pixelIndex * roughnessTextureChannels;
+
+				vec3 normal = vec3(
+					pNormalTextureData->pData[0][pixelIndexNormal + 0] / (float)UINT8_MAX,
+					pNormalTextureData->pData[0][pixelIndexNormal + 1] / (float)UINT8_MAX,
+					pNormalTextureData->pData[0][pixelIndexNormal + 2] / (float)UINT8_MAX
+				);
+
+				// Set normal to range [-1.0, 1.0]
+				normal = normal * 2.0f - vec3(1.0f);
+
+				// TODO Optional: Give channel to look into for the rougness value as argument
+				// For now expect the first channel to contain the actuall roughness value
+				const float roughnessValue = pRoughnessTextureData->pData[0][pixelIndexRoughness + 0] / (float)UINT8_MAX;
+
+				// Convert to r form
+				const float invLambda = 0.5f * roughnessValue * roughnessValue;
+				const float exp2l = exp(-2.0f / invLambda);
+				const float cothLambda = invLambda > 0.1f ? (1.0f + exp2l) / (1.0f - exp2l): 1.0f;
+				vec3 r = normal * (cothLambda - invLambda);
+				rData[pixelIndex] = r;
+			}
+		}
+	}
+
+	return success;
+}
 
 void onTextureFound(ResourceDirectory resourceDir, const char* filename, void* pUserData)
 {
@@ -552,7 +915,6 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 	// - HDR texture support
 
 	bool error = false;
-
 	// Get all image files
 	bstring* inputImgFileNames = NULL;
 
@@ -569,13 +931,9 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 	for (uint32_t i = 0; i < imgFileCount; ++i)
 	{
-		bool isCompressedInput = false;
-
 		TinyImageFormat outFormat = TinyImageFormat_UNDEFINED;
-
-		TextureDesc textureDesc = {};
-		uint8_t* pImageData[MAX_MIPLEVELS] = { NULL };
-		uint32_t imageDataSize[MAX_MIPLEVELS] = { 0 };
+		ProcessTexturesParams copyTextureParams = *texturesParams;
+		bool useVMF = copyTextureParams.pRoughnessFilePath != NULL;
 
 		const char* inFileName = (char*)inputImgFileNames[i].data;
 
@@ -614,276 +972,95 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			}
 		}
 
-		LOGF(eINFO, "Converting texture %s from .%s to .%s", inFileName, texturesParams->mInExt, "tex");
-
-		// Read input file
-		FileStream inFile = {};
-		if (!fsOpenStreamFromPath(assetParams->mRDInput, inFileName, FileMode(FM_READ | FM_ALLOW_READ), &inFile))
-		{
-			LOGF(eERROR, "Could not open file '%s'.", inFileName);
-			error = true;
-			continue;
-		}
-
-		ssize_t inFileSize = fsGetStreamFileSize(&inFile);
-		if (inFileSize > INT32_MAX)
-		{
-			LOGF(eWARNING, "File '%s' exceeds max handled filesize, size: %zi max: %i", inFileName, inFileSize, INT32_MAX);
-			error = true;
-		}
+		LOGF(eINFO, "Converting texture %s from .%s to .%s", inFileName, copyTextureParams.mInExt, "tex");
 
 		/////////////////////////////////
 		// Load raw image data
 		////////////////////////////////
-
-		uint8_t* pInFileData = nullptr;
-		ssize_t inFileReadBytes = 0;
-
-#ifdef PROSPERO_GNF
-		if (texturesParams->mContainer == CONTAINER_GNF)
+		InputTextureData inputTextureData = {};		
+		if (!LoadTextureData(assetParams->mRDInput, inFileName, inExtension, &copyTextureParams, &inputTextureData))
 		{
-			pInFileData = (uint8_t*)tf_malloc(inFileSize);
-			inFileReadBytes = fsReadFromStream(&inFile, pInFileData, inFileSize);
-
-			if (inFileSize != inFileReadBytes)
-			{
-				LOGF(eERROR, "Could not read all bytes from file '%s' %ul/%ul", inFileName, inFileReadBytes, inFileSize);
-				error = true;
-			}
+			error = true;
+			continue;
 		}
-#endif
 
-		if (STRCMP(inExtension, gExtensions[CONTAINER_KTX]))
+		/////////////////////////////////
+		// vMF
+		/////////////////////////////////
+		vec3* rData = nullptr;
+
+		if (useVMF)
 		{
-			TinyKtx_ContextHandle tinyKTXCtx = TinyKtx_CreateContext(&ktxReadCallbacks, (void*)&inFile);
-			bool headerOkay = TinyKtx_ReadHeader(tinyKTXCtx);
-			if (!headerOkay)
+			InputTextureData inputRoughnessTextureData = {};
+			if (!LoadTextureData(assetParams->mRDInput, copyTextureParams.pRoughnessFilePath, inExtension, &copyTextureParams, &inputRoughnessTextureData))
 			{
-				TinyKtx_DestroyContext(tinyKTXCtx);
 				error = true;
 				continue;
 			}
 
-			textureDesc.mWidth = TinyKtx_Width(tinyKTXCtx);
-			textureDesc.mHeight = TinyKtx_Height(tinyKTXCtx);
-			textureDesc.mDepth = max(1U, TinyKtx_Depth(tinyKTXCtx));
-			textureDesc.mArraySize = max(1U, TinyKtx_ArraySlices(tinyKTXCtx));
-			textureDesc.mMipLevels = max(1U, TinyKtx_NumberOfMipmaps(tinyKTXCtx));
-			textureDesc.mFormat = TinyImageFormat_FromTinyKtxFormat(TinyKtx_GetFormat(tinyKTXCtx));
-			textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-			textureDesc.mSampleCount = SAMPLE_COUNT_1;
+			rData = (vec3*)tf_malloc(inputTextureData.mDesc.mWidth * inputTextureData.mDesc.mHeight * sizeof(vec3));
 
-			if (textureDesc.mFormat == TinyImageFormat_UNDEFINED)
+			if (!GenerateVMFLayer(&inputTextureData, &inputRoughnessTextureData, rData))
 			{
-				TinyKtx_DestroyContext(tinyKTXCtx);
 				error = true;
-				continue;
 			}
 
-			if (TinyKtx_IsCubemap(tinyKTXCtx))
+			//Release rougness texture data
+			for (size_t mip = 0; mip < inputTextureData.mDesc.mMipLevels; ++mip)
 			{
-				textureDesc.mArraySize *= 6;
-				textureDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
+				tf_free(inputRoughnessTextureData.pData[mip]);
+				inputRoughnessTextureData.pData[mip] = NULL;
+				inputRoughnessTextureData.mDataSize[mip] = 0;
 			}
 
-			isCompressedInput = TinyImageFormat_IsCompressed(textureDesc.mFormat);
+			copyTextureParams.pCallbackUserData = rData;
+			copyTextureParams.mGenerateMipmaps = TextureMipmap::MIPMAP_CUSTOM;
+			copyTextureParams.pGenerateMipmapsCallback = GenerateVMFFilteredMipmaps;
 
-#ifdef PROSPERO_GNF
-			if (texturesParams->mContainer != CONTAINER_GNF)
+			if (copyTextureParams.mCompression == COMPRESSION_BC && copyTextureParams.mOverrideBC == DXT_NONE)
 			{
-#endif
-				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
-				{
-					imageDataSize[mip] = TinyKtx_ImageSize(tinyKTXCtx, mip);
-					pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
-					memcpy(pImageData[mip], (uint8_t*)TinyKtx_ImageRawData(tinyKTXCtx, mip), imageDataSize[mip]);
-				}
-#ifdef PROSPERO_GNF
-			}
-#endif
-
-			TinyKtx_DestroyContext(tinyKTXCtx);
-		}
-		else if (STRCMP(inExtension, gExtensions[CONTAINER_DDS]))
-		{
-			TinyDDS_ContextHandle tinyDDSCtx = TinyDDS_CreateContext(&ddsReadCallbacks, (void*)&inFile);
-			bool headerOkay = TinyDDS_ReadHeader(tinyDDSCtx);
-			if (!headerOkay)
-			{
-				TinyDDS_DestroyContext(tinyDDSCtx);
-				LOGF(eERROR, "Could not load dds texture information '%s'.", inFileName);
-				error = true;
-				continue;
-			}
-
-			textureDesc.mWidth = TinyDDS_Width(tinyDDSCtx);
-			textureDesc.mHeight = TinyDDS_Height(tinyDDSCtx);
-			textureDesc.mDepth = max(1U, TinyDDS_Depth(tinyDDSCtx));
-			textureDesc.mArraySize = max(1U, TinyDDS_ArraySlices(tinyDDSCtx));
-			textureDesc.mMipLevels = max(1U, TinyDDS_NumberOfMipmaps(tinyDDSCtx));
-			textureDesc.mFormat = TinyImageFormat_FromTinyDDSFormat(TinyDDS_GetFormat(tinyDDSCtx));
-			textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-			textureDesc.mSampleCount = SAMPLE_COUNT_1;
-
-			if (textureDesc.mFormat == TinyImageFormat_UNDEFINED)
-			{
-				TinyDDS_DestroyContext(tinyDDSCtx);
-				error = true;
-				continue;
-			}
-
-			if (TinyDDS_IsCubemap(tinyDDSCtx))
-			{
-				textureDesc.mArraySize *= 6;
-				textureDesc.mDescriptors |= DESCRIPTOR_TYPE_TEXTURE_CUBE;
-			}
-
-			isCompressedInput = TinyImageFormat_IsCompressed(textureDesc.mFormat);
-
-#ifdef PROSPERO_GNF
-			if (texturesParams->mContainer != CONTAINER_GNF)
-			{
-#endif
-				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
-				{
-					imageDataSize[mip] = TinyDDS_ImageSize(tinyDDSCtx, mip);
-					pImageData[mip] = (uint8_t*)tf_malloc(imageDataSize[mip]);
-					memcpy(pImageData[mip], (uint8_t*)TinyDDS_ImageRawData(tinyDDSCtx, mip), imageDataSize[mip]);
-				}
-#ifdef PROSPERO_GNF
-			}
-#endif
-
-			TinyDDS_DestroyContext(tinyDDSCtx);
-		}
-		else
-		{
-#ifdef PROSPERO_GNF
-			if (!pInFileData)
-			{
-#endif
-				pInFileData = (uint8_t*)tf_malloc(inFileSize);
-				inFileReadBytes = fsReadFromStream(&inFile, pInFileData, inFileSize);
-
-				if (inFileSize != inFileReadBytes)
-				{
-					LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", inFileName, inFileReadBytes, inFileSize);
-					error = true;
-				}
-#ifdef PROSPERO_GNF
-			}
-#endif
-
-			// TODO: Adjust output format based on HDR image or not
-			// Check if input texture is a HDR image
-			//if (pInFileData)
-			//{
-			//	isHdr = (stbi_is_hdr_from_memory(pInFileData, (int32_t)inFileSize) != 0);
-			//}
-			int32_t componentCount = 0;
-			int32_t forceComponents = 0; // Optional to foce loading a certain amount of channels
-
-			int32_t imageWidth = 0;
-			int32_t imageHeight = 0;
-			int32_t imageDepth = 1; //TODO: support loading 3D images stbi_image seems not to support this?
-			stbi_info_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount);
-
-			// TODO: Check which combinations needs forced channels
-			if (texturesParams->mCompression != TextureCompression::COMPRESSION_NONE )
-			{
-				if (componentCount == 2 || componentCount == 3)
-					forceComponents = 4;
-			}
-			else
-			{
-				// DDS container srgb only supports 4 components
-				// KTX container with srgb doesn't support 3 components (at least gives some issues on Android)
-				if (texturesParams->mConvertToSrgb)
-				{
-#ifdef PROSPERO_GNF
-					if (texturesParams->mContainer != CONTAINER_GNF)
-#endif
-						forceComponents = 4;
-				}
-			}
-
-#ifdef PROSPERO_GNF
-			if (texturesParams->mContainer != CONTAINER_GNF)
-			{
-#endif
-				pImageData[0] = stbi_load_from_memory(pInFileData, (int32_t)inFileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-				imageDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
-#ifdef PROSPERO_GNF
-			}
-#endif
-
-			textureDesc.mWidth = imageWidth;
-			textureDesc.mHeight = imageHeight;
-			textureDesc.mDepth = imageDepth;
-
-			textureDesc.mMipLevels = 1;
-			textureDesc.mArraySize = 1;
-			textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-
-			switch (forceComponents ? forceComponents : componentCount)
-			{
-				case 1: textureDesc.mFormat = TinyImageFormat_R8_UNORM; break;
-				case 2: textureDesc.mFormat = TinyImageFormat_R8G8_UNORM; break;
-				case 3: textureDesc.mFormat = TinyImageFormat_R8G8B8_UNORM; break;
-				case 4: textureDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM; break;
-
-				default:
-					LOGF(LogLevel::eERROR, "Unknown component count {%d} from input image {%s}", componentCount, inFileName);
-			}
-
-
-			// Release loaded input file data
-			if (pInFileData)
-			{
-#ifdef PROSPERO_GNF
-				if (texturesParams->mContainer != CONTAINER_GNF)
-#endif
-					tf_free(pInFileData);
+				LOGF(eINFO, "Using DXT_BC5 compression for vMF output");
+				copyTextureParams.mOverrideBC = DXT_BC5;
 			}
 		}
-
-#ifdef PROSPERO_GNF
-		if (texturesParams->mContainer != CONTAINER_GNF)
-#endif
-			fsCloseStream(&inFile);
 
 		/////////////////////////////////
 		// Convert to srgb
 		/////////////////////////////////
-		if (texturesParams->mConvertToSrgb && !TinyImageFormat_IsSRGB(textureDesc.mFormat) && !isCompressedInput)
+		if (copyTextureParams.mConvertToSrgb && !TinyImageFormat_IsSRGB(inputTextureData.mDesc.mFormat) && !inputTextureData.isCompressed && !useVMF)
 		{
-			if (pImageData[0])
+			if (inputTextureData.pData[0])
 			{
-				ConvertToSrgb(pImageData, imageDataSize, &textureDesc);
+				ConvertToSrgb(inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc);
 			}
 
-			textureDesc.mFormat = TinyImageFormat_ToSRGB(textureDesc.mFormat);
+			inputTextureData.mDesc.mFormat = TinyImageFormat_ToSRGB(inputTextureData.mDesc.mFormat);
 		}
 
 		/////////////////////////////////
 		// Generate mipmaps
 		/////////////////////////////////
-		if (texturesParams->mGenerateMipmaps == MIPMAP_CUSTOM)
+		if (copyTextureParams.mGenerateMipmaps == MIPMAP_CUSTOM)
 		{
-			ASSERT(texturesParams->pGenerateMipmapsCallback && "MIPMAP_CUSTOM requires pGenerateMipmapsCallback to be set");
-			if (pImageData[0])
+			ASSERT(copyTextureParams.pGenerateMipmapsCallback && "MIPMAP_CUSTOM requires pGenerateMipmapsCallback to be set");
+			if (inputTextureData.pData[0])
 			{
-				uint32_t channels = TinyImageFormat_ChannelCount(textureDesc.mFormat);
-				texturesParams->pGenerateMipmapsCallback(pImageData, imageDataSize, &textureDesc, channels, texturesParams->pCallbackUserData);
+				uint32_t channels = TinyImageFormat_ChannelCount(inputTextureData.mDesc.mFormat);
+				copyTextureParams.pGenerateMipmapsCallback(inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc, channels, copyTextureParams.pCallbackUserData);
 			}
 		}
 
-		if (texturesParams->mGenerateMipmaps == MIPMAP_DEFAULT && textureDesc.mMipLevels <= 1 && !isCompressedInput)
+		if (copyTextureParams.mGenerateMipmaps == MIPMAP_DEFAULT && inputTextureData.mDesc.mMipLevels <= 1 && !inputTextureData.isCompressed)
 		{
-			if (pImageData[0])
+			if (inputTextureData.pData[0])
 			{
-				GenerateMipmaps(pImageData, imageDataSize, &textureDesc);
+				GenerateMipmaps(inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc);
 			}
+		}
+
+		if (useVMF)
+		{
+			tf_free(rData);
 		}
 
 		/////////////////////////////////
@@ -891,56 +1068,48 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		/////////////////////////////////
 		CompressImageDescriptor compressDesc = {};
 
-		if (isCompressedInput)
+		if (inputTextureData.isCompressed)
 		{
-			outFormat = textureDesc.mFormat;
+			outFormat = inputTextureData.mDesc.mFormat;
 			LOGF(eWARNING, "Input texture '%s' is already compressed {%s}, copy texture to destination", inFileName, TinyImageFormat_Name(outFormat));
 		}
 		else
 		{
-			outFormat = GetOutputTextureFormat(texturesParams, &textureDesc, &compressDesc.mAstcParams);
+			outFormat = GetOutputTextureFormat(&copyTextureParams, &inputTextureData.mDesc, &compressDesc);
 		}
 
 		uint8_t* pCompressedData[MAX_MIPLEVELS] = { NULL };
 		uint32_t compressedDataSize[MAX_MIPLEVELS] = { 0 };
 
-#ifdef PROSPERO_GNF
-		if (texturesParams->mContainer != CONTAINER_GNF)
+		if (!inputTextureData.isCompressed && copyTextureParams.mCompression != TextureCompression::COMPRESSION_NONE)
 		{
-#endif
-			if (!isCompressedInput && texturesParams->mCompression != TextureCompression::COMPRESSION_NONE)
+			// Process raw image data
+			if (!CompressImageData(inputTextureData.pData, pCompressedData, compressedDataSize, &compressDesc, &inputTextureData.mDesc))
 			{
-				// Process raw image data
-				compressDesc.mCompression = texturesParams->mCompression;
-				if (!CompressImageData(pImageData, pCompressedData, compressedDataSize, &compressDesc, &textureDesc))
-				{
-					LOGF(eERROR, "Failed to compress texture %s", inFileName);
-					error = true;
-				}
+				LOGF(eERROR, "Failed to compress texture %s", inFileName);
+				error = true;
+			}
 
-				// Free raw image data, can be released once image is compressed
-				if (pImageData[0])
-				{
-					//Release image data
-					for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
-					{
-						stbi_image_free(pImageData[mip]);
-						pImageData[mip] = NULL;
-					}
-				}
-			}
-			else
+			// Free raw image data, can be released once image is compressed
+			if (inputTextureData.pData[0])
 			{
-				//Set raw pImageData as out data
-				for (uint32_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+				//Release image data
+				for (uint32_t mip = 0; mip < inputTextureData.mDesc.mMipLevels; ++mip)
 				{
-					pCompressedData[mip] = pImageData[mip];
-					compressedDataSize[mip] = imageDataSize[mip];
+					stbi_image_free(inputTextureData.pData[mip]);
+					inputTextureData.pData[mip] = NULL;
 				}
 			}
-#ifdef PROSPERO_GNF
 		}
-#endif
+		else
+		{
+			//Set raw pImageData as out data
+			for (uint32_t mip = 0; mip < inputTextureData.mDesc.mMipLevels; ++mip)
+			{
+				pCompressedData[mip] = inputTextureData.pData[mip];
+				compressedDataSize[mip] = inputTextureData.mDataSize[mip];
+			}
+		}
 
 		/////////////////////////////////
 		// Write output
@@ -967,67 +1136,77 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		}
 
 		// Write .ktx file
-		const bool isCubemap = (textureDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
+		const bool isCubemap = (inputTextureData.mDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
 		// Array size in the disk image needs to be 1 since we'll already multiply it by 6 when loading the texture in runtime
-		const uint32_t arraySize = isCubemap ? textureDesc.mArraySize / 6 : textureDesc.mArraySize;
-		if (texturesParams->mContainer == CONTAINER_KTX)
+		const uint32_t arraySize = isCubemap ? inputTextureData.mDesc.mArraySize / 6 : inputTextureData.mDesc.mArraySize;
+		if (copyTextureParams.mContainer == CONTAINER_KTX)
 		{
 			TinyKtx_Format outKtxFormat = TinyImageFormat_ToTinyKtxFormat(outFormat);
-			if (!TinyKtx_WriteImage(&ktxWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, arraySize,
-				textureDesc.mMipLevels, outKtxFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
+			if (!TinyKtx_WriteImage(&ktxWriteCallbacks, &outFile, inputTextureData.mDesc.mWidth, inputTextureData.mDesc.mHeight, inputTextureData.mDesc.mDepth, arraySize,
+				inputTextureData.mDesc.mMipLevels, outKtxFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
 			{
-				LOGF(eERROR, "Couldn't create ktx file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyKtxFormat(outKtxFormat)));
+				LOGF(eERROR, "Couldn't create ktx file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
 				error = true;
 			}
 		}
 		// Write .dds file
-		else if (texturesParams->mContainer == CONTAINER_DDS)
+		else if (copyTextureParams.mContainer == CONTAINER_DDS)
 		{
 			TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
-			if (!TinyDDS_WriteImage(&ddsWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, arraySize,
-				textureDesc.mMipLevels, outDDSFormat, isCubemap, false, compressedDataSize, (const void**)pCompressedData))
+			if (!TinyDDS_WriteImage(&ddsWriteCallbacks, &outFile, inputTextureData.mDesc.mWidth, inputTextureData.mDesc.mHeight, inputTextureData.mDesc.mDepth, arraySize,
+				inputTextureData.mDesc.mMipLevels, outDDSFormat, isCubemap, false, compressedDataSize, (const void**)pCompressedData))
 			{
-				LOGF(eERROR, "Couldn't create dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyDDSFormat(outDDSFormat)));
+				LOGF(eERROR, "Couldn't create dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
 				error = true;
 			}
 		}
 #ifdef XBOX_SCARLETT_DDS
-		else if (texturesParams->mContainer == CONTAINER_SCARLETT_DDS)
+		else if (copyTextureParams.mContainer == CONTAINER_SCARLETT_DDS)
 		{
-			extern bool swizzleAndWriteDds(TinyDDS_WriteCallbacks const *callbacks,
-											void *user,
-											uint32_t width,
-											uint32_t height,
-											uint32_t depth,
-											uint32_t slices,
-											uint32_t mipmaplevels,
-											TinyDDS_Format format,
-											bool cubemap,
-											uint32_t const *mipmapsizes,
-											void const **mipmaps);
+			extern bool swizzleAndWriteDds(TinyDDS_WriteCallbacks const* callbacks,
+				void* user,
+				uint32_t width,
+				uint32_t height,
+				uint32_t depth,
+				uint32_t slices,
+				uint32_t mipmaplevels,
+				TinyDDS_Format format,
+				bool cubemap,
+				uint32_t const* mipmapsizes,
+				void const** mipmaps);
 
 			TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
-			if (!swizzleAndWriteDds(&ddsWriteCallbacks, &outFile, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, textureDesc.mArraySize,
-				textureDesc.mMipLevels, outDDSFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
+			if (!swizzleAndWriteDds(&ddsWriteCallbacks, &outFile, inputTextureData.mDesc.mWidth, inputTextureData.mDesc.mHeight, inputTextureData.mDesc.mDepth, inputTextureData.mDesc.mArraySize,
+				inputTextureData.mDesc.mMipLevels, outDDSFormat, isCubemap, compressedDataSize, (const void**)pCompressedData))
 			{
-				LOGF(eERROR, "Couldn't create Scarlett dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(TinyImageFormat_FromTinyDDSFormat(outDDSFormat)));
+				LOGF(eERROR, "Couldn't create Scarlett dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
 				error = true;
 			}
 		}
 #endif
 #ifdef PROSPERO_GNF
-		else if (texturesParams->mContainer == CONTAINER_GNF)
+		else if (copyTextureParams.mContainer == CONTAINER_GNF_ORBIS || copyTextureParams.mContainer == CONTAINER_GNF_PROSPERO)
 		{
-			extern bool writeGnfTexture(FileStream * outFile, uint8_t* pInFileData, uint32_t inFileSize, const char* inExt, TinyImageFormat outFormat, bool generateMips, uint32_t tilingQuality);
+			extern bool writeGnfTexture(
+				FileStream* outFile,
+				uint32_t width,
+				uint32_t height,
+				uint32_t depth,
+				uint32_t slices,
+				uint32_t mipmaplevels,
+				TinyImageFormat format,
+				bool cubemap,
+				TextureContainer outTexContainer,
+				uint32_t tilingQuality,
+				uint32_t const* mipmapsizes,
+				void const** mipmaps);
 
-			if (!writeGnfTexture(&outFile, pInFileData, (uint32_t)inFileSize, texturesParams->mInExt, outFormat, texturesParams->mGenerateMipmaps, 1))
+			if (!writeGnfTexture(&outFile, inputTextureData.mDesc.mWidth, inputTextureData.mDesc.mHeight, inputTextureData.mDesc.mDepth, inputTextureData.mDesc.mArraySize,
+				inputTextureData.mDesc.mMipLevels, outFormat, isCubemap, copyTextureParams.mContainer, 1, compressedDataSize, (const void**)pCompressedData))
 			{
-				LOGF(eERROR, "Couldn't create gnf file '%s' with format '%s'", outFileName, outFormat);
+				LOGF(eERROR, "Couldn't create gnf file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
 				error = true;
 			}
-
-			tf_free(pInFileData);
-			fsCloseStream(&inFile);
 		}
 #endif
 		else
@@ -1040,7 +1219,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 		if (pCompressedData[0])
 		{
-			for (size_t mip = 0; mip < textureDesc.mMipLevels; ++mip)
+			for (size_t mip = 0; mip < inputTextureData.mDesc.mMipLevels; ++mip)
 			{
 				tf_free(pCompressedData[mip]);
 				pCompressedData[mip] = NULL;
@@ -1048,17 +1227,17 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			}
 		}
 
-		if (texturesParams->ppOutProcessedTextureData)
+		if (copyTextureParams.ppOutProcessedTextureData)
 		{
 			ProcessedTextureData outData = {};
 			outData.mOutputFilePath = bdynfromcstr(outFileName);
-			outData.mWidth = textureDesc.mWidth;
-			outData.mHeight = textureDesc.mHeight;
-			outData.mDepth = textureDesc.mDepth;
-			outData.mArraySize = textureDesc.mArraySize;
-			outData.mMipLevels = textureDesc.mMipLevels;
-			outData.mFormat = (uint32_t)textureDesc.mFormat;
-			arrpush(*texturesParams->ppOutProcessedTextureData, outData);
+			outData.mWidth = inputTextureData.mDesc.mWidth;
+			outData.mHeight = inputTextureData.mDesc.mHeight;
+			outData.mDepth = inputTextureData.mDesc.mDepth;
+			outData.mArraySize = inputTextureData.mDesc.mArraySize;
+			outData.mMipLevels = inputTextureData.mDesc.mMipLevels;
+			outData.mFormat = (uint32_t)inputTextureData.mDesc.mFormat;
+			arrpush(*copyTextureParams.ppOutProcessedTextureData, outData);
 		}
 	}
 

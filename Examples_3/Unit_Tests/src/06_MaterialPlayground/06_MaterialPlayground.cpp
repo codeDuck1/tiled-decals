@@ -123,6 +123,7 @@ typedef enum MaterialTexture
 	MATERIAL_TEXTURE_METALLIC,
 	MATERIAL_TEXTURE_ROUGHNESS,
 	MATERIAL_TEXTURE_OCCLUSION,
+	MATERIAL_TEXUTRE_VMF,
 	MATERIAL_TEXTURE_COUNT
 } MaterialTexture;
 
@@ -206,14 +207,15 @@ enum ETextureConfigFlags
 	METALLIC = (1 << 2),
 	ROUGHNESS = (1 << 3),
 	AO = (1 << 4),
+	VMF = (1 << 5),
 
-	TEXTURE_CONFIG_FLAGS_ALL = DIFFUSE | NORMAL | METALLIC | ROUGHNESS | AO,
+	TEXTURE_CONFIG_FLAGS_ALL = DIFFUSE | NORMAL | METALLIC | ROUGHNESS | AO | VMF,
 	TEXTURE_CONFIG_FLAGS_NONE = 0,
 
 	// specifies which diffuse reflection model to use
-	OREN_NAYAR = (1 << 5),    // Lambert otherwise, we just check if this flag is set for now
+	OREN_NAYAR = (1 << 6),    // Lambert otherwise, we just check if this flag is set for now
 
-	NUM_TEXTURE_CONFIG_FLAGS = 6
+	NUM_TEXTURE_CONFIG_FLAGS = 7
 };
 
 enum EDiffuseReflectionModels
@@ -690,6 +692,7 @@ uint32_t gRenderMode = 0;
 bool     gOverrideRoughnessTextures = false;
 float    gRoughnessOverride = 0.04f;
 bool     gDisableNormalMaps = false;
+bool     gEnableVMFMaps = false;
 float    gNormalMapIntensity = 0.56f;
 bool     gDisableAOMaps = false;
 float    gAOIntensity = 1.00f;
@@ -1312,6 +1315,10 @@ public:
 			if (gDisableAOMaps)
 			{
 				objUniform.textureConfig = objUniform.textureConfig & ~ETextureConfigFlags::AO;
+			}
+			if (!gEnableVMFMaps)
+			{
+				objUniform.textureConfig = objUniform.textureConfig & ~ETextureConfigFlags::VMF;
 			}
 			if (SKIP_LOADING_TEXTURES != 0)
 			{
@@ -2551,7 +2558,7 @@ public:
 	{
 		Texture* ppTextures[MATERIAL_TEXTURE_COUNT] = { NULL };
 		const char* pTextureNames[MATERIAL_TEXTURE_COUNT] = { NULL };
-		DescriptorData params[6] = {};
+		DescriptorData params[MATERIAL_TEXTURE_COUNT + 1] = {};
 
 		// Material Balls
 		for (uint32_t i = 0; i < SCENE_MATERIAL_TOTAL_COUNT; ++i)
@@ -3851,7 +3858,7 @@ public:
 		groundUniform.mMetallic = 0;
 		groundUniform.mRoughness = 0.74f;
 		groundUniform.mAlbedo = float3(0.3f, 0.3f, 0.3f);
-		groundUniform.textureConfig = ETextureConfigFlags::TEXTURE_CONFIG_FLAGS_ALL;
+		groundUniform.textureConfig = ETextureConfigFlags::TEXTURE_CONFIG_FLAGS_ALL & ~ETextureConfigFlags::VMF;
 		groundUniform.tiling = float2(groundScale.getX() / groundScale.getZ(), 1.0f);
 		//gUniformDataObject.textureConfig = ETextureConfigFlags::NORMAL | ETextureConfigFlags::METALLIC | ETextureConfigFlags::AO | ETextureConfigFlags::ROUGHNESS;
 		BufferUpdateDesc objBuffUpdateDesc = { pUniformBufferGroundPlane };
@@ -4821,6 +4828,9 @@ void GuiController::AddGui()
 
 	checkbox.pData = &gDisableNormalMaps;
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Disable Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
+
+	checkbox.pData = &gEnableVMFMaps;
+	luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Enable vMF filtered Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
 
 	sliderFloat.pData = &gNormalMapIntensity;
 	sliderFloat.mMin = 0.0f;
