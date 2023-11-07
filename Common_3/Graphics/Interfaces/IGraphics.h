@@ -82,14 +82,12 @@ enum
 #endif
 
 
-#ifdef DIRECT3D12
-// Forward declare memory allocator classes
-namespace D3D12MA
-{
-	class Allocator;
-	class Allocation;
-} // namespace D3D12MA
-
+#ifdef DIRECT3D12 
+#ifndef D3D12MAAllocator
+// Forward declare opaque memory allocator structs
+typedef struct D3D12MAAllocator D3D12MAAllocator;
+typedef struct D3D12MAAllocation D3D12MAAllocation;
+#endif
 typedef int32_t DxDescriptorID;
 #endif
 
@@ -1059,7 +1057,7 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
 			/// Native handle of the underlying resource
 			ID3D12Resource* pResource;
 			/// Contains resource allocation info such as parent heap, offset in heap
-			D3D12MA::Allocation* pAllocation;
+			D3D12MAAllocation* pAllocation;
 		} mDx;
 #endif
 #if defined(VULKAN)
@@ -1177,7 +1175,7 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
 			/// Native handle of the underlying resource
 			ID3D12Resource*             pResource;
 			/// Contains resource allocation info such as parent heap, offset in heap
-			D3D12MA::Allocation*        pAllocation;
+			D3D12MAAllocation*          pAllocation;
 			uint32_t                    mHandleCount : 24;
 			uint32_t                    mUavStartIndex;
 		} mDx;
@@ -3023,7 +3021,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 			struct DescriptorHeap**   pCPUDescriptorHeaps;
 			struct DescriptorHeap**   pCbvSrvUavHeaps;
 			struct DescriptorHeap**   pSamplerHeaps;
-			class D3D12MA::Allocator* pResourceAllocator;
+			D3D12MAAllocator*         pResourceAllocator;
 #if defined(XBOX)
 			ID3D12Device*  pDevice;
 			EsramManager*  pESRAMManager;

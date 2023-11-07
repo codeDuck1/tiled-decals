@@ -37,14 +37,9 @@
 // Pull in minimal Windows headers
 #include <Windows.h>
 
-#include "../Interfaces/IGraphics.h"
-
 #define D3D12MA_IMPLEMENTATION
-#define D3D12MA_D3D12_HEADERS_ALREADY_INCLUDED
-#if defined(XBOX)
-#define D3D12MA_DXGI_1_4 0
-#endif
 #include "../ThirdParty/OpenSource/D3D12MemoryAllocator/Direct3D12MemoryAllocator.h"
+#include "../Interfaces/IGraphics.h"
 
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
