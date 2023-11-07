@@ -592,6 +592,10 @@ int AndroidMain(void* param, IApp* app)
 			errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = 1; });
 			processAllEvents(android_app, &windowReady, &popupClosed);
 
+#ifdef AUTOMATED_TESTING
+			sleep(5);  // logcat may "reorder" messages, this can break testing with apps that very quickly open and exit
+#endif
+
 			ANativeActivity_finish(android_app->activity);
 			processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
 
@@ -684,7 +688,11 @@ int AndroidMain(void* param, IApp* app)
 						static int popupClosed = 0;
 						errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []() { popupClosed = 1; });
 						processAllEvents(android_app, &windowReady, &popupClosed);
-						
+
+				#ifdef AUTOMATED_TESTING
+						sleep(5);  // logcat may "reorder" messages, this can break testing with apps that very quickly open and exit
+				#endif
+
 						ANativeActivity_finish(android_app->activity);
 						processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
 

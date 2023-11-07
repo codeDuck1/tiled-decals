@@ -175,6 +175,8 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 	# TODO: Remove special cases once fixed - see issue #753 for details
 	systemOS = platform.system().lower()
 	print(f'Unit test name: {utName.lower()}, systemOS: {systemOS}')
+	if arguments.switchNX == True:
+		psnrThreshold = 40.0  # Switch has a few random pixels
 	if utName.lower() == "06_materialplayground" and arguments.xbox == True:
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections" and arguments.xbox == True:
@@ -185,6 +187,8 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections" and (systemOS == "linux" or systemOS == "linux2"):
 		psnrThreshold = 30.0  # steam deck non deterministic still
+	if utName.lower() == "21_animations" and arguments.ios == True:
+		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
 
 	systemOS = platform.system()
 
