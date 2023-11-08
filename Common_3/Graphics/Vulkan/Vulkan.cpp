@@ -4175,8 +4175,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 
 	VkSharingMode sharing_mode = VK_SHARING_MODE_EXCLUSIVE;
 	uint32_t      queue_family_index_count = 0;
-	uint32_t      queue_family_indices[2] = { pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex, 0 };
-	uint32_t      presentQueueFamilyIndex = -1;
+	uint32_t      queue_family_indices[2] = { pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex, 0 }; // [present, graphics]
+	uint32_t      presentQueueFamilyIndex = queue_family_indices[0] != queue_family_indices[1] ? queue_family_indices[0] : UINT32_MAX;
 
 	// Get queue family properties
 	uint32_t                 queueFamilyPropertyCount = 0;
@@ -4186,7 +4186,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
 
 	// Check if hardware provides dedicated present queue
-	if (queueFamilyPropertyCount > 1)
+	if (queueFamilyPropertyCount > 1 && presentQueueFamilyIndex == UINT32_MAX)
 	{
 		// Ignore dedicated video encode/decode queues for presenting -> caused hang on Intel GPUs
 		const uint32_t ignoredQueueFamilyFlags[] = { VK_QUEUE_VIDEO_DECODE_BIT_KHR, VK_QUEUE_VIDEO_ENCODE_BIT_KHR };
@@ -4257,7 +4257,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	// Find if gpu has a dedicated present queue
 	VkQueue  presentQueue;
 	uint32_t finalPresentQueueFamilyIndex;
-	if (presentQueueFamilyIndex != UINT32_MAX && queue_family_indices[0] != presentQueueFamilyIndex)
+	if (presentQueueFamilyIndex != UINT32_MAX && presentQueueFamilyIndex != queue_family_indices[1])
 	{
 		queue_family_indices[0] = presentQueueFamilyIndex;
 		vkGetDeviceQueue(pRenderer->mVk.pDevice, presentQueueFamilyIndex, 0, &presentQueue);
