@@ -289,7 +289,15 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         for bin, params in stages:
             cp = subprocess.run([bin] + params, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            if (fsl_platform_assert(platform, cp.returncode == 0, binary.fsl_filepath, message=cp.stdout.decode())):
+            
+            # We provide the src file in case the error doesn't have any file/line information, this way the user
+            # can go to the FSL generated file and check the errors that the compiler might be reporting.
+            #
+            # error_filename should either be src or binary.filename, never binary.fsl_filepath because that's
+            # just the ShaderList file and doesn't give any context to the user about what's the issue.
+            error_filename = src
+
+            if (fsl_platform_assert(platform, cp.returncode == 0, error_filename, message=cp.stdout.decode())):
                 return
         
         with open(compiled_filepath, 'rb') as compiled_binary:
