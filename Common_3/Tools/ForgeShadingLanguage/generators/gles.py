@@ -22,7 +22,7 @@
 
 """ GLSL shader generation """
 
-from utils import Platforms, Stages, getHeader, getMacro, genFnCall, getShader, getMacroName, get_whitespace
+from utils import Platforms, Stages, getHeader, getMacro, getShader, getMacroName, get_whitespace
 from utils import isArray, getArrayLen, resolveName, getArrayBaseName, fsl_assert, ShaderBinary
 from utils import is_input_struct, get_input_struct_var, getArrayLenFlat, is_groupshared_decl, get_fn_table
 import os, sys, re, math

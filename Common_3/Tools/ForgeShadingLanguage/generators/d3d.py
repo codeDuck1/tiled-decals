@@ -22,7 +22,7 @@
 
 """ HLSL shader generation """
 
-from utils import Stages, DescriptorSets, WaveopsFlags, ShaderBinary, Platforms
+from utils import Stages, DescriptorSets, WaveopsFlags, ShaderBinary, Platforms, iter_lines
 from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, is_groupshared_decl
 from utils import getMacroFirstArg, getHeader, getShader, getMacro, platform_langs, get_whitespace
 from utils import get_fn_table
@@ -116,24 +116,12 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     srt_resources = { descriptor_set.name: [] for descriptor_set in DescriptorSets }
     srt_free_resources = []
 
-    line_index = 0
-
     parsing_struct = None
     skip_semantics = False
-    for line in shader.lines:
 
-        line_index += 1
+    for fi, line_index, line in iter_lines(shader.lines):
+
         shader_src_len = len(shader_src)
-        if line.startswith('#line'):
-            line_index = int(line.split()[1]) - 1
-
-        def get_uid(name):
-            return name + '_' + str(len(shader_src))
-
-        # dont process commented lines
-        if line.strip().startswith('//'):
-            shader_src += [line]
-            continue
 
         if pssl:
             if 'RayQueryCallBegin(' in line:

@@ -24,7 +24,7 @@
 
 from utils import Stages, WaveopsFlags, Features, ShaderBinary, Platforms
 from utils import isArray, getArrayLen, getArrayBaseName, fsl_assert, getHeader, getMacro
-from utils import is_input_struct, get_input_struct_var, is_groupshared_decl, getShader
+from utils import is_input_struct, get_input_struct_var, is_groupshared_decl, getShader, iter_lines
 from utils import getMacroFirstArg, get_interpolation_modifier, getMacroName, get_whitespace, get_fn_table
 import os, re
 
@@ -326,22 +326,9 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     input_assignments = []
     return_assignments = []
 
-    line_index = 0
+    for fi, line_index, line in iter_lines(shader.lines):
 
-    for line in shader.lines:
-
-        line_index += 1
         shader_src_len = len(shader_src)
-        if line.startswith('#line'):
-            line_index = int(line.split()[1]) - 1
-
-        def get_uid(name):
-            return '_' + name + '_' + str(len(shader_src))
-
-        # dont process commented lines
-        if line.strip().startswith('//'):
-            shader_src += [line]
-            continue
         
         if '@fsl_extension' in line:
             shader_src += [line.replace('@fsl_extension', '#extension')]
@@ -547,7 +534,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             shader_src += ['#define _Get', element_basename, ' ', element_path, '\n']
 
         if 'CBUFFER' in line:
-            fsl_assert(parsing_cbuffer == None, message='Inconsistent cbuffer declaration: \"' + line + '\"')
+            fsl_assert(parsing_cbuffer == None, fi, line_index, message='Inconsistent cbuffer declaration: \"' + line + '\"')
             parsing_cbuffer = tuple(getMacro(line))
         if '};' in line and parsing_cbuffer:
             parsing_cbuffer = None
@@ -585,7 +572,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
         resource_decl = None
         if line.strip().startswith('RES('):
             resource_decl = getMacro(line)
-            fsl_assert(len(resource_decl) == 5, binary.fsl_filepath, message='invalid Res declaration: \''+line+'\'')
+            fsl_assert(len(resource_decl) == 5, fi, line_index, message='invalid Res declaration: \''+line+'\'')
             basename = getArrayBaseName(resource_decl[1])
             shader_src += ['#define _Get' + basename + ' ' + basename + '\n']
         
@@ -721,7 +708,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     patch_dim = innertype[1]
                 else:
                     shader_src += [ws + innertype + ' ' + dvar + ' = ' + sem.upper() + ';\n']
-            fsl_assert(patch_dim == shader.input_patch_arg[1], message='Inconsistent PCF input declaration: \"' + binary.fsl_filepath + '\"')
+            fsl_assert(patch_dim == shader.input_patch_arg[1], fi, line_index, message='Inconsistent PCF input declaration')
             shader_src += [f'\tfor(int _ii=0; _ii<{patch_dim}; ++_ii)\n\t{{\n']
             for assignment in input_assignments:
                 shader_src += ['\t\t' + ''.join(assignment) + ';\n']

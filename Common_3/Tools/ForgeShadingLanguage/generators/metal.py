@@ -23,7 +23,7 @@
 """ metal shader generation """
 
 from utils import WaveopsFlags, Stages, DescriptorSets, Features, Platforms, ShaderBinary
-from utils import getHeader, getShader, getMacro, getMacroName
+from utils import getHeader, getShader, getMacro, getMacroName, iter_lines
 from utils import isArray, getArrayLen , getArrayBaseName, get_interpolation_modifier
 from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, getArrayLenFlat
 from utils import get_array_decl, get_fn_table, is_groupshared_decl, collect_shader_decl
@@ -333,24 +333,12 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
             ab_decl += ['\t};\n']
         return ab_decl
-
-    line_index = 0
     
     last_res_decl = 0
     explicit_res_decl = None
-    for line in shader.lines:
-
-        line_index += 1
+    for fi, line_index, line in iter_lines(shader.lines):
+        
         shader_src_len = len(shader_src)
-        if line.startswith('#line'):
-            line_index = int(line.split()[1]) - 1
-        if line.startswith('# '):
-            line_index = int(line.split()[1]) - 1
-
-        # dont process commented lines
-        if line.strip().startswith('//'):
-            shader_src += ['\t', line]
-            continue
 
         if 'DECLARE_RESOURCES' in line:
             explicit_res_decl = len(shader_src) + 1
@@ -528,7 +516,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             continue
 
         if 'CBUFFER' in line:
-            fsl_assert(parsing_cbuffer == None, message='Inconsistent cbuffer declaration: \"' + line + '\"')
+            fsl_assert(parsing_cbuffer == None, fi, line_index, message='Inconsistent cbuffer declaration')
             parsing_cbuffer = tuple(getMacro(line))
 
         if '};' in line and parsing_cbuffer:
@@ -612,7 +600,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                     location = getBufferId(array_len)
                     binding = ' [[buffer({})]]'.format(location)
                 else:
-                    fsl_assert(False, message=f"Unknown Resource location: {resource}")
+                    fsl_assert(False, fi, line_index, message=f"Unknown Resource location: {resource}")
 
                 mainArgType = resType
 

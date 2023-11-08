@@ -113,6 +113,11 @@ class DescriptorSets(Enum):
     space5 = 6
     space6 = 7
 
+class StructType(Enum):
+    CBUFFER = 0
+    PUSH_CONSTANT = 1
+    STRUCT = 2
+
 class ShaderBinary:
     def __init__(self):
         self.stage = Stages.NONE
@@ -125,6 +130,7 @@ class ShaderBinary:
         self.waveops_flags = WaveopsFlags.WAVE_OPS_NONE
         self.output_types_mask = 0
 
+# assert variant to handle external error messages
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return False
 
@@ -161,13 +167,15 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
             return True
 
     print(message)
-    sys.exit(1)
-    return True
+    assert False
 
-def fsl_assert(condition, filename=None, _line_no=None, message=''):
+def fsl_assert(condition, filename=None, lineno=None, message=''):
     if not condition:
-        print(message)
-        sys.exit(1)
+        if os.name == 'nt':
+            print(f"{filename}({lineno}): ERROR: {message}")
+        else:
+            print(f'{filename}:{lineno}: error: {message}')
+        assert False
 
 def getHeader(fsl_source):
     header = [
@@ -215,67 +223,22 @@ def get_stage_from_entry(line):
 
     return None, None
 
-def genFnCall(params, prefix='', delimiter=', ', noBrackets=False):
-    res = [] if noBrackets else ['(']
-    for param in params:
-        res += [prefix, param]
-        res += [delimiter]
-    if params:
-        res.pop()
-    res += [] if noBrackets else [')']
-    return res
-
-def get_unique_declaration_key(lineno, line):
-    declaration = getMacro(line)
-    if type(declaration) == list:
-        return (lineno, *declaration)
-    return (lineno, declaration)
-
-def get_declarations(name, src):
-    structs = {}
-    struct = None
+def iter_lines(lines):
     file, lineno = None, 0
-    for line in src:
-
-        if line.startswith('#line '):
-            _, lineno, file = line.split(maxsplit=3)
+    for line in lines:
+        if line.startswith('#line ') or line.startswith('# '):
+            _, lineno, file = line.split()[:3]
             lineno, file = int(lineno) - 1, file.strip('"')
-            continue
         else:
             lineno += 1
-
-        if struct:
-            if 'DATA('in line:
-                fsl_assert(';' in line, message='Data decl, needs to end with semicolon: ' + line)
-                if struct not in structs: structs[struct] = []
-                element_decl = tuple(getMacro(line))
-                fsl_assert(len(element_decl) == 3, message='Invalid Struct Element declaration: ' + line)
-                structs[struct] += [element_decl]
-
-                if 'PUSH_CONSTANT(' == name and isArray(element_decl[1]):
-                    print(f"{file}({lineno}): ERROR: PUSH_CONSTANT \"{struct[0]}\" field \"{element_decl[1]}\": arrays not supported in push constants")
-                    assert False
-
-            elif '};' in line:
-                if not structs[struct]:
-                    print(f"{file}({lineno}): WARN: Empty decl \"{struct}\"")
-                struct = None
-            continue
-        elif name in line:
-            arg = getMacro(line)
-            struct = tuple(arg) if type(arg) is list else arg
-            structs[struct] = []
-            continue
-    return structs
+        yield file, lineno, line
 
 def get_entry_signature(filename, src):
     entry = '_MAIN('
     pcf = None
     vs_reference = None
     waveops_flags = WaveopsFlags.WAVE_OPS_NONE
-    for line_no, line in enumerate(src):
-        if line.isspace() or line.strip().startswith('//'):
-            continue
+    for fi, ln, line in iter_lines(src):
 
         if 'PATCH_CONSTANT_FUNC' in line:
             pcf = getMacro(line.strip()).strip('"')
@@ -288,7 +251,7 @@ def get_entry_signature(filename, src):
             for flagStr in waveops_flag_strings:
                 flagStr = flagStr.strip()
                 if not hasattr(WaveopsFlags, flagStr):
-                    fsl_assert(False, filename, line_no, message='Invalid WaveopsFlag \''+flag+'\'')
+                    fsl_assert(False, fi, ln, message='Invalid WaveopsFlag \''+flag+'\'')
                     continue
 
                 waveops_flags |= str_to_WaveopsFlags(flagStr)
@@ -298,7 +261,7 @@ def get_entry_signature(filename, src):
             ''' get return type '''
             target, target_loc = get_stage_from_entry(line)
 
-            fsl_assert(target, filename, line_no, message='Cannot determine Target from \''+line+'\'')
+            fsl_assert(target, fi, ln, message='Cannot determine Target from \''+line+'\'')
 
             ret = line[:target_loc].strip()
             arguments = getMacro(line[loc:])
@@ -307,7 +270,7 @@ def get_entry_signature(filename, src):
                 inputs = []
             else:
                 inputs = [param.strip() for param in arguments]
-            fsl_assert(ret, message='Could not determine entry point return type: ' + line)
+            fsl_assert(ret, fi, ln, message='Could not determine entry point return type: ' + line)
             return target, ret, inputs, pcf, vs_reference, waveops_flags
     
     fsl_assert(False, filename, message='Could not determine shader entry point')
@@ -378,18 +341,6 @@ def getArrayLen(defines, n):
         fsl_assert(False, message='Could not deduce array size for ' + n)
     return int(defines[arrlen])
 
-def get_resources(src):
-    resources = []
-    for line in src:
-        if line.isspace():
-            continue
-        if line.strip().startswith('//'):
-            continue
-        if 'RES(' in line:
-            resources += [tuple(getMacro(line))]
-            fsl_assert(');' in line, message='Resource declaration requires ;-termination:\n\"{}\"'.format(line.strip()))
-    return resources
-
 class Shader:
     lines = []
     stage = Stages.NONE
@@ -416,58 +367,59 @@ class Shader:
     def getArrayLen(self, name):
         return getArrayLen(self.defines, name)
 
-def getDefines(lines):
-    defines = {}
-    for line in lines:
-        if line.isspace() or line.strip().startswith('//'):
+def collect_resources(lines: list):
+    decls, rs = { dt: {} for dt in StructType }, []
+    dt: StructType = None
+    decl = None
+    for fi, ln, line in iter_lines(lines):
+
+        if 'RES(' in line:
+            rs += [tuple(getMacro(line))]
+            fsl_assert(');' in line, fi, ln, message='Resource declaration requires ;-termination')
+
+        if decl:
+            if 'DATA('in line:
+                element_decl = tuple(getMacro(line))
+                fsl_assert(';' in line, fi, ln, message='Data decl, needs to end with semicolon')
+                fsl_assert(len(element_decl) == 3, fi, ln, message='Invalid Struct Element declaration')
+                decls[dt][decl] += [element_decl]
+
+                if StructType.PUSH_CONSTANT == dt and isArray(element_decl[1]):
+                    fsl_assert(False, fi, ln, f"PUSH_CONSTANT \"{decl[0]}\" field \"{element_decl[1]}\": arrays not supported in push constants")
+
+            elif '};' in line:
+                decl, dt = None, None
             continue
-        if '#define' in line:
-            elems = line.strip().split(' ')
-            defines[elems[1]] = ' '.join(elems[2:])
-    return defines
 
+        if 'PUSH_CONSTANT(' in line:
+            dt = StructType.PUSH_CONSTANT
+            decl = tuple(getMacro(line))
+            fsl_assert(2 == len(decl), fi, ln, f"Malformed PUSH_CONSTANT declaration, should be PUSH_CONSTANT(name, register)")
+            decls[dt][decl] = []
 
-def collect_resources(lines: list, ws: set):
-    cb = get_declarations('CBUFFER(', lines)
-    pc = get_declarations('PUSH_CONSTANT(', lines)
-    st = get_declarations('STRUCT(', lines)
-    rs = get_resources(lines)
-    df = getDefines(lines)
-    return cb, pc, st, rs, df
+        elif 'CBUFFER(' in line:
+            decl = tuple(getMacro(line))
+            dt = StructType.CBUFFER
+            fsl_assert(4 == len(decl), fi, ln, f"Malformed CBUFFER declaration, should be CBUFFER(name, freq, register, binding)")
+            decls[dt][decl] = []
 
+        elif 'STRUCT(' in line:
+            decl = getMacro(line)
+            dt = StructType.STRUCT
+            fsl_assert(str == type(decl), fi, ln, f"Malformed STRUCT declaration, should be STRUCT(name)")
+            decls[dt][decl] = []
+
+    return \
+        decls[StructType.CBUFFER], \
+        decls[StructType.PUSH_CONSTANT], \
+        decls[StructType.STRUCT], rs
 
 def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_directives=True) -> Shader:
     
     # collect shader declarations
-    incSet = set()
     lines = fsl
-
-    cbuffers, pushConstant, structs, resources, defines = collect_resources(lines, incSet)
-
-    # copy included files to destination
-    # if dst:
-    #     dirname = os.path.dirname(fsl)
-    #     for incFile in incSet:
-    #         relPath = os.path.relpath(incFile, dirname)
-    #         absPath = os.path.join(os.path.dirname(dst), relPath)
-    #         if True or not os.path.exists(absPath):
-    #             print('copying {} to {}'. format(incFile, absPath))
-    #             copyfile(incFile, absPath)
-    
-    # lines = open(fsl).readlines()
-
+    cbuffers, pushConstant, structs, resources = collect_resources(lines)
     stage, entry_ret, entry_args, pcf, vs_reference, waveops_flags = get_entry_signature(fsl_path, lines)
-    # assert len(pushConstant) < 2, 'Only single PUSH_CONSTANT decl per shader'
-
-    if stage != Stages.COMP:
-        if isMacro(entry_ret) and getMacroName(entry_ret) not in structs:
-            mName = getMacroName(entry_ret)
-            if 'SV_Depth' not in mName and mName != 'float4' and mName != 'float3' and mName != 'float2' and mName != 'float':
-                print('Shader Entry return type must be a STRUCT, but is \'{}\''.format(entry_ret))
-                print('Known STRUCTs:')
-                for struct in structs.items():
-                    print(struct)
-                assert False
 
     ''' check entry signature '''
     # returnStruct = None
@@ -477,25 +429,13 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     output_patch_arg = None
     for i, arg in enumerate(entry_args):
 
-        # print(arg)
-
-        # all entry arguments should have macro form
-        # fsl_assert(isMacro(arg), filename=fsl, message='Invalid entry argument: \''+arg+'\'')
-
-        # arg_dtype, arg_var = arg.rstrip(')').split('(', 1)
-        # print(arg)
-        # arg_dtype, arg_var = 
-        # print(arg_dtype,':', arg_var)
-        # sys.exit(0)
-
         
         # for tesselation, treat INPUT_PATCH and OUTPUT_PATCH
         if stage == Stages.TESC and 'INPUT_PATCH' in arg:
             fsl_assert(input_patch_arg is None, fsl_path, message=': More than one INPUT_PATCH')
             dtype, dvar = arg.rsplit(maxsplit=1)
             arg_dtype, np = getMacro(dtype)
-            # print(arg_dtype, np, dvar)
-            # sys.exit(0)
+            
             input_patch_arg = (arg_dtype, np, dvar)
             struct_args += [(arg_dtype, dvar)]
             continue
@@ -531,18 +471,10 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
         for flat_arg_dtype in flat_arg_dtypes:
             if arg.upper().startswith(flat_arg_dtype):
                 flat_args += [(arg_dtype, arg_var)]
-            # if flat_arg_dtype in arg_dtype:
                 is_builtin = True
-            #     break
 
         if is_builtin:
             continue
-        #     flat_args += [(arg_dtype, arg_var)]
-        # else:
-
-
-
-        # print(arg)
 
         fsl_assert(arg_dtype in structs, fsl_path, message=': error FSL: Unknow entry argument: \''+arg+'\'')
         struct_args += [(arg_dtype, arg_var)]
@@ -556,7 +488,6 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     shader.struct_args = struct_args
 
     shader.returnType = entry_ret if entry_ret != 'void' else None
-    shader.defines = defines
     shader.cBuffers = cbuffers
     shader.structs = structs
     shader.pushConstant = pushConstant
@@ -576,7 +507,6 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
                 shader.pcf_arguments = []
                 for arg in pcf_arguments:
                     shader.pcf_arguments += [arg.rsplit(maxsplit=1)]
-                # print('PCF:', shader.pcf_returnType, shader.pcf_arguments)
 
     shader.input_patch_arg = input_patch_arg
     shader.output_patch_arg = output_patch_arg
@@ -825,13 +755,10 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                     error_message = '\n'.join(error_lines)
                 else:
                     error_message = f"{cp.stderr.decode().replace('<stdin>', filepath)}"
-                print(error_message)
                 sys.exit(cp.returncode)
             
             if args.incremental:
-                if not os.path.exists(deps_filepath):
-                    print('Deps file couldnt be found')
-                    sys.exit(1)
+                fsl_assert(os.path.exists(deps_filepath), 'Deps file could not be found')
                 deps = [ l.replace('\\\n', '').strip() for l in open(deps_filepath).readlines() if l.strip() ]
                 if len(deps) > 1:
                     md = [binary.filename] + [ f'\"{d.strip()}\"' for d in deps[1:] ] + ['']
