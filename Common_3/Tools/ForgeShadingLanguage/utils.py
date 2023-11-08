@@ -160,6 +160,9 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
             print(message)
             return True
 
+    # Some messages don't give any information about the file, if that happens the user at least gets this filepath
+    print('Error in file {0}'.format(filepath))
+
     print(message)
     sys.exit(1)
     return True
