@@ -78,6 +78,9 @@ void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
 
 	CmdDesc cmdDesc = {};
 	cmdDesc.pPool = pCmdPool;
+#ifdef ENABLE_GRAPHICS_DEBUG
+	cmdDesc.pName = "Screenshot Cmd";
+#endif // ENABLE_GRAPHICS_DEBUG
 	addCmd(pRenderer, &cmdDesc, &pCmd);
 
 	updateUIVisibility();

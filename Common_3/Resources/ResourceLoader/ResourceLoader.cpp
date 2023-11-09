@@ -890,6 +890,12 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
 
 		CmdDesc cmdDesc = {};
 		cmdDesc.pPool = resourceSet.pCmdPool;
+#ifdef ENABLE_GRAPHICS_DEBUG
+		static char buffer[MAX_DEBUG_NAME_LENGTH];
+		const char* engineName = pDesc->pQueueName ? pDesc->pQueueName : "Unnamed";
+		snprintf(buffer, sizeof(buffer), "Node %u %s CopyEngine buffer %u Cmd", pDesc->mNodeIndex, engineName, i);
+		cmdDesc.pName = buffer;
+#endif // ENABLE_GRAPHICS_DEBUG
 		addCmd(pRenderer, &cmdDesc, &resourceSet.pCmd);
 
 		addSemaphore(pRenderer, &resourceSet.pSemaphore);
@@ -2437,15 +2443,13 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 		desc.mSize = pLoader->mDesc.mBufferSize;
 		desc.pQueueName = "UPLOAD";
 		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pUploadEngines[i]);
-	}
 
-	for (uint32_t i = 0; i < gpuCount; ++i)
-	{
-		CopyEngineDesc desc = {};
+		desc = {};
 		desc.mBufferCount = pLoader->mDesc.mBufferCount;
 		desc.mNodeIndex = i;
 		desc.mQueueType = QUEUE_TYPE_TRANSFER;
 		desc.mSize = pLoader->mDesc.mBufferSize;
+		desc.pQueueName = "COPY";
 		setupCopyEngine(pLoader->ppRenderers[i], &desc, &pLoader->pCopyEngines[i]);
 
 		CopyEngine* copyEngine = &pLoader->pCopyEngines[i];
@@ -2463,6 +2467,11 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 				addCmdPool(pLoader->ppRenderers[i], &poolDesc, &resourceSet.pPostCopyBarrierCmdPool);
 				CmdDesc cmdDesc = {};
 				cmdDesc.pPool = resourceSet.pPostCopyBarrierCmdPool;
+#ifdef ENABLE_GRAPHICS_DEBUG
+				static char buffer[MAX_DEBUG_NAME_LENGTH];
+				snprintf(buffer, sizeof(buffer), "Node %u Strict Queue buffer %u Cmd", i, b);
+				cmdDesc.pName = buffer;
+#endif // ENABLE_GRAPHICS_DEBUG
 				addCmd(pLoader->ppRenderers[i], &cmdDesc, &resourceSet.pPostCopyBarrierCmd);
 				addFence(pLoader->ppRenderers[i], &resourceSet.pPostCopyBarrierFence);
 			}

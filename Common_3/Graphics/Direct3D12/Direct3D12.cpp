@@ -2254,12 +2254,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
 		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
 		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_INFO, false);
+		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_MESSAGE, false);
 
 		constexpr uint32_t maxHideMessages = 32;
 		uint32_t hideMessageCount = 0;
 		D3D12_MESSAGE_ID hideMessages[maxHideMessages] = {};
 
-#if defined(_WINDOWS)
 		// Trying to load a PSO that isn't in loaded library is expected. New PSOs will always trigger this warning.
 		hideMessages[hideMessageCount++] = D3D12_MESSAGE_ID_LOADPIPELINE_NAMENOTFOUND;
 
@@ -2271,7 +2272,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		{
 			pRenderer->mDx.mSuppressMismatchingCommandListDuringPresent = true;
 		}
-#endif
 
 		if (hideMessageCount)
 		{
@@ -2294,19 +2294,18 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	}
 #endif
 
+#ifdef ENABLE_GRAPHICS_DEBUG
+	SetObjectName(pRenderer->mDx.pDevice, "Main Device");
+#endif // ENABLE_GRAPHICS_DEBUG
+
+
 	return true;
 }
 
 static void RemoveDevice(Renderer* pRenderer)
 {
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
-	if (pRenderer->mDx.pDebugValidation)
-	{
-		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, false);
-		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, false);
-		pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
-		SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
-	}
+	SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
 #endif
 
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
@@ -2925,6 +2924,11 @@ void d3d12_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 	// Command lists are addd in the recording state, but there is nothing
 	// to record yet. The main loop expects it to be closed, so close it now.
 	CHECK_HRESULT(pCmd->mDx.pCmdList->Close());
+
+#ifdef ENABLE_GRAPHICS_DEBUG
+	if (pDesc->pName)
+		SetObjectName(pCmd->mDx.pCmdList, pDesc->pName);
+#endif // ENABLE_GRAPHICS_DEBUG
 
 	*ppCmd = pCmd;
 }
