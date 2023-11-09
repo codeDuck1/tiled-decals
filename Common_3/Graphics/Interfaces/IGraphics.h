@@ -1892,6 +1892,9 @@ typedef struct CmdDesc
 	uint32_t mMaxSize;
 #endif
 	bool mSecondary;
+#ifdef ENABLE_GRAPHICS_DEBUG
+	const char* pName;
+#endif // ENABLE_GRAPHICS_DEBUG
 } CmdDesc;
 
 typedef enum MarkerType

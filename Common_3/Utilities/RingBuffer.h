@@ -181,7 +181,13 @@ static inline void addGpuCmdRing(Renderer* pRenderer, const GpuCmdRingDesc* pDes
 		cmdDesc.pPool = pOut->pCmdPools[pool];
 		for (uint32_t cmd = 0; cmd < pDesc->mCmdPerPoolCount; ++cmd)
 		{
+#ifdef ENABLE_GRAPHICS_DEBUG
+			static char buffer[MAX_DEBUG_NAME_LENGTH];
+			snprintf(buffer, sizeof(buffer), "GpuCmdRing Pool %u Cmd %u", pool, cmd);
+			cmdDesc.pName = buffer;
+#endif // ENABLE_GRAPHICS_DEBUG
 			addCmd(pRenderer, &cmdDesc, &pOut->pCmds[pool][cmd]);
+
 			if (pDesc->mAddSyncPrimitives)
 			{
 				addFence(pRenderer, &pOut->pFences[pool][cmd]);
