@@ -4079,8 +4079,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	// Surface format
 	// Select a surface format, depending on whether HDR is available.
 
-	DECLARE_ZERO(VkSurfaceFormatKHR, surface_format);
-	surface_format.format = VK_FORMAT_UNDEFINED;
+	DECLARE_ZERO(VkSurfaceFormatKHR, surfaceFormat);
+	surfaceFormat.format = VK_FORMAT_UNDEFINED;
 	uint32_t            surfaceFormatCount = 0;
 	VkSurfaceFormatKHR* formats = NULL;
 
@@ -4093,32 +4093,32 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 
 	if ((1 == surfaceFormatCount) && (VK_FORMAT_UNDEFINED == formats[0].format))
 	{
-		surface_format.format = VK_FORMAT_B8G8R8A8_UNORM;
-		surface_format.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+		surfaceFormat.format = VK_FORMAT_B8G8R8A8_UNORM;
+		surfaceFormat.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 	}
 	else
 	{
-		VkFormat           requested_format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
-		VkColorSpaceKHR    requested_color_space = util_to_vk_colorspace(pDesc->mColorSpace);
+		VkFormat           requestedFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
+		VkColorSpaceKHR    requestedColorSpace = util_to_vk_colorspace(pDesc->mColorSpace);
 		for (uint32_t i = 0; i < surfaceFormatCount; ++i)
 		{
-			if ((requested_format == formats[i].format) && (requested_color_space == formats[i].colorSpace))
+			if ((requestedFormat == formats[i].format) && (requestedColorSpace == formats[i].colorSpace))
 			{
-				surface_format.format = requested_format;
-				surface_format.colorSpace = requested_color_space;
+				surfaceFormat.format = requestedFormat;
+				surfaceFormat.colorSpace = requestedColorSpace;
 				break;
 			}
 		}
 
 		// Default to VK_FORMAT_B8G8R8A8_UNORM if requested format isn't found
-		if (VK_FORMAT_UNDEFINED == surface_format.format)
+		if (VK_FORMAT_UNDEFINED == surfaceFormat.format)
 		{
 #if !defined(VK_USE_PLATFORM_ANDROID_KHR) && !defined(VK_USE_PLATFORM_VI_NN)
-			surface_format.format = VK_FORMAT_B8G8R8A8_UNORM;
+			surfaceFormat.format = VK_FORMAT_B8G8R8A8_UNORM;
 #else
-			surface_format.format = VK_FORMAT_R8G8B8A8_UNORM;
+			surfaceFormat.format = VK_FORMAT_R8G8B8A8_UNORM;
 #endif
-			surface_format.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+			surfaceFormat.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 		}
 	}
 
@@ -4127,7 +4127,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 
 	// The VK_PRESENT_MODE_FIFO_KHR mode must always be present as per spec
 	// This mode waits for the vertical blank ("v-sync")
-	VkPresentModeKHR  present_mode = VK_PRESENT_MODE_FIFO_KHR;
+	VkPresentModeKHR  presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	uint32_t          presentModeCount = 0;
 	VkPresentModeKHR* modes = NULL;
 	// Get present mode count
@@ -4147,13 +4147,14 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		VK_PRESENT_MODE_FIFO_RELAXED_KHR,
 		VK_PRESENT_MODE_FIFO_KHR
 	};
+
 	const uint32_t preferredModeCount = TF_ARRAY_COUNT(preferredModeList);
 	const uint32_t preferredModeStartIndex = pDesc->mEnableVsync ? (preferredModeCount - 2) : 0;
 
 	for (uint32_t j = preferredModeStartIndex; j < preferredModeCount; ++j)
 	{
 		VkPresentModeKHR mode = preferredModeList[j];
-		uint32_t         i = 0;
+		uint32_t i = 0;
 		for (; i < presentModeCount; ++i)
 		{
 			if (modes[i] == mode)
@@ -4163,7 +4164,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		}
 		if (i < presentModeCount)
 		{
-			present_mode = mode;
+			presentMode = mode;
 			break;
 		}
 	}
@@ -4173,11 +4174,6 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	extent.width = clamp(pDesc->mWidth, caps.minImageExtent.width, caps.maxImageExtent.width);
 	extent.height = clamp(pDesc->mHeight, caps.minImageExtent.height, caps.maxImageExtent.height);
 
-	VkSharingMode sharing_mode = VK_SHARING_MODE_EXCLUSIVE;
-	uint32_t      queue_family_index_count = 0;
-	uint32_t      queue_family_indices[2] = { pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex, 0 }; // [present, graphics]
-	uint32_t      presentQueueFamilyIndex = queue_family_indices[0] != queue_family_indices[1] ? queue_family_indices[0] : UINT32_MAX;
-
 	// Get queue family properties
 	uint32_t                 queueFamilyPropertyCount = 0;
 	VkQueueFamilyProperties* queueFamilyProperties = NULL;
@@ -4185,101 +4181,57 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	queueFamilyProperties = (VkQueueFamilyProperties*)alloca(queueFamilyPropertyCount * sizeof(VkQueueFamilyProperties));
 	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
 
-	// Check if hardware provides dedicated present queue
-	if (queueFamilyPropertyCount > 1 && presentQueueFamilyIndex == UINT32_MAX)
+	uint32_t presentQueueFamilyIndex = UINT32_MAX;
+	uint32_t presentQueueIndex = UINT32_MAX;
+
+	for (uint32_t index = 0; index < pDesc->mPresentQueueCount; ++index)
 	{
-		// Ignore dedicated video encode/decode queues for presenting -> caused hang on Intel GPUs
-		const uint32_t ignoredQueueFamilyFlags[] = { VK_QUEUE_VIDEO_DECODE_BIT_KHR, VK_QUEUE_VIDEO_ENCODE_BIT_KHR };
-		const GpuVendor gpuVendor = getGPUVendor(pRenderer->pGpu->mVk.mGpuProperties.properties.vendorID);
+		const uint32_t queueFamilyIndex = pDesc->ppPresentQueues[index]->mVk.mQueueFamilyIndex;
 
-		bool* compatiblePresentQueueFamilies = (bool*)alloca(queueFamilyPropertyCount * sizeof(bool));
-		for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
+		VkBool32 supportsPresent = VK_FALSE;
+		VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, queueFamilyIndex, vkSurface, &supportsPresent);
+		if ((VK_SUCCESS == res) && supportsPresent)
 		{
-			compatiblePresentQueueFamilies[index] = true;
-			if (gpuVendor != GPU_VENDOR_INTEL)
-			{
-				continue;
-			}
-
-			const VkQueueFamilyProperties* queueFamilyProps = &queueFamilyProperties[index];
-			for (size_t i = 0; i < TF_ARRAY_COUNT(ignoredQueueFamilyFlags); ++i)
-			{
-				if (ignoredQueueFamilyFlags[i] == queueFamilyProps->queueFlags)
-				{
-					compatiblePresentQueueFamilies[index] = false;
-					break;
-				}
-			}
+			presentQueueFamilyIndex = queueFamilyIndex;
+			presentQueueIndex = pDesc->ppPresentQueues[index]->mVk.mQueueIndex;
+			break;
 		}
+	}
 
+	// If none of the user provided queues support present, find first available queue which supports present
+	if (presentQueueFamilyIndex == UINT32_MAX)
+	{
 		for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
 		{
-			if (!compatiblePresentQueueFamilies[index])
-			{
-				continue;
-			}
-
-			VkBool32 supports_present = VK_FALSE;
-			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, index, vkSurface, &supports_present);
-			if ((VK_SUCCESS == res) && (VK_TRUE == supports_present) && pDesc->ppPresentQueues[0]->mVk.mQueueFamilyIndex != index)
+			VkBool32 supportsPresent = VK_FALSE;
+			VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, index, vkSurface, &supportsPresent);
+			if ((VK_SUCCESS == res) && supportsPresent)
 			{
 				presentQueueFamilyIndex = index;
+				presentQueueIndex = 0;
 				break;
 			}
 		}
-
-		// If there is no dedicated present queue, just find the first available queue which supports present
-		if (presentQueueFamilyIndex == UINT32_MAX)
-		{
-			for (uint32_t index = 0; index < queueFamilyPropertyCount; ++index)
-			{
-				if (!compatiblePresentQueueFamilies[index])
-				{
-					continue;
-				}
-
-				VkBool32 supports_present = VK_FALSE;
-				VkResult res = vkGetPhysicalDeviceSurfaceSupportKHR(pRenderer->pGpu->mVk.pGpu, index, vkSurface, &supports_present);
-				if ((VK_SUCCESS == res) && (VK_TRUE == supports_present))
-				{
-					presentQueueFamilyIndex = index;
-					break;
-				}
-				else
-				{
-					// No present queue family available. Something goes wrong.
-					ASSERT(0);
-				}
-			}
-		}
 	}
 
-	// Find if gpu has a dedicated present queue
-	VkQueue  presentQueue;
-	uint32_t finalPresentQueueFamilyIndex;
-	if (presentQueueFamilyIndex != UINT32_MAX && presentQueueFamilyIndex != queue_family_indices[1])
+	if (presentQueueFamilyIndex == UINT32_MAX)
 	{
-		queue_family_indices[0] = presentQueueFamilyIndex;
-		vkGetDeviceQueue(pRenderer->mVk.pDevice, presentQueueFamilyIndex, 0, &presentQueue);
-		queue_family_index_count = 2;
-		sharing_mode = VK_SHARING_MODE_CONCURRENT;
-		finalPresentQueueFamilyIndex = presentQueueFamilyIndex;
-	}
-	else
-	{
-		finalPresentQueueFamilyIndex = queue_family_indices[0];
-		presentQueue = VK_NULL_HANDLE;
+		ASSERT(false && "No present queue found");
 	}
 
-	VkSurfaceTransformFlagBitsKHR pre_transform;
+	VkQueue presentQueue = VK_NULL_HANDLE;
+	vkGetDeviceQueue(pRenderer->mVk.pDevice, presentQueueFamilyIndex, presentQueueIndex, &presentQueue);
+	ASSERT(presentQueue != VK_NULL_HANDLE);
+
+	VkSurfaceTransformFlagBitsKHR surfacePreTransform;
 	// #TODO: Add more if necessary but identity should be enough for now
 	if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
 	{
-		pre_transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+		surfacePreTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
 	}
 	else
 	{
-		pre_transform = caps.currentTransform;
+		surfacePreTransform = caps.currentTransform;
 	}
 
 	VkCompositeAlphaFlagBitsKHR compositeAlphaFlags[] =
@@ -4289,17 +4241,18 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 		VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
 		VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
 	};
-	VkCompositeAlphaFlagBitsKHR composite_alpha = VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR;
+
+	VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR;
 	for (VkCompositeAlphaFlagBitsKHR flag : compositeAlphaFlags)
 	{
 		if (caps.supportedCompositeAlpha & flag)
 		{
-			composite_alpha = flag;
+			compositeAlpha = flag;
 			break;
 		}
 	}
 
-	ASSERT(composite_alpha != VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR);
+	ASSERT(compositeAlpha != VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR);
 
 	VkSwapchainKHR vkSwapchain;
 	DECLARE_ZERO(VkSwapchainCreateInfoKHR, swapChainCreateInfo);
@@ -4308,22 +4261,22 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	swapChainCreateInfo.flags = 0;
 	swapChainCreateInfo.surface = vkSurface;
 	swapChainCreateInfo.minImageCount = pDesc->mImageCount;
-	swapChainCreateInfo.imageFormat = surface_format.format;
-	swapChainCreateInfo.imageColorSpace = surface_format.colorSpace;
+	swapChainCreateInfo.imageFormat = surfaceFormat.format;
+	swapChainCreateInfo.imageColorSpace = surfaceFormat.colorSpace;
 	swapChainCreateInfo.imageExtent = extent;
 	swapChainCreateInfo.imageArrayLayers = 1;
 	swapChainCreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-	swapChainCreateInfo.imageSharingMode = sharing_mode;
-	swapChainCreateInfo.queueFamilyIndexCount = queue_family_index_count;
-	swapChainCreateInfo.pQueueFamilyIndices = queue_family_indices;
-	swapChainCreateInfo.preTransform = pre_transform;
-	swapChainCreateInfo.compositeAlpha = composite_alpha;
-	swapChainCreateInfo.presentMode = present_mode;
+	swapChainCreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+	swapChainCreateInfo.queueFamilyIndexCount = 0;
+	swapChainCreateInfo.pQueueFamilyIndices = NULL;
+	swapChainCreateInfo.preTransform = surfacePreTransform;
+	swapChainCreateInfo.compositeAlpha = compositeAlpha;
+	swapChainCreateInfo.presentMode = presentMode;
 	swapChainCreateInfo.clipped = VK_TRUE;
 	swapChainCreateInfo.oldSwapchain = 0;
 	CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, &gVkAllocationCallbacks, &vkSwapchain));
 
-	((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surface_format.format);
+	((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surfaceFormat.format);
 
 	// Create rendertargets from swapchain
 	uint32_t imageCount = 0;
@@ -4366,10 +4319,10 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	*pSwapChain->mVk.pDesc = *pDesc;
 	pSwapChain->mEnableVsync = pDesc->mEnableVsync;
 	pSwapChain->mImageCount = imageCount;
-	pSwapChain->mColorSpace = util_from_vk_colorspace(surface_format.colorSpace);
-	pSwapChain->mFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surface_format.format);
+	pSwapChain->mColorSpace = util_from_vk_colorspace(surfaceFormat.colorSpace);
+	pSwapChain->mFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surfaceFormat.format);
 	pSwapChain->mVk.pSurface = vkSurface;
-	pSwapChain->mVk.mPresentQueueFamilyIndex = finalPresentQueueFamilyIndex;
+	pSwapChain->mVk.mPresentQueueFamilyIndex = presentQueueFamilyIndex;
 	pSwapChain->mVk.pPresentQueue = presentQueue;
 	pSwapChain->mVk.pSwapChain = vkSwapchain;
 
