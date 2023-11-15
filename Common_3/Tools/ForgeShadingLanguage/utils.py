@@ -911,7 +911,7 @@ def get_fn_table(lines):
                 for j, _line in enumerate(reversed(lines[:i + 1])):
                     if j == 0:
                         _line = _line[:m.end()]
-                    if 'STRUCT' in _line or 'struct' in _line or '=' in _line:
+                    if 'STRUCT(' in _line or 'struct ' in _line or '=' in _line:
                         break
                     for k, c in enumerate(reversed(_line)):
                         if c == ')':
