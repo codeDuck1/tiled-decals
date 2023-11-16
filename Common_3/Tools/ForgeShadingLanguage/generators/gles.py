@@ -294,12 +294,6 @@ def android_gles(debug, binary: ShaderBinary, dst):
     if True or not os.path.exists(dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
 
-    # retrieve output patch size
-    patch_size = 0
-    for line in shader.lines:
-        if 'OUTPUT_CONTROL_POINTS' in line:
-            patch_size = int(getMacro(line))
-
     arrBuffs = ['Get('+getArrayBaseName(res[1])+')' for res in shader.resources if 'Buffer' in res[0] and (isArray(res[1]))]
     returnType = None if not shader.returnType else (getMacroName(shader.returnType), getMacro(shader.returnType))
 
@@ -642,11 +636,6 @@ def android_gles(debug, binary: ShaderBinary, dst):
             if shader.returnType and shader.stage == Stages.VERT and shader.returnType not in shader.structs:
                 shader_src += ['RES_OUT(', shader.returnType, ', ', 'out_', shader.returnType, ');\n']
 
-            #TODO Check if this is needed somewere
-            #if shader.input_patch_arg:
-                #patch_size = shader.input_patch_arg[1]
-                #shader_src += ['layout(vertices = ', patch_size, ') out;\n']
-
             shader_src += ['void main()\n']
             shader_src += [f'#line {line_index} {gles_includes[current_src]} //{current_src}\n']
             parsed_entry = True
@@ -678,14 +667,6 @@ def android_gles(debug, binary: ShaderBinary, dst):
 
             # assemble input
             for dtype, var in shader.struct_args:
-                if shader.input_patch_arg and dtype in shader.input_patch_arg[0]:
-                    dtype, dim, var = shader.input_patch_arg
-                    shader_src += ['\t', dtype, ' ', var, '[', dim, '];\n']
-                    continue
-                if shader.output_patch_arg and dtype in shader.output_patch_arg[0]:
-                    dtype, dim, var = shader.output_patch_arg
-                    shader_src += ['\t', dtype, ' ', var, '[', dim, '];\n']
-                    continue
                 shader_src += ['\t', dtype, ' ', var, ';\n']
                 
             for macro, assignment in input_assignments:

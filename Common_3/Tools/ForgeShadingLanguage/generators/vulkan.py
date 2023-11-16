@@ -280,15 +280,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     header_lines = open(header_path).readlines()
     shader_src += header_lines + ['\n']
 
-    # pcf output defines (inputs are identical to main)
-    pcf_return_assignments = []
-
-    # retrieve output patch size
-    control_points = None
-    for line in shader.lines:
-        if 'OUTPUT_CONTROL_POINTS' in line:
-            control_points = int(getMacro(line))
-
     out_location = 0
 
     arrBuffs = [getArrayBaseName(res[1]) for res in shader.resources if 'Buffer' in res[0] and (isArray(res[1]))]
@@ -303,10 +294,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
     nonuniformresourceindex = None
     parsed_entry = False
-    
-    # tesselation
-    pcf_returnType = None
-    pcf_arguments = []
 
     substitutions = {
          'min16float(' : 'float(',
@@ -386,27 +373,15 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
 
                 if sem == 'SV_POSITION':
                     output_datapath = 'gl_Position'
-                    if shader.stage == Stages.TESC:
-                        output_datapath = 'gl_out[gl_InvocationID].' + output_datapath
                 elif sem == 'SV_POINTSIZE': output_datapath = 'gl_PointSize'
                 elif sem == 'SV_DEPTH': output_datapath = 'gl_FragDepth'
                 elif sem == 'SV_RENDERTARGETARRAYINDEX' : output_datapath = 'gl_Layer'
                 elif sem == 'SV_COVERAGE' : output_datapath = 'gl_SampleMask[0]'
                 else:
                     output_prefix, out_postfix = '', ''
-                    if shader.stage == Stages.TESC:
-                        output_prefix = 'patch '
-                        out_postfix = '[]'
-                        if shader.input_patch_arg:
-                            out_location_inc = int(shader.input_patch_arg[1])
-                            out_postfix = f'[{out_location_inc}]'
                     if interpolation_modifier:
                         output_prefix = f'{interpolation_modifier} '+output_prefix
                     reference = ['layout(location = ', str(out_location),') ', output_prefix, 'out(', elem_dtype, ') ', output_datapath, out_postfix, ';']
-                
-
-                if shader.stage == Stages.TESC and sem != 'SV_POSITION':
-                    output_datapath += '[gl_InvocationID]'
 
                 # unroll attribute arrays
                 if isArray(elem_name):
@@ -424,22 +399,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                     struct_declarations += [reference]
                 return_assignments += [assignment]
 
-            # tesselation pcf output
-            elif shader.pcf_returnType and parsing_struct in shader.pcf_returnType:
-                # var = getMacro(shader.pcf_returnType)
-                var = 'out_'+shader.pcf_returnType
-                _, elem_name, sem = getMacro(line)
-                sem = sem.upper()
-
-                basename = getArrayBaseName(elem_name)
-                tess_var = ''
-                if sem == 'SV_TESSFACTOR':
-                    tess_var = 'gl_TessLevelOuter'
-                if sem == 'SV_INSIDETESSFACTOR':
-                    tess_var = 'gl_TessLevelInner'
-                pcf_return_assignments += [[tess_var, ' = ', var, '.', basename, ';']]
-
-            # elif shader.entry_arg and parsing_struct in shader.entry_arg:
             elif is_input_struct(parsing_struct, shader):
                 var = get_input_struct_var(parsing_struct, shader)
                 elem_dtype, elem_name, sem = getMacro(line)
@@ -458,50 +417,15 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 # for vertex shaders, use the semantic as attribute name (for name-based reflection)
                 input_value = sem if shader.stage == Stages.VERT else var + '_' + elem_name
 
-                # tessellation
-                in_postfix, in_prefix = '', ''
-                if shader.stage == Stages.TESC: in_postfix = '[]'
-                if shader.stage == Stages.TESE:
-                    in_prefix = ' patch'
-                    in_postfix = '[]'
-                    if shader.output_patch_arg:
-                        in_location_inc = int(shader.output_patch_arg[1])
-                        in_postfix = f'[{in_location_inc}]'
-
+                in_prefix = ''
                 if interpolation_modifier:
                     in_prefix = f' {interpolation_modifier} '+in_prefix
 
-                reference = ['layout(location = ', str(in_location),')', in_prefix, ' in(', elem_dtype, ') ', input_value, in_postfix, ';']
+                reference = ['layout(location = ', str(in_location),')', in_prefix, ' in(', elem_dtype, ') ', input_value, ';']
 
                 # input semantics
                 if sem == 'SV_POSITION' and shader.stage == Stages.FRAG:
                     input_value = elem_dtype+'(float4(gl_FragCoord.xyz, 1.0f / gl_FragCoord.w))'
-                    reference = []
-
-                var_postfix = ''
-                if shader.stage == Stages.TESC:
-                    if sem == 'SV_POSITION':
-                        input_value = 'gl_in[ gl_InvocationID + _ii ].gl_Position'
-                        reference = []
-                    else:
-                        input_value = input_value + '[ gl_InvocationID + _ii ]'
-                    var_postfix = '[_ii]'
-
-                if shader.stage == Stages.TESE:
-                    if sem == 'SV_POSITION':
-                        input_value = 'gl_in[0].gl_Position'
-                        reference = []
-                    elif shader.output_patch_arg and shader.output_patch_arg[0] in parsing_struct:
-                        input_value = input_value + '[0]'
-                    var_postfix = '[0]'
-
-                if sem == 'SV_TESSFACTOR':
-                    input_value = 'gl_TessLevelOuter'
-                    var_postfix = ''
-                    reference = []
-                if sem == 'SV_INSIDETESSFACTOR':
-                    input_value = 'gl_TessLevelInner'
-                    var_postfix = ''
                     reference = []
 
                 assignment = []
@@ -512,7 +436,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 #     assignment = ['for(int i=0; i<', str(getArrayLenFlat(elem_name)), ';i++) ']
                 #     assignment += [var, '.', basename, '[i] = ', var, '_', basename, '[i]']
                 # else:
-                assignment = [var, var_postfix, '.', basename, ' = ',  input_value]
+                assignment = [var, '.', basename, ' = ',  input_value]
 
                 if shader.stage == Stages.VERT and sem != 'SV_VERTEXID':
                     assignment += [';\n\t', sem]
@@ -620,9 +544,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             if shader.returnType and shader.returnType not in shader.structs:
                 shader_src += ['layout(location = 0) out(', shader.returnType, ') out_', shader.returnType, ';\n']
 
-            if control_points:
-                shader_src += [f'layout(vertices = {control_points}) out;\n']
-
             shader_src += ['void main()\n']
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             parsed_entry = True
@@ -640,9 +561,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             for assignment in return_assignments:
                 output_statement += [ws+'\t' + ''.join(assignment) + ';\n']
 
-            if shader.stage == Stages.TESC:
-                output_statement += ['\t\t' + shader.pcf + '();\n']
-
             output_statement += [ws+'\treturn;\n'+ws+'}\n']
             shader_src += output_statement
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
@@ -652,16 +570,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             post_init = None
             # assemble input
             for dtype, var in shader.struct_args:
-                if shader.input_patch_arg and dtype in shader.input_patch_arg[0]:
-                    dtype, dim, var = shader.input_patch_arg
-                    shader_src += ['\t' + dtype + ' ' + var + '[' + dim + '];\n']
-                    shader_src += [f'\tfor(int _ii=0; _ii<{dim}; ++_ii)\n\t{{\n']
-                    post_init = ['\t}\n']
-                    continue
-                if shader.output_patch_arg and dtype in shader.output_patch_arg[0]:
-                    dtype, dim, var = shader.output_patch_arg
-                    shader_src += ['\t' + dtype + ' ' + var + '[' + dim + '];\n']
-                    continue
                 shader_src += ['\t' + dtype + ' ' + var + ';\n']
                 
             for assignment in input_assignments:
@@ -684,52 +592,6 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             #         for _, n, s in shader.structs[dtype]:
             #             if s.upper() == 'SV_VERTEXID': continue
             #             shader_src += ['\t', s ,';\n']
-            shader_src += ['#line {}\n'.format(line_index), '//'+line]
-            continue
-
-        # tesselation
-        if shader.pcf and shader.pcf in line and not pcf_returnType:
-            loc = line.find(shader.pcf)
-            pcf_returnType = line[:loc].strip()
-            pcf_arguments = getMacro(line[loc:])
-            _pcf_arguments = [arg for arg in pcf_arguments if 'INPUT_PATCH' in arg]
-            ws = line[:len(line)-len(line.lstrip())]
-            shader_src += [ws + 'void ' + shader.pcf + '()\n']
-            continue
-
-        if pcf_returnType and 'PCF_INIT' in line:
-            ws = line[:len(line)-len(line.lstrip())]
-            patch_dim = 1
-            for dtype, dvar in shader.pcf_arguments:
-                sem = getMacroName(dtype)
-                innertype = getMacro(dtype)
-                if 'INPUT_PATCH' in sem:
-                    shader_src += [ws + dtype + ' ' + dvar + ';\n']
-                    patch_dim = innertype[1]
-                else:
-                    shader_src += [ws + innertype + ' ' + dvar + ' = ' + sem.upper() + ';\n']
-            fsl_assert(patch_dim == shader.input_patch_arg[1], fi, line_index, message='Inconsistent PCF input declaration')
-            shader_src += [f'\tfor(int _ii=0; _ii<{patch_dim}; ++_ii)\n\t{{\n']
-            for assignment in input_assignments:
-                shader_src += ['\t\t' + ''.join(assignment) + ';\n']
-            shader_src += [f'\t}}\n']
-            shader_src += ['#line {}\n'.format(line_index), '//'+line]
-            continue
-
-        if pcf_returnType and 'PCF_RETURN' in line:
-            ws = get_whitespace(line)
-
-            output_statement = [ws+'{\n']
-            output_value = getMacro(line)
-            
-            output_statement += [ws+'\t'+pcf_returnType+' out_'+pcf_returnType+' = '+output_value+';\n']
-            for assignment in pcf_return_assignments:
-                output_statement += [ws+'\t' + ''.join(assignment) + '\n']
-            output_statement += [
-                ws+'\treturn;\n',
-                ws+'}\n'
-            ]
-            shader_src += output_statement
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             continue
 

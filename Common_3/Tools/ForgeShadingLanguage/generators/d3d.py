@@ -93,9 +93,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
     nonuniformresourceindex = None
 
-    # tesselation
-    pcf_returnType = None
-
     # ray query
     awaiting_ray_query_calls = []
 
@@ -220,9 +217,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
             init, ref = pssl.declare_reference(shader, resource_decl)
             shader_src += [*init, '\n']
 
-        if '_MAIN(' in line and shader.stage == Stages.TESC and Platforms.PROSPERO == platform:
-            shader_src += pssl.insert_tesc('vs_main')
-
         if '_MAIN(' in line and shader.returnType:
             if shader.returnType not in shader.structs:
                 if shader.stage == Stages.FRAG:
@@ -306,21 +300,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
             if 'EndPSInterlock();' in line:
                 line = line.replace('EndPSInterlock();', pssl.apply_end_ps_interlock())
-
-        # tesselation
-        if shader.pcf and shader.pcf in line and not pcf_returnType:
-            loc = line.find(shader.pcf)
-            pcf_returnType = line[:loc].strip()
-            for dtype, dvar in shader.pcf_arguments:
-                if not 'INPUT_PATCH' in dtype and not 'OUTPUT_PATCH' in dtype:
-                    line = line.replace(dtype, getMacro(dtype))
-                    line = line.replace(dvar, dvar+': '+getMacroName(dtype))
-
-        if pcf_returnType and re.match('\s*PCF_INIT', line):
-            line = line.replace('PCF_INIT', '')
-
-        if pcf_returnType and 'PCF_RETURN' in line:
-            line = line.replace('PCF_RETURN', 'return ')
 
         if 'INDIRECT_DRAW(' in line:
             if pssl:
