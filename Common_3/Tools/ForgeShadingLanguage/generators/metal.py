@@ -34,21 +34,10 @@ targetToMslEntry = {
     Stages.VERT: 'vertex',
     Stages.FRAG: 'fragment',
     Stages.COMP: 'kernel',
-    Stages.TESC: 'kernel',
-    Stages.TESE: 'vertex',
 }
 
 def typeToMember(name):
     return 'm_'+name
-
-def get_mtl_patch_type(tessellation_layout):
-    mtl_patch_types = {
-        'quad': 'quad',
-        'triangle': 'triangle',
-    }
-    domain = tessellation_layout[0].strip('"')
-    fsl_assert(domain in mtl_patch_types, message='Cannot map domain to mtl patch type: ' + domain)
-    return mtl_patch_types[domain]
 
 def ios(*args):
     return metal(Platforms.IOS, *args)
@@ -145,107 +134,10 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
     for freq in metal_ab_frequencies:
         ab_elements[freq] = []
 
-    # tessellation layout, used for mtl patch type declaration
-    tessellation_layout = None
-
-    # consume any structured inputs, since an intermediate struct will be used and manually fed to DS
-    if shader.stage == Stages.TESE:
-        shader.struct_args = []
-
-    
     global_references = {}
     global_reference_paths = {}
     global_reference_args = {}
     global_fn_table = get_fn_table(shader.lines)
-
-    # transform VS entry into callable fn
-    if shader.stage == Stages.TESC:
-        vsb = ShaderBinary()
-        vsb.stage = Stages.VERT
-        vsb.filename = shader.vs_reference
-        o = Opts(debug)
-        vertex_shader_decl, _ = collect_shader_decl(o, shader.vs_reference, [platform], None, None, [ vsb ])
-        vertex_shader_source = vertex_shader_decl[0].preprocessed_srcs[platform]
-        vertex_shader = getShader(platform, shader.vs_reference, vertex_shader_source, dst)
-        vs_main, vs_parsing_main = [], -2
-
-        struct = None
-        elem_index = 0
-
-        # add vertex input as a shader resource to tesc
-        for struct in vertex_shader.struct_args:
-            res_decl = 'RES(Buffer(VSIn), vertexInput, UPDATE_FREQ_NONE, b0, binding = 0)'
-            shader.lines.insert(0, res_decl + ';\n')
-            shader.lines.insert(0, 'struct VSIn;\n')
-
-        # add mtl tessellation buffer outputs
-        r0_decl = 'RES(RWBuffer(HullOut), hullOutputBuffer, UPDATE_FREQ_NONE, b1, binding = 0)'
-        r0 = getMacroName(shader.returnType)
-        shader.lines.insert(0, r0_decl + ';\n')
-        shader.lines.insert(0, 'struct ' +r0+ ';\n')
-
-        r1_decl = 'RES(RWBuffer(PatchTess), tessellationFactorBuffer, UPDATE_FREQ_NONE, b2, binding = 0)'
-        r1 = getMacroName(shader.pcf_returnType)
-        shader.lines.insert(0, r1_decl + ';\n')
-        shader.lines.insert(0, 'struct ' +r1+ ';\n')
-
-        # TODO: this one is necessary to determine the total # of vertices to fetch from the buffer,
-        # this should be handled generically
-        di_decl = 'RES(Buffer(DrawIndirectInfo), drawInfo, UPDATE_FREQ_NONE, b3, binding = 0)'
-        shader.lines.insert(0, di_decl + ';\n')
-        shader.lines.insert(0, 'struct DrawIndirectInfo {uint vertexCount; uint _data[3];};\n')
-
-        # collect VSMain lines, transform inputs into const refs which will get manually fed from buffer
-        for line in vertex_shader.lines:
-            if line.strip().startswith('//'): continue
-
-            if line.strip().startswith('STRUCT('):
-                struct = getMacro(line)
-
-            if is_input_struct(struct, vertex_shader):
-                if line.strip().startswith('DATA('):
-                    dtype, dname, _ = getMacro(line)
-                    vs_main += [get_whitespace(line), dtype, ' ', dname, ' [[attribute(', str(elem_index), ')]];\n']
-                    elem_index += 1
-                else:
-                    vs_main += [line]
-
-            if struct and '};' in line:
-                struct = None
-
-            if 'VS_MAIN(' in line:
-                sig = line.strip().split(' ', 1)
-                line = getMacroName(sig[0]) + ' VSMain('
-                l0 = len(line)
-                prefix = ''
-                for dtype, dname in vertex_shader.struct_args:
-                    line = prefix + line + 'const device ' + dtype + '& ' + dname
-                    prefix = ', '
-                vs_parsing_main = -1
-                line = line+')\n'
-                vs_main += [line, '{\n']
-                global_fn_table['VSMain'] = (line, (999999, l0))
-                continue
-
-            if vs_parsing_main > -1:
-
-                l_get = line.find('Get(')
-                while l_get > 0:
-                    resource = line[l_get:]
-                    resource = resource[4:resource.find(')')]
-                    fn = 'VSMain'
-                    if fn not in global_references: global_references[fn] = set()
-                    global_references[fn].add(resource)
-                    l_get = line.find('Get(', l_get+1)
-
-                if 'INIT_MAIN' in line and vertex_shader.returnType:
-                    continue
-                if re.search('(^|\s+)RETURN', line) and vertex_shader.returnType:
-                    line = line.replace('RETURN', 'return ')
-                vs_main += [line]
-
-            if vs_parsing_main > -2 and '{' in line: vs_parsing_main += 1
-            if vs_parsing_main > -2 and '}' in line: vs_parsing_main -= 1
 
     skip = False
     struct = None
@@ -366,9 +258,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             if type(nuri) is str:
                 line = line.replace(nuri, nuri + ', None')
 
-        if 'TESS_LAYOUT(' in line:
-            tessellation_layout = getMacro(line)
-
         #  Shader I/O
         if struct and line.strip().startswith('DATA('):
             if shader.returnType and struct in shader.returnType:
@@ -436,22 +325,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 shader_src += ['#line {}\n'.format(line_index)]
                 shader_src += [get_whitespace(line), dtype, ' ', name, ' ', attribute, ';\n']
                 continue
-
-            # metal requires tessellation factors of dtype half
-            if shader.stage == Stages.TESC or shader.stage == Stages.TESE:
-                dtype, name, sem = getMacro(line)
-                sem = sem.upper()
-                if sem == 'SV_TESSFACTOR' or sem == 'SV_INSIDETESSFACTOR':
-                    line = line.replace(dtype, 'half')
-
-            # since we directly use the dtype of output patch for the mtl patch_control_point template,
-            # the inner struct needs attributes
-            if shader.stage == Stages.TESE:
-                if struct == shader.output_patch_arg[0]:
-                    dtype, name, sem = getMacro(line)
-                    elem = tuple(getMacro(line))
-                    attribute_index = str(shader.structs[struct].index(elem))
-                    line = line.replace(name, name + ' [[attribute(' + attribute_index + ')]]')
 
         # handle cbuffer and pushconstant elements
         if (parsing_cbuffer or parsing_pushconstant) and line.strip().startswith('DATA('):
@@ -692,38 +565,16 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             ab_decl_location = last_res_decl if not explicit_res_decl else explicit_res_decl
             shader_src = shader_src[:ab_decl_location] + ab_decl + shader_src[ab_decl_location:]
 
-            if shader.stage == Stages.TESE:
-                num_control_points = shader.output_patch_arg[1]
-                patch_type = get_mtl_patch_type(tessellation_layout)
-                shader_src += ['[[patch(', patch_type, ', ', num_control_points, ')]]\n']
-
-            # insert VSMain code
-            if shader.stage == Stages.TESC:
-                shader_src += vs_main
-                binary.num_threads = [ 31, 1, 1 ]
-                shader_src += ['//[numthreads(32, 1, 1)]\n']
-
             mtl_returntype = 'void'
-            if shader.returnType and shader.stage != Stages.TESC:
+            if shader.returnType:
                 mtl_returntype = getMacroName(shader.returnType)
 
             shader_src += [msl_target, ' ', mtl_returntype, ' ', binary.filename.replace('.', '_'),  '(\n']
             
             prefix = '\t'
-            if shader.stage == Stages.TESE:
-                if shader.output_patch_arg:
-                    dtype, _, dname = shader.output_patch_arg
-                    shader_src += [prefix+'patch_control_point<'+dtype+'> '+dname+'\n']
-                    prefix = '\t,'
-            elif shader.stage == Stages.TESC:
-                shader_src += [prefix+'uint threadId [[thread_position_in_grid]]\n']
+            for dtype, var in shader.struct_args:
+                shader_src += [ prefix+dtype+' '+var+'[[stage_in]]\n']
                 prefix = '\t,'
-                if shader.input_patch_arg:
-                    dtype, _, dname = shader.input_patch_arg
-            else:
-                for dtype, var in shader.struct_args:
-                    shader_src += [ prefix+dtype+' '+var+'[[stage_in]]\n']
-                    prefix = '\t,'
             for dtype, dvar in shader.flat_args:
                 if 'SV_OUTPUTCONTROLPOINTID' in dtype.upper(): continue
                 innertype = getMacro(dtype)
@@ -748,19 +599,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             for entry_declaration in entry_declarations:
                 shader_src += ['\t', *entry_declaration, '\n']
 
-            if shader.stage == Stages.TESC:
-                # fetch VS data, call VS main
-                dtype, dim, dname = shader.input_patch_arg
-                shader_src += [
-                    '\n\tif (threadId > Get(drawInfo)[0].vertexCount) return;\n',
-                    '\n\t// call VS main\n',
-                    '\tconst '+dtype+' '+dname+'['+dim+'] = { VSMain(Get(vertexInput)[threadId]) };\n',
-                ]
-                for dtype, dvar in shader.flat_args:
-                    if 'SV_OUTPUTCONTROLPOINTID' in dtype.upper():
-                        shader_src += ['\t'+getMacro(dtype)+' '+getMacro(dvar)+' = 0u;\n'] # TODO: extend this for >1 CPs
-
-            
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             continue
 
@@ -774,44 +612,13 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
             else:
                 return_value = getMacro(line)
-                #  for tessellation, write tesc results to output buffer and call PCF
-                if shader.stage == Stages.TESC:
-                    return_statement += [ws+'\tGet(hullOutputBuffer)[threadId] = '+return_value+';\n']
-                    return_statement += [ws+'\tGet(tessellationFactorBuffer)[threadId] = '+shader.pcf+'(\n']
-                    prefix = ws+'\t\t'
-                    for dtype, dvar in shader.pcf_arguments:
-                        if 'INPUT_PATCH' in dtype:
-                            return_statement += [prefix+shader.input_patch_arg[-1]+'\n']
-                            prefix = ws+'\t\t,'
-                        if 'SV_PRIMITIVEID' in dtype.upper():
-                            return_statement += [prefix+'0u'+'\n'] # TODO: extend this for >1 CPs
-                            prefix = ws+'\t\t,'
-                    return_statement += [ws+'\t);\n']
-
                 # entry declared with returntype, return var
-                else:
-                    return_statement += [ws+'\treturn '+return_value+';\n']
+                return_statement += [ws+'\treturn '+return_value+';\n']
 
             return_statement += [ ws+'}\n' ]
             shader_src += return_statement
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             continue
-
-        # tessellation PCF
-        if shader.pcf and ' '+shader.pcf in line:
-            for dtype, dvar in shader.pcf_arguments:
-                if 'INPUT_PATCH' in dtype: continue
-                innertype = getMacro(dtype)
-                line = line.replace(dtype, innertype)
-            # since we modify the pcf signature, need to update the global_fn_table accordingly
-            _, (line_no, _) = global_fn_table[shader.pcf]
-            global_fn_table[shader.pcf] = (line, (line_no, line.find(shader.pcf)+len(shader.pcf)+1))
-        if shader.pcf and 'PCF_INIT' in line:
-            line = get_whitespace(line)+'//'+line.strip()+'\n'
-        if shader.pcf and 'PCF_RETURN' in line:
-            ws = get_whitespace(line)
-            return_value = getMacro(line)
-            line = ws+'return '+return_value+';\n'
 
         if shader_src_len != len(shader_src):
             shader_src += ['#line {}\n'.format(line_index)]

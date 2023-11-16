@@ -94,8 +94,6 @@ def util_shadertarget_dx(stage, features):
         Stages.FRAG: 'ps',
         Stages.COMP: 'cs',
         Stages.GEOM: 'gs',
-        Stages.TESC: 'hs',
-        Stages.TESE: 'ds',
     }
     return stage_dx[stage] + level_dx
 
@@ -182,17 +180,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 Stages.FRAG: 'sce_ps_orbis',
                 Stages.COMP: 'sce_cs_orbis',
                 Stages.GEOM: 'sce_gs_orbis',
-                Stages.TESC: 'sce_hs_off_chip_orbis',
-                Stages.TESE: 'sce_ds_vs_off_chip_orbis',
             }
 
             profile = shader_profile[binary.stage]
 
-            # Vertex shader is local shader in tessellation pipeline and domain shader is the vertex shader
             if binary.stage == Stages.VERT:
-                if Features.ORBIS_TESC in binary.features:
-                    profile = 'sce_vs_ls_orbis'
-                elif Features.PRIM_ID in binary.features:
+                if Features.PRIM_ID in binary.features:
                     profile = 'sce_vs_es_orbis'
             
             params += ['-profile', profile]
@@ -213,8 +206,6 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 Stages.FRAG: 'sce_ps_prospero',
                 Stages.COMP: 'sce_cs_prospero',
                 Stages.GEOM: 'sce_gs_prospero',
-                Stages.TESC: 'sce_hs_prospero',
-                Stages.TESE: 'sce_ds_vs_prospero',
             }
             params += ['-profile', shader_profile[binary.stage]]
             params += ['-I' + fsl_basepath]

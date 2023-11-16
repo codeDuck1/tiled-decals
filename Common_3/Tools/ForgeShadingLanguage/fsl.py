@@ -80,8 +80,6 @@ def process_binary_declaration(job):
     out_filename = binary.filename
 
     if platform == Platforms.MACOS or platform == Platforms.IOS:
-        out_filename = out_filename.replace('.tesc', '.tesc.comp')
-        out_filename = out_filename.replace('.tese', '.tese.vert')
         out_filename += '.metal'
 
     # generate

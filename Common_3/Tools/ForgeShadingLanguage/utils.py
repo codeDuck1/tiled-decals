@@ -70,16 +70,13 @@ class Stages(Enum):
     FRAG = 1
     COMP = 2
     GEOM = 3
-    TESC = 4
-    TESE = 5
-    NONE = 6
+    NONE = 4
 
 class Features(Enum):
     PRIM_ID = 0,
     RAYTRACING = 1,
     VRS = 2,
     MULTIVIEW = 3,
-    ORBIS_TESC = 4,
     NO_AB = 5,
     ICB = 6,
 
@@ -215,9 +212,6 @@ def get_stage_from_entry(line):
         Stages.VERT: 'VS_MAIN',
         Stages.FRAG: 'PS_MAIN',
         Stages.COMP: 'CS_MAIN',
-        # Stages.GEOM: 'GS_MAIN',
-        Stages.TESC: 'TC_MAIN',
-        Stages.TESE: 'TE_MAIN',
     }
 
     for stage, entry_name in stages.items():
@@ -238,16 +232,8 @@ def iter_lines(lines):
 
 def get_entry_signature(filename, src):
     entry = '_MAIN('
-    pcf = None
-    vs_reference = None
     waveops_flags = WaveopsFlags.WAVE_OPS_NONE
     for fi, ln, line in iter_lines(src):
-
-        if 'PATCH_CONSTANT_FUNC' in line:
-            pcf = getMacro(line.strip()).strip('"')
-
-        if 'TESS_VS_SHADER' in line:
-            vs_reference = getMacro(line.strip()).strip('"')
 
         if 'ENABLE_WAVEOPS' in line:
             waveops_flag_strings = getMacro(line.strip()).split("|")
@@ -274,7 +260,7 @@ def get_entry_signature(filename, src):
             else:
                 inputs = [param.strip() for param in arguments]
             fsl_assert(ret, fi, ln, message='Could not determine entry point return type: ' + line)
-            return target, ret, inputs, pcf, vs_reference, waveops_flags
+            return target, ret, inputs, waveops_flags
     
     fsl_assert(False, filename, message='Could not determine shader entry point')
 
@@ -357,14 +343,6 @@ class Shader:
     pushConstant = {}
     resources = []
 
-    # tesselation
-    pcf = None
-    pcf_returnType = None
-    pcf_arguments = None
-    input_patch_arg = None
-    output_patch_arg = None
-    vs_reference = None
-
     waveops_flags = WaveopsFlags.WAVE_OPS_NONE
 
     def getArrayLen(self, name):
@@ -422,33 +400,13 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     # collect shader declarations
     lines = fsl
     cbuffers, pushConstant, structs, resources = collect_resources(lines)
-    stage, entry_ret, entry_args, pcf, vs_reference, waveops_flags = get_entry_signature(fsl_path, lines)
+    stage, entry_ret, entry_args, waveops_flags = get_entry_signature(fsl_path, lines)
 
     ''' check entry signature '''
     # returnStruct = None
     struct_args = []
     flat_args = []
-    input_patch_arg = None
-    output_patch_arg = None
     for i, arg in enumerate(entry_args):
-
-        
-        # for tesselation, treat INPUT_PATCH and OUTPUT_PATCH
-        if stage == Stages.TESC and 'INPUT_PATCH' in arg:
-            fsl_assert(input_patch_arg is None, fsl_path, message=': More than one INPUT_PATCH')
-            dtype, dvar = arg.rsplit(maxsplit=1)
-            arg_dtype, np = getMacro(dtype)
-            
-            input_patch_arg = (arg_dtype, np, dvar)
-            struct_args += [(arg_dtype, dvar)]
-            continue
-        if stage == Stages.TESE and 'OUTPUT_PATCH' in arg:
-            fsl_assert(output_patch_arg is None, fsl_path, message=': More than one OUTPUT_PATCH')
-            dtype, dvar = arg.rsplit(maxsplit=1)
-            arg_dtype, np = getMacro(dtype)
-            output_patch_arg = (arg_dtype, np, dvar)
-            struct_args += [(arg_dtype, dvar)]
-            continue
 
         arg_elements = arg.split()
         fsl_assert(len(arg_elements) == 2, fsl_path, message=': error FSL: Invalid entry argument: \''+arg+'\'')
@@ -495,31 +453,7 @@ def getShader(platform: Platforms, fsl_path: str, fsl: list, dst=None, line_dire
     shader.structs = structs
     shader.pushConstant = pushConstant
     shader.resources = resources
-
     shader.waveops_flags = waveops_flags
-
-    # tesselation
-    if pcf:
-        shader.pcf = pcf
-        # retrieve pcf signature
-        for line in lines:
-            loc = line.find(shader.pcf)
-            if loc > -1 and not shader.pcf_returnType:
-                shader.pcf_returnType = line[:loc].strip()
-                pcf_arguments = getMacro(line[loc:])
-                shader.pcf_arguments = []
-                for arg in pcf_arguments:
-                    shader.pcf_arguments += [arg.rsplit(maxsplit=1)]
-
-    shader.input_patch_arg = input_patch_arg
-    shader.output_patch_arg = output_patch_arg
-
-    # for Prospero we handle it in collect_shader_decl
-    if shader.stage == Stages.TESC and platform != Platforms.PROSPERO:
-        fsl_assert(vs_reference, message="TESC need a vs reference: TESS_VS_SHADER(\"shader.vert.fsl\")")
-        abspath_vs_reference = os.path.join(os.path.dirname(fsl_path), vs_reference)
-        fsl_assert(os.path.exists(abspath_vs_reference), message="Could not open TESC vs reference {}".format(abspath_vs_reference))
-        shader.vs_reference = abspath_vs_reference
 
     return shader
 
@@ -653,10 +587,6 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             stage = Stages.COMP
         if line.startswith('#geom'):
             stage = Stages.GEOM
-        if line.startswith('#tese'):
-            stage = Stages.TESE
-        if line.startswith('#tesc'):
-            stage = Stages.TESC
         if stage is not Stages.NONE:
 
             binary = ShaderBinary()
@@ -690,26 +620,9 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
 
         if line == '#end':
             fsl_assert(current_stage != Stages.NONE, filepath, message=' error: #end found without an opening stage')
-            fsl_assert(current_stage != Stages.TESC or vs_reference_found, filepath, message='#tesc need a vs reference in this file: TESS_VS_SHADER(\"shader.vert.fsl\")')
             current_stage = Stages.NONE
             vs_reference_found = False
             meta_source += [ b'#endif\n' ]
-            continue
-        
-        if 'TESS_VS_SHADER(' in line and current_stage == Stages.TESC:
-            vs_reference_found = True
-            vs_filename = getMacro(line).strip('"')
-            # For Prospero we need to change the macro for an #include, if we don't do it at this preprocessor stage
-            # we'll get duplicate definitions latter when compiling the binary.
-            meta_source += [
-                b'#ifdef PROSPERO\n',
-                b'#undef VS_MAIN\n',
-                b'#define VS_MAIN vs_main\n',
-                b'#include "' + vs_filename.encode('utf-8') + b'"\n',
-                b'#else\n',
-                source[i].encode('utf-8'), # For other platforms we keep the macro as is
-                b'#endif\n'
-                ]
             continue
 
         meta_source += [ source[i].encode('utf-8') ]
@@ -927,17 +840,13 @@ def get_fn_table(lines):
                     fn_mask = [
                         'STRUCT(',
                         'PUSH_CONSTANT(',
-                        # 'PatchTess(',
                         '_MAIN(',
                     ]
                     for m in fn_mask:
                         if not fn or m in fn: return True
                     return False
-                if not skip_keyword(function): # (not 'FSL_' in function or 'PatchTess(' in _line): # skip cbuffer, push_constant and entry fn
+                if not skip_keyword(function): # (not 'FSL_' in function : # skip cbuffer, push_constant and entry fn
                     function = _line.split('(')[0].split()[-1]
-                    # print('fn: ', function)
-                    if 'PatchTess(' in _line:
-                        function = _line.split('(')[1].split()[-1]
                     if function in table:
                         overloading_detected = True
                         print(f'error: function "{function}" is already defined.')
