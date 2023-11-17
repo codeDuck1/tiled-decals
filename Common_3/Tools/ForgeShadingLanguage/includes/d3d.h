@@ -309,6 +309,7 @@ EXPR(float2) \
 EXPR(float3) \
 EXPR(float4)
 
+#ifndef _DECL_TYPES
 #define _DECL_TYPES(EXPR) \
 EXPR(int) \
 EXPR(int2) \
@@ -326,6 +327,7 @@ EXPR(float) \
 EXPR(float2) \
 EXPR(float3) \
 EXPR(float4)
+#endif
 
 #define _DECL_SCALAR_TYPES(EXPR) \
 EXPR(int) \
@@ -722,7 +724,7 @@ _DECL_AtomicMax3D(uint)
 
 #if defined(DIRECT3D12)
 #define RWCoherentBuffer(TYPE) globallycoherent RWBuffer(TYPE)
-#else
+#elif !defined(PROSPERO)
 #define RWCoherentBuffer(TYPE) RWBuffer(TYPE)
 #endif
 
@@ -791,7 +793,7 @@ inline int2 GetDimensions(TextureCube t, SamplerState smp) { return GetDimension
 #ifdef DIRECT3D12
     #define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RasterizerOrderedTexture2D<ELEM_TYPE>
     #define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RasterizerOrderedTexture2DArray<ELEM_TYPE>
-#else
+#elif !defined(PROSPERO)
     #define RasterizerOrderedTex2D(ELEM_TYPE, GROUP_INDEX) RWTex2D(ELEM_TYPE)
     #define RasterizerOrderedTex2DArray(ELEM_TYPE, GROUP_INDEX) RWTex2DArray(ELEM_TYPE)
 #endif

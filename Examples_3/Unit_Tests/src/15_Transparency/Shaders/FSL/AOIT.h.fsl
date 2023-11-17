@@ -94,8 +94,8 @@ RES(RasterizerOrderedTex2DArray(uint, 0), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0
 #else
 RES(RasterizerOrderedTex2D(uint, 0), AOITClearMaskUAV, UPDATE_FREQ_NONE, u0, binding = 20);
 #endif
-RES(RWBuffer(AOITDepthData),      AOITDepthDataUAV, UPDATE_FREQ_NONE, u1, binding = 21);
-RES(RWBuffer(AOITColorData),      AOITColorDataUAV, UPDATE_FREQ_NONE, u2, binding = 22);
+RES(RWCoherentBuffer(AOITDepthData),      AOITDepthDataUAV, UPDATE_FREQ_NONE, u1, binding = 21);
+RES(RWCoherentBuffer(AOITColorData),      AOITColorDataUAV, UPDATE_FREQ_NONE, u2, binding = 22);
 #endif
 
 #ifdef AOIT_ORDERED_ACCESS
