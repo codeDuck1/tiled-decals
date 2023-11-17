@@ -5149,6 +5149,8 @@ public:
 		LoadActionsDesc loadAction = {};
 		loadAction.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
         cmdBindRenderTargets(cmd, 1, &pScreenRenderTarget, NULL, &loadAction, NULL, NULL, -1, -1);
+		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pScreenRenderTarget->mWidth, (float)pScreenRenderTarget->mHeight, 0.0f, 1.0f);
+		cmdSetScissor(cmd, 0, 0, pScreenRenderTarget->mWidth, pScreenRenderTarget->mHeight);
 
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
