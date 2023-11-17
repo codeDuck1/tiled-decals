@@ -54,7 +54,7 @@ ENABLE_WAVEOPS(WAVE_OPS_BASIC_BIT | WAVE_OPS_BALLOT_BIT | WAVE_OPS_SHUFFLE_BIT |
 #endif
 #ifndef FFX_SSSR_ROUGHNESS_UNPACK_FUNCTION
     #define FFX_SSSR_ROUGHNESS_UNPACK_FUNCTION \
-    float FfxSssrUnpackRoughness(FFX_SSSR_ROUGHNESS_TEXTURE_FORMAT _packed) { return _packed.r; }
+    float FfxSssrUnpackRoughness(FFX_SSSR_ROUGHNESS_TEXTURE_FORMAT _packed) { return _packed.a; }
 #endif
 #ifndef FFX_SSSR_NORMALS_TEXTURE_FORMAT
     #define FFX_SSSR_NORMALS_TEXTURE_FORMAT float4

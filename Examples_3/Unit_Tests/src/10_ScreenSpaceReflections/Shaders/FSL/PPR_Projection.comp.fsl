@@ -27,12 +27,15 @@
 CBUFFER(cbExtendCamera, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 {
 	DATA(float4x4, viewMat, None);
+	DATA(float4x4, invViewMat, None);
 	DATA(float4x4, projMat, None);
 	DATA(float4x4, viewProjMat, None);
 	DATA(float4x4, InvViewProjMat, None);
 
 	DATA(float4, cameraWorldPos, None);
-	DATA(float4, viewPortSize, None);
+	DATA(float2, viewPortSize, None);
+	DATA(float,  mNear, None);
+	DATA(float,  mFar, None);
 };
 
 RES(RWBuffer(uint), IntermediateBuffer, UPDATE_FREQ_NONE, u1, binding = 1);

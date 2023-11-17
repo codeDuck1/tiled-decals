@@ -59,22 +59,57 @@
 #include "DepthDownsample.comp.fsl"
 #end
 
-#frag FT_MULTIVIEW fillGbuffers.frag
-#include "fillGbuffers.frag.fsl"
+#if defined(METAL)
+#comp clearVisibilityBuffers_icb.comp
+#define INDIRECT_COMMAND_BUFFER 1
+#include "clearVisibilityBuffers.comp.fsl"
 #end
 
-#vert FT_MULTIVIEW fillGbuffers.vert
-#include "fillGbuffers.vert.fsl"
+#comp triangleFiltering_icb.comp
+#define INDIRECT_COMMAND_BUFFER 1
+#include "triangleFiltering.comp.fsl"
 #end
 
-#frag FT_MULTIVIEW fillGbuffers_TEX_FALLBACK.frag
-#define USE_TEXTURES_FALLBACK
-#include "fillGbuffers.frag.fsl"
+#comp batchCompaction_icb.comp
+#define INDIRECT_COMMAND_BUFFER 1
+#include "batchCompaction.comp.fsl"
+#end
+#endif
+
+#comp clearVisibilityBuffers.comp
+#include "clearVisibilityBuffers.comp.fsl"
 #end
 
-#vert FT_MULTIVIEW fillGbuffers_TEX_FALLBACK.vert
-#define USE_TEXTURES_FALLBACK
-#include "fillGbuffers.vert.fsl"
+#comp triangleFiltering.comp
+#include "triangleFiltering.comp.fsl"
+#end
+
+#comp batchCompaction.comp
+#include "batchCompaction.comp.fsl"
+#end
+
+#frag FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.frag
+#include "visibilityBufferPass.frag.fsl"
+#end
+
+#vert FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.vert
+#include "visibilityBufferPass.vert.fsl"
+#end
+
+#vert FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
+#include "visibilityBufferPassAlpha.vert.fsl"
+#end
+
+#frag FT_ICB FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
+#include "visibilityBufferPassAlpha.frag.fsl"
+#end
+
+#vert FT_MULTIVIEW visibilityBufferShade.vert
+#include "visibilityBufferShade.vert.fsl"
+#end
+
+#frag FT_MULTIVIEW visibilityBufferShade.frag
+#include "visibilityBufferShade.frag.fsl"
 #end
 
 #comp FT_MULTIVIEW generateMips.comp
@@ -99,14 +134,6 @@
 
 #vert FT_MULTIVIEW PPR_Reflection.vert
 #include "PPR_Reflection.vert.fsl"
-#end
-
-#frag FT_MULTIVIEW renderSceneBRDF.frag
-#include "renderSceneBRDF.frag.fsl"
-#end
-
-#vert FT_MULTIVIEW renderSceneBRDF.vert
-#include "renderSceneBRDF.vert.fsl"
 #end
 
 #frag FT_MULTIVIEW skybox.frag

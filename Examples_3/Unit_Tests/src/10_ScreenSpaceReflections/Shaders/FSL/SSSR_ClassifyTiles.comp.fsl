@@ -47,7 +47,7 @@ THE SOFTWARE.
 #ifndef FFX_SSSR_CLASSIFY_TILES
 #define FFX_SSSR_CLASSIFY_TILES
 
-RES(Tex2D(float4), g_roughness, UPDATE_FREQ_NONE, t0, binding = 1);
+RES(Tex2D(float4), g_normal_roughness, UPDATE_FREQ_NONE, t0, binding = 1);
 
 RES(RWBuffer(uint), g_tile_list,    UPDATE_FREQ_NONE, u0, binding = 3);
 RES(RWBuffer(uint), g_ray_list,     UPDATE_FREQ_NONE, u1, binding = 4);
@@ -74,13 +74,13 @@ void CS_MAIN( SV_DispatchThreadID(uint3) did, SV_GroupIndex(uint) group_index )
     bool is_first_lane_of_threadgroup = group_index == 0;
 
     // First we figure out on a per thread basis if we need to shoot a reflection ray.
-    uint2 screen_size = uint2(GetDimensions(Get(g_roughness), NO_SAMPLER));
+    uint2 screen_size = uint2(GetDimensions(Get(g_normal_roughness), NO_SAMPLER));
 
     // Disable offscreen pixels
     bool needs_ray = !(did.x >= screen_size.x || did.y >= screen_size.y);
 
     // Dont shoot a ray on very rough surfaces.
-    float roughness = FfxSssrUnpackRoughness(LoadTex2D(Get(g_roughness), NO_SAMPLER, did.xy, 0));
+    float roughness = FfxSssrUnpackRoughness(LoadTex2D(Get(g_normal_roughness), NO_SAMPLER, did.xy, 0));
     needs_ray = needs_ray && IsGlossy(roughness);
 
     // Also we dont need to run the denoiser on mirror reflections.
