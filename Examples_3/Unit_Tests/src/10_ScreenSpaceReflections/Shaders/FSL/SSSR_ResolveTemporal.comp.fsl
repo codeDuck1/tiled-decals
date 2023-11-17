@@ -48,10 +48,8 @@ THE SOFTWARE.
 // #define FFX_SSSR_TEMPORAL_RESOLVE
 
 
-RES(Tex2D(float4), g_normal, UPDATE_FREQ_NONE, t0, binding = 5);
-RES(Tex2D(float4), g_roughness, UPDATE_FREQ_NONE, t1, binding = 9);
-RES(Tex2D(float4), g_normal_history, UPDATE_FREQ_NONE, t2, binding = 3);
-RES(Tex2D(float4), g_roughness_history, UPDATE_FREQ_NONE, t3, binding = 4);
+RES(Tex2D(float4), g_normal_roughness, UPDATE_FREQ_NONE, t0, binding = 5);
+RES(Tex2D(float4), g_normal_roughness_history, UPDATE_FREQ_NONE, t2, binding = 3);
 RES(Tex2D(float), g_depth_buffer, UPDATE_FREQ_NONE, t4, binding = 1);
 RES(Tex2D(float2), g_motion_vectors, UPDATE_FREQ_NONE, t5, binding = 8);
 
@@ -184,8 +182,8 @@ float SampleHistory(float2 uv, int2 image_size, float3 normal, float roughness, 
     radiance = LoadRWTex2D(Get(g_temporally_denoised_reflections_history), texel_coords).xyz;
     radiance = ClipAABB(radiance_min, radiance_max, radiance);
 
-    float3 history_normal = LoadNormal(texel_coords, Get(g_normal_history));
-    float history_roughness = LoadRoughness(texel_coords, Get(g_roughness_history));
+    float3 history_normal = LoadNormal(texel_coords, Get(g_normal_roughness_history));
+    float history_roughness = LoadRoughness(texel_coords, Get(g_normal_roughness_history));
 
     const float normal_sigma = 8.0;
     const float roughness_sigma_min = 0.01;
@@ -211,7 +209,7 @@ float ComputeTemporalVariance(float3 history_radiance, float3 radiance)
 
 float4 ResolveScreenspaceReflections(int2 did, float2 uv, int2 image_size, float roughness)
 {
-    float3 normal = LoadNormal(did, Get(g_normal));
+    float3 normal = LoadNormal(did, Get(g_normal_roughness));
     float3 radiance = LoadRWTex2D(Get(g_spatially_denoised_reflections), did).xyz;
     float3 radiance_history = LoadRWTex2D(Get(g_temporally_denoised_reflections_history), did).xyz;
     float ray_length = LoadRWTex2D(Get(g_ray_lengths), did).x;
@@ -247,7 +245,7 @@ float4 ResolveScreenspaceReflections(int2 did, float2 uv, int2 image_size, float
 
 void Resolve(int2 did)
 {
-    float roughness = LoadRoughness(did, Get(g_roughness));
+    float roughness = LoadRoughness(did, Get(g_normal_roughness));
     if (!IsGlossy(roughness) || IsMirrorReflection(roughness))
     {
         return;

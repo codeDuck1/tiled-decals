@@ -41,6 +41,7 @@
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
+#include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 
 //Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
@@ -52,14 +53,17 @@
 
 #include "samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_2spp.cpp"
 
+#define NO_FSL_DEFINITIONS
+#include "Shaders/FSL/Shader_Defs.h.fsl"
+
 //Geometry
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
-#define DEFERRED_RT_COUNT 4
 #define MAX_PLANES 4
 
 #define FOREACH_SETTING(X) \
-		X(UseTextureFallback, 0)
+		X(AddGeometryPassThrough, 0) \
+		X(BindlessSupported, 1)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -84,24 +88,28 @@ struct AppSettings
 	FOREACH_SETTING(GENERATE_STRUCT)
 } gSettings;
 
+// Define different geometry sets (opaque and alpha tested geometry)
+static const uint32_t gNumGeomSets = NUM_GEOMETRY_SETS;
+
 // Have a uniform for camera data
-struct UniformCamData
+struct UniformDataSkybox
 {
-	CameraMatrix mProjectView;
-    CameraMatrix mPrevProjectView;
-	vec3 mCamPos;
+	mat4 mProjectView;
 };
 
 // Have a uniform for extended camera data
 struct UniformExtendedCamData
 {
 	mat4 mViewMat;
-    CameraMatrix mProjMat;
-    CameraMatrix mViewProjMat;
-    CameraMatrix mInvViewProjMat;
+	mat4 mInvViewMat;
+	mat4 mProjMat;
+	mat4 mViewProjMat;
+	mat4 mInvViewProjMat;
 
 	vec4 mCameraWorldPos;
-	vec4 mViewPortSize;
+	float2 mViewPortSize;
+	float mNear;
+	float mFar;
 };
 
 // Have a uniform for PPR properties
@@ -118,14 +126,17 @@ struct UniformPPRProData
 	float padding01;
 };
 
-// Have a uniform for object data
-struct UniformObjData
+struct MeshInfoUniformBlock
 {
-	mat4  mWorldMat;
-	mat4  mPrevWorldMat;
-	float mRoughness = 0.04f;
-	float mMetallic = 0.0f;
-	int   pbrMaterials = -1;
+	mat4 mWorldViewProjMat;
+	mat4 mPrevWorldViewProjMat;
+};
+
+struct PerFrameData
+{
+	// Stores the camera/eye position in object space for cluster culling
+	vec3     mEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
+	uint32_t mDrawCount[gNumGeomSets] = { 0 };
 };
 
 struct Light
@@ -146,7 +157,6 @@ struct UniformLightData
 
 struct DirectionalLight
 {
-	vec4 mPos;
 	vec4 mCol;    //alpha is the intesity
 	vec4 mDir;
 };
@@ -176,12 +186,12 @@ struct UniformPlaneInfoData
 
 struct UniformSSSRConstantsData
 {
-    CameraMatrix g_inv_view_proj;
-    CameraMatrix g_proj;
-    CameraMatrix g_inv_proj;
+	mat4 g_inv_view_proj;
+	mat4 g_proj;
+	mat4 g_inv_proj;
 	mat4 g_view;
 	mat4 g_inv_view;
-    CameraMatrix g_prev_view_proj;
+	mat4 g_prev_view_proj;
 
 	uint32_t g_frame_index;
 	bool	 g_clear_targets;
@@ -243,34 +253,60 @@ static bool     gSSSR_TemporalVarianceEnabled = true;
 static float    gSSSR_RougnessThreshold = 0.1f;
 static bool     gSSSR_SkipDenoiser = false;
 
-bool gSSSRSupported = false;
+static bool gSSSRSupported = false;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
-const uint32_t gDataBufferCount = 2;
+static const uint32_t gDataBufferCount = 2;
 
 ProfileToken   gPPRGpuProfileToken;
 ProfileToken   gSSSRGpuProfileToken;
 ProfileToken   gCurrentGpuProfileToken;
 
 Renderer* pRenderer = NULL;
-
 Queue*   pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
-
 SwapChain* pSwapChain = NULL;
+Semaphore* pImageAcquiredSemaphore = NULL;
 
-RenderTarget* pRenderTargetDeferredPass[2][DEFERRED_RT_COUNT] = { { NULL }, { NULL } };
+VisibilityBuffer* pVisibilityBuffer = NULL;
 
+RenderTarget* pRenderTargetVBPass = NULL;
 RenderTarget* pSceneBuffer = NULL;
+RenderTarget* pNormalRoughnessBuffers[gDataBufferCount] = { NULL };
+RenderTarget* pMotionVectorsBuffers[gDataBufferCount] = { NULL };
 RenderTarget* pReflectionBuffer = NULL;
-
 RenderTarget* pDepthBuffer = NULL;
-Semaphore*    pImageAcquiredSemaphore = NULL;
 
-Shader*        pShaderBRDF = NULL;
-Pipeline*      pPipelineBRDF = NULL;
-RootSignature* pRootSigBRDF = NULL;
-DescriptorSet* pDescriptorSetBRDF[2] = { NULL };
+// Clear buffers pipeline
+Shader*        pShaderClearBuffers = NULL;
+Pipeline*      pPipelineClearBuffers = NULL;
+RootSignature* pRootSignatureClearBuffers = NULL;
+DescriptorSet* pDescriptorSetClearBuffers = NULL;
+
+// Triangle filtering pipeline
+Shader*        pShaderTriangleFiltering = NULL;
+Pipeline*      pPipelineTriangleFiltering = NULL;
+RootSignature* pRootSignatureTriangleFiltering = NULL;
+DescriptorSet* pDescriptorSetTriangleFiltering[2] = { NULL };
+
+// Batch compaction pipeline
+Shader*        pShaderBatchCompaction = NULL;
+Pipeline*      pPipelineBatchCompaction = NULL;
+RootSignature* pRootSignatureBatchCompaction = NULL;
+DescriptorSet* pDescriptorSetBatchCompaction = NULL;
+
+// VB pass pipeline
+Shader*           pShaderVBBufferPass[gNumGeomSets] = {};
+Pipeline*         pPipelineVBBufferPass[gNumGeomSets] = {};
+RootSignature*    pRootSignatureVBPass = NULL;
+DescriptorSet*    pDescriptorSetVBPass[2] = { NULL };
+CommandSignature* pCmdSignatureVBPass = NULL;
+
+// VB shade pipeline
+Shader*        pShaderVBShade = NULL;
+Pipeline*      pPipelineVBShadeSrgb = NULL;
+RootSignature* pRootSignatureVBShade = NULL;
+DescriptorSet* pDescriptorSetVBShade[2] = { NULL };
 
 Buffer*        pSkyboxVertexBuffer = NULL;
 Shader*        pSkyboxShader = NULL;
@@ -369,18 +405,12 @@ Buffer*  pSSSR_DenoiserArgsBuffer = NULL;
 Buffer*  pSSSR_SobolBuffer = NULL;
 Buffer*  pSSSR_RankingTileBuffer = NULL;
 Buffer*  pSSSR_ScramblingTileBuffer = NULL;
-RenderTarget* pSSSR_TemporalResults[2] = { NULL };
+RenderTarget* pSSSR_TemporalResults[gDataBufferCount] = { NULL };
 Texture* pSSSR_TemporalVariance = NULL;
 RenderTarget* pSSSR_RayLength = NULL;
 Texture* pSSSR_DepthHierarchy = NULL;
 
 Buffer* pScreenQuadVertexBuffer = NULL;
-
-Shader*        pShaderGbuffers = NULL;
-Pipeline*      pPipelineGbuffers = NULL;
-RootSignature* pRootSigGbuffers = NULL;
-DescriptorSet* pDescriptorSetGbuffers[3] = { NULL };
-uint32_t       gMapIDRootConstantIndex = 0;
 
 Texture* pSkybox = NULL;
 Texture* pBRDFIntegrationMap = NULL;
@@ -388,19 +418,16 @@ Texture* pIrradianceMap = NULL;
 Texture* pSpecularMap = NULL;
 
 Buffer* pIntermediateBuffer = NULL;
-
 //For clearing Intermediate Buffer
 uint32_t* gInitializeVal = NULL;
-/************************************************************************/
-// Vertex buffers for the model
-/************************************************************************/
 
-Buffer* pSanMiguelBuffer;
+Buffer*                pBufferMeshTransforms[gDataBufferCount] = { NULL };
+MeshInfoUniformBlock   gMeshInfoUniformData[gDataBufferCount];
 
-Buffer*        pBufferUniformCamera[gDataBufferCount] = { NULL };
-UniformCamData gUniformDataCamera;
+Buffer* pBufferMeshConstants = NULL;
+Buffer* pBufferMaterialProperty = NULL;
 
-UniformCamData gUniformDataSky;
+UniformDataSkybox gUniformDataSky;
 
 Buffer*                pBufferUniformExtendedCamera[gDataBufferCount] = { NULL };
 UniformExtendedCamData gUniformDataExtenedCamera;
@@ -419,16 +446,22 @@ UniformDirectionalLightData gUniformDataDirectionalLights;
 Buffer*              pBufferUniformPlaneInfo[gDataBufferCount] = { NULL };
 UniformPlaneInfoData gUniformDataPlaneInfo;
 
+Buffer* pBufferVBConstants[gDataBufferCount] = { NULL };
+PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
+
+PerFrameData        gPerFrameData[gDataBufferCount] = {};
+
 Shader*   pShaderPostProc = NULL;
 Pipeline* pPipelinePostProc = NULL;
 
 Sampler* pDefaultSampler = NULL;
 Sampler* pSamplerBilinear = NULL;
-Sampler* pSamplerNearest = NULL;
+Sampler* pSamplerNearestRepeat = NULL;
+Sampler* pSamplerNearestClampToEdge = NULL;
+Sampler* pSamplerLinearClampToEdge = NULL;
 
 uint32_t gFrameIndex = 0;
 uint32_t gFrameCount = 0;
-COMPILE_ASSERT(gDataBufferCount == TF_ARRAY_COUNT(pRenderTargetDeferredPass));
 
 ICameraController* pCameraController = NULL;
 
@@ -446,11 +479,11 @@ Texture** gDiffuseMapsStorage = NULL;
 Texture** gNormalMapsStorage = NULL;
 Texture** gSpecularMapsStorage = NULL;
 
+FilterContainer* pFilterContainers = NULL;
 Geometry*   pSanMiguelModel;
 uint32_t    gMeshCount = 0;
 uint32_t    gMaterialCount = 0;
-
-VertexLayout gVertexLayoutModel = {};
+mat4        gSanMiguelModelMat;
 
 const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua", "Test_RenderSceneExReflections.lua" };
 uint32_t gCurrentScriptIndex = 0;
@@ -464,9 +497,6 @@ void RunScript(void* pUserData)
 
 class ScreenSpaceReflections: public IApp
 {
-	size_t mProgressBarValue = 0, mProgressBarValueMax = 1024;
-	//size_t mAtomicProgress = 0;
-
 	public:
 	ScreenSpaceReflections() //-V832
 	{
@@ -502,6 +532,12 @@ class ScreenSpaceReflections: public IApp
 		//check for init success
 		if (!pRenderer)
 			return false;
+
+		if (!gSettings.mBindlessSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. GPU does not support enough bindless texture entries");
+			return false;
+		}
 
 // Andorid: Some devices might have support for all wave ops we use in this UT but tha results the WaveReadLaneAt gives us might be incorrect.
 #if defined(ANDROID)
@@ -595,18 +631,32 @@ class ScreenSpaceReflections: public IApp
 		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
 		addSampler(pRenderer, &samplerDesc, &pDefaultSampler);
 
-		SamplerDesc nearstSamplerDesc = { FILTER_NEAREST,      FILTER_NEAREST,      MIPMAP_MODE_NEAREST,
-						ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
-		addSampler(pRenderer, &nearstSamplerDesc, &pSamplerNearest);
+		samplerDesc = {};
+		samplerDesc.mMinFilter = FILTER_NEAREST;
+		samplerDesc.mMagFilter = FILTER_NEAREST;
+		samplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+		samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
+		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
+		addSampler(pRenderer, &samplerDesc, &pSamplerNearestRepeat);
 
-		BufferLoadDesc sanMiguel_buffDesc = {};
-		sanMiguel_buffDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		sanMiguel_buffDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		sanMiguel_buffDesc.mDesc.mSize = sizeof(UniformObjData);
-		sanMiguel_buffDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		sanMiguel_buffDesc.pData = NULL;
-		sanMiguel_buffDesc.ppBuffer = &pSanMiguelBuffer;
-		addResource(&sanMiguel_buffDesc, NULL);
+		samplerDesc = {};
+		samplerDesc.mMinFilter = FILTER_NEAREST;
+		samplerDesc.mMagFilter = FILTER_NEAREST;
+		samplerDesc.mMipMapMode = MIPMAP_MODE_NEAREST;
+		samplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_EDGE;
+		samplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_EDGE;
+		samplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
+		addSampler(pRenderer, &samplerDesc, &pSamplerNearestClampToEdge);
+
+		samplerDesc = {};
+		samplerDesc.mMinFilter = FILTER_LINEAR;
+		samplerDesc.mMagFilter = FILTER_LINEAR;
+		samplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
+		samplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_EDGE;
+		samplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_EDGE;
+		samplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
+		addSampler(pRenderer, &samplerDesc, &pSamplerLinearClampToEdge);
 
 		//Generate sky box vertex buffer
 		float skyBoxPoints[] = {
@@ -659,18 +709,46 @@ class ScreenSpaceReflections: public IApp
 		screenQuadVbDesc.ppBuffer = &pScreenQuadVertexBuffer;
 		addResource(&screenQuadVbDesc, NULL);
 
+		// Mesh transform constant buffer
+		BufferLoadDesc ubDesc = {};
+		ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		ubDesc.mDesc.mSize = sizeof(MeshInfoUniformBlock);
+		ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+
+		for (uint32_t i = 0; i < gDataBufferCount; ++i)
+		{
+			ubDesc.ppBuffer = &pBufferMeshTransforms[i];
+			addResource(&ubDesc, NULL);
+		}
+
+		//Vis buffer per-frame constant buffer
+		{
+			BufferLoadDesc vbConstantUBDesc = {};
+			vbConstantUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			vbConstantUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+			vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+			vbConstantUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+			vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
+			vbConstantUBDesc.pData = NULL;
+
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				vbConstantUBDesc.ppBuffer = &pBufferVBConstants[i];
+				addResource(&vbConstantUBDesc, NULL);
+			}
+		}
+
 		// Uniform buffer for camera data
 		BufferLoadDesc ubCamDesc = {};
 		ubCamDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 		ubCamDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		ubCamDesc.mDesc.mSize = sizeof(UniformCamData);
+		ubCamDesc.mDesc.mSize = sizeof(UniformDataSkybox);
 		ubCamDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		ubCamDesc.pData = NULL;
 
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			ubCamDesc.ppBuffer = &pBufferUniformCamera[i];
-			addResource(&ubCamDesc, NULL);
 			ubCamDesc.ppBuffer = &pBufferUniformCameraSky[i];
 			addResource(&ubCamDesc, NULL);
 		}
@@ -849,51 +927,31 @@ class ScreenSpaceReflections: public IApp
 			addResource(&ubPlaneInfoDesc, NULL);
 		}
 
-		// prepare resources
-
-		// Update the uniform buffer for the objects
-		mat4 sandMiguel_modelmat = mat4::scale({ 10, 10, 10 }) * mat4::identity();
-		UniformObjData sanMiguelUniform = {};
-		sanMiguelUniform.mWorldMat = sandMiguel_modelmat;
-		sanMiguelUniform.mPrevWorldMat = sanMiguelUniform.mWorldMat;
-		sanMiguelUniform.mMetallic = 0;
-		sanMiguelUniform.mRoughness = 0.5f;
-		sanMiguelUniform.pbrMaterials = 1;
-		BufferUpdateDesc sanMiguel_objBuffUpdateDesc = { pSanMiguelBuffer };
-		beginUpdateResource(&sanMiguel_objBuffUpdateDesc);
-		memcpy(sanMiguel_objBuffUpdateDesc.pMappedData, &sanMiguelUniform, sizeof(sanMiguelUniform));
-		endUpdateResource(&sanMiguel_objBuffUpdateDesc);
-
 		// Add light to scene
 		//Point light
 		Light light = {};
 		light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
 		light.mPos = vec4(-12.5f, -3.5f, 4.7f, 0.0f);
 		light.mRadius = 10.0f;
-		light.mIntensity = 400.0f;
-
+		light.mIntensity = 1.0f;
 		gUniformDataLights.mLights[0] = light;
 
 		light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
 		light.mPos = vec4(-12.5f, -3.5f, -3.7f, 0.0f);
 		light.mRadius = 10.0f;
-		light.mIntensity = 400.0f;
-
+		light.mIntensity = 1.0f;
 		gUniformDataLights.mLights[1] = light;
 
-		// Add light to scene
 		light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
 		light.mPos = vec4(9.5f, -3.5f, 4.7f, 0.0f);
 		light.mRadius = 10.0f;
-		light.mIntensity = 400.0f;
-
+		light.mIntensity = 1.0f;
 		gUniformDataLights.mLights[2] = light;
 
 		light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
 		light.mPos = vec4(9.5f, -3.5f, -3.7f, 0.0f);
 		light.mRadius = 10.0f;
-		light.mIntensity = 400.0f;
-
+		light.mIntensity = 1.0f;
 		gUniformDataLights.mLights[3] = light;
 
 		gUniformDataLights.mCurrAmountOfLights = 4;
@@ -904,8 +962,7 @@ class ScreenSpaceReflections: public IApp
 
 		//Directional light
 		DirectionalLight dLight;
-		dLight.mCol = vec4(1.0f, 1.0f, 1.0f, 5.0f);
-		dLight.mPos = vec4(0.0f, 0.0f, 0.0f, 0.0f);
+		dLight.mCol = vec4(1.0f, 1.0f, 1.0f, 1.0f);
 		dLight.mDir = vec4(-1.0f, -1.5f, 1.0f, 0.0f);
 
 		gUniformDataDirectionalLights.mLights[0] = dLight;
@@ -1067,8 +1124,9 @@ class ScreenSpaceReflections: public IApp
 		{
 			uiShowDynamicWidgets(&SSSR_Widgets, pGui);
 		}
-		// fill Gbuffers
+
 		// Create vertex layout
+		VertexLayout gVertexLayoutModel = {};
 		gVertexLayoutModel.mBindingCount = 3;
 		gVertexLayoutModel.mAttribCount = 3;
 		gVertexLayoutModel.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -1086,12 +1144,15 @@ class ScreenSpaceReflections: public IApp
 
 		GeometryLoadDesc sceneLoadDesc = {};
 		sceneLoadDesc.pVertexLayout = &gVertexLayoutModel;
+		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 		
+		gSanMiguelModelMat = mat4::scale({ 10, 10, 10 }) * mat4::identity();
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
 		pSanMiguelModel = pScene->geom;
+		pFilterContainers = (FilterContainer*)tf_calloc(gMeshCount, sizeof(FilterContainer));
 
 		gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
 		gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
@@ -1117,6 +1178,99 @@ class ScreenSpaceReflections: public IApp
 			descSpec.ppTexture = &gSpecularMapsStorage[i];
 			addResource(&descSpec, NULL);
 		}
+
+		// Cluster creation
+		VisibilityBufferDesc vbDesc = {};
+		vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
+		vbDesc.mNumFrames = gDataBufferCount;
+		vbDesc.mNumBuffers = 1; // We don't use Async Compute for triangle filtering, 1 buffer is enough
+		vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
+		vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
+		vbDesc.mMaxDrawsIndirect = MAX_DRAWS_INDIRECT;
+		vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
+		vbDesc.mDrawArgCount = gMeshCount;
+		vbDesc.mIndexCount = pSanMiguelModel->mIndexCount;
+		vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
+		vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
+		initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
+
+		MeshConstants* meshConstants = (MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
+		uint32_t iAlpha = 0, iNoAlpha = 0;
+
+		// Calculate clusters
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			MaterialFlags materialFlag = pScene->materialFlags[i];
+
+			FilterContainerDescriptor desc = {};
+			desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
+			desc.mMeshIndex = i;
+			desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+			desc.mGeometrySet = GEOMSET_OPAQUE;
+			desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
+			desc.mInstanceIndex = INSTANCE_INDEX_NONE;
+			desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
+			desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
+			desc.mIsTwoSided = materialFlag & MATERIAL_FLAG_TWO_SIDED;
+
+			if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
+			{
+				desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
+				++iAlpha;
+			}
+			else
+			{
+				++iNoAlpha;
+			}
+
+			addVBFilterContainer(&desc, &pFilterContainers[i]);
+
+			meshConstants[i].indexOffset = pSanMiguelModel->pDrawArgs[i].mStartIndex;
+			meshConstants[i].vertexOffset = pSanMiguelModel->pDrawArgs[i].mVertexOffset;
+			meshConstants[i].materialID = i;
+			meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+		}
+
+		BufferLoadDesc meshConstantDesc = {};
+		meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+		meshConstantDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		meshConstantDesc.mDesc.mElementCount = gMeshCount;
+		meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
+		meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
+		meshConstantDesc.ppBuffer = &pBufferMeshConstants;
+		meshConstantDesc.pData = meshConstants;
+		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
+		addResource(&meshConstantDesc, NULL);
+
+		/************************************************************************/
+		// Indirect data for the scene
+		/************************************************************************/
+		uint32_t* materialAlphaData = (uint32_t*)tf_malloc(gMaterialCount * sizeof(uint32_t));
+
+		for (uint32_t i = 0; i < gMaterialCount; ++i)
+		{
+			materialAlphaData[i] = (pScene->materialFlags[i] & MATERIAL_FLAG_ALPHA_TESTED) ? 1 : 0;
+		}
+
+		BufferLoadDesc materialPropDesc = {};
+		materialPropDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+		materialPropDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		materialPropDesc.mDesc.mElementCount = gMaterialCount;
+		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
+		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * sizeof(uint32_t);
+		materialPropDesc.pData = materialAlphaData;
+		materialPropDesc.ppBuffer = &pBufferMaterialProperty;
+		materialPropDesc.mDesc.pName = "Material Prop Desc";
+		addResource(&materialPropDesc, NULL);
+
+		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+		{
+			gPerFrameData[frameIdx].mDrawCount[GEOMSET_OPAQUE] = iNoAlpha;
+			gPerFrameData[frameIdx].mDrawCount[GEOMSET_ALPHA_CUTOUT] = iAlpha;
+		}
+
+		/************************************************************************/
+		////////////////////////////////////////////////
 
 		CameraMotionParameters camParameters{ 100.0f, 150.0f, 300.0f };
 		vec3                   camPos{ 80.0f, 60.0f, 40.0f };
@@ -1181,6 +1335,8 @@ class ScreenSpaceReflections: public IApp
 		removeResource(pScene->geomData);
 		pScene->geomData = NULL;
 		unloadSanMiguel(pScene);
+		tf_free(meshConstants);
+		tf_free(materialAlphaData);
 
 		return true;
 	}
@@ -1216,8 +1372,6 @@ class ScreenSpaceReflections: public IApp
 		removeResource(pSkybox);
 		removeResource(pBRDFIntegrationMap);
 
-		removeResource(pSanMiguelBuffer);
-
 		removeResource(pSPD_AtomicCounterBuffer);
 		removeResource(pSSSR_RayCounterBuffer);
 		removeResource(pSSSR_TileCounterBuffer);
@@ -1229,13 +1383,23 @@ class ScreenSpaceReflections: public IApp
 
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
+			removeResource(pBufferMeshTransforms[i]);
+			removeResource(pBufferVBConstants[i]);
 			removeResource(pBufferUniformPlaneInfo[i]);
 			removeResource(pBufferUniformPPRPro[i]);
 			removeResource(pBufferUniformExtendedCamera[i]);
 			removeResource(pBufferUniformCameraSky[i]);
-			removeResource(pBufferUniformCamera[i]);
 			removeResource(pSSSR_ConstantsBuffer[i]);
 		}
+
+		for (uint32_t i = 0; i < gMeshCount; ++i)
+		{
+			removeVBFilterContainer(&pFilterContainers[i]);
+		}
+		tf_free(pFilterContainers);
+
+		removeResource(pBufferMeshConstants);
+		removeResource(pBufferMaterialProperty);
 
 		removeResource(pBufferUniformLights);
 		removeResource(pBufferUniformDirectionalLights);
@@ -1253,7 +1417,11 @@ class ScreenSpaceReflections: public IApp
 
 		removeSampler(pRenderer, pSamplerBilinear);
 		removeSampler(pRenderer, pDefaultSampler);
-		removeSampler(pRenderer, pSamplerNearest);
+		removeSampler(pRenderer, pSamplerNearestRepeat);
+		removeSampler(pRenderer, pSamplerNearestClampToEdge);
+		removeSampler(pRenderer, pSamplerLinearClampToEdge);
+
+		exitVisibilityBuffer(pVisibilityBuffer);
 
 		// Remove commands and command pool
 		removeSemaphore(pRenderer, pImageAcquiredSemaphore);
@@ -1646,26 +1814,30 @@ class ScreenSpaceReflections: public IApp
 		mat4        viewMat = pCameraController->getViewMatrix();
 		const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
 		const float horizontal_fov = PI / 2.0f;
-		CameraMatrix projMat = CameraMatrix::perspective(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
-
-		CameraMatrix ViewProjMat = projMat * viewMat;
-
-		gUniformDataCamera.mPrevProjectView = gUniformDataCamera.mProjectView;
-		gUniformDataCamera.mProjectView = ViewProjMat;
-		gUniformDataCamera.mCamPos = pCameraController->getViewPosition();
+		mat4 projMat = CameraMatrix::perspective(horizontal_fov, aspectInverse, 0.1f, 1000.0f).getPrimaryMatrix();
+		mat4 ViewProjMat = projMat * viewMat;
+		mat4 mvp = ViewProjMat * gSanMiguelModelMat;
 
 		viewMat.setTranslation(vec3(0));
-		gUniformDataSky = gUniformDataCamera;
 		gUniformDataSky.mProjectView = projMat * viewMat;
+
+		gMeshInfoUniformData[gFrameIndex].mPrevWorldViewProjMat = gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat;
+		gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp;
+
+		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = mvp;
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 
 		//data uniforms
 		gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCameraController->getViewPosition(), 1.0);
 		gUniformDataExtenedCamera.mViewMat = pCameraController->getViewMatrix();
+		gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
 		gUniformDataExtenedCamera.mProjMat = projMat;
 		gUniformDataExtenedCamera.mViewProjMat = ViewProjMat;
-		gUniformDataExtenedCamera.mInvViewProjMat = CameraMatrix::inverse(ViewProjMat);
-		gUniformDataExtenedCamera.mViewPortSize =
-			vec4(static_cast<float>(mSettings.mWidth), static_cast<float>(mSettings.mHeight), 0.0, 0.0);
+		gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat);
+		gUniformDataExtenedCamera.mViewPortSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+		gUniformDataExtenedCamera.mNear = 0.1f;
+		gUniformDataExtenedCamera.mFar = 1000.f;
 
 		//projection uniforms
 		gUniformPPRProData.renderMode = gRenderMode;
@@ -1691,6 +1863,8 @@ class ScreenSpaceReflections: public IApp
 		gUniformDataPlaneInfo.planeInfo[3].centerPoint = vec4(10.0, 50.0f, 0.9f, 0.0);
 		gUniformDataPlaneInfo.planeInfo[3].size = vec4(100.f);
 
+		static const float oneDegreeInRad = 0.01745329251994329576923690768489f;
+
 		mat4 basicMat;
 		basicMat[0] = vec4(1.0, 0.0, 0.0, 0.0);     //tan
 		basicMat[1] = vec4(0.0, 0.0, -1.0, 0.0);    //bitan
@@ -1698,16 +1872,14 @@ class ScreenSpaceReflections: public IApp
 		basicMat[3] = vec4(0.0, 0.0, 0.0, 1.0);
 
 		gUniformDataPlaneInfo.planeInfo[0].rotMat = basicMat;
+        gUniformDataPlaneInfo.planeInfo[1].rotMat = basicMat.rotationX(oneDegreeInRad * (-80.0f + gPlaneRotationOffset));
+        gUniformDataPlaneInfo.planeInfo[2].rotMat = basicMat.rotationX(oneDegreeInRad * (-100.0f + gPlaneRotationOffset));
+        gUniformDataPlaneInfo.planeInfo[3].rotMat = basicMat.rotationX(oneDegreeInRad * (90.0f + gPlaneRotationOffset));
 
-		gUniformDataPlaneInfo.planeInfo[1].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (-80.0f + gPlaneRotationOffset));
-		gUniformDataPlaneInfo.planeInfo[2].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (-100.0f + gPlaneRotationOffset));
-		gUniformDataPlaneInfo.planeInfo[3].rotMat = basicMat.rotationX(0.01745329251994329576923690768489f * (90.0f + gPlaneRotationOffset));
-
-		gUniformSSSRConstantsData.g_prev_view_proj =
-            CameraMatrix::transpose(CameraMatrix::transpose(gUniformSSSRConstantsData.g_proj) * transpose(gUniformSSSRConstantsData.g_view));
-		gUniformSSSRConstantsData.g_inv_view_proj = CameraMatrix::transpose(gUniformDataExtenedCamera.mInvViewProjMat);
-		gUniformSSSRConstantsData.g_proj = CameraMatrix::transpose(projMat);
-		gUniformSSSRConstantsData.g_inv_proj = CameraMatrix::transpose(CameraMatrix::inverse(projMat));
+		gUniformSSSRConstantsData.g_prev_view_proj = transpose(transpose(gUniformSSSRConstantsData.g_proj) * transpose(gUniformSSSRConstantsData.g_view));
+		gUniformSSSRConstantsData.g_inv_view_proj = transpose(gUniformDataExtenedCamera.mInvViewProjMat);
+		gUniformSSSRConstantsData.g_proj = transpose(projMat);
+		gUniformSSSRConstantsData.g_inv_proj = transpose(inverse(projMat));
 		gUniformSSSRConstantsData.g_view = transpose(gUniformDataExtenedCamera.mViewMat);
 		gUniformSSSRConstantsData.g_inv_view = transpose(inverse(gUniformDataExtenedCamera.mViewMat));
 
@@ -1723,10 +1895,6 @@ class ScreenSpaceReflections: public IApp
 		gUniformSSSRConstantsData.g_roughness_threshold = gSSSR_RougnessThreshold;
 		gUniformSSSRConstantsData.g_skip_denoiser = gSSSR_SkipDenoiser;
 
-		SyncToken currentProgress = getLastTokenCompleted();
-		double    progress = (double)(currentProgress - gResourceSyncStartToken) / (double)(gResourceSyncToken - gResourceSyncStartToken);
-		mProgressBarValue = (size_t)(mProgressBarValueMax * progress);
-
 		if (gReflectionType != gLastReflectionType)
 		{
 			if (gReflectionType == PP_REFLECTION)
@@ -1741,6 +1909,125 @@ class ScreenSpaceReflections: public IApp
 			}
 			gLastReflectionType = gReflectionType;
 		}
+	}
+
+	void drawVisibilityBufferPass(Cmd* cmd)
+	{
+		RenderTarget* pMotionVectorsBuffer = pMotionVectorsBuffers[gFrameIndex];
+
+		RenderTargetBarrier barriers[] = {
+			{ pRenderTargetVBPass, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pMotionVectorsBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
+		};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+
+		const char* profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
+		LoadActionsDesc loadActions = {};
+		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+		loadActions.mClearColorValues[0] = pRenderTargetVBPass->mClearValue;
+		loadActions.mLoadActionsColor[1] = LOAD_ACTION_CLEAR;
+		loadActions.mClearColorValues[1] = pMotionVectorsBuffer->mClearValue;
+		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
+		loadActions.mClearDepth = pDepthBuffer->mClearValue;
+
+		RenderTarget* targets[] = {
+			pRenderTargetVBPass,
+			pMotionVectorsBuffer
+		};
+
+		cmdBindRenderTargets(cmd, TF_ARRAY_COUNT(targets), targets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
+		cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
+
+		Buffer* pIndexBuffer = pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+		cmdBindIndexBuffer(cmd, pIndexBuffer, INDEX_TYPE_UINT32, 0);
+
+		Buffer* pVertexBuffersPosTex[] = { pSanMiguelModel->pVertexBuffers[0], pSanMiguelModel->pVertexBuffers[1] };
+
+		for (uint32_t i = 0; i < gNumGeomSets; ++i)
+		{
+			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, profileNames[i]);
+			cmdBindPipeline(cmd, pPipelineVBBufferPass[i]);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
+			cmdBindVertexBuffer(cmd, i == GEOMSET_OPAQUE ? 1 : 2, pVertexBuffersPosTex, pSanMiguelModel->mVertexStrides, NULL);
+
+			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
+			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+			Buffer* pIndirectDrawBuffer = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			cmdExecuteIndirect(
+				cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].mDrawCount[i],
+				pIndirectDrawBuffer, indirectBufferByteOffset,
+				pIndirectDrawBuffer, indirectBufferCounterByteOffset);
+
+			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+		}
+		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+	}
+
+	//Render a fullscreen triangle to evaluate shading for every pixel.This render step uses the render target generated by DrawVisibilityBufferPass
+	// to get the draw / triangle IDs to reconstruct and interpolate vertex attributes per pixel. This method doesn't set any vertex/index buffer because
+	// the triangle positions are calculated internally using vertex_id.
+	void drawVisibilityBufferShade(Cmd* cmd, uint32_t frameIdx)
+	{
+		RenderTarget* pNormalRoughnessBuffer = pNormalRoughnessBuffers[gFrameIndex];
+
+		RenderTargetBarrier rtBarriers[] = {
+			{ pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
+			{ pSceneBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pNormalRoughnessBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET }
+		};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(rtBarriers), rtBarriers);
+
+		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB Shade Pass");
+
+		LoadActionsDesc loadActions = {};
+		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
+		loadActions.mClearColorValues[0] = pSceneBuffer->mClearValue;
+		loadActions.mLoadActionsColor[1] = LOAD_ACTION_CLEAR;
+		loadActions.mClearColorValues[1] = pNormalRoughnessBuffer->mClearValue;
+
+		RenderTarget* targets[] = {
+			pSceneBuffer,
+			pNormalRoughnessBuffer,
+		};
+
+		cmdBindRenderTargets(cmd, TF_ARRAY_COUNT(targets), targets, NULL, &loadActions, NULL, NULL, -1, -1);
+		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pSceneBuffer->mWidth, (float)pSceneBuffer->mHeight, 0.0f, 1.0f);
+		cmdSetScissor(cmd, 0, 0, pSceneBuffer->mWidth, pSceneBuffer->mHeight);
+
+		cmdBindPipeline(cmd, pPipelineVBShadeSrgb);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBShade[0]);
+		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetVBShade[1]);
+
+		// A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
+		cmdDraw(cmd, 3, 0);
+
+		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+
+		{
+			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw Skybox");
+
+			loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
+			loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
+
+			cmdBindRenderTargets(cmd, 1, &pSceneBuffer, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+			// Android Mali G-77 NaN precision workaround
+			cmdSetViewport(cmd, 0.0f, 0.0f, (float)pSceneBuffer->mWidth, (float)pSceneBuffer->mHeight, 1.0f, 1.0f);
+			cmdSetScissor(cmd, 0, 0, pSceneBuffer->mWidth, pSceneBuffer->mHeight);
+			// Draw the skybox
+			const uint32_t skyboxStride = sizeof(float) * 4;
+			cmdBindPipeline(cmd, pSkyboxPipeline);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorSetSkybox[0]);
+			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSkybox[1]);
+			cmdBindVertexBuffer(cmd, 1, &pSkyboxVertexBuffer, &skyboxStride, NULL);
+			cmdDraw(cmd, 36, 0);
+
+			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+		}
+
+		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
 
 	void Draw()
@@ -1763,17 +2050,26 @@ class ScreenSpaceReflections: public IApp
 		if (fenceStatus == FENCE_STATUS_INCOMPLETE)
 			waitForFences(pRenderer, 1, &elem.pFence);
 
-		resetCmdPool(pRenderer, elem.pCmdPool);
+		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA] = (gUniformDataExtenedCamera.mInvViewMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+		gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA];
 
-		BufferUpdateDesc camBuffUpdateDesc = { pBufferUniformCamera[gFrameIndex] };
-		beginUpdateResource(&camBuffUpdateDesc);
-		memcpy(camBuffUpdateDesc.pMappedData, &gUniformDataCamera, sizeof(gUniformDataCamera));
-		endUpdateResource(&camBuffUpdateDesc);
+		gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp;
+		gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
+
+		BufferUpdateDesc meshUniformBufferUpdateDesc = { pBufferMeshTransforms[gFrameIndex] };
+		beginUpdateResource(&meshUniformBufferUpdateDesc);
+		memcpy(meshUniformBufferUpdateDesc.pMappedData, &gMeshInfoUniformData[gFrameIndex], sizeof(MeshInfoUniformBlock));
+		endUpdateResource(&meshUniformBufferUpdateDesc);
 
 		BufferUpdateDesc skyboxViewProjCbv = { pBufferUniformCameraSky[gFrameIndex] };
 		beginUpdateResource(&skyboxViewProjCbv);
 		memcpy(skyboxViewProjCbv.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
 		endUpdateResource(&skyboxViewProjCbv);
+
+		BufferUpdateDesc updateVisibilityBufferConstantDesc = { pBufferVBConstants[gFrameIndex] };
+		beginUpdateResource(&updateVisibilityBufferConstantDesc);
+		memcpy(updateVisibilityBufferConstantDesc.pMappedData, &gVBConstants[gFrameIndex], sizeof(PerFrameVBConstants));
+		endUpdateResource(&updateVisibilityBufferConstantDesc);
 
 		BufferUpdateDesc CbvExtendedCamera = { pBufferUniformExtendedCamera[gFrameIndex] };
 		beginUpdateResource(&CbvExtendedCamera);
@@ -1795,7 +2091,8 @@ class ScreenSpaceReflections: public IApp
 		memcpy(SSSR_ConstantsBuffUpdateDesc.pMappedData, &gUniformSSSRConstantsData, sizeof(gUniformSSSRConstantsData));
 		endUpdateResource(&SSSR_ConstantsBuffUpdateDesc);
 
-		// Draw G-buffers
+		resetCmdPool(pRenderer, elem.pCmdPool);
+
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
 
@@ -1803,162 +2100,57 @@ class ScreenSpaceReflections: public IApp
 
 		cmdBeginGpuFrameProfile(cmd, gCurrentGpuProfileToken);
 
-		//Clear G-buffers and Depth buffer
-		LoadActionsDesc loadActions = {};
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = pRenderTargetDeferredPass[0][0]->mClearValue;
-		loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-		loadActions.mClearDepth = { { 1.0f, 0.0f } };    // Clear depth to the far plane and stencil to 0
+		TriangleFilteringPassDesc triangleFilteringDesc = {};
+		triangleFilteringDesc.pFilterContainers = pFilterContainers;
+		triangleFilteringDesc.mNumContainers = gMeshCount;
+		triangleFilteringDesc.mCullClusters = false;
+		triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
+		triangleFilteringDesc.pViewportObjectSpace = gPerFrameData[gFrameIndex].mEyeObjectSpace;
+		triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+		triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+		triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
+		triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+		triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+		triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+		triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
+		triangleFilteringDesc.mFrameIndex = gFrameIndex;
+		triangleFilteringDesc.mBuffersIndex = 0;  // We don't use Async Compute for triangle filtering, we just have 1 buffer
+		triangleFilteringDesc.mGpuProfileToken = gCurrentGpuProfileToken;
+		triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
+		FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
 
-		// Transfer G-buffers to render target state for each buffer
-		RenderTargetBarrier rtBarriers[DEFERRED_RT_COUNT + 4] = {};
-		uint32_t rtBarriersCount = DEFERRED_RT_COUNT + 1;
-		rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
+		gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
+		gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+
 		{
-			rtBarriers[1 + i] = { pRenderTargetDeferredPass[gFrameIndex][i], RESOURCE_STATE_SHADER_RESOURCE,
-								  RESOURCE_STATE_RENDER_TARGET };
-		}
-
-		RenderTarget* renderTargets[4] = {};
-		renderTargets[0] = *(pRenderTargetDeferredPass[gFrameIndex]);
-		
-		// Transfer DepthBuffer to a DephtWrite State
-		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, rtBarriersCount, rtBarriers);
-
-		cmdBindRenderTargets(cmd, 1, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 1.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0][0]->mWidth, pRenderTargetDeferredPass[0][0]->mHeight);
-
-		// Draw the skybox.
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Render SkyBox");
-
-		const uint32_t skyboxStride = sizeof(float) * 4;
-		cmdBindPipeline(cmd, pSkyboxPipeline);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetSkybox[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSkybox[1]);
-		cmdBindVertexBuffer(cmd, 1, &pSkyboxVertexBuffer, &skyboxStride, NULL);
-		cmdDraw(cmd, 36, 0);
-
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 0.0f, 1.0f);
-
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
-		for (uint32_t i = 1; i < DEFERRED_RT_COUNT; ++i)
-		{
-			loadActions.mLoadActionsColor[i] = LOAD_ACTION_CLEAR;
-			loadActions.mClearColorValues[i] = pRenderTargetDeferredPass[0][i]->mClearValue;
-		}
-		cmdBindRenderTargets(
-			cmd, DEFERRED_RT_COUNT, pRenderTargetDeferredPass[gFrameIndex], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(
-			cmd, 0.0f, 0.0f, (float)pRenderTargetDeferredPass[0][0]->mWidth, (float)pRenderTargetDeferredPass[0][0]->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pRenderTargetDeferredPass[0][0]->mWidth, pRenderTargetDeferredPass[0][0]->mHeight);
-
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-		// Draw San Miguel
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Fill GBuffers");
-		//The default code path we have if not iOS uses an array of texture of size 81
-		//iOS only supports 31 max texture units in a fragment shader for most devices.
-		//so fallback to binding every texture for every draw call (max of 5 textures)
-
-		//SyncToken lastCompletedToken = getLastTokenCompleted();
-		bool dataLoaded = isTokenCompleted(&gResourceSyncToken);
-		if (dataLoaded)
-		{
-			Geometry& sanMiguelMesh = *pSanMiguelModel;
-
-			cmdBindIndexBuffer(cmd, sanMiguelMesh.pIndexBuffer, sanMiguelMesh.mIndexType, 0);
-			Buffer* pSanMiguelVertexBuffers[] = { sanMiguelMesh.pVertexBuffers[0], sanMiguelMesh.pVertexBuffers[1], sanMiguelMesh.pVertexBuffers[2] };
-			cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
-
-			struct MaterialMaps
+			const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
+			BufferBarrier  barriers2[numBarriers] = {};
+			barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+			for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 			{
-				uint materialId;
-			} data;
-
-			const uint32_t drawCount = (uint32_t)sanMiguelMesh.mDrawArgCount;
-
-			if (gSettings.mUseTextureFallback)
-			{
-				cmdBindPipeline(cmd, pPipelineGbuffers);
-				cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
-				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGbuffers[1]);
-				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[2]);
-
-				for (uint32_t i = 0; i < drawCount; ++i)
-				{
-					data.materialId = i;
-					cmdBindPushConstants(cmd, pRootSigGbuffers, gMapIDRootConstantIndex, &data);
-					cmdBindDescriptorSet(cmd, i, pDescriptorSetGbuffers[0]);
-
-					IndirectDrawIndexArguments& cmdData = sanMiguelMesh.pDrawArgs[i];
-					cmdDrawIndexed(cmd, cmdData.mIndexCount, cmdData.mStartIndex, cmdData.mVertexOffset);
-				}
+				barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
 			}
-			else
-			{
-				cmdBindPipeline(cmd, pPipelineGbuffers);
-				cmdBindVertexBuffer(cmd, 3, pSanMiguelVertexBuffers, sanMiguelMesh.mVertexStrides, NULL);
-				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[0]);
-				cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetGbuffers[1]);
-				cmdBindDescriptorSet(cmd, 0, pDescriptorSetGbuffers[2]);
-
-				for (uint32_t i = 0; i < drawCount; ++i)
-				{
-					data.materialId = i;
-					cmdBindPushConstants(cmd, pRootSigGbuffers, gMapIDRootConstantIndex, &data);
-
-					IndirectDrawIndexArguments& cmdData = sanMiguelMesh.pDrawArgs[i];
-					cmdDrawIndexed(cmd, cmdData.mIndexCount, cmdData.mStartIndex, cmdData.mVertexOffset);
-				}
-			}
+			barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+			cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 0, NULL);
 		}
 
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
+		RenderTarget* pMotionVectorsBuffer = pMotionVectorsBuffers[gFrameIndex];
+		RenderTarget* pNormalRoughnessBuffer = pNormalRoughnessBuffers[gFrameIndex];
+
+		drawVisibilityBufferPass(cmd);
+		drawVisibilityBufferShade(cmd, gFrameIndex);
+
+		RenderTargetBarrier rtBarriers[4] = {};
+		rtBarriers[0] = {pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE};
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, rtBarriers);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-
-		// Transfer DepthBuffer to a Shader resource state
-		rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
-		// Transfer current render target to a render target state
-		rtBarriers[1] = { pSceneBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-		// Transfer G-buffers to a Shader resource state
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-		{
-			rtBarriers[2 + i] = { pRenderTargetDeferredPass[gFrameIndex][i], RESOURCE_STATE_RENDER_TARGET,
-								  RESOURCE_STATE_SHADER_RESOURCE };
-		}
-
-		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, DEFERRED_RT_COUNT + 2, rtBarriers);
-
-		loadActions = {};
-
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = pSceneBuffer->mClearValue;
-
-		cmdBindRenderTargets(cmd, 1, &pSceneBuffer, NULL, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pSceneBuffer->mWidth, (float)pSceneBuffer->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pSceneBuffer->mWidth, pSceneBuffer->mHeight);
-
-		cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Render BRDF");
 
 		const uint32_t quadStride = sizeof(float) * 5;
-		cmdBindPipeline(cmd, pPipelineBRDF);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetBRDF[0]);
-		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetBRDF[1]);
-		cmdBindVertexBuffer(cmd, 1, &pScreenQuadVertexBuffer, &quadStride, NULL);
-		cmdDraw(cmd, 3, 0);
-		//#endif
-		cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 		if (gReflectionType == PP_REFLECTION || !gSSSRSupported)
 		{
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Pixel-Projected Reflections");
-
 			cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "ProjectionPass");
 
 			cmdBindPipeline(cmd, pPPR_ProjectionPipeline);
@@ -1969,13 +2161,13 @@ class ScreenSpaceReflections: public IApp
 
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
-			// Transfer current render target to a render target state
 			rtBarriers[0] = { pSceneBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-			rtBarriers[1] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rtBarriers);
+			rtBarriers[1] = { pNormalRoughnessBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+			rtBarriers[2] = { pMotionVectorsBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+			rtBarriers[3] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, rtBarriers);
 
-			loadActions = {};
-
+			LoadActionsDesc loadActions = {};
 			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 			loadActions.mClearColorValues[0] = pReflectionBuffer->mClearValue;
 
@@ -2015,7 +2207,7 @@ class ScreenSpaceReflections: public IApp
 			{
 				cmdBindPipeline(cmd, pSPDPipeline);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSPD);
-				cmdDispatch(cmd, (pDepthBuffer->mWidth + 63) / 64, (pDepthBuffer->mHeight + 63) / 64, pRenderTargetDeferredPass[0][0]->mArraySize);
+				cmdDispatch(cmd, (pDepthBuffer->mWidth + 63) / 64, (pDepthBuffer->mHeight + 63) / 64, pSceneBuffer->mArraySize);
 			}
 			else
 			{
@@ -2042,7 +2234,7 @@ class ScreenSpaceReflections: public IApp
 						groupCountX = 1;
 					if (groupCountY == 0)
 						groupCountY = 1;
-					cmdDispatch(cmd, groupCountX, groupCountY, pRenderTargetDeferredPass[0][0]->mArraySize);
+					cmdDispatch(cmd, groupCountX, groupCountY, pSceneBuffer->mArraySize);
 				}
 			}
 
@@ -2056,14 +2248,16 @@ class ScreenSpaceReflections: public IApp
 			bufferBarriers[2] = { pSSSR_RayListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			bufferBarriers[3] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			rtBarriers[1] = { pNormalRoughnessBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+			rtBarriers[2] = { pMotionVectorsBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 			textureBarriers[0] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
 			textureBarriers[2] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-			cmdResourceBarrier(cmd, 4, bufferBarriers, 3, textureBarriers, 1, rtBarriers);
+			cmdResourceBarrier(cmd, 4, bufferBarriers, 3, textureBarriers, 3, rtBarriers);
 
 			cmdBindPipeline(cmd, pSSSR_ClassifyTilesPipeline);
 			cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ClassifyTiles);
-			cmdDispatch(cmd, dim_x, dim_y, pRenderTargetDeferredPass[0][0]->mArraySize);
+			cmdDispatch(cmd, dim_x, dim_y, pSceneBuffer->mArraySize);
 
 			cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -2183,8 +2377,7 @@ class ScreenSpaceReflections: public IApp
 		rtBarriers[1] = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rtBarriers);
 
-		loadActions = {};
-
+		LoadActionsDesc loadActions = {};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 		loadActions.mClearColorValues[0] = pRenderTarget->mClearValue;
 
@@ -2219,9 +2412,19 @@ class ScreenSpaceReflections: public IApp
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
-		// Transition our texture to present state
-		rtBarriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
-		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, rtBarriers);
+		{
+			const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
+			RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
+			BufferBarrier barriers2[numBarriers] = {};
+			barriers2[0] = { pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0], RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+			{
+				barriers2[i + 1] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+			}
+			barriers2[numBarriers - 1] = { pVisibilityBuffer->ppIndirectDataIndexBuffer[0], RESOURCE_STATE_SHADER_RESOURCE , RESOURCE_STATE_UNORDERED_ACCESS };
+			cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
+		}
+
 		cmdEndGpuFrameProfile(cmd, gCurrentGpuProfileToken);
 		endCmd(cmd);
 
@@ -2268,85 +2471,142 @@ class ScreenSpaceReflections: public IApp
 			updateDescriptorSet(pRenderer, i, pDescriptorSetSkybox[1], 1, skyParams);
 		}
 
-		// GBuffer
+		// Clear Buffers
 		{
-			DescriptorData params[8] = {};
-
-			if (gSettings.mUseTextureFallback)
-			{
-				const uint32_t drawCount = (uint32_t)pSanMiguelModel->mDrawArgCount;
-
-				for (uint32_t i = 0; i < drawCount; ++i)
-				{
-					params[0].pName = "diffuseMap";
-					params[0].ppTextures = &gDiffuseMapsStorage[i];
-
-					params[1].pName = "normalMap";
-					params[1].ppTextures = &gNormalMapsStorage[i];
-
-					params[2].pName = "specularMap";
-					params[2].ppTextures = &gSpecularMapsStorage[i];
-
-					updateDescriptorSet(pRenderer, i, pDescriptorSetGbuffers[0], 3, params);
-				}
-			}
-			else
-			{
-				params[0].pName = "diffuseMaps";
-				params[0].ppTextures = gDiffuseMapsStorage;
-				params[0].mCount = gMaterialCount;
-
-				params[1].pName = "normalMaps";
-				params[1].ppTextures = gNormalMapsStorage;
-				params[1].mCount = gMaterialCount;
-
-				params[2].pName = "specularMaps";
-				params[2].ppTextures = gSpecularMapsStorage;
-				params[2].mCount = gMaterialCount;
-
-				updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[0], 3, params);
-			}
+			DescriptorData clearParams[2] = {};
+			clearParams[0].pName = "indirectDrawArgsBuffer";
+			clearParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			clearParams[1].pName = "uncompactedDrawArgsRW";
+			clearParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetClearBuffers, 2, clearParams);
+		}
+		// Triangle Filtering
+		{
+			DescriptorData filterParams[4] = {};
+			filterParams[0].pName = "vertexPositionBuffer";
+			filterParams[0].ppBuffers = &pSanMiguelModel->pVertexBuffers[0];
+			filterParams[1].pName = "indexDataBuffer";
+			filterParams[1].ppBuffers = &pSanMiguelModel->pIndexBuffer;
+			filterParams[2].pName = "meshConstantsBuffer";
+			filterParams[2].ppBuffers = &pBufferMeshConstants;
+			filterParams[3].pName = "materialProps";
+			filterParams[3].ppBuffers = &pBufferMaterialProperty;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 4, filterParams);
 
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				params[0] = {};
-				params[0].pName = "cbCamera";
-				params[0].ppBuffers = &pBufferUniformCamera[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetGbuffers[1], 1, params);
+				DescriptorData filterParams[3] = {};
+				filterParams[0].pName = "filteredIndicesBuffer";
+				filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
+				filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				filterParams[1].pName = "uncompactedDrawArgsRW";
+				filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+				filterParams[2].pName = "PerFrameVBConstants";
+				filterParams[2].ppBuffers = &pBufferVBConstants[i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
 			}
-			params[0].pName = "cbObject";
-			params[0].ppBuffers = &pSanMiguelBuffer;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetGbuffers[2], 1, params);
 		}
-		// Shading
+		// Batch Compaction
 		{
-			DescriptorData BRDFParams[12] = {};
-			BRDFParams[0].pName = "cbLights";
-			BRDFParams[0].ppBuffers = &pBufferUniformLights;
-			BRDFParams[1].pName = "cbDLights";
-			BRDFParams[1].ppBuffers = &pBufferUniformDirectionalLights;
-			BRDFParams[2].pName = "brdfIntegrationMap";
-			BRDFParams[2].ppTextures = &pBRDFIntegrationMap;
-			BRDFParams[3].pName = "irradianceMap";
-			BRDFParams[3].ppTextures = &pIrradianceMap;
-			BRDFParams[4].pName = "specularMap";
-			BRDFParams[4].ppTextures = &pSpecularMap;
-			BRDFParams[5].pName = "DepthTexture";
-			BRDFParams[5].ppTextures = &pDepthBuffer->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetBRDF[0], 6, BRDFParams);
+			uint32_t paramsCount = 3;
+			DescriptorData compactParams[4] = {};
+			compactParams[0].pName = "indirectDrawArgsBuffer";
+			compactParams[0].mBindICB = true;
+			compactParams[0].pICBName = "icb";
+			compactParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+			compactParams[1].pName = "uncompactedDrawArgs";
+			compactParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
+			compactParams[2].pName = "indirectMaterialBuffer";
+			compactParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+			if (pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
+			{
+				// Required to generate ICB (to bind index buffer)
+				compactParams[3].pName = "filteredIndicesBuffer";
+				compactParams[3].mCount = NUM_CULLING_VIEWPORTS;
+				compactParams[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+				paramsCount++;
+			}
+
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetBatchCompaction, paramsCount, compactParams);
+		}
+
+		// VB Pass
+		{
+			DescriptorData objectParams[1] = {};
+
+			objectParams[0].pName = "diffuseMaps";
+			objectParams[0].mCount = gMaterialCount;
+			objectParams[0].ppTextures = gDiffuseMapsStorage;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBPass[0], 1, objectParams);
+
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				BRDFParams[0].pName = "AlbedoTexture";
-				BRDFParams[0].ppTextures = &pRenderTargetDeferredPass[i][0]->pTexture;
-				BRDFParams[1].pName = "NormalTexture";
-				BRDFParams[1].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
-				BRDFParams[2].pName = "RoughnessTexture";
-				BRDFParams[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-				BRDFParams[3].pName = "cbExtendCamera";
-				BRDFParams[3].ppBuffers = &pBufferUniformExtendedCamera[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetBRDF[1], 4, BRDFParams);
+				DescriptorData objectParams[2] = {};
+				objectParams[0].pName = "objectUniformBlock";
+				objectParams[0].ppBuffers = &pBufferMeshTransforms[i];
+				objectParams[1].pName = "indirectMaterialBuffer";
+				objectParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 2, objectParams);
 			}
 		}
+
+		// VB Shade
+		{
+			DescriptorData vbShadeParams[13] = {};
+			vbShadeParams[0].pName = "vbPassTexture";
+			vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
+			vbShadeParams[1].pName = "diffuseMaps";
+			vbShadeParams[1].mCount = gMaterialCount;
+			vbShadeParams[1].ppTextures = gDiffuseMapsStorage;
+			vbShadeParams[2].pName = "normalMaps";
+			vbShadeParams[2].mCount = gMaterialCount;
+			vbShadeParams[2].ppTextures = gNormalMapsStorage;
+			vbShadeParams[3].pName = "specularMaps";
+			vbShadeParams[3].mCount = gMaterialCount;
+			vbShadeParams[3].ppTextures = gSpecularMapsStorage;
+			vbShadeParams[4].pName = "vertexPos";
+			vbShadeParams[4].ppBuffers = &pSanMiguelModel->pVertexBuffers[0];
+			vbShadeParams[5].pName = "vertexTexCoord";
+			vbShadeParams[5].ppBuffers = &pSanMiguelModel->pVertexBuffers[1];
+			vbShadeParams[6].pName = "vertexNormal";
+			vbShadeParams[6].ppBuffers = &pSanMiguelModel->pVertexBuffers[2];
+			vbShadeParams[7].pName = "meshConstantsBuffer";
+			vbShadeParams[7].ppBuffers = &pBufferMeshConstants;
+			vbShadeParams[8].pName = "cbLights";
+			vbShadeParams[8].ppBuffers = &pBufferUniformLights;
+			vbShadeParams[9].pName = "cbDLights";
+			vbShadeParams[9].ppBuffers = &pBufferUniformDirectionalLights;
+			vbShadeParams[10].pName = "brdfIntegrationMap";
+			vbShadeParams[10].ppTextures = &pBRDFIntegrationMap;
+			vbShadeParams[11].pName = "irradianceMap";
+			vbShadeParams[11].ppTextures = &pIrradianceMap;
+			vbShadeParams[12].pName = "specularMap";
+			vbShadeParams[12].ppTextures = &pSpecularMap;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], TF_ARRAY_COUNT(vbShadeParams), vbShadeParams);
+
+			DescriptorDataRange dataRange = {};
+			dataRange.mOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t);
+			dataRange.mSize = MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t);
+			dataRange.mStructStride = sizeof(uint32_t);
+
+			for (uint32_t i = 0; i < gDataBufferCount; ++i)
+			{
+				DescriptorData vbShadeParams[5] = {};
+				vbShadeParams[0].pName = "objectUniformBlock";
+				vbShadeParams[0].ppBuffers = &pBufferMeshTransforms[i];
+				vbShadeParams[1].pName = "indirectMaterialBuffer";
+				vbShadeParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataIndexBuffer[0];
+				vbShadeParams[2].pName = "filteredIndexBuffer";
+				vbShadeParams[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+				vbShadeParams[3].pName = "cbExtendCamera";
+				vbShadeParams[3].ppBuffers = &pBufferUniformExtendedCamera[i];
+				vbShadeParams[4].pName = "indirectDrawArgs";
+				vbShadeParams[4].pRanges = &dataRange;
+				vbShadeParams[4].ppBuffers = &pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], TF_ARRAY_COUNT(vbShadeParams), vbShadeParams);
+			}
+		}
+
 		// PPR Projection
 		{
 			DescriptorData PPR_ProjectionParams[2] = {};
@@ -2460,11 +2720,11 @@ class ScreenSpaceReflections: public IApp
 				{
 					SSSR_ClassifyTilesParams[7].pName = "g_temporally_denoised_reflections";
 					SSSR_ClassifyTilesParams[7].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					SSSR_ClassifyTilesParams[8].pName = "g_roughness";
-					SSSR_ClassifyTilesParams[8].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
+					SSSR_ClassifyTilesParams[8].pName = "g_normal_roughness";
+					SSSR_ClassifyTilesParams[8].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
 					SSSR_ClassifyTilesParams[9].pName = "Constants";
 					SSSR_ClassifyTilesParams[9].ppBuffers = &pSSSR_ConstantsBuffer[i];
-					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ClassifyTiles, 10, SSSR_ClassifyTilesParams);
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ClassifyTiles, TF_ARRAY_COUNT(SSSR_ClassifyTilesParams), SSSR_ClassifyTilesParams);
 				}
 			}
 			// SSSR Prepare
@@ -2478,10 +2738,10 @@ class ScreenSpaceReflections: public IApp
 				SSSR_PrepareIndirectArgsParams[2].ppBuffers = &pSSSR_IntersectArgsBuffer;
 				SSSR_PrepareIndirectArgsParams[3].pName = "g_denoiser_args";
 				SSSR_PrepareIndirectArgsParams[3].ppBuffers = &pSSSR_DenoiserArgsBuffer;
-				updateDescriptorSet(pRenderer, 0, pDescriptorSetSSSR_PrepareIndirectArgs, 4, SSSR_PrepareIndirectArgsParams);
+				updateDescriptorSet(pRenderer, 0, pDescriptorSetSSSR_PrepareIndirectArgs, TF_ARRAY_COUNT(SSSR_PrepareIndirectArgsParams), SSSR_PrepareIndirectArgsParams);
 			}
 			{
-				DescriptorData SSSR_IntersectParams[12] = {};
+				DescriptorData SSSR_IntersectParams[11] = {};
 				SSSR_IntersectParams[0].pName = "g_lit_scene";
 				SSSR_IntersectParams[0].ppTextures = &pSceneBuffer->pTexture;
 				SSSR_IntersectParams[1].pName = "g_depth_buffer_hierarchy";
@@ -2502,17 +2762,15 @@ class ScreenSpaceReflections: public IApp
 				{
 					SSSR_IntersectParams[8].pName = "g_intersection_result";
 					SSSR_IntersectParams[8].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					SSSR_IntersectParams[9].pName = "g_normal";
-					SSSR_IntersectParams[9].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
-					SSSR_IntersectParams[10].pName = "g_roughness";
-					SSSR_IntersectParams[10].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					SSSR_IntersectParams[11].pName = "Constants";
-					SSSR_IntersectParams[11].ppBuffers = &pSSSR_ConstantsBuffer[i];
-					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_Intersect, 12, SSSR_IntersectParams);
+					SSSR_IntersectParams[9].pName = "g_normal_roughness";
+					SSSR_IntersectParams[9].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
+					SSSR_IntersectParams[10].pName = "Constants";
+					SSSR_IntersectParams[10].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_Intersect, TF_ARRAY_COUNT(SSSR_IntersectParams), SSSR_IntersectParams);
 				}
 			}
 			{
-				DescriptorData SSSR_ResolveSpatialParams[9] = {};
+				DescriptorData SSSR_ResolveSpatialParams[8] = {};
 				SSSR_ResolveSpatialParams[0].pName = "g_depth_buffer";
 				SSSR_ResolveSpatialParams[0].ppTextures = &pSSSR_DepthHierarchy;
 				SSSR_ResolveSpatialParams[1].pName = "g_spatially_denoised_reflections";
@@ -2527,18 +2785,16 @@ class ScreenSpaceReflections: public IApp
 				{
 					SSSR_ResolveSpatialParams[5].pName = "g_intersection_result";
 					SSSR_ResolveSpatialParams[5].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					SSSR_ResolveSpatialParams[6].pName = "g_normal";
-					SSSR_ResolveSpatialParams[6].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
-					SSSR_ResolveSpatialParams[7].pName = "g_roughness";
-					SSSR_ResolveSpatialParams[7].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					SSSR_ResolveSpatialParams[8].pName = "Constants";
-					SSSR_ResolveSpatialParams[8].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					SSSR_ResolveSpatialParams[6].pName = "g_normal_roughness";
+					SSSR_ResolveSpatialParams[6].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
+					SSSR_ResolveSpatialParams[7].pName = "Constants";
+					SSSR_ResolveSpatialParams[7].ppBuffers = &pSSSR_ConstantsBuffer[i];
 					updateDescriptorSet(
-						pRenderer, i, pDescriptorSetSSSR_ResolveSpatial, 9, SSSR_ResolveSpatialParams);
+						pRenderer, i, pDescriptorSetSSSR_ResolveSpatial, TF_ARRAY_COUNT(SSSR_ResolveSpatialParams), SSSR_ResolveSpatialParams);
 				}
 			}
 			{
-				DescriptorData SSSR_ResolveTemporalParams[13] = {};
+				DescriptorData SSSR_ResolveTemporalParams[11] = {};
 				SSSR_ResolveTemporalParams[0].pName = "g_depth_buffer";
 				SSSR_ResolveTemporalParams[0].ppTextures = &pSSSR_DepthHierarchy;
 				SSSR_ResolveTemporalParams[1].pName = "g_spatially_denoised_reflections";
@@ -2551,24 +2807,22 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveTemporalParams[4].ppBuffers = &pSSSR_TileListBuffer;
 				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
-					SSSR_ResolveTemporalParams[5].pName = "g_normal";
-					SSSR_ResolveTemporalParams[5].ppTextures = &pRenderTargetDeferredPass[i][1]->pTexture;
-					SSSR_ResolveTemporalParams[6].pName = "g_roughness";
-					SSSR_ResolveTemporalParams[6].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
-					SSSR_ResolveTemporalParams[7].pName = "g_normal_history";
-					SSSR_ResolveTemporalParams[7].ppTextures = &pRenderTargetDeferredPass[1 - i][1]->pTexture;
-					SSSR_ResolveTemporalParams[8].pName = "g_roughness_history";
-					SSSR_ResolveTemporalParams[8].ppTextures = &pRenderTargetDeferredPass[1 - i][2]->pTexture;
-					SSSR_ResolveTemporalParams[9].pName = "g_motion_vectors";
-					SSSR_ResolveTemporalParams[9].ppTextures = &pRenderTargetDeferredPass[i][3]->pTexture;
-					SSSR_ResolveTemporalParams[10].pName = "g_temporally_denoised_reflections";
-					SSSR_ResolveTemporalParams[10].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
-					SSSR_ResolveTemporalParams[11].pName = "g_temporally_denoised_reflections_history";
-					SSSR_ResolveTemporalParams[11].ppTextures = &pSSSR_TemporalResults[1 - i]->pTexture;
-					SSSR_ResolveTemporalParams[12].pName = "Constants";
-					SSSR_ResolveTemporalParams[12].ppBuffers = &pSSSR_ConstantsBuffer[i];
+					uint8_t prevIndex = (i + gDataBufferCount - 1) % gDataBufferCount;
+
+					SSSR_ResolveTemporalParams[5].pName = "g_normal_roughness";
+					SSSR_ResolveTemporalParams[5].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
+					SSSR_ResolveTemporalParams[6].pName = "g_normal_roughness_history";
+					SSSR_ResolveTemporalParams[6].ppTextures = &pNormalRoughnessBuffers[prevIndex]->pTexture;
+					SSSR_ResolveTemporalParams[7].pName = "g_motion_vectors";
+					SSSR_ResolveTemporalParams[7].ppTextures = &pMotionVectorsBuffers[i]->pTexture;
+					SSSR_ResolveTemporalParams[8].pName = "g_temporally_denoised_reflections";
+					SSSR_ResolveTemporalParams[8].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
+					SSSR_ResolveTemporalParams[9].pName = "g_temporally_denoised_reflections_history";
+					SSSR_ResolveTemporalParams[9].ppTextures = &pSSSR_TemporalResults[prevIndex]->pTexture;
+					SSSR_ResolveTemporalParams[10].pName = "Constants";
+					SSSR_ResolveTemporalParams[10].ppBuffers = &pSSSR_ConstantsBuffer[i];
 					updateDescriptorSet(
-						pRenderer, i, pDescriptorSetSSSR_ResolveTemporal, 13, SSSR_ResolveTemporalParams);
+						pRenderer, i, pDescriptorSetSSSR_ResolveTemporal, TF_ARRAY_COUNT(SSSR_ResolveTemporalParams), SSSR_ResolveTemporalParams);
 				}
 			}
 			{
@@ -2579,13 +2833,13 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWParams[1].ppBuffers = &pSSSR_TileListBuffer;
 				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
-					SSSR_ResolveEAWParams[2].pName = "g_roughness";
-					SSSR_ResolveEAWParams[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
+					SSSR_ResolveEAWParams[2].pName = "g_normal_roughness";
+					SSSR_ResolveEAWParams[2].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
 					SSSR_ResolveEAWParams[3].pName = "g_temporally_denoised_reflections";
 					SSSR_ResolveEAWParams[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
 					SSSR_ResolveEAWParams[4].pName = "Constants";
 					SSSR_ResolveEAWParams[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
-					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ResolveEAW, 5, SSSR_ResolveEAWParams);
+					updateDescriptorSet(pRenderer, i, pDescriptorSetSSSR_ResolveEAW, TF_ARRAY_COUNT(SSSR_ResolveEAWParams), SSSR_ResolveEAWParams);
 				}
 			}
 			{
@@ -2596,14 +2850,14 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWStride2Params[1].ppBuffers = &pSSSR_TileListBuffer;
 				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
-					SSSR_ResolveEAWStride2Params[2].pName = "g_roughness";
-					SSSR_ResolveEAWStride2Params[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
+					SSSR_ResolveEAWStride2Params[2].pName = "g_normal_roughness";
+					SSSR_ResolveEAWStride2Params[2].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
 					SSSR_ResolveEAWStride2Params[3].pName = "g_denoised_reflections";
 					SSSR_ResolveEAWStride2Params[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
 					SSSR_ResolveEAWStride2Params[4].pName = "Constants";
 					SSSR_ResolveEAWStride2Params[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
 					updateDescriptorSet(
-						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride2, 5, SSSR_ResolveEAWStride2Params);
+						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride2, TF_ARRAY_COUNT(SSSR_ResolveEAWStride2Params), SSSR_ResolveEAWStride2Params);
 				}
 			}
 			{
@@ -2614,14 +2868,14 @@ class ScreenSpaceReflections: public IApp
 				SSSR_ResolveEAWStride4Params[1].ppBuffers = &pSSSR_TileListBuffer;
 				for (uint32_t i = 0; i < gDataBufferCount; ++i)
 				{
-					SSSR_ResolveEAWStride4Params[2].pName = "g_roughness";
-					SSSR_ResolveEAWStride4Params[2].ppTextures = &pRenderTargetDeferredPass[i][2]->pTexture;
+					SSSR_ResolveEAWStride4Params[2].pName = "g_normal_roughness";
+					SSSR_ResolveEAWStride4Params[2].ppTextures = &pNormalRoughnessBuffers[i]->pTexture;
 					SSSR_ResolveEAWStride4Params[3].pName = "g_temporally_denoised_reflections";
 					SSSR_ResolveEAWStride4Params[3].ppTextures = &pSSSR_TemporalResults[i]->pTexture;
 					SSSR_ResolveEAWStride4Params[4].pName = "Constants";
 					SSSR_ResolveEAWStride4Params[4].ppBuffers = &pSSSR_ConstantsBuffer[i];
 					updateDescriptorSet(
-						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride4, 5, SSSR_ResolveEAWStride4Params);
+						pRenderer, i, pDescriptorSetSSSR_ResolveEAWStride4, TF_ARRAY_COUNT(SSSR_ResolveEAWStride4Params), SSSR_ResolveEAWStride4Params);
 				}
 			}
 		}
@@ -2658,25 +2912,29 @@ class ScreenSpaceReflections: public IApp
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[0]);
 		setDesc = { pSkyboxRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkybox[1]);
-		// GBuffer
-		if (gSettings.mUseTextureFallback)
-		{
-			setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_NONE, 512 };
-		}
-		else
-		{
-			setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
-		}
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[0]);
-		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[1]);
-		setDesc = { pRootSigGbuffers, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 1 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGbuffers[2]);
-		// BRDF
-		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBRDF[0]);
-		setDesc = { pRootSigBRDF, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBRDF[1]);
+
+		// Clear buffers
+		setDesc = { pRootSignatureClearBuffers, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClearBuffers);
+		// Triangle filtering
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[0]);
+		setDesc = { pRootSignatureTriangleFiltering, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTriangleFiltering[1]);
+		// Batch compaction
+		setDesc = { pRootSignatureBatchCompaction, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBatchCompaction);
+		// VB pass
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[0]);
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
+		// VB Shade
+		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
+		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
+
 		// PPR Projection
 		setDesc = { pPPR_ProjectionRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPPR_Projection[0]);
@@ -2726,13 +2984,17 @@ class ScreenSpaceReflections: public IApp
 		if (gSSSRSupported)
 			removeDescriptorSet(pRenderer, pDescriptorSPD);
 
+		removeDescriptorSet(pRenderer, pDescriptorSetClearBuffers);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetBatchCompaction);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[1]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
+		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
+
 		removeDescriptorSet(pRenderer, pDescriptorSetSkybox[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetSkybox[1]);
-		removeDescriptorSet(pRenderer, pDescriptorSetGbuffers[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetGbuffers[1]);
-		removeDescriptorSet(pRenderer, pDescriptorSetGbuffers[2]);
-		removeDescriptorSet(pRenderer, pDescriptorSetBRDF[0]);
-		removeDescriptorSet(pRenderer, pDescriptorSetBRDF[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetPPR_Projection[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetPPR_Projection[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetPPR_Reflection[0]);
@@ -2757,24 +3019,57 @@ class ScreenSpaceReflections: public IApp
 
 	void addRootSignatures()
 	{
-		// GBuffer
-		const char* pStaticSamplerNames[] = { "defaultSampler" };
-		Sampler*    pStaticSamplers[] = { pDefaultSampler };
+		RootSignatureDesc clearBuffersRootDesc = { &pShaderClearBuffers, 1 };
+		addRootSignature(pRenderer, &clearBuffersRootDesc, &pRootSignatureClearBuffers);
 
-		const char* pPPRSamplerNames[] = { "defaultSampler", "depthSampler"};
-		Sampler* pPPRSamplers[] = { pDefaultSampler, pSamplerBilinear };
+		RootSignatureDesc triangleFilteringRootDesc = { &pShaderTriangleFiltering, 1 };
+		addRootSignature(pRenderer, &triangleFilteringRootDesc, &pRootSignatureTriangleFiltering);
 
-		RootSignatureDesc gBuffersRootDesc = { &pShaderGbuffers, 1 };
-		gBuffersRootDesc.mStaticSamplerCount = 1;
-		gBuffersRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
-		gBuffersRootDesc.ppStaticSamplers = pStaticSamplers;
+		RootSignatureDesc batchCompactionRootDesc = { &pShaderBatchCompaction, 1 };
+		addRootSignature(pRenderer, &batchCompactionRootDesc, &pRootSignatureBatchCompaction);
 
-		if (!gSettings.mUseTextureFallback)
+		const char* vbPassSamplerNames[] = { "nearClampSampler" };
+		Sampler* vbPassSamplers[] = { pSamplerNearestClampToEdge };
+		RootSignatureDesc vbPassRootDesc = { pShaderVBBufferPass, gNumGeomSets };
+		vbPassRootDesc.mMaxBindlessTextures = gMaterialCount;
+		vbPassRootDesc.ppStaticSamplerNames = vbPassSamplerNames;
+		vbPassRootDesc.mStaticSamplerCount = TF_ARRAY_COUNT(vbPassSamplers);
+		vbPassRootDesc.ppStaticSamplers = vbPassSamplers;
+		addRootSignature(pRenderer, &vbPassRootDesc, &pRootSignatureVBPass);
+
+		uint32_t indirectArgCount = 0;
+		IndirectArgumentDescriptor indirectArgs[2] = {};
+		if (pRenderer->pGpu->mSettings.mIndirectRootConstant)
 		{
-			gBuffersRootDesc.mMaxBindlessTextures = gMaterialCount;
+			indirectArgs[0].mType = INDIRECT_CONSTANT;
+			indirectArgs[0].mIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "indirectRootConstant");
+			indirectArgs[0].mByteSize = sizeof(uint32_t);
+			++indirectArgCount;
 		}
-		addRootSignature(pRenderer, &gBuffersRootDesc, &pRootSigGbuffers);
-		gMapIDRootConstantIndex = getDescriptorIndexFromName(pRootSigGbuffers, "cbTextureRootConstants");
+		indirectArgs[indirectArgCount++].mType = INDIRECT_DRAW_INDEX;
+		CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, indirectArgs, indirectArgCount };
+		addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
+
+		Sampler* vbShadeSceneSamplers[] = {
+			pDefaultSampler,
+			pSamplerBilinear,
+			pSamplerLinearClampToEdge
+		};
+
+		const char* vbShadeSceneSamplersNames[] = {
+			"defaultSampler",
+			"envSampler",
+			"clampMiplessLinearSampler"
+		};
+
+		RootSignatureDesc vbShadeRootDesc = {};
+		vbShadeRootDesc.mShaderCount = 1;
+		vbShadeRootDesc.ppShaders = &pShaderVBShade;
+		vbShadeRootDesc.mStaticSamplerCount = TF_ARRAY_COUNT(vbShadeSceneSamplers);
+		vbShadeRootDesc.ppStaticSamplers = vbShadeSceneSamplers;
+		vbShadeRootDesc.ppStaticSamplerNames = vbShadeSceneSamplersNames;
+		vbShadeRootDesc.mMaxBindlessTextures = gMaterialCount;
+		addRootSignature(pRenderer, &vbShadeRootDesc, &pRootSignatureVBShade);
 
 		const char*       pSkyboxamplerName = "skyboxSampler";
 		RootSignatureDesc skyboxRootDesc = { &pSkyboxShader, 1 };
@@ -2783,15 +3078,8 @@ class ScreenSpaceReflections: public IApp
 		skyboxRootDesc.ppStaticSamplers = &pSamplerBilinear;
 		addRootSignature(pRenderer, &skyboxRootDesc, &pSkyboxRootSignature);
 
-		//BRDF
-		const char* pStaticSampler2Names[] = { "envSampler", "defaultSampler" };
-		Sampler*    pStaticSamplers2[] = { pSamplerBilinear, pSamplerNearest };
-
-		RootSignatureDesc brdfRootDesc = { &pShaderBRDF, 1 };
-		brdfRootDesc.mStaticSamplerCount = 2;
-		brdfRootDesc.ppStaticSamplerNames = pStaticSampler2Names;
-		brdfRootDesc.ppStaticSamplers = pStaticSamplers2;
-		addRootSignature(pRenderer, &brdfRootDesc, &pRootSigBRDF);
+		const char* pPPRSamplerNames[] = { "defaultSampler", "depthSampler" };
+		Sampler* pPPRSamplers[] = { pDefaultSampler, pSamplerBilinear };
 
 		//PPR_Projection
 		RootSignatureDesc PPR_PRootDesc = { &pPPR_ProjectionShader, 1 };
@@ -2809,7 +3097,7 @@ class ScreenSpaceReflections: public IApp
 
 		//PPR_HolePatching
 		const char* pStaticSamplerforHolePatchingNames[] = { "nearestSampler", "bilinearSampler" };
-		Sampler*    pStaticSamplersforHolePatching[] = { pSamplerNearest, pSamplerBilinear };
+		Sampler*    pStaticSamplersforHolePatching[] = { pSamplerNearestRepeat, pSamplerBilinear };
 
 		RootSignatureDesc PPR_HolePatchingRootDesc = { &pPPR_HolePatchingShader, 1 };
 		PPR_HolePatchingRootDesc.mStaticSamplerCount = 2;
@@ -2886,6 +3174,13 @@ class ScreenSpaceReflections: public IApp
 
 	void removeRootSignatures()
 	{
+		removeRootSignature(pRenderer, pRootSignatureVBPass);
+		removeRootSignature(pRenderer, pRootSignatureVBShade);
+		removeRootSignature(pRenderer, pRootSignatureClearBuffers);
+		removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
+		removeRootSignature(pRenderer, pRootSignatureBatchCompaction);
+		removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
+
 		if (gSSSRSupported)
 		{
 			removeIndirectCommandSignature(pRenderer, pSSSR_ResolveEAWStride4CommandSignature);
@@ -2910,35 +3205,67 @@ class ScreenSpaceReflections: public IApp
 		removeRootSignature(pRenderer, pPPR_HolePatchingRootSignature);
 		removeRootSignature(pRenderer, pPPR_ReflectionRootSignature);
 		removeRootSignature(pRenderer, pPPR_ProjectionRootSignature);
-		removeRootSignature(pRenderer, pRootSigBRDF);
 		removeRootSignature(pRenderer, pSkyboxRootSignature);
-		removeRootSignature(pRenderer, pRootSigGbuffers);
 	}
 
 	void addShaders()
 	{
-		// GBuffer
-		ShaderLoadDesc gBuffersShaderDesc       = {};
-		gBuffersShaderDesc.mStages[0].pFileName = "fillGbuffers.vert";
-		gBuffersShaderDesc.mStages[1].pFileName = "fillGbuffers.frag";
+		// Load shaders for Vis Buffer
+		ShaderLoadDesc clearBuffersShaderDesc = {};
+		clearBuffersShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "clearVisibilityBuffers_icb.comp" : "clearVisibilityBuffers.comp";
+		addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
-		if (gSettings.mUseTextureFallback)
+		ShaderLoadDesc triangleFilteringShaderDesc = {};
+		triangleFilteringShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "triangleFiltering_icb.comp" : "triangleFiltering.comp";
+		addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+		ShaderLoadDesc batchCompactionShaderDesc = {};
+		batchCompactionShaderDesc.mStages[0].pFileName =
+			pRenderer->pGpu->mSettings.mIndirectCommandBuffer ? "batchCompaction_icb.comp" : "batchCompaction.comp";
+		addShader(pRenderer, &batchCompactionShaderDesc, &pShaderBatchCompaction);
+
+#if defined(VULKAN)
+		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+		bool addGeometryPassThrough = gSettings.mAddGeometryPassThrough && pRenderer->mRendererApi == RENDERER_API_VULKAN;
+#else
+		bool addGeometryPassThrough = false;
+#endif
+		// No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
+#if defined(ORBIS) || defined(PROSPERO)
+		addGeometryPassThrough = true;
+#endif
+
+		ShaderLoadDesc shaderVBrepass = {};
+		shaderVBrepass.mStages[0].pFileName = "visibilityBufferPass.vert";
+		shaderVBrepass.mStages[1].pFileName = "visibilityBufferPass.frag";
+		if (addGeometryPassThrough)
 		{
-			gBuffersShaderDesc.mStages[0].pFileName = "fillGbuffers_TEX_FALLBACK.vert";
-			gBuffersShaderDesc.mStages[1].pFileName = "fillGbuffers_TEX_FALLBACK.frag";
+			// a passthrough gs
+			shaderVBrepass.mStages[2].pFileName = "visibilityBufferPass.geom";
 		}
-		addShader(pRenderer, &gBuffersShaderDesc, &pShaderGbuffers);
+		addShader(pRenderer, &shaderVBrepass, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
+
+		ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
+		visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
+		visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
+		if (addGeometryPassThrough)
+		{
+			// a passthrough gs
+			visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
+		}
+		addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
+
+		ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
+		visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
+		visibilityBufferShadeShaderDesc.mStages[1].pFileName = "visibilityBufferShade.frag";
+		addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade);
 
 		ShaderLoadDesc skyboxShaderDesc       = {};
 		skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
 		skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
 		addShader(pRenderer, &skyboxShaderDesc, &pSkyboxShader);
-
-		// BRDF
-		ShaderLoadDesc brdfRenderSceneShaderDesc       = {};
-		brdfRenderSceneShaderDesc.mStages[0].pFileName = "renderSceneBRDF.vert";
-		brdfRenderSceneShaderDesc.mStages[1].pFileName = "renderSceneBRDF.frag";
-		addShader(pRenderer, &brdfRenderSceneShaderDesc, &pShaderBRDF);
 
 		//PPR_Projection
 		ShaderLoadDesc PPR_ProjectionShaderDesc = {};
@@ -3008,6 +3335,13 @@ class ScreenSpaceReflections: public IApp
 
 	void removeShaders()
 	{
+		removeShader(pRenderer, pShaderClearBuffers);
+		removeShader(pRenderer, pShaderTriangleFiltering);
+		removeShader(pRenderer, pShaderBatchCompaction);
+		removeShader(pRenderer, pShaderVBBufferPass[GEOMSET_OPAQUE]);
+		removeShader(pRenderer, pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
+		removeShader(pRenderer, pShaderVBShade);
+
 		if (gSSSRSupported)
 		{
 			removeShader(pRenderer, pSSSR_ResolveEAWStride4Shader);
@@ -3026,49 +3360,141 @@ class ScreenSpaceReflections: public IApp
 		removeShader(pRenderer, pPPR_HolePatchingShader);
 		removeShader(pRenderer, pPPR_ReflectionShader);
 		removeShader(pRenderer, pPPR_ProjectionShader);
-		removeShader(pRenderer, pShaderBRDF);
 		removeShader(pRenderer, pSkyboxShader);
-		removeShader(pRenderer, pShaderGbuffers);
 	}
 
 	void addPipelines()
 	{
-		/************************************************************************/
-		// Setup the resources needed for the Deferred Pass Pipeline
-		/************************************************************************/
-		TinyImageFormat deferredFormats[DEFERRED_RT_COUNT] = {};
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
+		DepthStateDesc depthStateDisabledDesc = {};
+		DepthStateDesc depthStateTestAndWriteDesc = {};
+		depthStateTestAndWriteDesc.mDepthTest = true;
+		depthStateTestAndWriteDesc.mDepthWrite = true;
+		depthStateTestAndWriteDesc.mDepthFunc = CMP_LEQUAL;
+		DepthStateDesc depthStateTestOnlyDesc = {};
+		depthStateTestOnlyDesc.mDepthTest = true;
+		depthStateTestOnlyDesc.mDepthFunc = CMP_LEQUAL;
+
+		//Create rasteriser state objects
+		RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
+		RasterizerStateDesc rasterizerStateCullFrontDesc = { CULL_MODE_FRONT, 0, -3.0f };
+
+		VertexLayout vertexLayoutPositionOnly = {};
+		vertexLayoutPositionOnly.mBindingCount = 1;
+		vertexLayoutPositionOnly.mAttribCount = 1;
+		vertexLayoutPositionOnly.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayoutPositionOnly.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayoutPositionOnly.mAttribs[0].mBinding = 0;
+		vertexLayoutPositionOnly.mAttribs[0].mLocation = 0;
+		vertexLayoutPositionOnly.mAttribs[0].mOffset = 0;
+
+		VertexLayout vertexLayoutPosAndTex = {};
+		vertexLayoutPosAndTex.mBindingCount = 2;
+		vertexLayoutPosAndTex.mAttribCount = 2;
+		vertexLayoutPosAndTex.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+		vertexLayoutPosAndTex.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+		vertexLayoutPosAndTex.mAttribs[0].mBinding = 0;
+		vertexLayoutPosAndTex.mAttribs[0].mLocation = 0;
+		vertexLayoutPosAndTex.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+		vertexLayoutPosAndTex.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
+		vertexLayoutPosAndTex.mAttribs[1].mBinding = 1;
+		vertexLayoutPosAndTex.mAttribs[1].mLocation = 1;
+
 		{
-			deferredFormats[i] = pRenderTargetDeferredPass[0][i]->mFormat;
+			/************************************************************************/
+			// Setup the resources needed for the Visibility Buffer Pipeline
+			/******************************/
+
+			TinyImageFormat formats[2] = {};
+			formats[0] = pRenderTargetVBPass->mFormat;
+			formats[1] = pMotionVectorsBuffers[0]->mFormat;
+
+			PipelineDesc desc = {};
+			desc.mType = PIPELINE_TYPE_GRAPHICS;
+			GraphicsPipelineDesc& vbPassPipelineSettings = desc.mGraphicsDesc;
+			vbPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+			vbPassPipelineSettings.mRenderTargetCount = TF_ARRAY_COUNT(formats);
+			vbPassPipelineSettings.pDepthState = &depthStateTestAndWriteDesc;
+			vbPassPipelineSettings.pColorFormats = formats;
+			vbPassPipelineSettings.mSampleCount = pRenderTargetVBPass->mSampleCount;
+			vbPassPipelineSettings.mSampleQuality = pRenderTargetVBPass->mSampleQuality;
+			vbPassPipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
+			vbPassPipelineSettings.pRootSignature = pRootSignatureVBPass;
+			vbPassPipelineSettings.mSupportIndirectCommandBuffer = true;
+
+			for (uint32_t i = 0; i < gNumGeomSets; ++i)
+			{
+				vbPassPipelineSettings.pVertexLayout = (i == GEOMSET_ALPHA_CUTOUT) ?
+					&vertexLayoutPosAndTex : &vertexLayoutPositionOnly;
+				vbPassPipelineSettings.pRasterizerState = i == GEOMSET_ALPHA_CUTOUT ? &rasterizerStateCullNoneDesc : &rasterizerStateCullFrontDesc;
+				vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
+
+#if defined(XBOX)
+				ExtendedGraphicsPipelineDesc edescs[2] = {};
+				edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
+				initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
+				edescs[0].shaderLimitsDesc.maxWavesWithLateAllocParameterCache = 16;
+
+				edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_DEPTH_STENCIL_OPTIONS;
+				edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
+				edescs[1].pixelShaderOptions.depthBeforeShader = !i ? PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE : PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_DEFAULT;
+
+				desc.mExtensionCount = 2;
+				desc.pPipelineExtensions = edescs;
+#endif
+				addPipeline(pRenderer, &desc, &pPipelineVBBufferPass[i]);
+
+				desc.mExtensionCount = 0;
+			}
+
+			formats[0] = pSceneBuffer->mFormat;
+			formats[1] = pNormalRoughnessBuffers[0]->mFormat;
+
+			desc.mGraphicsDesc = {};
+			GraphicsPipelineDesc& vbShadePipelineSettings = desc.mGraphicsDesc;
+			vbShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+			vbShadePipelineSettings.mRenderTargetCount = TF_ARRAY_COUNT(formats);
+			vbShadePipelineSettings.pDepthState = &depthStateDisabledDesc;
+			vbShadePipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
+			vbShadePipelineSettings.pRootSignature = pRootSignatureVBShade;
+			vbShadePipelineSettings.pShaderProgram = pShaderVBShade;
+			vbShadePipelineSettings.mSampleCount = SAMPLE_COUNT_1;
+			vbShadePipelineSettings.pColorFormats = formats;
+			vbShadePipelineSettings.mSampleQuality = pSceneBuffer->mSampleQuality;
+#if defined(XBOX)
+			ExtendedGraphicsPipelineDesc edescs[2] = {};
+			edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
+			initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
+			//edescs[0].ShaderLimitsDesc.MaxWavesWithLateAllocParameterCache = 22;
+
+			edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_DEPTH_STENCIL_OPTIONS;
+			edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
+			edescs[1].pixelShaderOptions.depthBeforeShader = PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE;
+
+			desc.mExtensionCount = 2;
+			desc.pPipelineExtensions = edescs;
+#endif
+			addPipeline(pRenderer, &desc, &pPipelineVBShadeSrgb);
+
+			desc.mExtensionCount = 0;
+			desc.mType = PIPELINE_TYPE_COMPUTE;
+			desc.mComputeDesc = {};
+			ComputePipelineDesc& clearBufferPipelineSettings = desc.mComputeDesc;
+			clearBufferPipelineSettings.pShaderProgram = pShaderClearBuffers;
+			clearBufferPipelineSettings.pRootSignature = pRootSignatureClearBuffers;
+			addPipeline(pRenderer, &desc, &pPipelineClearBuffers);
+
+			desc.mComputeDesc = {};
+			ComputePipelineDesc& triangleFilteringPipelineSettings = desc.mComputeDesc;
+			triangleFilteringPipelineSettings.pShaderProgram = pShaderTriangleFiltering;
+			triangleFilteringPipelineSettings.pRootSignature = pRootSignatureTriangleFiltering;
+			addPipeline(pRenderer, &desc, &pPipelineTriangleFiltering);
+
+			desc.mComputeDesc = {};
+			ComputePipelineDesc& batchCompactionPipelineSettings = desc.mComputeDesc;
+			batchCompactionPipelineSettings.pShaderProgram = pShaderBatchCompaction;
+			batchCompactionPipelineSettings.pRootSignature = pRootSignatureBatchCompaction;
+			addPipeline(pRenderer, &desc, &pPipelineBatchCompaction);
 		}
-
-		// Create depth state and rasterizer state
-		DepthStateDesc depthStateDesc = {};
-		depthStateDesc.mDepthTest = true;
-		depthStateDesc.mDepthWrite = true;
-		depthStateDesc.mDepthFunc = CMP_LEQUAL;
-
-		RasterizerStateDesc rasterizerStateDesc = {};
-		rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
-
-		PipelineDesc desc = {};
-		desc.mType = PIPELINE_TYPE_GRAPHICS;
-		GraphicsPipelineDesc& deferredPassPipelineSettings = desc.mGraphicsDesc;
-		deferredPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		deferredPassPipelineSettings.mRenderTargetCount = DEFERRED_RT_COUNT;
-		deferredPassPipelineSettings.pDepthState = &depthStateDesc;
-
-		deferredPassPipelineSettings.pColorFormats = deferredFormats;
-
-		deferredPassPipelineSettings.mSampleCount = pRenderTargetDeferredPass[0][0]->mSampleCount;
-		deferredPassPipelineSettings.mSampleQuality = pRenderTargetDeferredPass[0][0]->mSampleQuality;
-
-		deferredPassPipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-		deferredPassPipelineSettings.pRootSignature = pRootSigGbuffers;
-		deferredPassPipelineSettings.pShaderProgram = pShaderGbuffers;
-		deferredPassPipelineSettings.pVertexLayout = &gVertexLayoutModel;
-		deferredPassPipelineSettings.pRasterizerState = &rasterizerStateDesc;
-		addPipeline(pRenderer, &desc, &pPipelineGbuffers);
 
 		//layout and pipeline for skybox draw
 		VertexLayout vertexLayoutSkybox = {};
@@ -3080,23 +3506,23 @@ class ScreenSpaceReflections: public IApp
 		vertexLayoutSkybox.mAttribs[0].mLocation = 0;
 		vertexLayoutSkybox.mAttribs[0].mOffset = 0;
 
-		deferredPassPipelineSettings = {};
-		deferredPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		deferredPassPipelineSettings.pDepthState = NULL;
-
-		deferredPassPipelineSettings.mRenderTargetCount = 1;
-		deferredPassPipelineSettings.pColorFormats = deferredFormats;
-		deferredPassPipelineSettings.mSampleCount = pRenderTargetDeferredPass[0][0]->mSampleCount;
-		deferredPassPipelineSettings.mSampleQuality = pRenderTargetDeferredPass[0][0]->mSampleQuality;
-
-		deferredPassPipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-		deferredPassPipelineSettings.pRootSignature = pSkyboxRootSignature;
-		deferredPassPipelineSettings.pShaderProgram = pSkyboxShader;
-		deferredPassPipelineSettings.pVertexLayout = &vertexLayoutSkybox;
-		deferredPassPipelineSettings.pRasterizerState = &rasterizerStateDesc;
+		PipelineDesc desc = {};
+		desc.mType = PIPELINE_TYPE_GRAPHICS;
+		GraphicsPipelineDesc& skyboxPipelineDesc = desc.mGraphicsDesc;
+		skyboxPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		skyboxPipelineDesc.pDepthState = &depthStateTestOnlyDesc;
+		skyboxPipelineDesc.pBlendState = NULL;
+		skyboxPipelineDesc.mRenderTargetCount = 1;
+		skyboxPipelineDesc.pColorFormats = &pSceneBuffer->mFormat;
+		skyboxPipelineDesc.mSampleCount = pSceneBuffer->mSampleCount;
+		skyboxPipelineDesc.mSampleQuality = pSceneBuffer->mSampleQuality;
+		skyboxPipelineDesc.mDepthStencilFormat = pDepthBuffer->mFormat;
+		skyboxPipelineDesc.pRootSignature = pSkyboxRootSignature;
+		skyboxPipelineDesc.pShaderProgram = pSkyboxShader;
+		skyboxPipelineDesc.pVertexLayout = &vertexLayoutSkybox;
+		skyboxPipelineDesc.pRasterizerState = &rasterizerStateCullNoneDesc;
 		addPipeline(pRenderer, &desc, &pSkyboxPipeline);
 
-		// BRDF
 		//Position
 		VertexLayout vertexLayoutScreenQuad = {};
 		vertexLayoutScreenQuad.mBindingCount = 1;
@@ -3115,34 +3541,9 @@ class ScreenSpaceReflections: public IApp
 		vertexLayoutScreenQuad.mAttribs[1].mBinding = 0;
 		vertexLayoutScreenQuad.mAttribs[1].mOffset = 3 * sizeof(float);    // first attribute contains 3 floats
 
+		//PPR_Reflection
 		desc.mGraphicsDesc = {};
 		GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		pipelineSettings.mRenderTargetCount = 1;
-		pipelineSettings.pDepthState = NULL;
-
-		pipelineSettings.pColorFormats = &pSceneBuffer->mFormat;
-		pipelineSettings.mSampleCount = pSceneBuffer->mSampleCount;
-		pipelineSettings.mSampleQuality = pSceneBuffer->mSampleQuality;
-
-		// pipelineSettings.pDepthState is NULL, pipelineSettings.mDepthStencilFormat should be NONE
-		pipelineSettings.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-		pipelineSettings.pRootSignature = pRootSigBRDF;
-		pipelineSettings.pShaderProgram = pShaderBRDF;
-		pipelineSettings.pVertexLayout = &vertexLayoutScreenQuad;
-		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
-		addPipeline(pRenderer, &desc, &pPipelineBRDF);
-
-		//PPR_Projection
-		PipelineDesc computeDesc = {};
-		computeDesc.mType = PIPELINE_TYPE_COMPUTE;
-		ComputePipelineDesc& cpipelineSettings = computeDesc.mComputeDesc;
-		cpipelineSettings.pShaderProgram = pPPR_ProjectionShader;
-		cpipelineSettings.pRootSignature = pPPR_ProjectionRootSignature;
-		addPipeline(pRenderer, &computeDesc, &pPPR_ProjectionPipeline);
-
-		//PPR_Reflection
-		pipelineSettings = { 0 };
 		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 		pipelineSettings.mRenderTargetCount = 1;
 		pipelineSettings.pDepthState = NULL;
@@ -3155,7 +3556,7 @@ class ScreenSpaceReflections: public IApp
 		pipelineSettings.pRootSignature = pPPR_ReflectionRootSignature;
 		pipelineSettings.pShaderProgram = pPPR_ReflectionShader;
 		pipelineSettings.pVertexLayout = &vertexLayoutScreenQuad;
-		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
+		pipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
 		addPipeline(pRenderer, &desc, &pPPR_ReflectionPipeline);
 
 		//PPR_HolePatching -> Present
@@ -3172,8 +3573,16 @@ class ScreenSpaceReflections: public IApp
 		pipelineSettings.pRootSignature = pPPR_HolePatchingRootSignature;
 		pipelineSettings.pShaderProgram = pPPR_HolePatchingShader;
 		pipelineSettings.pVertexLayout = &vertexLayoutScreenQuad;
-		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
+		pipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
 		addPipeline(pRenderer, &desc, &pPPR_HolePatchingPipeline);
+
+		//PPR_Projection
+		PipelineDesc computeDesc = {};
+		computeDesc.mType = PIPELINE_TYPE_COMPUTE;
+		ComputePipelineDesc& cpipelineSettings = computeDesc.mComputeDesc;
+		cpipelineSettings.pShaderProgram = pPPR_ProjectionShader;
+		cpipelineSettings.pRootSignature = pPPR_ProjectionRootSignature;
+		addPipeline(pRenderer, &computeDesc, &pPPR_ProjectionPipeline);
 
 		if (gSSSRSupported)
 		{
@@ -3237,7 +3646,15 @@ class ScreenSpaceReflections: public IApp
 
 	void removePipelines()
 	{
-		removePipeline(pRenderer, pPipelineBRDF);
+		removePipeline(pRenderer, pPipelineClearBuffers);
+		removePipeline(pRenderer, pPipelineTriangleFiltering);
+		removePipeline(pRenderer, pPipelineBatchCompaction);
+		for (uint32_t i = 0; i < gNumGeomSets; ++i)
+		{
+			removePipeline(pRenderer, pPipelineVBBufferPass[i]);
+		}
+		removePipeline(pRenderer, pPipelineVBShadeSrgb);
+
 		removePipeline(pRenderer, pSkyboxPipeline);
 		removePipeline(pRenderer, pPPR_ProjectionPipeline);
 		removePipeline(pRenderer, pPPR_ReflectionPipeline);
@@ -3256,41 +3673,59 @@ class ScreenSpaceReflections: public IApp
 			removePipeline(pRenderer, pSSSR_ResolveEAWStride2Pipeline);
 			removePipeline(pRenderer, pSSSR_ResolveEAWStride4Pipeline);
 		}
-		removePipeline(pRenderer, pPipelineGbuffers);
 	}
 
 	void addRenderTargets()
 	{
-		addSceneBuffer();
-
-		addReflectionBuffer();
-
-		addGBuffers();
-
-		addDepthBuffer();
-
-		addIntermeditateBuffer();
+		VERIFY(addVisibilityBuffer());
+		VERIFY(addSceneBuffer());
+		VERIFY(addNormalRoughnessBuffer());
+		VERIFY(addMotionVectorsBuffer());
+		VERIFY(addReflectionBuffer());
+		VERIFY(addDepthBuffer());
+		VERIFY(addIntermeditateBuffer());
 	}
 
 	void removeRenderTargets()
 	{
+		removeRenderTarget(pRenderer, pRenderTargetVBPass);
 		removeRenderTarget(pRenderer, pDepthBuffer);
 		removeRenderTarget(pRenderer, pSceneBuffer);
+
+		for (uint8_t i = 0; i < gDataBufferCount; ++i)
+		{
+			removeRenderTarget(pRenderer, pNormalRoughnessBuffers[i]);
+			removeRenderTarget(pRenderer, pMotionVectorsBuffers[i]);
+			removeRenderTarget(pRenderer, pSSSR_TemporalResults[i]);
+		}
+
 		removeRenderTarget(pRenderer, pReflectionBuffer);
 		removeResource(pIntermediateBuffer);
-		removeRenderTarget(pRenderer, pSSSR_TemporalResults[0]);
-		removeRenderTarget(pRenderer, pSSSR_TemporalResults[1]);
 		removeResource(pSSSR_DepthHierarchy);
 		removeResource(pSSSR_TemporalVariance);
 		removeRenderTarget(pRenderer, pSSSR_RayLength);
 		removeResource(pSSSR_RayListBuffer);
 		removeResource(pSSSR_TileListBuffer);
+	}
 
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-			removeRenderTarget(pRenderer, pRenderTargetDeferredPass[0][i]);
+	bool addVisibilityBuffer()
+	{
+		RenderTargetDesc vbRTDesc = {};
+		vbRTDesc.mArraySize = 1;
+		vbRTDesc.mClearValue = { {1.0f, 1.0f, 1.0f, 1.0f} };
+		vbRTDesc.mDepth = 1;
+		vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+		vbRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		vbRTDesc.mWidth = mSettings.mWidth;
+		vbRTDesc.mHeight = mSettings.mHeight;
+		vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
+		vbRTDesc.mSampleQuality = 0;
+		vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		vbRTDesc.pName = "VB RT";
+		addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 
-		removeRenderTarget(pRenderer, pRenderTargetDeferredPass[1][1]);
-		removeRenderTarget(pRenderer, pRenderTargetDeferredPass[1][2]);
+		return pRenderTargetVBPass != NULL;
 	}
 
 	bool addSceneBuffer()
@@ -3302,10 +3737,8 @@ class ScreenSpaceReflections: public IApp
 		sceneRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
 		sceneRT.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 		sceneRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-
 		sceneRT.mHeight = mSettings.mHeight;
 		sceneRT.mWidth = mSettings.mWidth;
-
 		sceneRT.mSampleCount = SAMPLE_COUNT_1;
 		sceneRT.mSampleQuality = 0;
         sceneRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3314,6 +3747,60 @@ class ScreenSpaceReflections: public IApp
 		addRenderTarget(pRenderer, &sceneRT, &pSceneBuffer);
 
 		return pSceneBuffer != NULL;
+	}
+
+	bool addNormalRoughnessBuffer()
+	{
+		RenderTargetDesc desc = {};
+		desc.mArraySize = 1;
+		desc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
+		desc.mDepth = 1;
+		desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		desc.mFormat = TinyImageFormat_R16G16B16A16_UNORM;
+		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		desc.mHeight = mSettings.mHeight;
+		desc.mWidth = mSettings.mWidth;
+		desc.mSampleCount = SAMPLE_COUNT_1;
+		desc.mSampleQuality = 0;
+		desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		desc.pName = "Normal Roughness Buffer";
+
+		for (uint8_t i = 0; i < gDataBufferCount; ++i)
+		{
+			addRenderTarget(pRenderer, &desc, &pNormalRoughnessBuffers[i]);
+
+			if (pNormalRoughnessBuffers[i] == NULL)
+				return false;
+		}
+
+		return true;
+	}
+
+	bool addMotionVectorsBuffer()
+	{
+		RenderTargetDesc desc = {};
+		desc.mArraySize = 1;
+		desc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
+		desc.mDepth = 1;
+		desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+		desc.mFormat = TinyImageFormat_R16G16_SFLOAT;
+		desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+		desc.mHeight = mSettings.mHeight;
+		desc.mWidth = mSettings.mWidth;
+		desc.mSampleCount = SAMPLE_COUNT_1;
+		desc.mSampleQuality = 0;
+		desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		desc.pName = "Motion Vectors Buffer";
+
+		for (uint8_t i = 0; i < gDataBufferCount; ++i)
+		{
+			addRenderTarget(pRenderer, &desc, &pMotionVectorsBuffers[i]);
+
+			if (pMotionVectorsBuffers[i] == NULL)
+				return false;
+		}
+
+		return true;
 	}
 
 	bool addReflectionBuffer()
@@ -3325,10 +3812,8 @@ class ScreenSpaceReflections: public IApp
 		RT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
 		RT.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 		RT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-
 		RT.mHeight = mSettings.mHeight;
 		RT.mWidth = mSettings.mWidth;
-
 		RT.mSampleCount = SAMPLE_COUNT_1;
 		RT.mSampleQuality = 0;
         RT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3337,62 +3822,6 @@ class ScreenSpaceReflections: public IApp
 		addRenderTarget(pRenderer, &RT, &pReflectionBuffer);
 
 		return pReflectionBuffer != NULL;
-	}
-
-	bool addGBuffers()
-	{
-		ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-
-		/************************************************************************/
-		// Deferred pass render targets
-		/************************************************************************/
-		RenderTargetDesc deferredRTDesc = {};
-		deferredRTDesc.mArraySize = 1;
-		deferredRTDesc.mClearValue = optimizedColorClearBlack;
-		deferredRTDesc.mDepth = 1;
-		deferredRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		deferredRTDesc.mWidth = mSettings.mWidth;
-		deferredRTDesc.mHeight = mSettings.mHeight;
-		deferredRTDesc.mSampleCount = SAMPLE_COUNT_1;
-		deferredRTDesc.mSampleQuality = 0;
-		deferredRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        deferredRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-		deferredRTDesc.pName = "G-Buffer RTs";
-
-		for (uint32_t i = 0; i < DEFERRED_RT_COUNT; ++i)
-		{
-			if (i == 1 || i == 2)
-				deferredRTDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
-			else if (i == 3)
-				deferredRTDesc.mFormat = TinyImageFormat_R16G16_SFLOAT;
-			else
-				deferredRTDesc.mFormat = pSwapChain->mFormat;
-
-			if (i == 2)
-				deferredRTDesc.mClearValue = { { 1.0f, 0.0f, 0.0f, 0.0f } };
-			else if (i == 3)
-				deferredRTDesc.mClearValue = optimizedColorClearBlack;
-
-			addRenderTarget(pRenderer, &deferredRTDesc, &pRenderTargetDeferredPass[0][i]);
-			pRenderTargetDeferredPass[1][i] = pRenderTargetDeferredPass[0][i];
-		}
-
-		deferredRTDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
-		addRenderTarget(pRenderer, &deferredRTDesc, &pRenderTargetDeferredPass[1][1]);
-
-		deferredRTDesc.mClearValue = { { 1.0f, 0.0f, 0.0f, 0.0f } };
-		addRenderTarget(pRenderer, &deferredRTDesc, &pRenderTargetDeferredPass[1][2]);
-
-		for (int i1 = 0; i1 < 2; i1++)
-		{
-			for (int i2 = 0; i2 < DEFERRED_RT_COUNT; i2++)
-			{
-				if (pRenderTargetDeferredPass[i1][i2] == NULL)
-					return false;
-			}
-		}
-
-		return true;
 	}
 
 	bool addDepthBuffer()
@@ -3474,15 +3903,14 @@ class ScreenSpaceReflections: public IApp
 		intersectResultsDesc.pName = "pSSSR_TemporalResults";
 		intersectResultsDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         intersectResultsDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-		addRenderTarget(pRenderer, &intersectResultsDesc, &pSSSR_TemporalResults[0]);
 
-		if (pSSSR_TemporalResults[0] == NULL)
-			return false;
-
-		addRenderTarget(pRenderer, &intersectResultsDesc, &pSSSR_TemporalResults[1]);
-
-		if (pSSSR_TemporalResults[1] == NULL)
-			return false;
+		for (uint8_t i = 0; i < gDataBufferCount; ++i)
+		{
+			addRenderTarget(pRenderer, &intersectResultsDesc, &pSSSR_TemporalResults[i]);
+			
+			if (pSSSR_TemporalResults[i] == NULL)
+				return false;
+		}
 
 		const uint32_t capMask = FORMAT_CAP_READ | FORMAT_CAP_WRITE;
 		const bool isR16SFSupported = (pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16_SFLOAT] & capMask) == capMask;

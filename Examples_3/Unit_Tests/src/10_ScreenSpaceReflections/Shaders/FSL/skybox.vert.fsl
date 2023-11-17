@@ -22,13 +22,9 @@
  * under the License.
 */
 
-
-
 CBUFFER(uniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 {
 	DATA(float4x4, projView, None);
-	DATA(float4x4, prevProjView, None);
-	DATA(float3, camPos, None);
 };
 
 STRUCT(VSInput)

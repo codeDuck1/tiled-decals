@@ -102,16 +102,12 @@
 		97E9422725BF46CA009F2F2B /* PPR_Reflection.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = PPR_Reflection.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/PPR_Reflection.vert.fsl; sourceTree = "<group>"; };
 		97E9422825BF46CA009F2F2B /* PPR_Projection.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = PPR_Projection.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/PPR_Projection.comp.fsl; sourceTree = "<group>"; };
 		97E9422925BF46CA009F2F2B /* PPR_Reflection.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = PPR_Reflection.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/PPR_Reflection.frag.fsl; sourceTree = "<group>"; };
-		97E9422A25BF46CA009F2F2B /* fillGbuffers.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = fillGbuffers.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/fillGbuffers.frag.fsl; sourceTree = "<group>"; };
 		97E9422B25BF46CA009F2F2B /* copyDepth.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = copyDepth.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/copyDepth.comp.fsl; sourceTree = "<group>"; };
 		97E9422C25BF46CA009F2F2B /* computeIrradianceMap.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = computeIrradianceMap.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/computeIrradianceMap.comp.fsl; sourceTree = "<group>"; };
 		97E9422D25BF46CA009F2F2B /* SSSR_ResolveTemporal.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ResolveTemporal.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ResolveTemporal.comp.fsl; sourceTree = "<group>"; };
-		97E9422E25BF46CA009F2F2B /* fillGbuffers.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = fillGbuffers.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/fillGbuffers.vert.fsl; sourceTree = "<group>"; };
 		97E9422F25BF46CA009F2F2B /* SSSR_ResolveSpatial.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ResolveSpatial.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ResolveSpatial.comp.fsl; sourceTree = "<group>"; };
-		97E9423025BF46CA009F2F2B /* renderSceneBRDF.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = renderSceneBRDF.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/renderSceneBRDF.vert.fsl; sourceTree = "<group>"; };
 		97E9423125BF46CA009F2F2B /* SSSR_Intersect.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_Intersect.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_Intersect.comp.fsl; sourceTree = "<group>"; };
 		97E9423225BF46CA009F2F2B /* skybox.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = skybox.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/skybox.vert.fsl; sourceTree = "<group>"; };
-		97E9423325BF46CA009F2F2B /* renderSceneBRDF.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = renderSceneBRDF.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/renderSceneBRDF.frag.fsl; sourceTree = "<group>"; };
 		97E9423425BF46CA009F2F2B /* SSSR_ResolveEawStride.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ResolveEawStride.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ResolveEawStride.comp.fsl; sourceTree = "<group>"; };
 		97E9423525BF46CB009F2F2B /* computeSpecularMap.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = computeSpecularMap.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/computeSpecularMap.comp.fsl; sourceTree = "<group>"; };
 		97E9423625BF46CB009F2F2B /* SSSR_ResolveEaw.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SSSR_ResolveEaw.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/SSSR_ResolveEaw.comp.fsl; sourceTree = "<group>"; };
@@ -140,6 +136,18 @@
 		D00A0D9420DB6FDA00895D71 /* IrrXML.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = IrrXML.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/IrrXML.a"; sourceTree = "<group>"; };
 		D00A0D9520DB6FDA00895D71 /* zlibstatic.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = zlibstatic.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/zlibstatic.a"; sourceTree = "<group>"; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
+		E6390D6F2AF0460200482DC0 /* visibilityBufferShade.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferShade.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferShade.frag.fsl; sourceTree = "<group>"; };
+		E6390D702AF0460200482DC0 /* shading.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shading.h.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
+		E6390D712AF0460200482DC0 /* visibilityBufferPass.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPass.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPass.vert.fsl; sourceTree = "<group>"; };
+		E6390D722AF0460200482DC0 /* batchCompaction.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = batchCompaction.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/batchCompaction.comp.fsl; sourceTree = "<group>"; };
+		E6390D732AF0460200482DC0 /* visibilityBufferPass.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPass.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPass.frag.fsl; sourceTree = "<group>"; };
+		E6390D742AF0460200482DC0 /* clearVisibilityBuffers.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = clearVisibilityBuffers.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/clearVisibilityBuffers.comp.fsl; sourceTree = "<group>"; };
+		E6390D752AF0460200482DC0 /* vb_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = vb_resources.h.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/vb_resources.h.fsl; sourceTree = "<group>"; };
+		E6390D762AF0460200482DC0 /* visibilityBufferPassAlpha.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPassAlpha.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPassAlpha.frag.fsl; sourceTree = "<group>"; };
+		E6390D772AF0460200482DC0 /* triangleFiltering.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = triangleFiltering.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/triangleFiltering.comp.fsl; sourceTree = "<group>"; };
+		E6390D782AF0460200482DC0 /* visibilityBufferShade.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferShade.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferShade.vert.fsl; sourceTree = "<group>"; };
+		E6390D792AF0460200482DC0 /* Shader_Defs.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = Shader_Defs.h.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/Shader_Defs.h.fsl; sourceTree = "<group>"; };
+		E6390D7A2AF0460200482DC0 /* visibilityBufferPassAlpha.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPassAlpha.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPassAlpha.vert.fsl; sourceTree = "<group>"; };
 		E9A438A8233DBF25005BF1C7 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		E9A438AA233DBF2C005BF1C7 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS13.0.sdk/usr/lib/libbz2.tbd; sourceTree = DEVELOPER_DIR; };
 		EA463C8B1EF81E8F005AC8C7 /* 10_ScreenSpaceReflections.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 10_ScreenSpaceReflections.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -184,22 +192,30 @@
 		28A5AB66201F377A000E571F /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				E6390D722AF0460200482DC0 /* batchCompaction.comp.fsl */,
+				E6390D742AF0460200482DC0 /* clearVisibilityBuffers.comp.fsl */,
+				E6390D792AF0460200482DC0 /* Shader_Defs.h.fsl */,
+				E6390D702AF0460200482DC0 /* shading.h.fsl */,
+				E6390D772AF0460200482DC0 /* triangleFiltering.comp.fsl */,
+				E6390D752AF0460200482DC0 /* vb_resources.h.fsl */,
+				E6390D732AF0460200482DC0 /* visibilityBufferPass.frag.fsl */,
+				E6390D712AF0460200482DC0 /* visibilityBufferPass.vert.fsl */,
+				E6390D762AF0460200482DC0 /* visibilityBufferPassAlpha.frag.fsl */,
+				E6390D7A2AF0460200482DC0 /* visibilityBufferPassAlpha.vert.fsl */,
+				E6390D6F2AF0460200482DC0 /* visibilityBufferShade.frag.fsl */,
+				E6390D782AF0460200482DC0 /* visibilityBufferShade.vert.fsl */,
 				09D4FF3F2821FDAC000E3229 /* ShaderList.fsl */,
 				97E9421E25BF46CA009F2F2B /* BRDFIntegration.comp.fsl */,
 				97E9422C25BF46CA009F2F2B /* computeIrradianceMap.comp.fsl */,
 				97E9423525BF46CB009F2F2B /* computeSpecularMap.comp.fsl */,
 				97E9422B25BF46CA009F2F2B /* copyDepth.comp.fsl */,
 				97E9422125BF46CA009F2F2B /* DepthDownsample.comp.fsl */,
-				97E9422A25BF46CA009F2F2B /* fillGbuffers.frag.fsl */,
-				97E9422E25BF46CA009F2F2B /* fillGbuffers.vert.fsl */,
 				97E9422325BF46CA009F2F2B /* generateMips.comp.fsl */,
 				97E9422025BF46CA009F2F2B /* PPR_Holepatching.frag.fsl */,
 				97E9422425BF46CA009F2F2B /* PPR_Holepatching.vert.fsl */,
 				97E9422825BF46CA009F2F2B /* PPR_Projection.comp.fsl */,
 				97E9422925BF46CA009F2F2B /* PPR_Reflection.frag.fsl */,
 				97E9422725BF46CA009F2F2B /* PPR_Reflection.vert.fsl */,
-				97E9423325BF46CA009F2F2B /* renderSceneBRDF.frag.fsl */,
-				97E9423025BF46CA009F2F2B /* renderSceneBRDF.vert.fsl */,
 				97E9422625BF46CA009F2F2B /* skybox.frag.fsl */,
 				97E9423225BF46CA009F2F2B /* skybox.vert.fsl */,
 				97E9423725BF46CB009F2F2B /* SSSR_ClassifyTiles.comp.fsl */,

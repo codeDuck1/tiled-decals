@@ -121,6 +121,7 @@ Tools/ShaderBuildCommand/packages/
 
 # Linux / UbuntuCodeLite files
 /**/UbuntuCodelite/.codelite/
+/**/UbuntuCodelite/.cache/
 /**/UbuntuCodelite/.build-debug/
 /**/UbuntuCodelite/.build-release/
 /**/UbuntuCodelite/*/*.mk

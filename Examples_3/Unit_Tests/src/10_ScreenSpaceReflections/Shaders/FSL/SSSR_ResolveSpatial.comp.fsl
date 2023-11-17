@@ -48,8 +48,7 @@ THE SOFTWARE.
 #define FFX_SSSR_SPATIAL_RESOLVE
 
 RES(Tex2D(float), g_depth_buffer, UPDATE_FREQ_NONE, t0, binding = 4);
-RES(Tex2D(float4), g_normal, UPDATE_FREQ_NONE, t1, binding = 3);
-RES(Tex2D(float4), g_roughness, UPDATE_FREQ_NONE, t2, binding = 6);
+RES(Tex2D(float4), g_normal_roughness, UPDATE_FREQ_NONE, t1, binding = 3);
 
 // RES(SamplerState, g_linear_sampler, UPDATE_FREQ_NONE, s0, binding = binding = _INSERT_);
 
@@ -80,7 +79,7 @@ min16float3 LoadRadianceFP16(int2 idx)
 
 min16float3 LoadNormalFP16(int2 idx)
 {
-    return min16float3(FfxSssrUnpackNormals(LoadTex2D(Get(g_normal), NO_SAMPLER, idx, 0)));
+    return min16float3(FfxSssrUnpackNormals(LoadTex2D(Get(g_normal_roughness), NO_SAMPLER, idx, 0)));
 }
 
 float LoadDepth(int2 idx)
@@ -143,7 +142,7 @@ void StoreWithOffset(int2 gtid, int2 offset, float ray_length, float3 radiance, 
 void InitializeGroupSharedMemory(int2 did, int2 gtid, uint group_thread_id_linear)
 {
     const uint samples_per_quad = Get(g_samples_per_quad);
-    const int2 image_size = int2(GetDimensions(Get(g_roughness), NO_SAMPLER));
+    const int2 image_size = int2(GetDimensions(Get(g_normal_roughness), NO_SAMPLER));
 
     // First pass, load (1 + 3 + 8 + 3 + 1) = (16x16) region into shared memory.
     // That is a guard band of 3, the inner region of 8 plus one additional band to catch base pixels if we didn't shoot rays for the respective edges/corners of the loaded region.
@@ -307,7 +306,7 @@ min16float3 ResolveScreenspaceReflections(int2 gtid, min16float3 center_radiance
 
 void Resolve(int2 did, int2 gtid, uint group_thread_id_linear)
 {
-    float center_roughness = LoadRoughness(did, Get(g_roughness));
+    float center_roughness = LoadRoughness(did, Get(g_normal_roughness));
     InitializeGroupSharedMemory(did, gtid, group_thread_id_linear);
     GroupMemoryBarrier();
 
