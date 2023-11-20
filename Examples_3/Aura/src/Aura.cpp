@@ -1265,7 +1265,8 @@ public:
 		/************************************************************************/
 		// Async compute pass
 		/************************************************************************/
-		if (gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults)
+		bool useDedicatedComputeQueue = gAppSettings.mAsyncCompute && gAppSettings.mFilterTriangles && !gAppSettings.mHoldFilteredResults;
+		if (useDedicatedComputeQueue)
 		{
 			GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
 
@@ -1400,7 +1401,7 @@ public:
 			/************************************************************************/
 			// Update uniform buffer to gpu
 			/************************************************************************/
-			if (!gAppSettings.mAsyncCompute)
+			if (!useDedicatedComputeQueue)
 			{
 				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
 				beginUpdateResource(&update);
@@ -1565,7 +1566,7 @@ public:
 			submitDesc.ppSignalSemaphores = signalSemaphores;
 			submitDesc.pSignalFence = graphicsElem.pFence;
 			submitDesc.ppWaitSemaphores = waitSemaphores;
-			submitDesc.mWaitSemaphoreCount = (gAppSettings.mAsyncCompute && computeSemaphores[frameIdx]) ? TF_ARRAY_COUNT(waitSemaphores) : 2;
+			submitDesc.mWaitSemaphoreCount = (useDedicatedComputeQueue && computeSemaphores[frameIdx]) ? TF_ARRAY_COUNT(waitSemaphores) : 2;
 			queueSubmit(pGraphicsQueue, &submitDesc);
 
 			prevGraphicsSemaphore = graphicsElem.pSemaphore;
