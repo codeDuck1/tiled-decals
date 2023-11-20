@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <linux/joystick.h>
 #include <errno.h>
+#include <sys/inotify.h>
 
 // Cf. http://www.kernel.org/doc/Documentation/input/joystick-api.txt
 // Cf. http://ps3.jim.sh/sixaxis/usb/
@@ -13,6 +14,8 @@
 
 namespace gainput
 {
+
+const char* driverInputFolderPath = "/dev/input/";
 
 /// Maximum negative and positive value for an axis.
 const float MaxAxisValue = 32767.0f;
@@ -41,14 +44,40 @@ public:
 		index_(index),
 		deviceState_(InputDevice::DS_UNAVAILABLE),
 		fd_(-1),
+		iNotifyEventQueue_(-1),
+		iNotifyDriverWatch_(-1),
 		buttonDialect_(manager_.GetAllocator())
 	{
 		GAINPUT_ASSERT(index_ < MaxPadCount);
+
+		iNotifyEventQueue_ = inotify_init1(IN_NONBLOCK);
+		if (iNotifyEventQueue_ < 0 ) 
+		{
+			// maybe use GAINPUT_ASSERT instead @mhaynie
+			GAINPUT_LOG("Couldn't initialize inotify.");
+		}
+
+		iNotifyDriverWatch_ = inotify_add_watch(iNotifyEventQueue_, driverInputFolderPath, IN_OPEN | IN_CLOSE | IN_CREATE | IN_DELETE | IN_DELETE_SELF);
+		if (iNotifyDriverWatch_ < 0) 
+		{
+			// maybe use GAINPUT_ASSERT instead @mhaynie
+			GAINPUT_LOG("Couldn't open a watch descriptor on %s.", driverInputFolderPath);
+		}
+
 		CheckForDevice();
 	}
 
 	~InputDevicePadImplLinux()
 	{
+		if(iNotifyEventQueue_)
+		{
+			if(iNotifyDriverWatch_)
+			{
+				inotify_rm_watch(iNotifyDriverWatch_, iNotifyEventQueue_);
+			}
+			close(iNotifyEventQueue_);
+		}
+
 		if (fd_ != -1)
 		{
 			close(fd_);
@@ -62,15 +91,56 @@ public:
 
 	void CheckConnection()
 	{
+		// ================================ 
+		// The-Forge's modification check for new/removed device using inotify api
+		const struct inotify_event *event;
+		ssize_t len;
+		// read can be configured to be blocking and save perf but it will need a separate thread
+		len = read(iNotifyEventQueue_, notifyBuffer_, sizeof(notifyBuffer_));
+		if (len == -1 && errno != EAGAIN) 
+		{
+			GAINPUT_LOG("error reading inotify event queue for %s", PadDeviceIds[index_]);
+		}
+
+		// no event to read
+		if (len <= 0)
+			return;
+
+		// inotify_event::name is a flexible array, ptr needs to be incremented by event->len
+		for (char *ptr = notifyBuffer_; ptr < notifyBuffer_ + len; ptr += sizeof(struct inotify_event) + event->len) 
+		{
+			event = (const struct inotify_event *) ptr;
+
+			if(strstr(PadDeviceIds[index_], event->name))
+			{
+				if (event->mask & IN_CREATE)
+				{
+					GAINPUT_LOG("Gamepad created on %s: \n", event->name);
+					CheckForDevice();
+				}
+				else if (event->mask & IN_DELETE)
+				{
+					GAINPUT_LOG("Gamepad deleted on %s: \n", event->name);
+					fd_ = -1;
+					deviceState_ = InputDevice::DS_UNAVAILABLE;
+					manager_.RemoveDevice(device_.GetDeviceId());
+					device_.OverrideDeviceId(InvalidDeviceId);
+				}
+			}
+		}
+		// ================================
+
 		if (deviceState_ == InputDevice::DS_OK)
 			return;
 
-		CheckForDevice();
+		// The-Forge's modification, no need to open /dev/js<index> every update, use inotify api instead
+		// CheckForDevice();
 	}
 
 	void Update(InputDeltaState* delta)
 	{
-		CheckForDevice();
+		// The-Forge's modification, no need to open /dev/js<index> every update, use inotify api instead
+		//CheckForDevice();
 
 		if (fd_ < 0)
 		{
@@ -196,8 +266,12 @@ private:
 	InputDevice& device_;
 	InputState& state_;
 	unsigned index_;
+	const char* driverFilePath;
 	InputDevice::DeviceState deviceState_;
 	int fd_;
+	int iNotifyEventQueue_;
+	int iNotifyDriverWatch_;
+	char notifyBuffer_[4096] __attribute__ ((aligned(__alignof__(struct inotify_event))));;
 	HashMap<unsigned, DeviceButtonId> buttonDialect_;
 	HashMap<unsigned, DeviceButtonId> axisDialect_;
 
@@ -242,11 +316,11 @@ private:
 		}
 
 		if (strcmp(name, "Sony Computer Entertainment Wireless Controller") == 0)
-        {
-            close(fd_);
-            fd_ = -1;
-            return;
-        }
+		{
+			close(fd_);
+			fd_ = -1;
+			return;
+		}
 		else if (strcmp(name, "Sony PLAYSTATION(R)3 Controller") == 0)
 		{
 #ifdef GAINPUT_DEBUG
