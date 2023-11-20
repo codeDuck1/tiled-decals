@@ -2307,7 +2307,7 @@ public:
 			/************************************************************************/
 			// Update uniform buffer to gpu
 			/************************************************************************/
-			if (!gAppSettings.mAsyncCompute && !gAppSettings.mHoldFilteredResults)
+			if ((!gAppSettings.mAsyncCompute && !gAppSettings.mHoldFilteredResults) || !gAppSettings.mUpdateSimulation)
 			{
 				BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
 				beginUpdateResource(&update);
