@@ -45,6 +45,7 @@
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
+#include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 
 /// Demo structures
 struct SceneConstantBuffer
@@ -86,13 +87,13 @@ Buffer* pUniformBuffer[gDataBufferCount] = { NULL };
 Buffer* pVertexBufferTriangle = NULL;
 Buffer* pVertexBufferQuad = NULL;
 
-char gCpuFrametimeText[64] = { 0 };
-
 uint32_t gFrameIndex = 0;
 
 SceneConstantBuffer gSceneData;
 float2* pMovePosition = NULL;
 float2 gMoveDelta = {};
+
+ProfileToken gGpuProfileToken;
 
 /// UI
 UIComponent* pGui = NULL;
@@ -114,8 +115,6 @@ int32_t gRenderModeToggles = 0;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
-
-static HiresTimer gTimer;
 
 struct Vertex
 {
@@ -142,8 +141,6 @@ class WaveIntrinsics: public IApp
 
 	bool Init()
 	{
-		initHiresTimer(&gTimer);
-
 		// FILE PATHS
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
@@ -247,6 +244,19 @@ class WaveIntrinsics: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
+		const char* ppGpuProfilerName[1] = { "Graphics" };
+
+		// Initialize micro profiler and its UI.
+		ProfilerDesc profiler = {};
+		profiler.pRenderer = pRenderer;
+		profiler.ppQueues = &pGraphicsQueue;
+		profiler.ppProfilerNames = ppGpuProfilerName;
+		profiler.pProfileTokens = &gGpuProfileToken;
+		profiler.mGpuProfilerCount = 1;
+		profiler.mWidthUI = mSettings.mWidth;
+		profiler.mHeightUI = mSettings.mHeight;
+		initProfiler(&profiler);
+
 		UIComponentDesc guiDesc = {};
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.05f);
 		uiCreateComponent("Render Modes", &guiDesc, &pGui);
@@ -320,6 +330,8 @@ class WaveIntrinsics: public IApp
 	void Exit()
 	{
 		exitInputSystem();
+
+		exitProfiler();
 
 		exitUserInterface();
 
@@ -484,6 +496,7 @@ class WaveIntrinsics: public IApp
 
 		Cmd* cmd = elem.pCmds[0];
 		beginCmd(cmd);
+		cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
 		RenderTargetBarrier rtBarrier[] = {
 			{ pRenderTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
@@ -498,16 +511,19 @@ class WaveIntrinsics: public IApp
 		// wave debug
 		const uint32_t triangleStride = sizeof(Vertex);
 		cmdBeginDebugMarker(cmd, 0, 0, 1, "Wave Shader");
+		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Wave Shader");
 		cmdBindPipeline(cmd, pPipelineWave);
 		cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
 		cmdBindVertexBuffer(cmd, 1, &pVertexBufferTriangle, &triangleStride, NULL);
 		cmdDraw(cmd, 3, 0);
+		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 		cmdEndDebugMarker(cmd);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 
 		// magnify
 		cmdBeginDebugMarker(cmd, 1, 0, 1, "Magnify");
+		cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Magnify");
 		RenderTargetBarrier srvBarrier[] = {
 			{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
 		};
@@ -523,22 +539,17 @@ class WaveIntrinsics: public IApp
 		cmdBindVertexBuffer(cmd, 1, &pVertexBufferQuad, &quadStride, NULL);
 		cmdDrawInstanced(cmd, 6, 0, 2, 0);
 
+		cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 		cmdEndDebugMarker(cmd);
 
 		cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
-		getHiresTimerUSec(&gTimer, true);
 
-		snprintf(gCpuFrametimeText, 64, "CPU %f ms", getHiresTimerUSecAverage(&gTimer) / 1000.0f);
-
-		// Disable UI rendering when taking screenshots
-		if (uiIsRenderingEnabled())
-		{
-			gFrameTimeDraw.pText = gCpuFrametimeText;
-			gFrameTimeDraw.mFontColor = 0xff00ffff;
-			gFrameTimeDraw.mFontSize = 18.0f;
-			gFrameTimeDraw.mFontID = gFontID;
-			cmdDrawTextWithFont(cmd, float2(8, 15), &gFrameTimeDraw);
-		}
+		FontDrawDesc frameTimeDraw;
+		frameTimeDraw.mFontColor = 0xff0080ff;
+		frameTimeDraw.mFontSize = 18.0f;
+		frameTimeDraw.mFontID = gFontID;
+		float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &frameTimeDraw);
+		cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &frameTimeDraw);
 
 		cmdDrawUserInterface(cmd);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
@@ -546,6 +557,8 @@ class WaveIntrinsics: public IApp
 
 		RenderTargetBarrier presentBarrier = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &presentBarrier);
+
+		cmdEndGpuFrameProfile(cmd, gGpuProfileToken);
 		endCmd(cmd);
 
 		FlushResourceUpdateDesc flushUpdateDesc = {};
@@ -569,6 +582,8 @@ class WaveIntrinsics: public IApp
 		presentDesc.pSwapChain = pSwapChain;
 		presentDesc.mSubmitDone = true;
 		queuePresent(pGraphicsQueue, &presentDesc);
+
+		flipProfiler();
 
 		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
