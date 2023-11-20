@@ -52,6 +52,9 @@ namespace gainput
 static WinMsgHandler dInputHandler;
 #endif
 
+static float checkConnectionElapsedTime = 0.0f;
+static float checkConnectionTimeOut = 0.2f;
+
 InputManager::InputManager(Allocator& allocator) :
     mAllocator(allocator),
 	mDevices(mAllocator),
@@ -186,9 +189,15 @@ void InputManager::Update(float deltaTime)
     GAINPUT_ASSERT(mInitialized);
 
 	// Nudge controllers to update their connection status as relevant
-	for (int i = 0; i < mPadCnt; ++i)
+	// The-Forge's modification add elapsed time before checking for new/removed devices
+	checkConnectionElapsedTime += deltaTime;
+	if (checkConnectionElapsedTime > checkConnectionTimeOut)
 	{
-		mPads[i]->CheckConnection();
+		for (int i = 0; i < mPadCnt; ++i)
+		{
+			mPads[i]->CheckConnection();
+		}
+		checkConnectionElapsedTime = 0.0f;
 	}
 
 	// Update mCurrentTime without running slower due to rounding errors
