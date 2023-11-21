@@ -1918,7 +1918,10 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			DmaCmd mDma;
 #endif
 			ID3D12GraphicsCommandList1* pCmdList;
-
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+			// For resource state validation
+			ID3D12DebugCommandList*     pDebugCmdList;
+#endif
 			// Cached in beginCmd to avoid fetching them during rendering
 			struct DescriptorHeap*      pBoundHeaps[2];
 			D3D12_GPU_DESCRIPTOR_HANDLE mBoundHeapStartHandles[2];

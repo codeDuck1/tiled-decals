@@ -2930,6 +2930,10 @@ void d3d12_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 		SetObjectName(pCmd->mDx.pCmdList, pDesc->pName);
 #endif // ENABLE_GRAPHICS_DEBUG
 
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&pCmd->mDx.pDebugCmdList));
+#endif
+
 	*ppCmd = pCmd;
 }
 
@@ -2938,6 +2942,10 @@ void d3d12_removeCmd(Renderer* pRenderer, Cmd* pCmd)
 	//verify that given command and pool are valid
 	ASSERT(pRenderer);
 	ASSERT(pCmd);
+	
+#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+	SAFE_RELEASE(pCmd->mDx.pDebugCmdList);
+#endif
 
 	if (QUEUE_TYPE_TRANSFER == pCmd->mDx.mType)
 	{
@@ -6028,8 +6036,7 @@ void d3d12_cmdResourceBarrier(
 	uint32_t transitionCount = 0;
 
 #if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
-	ID3D12DebugCommandList* debugCmd = NULL;
-	pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&debugCmd));
+	ID3D12DebugCommandList* debugCmd = pCmd->mDx.pDebugCmdList;
 #endif
 
 	for (uint32_t i = 0; i < numBufferBarriers; ++i)
