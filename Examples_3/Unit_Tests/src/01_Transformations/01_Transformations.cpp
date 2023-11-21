@@ -488,7 +488,7 @@ public:
 		if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
 		{
 			QueryPoolDesc poolDesc = {};
-			poolDesc.mQueryCount = 2;
+			poolDesc.mQueryCount = 3; // The count is 3 due to quest & multi-view use otherwise 2 is enough as we use 2 queries.
 			poolDesc.mType = QUERY_TYPE_PIPELINE_STATISTICS;
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
