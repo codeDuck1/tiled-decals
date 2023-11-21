@@ -250,7 +250,6 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
 	if (!methodID)
 	{
 		LOGF(LogLevel::eERROR, "Could not find method \'showAlert\' in activity class");
-		handle->activity->vm->DetachCurrentThread();
 		return;
 	}
 
@@ -262,7 +261,6 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
 	jni->DeleteLocalRef(jTitle);
 	jni->DeleteLocalRef(jMessage);
 
-	handle->activity->vm->DetachCurrentThread();
 #endif
 }
 
