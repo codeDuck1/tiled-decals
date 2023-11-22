@@ -136,6 +136,11 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         params = []
         stages = []
 
+        if debug:
+            params += ['-D_DEBUG']
+        else:
+            params += ['-DNDEBUG']
+
         if platform in [Platforms.VULKAN, Platforms.QUEST, Platforms.SWITCH, Platforms.ANDROID_VULKAN]:
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.spv'
 
@@ -237,7 +242,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.air'
 
             if os.name == 'nt':
-                params = ['-I', fsl_basepath]
+                params += ['-I', fsl_basepath]
                 params += ['-dD', '-o', compiled_filepath, src]
             else:
                 params = '-sdk macosx metal '.split(' ')
@@ -246,7 +251,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += [f"-std=macos-metal{util_shadertarget_metal(platform, binary)}"]
             params += ['-Wno-unused-variable']
 
-            if debug:
+            if debug and os.name != 'nt':
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],
                     stdout=subprocess.PIPE).stdout.decode().split('.')[0]
                 params += ['-gline-tables-only']
@@ -257,7 +262,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.air'
 
             if os.name == 'nt':
-                params = ['-I', fsl_basepath]
+                params += ['-I', fsl_basepath]
                 params += ['-dD', '-mios-version-min=8.0', '-o', compiled_filepath, src]
             else:
                 params = '-sdk iphoneos metal'.split(' ')
@@ -267,7 +272,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += [f"-std=ios-metal{util_shadertarget_metal(platform, binary)}"]
             params += ['-Wno-unused-variable']
 
-            if debug:
+            if debug and os.name != 'nt':
                 vv = subprocess.run(['xcrun', '--show-sdk-version'],
                     stdout=subprocess.PIPE).stdout.decode().split('.')[0]
                 params += ['-gline-tables-only']

@@ -2990,8 +2990,9 @@ void exitInputSystem()
 void updateInputSystem(float deltaTime, uint32_t width, uint32_t height)
 {
 	ASSERT(pInputSystem);
-
+#if !defined(AUTOMATED_TESTING)
 	pInputSystem->Update(deltaTime, width, height);
+#endif
 }
 
 void addInputAction(const InputActionDesc* pDesc, const InputActionMappingDeviceTarget actionMappingTarget)

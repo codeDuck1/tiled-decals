@@ -220,8 +220,21 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             mainArgs += [[space, ' struct ', argBufType, '& ', argBufType, f'[[buffer({ifreq})]]']]
 
             ab_decl += ['\tstruct ', argBufType, '\n\t{\n']
-            for elem in elements:
-                ab_decl += ['\t\t', *elem, ';\n']
+            sorted_elements = sorted(elements, key=lambda x: x[0], reverse=False)
+            vkbinding = 0
+            for elem in sorted_elements:
+                binding = elem[0].split()[-1]
+                binding = int( ''.join(c for c in binding if c.isdigit()) )
+                while vkbinding < binding:
+                    ab_decl += [f'\t\tconstant void* _dummy_{ifreq}_{vkbinding};\n']
+                    vkbinding += 1
+                ab_decl += ['\t\t', *elem[1], ';\n']
+                vkbinding += 1
+
+            if len(sorted_elements) == 1:
+                _, elem0 = sorted_elements[0]
+                if 'SamplerState' in elem0[0]:
+                    print('WARN: Sampler-only AB not supported!')
 
             ab_decl += ['\t};\n']
         return ab_decl
@@ -394,7 +407,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
 
         if '};' in line and parsing_cbuffer:
             shader_src += [line]
-            cbuffer_name, cbuffer_freq, dxreg = parsing_cbuffer[:3]
+            cbuffer_name, cbuffer_freq, dxreg, vkbinding = parsing_cbuffer[:4]
             is_embedded = is_cbuffer_embedded(binary, parsing_cbuffer)
 
             if cbuffer_freq not in metal_ab_frequencies and is_embedded:
@@ -412,7 +425,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 mainArgs += [['constant struct ', cbuffer_name, '& ', nameWithFrequency, f' [[buffer({location})]] // {dxreg}']]
                 entry_declarations += [f'constant auto& {cbuffer_name} = {nameWithFrequency};']
             else:
-                ab_elements[cbuffer_freq] += [['constant struct ', cbuffer_name, '& ', cbuffer_name]]
+                ab_element = ['constant struct ', cbuffer_name, '& ', cbuffer_name]
+                ab_elements[cbuffer_freq] += [( vkbinding, ab_element )]
 
             parsing_cbuffer = None
             struct_references = []
@@ -423,7 +437,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         # consume resources
         if 'RES(' in line:
             resource = tuple(getMacro(line))
-            resType, resName, freq, dxreg = resource[:4]
+            resType, resName, freq, dxreg, vkbinding = resource[:5]
             baseName = getArrayBaseName(resName)
 
             is_embedded = False
@@ -528,7 +542,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 else:
                     ab_element = [resType, ' ', resName]
 
-                ab_elements[freq] += [ab_element]
+                ab_elements[freq] += [( vkbinding, ab_element )]
 
                 global_reference_paths[baseName] = argBufType
                 if not isArray(resName):
