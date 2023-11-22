@@ -455,6 +455,7 @@ class WaveIntrinsics: public IApp
 			gSceneData.mousePosition = *pMovePosition;
 
 		gSceneData.mousePosition += float2(gMoveDelta.x, -gMoveDelta.y);
+
 	}
 
 	void Draw()

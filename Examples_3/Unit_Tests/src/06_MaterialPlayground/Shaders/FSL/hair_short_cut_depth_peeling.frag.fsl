@@ -75,6 +75,11 @@ float PS_MAIN( VSOutput In )
 		uint3(In.Position.x, In.Position.y, 1 + VR_MULTIVIEW_COUNT * VR_VIEW_ID(In.ViewID)),
 		uint3(In.Position.x, In.Position.y, 2 + VR_MULTIVIEW_COUNT * VR_VIEW_ID(In.ViewID)),
 	};
+	AtomicMax3D(Get(DepthsTexture), coords[0], depth, prevDepths[0]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[0]);
+	AtomicMax3D(Get(DepthsTexture), coords[1], depth, prevDepths[1]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[1]);
+	AtomicMax3D(Get(DepthsTexture), coords[2], depth, prevDepths[2]);
 #else
 	uint2 p = uint2(In.Position.xy);
 	const uint coords[] = {
@@ -82,13 +87,13 @@ float PS_MAIN( VSOutput In )
 		uint(p.x + p.y * Get(Viewport).x + Get(Viewport).x * Get(Viewport).y * 1),
 		uint(p.x + p.y * Get(Viewport).x + Get(Viewport).x * Get(Viewport).y * 2)
 	};
+	AtomicMax(Get(DepthsTexture)[coords[0]], depth, prevDepths[0]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[0]);
+	AtomicMax(Get(DepthsTexture)[coords[1]], depth, prevDepths[1]);
+	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[1]);
+	AtomicMax(Get(DepthsTexture)[coords[2]], depth, prevDepths[2]);
 #endif
 
-	AtomicMax3D(Get(DepthsTexture), coords[0], depth, prevDepths[0]);
-	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[0]);
-	AtomicMax3D(Get(DepthsTexture), coords[1], depth, prevDepths[1]);
-	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[1]);
-	AtomicMax3D(Get(DepthsTexture), coords[2], depth, prevDepths[2]);
 
 	Coverage = 1.0f - alpha;
 	RETURN(Coverage);

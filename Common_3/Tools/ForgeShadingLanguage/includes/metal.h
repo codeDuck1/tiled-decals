@@ -303,20 +303,13 @@ void AtomicAdd(device uint& DEST, threadgroup atomic_uint& VALUE, threadgroup at
 #define AtomicExchange(DEST, VALUE, ORIGINAL_VALUE) \
     ORIGINAL_VALUE = atomic_exchange_explicit(&DEST, VALUE, memory_order_relaxed)
 
-#define AtomicMin3D( DST, COORD, VALUE, ORIGINAL_VALUE ) \
-{ (ORIGINAL_VALUE) = atomic_fetch_min_explicit( ((device atomic_uint*)&(DST)[uint(COORD)]) , (VALUE), memory_order_relaxed ); }
+#define AtomicMin3D NO_TEXTURE_ATOMIC_SUPPORT
+#define AtomicMax3D NO_TEXTURE_ATOMIC_SUPPORT
 
-#define AtomicMax3D( DST, COORD, VALUE, ORIGINAL_VALUE ) \
-{ (ORIGINAL_VALUE) = atomic_fetch_max_explicit( ((device atomic_uint*)&(DST)[uint(COORD)]) , (VALUE), memory_order_relaxed ); }
-
-inline void AtomicMax( device uint& DST, uint VAL)
-{
-    atomic_fetch_max_explicit((device atomic_uint*)&DST, VAL, memory_order_relaxed);
-}
-inline void AtomicMin( device uint& DST, uint VAL)
-{
-    atomic_fetch_min_explicit((device atomic_uint*)&DST, VAL, memory_order_relaxed);
-}
+void AtomicMax(device uint& DEST, uint VALUE, thread uint& ORIGINAL_VALUE)
+{ ORIGINAL_VALUE = atomic_fetch_max_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
+void AtomicMin(device uint& DEST, uint VALUE, thread uint& ORIGINAL_VALUE)
+{ ORIGINAL_VALUE = atomic_fetch_min_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
 
 // #define AtomicMax(DST, VAL) \
 // atomic_fetch_max_explicit((device atomic_uint*)&fsData.IntermediateBuffer[index], UINT_MAX, memory_order_relaxed);
