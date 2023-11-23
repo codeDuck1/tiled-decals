@@ -8952,13 +8952,6 @@ void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, co
 	setTextureName(pRenderer, pRenderTarget->pTexture, pName);
 	SetVkObjectName(pRenderer, (uint64_t)pRenderTarget->mVk.pDescriptor, VK_OBJECT_TYPE_IMAGE_VIEW, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
 	uint arraySize = pRenderTarget->mArraySize;
-#if defined(QUEST_VR)
-	if (pRenderTarget->mVRMultiview)
-	{
-		ASSERT(arraySize == 1 && pRenderTarget->mDepth == 1);
-		arraySize = 2; // TODO: Support non multiview rendering
-	}
-#endif
 	uint32_t depthOrArraySize = arraySize * pRenderTarget->mDepth;
 	uint32_t numRTVs = pRenderTarget->mMipLevels;
 	if ((pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||

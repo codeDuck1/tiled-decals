@@ -140,7 +140,7 @@ xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\capsule.bin" "$(SolutionDir)$
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-xcopy "$(ProjectDir)..\..\UnitTestResources\Hair\*"" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
+xcopy "$(ProjectDir)..\..\UnitTestResources\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
 
 xcopy "$(ProjectDir)..\..\..\..\Art\PBR\ktx\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
@@ -205,7 +205,7 @@ xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\capsule.bin" "$(SolutionDir)$
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-xcopy "$(ProjectDir)..\..\UnitTestResources\Hair\*"" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
+xcopy "$(ProjectDir)..\..\UnitTestResources\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
 xcopy "$(ProjectDir)..\..\UnitTestResources\Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
 
 xcopy "$(ProjectDir)..\..\..\..\Art\PBR\ktx\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
