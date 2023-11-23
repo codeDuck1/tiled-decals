@@ -302,6 +302,8 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
 	initLog(app->GetName(), DEFAULT_LOG_LEVEL);
 
+	gtk_init(&argc, &argv);
+
 	{
 		struct utsname details;
     	int ret = uname(&details);
@@ -416,8 +418,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
 #endif
 
     initCpuInfo(&gCpu);
-
-	gtk_init(&argc, &argv);
 
 	bool baseSubsystemAppDrawn = false;
 	int64_t lastCounter = getUSec(false);
