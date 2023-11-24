@@ -77,7 +77,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     if Platforms.XBOX == platform or Platforms.SCARLETT == platform:
         is_xbox = True
         import xbox as xbox_utils
-        shader_src += xbox_utils.preamble(platform, binary)
+        shader_src += xbox_utils.preamble(platform, binary, shader)
 
     shader_src += [f'#define {platform.name}\n']
     shader_src += [f'#define {platform_langs[platform]}\n']
