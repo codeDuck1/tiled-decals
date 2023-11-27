@@ -319,8 +319,6 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 
 // TODO: Obsolete options?
 //#define ENABLE_MTUNER
-//#define ENABLE_UI_PRECOMPILED_SHADERS
-//#define ENABLE_TEXT_PRECOMPILED_SHADERS
 
 // By default the UI uses 16bit indexes, enable define below to change it to 32bits
 //#define FORGE_UI_USE_32BIT_INDEXES
