@@ -30,12 +30,6 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
-// TODO(Alex): Delete this? Seems these files no longer exist.
-#ifdef ENABLE_UI_PRECOMPILED_SHADERS
-#include "Shaders/Compiled/imgui.vert.h"
-#include "Shaders/Compiled/imgui.frag.h"
-#endif
-
 #include "../ThirdParty/OpenSource/imgui/imgui.h"
 #include "../ThirdParty/OpenSource/imgui/imgui_internal.h"
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
@@ -2612,17 +2606,6 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 	{
 		if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
 		{
-#ifdef ENABLE_UI_PRECOMPILED_SHADERS
-			BinaryShaderDesc binaryShaderDesc = {};
-			binaryShaderDesc.mStages = SHADER_STAGE_VERT | SHADER_STAGE_FRAG;
-			binaryShaderDesc.mVert.mByteCodeSize = sizeof(gShaderImguiVert);
-			binaryShaderDesc.mVert.pByteCode = (char*)gShaderImguiVert;
-			binaryShaderDesc.mVert.pEntryPoint = "main";
-			binaryShaderDesc.mFrag.mByteCodeSize = sizeof(gShaderImguiFrag);
-			binaryShaderDesc.mFrag.pByteCode = (char*)gShaderImguiFrag;
-			binaryShaderDesc.mFrag.pEntryPoint = "main";
-			addShaderBinary(pRenderer, &binaryShaderDesc, &pShaderTextured);
-#else
 			const char* imguiFrag[SAMPLE_COUNT_COUNT] =
 			{
 				"imgui_SAMPLE_COUNT_1.frag",
@@ -2638,7 +2621,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 				texturedShaderDesc.mStages[1] = { imguiFrag[s] };
 				addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
 			}
-#endif
+
 			const char*       pStaticSamplerNames[] = { "uSampler" };
 			RootSignatureDesc textureRootDesc = { pUserInterface->pShaderTextured, TF_ARRAY_COUNT(pUserInterface->pShaderTextured) };
 			textureRootDesc.mStaticSamplerCount = 1;

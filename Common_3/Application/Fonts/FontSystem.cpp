@@ -340,21 +340,6 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
 	{
 		if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
 		{
-#ifdef ENABLE_TEXT_PRECOMPILED_SHADERS
-			BinaryShaderDesc binaryShaderDesc = {};
-			binaryShaderDesc.mStages = SHADER_STAGE_VERT | SHADER_STAGE_FRAG;
-			binaryShaderDesc.mVert.mByteCodeSize = sizeof(gShaderFontstash2DVert);
-			binaryShaderDesc.mVert.pByteCode = (char*)gShaderFontstash2DVert;
-			binaryShaderDesc.mVert.pEntryPoint = "main";
-			binaryShaderDesc.mFrag.mByteCodeSize = sizeof(gShaderFontstashFrag);
-			binaryShaderDesc.mFrag.pByteCode = (char*)gShaderFontstashFrag;
-			binaryShaderDesc.mFrag.pEntryPoint = "main";
-			addShaderBinary(gFontstash.pRenderer, &binaryShaderDesc, &gFontstash.pShaders[0]);
-			binaryShaderDesc.mVert.mByteCodeSize = sizeof(gShaderFontstash3DVert);
-			binaryShaderDesc.mVert.pByteCode = (char*)gShaderFontstash3DVert;
-			binaryShaderDesc.mVert.pEntryPoint = "main";
-			addShaderBinary(gFontstash.pRenderer, &binaryShaderDesc, &gFontstash.pShaders[1]);
-#else
 			ShaderLoadDesc text2DShaderDesc = {};
 			text2DShaderDesc.mStages[0] = { "fontstash2D.vert" };
 			text2DShaderDesc.mStages[1] = { "fontstash.frag" };
@@ -364,7 +349,7 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
 
 			addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
 			addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);
-#endif
+
 			RootSignatureDesc textureRootDesc = { gFontstash.pShaders, 2 };
 			const char* pStaticSamplers[] = { "uSampler0" };
 			textureRootDesc.mStaticSamplerCount = 1;
