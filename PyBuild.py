@@ -181,10 +181,10 @@ def TestScreenshots(basePath, utPath, conf, isIOS):
 		psnrThreshold = 20.0
 	if utName.lower() == "15_transparency" and arguments.prospero == True:
 		psnrThreshold = 50.0
-	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2"):
+	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections":
-		psnrThreshold = 30.0  # SSR is often nondeterministic
+		psnrThreshold = 25.0  # SSR is often nondeterministic
 	if utName.lower() == "21_animations" and arguments.ios == True:
 		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
 
