@@ -287,193 +287,134 @@ static uint32_t reflectShaderStruct(ShaderReflectionInfo* info, unsigned int buf
 	return totalSize;
 }
 
-static void reflectShaderBufferArgument(ShaderReflectionInfo* info, MTLArgument* arg)
+static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* shaderArgs, NSArray<id>* shaderBindings)
 {
-	if (arg.bufferDataType == MTLDataTypeStruct)
+#ifdef ENABLE_REFLECTION_BINDING_API
+	if (IOS17_RUNTIME)
 	{
-		// We do this for constant buffer initialization. Constant buffers are always defined in structs,
-		// so we only care about structs here.
-		MTLStructType* theStruct = arg.bufferStructType;
-		if (!theStruct)
+		for (uint32_t argIndex = 0; argIndex < [shaderBindings count]; ++argIndex)
 		{
-			return;
-		}
-		reflectShaderStruct(info, (uint32_t)arg.index, 0, theStruct);
-	}
-
-	if ([arg.name hasPrefix:@"_fslS"]) return;
-
-	// Reflect buffer info
-	BufferInfo bufferInfo = {};
-	strlcpy(bufferInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	bufferInfo.bufferIndex = (uint32_t)arg.index;
-	bufferInfo.sizeInBytes = arg.bufferDataSize;
-	bufferInfo.alignment = arg.bufferAlignment;
-	bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
-	bufferInfo.isArgBuffer = arg.bufferPointerType.elementIsArgumentBuffer;
-
-	arrpush(info->buffers, bufferInfo);
-}
-
-static void reflectShaderSamplerArgument(ShaderReflectionInfo* info, MTLArgument* arg)
-{
-	SamplerInfo samplerInfo;
-	strlcpy(samplerInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	samplerInfo.slotIndex = (uint32_t)arg.index;
-	arrpush(info->samplers, samplerInfo);
-}
-
-static void reflectShaderTextureArgument(ShaderReflectionInfo* info, MTLArgument* arg)
-{
-	TextureInfo textureInfo;
-	strlcpy(textureInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	textureInfo.slotIndex = (uint32_t)arg.index;
-	textureInfo.type = arg.textureType;
-	textureInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
-	textureInfo.arrayLength = (int)arg.arrayLength;
-	arrpush(info->textures, textureInfo);
-}
-
-#if defined(MTL_RAYTRACING_AVAILABLE)
-static void reflectShaderASArgument(ShaderReflectionInfo* info, MTLArgument* arg)
-{
-	// Reflect buffer info
-	BufferInfo bufferInfo = {};
-	strlcpy(bufferInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	bufferInfo.bufferIndex = (uint32_t)arg.index;
-	bufferInfo.sizeInBytes = 0;
-	bufferInfo.alignment = 0;
-	bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
-	bufferInfo.isAccelerationStructure = true;
-	arrpush(info->buffers, bufferInfo);
-}
-#endif
-
-static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* shaderArgs)
-{
-	for (MTLArgument* arg in shaderArgs)
-	{
-		if (arg.type == MTLArgumentTypeBuffer)
-		{
-			reflectShaderBufferArgument(info, arg);
-		}
-		else if (arg.type == MTLArgumentTypeSampler)
-		{
-			reflectShaderSamplerArgument(info, arg);
-		}
-		else if (arg.type == MTLArgumentTypeTexture)
-		{
-			reflectShaderTextureArgument(info, arg);
-		}
-#if defined(MTL_RAYTRACING_AVAILABLE)
-		else if (@available(macOS 12.0, iOS 15.0, *))
-		{
-			if (arg.type == MTLArgumentTypeInstanceAccelerationStructure ||
-				arg.type == MTLArgumentTypePrimitiveAccelerationStructure)
+			id<MTLBinding> binding =  shaderBindings[argIndex];
+			if (binding.type == MTLBindingTypeBuffer)
 			{
-				reflectShaderASArgument(info, arg);
+				id<MTLBufferBinding> binding = shaderBindings[argIndex];
+				if (binding.bufferDataType == MTLDataTypeStruct)
+				{
+					// We do this for constant buffer initialization. Constant buffers are always defined in structs,
+					// so we only care about structs here.
+					MTLStructType* theStruct = binding.bufferStructType;
+					if (!theStruct)
+					{
+						continue;
+					}
+					reflectShaderStruct(info, (uint32_t)binding.index, 0, theStruct);
+				}
+
+				if ([binding.name hasPrefix:@"_fslS"])
+				{
+					continue;
+				}
+
+				// Reflect buffer info
+				BufferInfo bufferInfo = {};
+				strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				bufferInfo.bufferIndex = (uint32_t)binding.index;
+				bufferInfo.sizeInBytes = binding.bufferDataSize;
+				bufferInfo.alignment = binding.bufferAlignment;
+				bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				bufferInfo.isArgBuffer = binding.bufferPointerType.elementIsArgumentBuffer;
+
+				arrpush(info->buffers, bufferInfo);
+			}
+			else if (binding.type == MTLBindingTypeSampler)
+			{
+				SamplerInfo samplerInfo;
+				strlcpy(samplerInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				samplerInfo.slotIndex = (uint32_t)binding.index;
+				arrpush(info->samplers, samplerInfo);
+			}
+			else if (binding.type == MTLBindingTypeTexture)
+			{
+				id<MTLTextureBinding> binding = shaderBindings[argIndex];
+				TextureInfo textureInfo;
+				strlcpy(textureInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				textureInfo.slotIndex = (uint32_t)binding.index;
+				textureInfo.type = binding.textureType;
+				textureInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				textureInfo.arrayLength = (int)binding.arrayLength;
+				arrpush(info->textures, textureInfo);
+			}
+			if (binding.type == MTLBindingTypeInstanceAccelerationStructure ||
+				binding.type == MTLBindingTypePrimitiveAccelerationStructure)
+			{
+				// Reflect buffer info
+				BufferInfo bufferInfo = {};
+				strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				bufferInfo.bufferIndex = (uint32_t)binding.index;
+				bufferInfo.sizeInBytes = 0;
+				bufferInfo.alignment = 0;
+				bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				bufferInfo.isAccelerationStructure = true;
+				arrpush(info->buffers, bufferInfo);
 			}
 		}
-#endif
 	}
-}
-
-#ifdef ENABLE_REFLECTION_BINDING_API
-// Even though calling API is available since macOS 13.0 and iOS 16.0
-// corresponding SDKs are broken - they have wrong enumeration name.
-API_AVAILABLE(macos(14.0), ios(17.0))
-static void reflectShaderBufferArgument(ShaderReflectionInfo* info, id<MTLBufferBinding> binding)
-{
-	if (binding.bufferDataType == MTLDataTypeStruct)
+	else
+#endif
 	{
-		// We do this for constant buffer initialization. Constant buffers are always defined in structs,
-		// so we only care about structs here.
-		MTLStructType* theStruct = binding.bufferStructType;
-		if (!theStruct)
+		for (uint32_t argIndex = 0; argIndex < [shaderArgs count]; ++argIndex)
 		{
-			return;
+			MTLArgument* arg =  shaderArgs[argIndex];
+			if (arg.type == MTLArgumentTypeBuffer)
+			{
+				if (arg.bufferDataType == MTLDataTypeStruct)
+				{
+					// We do this for constant buffer initialization. Constant buffers are always defined in structs,
+					// so we only care about structs here.
+					MTLStructType* theStruct = arg.bufferStructType;
+					if (!theStruct)
+					{
+						continue;
+					}
+					reflectShaderStruct(info, (uint32_t)arg.index, 0, theStruct);
+				}
+
+				if ([arg.name hasPrefix:@"_fslS"])
+				{
+					continue;
+				}
+
+				// Reflect buffer info
+				BufferInfo bufferInfo = {};
+				strlcpy(bufferInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				bufferInfo.bufferIndex = (uint32_t)arg.index;
+				bufferInfo.sizeInBytes = arg.bufferDataSize;
+				bufferInfo.alignment = arg.bufferAlignment;
+				bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+				bufferInfo.isArgBuffer = arg.bufferPointerType.elementIsArgumentBuffer;
+
+				arrpush(info->buffers, bufferInfo);
+			}
+			else if (arg.type == MTLArgumentTypeSampler)
+			{
+				SamplerInfo samplerInfo;
+				strlcpy(samplerInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				samplerInfo.slotIndex = (uint32_t)arg.index;
+				arrpush(info->samplers, samplerInfo);
+			}
+			else if (arg.type == MTLArgumentTypeTexture)
+			{
+				TextureInfo textureInfo;
+				strlcpy(textureInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
+				textureInfo.slotIndex = (uint32_t)arg.index;
+				textureInfo.type = arg.textureType;
+				textureInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+				textureInfo.arrayLength = (int)arg.arrayLength;
+				arrpush(info->textures, textureInfo);
+			}
 		}
-		reflectShaderStruct(info, (uint32_t)binding.index, 0, theStruct);
-	}
-
-	if ([binding.name hasPrefix:@"_fslS"]) return;
-
-	// Reflect buffer info
-	BufferInfo bufferInfo = {};
-	strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	bufferInfo.bufferIndex = (uint32_t)binding.index;
-	bufferInfo.sizeInBytes = binding.bufferDataSize;
-	bufferInfo.alignment = binding.bufferAlignment;
-	bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
-	bufferInfo.isArgBuffer = binding.bufferPointerType.elementIsArgumentBuffer;
-
-	arrpush(info->buffers, bufferInfo);
-}
-
-API_AVAILABLE(macos(14.0), ios(17.0))
-static void reflectShaderSamplerArgument(ShaderReflectionInfo* info, id<MTLBinding> binding)
-{
-	SamplerInfo samplerInfo;
-	strlcpy(samplerInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	samplerInfo.slotIndex = (uint32_t)binding.index;
-	arrpush(info->samplers, samplerInfo);
-}
-
-API_AVAILABLE(macos(14.0), ios(17.0))
-static void reflectShaderTextureArgument(ShaderReflectionInfo* info, id<MTLTextureBinding> binding)
-{
-	TextureInfo textureInfo;
-	strlcpy(textureInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	textureInfo.slotIndex = (uint32_t)binding.index;
-	textureInfo.type = binding.textureType;
-	textureInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
-	textureInfo.arrayLength = (int)binding.arrayLength;
-	arrpush(info->textures, textureInfo);
-}
-
-#if defined(MTL_RAYTRACING_AVAILABLE)
-API_AVAILABLE(macos(14.0), ios(17.0))
-static void reflectShaderASArgument(ShaderReflectionInfo* info, id<MTLBinding> binding)
-{
-	// Reflect buffer info
-	BufferInfo bufferInfo = {};
-	strlcpy(bufferInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
-	bufferInfo.bufferIndex = (uint32_t)binding.index;
-	bufferInfo.sizeInBytes = 0;
-	bufferInfo.alignment = 0;
-	bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
-	bufferInfo.isAccelerationStructure = true;
-	arrpush(info->buffers, bufferInfo);
-}
-#endif
-
-API_AVAILABLE(macos(14.0), ios(17.0))
-static void reflectShader(ShaderReflectionInfo* info, NSArray<id<MTLBinding>>* 	bindings)
-{
-	for (id<MTLBinding> binding in bindings)
-	{
-		if (binding.type == MTLBindingTypeBuffer)
-		{
-			reflectShaderBufferArgument(info, binding);
-		}
-		else if (binding.type == MTLBindingTypeSampler)
-		{
-			reflectShaderSamplerArgument(info, binding);
-		}
-		else if (binding.type == MTLBindingTypeTexture)
-		{
-			reflectShaderTextureArgument(info, binding);
-		}
-#if defined(MTL_RAYTRACING_AVAILABLE)
-		else if (binding.type == MTLBindingTypeInstanceAccelerationStructure ||
-				binding.type == MTLBindingTypePrimitiveAccelerationStructure)
-		{
-			reflectShaderASArgument(info, binding);
-		}
-#endif
 	}
 }
-#endif // ENABLE_REFLECTION_BINDING_API
 
 static uint32_t calculateNamePoolSize(const ShaderReflectionInfo* shaderReflectionInfo)
 {
@@ -588,14 +529,14 @@ void mtl_createShaderReflection(
 		}
 
 #ifdef ENABLE_REFLECTION_BINDING_API
-		if (@available(macOS 14.0, iOS 17.0, *))
+		if (IOS17_RUNTIME)
 		{
-			reflectShader(&reflectionInfo, ref.bindings);
+			reflectShader(&reflectionInfo, NULL, ref.bindings);
 		}
 		else
 #endif // ENABLE_REFLECTION_BINDING_API
 		{
-			reflectShader(&reflectionInfo, ref.arguments);
+			reflectShader(&reflectionInfo, ref.arguments, NULL);
 		}
 
 		shader->mNumThreadsPerGroup[0] = pOutReflection->mNumThreadsPerGroup[0];
@@ -698,15 +639,15 @@ void mtl_createShaderReflection(
 		}
 
 #ifdef ENABLE_REFLECTION_BINDING_API
-		if (@available(macOS 14.0, iOS 17.0, *))
+		if (IOS17_RUNTIME)
 		{
 			if (shaderStage == SHADER_STAGE_VERT)
 			{
-				reflectShader(&reflectionInfo, ref.vertexBindings);
+				reflectShader(&reflectionInfo, NULL, ref.vertexBindings);
 			}
 			else if (shaderStage == SHADER_STAGE_FRAG)
 			{
-				reflectShader(&reflectionInfo, ref.fragmentBindings);
+				reflectShader(&reflectionInfo, NULL, ref.fragmentBindings);
 			}
 			else
 			{
@@ -718,11 +659,11 @@ void mtl_createShaderReflection(
 		{
 			if (shaderStage == SHADER_STAGE_VERT)
 			{
-				reflectShader(&reflectionInfo, ref.vertexArguments);
+				reflectShader(&reflectionInfo, ref.vertexArguments, NULL);
 			}
 			else if (shaderStage == SHADER_STAGE_FRAG)
 			{
-				reflectShader(&reflectionInfo, ref.fragmentArguments);
+				reflectShader(&reflectionInfo, ref.fragmentArguments, NULL);
 			}
 			else
 			{

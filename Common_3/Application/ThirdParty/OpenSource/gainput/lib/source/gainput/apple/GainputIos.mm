@@ -839,7 +839,6 @@ struct ActiveFingers
 }
 
 #if defined(GAINPUT_GC_HAPTICS)
-API_AVAILABLE(ios(13.0))
 static GainputGCHapticMotor* pDeviceHapticMotor;
 #endif
 static bool gbSupportsDeviceHaptics = false;
@@ -850,23 +849,16 @@ static bool gbSupportsDeviceHaptics = false;
 	if (self)
 	{
 #if defined(GAINPUT_GC_HAPTICS)
-		if (@available(iOS 13.0, *))
+		pDeviceHapticMotor = nil;
+		//check if we support device haptics in the first place
+		//just need to check once so just make it static
+		id<CHHapticDeviceCapability> capabilities = [CHHapticEngine capabilitiesForHardware];
+		gbSupportsDeviceHaptics = capabilities.supportsHaptics;
+		if(gbSupportsDeviceHaptics)
 		{
-			pDeviceHapticMotor = nil;
-			//check if we support device haptics in the first place
-			//just need to check once so just make it static
-			id<CHHapticDeviceCapability> capabilities = [CHHapticEngine capabilitiesForHardware];
-			gbSupportsDeviceHaptics = capabilities.supportsHaptics;
-			if(gbSupportsDeviceHaptics)
-			{
-				pDeviceHapticMotor = [[GainputGCHapticMotor alloc] initWithIOSDevice];
-			}
+			pDeviceHapticMotor = [[GainputGCHapticMotor alloc] initWithIOSDevice];
 		}
-		else
  #endif
-		{
-			gbSupportsDeviceHaptics = false;
-		}
 		inputManager_ = &inputManager;
 #if !defined(GAINPUT_PLATFORM_TVOS)
 		[self setMultipleTouchEnabled:YES];
@@ -993,9 +985,7 @@ static bool gbSupportsDeviceHaptics = false;
 	[pGestureDefaultPanRecognizer dealloc];
 	pGestureDefaultPanRecognizer = nil;
 #if defined(GAINPUT_GC_HAPTICS)
-	if (@available(iOS 13.0, *)) {
-		pDeviceHapticMotor = nil;
-	}
+	pDeviceHapticMotor = nil;
 #endif
 	[super dealloc];
 }
@@ -1057,7 +1047,7 @@ withConfig:(gainput::GestureConfig&)gestureConfig
 }
 
 
-+ (bool)setPhoneHaptics:(float)intensity sharpness:(float)sharpness seconds:(float)duration API_AVAILABLE(ios(13.0))
++ (bool)setPhoneHaptics:(float)intensity sharpness:(float)sharpness seconds:(float)duration
 {
 #if defined(GAINPUT_GC_HAPTICS)
 	if(!gbSupportsDeviceHaptics)

@@ -399,7 +399,7 @@ void mtl_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescrip
 			if (pHandle->mAccelerationStructure)
 			{
 #if defined(MTL_RAYTRACING_AVAILABLE)
-				if (@available(macOS 12.0, iOS 15.0, *))
+				if (MTL_RAYTRACING_SUPPORTED)
 				{
 					if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
 					{
@@ -864,7 +864,6 @@ void mtl_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 
 // UAVs, RTs inside arg buffers need to be tracked manually through useResource
 // useHeap ignores all resources with UAV, RT flags
-API_AVAILABLE(macos(10.13), ios(11.0))
 static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index, const MTLResourceUsage usage, id<MTLResource> resource)
 {
 	if (!pDescriptorSet->ppUntrackedData[index])
@@ -1157,7 +1156,7 @@ void mtl_updateDescriptorSet(
 #if defined(MTL_RAYTRACING_AVAILABLE)
 				case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
 				{
-					if (@available(macOS 12.0, iOS 15.0, *))
+					if (MTL_RAYTRACING_SUPPORTED)
 					{
 						if (pDesc->mIsArgumentBufferField)
 						{
@@ -1243,7 +1242,6 @@ void mtl_freeMemoryStats(Renderer* pRenderer, char* pStats)
 /************************************************************************/
 // Shader utility functions
 /************************************************************************/
-API_AVAILABLE(macos(10.12), ios(10.0))
 static void util_specialize_function(id<MTLLibrary> lib, const ShaderConstant* pConstants, uint32_t count, id<MTLFunction>* inOutFunction)
 {
 	id<MTLFunction> function = *inOutFunction;
@@ -1496,7 +1494,7 @@ TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapC
 
 	bool outputSupportsHDR = false;
 #ifdef TARGET_IOS
-	if(@available(iOS 16, *))
+	if(MTL_HDR_SUPPORTED)
 	{
 		outputSupportsHDR = true;
 	}
@@ -1680,7 +1678,6 @@ void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhys
 		VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 }
 
-API_AVAILABLE(macos(10.13), ios(10.0))
 VkResult vkAllocateMemory(
 	VkDevice device, const VkMemoryAllocateInfo* pAllocateInfo, const VkAllocationCallbacks* pAllocator, VkDeviceMemory* pMemory)
 {
@@ -1950,7 +1947,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mMultiDrawIndirect = false;    // multi draw indirect is not supported on Metal: only single draw indirect
 	pOutSettings->mIndirectRootConstant = false;
 	pOutSettings->mBuiltinDrawID = false;
-	if (@available(macOS 10.15.4, iOS 16.0, *))
+	if (MTL_HDR_SUPPORTED)
 	{
 		pOutSettings->mHDRSupported = true;
 	}
@@ -2066,7 +2063,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	}
 
 #if defined(MTL_RAYTRACING_AVAILABLE)
-	if (@available(macOS 12.0, iOS 15.0, *))
+	if (MTL_RAYTRACING_SUPPORTED)
 	{
 		pOutSettings->mRayQuerySupported = [gpu supportsRaytracing];
 		pOutSettings->mRayPipelineSupported = false;
@@ -2491,7 +2488,7 @@ void mtl_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapchain)
 
 const CFStringRef util_mtl_colorspace(ColorSpace colorSpace)
 {
-	if (@available(macOS 10.15.4, iOS 16.0, *))
+	if (MTL_HDR_SUPPORTED)
 	{
 		if(COLOR_SPACE_P2020 == colorSpace)
 			return kCGColorSpaceITUR_2020_PQ;
@@ -2504,7 +2501,7 @@ const CFStringRef util_mtl_colorspace(ColorSpace colorSpace)
 static void util_set_colorspace(SwapChain* pSwapChain, ColorSpace colorSpace)
 {
 #ifdef ENABLE_EXTENDED_DYNAMIC_RANGE_CONTENT
-	if (@available(macOS 10.15.4, iOS 16.0, *))
+	if (MTL_HDR_SUPPORTED)
 	{
 		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
 		layer.wantsExtendedDynamicRangeContent = false;
@@ -2882,11 +2879,8 @@ void mtl_removeTexture(Renderer* pRenderer, Texture* pTexture)
 #if defined(MTL_RAYTRACING_AVAILABLE)
 	if (pTexture->mpsTextureAllocator)
 	{
-		if (@available(macOS 12.0, iOS 15.0, *))
-		{
-			[(id<MPSSVGFTextureAllocator>)pTexture->mpsTextureAllocator returnTexture:pTexture->pTexture];
-			pTexture->mpsTextureAllocator = nil;
-		}
+		[(id<MPSSVGFTextureAllocator>)pTexture->mpsTextureAllocator returnTexture:pTexture->pTexture];
+		pTexture->mpsTextureAllocator = nil;
 	}
 #endif
 
@@ -5264,7 +5258,7 @@ void util_end_current_encoders(Cmd* pCmd, bool forceBarrier)
 	}
 
 #if defined(MTL_RAYTRACING_AVAILABLE)
-	if (@available(macOS 12.0, iOS 15.0, *))
+	if (MTL_RAYTRACING_SUPPORTED)
 	{
 		if (pCmd->pASEncoder != nil)
 		{
@@ -5291,7 +5285,7 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 		if (pCmd->pQueue->mBarrierFlags & BARRIER_FLAG_FENCE)
 		{
 #if defined(MTL_RAYTRACING_AVAILABLE)
-			if (@available(macOS 12.0, iOS 15.0, *))
+			if (MTL_RAYTRACING_SUPPORTED)
 			{
 				if (pCmd->pASEncoder != nil)
 				{

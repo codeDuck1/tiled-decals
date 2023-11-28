@@ -59,7 +59,7 @@ namespace gainput
 -(void) addGestureMapping:
 (unsigned)gestureId
 withConfig:(gainput::GestureConfig&)gestureConfig;
-+ (bool)setPhoneHaptics:(float)intensity sharpness:(float)sharpness seconds:(float)duration API_AVAILABLE(ios(13.0));
++ (bool)setPhoneHaptics:(float)intensity sharpness:(float)sharpness seconds:(float)duration;
 @end
 
 #endif

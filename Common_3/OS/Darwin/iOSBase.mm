@@ -174,42 +174,12 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 //------------------------------------------------------------------------
 // MARK: TIME RELATED FUNCTIONS (consider moving...)
 //------------------------------------------------------------------------
-
-#ifdef __IPHONE_10_0
-#if __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_10_0
-#define ENABLE_CLOCK_GETTIME
-#endif
-#endif
-
-#ifdef __IPHONE_11_0
-#if __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_11_0
-#define ENABLE_THERMAL_STATUS
-#endif
-#endif
-
 unsigned getSystemTime()
 {
 	long            ms;    // Milliseconds
 	time_t          s;     // Seconds
 	struct timespec spec;
-
-#if defined(ENABLE_CLOCK_GETTIME)
-	if (@available(iOS 10.0, *))
-	{
-		clock_gettime(_CLOCK_MONOTONIC, &spec);
-	}
-	else
-#endif
-	{
-		// https://stackoverflow.com/questions/5167269/clock-gettime-alternative-in-mac-os-x
-		clock_serv_t    cclock;
-		mach_timespec_t mts;
-		host_get_clock_service(mach_host_self(), CALENDAR_CLOCK, &cclock);
-		clock_get_time(cclock, &mts);
-		mach_port_deallocate(mach_task_self(), cclock);
-		spec.tv_sec = mts.tv_sec;
-		spec.tv_nsec = mts.tv_nsec;
-	}
+	clock_gettime(_CLOCK_MONOTONIC, &spec);
 
 	s = spec.tv_sec;
 	ms = round(spec.tv_nsec / 1.0e6);    // Convert nanoseconds to milliseconds
@@ -221,24 +191,7 @@ unsigned getSystemTime()
 int64_t getUSec(bool precise)
 {
 	timespec ts;
-
-#if defined(ENABLE_CLOCK_GETTIME)
-	if (@available(iOS 10.0, *))
-	{
-		clock_gettime(_CLOCK_MONOTONIC, &ts);
-	}
-	else
-#endif
-	{
-		// https://stackoverflow.com/questions/5167269/clock-gettime-alternative-in-mac-os-x
-		clock_serv_t    cclock;
-		mach_timespec_t mts;
-		host_get_clock_service(mach_host_self(), CALENDAR_CLOCK, &cclock);
-		clock_get_time(cclock, &mts);
-		mach_port_deallocate(mach_task_self(), cclock);
-		ts.tv_sec = mts.tv_sec;
-		ts.tv_nsec = mts.tv_nsec;
-	}
+	clock_gettime(_CLOCK_MONOTONIC, &ts);
 
 	long us = (ts.tv_nsec / 1000);
 	us += ts.tv_sec * 1e6;
@@ -426,7 +379,7 @@ int iOSMain(int argc, char** argv, IApp* app)
 // Interface that controls the main updating/rendering loop on Metal appplications.
 @interface MetalKitApplication: NSObject<ForgeViewDelegate>
 
--(void)setThermalStatus:(NSProcessInfoThermalState)state API_AVAILABLE(ios(11), macos(10.10.3));
+-(void)setThermalStatus:(NSProcessInfoThermalState)state;
 
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider>)renderDestinationProvider;
@@ -457,8 +410,7 @@ char benchmarkOutput[1024] = { "\0" };
 // Metal application implementation.
 @implementation MetalKitApplication
 
-#ifdef ENABLE_THERMAL_STATUS
--(void)setThermalStatus:(NSProcessInfoThermalState)state API_AVAILABLE(ios(11), macos(10.10.3))
+-(void)setThermalStatus:(NSProcessInfoThermalState)state
 {
 	ThermalStatus newStatus = THERMAL_STATUS_NOT_SUPPORTED;
 	switch(state)
@@ -477,10 +429,8 @@ char benchmarkOutput[1024] = { "\0" };
 
 -(void)thermalStateDidChange
 {
-	if (@available(iOS 11.0, *))
-		[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
+	[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
 }
-#endif
 
 - (nonnull instancetype)initWithMetalDevice:(nonnull id<MTLDevice>)device
 				  renderDestinationProvider:(nonnull id<RenderDestinationProvider, ForgeViewDelegate>)renderDestinationProvider
@@ -574,20 +524,15 @@ char benchmarkOutput[1024] = { "\0" };
 		{
 			if (!initBaseSubsystems())
 				exit(1);
-			
-#ifdef ENABLE_THERMAL_STATUS
-			if (@available(iOS 11.0, *))
-			{
-				// Apple Developer documentation: To receive NSProcessInfoThermalStateDidChangeNotification, you must access the thermalState prior to registering for the notification.
-				// https://developer.apple.com/documentation/foundation/processinfo/1410656-thermalstatedidchangenotificatio
-				[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
 
-				[[NSNotificationCenter defaultCenter] addObserver:self
-														selector:@selector(thermalStateDidChange)
-														name:NSProcessInfoThermalStateDidChangeNotification
-														object:nil];
-			}
-#endif
+			// Apple Developer documentation: To receive NSProcessInfoThermalStateDidChangeNotification, you must access the thermalState prior to registering for the notification.
+			// https://developer.apple.com/documentation/foundation/processinfo/1410656-thermalstatedidchangenotificatio
+			[self setThermalStatus: [[NSProcessInfo processInfo] thermalState]];
+
+			[[NSNotificationCenter defaultCenter] addObserver:self
+													selector:@selector(thermalStateDidChange)
+													name:NSProcessInfoThermalStateDidChangeNotification
+													object:nil];
 			
 			if (!pApp->Init())
 			{

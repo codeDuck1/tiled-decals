@@ -354,14 +354,11 @@ bool prepareScreenshot(SwapChain*  pSwapChain)
 	ASSERT(pSwapChain);
 	
 #if defined(METAL)
-	if(@available(ios 13.0, *))
+	CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+	if (layer.framebufferOnly)
 	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-		if (layer.framebufferOnly)
-		{
-			layer.framebufferOnly = false;
-			return false;
-		}
+		layer.framebufferOnly = false;
+		return false;
 	}
 #endif
 	return true;
@@ -394,15 +391,12 @@ void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool no
 	ASSERT(pCmd);
 
 #if defined(METAL)
-	if(@available(ios 13.0, *))
+	CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+	if (layer.framebufferOnly)
 	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-		if (layer.framebufferOnly)
-		{
-			LOGF(eERROR, "prepareScreenshot() must be used one frame before using captureScreenshot()");
-			ASSERT(0);
-			return;
-		}
+		LOGF(eERROR, "prepareScreenshot() must be used one frame before using captureScreenshot()");
+		ASSERT(0);
+		return;
 	}
 #endif
 
@@ -508,11 +502,7 @@ void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool no
 	tf_free(pEncoded);
 
 #if defined(METAL)
-	if(@available(ios 13.0, *))
-	{
-		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
-		layer.framebufferOnly = true;
-	}
+	layer.framebufferOnly = true;
 #endif
 
 	gCaptureFlag = false;

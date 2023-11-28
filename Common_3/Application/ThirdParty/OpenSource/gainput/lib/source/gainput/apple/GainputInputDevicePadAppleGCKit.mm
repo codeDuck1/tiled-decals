@@ -135,11 +135,8 @@ static GCController* GetFirstNonMappedController()
 bool SupportsHapticEngine()
 {
 #if defined(GAINPUT_GC_HAPTICS)
-    if(@available(iOS 13.0, macOS 10.15, *))
-    {
-        id<CHHapticDeviceCapability> capabilities = [CHHapticEngine capabilitiesForHardware];
-        return capabilities.supportsHaptics;
-    }
+	id<CHHapticDeviceCapability> capabilities = [CHHapticEngine capabilitiesForHardware];
+	return capabilities.supportsHaptics;
 #endif
     return false;
 }
@@ -203,16 +200,14 @@ InputDevicePadImplGCKit::InputDevicePadImplGCKit(InputManager& manager, InputDev
 												devPad->controllerName_ = "";
 												devPad->device_.OverrideDeviceId(-1);
 #ifdef GAINPUT_GC_HAPTICS
-                                                if (@available(iOS 13.0, macOS 11.0, *)) {
-													GainputGCHapticMotor* leftMotorDevice = (GainputGCHapticMotor*)devPad->hapticMotorLeft;
-													GainputGCHapticMotor* rightMotorDevice = (GainputGCHapticMotor*)devPad->hapticMotorRight;
-													if(leftMotorDevice)
-                                                    	[leftMotorDevice cleanup];
-                                                    if(rightMotorDevice)
-														[rightMotorDevice cleanup];
-                                                    devPad->hapticMotorLeft = nil;
-                                                    devPad->hapticMotorRight = nil;
-                                                }
+												GainputGCHapticMotor* leftMotorDevice = (GainputGCHapticMotor*)devPad->hapticMotorLeft;
+												GainputGCHapticMotor* rightMotorDevice = (GainputGCHapticMotor*)devPad->hapticMotorRight;
+												if(leftMotorDevice)
+													[leftMotorDevice cleanup];
+												if(rightMotorDevice)
+													[rightMotorDevice cleanup];
+												devPad->hapticMotorLeft = nil;
+												devPad->hapticMotorRight = nil;
 #endif
 											}
 										}
@@ -262,39 +257,37 @@ bool InputDevicePadImplGCKit::SetRumbleEffect(float leftMotorIntensity, float ri
 
 	float durationSec = (float)duration_ms / 1000.0f;
 
-	if (@available(macOS 11, iOS 13, *))
-	{
 #ifdef GAINPUT_PLATFORM_IOS
-        if(targetOwningDevice)
-        {
-			// swap values if left motor is 0
-			// otherwise there's no rumble at all.
-			if(leftMotorIntensity == 0.0f && rightMotorIntensity > 0.0f)
-			{
-				leftMotorIntensity = rightMotorIntensity;
-				rightMotorIntensity = 0.0f;
-			}
+	if(targetOwningDevice)
+	{
+		// swap values if left motor is 0
+		// otherwise there's no rumble at all.
+		if(leftMotorIntensity == 0.0f && rightMotorIntensity > 0.0f)
+		{
+			leftMotorIntensity = rightMotorIntensity;
+			rightMotorIntensity = 0.0f;
+		}
 
-			//use max intensity since we only have a single motor
-            [GainputView setPhoneHaptics:leftMotorIntensity sharpness:rightMotorIntensity seconds:durationSec];
-        }
-        else if (!targetOwningDevice)
-#endif
-        {
-            if(hapticMotorLeft)
-            {
-				GainputGCHapticMotor* leftMotorDevice = (GainputGCHapticMotor*)hapticMotorLeft;
-                [leftMotorDevice setIntensity:leftMotorIntensity sharpness:1.0f duration:durationSec];
-            }
-
-            if(hapticMotorRight)
-            {
-				GainputGCHapticMotor* RightMotorDevice = (GainputGCHapticMotor*)hapticMotorRight;
-                [RightMotorDevice setIntensity:rightMotorIntensity sharpness:1.0f duration:durationSec];
-            }
-        }
-		return true;
+		//use max intensity since we only have a single motor
+		[GainputView setPhoneHaptics:leftMotorIntensity sharpness:rightMotorIntensity seconds:durationSec];
 	}
+	else if (!targetOwningDevice)
+#endif
+	{
+		if(hapticMotorLeft)
+		{
+			GainputGCHapticMotor* leftMotorDevice = (GainputGCHapticMotor*)hapticMotorLeft;
+			[leftMotorDevice setIntensity:leftMotorIntensity sharpness:1.0f duration:durationSec];
+		}
+
+		if(hapticMotorRight)
+		{
+			GainputGCHapticMotor* RightMotorDevice = (GainputGCHapticMotor*)hapticMotorRight;
+			[RightMotorDevice setIntensity:rightMotorIntensity sharpness:1.0f duration:durationSec];
+		}
+	}
+	
+	return true;
 #endif
 
 	return false;
@@ -305,12 +298,9 @@ void InputDevicePadImplGCKit::SetupController()
 
 	GCController* newIncController = GetFirstNonMappedController();
 
-	if(!newIncController)
-		return;
-	if(@available(iOS 13.0,macOS 10.15, *))
+	if(!newIncController || newIncController.isSnapshot)
 	{
-		if(newIncController.isSnapshot)
-			return;
+		return;
 	}
 	if(!gcController_)
 	{
@@ -345,34 +335,26 @@ void InputDevicePadImplGCKit::SetupController()
 	{
 		UpdateGamepad_();
 	}
-	if (@available(macOS 10.15, iOS 13.0, *)) {
-		//more accurate name starting from 10.15 (i.e: DualShock, DualSense, Xbox, Switch Pro ...)
-		controllerName_  = [controller.productCategory cStringUsingEncoding:NSASCIIStringEncoding];
-	} else {
-		// Fallback on earlier versions
-		// usually has a generic name such as (Wireless Controller)
-		controllerName_  = [controller.vendorName cStringUsingEncoding:NSASCIIStringEncoding];
-	}
+	
+	//more accurate name starting from 10.15 (i.e: DualShock, DualSense, Xbox, Switch Pro ...)
+	controllerName_  = [controller.productCategory cStringUsingEncoding:NSASCIIStringEncoding];
 
 #if defined(GAINPUT_GC_HAPTICS)
-    if(@available(macOS 11, iOS 14.0, *))
-    {
-        if([controller haptics] != nil)
-        {
-            if(hapticMotorLeft != nil)
-            {
-                [(GainputGCHapticMotor*)hapticMotorLeft cleanup];
-                hapticMotorLeft = nil;
-            }
-            if(hapticMotorRight != nil)
-            {
-                [(GainputGCHapticMotor*)hapticMotorRight cleanup];
-                hapticMotorRight = nil;
-            }
-            hapticMotorLeft = [[GainputGCHapticMotor alloc] initWithController:controller locality:(GCHapticsLocalityLeftHandle)];
-            hapticMotorRight = [[GainputGCHapticMotor alloc] initWithController:controller locality:(GCHapticsLocalityRightHandle)];
-        }
-    }
+	if([controller haptics] != nil)
+	{
+		if(hapticMotorLeft != nil)
+		{
+			[(GainputGCHapticMotor*)hapticMotorLeft cleanup];
+			hapticMotorLeft = nil;
+		}
+		if(hapticMotorRight != nil)
+		{
+			[(GainputGCHapticMotor*)hapticMotorRight cleanup];
+			hapticMotorRight = nil;
+		}
+		hapticMotorLeft = [[GainputGCHapticMotor alloc] initWithController:controller locality:(GCHapticsLocalityLeftHandle)];
+		hapticMotorRight = [[GainputGCHapticMotor alloc] initWithController:controller locality:(GCHapticsLocalityRightHandle)];
+	}
 #endif
 
 	deviceState_ = InputDevice::DS_OK;
@@ -446,33 +428,26 @@ void InputDevicePadImplGCKit::UpdateGamepad_()
 				HandleButton(device_, state_, deltaState_, PadButtonDown, 	dpad.down.pressed);
 		};
 
-		if (@available(iOS 12.1, tvOS 12.1, macOS 10.14.1, *))
+		gamepadExtended.leftThumbstickButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
 		{
-			gamepadExtended.leftThumbstickButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
-			{
-				HandleButton(device_, state_, deltaState_, PadButtonL3, pressed);
-			};
-			gamepadExtended.rightThumbstickButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
-			{
-				HandleButton(device_, state_, deltaState_, PadButtonR3, pressed);
-			};
-		}
-
-		if (@available(iOS 13.0,macOS 10.15, *))
+			HandleButton(device_, state_, deltaState_, PadButtonL3, pressed);
+		};
+		gamepadExtended.rightThumbstickButton.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
 		{
-			gamepadExtended.buttonOptions.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
-			{
-				HandleButton(device_, state_, deltaState_, PadButtonSelect, pressed);
-			};
-			gamepadExtended.buttonMenu.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
-			{
-				HandleButton(device_, state_, deltaState_, PadButtonStart, pressed);
-			};
-		}
+			HandleButton(device_, state_, deltaState_, PadButtonR3, pressed);
+		};
 
+		gamepadExtended.buttonOptions.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
+		{
+			HandleButton(device_, state_, deltaState_, PadButtonSelect, pressed);
+		};
+		gamepadExtended.buttonMenu.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
+		{
+			HandleButton(device_, state_, deltaState_, PadButtonStart, pressed);
+		};
 		
 #if defined(GAINPUT_PLATFORM_IOS) || (defined(MAC_OS_VERSION_11_0) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_11_0)
-		if (@available(iOS 14.0, macOS 11.0, *))
+		if (IOS14_RUNTIME)
 		{
 			gamepadExtended.buttonHome.valueChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed)
 			{
@@ -502,8 +477,9 @@ void InputDevicePadImplGCKit::UpdateGamepad_()
 			}
 		}
 #endif
+
 #if (defined(GAINPUT_PLATFORM_IOS) && defined(__IPHONE_14_5)) || (defined(MAC_OS_VERSION_11_3) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_VERSION_11_3)
-		if (@available(iOS 14.5, macOS 11.3, *))
+		if (IOS17_RUNTIME)
 		{
 			if ([gamepadExtended isKindOfClass:[GCDualSenseGamepad class]])
 			{
@@ -554,15 +530,12 @@ void InputDevicePadImplGCKit::UpdateGamepad_()
 				HandleAxis(device_, state_, deltaState_, PadButtonGravityY, motion.gravity.y);
 				HandleAxis(device_, state_, deltaState_, PadButtonGravityZ, motion.gravity.z);
 
-				if (@available(iOS 11.0, macOS 10.13, *))
-				{
-					 const float gyroX = 2.0f * (motion.attitude.x * motion.attitude.z + motion.attitude.w * motion.attitude.y);
-					 const float gyroY = 2.0f * (motion.attitude.y * motion.attitude.z - motion.attitude.w * motion.attitude.x);
-					 const float gyroZ = 1.0f - 2.0f * (motion.attitude.x * motion.attitude.x + motion.attitude.y * motion.attitude.y);
-					 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeX, gyroX);
-					 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeY, gyroY);
-					 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeZ, gyroZ);
-				}
+				 const float gyroX = 2.0f * (motion.attitude.x * motion.attitude.z + motion.attitude.w * motion.attitude.y);
+				 const float gyroY = 2.0f * (motion.attitude.y * motion.attitude.z - motion.attitude.w * motion.attitude.x);
+				 const float gyroZ = 1.0f - 2.0f * (motion.attitude.x * motion.attitude.x + motion.attitude.y * motion.attitude.y);
+				 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeX, gyroX);
+				 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeY, gyroY);
+				 HandleAxis(device_, state_, deltaState_, PadButtonGyroscopeZ, gyroZ);
 			};
 		}
 

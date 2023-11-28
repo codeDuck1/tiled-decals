@@ -959,7 +959,7 @@ typedef struct DEFINE_ALIGNED(ResourceHeap, 64)
 		struct
 		{
 			struct VmaAllocation_T*   pAllocation;
-			NOREFS id<MTLHeap>        pHeap API_AVAILABLE(macos(10.13), ios(10.0));
+			NOREFS id<MTLHeap>        pHeap;
 		};
 #endif
 #if defined(ORBIS)
@@ -1078,7 +1078,7 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
 		{
 			struct VmaAllocation_T*      pAllocation;
 			id<MTLBuffer>                pBuffer;
-			id<MTLIndirectCommandBuffer> pIndirectCommandBuffer API_AVAILABLE(macos(10.14), ios(12.0));
+			id<MTLIndirectCommandBuffer> pIndirectCommandBuffer;
 			uint64_t                     mOffset;
 		};
 #endif
@@ -1652,7 +1652,7 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 		struct
 		{
 			NSMutableArray<MTLArgumentDescriptor*>*
-					 mArgumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] API_AVAILABLE(macos(10.13), ios(11.0));
+					 mArgumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint8_t mRootTextureCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint8_t mRootBufferCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
 			uint8_t mRootSamplerCounts[DESCRIPTOR_UPDATE_FREQ_COUNT];
@@ -1811,8 +1811,8 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
 #if defined(METAL)
 		struct
 		{
-			id<MTLArgumentEncoder>         mArgumentEncoder API_AVAILABLE(macos(10.13), ios(11.0));
-			Buffer*                        mArgumentBuffer API_AVAILABLE(macos(10.13), ios(11.0));
+			id<MTLArgumentEncoder>         mArgumentEncoder;
+			Buffer*                        mArgumentBuffer;
 			struct UntrackedResourceData** ppUntrackedData;
 			const RootSignature*           pRootSignature;
 			/// Descriptors that are bound without argument buffers
@@ -1959,7 +1959,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 			id<MTLComputeCommandEncoder>               pComputeEncoder;
 			id<MTLBlitCommandEncoder>                  pBlitEncoder;
 #if defined(MTL_RAYTRACING_AVAILABLE)
-			id<MTLAccelerationStructureCommandEncoder> pASEncoder API_AVAILABLE(macos(11.0), ios(14.0));
+			id<MTLAccelerationStructureCommandEncoder> pASEncoder IOS17_API;
 #endif
 			// Stored in cmdBindPipeline. Used in
 			// - cmdDraw functions to check for tessellation and patch control point count
@@ -2120,7 +2120,7 @@ typedef struct Semaphore
 #if defined(METAL)
 		struct
 		{
-			id<MTLEvent> pSemaphore API_AVAILABLE(macos(10.14), ios(12.0));
+			id<MTLEvent> pSemaphore;
 			uint64_t     mValue : 63;
 			uint64_t     mSignaled : 1;
 		};
@@ -2194,8 +2194,8 @@ typedef struct Queue
 		struct
 		{
 			id<MTLCommandQueue> pCommandQueue;
-			id<MTLFence> pQueueFence API_AVAILABLE(macos(10.13), ios(10.0));
-			uint32_t                   mBarrierFlags;
+			id<MTLFence>        pQueueFence;
+			uint32_t            mBarrierFlags;
 		};
 #endif
 #if defined(DIRECT3D11)
@@ -3067,11 +3067,11 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 		{
 			id<MTLDevice>          pDevice;
 			struct VmaAllocator_T* pVmaAllocator;
-			NOREFS id<MTLHeap>* pHeaps API_AVAILABLE(macos(10.13), ios(10.0));
-			uint32_t                   mHeapCount;
-			uint32_t                   mHeapCapacity;
+			NOREFS id<MTLHeap>*    pHeaps;
+			uint32_t               mHeapCount;
+			uint32_t               mHeapCapacity;
 			// To synchronize resource allocation done through automatic heaps
-			Mutex*   pHeapMutex;
+			Mutex*                 pHeapMutex;
 		};
 #endif
 #if defined(DIRECT3D11)

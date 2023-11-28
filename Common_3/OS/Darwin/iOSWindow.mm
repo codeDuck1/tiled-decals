@@ -122,18 +122,15 @@ MonitorDesc* gMonitors = NULL;
 	self = [super init];
 	self.view = [[ForgeMTLView alloc] initWithFrame:FrameRect];
 
-	if (@available(iOS 8.0, *))
-	{
-		CAMetalLayer* metalLayer = (CAMetalLayer*)self.view.layer;
-		metalLayer.device = device;
-		metalLayer.framebufferOnly = YES;    //todo: optimized way
-		//set opaque to allow for improved performance and avoiding composition with various layers
-		metalLayer.opaque = true;
-		metalLayer.pixelFormat = hdr ? MTLPixelFormatRGBA16Float : MTLPixelFormatBGRA8Unorm;
-		metalLayer.drawableSize = CGSizeMake(self.view.frame.size.width, self.view.frame.size.height);
-		//ensure content scale of layer matches either native or the app defined scale.
-		metalLayer.contentsScale = [[UIScreen mainScreen] nativeScale];
-	}
+	CAMetalLayer* metalLayer = (CAMetalLayer*)self.view.layer;
+	metalLayer.device = device;
+	metalLayer.framebufferOnly = YES;    //todo: optimized way
+	//set opaque to allow for improved performance and avoiding composition with various layers
+	metalLayer.opaque = true;
+	metalLayer.pixelFormat = hdr ? MTLPixelFormatRGBA16Float : MTLPixelFormatBGRA8Unorm;
+	metalLayer.drawableSize = CGSizeMake(self.view.frame.size.width, self.view.frame.size.height);
+	//ensure content scale of layer matches either native or the app defined scale.
+	metalLayer.contentsScale = [[UIScreen mainScreen] nativeScale];
 	return self;
 }
 

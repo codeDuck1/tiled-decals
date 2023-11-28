@@ -41,9 +41,20 @@
 #include <stdint.h>
 typedef uint64_t uint64;
 #endif
+
+// Support fixed set of OS versions in order to minimize maintenance efforts
+// Two runtimes. Using IOS in the name as iOS versions are easier to remember
+// Try to match the macOS version with the relevant features in iOS version
+#define IOS14_API API_AVAILABLE(macos(11.0), ios(14.1))
+#define IOS14_RUNTIME @available(macOS 11.0, iOS 14.1, *)
+
+#define IOS17_API API_AVAILABLE(macos(13.0), ios(17.0))
+#define IOS17_RUNTIME @available(macOS 13.0, iOS 17.0, *)
+
 #elif defined(__ANDROID__)
 #include <android_native_app_glue.h>
 #include <android/log.h>
+
 #elif defined(__linux__) && !defined(VK_USE_PLATFORM_GGP)
 #define VK_USE_PLATFORM_XLIB_KHR
 #define VK_USE_PLATFORM_WAYLAND_KHR
@@ -52,8 +63,10 @@ typedef uint64_t uint64;
 // X11 defines primitive types which conflict with Forge libraries
 #undef Bool
 #endif
+
 #elif defined(NX64)
 #include "../../../Switch/Common_3/OS/NX/NXTypes.h"
+
 #elif defined(ORBIS)
 #define THREAD_STACK_SIZE_ORBIS (64u * TF_KB)
 #endif
