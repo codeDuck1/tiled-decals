@@ -310,6 +310,10 @@ void AtomicMax(device uint& DEST, uint VALUE, thread uint& ORIGINAL_VALUE)
 { ORIGINAL_VALUE = atomic_fetch_max_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
 void AtomicMin(device uint& DEST, uint VALUE, thread uint& ORIGINAL_VALUE)
 { ORIGINAL_VALUE = atomic_fetch_min_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
+void AtomicMax(device uint& DEST, uint VALUE)
+{ atomic_fetch_max_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
+void AtomicMin(device uint& DEST, uint VALUE)
+{ atomic_fetch_min_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
 
 // #define AtomicMax(DST, VAL) \
 // atomic_fetch_max_explicit((device atomic_uint*)&fsData.IntermediateBuffer[index], UINT_MAX, memory_order_relaxed);

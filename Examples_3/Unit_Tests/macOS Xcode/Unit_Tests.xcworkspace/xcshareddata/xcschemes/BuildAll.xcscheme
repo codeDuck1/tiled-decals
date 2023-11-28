@@ -99,34 +99,6 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
-               BuildableName = "07_Tessellation.app"
-               BlueprintName = "07_Tessellation"
-               ReferencedContainer = "container:07_Tessellation/07_Tessellation.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "28A5ADA6201F7587000E571F"
-               BuildableName = "07_Tessellation_iOS.app"
-               BlueprintName = "07_Tessellation_iOS"
-               ReferencedContainer = "container:07_Tessellation/07_Tessellation.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
                BuildableName = "09_LightShadowPlayground.app"
                BlueprintName = "09_LightShadowPlayground"
                ReferencedContainer = "container:09_LightShadowPlayground/09_LightShadowPlayground.xcodeproj">
@@ -171,7 +143,7 @@
                BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
                BuildableName = "10_ScreenSpaceReflections.app"
                BlueprintName = "10_ScreenSpaceReflections"
-               ReferencedContainer = "container:10_ScreeSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
+               ReferencedContainer = "container:10_ScreenSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -185,7 +157,7 @@
                BlueprintIdentifier = "C95132EC2010E68A002E584B"
                BuildableName = "10_ScreenSpaceReflections_iOS.app"
                BlueprintName = "10_ScreenSpaceReflections_iOS"
-               ReferencedContainer = "container:10_ScreeSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
+               ReferencedContainer = "container:10_ScreenSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -393,20 +365,6 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
-               BuildableName = "36_AlgorithmsAndContainers.app"
-               BlueprintName = "36_AlgorithmsAndContainers"
-               ReferencedContainer = "container:36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
                BuildableName = "19_CodeHotReload_Main.app"
                BlueprintName = "19_CodeHotReload_Main"
                ReferencedContainer = "container:19_CodeHotReload_Main/19_CodeHotReload_Main.xcodeproj">
@@ -452,6 +410,20 @@
                BuildableName = "34_Input_iOS.app"
                BlueprintName = "34_Input_iOS"
                ReferencedContainer = "container:34_Input/34_Input.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "EA463C8A1EF81E8F005AC8C7"
+               BuildableName = "36_AlgorithmsAndContainers.app"
+               BlueprintName = "36_AlgorithmsAndContainers"
+               ReferencedContainer = "container:36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
