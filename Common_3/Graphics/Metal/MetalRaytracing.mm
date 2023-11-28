@@ -53,7 +53,7 @@ struct Raytracing
 	Renderer* pRenderer;
 };
 
-struct API_AVAILABLE(macos(11.0), ios(14.0)) AccelerationStructure
+struct IOS17_API AccelerationStructure
 {
 	id<MTLAccelerationStructure> mAS;
 	Buffer*                      pInstanceDescBuffer;
@@ -72,7 +72,7 @@ struct API_AVAILABLE(macos(11.0), ios(14.0)) AccelerationStructure
 	AccelerationStructureType mType;
 };
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 bool mtl_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
 	ASSERT(pRenderer);
@@ -88,7 +88,7 @@ bool mtl_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 }
 
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void mtl_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
 	ASSERT(pRenderer);
@@ -98,7 +98,6 @@ void mtl_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 //////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////
 #if defined(ENABLE_ACCELERATION_STRUCTURE_VERTEX_FORMAT)
-API_AVAILABLE(macos(10.12), ios(10.0))
 static inline FORGE_CONSTEXPR MTLAttributeFormat ToMTLAttributeFormat(TinyImageFormat fmt)
 {
 	switch (fmt)
@@ -181,7 +180,7 @@ static inline FORGE_CONSTEXPR MTLAttributeFormat ToMTLAttributeFormat(TinyImageF
 #endif
 
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 static inline FORGE_CONSTEXPR MTLAccelerationStructureInstanceOptions ToMTLASOptions(AccelerationStructureInstanceFlags flags)
 {
 	MTLAccelerationStructureInstanceOptions ret = MTLAccelerationStructureInstanceOptionNone;
@@ -195,7 +194,7 @@ static inline FORGE_CONSTEXPR MTLAccelerationStructureInstanceOptions ToMTLASOpt
 	return ret;
 }
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc, AccelerationStructure** ppAccelerationStructure)
 {
 	ASSERT(pRaytracing);
@@ -263,7 +262,7 @@ void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStr
 			geomDesc.vertexBufferOffset = pGeom->mVertexOffset;
 			geomDesc.vertexStride = pGeom->mVertexStride;
 #if defined(ENABLE_ACCELERATION_STRUCTURE_VERTEX_FORMAT)
-			if (@available(macOS 13.0, iOS 16.0, *))
+			if (MTL_RAYTRACING_SUPPORTED)
 			{
 				geomDesc.vertexFormat = ToMTLAttributeFormat(pGeom->mVertexFormat);
 			}
@@ -352,7 +351,7 @@ void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStr
 }
 
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void mtl_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 {
 	ASSERT(pRaytracing);
@@ -378,7 +377,7 @@ void mtl_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStruct
 	tf_free(pAccelerationStructure);
 }
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void mtl_removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 {
 	if (!pAccelerationStructure->pScratchBuffer)
@@ -389,7 +388,7 @@ void mtl_removeAccelerationStructureScratch(Raytracing* pRaytracing, Acceleratio
 	pAccelerationStructure->pScratchBuffer = NULL;
 }
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void mtl_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc)
 {
 	if (!pCmd->pASEncoder)
@@ -414,13 +413,13 @@ void mtl_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytr
 	}
 }
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure* pAccelerationStructure)
 {
 	return pAccelerationStructure->mAS;
 }
 
-API_AVAILABLE(macos(11.0), ios(14.0))
+IOS17_API
 void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount, NOREFS id** pOutReferences)
 {
 	ASSERT(ACCELERATION_STRUCTURE_TYPE_TOP == pAccelerationStructure->mType);
@@ -499,53 +498,12 @@ void mtl_cmdSSVGFDenoise(Cmd* pCmd, SSVGFDenoiser* pDenoiser, Texture* pSourceTe
 	add_texture(pCmd->pRenderer, &resultTextureDesc, ppOut, false);
 	(*ppOut)->mpsTextureAllocator = denoiser.textureAllocator;
 }
-
-#else
-bool mtl_initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
-{
-	return false;
-}
-
-void mtl_removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
-{
-}
-
-void mtl_addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc, AccelerationStructure** ppAccelerationStructure)
-{
-}
-
-void mtl_removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
-{
-}
-
-void mtl_removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
-{
-}
-
-void mtl_cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc)
-{
-}
-
-void mtl_addSSVGFDenoiser(Renderer* pRenderer, SSVGFDenoiser** ppDenoiser)
-{
-}
-
-void mtl_removeSSVGFDenoiser(SSVGFDenoiser* pDenoiser)
-{
-}
-
-void mtl_clearSSVGFDenoiserTemporalHistory(SSVGFDenoiser* pDenoiser)
-{
-}
-
-void mtl_cmdSSVGFDenoise(Cmd* pCmd, SSVGFDenoiser* pDenoiser, Texture* pSourceTexture, Texture* pMotionVectorTexture, Texture* pDepthNormalTexture, Texture* pPreviousDepthNormalTexture, Texture** ppOut)
-{
-}
 #endif
 
 void initMetalRaytracingFunctions()
 {
-	if (@available(macOS 12.0, iOS 15.0, *))
+#if defined(MTL_RAYTRACING_AVAILABLE)
+	if (MTL_RAYTRACING_SUPPORTED)
 	{
 		initRaytracing = mtl_initRaytracing;
 		removeRaytracing = mtl_removeRaytracing;
@@ -559,6 +517,7 @@ void initMetalRaytracingFunctions()
 	removeSSVGFDenoiser = mtl_removeSSVGFDenoiser;
 	clearSSVGFDenoiserTemporalHistory = mtl_clearSSVGFDenoiserTemporalHistory;
 	cmdSSVGFDenoise = mtl_cmdSSVGFDenoise;
+#endif
 }
 
 #endif

@@ -39,7 +39,7 @@ namespace gainput
 // Device Vibration doesn't work with ipads
 // controller vibration only available from ios 14.0+
 // phone vibration only available from ios 13.0+
-API_AVAILABLE(macos(11.0), ios(13.0))
+IOS14_API
 @interface GainputGCHapticMotor : NSObject
 -(void)cleanup;
 -(bool)setIntensity:(float)intensity sharpness:(float)sharpness duration:(float)duration;

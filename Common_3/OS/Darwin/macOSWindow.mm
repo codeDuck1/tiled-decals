@@ -281,10 +281,7 @@ NSRect getCenteredWindowRect(WindowDesc* winDesc);
 	metalLayer.drawableSize = CGSizeMake(self.frame.size.width, self.frame.size.height);
 	metalLayer.contentsScale = [[NSScreen mainScreen] backingScaleFactor];
 #if defined(ENABLE_DISPLAY_SYNC_TOGGLE)
-	if (@available(macOS 10.13, *))
-	{
-		metalLayer.displaySyncEnabled = vsync;
-	}
+	metalLayer.displaySyncEnabled = vsync;
 #endif
 	self.layer = metalLayer;
 
@@ -622,19 +619,8 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
 
 static NSString* screenNameForDisplay(CGDirectDisplayID displayID, NSScreen* screen)
 {
-  if (@available(macOS 10.15, *)) {
 	NSString* screenName = screen.localizedName;
 	return screenName;
-  }
-  else {
-	NSString *screenName = nil;
-	NSDictionary *deviceInfo = (__bridge NSDictionary *)IODisplayCreateInfoDictionary(CGDisplayIOServicePort(displayID), kIODisplayOnlyPreferredName);
-	NSDictionary *localizedNames = [deviceInfo objectForKey:[NSString stringWithUTF8String:kDisplayProductName]];
-	if ([localizedNames count] > 0) {
-	  screenName = [localizedNames objectForKey:[[localizedNames allKeys] objectAtIndex:0]];
-	}
-	return screenName;
-  }
 }
 
 void collectMonitorInfo()

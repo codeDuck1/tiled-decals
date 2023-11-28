@@ -194,36 +194,13 @@ void setCustomMessageProcessor(CustomMessageProcessor proc)
 //------------------------------------------------------------------------
 // MARK: TIME RELATED FUNCTIONS (consider moving...)
 //------------------------------------------------------------------------
-
-#ifdef MAC_OS_X_VERSION_10_12
-#if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_12
-#define ENABLE_CLOCK_GETTIME
-#endif
-#endif
-
 unsigned getSystemTime()
 {
 	long            ms;    // Milliseconds
 	time_t          s;     // Seconds
 	struct timespec spec;
 
-#if defined(ENABLE_CLOCK_GETTIME)
-	if (@available(macOS 10.12, *))
-	{
-		clock_gettime(_CLOCK_MONOTONIC, &spec);
-	}
-	else
-#endif
-	{
-		// https://stackoverflow.com/questions/5167269/clock-gettime-alternative-in-mac-os-x
-		clock_serv_t    cclock;
-		mach_timespec_t mts;
-		host_get_clock_service(mach_host_self(), CALENDAR_CLOCK, &cclock);
-		clock_get_time(cclock, &mts);
-		mach_port_deallocate(mach_task_self(), cclock);
-		spec.tv_sec = mts.tv_sec;
-		spec.tv_nsec = mts.tv_nsec;
-	}
+	clock_gettime(_CLOCK_MONOTONIC, &spec);
 
 	s = spec.tv_sec;
 	ms = round(spec.tv_nsec / CLOCKS_PER_SEC);    // Convert nanoseconds to milliseconds
@@ -235,24 +212,7 @@ unsigned getSystemTime()
 int64_t getUSec(bool precise)
 {
 	timespec ts;
-
-#if defined(ENABLE_CLOCK_GETTIME)
-	if (@available(macOS 10.12, *))
-	{
-		clock_gettime(_CLOCK_MONOTONIC, &ts);
-	}
-	else
-#endif
-	{
-		// https://stackoverflow.com/questions/5167269/clock-gettime-alternative-in-mac-os-x
-		clock_serv_t    cclock;
-		mach_timespec_t mts;
-		host_get_clock_service(mach_host_self(), CALENDAR_CLOCK, &cclock);
-		clock_get_time(cclock, &mts);
-		mach_port_deallocate(mach_task_self(), cclock);
-		ts.tv_sec = mts.tv_sec;
-		ts.tv_nsec = mts.tv_nsec;
-	}
+	clock_gettime(_CLOCK_MONOTONIC, &ts);
 
 	long us = (ts.tv_nsec / 1000);
 	us += ts.tv_sec * CLOCKS_PER_SEC;

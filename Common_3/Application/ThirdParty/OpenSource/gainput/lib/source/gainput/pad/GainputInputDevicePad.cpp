@@ -150,7 +150,7 @@ InputDevicePad::InputDevicePad(InputManager& manager, DeviceId device, unsigned 
 #elif defined(GAINPUT_PLATFORM_IOS) || defined(GAINPUT_PLATFORM_TVOS)
 	impl_ = manager.GetAllocator().New<InputDevicePadImplGCKit>(manager, *this, index_, *state_, *previousState_);
 #elif defined(GAINPUT_PLATFORM_MAC)
-	if(@available(macOS 11,*))
+	if(IOS14_RUNTIME)
 	{
 		impl_ = manager.GetAllocator().New<InputDevicePadImplGCKit>(manager, *this, index_, *state_, *previousState_);
 	}

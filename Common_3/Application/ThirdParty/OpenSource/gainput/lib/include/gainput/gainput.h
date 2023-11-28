@@ -37,6 +37,8 @@
 		#define GAINPUT_LIBEXPORT
 	#endif
 #elif defined(__APPLE__)
+	#include "../../../../../../../OS/Interfaces/IOperatingSystem.h"
+
 	#define GAINPUT_LIBEXPORT
 	#include <TargetConditionals.h>
     #if TARGET_OS_TV

@@ -24,6 +24,7 @@
 
 #import "iOSAppDelegate.h"
 #include "../../Graphics/GraphicsConfig.h"
+#include "../Interfaces/IOperatingSystem.h"
 
 @interface GameController: NSObject
 -(void)draw;
@@ -73,7 +74,8 @@
     self.displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawFunc:)];
     
 #if defined(ENABLE_PREFERRED_FRAME_RATE_RANGE)
-    if (@available(iOS 15.0, *)) {
+    if (IOS17_RUNTIME)
+	{
         self.displayLink.preferredFrameRateRange = CAFrameRateRangeMake(1,framerateTarget,framerateTarget);
     }
 	else

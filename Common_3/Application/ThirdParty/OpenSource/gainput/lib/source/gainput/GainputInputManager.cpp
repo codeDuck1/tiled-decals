@@ -95,8 +95,10 @@ void InputManager::Init(void* windowInstance)
     pDeltaState = mAllocator.New<InputDeltaState>(mAllocator);
 #if defined(GAINPUT_PLATFORM_MAC)
 	// disable hid discovery on newer OS as it's all taken care of by GCKit
-	if(@available(macOS 11, *))
+	if(IOS14_RUNTIME)
+	{
 		mHIDDiscoveryEnabled = false;
+	}
 #endif
 	
 #if defined(GAINPUT_PLATFORM_WIN) || defined(GAINPUT_PLATFORM_MAC) || defined(GAINPUT_PLATFORM_LINUX)
