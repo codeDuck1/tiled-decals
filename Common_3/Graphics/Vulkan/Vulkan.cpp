@@ -3431,6 +3431,34 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 			pRenderer->mOwnsContext = false;
 			pRenderer->pContext = pDesc->pContext;
 			pRenderer->mUnlinkedRendererIndex = gRendererCount;
+
+			if (pDesc->pContext->mGpuCount > 1 && pDesc->mGpuMode == GPU_MODE_UNLINKED)
+			{
+				bool dynamicRenderingSupportMismatch = false;
+				const GpuInfo* firstGpuInfo = &pDesc->pContext->mGpus[0];
+				for (uint32_t gpuIndex = 1; gpuIndex < pDesc->pContext->mGpuCount; ++gpuIndex)
+				{
+					const GpuInfo* gpuInfo = &pDesc->pContext->mGpus[gpuIndex];
+					if (gpuInfo->mVk.mDynamicRenderingSupported != firstGpuInfo->mVk.mDynamicRenderingSupported)
+					{
+						dynamicRenderingSupportMismatch = true;
+						break;
+					}
+				}
+
+				if (dynamicRenderingSupportMismatch)
+				{
+					for (uint32_t gpuIndex = 0; gpuIndex < pDesc->pContext->mGpuCount; ++gpuIndex)
+					{
+						GpuInfo* gpuInfo = &pDesc->pContext->mGpus[gpuIndex];
+						if (gpuInfo->mVk.mDynamicRenderingSupported)
+						{
+							gpuInfo->mVk.mDynamicRenderingSupported = 0;
+							LOGF(LogLevel::eWARNING, "Dynamic rendering feature was disabled for gpu: %u: %s.", gpuIndex, gpuInfo->mVk.mGpuProperties.properties.deviceName);
+						}
+					}
+				}
+			}
 		}
 		else
 		{
@@ -8387,6 +8415,8 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 
 void vk_waitQueueIdle(Queue* pQueue)
 {
+	MutexLock lock(*pQueue->mVk.pSubmitMutex);
+
 	CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVk.pQueue));
 #if defined(_WINDOWS)
 	if (GPU_MODE_UNLINKED == pQueue->mVk.mGpuMode)

@@ -2177,7 +2177,15 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
 	}
 #endif
-
+#if defined(VULKAN)
+	if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
+	{
+		TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_SOURCE, pTextureCopy.mTextureState };
+		barrier.mRelease = 1;
+		barrier.mQueueType = pTextureCopy.mQueueType;
+		cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+	}
+#endif
 	return UPLOAD_FUNCTION_RESULT_COMPLETED;
 
 }

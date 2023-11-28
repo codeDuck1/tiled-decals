@@ -172,7 +172,7 @@ bool             gMultiGPUCurrent = true;
 uint32_t         gSelectedGpuIndices[gViewCount] = { 0, 1 };
 float* pSpherePoints;
 
-const char* gTestScripts[] = { "Test0.lua", "Test1.lua" };
+const char* gTestScripts[] = { "Test0.lua" };
 uint32_t gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)
@@ -195,6 +195,8 @@ class UnlinkedMultiGPU : public IApp
 public:
 	bool Init()
 	{
+		gPaniniParams = {}; // always reset panini parameters to default at start
+
 		gMultiGPUCurrent = gMultiGPU;
 
 		// FILE PATHS
@@ -1046,10 +1048,10 @@ public:
 			else
 			{
 				RenderTargetBarrier copyBarriers[] = {
-					{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_COPY_SOURCE }
+					{ pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE }
 				};
 				copyBarriers[0].mRelease = 1;
-				copyBarriers[0].mQueueType = QUEUE_TYPE_TRANSFER;
+				copyBarriers[0].mQueueType = QUEUE_TYPE_GRAPHICS;
 				cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, copyBarriers);
 			}
 
@@ -1087,8 +1089,8 @@ public:
 			copyDesc.pTexture = pRenderTarget->pTexture;
 			copyDesc.pBuffer = pTransferBuffer[nextFrameIndex][i];
 			copyDesc.pWaitSemaphore = pRenderCompleteSemaphore;
-			copyDesc.mTextureState = RESOURCE_STATE_RENDER_TARGET;
-			copyDesc.mQueueType = QUEUE_TYPE_GRAPHICS;
+			copyDesc.mTextureState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+			copyDesc.mQueueType = QUEUE_TYPE_TRANSFER;
 			copyResource(&copyDesc, &gReadbackSyncTokens[nextFrameIndex][i - 1]);
 		}
 
