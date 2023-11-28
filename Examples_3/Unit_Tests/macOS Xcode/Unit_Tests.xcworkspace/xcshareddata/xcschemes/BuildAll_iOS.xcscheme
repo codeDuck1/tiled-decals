@@ -56,20 +56,6 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "28A5ADA6201F7587000E571F"
-               BuildableName = "07_Tessellation_iOS.app"
-               BlueprintName = "07_Tessellation_iOS"
-               ReferencedContainer = "container:07_Tessellation/07_Tessellation.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
                BlueprintIdentifier = "28A5AE07201F7D41000E571F"
                BuildableName = "09a_HybridRaytracing_iOS.app"
                BlueprintName = "09a_HybridRaytracing_iOS"
@@ -87,7 +73,7 @@
                BlueprintIdentifier = "C95132EC2010E68A002E584B"
                BuildableName = "10_ScreenSpaceReflections_iOS.app"
                BlueprintName = "10_ScreenSpaceReflections_iOS"
-               ReferencedContainer = "container:10_ScreeSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
+               ReferencedContainer = "container:10_ScreenSpaceReflections/10_ScreenSpaceReflections.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
