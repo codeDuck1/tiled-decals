@@ -57,8 +57,5 @@
     <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test0.lua">
       <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Scripts</Filter>
     </None>
-    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test1.lua">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Scripts</Filter>
-    </None>
   </ItemGroup>
 </Project>
