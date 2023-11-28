@@ -7188,15 +7188,21 @@ class LightShadowPlayground: public IApp
 			uint32_t barrierCount = 0;
 
 			barriers[barrierCount++] = { pRenderTargetShadowMap, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-			barriers[barrierCount++] = { pRenderTargetASMDEMAtlas, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-			for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
+
+			if (gCurrentShadowType == SHADOW_TYPE_ASM)
 			{
-				barriers[barrierCount++] = { pASM->m_longRangeShadows->m_indirectionTexturesMips[i], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-				if (pASM->m_longRangePreRender->IsValid())
+
+				barriers[barrierCount++] = { pRenderTargetASMDEMAtlas, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+				for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
 				{
-					barriers[barrierCount++] = { pASM->m_longRangePreRender->m_indirectionTexturesMips[i], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+					barriers[barrierCount++] = { pASM->m_longRangeShadows->m_indirectionTexturesMips[i], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+					if (pASM->m_longRangePreRender->IsValid())
+					{
+						barriers[barrierCount++] = { pASM->m_longRangePreRender->m_indirectionTexturesMips[i], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+					}
 				}
 			}
+
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, barrierCount, barriers);
 			barrierCount = 0;
 
@@ -7225,20 +7231,24 @@ class LightShadowPlayground: public IApp
 				barriers[barrierCount++] = { pRenderTargetMSAA, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
 			}
 
-			for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
+			if (gCurrentShadowType == SHADOW_TYPE_ASM)
 			{
-				barriers[barrierCount++] = { pASM->m_longRangeShadows->m_indirectionTexturesMips[i], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+				for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
+				{
+					barriers[barrierCount++] = { pASM->m_longRangeShadows->m_indirectionTexturesMips[i], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					if (pASM->m_longRangePreRender->IsValid())
+					{
+						barriers[barrierCount++] = { pASM->m_longRangePreRender->m_indirectionTexturesMips[i], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					}
+				}
+
 				if (pASM->m_longRangePreRender->IsValid())
 				{
-					barriers[barrierCount++] = { pASM->m_longRangePreRender->m_indirectionTexturesMips[i], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+					barriers[barrierCount++] = { pASM->m_longRangePreRender->m_lodClampTexture, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 				}
+				barriers[barrierCount++] = { pRenderTargetASMDEMAtlas, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 			}
 
-			if (pASM->m_longRangePreRender->IsValid())
-			{
-				barriers[barrierCount++] = { pASM->m_longRangePreRender->m_lodClampTexture, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-			}
-			barriers[barrierCount++] = { pRenderTargetASMDEMAtlas, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, barrierCount, barriers);
 
 			if (gCurrentShadowType == SHADOW_TYPE_ASM ||
