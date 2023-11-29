@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CodeLite_Project Name="Ephemeris" InternalType="Console" Version="11000">
+<CodeLite_Project Name="Ephemeris" InternalType="Console" Version="10.0.0">
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
@@ -120,18 +120,6 @@
       </VirtualDirectory>
     </VirtualDirectory>
   </VirtualDirectory>
-  <Dependencies Name="Release">
-    <Project Name="OS"/>
-    <Project Name="SpirVTools"/>
-    <Project Name="Renderer"/>
-    <Project Name="gainput"/>
-  </Dependencies>
-  <Dependencies Name="Debug">
-    <Project Name="OS"/>
-    <Project Name="SpirVTools"/>
-    <Project Name="Renderer"/>
-    <Project Name="gainput"/>
-  </Dependencies>
   <Settings Type="Executable">
     <GlobalSettings>
       <Compiler Options="-fno-rtti;-fno-exceptions;" C_Options="" Assembler="">
@@ -222,9 +210,7 @@ shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_SO)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_TER)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_VC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_EX)/*.fsl), $(fsl) $(file);)
-	python3 ../../../../Common_3/Tools/ForgeShadingLanguage/server/upload.py -b $(DST)/CompiledShaders/
-</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC_EX)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -313,7 +299,8 @@ shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_SO)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_TER)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_VC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_EX)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC_EX)/*.fsl), $(fsl) $(file);)
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -323,4 +310,16 @@ shaders:&#xD;
       </Completion>
     </Configuration>
   </Settings>
+  <Dependencies Name="Release">
+    <Project Name="OS"/>
+    <Project Name="SpirVTools"/>
+    <Project Name="Renderer"/>
+    <Project Name="gainput"/>
+  </Dependencies>
+  <Dependencies Name="Debug">
+    <Project Name="OS"/>
+    <Project Name="SpirVTools"/>
+    <Project Name="Renderer"/>
+    <Project Name="gainput"/>
+  </Dependencies>
 </CodeLite_Project>

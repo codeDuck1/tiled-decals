@@ -29,12 +29,6 @@
                     if exist "%(FSLShader.BinaryOutDir)"\ (
                         rmdir /s /q "%(FSLShader.BinaryOutDir)"
                     )
-                    if exist "%(FSLShader.BinaryOutDir)/updated.txt"\ (
-                        del /q "%(FSLShader.BinaryOutDir)/updated.txt"
-                    )
-                    if exist "%(FSLShader.BinaryOutDir)/shader-server.txt"\ (
-                        del /q "%(FSLShader.BinaryOutDir)/shader-server.txt"
-                    )
                 </Command>
                 <VerifyInputsAndOutputsExist>false</VerifyInputsAndOutputsExist>
                 <Outputs>None</Outputs>
@@ -62,14 +56,8 @@
         <CustomBuild Condition ="'%(FSLShader.ExcludedFromBuild)' != 'true'" Sources="@(FSLShader)" />
 
     </Target>
-
-  <Target Name="UploadShaders" AfterTargets="FSL">
-    <!--  &#34; is an encoded double quote ("), and is required to make the command below work, sigh... -->
-    <Exec Command="$(MSBuildThisFileDirectory)../../../../Tools/python-3.6.0-embed-amd64/python $(MSBuildThisFileDirectory)/fsl_vs_upload_helper.py &#34;%(FSLShader.BinaryOutDir)&#34;  &#34;%(FSLShader.Address)&#34; &#34;%(FSLShader.Port)&#34; &#34;$(Platform)&#34; &#34;%(FSLShader.EnableShaderServer)&#34;"/>
-    <CustomBuild Condition ="'%(FSLShader.ExcludedFromBuild)' != 'true'" Sources="@(FSLShader)" />
-  </Target>
-  
-  <PropertyGroup>
+	
+	<PropertyGroup>
 		<!-- 
 			Trigger FSL always, we check internally for incremental rebuilds taking into account includes.
 			Without this setting FSL is only triggered when some cpp changes.

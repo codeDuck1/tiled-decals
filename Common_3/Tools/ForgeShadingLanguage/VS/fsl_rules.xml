@@ -26,7 +26,4 @@
     <StringProperty Subtype="folder" Name="BinaryOutDir" DisplayName="BinaryOutDir" Default="$(OutDir)/CompiledShaders"/>
     <BoolProperty Name="Compile" DisplayName="Compile shader after generation"/>
     <BoolProperty Name="Verbose" DisplayName="Verbose shader generation"/>
-    <BoolProperty Name="EnableShaderServer" DisplayName="Enable ShaderServer"/>
-    <StringProperty Name="Address" DisplayName="DeviceAddress" Default="127.0.0.1"/>
-    <IntProperty Name="Port" DisplayName="DevicePort" Default="65432" MinValue="1024" MaxValue="65536"/>
 </Rule>

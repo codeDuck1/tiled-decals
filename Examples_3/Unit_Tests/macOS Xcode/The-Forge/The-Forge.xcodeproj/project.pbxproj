@@ -300,11 +300,6 @@
 		B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
 		B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
 		B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
-		B2D4B7C229FA9A7400E95E79 /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7BF29FA9A7400E95E79 /* Network.c */; };
-		B2D4B7C329FA9A7400E95E79 /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7BF29FA9A7400E95E79 /* Network.c */; };
-		B2D4B7C429FA9A7400E95E79 /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = B2D4B7C029FA9A7400E95E79 /* Network.h */; };
-		B2D4B7C529FA9A7400E95E79 /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */; };
-		B2D4B7C629FA9A7400E95E79 /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */; };
 		B2DE327827ACBD4A00FB8676 /* WindowSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */; };
 		B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */; };
 		B2DE327F27ACBF4500FB8676 /* macOSWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327E27ACBF4500FB8676 /* macOSWindow.mm */; };
@@ -580,9 +575,6 @@
 		B2CE780D25664A9600A0FF1B /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Screenshot.cpp; path = Application/Screenshot.cpp; sourceTree = "<group>"; };
 		B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ShaderUtilities.h.fsl; sourceTree = "<group>"; };
 		B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = gainput.xcodeproj; path = ../../../../Common_3/Application/ThirdParty/OpenSource/gainput/Apple/lib/gainput.xcodeproj; sourceTree = "<group>"; };
-		B2D4B7BF29FA9A7400E95E79 /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Network.c; sourceTree = "<group>"; };
-		B2D4B7C029FA9A7400E95E79 /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Network.h; sourceTree = "<group>"; };
-		B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ShaderServer.cpp; sourceTree = "<group>"; };
 		B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
 		B2DE327E27ACBF4500FB8676 /* macOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = macOSWindow.mm; sourceTree = "<group>"; };
 		B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
@@ -1059,17 +1051,6 @@
 			path = ../../../../Common_3;
 			sourceTree = "<group>";
 		};
-		B2D4B7BE29FA9A7400E95E79 /* ShaderServer */ = {
-			isa = PBXGroup;
-			children = (
-				B2D4B7BF29FA9A7400E95E79 /* Network.c */,
-				B2D4B7C029FA9A7400E95E79 /* Network.h */,
-				B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */,
-			);
-			name = ShaderServer;
-			path = ../Renderer/ShaderServer;
-			sourceTree = "<group>";
-		};
 		B2DE327627ACBD2400FB8676 /* WindowSystem */ = {
 			isa = PBXGroup;
 			children = (
@@ -1245,7 +1226,6 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
-				B2D4B7BE29FA9A7400E95E79 /* ShaderServer */,
 				B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */,
 				EDA02B87291D01570067A459 /* IVisibilityBuffer.h */,
 				ED2B119E2912F96500688D30 /* VibilityBuffer */,
@@ -1400,7 +1380,6 @@
 				2683446929783D5E00F4F318 /* bits.h in Headers */,
 				B243251F2874829800B1A081 /* ICameraController.h in Headers */,
 				5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */,
-				B2D4B7C429FA9A7400E95E79 /* Network.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
 				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
 				55E0CEFD27FEF2F300A60EF1 /* bstrlib.h in Headers */,
@@ -1523,7 +1502,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${MID}/PaniniProjection/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/server/upload.py -pt IOS -b \"${PROJECT_DIR}/CompiledShaders\"\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\nfor fsl in \"${MID}/PaniniProjection/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l IOS --incremental --compile\ndone\n\n";
 		};
 		97C908C225BF3B47003C978D /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1540,7 +1519,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\n\nfor fsl in \"${MID}/PaniniProjection/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/server/upload.py -b \"${PROJECT_DIR}/CompiledShaders\"\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\nfor fsl in \"${MID}/PaniniProjection/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\" -l MACOS --incremental --compile\ndone\n\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1576,7 +1555,6 @@
 				55E0CEFC27FEF2F300A60EF1 /* bstrlib.c in Sources */,
 				2683448529783D5E00F4F318 /* threading.c in Sources */,
 				B285F7FA276CA3FF00D015CE /* vcacheoptimizer.cpp in Sources */,
-				B2D4B7C329FA9A7400E95E79 /* Network.c in Sources */,
 				2683449829783D9B00F4F318 /* huf_decompress_amd64.S in Sources */,
 				2683443A297831F800F4F318 /* lz4.c in Sources */,
 				654D97BA21E92F8A00113964 /* ClipController.cpp in Sources */,
@@ -1642,7 +1620,6 @@
 				B234989B2693B83600504010 /* lparser.c in Sources */,
 				B285F7F8276CA3FF00D015CE /* spatialorder.cpp in Sources */,
 				81856F07229D729000F3A92B /* (null) in Sources */,
-				B2D4B7C629FA9A7400E95E79 /* ShaderServer.cpp in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
 				B22CEE9325D682460062036A /* PickRenderingApi.cpp in Sources */,
 				81856F09229D729000F3A92B /* (null) in Sources */,
@@ -1719,7 +1696,6 @@
 				B23498962693B83600504010 /* lvm.c in Sources */,
 				5C5582F621413D550019960B /* MemoryTracking.c in Sources */,
 				B285F803276CA3FF00D015CE /* overdrawanalyzer.cpp in Sources */,
-				B2D4B7C529FA9A7400E95E79 /* ShaderServer.cpp in Sources */,
 				B234982B2693B72500504010 /* UI.cpp in Sources */,
 				2683447C29783D5E00F4F318 /* zstd_common.c in Sources */,
 				95E45DD22899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
@@ -1746,9 +1722,6 @@
 				B2432510287480BC00B1A081 /* GPUConfig.cpp in Sources */,
 				2683449C29783D9B00F4F318 /* zstd_decompress.c in Sources */,
 				B23498632693B7EC00504010 /* FontSystem.cpp in Sources */,
-				81856F00229D729000F3A92B /* (null) in Sources */,
-				B2D4B7C229FA9A7400E95E79 /* Network.c in Sources */,
-				654D979B21E922F400113964 /* Animation.cpp in Sources */,
 				B285F7FB276CA3FF00D015CE /* overdrawoptimizer.cpp in Sources */,
 				2683446A29783D5E00F4F318 /* entropy_common.c in Sources */,
 				B23498A62693B83600504010 /* lcode.c in Sources */,
