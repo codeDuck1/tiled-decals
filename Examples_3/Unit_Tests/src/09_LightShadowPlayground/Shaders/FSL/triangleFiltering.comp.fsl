@@ -61,8 +61,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	INIT_MAIN;
 	if (inGroupId.x == 0)
 	{
-		UNROLL_N(NUM_CULLING_VIEWPORTS)
-		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+		for (uint i = 0; i < Get(numViewports); ++i)
 			AtomicStore(workGroupIndexCount[i], 0u);
 	}
 
@@ -71,8 +70,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	bool cull[NUM_CULLING_VIEWPORTS];
 	uint threadOutputSlot[NUM_CULLING_VIEWPORTS];
 
-	UNROLL_N(NUM_CULLING_VIEWPORTS)
-	for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+	for (uint i = 0; i < Get(numViewports); ++i)
 	{
 		threadOutputSlot[i] = 0;
 		cull[i] = true;
@@ -97,8 +95,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 			LoadVertex(indices[2])
 		};
 
-    	UNROLL_N(NUM_CULLING_VIEWPORTS)
-		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+		for (uint i = 0; i < Get(numViewports); ++i)
 		{
 			float4x4 worldViewProjection = Get(transform)[i].mvp;
 			float4 vertices[3] =
@@ -121,8 +118,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 
 	if (inGroupId.x == 0)
 	{
-		UNROLL_N(NUM_CULLING_VIEWPORTS)
-		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+		for (uint i = 0; i < Get(numViewports); ++i)
 		{
 			AtomicAdd(Get(uncompactedDrawArgsRW)[GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex)].numIndices, workGroupIndexCount[i], workGroupOutputSlot[i]);
 		}
@@ -130,8 +126,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 
 	AllMemoryBarrier();
 
-	UNROLL_N(NUM_CULLING_VIEWPORTS)
-	for (uint j = 0; j < NUM_CULLING_VIEWPORTS; ++j)
+	for (uint j = 0; j < Get(numViewports); ++j)
 	{
 		if (!cull[j])
 		{
@@ -150,8 +145,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		uint matID = Get(meshConstantsBuffer)[batchMeshIndex].materialID;
 		uint geomSet = Get(materialProps)[matID];
 
-		UNROLL_N(NUM_CULLING_VIEWPORTS)
-		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+		for (uint i = 0; i < Get(numViewports); ++i)
 		{
 			uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex);
             Get(uncompactedDrawArgsRW)[uncompactIndex].startIndex = outIndexOffset;

@@ -84,8 +84,10 @@
 #define SAN_MIGUEL_OFFSETX 150.f
 #define MESH_COUNT 1
 #define MESH_SCALE 10.f
-
 #define ASM_SUN_SPEED 0.001f
+#define ASM_MAX_TILES_HORIZONTAL (ASM_WORK_BUFFER_DEPTH_PASS_WIDTH / gs_ASMTileSize)
+#define ASM_MAX_TILES_VERTICAL (ASM_WORK_BUFFER_DEPTH_PASS_HEIGHT / gs_ASMTileSize)
+#define ASM_MAX_TILES_PER_PASS (ASM_MAX_TILES_HORIZONTAL * ASM_MAX_TILES_VERTICAL)
 
 #define FOREACH_SETTING(X) \
 	X(BindlessSupported , 1) \
@@ -547,6 +549,8 @@ struct PerFrameData
 	uint32_t gDrawCount[gNumGeomSets] = { 0 };
 };
 
+uint32_t gASMMaxTilesPerPass = 4;
+
 typedef struct LightUniformBlock
 {
 	mat4  mLightViewProj;
@@ -618,6 +622,7 @@ struct UniformDataSkybox
 struct MeshInfoUniformBlock
 {
     mat4 mWorldViewProjMat;
+	uint32_t mViewID;
 };
 
 struct ASMAtlasQuadsUniform
@@ -824,6 +829,7 @@ Shader* pShaderASMCopyDepthQuadPass = NULL;
 Pipeline* pPipelineASMCopyDepthQuadPass = NULL;
 RootSignature* pRootSignatureASMCopyDepthQuadPass = NULL;
 DescriptorSet* pDescriptorSetASMCopyDepthQuadPass[2] = { NULL };
+DescriptorSet* pDescriptorSetASMDepthPass = NULL;
 /************************************************************************/
 // ASM fill indirection Shader Pack
 /************************************************************************/
@@ -929,7 +935,7 @@ Sampler* pSamplerLinearRepeat = NULL;
 // Constant buffers
 /************************************************************************/
 Buffer* pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { {NULL} };
-Buffer* pBufferMeshShadowProjectionTransforms[MESH_COUNT][gDataBufferCount] = { {NULL} };
+Buffer* pBufferMeshShadowProjectionTransforms[MESH_COUNT][ASM_MAX_TILES_PER_PASS][gDataBufferCount] = { { {NULL} } };
 
 Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferESMUniform[gDataBufferCount] = { NULL };
@@ -2317,9 +2323,10 @@ static size_t sSDFProgressMaxValue = 0;
 
 #define SQR(a) ( (a) * (a) )
 
-static const float lightDirUpdateThreshold = 0.999f;
 static const float maxWarpAngleCos = 0.994f;
 static uint32_t asmFrameCounter;
+float gLightDirUpdateThreshold = 0.999f;
+float gLightDirUpdateAngle = 0;
 
 
 
@@ -3140,16 +3147,32 @@ public:
 		return &m_renderBatch[0]->mRenderProjectionData;
 	}
 
+	ASMProjectionData** GetRenderBatchProjection(size_t& size)
+	{
+		if (m_renderBatch.empty())
+		{
+			size = 0;
+			return NULL;
+		}
+		size = m_renderBatch.size();
+		ASMProjectionData** data = (ASMProjectionData**)tf_malloc(sizeof(ASMProjectionData*) * size);
+		for (size_t i = 0; i < size; i++)
+		{
+			data[i] = &m_renderBatch[i]->mRenderProjectionData;
+		}
+		return data;
+	}
+
 	void RenderIndirectModelSceneTile(
 		const vec2& viewPortLoc,
 		const vec2& viewPortSize,
 		const ASMProjectionData& renderProjectionData,
 		bool isLayer,
-		ASMSShadowMapRenderContext& renderContext)
+		ASMSShadowMapRenderContext& renderContext,
+		uint32_t tileIndex,
+		uint32_t geomSet)
 	{
 		Cmd* pCurCmd = renderContext.m_pRendererContext->m_pCmd;
-
-		cmdBindIndexBuffer(pCurCmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW], INDEX_TYPE_UINT32, 0);
 
 		cmdSetViewport(pCurCmd,
 			static_cast<float>(viewPortLoc.getX()),
@@ -3157,12 +3180,19 @@ public:
 			static_cast<float>(viewPortSize.getX()),
 			static_cast<float>(viewPortSize.getY()), 0.f, 1.f);
 
+		cmdSetScissor(pCurCmd,
+			(uint32_t)viewPortLoc.getX(),
+			(uint32_t)viewPortLoc.getY(),
+			(uint32_t)viewPortSize.getX(),
+			(uint32_t)viewPortSize.getY());
+
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
 		{
 			gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat = renderProjectionData.mViewProjMat * gMeshInfoData[i].mWorldMat;
+			gMeshASMProjectionInfoUniformData[0][gFrameIndex].mViewID = VIEW_SHADOW + tileIndex;
 		}
 
-		BufferUpdateDesc updateDesc = { pBufferMeshShadowProjectionTransforms[0][gFrameIndex] };
+		BufferUpdateDesc updateDesc = { pBufferMeshShadowProjectionTransforms[0][tileIndex][gFrameIndex] };
 		beginUpdateResource(&updateDesc);
 		memcpy(updateDesc.pMappedData, &gMeshASMProjectionInfoUniformData[0][gFrameIndex], sizeof(gMeshASMProjectionInfoUniformData[0][gFrameIndex]));
 		endUpdateResource(&updateDesc);
@@ -3170,25 +3200,24 @@ public:
 		Pipeline* pPipelines[] = { pPipelineIndirectDepthPass, pPipelineIndirectAlphaDepthPass };
 		COMPILE_ASSERT(TF_ARRAY_COUNT(pPipelines) == NUM_GEOMETRY_SETS);
 
-		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
-		{
-			cmdBindPipeline(pCurCmd, pPipelines[i]);
-			cmdBindVertexBuffer(pCurCmd, i == GEOMSET_OPAQUE ? 1 : 2, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
+		cmdBindIndexBuffer(pCurCmd, pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_SHADOW + tileIndex], INDEX_TYPE_UINT32, 0);
 
-			cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
-			cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
-			cmdBindDescriptorSet(pCurCmd, gFrameIndex * 2 + 1, pDescriptorSetVBPass[2]);
+		cmdBindPipeline(pCurCmd, pPipelines[geomSet]);
+		cmdBindVertexBuffer(pCurCmd, geomSet == GEOMSET_OPAQUE ? 1 : 2, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, NULL);
 
-			uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
-			uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
-			cmdExecuteIndirect(
-				pCurCmd, pCmdSignatureVBPass,
-				gPerFrameData[gFrameIndex].gDrawCount[i],
-				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-				indirectBufferByteOffset,
-				pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
-				indirectBufferCounterByteOffset);
-		}
+		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetVBPass[0]);
+		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetVBPass[1]);
+		cmdBindDescriptorSet(pCurCmd, gFrameIndex + tileIndex * gDataBufferCount, pDescriptorSetASMDepthPass);
+
+		uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW + tileIndex, geomSet, 0) * sizeof(uint32_t);
+		uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
+		cmdExecuteIndirect(
+			pCurCmd, pCmdSignatureVBPass,
+			gPerFrameData[gFrameIndex].gDrawCount[geomSet],
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+			indirectBufferByteOffset,
+			pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0],
+			indirectBufferCounterByteOffset);
 	}
 
 	bool NothingToRender() const { return m_renderBatch.empty(); }
@@ -3217,7 +3246,21 @@ public:
 		T& tilesQueue,
 		ASMFrustum* pFrustum,
 		int32_t maxRefinement,
-							 bool isLayer);
+		bool isLayer);
+
+	template< class T >
+	bool DoneRendering(
+		T& tilesQueue,
+		ASMFrustum* pFrustum,
+		bool isLayer);
+
+	bool DoneRendering(
+		ASMFrustum* pFrustum,
+		bool isLayer)
+	{
+		return DoneRendering(m_renderQueue, pFrustum, isLayer);
+	}
+
 
 	void RenderTiles(
 		uint32_t numTiles,
@@ -3570,7 +3613,7 @@ public:
 
 	bool IsLightDirDifferent(const vec3& lightDir) const
 	{
-		return dot(m_lightDir, lightDir) < lightDirUpdateThreshold;
+		return dot(m_lightDir, lightDir) < gLightDirUpdateThreshold;
 	}
 	void Set(ICameraController* lightCameraController, const vec3& lightDir)
 	{
@@ -3798,10 +3841,10 @@ public:
 			return;
 		}
 
-		vec3 shadowDir = -m_lightDir;
-		vec3 dir = lightDir - 2.0f * dot(shadowDir, lightDir) * shadowDir;
+		vec3 shadowDir = m_lightDir;
+		vec3 dir = lightDir;
 
-		float warpBias = 1.0f - 0.9f * length(dir - shadowDir);
+		float warpBias = 1.0f + length(dir - shadowDir);
 		m_receiverWarpVector = warpBias * dir - shadowDir;
 
 
@@ -4429,30 +4472,42 @@ void ASMTileCache::RenderTiles(
 				workBufferDepth, &loadActions, vec2(0.f, 0.f), vec2((float)workBufferDepth->mWidth, (float)workBufferDepth->mHeight));
 		}
 
-		for (uint32_t j = 0; j < tilesToRender; ++j)
+		for (uint32_t geomSet = 0; geomSet < NUM_GEOMETRY_SETS; geomSet++)
+		{
+			for (uint32_t j = 0; j < tilesToRender; ++j)
+			{
+				ASMTileCacheEntry* pTile = tiles[i + j];
+
+				//_ASSERT( !pTile->m_isLayer || pTile->m_pOwner->m_pTile->IsReady() );
+
+				ASMProjectionData renderProjection;
+				renderProjection.mViewMat = pTile->mRenderProjectionData.mViewMat;
+				renderProjection.mProjMat = pixelCenterOffsetMatrix * pTile->mRenderProjectionData.mProjMat;
+
+				renderProjection.mViewProjMat = renderProjection.mProjMat * renderProjection.mViewMat;
+
+				if (pTile->m_isLayer)
+				{
+				}
+				else
+				{
+					vec2 viewPortLoc(static_cast<float>((j % numTilesW) * gs_ASMTileSize),
+						static_cast<float>((j / numTilesW) * gs_ASMTileSize));
+
+					vec2 viewPortSize(gs_ASMTileSize);
+					RenderIndirectModelSceneTile(viewPortLoc, viewPortSize,
+						renderProjection, false, context, j, geomSet);
+				}
+			}
+		}
+
+		for (uint32_t j = 0; j < tilesToRender; j++)
 		{
 			ASMTileCacheEntry* pTile = tiles[i + j];
-
-			//_ASSERT( !pTile->m_isLayer || pTile->m_pOwner->m_pTile->IsReady() );
 
 			vec2 viewPortLoc(static_cast<float>((j % numTilesW) * gs_ASMTileSize),
 				static_cast<float>((j / numTilesW) * gs_ASMTileSize));
 
-			ASMProjectionData renderProjection;
-			renderProjection.mViewMat = pTile->mRenderProjectionData.mViewMat;
-			renderProjection.mProjMat = pixelCenterOffsetMatrix * pTile->mRenderProjectionData.mProjMat;
-
-			renderProjection.mViewProjMat = renderProjection.mProjMat * renderProjection.mViewMat;
-
-			if (pTile->m_isLayer)
-			{
-			}
-			else
-			{
-				vec2 viewPortSize(gs_ASMTileSize);
-				RenderIndirectModelSceneTile(viewPortLoc, viewPortSize,
-					renderProjection, false, context);
-			}
 			//WARNING -1 multiplied cause reversed z buffer
 			const float depthBias =
 				-1.0f * CalcDepthBias(pTile->mRenderProjectionData.mProjMat,
@@ -4504,43 +4559,37 @@ void ASMTileCache::RenderTiles(
 
 		copyDepthQuadLoadAction.mLoadActionDepth = LOAD_ACTION_LOAD;
 
-		setRenderTarget(pCurCmd, 1, &pRenderTargetASMDepthAtlas, NULL,
-			&copyDepthQuadLoadAction, vec2(0.f, 0.f),
-			vec2((float)pRenderTargetASMDepthAtlas->mWidth, (float)pRenderTargetASMDepthAtlas->mHeight));
-
-		ASMAtlasQuadsUniform asmAtlasQuadsData = {};
-		//WARNING: only using one buffer, but there is a possibility of multiple tile copying
-		//this code won't work if tilesToRender exceeded more than one
-		//however based on sample code tilesToRender never exceed 1, this assumption may be wrong
-		//or they maybe correct if we follow exactly as the sample code settings
-		for (uint32_t i = 0; i < tilesToRender; ++i)
+		if (tilesToRender > 0)
 		{
-			const SCopyQuad& quad = copyDepthQuads[i];
-
-			asmAtlasQuadsData.mMiscData = quad.m_misc;
-			asmAtlasQuadsData.mPosData = quad.m_pos;
-			asmAtlasQuadsData.mTexCoordData = quad.m_texCoord;
+			cmdBeginGpuTimestampQuery(pCurCmd, gCurrentGpuProfileToken, "Copying ASM Depth Quads");
 
 			BufferUpdateDesc updateUbDesc = { pBufferASMAtlasQuadsUniform[gFrameIndex] };
 			beginUpdateResource(&updateUbDesc);
-			memcpy(updateUbDesc.pMappedData, &asmAtlasQuadsData, sizeof(asmAtlasQuadsData));
+			memcpy(updateUbDesc.pMappedData, &copyDepthQuads[0], sizeof(SCopyQuad) * tilesToRender);
 			endUpdateResource(&updateUbDesc);
+
+			setRenderTarget(pCurCmd, 1, &pRenderTargetASMDepthAtlas, NULL,
+				&copyDepthQuadLoadAction, vec2(0.f, 0.f),
+				vec2((float)pRenderTargetASMDepthAtlas->mWidth, (float)pRenderTargetASMDepthAtlas->mHeight));
+
+			cmdBindPipeline(pCurCmd, pPipelineASMCopyDepthQuadPass);
+			cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetASMCopyDepthQuadPass[0]);
+			cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetASMCopyDepthQuadPass[1]);
+			cmdDraw(pCurCmd, 6 * tilesToRender, 0);
+
+			cmdBindRenderTargets(curRendererContext->m_pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+			cmdEndGpuTimestampQuery(pCurCmd, gCurrentGpuProfileToken);
 		}
 
-		cmdBindPipeline(pCurCmd, pPipelineASMCopyDepthQuadPass);
-		cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetASMCopyDepthQuadPass[0]);
-		cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetASMCopyDepthQuadPass[1]);
-		cmdDraw(pCurCmd, 6, 0);
 
 		i += tilesToRender;
 
-		cmdBindRenderTargets(curRendererContext->m_pCmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+		RenderTargetBarrier asmCopyDEMBarrier[] = {
+			{ pRenderTargetASMDepthAtlas, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE }
+		};
+		cmdResourceBarrier(pCurCmd, 0, NULL, 0, NULL, 1, asmCopyDEMBarrier);
 	}
 
-	RenderTargetBarrier asmCopyDEMBarrier[] = {
-		{ pRenderTargetASMDepthAtlas, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE }
-	};
-	cmdResourceBarrier(pCurCmd, 0, NULL, 0, NULL, 1, asmCopyDEMBarrier);
 
 	if (numCopyDEMQuads > 0)
 	{
@@ -4597,11 +4646,12 @@ public:
 	ASM()
 		:m_preRenderDone(false)
 	{
+		m_preRenderStarted = false;
 		m_cache = tf_new(ASMTileCache);
 		static const ASMFrustum::Config longRangeCfg =
 		{
 			gs_ASMLargestTileWorldSize, gs_ASMDistanceMax, gs_ASMMaxRefinement, INT_MAX, gsASMIndexSize, true,
-			{ SQR(gs_ASMDistanceMax), SQR(120.0f), SQR(60.0f), SQR(30.0f), SQR(10.0f) }
+			{ SQR(gs_ASMDistanceMax), SQR(130.0f), SQR(110.0f), SQR(90.0f), SQR(60.0f) }
 		};
 		m_longRangeShadows = tf_new(ASMFrustum, longRangeCfg, true, false);
 		m_longRangePreRender = tf_new(ASMFrustum, longRangeCfg, true, true);
@@ -4628,41 +4678,38 @@ public:
 		m_longRangeShadows->CreateTiles(m_cache, mainViewProjection);
 		m_longRangePreRender->CreateTiles(m_cache, mainViewProjection);
 
+		uint32_t maxTilesPerFrame = gASMMaxTilesPerPass;
+		uint32_t tilesToRender = 0;
+
 		if (m_cache->NothingToRender())
 		{
-			bool keepRendering = true;
-
-			for (uint32_t i = 0; i <= gs_ASMMaxRefinement && keepRendering; ++i)
+			for (uint32_t i = 0; i <= gs_ASMMaxRefinement && tilesToRender < maxTilesPerFrame; ++i)
 			{
-				keepRendering = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangeShadows, i, false) < 0;
-
-				if (keepRendering)
+				while (tilesToRender < maxTilesPerFrame)
 				{
-					keepRendering = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangeShadows, i, true) < 0;
+					bool success = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangeShadows, i, false) != -1;
+					if (!success)
+					{
+						break;
+					}
+					tilesToRender++;
 				}
-				if (keepRendering && m_longRangePreRender->IsValid() && i == 0 && !disablePreRender)
-					keepRendering = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangePreRender, i, false) < 0;
+
+				while (tilesToRender < maxTilesPerFrame && m_longRangePreRender->IsValid() && !disablePreRender)
+				{
+					bool success = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangePreRender, i, false) != -1;
+					if (!success)
+					{
+						break;
+					}
+					tilesToRender++;
+					m_preRenderStarted = true;
+				}
 			}
 
-			if (keepRendering && m_longRangePreRender->IsValid() && !disablePreRender)
+			if (m_longRangePreRender->IsValid() && m_preRenderStarted && m_cache->DoneRendering(m_longRangePreRender, false))
 			{
-
-				keepRendering = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangePreRender, INT_MAX, false) < 0;
-
-				if (keepRendering)
-				{
-					keepRendering = m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangePreRender, INT_MAX, true) < 0;
-				}
-				if (keepRendering)
-				{
-					m_preRenderDone = true;
-				}
-
-			}
-
-			if (keepRendering)
-			{
-				m_cache->AddTileFromRenderQueueToRenderBatch(m_longRangeShadows, INT_MAX, false);
+				m_preRenderDone = true;
 			}
 		}
 
@@ -4704,6 +4751,7 @@ public:
 		m_longRangeShadows->Reset();
 		m_longRangePreRender->Reset();
 		m_preRenderDone = false;
+		m_preRenderStarted = false;
 	}
 
 
@@ -4715,7 +4763,7 @@ public:
 		//mTickData = tickData;
 
 		vec3 sunDir = lightDir;
-
+		gLightDirUpdateThreshold = (float)cos(gLightDirUpdateAngle * PI / 180.0f);
 		//vec3 sunDir = GetLightDirection(currentTime);
 
 		float deltaTime = float(dt) * ASM_SUN_SPEED;
@@ -4732,6 +4780,7 @@ public:
 
 			m_longRangePreRender->Set(lightCameraController, sunDir);
 			m_preRenderDone = false;
+			m_preRenderStarted = false;
 
 			isUpdated = true;
 		}
@@ -4744,13 +4793,17 @@ public:
 			{
 				m_longRangePreRender->Set(lightCameraController, nextSunDir);
 				m_preRenderDone = false;
+				m_preRenderStarted = false;
 			}
 		}
 		m_longRangeShadows->UpdateWarpVector(asmCpuSettings, sunDir, disableWarping);
 		m_longRangePreRender->UpdateWarpVector(asmCpuSettings, sunDir, disableWarping);
 
-		m_cache->Tick(deltaTime);
-
+		if (m_preRenderDone)
+		{
+			m_cache->Tick(deltaTime);
+		}
+		
 		if (m_longRangePreRender->IsValid() && m_preRenderDone && m_cache->IsFadeInFinished(m_longRangePreRender))
 		{
 			ASMFrustum* asmf     = m_longRangeShadows;
@@ -4761,6 +4814,7 @@ public:
 
 			m_longRangePreRender->Reset();
 			m_preRenderDone = false;
+			m_preRenderStarted = false;
 		}
 
 		++asmFrameCounter;
@@ -4776,8 +4830,14 @@ public:
 		return m_longRangePreRender->IsValid();
 	}
 
+	bool PreRenderDone() const
+	{
+		return m_preRenderDone;
+	}
+
 protected:
 	bool m_preRenderDone;
+	bool m_preRenderStarted;
 };
 
 bool ASMTileCache::IsFadeInFinished(const ASMFrustum* pFrustum) const
@@ -4834,6 +4894,29 @@ int32_t ASMTileCache::AddTileToRenderBatch(
 	tilesQueue.Remove(pTileToRender);
 	m_renderBatch.Add(pTileToRender);
 	return pTileToRender->m_refinement;
+}
+
+template< class T >
+bool ASMTileCache::DoneRendering(
+	T& tilesQueue,
+	ASMFrustum* pFrustum,
+	bool isLayer)
+{
+	if (!pFrustum->IsValid())
+	{
+		return false;
+	}
+
+	for (uint32_t i = 0; i < tilesQueue.size(); ++i)
+	{
+		ASMTileCacheEntry* pTile = tilesQueue[i];
+		if (pFrustum == pTile->m_pFrustum && isLayer == pTile->m_isLayer &&
+			(!pTile->m_isLayer || pTile->m_pOwner->m_pTile->IsReady()))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 template< ASMTileCacheEntry*& (QuadTreeNode::*TileAccessor)(), bool isLayer >
@@ -4983,9 +5066,10 @@ void SetupASMDebugTextures(void* pUserData)
 			guiDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
 			uiCreateComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
 
-			static const Texture* textures[2];
+			static const Texture* textures[3];
 			textures[0] = pRenderTargetASMDepthAtlas->pTexture;
-			textures[1] = pRenderTargetASMIndirection[0]->pTexture;
+			textures[1] = pRenderTargetASMDEMAtlas->pTexture;
+			textures[2] = pRenderTargetASMIndirection[0]->pTexture;
 
 			DebugTexturesWidget widget;
 			widget.pTextures = textures;
@@ -5342,11 +5426,21 @@ class LightShadowPlayground: public IApp
 			{
 				ubDesc.ppBuffer = &pBufferMeshTransforms[j][i];
 				addResource(&ubDesc, NULL);
-
-				ubDesc.ppBuffer = &pBufferMeshShadowProjectionTransforms[j][i];
-				addResource(&ubDesc, NULL);
 			}
 		}
+
+		for (uint32_t k = 0; k < ASM_MAX_TILES_PER_PASS; k++)
+		{
+			for (uint32_t j = 0; j < MESH_COUNT; ++j)
+			{
+				for (uint32_t i = 0; i < gDataBufferCount; ++i)
+				{
+					ubDesc.ppBuffer = &pBufferMeshShadowProjectionTransforms[j][k][i];
+					addResource(&ubDesc, NULL);
+				}
+			}
+		}
+
 		BufferLoadDesc ubEsmBlurDesc = {};
 		ubEsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 		ubEsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
@@ -5412,11 +5506,6 @@ class LightShadowPlayground: public IApp
 		asmAtlasQuadsUbDesc.pData = NULL;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
-			asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMAtlasQuadsUniform);
-
-			asmAtlasQuadsUbDesc.ppBuffer = &pBufferASMAtlasQuadsUniform[i];
-			addResource(&asmAtlasQuadsUbDesc, NULL);
-
 			asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMPackedAtlasQuadsUniform);
 
 			asmAtlasQuadsUbDesc.ppBuffer = &pBufferASMClearIndirectionQuadsUniform[i];
@@ -5446,6 +5535,9 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			asmPackedAtlasQuadsUbDesc.ppBuffer = &pBufferASMCopyDEMPackedQuadsUniform[i];
+			addResource(&asmPackedAtlasQuadsUbDesc, NULL);
+
+			asmPackedAtlasQuadsUbDesc.ppBuffer = &pBufferASMAtlasQuadsUniform[i];
 			addResource(&asmPackedAtlasQuadsUbDesc, NULL);
 
 			asmPackedAtlasQuadsUbDesc.ppBuffer = &pBufferASMColorToAtlasPackedQuadsUniform[i];
@@ -5777,6 +5869,7 @@ class LightShadowPlayground: public IApp
 		// Initialize ASM's render data
 		/************************************************************************/
 		pASM = tf_new(ASM);
+		gLightDirUpdateAngle = (float)acos(gLightDirUpdateThreshold) * 180.0f / PI;
 
 		pSDFVolumeTextureAtlas = tf_new
 		(SDFVolumeTextureAtlas,
@@ -6092,7 +6185,14 @@ class LightShadowPlayground: public IApp
 			for (int32_t k = 0; k < MESH_COUNT; ++k)
 			{
 				removeResource(pBufferMeshTransforms[k][i]);
-				removeResource(pBufferMeshShadowProjectionTransforms[k][i]);
+			}
+
+			for (int32_t k = 0; k < MESH_COUNT; ++k)
+			{
+				for (int j = 0; j < ASM_MAX_TILES_PER_PASS; j++)
+				{
+					removeResource(pBufferMeshShadowProjectionTransforms[k][j][i]);
+				}
 			}
 
 
@@ -6483,7 +6583,7 @@ class LightShadowPlayground: public IApp
 
 	static void drawShadowMap(Cmd* cmd)
 	{
-		BufferUpdateDesc bufferUpdate = { pBufferMeshShadowProjectionTransforms[0][gFrameIndex] };
+		BufferUpdateDesc bufferUpdate = { pBufferMeshShadowProjectionTransforms[0][0][gFrameIndex] };
 		beginUpdateResource(&bufferUpdate);
 		memcpy(bufferUpdate.pMappedData, &gMeshASMProjectionInfoUniformData[0][gFrameIndex], sizeof(gMeshASMProjectionInfoUniformData[0][gFrameIndex]));
 		endUpdateResource(&bufferUpdate);
@@ -6856,17 +6956,23 @@ class LightShadowPlayground: public IApp
 
 		pASM->PrepareRender(mainViewProjection, false);
 
-		const ASMProjectionData* firstRenderBatchProjection = pASM->m_cache->GetFirstRenderBatchProjection();
-		if (firstRenderBatchProjection)
+		size_t size = 0;
+		ASMProjectionData** renderBatchProjection = pASM->m_cache->GetRenderBatchProjection(size);
+		if (renderBatchProjection != NULL)
 		{
-			gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
-				(firstRenderBatchProjection->mInvViewProjMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+			for (size_t i = 0; i < size; i++)
+			{
+				gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW + i] =
+					(renderBatchProjection[i]->mInvViewProjMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = firstRenderBatchProjection->mViewProjMat * gMeshInfoData[0].mWorldMat;
-			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
+				gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp = renderBatchProjection[i]->mViewProjMat * gMeshInfoData[0].mWorldMat;
+				gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].sampleCount = 1;
 
-			vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
-			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
+				vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
+				gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].windowSize = v2ToF2(windowSize);
+				gVBConstants[gFrameIndex].numViewports = (uint32_t)size + 1;
+			}
+			tf_free(renderBatchProjection);
 		}
 	}
 
@@ -6901,7 +7007,7 @@ class LightShadowPlayground: public IApp
 		gAsmModelUniformBlockData.mPrerenderSearchVector =
 			vec4(pASM->m_longRangePreRender->m_blockerSearchVector, 0.0);
 
-		gAsmModelUniformBlockData.mMiscBool.setX((float)pASM->PreRenderAvailable());
+		gAsmModelUniformBlockData.mMiscBool.setX((float)pASM->PreRenderDone());
 		gAsmModelUniformBlockData.mMiscBool.setY((float)gASMCpuSettings.mEnableParallax);
 		gAsmModelUniformBlockData.mMiscBool.setZ((float)preRenderSwap);
 		gAsmModelUniformBlockData.mPenumbraSize = gASMCpuSettings.mPenumbraSize;
@@ -7014,6 +7120,7 @@ class LightShadowPlayground: public IApp
 					 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gLightUniformData.mLightViewProj * gMeshInfoData[i].mWorldMat;
+				gMeshASMProjectionInfoUniformData[i][gFrameIndex].mViewID = VIEW_SHADOW;
             }
 		}
 
@@ -7024,6 +7131,7 @@ class LightShadowPlayground: public IApp
 		gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject * gMeshInfoData[0].mWorldMat;
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
 		gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
+		gVBConstants[gFrameIndex].numViewports = 2;
 	}
 
 	void Draw() override
@@ -7033,6 +7141,7 @@ class LightShadowPlayground: public IApp
 			waitQueueIdle(pGraphicsQueue);
 			::toggleVSync(pRenderer, &pSwapChain);
 		}
+
 
 		uint32_t swapchainImageIndex;
 		acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
@@ -7065,6 +7174,7 @@ class LightShadowPlayground: public IApp
 
 			vec2 windowSize = vec2(SHADOWMAP_RES, SHADOWMAP_RES);
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
+			gVBConstants[gFrameIndex].numViewports = 2;
 		}
 		else if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
 		{
@@ -7072,6 +7182,7 @@ class LightShadowPlayground: public IApp
 
 			gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp;
 			gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW] = gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA];
+			gVBConstants[gFrameIndex].numViewports = 2;
 		}
 
 		/************************************************************************/
@@ -7144,6 +7255,11 @@ class LightShadowPlayground: public IApp
 			gCurrentGpuProfileToken = gCurrentGpuProfileTokens[gCurrentShadowType];
 
 			cmdBeginGpuFrameProfile(cmd, gCurrentGpuProfileToken);
+			uint32_t numCullingViewports = 2;
+			if (gCurrentShadowType == SHADOW_TYPE_ASM)
+			{
+				numCullingViewports = (uint32_t)pASM->m_cache->m_renderBatch.size() + 1;
+			}
 
 			if (!gAppSettings.mHoldFilteredTriangles)
 			{
@@ -7152,7 +7268,7 @@ class LightShadowPlayground: public IApp
 				triangleFilteringDesc.mNumContainers = gMeshCount;
 				triangleFilteringDesc.mCullClusters = false;
 
-				triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
+				triangleFilteringDesc.mNumCullingViewports = numCullingViewports;
 				triangleFilteringDesc.pViewportObjectSpace = gPerFrameData[gFrameIndex].gEyeObjectSpace;
 
 				triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
@@ -7841,6 +7957,8 @@ class LightShadowPlayground: public IApp
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
 		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[2]);
+		setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * ASM_MAX_TILES_PER_PASS };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMDepthPass);
 		// ASM Fill LOD Clamp
 		setDesc = { pRootSignatureASMFillLodClamp, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetASMFillLodClamp);
@@ -7907,6 +8025,7 @@ class LightShadowPlayground: public IApp
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[2]);
+		removeDescriptorSet(pRenderer, pDescriptorSetASMDepthPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMFillLodClamp);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMCopyDepthQuadPass[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetASMCopyDepthQuadPass[1]);
@@ -8168,8 +8287,15 @@ class LightShadowPlayground: public IApp
 				updateDescriptorSet(pRenderer, i * 2 + 0, pDescriptorSetVBPass[2], 1, objectParams);
 
 				objectParams[0].pName = "objectUniformBlock";
-				objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][i];
+				objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][0][i];
 				updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetVBPass[2], 1, objectParams);
+
+				for (int j = 0; j < ASM_MAX_TILES_PER_PASS; j++)
+				{
+					objectParams[0].pName = "objectUniformBlock";
+					objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][j][i];
+					updateDescriptorSet(pRenderer, i + j * gDataBufferCount, pDescriptorSetASMDepthPass, 1, objectParams);
+				}
 			}
 		}
 		// ASM Fill LOD Clamp
@@ -8190,7 +8316,7 @@ class LightShadowPlayground: public IApp
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetASMCopyDepthQuadPass[0], 1, params);
 			for (uint32_t i = 0; i < gDataBufferCount; ++i)
 			{
-				params[0].pName = "AtlasQuads_CB";
+				params[0].pName = "PackedAtlasQuads_CB";
 				params[0].ppBuffers = &pBufferASMAtlasQuadsUniform[i];
 				updateDescriptorSet(pRenderer, i, pDescriptorSetASMCopyDepthQuadPass[1], 1, params);
 			}
@@ -9463,6 +9589,21 @@ void GuiController::addGui()
 
 		checkbox.pData = &gASMCpuSettings.mEnableParallax;
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax corrected", &checkbox, WIDGET_TYPE_CHECKBOX));
+
+		SliderUintWidget maxTilesPerPass;
+		maxTilesPerPass.mMin = 1;
+		maxTilesPerPass.mMax = 4;
+		maxTilesPerPass.mStep = 1;
+		maxTilesPerPass.pData = &gASMMaxTilesPerPass;
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Max tiles to render per frame", &maxTilesPerPass, WIDGET_TYPE_SLIDER_UINT));
+
+		SliderFloatWidget lightUpdateAngle;
+		lightUpdateAngle.mMin = 0.0f;
+		lightUpdateAngle.mMax = 5.0f;
+		lightUpdateAngle.mStep = 0.01f;
+		lightUpdateAngle.pData = &gLightDirUpdateAngle;
+		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Light Update Angle", &lightUpdateAngle, WIDGET_TYPE_SLIDER_FLOAT));
+
 
 		ButtonWidget button_reset;
 		UIWidget* pResetLightDir = uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Reset Light Dir", &button_reset, WIDGET_TYPE_BUTTON);

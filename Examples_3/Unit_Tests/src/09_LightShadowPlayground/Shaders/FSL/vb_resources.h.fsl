@@ -33,6 +33,7 @@ RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding = 1
 CBUFFER(objectUniformBlock, UPDATE_FREQ_PER_DRAW, b0, binding = 0)
 {
     DATA(float4x4, WorldViewProjMat, None);
+    DATA(uint, ViewID, None);
 };
 
 float4 PackMoments(float4 b)
