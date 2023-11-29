@@ -52,6 +52,10 @@ STRUCT(MeshConstants)
 	DATA(uint, twoSided, None); //0 or 1
 };
 
+#define NUM_CULLING_VIEWPORTS 5
+#define VIEW_CAMERA 0
+#define VIEW_SHADOW 1
+
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
 
 #endif // !SHADER_DEFS_H

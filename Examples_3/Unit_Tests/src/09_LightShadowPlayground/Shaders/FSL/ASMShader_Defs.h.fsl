@@ -40,7 +40,7 @@
 #define gs_ASMDEMTileSize ( gs_ASMTileSize >> gs_ASMDEMDownsampleLevel )
 #define gs_ASMBorderlessTileSize ( gs_ASMTileSize - 2 * gs_ASMTileBorderTexels )
 
-#define gs_ASMDepthAtlasTextureWidth 4096
+#define gs_ASMDepthAtlasTextureWidth 8192
 #define gs_ASMDepthAtlasTextureHeight 4096
 #define gs_ASMDEMAtlasTextureWidth ( gs_ASMDepthAtlasTextureWidth >> gs_ASMDEMDownsampleLevel )
 #define gs_ASMDEMAtlasTextureHeight ( gs_ASMDepthAtlasTextureHeight >> gs_ASMDEMDownsampleLevel )

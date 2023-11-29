@@ -38,7 +38,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID)
 
 	uint numIndices[NUM_CULLING_VIEWPORTS];
 	uint sum = 0;
-
+	
 	UNROLL_N(NUM_CULLING_VIEWPORTS)
 	for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 	{
@@ -51,7 +51,6 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID)
 		RETURN();
 	}
 	uint slot = 0;
-
 
 	UNROLL_N(NUM_CULLING_VIEWPORTS)
 	for (uint j = 0; j < NUM_CULLING_VIEWPORTS; ++j)
