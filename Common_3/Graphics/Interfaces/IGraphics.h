@@ -2897,18 +2897,6 @@ typedef struct RendererDesc
 #if defined(VULKAN) && defined(ANDROID)
 	bool mPreferVulkan;
 #endif
-	// The `ShaderServer` is a background TCP server that accepts requests from an IDE build script to allow runtime-reloading of FSL shaders.
-	// This is done with networking so that `ShaderServer` can be used on all supported PC/mobile/console platforms. 
-	// On some platforms, running the server has several non-trivial implications that may interfere with development if the application is 
-	// unable and uninterested in connecting to a network (e.g. The user is prompted via a GUI to connect to a network).
-	// In order to allow you to disable this behaviour (and the `ShaderServer` functionality in general), this flag is provided.
-	// By default, `ShaderServer` is enabled and only by setting this flag to `true` can it be disabled. This is to make it as automatic as possible.
-	// The preferred method of enabling/disabling ShaderServer is via the `EnableShaderServer` option in the `FSLShader` IDE configuration panel.
-	// The application reads the options in `FSLShader` via a file that is written during the IDE build process. If the IDE doesn't support configuring
-	// `ShaderServer` via the `FSLShader` IDE configuration panel, then this flag is provided to allow `ShaderServer` to be disabled in all cases.
-	// Also, if `ShaderServer` code is interfering with debugging (due to threads/networking), then it can be temporarily disabled via this flag.
-	// NOTE: This flag overrides the behaviour specified by the `EnableShaderServer` field.
-	bool mDisableShaderServer;
 } RendererDesc;
 
 typedef enum GpuVendor

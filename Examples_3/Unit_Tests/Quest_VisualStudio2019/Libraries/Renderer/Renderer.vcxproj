@@ -19,8 +19,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.c" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp" />
@@ -33,7 +31,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IGraphics.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OS\OS.vcxproj">

@@ -10,12 +10,6 @@
     <Filter Include="Graphics\Vulkan">
       <UniqueIdentifier>{35b05cf3-6777-4f3c-b5fe-2b3d0ef89507}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\ShaderServer">
-      <UniqueIdentifier>{605d0966-5b20-413b-be3c-44eeb939e260}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Renderer">
-      <UniqueIdentifier>{cb78ab30-6a09-4037-9f6c-a3936542959e}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Resources\ResourceLoader">
       <UniqueIdentifier>{b66fbc2b-b94b-42c2-a3bd-46fcbbe772eb}</UniqueIdentifier>
     </Filter>
@@ -63,12 +57,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
       <Filter>Graphics\Vulkan</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.c">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.cpp">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
       <Filter>Resources\ResourceLoader</Filter>
     </ClCompile>
@@ -98,9 +86,6 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
       <Filter>Graphics\Vulkan</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h">
-      <Filter>Renderer\ShaderServer</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

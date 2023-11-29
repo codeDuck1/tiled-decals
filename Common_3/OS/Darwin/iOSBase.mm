@@ -652,13 +652,6 @@ char benchmarkOutput[1024] = { "\0" };
 	{
 		togglePlatformUI(); 
 	}
-	
-	extern bool platformShaderServerShouldQuit(void);
-	if (platformShaderServerShouldQuit())
-	{
-		[self shutdown];
-		exit(0);
-	}
 
 #ifdef AUTOMATED_TESTING
 	extern bool gAutomatedTestingScriptsFinished;

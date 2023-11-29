@@ -104,11 +104,6 @@
 		997C838128A217B60080C097 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */; };
 		B20011FC28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
 		B20011FD28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
-		B2090A9629FAD95E00E5289F /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2090A9329FAD95E00E5289F /* Network.c */; };
-		B2090A9729FAD95E00E5289F /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2090A9329FAD95E00E5289F /* Network.c */; };
-		B2090A9829FAD95E00E5289F /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = B2090A9429FAD95E00E5289F /* Network.h */; };
-		B2090A9929FAD95E00E5289F /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2090A9529FAD95E00E5289F /* ShaderServer.cpp */; };
-		B2090A9A29FAD95E00E5289F /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2090A9529FAD95E00E5289F /* ShaderServer.cpp */; };
 		B21B9D4523F561A9003EBFAC /* ProfilerBase.h in Headers */ = {isa = PBXBuildFile; fileRef = B21B9D3D23F561A9003EBFAC /* ProfilerBase.h */; };
 		B21B9D4823F561A9003EBFAC /* GpuProfiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B21B9D3F23F561A9003EBFAC /* GpuProfiler.cpp */; };
 		B21B9D4923F561A9003EBFAC /* GpuProfiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B21B9D3F23F561A9003EBFAC /* GpuProfiler.cpp */; };
@@ -430,9 +425,6 @@
 		95464A652899D721003FE481 /* DependencyTracking.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = DependencyTracking.cpp; sourceTree = "<group>"; };
 		995021932824EB5F009266F5 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_aarch64_iOS.c; path = ../OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_iOS.c; sourceTree = "<group>"; };
 		B20011FB28770F7F00193A34 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = ../Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
-		B2090A9329FAD95E00E5289F /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Network.c; sourceTree = "<group>"; };
-		B2090A9429FAD95E00E5289F /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Network.h; sourceTree = "<group>"; };
-		B2090A9529FAD95E00E5289F /* ShaderServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ShaderServer.cpp; sourceTree = "<group>"; };
 		B21B9D3D23F561A9003EBFAC /* ProfilerBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProfilerBase.h; sourceTree = "<group>"; };
 		B21B9D3F23F561A9003EBFAC /* GpuProfiler.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = GpuProfiler.cpp; sourceTree = "<group>"; };
 		B21B9D4023F561A9003EBFAC /* GpuProfiler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GpuProfiler.h; sourceTree = "<group>"; };
@@ -732,17 +724,6 @@
 				81FF8E292237A9D30009402D /* InputSystem.cpp */,
 			);
 			name = Input;
-			sourceTree = "<group>";
-		};
-		B2090A9229FAD95E00E5289F /* ShaderServer */ = {
-			isa = PBXGroup;
-			children = (
-				B2090A9329FAD95E00E5289F /* Network.c */,
-				B2090A9429FAD95E00E5289F /* Network.h */,
-				B2090A9529FAD95E00E5289F /* ShaderServer.cpp */,
-			);
-			name = ShaderServer;
-			path = ../Renderer/ShaderServer;
 			sourceTree = "<group>";
 		};
 		B21B9D3C23F561A9003EBFAC /* Profiler */ = {
@@ -1189,7 +1170,6 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
-				B2090A9229FAD95E00E5289F /* ShaderServer */,
 				95464A652899D721003FE481 /* DependencyTracking.cpp */,
 				EDF77C0E287593F1003A3168 /* GPUConfig.cpp */,
 				ED2C4D3528756FA800D3CD40 /* IGraphics.h */,
@@ -1295,7 +1275,6 @@
 				B26D70952696322E00E24E41 /* lctype.h in Headers */,
 				B21B9D5023F561A9003EBFAC /* ProfilerHTML.h in Headers */,
 				B2B33B71297FD7D400A5D377 /* portability_macros.h in Headers */,
-				B2090A9829FAD95E00E5289F /* Network.h in Headers */,
 				B26D708F2696322E00E24E41 /* ldebug.h in Headers */,
 				654D979521E922F400113964 /* Rig.h in Headers */,
 				ED2C4D3628756FA800D3CD40 /* IGraphics.h in Headers */,
@@ -1562,7 +1541,6 @@
 				B285F8A7276D047800D015CE /* clusterizer.cpp in Sources */,
 				5C172FF021414CC60074EE71 /* MetalMemoryAllocatorImpl.h in Sources */,
 				B26D707D2696322E00E24E41 /* lctype.c in Sources */,
-				B2090A9A29FAD95E00E5289F /* ShaderServer.cpp in Sources */,
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
 				5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */,
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
@@ -1589,7 +1567,6 @@
 				81856F0F229D729000F3A92B /* (null) in Sources */,
 				654D97B921E92F8700113964 /* Clip.cpp in Sources */,
 				B26D70622696322D00E24E41 /* ldump.c in Sources */,
-				B2090A9729FAD95E00E5289F /* Network.c in Sources */,
 				5C172FF721414CC60074EE71 /* Log.c in Sources */,
 				81856F03229D729000F3A92B /* (null) in Sources */,
 				B26D70722696322E00E24E41 /* lopcodes.c in Sources */,
@@ -1700,7 +1677,6 @@
 				B2B33B7F297FD7D400A5D377 /* fse_decompress.c in Sources */,
 				B26D70472696322D00E24E41 /* lparser.c in Sources */,
 				B26D70962696322E00E24E41 /* lundump.c in Sources */,
-				B2090A9929FAD95E00E5289F /* ShaderServer.cpp in Sources */,
 				B285F8A2276D047800D015CE /* spatialorder.cpp in Sources */,
 				B280ED4D2902962300E29778 /* Screenshot.cpp in Sources */,
 				B26D6FFD2696320400E24E41 /* LuaSystem.cpp in Sources */,
@@ -1727,7 +1703,6 @@
 				B26D70562696322D00E24E41 /* linit.c in Sources */,
 				B26D70692696322E00E24E41 /* ltablib.c in Sources */,
 				B26D70752696322E00E24E41 /* lobject.c in Sources */,
-				B2090A9629FAD95E00E5289F /* Network.c in Sources */,
 				B285F891276D047800D015CE /* vfetchoptimizer.cpp in Sources */,
 				B26D70AC2696323700E24E41 /* imgui_demo.cpp in Sources */,
 				B285F8A6276D047800D015CE /* clusterizer.cpp in Sources */,

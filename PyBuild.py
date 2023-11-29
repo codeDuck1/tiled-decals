@@ -54,9 +54,6 @@ failedTests = [] #holds all failed tests
 maxIdleTime = 120  #2 minutes of max idle time with cpu usage null
 benchmarkFiles = {}
 
-# Appium does not work on OSX < 11, disabled until we are testing on more modern macOS versions
-USING_APPIUM = False
-
 # On Python 3.9 and above __file__ is already the absolute path,
 # using this apporach for backwards compatibility
 THE_FORGE_ABSOLUTE_PATH = os.path.dirname(os.path.abspath(__file__))
@@ -854,7 +851,7 @@ RET_CODE_NORMAL = 0
 RET_CODE_CRITICAL_ERROR = 0xFF
 RET_CODE_SCREENSHOT_TEST_FAILED = 0xF0
 
-def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):	
+def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
 	shouldWarn = False
 
@@ -876,19 +873,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 			else :
 				osxApps.append(proj)
 
-	#if specific ios id was passed then run for that device
-	#otherwise run on first device available
 	if iosTesting:
 		appsToTest = iosApps
-		if not iosDeviceId or iosDeviceId == '-1':
-			lines = subprocess.check_output(['ios-deploy', '--detect', '--timeout', '1']).decode().splitlines()
-			for line in lines[1:]:
-				if 'WIFI' not in line:
-					iosDeviceId = line.strip().split(' ')[2]
-					break
-			else:
-				msg = "\n".join(lines)
-				raise RuntimeError(f'Failed to find suitable iOS device from output: \n{msg}')
 
 	if macOSTesting:
 		appsToTest.extend(osxApps)
@@ -907,7 +893,6 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				print(f"Failed to delete {fullPath} due to {e.message}")
 
 	for app in appsToTest:
-		app = str(Path(app).absolute())
 		leaksDetected = False
 		screenshotTestingPassed = True
 		#get working directory (excluding the xcodeproj in path)
@@ -931,70 +916,29 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 
 		if is_iOS:
 			has_device_id = not iosDeviceId == "-1" and not iosDeviceId == ""
+
+			#if specific ios id was passed then run for that device
+			#otherwise run on first device available
+			#print iosDeviceId
+			command = ["ios-deploy","--uninstall","-b",filename + ".app","-I", "-v"]
+			if has_device_id:
+				command.append("--id")
+				command.append(iosDeviceId)
+
+			#run with benchmarking mode if specified
+			if benchmarkFrames > 0:
+				command.append("-a")
+				command.append("-b")
+				command.append(str(benchmarkFrames))
+
+			# enable Metal validation layer on iOS
+			command += ["-s", "MTL_SHADER_VALIDATION=1"]
+			command += ["-s", "MTL_DEBUG_LAYER=1"]
+
+			retCode = ExecuteTest(command, filename, False,printStdout=True, is_iOS=True)
+
 			bundleID = GetBundleIDFromIOSApp(filename + ".app")
 
-			if USING_APPIUM:
-				# In Python imports are cached so this will only actually import once
-				from appium import webdriver
-				
-				ios_args = []
-				if benchmarkFrames > 0:
-					ios_args += ['-b', str(benchmarkFrames)]
-
-				driver = webdriver.Remote('http://localhost:4723', {
-					'automationName': 'XCUITest',
-					'platformName': 'iOS',
-					"udid": iosDeviceId,
-					"bundleId": bundleID,
-					'app': str(Path(app).absolute()),
-					'processArguments': {
-						'args': ios_args, 
-						# force Metal validation layer for iOS
-						'env': {'METAL_DEVICE_WRAPPER_TYPE': '1'}
-					},
-					"autoDismissAlerts": "true",
-				})
-	
-				now = time.time()
-				end = now + maxIdleTime
-				while driver.query_app_state(bundleID) >= 2 and time.time() < end:
-					time.sleep(0.1)
-				returnCode = 0
-				if driver.query_app_state(bundleID) >= 2:
-					driver.quit()
-					returnCode = 1
-	
-				retCode = CheckTest(
-					(returnCode, b'', b''), 
-					app, 
-					gpuLine='', 
-					check_ub_error=False, 
-					is_iOS=True, 
-					elapsedTime=time.time() - now
-				)
-			else:
-				has_device_id = not iosDeviceId == "-1" and not iosDeviceId == ""
-	
-				#if specific ios id was passed then run for that device
-				#otherwise run on first device available
-				#print iosDeviceId
-				command = ["ios-deploy","--uninstall","-b",filename + ".app","-I", "-v"]
-				if has_device_id:
-					command.append("--id")
-					command.append(iosDeviceId)
-	
-				#run with benchmarking mode if specified
-				if benchmarkFrames > 0:
-					command.append("-a")
-					command.append("-b")
-					command.append(str(benchmarkFrames))
-	
-				# enable Metal validation layer on iOS
-				command += ["-s", "MTL_SHADER_VALIDATION=1"]
-				command += ["-s", "MTL_DEBUG_LAYER=1"]
-	
-				retCode = ExecuteTest(command, filename, False,printStdout=True, is_iOS=True)
-	
 			if bundleID != "":
 				if os.path.exists("./Library"):
 					shutil.rmtree("./Library")
@@ -1077,8 +1021,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 
 			leaksDetected = FindMemoryLeaks(memleakFile)
 
-		#strip ./ from path and ensure utPath is relative to current directory
-		utPath = utPath.replace(currDir, '')
+		#strip ./ from path
 		utPath = utPath.strip('./')
 		utPath = utPath.replace("/", os.sep)
 
