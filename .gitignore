@@ -51,6 +51,9 @@
 *.userosscache
 *.sln.docstates
 
+# Pycharm IDE files
+**.idea
+
 # Android build artifacts
 Examples_3/Unit_Tests/Android_VisualStudio2017/Android-*
 Examples_3/Unit_Tests/Android_VisualStudio2019/Android-*
@@ -96,6 +99,11 @@ PBR.zip
 **/Metal/Binary/
 **/D3D12/Compiled/
 **/Shaders/Compiled/
+
+# ShaderServer
+**/shader-server.txt
+**/device-ip.txt
+**/host-ip.txt
 
 # MacOS Common Shaders
 Examples_3/Aura/macOS Xcode/The-Forge/Shaders/

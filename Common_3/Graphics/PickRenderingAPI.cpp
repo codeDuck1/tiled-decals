@@ -503,6 +503,9 @@ void updatePlatformParameters(Renderer* pRenderer)
 	}
 }
 
+extern bool platformInitShaderServer();
+extern void platformExitShaderServer();
+
 void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
 {
 	ASSERT(ppRenderer);
@@ -546,14 +549,42 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 
 	// Update platform properties
 	updatePlatformParameters(*ppRenderer);
+
+	// ShaderServer on iOS can cause a network popup to be shown that stops the world until dismissed
+	// by physically clicking the dismiss button. Until we are using Appium in Jenkins to click the button
+	// for us, we disable ShaderServer for iOS Jenkins.
+#if defined(AUTOMATED_TESTING) && defined(TARGET_IOS)
+	const bool disableShaderServer = true;
+#else
+    const bool disableShaderServer = pSettings->mDisableShaderServer;
+#endif
+
+	if (!disableShaderServer)
+	{
+		if (!platformInitShaderServer())
+		{
+			LOGF(eERROR, "Failed to initialize ShaderServer");
+			ASSERT(false);
+		}
+	}
+	else
+	{
+		LOGF(
+			eWARNING,
+			"ShaderServer is DISABLED. Shaders will not be updated dynamically on the device "
+			"when they are recompiled on the host. If this behaviour is desired then you can ignore this warning. "
+			"If you want to re-enable ShaderServer you need to set `RendererDesc.mDisableShaderServer = false` when calling `initRenderer`. "
+			"This message is here to remind everyone to re-enable ShaderServer if it has been disabled for whatever reason."
+		);
+	}
 }
 
 void exitRenderer(Renderer* pRenderer)
 {
 	ASSERT(pRenderer);
 
+	platformExitShaderServer();
 	exitRendererAPI(pRenderer, pRenderer->mRendererApi);
-
 	clearPlatformParameters();
 
 	gD3D11Unsupported = false;

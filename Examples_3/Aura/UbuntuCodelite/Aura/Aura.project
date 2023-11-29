@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CodeLite_Project Name="Aura" InternalType="Console" Version="10.0.0">
+<CodeLite_Project Name="Aura" InternalType="Console" Version="11000">
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
@@ -198,7 +198,9 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_MID)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_EXM)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC_EXM)/*.fsl), $(fsl) $(file);)
+	python3 ../../../../Common_3/Tools/ForgeShadingLanguage/server/upload.py -b $(DST)/CompiledShaders/
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

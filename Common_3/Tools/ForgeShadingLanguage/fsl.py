@@ -24,7 +24,7 @@
 FSL shader generator tool
 """
 
-import os, sys, argparse, subprocess, time
+import os, sys, argparse
 from inspect import currentframe, getframeinfo
 from multiprocessing import Pool, cpu_count
 
@@ -68,19 +68,23 @@ def get_args():
     parser.add_argument('--rootSignature', default=None)
     parser.add_argument('--incremental', default=False, action='store_true')
     parser.add_argument('--mp', type=int, default=-1)
+    parser.add_argument('--no-upload', default=False, action='store_true', help='skip writing `updated.txt` file in `binaryDestination` that is consumed by `upload.py`')
     args = parser.parse_args()
     if args.language:
         args.language = args.language.split()
     return args
 
+def binary_declaration_filename(binary, platform):
+    out_filename = binary.filename
+    if platform == Platforms.MACOS or platform == Platforms.IOS:
+        out_filename += '.metal'
+    return out_filename
+
 def process_binary_declaration(job):
 
     args, regen, binary, platform, dst_dir, bin_dir = job
 
-    out_filename = binary.filename
-
-    if platform == Platforms.MACOS or platform == Platforms.IOS:
-        out_filename += '.metal'
+    out_filename = binary_declaration_filename(binary, platform)
 
     # generate
     out_filepath = os.path.normpath(os.path.join(dst_dir, out_filename)).replace(os.sep, '/')
@@ -173,9 +177,10 @@ def main():
             deps.write(':{}\n\n'.format(os.path.normpath(os.path.abspath(args.fsl_input)).replace(os.sep, '/')))
             deps.write('\n'.join( '\n'.join(kv[1]) for kv in fsl_dependencies.items() ))
 
+    to_send = []
     jobs = {stage: [] for stage in Stages}
     for platform in platforms:
-    
+
         # Create per-platform subdirectories
         dst_dir = os.path.join(args.destination, platform.name)
         os.makedirs(dst_dir, exist_ok=True)
@@ -184,10 +189,13 @@ def main():
             bin_dir = os.path.join(args.binaryDestination, platform.name)
             os.makedirs(bin_dir, exist_ok=True)
 
-        for binary in binary_declarations:
-            job = (args, regen, binary, platform, dst_dir, bin_dir)
-            jobs[binary.stage] += [job]
+            for binary in binary_declarations:
+                job = (args, regen, binary, platform, dst_dir, bin_dir)
+                jobs[binary.stage] += [job]
+                rel = os.path.join(platform.name, binary_declaration_filename(binary, platform)).replace(os.sep, '/')
+                to_send.append(rel)
     exit_code = 0
+
     if args.mp:
         nprocess = cpu_count() if args.mp == -1 else args.mp
         for stagejobs in jobs.values():
@@ -204,7 +212,13 @@ def main():
                 if ret != 0: 
                     exit_code = ret
 
+    if args.compile and to_send and not args.no_upload:
+        with open(os.path.join(args.binaryDestination, 'updated.txt'), 'a') as f:
+            for p in to_send:
+                f.write(p)
+                f.write('\n')
     return exit_code
+
 
 if __name__ == '__main__':
     sys.exit(main())

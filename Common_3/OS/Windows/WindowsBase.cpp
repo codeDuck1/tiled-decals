@@ -704,6 +704,10 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 		
+		extern bool platformShaderServerShouldQuit(void);
+		if (platformShaderServerShouldQuit())
+			quit = true;
+
 #ifdef AUTOMATED_TESTING
 		extern bool gAutomatedTestingScriptsFinished;
 		// wait for the automated testing if it hasn't managed to finish in time

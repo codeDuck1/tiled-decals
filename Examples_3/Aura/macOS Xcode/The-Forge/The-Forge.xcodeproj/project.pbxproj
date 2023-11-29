@@ -107,6 +107,11 @@
 		995021902824EB34009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */; };
 		B20012082877103E00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20012072877103E00193A34 /* imgui_tables.cpp */; };
 		B20012092877103E00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20012072877103E00193A34 /* imgui_tables.cpp */; };
+		B2090A8729FAD93900E5289F /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2090A8429FAD93900E5289F /* Network.c */; };
+		B2090A8829FAD93900E5289F /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2090A8429FAD93900E5289F /* Network.c */; };
+		B2090A8929FAD93900E5289F /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = B2090A8529FAD93900E5289F /* Network.h */; };
+		B2090A8A29FAD93900E5289F /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2090A8629FAD93900E5289F /* ShaderServer.cpp */; };
+		B2090A8B29FAD93900E5289F /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2090A8629FAD93900E5289F /* ShaderServer.cpp */; };
 		B210D42C299D831A002C1112 /* UnixFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B210D42B299D831A002C1112 /* UnixFileSystem.c */; };
 		B210D42D299D831A002C1112 /* UnixFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B210D42B299D831A002C1112 /* UnixFileSystem.c */; };
 		B2244DDF27B853DC00F19A33 /* impl_x86_macos.c in Sources */ = {isa = PBXBuildFile; fileRef = B2244DDE27B853DC00F19A33 /* impl_x86_macos.c */; };
@@ -445,6 +450,9 @@
 		9564C05F2899D65800FBF47F /* DependencyTracking.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = DependencyTracking.cpp; sourceTree = "<group>"; };
 		9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_aarch64_iOS.c; path = OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_iOS.c; sourceTree = "<group>"; };
 		B20012072877103E00193A34 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
+		B2090A8429FAD93900E5289F /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Network.c; sourceTree = "<group>"; };
+		B2090A8529FAD93900E5289F /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Network.h; sourceTree = "<group>"; };
+		B2090A8629FAD93900E5289F /* ShaderServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ShaderServer.cpp; sourceTree = "<group>"; };
 		B210D42B299D831A002C1112 /* UnixFileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = UnixFileSystem.c; sourceTree = "<group>"; };
 		B2244DDE27B853DC00F19A33 /* impl_x86_macos.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_x86_macos.c; path = OS/ThirdParty/OpenSource/cpu_features/src/impl_x86_macos.c; sourceTree = "<group>"; };
 		B2244DE227B854A000F19A33 /* CPUConfig.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = CPUConfig.cpp; path = ../OS/CPUConfig.cpp; sourceTree = "<group>"; };
@@ -750,6 +758,17 @@
 			);
 			name = Input;
 			path = ../Application;
+			sourceTree = "<group>";
+		};
+		B2090A8329FAD93900E5289F /* ShaderServer */ = {
+			isa = PBXGroup;
+			children = (
+				B2090A8429FAD93900E5289F /* Network.c */,
+				B2090A8529FAD93900E5289F /* Network.h */,
+				B2090A8629FAD93900E5289F /* ShaderServer.cpp */,
+			);
+			name = ShaderServer;
+			path = ../Renderer/ShaderServer;
 			sourceTree = "<group>";
 		};
 		B2244DDD27B853BE00F19A33 /* cpu_features */ = {
@@ -1196,6 +1215,7 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
+				B2090A8329FAD93900E5289F /* ShaderServer */,
 				EDD52FA2291D2E5300FA33CA /* IVisibilityBuffer.h */,
 				ED9F93032913E0550031E7CA /* VisibilityBuffer */,
 				9564C05F2899D65800FBF47F /* DependencyTracking.cpp */,
@@ -1297,6 +1317,7 @@
 			files = (
 				B280ED67290297C100E29778 /* IScreenshot.h in Headers */,
 				B2B33B11297FD6E600A5D377 /* zstd_internal.h in Headers */,
+				B2090A8929FAD93900E5289F /* Network.h in Headers */,
 				B2B33B0D297FD6E600A5D377 /* pool.h in Headers */,
 				B2B33AEA297FD6C000A5D377 /* zstd_decompress_block.h in Headers */,
 				550F7A7128007807007F29D2 /* stb_ds.h in Headers */,
@@ -1602,6 +1623,7 @@
 				5C172FF021414CC60074EE71 /* MetalMemoryAllocatorImpl.h in Sources */,
 				B2B33B1E297FD6E600A5D377 /* threading.c in Sources */,
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
+				B2090A8B29FAD93900E5289F /* ShaderServer.cpp in Sources */,
 				5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */,
 				B285F8BE276D051600D015CE /* indexcodec.cpp in Sources */,
 				B285F8CE276D051600D015CE /* vfetchoptimizer.cpp in Sources */,
@@ -1627,6 +1649,7 @@
 				B2D8BF6F269639DA009EE13D /* imgui_demo.cpp in Sources */,
 				995021902824EB34009266F5 /* impl_aarch64_iOS.c in Sources */,
 				E967DE3D233B0A2C0032E4BA /* DarwinLog.c in Sources */,
+				B2090A8829FAD93900E5289F /* Network.c in Sources */,
 				81FF8E2D2237A9D30009402D /* InputSystem.cpp in Sources */,
 				B2D8BF2126963987009EE13D /* lvm.c in Sources */,
 				B2F2AACE23FA9C2B006A0A66 /* GpuProfiler.cpp in Sources */,
@@ -1660,6 +1683,7 @@
 				B2B33AE0297FD6C000A5D377 /* zstd_decompress.c in Sources */,
 				B2D8BF4326963988009EE13D /* lopcodes.c in Sources */,
 				5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */,
+				B2090A8A29FAD93900E5289F /* ShaderServer.cpp in Sources */,
 				B2D8BF0E26963987009EE13D /* ltable.c in Sources */,
 				81856F13229D72EF00F3A92B /* (null) in Sources */,
 				B2B33B15297FD6E600A5D377 /* error_private.c in Sources */,
@@ -1746,6 +1770,7 @@
 				B231A24E23F40207006D7450 /* ProfilerBase.cpp in Sources */,
 				B285F8C1276D051600D015CE /* vcacheoptimizer.cpp in Sources */,
 				E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */,
+				B2090A8729FAD93900E5289F /* Network.c in Sources */,
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				B285F8C5276D051600D015CE /* vcacheanalyzer.cpp in Sources */,
 				B2D8BF2026963987009EE13D /* lvm.c in Sources */,
