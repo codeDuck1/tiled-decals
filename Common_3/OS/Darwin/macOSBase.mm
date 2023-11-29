@@ -775,6 +775,17 @@ char benchmarkOutput[1024] = { "\0" };
 		togglePlatformUI(); 
 	}
 
+	extern bool platformShaderServerShouldQuit(void);
+	if (platformShaderServerShouldQuit())
+	{
+		for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
+		{
+			[window close];
+		}
+
+		[NSApp terminate:nil];
+	}
+
 #ifdef AUTOMATED_TESTING
 	extern bool gAutomatedTestingScriptsFinished;
 	// wait for the automated testing if it hasn't managed to finish in time

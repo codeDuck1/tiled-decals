@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Project Name="Renderer" InternalType="Library" Version="11000">
+  <VirtualDirectory Name="ShaderServer">
+    <File Name="../../../../Common_3/Renderer/ShaderServer/ShaderServer.cpp"/>
+    <File Name="../../../../Common_3/Renderer/ShaderServer/Network.h"/>
+    <File Name="../../../../Common_3/Renderer/ShaderServer/Network.c"/>
+  </VirtualDirectory>
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00010001N0005Debug000000000000]]>

@@ -314,8 +314,10 @@ shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_PANINI)/*.fsl), $(fsl) $(file);)
+	python3 ../../../../Common_3/Tools/ForgeShadingLanguage/server/upload.py -b $(DST)/CompiledShaders/
 
-AS=$(CC) -O3 -c</CustomPreBuild>
+AS=$(CC) -O3 -c
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -368,8 +370,7 @@ shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_PANINI)/*.fsl), $(fsl) $(file);)
 
-AS=$(CC) -O3 -c
-</CustomPreBuild>
+AS=$(CC) -O3 -c</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
