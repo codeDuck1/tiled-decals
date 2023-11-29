@@ -16,8 +16,21 @@
   <ItemGroup>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\magnify.frag.fsl" />
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\magnify.vert.fsl" />
+    <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\resources.h.fsl" />
+    <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.frag.fsl" />
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua" />
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

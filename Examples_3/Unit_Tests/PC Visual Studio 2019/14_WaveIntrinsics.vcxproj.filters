@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{aedd52c0-0fda-4b7a-90b0-1e20f385c976}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{80709300-1073-48e3-8dfa-c8bbf50a8117}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\14_WaveIntrinsics\14_WaveIntrinsics.cpp" />
@@ -28,5 +31,32 @@
     <FSLShader Include="..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

@@ -17,6 +17,17 @@
     <File Name="../../src/14_WaveIntrinsics/Shaders/FSL/wave.vert.fsl"/>
     <File Name="../../src/14_WaveIntrinsics/Shaders/FSL/ShaderList.fsl"/>
   </VirtualDirectory>
+  <VirtualDirectory Name="Scripts">
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua" />
+    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua" />
+  </VirtualDirectory>
   <Dependencies Name="Debug">
     <Project Name="OS"/>
     <Project Name="Renderer"/>
@@ -82,6 +93,7 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>
@@ -155,6 +167,7 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
       </PostBuild>
       <CustomBuild Enabled="no">
         <RebuildCommand/>

@@ -7,6 +7,9 @@
     <Filter Include="Shaders">
       <UniqueIdentifier>{0fdac11f-991d-430a-96d7-6b0752a69085}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{3cbc1acb-d2f0-4107-a487-a73cadf71d54}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\14_WaveIntrinsics\14_WaveIntrinsics.cpp" />
@@ -14,6 +17,9 @@
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\magnify.vert.fsl">
+      <Filter>Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\resources.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\ShaderList.fsl">
@@ -25,5 +31,32 @@
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

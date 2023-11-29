@@ -113,6 +113,14 @@ enum RenderMode
 };
 int32_t gRenderModeToggles = 0;
 
+const char* gTestScripts[] =
+{
+	"Test_WaveGetLaneIndex.lua", "Test_WaveIsFirstLane.lua", "Test_WaveGetMaxActiveIndex.lua",
+	"Test_WaveActiveBallot.lua", "Test_WaveReadLaneFirst.lua", "Test_WaveActiveSum.lua",
+	// Test_Normal.lua is in the end so that Test_Default outputs identical screenshots for all APIs.
+	"Test_WavePrefixSum.lua", "Test_QuadReadAcross.lua", "Test_Normal.lua",
+};
+
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
@@ -244,6 +252,12 @@ class WaveIntrinsics: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
+		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		LuaScriptDesc scriptDescs[numScripts] = {};
+		for (uint32_t i = 0; i < numScripts; ++i)
+			scriptDescs[i].pScriptFileName = gTestScripts[i];
+		luaDefineScripts(scriptDescs, numScripts);
+
 		const char* ppGpuProfilerName[1] = { "Graphics" };
 
 		// Initialize micro profiler and its UI.
@@ -280,7 +294,20 @@ class WaveIntrinsics: public IApp
 			modeToggle.mRadioId = i;
 			luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
 		}
-
+		// Radio button doesn't register any function to set it.
+		// Also radio buttons label is unusable in Lua script.
+#ifdef AUTOMATED_TESTING
+		DropdownWidget ddRenderMode;
+		static const char* shorterLabels[RenderModeCount] = {
+			"Normal", "WaveGetLaneIndex", "WaveIsFirstLane",
+			"WaveGetMaxActiveIndex", "WaveActiveBallot", "WaveReadLaneFirst",
+			"WaveActiveSum", "WavePrefixSum", "QuadReadAcross",
+		};
+		ddRenderMode.pData = (uint32_t*)&gRenderModeToggles;
+		ddRenderMode.pNames = shorterLabels;
+		ddRenderMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]);
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
+#endif
 		InputSystemDesc inputDesc = {};
 		inputDesc.pRenderer = pRenderer;
 		inputDesc.pWindow = pWindow;
