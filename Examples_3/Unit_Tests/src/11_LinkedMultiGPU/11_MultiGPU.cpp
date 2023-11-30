@@ -149,7 +149,7 @@ bool             gMultiGPURestart = false;
 bool             gMultiGpuAvailable = false;
 float* pSpherePoints;
 
-const char* gTestScripts[] = { "Test0.lua", "Test1.lua" };
+const char* gTestScripts[] = { "Test0.lua" };
 uint32_t gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)
@@ -172,6 +172,8 @@ class MultiGPU : public IApp
 public:
 	bool Init()
 	{
+		gPaniniParams = {};
+
 		gMultiGPU = gMultiGpuUi;
 
 		// FILE PATHS
@@ -996,7 +998,7 @@ public:
 		gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
 	}
 
-	const char* GetName() { return "11_MultiGPU"; }
+	const char* GetName() { return "11_LinkedMultiGPU"; }
 
 	bool addSwapChain()
 	{
