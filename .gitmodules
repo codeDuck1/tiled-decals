@@ -42,5 +42,5 @@
 #Custom-Middleware/Ephemeris : master
 ## Custom-Middleware Repo next to Forge. Used by Jenkins.
 
-#JenkinsReferenceImages : master
+#JenkinsReferenceImages : ut11-linked-gpus-issues
 ## JenkinsReferenceImages Repo next to Forge. Used by Jenkins.
