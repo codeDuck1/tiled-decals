@@ -871,6 +871,17 @@ public:
 			return false;
 		}
 
+#ifdef SCARLETT
+		//On scarlett this tests fails with an erroneous validation error during resource translation
+		//We want to avoid enabling common state promotion for xbox so we will just disable the validation error for this unit test.
+		LOGF(LogLevel::eWARNING, "Disabling the validation error for resource translation.");
+		const uint32_t	resourceTranslationErrorId = 0xD51D6921;
+		extern void hook_disable_debug_error_break_and_output(ID3D12Device* pDevice, uint32_t errorId);
+		hook_disable_debug_error_break_and_output(pRenderer->mDx.pDevice, resourceTranslationErrorId); //Disables the invalid resource state error being hit in UT 15a since we don't want to enable common state promotion on xbox.
+		const uint32_t statePromotionErrorId = 0x778F7D26;
+		hook_disable_debug_error_break_and_output(pRenderer->mDx.pDevice, statePromotionErrorId); //Disables the error message that prompts enabling common state promotion since we don't want to enable it for xbox
+#endif // SCARLETT
+
 		//turn off by default depending on gpu config rules
 		gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
 		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
@@ -2564,7 +2575,7 @@ public:
 			queuePresent(pGraphicsQueue, &presentDesc);
 			flipProfiler();
 		}
-
+			
 		++gFrameCount;
 	}
 
