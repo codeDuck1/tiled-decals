@@ -34,14 +34,19 @@ STRUCT(PsIn)
 
 STRUCT(PsOut)
 {
+#ifdef USE_FLOAT4_VSM_RT
+	DATA(float4, Moments, SV_Target0);
+#else
 	DATA(float2, Moments, SV_Target0);
+#endif
 };
 
 PsOut PS_MAIN( PsIn In )
 {
 	INIT_MAIN;
 	float d = In.Position.z;
-	PsOut Out = {float2(0, 0)};
-	Out.Moments = float2(d, d*d);
+	PsOut Out;
+	Out.Moments.x = d;
+	Out.Moments.y = d * d;
 	RETURN(Out);
 }

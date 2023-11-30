@@ -90,9 +90,9 @@
 #define ASM_MAX_TILES_PER_PASS (ASM_MAX_TILES_HORIZONTAL * ASM_MAX_TILES_VERTICAL)
 
 #define FOREACH_SETTING(X) \
+	X(AddGeometryPassThrough, 0) \
 	X(BindlessSupported , 1) \
-	X(MSAASampleCount, 2) \
-	X(AddGeometryPassThrough, 0)
+	X(MSAASampleCount, 2)
 
 #define GENERATE_ENUM(x,y) x,
 #define GENERATE_STRING(x,y) #x,
@@ -565,7 +565,7 @@ typedef struct CameraUniform
 {
 	mat4  mView;
 	mat4  mProject;
-    mat4  mViewProject;
+	mat4  mViewProject;
 	mat4  mInvView;
 	mat4  mInvProj;
 	mat4  mInvViewProject;
@@ -698,6 +698,7 @@ static float asmCurrentTime = 0.0f;
 
 static bool sShouldExitSDFGeneration = false;
 static bool sSDFGenerationFinished = false;
+static bool gFloat2RWTextureSupported = true;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -1799,21 +1800,21 @@ struct SDFVolumeTextureNode
 struct SDFVolumeData
 {
 	SDFVolumeData(SDFMesh* mainMesh)
-	    : mSDFVolumeSize(0)
-	    , mLocalBoundingBox()
-	    , mDistMinMax(FLT_MAX, FLT_MIN)
-	    , mIsTwoSided(false)
-	    , mTwoSidedWorldSpaceBias(0.f)
-	    , mSDFVolumeTextureNode(this)
+		: mSDFVolumeSize(0)
+		, mLocalBoundingBox()
+		, mDistMinMax(FLT_MAX, FLT_MIN)
+		, mIsTwoSided(false)
+		, mTwoSidedWorldSpaceBias(0.f)
+		, mSDFVolumeTextureNode(this)
 	{}
 
 	SDFVolumeData()
-	    : mSDFVolumeSize(0)
-	    , mLocalBoundingBox()
-	    , mDistMinMax(FLT_MAX, FLT_MIN)
-	    , mIsTwoSided(false)
-	    , mTwoSidedWorldSpaceBias(0.f)
-	    , mSDFVolumeTextureNode(this)
+		: mSDFVolumeSize(0)
+		, mLocalBoundingBox()
+		, mDistMinMax(FLT_MAX, FLT_MIN)
+		, mIsTwoSided(false)
+		, mTwoSidedWorldSpaceBias(0.f)
+		, mSDFVolumeTextureNode(this)
 	{}
 
 	~SDFVolumeData()
@@ -2093,7 +2094,7 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
 		outVolumeData.mDistMinMax.setX(fmin(volumeSpaceDist, outVolumeData.mDistMinMax.getX()));
 		outVolumeData.mDistMinMax.setY(fmax(volumeSpaceDist, outVolumeData.mDistMinMax.getY()));
 	}*/
-    fsCloseStream(&newBakedFile);
+	fsCloseStream(&newBakedFile);
 
 	LOGF(LogLevel::eINFO, "SDF binary data for %s found & parsed", pMeshInfo->name);
 	return true;
@@ -2254,9 +2255,9 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 	float3 maxBounds = v3ToF3(newSDFVolumeBound.maxBounds);
 	fsWriteToStream(&portDataFile, &minBounds, sizeof(float3));
 	fsWriteToStream(&portDataFile, &maxBounds, sizeof(float3));
-    fsWriteToStream(&portDataFile, &twoSided, sizeof(bool));
+	fsWriteToStream(&portDataFile, &twoSided, sizeof(bool));
 	//portDataFile.WriteFloat(twoSidedWorldSpaceBias);
-    fsCloseStream(&portDataFile);
+	fsCloseStream(&portDataFile);
 
 	float minVolumeDist = 1.0f;
 	float maxVolumeDist = -1.0f;
@@ -4127,7 +4128,7 @@ private:
 			m_refinementPoint,
 			vec2(sortRegionSizeMax),
 			m_cfg.m_largestTileWorldSize,
-		    (uint32_t)arrlen(m_quadTree.mRoots),
+			(uint32_t)arrlen(m_quadTree.mRoots),
 			m_quadTree.mRoots,
 			m_indexBBox
 		);
@@ -5285,7 +5286,7 @@ class LightShadowPlayground: public IApp
 
 	bool Init() override
 	{
-        // FILE PATHS
+		// FILE PATHS
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES,	"CompiledShaders");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG,		"GPUCfg");
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES,			"Textures");
@@ -5318,6 +5319,12 @@ class LightShadowPlayground: public IApp
 			return false;
 		}
 
+		// On Mac with AMD Gpu, doesn't allow ReadWrite on texture formats with 2 component then use float4 format
+		gFloat2RWTextureSupported =
+			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_READ_WRITE) &&
+			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16_SNORM] & FORMAT_CAP_READ_WRITE) &&
+			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_READ_WRITE);
+		
 		gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
 		gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
 		gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
@@ -7109,13 +7116,13 @@ class LightShadowPlayground: public IApp
 			mat4 offsetTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mOffsetTranslation));
 			gMeshInfoData[i].mWorldMat = gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
 
-            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
+			gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
 
-            if (gCurrentShadowType == SHADOW_TYPE_ASM)
-            {
-                gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = mat4::identity();
-            }
-            else if (gCurrentShadowType == SHADOW_TYPE_ESM ||
+			if (gCurrentShadowType == SHADOW_TYPE_ASM)
+			{
+				gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat = mat4::identity();
+			}
+			else if (gCurrentShadowType == SHADOW_TYPE_ESM ||
 					 gCurrentShadowType == SHADOW_TYPE_VSM ||
 					 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
@@ -7542,8 +7549,8 @@ class LightShadowPlayground: public IApp
 		gFrameTimeDraw.mFontColor = 0xff00ffff;
 		gFrameTimeDraw.mFontSize = 18.0f;
 		gFrameTimeDraw.mFontID = gFontID;
-        float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
-        cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
+		float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
+		cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
 
 		cmdDrawUserInterface(cmd);
 #endif
@@ -7634,7 +7641,7 @@ class LightShadowPlayground: public IApp
 		postProcRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		postProcRTDesc.pName = "pIntermediateRenderTarget";
-        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		addRenderTarget(pRenderer, &postProcRTDesc, &pRenderTargetIntermediate);
 
 		/************************************************************************/
@@ -7659,11 +7666,13 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		// VSM Render Target
 		/************************************************************************/
+		TinyImageFormat vsmFloat4RTFormat = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & FORMAT_CAP_READ_WRITE ? TinyImageFormat_R16G16B16A16_UNORM : TinyImageFormat_R32G32B32A32_SFLOAT;
+		
 		RenderTargetDesc VSMRTDesc = {};
 		VSMRTDesc.mArraySize = 1;
 		VSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
 		VSMRTDesc.mDepth = 1;
-		VSMRTDesc.mFormat = TinyImageFormat_R16G16_UNORM;
+		VSMRTDesc.mFormat = gFloat2RWTextureSupported ? TinyImageFormat_R16G16_UNORM : vsmFloat4RTFormat;
 		VSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		VSMRTDesc.mWidth = VSM_SHADOWMAP_RES;
 		VSMRTDesc.mHeight = VSM_SHADOWMAP_RES;
@@ -7682,7 +7691,8 @@ class LightShadowPlayground: public IApp
 		MSMRTDesc.mArraySize = 1;
 		MSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
 		MSMRTDesc.mDepth = 1;
-		MSMRTDesc.mFormat = TinyImageFormat_R16G16B16A16_UNORM;
+		MSMRTDesc.mFormat = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & FORMAT_CAP_READ_WRITE
+				? TinyImageFormat_R16G16B16A16_UNORM : TinyImageFormat_R32G32B32A32_SFLOAT;
 		MSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		MSMRTDesc.mWidth = SHADOWMAP_RES;
 		MSMRTDesc.mHeight = SHADOWMAP_RES;
@@ -7733,7 +7743,7 @@ class LightShadowPlayground: public IApp
 		sdfMeshShadowRTDesc.mMipLevels = 1;
 		sdfMeshShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
 		sdfMeshShadowRTDesc.mSampleQuality = 0;
-        sdfMeshShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		sdfMeshShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		sdfMeshShadowRTDesc.pName = "SDF Mesh Shadow Pass RT";
 		TextureLoadDesc sdfMeshShadowLoadDesc = {};
 		sdfMeshShadowLoadDesc.pDesc = &sdfMeshShadowRTDesc;
@@ -7752,7 +7762,7 @@ class LightShadowPlayground: public IApp
 		upSampleSDFShadowRTDesc.mMipLevels = 1;
 		upSampleSDFShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
 		upSampleSDFShadowRTDesc.mSampleQuality = 0;
-        upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		upSampleSDFShadowRTDesc.pName = "Upsample SDF Mesh Shadow";
 		addRenderTarget(pRenderer, &upSampleSDFShadowRTDesc, &pRenderTargetUpSampleSDFShadow);
 		/************************************************************************/
@@ -7779,7 +7789,7 @@ class LightShadowPlayground: public IApp
 		ASMColorPassRT.mArraySize = 1;
 		ASMColorPassRT.mClearValue = colorClearWhite;
 		ASMColorPassRT.mDepth = 1;
-		ASMColorPassRT.mFormat = 
+		ASMColorPassRT.mFormat =
 			pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
 				? TinyImageFormat_R32_SFLOAT : TinyImageFormat_R16_SFLOAT;
 		ASMColorPassRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
@@ -7829,7 +7839,7 @@ class LightShadowPlayground: public IApp
 #ifndef PROSPERO
 		msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_NO_COMPRESSION;
 #endif
-        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+		msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 		addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
 		/************************************************************************/
 		// ASM Depth Atlas Render Target
@@ -8689,7 +8699,7 @@ class LightShadowPlayground: public IApp
 
 		ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
 		indirectVSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
-		indirectVSMDepthPassShaderDesc.mStages[1].pFileName = "meshVSMDepthPass.frag";
+		indirectVSMDepthPassShaderDesc.mStages[1].pFileName = gFloat2RWTextureSupported ? "meshVSMDepthPass.frag" : "meshVSMDepthPass_F4_VSM.frag";
 
 		ShaderLoadDesc indirectMSMDepthPassShaderDesc = {};
 		indirectMSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
@@ -8697,7 +8707,7 @@ class LightShadowPlayground: public IApp
 
 		ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
 		indirectVSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
-		indirectVSMAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshVSMDepthPassAlpha.frag";
+		indirectVSMAlphaDepthPassShaderDesc.mStages[1].pFileName = gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
 
 		ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
 		indirectMSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
@@ -8722,7 +8732,7 @@ class LightShadowPlayground: public IApp
 		ASMGenerateDEMShaderDesc.mStages[0].pFileName = "generateAsmDEM.vert";
 		ASMGenerateDEMShaderDesc.mStages[1].pFileName = "generateAsmDEM.frag";
 		addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
-
+		
 #if defined(VULKAN)
 		// Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
 		bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && pRenderer->mRendererApi == RENDERER_API_VULKAN;
@@ -8801,7 +8811,13 @@ class LightShadowPlayground: public IApp
 			"visibilityBufferShade_SAMPLE_COUNT_2.frag",
 			"visibilityBufferShade_SAMPLE_COUNT_4.frag",
 		};
-
+		
+		const char* visibilityBufferShadeUseFloat4Vsm[] = {
+			"visibilityBufferShade_F4_VSM_SAMPLE_COUNT_1.frag",
+			"visibilityBufferShade_F4_VSM_SAMPLE_COUNT_2.frag",
+			"visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag",
+		};
+		
 		const char* resolve[] = {
 			"resolve_SAMPLE_COUNT_1.frag",
 			"resolve_SAMPLE_COUNT_2.frag",
@@ -8825,7 +8841,7 @@ class LightShadowPlayground: public IApp
 
 			ShaderLoadDesc visibilityBufferShadeShaderDesc       = {};
 			visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
-			visibilityBufferShadeShaderDesc.mStages[1].pFileName = visibilityBufferShade[i];
+			visibilityBufferShadeShaderDesc.mStages[1].pFileName = gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
 			addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
 
 			// Resolve shader
