@@ -103,6 +103,16 @@
 #include "meshVSMDepthPassAlpha.frag.fsl"
 #end
 
+#frag FT_ICB meshVSMDepthPass_F4_VSM.frag
+#define USE_FLOAT4_VSM_RT 1
+#include "meshVSMDepthPass.frag.fsl"
+#end
+
+#frag FT_ICB meshVSMDepthPassAlpha_F4_VSM.frag
+#define USE_FLOAT4_VSM_RT 1
+#include "meshVSMDepthPassAlpha.frag.fsl"
+#end
+
 #frag FT_ICB meshMSMDepthPass.frag
 #include "meshMSMDepthPass.frag.fsl"
 #end
@@ -195,6 +205,22 @@
 #end
 #frag FT_MULTIVIEW visibilityBufferShade_SAMPLE_COUNT_4.frag
 #define SAMPLE_COUNT 4
+#include "visibilityBufferShade.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW visibilityBufferShade_F4_VSM_SAMPLE_COUNT_1.frag
+#define SAMPLE_COUNT 1
+#define USE_FLOAT4_VSM_RT 1
+#include "visibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_F4_VSM_SAMPLE_COUNT_2.frag
+#define SAMPLE_COUNT 2
+#define USE_FLOAT4_VSM_RT 1
+#include "visibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag
+#define SAMPLE_COUNT 4
+#define USE_FLOAT4_VSM_RT 1
 #include "visibilityBufferShade.frag.fsl"
 #end
 

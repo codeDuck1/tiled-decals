@@ -117,7 +117,13 @@ RES(Depth2D(float), DepthAtlasTexture, UPDATE_FREQ_NONE, t30, binding = 21);
 RES(Tex2D(float), DEMTexture, UPDATE_FREQ_NONE, t31, binding = 22);
 RES(Tex2D(float), PrerenderLodClampTexture, UPDATE_FREQ_NONE, t32, binding = 23);
 RES(Tex2D(float), ESMShadowTexture, UPDATE_FREQ_NONE, t33, binding = 24);
+
+#ifdef USE_FLOAT4_VSM_RT
+RES(Tex2D(float4), VSMShadowTexture, UPDATE_FREQ_NONE, t34, binding = 28);
+#else
 RES(Tex2D(float2), VSMShadowTexture, UPDATE_FREQ_NONE, t34, binding = 28);
+#endif
+
 RES(Tex2D(float4), MSMShadowTexture, UPDATE_FREQ_NONE, t35, binding = 29);
 RES(Tex2D(float2), SDFShadowTexture, UPDATE_FREQ_NONE, t19, binding = 19);
 

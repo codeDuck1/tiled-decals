@@ -121,6 +121,12 @@
 		B261158D22ED19E900F1B035 /* libzlibstatic.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libzlibstatic.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		B263CCA722EE53A900359273 /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = SanMiguel.cpp; path = ../../../../Visibility_Buffer/src/SanMiguel.cpp; sourceTree = "<group>"; usesTabs = 1; };
 		B263CCA922EE53AA00359273 /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguel.h; path = ../../../../Visibility_Buffer/src/SanMiguel.h; sourceTree = "<group>"; };
+		B2CE47B22B0E829900E1A005 /* blur_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = blur_resources.h.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/blur_resources.h.fsl; sourceTree = "<group>"; };
+		B2CE47B32B0E829900E1A005 /* meshMSMDepthPass.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = meshMSMDepthPass.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/meshMSMDepthPass.frag.fsl; sourceTree = "<group>"; };
+		B2CE47B42B0E829900E1A005 /* gaussianBlur.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = gaussianBlur.comp.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/gaussianBlur.comp.fsl; sourceTree = "<group>"; };
+		B2CE47B52B0E829900E1A005 /* meshMSMDepthPassAlpha.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = meshMSMDepthPassAlpha.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/meshMSMDepthPassAlpha.frag.fsl; sourceTree = "<group>"; };
+		B2CE47B62B0E829900E1A005 /* meshVSMDepthPassAlpha.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = meshVSMDepthPassAlpha.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/meshVSMDepthPassAlpha.frag.fsl; sourceTree = "<group>"; };
+		B2CE47B72B0E829900E1A005 /* meshVSMDepthPass.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = meshVSMDepthPass.frag.fsl; path = ../../../src/09_LightShadowPlayground/Shaders/FSL/meshVSMDepthPass.frag.fsl; sourceTree = "<group>"; };
 		D28782EF1F0A7F52004DC624 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../02_Compute/02_Compute/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		E9A43912233DCF5D005BF1C7 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
@@ -177,6 +183,12 @@
 		28A5AE2D201F7D82000E571F /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				B2CE47B22B0E829900E1A005 /* blur_resources.h.fsl */,
+				B2CE47B42B0E829900E1A005 /* gaussianBlur.comp.fsl */,
+				B2CE47B32B0E829900E1A005 /* meshMSMDepthPass.frag.fsl */,
+				B2CE47B52B0E829900E1A005 /* meshMSMDepthPassAlpha.frag.fsl */,
+				B2CE47B72B0E829900E1A005 /* meshVSMDepthPass.frag.fsl */,
+				B2CE47B62B0E829900E1A005 /* meshVSMDepthPassAlpha.frag.fsl */,
 				09D4FF392821FD8E000E3229 /* ShaderList.fsl */,
 				9732859D25C464200076E8FF /* resolve.frag.fsl */,
 				9732859A25C464200076E8FF /* resolve.vert.fsl */,
@@ -408,7 +420,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../UnitTestResources\"\nART=\"$SRCROOT/../../../../Art/SanMiguel_3\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n# Src\n# rsync -u -r \"$SRC/Shaders/Metal/\" \"$DST/Shaders\"\n# rsync -u -r \"$MID/Text/Shaders/Metal/\" \"$DST/Shaders\"\n# rsync -u -r \"$MID/UI/Shaders/Metal/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\nrsync -u -r \"$SRC/Scripts/\" \"$DST/Scripts\"\n# Textures\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/dds/\" \"$DST/Textures/\"\n# Meshes\nrsync -u -r \"$ART/Meshes/\" \"$DST/Meshes\"\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Scripts\nrsync -u -r \"$ASSETS/Scripts/\" \"$DST/Scripts\"\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../UnitTestResources\"\nART=\"$SRCROOT/../../../../Art/SanMiguel_3\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n# Src\n# rsync -u -r \"$SRC/Shaders/Metal/\" \"$DST/Shaders\"\n# rsync -u -r \"$MID/Text/Shaders/Metal/\" \"$DST/Shaders\"\n# rsync -u -r \"$MID/UI/Shaders/Metal/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\nrsync -u -r \"$SRC/Scripts/\" \"$DST/Scripts\"\n# GPUConfig\nrsync -u -r \"$SRC/GPUCfg/\" \"$DST/GPUCfg\"\nrsync -r \"$SRCROOT/../../../../Common_3/Graphics/gpu.data\" \"$DST/GPUCfg/gpu.data\"\n# Textures\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/dds/\" \"$DST/Textures/\"\n# Meshes\nrsync -u -r \"$ART/Meshes/\" \"$DST/Meshes\"\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Scripts\nrsync -u -r \"$ASSETS/Scripts/\" \"$DST/Scripts\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
