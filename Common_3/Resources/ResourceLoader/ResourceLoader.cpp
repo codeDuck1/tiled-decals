@@ -4428,7 +4428,8 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
 	}
 #endif
 
-	strncat(rendererApi, pDesc->pFileName, strlen(pDesc->pFileName));
+	ASSERT(strlen(rendererApi) + strlen(pDesc->pFileName) < sizeof(rendererApi));
+	strcat(rendererApi, pDesc->pFileName);
 
 	FileStream stream = {};
 	bool       success = fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_READ, &stream);
@@ -4478,7 +4479,8 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 	}
 #endif
 
-	strncat(rendererApi, pDesc->pFileName, strlen(pDesc->pFileName));
+	ASSERT(strlen(rendererApi) + strlen(pDesc->pFileName) < sizeof(rendererApi));
+	strcat(rendererApi, pDesc->pFileName);
 
 	FileStream stream = {};
 	if (fsOpenStreamFromPath(RD_PIPELINE_CACHE, rendererApi, FM_WRITE, &stream))

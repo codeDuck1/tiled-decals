@@ -1429,9 +1429,6 @@ def TestAssetPipeline():
 		return -1
 	return 0
 
-#this needs the vulkan environment variables set up correctly
-#if they are not in ~/.profile then they need to be set up for every subprocess
-#If it is in ~/.profile then it needs to be maintaned by updating the version number in ~/.profile.
 def TestLinuxProjects(benchmarkFrames):
 	errorOccured = False
 	shouldWarn = False
@@ -1470,10 +1467,7 @@ def TestLinuxProjects(benchmarkFrames):
 				screenshotTestingPassed = True
 
 				exePath = os.path.join(os.getcwd(),ubuntuProjectDirs[projIndex],conf,proj)
-				command = ["gdb", "-q"]
-				command += ["-ex", "set env VK_LAYER_PATH=" + forgeDir + "/Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/"]
-				command += ["-ex", "set env LD_LIBRARY_PATH=" + forgeDir + "/Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/:$LD_LIBRARY_PATH"]
-				command += ["-ex", "r", "-ex", "bt", "-ex", "print $_exitcode", "-batch", "-return-child-result", "--args", exePath]
+				command = [exePath]
 
 				#run with benchmarking mode if specified
 				if benchmarkFrames > 0:

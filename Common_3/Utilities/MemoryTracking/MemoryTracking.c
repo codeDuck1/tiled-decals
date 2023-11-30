@@ -74,8 +74,19 @@
 
 #define _CRT_SECURE_NO_WARNINGS 1
 
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcomment" // Do not warn whenever a comment-start sequence ‘/*’ appears in a ‘/*’ comment, or whenever a backslash-newline appears in a ‘//’ comment.
+#pragma GCC diagnostic ignored "-Wformat-truncation" // Do not warn about calls to formatted input/output functions such as snprintf and vsnprintf that might result in output truncation. 
+#pragma GCC diagnostic ignored "-Wstringop-truncation" // Do not warn for calls to bounded string manipulation functions such as strncat, strncpy, and stpncpy that may either truncate the copied string or leave the destination unchanged. 
+#endif
+
 // Just include the cpp here so we don't have to add it to the all projects
 #include "../ThirdParty/OpenSource/FluidStudios/MemoryManager/mmgr.c"
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 void* tf_malloc_internal(size_t size, const char* f, int l, const char* sf)
 {

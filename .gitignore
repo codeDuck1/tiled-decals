@@ -195,6 +195,8 @@ Common_3/Tools/BunyArchive/Xcode/Debug/*
 /Common_3/Tools/AssetPipeline/Linux/*.txt
 Common_3/Tools/AssetPipeline/Linux/.build-
 /Common_3/Tools/AssetPipeline/Linux/AssetPipelineCmd.mk
+/Common_3/Tools/AssetPipeline/Linux/.cache/
+/Common_3/Tools/AssetPipeline/Linux/compile_commands.json
 Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/ispc_texcomp.mk
 Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/ispc_texcomp.txt
 Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/compile_flags.txt
