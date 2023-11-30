@@ -671,6 +671,7 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                     error_message = '\n'.join(error_lines)
                 else:
                     error_message = f"{cp.stderr.decode().replace('<stdin>', filepath)}"
+                print(error_message)
                 sys.exit(cp.returncode)
             
             if args.incremental:
