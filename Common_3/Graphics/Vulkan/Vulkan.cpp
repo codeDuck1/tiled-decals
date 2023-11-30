@@ -333,8 +333,6 @@ const char* gVkWantedDeviceExtensions[] =
 };
 // clang-format on
 
-static bool gRenderDocLayerEnabled = false;
-
 // #NOTE: Keep the door open to disable the extension on buggy drivers as it is still new
 bool gEnableDynamicRenderingExtension = true;
 
@@ -2108,12 +2106,6 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	VkExtensionProperties* exts = (VkExtensionProperties*)alloca(sizeof(VkExtensionProperties) * extCount);
 	vkEnumerateDeviceExtensionProperties(pGpu->mVk.pGpu, NULL, &extCount, exts);
 
-	for (uint32_t i = 0; i < layerCount; ++i)
-	{
-		if (strcmp(layers[i].layerName, "VK_LAYER_RENDERDOC_Capture") == 0)
-			gRenderDocLayerEnabled = true;
-	}
-
 #if VK_DEBUG_LOG_EXTENSIONS
 	for (uint32_t i = 0; i < layerCount; ++i)
 	{
@@ -2988,12 +2980,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkExtensionProperties* exts = (VkExtensionProperties*)alloca(sizeof(VkExtensionProperties) * extCount);
 	vkEnumerateDeviceExtensionProperties(pGpu->mVk.pGpu, NULL, &extCount, exts);
 
-	for (uint32_t i = 0; i < layerCount; ++i)
-	{
-		if (strcmp(layers[i].layerName, "VK_LAYER_RENDERDOC_Capture") == 0)
-			gRenderDocLayerEnabled = true;
-	}
-
 #if VK_DEBUG_LOG_EXTENSIONS
 	for (uint32_t i = 0; i < layerCount; ++i)
 	{
@@ -3304,11 +3290,6 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 #if defined(ENABLE_GRAPHICS_DEBUG)
 	// this turns on all validation layers
 	instanceLayers[instanceLayerCount++] = "VK_LAYER_KHRONOS_validation";
-#endif
-
-	// this turns on render doc layer for gpu capture
-#ifdef ENABLE_RENDER_DOC
-	instanceLayers[instanceLayerCount++] = "VK_LAYER_RENDERDOC_Capture";
 #endif
 
 	// Add user specified instance layers for instance creation
@@ -7370,7 +7351,7 @@ void vk_cmdBindRenderTargetsDynamic(
 	renderArea.offset.x = 0;
 	renderArea.offset.y = 0;
 
-	uint32_t layerCount;
+	uint32_t layerCount = 0;
 	if (renderTargetCount)
 	{
 		renderArea.extent.width = ppRenderTargets[0]->mWidth;

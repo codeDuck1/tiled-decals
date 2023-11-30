@@ -187,7 +187,7 @@ void set_bits(uint32_t data[4], int* pos, int bits, uint32_t value)
     assert(bits <= 25);
     uint32_t word = *(uint32_t*)(((uint8_t*)data) + *pos / 8);
 
-    uint32_t mask = (1 << bits) - 1;
+    //uint32_t mask = (1 << bits) - 1;
     word |= value << (*pos % 8);
 
     *(uint32_t*)(((uint8_t*)data) + *pos / 8) = word;
@@ -535,7 +535,7 @@ void CompressBlocksASTC(const rgba_surface* src, uint8_t* dst, astc_enc_settings
             int mode_bin = mode >> 20;
             uint64_t* mode_list = &mode_lists[list_size * mode_bin];
 
-            if (*mode_list < programCount - 1)
+            if (*mode_list < (uint32_t)programCount - 1)
             {
                 int index = int(mode_list[0] + 1);
                 mode_list[0] = index;

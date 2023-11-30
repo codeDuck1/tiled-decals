@@ -264,7 +264,7 @@
   <Dependencies Name="Release"/>
   <Settings Type="Static Library">
     <GlobalSettings>
-      <Compiler Options="-fno-rtti;-fno-exceptions;" C_Options="" Assembler="">
+      <Compiler Options="$(shell pkg-config --cflags gtk+-3.0)" C_Options="" Assembler="">
         <IncludePath Value="."/>
         <IncludePath Value="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include"/>
       </Compiler>
@@ -272,7 +272,7 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-Wall;-std=gnu++14;$(shell pkg-config --cflags gtk+-3.0);-Wno-comment;-Werror;-Wno-format-truncation;-Wno-array-bounds;-Wno-stringop-truncation;-Wno-stringop-overflow" C_Options="-g;-Wall;-Wno-comment;-Werror;-Wno-format-truncation;-Wno-array-bounds;-Wno-stringop-truncation;-Wno-stringop-overflow" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="" Required="yes"/>
@@ -325,7 +325,7 @@ AS=$(CC) -O3 -c</CustomPreBuild>
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O2;-Wall;-std=gnu++14;$(shell pkg-config --cflags gtk+-3.0);-Wno-comment;-Werror;-Wno-format-truncation;-Wno-array-bounds;-Wno-stringop-truncation;-Wno-stringop-overflow" C_Options="-g;-O2;-Wall;-Wno-comment;-Werror;-Wno-format-truncation;-Wno-array-bounds;-Wno-stringop-truncation;-Wno-stringop-overflow" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="" Required="yes"/>

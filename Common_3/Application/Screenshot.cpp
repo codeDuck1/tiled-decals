@@ -527,7 +527,9 @@ void exitScreenshotInterface()
 void setCaptureScreenshot(const char* name)
 {
 	gCaptureFlag = true;
-	strncpy(gScreenshotName, name, sizeof(gScreenshotName));
+	ASSERT(strlen(name) < sizeof(gScreenshotName));
+	strncpy(gScreenshotName, name, sizeof(gScreenshotName) - 1);
+	gScreenshotName[sizeof(gScreenshotName) - 1] = 0;
 	updateUIVisibility();
 }
 
