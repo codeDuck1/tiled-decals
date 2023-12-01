@@ -685,6 +685,8 @@ class ScreenSpaceReflections: public IApp
 			-0.5f, 1.0f,  -0.5f, -0.5f, 0.5f,  1.0f,  0.5f,  -0.5f, 0.5f,  1.0f,
 		};
 
+		SyncToken token = {};
+
 		uint64_t       skyBoxDataSize = 4 * 6 * 6 * sizeof(float);
 		BufferLoadDesc skyboxVbDesc = {};
 		skyboxVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
@@ -693,7 +695,7 @@ class ScreenSpaceReflections: public IApp
 		skyboxVbDesc.mDesc.mSize = skyBoxDataSize;
 		skyboxVbDesc.pData = skyBoxPoints;
 		skyboxVbDesc.ppBuffer = &pSkyboxVertexBuffer;
-		addResource(&skyboxVbDesc, NULL);
+		addResource(&skyboxVbDesc, &token);
 
 		float screenQuadPoints[] = {
 			-1.0f, 3.0f, 0.5f, 0.0f, -1.0f, -1.0f, -1.0f, 0.5f, 0.0f, 1.0f, 3.0f, -1.0f, 0.5f, 2.0f, 1.0f,
@@ -707,7 +709,7 @@ class ScreenSpaceReflections: public IApp
 		screenQuadVbDesc.mDesc.mSize = screenQuadDataSize;
 		screenQuadVbDesc.pData = screenQuadPoints;
 		screenQuadVbDesc.ppBuffer = &pScreenQuadVertexBuffer;
-		addResource(&screenQuadVbDesc, NULL);
+		addResource(&screenQuadVbDesc, &token);
 
 		// Mesh transform constant buffer
 		BufferLoadDesc ubDesc = {};
@@ -791,9 +793,10 @@ class ScreenSpaceReflections: public IApp
 		SPD_AtomicCounterDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		SPD_AtomicCounterDesc.mDesc.mSize = SPD_AtomicCounterDesc.mDesc.mStructStride * SPD_AtomicCounterDesc.mDesc.mElementCount;
 		SPD_AtomicCounterDesc.mDesc.pName = "SPD_AtomicCounterBuffer";
+		SPD_AtomicCounterDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		SPD_AtomicCounterDesc.pData = &zero;
 		SPD_AtomicCounterDesc.ppBuffer = &pSPD_AtomicCounterBuffer;
-		addResource(&SPD_AtomicCounterDesc, NULL);
+		addResource(&SPD_AtomicCounterDesc, &token);
 
 		// SSSR
 		BufferLoadDesc ubSSSR_ConstDesc = {};
@@ -818,9 +821,10 @@ class ScreenSpaceReflections: public IApp
 		SSSR_RayCounterDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		SSSR_RayCounterDesc.mDesc.mSize = SSSR_RayCounterDesc.mDesc.mStructStride * SSSR_RayCounterDesc.mDesc.mElementCount;
 		SSSR_RayCounterDesc.mDesc.pName = "SSSR_RayCounterBuffer";
+		SSSR_RayCounterDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		SSSR_RayCounterDesc.pData = &zero;
 		SSSR_RayCounterDesc.ppBuffer = &pSSSR_RayCounterBuffer;
-		addResource(&SSSR_RayCounterDesc, NULL);
+		addResource(&SSSR_RayCounterDesc, &token);
 
 		BufferLoadDesc SSSR_TileCounterDesc = {};
 		SSSR_TileCounterDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
@@ -830,9 +834,10 @@ class ScreenSpaceReflections: public IApp
 		SSSR_TileCounterDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		SSSR_TileCounterDesc.mDesc.mSize = SSSR_TileCounterDesc.mDesc.mStructStride * SSSR_TileCounterDesc.mDesc.mElementCount;
 		SSSR_TileCounterDesc.mDesc.pName = "SSSR_TileCounterBuffer";
+		SSSR_TileCounterDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		SSSR_TileCounterDesc.pData = &zero;
 		SSSR_TileCounterDesc.ppBuffer = &pSSSR_TileCounterBuffer;
-		addResource(&SSSR_TileCounterDesc, NULL);
+		addResource(&SSSR_TileCounterDesc, &token);
 
 		BufferLoadDesc SSSR_IntersectArgsDesc = {};
 		SSSR_IntersectArgsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_INDIRECT_BUFFER;
@@ -867,9 +872,10 @@ class ScreenSpaceReflections: public IApp
 		sobolDesc.mDesc.mSize = sizeof(sobol_256spp_256d);
 		sobolDesc.mDesc.mElementCount = (uint32_t)(sobolDesc.mDesc.mSize / sobolDesc.mDesc.mStructStride);
 		sobolDesc.mDesc.pName = "SSSR_SobolBuffer";
+		sobolDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		sobolDesc.pData = sobol_256spp_256d;
 		sobolDesc.ppBuffer = &pSSSR_SobolBuffer;
-		addResource(&sobolDesc, NULL);
+		addResource(&sobolDesc, &token);
 
 		BufferLoadDesc rankingTileDesc = {};
 		rankingTileDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -878,9 +884,10 @@ class ScreenSpaceReflections: public IApp
 		rankingTileDesc.mDesc.mSize = sizeof(rankingTile);
 		rankingTileDesc.mDesc.mElementCount = (uint32_t)(rankingTileDesc.mDesc.mSize / rankingTileDesc.mDesc.mStructStride);
 		rankingTileDesc.mDesc.pName = "SSSR_RankingTileBuffer";
+		rankingTileDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		rankingTileDesc.pData = rankingTile;
 		rankingTileDesc.ppBuffer = &pSSSR_RankingTileBuffer;
-		addResource(&rankingTileDesc, NULL);
+		addResource(&rankingTileDesc, &token);
 
 		BufferLoadDesc scramblingTileDesc = {};
 		scramblingTileDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -889,9 +896,10 @@ class ScreenSpaceReflections: public IApp
 		scramblingTileDesc.mDesc.mSize = sizeof(scramblingTile);
 		scramblingTileDesc.mDesc.mElementCount = (uint32_t)(scramblingTileDesc.mDesc.mSize / scramblingTileDesc.mDesc.mStructStride);
 		scramblingTileDesc.mDesc.pName = "SSSR_ScramblingTileBuffer";
+		scramblingTileDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		scramblingTileDesc.pData = scramblingTile;
 		scramblingTileDesc.ppBuffer = &pSSSR_ScramblingTileBuffer;
-		addResource(&scramblingTileDesc, NULL);
+		addResource(&scramblingTileDesc, &token);
 
 		// Uniform buffer for light data
 		BufferLoadDesc ubLightsDesc = {};
@@ -1166,17 +1174,17 @@ class ScreenSpaceReflections: public IApp
 			// Textures representing color should be stored in SRGB or HDR format
 			desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
 
-			addResource(&desc, NULL);
+			addResource(&desc, &token);
 
 			TextureLoadDesc descNormal = {};
 			descNormal.pFileName = pScene->normalMaps[i];
 			descNormal.ppTexture = &gNormalMapsStorage[i];
-			addResource(&descNormal, NULL);
+			addResource(&descNormal, &token);
 
 			TextureLoadDesc descSpec = {};
 			descSpec.pFileName = pScene->specularMaps[i];
 			descSpec.ppTexture = &gSpecularMapsStorage[i];
-			addResource(&descSpec, NULL);
+			addResource(&descSpec, &token);
 		}
 
 		// Cluster creation
@@ -1237,10 +1245,11 @@ class ScreenSpaceReflections: public IApp
 		meshConstantDesc.mDesc.mElementCount = gMeshCount;
 		meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
 		meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
+		meshConstantDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		meshConstantDesc.ppBuffer = &pBufferMeshConstants;
 		meshConstantDesc.pData = meshConstants;
 		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
-		addResource(&meshConstantDesc, NULL);
+		addResource(&meshConstantDesc, &token);
 
 		/************************************************************************/
 		// Indirect data for the scene
@@ -1258,10 +1267,11 @@ class ScreenSpaceReflections: public IApp
 		materialPropDesc.mDesc.mElementCount = gMaterialCount;
 		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
 		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * sizeof(uint32_t);
+		materialPropDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		materialPropDesc.pData = materialAlphaData;
 		materialPropDesc.ppBuffer = &pBufferMaterialProperty;
 		materialPropDesc.mDesc.pName = "Material Prop Desc";
-		addResource(&materialPropDesc, NULL);
+		addResource(&materialPropDesc, &token);
 
 		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
@@ -1330,7 +1340,7 @@ class ScreenSpaceReflections: public IApp
 		GlobalInputActionDesc globalInputActionDesc = {GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this};
 		setGlobalInputAction(&globalInputActionDesc);
 
-		waitForAllResourceLoads();
+		waitForToken(&token);
 
 		removeResource(pScene->geomData);
 		pScene->geomData = NULL;
@@ -3862,12 +3872,14 @@ class ScreenSpaceReflections: public IApp
 		gInitializeVal = (uint32_t*)tf_realloc(gInitializeVal, IntermediateBufferDesc.mDesc.mSize);
 		memset(gInitializeVal, 255, IntermediateBufferDesc.mDesc.mSize);
 
+		SyncToken token = {};
 		IntermediateBufferDesc.pData = gInitializeVal;
 		IntermediateBufferDesc.ppBuffer = &pIntermediateBuffer;
-		addResource(&IntermediateBufferDesc, NULL);
+		addResource(&IntermediateBufferDesc, &token);
 
 		if (pIntermediateBuffer == NULL)
 			return false;
+		waitForToken(&token);
 
 		TextureDesc depthHierarchyDesc = {};
 		depthHierarchyDesc.mArraySize = 1;
@@ -3962,6 +3974,7 @@ class ScreenSpaceReflections: public IApp
 		SSSR_RayListDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		SSSR_RayListDesc.mDesc.mSize = SSSR_RayListDesc.mDesc.mStructStride * bufferSize;
 		SSSR_RayListDesc.mDesc.pName = "SSSR_RayListBuffer";
+		SSSR_RayListDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		SSSR_RayListDesc.pData = NULL;
 		SSSR_RayListDesc.ppBuffer = &pSSSR_RayListBuffer;
 		addResource(&SSSR_RayListDesc, NULL);
@@ -3977,6 +3990,7 @@ class ScreenSpaceReflections: public IApp
 		SSSR_TileListDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		SSSR_TileListDesc.mDesc.mSize = SSSR_TileListDesc.mDesc.mStructStride * SSSR_TileListDesc.mDesc.mElementCount;
 		SSSR_TileListDesc.mDesc.pName = "SSSR_TileListBuffer";
+		SSSR_TileListDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
 		SSSR_TileListDesc.pData = NULL;
 		SSSR_TileListDesc.ppBuffer = &pSSSR_TileListBuffer;
 		addResource(&SSSR_TileListDesc, NULL);

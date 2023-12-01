@@ -33,9 +33,10 @@ STRUCT(VsIn)
 STRUCT(PsIn)
 {
 	DATA(float4, Position,     SV_Position);
-    DATA(float4, prevPosition, TEXCOORD0);
+	DATA(float4, currPosition, TEXCOORD0);
+	DATA(float4, prevPosition, TEXCOORD1);
 #if !defined(INDIRECT_ROOT_CONSTANT)
-	DATA(FLAT(uint), drawId,   TEXCOORD1);
+	DATA(FLAT(uint), drawId,   TEXCOORD2);
 #endif
 };
 
@@ -44,6 +45,7 @@ PsIn VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId)
 	INIT_MAIN;
 	PsIn Out;
 	Out.Position = mul(Get(worldViewProjMat), float4(In.Position.xyz, 1.0f));
+	Out.currPosition = Out.Position;
 	Out.prevPosition = mul(Get(prevWorldViewProjMat), float4(In.Position.xyz, 1.0f));
 	SET_DRAW_ID(Out, drawId, instanceId);
 	RETURN(Out);

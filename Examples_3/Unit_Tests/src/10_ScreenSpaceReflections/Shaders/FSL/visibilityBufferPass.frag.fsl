@@ -29,9 +29,10 @@
 STRUCT(PsIn)
 {
 	DATA(float4, Position,     SV_Position);
-    DATA(float4, prevPosition, TEXCOORD0);
+	DATA(float4, currPosition, TEXCOORD0);
+	DATA(float4, prevPosition, TEXCOORD1);
 #if !defined(INDIRECT_ROOT_CONSTANT)
-	DATA(FLAT(uint), drawId,   TEXCOORD1);
+	DATA(FLAT(uint), drawId,   TEXCOORD2);
 #endif
 };
 
@@ -46,6 +47,6 @@ PsOut PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
 	INIT_MAIN;
 	PsOut Out;
 	Out.VBData = unpackUnorm4x8(GET_OUTPUT_VB_ID(getDrawID(), primitiveID));
-	Out.MotionVector = In.Position.xy / In.Position.w - In.prevPosition.xy / In.prevPosition.w;
+	Out.MotionVector = In.currPosition.xy / In.currPosition.w - In.prevPosition.xy / In.prevPosition.w;
 	RETURN(Out);
 }

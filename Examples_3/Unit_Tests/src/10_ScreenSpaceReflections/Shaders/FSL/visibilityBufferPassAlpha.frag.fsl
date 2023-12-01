@@ -29,10 +29,11 @@
 STRUCT(PsIn)
 {
 	DATA(float4, Position,     SV_Position);
-	DATA(float4, prevPosition, TEXCOORD0);
-	DATA(float2, TexCoord,     TEXCOORD1);
+	DATA(float4, currPosition, TEXCOORD0);
+	DATA(float4, prevPosition, TEXCOORD1);
+	DATA(float2, TexCoord,     TEXCOORD2);
 #if !defined(INDIRECT_ROOT_CONSTANT)
-	DATA(FLAT(uint), drawId,   TEXCOORD2);
+	DATA(FLAT(uint), drawId,   TEXCOORD3);
 #endif
 };
 
@@ -56,6 +57,6 @@ PsOut PS_MAIN( PsIn In, SV_PrimitiveID(uint) primitiveID )
 
 	clip(texColor.a < 0.5f ? -1 : 1);
 	Out.VBData = unpackUnorm4x8(GET_ALPHA_OUTPUT_VB_ID(getDrawID(), primitiveID));
-	Out.MotionVector = In.Position.xy / In.Position.w - In.prevPosition.xy / In.prevPosition.w;
+	Out.MotionVector = In.currPosition.xy / In.currPosition.w - In.prevPosition.xy / In.prevPosition.w;
 	RETURN(Out);
 }
