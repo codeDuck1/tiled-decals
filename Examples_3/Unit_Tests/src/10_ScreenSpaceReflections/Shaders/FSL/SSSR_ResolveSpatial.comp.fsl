@@ -207,14 +207,18 @@ void InitializeGroupSharedMemory(int2 did, int2 gtid, uint group_thread_id_linea
     float ray_length_2_output = FLT_MAX;
     float ray_length_3_output = FLT_MAX;
 
-    // This is here due to Xbox
-    // https://silvesthu.github.io/posts/2020/05/hlsl-pitfalls/#wavereadlaneat
-    // broadcast + loop
-	while (true)
-	{
-		if (WaveReadLaneFirst(group_thread_id_linear) == group_thread_id_linear)
-		{
-			uint uniform_index_0 = WaveReadLaneFirst(lane_index_0);
+    // Apparently Xbox cannot do WaveReadLaneAt with a non uniform index. Hence the need for the hack.
+    // See details here: https://silvesthu.github.io/posts/2020/05/hlsl-pitfalls/#wavereadlaneat
+    // For other platforms, we use WaveReadLaneAt directly as the documentation tells us that it supports
+    // both uniform and non uniform indices. 
+    // https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/wavereadlaneat
+    // Also the case for Prospero, Orbis, Metal, Vulkan.
+#if defined(TARGET_XBOX) || defined(TARGET_SCARLETT)
+    while (true)
+    {
+        if (WaveReadLaneFirst(group_thread_id_linear) == group_thread_id_linear)
+        {
+            uint uniform_index_0 = WaveReadLaneFirst(lane_index_0);
             uint uniform_index_1 = WaveReadLaneFirst(lane_index_1);
             uint uniform_index_2 = WaveReadLaneFirst(lane_index_2);
             uint uniform_index_3 = WaveReadLaneFirst(lane_index_3);
@@ -229,9 +233,8 @@ void InitializeGroupSharedMemory(int2 did, int2 gtid, uint group_thread_id_linea
             ray_length_2_output = WaveReadLaneAt(ray_length_2, uniform_index_2);
             ray_length_3_output = WaveReadLaneAt(ray_length_3, uniform_index_3);
 
-            // it won't work if break here...
-            // DXC won't make this a loop
-            // break;
+            // DXC won't make this a loop if we break here.
+            //break;
         }
 
         if (WaveReadLaneFirst(group_thread_id_linear) == group_thread_id_linear)
@@ -239,17 +242,18 @@ void InitializeGroupSharedMemory(int2 did, int2 gtid, uint group_thread_id_linea
             break;
         }
     }
+#else
+    radiance_0_output = WaveReadLaneAt(radiance_0, lane_index_0);
+    radiance_1_output = WaveReadLaneAt(radiance_1, lane_index_1);
+    radiance_2_output = WaveReadLaneAt(radiance_2, lane_index_2);
+    radiance_3_output = WaveReadLaneAt(radiance_3, lane_index_3);
 
-    // radiance_0_output = WaveReadLaneAt(radiance_0, lane_index_0);
-    // radiance_1_output = WaveReadLaneAt(radiance_1, lane_index_1);
-    // radiance_2_output = WaveReadLaneAt(radiance_2, lane_index_2);
-    // radiance_3_output = WaveReadLaneAt(radiance_3, lane_index_3);
-
-    // ray_length_0_output = WaveReadLaneAt(ray_length_0, lane_index_0);
-    // ray_length_1_output = WaveReadLaneAt(ray_length_1, lane_index_1);
-    // ray_length_2_output = WaveReadLaneAt(ray_length_2, lane_index_2);
-    // ray_length_3_output = WaveReadLaneAt(ray_length_3, lane_index_3);
-
+    ray_length_0_output = WaveReadLaneAt(ray_length_0, lane_index_0);
+    ray_length_1_output = WaveReadLaneAt(ray_length_1, lane_index_1);
+    ray_length_2_output = WaveReadLaneAt(ray_length_2, lane_index_2);
+    ray_length_3_output = WaveReadLaneAt(ray_length_3, lane_index_3);
+#endif
+	
     StoreWithOffset(gtid, offset_0, ray_length_0_output, radiance_0_output, normal_0, depth_0); // X
     StoreWithOffset(gtid, offset_1, ray_length_1_output, radiance_1_output, normal_1, depth_1); // A
     StoreWithOffset(gtid, offset_2, ray_length_2_output, radiance_2_output, normal_2, depth_2); // B
