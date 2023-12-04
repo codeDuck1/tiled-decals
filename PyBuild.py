@@ -141,7 +141,7 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
-def TestScreenshots(basePath, utPath, conf, isIOS):
+def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 	print()
 	print("-------------------------------------")
 	print("-------Screenshot test results-------")
@@ -847,9 +847,10 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 
 	return {'running':foundMatch, 'lineMatch': lineMatch}
 
-RET_CODE_NORMAL = 0
-RET_CODE_CRITICAL_ERROR = 0xFF
-RET_CODE_SCREENSHOT_TEST_FAILED = 0xF0
+RET_CODE_NORMAL                 = 0x00
+RET_CODE_CRITICAL_ERROR         = 0xFF
+RET_CODE_SCREENSHOT_TEST_FAILED = 0x01
+RET_CODE_NO_LOG_FILE            = 0x02
 
 def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
@@ -1537,20 +1538,22 @@ def AppendToLogFilename(logName, stringToAppend):
 			print("Error Renaming {0} to {1}".format(logName, newLogName))
 			print(ex)
 
-def ReadWindowsLogAndLeaks(logFilename, memleakFile):
-	logFile = GetLogFile(logFilename)
-	if os.path.exists(logFile):
-		with open(logFile) as f:
-			for line in f:
-				print(line, end="")
+def PrintWindowsLog(exeFilePath) -> bool:
+	logFile = GetLogFile(exeFilePath)
+	if not os.path.exists(logFile):
+		return False
 
-	return FindMemoryLeaks(memleakFile)
+	with open(logFile) as f:
+		for line in f:
+			print(line, end="")
+
+	return True
 
 def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
-	errorOccured = False
-	shouldWarn = False
+	errorOccured: bool = False
+	allScreenshotTestingPassed: bool = True
+	allLogsPresent: bool = True
 
-	isWindows7 = int(platform.release()) < 10
 	projects = GetFilesPathByExtension("./Examples_3","exe",False)
 	fileList = []
 
@@ -1564,9 +1567,6 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	for proj in fileList:
 		if not ShouldRunStep(proj):
 			continue
-
-		leaksDetected = False
-		screenshotTestingPassed = True
 
 		basePath = os.getcwd()
 		
@@ -1589,8 +1589,10 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		origFilename = filename
 		command = [filename]
 
+		isBuny: bool = "buny" in proj
+
 		#run with benchmarking mode if specified
-		if "buny" in proj :
+		if isBuny:
 			command.append("benchmark")
 		elif benchmarkFrames > 0:
 			command.append("-b")
@@ -1617,13 +1619,15 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			while resultGpu['running'] == True:
 				retCode = ExecuteTest(command, filename, False, resultGpu['lineMatch'])
 				#rename log file to have gpu info in name
-				leaksDetected = ReadWindowsLogAndLeaks(GetLogFile(origFilename), memleakFile)
+				logPresent: bool = PrintWindowsLog(origFilename)
 				currentGpuRun += 1
 				AppendToLogFilename(origFilename.split(".")[0] + ".log", resultGpu['lineMatch'].split(";")[3])
 				resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
 		else:
 			retCode = ExecuteTest(command, filename,False)
-			leaksDetected = ReadWindowsLogAndLeaks(GetLogFile(origFilename), memleakFile)
+			logPresent: bool = PrintWindowsLog(origFilename)
+
+		leaksDetected: bool = FindMemoryLeaks(memleakFile)
 
 		#strip ./ from path
 		utPath = os.path.dirname(proj)
@@ -1633,21 +1637,24 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		config = "Release" if "Release" in proj else "Debug"
 
 		# Test screenshots
-		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+		screenshotTestingPassed: bool = TestScreenshots(basePath, utPath, config, False)
 
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
-			reason = ""
-			if leaksDetected == True:
-				reason += "Memory Leaks"
-			if screenshotTestingPassed == False:
-				reason += ", Screenshot testing failed"
+		if retCode == 0 and (leaksDetected or not logPresent or not screenshotTestingPassed):
+			reason: str = ""
 
-			if not screenshotTestingPassed:
-				shouldWarn = True
+			if leaksDetected:
+				reason += "Memory Leaks;"
+				errorOccured = True
+			if not isBuny:
+				if not logPresent:
+					reason += " No log file found;"
+					allLogsPresent = False
+				if not screenshotTestingPassed:
+					reason += " Screenshot testing failed"
+					allScreenshotTestingPassed = False
                 
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-			errorOccured = leaksDetected
 
 		if retCode != 0:
 			errorOccured = True
@@ -1657,10 +1664,12 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 
 		os.chdir(currDir)
 
-	if errorOccured == True:
+	if errorOccured:
 		return RET_CODE_CRITICAL_ERROR
-	elif shouldWarn == True:
+	elif not allScreenshotTestingPassed:
 		return RET_CODE_SCREENSHOT_TEST_FAILED
+	elif not allLogsPresent:
+		return RET_CODE_NO_LOG_FILE
 	else:
 		return RET_CODE_NORMAL
 
@@ -3400,7 +3409,7 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 #if it finds that string it will print the contents of the leaks file
 #then returns True
 #otherwise if no leaks found or the file doesn't exist return false
-def FindMemoryLeaks(memLeakLog):
+def FindMemoryLeaks(memLeakLog) -> bool:
 	if arguments.printsteps:
 		return False
 
