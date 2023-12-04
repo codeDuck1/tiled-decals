@@ -48,7 +48,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 
-static const char appName[] = "36_BStringTest";
+static const char appName[] = "36_AlgorithmsAndContainers";
 
 #ifdef AUTOMATED_TESTING
 // This variable disables actual assertions for testing purposes
