@@ -147,20 +147,20 @@ public:
 
 				if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_2_DOWN)
 				{
-					HandleButton(device_, nextState_, delta_, MouseButton1, true);
+					HandleButton(device_, nextState_, delta_, MouseButton2, true);
 				}
 				if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_2_UP)
 				{
-					HandleButton(device_, nextState_, delta_, MouseButton1, false);
+					HandleButton(device_, nextState_, delta_, MouseButton2, false);
 				}
 
 				if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_3_DOWN)
 				{
-					HandleButton(device_, nextState_, delta_, MouseButton2, true);
+					HandleButton(device_, nextState_, delta_, MouseButton1, true);
 				}
 				if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_3_UP)
 				{
-					HandleButton(device_, nextState_, delta_, MouseButton2, false);
+					HandleButton(device_, nextState_, delta_, MouseButton1, false);
 				}
 
 				if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
