@@ -685,7 +685,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.f - 1.f;
-	reconstructedNormalMap.z = sqrt(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy));
+	reconstructedNormalMap.z = sqrt(saturate(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
 
 	//Normal interpolation
 	float3x3 normals = make_f3x3_rows(
