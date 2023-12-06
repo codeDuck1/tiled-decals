@@ -1292,3 +1292,12 @@
 0x8086; 0x56A0; Medium; Intel(R) Arc(TM) A770 Graphics;
 0x8086; 0x56A1; Medium; Intel(R) Arc(TM) A750 Graphics;
 0x8086; 0x56A5; Medium; Intel(R) Arc(TM) A380 Graphics;
+
+# Xbox
+0x7a0d; 0x2; Low; Xbox One;
+0x7a0d; 0x3; Low; Xbox One S;
+0x7a0d; 0x4; Medium; Xbox One X;
+0x7a0d; 0x5; Medium; Xbox One XDevkit;
+0x7a0d; 0x6; High; Xbox Scarlett Lockhart;
+0x7a0d; 0x7; Ultra; Xbox Scarlett Anaconda;
+0x7a0d; 0x8; Ultra; Xbox Scarlett Devkit;
