@@ -1892,7 +1892,7 @@ static void QueryRaytracingSupport(ID3D12Device* pDevice, GPUSettings* pGpuSetti
 void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSettings* pSettings)
 {
 	GPUSettings& gpuSettings = *pSettings;
-	gpuSettings = {};
+	setDefaultGPUSettings(pSettings);
 	gpuSettings.mUniformBufferAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
 	gpuSettings.mUploadBufferTextureAlignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
 	gpuSettings.mUploadBufferTextureRowAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
@@ -2403,6 +2403,11 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
 	ASSERT(pContext);
+
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(pContext->mGpus); ++i)
+	{
+		setDefaultGPUSettings(&pContext->mGpus[i].mSettings);
+	}
 
 #if defined(XBOX)
 	ID3D12Device* device = NULL;

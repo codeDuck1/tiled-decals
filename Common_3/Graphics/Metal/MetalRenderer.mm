@@ -1917,7 +1917,7 @@ static uint64_t util_get_free_memory()
 
 static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 {
-	*pOutSettings = {};
+	setDefaultGPUSettings(pOutSettings);
 	GPUVendorPreset& gpuVendor = pOutSettings->mGpuVendorPreset;
 	FillGPUVendorPreset(gpu, gpuVendor);
 
@@ -1990,6 +1990,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	pOutSettings->mIndirectCommandBuffer = false;
 	pOutSettings->mTessellationIndirectDrawSupported = false;
 	pOutSettings->mCubeMapTextureArraySupported = false;
+	pOutSettings->mPrimitiveIdSupported = false;
 	MTLGPUFamily highestAppleFamily = MTLGPUFamilyApple1;
 	int currentFamily = HIGHEST_GPU_FAMILY;
 	for (; currentFamily >= (int)MTLGPUFamilyApple1; currentFamily--)
@@ -2038,6 +2039,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	if (highestAppleFamily >= MTLGPUFamilyApple7)
 	{
 		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
+		pOutSettings->mPrimitiveIdSupported = true;
 	}
 #endif // ENABLE_GPU_FAMILY_7
 #ifdef ENABLE_GPU_FAMILY_8
@@ -2052,6 +2054,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 		pOutSettings->mTessellationIndirectDrawSupported = true;
 		pOutSettings->mPlacementHeaps = pOutSettings->mHeaps ? 1 : 0;
 		pOutSettings->mCubeMapTextureArraySupported = true;
+		pOutSettings->mPrimitiveIdSupported = true;
 	}
 
 
@@ -2145,6 +2148,12 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
 	}
 
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
+
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(pContext->mGpus); ++i)
+	{
+		setDefaultGPUSettings(&pContext->mGpus[i].mSettings);
+	}
+
 	pContext->mGpuCount = gpuCount;
 	for (uint32_t i = 0; i < gpuCount; ++i)
 	{

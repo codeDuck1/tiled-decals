@@ -710,6 +710,12 @@ public:
 			return false;
 		}
 
+		if(!pRenderer->pGpu->mSettings.mPrimitiveIdSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. PrimitiveID is not supported");
+			return false;
+		}
+
 		//turn off by default depending on gpu config rules
 		gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
 		gAppSettings.mEnableAO &= !gGpuSettings.mDisableAO;

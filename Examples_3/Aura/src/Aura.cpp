@@ -573,6 +573,12 @@ public:
 			return false;
 		}
 
+		if(!pRenderer->pGpu->mSettings.mPrimitiveIdSupported)
+		{
+			ShowUnsupportedMessage("Aura does not run on this device. PrimitiveID is not supported");
+			return false;
+		}
+
 		QueueDesc queueDesc = {};
 		queueDesc.mType = QUEUE_TYPE_GRAPHICS;
 		queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;

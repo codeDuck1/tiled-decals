@@ -38,6 +38,8 @@ FORGE_API uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t
 //Reads the gpu config and sets the preset level of all available gpu's
 FORGE_API GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t revId);
 
+FORGE_API void setDefaultGPUSettings(GPUSettings* pGpuSettings);
+
 //Reads the graphics config and enables settings based on the available GPU settings
 FORGE_API void setExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings);
 

@@ -1130,6 +1130,11 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
 	ASSERT(pContext);
 
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(pContext->mGpus); ++i)
+	{
+		setDefaultGPUSettings(&pContext->mGpus[i].mSettings);
+	}
+
 	if (FAILED(d3d11dll_CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&pContext->mDx11.pDXGIFactory)))
 	{
 		LOGF(LogLevel::eERROR, "Could not create DXGI factory.");
