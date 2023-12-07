@@ -83,9 +83,9 @@ float PS_MAIN( VSOutput In )
 #else
 	uint2 p = uint2(In.Position.xy);
 	const uint coords[] = {
-		uint(p.x + p.y * Get(Viewport).x + Get(Viewport).x * Get(Viewport).y * 0),
-		uint(p.x + p.y * Get(Viewport).x + Get(Viewport).x * Get(Viewport).y * 1),
-		uint(p.x + p.y * Get(Viewport).x + Get(Viewport).x * Get(Viewport).y * 2)
+		uint(p.x + p.y * Get(Viewport).z + Get(Viewport).z * Get(Viewport).w * 0),
+		uint(p.x + p.y * Get(Viewport).z + Get(Viewport).z * Get(Viewport).w * 1),
+		uint(p.x + p.y * Get(Viewport).z + Get(Viewport).z * Get(Viewport).w * 2)
 	};
 	AtomicMax(Get(DepthsTexture)[coords[0]], depth, prevDepths[0]);
 	depth = (alpha > 0.98f) ? depth : min(depth, prevDepths[0]);

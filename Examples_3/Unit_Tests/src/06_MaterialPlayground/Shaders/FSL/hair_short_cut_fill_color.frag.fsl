@@ -115,13 +115,14 @@ float3 CalculateDirectionalLightContribution(uint lightIndex, float3 worldPositi
 		const float size = 2.4f;
 		const float sigma = (kernelSize / 2.0f) / size;
 		const float hairAlpha = 0.99998f;
-		#ifdef VULKAN
-		// Had to manually unroll loop. textureLodOffset requires offset parameter to be a compile time constant.
+		#if defined(VULKAN) || defined(METAL)
+		// Had to manually unroll loop. For Vulkan: textureLodOffset requires offset parameter to be a compile time constant.
+		// For Metal, manually unrolling is significantly faster.
 		#define LOOP_BODY(x, y)																				\
 		{																							\
 			float exp = 1.0f - (x * x + y * y) / (2.0f * sigma * sigma);							\
 			float weight = 1.0f / (2.0f * PI * sigma * sigma) * pow(e, exp);						\
-			float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(pointSampler), shadowPos.xy, 0, ivec2(x, y)).r;	\
+			float shadowMapDepth = SampleLvlOffsetTex2D(Get(DirectionalLightShadowMaps)[shadowMap], Get(pointSampler), shadowPos.xy, 0, int2(x, y)).r;	\
 			float shadowRange = shadowMapDepth > shadowPos.z? 1 : 0;								\
 			float numFibers = shadowRange / (Get(FiberSpacing) * Get(FiberRadius));							\
 			if (shadowRange > EPSILON) numFibers += 1;												\
