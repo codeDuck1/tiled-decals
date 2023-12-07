@@ -419,13 +419,10 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 		}
 	}
 
-	// Last hard coded rule checking, should we get rid of this one ?
-#ifdef VULKAN
-	if (availableSettings[gpuIndex].mGraphicsQueueNotSupported)
+	if (!availableSettings[gpuIndex].mGraphicsQueueSupported)
 	{
 		gpuIndex = UINT32_MAX;
 	}
-#endif
 
 	return gpuIndex;
 }
@@ -470,6 +467,15 @@ GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t r
 
 	fsCloseStream(&fh);
 	return foundLevel;
+}
+
+void setDefaultGPUSettings(GPUSettings* pGpuSettings)
+{
+	memset(pGpuSettings, 0, sizeof(GPUSettings));
+
+	pGpuSettings->mSamplerAnisotropySupported = 1;
+	pGpuSettings->mGraphicsQueueSupported = 1;
+	pGpuSettings->mPrimitiveIdSupported = 1;
 }
 
 void setExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
@@ -613,10 +619,8 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 	case Field::MaxBoundTextures:
 		return pSettings->mMaxBoundTextures;
 
-#ifdef VULKAN
 	case Field::GraphicQueueSupported:
-		return (uint64_t)!pSettings->mGraphicsQueueNotSupported;
-#endif
+		return (uint64_t)pSettings->mGraphicsQueueSupported;
 
 	case Field::RayTracingSupported:
 		return (uint64_t)pSettings->mRaytracingSupported;

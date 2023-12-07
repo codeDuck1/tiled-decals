@@ -899,6 +899,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	static RendererContext context = {};
 	context.mGpuCount = 1;
 	GPUSettings& gpuSettings = context.mGpus[0].mSettings;
+	setDefaultGPUSettings(&gpuSettings);
 	gpuSettings.mUniformBufferAlignment = 4;
 	gpuSettings.mUploadBufferTextureAlignment = unpackAlignment;
 	gpuSettings.mUploadBufferTextureRowAlignment = unpackAlignment;

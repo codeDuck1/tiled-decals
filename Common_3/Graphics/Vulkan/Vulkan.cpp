@@ -3274,6 +3274,11 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 
 	RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
 
+	for (uint32_t i = 0; i < TF_ARRAY_COUNT(pContext->mGpus); ++i)
+	{
+		setDefaultGPUSettings(&pContext->mGpus[i].mSettings);
+	}
+
 #if defined(VK_USE_DISPATCH_TABLES)
 	VkResult vkRes = volkInitializeWithDispatchTables(pRenderer);
 	if (vkRes != VK_SUCCESS)

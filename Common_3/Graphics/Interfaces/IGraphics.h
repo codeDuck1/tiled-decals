@@ -2994,14 +2994,13 @@ typedef struct GPUSettings
 	uint32_t            mRayPipelineSupported : 1;
 	uint32_t            mRayQuerySupported : 1;
 	uint32_t            mSoftwareVRSSupported : 1;
+	uint32_t            mPrimitiveIdSupported : 1;
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
 	uint32_t            mMaxBoundTextures;
-#if defined(VULKAN)
 	uint32_t            mSamplerAnisotropySupported : 1;
-	bool                mGraphicsQueueNotSupported;
-#endif
+	uint32_t            mGraphicsQueueSupported : 1;
 #if defined(METAL)
 	uint32_t            mHeaps : 1;
 	uint32_t            mPlacementHeaps : 1;

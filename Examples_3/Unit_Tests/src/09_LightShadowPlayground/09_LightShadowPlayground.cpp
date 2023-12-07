@@ -5319,6 +5319,12 @@ class LightShadowPlayground: public IApp
 			return false;
 		}
 
+		if(!pRenderer->pGpu->mSettings.mPrimitiveIdSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. PrimitiveID is not supported");
+			return false;
+		}
+
 		// On Mac with AMD Gpu, doesn't allow ReadWrite on texture formats with 2 component then use float4 format
 		gFloat2RWTextureSupported =
 			(pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_READ_WRITE) &&

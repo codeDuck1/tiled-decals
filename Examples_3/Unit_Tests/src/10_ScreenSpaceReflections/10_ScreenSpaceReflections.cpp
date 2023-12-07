@@ -539,6 +539,12 @@ class ScreenSpaceReflections: public IApp
 			return false;
 		}
 
+		if(!pRenderer->pGpu->mSettings.mPrimitiveIdSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. PrimitiveID is not supported");
+			return false;
+		}
+
 // Andorid: Some devices might have support for all wave ops we use in this UT but tha results the WaveReadLaneAt gives us might be incorrect.
 #if defined(ANDROID)
 		gSSSRSupported = false;

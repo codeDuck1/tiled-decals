@@ -871,6 +871,12 @@ public:
 			return false;
 		}
 
+		if(!pRenderer->pGpu->mSettings.mPrimitiveIdSupported)
+		{
+			ShowUnsupportedMessage("Visibility Buffer does not run on this device. PrimitiveID is not supported");
+			return false;
+		}
+
 #ifdef SCARLETT
 		//On scarlett this tests fails with an erroneous validation error during resource translation
 		//We want to avoid enabling common state promotion for xbox so we will just disable the validation error for this unit test.
