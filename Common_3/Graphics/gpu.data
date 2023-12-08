@@ -211,9 +211,9 @@
 0x1002; 0x7360; Medium; AMD Radeon Pro 5600M; 0x00; Navi 14
 0x1002; 0x731f; Medium; AMD Radeon RX 5600M; 0x00; Navi 14
 0x1002; 0x731f; Medium; AMD Radeon RX 5600 XT; 0x00; Navi 14
-0x1002; 0x731f; High; AMD Radeon RX 5700; 0x00; Navi 10 XL
-0x1002; 0x731f; High; AMD Radeon RX 5700 XT; 0x00; Navi 10 XT
-0x1002; 0x743f; High; AMD Radeon RX 6500 XT; 0x00; Navi 24
+0x1002; 0x731f; Medium; AMD Radeon RX 5700; 0x00; Navi 10 XL
+0x1002; 0x731f; Medium; AMD Radeon RX 5700 XT; 0x00; Navi 10 XT
+0x1002; 0x743f; Medium; AMD Radeon RX 6500 XT; 0x00; Navi 24
 0x1002; 0x73ff; Ultra; AMD Radeon RX 6600 XT; 0x00; Navi 23
 0x1002; 0x73ff; Ultra; AMD Radeon RX 6600; 0x00; Navi 23
 0x1002; 0x73e3; High; AMD Radeon Pro W6600; 0x00; Navi 21
