@@ -26,7 +26,6 @@
   <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="35_VariableRateShading" Path="35_VariableRateShading/35_VariableRateShading.project" Active="No"/>
-  <Project Name="basisu" Path="basisu/basisu.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>
@@ -65,7 +64,6 @@
       <Project Name="36_AlgorithmsAndContainers" ConfigName="Debug"/>
       <Project Name="21_Animations" ConfigName="Debug"/>
       <Project Name="35_VariableRateShading" ConfigName="Debug"/>
-      <Project Name="basisu" ConfigName="Debug"/>
     </WorkspaceConfiguration>
     <WorkspaceConfiguration Name="Release">
       <Environment/>
@@ -103,7 +101,6 @@
       <Project Name="36_AlgorithmsAndContainers" ConfigName="Release"/>
       <Project Name="21_Animations" ConfigName="Release"/>
       <Project Name="35_VariableRateShading" ConfigName="Release"/>
-      <Project Name="basisu" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

@@ -134,10 +134,7 @@
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>mkdir "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y /S "$(ProjectDir)..\..\..\..\Tools\ImageConvertTools" "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y "$(ProjectDir)..\..\..\Utilities\ThirdParty\OpenSource\basis_universal\$(Configuration)\basisu.exe" "$(TargetDir)ImageConvertTools\"
-IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" "$(TargetDir)"</Command>
+      <Command>IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" "$(TargetDir)"</Command>
     </PostBuildEvent>
     <PreBuildEvent>
       <Command>
@@ -187,11 +184,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>mkdir "$(TargetDir)ImageConvertTools\"
-mkdir "$(TargetDir)OS\"
-$(systemroot)\System32\xcopy /Y /S "$(ProjectDir)..\..\..\..\Tools\ImageConvertTools" "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y "$(ProjectDir)..\..\..\Utilities\ThirdParty\OpenSource\basis_universal\$(Configuration)\basisu.exe" "$(TargetDir)ImageConvertTools\"
-IF EXIST "$(GXDKLatest)\bin\XboxOne\xg.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\XboxOne\xg.dll" "$(TargetDir)"
+      <Command>IF EXIST "$(GXDKLatest)\bin\XboxOne\xg.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\XboxOne\xg.dll" "$(TargetDir)"
 $(systemroot)\System32\xcopy /Y /S   "$(ProjectDir)$(Platform)\Debug\OS" "$(TargetDir)OS\"
 $(systemroot)\System32\xcopy /Y "$(ProjectDir)$(Platform)\Debug\OS.lib" "$(TargetDir)"
 $(systemroot)\System32\xcopy /Y "$(ProjectDir)$(Platform)\Debug\bunylib.lib" "$(TargetDir)"
@@ -252,10 +245,7 @@ $(systemroot)\System32\xcopy /Y "$(ProjectDir)$(Platform)\Debug\ozz_base.lib" "$
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>mkdir "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y /S "$(ProjectDir)..\..\..\..\Tools\ImageConvertTools" "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y "$(ProjectDir)..\..\..\Utilities\ThirdParty\OpenSource\basis_universal\$(Configuration)\basisu.exe" "$(TargetDir)ImageConvertTools\"
-IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" "$(TargetDir)"</Command>
+      <Command>IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" "$(TargetDir)"</Command>
     </PostBuildEvent>
     <PreBuildEvent>
       <Command>
@@ -309,11 +299,7 @@ IF EXIST "$(GXDKLatest)\bin\Scarlett\xg_xs.dll" $(systemroot)\System32\xcopy /Y 
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>mkdir "$(TargetDir)ImageConvertTools\"
-mkdir "$(TargetDir)OS\"
-$(systemroot)\System32\xcopy /Y /S "$(ProjectDir)..\..\..\..\Tools\ImageConvertTools" "$(TargetDir)ImageConvertTools\"
-$(systemroot)\System32\xcopy /Y "$(ProjectDir)..\..\..\Utilities\ThirdParty\OpenSource\basis_universal\$(Configuration)\basisu.exe" "$(TargetDir)ImageConvertTools\"
-IF EXIST "$(GXDKLatest)\bin\XboxOne\xg.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\XboxOne\xg.dll" "$(TargetDir)"
+      <Command>IF EXIST "$(GXDKLatest)\bin\XboxOne\xg.dll" $(systemroot)\System32\xcopy /Y "$(GXDKLatest)\bin\XboxOne\xg.dll" "$(TargetDir)"
 $(systemroot)\System32\xcopy /Y /S   "$(ProjectDir)$(Platform)\Release\OS" "$(TargetDir)OS\"
 $(systemroot)\System32\xcopy /Y "$(ProjectDir)$(Platform)\Release\OS.lib" "$(TargetDir)"
 $(systemroot)\System32\xcopy /Y "$(ProjectDir)$(Platform)\Release\bunylib.lib" "$(TargetDir)"
