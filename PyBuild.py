@@ -154,13 +154,6 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 	import numpy
 
 	result = True
-
-	imgDiffToolPath = {
-		"Windows" : f"{THE_FORGE_ABSOLUTE_PATH}/Jenkins/Tools/basisu/win/basisu.exe",
-		"Darwin"  : f"{THE_FORGE_ABSOLUTE_PATH}/Jenkins/Tools/basisu/osx/basisu",
-		"Linux"   : f"{THE_FORGE_ABSOLUTE_PATH}/Jenkins/Tools/basisu/linux/basisu",
-		"Linux2"  : f"{THE_FORGE_ABSOLUTE_PATH}/Jenkins/Tools/basisu/linux/basisu"
-    }
 	
 	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|VisibilityBuffer|Aura|Ephemeris", utPath)
 	if(len(pathSplit) > 0):
@@ -1228,7 +1221,7 @@ def BuildLinuxProjects(args):
 		configurations = ["Debug", "Release"]
 		listOfDependenciesToSkip = [ "OSBase", "OS", "Renderer","SpirVTools","PaniniProjection",
 									 "gainput","LuaManager","AssetPipeline", "astc-encoder", "ozz_base",
-									 "ozz_animation","ozz_animation_offline", "basisu" ]
+									 "ozz_animation","ozz_animation_offline" ]
 
 		for conf in configurations:
 			#create command for xcodebuild
@@ -1453,7 +1446,7 @@ def TestLinuxProjects(benchmarkFrames):
 
 			projsToIgnore = [ "OSBase", "OS", "Renderer", "SpirVTools", "PaniniProjection", 
 			"gainput", "ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", 
-			"AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game", "basisu" ]
+			"AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game" ]
 
 			ubuntuProjects = []
 			ubuntuProjectDirs = []

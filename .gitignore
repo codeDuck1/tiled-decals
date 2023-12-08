@@ -182,8 +182,6 @@ Common_3/Tools/BunyArchive/Xcode/Debug/*
 #SDF files
 /**/Unit_Tests/UnitTestResources/SDF/
 
-# Compiled libraries
-/Common_3/Utilities/ThirdParty/OpenSource/basis_universal/**/x64-Debug
 # Build artifacts
 /Examples_3/Visibility_Buffer/UbuntuCodelite/**/*.mk
 /Examples_3/Visibility_Buffer/UbuntuCodelite/**/*.mk
@@ -210,9 +208,6 @@ Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/Linux/compile_flags.t
 /Examples_3/Visibility_Buffer/UbuntuCodeLite/.codelite
 /Examples_3/Visibility_Buffer/UbuntuCodelite/*/Debug
 /Examples_3/Visibility_Buffer/UbuntuCodelite/*/Release
-/Common_3/Utilities/ThirdParty/OpenSource/basis_universal/ReleaseDx/
-/Common_3/Utilities/ThirdParty/OpenSource/basis_universal/ReleaseVk/
-/Common_3/Utilities/ThirdParty/OpenSource/basis_universal/**/x64-Debug
 **.results
 **.BenchmarkCompare
 
