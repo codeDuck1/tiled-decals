@@ -203,7 +203,7 @@ float ShadowRayMarch(float3 rayWorldStartPos,
 				
 				float nextStepIncrement = abs(sdfValue);
 				//magic number here to improve the shadow quality
-				nextStepIncrement = nextStepIncrement * 0.1f + 0.01f;
+				nextStepIncrement = nextStepIncrement * 0.1f + 0.015f;
 				float curStepDist = max(nextStepIncrement, minStepSize);
 
 				sampleRayTime += curStepDist;
@@ -258,7 +258,8 @@ void CS_MAIN( SV_GroupID(uint3) GroupID, SV_DispatchThreadID(uint3) DispatchThre
 
 	float worldZ = ConvertFromDeviceZ(depthVal);
 
-	float RayStartOffset = 1.75f + 0.008f * worldZ;
+	float RayStartOffsetDepthScale = 0.001;
+	float RayStartOffset = 1.75f + RayStartOffsetDepthScale * worldZ;
 		
 	float minSphereRadius = .4f;
 	float maxSphereRadius = 10.f;
