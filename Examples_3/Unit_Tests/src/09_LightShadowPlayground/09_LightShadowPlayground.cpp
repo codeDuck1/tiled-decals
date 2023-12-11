@@ -5400,14 +5400,17 @@ class LightShadowPlayground: public IApp
 		/************************************************************************/
 		// Geometry data for the scene
 		/************************************************************************/
+		SyncToken token = {};
+
 		uint64_t quadDataSize = sizeof(gQuadVertices);
 		BufferLoadDesc quadVbDesc = {};
 		quadVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 		quadVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+		quadVbDesc.mDesc.mStartState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 		quadVbDesc.mDesc.mSize = quadDataSize;
 		quadVbDesc.pData = gQuadVertices;
 		quadVbDesc.ppBuffer = &pBufferQuadVertex;
-		addResource(&quadVbDesc, NULL);
+		addResource(&quadVbDesc, &token);
 
 		/************************************************************************/
 		// Setup constant buffer data
@@ -5463,7 +5466,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubEsmBlurDesc.ppBuffer = &pBufferESMUniform[i];
-			addResource(&ubEsmBlurDesc, NULL);
+			addResource(&ubEsmBlurDesc, &token);
 		}
 
 		BufferLoadDesc ubVsmBlurDesc = {};
@@ -5475,7 +5478,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubVsmBlurDesc.ppBuffer = &pBufferVSMUniform[i];
-			addResource(&ubVsmBlurDesc, NULL);
+			addResource(&ubVsmBlurDesc, &token);
 		}
 
 		BufferLoadDesc ubMsmBlurDesc = {};
@@ -5487,7 +5490,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			ubMsmBlurDesc.ppBuffer = &pBufferMSMUniform[i];
-			addResource(&ubMsmBlurDesc, NULL);
+			addResource(&ubMsmBlurDesc, &token);
 		}
 
 		BufferLoadDesc ubBlurDesc = {};
@@ -5497,7 +5500,7 @@ class LightShadowPlayground: public IApp
 		ubBlurDesc.mDesc.mSize = sizeof(BlurConstant);
 		ubBlurDesc.pData = &gBlurConstantsData;
 		ubBlurDesc.ppBuffer = &pBufferBlurConstants;
-		addResource(&ubBlurDesc, NULL);
+		addResource(&ubBlurDesc, &token);
 
 		BufferLoadDesc quadUbDesc = {};
 		quadUbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -5584,7 +5587,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			camUniDesc.ppBuffer = &pBufferCameraUniform[i];
-			addResource(&camUniDesc, NULL);
+			addResource(&camUniDesc, &token);
 		}
 		BufferLoadDesc renderSettingsDesc = {};
 		renderSettingsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -5595,7 +5598,7 @@ class LightShadowPlayground: public IApp
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
 			renderSettingsDesc.ppBuffer = &pBufferRenderSettings[i];
-			addResource(&renderSettingsDesc, NULL);
+			addResource(&renderSettingsDesc, &token);
 		}
 
 		BufferLoadDesc lightUniformDesc = {};
@@ -5725,12 +5728,12 @@ class LightShadowPlayground: public IApp
 
 		threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
-		SyncToken token = {};
+		SyncToken sceneToken = {};
 		GeometryLoadDesc sceneLoadDesc = {};
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
-		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, false);
-		waitForToken(&token);
+		Scene* pScene = loadSanMiguel(&sceneLoadDesc, sceneToken, false);
+		waitForToken(&sceneToken);
 
 		threadSystemWaitIdle(gThreadSystem);
 
@@ -5829,10 +5832,11 @@ class LightShadowPlayground: public IApp
 		meshConstantDesc.mDesc.mElementCount = gMeshCount;
 		meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
 		meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
+		meshConstantDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		meshConstantDesc.ppBuffer = &pBufferMeshConstants;
 		meshConstantDesc.pData = meshConstants;
 		meshConstantDesc.mDesc.pName = "Mesh Constant desc";
-		addResource(&meshConstantDesc, NULL);
+		addResource(&meshConstantDesc, &token);
 
 		/************************************************************************/
 		// Indirect data for the scene
@@ -5850,10 +5854,11 @@ class LightShadowPlayground: public IApp
 		materialPropDesc.mDesc.mElementCount = gMaterialCount;
 		materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
 		materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * materialPropDesc.mDesc.mStructStride;
+		materialPropDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
 		materialPropDesc.pData = materialAlphaData;
 		materialPropDesc.ppBuffer = &pBufferMaterialProperty;
 		materialPropDesc.mDesc.pName = "Material Prop Desc";
-		addResource(&materialPropDesc, NULL);
+		addResource(&materialPropDesc, &token);
 
 		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 		{
@@ -5863,6 +5868,7 @@ class LightShadowPlayground: public IApp
 
 		/************************************************************************/
 		////////////////////////////////////////////////
+		waitForToken(&token);
 
 		/************************************************************************/
 		// Initialize Resources
@@ -6058,6 +6064,7 @@ class LightShadowPlayground: public IApp
 		skyboxVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
 		skyboxVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		skyboxVbDesc.mDesc.mSize = skyBoxDataSize;
+		skyboxVbDesc.mDesc.mStartState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 		skyboxVbDesc.pData = skyBoxPoints;
 		skyboxVbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 		skyboxVbDesc.ppBuffer = &pBufferSkyboxVertex;
@@ -6086,7 +6093,7 @@ class LightShadowPlayground: public IApp
 		blurWeightsUBDesc.ppBuffer = &pBufferBlurWeights;
 		blurWeightsUBDesc.pData = &gBlurWeightsUniform;
 		blurWeightsUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		addResource(&blurWeightsUBDesc, NULL);
+		addResource(&blurWeightsUBDesc, &token);
 
 		waitForToken(&token);
 	}
