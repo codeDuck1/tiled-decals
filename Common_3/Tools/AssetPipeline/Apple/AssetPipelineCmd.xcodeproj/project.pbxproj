@@ -48,13 +48,6 @@
 			remoteGlobalIDString = 268344A929784AEE00F4F318;
 			remoteInfo = Buny;
 		};
-		B231A0FC23F2DB7E006D7450 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = B231A0F323F2DB7E006D7450 /* ozz.xcodeproj */;
-			proxyType = 2;
-			remoteGlobalIDString = 88DF3489E6364B89869CC71D;
-			remoteInfo = json;
-		};
 		B231A0FE23F2DB7E006D7450 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B231A0F323F2DB7E006D7450 /* ozz.xcodeproj */;
@@ -205,7 +198,6 @@
 		B231A0F423F2DB7E006D7450 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B231A0FD23F2DB7E006D7450 /* json_d.a */,
 				B231A0FF23F2DB7E006D7450 /* ozz_animation.a */,
 				B231A10123F2DB7E006D7450 /* ozz_base.a */,
 				B231A10323F2DB7E006D7450 /* ozz_animation_IOS.a */,
@@ -344,13 +336,6 @@
 			fileType = archive.ar;
 			path = libBuny.a;
 			remoteRef = 261E72E82978632A00A5A3AD /* PBXContainerItemProxy */;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
-		B231A0FD23F2DB7E006D7450 /* json_d.a */ = {
-			isa = PBXReferenceProxy;
-			fileType = archive.ar;
-			path = json_d.a;
-			remoteRef = B231A0FC23F2DB7E006D7450 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		B231A0FF23F2DB7E006D7450 /* ozz_animation.a */ = {
@@ -562,10 +547,8 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				NA = "$(PROJECT_DIR)/../Bin/$(CONFIGURATION)/";
 				OTHER_LDFLAGS = (
-					$OBJROOT/kernel_astc_ispc.o,
-					$OBJROOT/kernel_ispc.o,
-					$OBJROOT/kernel_ispc_avx.o,
-					$OBJROOT/kernel_ispc_sse2.o,
+					$OBJROOT/kernel_astc_ispc.a,
+					$OBJROOT/kernel_ispc.a,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.confetti.tools.assetpipelinecmd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -588,10 +571,8 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				NA = "$(PROJECT_DIR)/../Bin/$(CONFIGURATION)/";
 				OTHER_LDFLAGS = (
-					$OBJROOT/kernel_astc_ispc.o,
-					$OBJROOT/kernel_ispc.o,
-					$OBJROOT/kernel_ispc_avx.o,
-					$OBJROOT/kernel_ispc_sse2.o,
+					$OBJROOT/kernel_astc_ispc.a,
+					$OBJROOT/kernel_ispc.a,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.confetti.tools.assetpipelinecmd;
 				PRODUCT_NAME = "$(TARGET_NAME)";

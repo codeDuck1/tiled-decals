@@ -330,7 +330,7 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
 	{
 		t->tasks[offset + ti] = (struct ThreadSystemTask) {
 			func,
-			(uint8_t*)users + ti * userSize,
+			users ? ((uint8_t*)users + ti * userSize) : NULL,
 		};
 	}
 

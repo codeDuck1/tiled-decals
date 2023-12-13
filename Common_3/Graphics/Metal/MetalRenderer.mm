@@ -838,27 +838,42 @@ void mtl_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 			}
 		}
 	}
-
-	for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
+	
+	// If we have samplers, buffers or textures then we need `pRootDescriptorData`, so call VERIFY on it
+	if ((pDescriptorSet->mRootSamplerCount || pDescriptorSet->mRootBufferCount || pDescriptorSet->mRootTextureCount)
+		&& VERIFY(pDescriptorSet->pRootDescriptorData))
 	{
-		RootDescriptorData* pRootDescriptorData = pDescriptorSet->pRootDescriptorData + i;
-		for (uint32_t j = 0; j < pDescriptorSet->mRootSamplerCount; ++j)
+		for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
 		{
-			SAFE_FREE(pRootDescriptorData->pSamplers[j].pArr);
-			SAFE_FREE(pRootDescriptorData->pSamplers[j].pOffsets);
-		}
-		for (uint32_t j = 0; j < pDescriptorSet->mRootBufferCount; ++j)
-		{
-			SAFE_FREE(pRootDescriptorData->pBuffers[j].pArr);
-			SAFE_FREE(pRootDescriptorData->pBuffers[j].pOffsets);
-		}
-		for (uint32_t j = 0; j < pDescriptorSet->mRootTextureCount; ++j)
-		{
-			SAFE_FREE(pRootDescriptorData->pTextures[j].pArr);
-			SAFE_FREE(pRootDescriptorData->pTextures[j].pOffsets);
+			RootDescriptorData* pRootDescriptorData = pDescriptorSet->pRootDescriptorData + i;
+
+			// We also need to check that each resource array is a valid pointer to keep the sanitizer happy
+			if (pDescriptorSet->mRootSamplerCount && VERIFY(pRootDescriptorData->pSamplers))
+			{
+				for (uint32_t j = 0; j < pDescriptorSet->mRootSamplerCount; ++j)
+				{
+					SAFE_FREE(pRootDescriptorData->pSamplers[j].pArr);
+					SAFE_FREE(pRootDescriptorData->pSamplers[j].pOffsets);
+				}
+			}
+			if (pDescriptorSet->mRootBufferCount && VERIFY(pRootDescriptorData->pBuffers))
+			{
+				for (uint32_t j = 0; j < pDescriptorSet->mRootBufferCount; ++j)
+				{
+					SAFE_FREE(pRootDescriptorData->pBuffers[j].pArr);
+					SAFE_FREE(pRootDescriptorData->pBuffers[j].pOffsets);
+				}
+			}
+			if (pDescriptorSet->mRootTextureCount && VERIFY(pRootDescriptorData->pTextures))
+			{
+				for (uint32_t j = 0; j < pDescriptorSet->mRootTextureCount; ++j)
+				{
+					SAFE_FREE(pRootDescriptorData->pTextures[j].pArr);
+					SAFE_FREE(pRootDescriptorData->pTextures[j].pOffsets);
+				}
+			}
 		}
 	}
-
 	SAFE_FREE(pDescriptorSet);
 }
 

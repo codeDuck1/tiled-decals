@@ -22,7 +22,9 @@ GCC_PREPROCESSOR_DEFINITIONS = $(inherited) NDEBUG
 WARNINGS_FLAGS = $(inherited) $(WARNINGS_FLAGS) -Wno-c++17-extensions
 OTHER_CFLAGS = $(inherited) $(WARNINGS_FLAGS)
 OTHER_CPLUSPLUSFLAGS = $(OTHER_CFLAGS)  $(inherited)
-OTHER_LDFLAGS = $(inherited)
+//https://developer.apple.com/documentation/xcode-release-notes/xcode-15-release-notes
+//known issue when linking with >= os 12 and running on older OS versions
+OTHER_LDFLAGS = -Wl -ld_classic $(inherited)
 
 //Target multiple archs for release builds
 ONLY_ACTIVE_ARCH = NO

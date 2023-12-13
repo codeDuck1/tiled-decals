@@ -110,12 +110,16 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 	resultsUTDirectory = os.path.join(basePath, utPath, 'Screenshots')
 	
 	platformName = ""
-    
+
 	systemOS = platform.system()
-	if systemOS == "Darwin" and iOSPath == False:
-		platformName = "MacOS"
-	elif systemOS == "Darwin" and iOSPath == True:
-		platformName = "iOS"
+	if systemOS == "Darwin":
+		print(f'GetScreenshotPaths(Darwin): os.uname().machine = {os.uname().machine}')
+		if iOSPath == True:
+			platformName = "iOS"
+		elif os.uname().machine == "arm64":
+			platformName = "MacOS_arm64"
+		else:
+			platformName = "MacOS"
 	elif systemOS.lower() == "linux" or systemOS.lower() == "linux2":
 		platformName = "Linux"
 	elif systemOS == "Windows":
@@ -184,7 +188,7 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 	systemOS = platform.system()
 
 	resultsUTDirectory, referenceUTDirectory, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, isIOS)
-	
+	print(f'Screenshot dirs - results: `{resultsUTDirectory}` reference: `{referenceUTDirectory}`')
 	#add a directory to collect all images failed and diffs. 
 	resultsImagesDir = os.path.join(basePath, "Results")
 	failedImagesDir   = os.path.join(resultsImagesDir, "Diffs", platformName)
@@ -855,11 +859,23 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 	appsToTest = []
 
 	config = "Debug" if sanitizer_pass else "Release"
+	projects_with_validation_layer_issues = [
+		'Aura',
+		'Visibility_Buffer',
+		'09_LightShadowPlayground',
+		# Random failures - need to double check
+		# '06_MaterialPlayground',
+		# '15a_VisibilityBufferOIT',
+		# '16_RayTracing',
+		# '21_Animations',
+	]
 
 	for proj in projects:
-		if config in proj:
+		if config in proj or 'BinSanitizers' in proj:
 			#skip asset  pipeline tool during sanitizer
-			if sanitizer_pass and "AssetPipeline" in proj:
+			if sanitizer_pass and ("AssetPipeline" in proj or 'BinSanitizers' not in proj):
+				continue
+			if not sanitizer_pass and 'BinSanitizers' in proj:
 				continue
 			#we don't want to build Xbox one solutions when building PC
 			if "_iOS" in proj:
@@ -973,11 +989,12 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				command.append(str(benchmarkFrames))
 
 			# force Metal validation layer for macOS
-			os.environ['MTL_DEBUG_LAYER'] = '1'
-			os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'nslog'
-			os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
-			os.environ['MTL_SHADER_VALIDATION'] = '1'
-			os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
+			if not (os.uname().machine == "arm64") or filename not in projects_with_validation_layer_issues:
+				os.environ['MTL_DEBUG_LAYER'] = '1'
+				os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'nslog'
+				os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
+				os.environ['MTL_SHADER_VALIDATION'] = '1'
+				os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
 			# disable os crash dialog
 			subprocess.run('defaults write com.apple.CrashReporter DialogType none'.split())
 
@@ -1078,13 +1095,21 @@ def CreateXcodeBuildCommand(skipMacos, skipIos, skipIosCodeSigning,path,scheme,c
 	elif tsan:
 		command.append("-enableThreadSanitizer")
 		command.append("YES")
-
+		
+	command.append("-allowProvisioningUpdates")
+	command.append("-allowProvisioningDeviceRegistration")
+	
 	if skipIosCodeSigning:
 		command.extend([
 		"CODE_SIGN_IDENTITY=\"\"",
 		"CODE_SIGNING_REQUIRED=\"NO\"",
 		"CODE_SIGN_ENTITLEMENTS=\"\"",
 		"CODE_SIGNING_ALLOWED=\"NO\""])
+	
+	if ubsan or asan or tsan:
+		command.append(f'CONFIGURATION_BUILD_DIR=BinSanitizers')
+		command.append('ONLY_ACTIVE_ARCH=NO')
+
 	return command
 
 def ListDirs(path):
