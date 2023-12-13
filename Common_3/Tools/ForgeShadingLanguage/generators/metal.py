@@ -480,6 +480,10 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 if 'Sampler' in resType:
                     location = getSamplerId(array_len)
                     binding = ' [[sampler({})]]'.format(location)
+                elif 'RasterizerOrderedTex2D' in resType:
+                    location = getTextureId(array_len)
+                    _, group_index = getMacro(resType)
+                    binding = ' [[raster_order_group({0}), texture({1})]]'.format(group_index, location)
                 elif 'Tex' in resType or 'Depth' in getMacroName(resType):
                     location = getTextureId(array_len)
                     binding = ' [[texture({})]]'.format(location)
