@@ -1107,6 +1107,19 @@ constexpr T min(const T &x, const T &y) { return (x < y) ? x : y; }
 template <class T>
 constexpr T max(const T &x, const T &y) { return (x > y) ? x : y; }
 
+inline uint2 min(const uint2& x, const uint2& y) { return { min(x.x, y.x), min(x.y, y.y) }; }
+inline uint3 min(const uint3& x, const uint3& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z) }; }
+inline uint4 min(const uint4& x, const uint4& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z), min(x.w, y.w) }; }
+
+inline float2 min(const float2& x, const float2& y) { return { min(x.x, y.x), min(x.y, y.y) }; }
+inline float3 min(const float3& x, const float3& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z) }; }
+inline float4 min(const float4& x, const float4& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z), min(x.w, y.w) }; }
+
+inline float2 max(const float2& x, const float2& y) { return { max(x.x, y.x), max(x.y, y.y) }; }
+inline float3 max(const float3& x, const float3& y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z) }; }
+inline float4 max(const float4& x, const float4& y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z), max(x.w, y.w) }; }
+
+
 template <>
 constexpr uint2 min<>(const uint2 &x, const uint2 &y) { return { min(x.x, y.x), min(x.y, y.y) }; }
 template <>
@@ -1114,16 +1127,26 @@ constexpr uint3 min<>(const uint3 &x, const uint3 &y) { return { min(x.x, y.x), 
 template <>
 constexpr uint4 min<>(const uint4 &x, const uint4 &y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z), min(x.w, y.w) }; }
 
-inline uint2 min(const uint2 &x, const uint2& y) { return { min(x.x, y.x), min(x.y, y.y) }; }
-inline uint3 min(const uint3 &x, const uint3& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z) }; }
-inline uint4 min(const uint4 &x, const uint4& y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z), min(x.w, y.w) }; }
+template <>
+constexpr uint2 max<>(const uint2 &x, const uint2 &y) { return { max(x.x, y.x), max(x.y, y.y) }; }
+template <>
+constexpr uint3 max<>(const uint3 &x, const uint3 &y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z) }; }
+template <>
+constexpr uint4 max<>(const uint4 &x, const uint4 &y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z), max(x.w, y.w) }; }
 
 template <>
 constexpr float2 min<>(const float2 &x, const float2 &y) { return { min(x.x, y.x), min(x.y, y.y) }; }
 template <>
+constexpr float3 min<>(const float3 &x, const float3 &y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z) }; }
+template <>
+constexpr float4 min<>(const float4 &x, const float4 &y) { return { min(x.x, y.x), min(x.y, y.y), min(x.z, y.z), min(x.w, y.w) }; }
+
+template <>
 constexpr float2 max<>(const float2 &x, const float2 &y) { return { max(x.x, y.x), max(x.y, y.y) }; }
-inline float2 min(const float2 &x, const float2& y) { return { min(x.x, y.x), min(x.y, y.y) }; }
-inline float2 max(const float2& x, const float2& y) { return { max(x.x, y.x), max(x.y, y.y) }; }
+template <>
+constexpr float3 max<>(const float3 &x, const float3 &y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z) }; }
+template <>
+constexpr float4 max<>(const float4 &x, const float4 &y) { return { max(x.x, y.x), max(x.y, y.y), max(x.z, y.z), max(x.w, y.w) }; }
 
 inline Vector3 min(const Vector3 &a, const Vector3 &b)
 {
