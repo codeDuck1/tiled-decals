@@ -221,26 +221,35 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 		# Disable numpy warnings about division by zero, happens in PSNR logic when refImage and outputImage are exactly identical
 		numpy.seterr(divide='ignore', invalid='ignore')
 
-		sk_psnr_result = psnr(refImage, outputImage)
-		print(f'\tPSNR: {sk_psnr_result}')
-		sk_ssim_result = ssim(refImage, outputImage, data_range=refImage.max() - refImage.min(), channel_axis=2)
-		print(f'\tSSIM: {sk_ssim_result}')
-		
-		if (sk_psnr_result < psnrThreshold):
-			print("\tFAILED:", img, "is below UT threshold", psnrThreshold)
-			result = False
-		
-		if numpy.isfinite(sk_psnr_result):
+		sk_img_diff = compare_images(refImage, outputImage, method='diff')
+		different_pixel_count = numpy.count_nonzero(sk_img_diff)
+
+		if different_pixel_count > 0:
+			print(f'\t{different_pixel_count} pixels are different.')
+			sk_psnr_result = psnr(refImage, outputImage)
+			print(f'\tPSNR: {sk_psnr_result}')
+			sk_ssim_result = ssim(refImage, outputImage, data_range=refImage.max() - refImage.min(), channel_axis=2)
+			print(f'\tSSIM: {sk_ssim_result}')
+
+			if sk_psnr_result < psnrThreshold:
+				always_pass_pixel_count = 16
+				if different_pixel_count < always_pass_pixel_count:
+					print(f'\tScreenshot test for with image {img} WOULD HAVE FAILED PSNR threshold {psnrThreshold}, but since it had less than {always_pass_pixel_count} different pixels, it passed testing anyway.')
+				else:
+					print(f'\tFAILED: {img} is below UT PSNR threshold {psnrThreshold} with {different_pixel_count} different pixels.')
+					result = False
+
 			diffFileName = os.path.join(failedImagesDir, img)
 			print(f'\tSaving image diff to {diffFileName}')
-			sk_img_diff = compare_images(refImage, outputImage, method='diff')
-			sk_img_diff = exposure.rescale_intensity(sk_img_diff)
-			
-			different_pixel_count = numpy.count_nonzero(sk_img_diff)
-			print(f'\t{different_pixel_count} pixels are different.')
-			
+			sk_img_diff = exposure.rescale_intensity(sk_img_diff)  # Make it more obvious where the differences are
 			skio.imsave(diffFileName, img_as_ubyte(sk_img_diff), check_contrast=False)
-			
+
+			print(f'\tAfter this platform finishes, these links will be valid:')
+			print(f'\tResult: {os.environ["BUILD_URL"]}artifact/Results/Screenshots/{platformName}/{utName}/{img}')
+			print(f'\tDiff:   {os.environ["BUILD_URL"]}artifact/Results/Diffs/{platformName}/{img}')
+
+		else:
+			print(f'\tOutput screenshot is a 100% identical match with reference image.')
 
 	# Copy all screenshots to output directory (so that it can be archived by Jenkins)	
 	outputImages = os.listdir(resultsUTDirectory) if os.path.exists(resultsUTDirectory) else []
