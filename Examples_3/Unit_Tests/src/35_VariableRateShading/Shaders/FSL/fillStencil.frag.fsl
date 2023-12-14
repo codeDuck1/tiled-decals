@@ -93,7 +93,7 @@ uint calcRate1Sample(float qualityThreshold, float black,
 uint calcRate4Samples(int2 pixelPos, float qualityThreshold, float black)
 {
 	float colors[4][4];
-	for(int yOffset=-1; yOffset<=1; yOffset++)
+	for(int yOffset=-1; yOffset<=2; yOffset++)
 	{
 		for(int xOffset=-1; xOffset<=2; xOffset++)
 		{
