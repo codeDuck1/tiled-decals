@@ -1078,7 +1078,7 @@ static inline void STBDS_HM_BINARY_free_key(stbds_hash_index* table, const void*
 static inline void STBDS_HM_STRING_free_key(stbds_hash_index* table, const void* key, size_t keysize STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1163,7 +1163,7 @@ static size_t stbds_log2(size_t slot_count)
 static stbds_hash_index *stbds_make_hash_index(size_t slot_count, stbds_hash_index *ot STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1515,7 +1515,7 @@ static int stbds_is_key_equal(void *a, size_t elemsize, const void *key, size_t 
 void stbds_hmfree_func(const void *a, size_t elemsize STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1650,7 +1650,7 @@ static char *stbds_strdup(char *str STBDS_FN_ALLOC_ARGS);
 void *stbds_hmput_key(void *a, size_t elemsize, size_t elemalign, const void *key, size_t keysize, int mode STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1802,7 +1802,7 @@ void * stbds_shmode_func(size_t elemsize, size_t elemalign, int mode STBDS_FN_AL
 void * stbds_hmdel_key(void *a, size_t elemsize, const void *key, size_t keysize, size_t keyoffset, int mode STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1881,7 +1881,7 @@ void * stbds_hmdel_key(void *a, size_t elemsize, const void *key, size_t keysize
 static char *stbds_strdup(char *str STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1921,7 +1921,7 @@ inline static char* stbds_string_arena_offset(stbds_string_arena *a, size_t offs
 char *stbds_stralloc_func(stbds_string_arena *a, char *str STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
@@ -1982,7 +1982,7 @@ char *stbds_stralloc_func(stbds_string_arena *a, char *str STBDS_FN_ALLOC_ARGS)
 void stbds_strreset_func(stbds_string_arena *a STBDS_FN_ALLOC_ARGS)
 {
 #ifdef ENABLE_MEMORY_TRACKING
-	unsigned char fnNameBuf[128];
+	unsigned char fnNameBuf[256];
 	bstring fnName = bemptyfromarr(fnNameBuf);
 	bformat(&fnName, "%s(propagated from %s)", FUNCTION_NAME, PARENT_FUNCTION_NAME);
 	ASSERT(!bownsdata(&fnName));
