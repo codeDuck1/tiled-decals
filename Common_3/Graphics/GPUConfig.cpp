@@ -74,6 +74,7 @@ typedef enum Field
 	SoftwareVRSSupported,
 	TessellationIndirectDrawSupported,
 	CubeMapTextureArraySupported,
+	AmdAsicFamily
 } Field;
 
 // ------ Interpreting Helpers ------ //
@@ -566,6 +567,7 @@ Field stringToField(const char* str)
 	if (strcmp(str, "softwarevrssupported") == 0)				return Field::SoftwareVRSSupported;
 	if (strcmp(str, "tessellationindirectdrawsupported") == 0)	return Field::TessellationIndirectDrawSupported;
 	if (strcmp(str, "cubemaptexturearraysupported") == 0)		return Field::CubeMapTextureArraySupported;
+	if (strcmp(str, "amdasicfamily") == 0)		                return Field::AmdAsicFamily;
 
 	return Field::Invalid;
 }
@@ -601,6 +603,7 @@ const char* fieldToString(Field field)
 		case Field::SoftwareVRSSupported: return "softwarevrssupported";
 		case Field::TessellationIndirectDrawSupported: return "tessellationindirectdrawsupported";
 		case Field::CubeMapTextureArraySupported: return "cubemaptexturearraysupported";
+		case Field::AmdAsicFamily: return "amdasicfamily";
 
 		default: return "invalid";
 	}
@@ -694,6 +697,9 @@ uint64_t getFieldValue(Field field, GPUSettings const* pSettings)
 	case Field::DirectXFeatureLevel:
 		return pSettings->mFeatureLevel;
 #endif
+
+	case Field::AmdAsicFamily:
+		return pSettings->mAmdAsicFamily;
 
 	default:
 		return INVALID_OPTION;

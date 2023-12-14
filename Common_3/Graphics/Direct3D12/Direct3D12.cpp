@@ -1916,6 +1916,9 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	//get wave lane count
 	gpuSettings.mWaveLaneCount = pGpuDesc->mFeatureDataOptions1.WaveLaneCountMin;
 	gpuSettings.mROVsSupported = pGpuDesc->mFeatureDataOptions.ROVsSupported ? true : false;
+#if defined(AMDAGS)
+	gpuSettings.mAmdAsicFamily = agsGetAsicFamily(pGpuDesc->mDeviceId);
+#endif
 	gpuSettings.mTessellationSupported = gpuSettings.mGeometryShaderSupported = true;
 
 #if defined(XBOXONE)

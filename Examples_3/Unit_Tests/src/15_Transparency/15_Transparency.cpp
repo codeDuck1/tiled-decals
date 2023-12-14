@@ -3897,7 +3897,7 @@ void GuiController::AddGui()
 	DropdownWidget ddTransparency;
 	ddTransparency.pData = &gTransparencyType;
 	ddTransparency.pNames = transparencyTypeNames;
-	ddTransparency.mCount = dropDownCount;
+	ddTransparency.mCount = gGpuSettings.mEnableAOIT ? dropDownCount : dropDownCount - 1;
 	luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Transparency Type", &ddTransparency, WIDGET_TYPE_DROPDOWN));
 	// TRANSPARENCY_TYPE_ALPHA_BLEND Widgets
 	{

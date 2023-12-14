@@ -3011,6 +3011,7 @@ typedef struct GPUSettings
 	uint32_t            mIsHeadLess : 1; // indicates whether a GPU device does not have a connection to a display.
 #endif
 #endif
+	uint32_t            mAmdAsicFamily;
 } GPUSettings;
 
 typedef struct DEFINE_ALIGNED(Renderer, 64)
