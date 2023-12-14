@@ -90,6 +90,7 @@ extern RenderTarget* pFragmentDensityMask;
 #if defined(AUTOMATED_TESTING)
 #include "../../Application/Interfaces/IScreenshot.h"
 #endif
+#include "../ThirdParty/OpenSource/ags/AgsHelper.h"
 
 extern void
 	vk_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
@@ -2351,6 +2352,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mSamplerAnisotropySupported = gpuFeatures2.features.samplerAnisotropy;
 	pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported = gpuFeatures2.features.shaderSampledImageArrayDynamicIndexing;
 	pGpu->mVk.mFillModeNonSolid = gpuFeatures2.features.fillModeNonSolid;
+#if defined(AMDAGS)
+	pGpu->mSettings.mAmdAsicFamily = agsGetAsicFamily(gpuProperties.properties.deviceID);
+#endif
 
 	//save vendor and model Id as string
 	pGpu->mSettings.mGpuVendorPreset.mModelId = gpuProperties.properties.deviceID;
@@ -3284,8 +3288,6 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 	if (vkRes != VK_SUCCESS)
 	{
 		LOGF(LogLevel::eERROR, "Failed to initialize Vulkan");
-		nvapiExit();
-		agsExit();
 		return false;
 	}
 #else
@@ -3308,6 +3310,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		return;
 	}
 
+	agsInit();
 	CreateInstance(appName, pDesc, instanceLayerCount, instanceLayers, pContext);
 #endif
 
@@ -3381,6 +3384,7 @@ void vk_exitRendererContext(RendererContext* pContext)
 {
 	ASSERT(gRendererCount == 0);
 
+	agsExit();
 #if !defined(VK_USE_DISPATCH_TABLES)
 	RemoveInstance(pContext);
 #endif
