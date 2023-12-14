@@ -139,13 +139,6 @@ struct Vertex2
 class WaveIntrinsics: public IApp
 {
 	public:
-	WaveIntrinsics()
-	{
-#ifndef TARGET_IOS
-		mSettings.mWidth = 1920;
-		mSettings.mHeight = 1080;
-#endif
-	}
 
 	bool Init()
 	{
