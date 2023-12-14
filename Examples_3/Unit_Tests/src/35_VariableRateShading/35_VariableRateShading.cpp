@@ -100,7 +100,7 @@ struct BackgroundData
 	ScreenSize size;
 };
 
-BackgroundData      gBGData									  = { 11, {} };
+BackgroundData      gBGData									  = { 21, {} };
 
 Renderer*           pRenderer                                 = NULL;
 Queue*              pGraphicsQueue                            = NULL;
@@ -643,7 +643,7 @@ public:
 						for (uint32_t i = 0; i < 2; ++i)
 						{
 							loadActions.mLoadActionsColor[1 + i] = LOAD_ACTION_CLEAR;
-							loadActions.mClearColorValues[1 + i] = { { 0xf, 0, 0, 0 } };
+							loadActions.mClearColorValues[1 + i] = { { 0xff, 0, 0, 0 } };
 							renderTargets[1 + i] = pHistoryRenderTarget[i];
 						}
 						rtCount += 2;
