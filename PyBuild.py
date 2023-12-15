@@ -872,6 +872,9 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 		'Aura',
 		'Visibility_Buffer',
 		'09_LightShadowPlayground',
+		'09a_HybridRaytracing',
+		'10_ScreenSpaceReflections',
+		'15a_VisibilityBufferOIT',
 		# Random failures - need to double check
 		# '06_MaterialPlayground',
 		# '15a_VisibilityBufferOIT',
@@ -997,12 +1000,15 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				command.append("-b")
 				command.append(str(benchmarkFrames))
 
-			# force Metal validation layer for macOS
+			#Always enable API validation
+			os.environ['MTL_DEBUG_LAYER'] = '1'
+			os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'assert'
+			os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
+
+			# For macOS arm64, don't enable shader validation for certain UTs that have issues
 			if not (os.uname().machine == "arm64") or filename not in projects_with_validation_layer_issues:
-				os.environ['MTL_DEBUG_LAYER'] = '1'
-				os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'nslog'
-				os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
 				os.environ['MTL_SHADER_VALIDATION'] = '1'
+				os.environ['MTL_SHADER_VALIDATION_ENABLE_ERROR_REPORTING'] = '1'
 				os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
 			# disable os crash dialog
 			subprocess.run('defaults write com.apple.CrashReporter DialogType none'.split())
