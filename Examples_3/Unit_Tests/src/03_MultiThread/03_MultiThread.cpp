@@ -241,7 +241,7 @@ class MultiThread: public IApp
 			gPerformanceStatsInited = true;
 
 		// gThreadCount is the amount of secondary threads: the amount of physical cores except the main thread
-		gThreadCount = min(gMaxThreadCount, gCoresCount - 2);
+		gThreadCount = min(gMaxThreadCount, max(3u, gCoresCount) - 2);
 
 		initialThread = getCurrentThreadID();
 
