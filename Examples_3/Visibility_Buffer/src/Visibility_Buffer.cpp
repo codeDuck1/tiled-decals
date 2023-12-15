@@ -2262,22 +2262,29 @@ public:
 		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
 		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mColorClearValue = { {1, 1, 1, 1} };
-		swapChainDesc.mEnableVsync = false;
+		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 
 		TinyImageFormat hdrFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_P2020);
-		bool outputSupportsHDR = TinyImageFormat_UNDEFINED != hdrFormat;
-
-		if(NULL != pOutputSupportsHDRWidget)
+		const bool wantsHDR = OUTPUT_MODE_P2020 == gAppSettings.mOutputMode;
+		const bool supportsHDR = TinyImageFormat_UNDEFINED != hdrFormat;
+		if (pRenderer->pGpu->mSettings.mHDRSupported)
 		{
-		strcpy(pOutputSupportsHDRWidget->mLabel, outputSupportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR");
+			strcpy(pOutputSupportsHDRWidget->mLabel, supportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR");
 		}
 
-		// HDR
-		if ((OUTPUT_MODE_SDR < gAppSettings.mOutputMode) && outputSupportsHDR)
+		if (wantsHDR)
 		{
-			swapChainDesc.mColorFormat = hdrFormat;
-			swapChainDesc.mColorSpace = COLOR_SPACE_P2020;
+			if (supportsHDR)
+			{
+				swapChainDesc.mColorFormat = hdrFormat;
+				swapChainDesc.mColorSpace = COLOR_SPACE_P2020;
+			}
+			else
+			{
+				errorMessagePopup("Error", "Could not create hdr swapchain, please use a HDR-capable display and enable HDR in OS settings.", &pWindow->handle, NULL);
+			}
 		}
+
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 		return pSwapChain != NULL;
 	}

@@ -324,6 +324,7 @@ typedef struct AppSettings
 
 	float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
 
+	UIWidget* pOutputSupportsHDRWidget = NULL;
 	DynamicUIWidgets  mDynamicUIWidgetsGR;
 	GodrayInfo        gGodrayInfo = {};
     bool              mEnableGodray = true;
@@ -1576,8 +1577,12 @@ public:
 
 		/************************************************************************/
 		/************************************************************************/
-		if ( pRenderer->pGpu->mSettings.mHDRSupported )
+		if (pRenderer->pGpu->mSettings.mHDRSupported)
 		{
+			LabelWidget labelWidget = {};
+			gAppSettings.pOutputSupportsHDRWidget = uiCreateComponentWidget(pGuiWindow, "Output Supports HDR", &labelWidget, WIDGET_TYPE_LABEL);
+			REGISTER_LUA_WIDGET(gAppSettings.pOutputSupportsHDRWidget);
+
 			static const char*      outputModeNames[] = { "SDR", "HDR10" };
 
 			DropdownWidget outputMode;
@@ -3048,17 +3053,31 @@ public:
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
 		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
 		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
-
-		if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
-		{
-			swapChainDesc.mColorFormat = TinyImageFormat_R10G10B10A2_UNORM;
-			swapChainDesc.mColorSpace = COLOR_SPACE_P2020;
-		}
-
 		swapChainDesc.mColorClearValue = { {1, 1, 1, 1} };
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
-		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
+		TinyImageFormat hdrFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_P2020);
+		const bool wantsHDR = OUTPUT_MODE_HDR10 == gAppSettings.mOutputMode;
+		const bool supportsHDR = TinyImageFormat_UNDEFINED != hdrFormat;
+		if (pRenderer->pGpu->mSettings.mHDRSupported)
+		{
+			strcpy(gAppSettings.pOutputSupportsHDRWidget->mLabel, supportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR");
+		}
+
+		if (wantsHDR)
+		{
+			if (supportsHDR)
+			{
+				swapChainDesc.mColorFormat = hdrFormat;
+				swapChainDesc.mColorSpace = COLOR_SPACE_P2020;
+			}
+			else
+			{
+				errorMessagePopup("Error", "Could not create hdr swapchain, please use a HDR-capable display and enable HDR in OS settings.", &pWindow->handle, NULL);
+			}
+		}
+
+		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 		return pSwapChain != NULL;
 	}
 
