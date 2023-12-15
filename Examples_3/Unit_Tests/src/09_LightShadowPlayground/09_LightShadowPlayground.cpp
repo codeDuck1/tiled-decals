@@ -2893,7 +2893,6 @@ public:
 		return kernelSizeMax * fabsf(orthoProjMat.getCol2().getZ());
 	}
 
-
 	template< ASMTileCacheEntry*& (QuadTreeNode::*TileAccessor)(), bool isLayer >
 	ASMTileCacheEntry* Allocate(QuadTreeNode* pNode, ASMFrustum* pFrustum);
 
@@ -3780,8 +3779,9 @@ public:
 	const ASMProjectionData CalcCamera(const AABB& BBoxLS,
 		const vec3& worldCenter, const vec2& viewportScaleFactor, bool customCamera = false) const
 	{
-		vec3 aabbMin = worldCenter + vec3(-800.0f, -200.0f, -800.0f);
-		vec3 aabbMax = worldCenter + vec3(800.0f, 500.0f, 800.0f);
+		// defines the bounds used for ASM light camera.
+		vec3 aabbMin = worldCenter - vec3(gs_ASMCameraBoundsSize);
+		vec3 aabbMax = worldCenter + vec3(gs_ASMCameraBoundsSize);
 
 		float minZ = FLT_MAX;
 		for (int32_t i = 0; i < 8; ++i)
@@ -4150,7 +4150,6 @@ private:
 			m_indexCameraPos = (m_invLightRotMat * vec4(
 				calculateAABBCenter(&m_indexBBox), 1.f)).getXYZ() + offset * m_lightDir;
 
-
 			ASMProjectionData renderProjection = CalcCamera(m_indexCameraPos, m_indexBBox, vec2(1.0f), true);
 			m_indexViewMat = renderProjection.mViewMat;
 
@@ -4494,7 +4493,6 @@ void ASMTileCache::RenderTiles(
 				{
 					vec2 viewPortLoc(static_cast<float>((j % numTilesW) * gs_ASMTileSize),
 						static_cast<float>((j / numTilesW) * gs_ASMTileSize));
-
 					vec2 viewPortSize(gs_ASMTileSize);
 					RenderIndirectModelSceneTile(viewPortLoc, viewPortSize,
 						renderProjection, false, context, j, geomSet);
@@ -4509,15 +4507,8 @@ void ASMTileCache::RenderTiles(
 			vec2 viewPortLoc(static_cast<float>((j % numTilesW) * gs_ASMTileSize),
 				static_cast<float>((j / numTilesW) * gs_ASMTileSize));
 
-			//WARNING -1 multiplied cause reversed z buffer
-			const float depthBias =
-				-1.0f * CalcDepthBias(pTile->mRenderProjectionData.mProjMat,
-					vec3(3.5f, 3.5f, 1.0f),
-					gs_ASMTileSize,
-					gs_ASMTileSize,
-					16);
 			copyDepthQuads[j] = SCopyQuad::Get(
-				vec4(0, 0, depthBias, 0),
+				vec4(0, 0, 0, 0),
 				gs_ASMTileSize, gs_ASMTileSize,
 				pTile->m_viewport.x - gs_ASMTileBorderTexels,
 				pTile->m_viewport.y - gs_ASMTileBorderTexels,
@@ -4652,7 +4643,7 @@ public:
 		static const ASMFrustum::Config longRangeCfg =
 		{
 			gs_ASMLargestTileWorldSize, gs_ASMDistanceMax, gs_ASMMaxRefinement, INT_MAX, gsASMIndexSize, true,
-			{ SQR(gs_ASMDistanceMax), SQR(130.0f), SQR(110.0f), SQR(90.0f), SQR(60.0f) }
+			{ SQR(gs_ASMDistanceMax), SQR(120.0f), SQR(60.0f), SQR(30.0f), SQR(10.0f) } // The threshold distances for each refinement level.
 		};
 		m_longRangeShadows = tf_new(ASMFrustum, longRangeCfg, true, false);
 		m_longRangePreRender = tf_new(ASMFrustum, longRangeCfg, true, true);
@@ -9009,8 +9000,8 @@ class LightShadowPlayground: public IApp
 		depthStateLEQUALEnabledDesc.mDepthWrite = true;
 		depthStateLEQUALEnabledDesc.mDepthTest = true;
 
-		RasterizerStateDesc rasterStateDesc = { CULL_MODE_FRONT, 0, -3.0f };
-		RasterizerStateDesc rasterStateMsDesc = { CULL_MODE_FRONT, 0, -3.0f, FILL_MODE_SOLID };
+		RasterizerStateDesc rasterStateDesc = { CULL_MODE_FRONT, 0, 0.0f };
+		RasterizerStateDesc rasterStateMsDesc = { CULL_MODE_FRONT, 0, 0.0f, FILL_MODE_SOLID };
 		rasterStateMsDesc.mMultiSample = true;
 
 		RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
@@ -9621,7 +9612,7 @@ void GuiController::addGui()
 
 		SliderUintWidget maxTilesPerPass;
 		maxTilesPerPass.mMin = 1;
-		maxTilesPerPass.mMax = 4;
+		maxTilesPerPass.mMax = ASM_MAX_TILES_PER_PASS;
 		maxTilesPerPass.mStep = 1;
 		maxTilesPerPass.pData = &gASMMaxTilesPerPass;
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Max tiles to render per frame", &maxTilesPerPass, WIDGET_TYPE_SLIDER_UINT));

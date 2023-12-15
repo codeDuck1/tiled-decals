@@ -52,7 +52,9 @@ STRUCT(MeshConstants)
 	DATA(uint, twoSided, None); //0 or 1
 };
 
-#define NUM_CULLING_VIEWPORTS 5
+// ASM can render up to 4 tiles per frame
+#define NUM_CULLING_VIEWPORTS_SHADOW 4
+#define NUM_CULLING_VIEWPORTS 5 // 4 ASM shadow viewports + Camera viewport
 #define VIEW_CAMERA 0
 #define VIEW_SHADOW 1
 

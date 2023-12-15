@@ -184,12 +184,6 @@ float calcESMShadowFactor(float3 worldPos)
 	posLS.y *= -1;
 	posLS.xy = posLS.xy * 0.5 + f2(0.5);
 
-
-	float2 HalfGaps = float2(0.00048828125, 0.00048828125);
-	// float2 Gaps = float2(0.0009765625, 0.0009765625);
-
-	posLS.xy += HalfGaps;
-
 	float shadowFactor = 0.0;
 
 	// const float esmControl = mEsmControl;
@@ -307,9 +301,6 @@ float GetASMFadeInConstant(float w)
 
 float PCF(float3 shadowMapCoord, float2 kernelSize )
 {
-	const float depthBias = -0.0005;
-	//const float depthBias = -0.001f;
-	//const float depthBias = -0.000f;
     float2 tapOffset[9] =
     {
         float2( 0.00, 0.00),
@@ -341,8 +332,8 @@ float PCF(float3 shadowMapCoord, float2 kernelSize )
     {
         float2 sampleCoord = shadowMapCoord.xy + kernelSize * tapOffset[i];
 
-		// shadowFactor += tapWeight[i] * Get(DepthAtlasTexture).SampleCmpLevelZero( Get(ShadowCmpSampler), sampleCoord, shadowMapCoord.z - depthBias );
-		shadowFactor += tapWeight[i] * CompareTex2D(Get(DepthAtlasTexture), Get(ShadowCmpSampler), float3(sampleCoord, shadowMapCoord.z - depthBias));
+		// shadowFactor += tapWeight[i] * Get(DepthAtlasTexture).SampleCmpLevelZero( Get(ShadowCmpSampler), sampleCoord, shadowMapCoord.z + gs_ASMDepthBias );
+		shadowFactor += tapWeight[i] * CompareTex2D(Get(DepthAtlasTexture), Get(ShadowCmpSampler), float3(sampleCoord, shadowMapCoord.z + gs_ASMDepthBias));
     }
 	return shadowFactor;
 }
