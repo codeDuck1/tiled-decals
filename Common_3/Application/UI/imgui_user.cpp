@@ -67,28 +67,27 @@ int KnobFloat(
 
 	// Tabbing or CTRL-clicking on Drag turns it into an input box
 	bool       start_text_input = false;
-	bool       hovered = ItemHoverable(inner_bb, id);
+	bool       hovered = ItemHoverable(inner_bb, id, g.LastItemData.InFlags);
 	const bool tab_focus_requested = FocusableItemRegister(window, id);
 
 	if (doubleTapForText && (tab_focus_requested || (hovered && (g.IO.MouseClicked[0] || g.IO.MouseDoubleClicked[0])) ||
-							 g.NavActivateId == id || (g.NavInputId == id && g.ScalarAsInputTextId != id)))
+							 g.NavActivateId == id || (g.NavJustMovedToId == id && g.TempInputId != id)))
 	{
 		SetActiveID(id, window);
 		SetFocusID(id, window);
 		FocusWindow(window);
-		g.ActiveIdAllowNavDirFlags = (1 << ImGuiDir_Left) | (1 << ImGuiDir_Right);
-		if (tab_focus_requested || g.IO.KeyCtrl || g.IO.MouseDoubleClicked[0] || g.NavInputId == id)
+		if (tab_focus_requested || g.IO.KeyCtrl || g.IO.MouseDoubleClicked[0] || g.NavJustMovedToId == id)
 		{
 			start_text_input = true;
-			g.ScalarAsInputTextId = 0;
+			g.TempInputId = 0;
 		}
 	}
 	bool using_text_input = false;
-	if (start_text_input || (g.ActiveId == id && g.ScalarAsInputTextId == id))
+	if (start_text_input || (g.ActiveId == id && g.TempInputId == id))
 	{
 		if (spawnText)
 		{
-			int retValue = (int)InputScalarAsWidgetReplacement(inner_bb, id, label, ImGuiDataType_Float, value_p, format);
+			int retValue = (int)TempInputScalar(inner_bb, id, label, ImGuiDataType_Float, value_p, format);
 
 			ImDrawList* draw_list = ImGui::GetWindowDrawList();
 			// Bottom Label (X, Y, Z, W) Goes Below Knob
