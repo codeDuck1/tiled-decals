@@ -1693,7 +1693,7 @@ void toggleProfilerUI(bool active) { gProfilerWidgetUIEnabled = active; }
 void toggleProfilerMenuUI(bool active) { gProfilerWidgetMenuUIEnabled = active; }
 void toggleProfilerDrawing(bool active) { gProfilerDrawingEnabled = active; }
 
-void drawProfilerUI()
+void updateProfilerUI()
 {
 #ifdef ENABLE_FORGE_UI
 	if (!pMenuUIComponent || !pWidgetUIComponent)
@@ -5024,7 +5024,7 @@ ProfileToken getCpuProfileToken(const char* pGroup, const char* pName, uint32_t 
 
 float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfileToken, FontDrawDesc* pDrawDesc) { return float2{}; }
 float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDrawDesc) { return float2{}; }
-void drawProfilerUI() {}
+void updateProfilerUI() {}
 void toggleProfilerUI(bool active) {}
 void toggleProfilerMenuUI(bool active) {}
 void toggleProfilerDrawing(bool active) {}

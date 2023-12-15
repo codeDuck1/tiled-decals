@@ -42,6 +42,8 @@
 #define TOUCH_INPUT 1
 #endif
 
+#define FALLBACK_FONT_TEXTURE_INDEX 0
+
 #define MAX_LABEL_LENGTH 128
 
 #define LABELID(prop, buffer) snprintf(buffer, MAX_LABEL_LENGTH, "##%llu", (unsigned long long)(prop.pData))
@@ -73,7 +75,8 @@ typedef struct UserInterface
 	float						mHeight = 0.f;
 	float						mDisplayWidth = 0.f;
 	float						mDisplayHeight = 0.f;
-	uint32_t					mMaxDynamicUIUpdatesPerBatch = 20;
+	uint32_t					mMaxDynamicUIUpdatesPerBatch = 20u;
+	uint32_t					mMaxUIFonts = 10u;
 	uint32_t					mFrameCount = 2;
 
 	// Following var is useful for seeing UI capabilities and tweaking style settings.
@@ -87,7 +90,14 @@ typedef struct UserInterface
 	PipelineCache*		pPipelineCache = NULL;
 	ImGuiContext*		context = NULL;
 	// (Texture*)[dyn_size]
-	Texture**			mFontTextures = NULL;
+	struct UIFontResource
+	{
+		Texture*  pFontTex  = NULL;
+		uint32_t  mFontId   = 0;
+		float	  mFontSize = 0.f;
+		uintptr_t pFont     = 0;
+	} *pCachedFontsArr = NULL;
+	uintptr_t			pDefaultFallbackFont = 0;
 	float				dpiScale[2] = { 0.0f };
 	uint32_t			frameIdx = 0;
 
@@ -102,22 +112,31 @@ typedef struct UserInterface
 	/// Default states
 	Sampler*         pDefaultSampler = NULL;
 	VertexLayout     mVertexLayoutTextured = {};
-	uint32_t         mDynamicUIUpdates = 0;
 	float            mNavInputs[ImGuiNavInput_COUNT] = { 0.0f };
 	const float2*    pMovePosition = NULL;
 	uint32_t         mLastUpdateCount = 0;
 	float2           mLastUpdateMin[64] = {};
 	float2           mLastUpdateMax[64] = {};
 	bool             mActive = false;
-	bool             mPostUpdateKeyDownStates[645] = { false };
+	bool             mPostUpdateKeyDownStates[ImGuiKey::ImGuiKey_COUNT] = { false };
 
 	// Since gestures events always come first, we want to dismiss any other inputs after that
 	bool			mHandledGestures = false;
 	
 	// Stops rendering UI elements (disables command recording)
 	bool			mEnableRendering = true;
-
 } UserInterface;
+
+struct UserInterfaceDrawData
+{
+	bool mValid;
+	float2 mDisplayPos;
+	float2 mDisplaySize;
+	int32_t mTotalIdxCount;
+	int32_t mTotalVtxCount;
+	int32_t mNumDrawLists;
+	ImDrawList* pDrawListArr;
+};
 
 #ifdef ENABLE_FORGE_UI
 static UserInterface* pUserInterface = NULL;
@@ -218,55 +237,54 @@ static void SetDefaultStyle()
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 	style.WindowRounding = 0.4f;
-	float4* colors = style.Colors;
-	colors[ImGuiCol_Text] = float4(1.00f, 1.00f, 1.00f, 1.00f);
-	colors[ImGuiCol_TextDisabled] = float4(0.50f, 0.50f, 0.50f, 1.00f);
-	colors[ImGuiCol_WindowBg] = float4(0.06f, 0.06f, 0.06f, 1.0f);
-	colors[ImGuiCol_ChildBg] = float4(1.00f, 1.00f, 1.00f, 0.00f);
-	colors[ImGuiCol_PopupBg] = float4(0.08f, 0.08f, 0.08f, 0.94f);
-	colors[ImGuiCol_Border] = float4(0.43f, 0.43f, 0.50f, 0.50f);
-	colors[ImGuiCol_BorderShadow] = float4(0.00f, 0.00f, 0.00f, 0.00f);
-	colors[ImGuiCol_FrameBg] = float4(0.20f, 0.21f, 0.22f, 0.54f);
-	colors[ImGuiCol_FrameBgHovered] = float4(0.40f, 0.40f, 0.40f, 0.40f);
-	colors[ImGuiCol_FrameBgActive] = float4(0.18f, 0.18f, 0.18f, 0.67f);
-	colors[ImGuiCol_TitleBg] = float4(0.04f, 0.04f, 0.04f, 1.00f);
-	colors[ImGuiCol_TitleBgActive] = float4(0.29f, 0.29f, 0.29f, 1.00f);
-	colors[ImGuiCol_TitleBgCollapsed] = float4(0.00f, 0.00f, 0.00f, 0.51f);
-	colors[ImGuiCol_MenuBarBg] = float4(0.14f, 0.14f, 0.14f, 1.00f);
-	colors[ImGuiCol_ScrollbarBg] = float4(0.02f, 0.02f, 0.02f, 0.53f);
-	colors[ImGuiCol_ScrollbarGrab] = float4(0.31f, 0.31f, 0.31f, 1.00f);
-	colors[ImGuiCol_ScrollbarGrabHovered] = float4(0.41f, 0.41f, 0.41f, 1.00f);
-	colors[ImGuiCol_ScrollbarGrabActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-	colors[ImGuiCol_CheckMark] = float4(0.94f, 0.94f, 0.94f, 1.00f);
-	colors[ImGuiCol_SliderGrab] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-	colors[ImGuiCol_SliderGrabActive] = float4(0.86f, 0.86f, 0.86f, 1.00f);
-	colors[ImGuiCol_Button] = float4(0.44f, 0.44f, 0.44f, 0.40f);
-	colors[ImGuiCol_ButtonHovered] = float4(0.46f, 0.47f, 0.48f, 1.00f);
-	colors[ImGuiCol_ButtonActive] = float4(0.42f, 0.42f, 0.42f, 1.00f);
-	colors[ImGuiCol_Header] = float4(0.70f, 0.70f, 0.70f, 0.31f);
-	colors[ImGuiCol_HeaderHovered] = float4(0.70f, 0.70f, 0.70f, 0.80f);
-	colors[ImGuiCol_HeaderActive] = float4(0.48f, 0.50f, 0.52f, 1.00f);
-	colors[ImGuiCol_Separator] = float4(0.43f, 0.43f, 0.50f, 0.50f);
-	colors[ImGuiCol_SeparatorHovered] = float4(0.72f, 0.72f, 0.72f, 0.78f);
-	colors[ImGuiCol_SeparatorActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-	colors[ImGuiCol_ResizeGrip] = float4(0.91f, 0.91f, 0.91f, 0.25f);
-	colors[ImGuiCol_ResizeGripHovered] = float4(0.81f, 0.81f, 0.81f, 0.67f);
-	colors[ImGuiCol_ResizeGripActive] = float4(0.46f, 0.46f, 0.46f, 0.95f);
-	colors[ImGuiCol_PlotLines] = float4(0.61f, 0.61f, 0.61f, 1.00f);
-	colors[ImGuiCol_PlotLinesHovered] = float4(1.00f, 0.43f, 0.35f, 1.00f);
-	colors[ImGuiCol_PlotHistogram] = float4(0.73f, 0.60f, 0.15f, 1.00f);
-	colors[ImGuiCol_PlotHistogramHovered] = float4(1.00f, 0.60f, 0.00f, 1.00f);
-	colors[ImGuiCol_TextSelectedBg] = float4(0.87f, 0.87f, 0.87f, 0.35f);
-	colors[ImGuiCol_DragDropTarget] = float4(1.00f, 1.00f, 0.00f, 0.90f);
-	colors[ImGuiCol_NavHighlight] = float4(0.60f, 0.60f, 0.60f, 1.00f);
-	colors[ImGuiCol_NavWindowingHighlight] = float4(1.00f, 1.00f, 1.00f, 0.70f);
-	colors[ImGuiCol_ModalWindowDimBg] = float4(0.80f, 0.80f, 0.80f, 0.35f);
-	colors[ImGuiCol_Tab] = ImLerp(colors[ImGuiCol_Header], colors[ImGuiCol_TitleBg], 0.80f);
-	colors[ImGuiCol_TabHovered] = colors[ImGuiCol_HeaderHovered];
-	colors[ImGuiCol_TabActive] = ImLerp(colors[ImGuiCol_HeaderActive], colors[ImGuiCol_TitleBg], 0.90f);
-	colors[ImGuiCol_TabUnfocused] = ImLerp(colors[ImGuiCol_Tab], colors[ImGuiCol_TitleBg], 0.80f);
-	colors[ImGuiCol_TabUnfocusedActive] = ImLerp(ImLerp(colors[ImGuiCol_HeaderActive], colors[ImGuiCol_TitleBgActive], 0.80f), colors[ImGuiCol_TitleBg], 0.40f);
-	colors[ImGuiCol_DockingPreview] = colors[ImGuiCol_HeaderActive] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
+	style.Colors[ImGuiCol_Text] = float4(1.00f, 1.00f, 1.00f, 1.00f);
+	style.Colors[ImGuiCol_TextDisabled] = float4(0.50f, 0.50f, 0.50f, 1.00f);
+	style.Colors[ImGuiCol_WindowBg] = float4(0.06f, 0.06f, 0.06f, 1.0f);
+	style.Colors[ImGuiCol_ChildBg] = float4(1.00f, 1.00f, 1.00f, 0.00f);
+	style.Colors[ImGuiCol_PopupBg] = float4(0.08f, 0.08f, 0.08f, 0.94f);
+	style.Colors[ImGuiCol_Border] = float4(0.43f, 0.43f, 0.50f, 0.50f);
+	style.Colors[ImGuiCol_BorderShadow] = float4(0.00f, 0.00f, 0.00f, 0.00f);
+	style.Colors[ImGuiCol_FrameBg] = float4(0.20f, 0.21f, 0.22f, 0.54f);
+	style.Colors[ImGuiCol_FrameBgHovered] = float4(0.40f, 0.40f, 0.40f, 0.40f);
+	style.Colors[ImGuiCol_FrameBgActive] = float4(0.18f, 0.18f, 0.18f, 0.67f);
+	style.Colors[ImGuiCol_TitleBg] = float4(0.04f, 0.04f, 0.04f, 1.00f);
+	style.Colors[ImGuiCol_TitleBgActive] = float4(0.29f, 0.29f, 0.29f, 1.00f);
+	style.Colors[ImGuiCol_TitleBgCollapsed] = float4(0.00f, 0.00f, 0.00f, 0.51f);
+	style.Colors[ImGuiCol_MenuBarBg] = float4(0.14f, 0.14f, 0.14f, 1.00f);
+	style.Colors[ImGuiCol_ScrollbarBg] = float4(0.02f, 0.02f, 0.02f, 0.53f);
+	style.Colors[ImGuiCol_ScrollbarGrab] = float4(0.31f, 0.31f, 0.31f, 1.00f);
+	style.Colors[ImGuiCol_ScrollbarGrabHovered] = float4(0.41f, 0.41f, 0.41f, 1.00f);
+	style.Colors[ImGuiCol_ScrollbarGrabActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
+	style.Colors[ImGuiCol_CheckMark] = float4(0.94f, 0.94f, 0.94f, 1.00f);
+	style.Colors[ImGuiCol_SliderGrab] = float4(0.51f, 0.51f, 0.51f, 1.00f);
+	style.Colors[ImGuiCol_SliderGrabActive] = float4(0.86f, 0.86f, 0.86f, 1.00f);
+	style.Colors[ImGuiCol_Button] = float4(0.44f, 0.44f, 0.44f, 0.40f);
+	style.Colors[ImGuiCol_ButtonHovered] = float4(0.46f, 0.47f, 0.48f, 1.00f);
+	style.Colors[ImGuiCol_ButtonActive] = float4(0.42f, 0.42f, 0.42f, 1.00f);
+	style.Colors[ImGuiCol_Header] = float4(0.70f, 0.70f, 0.70f, 0.31f);
+	style.Colors[ImGuiCol_HeaderHovered] = float4(0.70f, 0.70f, 0.70f, 0.80f);
+	style.Colors[ImGuiCol_HeaderActive] = float4(0.48f, 0.50f, 0.52f, 1.00f);
+	style.Colors[ImGuiCol_Separator] = float4(0.43f, 0.43f, 0.50f, 0.50f);
+	style.Colors[ImGuiCol_SeparatorHovered] = float4(0.72f, 0.72f, 0.72f, 0.78f);
+	style.Colors[ImGuiCol_SeparatorActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
+	style.Colors[ImGuiCol_ResizeGrip] = float4(0.91f, 0.91f, 0.91f, 0.25f);
+	style.Colors[ImGuiCol_ResizeGripHovered] = float4(0.81f, 0.81f, 0.81f, 0.67f);
+	style.Colors[ImGuiCol_ResizeGripActive] = float4(0.46f, 0.46f, 0.46f, 0.95f);
+	style.Colors[ImGuiCol_PlotLines] = float4(0.61f, 0.61f, 0.61f, 1.00f);
+	style.Colors[ImGuiCol_PlotLinesHovered] = float4(1.00f, 0.43f, 0.35f, 1.00f);
+	style.Colors[ImGuiCol_PlotHistogram] = float4(0.73f, 0.60f, 0.15f, 1.00f);
+	style.Colors[ImGuiCol_PlotHistogramHovered] = float4(1.00f, 0.60f, 0.00f, 1.00f);
+	style.Colors[ImGuiCol_TextSelectedBg] = float4(0.87f, 0.87f, 0.87f, 0.35f);
+	style.Colors[ImGuiCol_DragDropTarget] = float4(1.00f, 1.00f, 0.00f, 0.90f);
+	style.Colors[ImGuiCol_NavHighlight] = float4(0.60f, 0.60f, 0.60f, 1.00f);
+	style.Colors[ImGuiCol_NavWindowingHighlight] = float4(1.00f, 1.00f, 1.00f, 0.70f);
+	style.Colors[ImGuiCol_ModalWindowDimBg] = float4(0.80f, 0.80f, 0.80f, 0.35f);
+	style.Colors[ImGuiCol_Tab] = ImLerp(style.Colors[ImGuiCol_Header], style.Colors[ImGuiCol_TitleBg], 0.80f);
+	style.Colors[ImGuiCol_TabHovered] = style.Colors[ImGuiCol_HeaderHovered];
+	style.Colors[ImGuiCol_TabActive] = ImLerp(style.Colors[ImGuiCol_HeaderActive], style.Colors[ImGuiCol_TitleBg], 0.90f);
+	style.Colors[ImGuiCol_TabUnfocused] = ImLerp(style.Colors[ImGuiCol_Tab], style.Colors[ImGuiCol_TitleBg], 0.80f);
+	style.Colors[ImGuiCol_TabUnfocusedActive] = ImLerp(ImLerp(style.Colors[ImGuiCol_HeaderActive], style.Colors[ImGuiCol_TitleBgActive], 0.80f), style.Colors[ImGuiCol_TitleBg], 0.40f);
+	style.Colors[ImGuiCol_DockingPreview] = style.Colors[ImGuiCol_HeaderActive] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
 
 	float dpiScale[2];
 	const uint32_t monitorIdx = getActiveMonitorIdx();
@@ -278,7 +296,7 @@ static void SetDefaultStyle()
 // MARK: - Non-static Function Definitions
 /****************************************************************************/
 
-uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRanges, float fontSize, uintptr_t* pFont)
+uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRanges, uint32_t fontID, float fontSize, uintptr_t* pFont)
 {
 	ImGuiIO& io = ImGui::GetIO();
 	// Build and load the texture atlas into a texture
@@ -342,9 +360,10 @@ uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGly
 	}
 	endUpdateResource(&updateDesc);
 
-	arrpush(pUserInterface->mFontTextures, pTexture);
+	UserInterface::UIFontResource newCachedFont = { pTexture, fontID, fontSize, *pFont };
+	arrpush(pUserInterface->pCachedFontsArr, newCachedFont);
 	
-	ptrdiff_t fontTextureIndex = arrlen(pUserInterface->mFontTextures) - 1;
+	ptrdiff_t fontTextureIndex = arrlen(pUserInterface->pCachedFontsArr) - 1;
 	io.Fonts->TexID = (void*)fontTextureIndex;
 
 	return (uint32_t)fontTextureIndex;
@@ -1906,7 +1925,6 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
 // MARK: - Dynamic UI Public Functions
 /****************************************************************************/
 
-// DynamicUIWidgets public functions
 UIWidget* uiCreateDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type)
 {
 #ifdef ENABLE_FORGE_UI
@@ -1978,16 +1996,56 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
 	extern void* fntGetRawFontData(uint32_t fontID);
 	extern uint32_t fntGetRawFontDataSize(uint32_t fontID);
 
+	bool useDefaultFallbackFont = false;
+
 	// Use Requested Forge Font
 	void* pFontBuffer = fntGetRawFontData(pDesc->mFontID);
 	uint32_t fontBufferSize = fntGetRawFontDataSize(pDesc->mFontID);
 	if (pFontBuffer)
 	{
-		pComponent->pFontTextureIndex = addImguiFont(pFontBuffer, fontBufferSize, NULL, pDesc->mFontSize, &pComponent->pFont);
+		// See if that specific font id and size is already in use, if so just reuse it
+		ptrdiff_t cachedFontIndex = -1;
+		for (ptrdiff_t i = 0; i < arrlen(pUserInterface->pCachedFontsArr); ++i)
+		{
+			if (pUserInterface->pCachedFontsArr[i].mFontId == pDesc->mFontID && pUserInterface->pCachedFontsArr[i].mFontSize == pDesc->mFontSize)
+			{
+				cachedFontIndex = i;
+
+				pComponent->pFont = pUserInterface->pCachedFontsArr[i].pFont;
+				pComponent->mFontTextureIndex = (uint32_t)i;
+
+				break;
+			}
+		}
+
+		if (cachedFontIndex == -1) // didn't find that font in the cache
+		{
+			// Ensure we don't pass max amount of fonts
+			if (arrlen(pUserInterface->pCachedFontsArr) < pUserInterface->mMaxUIFonts)
+			{
+				pComponent->mFontTextureIndex = addImguiFont(pFontBuffer, fontBufferSize, NULL, pDesc->mFontID, pDesc->mFontSize, &pComponent->pFont);
+			}
+			else
+			{
+				LOGF(eWARNING, "uiCreateComponent() has reached fonts capacity.  Consider increasing 'mMaxUIFonts' when initializing the user interface.");
+				useDefaultFallbackFont = true;
+			}
+		}
+	}
+	else
+	{
+		LOGF(eWARNING, "uiCreateComponent() uses an unknown font id (%u).  Will fallback to default UI font.", pDesc->mFontID);
+		useDefaultFallbackFont = true;
 	}
 #else
-	pComponent->pFontTextureIndex = addImguiFont(NULL, NULL, NULL, NULL, &pComponent->pFont);
+	useDefaultFallbackFont = true;
 #endif
+
+	if (useDefaultFallbackFont)
+	{
+		pComponent->pFont = pUserInterface->pDefaultFallbackFont;
+		pComponent->mFontTextureIndex = 0;
+	}
 
 	pComponent->mInitialWindowRect = { pDesc->mStartPosition.getX(), pDesc->mStartPosition.getY(), pDesc->mStartSize.getX(),
 										 pDesc->mStartSize.getY() };
@@ -2007,19 +2065,13 @@ void uiDestroyComponent(UIComponent* pGui)
 	ASSERT(pGui);
 
 	uiDestroyAllComponentWidgets(pGui);
-
-	removeResource(pUserInterface->mFontTextures[pGui->pFontTextureIndex]);
-	arrdel(pUserInterface->mFontTextures, pGui->pFontTextureIndex);
-
+	
 	ptrdiff_t componentIndex = 0;
 	for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
 	{
 		UIComponent* pComponent = pUserInterface->mComponents[i];
 		if (pComponent == pGui)
 			componentIndex = i;
-
-		if (pComponent->pFontTextureIndex > pGui->pFontTextureIndex)
-			pComponent->pFontTextureIndex -= 1;
 	}
 
 	if (componentIndex < arrlen(pUserInterface->mComponents))
@@ -2045,7 +2097,6 @@ void uiSetComponentActive(UIComponent* pUIComponent, bool active)
 // MARK: - Public UIWidget Add/Remove Functions
 /****************************************************************************/
 
-// UIComponent public functions
 UIWidget* uiCreateComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, bool clone /* = true*/)
 {
 #ifdef ENABLE_FORGE_UI
@@ -2184,7 +2235,6 @@ void uiSetWidgetOnDeactivatedAfterEditCallback(UIWidget* pWidget, void* pUserDat
 // MARK: - Private Platform Layer Life Cycle Functions
 /****************************************************************************/
 
-// UIApp public functions
 bool platformInitUserInterface()
 {
 #ifdef ENABLE_FORGE_UI
@@ -2252,8 +2302,7 @@ void platformExitUserInterface()
 		tf_free(pUserInterface->mComponents[i]);
 	}
 	arrfree(pUserInterface->mComponents);
-
-	ImGui::DestroyDemoWindow();
+	
 	ImGui::DestroyContext(pUserInterface->context);
 
 	tf_delete(pUserInterface);
@@ -2487,7 +2536,161 @@ void platformUpdateUserInterface(float deltaTime)
 	memcpy(io.KeysDown, pUserInterface->mPostUpdateKeyDownStates, sizeof(io.KeysDown));
 
 	arrfree(activeComponents);
+
+	extern void updateProfilerUI();
+	updateProfilerUI();
 #endif
+}
+
+/****************************************************************************/
+// MARK: - Private Static Reused Draw Functionalities
+/****************************************************************************/
+
+static void calculateVertexIndexSizes(int32_t totalVtxCount, int32_t totalIdxCount, uint32_t& vtxSizeOut, uint32_t& idxSizeOut)
+{
+	if (totalVtxCount > FORGE_UI_MAX_VERTEXES || totalIdxCount > FORGE_UI_MAX_INDEXES)
+	{
+		LOGF(eWARNING, "UI exceeds amount of verts/inds.  Consider updating FORGE_UI_MAX_VERTEXES/FORGE_UI_MAX_INDEXES defines.");
+		LOGF(eWARNING, "Num verts: %d (max %d) | Num inds: %d (max %d)", totalVtxCount, FORGE_UI_MAX_VERTEXES, totalIdxCount, FORGE_UI_MAX_INDEXES);
+	}
+
+	vtxSizeOut = totalVtxCount * sizeof(ImDrawVert);
+	idxSizeOut = totalIdxCount * sizeof(ImDrawIdx);
+
+	vtxSizeOut = min<uint32_t>(vtxSizeOut, VERTEX_BUFFER_SIZE);
+	idxSizeOut = min<uint32_t>(idxSizeOut, INDEX_BUFFER_SIZE);
+}
+
+static void updateVertexIndexBuffers(const ImDrawList* pDrawList, uint64_t& vtxOffsetInOut, uint64_t& idxOffsetInOut)
+{
+	BufferUpdateDesc  update = { pUserInterface->pVertexBuffer, vtxOffsetInOut };
+	beginUpdateResource(&update);
+	memcpy(update.pMappedData, pDrawList->VtxBuffer.Data, pDrawList->VtxBuffer.size() * sizeof(ImDrawVert));
+	endUpdateResource(&update);
+
+	update = { pUserInterface->pIndexBuffer, idxOffsetInOut };
+	beginUpdateResource(&update);
+	memcpy(update.pMappedData, pDrawList->IdxBuffer.Data, pDrawList->IdxBuffer.size() * sizeof(ImDrawIdx));
+	endUpdateResource(&update);
+
+	vtxOffsetInOut += (pDrawList->VtxBuffer.size() * sizeof(ImDrawVert));
+	idxOffsetInOut += (pDrawList->IdxBuffer.size() * sizeof(ImDrawIdx));
+}
+
+static void cmdPrepareRenderingForUI(
+	Cmd* pCmd, 
+	const float2& displayPos, 
+	const float2& displaySize, 
+	Pipeline* pPipeline, 
+	const uint64_t vOffset, 
+	const uint64_t iOffset)
+{
+	const float L = displayPos.x;
+	const float R = displayPos.x + displaySize.x;
+	const float T = displayPos.y;
+	const float B = displayPos.y + displaySize.y;
+	alignas(alignof(mat4)) float mvp[4][4] = {
+		{ 2.0f / (R - L), 0.0f, 0.0f, 0.0f },
+		{ 0.0f, 2.0f / (T - B), 0.0f, 0.0f },
+		{ 0.0f, 0.0f, 0.5f, 0.0f },
+		{ (R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.0f },
+	};
+
+	BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
+	beginUpdateResource(&update);
+	memcpy(update.pMappedData, &mvp, sizeof(mvp));
+	endUpdateResource(&update);
+
+	const uint32_t vertexStride = sizeof(ImDrawVert);
+
+	cmdSetViewport(pCmd, 0.0f, 0.0f, displaySize.x, displaySize.y, 0.0f, 1.0f);
+	cmdSetScissor(pCmd, (uint32_t)displayPos.x, (uint32_t)displayPos.y, (uint32_t)displaySize.x, (uint32_t)displaySize.y);
+
+	cmdBindPipeline(pCmd, pPipeline);
+	cmdBindIndexBuffer(pCmd, pUserInterface->pIndexBuffer, sizeof(ImDrawIdx) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32, iOffset);
+	cmdBindVertexBuffer(pCmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
+	cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetUniforms);
+}
+
+static void cmdDrawUIDrawList(
+	Cmd* pCmd,
+	const ImDrawList* pCmdList,
+	const float2& displayPos,
+	const float2& displaySize,
+	Pipeline** ppPipelineInOut,
+	Pipeline** ppPrevPipelineInOut,
+	int32_t& globalVtxOffsetInOut,
+	int32_t& globalIdxOffsetInOut,
+	uint32_t& dynamicUIUpdatesInOut,
+	uint32_t& prevSetIndexInOut)
+{
+	for (uint32_t i = 0; i < (uint32_t)pCmdList->CmdBuffer.size(); i++)
+	{
+		const ImDrawCmd* pImDrawCmd = &pCmdList->CmdBuffer[i];
+		if (pImDrawCmd->UserCallback)
+		{
+			// User callback (registered via ImDrawList::AddCallback)
+			pImDrawCmd->UserCallback(pCmdList, pImDrawCmd);
+		}
+		else
+		{
+			// Clamp to viewport as cmdSetScissor() won't accept values that are off bounds
+			float2 clipMin = { clamp(pImDrawCmd->ClipRect.x - displayPos.x, 0.0f, displaySize.x), clamp(pImDrawCmd->ClipRect.y - displayPos.y, 0.0f, displaySize.y) };
+			float2 clipMax = { clamp(pImDrawCmd->ClipRect.z - displayPos.x, 0.0f, displaySize.x), clamp(pImDrawCmd->ClipRect.w - displayPos.y, 0.0f, displaySize.y) };
+			if (clipMax.x <= clipMin.x || clipMax.y <= clipMin.y)
+			{
+				continue;
+			}
+			if (!pImDrawCmd->ElemCount)
+			{
+				continue;
+			}
+
+			uint2 offset = { (uint32_t)clipMin.x, (uint32_t)clipMin.y };
+			uint2 ext = { (uint32_t)(clipMax.x - clipMin.x), (uint32_t)(clipMax.y - clipMin.y) };
+			cmdSetScissor(pCmd, offset.x, offset.y, ext.x, ext.y);
+
+			ptrdiff_t id = (ptrdiff_t)pImDrawCmd->TextureId;
+			uint32_t setIndex = (uint32_t)id;
+			if (id >= pUserInterface->mMaxUIFonts)
+			{
+				if (dynamicUIUpdatesInOut >= pUserInterface->mMaxDynamicUIUpdatesPerBatch)
+				{
+					LOGF(eWARNING, "Too many dynamic UIs.  Consider increasing 'mMaxDynamicUIUpdatesPerBatch' when initializing the user interface.");
+					continue;
+				}
+				setIndex = pUserInterface->mMaxUIFonts + (pUserInterface->frameIdx * pUserInterface->mMaxDynamicUIUpdatesPerBatch + dynamicUIUpdatesInOut);
+				DescriptorData params[1] = {};
+				params[0].pName = "uTex";
+				params[0].ppTextures = (Texture**)&pImDrawCmd->TextureId;
+				updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSetTexture, 1, params);
+
+				uint32_t pipelineIndex = (uint32_t)log2(params[0].ppTextures[0]->mSampleCount);
+				*ppPipelineInOut = pUserInterface->pPipelineTextured[pipelineIndex];
+				++dynamicUIUpdatesInOut;
+			}
+			else
+			{
+				*ppPipelineInOut = pUserInterface->pPipelineTextured[0];
+			}
+
+			if (*ppPrevPipelineInOut != *ppPipelineInOut)
+			{
+				cmdBindPipeline(pCmd, *ppPipelineInOut);
+				*ppPrevPipelineInOut = *ppPipelineInOut;
+			}
+
+			if (setIndex != prevSetIndexInOut)
+			{
+				cmdBindDescriptorSet(pCmd, setIndex, pUserInterface->pDescriptorSetTexture);
+				prevSetIndexInOut = setIndex;
+			}
+
+			cmdDrawIndexed(pCmd, pImDrawCmd->ElemCount, pImDrawCmd->IdxOffset + globalIdxOffsetInOut, pImDrawCmd->VtxOffset + globalVtxOffsetInOut);
+		}
+	}
+	globalIdxOffsetInOut += pCmdList->IdxBuffer.size();
+	globalVtxOffsetInOut += pCmdList->VtxBuffer.size();
 }
 
 /****************************************************************************/
@@ -2499,7 +2702,8 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 #ifdef ENABLE_FORGE_UI
 	pUserInterface->pRenderer = pDesc->pRenderer;
 	pUserInterface->pPipelineCache = pDesc->pCache;
-	pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->maxDynamicUIUpdatesPerBatch;
+	pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->mMaxDynamicUIUpdatesPerBatch;
+	pUserInterface->mMaxUIFonts = pDesc->mMaxUIFonts + 1; // +1 to account for a default fallback font
 	pUserInterface->mFrameCount = pDesc->mFrameCount;
 	ASSERT(pUserInterface->mFrameCount <= MAX_FRAMES);
 	/************************************************************************/
@@ -2566,6 +2770,10 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 
 	if (pDesc->mEnableDocking)
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+	// Add a default fallback font (at index 0)
+	uint32_t fallbackFontTexId = addImguiFont(NULL, 0, NULL, UINT_MAX, 0.f, &pUserInterface->pDefaultFallbackFont);
+	ASSERT(fallbackFontTexId == FALLBACK_FONT_TEXTURE_INDEX);
 #endif
 }
 
@@ -2585,10 +2793,10 @@ void exitUserInterface()
 		}
 	}
 
-	for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mFontTextures); ++i)
-		removeResource(pUserInterface->mFontTextures[i]);
+	for (ptrdiff_t i = 0; i < arrlen(pUserInterface->pCachedFontsArr); ++i)
+		removeResource(pUserInterface->pCachedFontsArr[i].pFontTex);
 
-	arrfree(pUserInterface->mFontTextures);
+	arrfree(pUserInterface->pCachedFontsArr);
 
 	// Resources can no longer be used. Force ImGui to clear all use:
 	{
@@ -2629,7 +2837,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 			textureRootDesc.ppStaticSamplers = &pUserInterface->pDefaultSampler;
 			addRootSignature(pUserInterface->pRenderer, &textureRootDesc, &pUserInterface->pRootSignatureTextured);
 
-			DescriptorSetDesc setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, 1 + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount) };
+			DescriptorSetDesc setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_PER_BATCH, pUserInterface->mMaxUIFonts + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount) };
 			addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetTexture);
 			setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_NONE, pUserInterface->mFrameCount };
 			addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetUniforms);
@@ -2691,11 +2899,11 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 		pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0  ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
 	}
 
-	for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->mFontTextures); ++tex)
+	for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->pCachedFontsArr); ++tex)
 	{
 		DescriptorData params[1] = {};
 		params[0].pName = "uTex";
-		params[0].ppTextures = &pUserInterface->mFontTextures[tex];
+		params[0].ppTextures = &pUserInterface->pCachedFontsArr[tex].pFontTex;
 		updateDescriptorSet(pUserInterface->pRenderer, (uint32_t)tex, pUserInterface->pDescriptorSetTexture, 1, params);
 	}
 
@@ -2735,7 +2943,7 @@ void unloadUserInterface(uint32_t unloadType)
 #endif
 }
 
-void cmdDrawUserInterface(Cmd* cmd)
+void cmdDrawUserInterface(Cmd* pCmd, UserInterfaceDrawData* pUIDrawData)
 {
 #ifdef ENABLE_FORGE_UI
 
@@ -2745,158 +2953,95 @@ void cmdDrawUserInterface(Cmd* cmd)
 		return;
 	}
 
-	extern void drawProfilerUI();
-	drawProfilerUI();
+	bool haveValidDrawData = false;
 
-	/************************************************************************/
-	/************************************************************************/
-	ImGui::SetCurrentContext(pUserInterface->context);
-	ImGui::Render();
-	pUserInterface->mDynamicUIUpdates = 0;
+	ImDrawData* pCurFrameDrawData = NULL;
 
-	ImDrawData* draw_data = ImGui::GetDrawData();
-
-	uint32_t vSize = 0;
-	uint32_t iSize = 0;
-	for (int n = 0; n < draw_data->CmdListsCount; n++)
+	if (!pUIDrawData) // get draw data for current ImGUI state
 	{
-		const ImDrawList* cmd_list = draw_data->CmdLists[n];
-		vSize += (int)(cmd_list->VtxBuffer.size() * sizeof(ImDrawVert));
-		iSize += (int)(cmd_list->IdxBuffer.size() * sizeof(ImDrawIdx));
-	}
-
-	vSize = min<uint32_t>(vSize, VERTEX_BUFFER_SIZE);
-	iSize = min<uint32_t>(iSize, INDEX_BUFFER_SIZE);
-
-	// Copy and convert all vertices into a single contiguous buffer
-	uint64_t vOffset = pUserInterface->frameIdx * VERTEX_BUFFER_SIZE;
-	uint64_t iOffset = pUserInterface->frameIdx * INDEX_BUFFER_SIZE;
-	uint64_t vtx_dst = vOffset;
-	uint64_t idx_dst = iOffset;
-	for (int n = 0; n < draw_data->CmdListsCount; n++)
-	{
-		const ImDrawList* cmd_list = draw_data->CmdLists[n];
-		BufferUpdateDesc  update = { pUserInterface->pVertexBuffer, vtx_dst };
-		beginUpdateResource(&update);
-		memcpy(update.pMappedData, cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.size() * sizeof(ImDrawVert));
-		endUpdateResource(&update);
-
-		update = { pUserInterface->pIndexBuffer, idx_dst };
-		beginUpdateResource(&update);
-		memcpy(update.pMappedData, cmd_list->IdxBuffer.Data, cmd_list->IdxBuffer.size() * sizeof(ImDrawIdx));
-		endUpdateResource(&update);
-
-		vtx_dst += (cmd_list->VtxBuffer.size() * sizeof(ImDrawVert));
-		idx_dst += (cmd_list->IdxBuffer.size() * sizeof(ImDrawIdx));
-	}
-
-	float L = draw_data->DisplayPos.x;
-	float R = draw_data->DisplayPos.x + draw_data->DisplaySize.x;
-	float T = draw_data->DisplayPos.y;
-	float B = draw_data->DisplayPos.y + draw_data->DisplaySize.y;
-	alignas(alignof(mat4)) float mvp[4][4] = {
-		{ 2.0f / (R - L), 0.0f, 0.0f, 0.0f },
-		{ 0.0f, 2.0f / (T - B), 0.0f, 0.0f },
-		{ 0.0f, 0.0f, 0.5f, 0.0f },
-		{ (R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.0f },
-	};
-	BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
-	beginUpdateResource(&update);
-	memcpy(update.pMappedData, &mvp, sizeof(mvp));
-	endUpdateResource(&update);
-
-	const uint32_t vertexStride = sizeof(ImDrawVert);
-
-	cmdSetViewport(cmd, 0.0f, 0.0f, draw_data->DisplaySize.x, draw_data->DisplaySize.y, 0.0f, 1.0f);
-	cmdSetScissor(
-		cmd, (uint32_t)draw_data->DisplayPos.x, (uint32_t)draw_data->DisplayPos.y, (uint32_t)draw_data->DisplaySize.x,
-		(uint32_t)draw_data->DisplaySize.y);
-	Pipeline* pPipeline = pUserInterface->pPipelineTextured[0];
-	cmdBindPipeline(cmd, pPipeline);
-	cmdBindIndexBuffer(cmd, pUserInterface->pIndexBuffer, sizeof(ImDrawIdx) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32, iOffset);
-	cmdBindVertexBuffer(cmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
-	cmdBindDescriptorSet(cmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetUniforms);
-
-	Pipeline* pPreviousPipeline = pPipeline;
-	uint32_t prevSetIndex = UINT32_MAX;
-
-	// Render command lists
-	int globalVtxOffset = 0;
-	int globalIdxOffset = 0;
-	float2 pos = draw_data->DisplayPos;
-	for (int n = 0; n < draw_data->CmdListsCount; n++)
-	{
-		const ImDrawList* cmd_list = draw_data->CmdLists[n];
-		for (uint32_t cmd_i = 0; cmd_i < (uint32_t)cmd_list->CmdBuffer.size(); cmd_i++)
+		ImGui::SetCurrentContext(pUserInterface->context);
+		ImGui::Render();
+		pCurFrameDrawData = ImGui::GetDrawData();
+		if (pCurFrameDrawData && pCurFrameDrawData->Valid)
 		{
-			const ImDrawCmd* pcmd = &cmd_list->CmdBuffer[cmd_i];
-			if (pcmd->UserCallback)
-			{
-				// User callback (registered via ImDrawList::AddCallback)
-				pcmd->UserCallback(cmd_list, pcmd);
-			}
-			else
-			{
-				// Clamp to viewport as cmdSetScissor() won't accept values that are off bounds
-				float2 clipMin = { clamp(pcmd->ClipRect.x - pos.x, 0.0f, draw_data->DisplaySize.x), clamp(pcmd->ClipRect.y - pos.y, 0.0f, draw_data->DisplaySize.y) };
-				float2 clipMax = { clamp(pcmd->ClipRect.z - pos.x, 0.0f, draw_data->DisplaySize.x), clamp(pcmd->ClipRect.w - pos.y, 0.0f, draw_data->DisplaySize.y) };
-				if (clipMax.x <= clipMin.x || clipMax.y <= clipMin.y)
-				{
-					continue;
-				}
-				if (!pcmd->ElemCount)
-				{
-					continue;
-				}
-
-				uint2 offset = { (uint32_t)clipMin.x, (uint32_t)clipMin.y };
-				uint2 ext = { (uint32_t)(clipMax.x - clipMin.x), (uint32_t)(clipMax.y - clipMin.y) };
-				cmdSetScissor(cmd, offset.x, offset.y, ext.x, ext.y);
-
-				ptrdiff_t id = (ptrdiff_t)pcmd->TextureId;
-				uint32_t setIndex = (uint32_t)id;
-				if (id >= arrlen(pUserInterface->mFontTextures))
-				{
-					setIndex = (uint32_t)arrlen(pUserInterface->mFontTextures) + (pUserInterface->frameIdx * pUserInterface->mMaxDynamicUIUpdatesPerBatch + pUserInterface->mDynamicUIUpdates);
-					DescriptorData params[1] = {};
-					params[0].pName = "uTex";
-					params[0].ppTextures = (Texture**)&pcmd->TextureId;
-					updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSetTexture, 1, params);
-
-					uint32_t pipelineIndex = (uint32_t)log2(params[0].ppTextures[0]->mSampleCount);
-					pPipeline = pUserInterface->pPipelineTextured[pipelineIndex];
-					++pUserInterface->mDynamicUIUpdates;
-				}
-				else
-				{
-					pPipeline = pUserInterface->pPipelineTextured[0];
-				}
-
-				if (pPreviousPipeline != pPipeline)
-				{
-					cmdBindPipeline(cmd, pPipeline);
-					pPreviousPipeline = pPipeline;
-				}
-
-				if (setIndex != prevSetIndex)
-				{
-					cmdBindDescriptorSet(cmd, setIndex, pUserInterface->pDescriptorSetTexture);
-					prevSetIndex = setIndex;
-				}
-
-				cmdDrawIndexed(cmd, pcmd->ElemCount, pcmd->IdxOffset + globalIdxOffset, pcmd->VtxOffset + globalVtxOffset);
-			}
+			haveValidDrawData = true;
 		}
-		globalIdxOffset += cmd_list->IdxBuffer.size();
-		globalVtxOffset += cmd_list->VtxBuffer.size();
+	}
+	else // use passed in UI draw data
+	{
+		if (pUIDrawData->mValid)
+		{
+			haveValidDrawData = true;
+		}
 	}
 
-	pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
+	
+	if (haveValidDrawData)
+	{
+		float2 displayPos(0.f, 0.f);
+		float2 displaySize(0.f, 0.f);
+		int32_t totalIdxCount = 0;
+		int32_t totalVtxCount = 0;
+		int32_t numDrawLists = 0;
+
+		if (pUIDrawData)
+		{
+			displayPos = pUIDrawData->mDisplayPos;
+			displaySize = pUIDrawData->mDisplaySize;
+			totalIdxCount = pUIDrawData->mTotalIdxCount;
+			totalVtxCount = pUIDrawData->mTotalVtxCount;
+			numDrawLists = pUIDrawData->mNumDrawLists;
+		}
+		else
+		{
+			ASSERT(pCurFrameDrawData);
+			displayPos = pCurFrameDrawData->DisplayPos;
+			displaySize = pCurFrameDrawData->DisplaySize;
+			totalIdxCount = pCurFrameDrawData->TotalIdxCount;
+			totalVtxCount = pCurFrameDrawData->TotalVtxCount;
+			numDrawLists = pCurFrameDrawData->CmdListsCount;
+		}
+
+		uint32_t vSize = 0;
+		uint32_t iSize = 0;
+
+		calculateVertexIndexSizes(totalVtxCount, totalIdxCount, vSize, iSize);
+
+		// Copy and convert all vertices into a single contiguous buffer
+		uint64_t vOffset = pUserInterface->frameIdx * VERTEX_BUFFER_SIZE;
+		uint64_t iOffset = pUserInterface->frameIdx * INDEX_BUFFER_SIZE;
+		uint64_t vtxDst = vOffset;
+		uint64_t idxDst = iOffset;
+		for (int32_t i = 0; i < numDrawLists; i++)
+		{
+			const ImDrawList* pCmdList = pCurFrameDrawData ? pCurFrameDrawData->CmdLists[i] : &pUIDrawData->pDrawListArr[i];
+			updateVertexIndexBuffers(pCmdList, vtxDst, idxDst);
+		}
+
+		Pipeline* pPipeline = pUserInterface->pPipelineTextured[0];
+		Pipeline* pPreviousPipeline = pPipeline;
+		uint32_t prevSetIndex = UINT32_MAX;
+
+		cmdPrepareRenderingForUI(pCmd, displayPos, displaySize, pPipeline, vOffset, iOffset);
+
+		// Render command lists
+		uint32_t dynamicUIUpdates = 0;
+		int32_t globalVtxOffset = 0;
+		int32_t globalIdxOffset = 0;
+		
+		for (int32_t i = 0; i < numDrawLists; i++)
+		{
+			const ImDrawList* pCmdList = pCurFrameDrawData ? pCurFrameDrawData->CmdLists[i] : &pUIDrawData->pDrawListArr[i];
+			cmdDrawUIDrawList(pCmd, pCmdList, displayPos, displaySize, &pPipeline, &pPreviousPipeline, globalVtxOffset, globalIdxOffset, dynamicUIUpdates, prevSetIndex);
+		}
+
+		pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
+	}
 
 #if TOUCH_INPUT
 	extern void drawVirtualJoystick(Cmd * pCmd, const float4 * color);
 	float4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
-	drawVirtualJoystick(cmd, &color);
+	drawVirtualJoystick(pCmd, &color);
 #endif
 #endif
 }
@@ -3213,4 +3358,62 @@ bool uiIsRenderingEnabled()
 #else
 	return false;
 #endif
+}
+
+UserInterfaceDrawData* addUIDrawData()
+{
+	UserInterfaceDrawData* pRet = (UserInterfaceDrawData*)tf_calloc(1, sizeof(UserInterfaceDrawData));
+	return pRet;
+}
+
+void uiPopulateDrawData(UserInterfaceDrawData* pUIDrawData)
+{
+	ASSERT(pUIDrawData);
+	ASSERT(pUserInterface);
+
+	pUIDrawData->mValid = false;
+	pUIDrawData->mTotalIdxCount = 0;
+	pUIDrawData->mTotalVtxCount = 0;
+	pUIDrawData->mNumDrawLists = 0;
+
+	ImGui::SetCurrentContext(pUserInterface->context);
+	ImGui::Render();
+	ImDrawData* pDrawData = ImGui::GetDrawData();
+	if (pDrawData && pDrawData->Valid)
+	{
+		pUIDrawData->mValid = true;
+		pUIDrawData->mDisplayPos = pDrawData->DisplayPos;
+		pUIDrawData->mDisplaySize = pDrawData->DisplaySize;
+		pUIDrawData->mTotalIdxCount = pDrawData->TotalIdxCount;
+		pUIDrawData->mTotalVtxCount = pDrawData->TotalVtxCount;
+		pUIDrawData->mNumDrawLists = pDrawData->CmdListsCount;
+
+		ptrdiff_t curDrawListLen = arrlen(pUIDrawData->pDrawListArr);
+		if (pDrawData->CmdListsCount > curDrawListLen)
+		{
+			arrsetlen(pUIDrawData->pDrawListArr, pDrawData->CmdListsCount);
+			memset((void*)&pUIDrawData->pDrawListArr[curDrawListLen], 0, sizeof(ImDrawList) * (pDrawData->CmdListsCount - curDrawListLen));
+		}
+
+		for (int32_t i = 0; i < pDrawData->CmdListsCount; ++i)
+		{
+			const ImDrawList* pDrawList = pDrawData->CmdLists[i];
+			pUIDrawData->pDrawListArr[i].CmdBuffer = pDrawList->CmdBuffer;
+			pUIDrawData->pDrawListArr[i].IdxBuffer = pDrawList->IdxBuffer;
+			pUIDrawData->pDrawListArr[i].VtxBuffer = pDrawList->VtxBuffer;
+		}
+	}
+}
+
+void removeUIDrawData(UserInterfaceDrawData* pUIDrawData)
+{
+	if (pUIDrawData)
+	{
+		for (ptrdiff_t i = 0; i < arrlen(pUIDrawData->pDrawListArr); ++i)
+		{
+			pUIDrawData->pDrawListArr[i]._ClearFreeMemory();
+		}
+		arrfree(pUIDrawData->pDrawListArr);
+		tf_free(pUIDrawData);
+	}
 }

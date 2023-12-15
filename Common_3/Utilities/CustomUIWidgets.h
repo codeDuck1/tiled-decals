@@ -63,7 +63,7 @@ namespace ImGui
 		ItemSize(total_bb, style.FramePadding.y);
 		if (!ItemAdd(total_bb, 0, &frame_bb))
 			return -1;
-		const bool hovered = ItemHoverable(frame_bb, id);
+		const bool hovered = ItemHoverable(frame_bb, id, ImGuiItemFlags_None);
 
 		// TheForge: Custom
 		// We don't care about scale for this plot
