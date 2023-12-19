@@ -166,7 +166,7 @@ float ShadowRayMarch(float3 rayWorldStartPos,
 			float sampleRayTime = intersectionTimes.x * volumeRayLength;
 						
 			uint stepIndex = 0;
-			uint maxSteps = 64;
+			uint maxSteps = 32;
 
 			float minStepSize = 1.0f / (4.f * maxSteps);
 			
@@ -203,7 +203,7 @@ float ShadowRayMarch(float3 rayWorldStartPos,
 				
 				float nextStepIncrement = abs(sdfValue);
 				//magic number here to improve the shadow quality
-				nextStepIncrement = nextStepIncrement * 0.1f + 0.015f;
+				//nextStepIncrement = nextStepIncrement * 0.1f + 0.015f;
 				float curStepDist = max(nextStepIncrement, minStepSize);
 
 				sampleRayTime += curStepDist;
@@ -243,7 +243,7 @@ void CS_MAIN( SV_GroupID(uint3) GroupID, SV_DispatchThreadID(uint3) DispatchThre
 	float depthVal = LoadTex2DMS(Get(DepthTexture), Get(clampToEdgeNearSampler), localDispatchThreadID.xy, 0).r;
 #else
 	float2 depthSize = Get(mWindowSize);
-	float2 depthUV = float2(localDispatchThreadID.xy) / depthSize;
+	float2 depthUV = (float2(localDispatchThreadID.xy) + 0.5f) / depthSize;
 	float depthVal = SampleLvlTex2D(Get(DepthTexture), Get(clampToEdgeNearSampler), depthUV, 0).r;
 #endif
 
