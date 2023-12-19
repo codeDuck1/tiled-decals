@@ -2,52 +2,52 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Custom-Middleware\Aura\LightPropagation">
-      <UniqueIdentifier>{6a165d1b-5d94-40fb-999a-75d5e1b12f96}</UniqueIdentifier>
+      <UniqueIdentifier>{7498237d-08f2-4c9d-8b32-512d81121b86}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura">
-      <UniqueIdentifier>{42276abd-3ac2-4f72-9c9a-ab67360259c8}</UniqueIdentifier>
+      <UniqueIdentifier>{2316de12-8f26-4773-8630-6d0936fe71b4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware">
-      <UniqueIdentifier>{3f6311cc-a0c6-4e00-a086-67336837d95b}</UniqueIdentifier>
+      <UniqueIdentifier>{4ba05d89-4010-4723-ba21-2b520ab0b00f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura\Math">
-      <UniqueIdentifier>{721a27ad-e809-44be-8a38-f9d85be802c4}</UniqueIdentifier>
+      <UniqueIdentifier>{e02eca76-f0be-4d34-b122-b9faeedbd80b}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler\Source">
-      <UniqueIdentifier>{e3475779-7f2c-4ebc-9f57-e637ffc33d7a}</UniqueIdentifier>
+      <UniqueIdentifier>{dde6998f-3f38-445c-a229-d1a5512e2129}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler\Scheduler">
-      <UniqueIdentifier>{b034e1f7-d578-42a2-817a-00e80c2da900}</UniqueIdentifier>
+      <UniqueIdentifier>{a3a2b875-d20d-4949-81c4-57dcfc885e61}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource\TaskScheduler">
-      <UniqueIdentifier>{5ade4222-ceee-408a-ae84-65119ea0e4fd}</UniqueIdentifier>
+      <UniqueIdentifier>{85fe8d23-7588-4f53-9bea-19ae603558a9}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities\ThirdParty\OpenSource">
-      <UniqueIdentifier>{0538856f-df2d-45bd-8d79-56ad069b832a}</UniqueIdentifier>
+      <UniqueIdentifier>{c5536308-9d65-4676-b17d-a4faa733b560}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities\ThirdParty">
-      <UniqueIdentifier>{7a626739-7a5c-4b82-ae54-1a7b5937ade3}</UniqueIdentifier>
+      <UniqueIdentifier>{82e0b1af-c108-4cde-a255-903440d7bd5d}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3\Utilities">
-      <UniqueIdentifier>{06f9a416-1de9-4028-bf42-7a841b3cb6d1}</UniqueIdentifier>
+      <UniqueIdentifier>{8550ac48-a0bb-414c-a1ed-ed0efeefe323}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Common_3">
-      <UniqueIdentifier>{503c02d7-d08e-435e-ba54-8b9b36c4ee06}</UniqueIdentifier>
+      <UniqueIdentifier>{3701a892-031f-414e-815a-059b62dffa61}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge">
-      <UniqueIdentifier>{847e333a-2e1e-4da0-bd4a-1aa8e4ecdef3}</UniqueIdentifier>
+      <UniqueIdentifier>{440449f9-49a3-415d-9dc0-979486b50e90}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Aura\src\AuraMiddlewareImpl">
-      <UniqueIdentifier>{35ae1889-be36-4b38-b239-a3b182adfd80}</UniqueIdentifier>
+      <UniqueIdentifier>{280cf0ff-1b47-49a2-9c79-4928b7d490d4}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Aura\src">
-      <UniqueIdentifier>{de96d27e-7232-4be8-81e5-702bcae49797}</UniqueIdentifier>
+      <UniqueIdentifier>{837c71ad-fd4b-4303-920d-325bf2d8c754}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Aura">
-      <UniqueIdentifier>{33e9d981-fb9a-4a31-87ba-a5ecef4293bf}</UniqueIdentifier>
+      <UniqueIdentifier>{1d51defd-d58c-45de-8518-788df18d09f2}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3">
-      <UniqueIdentifier>{bd149d48-d4ac-49c2-b5a5-3e5c143e8468}</UniqueIdentifier>
+      <UniqueIdentifier>{229ecb3e-4bc1-4347-9774-52cc1e83ed8f}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Visibility_Buffer\src">
       <UniqueIdentifier>{a3978b4f-ddfd-49a3-9d84-dd8434a26ba4}</UniqueIdentifier>
@@ -56,22 +56,22 @@
       <UniqueIdentifier>{dc58c4eb-ddfa-47c0-99fc-9e7a218695a8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura\Config">
-      <UniqueIdentifier>{6d726682-2444-4579-bd18-c613b4a4edd0}</UniqueIdentifier>
+      <UniqueIdentifier>{c224d251-e022-4429-8034-97e602ce5f1d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura\Interfaces">
-      <UniqueIdentifier>{a6cce383-47b2-4bf2-af46-7f1ea4f0d34e}</UniqueIdentifier>
+      <UniqueIdentifier>{40ef12bb-e9d1-49a6-b723-ff10e258fc05}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura\Shaders\FSL">
-      <UniqueIdentifier>{aeba9435-2bb2-4fc7-bda5-f4494b736637}</UniqueIdentifier>
+      <UniqueIdentifier>{44d525c4-85da-47fa-bd12-eec335cf59aa}</UniqueIdentifier>
     </Filter>
     <Filter Include="Custom-Middleware\Aura\Shaders">
-      <UniqueIdentifier>{919764d5-8f21-4422-897a-2b89d1eb7df0}</UniqueIdentifier>
+      <UniqueIdentifier>{96af1337-ed77-48aa-b3b4-e36f088141b9}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Aura\src\Shaders\FSL">
-      <UniqueIdentifier>{9ccc2484-941d-411d-88ab-0e117ebf7f83}</UniqueIdentifier>
+      <UniqueIdentifier>{1d841ddc-6776-483f-8ac9-b1809148cc1f}</UniqueIdentifier>
     </Filter>
     <Filter Include="The-Forge\Examples_3\Aura\src\Shaders">
-      <UniqueIdentifier>{eeaa32be-f91d-43d4-b6b2-76b853149ebc}</UniqueIdentifier>
+      <UniqueIdentifier>{6a233541-9586-4298-9696-4fc0ff65c862}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

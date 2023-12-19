@@ -13,11 +13,14 @@
     <Filter Include="Graphics\Vulkan">
       <UniqueIdentifier>{812cc3a5-aab2-42f6-b1d8-82ab4c16cef7}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\VisibilityBuffer">
-      <UniqueIdentifier>{a7b826e6-b691-446a-beb8-602d92d3416e}</UniqueIdentifier>
+    <Filter Include="Renderer\ShaderServer">
+      <UniqueIdentifier>{e711f2a5-eb06-4f1c-a2a5-df48fb248a28}</UniqueIdentifier>
     </Filter>
     <Filter Include="Renderer">
       <UniqueIdentifier>{e54f1672-a52f-4a40-b679-41bb637dbd4e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renderer\VisibilityBuffer">
+      <UniqueIdentifier>{a7b826e6-b691-446a-beb8-602d92d3416e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resources\ResourceLoader">
       <UniqueIdentifier>{288ebe25-9d17-4b7d-9e68-404d7cc31e34}</UniqueIdentifier>
@@ -108,6 +111,12 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
       <Filter>Graphics\Vulkan</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.c">
+      <Filter>Renderer\ShaderServer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.cpp">
+      <Filter>Renderer\ShaderServer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
       <Filter>Renderer\VisibilityBuffer</Filter>
     </ClCompile>
@@ -173,6 +182,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer.h">
       <Filter>Renderer\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h">
+      <Filter>Renderer\ShaderServer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
       <Filter>Resources\ResourceLoader\Interfaces</Filter>

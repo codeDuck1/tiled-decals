@@ -24,7 +24,7 @@
 FSL shader generator tool
 """
 
-import os, sys, argparse, subprocess, time
+import os, sys, argparse, json, hashlib, socket
 from inspect import currentframe, getframeinfo
 from multiprocessing import Pool, cpu_count
 
@@ -59,6 +59,7 @@ def get_args():
     parser = argparse.ArgumentParser()
     parser.add_argument('-d', '--destination', help='output directory', required=True)
     parser.add_argument('-b', '--binaryDestination', help='output directory', required=True)
+    parser.add_argument('-i', '--intermediateDestination', help='intermediate directory used for caching invocations of `fsl.py`')
     parser.add_argument('-l', '--language', help='language, defaults to all')
     parser.add_argument('-I', '--includes', help='optional include dirs', nargs='+')
     parser.add_argument('fsl_input', help='fsl file to generate from')
@@ -68,9 +69,14 @@ def get_args():
     parser.add_argument('--rootSignature', default=None)
     parser.add_argument('--incremental', default=False, action='store_true')
     parser.add_argument('--mp', type=int, default=-1)
+    parser.add_argument('--shaderServerPort', type=int, default=6543,
+                        help='Port written to `shader-server.txt` which is used by the device to recompile shaders on a ShaderServer running on this port')
+    parser.add_argument('--no-cache', action='store_true', help='Skip caching arguments used to invoke the script and also skips generating `shader-server.txt`') 
     args = parser.parse_args()
     if args.language:
         args.language = args.language.split()
+    if not args.intermediateDestination:
+        args.intermediateDestination = args.binaryDestination
     return args
 
 def process_binary_declaration(job):
@@ -78,7 +84,6 @@ def process_binary_declaration(job):
     args, regen, binary, platform, dst_dir, bin_dir = job
 
     out_filename = binary.filename
-
     if platform == Platforms.MACOS or platform == Platforms.IOS:
         out_filename += '.metal'
 
@@ -124,6 +129,38 @@ def process_binary_declaration(job):
                 return 1
             binary.stage = temp_stage
     return 0
+
+
+def get_host_ip():
+    (_, _, ips) = socket.gethostbyname_ex(socket.gethostname())
+    for ip in sorted(ips):
+        if ip.startswith('192.168'):
+            return ip
+    raise RuntimeError(f'Could not find local network IP in the list of all IP addresses: {ips}')
+
+
+def generate_shader_server_info(fsl_input, binary_dir, intermediate_dir, port):
+    # write info to text file
+    shader_server_file = os.path.join(binary_dir, 'shader-server.txt')
+    with open(shader_server_file, 'w') as f:
+        lines = [
+            get_host_ip(),
+            str(port),
+            os.getcwd(), 
+            binary_dir, 
+            intermediate_dir
+        ]
+        for line in lines:
+            f.write(line)
+            f.write('\n')
+
+    # write arguments to JSON file
+    fsl_cmds = os.path.join(intermediate_dir, 'fsl_cmds')
+    os.makedirs(fsl_cmds, exist_ok=True)
+    file_name = str(hashlib.md5(fsl_input.encode()).hexdigest()) + '.json'
+    with open(os.path.join(fsl_cmds, file_name), 'w') as f:
+        json.dump(sys.argv[1:], f)
+
 
 def main():
     args = get_args()
@@ -175,7 +212,7 @@ def main():
 
     jobs = {stage: [] for stage in Stages}
     for platform in platforms:
-    
+
         # Create per-platform subdirectories
         dst_dir = os.path.join(args.destination, platform.name)
         os.makedirs(dst_dir, exist_ok=True)
@@ -184,10 +221,11 @@ def main():
             bin_dir = os.path.join(args.binaryDestination, platform.name)
             os.makedirs(bin_dir, exist_ok=True)
 
-        for binary in binary_declarations:
-            job = (args, regen, binary, platform, dst_dir, bin_dir)
-            jobs[binary.stage] += [job]
+            for binary in binary_declarations:
+                job = (args, regen, binary, platform, dst_dir, bin_dir)
+                jobs[binary.stage] += [job]
     exit_code = 0
+
     if args.mp:
         nprocess = cpu_count() if args.mp == -1 else args.mp
         for stagejobs in jobs.values():
@@ -204,7 +242,11 @@ def main():
                 if ret != 0: 
                     exit_code = ret
 
+    if args.shaderServerPort and not args.no_cache:
+        generate_shader_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.shaderServerPort)
+    
     return exit_code
+
 
 if __name__ == '__main__':
     sys.exit(main())

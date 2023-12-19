@@ -292,11 +292,9 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	uiDesc = {};
 	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
 	uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
-
-	ButtonWidget shaderReload;
-	UIWidget* pShaderReload = uiCreateComponentWidget(pReloadShaderComponent, "Reload shaders", &shaderReload, WIDGET_TYPE_BUTTON);
-	uiSetWidgetOnEditedCallback(pShaderReload, nullptr, [](void* pUserData) {ReloadDesc reloadDesc; reloadDesc.mType = RELOAD_TYPE_SHADER; requestReload(&reloadDesc); });
-	REGISTER_LUA_WIDGET(pShaderReload);
+	
+	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 
 	// API SWITCHING
 	uiDesc = {};
@@ -493,6 +491,12 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			pSettings->mBenchmarking = true;
 			if (i + 1 < argc && isdigit(*argv[i + 1]))
 				targetFrameCount = min(max(atoi(argv[i + 1]), 32), 512);
+		}
+		else if (strcmp(argv[i], "--request-recompile-after") == 0)
+		{
+			extern uint32_t gShaderServerRequestRecompileAfter;
+			if (i + 1 < argc && isdigit(*argv[i + 1]))
+				gShaderServerRequestRecompileAfter = atoi(argv[i + 1]);
 		}
 		// Run forever, this is useful when the app will control when the automated tests are over
 		else if (strcmp(argv[i], "--no-auto-exit") == 0)
@@ -704,6 +708,10 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 		
+		extern bool platformShaderServerShouldQuit(void);
+		if (platformShaderServerShouldQuit())
+			quit = true;
+
 #ifdef AUTOMATED_TESTING
 		extern bool gAutomatedTestingScriptsFinished;
 		// wait for the automated testing if it hasn't managed to finish in time

@@ -538,6 +538,7 @@ typedef struct DefaultInputActions
 		RESET_CAMERA,				// Y/TRIANGLE | Left mouse button | Spacebar
 		DUMP_PROFILE_DATA,			// Combo for controllers (start+B/Circle) | F3
 		TOGGLE_FULLSCREEN,			// KB only combo: alt+enter
+		RELOAD_SHADERS,				// KB only combo: STRG-S
 		EXIT,						// Esc
 
 		// Default actions for UI

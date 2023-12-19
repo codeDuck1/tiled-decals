@@ -79,6 +79,7 @@ static OSInfo gOsInfo = {};
 /// UI
 static UIComponent* pAPISwitchingWindow = NULL;
 static UIComponent* pToggleVSyncWindow = NULL;
+static UIComponent* pReloadShaderComponent = NULL;
 UIWidget* pSwitchWindowLabel = NULL;
 UIWidget* pSelectApUIWidget = NULL;
 
@@ -159,7 +160,7 @@ void memoryStateWatcherCallback(MemoryAdvice_MemoryState state, void* userData)
 	gMemoryState = tfState;
 }
 
-bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, char * benchmarkOutput)
+bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, uint32_t& requestRecompileAfter, char * benchmarkOutput)
 {
 	if (!pAndroidApp || !pAndroidApp->activity || !pAndroidApp->activity->vm || !pJavaEnv)
 		return false;
@@ -184,6 +185,18 @@ bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& fram
 		frameCount = (int)strtol(benchParamCstr, NULL, 10);
 		//When done with it, or when you've made a copy
 		pJavaEnv->ReleaseStringUTFChars(benchmarkParam, benchParamCstr);
+		argumentsPassed = true;
+	}
+
+	jstring recompileAfterParam = (jstring)pJavaEnv->CallObjectMethod(intent, gseid, pJavaEnv->NewStringUTF("--request-recompile-after"));
+	if (recompileAfterParam != 0x0)
+	{
+		//get c string for value of parameter
+		const char *benchParamCstr = pJavaEnv->GetStringUTFChars(recompileAfterParam, 0);
+		//convert to int.
+		requestRecompileAfter = (int)strtol(benchParamCstr, NULL, 10);
+		//When done with it, or when you've made a copy
+		pJavaEnv->ReleaseStringUTFChars(recompileAfterParam, benchParamCstr);
 		argumentsPassed = true;
 	}
 
@@ -392,6 +405,13 @@ void setupPlatformUI(int32_t width, int32_t height)
 	UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
 	REGISTER_LUA_WIDGET(pCheckbox);
 
+	UIComponentDesc = {};
+	UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
+	uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
+
+    extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
+
 	gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
 
 	static const char* pApiNames[] =
@@ -443,6 +463,7 @@ void togglePlatformUI()
 	platformToggleWindowSystemUI(gShowPlatformUI);
 
 	uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI);
+    uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
 
 	if(pAPISwitchingWindow)
 		uiSetComponentActive(pAPISwitchingWindow, gShowPlatformUI);
@@ -563,8 +584,9 @@ int AndroidMain(void* param, IApp* app)
 
 #ifdef AUTOMATED_TESTING
 	int frameCountArgs;
+	extern uint32_t gShaderServerRequestRecompileAfter;
 	char benchmarkOutput[1024] = { "\0" };
-	bool benchmarkArgs = getBenchmarkArguments(android_app, pJavaEnv, frameCountArgs, &benchmarkOutput[0]);
+	bool benchmarkArgs = getBenchmarkArguments(android_app, pJavaEnv, frameCountArgs, gShaderServerRequestRecompileAfter, &benchmarkOutput[0]);
 	if (benchmarkArgs)
 	{
 		pSettings->mBenchmarking = true;
@@ -769,6 +791,13 @@ int AndroidMain(void* param, IApp* app)
 		if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 		{
 			togglePlatformUI();
+		}
+
+		extern bool platformShaderServerShouldQuit(void);
+		if (platformShaderServerShouldQuit())
+		{
+			ANativeActivity_finish(android_app->activity);
+			pApp->mSettings.mQuit = true;
 		}
 
 #ifdef AUTOMATED_TESTING
