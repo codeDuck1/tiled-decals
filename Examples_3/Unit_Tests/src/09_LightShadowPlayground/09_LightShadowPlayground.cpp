@@ -587,15 +587,14 @@ typedef struct ESMInputConstants
 struct VSMInputConstants
 {
 	float2 mBleedingReduction = float2(0.5f, 1.0f);
-	float mMinVariance = 0.0002f;
-	float mShadowMultiplier = 0.95f;
+	float mMinVariance = 0.00005f;
 };
 
 struct MSMInputConstants
 {
 	float2 padding;
 	float mRoundingErrorCorrection = 6.0e-5f;
-	float mBleedingReduction = 0.98f;
+	float mBleedingReduction = 0.5f;
 };
 
 struct BlurConstant
@@ -9520,19 +9519,14 @@ void GuiController::addGui()
 	SliderFloatWidget vsmMinVarianceControlUI;
 	vsmMinVarianceControlUI.pData = &gVSMUniformData.mMinVariance;
 	vsmMinVarianceControlUI.mMin = 0.0f;
-	vsmMinVarianceControlUI.mMax = 0.1f;
-	vsmMinVarianceControlUI.mStep = 0.0001f;
-	strncpy(vsmMinVarianceControlUI.mFormat, "%.4f", 5);
+	vsmMinVarianceControlUI.mMax = 0.0002f;
+	vsmMinVarianceControlUI.mStep = 0.00001f;
+	strncpy(vsmMinVarianceControlUI.mFormat, "%.5f", 5);
 
 	SliderFloat2Widget vsmBleedingControlUI;
 	vsmBleedingControlUI.pData = &gVSMUniformData.mBleedingReduction;
 	vsmBleedingControlUI.mMin = float2(0.0f);
 	vsmBleedingControlUI.mMax = float2(1.0f);
-
-	SliderFloatWidget vsmShadowFactorControlUI;
-	vsmShadowFactorControlUI.pData = &gVSMUniformData.mShadowMultiplier;
-	vsmShadowFactorControlUI.mMin = 0.0f;
-	vsmShadowFactorControlUI.mMax = 1.0f;
 
 	SliderFloatWidget msmRoundingErrorCorrectionControlUI;
 	msmRoundingErrorCorrectionControlUI.pData = &gMSMUniformData.mRoundingErrorCorrection;
@@ -9581,7 +9575,6 @@ void GuiController::addGui()
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Min Variance", &vsmMinVarianceControlUI, WIDGET_TYPE_SLIDER_FLOAT));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "VSM Bleeding Reduction", &vsmBleedingControlUI, WIDGET_TYPE_SLIDER_FLOAT2));
-		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Final Shadow Factor", &vsmShadowFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI, WIDGET_TYPE_SLIDER_UINT));
 		luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI, WIDGET_TYPE_SLIDER_FLOAT));
 	}

@@ -102,7 +102,6 @@ CBUFFER(VSMInputConstants, UPDATE_FREQ_PER_FRAME, b6, binding = 31)
 {
     DATA(float2, mBleedingReduction, None);
     DATA(float, mMinVariance, None);
-    DATA(float, mFinalShadowFactor, None);
 };
 
 CBUFFER(MSMInputConstants, UPDATE_FREQ_PER_FRAME, b7, binding = 32)
@@ -225,7 +224,7 @@ float calcVSMShadowFactor(float3 worldPos)
 	float lit = float(posLS.z <= moments.x);
 
 	float shadingFactor =  moments.y / (moments.y + (posLS.z - moments.x)*(posLS.z - moments.x));
-	shadingFactor = smoothstep(Get(mBleedingReduction).x, Get(mBleedingReduction).y, shadingFactor) * Get(mFinalShadowFactor);
+	shadingFactor = smoothstep(Get(mBleedingReduction).x, Get(mBleedingReduction).y, shadingFactor);
 	return max(lit, shadingFactor);
 }
 
