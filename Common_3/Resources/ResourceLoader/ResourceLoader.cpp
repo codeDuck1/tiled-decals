@@ -129,7 +129,7 @@ struct ShaderByteCodeBuffer
 	uint32_t mStackUsed;
 };
 
-static const char* getShaderPlatformName();
+const char* getShaderPlatformName();
 
 struct FSLDerivative
 {
@@ -4089,7 +4089,17 @@ static bool load_shader_stage_byte_code(
 	}
 
 	FileStream binaryFileStream = {};
-	const bool result = fsOpenStreamFromPath(RD_SHADER_BINARIES, binaryShaderPath, FM_READ, &binaryFileStream);
+
+	// NOTE: On some platforms, we might not be allowed to write in the `RD_SHADER_BINARIES` directory.
+	// If we want to load re-compiled binaries, then they must be cached elsewhere and queried here.
+	extern bool platformShaderServerGetBinary(const char* path, void** pByteCode, uint32_t * pByteCodeSize);
+
+	void* pCachedByteCode = NULL;
+	uint32_t cachedByteCodeSize = 0;
+	const bool result = platformShaderServerGetBinary(binaryShaderPath, &pCachedByteCode, &cachedByteCodeSize)
+		? fsOpenStreamFromMemory(pCachedByteCode, cachedByteCodeSize, FM_READ, false, &binaryFileStream)
+		: fsOpenStreamFromPath(RD_SHADER_BINARIES, binaryShaderPath, FM_READ, &binaryFileStream);
+
 	ASSERT(result);
 	if (!result)
 		return result;
@@ -4202,7 +4212,7 @@ static bool load_shader_stage_byte_code(
 	return true;
 }
 
-static const char* getShaderPlatformName()
+const char* getShaderPlatformName()
 {
 	switch (gPlatformParameters.mSelectedRendererApi)
 	{

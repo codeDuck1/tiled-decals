@@ -22,14 +22,16 @@
 
 import os, sys
 
+
 if __name__ == '__main__':
 
     parent_dir = os.path.sep.join(os.path.abspath(__file__).split(os.path.sep)[:-2])
     sys.path.append(parent_dir)
     from fsl import main
 
-    assert len(sys.argv) == 10
-    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform = sys.argv
+    assert len(sys.argv) == 13
+    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform, tmp_path, shader_server_port, skip_cache = sys.argv
+    tmp_path = tmp_path.strip()
 
     windowsSDKPaths = windowsSDK.split(';')
     if windowsSDKPaths:
@@ -49,12 +51,26 @@ if __name__ == '__main__':
     elif not lang and 'XBOX' in platform.upper():
         lang = 'XBOX'
 
+    shader_server_args = []
+    if shader_server_port == '':
+        shader_server_args = ['--shaderServerPort', '6543']
+    else:
+        try:
+            shader_server_args = ['--shaderServerPort', str(int(shader_server_port))]
+        except ValueError:
+            shader_server_args = []
+    
+    if skip_cache.lower() == 'yes' or skip_cache.lower() == 'true' or skip_cache.lower() == '1':
+        shader_server_args.append('--no-cache')
+
     sys.argv = [
         script,
         src,
         '-d', dst,
-        '-b', binary_dst,
+        '-b', os.path.abspath(binary_dst),
+        '-i', os.path.abspath(tmp_path),
         '-l', lang,
+        *shader_server_args,
         '--incremental',
     ]
     if 'debug' in config.lower():

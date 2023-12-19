@@ -241,6 +241,9 @@
       <OutDir>$(OutDir)/$(ProjectName)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/$(ProjectName)/CompiledShaders</BinaryOutDir>
       <Language>DIRECT3D11 DIRECT3D12 VULKAN</Language>
+      <Port>
+      </Port>
+      <SkipCache>true</SkipCache>
     </FSLShader>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -275,6 +278,7 @@
       <OutDir>$(OutDir)/$(ProjectName)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/$(ProjectName)/CompiledShaders</BinaryOutDir>
       <Language>DIRECT3D11 DIRECT3D12 VULKAN</Language>
+      <SkipCache>true</SkipCache>
     </FSLShader>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

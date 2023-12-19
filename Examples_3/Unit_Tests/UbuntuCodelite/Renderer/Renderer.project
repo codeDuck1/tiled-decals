@@ -5,6 +5,11 @@
       <![CDATA[00010001N0005Debug000000000000]]>
     </Plugin>
   </Plugins>
+  <VirtualDirectory Name="ShaderServer">
+    <File Name="../../../../Common_3/Renderer/ShaderServer/ShaderServer.cpp"/>
+    <File Name="../../../../Common_3/Renderer/ShaderServer/Network.h"/>
+    <File Name="../../../../Common_3/Renderer/ShaderServer/Network.c"/>
+  </VirtualDirectory>
   <VirtualDirectory Name="Interfaces">
     <File Name="../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"/>
   </VirtualDirectory>
@@ -51,7 +56,7 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="append" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O0;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O0;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-comment;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="" Required="yes"/>

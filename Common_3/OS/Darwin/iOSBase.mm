@@ -75,6 +75,8 @@ static bool    gBaseSubsystemAppDrawn = false;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 
+static UIComponent* pReloadShaderComponent = NULL;
+
 /// CPU
 static CpuInfo gCpu;
 static OSInfo gOsInfo = {};
@@ -313,6 +315,14 @@ void setupPlatformUI()
 
 	extern void platformSetupWindowSystemUI(IApp*);
 	platformSetupWindowSystemUI(pApp);
+	
+	// RELOAD CONTROL
+	UIComponentDesc desc = {};
+	desc.mStartPosition = vec2(pApp->mSettings.mWidth * 0.6f, pApp->mSettings.mHeight * 0.90f);
+	uiCreateComponent("Reload Control", &desc, &pReloadShaderComponent);
+	
+	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
@@ -509,6 +519,12 @@ char benchmarkOutput[1024] = { "\0" };
 			if (i + 1 < pApp->argc && isdigit(*(pApp->argv[i + 1])))
 				targetFrameCount = min(max(atoi(pApp->argv[i + 1]), 32), 512);
 		}
+		else if (strcmp(pApp->argv[i], "--request-recompile-after") == 0)
+		{
+			extern uint32_t gShaderServerRequestRecompileAfter;
+			if (i + 1 < pApp->argc && isdigit(*pApp->argv[i + 1]))
+				gShaderServerRequestRecompileAfter = atoi(pApp->argv[i + 1]);
+		}
 		else if (strcmp(pApp->argv[i], "--no-auto-exit") == 0)
 		{
 			targetFrameCount = UINT32_MAX;
@@ -651,6 +667,13 @@ char benchmarkOutput[1024] = { "\0" };
 	if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 	{
 		togglePlatformUI(); 
+	}
+	
+	extern bool platformShaderServerShouldQuit(void);
+	if (platformShaderServerShouldQuit())
+	{
+		[self shutdown];
+		exit(0);
 	}
 
 #ifdef AUTOMATED_TESTING

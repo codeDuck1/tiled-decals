@@ -345,10 +345,8 @@ void setupPlatformUI(int32_t width, int32_t height)
 	UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
 	uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
 	
-	ButtonWidget shaderReload;
-	UIWidget* pShaderReload = uiCreateComponentWidget(pReloadShaderComponent, "Reload shaders", &shaderReload, WIDGET_TYPE_BUTTON);
-	uiSetWidgetOnEditedCallback(pShaderReload, nullptr, [](void* pUserData){ReloadDesc reloadDesc; reloadDesc.mType = RELOAD_TYPE_SHADER; requestReload(&reloadDesc);});
-	REGISTER_LUA_WIDGET(pShaderReload);
+	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
@@ -638,6 +636,12 @@ char benchmarkOutput[1024] = { "\0" };
 			if (i + 1 < pApp->argc && isdigit(*(pApp->argv[i + 1])))
 				targetFrameCount = min(max(atoi(pApp->argv[i + 1]), 32), 512);
 		}
+		else if (strcmp(pApp->argv[i], "--request-recompile-after") == 0)
+		{
+			extern uint32_t gShaderServerRequestRecompileAfter;
+			if (i + 1 < pApp->argc && isdigit(*pApp->argv[i + 1]))
+				gShaderServerRequestRecompileAfter = atoi(pApp->argv[i + 1]);
+		}
 		else if (strcmp(pApp->argv[i], "--no-auto-exit") == 0)
 		{
 			targetFrameCount = UINT32_MAX;
@@ -773,6 +777,17 @@ char benchmarkOutput[1024] = { "\0" };
 	if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
 	{
 		togglePlatformUI(); 
+	}
+
+	extern bool platformShaderServerShouldQuit(void);
+	if (platformShaderServerShouldQuit())
+	{
+		for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
+		{
+			[window close];
+		}
+
+		[NSApp terminate:nil];
 	}
 
 #ifdef AUTOMATED_TESTING

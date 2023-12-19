@@ -26,4 +26,6 @@
     <StringProperty Subtype="folder" Name="BinaryOutDir" DisplayName="BinaryOutDir" Default="$(OutDir)/CompiledShaders"/>
     <BoolProperty Name="Compile" DisplayName="Compile shader after generation"/>
     <BoolProperty Name="Verbose" DisplayName="Verbose shader generation"/>
+    <BoolProperty Name="SkipCache" Default="No" DisplayName="Skip caching fsl.py args and generating shader-server.txt (this also disables ShaderServer)"/>
+    <IntProperty Name="Port" DisplayName="ShaderServerPort" Default="6543" MinValue="1024" MaxValue="65536"/>
 </Rule>

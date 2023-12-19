@@ -89,6 +89,7 @@ static OSInfo gOsInfo = {};
 
 /// VSync Toggle
 static UIComponent* pToggleVSyncWindow = NULL;
+static UIComponent* pReloadShaderComponent = NULL;
 
 //------------------------------------------------------------------------
 // OPERATING SYSTEM INTERFACE FUNCTIONS
@@ -247,6 +248,13 @@ void setupPlatformUI(int32_t width, int32_t height)
 	checkbox.pData = &pApp->mSettings.mVSyncEnabled;
 	UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
 	REGISTER_LUA_WIDGET(pCheckbox);
+    
+	UIComponentDesc = {};
+	UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
+	uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
+
+    extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
@@ -273,6 +281,7 @@ void togglePlatformUI()
 	platformToggleWindowSystemUI(gShowPlatformUI); 
 
 	uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI); 
+    uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
 #endif
 }
 
@@ -433,6 +442,12 @@ int LinuxMain(int argc, char** argv, IApp* app)
 			if (i + 1 < argc && isdigit(*argv[i + 1]))
 				targetFrameCount = min(max(atoi(argv[i + 1]), 32), 512);
 		}
+        else if (strcmp(argv[i], "--request-recompile-after") == 0)
+		{
+			extern uint32_t gShaderServerRequestRecompileAfter;
+			if (i + 1 < argc && isdigit(*argv[i + 1]))
+				gShaderServerRequestRecompileAfter = atoi(argv[i + 1]);
+		}
 		else if (strcmp(argv[i], "--no-auto-exit") == 0)
 		{
 			targetFrameCount = UINT32_MAX;
@@ -530,6 +545,10 @@ int LinuxMain(int argc, char** argv, IApp* app)
 		{
 			togglePlatformUI(); 
 		}
+
+		extern bool platformShaderServerShouldQuit(void);
+		if (platformShaderServerShouldQuit())
+			gQuit = true;
 
 #ifdef AUTOMATED_TESTING
 		extern bool gAutomatedTestingScriptsFinished;
