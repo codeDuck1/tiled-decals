@@ -3282,7 +3282,7 @@ public:
 		// Graphics root signatures
 		const char* pTextureSamplerName = "textureFilter";
 		const char* pShadingSamplerNames[] = { "depthSampler", "textureSampler" };
-		Sampler*    pShadingSamplers[] = { pSamplerBilinearClamp, pSamplerBilinear };
+		Sampler*    pShadingSamplers[] = { pSamplerBilinearClamp, pSamplerTrilinearAniso };
 
 		Shader* pShaders[NUM_GEOMETRY_SETS * 2] = {};
 		for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
@@ -4450,16 +4450,17 @@ public:
 		mat4 cameraProj = mat4::perspectiveLH_ReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
 		// Compute light matrices
-		Point3 lightSourcePos(50.0f, 000.0f, 450.0f);
+		vec3 lightSourcePos(50.0f, 000.0f, 450.0f);
 
 		// directional light rotation & translation
 		mat4 rotation = mat4::rotationXY(gAppSettings.mSunControl.x, gAppSettings.mSunControl.y);
-		mat4 translation = mat4::translation(-vec3(lightSourcePos));
 		vec4 lightDir = (inverse(rotation) * vec4(0, 0, 1, 0));
+		lightSourcePos += -800.0f * normalize(lightDir.getXYZ());
+		mat4 translation = mat4::translation(-lightSourcePos);
 
 		mat4 lightModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
 		mat4 lightView = rotation * translation;
-		mat4 lightProj = mat4::orthographicLH_ReverseZ(-600, 600, -950, 350, -1100, 500);
+		mat4 lightProj = mat4::orthographicLH_ReverseZ(-600, 600, -950, 350, -300, 1300);
 
 		float2 twoOverRes;
 		twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
