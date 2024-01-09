@@ -1216,8 +1216,9 @@ class Skinning: public IApp
 		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
 		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
 		pipelineSettings.pRootSignature = pRootSignature;
+		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
+		pipelineSettings.pDepthState = &depthStateDesc;
 
 		//layout and pipeline for plane draw
 		VertexLayout vertexLayout = {};
@@ -1234,7 +1235,6 @@ class Skinning: public IApp
 		vertexLayout.mAttribs[1].mLocation = 1;
 		vertexLayout.mAttribs[1].mOffset = 4 * sizeof(float);
 
-		pipelineSettings.pDepthState = NULL;
 		pipelineSettings.pRasterizerState = &rasterizerStateDesc;
 		pipelineSettings.pShaderProgram = pPlaneDrawShader;
 		pipelineSettings.pVertexLayout = &vertexLayout;
@@ -1244,15 +1244,15 @@ class Skinning: public IApp
 		pipelineSettings = {};
 		pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
 		pipelineSettings.mRenderTargetCount = 1;
-		pipelineSettings.pDepthState = &depthStateDesc;
 		pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
 		pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
 		pipelineSettings.pRootSignature = pRootSignatureSkinning;
 		pipelineSettings.pShaderProgram = pShaderSkinning;
 		pipelineSettings.pVertexLayout = &gVertexLayoutSkinned;
 		pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
+		pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
+		pipelineSettings.pDepthState = &depthStateDesc;
 		addPipeline(pRenderer, &desc, &pPipelineSkinning);
 	}
 
