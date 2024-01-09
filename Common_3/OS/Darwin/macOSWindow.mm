@@ -673,7 +673,10 @@ void collectMonitorInfo()
 			}
 		}
 
-		ASSERT(displayScreen != nil);
+		if(displayScreen == nil)
+		{
+			continue; // Current display iterated (based on displayCount) on is not used as a display screen. 
+		}
 
 		float dpiScale = (float)[displayScreen backingScaleFactor];
 		gDPIScales[displayIndex] = { (float)dpiScale, (float)dpiScale };
