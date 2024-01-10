@@ -26,6 +26,7 @@
 #include "../Utilities/Interfaces/ILog.h"
 
 #include "../Utilities/Interfaces/IMemory.h"
+#include "../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 //This file contains shader reflection code that is the same for all platforms.
 //We know it's the same for all platforms since it only interacts with the
@@ -124,16 +125,12 @@ void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount
 	uint32_t        geometryStageIndex = ~0u;
 	uint32_t        pixelStageIndex = ~0u;
 	ShaderResource* pResources = NULL;
-	uint32_t        resourceCount = 0;
 	ShaderVariable* pVariables = NULL;
-	uint32_t        variableCount = 0;
 
-	//Should we be using dynamic arrays for these? Perhaps we can add std::vector
-	// like functionality?
-	ShaderResource* uniqueResources[512];
-	ShaderStage     shaderUsage[512];
-	ShaderVariable* uniqueVariable[512];
-	ShaderResource* uniqueVariableParent[512];
+	ShaderResource** pUniqueResources = NULL;
+	ShaderStage*     pShaderUsage = NULL;
+	ShaderVariable** pUniqueVariable = NULL;
+	ShaderResource** pUniqueVariableParent = NULL;
 	for (uint32_t i = 0; i < stageCount; ++i)
 	{
 		ShaderReflection* pSrcRef = pReflection + i;
@@ -171,25 +168,29 @@ void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount
 			// resource was already added from a different shader stage. If we find a
 			// duplicate shader resource, we add the shader stage to the shader stage
 			// mask of that resource instead.
-			for (uint32_t k = 0; k < resourceCount; ++k)
+			for (uint32_t k = 0; k < (uint32_t)arrlen(pUniqueResources); ++k)
 			{
-				unique = !ShaderResourceCmp(&pSrcRef->pShaderResources[j], uniqueResources[k]);
+				unique = !ShaderResourceCmp(&pSrcRef->pShaderResources[j], pUniqueResources[k]);
 				if (unique == false)
 				{
 					// update shader usage
 					// NOT SURE
 					//shaderUsage[k] = (ShaderStage)(shaderUsage[k] & pSrcRef->pShaderResources[j].used_stages);
-					shaderUsage[k] |= pSrcRef->pShaderResources[j].used_stages;
-					break;
+					ASSERT(pShaderUsage);
+					ASSERT(arrlen(pShaderUsage) > k);
+					if (arrlen(pShaderUsage) > k)
+					{
+						pShaderUsage[k] |= pSrcRef->pShaderResources[j].used_stages;
+						break;
+					}
 				}
 			}
 
 			//If it's unique, we add it to the list of shader resourceas
 			if (unique == true)
 			{
-				shaderUsage[resourceCount] = pSrcRef->pShaderResources[j].used_stages;
-				uniqueResources[resourceCount] = &pSrcRef->pShaderResources[j];
-				resourceCount++;
+				arrpush(pShaderUsage, pSrcRef->pShaderResources[j].used_stages);
+				arrpush(pUniqueResources, &pSrcRef->pShaderResources[j]);
 			}
 		}
 
@@ -200,9 +201,9 @@ void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount
 			//Go through all already added shader variables to see if this shader
 			// variable was already added from a different shader stage. If we find a
 			// duplicate shader variables, we don't add it.
-			for (uint32_t k = 0; k < variableCount; ++k)
+			for (uint32_t k = 0; k < (uint32_t)arrlen(pUniqueVariable); ++k)
 			{
-				unique = !ShaderVariableCmp(&pSrcRef->pVariables[j], uniqueVariable[k]);
+				unique = !ShaderVariableCmp(&pSrcRef->pVariables[j], pUniqueVariable[k]);
 				if (unique == false)
 					break;
 			}
@@ -210,36 +211,35 @@ void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount
 			//If it's unique we add it to the list of shader variables
 			if (unique)
 			{
-				uniqueVariableParent[variableCount] = &pSrcRef->pShaderResources[pSrcRef->pVariables[j].parent_index];
-				uniqueVariable[variableCount] = &pSrcRef->pVariables[j];
-				variableCount++;
+				arrpush(pUniqueVariableParent, &pSrcRef->pShaderResources[pSrcRef->pVariables[j].parent_index]);
+				arrpush(pUniqueVariable, &pSrcRef->pVariables[j]);
 			}
 		}
 	}
 
 	//Copy over the shader resources in a dynamic array of the correct size
-	if (resourceCount)
+	if (arrlen(pUniqueResources))
 	{
-		pResources = (ShaderResource*)tf_calloc(resourceCount, sizeof(ShaderResource));
+		pResources = (ShaderResource*)tf_calloc(arrlen(pUniqueResources), sizeof(ShaderResource));
 
-		for (uint32_t i = 0; i < resourceCount; ++i)
+		for (uint32_t i = 0; i < (uint32_t)arrlen(pUniqueResources); ++i)
 		{
-			pResources[i] = *uniqueResources[i];
-			pResources[i].used_stages = shaderUsage[i];
+			pResources[i] = *pUniqueResources[i];
+			pResources[i].used_stages = pShaderUsage[i];
 		}
 	}
 
 	//Copy over the shader variables in a dynamic array of the correct size
-	if (variableCount)
+	if (arrlen(pUniqueVariable))
 	{
-		pVariables = (ShaderVariable*)tf_malloc(sizeof(ShaderVariable) * variableCount);
+		pVariables = (ShaderVariable*)tf_malloc(sizeof(ShaderVariable) * arrlen(pUniqueVariable));
 
-		for (uint32_t i = 0; i < variableCount; ++i)
+		for (uint32_t i = 0; i < (uint32_t)arrlen(pUniqueVariable); ++i)
 		{
-			pVariables[i] = *uniqueVariable[i];
-			ShaderResource* parentResource = uniqueVariableParent[i];
+			pVariables[i] = *pUniqueVariable[i];
+			ShaderResource* parentResource = pUniqueVariableParent[i];
 			// look for parent
-			for (uint32_t j = 0; j < resourceCount; ++j)
+			for (uint32_t j = 0; j < (uint32_t)arrlen(pUniqueResources); ++j)
 			{
 				if (ShaderResourceCmp(&pResources[j], parentResource)) //-V522
 				{
@@ -262,10 +262,15 @@ void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount
 	pOutReflection->mPixelStageIndex = pixelStageIndex;
 
 	pOutReflection->pShaderResources = pResources;
-	pOutReflection->mShaderResourceCount = resourceCount;
+	pOutReflection->mShaderResourceCount = (uint32_t)arrlen(pUniqueResources);
 
 	pOutReflection->pVariables = pVariables;
-	pOutReflection->mVariableCount = variableCount;
+	pOutReflection->mVariableCount = (uint32_t)arrlen(pUniqueVariable);
+
+	arrfree(pUniqueResources);
+	arrfree(pShaderUsage);
+	arrfree(pUniqueVariable);
+	arrfree(pUniqueVariableParent);
 }
 
 void destroyPipelineReflection(PipelineReflection* pReflection)
