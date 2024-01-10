@@ -59,7 +59,7 @@
         </ItemGroup>
         
         <!-- Run ShaderServer -->
-        <Exec Condition="'%(FSLShader.SkipCache)' != 'Yes'" Command="$(MSBuildThisFileDirectory)../../../../Tools/python-3.6.0-embed-amd64/python $(MSBuildThisFileDirectory)/../server/server.py --daemon --port &#34;%(FSLShader.Port)&#34;"/>
+        <Exec Condition="('%(FSLShader.SkipCache)' != 'Yes') And ('$(JENKINS_HOME)' == '')" Command="$(MSBuildThisFileDirectory)../../../../Tools/python-3.6.0-embed-amd64/python $(MSBuildThisFileDirectory)/../server/server.py --daemon --port &#34;%(FSLShader.Port)&#34;"/>
 		
         <!-- Compile by forwarding to the Custom Build Tool infrastructure -->
         <CustomBuild Condition ="'%(FSLShader.ExcludedFromBuild)' != 'true'" Sources="@(FSLShader)" />
