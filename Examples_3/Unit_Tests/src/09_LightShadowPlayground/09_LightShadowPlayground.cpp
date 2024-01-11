@@ -5162,7 +5162,7 @@ class LightShadowPlayground: public IApp
 
 	void loadSDFMeshes()
 	{
-		const char* sdfModels[3] = {
+		static const char* sdfModels[3] = {
 			"SanMiguel_Opaque.bin",
 			"SanMiguel_AlphaTested.bin",
 			"SanMiguel_Flags.bin"
