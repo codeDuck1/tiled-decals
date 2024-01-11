@@ -159,14 +159,17 @@ class WaveIntrinsics: public IApp
 		if (!pRenderer)
 			return false;
 
-		const bool waveOpsSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) &&
-			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT) &&
-			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT) &&
-			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
-			(pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_VOTE_BIT);
+		const bool waveOpsSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT);
 		if (!waveOpsSupported)
 		{
-			ShowUnsupportedMessage("GPU does not support all required wave ops - BASIC | SHUFFLE | QUAD | ARITHMETIC | VOTE");
+			ShowUnsupportedMessage("GPU does not support wave ops");
+			return false;
+		}
+
+		const bool waveOpsStageSupported = (pRenderer->pGpu->mSettings.mWaveOpsSupportedStageFlags & SHADER_STAGE_FRAG);
+		if (!waveOpsStageSupported)
+		{
+			ShowUnsupportedMessage("GPU does not support wave ops on fragment stage");
 			return false;
 		}
 
@@ -245,12 +248,6 @@ class WaveIntrinsics: public IApp
 		uiRenderDesc.pRenderer = pRenderer;
 		initUserInterface(&uiRenderDesc);
 
-		const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-		LuaScriptDesc scriptDescs[numScripts] = {};
-		for (uint32_t i = 0; i < numScripts; ++i)
-			scriptDescs[i].pScriptFileName = gTestScripts[i];
-		luaDefineScripts(scriptDescs, numScripts);
-
 		const char* ppGpuProfilerName[1] = { "Graphics" };
 
 		// Initialize micro profiler and its UI.
@@ -268,25 +265,56 @@ class WaveIntrinsics: public IApp
 		guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.05f);
 		uiCreateComponent("Render Modes", &guiDesc, &pGui);
 
-		const char* m_labels[RenderModeCount] = {};
-		m_labels[RenderMode1] = "1. Normal render.\n";
-		m_labels[RenderMode2] = "2. Color pixels by lane indices.\n";
-		m_labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
-		m_labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
-		m_labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
-		m_labels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
-		m_labels[RenderMode7] = "7. Average the color in a wave.\n";
-		m_labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
-		m_labels[RenderMode9] = "9. Color pixels by their quad id.\n";
+		const char* labels[RenderModeCount] = {};
+		WaveOpsSupportFlags requiredWaveFlags[RenderModeCount] = {};
+		labels[RenderMode1] = "1. Normal render.\n";
+		requiredWaveFlags[RenderMode1] = WAVE_OPS_SUPPORT_FLAG_NONE;
+		labels[RenderMode2] = "2. Color pixels by lane indices.\n";
+		requiredWaveFlags[RenderMode2] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
+		labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
+		requiredWaveFlags[RenderMode3] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
+		labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
+		requiredWaveFlags[RenderMode4] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
+		labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
+		requiredWaveFlags[RenderMode5] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+		labels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
+		requiredWaveFlags[RenderMode6] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+		labels[RenderMode7] = "7. Average the color in a wave.\n";
+		requiredWaveFlags[RenderMode7] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+		labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
+		requiredWaveFlags[RenderMode8] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+		labels[RenderMode9] = "9. Color pixels by their quad id.\n";
+		requiredWaveFlags[RenderMode9] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
 
-		// Radio Buttons
+		// Radio Buttons and script
+		const uint32_t numMaxScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+		const char* testScripts[numMaxScripts] = {};
+		uint32_t numScripts = 0;
+
 		for (uint32_t i = 0; i < RenderModeCount; ++i)
 		{
+			if ((pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & requiredWaveFlags[i]) != requiredWaveFlags[i])
+			{
+				continue;
+			}
+
+			if (i != 0)
+			{
+				testScripts[numScripts++] = gTestScripts[i - 1];
+			}
+
 			RadioButtonWidget modeToggle;
 			modeToggle.pData = &gRenderModeToggles;
 			modeToggle.mRadioId = i;
-			luaRegisterWidget(uiCreateComponentWidget(pGui, m_labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
+			luaRegisterWidget(uiCreateComponentWidget(pGui, labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
 		}
+
+		testScripts[numScripts++] = gTestScripts[numMaxScripts - 1];
+		LuaScriptDesc scriptDescs[numMaxScripts] = {};
+		for (uint32_t i = 0; i < numScripts; ++i)
+			scriptDescs[i].pScriptFileName = testScripts[i];
+		luaDefineScripts(scriptDescs, numScripts);
+
 		// Radio button doesn't register any function to set it.
 		// Also radio buttons label is unusable in Lua script.
 #ifdef AUTOMATED_TESTING
@@ -664,7 +692,30 @@ class WaveIntrinsics: public IApp
 	{
 		ShaderLoadDesc waveShader = {};
 		waveShader.mStages[0].pFileName = "wave.vert";
-		waveShader.mStages[1].pFileName = "wave.frag";
+		auto waveFlags = pRenderer->pGpu->mSettings.mWaveOpsSupportFlags;
+
+		if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
+			(waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT))
+		{
+			waveShader.mStages[1].pFileName = "wave_all.frag";
+		}
+		else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
+			(waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT))
+		{
+			waveShader.mStages[1].pFileName = "wave_basic_ballot_arithmetic.frag";
+		}
+		else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT))
+		{
+			waveShader.mStages[1].pFileName = "wave_basic_ballot.frag";
+		}
+		else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT))
+		{
+			waveShader.mStages[1].pFileName = "wave_basic_arithmetic.frag";
+		}
+		else
+		{
+			waveShader.mStages[1].pFileName = "wave_basic.frag";
+		}
 		addShader(pRenderer, &waveShader, &pShaderWave);
 
 		ShaderLoadDesc magnifyShader = {};

@@ -24,8 +24,6 @@
 
 #include "resources.h.fsl"
 
-ENABLE_WAVEOPS(WAVE_OPS_BASIC_BIT | WAVE_OPS_ARITHMETIC_BIT | WAVE_OPS_BALLOT_BIT | WAVE_OPS_QUAD_BIT)
-
 STRUCT(PSInput)
 {
 	DATA(float4, position, SV_Position);
@@ -52,7 +50,6 @@ float4 PS_MAIN( PSInput In )
 	// Add grid-like texture pattern on top of the color
 	float texP = texPattern(In.position.xy);
 	outputColor = texP * In.color;
-
 	switch (Get(renderMode))
 	{
 		case 1:
@@ -60,6 +57,7 @@ float4 PS_MAIN( PSInput In )
 			// Just pass through the color we generate before
 			break;
 		}
+		
 		case 2:
 		{
 			// Example of query intrinsics: WaveGetLaneIndex
@@ -67,6 +65,7 @@ float4 PS_MAIN( PSInput In )
 			outputColor = WaveGetLaneIndex() / f4(Get(laneSize));
 			break;
 		}
+		
 		case 3:
 		{
 			// Example of query intrinsics: WaveIsFirstLane
@@ -75,6 +74,8 @@ float4 PS_MAIN( PSInput In )
 				outputColor = f4(1);
 			break;
 		}
+		
+		#if (WAVE_SUPPORTED_FLAGS & WAVE_ARITHMETIC)
 		case 4:
 		{
 			// example of query intrinsics: waveisfirstlane
@@ -85,6 +86,9 @@ float4 PS_MAIN( PSInput In )
 				outputColor = float4(1., 0., 0., 1.);
 			break;
 		}
+		#endif
+		
+		#if (WAVE_SUPPORTED_FLAGS & WAVE_BALLOT)
 		case 5:
 		{
 
@@ -97,6 +101,9 @@ float4 PS_MAIN( PSInput In )
 
 			break;
 		}
+		#endif
+		
+		#if (WAVE_SUPPORTED_FLAGS & WAVE_BALLOT)
 		case 6:
 		{
 			// Example of wave broadcast intrinsics: WaveReadLaneFirst
@@ -104,7 +111,9 @@ float4 PS_MAIN( PSInput In )
 			outputColor = WaveReadLaneFirst(outputColor);
 			break;
 		}
-
+		#endif
+		
+		#if (WAVE_SUPPORTED_FLAGS & WAVE_BALLOT) && (WAVE_SUPPORTED_FLAGS & WAVE_ARITHMETIC)
 		case 7:
 		{
 			// Example of wave reduction intrinsics: WaveActiveSum
@@ -115,7 +124,9 @@ float4 PS_MAIN( PSInput In )
 			outputColor = avgColor;
 			break;
 		}
+		#endif
 
+		#if ((WAVE_SUPPORTED_FLAGS & WAVE_BALLOT) && (WAVE_SUPPORTED_FLAGS & WAVE_ARITHMETIC))
 		case 8:
 		{
 
@@ -134,7 +145,9 @@ float4 PS_MAIN( PSInput In )
 
 			break;
 		}
-
+		#endif
+		
+		#if (WAVE_SUPPORTED_FLAGS & WAVE_QUAD)
 		case 9:
 		{
 			// Example of Quad-Wide shuffle intrinsics: QuadReadAcrossX and QuadReadAcrossY
@@ -170,6 +183,7 @@ float4 PS_MAIN( PSInput In )
 				outputColor = float4(0, 0, 0, 1);
 			break;
 		}
+		#endif
 
 		default:
 		{

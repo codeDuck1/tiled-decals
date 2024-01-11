@@ -2346,6 +2346,20 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	if (subgroupProperties.supportedOperations & VK_SUBGROUP_FEATURE_PARTITIONED_BIT_NV)
 		pGpu->mSettings.mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_PARTITIONED_BIT_NV;
 
+	pGpu->mSettings.mWaveOpsSupportedStageFlags = SHADER_STAGE_NONE;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_VERTEX_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_VERT;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_TESC;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_TESE;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_GEOMETRY_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_GEOM;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_FRAG;
+	if (subgroupProperties.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT)
+		pGpu->mSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_COMP;
+
 	pGpu->mSettings.mROVsSupported = (bool)fragmentShaderInterlockFeatures.fragmentShaderPixelInterlock;
 	pGpu->mSettings.mTessellationSupported = gpuFeatures2.features.tessellationShader;
 	pGpu->mSettings.mGeometryShaderSupported = gpuFeatures2.features.geometryShader;
