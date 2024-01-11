@@ -792,7 +792,7 @@ public:
 		GuiController::AddGui();
 
 		CameraMotionParameters cmp{ 16.0f, 60.0f, 20.0f };
-		vec3                   camPos{ 0, 5, -15 };
+		vec3                   camPos{ -40, 17, 34 };
 		vec3                   lookAt{ 0, 5, 0 };
 
 		pLightView = initGuiCameraController(camPos, lookAt);
