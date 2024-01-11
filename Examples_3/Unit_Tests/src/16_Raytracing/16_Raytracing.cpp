@@ -232,12 +232,20 @@ public:
 
 		static const char* raytracingOptions[] = { "Ray Query" };
 		COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
-		DropdownWidget raytracingDropdown;
-		raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
-		raytracingDropdown.pNames = raytracingOptions;
-		raytracingDropdown.pData = &gRaytracingTechnique;
-		UIWidget* widget = uiCreateComponentWidget(pGuiWindow, "Raytracing Technique", &raytracingDropdown, WIDGET_TYPE_DROPDOWN);
-		luaRegisterWidget(widget);
+		if (RAYTRACING_TECHNIQUE_COUNT > 1)
+		{
+			DropdownWidget raytracingDropdown;
+			raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
+			raytracingDropdown.pNames = raytracingOptions;
+			raytracingDropdown.pData = &gRaytracingTechnique;
+			UIWidget* widget = uiCreateComponentWidget(pGuiWindow, "Raytracing Technique", &raytracingDropdown, WIDGET_TYPE_DROPDOWN);
+			luaRegisterWidget(widget);
+		}
+		else
+		{
+			LabelWidget raytracingLabel;
+			uiCreateComponentWidget(pGuiWindow, raytracingOptions[0], &raytracingLabel, WIDGET_TYPE_LABEL);
+		}
 
 		LabelWidget notSupportedLabel;
 		uiCreateDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel, WIDGET_TYPE_LABEL);

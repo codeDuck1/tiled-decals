@@ -242,7 +242,7 @@ const vec4 gCuboidColor = vec4(1.f, 0.f, 0.f, 1.f);
 
 // Toggle for enabling/disabling threading through UI
 bool gEnableThreading = true;
-bool gAutomateThreading = false;
+bool gAutomateThreading = true;
 
 // Number of rigs per task that will be adjusted by the UI
 unsigned int gGrainSize = 1;

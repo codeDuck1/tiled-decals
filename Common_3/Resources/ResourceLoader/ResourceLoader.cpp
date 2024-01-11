@@ -66,6 +66,14 @@
 #define CGLTF_IMPLEMENTATION
 #include "ThirdParty/OpenSource/cgltf/cgltf.h"
 
+// If facing strange gfx issues, corruption, GPU hangs, enable this for verbose logging of resource loading
+#define RESOURCE_LOADER_VERBOSE 0
+#if RESOURCE_LOADER_VERBOSE
+#define LOADER_LOGF(...) LOGF(eINFO, __VA_ARGS__)
+#else
+#define LOADER_LOGF(...)
+#endif
+
 extern "C"
 {
 void fsGetParentPath(const char* path, char* output);
@@ -1088,7 +1096,7 @@ static MappedMemoryRange allocateStagingMemory(CopyEngine* pCopyEngine, uint64_t
 	if (memoryRequirement > size)
 	{
 		MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
-		LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
+		LOADER_LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu", memoryRequirement, size);
 		arrpush(pResourceSet->mTempBuffers, range.pBuffer);
 		return range;
 	}
@@ -3320,7 +3328,7 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 
 	if (pBufferDesc->pData && !token)
 	{
-		LOGF(eWARNING, "addResource : BufferLoadDesc(%s)::pData is non NULL but token is NULL. It is undefined behavior if pData is freed before the buffer load has completed on the ResourceLoader thread. Use waitForAllResourceLoads before freeing pData when explicit token was not passed",
+		LOADER_LOGF(eWARNING, "addResource : BufferLoadDesc(%s)::pData is non NULL but token is NULL. It is undefined behavior if pData is freed before the buffer load has completed on the ResourceLoader thread. Use waitForAllResourceLoads before freeing pData when explicit token was not passed",
 			pBufferDesc->mDesc.pName ? pBufferDesc->mDesc.pName : "Unnamed");
 	}
 
@@ -3328,7 +3336,7 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 	if (RESOURCE_MEMORY_USAGE_GPU_ONLY == pBufferDesc->mDesc.mMemoryUsage && !pBufferDesc->mDesc.mStartState)
 	{
 		startState = ResourceStartState(&pBufferDesc->mDesc);
-		LOGF(
+		LOADER_LOGF(
 			eWARNING, "Buffer start state not provided. Determined the start state as (%u) based on the provided BufferDesc",
 			(uint32_t)pBufferDesc->mDesc.mStartState);
 	}

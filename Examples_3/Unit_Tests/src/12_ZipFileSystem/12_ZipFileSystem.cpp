@@ -117,7 +117,7 @@ Buffer *pSphereVertexBuffer = NULL;
 
 unsigned char gOcclsuionText[256];
 bstring gOcclusionbstr = bemptyfromarr(gOcclsuionText);
-float4 gOccluion1Color = float4(1.0f,0.0f,0.0f,1.0f);
+float4 gOccluion1Color = float4(0.0f, 1.0f, 0.0f, 1.0f);
 
 Buffer* pProjViewUniformBuffer[gDataBufferCount] = { NULL };
 
