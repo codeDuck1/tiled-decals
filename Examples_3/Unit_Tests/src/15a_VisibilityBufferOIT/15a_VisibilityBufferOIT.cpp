@@ -641,8 +641,6 @@ PreSkinACVertexBuffers* pAsyncComputeVertexBuffers = NULL;
 /************************************************************************/
 Buffer*       pLightsBuffer = NULL;
 Buffer**      gPerBatchUniformBuffers = NULL;
-Buffer*       pVertexBufferCube = NULL;
-Buffer*       pIndexBufferCube = NULL;
 Buffer*       pLightClustersCount[gDataBufferCount] = { NULL };
 Buffer*       pLightClusters[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSun[gDataBufferCount] = { NULL };
@@ -1410,9 +1408,6 @@ public:
 		}
 		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
 
-		// Create geometry for light rendering
-		createCubeBuffers(pRenderer, &pVertexBufferCube, &pIndexBufferCube);
-
 		gVertexLayoutSun.mBindingCount = 1;
 		gVertexLayoutSun.mAttribCount = 3;
 		gVertexLayoutSun.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -1856,10 +1851,6 @@ public:
 		exitUserInterface();
 
 		exitFontSystem();
-
-		// Destroy geometry for light rendering
-		removeResource(pVertexBufferCube);
-		removeResource(pIndexBufferCube);
 
 		/************************************************************************/
 		// Remove loaded scene

@@ -413,8 +413,6 @@ Buffer* pMeshConstantsBuffer = NULL;
 /************************************************************************/
 Buffer*       pLightsBuffer = NULL;
 Buffer**      gPerBatchUniformBuffers = NULL;
-Buffer*       pVertexBufferCube = NULL;
-Buffer*       pIndexBufferCube = NULL;
 Buffer*       pLightClustersCount[gDataBufferCount] = { NULL };
 Buffer*       pLightClusters[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
@@ -829,9 +827,6 @@ public:
 		removeResource(pScene->geomData);
 		LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
 
-		// Create geometry for light rendering
-		createCubeBuffers(pRenderer, &pVertexBufferCube, &pIndexBufferCube);
-
 		//Generate sky box vertex buffer
 		static const float skyBoxPoints[] =
 		{
@@ -1024,11 +1019,6 @@ public:
 #if TEST_RSM
 		pAuraRSMTexturesWindow = nullptr;
 #endif
-
-		// Destroy geometry for light rendering
-		removeResource(pVertexBufferCube);
-		removeResource(pIndexBufferCube);
-
 		/************************************************************************/
 		// Remove loaded scene
 		/************************************************************************/

@@ -1272,7 +1272,7 @@ public:
 
 		viewMat.setTranslation(vec3(0));
 		gUniformDataCameraSkybox = gUniformDataCamera;
-		gUniformDataCameraSkybox.mProjectView = projMat * viewMat;
+		gUniformDataCameraSkybox.mProjectView = projMat * viewMat * mat4::rotationY(degToRad(240.0f));
 
 		// Ensure we have the correct light view in case the position changes (right now it can change through the UI)
 		pLightView->moveTo(f3Tov3(gDirectionalLightPosition));
