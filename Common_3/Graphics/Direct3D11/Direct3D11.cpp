@@ -1370,6 +1370,7 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		gpu->mSettings.mTessellationSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_11_0;
 		gpu->mSettings.mGeometryShaderSupported = gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0;
 		gpu->mSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
+		gpu->mSettings.mWaveOpsSupportedStageFlags = SHADER_STAGE_NONE;
 
 		if (gpuDesc[i].mMaxSupportedFeatureLevel >= D3D_FEATURE_LEVEL_10_0)
 		{

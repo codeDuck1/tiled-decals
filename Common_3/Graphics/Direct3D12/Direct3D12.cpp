@@ -1926,8 +1926,10 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 		| WAVE_OPS_SUPPORT_FLAG_VOTE_BIT
 		| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
 		| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT;
+	gpuSettings.mWaveOpsSupportedStageFlags |= SHADER_STAGE_ALL_GRAPHICS | SHADER_STAGE_COMP;
 #else
 	gpuSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
+	gpuSettings.mWaveOpsSupportedStageFlags = SHADER_STAGE_ALL_GRAPHICS | SHADER_STAGE_COMP;
 #endif
 	gpuSettings.mGpuBreadcrumbs = true;
 	gpuSettings.mHDRSupported = true;

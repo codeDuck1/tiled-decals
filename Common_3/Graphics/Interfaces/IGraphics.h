@@ -2986,6 +2986,7 @@ typedef struct GPUSettings
 	uint32_t            mWaveLaneCount;
 	WaveOpsSupportFlags mWaveOpsSupportFlags;
 	GPUVendorPreset     mGpuVendorPreset;
+	ShaderStage         mWaveOpsSupportedStageFlags;
 
 	uint32_t            mMaxTotalComputeThreads;
 	uint32_t            mMaxComputeThreads[3];

@@ -2002,6 +2002,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 
 	// Wave ops crash the compiler if not supported by gpu
 	pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
+	pOutSettings->mWaveOpsSupportedStageFlags = SHADER_STAGE_NONE;
 	pOutSettings->mIndirectCommandBuffer = false;
 	pOutSettings->mTessellationIndirectDrawSupported = false;
 	pOutSettings->mCubeMapTextureArraySupported = false;
@@ -2033,6 +2034,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	if (highestAppleFamily >= MTLGPUFamilyApple4)
 	{
 		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
+		pOutSettings->mWaveOpsSupportedStageFlags |= SHADER_STAGE_FRAG;
 		pOutSettings->mMaxBoundTextures = 96;
 		pOutSettings->mCubeMapTextureArraySupported = true;
 	}
@@ -2048,12 +2050,14 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 			| WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT
 			| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_BIT
 			| WAVE_OPS_SUPPORT_FLAG_SHUFFLE_RELATIVE_BIT;
+		pOutSettings->mWaveOpsSupportedStageFlags |= SHADER_STAGE_FRAG | SHADER_STAGE_COMP;
 	}
 #endif // ENABLE_GPU_FAMILY_6
 #ifdef ENABLE_GPU_FAMILY_7
 	if (highestAppleFamily >= MTLGPUFamilyApple7)
 	{
 		pOutSettings->mWaveOpsSupportFlags |= WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
+		pOutSettings->mWaveOpsSupportedStageFlags |= SHADER_STAGE_FRAG | SHADER_STAGE_COMP;
 		pOutSettings->mPrimitiveIdSupported = true;
 	}
 #endif // ENABLE_GPU_FAMILY_7
@@ -2066,6 +2070,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
 	{
 		pOutSettings->mIndirectCommandBuffer = true;
 		pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
+		pOutSettings->mWaveOpsSupportedStageFlags |= SHADER_STAGE_FRAG | SHADER_STAGE_COMP;
 		pOutSettings->mTessellationIndirectDrawSupported = true;
 		pOutSettings->mPlacementHeaps = pOutSettings->mHeaps ? 1 : 0;
 		pOutSettings->mCubeMapTextureArraySupported = true;
