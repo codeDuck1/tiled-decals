@@ -838,7 +838,7 @@ void createCubeBuffers(Renderer* pRenderer, Buffer** ppVertexBuffer, Buffer** pp
 {
 	UNREF_PARAM(pRenderer);
 	// Create vertex buffer
-	float vertexData[] = {
+	static float vertexData[] = {
 		-1, -1, -1, 1, 1, -1, -1, 1, 1, 1, -1, 1, -1, 1, -1, 1, -1, -1, 1, 1, 1, -1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1,
 	};
 
