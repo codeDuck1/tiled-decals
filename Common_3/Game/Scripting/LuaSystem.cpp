@@ -427,6 +427,35 @@ void registerColorPickerWidgetLua(const UIWidget* pWidget)
 	bdestroy(&functionName);
 }
 
+void registerColor3PickerWidgetLua(const UIWidget* pWidget)
+{
+	const Color3PickerWidget* pOriginalWidget = (const Color3PickerWidget*)(pWidget->pWidget);
+
+	float3* data = pOriginalWidget->pData;
+	unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
+	bstring functionName = bemptyfromarr(buf);
+
+	bcatliteral(&functionName, "Set");
+	bcatcstr(&functionName, pWidget->mLabel);
+	fixLuaName(&functionName);
+
+	pLuaManager->SetFunction((const char*)functionName.data, [data](ILuaStateWrap* state) -> int {
+		data->x = (float)state->GetNumberArg(1);
+		data->y = (float)state->GetNumberArg(2);
+		data->z = (float)state->GetNumberArg(3);
+		return 0;
+		});
+
+	functionName.data[0] = 'G';
+	pLuaManager->SetFunction((const char*)functionName.data, [data](ILuaStateWrap* state) -> int {
+		state->PushResultNumber((double)data->x);
+		state->PushResultNumber((double)data->y);
+		state->PushResultNumber((double)data->z);
+		return 3;
+		});
+	bdestroy(&functionName);
+}
+
 void registerTextboxWidgetLua(const UIWidget* pWidget)
 {
 	const TextboxWidget* pOriginalWidget = (const TextboxWidget*)(pWidget->pWidget);
@@ -867,6 +896,12 @@ void luaRegisterWidget(const void* pWidgetHandle)
 		case WIDGET_TYPE_COLOR_PICKER:
 		{
 			registerColorPickerWidgetLua(pWidget);
+			break;
+		}
+
+		case WIDGET_TYPE_COLOR3_PICKER:
+		{
+			registerColor3PickerWidgetLua(pWidget);
 			break;
 		}
 

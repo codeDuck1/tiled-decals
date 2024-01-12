@@ -715,6 +715,17 @@ static ColorPickerWidget* cloneColorPickerWidget(const void* pWidget)
 	return pClonedWidget;
 }
 
+// ColorPickerWidget private functions
+static Color3PickerWidget* cloneColor3PickerWidget(const void* pWidget)
+{
+	const Color3PickerWidget* pOriginalWidget = (const Color3PickerWidget*)pWidget;
+	Color3PickerWidget* pClonedWidget = (Color3PickerWidget*)tf_calloc(1, sizeof(Color3PickerWidget));
+
+	pClonedWidget->pData = pOriginalWidget->pData;
+
+	return pClonedWidget;
+}
+
 // TextboxWidget private functions
 static TextboxWidget* cloneTextboxWidget(const void* pWidget)
 {
@@ -999,6 +1010,12 @@ static UIWidget* cloneWidget(const UIWidget* pOtherWidget)
 	case WIDGET_TYPE_COLOR_PICKER:
 	{
 		pWidget->pWidget = cloneColorPickerWidget(pOtherWidget->pWidget);
+		break;
+	}
+
+	case WIDGET_TYPE_COLOR3_PICKER:
+	{
+		pWidget->pWidget = cloneColor3PickerWidget(pOtherWidget->pWidget);
 		break;
 	}
 
@@ -1484,6 +1501,27 @@ void processColorPickerWidget(UIWidget* pWidget)
 	processWidgetCallbacks(pWidget);
 }
 
+void processColor3PickerWidget(UIWidget* pWidget)
+{
+	Color3PickerWidget* pOriginalWidget = (Color3PickerWidget*)(pWidget->pWidget);
+
+	char label[MAX_LABEL_LENGTH];
+	LABELID1(pOriginalWidget->pData, label);
+
+	float3* combo_color = pOriginalWidget->pData;
+
+	float col[3] = { combo_color->x, combo_color->y, combo_color->z };
+	ImGui::Text("%s", pWidget->mLabel);
+	if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_Float))
+	{
+		if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
+		{
+			*combo_color = col;
+		}
+	}
+	processWidgetCallbacks(pWidget);
+}
+
 static int TextboxCallbackFunc(ImGuiInputTextCallbackData* data)
 {
 	TextboxWidget* pWidget = (TextboxWidget*)data->UserData;
@@ -1792,6 +1830,12 @@ void processWidget(UIWidget* pWidget)
 		break;
 	}
 
+	case WIDGET_TYPE_COLOR3_PICKER:
+	{
+		processColor3PickerWidget(pWidget);
+		break;
+	}
+
 	case WIDGET_TYPE_TEXTBOX:
 	{
 		processTextboxWidget(pWidget);
@@ -1890,6 +1934,7 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
 		case WIDGET_TYPE_HISTOGRAM:
 		case WIDGET_TYPE_PLOT_LINES:
 		case WIDGET_TYPE_COLOR_PICKER:
+		case WIDGET_TYPE_COLOR3_PICKER:
 		case WIDGET_TYPE_TEXTBOX:
 		case WIDGET_TYPE_DYNAMIC_TEXT:
 		case WIDGET_TYPE_FILLED_RECT:
