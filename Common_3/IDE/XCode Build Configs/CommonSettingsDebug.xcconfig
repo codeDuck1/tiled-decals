@@ -24,7 +24,9 @@ OTHER_CFLAGS = -gfull $(WARNINGS_FLAGS)  $(inherited)
 OTHER_CPLUSPLUSFLAGS = $(OTHER_CFLAGS)  $(inherited)
 //https://developer.apple.com/documentation/xcode-release-notes/xcode-15-release-notes
 //known issue when linking with >= os 12 and running on older OS versions
-OTHER_LDFLAGS = -gfull -Wl -ld_classic $(inherited)
+OLD_LINKER_FLAG_XCODE_1500 =-gfull -Wl -ld_classic
+OLD_LINKER_FLAG_XCODE = $(OLD_LINKER_FLAG_XCODE_$(XCODE_VERSION_MAJOR):default=-gfull)
+OTHER_LDFLAGS = $(OLD_LINKER_FLAG_XCODE) $(inherited)
 
 // Only active arch for debug builds
 ONLY_ACTIVE_ARCH = YES

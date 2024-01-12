@@ -48,8 +48,8 @@ typedef uint64_t uint64;
 #define IOS14_API API_AVAILABLE(macos(11.0), ios(14.1))
 #define IOS14_RUNTIME @available(macOS 11.0, iOS 14.1, *)
 
-#define IOS17_API API_AVAILABLE(macos(13.0), ios(17.0))
-#define IOS17_RUNTIME @available(macOS 13.0, iOS 17.0, *)
+#define IOS17_API API_AVAILABLE(macos(14.0), ios(17.0))
+#define IOS17_RUNTIME @available(macOS 14.0, iOS 17.0, *)
 
 #elif defined(__ANDROID__)
 #include <android_native_app_glue.h>

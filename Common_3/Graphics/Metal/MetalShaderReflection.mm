@@ -218,7 +218,7 @@ static uint32_t reflectShaderStruct(ShaderReflectionInfo* info, unsigned int buf
 		bufferMember.descriptor.mArgumentIndex = (uint32_t)member.argumentIndex;
 		bufferMember.descriptor.mBufferIndex = bufferIndex;
 		bufferMember.descriptor.mTextureType = MTLTextureType1D;
-		bufferMember.descriptor.mAccessType = MTLArgumentAccessReadOnly;
+		bufferMember.descriptor.mAccessType = MTL_ACCESS_ENUM(ReadOnly);
 		bufferMember.descriptor.mAlignment = 0;
 		bufferMember.descriptor.mArrayLength = 0;
 
@@ -321,7 +321,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 				bufferInfo.bufferIndex = (uint32_t)binding.index;
 				bufferInfo.sizeInBytes = binding.bufferDataSize;
 				bufferInfo.alignment = binding.bufferAlignment;
-				bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				bufferInfo.isUAV = (binding.access == MTL_ACCESS_ENUM(ReadWrite) || binding.access == MTL_ACCESS_ENUM(WriteOnly));
 				bufferInfo.isArgBuffer = binding.bufferPointerType.elementIsArgumentBuffer;
 
 				arrpush(info->buffers, bufferInfo);
@@ -340,7 +340,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 				strlcpy(textureInfo.name, [binding.name UTF8String], MAX_REFLECT_STRING_LENGTH);
 				textureInfo.slotIndex = (uint32_t)binding.index;
 				textureInfo.type = binding.textureType;
-				textureInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				textureInfo.isUAV = (binding.access == MTL_ACCESS_ENUM(ReadWrite) || binding.access == MTL_ACCESS_ENUM(WriteOnly));
 				textureInfo.arrayLength = (int)binding.arrayLength;
 				arrpush(info->textures, textureInfo);
 			}
@@ -353,7 +353,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 				bufferInfo.bufferIndex = (uint32_t)binding.index;
 				bufferInfo.sizeInBytes = 0;
 				bufferInfo.alignment = 0;
-				bufferInfo.isUAV = (binding.access == MTLBindingAccessReadWrite || binding.access == MTLBindingAccessWriteOnly);
+				bufferInfo.isUAV = (binding.access == MTL_ACCESS_ENUM(ReadWrite) || binding.access == MTL_ACCESS_ENUM(WriteOnly));
 				bufferInfo.isAccelerationStructure = true;
 				arrpush(info->buffers, bufferInfo);
 			}
@@ -390,7 +390,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 				bufferInfo.bufferIndex = (uint32_t)arg.index;
 				bufferInfo.sizeInBytes = arg.bufferDataSize;
 				bufferInfo.alignment = arg.bufferAlignment;
-				bufferInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+				bufferInfo.isUAV = (arg.access == MTL_ACCESS_ENUM(ReadWrite) || arg.access == MTL_ACCESS_ENUM(WriteOnly));
 				bufferInfo.isArgBuffer = arg.bufferPointerType.elementIsArgumentBuffer;
 
 				arrpush(info->buffers, bufferInfo);
@@ -408,7 +408,7 @@ static void reflectShader(ShaderReflectionInfo* info, NSArray<MTLArgument*>* sha
 				strlcpy(textureInfo.name, [arg.name UTF8String], MAX_REFLECT_STRING_LENGTH);
 				textureInfo.slotIndex = (uint32_t)arg.index;
 				textureInfo.type = arg.textureType;
-				textureInfo.isUAV = (arg.access == MTLArgumentAccessReadWrite || arg.access == MTLArgumentAccessWriteOnly);
+				textureInfo.isUAV = (arg.access == MTL_ACCESS_ENUM(ReadWrite) || arg.access == MTL_ACCESS_ENUM(WriteOnly));
 				textureInfo.arrayLength = (int)arg.arrayLength;
 				arrpush(info->textures, textureInfo);
 			}
@@ -763,7 +763,7 @@ void mtl_createShaderReflection(
 							switch (bufferMember.descriptor.mDataType)
 							{
 								case MTLDataTypeTexture:
-									if (bufferMember.descriptor.mAccessType == MTLArgumentAccessReadOnly)
+									if (bufferMember.descriptor.mAccessType == MTL_ACCESS_ENUM(ReadOnly))
 									{
 										descriptorType = DESCRIPTOR_TYPE_TEXTURE;
 									}
