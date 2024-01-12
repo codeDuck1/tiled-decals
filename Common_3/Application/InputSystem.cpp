@@ -27,7 +27,9 @@
 
 #include "../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
+#ifdef ENABLE_FORGE_INPUT
 #include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/gainput.h"
+#endif
 
 #if defined(__ANDROID__) || defined(NX64)
 #include "../Application/ThirdParty/OpenSource/gainput/lib/include/gainput/GainputInputDeltaState.h"
@@ -463,7 +465,7 @@ void virtualJoystickOnMove(VirtualJoystick* pVirtualJoystick, uint32_t id, Input
 /**********************************************/
 // InputSystem
 /**********************************************/
-
+#ifdef ENABLE_FORGE_INPUT
 struct InputSystemImpl: public gainput::InputListener
 {
 	// **********************************************
@@ -2891,6 +2893,7 @@ struct InputSystemImpl: public gainput::InputListener
 		}
 	}
 };
+#endif
 
 
 
@@ -2898,6 +2901,8 @@ struct InputSystemImpl: public gainput::InputListener
 // Interface
 /**********************************************/
 
+
+#ifdef ENABLE_FORGE_INPUT
 static InputSystemImpl* pInputSystem = NULL;
 
 #if (defined(_WINDOWS) && !defined(XBOX)) || (defined(__APPLE__) && !defined(TARGET_IOS))
@@ -2912,8 +2917,14 @@ static void ResetInputStates()
 }
 #endif
 
+#endif
+
+
 int32_t InputSystemHandleMessage(WindowDesc* pWindow, void* msg)
 {
+
+#ifdef ENABLE_FORGE_INPUT
+
 	if (pInputSystem == nullptr)
 	{
 		return 0;
@@ -2941,12 +2952,15 @@ int32_t InputSystemHandleMessage(WindowDesc* pWindow, void* msg)
 #elif defined(__linux__) && !defined(GAINPUT_PLATFORM_GGP) && !defined(QUEST_VR)
 	pInputSystem->pInputManager->HandleEvent(*(XEvent*)msg);
 #endif
+#endif
 
 	return 0;
 }
 
 bool initInputSystem(InputSystemDesc* pDesc)
 {
+#ifdef ENABLE_FORGE_INPUT
+
 	ASSERT(pDesc);
 	ASSERT(pDesc->pWindow);
 
@@ -2970,10 +2984,15 @@ bool initInputSystem(InputSystemDesc* pDesc)
 	addDefaultActionMappings();
 
 	return success;
+#else
+	return false;
+#endif
 }
 
 void exitInputSystem()
 {
+
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 #if TOUCH_INPUT
@@ -2985,44 +3004,58 @@ void exitInputSystem()
 	pInputSystem->Exit();
 	tf_delete(pInputSystem);
 	pInputSystem = NULL;
+#endif
 }
 
 void updateInputSystem(float deltaTime, uint32_t width, uint32_t height)
 {
+
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 #if !defined(AUTOMATED_TESTING)
 	pInputSystem->Update(deltaTime, width, height);
+#endif
 #endif
 }
 
 void addInputAction(const InputActionDesc* pDesc, const InputActionMappingDeviceTarget actionMappingTarget)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	pInputSystem->AddInputAction(pDesc, actionMappingTarget);
+#endif
 }
 
 void removeInputAction(const InputActionDesc* pDesc, const InputActionMappingDeviceTarget actionMappingTarget)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	pInputSystem->RemoveInputAction(pDesc, actionMappingTarget);
+#endif
 }
 
 void setGlobalInputAction(const GlobalInputActionDesc* pDesc)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	pInputSystem->SetGlobalInputAction(pDesc);
+#endif
 }
 
 void addActionMappings(ActionMappingDesc* const actionMappings, const uint32_t numActions, const InputActionMappingDeviceTarget actionMappingTarget)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	return pInputSystem->AddActionMappings(actionMappings, numActions, actionMappingTarget);
+#endif
 }
 
 void removeActionMappings(const InputActionMappingDeviceTarget actionMappingTarget)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	return pInputSystem->RemoveActionMappings(actionMappingTarget);
+#endif
 }
 
 void addDefaultActionMappings()
@@ -3106,41 +3139,60 @@ void addDefaultActionMappings()
 
 bool setEnableCaptureInput(bool enable)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	return pInputSystem->SetEnableCaptureInput(enable);
+#else
+	return false;
+#endif
 }
+
 
 void setVirtualKeyboard(uint32_t type)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	pInputSystem->SetVirtualKeyboard(type);
+#endif
 }
 
 void setDeadZone(unsigned gamePadIndex, float deadZoneSize)
 {
+
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	pInputSystem->SetDeadZone(gamePadIndex, deadZoneSize);
+#endif
 }
 
 const char* getGamePadName(int gamePadIndex)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	return pInputSystem->GetGamePadName(gamePadIndex);
+#else
+	return nullptr;
+#endif
 }
 
 bool gamePadConnected(int gamePadIndex)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	return pInputSystem->GamePadConnected(gamePadIndex);
+#else
+	return false;
+#endif
 }
 
 bool setRumbleEffect(int gamePadIndex, float left_motor, float right_motor, uint32_t duration_ms)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
     // this is used only for mobile phones atm.
     // allows us to vibrate the actual phone instead of the connected gamepad.
@@ -3153,17 +3205,24 @@ bool setRumbleEffect(int gamePadIndex, float left_motor, float right_motor, uint
     }
 
 	return pInputSystem->SetRumbleEffect(gamePadIndex, left_motor, right_motor, duration_ms, vibrateDeviceInsteadOfPad);
+#else
+	return false;
+#endif
 }
 
 void setLEDColor(int gamePadIndex, uint8_t r, uint8_t g, uint8_t b)
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 
 	pInputSystem->SetLEDColor(gamePadIndex, r, g, b);
+#endif
 }
 
 void setOnDeviceChangeCallBack(void (*onDeviceChnageCallBack)(const char* name, bool added, int gamepadIndex))
 {
+#ifdef ENABLE_FORGE_INPUT
 	ASSERT(pInputSystem);
 	pInputSystem->setOnDeviceChangeCallBack(onDeviceChnageCallBack);
+#endif
 }
