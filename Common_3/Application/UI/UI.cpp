@@ -2591,6 +2591,8 @@ void platformUpdateUserInterface(float deltaTime)
 // MARK: - Private Static Reused Draw Functionalities
 /****************************************************************************/
 
+#ifdef ENABLE_FORGE_UI
+
 static void calculateVertexIndexSizes(int32_t totalVtxCount, int32_t totalIdxCount, uint32_t& vtxSizeOut, uint32_t& idxSizeOut)
 {
 	if (totalVtxCount > FORGE_UI_MAX_VERTEXES || totalIdxCount > FORGE_UI_MAX_INDEXES)
@@ -2737,6 +2739,8 @@ static void cmdDrawUIDrawList(
 	globalIdxOffsetInOut += pCmdList->IdxBuffer.size();
 	globalVtxOffsetInOut += pCmdList->VtxBuffer.size();
 }
+
+#endif // ENABLE_FORGE_UI
 
 /****************************************************************************/
 // MARK: - Public App Layer Life Cycle Functions
@@ -3413,6 +3417,7 @@ UserInterfaceDrawData* addUIDrawData()
 
 void uiPopulateDrawData(UserInterfaceDrawData* pUIDrawData)
 {
+#ifdef ENABLE_FORGE_UI
 	ASSERT(pUIDrawData);
 	ASSERT(pUserInterface);
 
@@ -3448,6 +3453,7 @@ void uiPopulateDrawData(UserInterfaceDrawData* pUIDrawData)
 			pUIDrawData->pDrawListArr[i].VtxBuffer = pDrawList->VtxBuffer;
 		}
 	}
+#endif
 }
 
 void removeUIDrawData(UserInterfaceDrawData* pUIDrawData)
