@@ -24,7 +24,9 @@ OTHER_CFLAGS = $(inherited) $(WARNINGS_FLAGS)
 OTHER_CPLUSPLUSFLAGS = $(OTHER_CFLAGS)  $(inherited)
 //https://developer.apple.com/documentation/xcode-release-notes/xcode-15-release-notes
 //known issue when linking with >= os 12 and running on older OS versions
-OTHER_LDFLAGS = -Wl -ld_classic $(inherited)
+OLD_LINKER_FLAG_XCODE_1500 =-Wl -ld_classic
+OLD_LINKER_FLAG_XCODE = $(OLD_LINKER_FLAG_XCODE_$(XCODE_VERSION_MAJOR):default=-Wl)
+OTHER_LDFLAGS = $(OLD_LINKER_FLAG_XCODE) $(inherited)
 
 //Target multiple archs for release builds
 ONLY_ACTIVE_ARCH = NO

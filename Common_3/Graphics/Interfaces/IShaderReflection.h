@@ -67,7 +67,7 @@ struct ArgumentDescriptor
     uint32_t            mBufferIndex;
     uint32_t            mArgumentIndex;
     uint32_t            mArrayLength;
-    MTLArgumentAccess   mAccessType;
+	MTL_ACCESS_TYPE    	mAccessType;
     MTLTextureType      mTextureType;
     size_t              mAlignment;
 };
