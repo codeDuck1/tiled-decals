@@ -110,6 +110,13 @@ struct UniformExtendedCamData
 	float2 mViewPortSize;
 	float mNear;
 	float mFar;
+
+	DATA(float3, mEnvColor, None);
+	DATA(uint, mPad, None);
+	DATA(float, mGroundRoughness, None);
+	DATA(float, mGroundMetallic, None);
+	DATA(uint, mUseEnvMap, None);
+
 };
 
 // Have a uniform for PPR properties
@@ -220,40 +227,86 @@ enum
 	SSS_REFLECTION = 1,
 };
 
-static bool gUseHolePatching = true;
-static bool gUseExpensiveHolePatching = true;
+static bool gUseHolePatching;
+static bool gUseExpensiveHolePatching;
 
-static bool gUseNormalMap = false;
-static bool gUseFadeEffect = true;
-static bool gDebugNonProjectedPixels = false;
+static bool gUseNormalMap;
+static bool gUseFadeEffect;
+static bool gDebugNonProjectedPixels;
 
-static uint32_t gRenderMode = SCENE_WITH_REFLECTIONS;
-static uint32_t gReflectionType = SSS_REFLECTION;
-static uint32_t gLastReflectionType = gReflectionType;
+static uint32_t gRenderMode;
+static uint32_t gReflectionType;
+static uint32_t gLastReflectionType;
 
-static uint32_t gPlaneNumber = 1;
-static float    gPlaneSize = 260.0f;
-static float    gRRP_Intensity = 0.2f;
-static float    gPlaneRotationOffset = 0.0f;
+static uint32_t gPlaneNumber;
+static float    gPlaneSize;
+static float    gRRP_Intensity;
+static float    gPlaneRotationOffset;
 
-static bool gUseSPD = true;
+static bool gUseSPD;
 
-static uint32_t gSSSR_MaxTravelsalIntersections = 128;
+static uint32_t gSSSR_MaxTravelsalIntersections;
 #if defined(AUTOMATED_TESTING)
-static uint32_t gSSSR_MinTravelsalOccupancy = 0;
+static uint32_t gSSSR_MinTravelsalOccupancy;
 #else
-static uint32_t gSSSR_MinTravelsalOccupancy = 4;
+static uint32_t gSSSR_MinTravelsalOccupancy;
 #endif
-static uint32_t gSSSR_MostDetailedMip = 1;
-static float    pSSSR_TemporalStability = 0.99f;
-static float    gSSSR_DepthThickness = 0.15f;
-static int32_t  gSSSR_SamplesPerQuad = 1;
-static int32_t  gSSSR_EAWPassCount = 1;
-static bool     gSSSR_TemporalVarianceEnabled = true;
-static float    gSSSR_RougnessThreshold = 0.1f;
-static bool     gSSSR_SkipDenoiser = false;
+static uint32_t gSSSR_MostDetailedMip;
+static float    pSSSR_TemporalStability;
+static float    gSSSR_DepthThickness;
+static int32_t  gSSSR_SamplesPerQuad;
+static int32_t  gSSSR_EAWPassCount;
+static bool     gSSSR_TemporalVarianceEnabled;
+static float    gSSSR_RougnessThreshold;
+static bool     gSSSR_SkipDenoiser;
 
-static bool gSSSRSupported = false;
+static bool gSSSRSupported;
+
+UniformExtendedCamData gUniformDataExtenedCamera;
+bool gUseEnvMap;
+
+static void InitAppSettings()
+{
+	gUseHolePatching = true;
+	gUseExpensiveHolePatching = true;
+
+	gUseNormalMap = false;
+	gUseFadeEffect = true;
+	gDebugNonProjectedPixels = false;
+
+	gRenderMode = SCENE_WITH_REFLECTIONS;
+	gReflectionType = SSS_REFLECTION;
+	gLastReflectionType = gReflectionType;
+
+	gPlaneNumber = 1;
+	gPlaneSize = 260.0f;
+	gRRP_Intensity = 0.2f;
+	gPlaneRotationOffset = 0.0f;
+
+	gUseSPD = true;
+
+	gSSSR_MaxTravelsalIntersections = 128;
+#if defined(AUTOMATED_TESTING)
+	gSSSR_MinTravelsalOccupancy = 0;
+#else
+	gSSSR_MinTravelsalOccupancy = 4;
+#endif
+	gSSSR_MostDetailedMip = 1;
+	pSSSR_TemporalStability = 0.99f;
+	gSSSR_DepthThickness = 0.15f;
+	gSSSR_SamplesPerQuad = 1;
+	gSSSR_EAWPassCount = 1;
+	gSSSR_TemporalVarianceEnabled = true;
+	gSSSR_RougnessThreshold = 0.1f;
+	gSSSR_SkipDenoiser = false;
+
+	gSSSRSupported = false;
+
+	gUseEnvMap = false;
+	gUniformDataExtenedCamera.mGroundRoughness = 0.05f;
+	gUniformDataExtenedCamera.mGroundMetallic = 1.0f;
+	gUniformDataExtenedCamera.mEnvColor = float3(0.095f, 0.095f, 0.11f);
+}
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 static const uint32_t gDataBufferCount = 2;
@@ -430,7 +483,6 @@ Buffer* pBufferMaterialProperty = NULL;
 UniformDataSkybox gUniformDataSky;
 
 Buffer*                pBufferUniformExtendedCamera[gDataBufferCount] = { NULL };
-UniformExtendedCamData gUniformDataExtenedCamera;
 
 Buffer* pBufferUniformCameraSky[gDataBufferCount] = { NULL };
 
@@ -516,6 +568,8 @@ class ScreenSpaceReflections: public IApp
 		fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
 		fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+
+		InitAppSettings();
 		
 		INIT_STRUCT(gSettings);
 
@@ -1003,6 +1057,22 @@ class ScreenSpaceReflections: public IApp
 		ddReflType.mCount = sizeof(enumReflectionTypeNames)/sizeof(enumReflectionTypeNames[0]);
 		luaRegisterWidget(uiCreateComponentWidget(pGui, "Reflection Type", &ddReflType, WIDGET_TYPE_DROPDOWN));
 
+		SliderFloatWidget ground;
+		ground.pData = &gUniformDataExtenedCamera.mGroundRoughness;
+		ground.mMax = 1.0f;
+		ground.mMin = 0.0f;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Ground roughness", &ground, WIDGET_TYPE_SLIDER_FLOAT));
+		ground.pData = &gUniformDataExtenedCamera.mGroundMetallic;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Ground metallic", &ground, WIDGET_TYPE_SLIDER_FLOAT));
+
+		CheckboxWidget useEnvMap;
+		useEnvMap.pData = &gUseEnvMap;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Use Env map", &useEnvMap, WIDGET_TYPE_CHECKBOX));
+
+		Color3PickerWidget envColor;
+		envColor.pData = &gUniformDataExtenedCamera.mEnvColor;
+		luaRegisterWidget(uiCreateComponentWidget(pGui, "Env color", &envColor, WIDGET_TYPE_COLOR3_PICKER));
+
 		CheckboxWidget holePatchCheck;
 		holePatchCheck.pData = &gUseHolePatching;
 		luaRegisterWidget(uiCreateDynamicWidgets(&PPR_Widgets, "Use Holepatching", &holePatchCheck, WIDGET_TYPE_CHECKBOX));
@@ -1289,7 +1359,7 @@ class ScreenSpaceReflections: public IApp
 		////////////////////////////////////////////////
 
 		CameraMotionParameters camParameters{ 100.0f, 150.0f, 300.0f };
-		vec3                   camPos{ 80.0f, 60.0f, 40.0f };
+		vec3                   camPos{ 98.2f, 47.2f, 70.75f };
 		vec3                   lookAt{ 1.0f, 20.5f, 30.0f };
 
 		pCameraController = initFpsCameraController(camPos, lookAt);
@@ -1854,6 +1924,7 @@ class ScreenSpaceReflections: public IApp
 		gUniformDataExtenedCamera.mViewPortSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
 		gUniformDataExtenedCamera.mNear = 0.1f;
 		gUniformDataExtenedCamera.mFar = 1000.f;
+		gUniformDataExtenedCamera.mUseEnvMap = gUseEnvMap ? 1 : 0;
 
 		//projection uniforms
 		gUniformPPRProData.renderMode = gRenderMode;

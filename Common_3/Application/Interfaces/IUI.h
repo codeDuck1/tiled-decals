@@ -85,6 +85,7 @@ enum WidgetType
 	WIDGET_TYPE_HISTOGRAM,
 	WIDGET_TYPE_PLOT_LINES,
 	WIDGET_TYPE_COLOR_PICKER,
+	WIDGET_TYPE_COLOR3_PICKER,
 	WIDGET_TYPE_TEXTBOX,
 	WIDGET_TYPE_DYNAMIC_TEXT,
 	WIDGET_TYPE_FILLED_RECT,
@@ -302,6 +303,11 @@ typedef struct ColorPickerWidget
 {
 	float4* pData = NULL;
 }ColorPickerWidget;
+
+typedef struct Color3PickerWidget
+{
+	float3* pData = NULL;
+}Color3PickerWidget;
 
 typedef enum UITextFlags
 {
