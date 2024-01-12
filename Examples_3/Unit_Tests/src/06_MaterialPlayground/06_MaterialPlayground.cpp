@@ -683,7 +683,7 @@ FontDrawDesc gMaterialPropDraw; // = TextDrawDesc(0, 0xffaaaaaa, 32);
 const int gShadowMapDimensions = 2048;
 float4    gDirectionalLightColor = unpackR8G8B8A8_SRGB(0xffb475ff);
 float     gDirectionalLightIntensity = 10.0f;
-float3    gDirectionalLightPosition = float3(-33.030f, 9.09f, 100.0f);
+float3    gDirectionalLightPosition = float3(69.0f, 6.0f, -26.0f);
 float     gAmbientLightIntensity = 0.01f;
 float     gEnvironmentLightingIntensity = 0.35f;
 
@@ -1272,7 +1272,7 @@ public:
 
 		viewMat.setTranslation(vec3(0));
 		gUniformDataCameraSkybox = gUniformDataCamera;
-		gUniformDataCameraSkybox.mProjectView = projMat * viewMat * mat4::rotationY(degToRad(240.0f));
+		gUniformDataCameraSkybox.mProjectView = projMat * viewMat;
 
 		// Ensure we have the correct light view in case the position changes (right now it can change through the UI)
 		pLightView->moveTo(f3Tov3(gDirectionalLightPosition));
