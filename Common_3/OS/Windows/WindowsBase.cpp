@@ -272,12 +272,10 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 #ifdef ENABLE_FORGE_UI
 
 	// WINDOW AND RESOLUTION CONTROL
-
 	extern void platformSetupWindowSystemUI(IApp*);
 	platformSetupWindowSystemUI(pApp); 
 
 	// VSYNC CONTROL
-
 	UIComponentDesc uiDesc = {};
 	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.8f);
 	uiCreateComponent("VSync Control", &uiDesc, &pToggleVSyncComponent);
@@ -287,8 +285,10 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncComponent, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
 	REGISTER_LUA_WIDGET(pCheckbox);
 
-	// RELOAD CONTROL
+	// MICROPROFILER UI
+	toggleProfilerMenuUI(true);
 
+	// RELOAD CONTROL
 	uiDesc = {};
 	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
 	uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);

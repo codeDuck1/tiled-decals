@@ -325,12 +325,10 @@ void setupPlatformUI(int32_t width, int32_t height)
 #ifdef ENABLE_FORGE_UI
 	
 	// WINDOW AND RESOLUTION CONTROL
-
 	extern void platformSetupWindowSystemUI(IApp*);
 	platformSetupWindowSystemUI(pApp);
 	
 	// VSYNC CONTROL
-	
 	UIComponentDesc UIComponentDesc = {};
 	UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.90f);
 	uiCreateComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
@@ -344,7 +342,10 @@ void setupPlatformUI(int32_t width, int32_t height)
 	UIComponentDesc = {};
 	UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
 	uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
-	
+
+	// MICROPROFILER UI
+	toggleProfilerMenuUI(true);
+
 	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
 	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 #endif
