@@ -1374,7 +1374,9 @@ static void processDropdownWidget(UIWidget* pWidget)
 	{
 		for (uint32_t i = 0; i < pOriginalWidget->mCount; ++i)
 		{
-			if (ImGui::Selectable(pOriginalWidget->pNames[i]))
+			bool isSelected = (*pCurrent == i);
+
+			if (ImGui::Selectable(pOriginalWidget->pNames[i], isSelected))
 			{
 				uint32_t prevValue = *pCurrent;
 				*pCurrent = i;
@@ -1388,6 +1390,12 @@ static void processDropdownWidget(UIWidget* pWidget)
 					if (pWidget->pOnDeactivatedAfterEdit)
 						pWidget->pOnDeactivatedAfterEdit(pWidget->pOnDeactivatedAfterEditUserData);
 				}
+			}
+
+			// Set the default focus to the currently selected item
+			if (isSelected)
+			{
+				ImGui::SetItemDefaultFocus();
 			}
 		}
 		ImGui::EndCombo();
