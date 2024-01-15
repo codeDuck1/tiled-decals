@@ -4274,8 +4274,8 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	getPipelineCacheData = gl_getPipelineCacheData;
 	removePipelineCache = gl_removePipelineCache;
 #if defined(SHADER_STATS_AVAILABLE)
-	getPipelineStats = NULL;
-	freePipelineStats = NULL;
+	addPipelineStats = NULL;
+	removePipelineStats = NULL;
 #endif
 
 	// Descriptor Set functions

@@ -3392,37 +3392,37 @@ FORGE_RENDERER_API void addPipelineDependencies(Pipeline* pPipeline, const Pipel
 // API functions
 
 // Multiple renderer API (optional)
-FORGE_RENDERER_API void FORGE_CALLCONV initRendererContext(const char* app_name, const RendererContextDesc* p_settings, RendererContext** ppContext);
+FORGE_RENDERER_API void FORGE_CALLCONV initRendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext);
 FORGE_RENDERER_API void FORGE_CALLCONV exitRendererContext(RendererContext* pContext);
 
 // allocates memory and initializes the renderer -> returns pRenderer
 //
-FORGE_RENDERER_API void FORGE_CALLCONV initRenderer(const char* app_name, const RendererDesc* p_settings, Renderer** pRenderer);
+FORGE_RENDERER_API void FORGE_CALLCONV initRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
 FORGE_RENDERER_API void FORGE_CALLCONV exitRenderer(Renderer* pRenderer);
 
-DECLARE_RENDERER_FUNCTION(void, addFence, Renderer* pRenderer, Fence** p_fence)
-DECLARE_RENDERER_FUNCTION(void, removeFence, Renderer* pRenderer, Fence* p_fence)
+DECLARE_RENDERER_FUNCTION(void, addFence, Renderer* pRenderer, Fence** ppFence)
+DECLARE_RENDERER_FUNCTION(void, removeFence, Renderer* pRenderer, Fence* pFence)
 
-DECLARE_RENDERER_FUNCTION(void, addSemaphore, Renderer* pRenderer, Semaphore** p_semaphore)
-DECLARE_RENDERER_FUNCTION(void, removeSemaphore, Renderer* pRenderer, Semaphore* p_semaphore)
+DECLARE_RENDERER_FUNCTION(void, addSemaphore, Renderer* pRenderer, Semaphore** ppSemaphore)
+DECLARE_RENDERER_FUNCTION(void, removeSemaphore, Renderer* pRenderer, Semaphore* pSemaphore)
 
-DECLARE_RENDERER_FUNCTION(void, addQueue, Renderer* pRenderer, QueueDesc* pQDesc, Queue** pQueue)
+DECLARE_RENDERER_FUNCTION(void, addQueue, Renderer* pRenderer, QueueDesc* pQDesc, Queue** ppQueue)
 DECLARE_RENDERER_FUNCTION(void, removeQueue, Renderer* pRenderer, Queue* pQueue)
 
-DECLARE_RENDERER_FUNCTION(void, addSwapChain, Renderer* pRenderer, const SwapChainDesc* p_desc, SwapChain** p_swap_chain)
-DECLARE_RENDERER_FUNCTION(void, removeSwapChain, Renderer* pRenderer, SwapChain* p_swap_chain)
+DECLARE_RENDERER_FUNCTION(void, addSwapChain, Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
+DECLARE_RENDERER_FUNCTION(void, removeSwapChain, Renderer* pRenderer, SwapChain* pSwapChain)
 
 // memory functions
 DECLARE_RENDERER_FUNCTION(void, addResourceHeap, Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
 DECLARE_RENDERER_FUNCTION(void, removeResourceHeap, Renderer* pRenderer, ResourceHeap* pHeap)
 
 // command pool functions
-DECLARE_RENDERER_FUNCTION(void, addCmdPool, Renderer* pRenderer, const CmdPoolDesc* p_desc, CmdPool** p_cmd_pool)
-DECLARE_RENDERER_FUNCTION(void, removeCmdPool, Renderer* pRenderer, CmdPool* p_CmdPool)
-DECLARE_RENDERER_FUNCTION(void, addCmd, Renderer* pRenderer, const CmdDesc* p_desc, Cmd** p_cmd)
+DECLARE_RENDERER_FUNCTION(void, addCmdPool, Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
+DECLARE_RENDERER_FUNCTION(void, removeCmdPool, Renderer* pRenderer, CmdPool* pCmdPool)
+DECLARE_RENDERER_FUNCTION(void, addCmd, Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 DECLARE_RENDERER_FUNCTION(void, removeCmd, Renderer* pRenderer, Cmd* pCmd)
-DECLARE_RENDERER_FUNCTION(void, addCmd_n, Renderer* pRenderer, const CmdDesc* p_desc, uint32_t cmd_count, Cmd*** p_cmds)
-DECLARE_RENDERER_FUNCTION(void, removeCmd_n, Renderer* pRenderer, uint32_t cmd_count, Cmd** p_cmds)
+DECLARE_RENDERER_FUNCTION(void, addCmd_n, Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmds)
+DECLARE_RENDERER_FUNCTION(void, removeCmd_n, Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
 
 //
 // All buffer, texture loading handled by resource system -> IResourceLoader.*
@@ -3430,63 +3430,63 @@ DECLARE_RENDERER_FUNCTION(void, removeCmd_n, Renderer* pRenderer, uint32_t cmd_c
 
 DECLARE_RENDERER_FUNCTION(void, addRenderTarget, Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderTarget** ppRenderTarget)
 DECLARE_RENDERER_FUNCTION(void, removeRenderTarget, Renderer* pRenderer, RenderTarget* pRenderTarget)
-DECLARE_RENDERER_FUNCTION(void, addSampler, Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** p_sampler)
-DECLARE_RENDERER_FUNCTION(void, removeSampler, Renderer* pRenderer, Sampler* p_sampler)
+DECLARE_RENDERER_FUNCTION(void, addSampler, Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
+DECLARE_RENDERER_FUNCTION(void, removeSampler, Renderer* pRenderer, Sampler* pSampler)
 
 // shader functions
-DECLARE_RENDERER_FUNCTION(void, addShaderBinary, Renderer* pRenderer, const BinaryShaderDesc* p_desc, Shader** p_shader_program)
-DECLARE_RENDERER_FUNCTION(void, removeShader, Renderer* pRenderer, Shader* p_shader_program)
+DECLARE_RENDERER_FUNCTION(void, addShaderBinary, Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
+DECLARE_RENDERER_FUNCTION(void, removeShader, Renderer* pRenderer, Shader* pShaderProgram)
 
-DECLARE_RENDERER_FUNCTION(void, addRootSignature, Renderer* pRenderer, const RootSignatureDesc* pDesc, RootSignature** pRootSignature)
+DECLARE_RENDERER_FUNCTION(void, addRootSignature, Renderer* pRenderer, const RootSignatureDesc* pDesc, RootSignature** ppRootSignature)
 DECLARE_RENDERER_FUNCTION(void, removeRootSignature, Renderer* pRenderer, RootSignature* pRootSignature)
 DECLARE_RENDERER_FUNCTION(uint32_t, getDescriptorIndexFromName, const RootSignature* pRootSignature, const char* pName)
 
 // pipeline functions
-DECLARE_RENDERER_FUNCTION(void, addPipeline, Renderer* pRenderer, const PipelineDesc* p_pipeline_settings, Pipeline** p_pipeline)
-DECLARE_RENDERER_FUNCTION(void, removePipeline, Renderer* pRenderer, Pipeline* p_pipeline)
+DECLARE_RENDERER_FUNCTION(void, addPipeline, Renderer* pRenderer, const PipelineDesc* pPipelineSettings, Pipeline** ppPipeline)
+DECLARE_RENDERER_FUNCTION(void, removePipeline, Renderer* pRenderer, Pipeline* pPipeline)
 DECLARE_RENDERER_FUNCTION(void, addPipelineCache, Renderer* pRenderer, const PipelineCacheDesc* pDesc, PipelineCache** ppPipelineCache)
 DECLARE_RENDERER_FUNCTION(void, getPipelineCacheData, Renderer* pRenderer, PipelineCache* pPipelineCache, size_t* pSize, void* pData)
 #if defined(SHADER_STATS_AVAILABLE)
-DECLARE_RENDERER_FUNCTION(void, getPipelineStats, Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats);
-DECLARE_RENDERER_FUNCTION(void, freePipelineStats, Renderer* pRenderer, PipelineStats* pStats);
+DECLARE_RENDERER_FUNCTION(void, addPipelineStats, Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats);
+DECLARE_RENDERER_FUNCTION(void, removePipelineStats, Renderer* pRenderer, PipelineStats* pStats);
 #endif
 DECLARE_RENDERER_FUNCTION(void, removePipelineCache, Renderer* pRenderer, PipelineCache* pPipelineCache)
 
 // Descriptor Set functions
-DECLARE_RENDERER_FUNCTION(void, addDescriptorSet, Renderer* pRenderer, const DescriptorSetDesc* pDesc, DescriptorSet** pDescriptorSet)
+DECLARE_RENDERER_FUNCTION(void, addDescriptorSet, Renderer* pRenderer, const DescriptorSetDesc* pDesc, DescriptorSet** ppDescriptorSet)
 DECLARE_RENDERER_FUNCTION(void, removeDescriptorSet, Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 DECLARE_RENDERER_FUNCTION(void, updateDescriptorSet, Renderer* pRenderer, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
 
 // command buffer functions
 DECLARE_RENDERER_FUNCTION(void, resetCmdPool, Renderer* pRenderer, CmdPool* pCmdPool)
-DECLARE_RENDERER_FUNCTION(void, beginCmd, Cmd* p_cmd)
-DECLARE_RENDERER_FUNCTION(void, endCmd, Cmd* p_cmd)
-DECLARE_RENDERER_FUNCTION(void, cmdBindRenderTargets, Cmd* p_cmd, uint32_t render_target_count, RenderTarget** p_render_targets, RenderTarget* p_depth_stencil, const LoadActionsDesc* loadActions, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices, uint32_t depthArraySlice, uint32_t depthMipSlice)
-DECLARE_RENDERER_FUNCTION(void, cmdSetSampleLocations, Cmd* p_cmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations);
-DECLARE_RENDERER_FUNCTION(void, cmdSetViewport, Cmd* p_cmd, float x, float y, float width, float height, float min_depth, float max_depth)
-DECLARE_RENDERER_FUNCTION(void, cmdSetScissor, Cmd* p_cmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
-DECLARE_RENDERER_FUNCTION(void, cmdSetStencilReferenceValue, Cmd* p_cmd, uint32_t val)
-DECLARE_RENDERER_FUNCTION(void, cmdBindPipeline, Cmd* p_cmd, Pipeline* p_pipeline)
+DECLARE_RENDERER_FUNCTION(void, beginCmd, Cmd* pCmd)
+DECLARE_RENDERER_FUNCTION(void, endCmd, Cmd* pCmd)
+DECLARE_RENDERER_FUNCTION(void, cmdBindRenderTargets, Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil, const LoadActionsDesc* loadActions, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices, uint32_t depthArraySlice, uint32_t depthMipSlice)
+DECLARE_RENDERER_FUNCTION(void, cmdSetSampleLocations, Cmd* pCmd, SampleCount samplesCount, uint32_t gridSizeX, uint32_t gridSizeY, SampleLocations* plocations);
+DECLARE_RENDERER_FUNCTION(void, cmdSetViewport, Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
+DECLARE_RENDERER_FUNCTION(void, cmdSetScissor, Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+DECLARE_RENDERER_FUNCTION(void, cmdSetStencilReferenceValue, Cmd* pCmd, uint32_t val)
+DECLARE_RENDERER_FUNCTION(void, cmdBindPipeline, Cmd* pCmd, Pipeline* pPipeline)
 DECLARE_RENDERER_FUNCTION(void, cmdBindDescriptorSet, Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet)
 DECLARE_RENDERER_FUNCTION(void, cmdBindPushConstants, Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
 DECLARE_RENDERER_FUNCTION(void, cmdBindDescriptorSetWithRootCbvs, Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
-DECLARE_RENDERER_FUNCTION(void, cmdBindIndexBuffer, Cmd* p_cmd, Buffer* p_buffer, uint32_t indexType, uint64_t offset)
-DECLARE_RENDERER_FUNCTION(void, cmdBindVertexBuffer, Cmd* p_cmd, uint32_t buffer_count, Buffer** pp_buffers, const uint32_t* pStrides, const uint64_t* pOffsets)
-DECLARE_RENDERER_FUNCTION(void, cmdDraw, Cmd* p_cmd, uint32_t vertex_count, uint32_t first_vertex)
+DECLARE_RENDERER_FUNCTION(void, cmdBindIndexBuffer, Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
+DECLARE_RENDERER_FUNCTION(void, cmdBindVertexBuffer, Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, const uint32_t* pStrides, const uint64_t* pOffsets)
+DECLARE_RENDERER_FUNCTION(void, cmdDraw, Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex)
 DECLARE_RENDERER_FUNCTION(void, cmdDrawInstanced, Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
-DECLARE_RENDERER_FUNCTION(void, cmdDrawIndexed, Cmd* p_cmd, uint32_t index_count, uint32_t first_index, uint32_t first_vertex)
+DECLARE_RENDERER_FUNCTION(void, cmdDrawIndexed, Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t firstVertex)
 DECLARE_RENDERER_FUNCTION(void, cmdDrawIndexedInstanced, Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
-DECLARE_RENDERER_FUNCTION(void, cmdDispatch, Cmd* p_cmd, uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z)
+DECLARE_RENDERER_FUNCTION(void, cmdDispatch, Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
 
 // Transition Commands
-DECLARE_RENDERER_FUNCTION(void, cmdResourceBarrier, Cmd* p_cmd, uint32_t buffer_barrier_count, BufferBarrier* p_buffer_barriers, uint32_t texture_barrier_count, TextureBarrier* p_texture_barriers, uint32_t rt_barrier_count, RenderTargetBarrier* p_rt_barriers)
+DECLARE_RENDERER_FUNCTION(void, cmdResourceBarrier, Cmd* pCmd, uint32_t bufferBarrierCount, BufferBarrier* pBufferBarriers, uint32_t textureBarrierCount, TextureBarrier* pTextureBarriers, uint32_t rtBarrierCount, RenderTargetBarrier* pRtBarriers)
 
 // queue/fence/swapchain functions
-DECLARE_RENDERER_FUNCTION(void, acquireNextImage, Renderer* pRenderer, SwapChain* p_swap_chain, Semaphore* p_signal_semaphore, Fence* p_fence, uint32_t* p_image_index)
-DECLARE_RENDERER_FUNCTION(void, queueSubmit, Queue* p_queue, const QueueSubmitDesc* p_desc)
-DECLARE_RENDERER_FUNCTION(void, queuePresent, Queue* p_queue, const QueuePresentDesc* p_desc)
-DECLARE_RENDERER_FUNCTION(void, waitQueueIdle, Queue* p_queue)
-DECLARE_RENDERER_FUNCTION(void, getFenceStatus, Renderer* pRenderer, Fence* p_fence, FenceStatus* p_fence_status)
+DECLARE_RENDERER_FUNCTION(void, acquireNextImage, Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSignalSemaphore, Fence* pFence, uint32_t* pImageIndex)
+DECLARE_RENDERER_FUNCTION(void, queueSubmit, Queue* pQueue, const QueueSubmitDesc* pDesc)
+DECLARE_RENDERER_FUNCTION(void, queuePresent, Queue* pQueue, const QueuePresentDesc* pDesc)
+DECLARE_RENDERER_FUNCTION(void, waitQueueIdle, Queue* pQueue)
+DECLARE_RENDERER_FUNCTION(void, getFenceStatus, Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
 DECLARE_RENDERER_FUNCTION(void, waitForFences, Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
 DECLARE_RENDERER_FUNCTION(void, toggleVSync, Renderer* pRenderer, SwapChain** ppSwapchain)
 
@@ -3499,7 +3499,7 @@ DECLARE_RENDERER_FUNCTION(TinyImageFormat, getSupportedSwapchainFormat, Renderer
 DECLARE_RENDERER_FUNCTION(uint32_t, getRecommendedSwapchainImageCount, Renderer* pRenderer, const WindowHandle* hwnd)
 
 //indirect Draw functions
-DECLARE_RENDERER_FUNCTION(void, addIndirectCommandSignature, Renderer* pRenderer, const CommandSignatureDesc* p_desc, CommandSignature** ppCommandSignature)
+DECLARE_RENDERER_FUNCTION(void, addIndirectCommandSignature, Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
 DECLARE_RENDERER_FUNCTION(void, removeIndirectCommandSignature, Renderer* pRenderer, CommandSignature* pCommandSignature)
 DECLARE_RENDERER_FUNCTION(void, cmdExecuteIndirect, Cmd* pCmd, CommandSignature* pCommandSignature, unsigned int maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 
@@ -3517,9 +3517,9 @@ DECLARE_RENDERER_FUNCTION(void, getQueryData, Renderer* pRenderer, QueryPool* pQ
 /************************************************************************/
 // Stats Info Interface
 /************************************************************************/
-DECLARE_RENDERER_FUNCTION(void, calculateMemoryStats, Renderer* pRenderer, char** stats)
+DECLARE_RENDERER_FUNCTION(void, calculateMemoryStats, Renderer* pRenderer, char** ppStats)
 DECLARE_RENDERER_FUNCTION(void, calculateMemoryUse, Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
-DECLARE_RENDERER_FUNCTION(void, freeMemoryStats, Renderer* pRenderer, char* stats)
+DECLARE_RENDERER_FUNCTION(void, freeMemoryStats, Renderer* pRenderer, char* pStats)
 /************************************************************************/
 // Debug Marker Interface
 /************************************************************************/

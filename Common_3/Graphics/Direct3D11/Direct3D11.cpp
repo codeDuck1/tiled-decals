@@ -4489,6 +4489,10 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	addPipelineCache = d3d11_addPipelineCache;
 	getPipelineCacheData = d3d11_getPipelineCacheData;
 	removePipelineCache = d3d11_removePipelineCache;
+#if defined(SHADER_STATS_AVAILABLE)
+	addPipelineStats = NULL;
+	removePipelineStats = NULL;
+#endif
 
 	// Descriptor Set functions
 	addDescriptorSet = d3d11_addDescriptorSet;

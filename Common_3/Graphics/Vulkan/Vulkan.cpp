@@ -7064,7 +7064,7 @@ void vk_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache,
 }
 
 #if defined(SHADER_STATS_AVAILABLE)
-void vk_getPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
+void vk_addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
 {
 	*pOutStats = {};
 	if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
@@ -7115,7 +7115,7 @@ void vk_getPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generate
 	}
 }
 
-void vk_freePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
+void vk_removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
 {
 	if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
 	{
@@ -9060,8 +9060,8 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 	getPipelineCacheData = vk_getPipelineCacheData;
 	removePipelineCache = vk_removePipelineCache;
 #if defined(SHADER_STATS_AVAILABLE)
-	getPipelineStats = vk_getPipelineStats;
-	freePipelineStats = vk_freePipelineStats;
+	addPipelineStats = vk_addPipelineStats;
+	removePipelineStats = vk_removePipelineStats;
 #endif
 
 	// Descriptor Set functions
@@ -9144,7 +9144,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 
 	vk_initRenderer(appName, pSettings, ppRenderer);
 
-	if ((*ppRenderer)->pGpu->mVk.mDynamicRenderingSupported)
+	if ((*ppRenderer) && (*ppRenderer)->pGpu->mVk.mDynamicRenderingSupported)
 	{
 		cmdBindRenderTargets = vk_cmdBindRenderTargetsDynamic;
 	}

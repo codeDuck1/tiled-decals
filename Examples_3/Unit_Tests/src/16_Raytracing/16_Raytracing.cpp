@@ -1194,10 +1194,10 @@ public:
 			addPipeline(pRenderer, &rtPipelineDesc, &pPipeline[RAY_QUERY]);
 
 #if defined(SHADER_STATS_AVAILABLE)
-			if (getPipelineStats)
+			if (addPipelineStats)
 			{
 				PipelineStats pipelineStats = {};
-				getPipelineStats(pRenderer, pPipeline[RAY_QUERY], false, &pipelineStats);
+				addPipelineStats(pRenderer, pPipeline[RAY_QUERY], false, &pipelineStats);
 				ShaderStats& stats = pipelineStats.mStats[SHADER_STAGE_INDEX_COMP];
 				if (stats.mValid)
 				{
@@ -1213,7 +1213,7 @@ public:
 						stats.mLdsUsageSizeInBytes,
 						stats.mScratchMemUsageInBytes);
 				}
-				freePipelineStats(pRenderer, &pipelineStats);
+				removePipelineStats(pRenderer, &pipelineStats);
 			}
 #endif
 		}
