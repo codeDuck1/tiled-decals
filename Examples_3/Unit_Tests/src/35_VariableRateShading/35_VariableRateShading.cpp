@@ -618,6 +618,11 @@ public:
 		};
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
 		{
+			// Note: 
+			// setSamplePositions in Metal is incosistent with other APIs: it cannot be called inside the renderpass, so has to be set upfront
+			// without calling setSampleLocations upfront in D3D12 validation error will be issued:
+			//     "Sample positions set on command list do not match sample positions last used to clear, fill, transition or resolve the depth stencil resource."
+			// it is harmless for other APIs
 			cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
 			{
 				// Depth and velocity prepass
@@ -652,6 +657,7 @@ public:
 					cmdBindRenderTargets(cmd, rtCount, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
 					cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
+					cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
 					if (bDrawCubes)
 					{
 						cmdBindPipeline(cmd, pFillVelocityPipeline);
@@ -683,6 +689,7 @@ public:
 					cmdBindRenderTargets(cmd, 1, &pHistoryRenderTarget[gFrameIndex], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
 					cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
+					cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
 
 					if (bToggleVRS)
 					{
@@ -709,6 +716,7 @@ public:
 					cmdBindRenderTargets(cmd, 1, &pColorRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
 					cmdSetViewport(cmd, 0.0f, 0.0f, (float)pColorRenderTarget->mWidth, (float)pColorRenderTarget->mHeight, 0.0f, 1.0f);
 					cmdSetScissor(cmd, 0, 0, pColorRenderTarget->mWidth, pColorRenderTarget->mHeight);
+					cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
 
 					if (bDrawCubes)
 					{
