@@ -251,7 +251,7 @@ float ShadowTest(float4 Pl, float2 shadowMapDimensions)
 	const float2 shadowTexCoords = float2(0.5f, 0.5f) + projLSpaceCoords.xy * float2(0.5f, -0.5f);	// invert Y
 	
 	//const float BIAS = pcfTestLightData.depthBias * tan(acos(pcfTestLightData.NdotL));
-	const float BIAS = 0.000001f;
+	const float BIAS = 0.00001f;
 	const float pxDepthInLSpace = projLSpaceCoords.z;
 
 	float shadow = 0.0f;

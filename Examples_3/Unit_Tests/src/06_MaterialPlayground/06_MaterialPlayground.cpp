@@ -683,7 +683,7 @@ FontDrawDesc gMaterialPropDraw; // = TextDrawDesc(0, 0xffaaaaaa, 32);
 const int gShadowMapDimensions = 2048;
 float4    gDirectionalLightColor = unpackR8G8B8A8_SRGB(0xffb475ff);
 float     gDirectionalLightIntensity = 10.0f;
-float3    gDirectionalLightPosition = float3(69.0f, 6.0f, -26.0f);
+float3    gDirectionalLightDirection = float3(69.0f, 6.0f, -26.0f);
 float     gAmbientLightIntensity = 0.01f;
 float     gEnvironmentLightingIntensity = 0.35f;
 
@@ -876,8 +876,9 @@ public:
 		vec3                   camPos{ -0.21f, 12.2564745f, 59.3652649f };
 		vec3                   lookAt{ 0, 0, 0 };
 
+		gDirectionalLightDirection = normalize(gDirectionalLightDirection);
 		pCameraController = initFpsCameraController(camPos, lookAt);
-		pLightView = initGuiCameraController(f3Tov3(gDirectionalLightPosition), vec3(0, 0, 0));
+		pLightView = initGuiCameraController(f3Tov3(gDirectionalLightDirection), vec3(0, 0, 0));
 		pCameraController->setMotionParameters(camParameters);
 
 		// INITIALIZE SCRIPTING
@@ -1275,12 +1276,12 @@ public:
 		gUniformDataCameraSkybox.mProjectView = projMat * viewMat;
 
 		// Ensure we have the correct light view in case the position changes (right now it can change through the UI)
-		pLightView->moveTo(f3Tov3(gDirectionalLightPosition));
+		pLightView->moveTo(f3Tov3(normalize(gDirectionalLightDirection) * 100.0f));
 		pLightView->lookAt(vec3(0.f));
 		viewMat = pLightView->getViewMatrix();
 
 		// lights
-		gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightPosition)));
+		gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightDirection)));
 		gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
 		gUniformDataDirectionalLights.mDirectionalLights[0].mIntensity = gDirectionalLightIntensity;
 		gUniformDataDirectionalLights.mDirectionalLights[0].mColor = gDirectionalLightColor.getXYZ();
@@ -3867,7 +3868,7 @@ public:
 		endUpdateResource(&objBuffUpdateDesc);
 
 		// Directional light
-		gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightPosition)));
+		gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightDirection)));
 		gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
 
 		gUniformDataDirectionalLights.mDirectionalLights[0].mColor = float3(255.0f, 180.0f, 117.0f) / 255.0f;
@@ -4723,7 +4724,7 @@ void GuiController::AddGui()
 		SUN_LIGHT_ENVIRONMENT_INTENSITY,
 		SUN_LIGHT_AMBIENT_INTENSITY,
 		SUN_LIGHT_DIRECTIONAL_INTENSITY,
-		SUN_LIGHT_POSITION,
+		SUN_LIGHT_DIRECTION,
 		SUN_LIGHT_COLOR,
 
 		SUN_LIGHT_MAX
@@ -4779,14 +4780,14 @@ void GuiController::AddGui()
 	strcpy(sunLightWidgetBases[SUN_LIGHT_DIRECTIONAL_INTENSITY].mLabel, "Directional Light Intensity");
 	sunLightWidgetBases[SUN_LIGHT_DIRECTIONAL_INTENSITY].pWidget = &directionalLightIntensity;
 
-	SliderFloat3Widget lightPosition = {};
-	lightPosition.pData = &gDirectionalLightPosition;
-	lightPosition.mMin = float3(-100.0f);
-	lightPosition.mMax = float3(100.0f);
+	SliderFloat3Widget lightDirection = {};
+	lightDirection.pData = &gDirectionalLightDirection;
+	lightDirection.mMin = float3(-PI);
+	lightDirection.mMax = float3(PI);
 
-	sunLightWidgetBases[SUN_LIGHT_POSITION].mType = WIDGET_TYPE_SLIDER_FLOAT3;
-	strcpy(sunLightWidgetBases[SUN_LIGHT_POSITION].mLabel, "Light Position");
-	sunLightWidgetBases[SUN_LIGHT_POSITION].pWidget = &lightPosition;
+	sunLightWidgetBases[SUN_LIGHT_DIRECTION].mType = WIDGET_TYPE_SLIDER_FLOAT3;
+	strcpy(sunLightWidgetBases[SUN_LIGHT_DIRECTION].mLabel, "Light Direction");
+	sunLightWidgetBases[SUN_LIGHT_DIRECTION].pWidget = &lightDirection;
 
 	ColorPickerWidget colorPicker;
 	colorPicker.pData = &gDirectionalLightColor;
