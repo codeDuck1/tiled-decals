@@ -536,7 +536,9 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             nonuniformresourceindex = None
             continue
         if nonuniformresourceindex :
-            shader_src += [line[:-1], ' \\\n']
+            # skip preprocessor directive for unwrapped switch statement
+            if not line.strip().startswith('#'):
+                shader_src += [line[:-1], ' \\\n']
             continue
 
         if '_MAIN(' in line:
