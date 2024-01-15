@@ -7047,8 +7047,8 @@ void initD3D12Renderer(const char* appName, const RendererDesc* pSettings, Rende
 	getPipelineCacheData = d3d12_getPipelineCacheData;
 	removePipelineCache = d3d12_removePipelineCache;
 #if defined(SHADER_STATS_AVAILABLE)
-	getPipelineStats = NULL;
-	freePipelineStats = NULL;
+	addPipelineStats = NULL;
+	removePipelineStats = NULL;
 #endif
 
 	// Descriptor Set functions
