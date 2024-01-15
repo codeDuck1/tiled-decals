@@ -345,6 +345,7 @@ DescriptorSet* pDescriptorSetAOITComposite = { NULL };
 // Pipelines
 /************************************************************************/
 Pipeline* pPipelineSkybox = NULL;
+Pipeline* pPipelinePTSkybox = NULL;
 #if USE_SHADOWS != 0
 Pipeline* pPipelineShadow = NULL;
 Pipeline* pPipelineGaussianBlur = NULL;
@@ -356,6 +357,7 @@ Pipeline* pPipelinePTCopyShadowDepth = NULL;
 #endif
 #endif
 Pipeline* pPipelineForward = NULL;
+Pipeline* pPipelinePTForward = NULL;
 // With basic Alpha blending we have to render back faces first, then front faces
 // to mitigate artifacts and inaccurate results
 Pipeline* pPipelineTransparentForwardFront = NULL;
@@ -494,12 +496,13 @@ void AddObject(
 	const vec3& scale = vec3(1.0f), const vec3& orientation = vec3(0.0f))
 {
 	ASSERT(gScene.mObjectCount < sizeof(gScene.mObjects) / sizeof(*gScene.mObjects));
+	vec4 convert(pow(color.getX(), 2.2f), pow(color.getY(), 2.2f), pow(color.getZ(), 2.2f), color.getW());
 	gScene.mObjects[gScene.mObjectCount++] = {
 		position,
 		scale,
 		orientation,
 		mesh,
-		{ v4ToF4(color), float4(v3ToF3(translucency), 0.0f), eta, collimation }
+		{ v4ToF4(convert), float4(v3ToF3(translucency), 0.0f), eta, collimation }
 	};
 }
 
@@ -1313,7 +1316,15 @@ public:
 		cmdSetScissor(pCmd, 0, 0, rt->mWidth, rt->mHeight);
 
 		const uint32_t skyboxStride = sizeof(float) * 4;
-		cmdBindPipeline(pCmd, pPipelineSkybox);
+		if (gTransparencyType == TRANSPARENCY_TYPE_PHENOMENOLOGICAL)
+		{
+			cmdBindPipeline(pCmd, pPipelinePTSkybox);
+		}
+		else
+		{
+			cmdBindPipeline(pCmd, pPipelineSkybox);
+		}
+
 		cmdBindDescriptorSet(pCmd, 0, pDescriptorSetSkybox[0]);
 		cmdBindDescriptorSet(pCmd, gFrameIndex, pDescriptorSetSkybox[1]);
 		cmdBindVertexBuffer(pCmd, 1, &pBufferSkyboxVertex, &skyboxStride, NULL);
@@ -1619,7 +1630,15 @@ public:
 		cmdBeginDebugMarker(pCmd, 1, 0, 1, "Draw opaque geometry");
 		cmdBeginGpuTimestampQuery(pCmd, gCurrentGpuProfileToken, "Render opaque geometry");
 
-		cmdBindPipeline(pCmd, pPipelineForward);
+		if (gTransparencyType == TRANSPARENCY_TYPE_PHENOMENOLOGICAL)
+		{
+			cmdBindPipeline(pCmd, pPipelinePTForward);
+		}
+		else
+		{
+			cmdBindPipeline(pCmd, pPipelineForward);
+		}
+
 		cmdBindDescriptorSet(pCmd, SHADE_FORWARD, pDescriptorSetShade);
 		cmdBindDescriptorSet(pCmd, UNIFORM_SET(gFrameIndex, VIEW_CAMERA, GEOM_OPAQUE), pDescriptorSetUniforms);
 		DrawObjects(pCmd, gOpaqueDrawCallCount, gOpaqueDrawCalls, pRootSignature);
@@ -3139,10 +3158,10 @@ public:
 		swapChainDesc.mWidth = mSettings.mWidth;
 		swapChainDesc.mHeight = mSettings.mHeight;
 		swapChainDesc.mImageCount = getRecommendedSwapchainImageCount(pRenderer, &pWindow->handle);
-		// This unit test doesn't support SRGB swapchain
-		// TODO: Add tone mapping as a separate pass
-		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_LINEAR);
-		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_LINEAR;
+
+		// 1/11/24 - Modified from linear to SRGB.
+		swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
+		swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
 		swapChainDesc.mColorClearValue = { {1, 0, 1, 1} };
 		swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
 		::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
@@ -3240,7 +3259,7 @@ public:
 			renderTargetDesc.mArraySize = 1;
 			renderTargetDesc.mClearValue = pSwapChain->ppRenderTargets[0]->mClearValue;
 			renderTargetDesc.mDepth = 1;
-			renderTargetDesc.mFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+			renderTargetDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
 			renderTargetDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 			renderTargetDesc.mWidth = width;
 			renderTargetDesc.mHeight = height;
@@ -3474,6 +3493,22 @@ public:
 		skyboxPipelineDesc.pBlendState = NULL;
 		addPipeline(pRenderer, &desc, &pPipelineSkybox);
 
+		desc.mType = PIPELINE_TYPE_GRAPHICS;
+		GraphicsPipelineDesc& skyboxPTPipelineDesc = desc.mGraphicsDesc;
+		skyboxPTPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		skyboxPTPipelineDesc.pShaderProgram = pShaderSkybox;
+		skyboxPTPipelineDesc.pRootSignature = pRootSignatureSkybox;
+		skyboxPTPipelineDesc.mRenderTargetCount = 1;
+		skyboxPTPipelineDesc.pColorFormats = &pRenderTargetPTBackground->mFormat;
+		skyboxPTPipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+		skyboxPTPipelineDesc.mSampleQuality = 0;
+		skyboxPTPipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
+		skyboxPTPipelineDesc.pVertexLayout = &vertexLayoutSkybox;
+		skyboxPTPipelineDesc.pRasterizerState = &rasterStateNoneDesc;
+		skyboxPTPipelineDesc.pDepthState = &depthStateDisabledDesc;
+		skyboxPTPipelineDesc.pBlendState = NULL;
+		addPipeline(pRenderer, &desc, &pPipelinePTSkybox);
+
 #if USE_SHADOWS != 0
 		// Shadow pipeline
 		desc.mGraphicsDesc = {};
@@ -3596,6 +3631,22 @@ public:
 		forwardPipelineDesc.pDepthState = &depthStateEnabledDesc;
 		forwardPipelineDesc.pBlendState = NULL;
 		addPipeline(pRenderer, &desc, &pPipelineForward);
+
+		desc.mGraphicsDesc = {};
+		GraphicsPipelineDesc& forwardPTPipelineDesc = desc.mGraphicsDesc;
+		forwardPTPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+		forwardPTPipelineDesc.pShaderProgram = pShaderForward;
+		forwardPTPipelineDesc.pRootSignature = pRootSignature;
+		forwardPTPipelineDesc.mRenderTargetCount = 1;
+		forwardPTPipelineDesc.pColorFormats = &pRenderTargetPTBackground->mFormat;
+		forwardPTPipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+		forwardPTPipelineDesc.mSampleQuality = 0;
+		forwardPTPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
+		forwardPTPipelineDesc.pVertexLayout = &vertexLayoutDefault;
+		forwardPTPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
+		forwardPTPipelineDesc.pDepthState = &depthStateEnabledDesc;
+		forwardPTPipelineDesc.pBlendState = NULL;
+		addPipeline(pRenderer, &desc, &pPipelinePTForward);
 
 		// Transparent forward shading pipeline
 		desc.mGraphicsDesc = {};
@@ -3806,6 +3857,7 @@ public:
 	void removePipelines()
 	{
 		removePipeline(pRenderer, pPipelineSkybox);
+		removePipeline(pRenderer, pPipelinePTSkybox);
 #if USE_SHADOWS != 0
 		removePipeline(pRenderer, pPipelineShadow);
 		removePipeline(pRenderer, pPipelineGaussianBlur);
@@ -3817,6 +3869,7 @@ public:
 #endif
 #endif
 		removePipeline(pRenderer, pPipelineForward);
+		removePipeline(pRenderer, pPipelinePTForward);
 		removePipeline(pRenderer, pPipelineTransparentForwardFront);
 		removePipeline(pRenderer, pPipelineTransparentForwardBack);
 		removePipeline(pRenderer, pPipelineWBOITShade);
