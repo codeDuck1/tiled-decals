@@ -43,6 +43,7 @@ float4 PS_MAIN(PsIn In, SV_SampleIndex(uint) i)
     float2 uv_dy = 0.5 * ddy( In.TexCoords );
 
     float2 texCoords = In.TexCoords + uvOffsets[i].x * uv_dx + uvOffsets[i].y * uv_dy;
+    texCoords = clamp(texCoords, float2(0.0, 0.0), float2(0.9999, 0.9999));
 
     color = SampleTex2D(Get(uTexture1), Get(uSampler), texCoords) * In.Color;   
     RETURN(color);
