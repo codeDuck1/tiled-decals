@@ -31,6 +31,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
+#include "../../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
@@ -115,7 +116,8 @@ Texture* pSpriteTexture = NULL;
 
 uint32_t gFrameIndex = 0;
 
-uint       gDrawSpriteCount = 0;
+uint32_t       gDrawSpriteCount = 0;
+uint32_t       gAvailableCores = 1;
 
 ecs_world_t *gECSWorld = NULL;
 
@@ -125,15 +127,15 @@ ecs_query_t *gECSAvoidQuery = NULL;
 // Based on: https://github.com/aras-p/dod-playground
 
 #if defined(__ANDROID__)
-const uint MaxSpriteCount = 128;
-const uint SpriteEntityCount = 108;
+const uint32_t gSpriteEntityCount = 108;
+const uint32_t gAvoidEntityCount = 20;
 #else
-const uint MaxSpriteCount = 11000;
-const uint SpriteEntityCount = 10000;
+const uint32_t gSpriteEntityCount = 50000;
+const uint32_t gAvoidEntityCount = 100;
 #endif
-SpriteData gSpriteData[MaxSpriteCount] = {};
+const uint32_t gMaxSpriteCount = gAvoidEntityCount + gSpriteEntityCount;
 
-const uint AvoidCount = 20;
+SpriteData gSpriteData[gMaxSpriteCount] = {};
 
 static bool gMultiThread = true;
 
@@ -282,7 +284,7 @@ static void createEntities(void* pData, uintptr_t i)
 		sprite.colorR = randomFloat(0.5f, 1.0f);
 		sprite.colorG = randomFloat(0.5f, 1.0f);
 		sprite.colorB = randomFloat(0.5f, 1.0f);
-		sprite.scale = 2.0f;
+		sprite.scale = 1.0f;
 		sprite.spriteIndex = 5;
 	}
 	else
@@ -290,7 +292,7 @@ static void createEntities(void* pData, uintptr_t i)
 		sprite.colorR = 1.0f;
 		sprite.colorG = 1.0f;
 		sprite.colorB = 1.0f;
-		sprite.scale = 1.0f;
+		sprite.scale = 0.5f;
 		sprite.spriteIndex = randomInt(0, 5);
 	}
 
@@ -376,9 +378,9 @@ class EntityComponentSystem: public IApp
 		spriteVbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
 		spriteVbDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		spriteVbDesc.mDesc.mFirstElement = 0;
-		spriteVbDesc.mDesc.mElementCount = MaxSpriteCount;
+		spriteVbDesc.mDesc.mElementCount = gMaxSpriteCount;
 		spriteVbDesc.mDesc.mStructStride = sizeof(SpriteData);
-		spriteVbDesc.mDesc.mSize = MaxSpriteCount * spriteVbDesc.mDesc.mStructStride;
+		spriteVbDesc.mDesc.mSize = gMaxSpriteCount * spriteVbDesc.mDesc.mStructStride;
 		spriteVbDesc.pData = gSpriteData;
 		for (uint32_t i = 0; i < gDataBufferCount; ++i)
 		{
@@ -436,9 +438,9 @@ class EntityComponentSystem: public IApp
 		ecs_log_set_level(0);
 
 		gECSWorld = ecs_init();
-
+		gAvailableCores = getNumCPUCores();
 		// Set threads before creating entities to make sure we implemented properly the atomic operations from TheForge in Flecs.
-		ecs_set_threads(gECSWorld, gMultiThread ? 8 : 1);
+		ecs_set_threads(gECSWorld, gMultiThread ? gAvailableCores : 1);
 
 		ECS_COMPONENT_DEFINE(gECSWorld, SpriteComponent);
 		ECS_COMPONENT_DEFINE(gECSWorld, MoveComponent);
@@ -447,8 +449,26 @@ class EntityComponentSystem: public IApp
 
 		ECS_COMPONENT_DEFINE(gECSWorld, AvoidComponent);
 
-		ECS_SYSTEM(gECSWorld, MoveSystem, EcsOnUpdate, PositionComponent, MoveComponent);
-		ECS_SYSTEM(gECSWorld, AvoidanceSystem, EcsOnUpdate, PositionComponent, MoveComponent, SpriteComponent, !AvoidComponent);
+		ecs_system_desc_t moveSystemDesc = {};
+		moveSystemDesc.callback = MoveSystem;
+		moveSystemDesc.entity.add[0] = EcsOnUpdate;
+		moveSystemDesc.entity.name = "MoveSystem";
+		moveSystemDesc.query.filter.terms[0] = { ecs_id(PositionComponent), EcsInOut };
+		moveSystemDesc.query.filter.terms[1] = { ecs_id(MoveComponent), EcsInOut };
+		moveSystemDesc.multi_threaded = false;
+		ecs_system_init(gECSWorld, &moveSystemDesc);
+
+		ecs_system_desc_t avoidanceSystemDesc = {};
+		avoidanceSystemDesc.callback = AvoidanceSystem;
+		avoidanceSystemDesc.entity.add[0] = EcsPostUpdate;
+		avoidanceSystemDesc.entity.name = "AvoidanceSystem";
+		avoidanceSystemDesc.query.filter.terms[0] = { ecs_id(PositionComponent), EcsInOut };
+		avoidanceSystemDesc.query.filter.terms[1] = { ecs_id(MoveComponent), EcsInOut };
+		avoidanceSystemDesc.query.filter.terms[2] = { ecs_id(SpriteComponent), EcsOut };
+		avoidanceSystemDesc.query.filter.terms[3] = { ecs_id(AvoidComponent), EcsIn };
+		avoidanceSystemDesc.query.filter.terms[3].oper = EcsNot;
+		avoidanceSystemDesc.multi_threaded = true;
+		ecs_system_init(gECSWorld, &avoidanceSystemDesc);
 
 		ecs_query_desc_t queryDesc = {};
 		queryDesc.filter.terms[0].id = { ecs_id(PositionComponent) };
@@ -473,12 +493,12 @@ class EntityComponentSystem: public IApp
 		CreationData data = { bounds, "sprite" };
 		CreationData avoidData = { bounds, "avoid" };
 
-		for (size_t i = 0; i < SpriteEntityCount; ++i)
+		for (size_t i = 0; i < gSpriteEntityCount; ++i)
 		{
 			createEntities(&data, i);
 		}
 
-		for (size_t i = 0; i < AvoidCount; ++i)
+		for (size_t i = 0; i < gAvoidEntityCount; ++i)
 		{
 			createEntities(&avoidData, i);
 		}
@@ -628,11 +648,11 @@ class EntityComponentSystem: public IApp
 	{
 		updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
 
-		static bool oldMultiThread = !gMultiThread;
+		static bool oldMultiThread = gMultiThread;
 		if (oldMultiThread != gMultiThread)
 		{
 			oldMultiThread = gMultiThread;
-			ecs_set_threads(gECSWorld, gMultiThread ? 8 : 1);
+			ecs_set_threads(gECSWorld, gMultiThread ? gAvailableCores : 1);
 		}
 
 		// Scene Update
@@ -701,7 +721,7 @@ class EntityComponentSystem: public IApp
 		float       aspect = w / h;
 
 		// Update vertex buffer
-		ASSERT(gDrawSpriteCount >= 0 && gDrawSpriteCount <= MaxSpriteCount);
+		ASSERT(gDrawSpriteCount >= 0 && gDrawSpriteCount <= gMaxSpriteCount);
 		BufferUpdateDesc vboUpdateDesc = { pSpriteVertexBuffers[gFrameIndex] };
 		vboUpdateDesc.mCurrentState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		beginUpdateResource(&vboUpdateDesc);
