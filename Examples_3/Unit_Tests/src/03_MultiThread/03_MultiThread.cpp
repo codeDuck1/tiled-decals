@@ -241,7 +241,7 @@ class MultiThread: public IApp
 			gPerformanceStatsInited = true;
 
 		// gThreadCount is the amount of secondary threads: the amount of physical cores except the main thread
-		gThreadCount = min(gMaxThreadCount, max(3u, gCoresCount) - 2);
+		gThreadCount = min(gMaxThreadCount, max(4u, gCoresCount) - 2);
 
 		initialThread = getCurrentThreadID();
 
@@ -884,7 +884,14 @@ class MultiThread: public IApp
 		{
 			for (uint32_t i = 0; i < gThreadCount + 1; ++i)
 			{
-				snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i, getGpuProfileAvgTime(gGpuProfiletokens[i]));
+				if (i == 0)
+				{
+					snprintf(gParticleThreadText, 64, "GPU Main Thread - %f ms", getGpuProfileAvgTime(gGpuProfiletokens[i]));
+				}
+				else
+				{
+					snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i - 1, getGpuProfileAvgTime(gGpuProfiletokens[i]));
+				}
 				gFrameTimeDraw.pText = gParticleThreadText;
 				cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
 				yTxtOrig += txtSizePx.y + yTxtOffset;
