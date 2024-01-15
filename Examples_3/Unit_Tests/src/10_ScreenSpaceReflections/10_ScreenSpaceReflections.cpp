@@ -1823,6 +1823,10 @@ class ScreenSpaceReflections: public IApp
 				return false;
 
 			addRenderTargets();
+		}
+
+		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+		{
 			addDescriptorSets();
 		}
 
@@ -1868,7 +1872,7 @@ class ScreenSpaceReflections: public IApp
 			removePipelines();
 		}
 
-		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
 		{
 			waitForToken(&gResourceSyncToken);
 			waitForAllResourceLoads();
@@ -1876,6 +1880,10 @@ class ScreenSpaceReflections: public IApp
 			gResourceSyncToken = 0;
 
 			removeDescriptorSets();
+		}
+
+		if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+		{
 			removeSwapChain(pRenderer, pSwapChain);
 			removeRenderTargets();
 		}
