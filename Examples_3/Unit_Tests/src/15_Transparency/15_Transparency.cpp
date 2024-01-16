@@ -539,7 +539,7 @@ void AddParticleSystem(const vec3& position, const vec4& color, const vec3& tran
 static void CreateScene()
 {
 	// Set plane
-	AddObject(MESH_CUBE, vec3(0.0f), vec4(1.0f), vec3(0.0f), 1.0f, 1.0f, vec3(100.0f, 0.5f, 100.0f));
+	AddObject(MESH_CUBE, vec3(0.0f), vec4(0.9f, 0.9f, 0.9f, 1.0f), vec3(0.0f), 1.0f, 1.0f, vec3(100.0f, 0.5f, 100.0f));
 
 	// Set cubes
 	const float cubeDist = 3.0f;
@@ -571,7 +571,7 @@ static void CreateScene()
 
 	for (int i = 0; i < 25; ++i)
 		AddObject(
-			MESH_CUBE, vec3(i * 2.0f - 25.0f, 4.0f, 25.0f), vec4(3.0f, 3.0f, 10.0f, 0.1f), vec3(0.0f), 1.0f, 1.0f, vec3(0.1f, 4.0f, 4.0f));
+			MESH_CUBE, vec3(i * 2.0f - 25.0f, 4.0f, 25.0f), vec4(1.0f, 1.0f, 10.0f, 0.1f), vec3(0.0f), 1.0f, 1.0f, vec3(0.1f, 4.0f, 4.0f));
 
 	AddObject(MESH_CUBE, vec3(1.0f, 5.0f, -22.0f), vec4(1.0f, 0.0f, 0.0f, 1.0f), vec3(0.0f), 1.0f, 0.0f, vec3(0.5f, 0.5f, 0.01f));
 	AddObject(MESH_CUBE, vec3(-1.0f, 5.0f, -35.0f), vec4(0.0f, 1.0f, 0.0f, 1.0f), vec3(0.0f), 1.0f, 0.0f, vec3(1.0f, 1.0f, 0.005f));
