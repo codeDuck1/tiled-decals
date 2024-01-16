@@ -79,9 +79,6 @@ float3 ComputeDiffuseSpecularFactors(float3 eyeDir, float3 lightDir, float3 tang
 
 
 	float3 diffuseSpecular = float3(Get(Kd) * diffuse, Get(Ks1) * pow(primarySpecular, Get(Ex1)), Get(Ks2) * pow(secundarySpecular, Get(Ex2)));
-#if defined(ORBIS) || defined(PROSPERO)
-	diffuseSpecular *= 0.07f;	// Reduce light intensity to account for extremely bright lights used in PBR
-#endif
 	return diffuseSpecular;
 }
 

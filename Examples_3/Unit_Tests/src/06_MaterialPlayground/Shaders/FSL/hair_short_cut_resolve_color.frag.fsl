@@ -76,12 +76,6 @@ float4 PS_MAIN( VSOutputFullscreen In )
 	color.xyz *= alpha;
 	color.w = invAlpha;
 
-#if defined(ORBIS) || defined(PROSPERO)
-	color.rgb = color.rgb / (color.rgb + 1.0f);
-	float gammaCorr = 1.0f / 2.2f;
-	color.rgb = pow(color.rgb, gammaCorr);
-#endif
-
 	Out = color;
 	RETURN(Out);
 }
