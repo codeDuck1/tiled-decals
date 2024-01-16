@@ -975,9 +975,16 @@ bool TouchChecker(InputActionContext* ctx)
 #ifdef TOUCH_INPUT
 	if (gConstantData.deviceType == InputDeviceType::INPUT_DEVICE_TOUCH)
 	{
-		gGestureContexts[ctx->mActionId].mCtx = *ctx;
-		gGestureContexts[ctx->mActionId].mTime = 0.0f;
-		gGestureContexts[ctx->mActionId].mPrinted = true;
+		uint32_t actionId = ctx->mActionId;
+		// Map left click to touch input
+		if (actionId == TouchInputActions::UI_MOUSE_LEFT)
+		{
+			 actionId = TouchInputActions::TAP;
+		}
+		gGestureContexts[actionId].mCtx = *ctx;
+		gGestureContexts[actionId].mCtx.mActionId = actionId;
+		gGestureContexts[actionId].mTime = 0.0f;
+		gGestureContexts[actionId].mPrinted = true;
 	}
 #endif
 
