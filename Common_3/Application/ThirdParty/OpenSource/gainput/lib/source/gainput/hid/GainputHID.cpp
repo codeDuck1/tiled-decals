@@ -377,6 +377,7 @@ int HIDInit(void* window, gainput::InputManager* man)
 	initTimer(&gHIDTimer);
 
 	gHIDInitialized = true;
+	gDevicesChanged = true;
 
 	return 0;
 }
