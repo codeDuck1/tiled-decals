@@ -132,9 +132,9 @@ struct BVHLeafBBox
 struct Aabb
 {
 	vec3 bmin = vec3(1e30f), bmax = vec3(-1e30f);
-	void grow(vec3 p) { bmin = min(bmin, p); bmax = max(bmax, p); }
-	void grow(Aabb& b) { if (b.bmin[0] != 1e30f) { grow(b.bmin); grow(b.bmax); } }
-	float area()
+	FORCE_INLINE void grow(vec3 p) { bmin = min(bmin, p); bmax = max(bmax, p); }
+	FORCE_INLINE void grow(Aabb& b) { if (b.bmin[0] != 1e30f) { grow(b.bmin); grow(b.bmax); } }
+	FORCE_INLINE float area()
 	{
 		vec3 e = bmax - bmin; // box extent
 		return e[0] * e[1] + e[1] * e[2] + e[2] * e[0];
@@ -436,20 +436,22 @@ BVHNode* buildBVH(const PropData& prop, uint& nodesUsed, Triangle** triangles, u
 void updateNodeBounds(BVHNode* bvhNode, Triangle* tri, uint* triIdx, uint nodeIdx)
 {
 	BVHNode& node = bvhNode[nodeIdx];
-	node.aabbMin = float3(1e30f);
-	node.aabbMax = float3(-1e30f);
+	vec3 aabbMin = vec3(1e30f);
+	vec3 aabbMax = vec3(-1e30f);
 	for (uint first = node.leftFirst, i = 0; i < node.triCount; i++)
 	{
 		uint leafTriIdx = triIdx[first + i];
 		Triangle& leafTri = tri[leafTriIdx];
 
-		node.aabbMin = v3ToF3(min(f3Tov3(node.aabbMin), leafTri.vertex0.getXYZ()));
-		node.aabbMin = v3ToF3(min(f3Tov3(node.aabbMin), leafTri.vertex1));
-		node.aabbMin = v3ToF3(min(f3Tov3(node.aabbMin), leafTri.vertex2));
-		node.aabbMax = v3ToF3(max(f3Tov3(node.aabbMax), leafTri.vertex0.getXYZ()));
-		node.aabbMax = v3ToF3(max(f3Tov3(node.aabbMax), leafTri.vertex1));
-		node.aabbMax = v3ToF3(max(f3Tov3(node.aabbMax), leafTri.vertex2));
+		aabbMin = min(aabbMin, leafTri.vertex0.getXYZ());
+		aabbMin = min(aabbMin, leafTri.vertex1);
+		aabbMin = min(aabbMin, leafTri.vertex2);
+		aabbMax = max(aabbMax, leafTri.vertex0.getXYZ());
+		aabbMax = max(aabbMax, leafTri.vertex1);
+		aabbMax = max(aabbMax, leafTri.vertex2);
 	}
+	node.aabbMin = v3ToF3(aabbMin);
+	node.aabbMax = v3ToF3(aabbMax);
 }
 
 float findBestSplitPlane(BVHNode& node, Triangle* tri, uint* triIdx, int& axis, float& splitPos)
@@ -1151,6 +1153,9 @@ public:
 
 	void CreateBVHBuffers()
 	{
+		HiresTimer bvhTimer;
+		initHiresTimer(&bvhTimer);
+
 		//create buffers for BVH
 		uint nodesUsed = 2;
 		Triangle* triangles = NULL;
@@ -1187,6 +1192,8 @@ public:
 		tf_free(triangles);
 		tf_free(triangleIdxs);
 		tf_free(bvhTreeNodes);
+
+		LOGF(eINFO, "Created BVH in %1.2f seconds", getHiresTimerSeconds(&bvhTimer, false));
 	}
 
 	void addRenderTargets()
