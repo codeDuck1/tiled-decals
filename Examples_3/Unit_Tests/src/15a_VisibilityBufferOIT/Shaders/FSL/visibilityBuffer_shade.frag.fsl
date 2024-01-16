@@ -339,7 +339,7 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 			fLightingMode,
 			shadowFactor);
 			
-	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL * ao;
+	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL;
 	
 	// point lights
 	// Find the light cluster for the current pixel
@@ -373,7 +373,7 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 		fLightingMode);
 	}
 
-	float ambientIntencity = 0.05f;
+	float ambientIntencity = 0.05f * ao;
 	float3 ambient = diffuseColor.xyz * ambientIntencity;
 
 	ShadedFragment shadedFragment;
