@@ -303,7 +303,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			fLightingMode,
 			shadowFactor);
 	
-	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL * ao;
+	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL;
 	if (Get(visualizeAo) > 0)
 		shadedColor = f3(ao);
 	
@@ -339,7 +339,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		fLightingMode);
 	}
 
-	float ambientIntencity = 0.05f;
+	float ambientIntencity = 0.05f * ao;
 	float3 ambient = diffuseColor.xyz * ambientIntencity;
 
 	float3 FinalColor = shadedColor + ambient;
