@@ -60,6 +60,7 @@ class ICameraController
 	virtual void resetView() = 0;
 
 	virtual void onMove(const float2& vec) = 0;
+    virtual void onMoveY(float y) = 0;
 	virtual void onRotate(const float2& vec) = 0;
 	virtual void onZoom(const float2& vec) = 0;
 };

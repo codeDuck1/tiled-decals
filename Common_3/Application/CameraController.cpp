@@ -57,6 +57,7 @@ public:
 
 	void resetView() override { moveTo(startPosition); lookAt(startLookAt); }
 	void onMove(const float2& vec) override { dx = vec[0]; dz = vec[1]; }
+	void onMoveY(float y) override { dy = y; }
 	void onRotate(const float2& vec) override { drx = -vec[1]; dry = vec[0]; }
 	void onZoom(const float2& vec) override { zoom = vec[1]; }
 
@@ -78,6 +79,7 @@ public:
 	float drx = 0.0f;
 	float dry = 0.0f;
 	float dx = 0.0f;
+	float dy = 0.0f;
 	float dz = 0.0f;
 	float zoom = 0.0f;
 };
@@ -117,7 +119,7 @@ void FpsCameraController::update(float deltaTime)
 	//We should use doubles for frame time instead of just do this for now.
 	deltaTime = max(deltaTime, 0.000001f);
 
-	vec3 moveVec = { dx, 0, dz };
+	vec3 moveVec = { dx, dy, dz };
 
 	viewRotation += vec2(drx, dry) * rotationSpeed * deltaTime;
 
@@ -270,6 +272,7 @@ public:
 
 	void resetView() override { moveTo(startPosition); lookAt(startLookAt); }
 	void onMove(const float2& vec) override {}
+	void onMoveY(float y) override {}
 	void onRotate(const float2& vec) override {}
 	void onZoom(const float2& vec) override {}
 
