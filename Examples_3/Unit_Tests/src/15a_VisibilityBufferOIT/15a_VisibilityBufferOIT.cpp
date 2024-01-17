@@ -1805,21 +1805,28 @@ public:
 			return true;
 		};
 
-		typedef bool(*CameraInputHandler)(InputActionContext* ctx, uint32_t index);
-		static CameraInputHandler onCameraInput = [](InputActionContext* ctx, uint32_t index)
+		typedef bool(*CameraInputHandler)(InputActionContext* ctx, DefaultInputActions::DefaultInputAction action);
+		static CameraInputHandler onCameraInput = [](InputActionContext* ctx, DefaultInputActions::DefaultInputAction action)
 		{
 			if (*(ctx->pCaptured))
 			{
 				float2 delta = uiIsFocused() ? float2(0.f, 0.f) : ctx->mFloat2;
-				index ? pCameraController->onRotate(delta) : pCameraController->onMove(delta);
+				switch (action) {
+					case DefaultInputActions::ROTATE_CAMERA: pCameraController->onRotate(delta); break;
+					case DefaultInputActions::TRANSLATE_CAMERA: pCameraController->onMove(delta); break;
+					case DefaultInputActions::TRANSLATE_CAMERA_VERTICAL: pCameraController->onMoveY(delta[0]); break;
+					default: break;
+				}
 			}
 			return true;
 		};
 		actionDesc = {DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx) {setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);	return true; }, NULL};
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 1); }, NULL};
+		actionDesc = {DefaultInputActions::ROTATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, DefaultInputActions::ROTATE_CAMERA); }, NULL};
 		addInputAction(&actionDesc);
-		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, 0); }, NULL};
+		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx) { return onCameraInput(ctx, DefaultInputActions::TRANSLATE_CAMERA); }, NULL};
+		addInputAction(&actionDesc);
+		actionDesc = {DefaultInputActions::TRANSLATE_CAMERA_VERTICAL, [](InputActionContext* ctx) { return onCameraInput(ctx, DefaultInputActions::TRANSLATE_CAMERA_VERTICAL); }, NULL };
 		addInputAction(&actionDesc);
 		actionDesc = {DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx) { if (!uiWantTextInput()) pCameraController->resetView(); return true; }};
 		addInputAction(&actionDesc);

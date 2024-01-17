@@ -450,6 +450,9 @@ typedef struct ActionMappingDesc
 	TouchScreenArea mTouchScreenArea = AREA_LEFT; 
 
 	bool mScaleByDT = false;
+	// INPUT_ACTION_MAPPING_COMPOSITE normally maps to 4 elements (2 axes) (element 0->+X, 1->-X, 2->+Y, 3->-Y)
+	// Set this to `true` to make INPUT_ACTION_MAPPING_COMPOSITE map to only 2 elements (1 axis) (element 0->+X, 1->-X)
+	bool mCompositeUseSingleAxis = false;
 } ActionMappingDesc;
 
 // UI System reserved input action mapping IDs
@@ -533,6 +536,7 @@ typedef struct DefaultInputActions
 	{
 		// Default actions for unit-tests
 		TRANSLATE_CAMERA = 0,		// Left joystick | Composite for keyboard (DA/WS)
+		TRANSLATE_CAMERA_VERTICAL,	// Down/Up - Left/Right triggers | Q/E on keyboard
 		ROTATE_CAMERA,				// Right joystick | Composite for keyboard (LJ/IK)
 		CAPTURE_INPUT,				// Left click
 		RESET_CAMERA,				// Y/TRIANGLE | Left mouse button | Spacebar

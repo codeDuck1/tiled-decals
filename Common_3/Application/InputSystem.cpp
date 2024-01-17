@@ -1121,7 +1121,7 @@ struct InputSystemImpl: public gainput::InputListener
 				ASSERT(pControl);
 
 				memset((void*)pControl, 0, sizeof(*pControl));
-				pControl->mComposite = 4;
+				pControl->mComposite = pActionMappingDesc->mCompositeUseSingleAxis ? 2 : 4;
 				pControl->mControls[0] = pActionMappingDesc->mDeviceButtons[0];
 				pControl->mControls[1] = pActionMappingDesc->mDeviceButtons[1];
 				pControl->mControls[2] = pActionMappingDesc->mDeviceButtons[2];
@@ -1173,7 +1173,7 @@ struct InputSystemImpl: public gainput::InputListener
 				ASSERT(pControl);
 
 				memset((void*)pControl, 0, sizeof(*pControl));
-				pControl->mComposite = 4;
+				pControl->mComposite = pActionMappingDesc->mCompositeUseSingleAxis ? 2 : 4;
 				pControl->mControls[0] = pActionMappingDesc->mDeviceButtons[0];
 				pControl->mControls[1] = pActionMappingDesc->mDeviceButtons[1];
 				pControl->mControls[2] = pActionMappingDesc->mDeviceButtons[2];
@@ -2560,6 +2560,45 @@ struct InputSystemImpl: public gainput::InputListener
 					pControl->mPerformed = 0;
 					break;
 				}
+				case CONTROL_COMPOSITE:
+				{
+					CompositeControl* pControl = (CompositeControl*)control;
+					uint32_t          index = 0;
+					for (; index < pControl->mComposite; ++index)
+						if (deviceButton == pControl->mControls[index])
+							break;
+					
+					const uint32_t axis = index & 1;
+					const float oldValue = pControl->mValue[axis];
+					pControl->mValue[axis] = newValue;
+					if ( newValue == oldValue ) {
+						continue;
+					}
+					else if ( oldValue == 0.0 ) {
+						ctx.mPhase = INPUT_ACTION_PHASE_STARTED;
+						pControl->mPressedVal[index] = 1;
+						pControl->mStarted = 1;
+					}
+					else if ( newValue == 0.0 ) {
+						ctx.mPhase = INPUT_ACTION_PHASE_CANCELED;
+						pControl->mPressedVal[index] = 0;
+						pControl->mPerformed[index] = 0;
+						bool anyPressed = false;
+						for (uint32_t i = 0; i < pControl->mComposite; ++i ) {
+							anyPressed |= pControl->mPressedVal[ i ] != 0;
+						}						
+						if (!anyPressed)
+							pControl->mStarted = 0;
+					} 
+					else {
+						ctx.mPhase = INPUT_ACTION_PHASE_UPDATED;
+						pControl->mPerformed[index] = 1;
+					}
+					ctx.mFloat = pControl->mValue[0] - pControl->mValue[1];
+					executeNext = pDesc->pFunction(&ctx) && executeNext;
+					break;
+				}
+
 #if TOUCH_INPUT
 				case CONTROL_GESTURE:
 				{
@@ -3064,6 +3103,8 @@ void addDefaultActionMappings()
 		// Camera actions
 		{INPUT_ACTION_MAPPING_COMPOSITE, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, DefaultInputActions::TRANSLATE_CAMERA, {KeyboardButton::KEYBOARD_BUTTON_D, KeyboardButton::KEYBOARD_BUTTON_A, KeyboardButton::KEYBOARD_BUTTON_W, KeyboardButton::KEYBOARD_BUTTON_S}},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, DefaultInputActions::TRANSLATE_CAMERA, {GamepadButton::GAMEPAD_BUTTON_LEFT_STICK_X}, 2},
+		{INPUT_ACTION_MAPPING_COMPOSITE, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, DefaultInputActions::TRANSLATE_CAMERA_VERTICAL, {KeyboardButton::KEYBOARD_BUTTON_E, KeyboardButton::KEYBOARD_BUTTON_Q}, 2, 1, 0, 0, 0, 0.0f, AREA_LEFT, false, true},
+		{INPUT_ACTION_MAPPING_COMPOSITE, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, DefaultInputActions::TRANSLATE_CAMERA_VERTICAL, {GamepadButton::GAMEPAD_BUTTON_AXIS_5, GamepadButton::GAMEPAD_BUTTON_AXIS_4}, 2, 1, 0, 0, 0, 0.0f, AREA_LEFT, false, true},
 		{INPUT_ACTION_MAPPING_TOUCH_VIRTUAL_JOYSTICK, INPUT_ACTION_MAPPING_TARGET_TOUCH, DefaultInputActions::TRANSLATE_CAMERA, {}, 1, 1, 0, 20.f, 200.f, 1.f, AREA_LEFT},
 		{INPUT_ACTION_MAPPING_COMPOSITE, INPUT_ACTION_MAPPING_TARGET_KEYBOARD, DefaultInputActions::ROTATE_CAMERA, {KeyboardButton::KEYBOARD_BUTTON_L, KeyboardButton::KEYBOARD_BUTTON_J, KeyboardButton::KEYBOARD_BUTTON_I, KeyboardButton::KEYBOARD_BUTTON_K}},
 		{INPUT_ACTION_MAPPING_NORMAL, INPUT_ACTION_MAPPING_TARGET_CONTROLLER, DefaultInputActions::ROTATE_CAMERA, {GamepadButton::GAMEPAD_BUTTON_RIGHT_STICK_X}, 2},
