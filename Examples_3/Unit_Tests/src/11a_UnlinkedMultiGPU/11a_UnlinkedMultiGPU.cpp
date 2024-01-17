@@ -1219,7 +1219,7 @@ public:
 			const uint32_t previousFrameIndex = (gFrameIndex + gDataBufferCount - gFrameLatency) % gDataBufferCount;
 			Semaphore* uploadCompleteSemaphore = gMultiGPUCurrent ? getLastSemaphoreSubmitted(0) : gGraphicsCmdRing[1].pSemaphores[previousFrameIndex][0];
 			Semaphore* pRenderCompleteSemaphore = gGraphicsCmdRing[0].pSemaphores[gFrameIndex][0];
-			Semaphore* ppWaitSemaphores[] = { flushUpdateDesc[0].pOutSubmittedSemaphore, flushUpdateDesc[1].pOutSubmittedSemaphore, pImageAcquiredSemaphore, uploadCompleteSemaphore };
+			Semaphore* ppWaitSemaphores[] = { flushUpdateDesc[0].pOutSubmittedSemaphore, pImageAcquiredSemaphore, uploadCompleteSemaphore };
 			Fence* pRenderCompleteFence = gGraphicsCmdRing[0].pFences[gFrameIndex][0];
 
 			QueueSubmitDesc submitDesc = {};
@@ -1227,10 +1227,7 @@ public:
 			submitDesc.ppCmds = &cmd;
 			submitDesc.pSignalFence = pRenderCompleteFence;
 			submitDesc.ppWaitSemaphores = ppWaitSemaphores;
-			if (uploadCompleteSemaphore)
-				submitDesc.mWaitSemaphoreCount = 4;
-			else
-				submitDesc.mWaitSemaphoreCount = 3;
+			submitDesc.mWaitSemaphoreCount = uploadCompleteSemaphore ? 3 : 2;
 			submitDesc.mSignalSemaphoreCount = 1;
 			submitDesc.ppSignalSemaphores = &pRenderCompleteSemaphore;
 			queueSubmit(pGraphicsQueue[0], &submitDesc);
