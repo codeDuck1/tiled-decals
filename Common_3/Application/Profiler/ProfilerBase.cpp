@@ -1900,7 +1900,10 @@ void initProfiler(ProfilerDesc* pDesc)
 	//store active gpu settings
 	ProfileGet()->pGpuSettings = &pDesc->pRenderer->pGpu->mSettings;
 
-	snprintf(gGpuProfileTitleText, sizeof(gGpuProfileTitleText), "%s \t\t\t\t Driver: %s", pDesc->pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName,
+	// gpu profiler title text
+	snprintf(gGpuProfileTitleText, sizeof(gGpuProfileTitleText),
+		"%s \t\t\t\t Driver: %s",
+		pDesc->pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName,
 		pDesc->pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
 #endif
 

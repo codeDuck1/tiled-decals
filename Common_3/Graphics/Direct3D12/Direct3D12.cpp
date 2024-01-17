@@ -1931,6 +1931,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_ALL;
 	gpuSettings.mWaveOpsSupportedStageFlags = SHADER_STAGE_ALL_GRAPHICS | SHADER_STAGE_COMP;
 #endif
+
 	gpuSettings.mGpuBreadcrumbs = true;
 	gpuSettings.mHDRSupported = true;
 	gpuSettings.mIndirectRootConstant = true;
@@ -1981,6 +1982,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 		break;
 	default:
 		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
+		snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", "1.0");
 		break;
 	}
 
