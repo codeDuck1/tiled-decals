@@ -55,7 +55,7 @@ extern "C"
 		HRESULT hres = (exp);                                                  \
 		if (!SUCCEEDED(hres))                                                  \
 		{                                                                      \
-			LOGF(eERROR, "%s: FAILED with HRESULT: %u", #exp, (uint32_t)hres); \
+			LOGF(eERROR, "%s: FAILED with HRESULT: 0x%X", #exp, (uint32_t)hres); \
 			ASSERT(false);                                                     \
 		}                                                                      \
 	} while (0)
