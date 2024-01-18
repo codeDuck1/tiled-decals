@@ -1301,3 +1301,6 @@
 0x7a0d; 0x6; High; Xbox Scarlett Lockhart;
 0x7a0d; 0x7; Ultra; Xbox Scarlett Anaconda;
 0x7a0d; 0x8; Ultra; Xbox Scarlett Devkit;
+
+# Nintendo Switch
+0x10de; 0x92bb03d7; Medium; NVIDIA Tegra/Nintendo Switch (nvgpu)

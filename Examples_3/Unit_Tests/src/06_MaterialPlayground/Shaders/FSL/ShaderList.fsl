@@ -25,6 +25,14 @@
 #define SAMPLE_DELTA 0.25f
 #include "computeIrradianceMap.comp.fsl"
 #end
+#comp computeIrradianceMap_SAMPLE_DELTA_0125.comp
+#define SAMPLE_DELTA 0.125f
+#include "computeIrradianceMap.comp.fsl"
+#end
+#comp computeIrradianceMap_SAMPLE_DELTA_005.comp
+#define SAMPLE_DELTA 0.05f
+#include "computeIrradianceMap.comp.fsl"
+#end
 #comp computeIrradianceMap_SAMPLE_DELTA_0025.comp
 #define SAMPLE_DELTA 0.025f
 #include "computeIrradianceMap.comp.fsl"

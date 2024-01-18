@@ -808,7 +808,7 @@ static void dumpLeakReport(void)
 			memset(&fh, 0, sizeof fh);
 	}
 
-#if defined(__linux__) || defined(_WINDOWS)
+#if defined(__linux__) || defined(_WINDOWS) || defined(NX64)
 	// #VK_NOTE: Vulkan driver leak workaround
 	// When using validation layer + debug utils, some NVIDIA drivers are leaking memory which triggers leak report
 	// since we provide our allocation callbacks (which use tf_malloc) to Vulkan driver
