@@ -2305,18 +2305,21 @@ class ScreenSpaceReflections: public IApp
 			textureBarriers[0] = { pSSSR_DepthHierarchy, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 			cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
 
+			cmdBindPipeline(cmd, pCopyDepthPipeline);
+			cmdBindDescriptorSet(cmd, 0, pDescriptorCopyDepth);
+			cmdDispatch(cmd, dim_x, dim_y, 1);
+
 			if (gUseSPD)
 			{
+				textureBarriers[0] = { pSSSR_DepthHierarchy, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+				cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
+
 				cmdBindPipeline(cmd, pSPDPipeline);
 				cmdBindDescriptorSet(cmd, 0, pDescriptorSPD);
 				cmdDispatch(cmd, (pDepthBuffer->mWidth + 63) / 64, (pDepthBuffer->mHeight + 63) / 64, pSceneBuffer->mArraySize);
 			}
 			else
 			{
-				cmdBindPipeline(cmd, pCopyDepthPipeline);
-				cmdBindDescriptorSet(cmd, 0, pDescriptorCopyDepth);
-				cmdDispatch(cmd, dim_x, dim_y, 1);
-
 				uint32_t mipSizeX = 1 << (uint32_t)ceil(log2((float)pDepthBuffer->mWidth));
 				uint32_t mipSizeY = 1 << (uint32_t)ceil(log2((float)pDepthBuffer->mHeight));
 				cmdBindPipeline(cmd, pGenerateMipPipeline);
