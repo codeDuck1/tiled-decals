@@ -230,7 +230,7 @@ class Platform(Enum):
         else:
             raise RuntimeError(f'Invalid platform `{self}`')
 
-    def ext_exe(self) -> str:
+    def ext_exe(self, config: str = "Debug") -> str:
         if self == Platform.Win10 or self == Platform.XboxS or self == Platform.XboxOne:
             return 'exe'
         elif self == Platform.IOS or self == Platform.MacOS:
@@ -238,7 +238,10 @@ class Platform(Enum):
         elif self == Platform.Android or self == Platform.Quest:
             return 'apk'
         elif self == Platform.Switch:
-            return 'nspd'
+            if config == "Release":
+                return 'nsp'
+            else:
+                return 'nspd'
         elif self == Platform.PS4 or self == Platform.PS5:
             return 'elf'
         else:
@@ -324,8 +327,8 @@ class Project(Enum):
             sub_dir = 'Resources'
         return platform.root() / self.dir() / sub_dir
 
-    def exes(self, platform: Platform, matching: Optional[str] = None) -> List[Path]:
-        files = files_with_ext(platform.ext_exe(), self.root(platform))
+    def exes(self, platform: Platform, config: str, matching: Optional[str] = None) -> List[Path]:
+        files = files_with_ext(platform.ext_exe(config), self.root(platform))
         if matching is not None:
             matches = matching.split('|')
             result = [f for f in files if any(x in f.name for x in matches)]
@@ -1016,18 +1019,23 @@ class Switch(Device):
         tools = NINTENDO_SDK / 'Tools' / 'CommandLineTools'
         #ctrl = tools / 'ControlTarget.exe'
         #read_log = execute(f'{ctrl} read-log', wait=False)
+        timeout = MAX_IDLE_TIME
+        if "Debug" in str(exe.absolute()):
+            # Add additional time for debug builds
+            timeout += 30
+
         try:
             return execute([
                 str(tools / 'RunOnTarget.exe'),
                 f'{exe.absolute()}',
                 '--failure-timeout',
-                str(MAX_IDLE_TIME),
+                str(timeout),
                 '--pattern-failure-exit',
                 '\"Assert|Break|Panic|Halt|Fatal|GpuCoreDumper\"',
                 '--',
                 f'{Switch.dump_dir()}',
                 *args.split()
-            ], timeout=MAX_IDLE_TIME, cwd=Path.cwd())            
+            ], timeout=timeout, cwd=Path.cwd())
         finally:
             #read_log.send_signal(signal.SIGTERM)
             #read_log.wait()
@@ -1757,7 +1765,7 @@ def test_all(
         ])
 
     tests = []
-    exes = project.exes(platform, subprojects)
+    exes = project.exes(platform, config, subprojects)
     if config is not None:
         if config != 'Debug' and config != 'Release':
             print(f'config must be `Debug` or `Release`, got `{config}`')

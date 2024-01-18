@@ -3260,30 +3260,30 @@ public:
 		GPUPresetLevel presetLevel = pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel;
 
 		const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
-			"BRDFIntegration_SAMPLES_0.comp",
-			"BRDFIntegration_SAMPLES_0.comp",
-			"BRDFIntegration_SAMPLES_64.comp",
-			"BRDFIntegration_SAMPLES_128.comp",
-			"BRDFIntegration_SAMPLES_256.comp",
-			"BRDFIntegration_SAMPLES_1024.comp"
+			"BRDFIntegration_SAMPLES_0.comp",   //GPU_PRESET_NONE
+			"BRDFIntegration_SAMPLES_0.comp",   //GPU_PRESET_OFFICE
+			"BRDFIntegration_SAMPLES_64.comp",  //GPU_PRESET_LOW
+			"BRDFIntegration_SAMPLES_128.comp", //GPU_PRESET_MEDIUM
+			"BRDFIntegration_SAMPLES_256.comp", //GPU_PRESET_HIGH
+			"BRDFIntegration_SAMPLES_1024.comp" //GPU_PRESET_ULTRA
 		};
 
 		const char* irradianceShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
-			"computeIrradianceMap_SAMPLE_DELTA_025.comp",
-			"computeIrradianceMap_SAMPLE_DELTA_025.comp",
-			"computeIrradianceMap_SAMPLE_DELTA_025.comp",
-			"computeIrradianceMap_SAMPLE_DELTA_0025.comp",
-			"computeIrradianceMap_SAMPLE_DELTA_0025.comp",
-			"computeIrradianceMap_SAMPLE_DELTA_0025.comp"
+			"computeIrradianceMap_SAMPLE_DELTA_025.comp",  //GPU_PRESET_NONE
+			"computeIrradianceMap_SAMPLE_DELTA_025.comp",  //GPU_PRESET_OFFICE
+			"computeIrradianceMap_SAMPLE_DELTA_025.comp",  //GPU_PRESET_LOW
+			"computeIrradianceMap_SAMPLE_DELTA_0125.comp", //GPU_PRESET_MEDIUM
+			"computeIrradianceMap_SAMPLE_DELTA_005.comp",  //GPU_PRESET_HIGH
+			"computeIrradianceMap_SAMPLE_DELTA_0025.comp"  //GPU_PRESET_ULTRA
 		};
 
 		const char* specularShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
-			"computeSpecularMap_SAMPLES_0.comp",
-			"computeSpecularMap_SAMPLES_0.comp",
-			"computeSpecularMap_SAMPLES_64.comp",
-			"computeSpecularMap_SAMPLES_128.comp",
-			"computeSpecularMap_SAMPLES_256.comp",
-			"computeSpecularMap_SAMPLES_1024.comp"
+			"computeSpecularMap_SAMPLES_0.comp",    //GPU_PRESET_NONE
+			"computeSpecularMap_SAMPLES_0.comp",    //GPU_PRESET_OFFICE
+			"computeSpecularMap_SAMPLES_64.comp",   //GPU_PRESET_LOW
+			"computeSpecularMap_SAMPLES_128.comp",  //GPU_PRESET_MEDIUM
+			"computeSpecularMap_SAMPLES_256.comp",  //GPU_PRESET_HIGH
+			"computeSpecularMap_SAMPLES_1024.comp"  //GPU_PRESET_ULTRA
 		};
 
 		ShaderLoadDesc brdfIntegrationShaderDesc = {};

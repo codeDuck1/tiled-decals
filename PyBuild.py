@@ -2255,11 +2255,18 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	shutil.rmtree(dumpDirectory, ignore_errors=True)
 	os.makedirs(dumpDirectory, exist_ok=True)
 
-	#get paths for exe in Loose folder
-	projects = GetFilesPathByExtension("./Switch/Examples_3","nspd",True)
-	fileList = []
-
 	config = "Debug" if sanitizer_pass else "Release"
+
+	#get paths for exe in Loose folder
+	if config == "Release":
+		executableType = "nsp"
+		isDirectory = False
+	else:
+		executableType = "nspd"
+		isDirectory = True
+
+	projects = GetFilesPathByExtension("./Switch/Examples_3",executableType,isDirectory)
+	fileList = []
 
 	for proj in projects:
 		if "NX Visual Studio 2019" in proj and config in proj:
