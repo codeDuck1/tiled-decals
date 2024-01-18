@@ -2529,7 +2529,6 @@ const CFStringRef util_mtl_colorspace(ColorSpace colorSpace)
 
 static void util_set_colorspace(SwapChain* pSwapChain, ColorSpace colorSpace)
 {
-#ifdef ENABLE_EXTENDED_DYNAMIC_RANGE_CONTENT
 	if (MTL_HDR_SUPPORTED)
 	{
 		CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
@@ -2543,7 +2542,6 @@ static void util_set_colorspace(SwapChain* pSwapChain, ColorSpace colorSpace)
 			CGColorSpaceRelease(colorspace);
 		}
 	}
-#endif
 }
 
 void mtl_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
