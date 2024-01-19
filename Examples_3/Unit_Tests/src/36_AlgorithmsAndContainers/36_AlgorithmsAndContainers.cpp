@@ -144,9 +144,6 @@ int testMatrices()
 {
 	// All projection matrices map Z into [0, 1] range.
 	// That includes all LH and RH projection matrices.
-
-	// exclude PS4 and PS5 (they don't have RH functions)
-#if defined(TARGET_IOS) || defined(__ANDROID__) || defined(NX64) || defined(_WINDOWS) || defined(XBOX) || defined(__APPLE__) || defined(__linux__)
 	// float
 	{
 		Matrix4 viewLHMatrix = Matrix4::lookAtLH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, 100.0f), Vector3(0.0f, 1.0f, 0.0f));
@@ -230,7 +227,6 @@ int testMatrices()
 				return 1;
 		}
 	}
-#endif
 
 	return 0;
 }

@@ -66,7 +66,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "19_CodeHotReload_Main", "19
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "19a_CodeHotReload_Game", "19_CodeHotReload\19a_CodeHotReload_Game.vcxproj", "{E30C0CD3-397E-4825-AB2E-24FA526730C9}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Internal Tests", "Internal Tests", "{7E8FF92C-A839-4B41-BEB5-3309CD38B4C2}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Functional Tests", "Functional Tests", "{7E8FF92C-A839-4B41-BEB5-3309CD38B4C2}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "36_AlgorithmsAndContainers", "36_AlgorithmsAndContainers\36_AlgorithmsAndContainers.vcxproj", "{5565CB2E-BC6F-4038-B957-2BF1BE1B7A5D}"
 EndProject

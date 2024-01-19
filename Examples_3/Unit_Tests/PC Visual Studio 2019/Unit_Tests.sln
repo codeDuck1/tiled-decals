@@ -157,7 +157,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AssetPipelineCmd", "..\..\.
 		{EE1F0FC8-40F5-476A-8553-C8175B343BEE} = {EE1F0FC8-40F5-476A-8553-C8175B343BEE}
 	EndProjectSection
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Internal Tests", "Internal Tests", "{3657BCDC-8562-4433-849E-AF6AA7D7A529}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Functional Tests", "Functional Tests", "{3657BCDC-8562-4433-849E-AF6AA7D7A529}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "36_AlgorithmsAndContainers", "36_AlgorithmsAndContainers.vcxproj", "{BD99E69F-7A68-4E06-9DB5-2D30E6192398}"
 	ProjectSection(ProjectDependencies) = postProject

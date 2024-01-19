@@ -6,7 +6,7 @@
    </FileRef>
    <Group
       location = "container:"
-      name = "Internal Tests">
+      name = "Functional Tests">
       <FileRef
          location = "group:36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.xcodeproj">
       </FileRef>
