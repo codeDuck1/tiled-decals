@@ -336,7 +336,7 @@ class Project(Enum):
             result = files
         
         if platform == Platform.Android:
-            return [x for x in result if 'outputs' in str(x)]
+            return [x for x in result if 'intermediates' in str(x)]
         elif platform == Platform.XboxOne or platform == Platform.XboxS:
             v = 'XboxOne' if platform == Platform.XboxOne else 'Scarlett'
             return [x for x in result if v in str(x) and 'Loose' in str(x)]

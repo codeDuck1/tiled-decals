@@ -58,7 +58,6 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Android-arm64-v8a'">
     <LinkIncremental>true</LinkIncremental>
-    <AndroidExtraGradleArgs>"-PANDROID_APPLICATION_NAME=$(RootNamespace)" "-PANDROID_APPLICATION_LIBRARY_NAME=ForgeGame"</AndroidExtraGradleArgs>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
     <LinkIncremental>false</LinkIncremental>

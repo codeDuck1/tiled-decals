@@ -67,12 +67,12 @@
   <PropertyGroup Condition="'$(ConfigurationType)' == 'Application'">
     <AndroidApkName>$(RootNamespace).apk</AndroidApkName>
     <AndroidGradlePackageOutputName>$(AndroidApkName)</AndroidGradlePackageOutputName>
-    <AndroidApplicationVariant>Debug</AndroidApplicationVariant>
+    <AndroidApplicationVariant>$(Configuration)</AndroidApplicationVariant>
     <AndroidEnablePackaging>true</AndroidEnablePackaging>
     <AndroidApplicationModule>app</AndroidApplicationModule>
     <AndroidGradleBuildOutputDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\AndroidBuild</AndroidGradleBuildOutputDir>
     <AndroidGradleBuildDir>$(IntDir)</AndroidGradleBuildDir>
-    <AndroidExtraGradleArgs>"-PANDROID_APPLICATION_NAME=$(RootNamespace)" "-PANDROID_APPLICATION_LIBRARY_NAME=ForgeGame"</AndroidExtraGradleArgs>
+    <AndroidExtraGradleArgs>"-PANDROID_APPLICATION_NAME=$(RootNamespace)"; "-PANDROID_APPLICATION_LIBRARY_NAME=ForgeGame"</AndroidExtraGradleArgs>
   </PropertyGroup>
 
   <ItemDefinitionGroup Condition="'$(ConfigurationType)' == 'Application'">

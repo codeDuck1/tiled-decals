@@ -11,6 +11,7 @@
               android:configChanges="orientation|keyboardHidden"
               android:screenOrientation="landscape"
               android:resizeableActivity="true"
+              android:exported="true"
               android:theme="@style/AppTheme">
               <meta-data android:name="android.app.lib_name"
                  android:value="@string/lib_name" />
