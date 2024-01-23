@@ -2812,7 +2812,9 @@ def TestAndroidProjects(benchmarkFrames, quest):
 	fileList = []
 
 	for proj in projects:
-		if solutionDir in proj and "Release" in proj and "Packaging" not in proj and "debug" not in proj.lower():
+		if solutionDir in proj and "Release" in proj and "Packaging" not in proj and "debug" not in proj.lower() and "intermediates" not in proj.lower():
+			if arguments.printsteps:
+				print(f'\tAndroid: Found "{proj}"', file=sys.stderr)
 			fileList.append(proj)
 
 	for proj in fileList:
