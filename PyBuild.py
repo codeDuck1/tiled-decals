@@ -871,19 +871,25 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 	appsToTest = []
 
 	config = "Debug" if sanitizer_pass else "Release"
-	projects_with_validation_layer_issues = [
-		'Aura',
-		'Visibility_Buffer',
-		'09_LightShadowPlayground',
-		'09a_HybridRaytracing',
-		'10_ScreenSpaceReflections',
-		'15a_VisibilityBufferOIT',
-		# Random failures - need to double check
-		# '06_MaterialPlayground',
-		# '15a_VisibilityBufferOIT',
-		# '16_RayTracing',
-		# '21_Animations',
-	]
+
+	#macOS versions that are currently being tested in Jenkins Pipelines
+	macOS_test_versions = ["11.7.10", "14.2.1"]
+
+	disable_shader_validation_for_projects = dict()
+	# Need to disable shader validation for tests that use ICBs
+	# ICBs don't support shader validation.
+	for test_version in macOS_test_versions:		
+		disable_shader_validation_for_projects[test_version] = [
+			'Aura',
+			'Visibility_Buffer',
+			'09_LightShadowPlayground',
+			'09a_HybridRaytracing',
+			'10_ScreenSpaceReflections',
+			'15a_VisibilityBufferOIT',
+		]
+
+	#version specific disables
+	disable_shader_validation_for_projects["11.7.10"].extend(["03_MultiThread", "Ephemeris"])
 
 	for proj in projects:
 		if config in proj or 'BinSanitizers' in proj:
@@ -1058,16 +1064,28 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 
 			#Always enable API validation
 			os.environ['MTL_DEBUG_LAYER'] = '1'
-			os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'assert'
+
+			os.environ['SYSTEM_VERSION_COMPAT'] = '0'
+			os_version_str = subprocess.check_output("sw_vers").decode()
+			os_version = str(os_version_str.splitlines()[1].split(':')[1]).replace('\t', '')
+			if not "11.7.10" in os_version:
+				#Bug in Metal on macOS 11.7.10 which causes a crash if we set this environment variable.
+				# Default behavior is to assert so explicitly setting this is not required. 
+				os.environ['MTL_DEBUG_LAYER_ERROR_MODE'] = 'assert'
+
 			os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
 
-			# For macOS arm64, don't enable shader validation for certain UTs that have issues
-			if not (os.uname().machine == "arm64") or filename not in projects_with_validation_layer_issues:
+			# Don't enable shader validation for certain UTs that have issues
+			if filename not in disable_shader_validation_for_projects[os_version]:
 				os.environ['MTL_SHADER_VALIDATION'] = '1'
 				os.environ['MTL_SHADER_VALIDATION_ENABLE_ERROR_REPORTING'] = '1'
 				os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
 			# disable os crash dialog
 			subprocess.run('defaults write com.apple.CrashReporter DialogType none'.split())
+
+			#Some UTs causes a window popup that hangs the pipeline
+			cmd_str = "defaults write -app \'" + app + "\' NSQuitAlwaysKeepsWindows -bool false"
+			subprocess.check_output(cmd_str, shell=True)
 
 			retCode = ExecuteTest(command, filename, False, check_ub_error=True)
 
