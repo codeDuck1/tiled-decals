@@ -208,7 +208,7 @@ typedef struct WindowDesc
 
 	bool    mCursorHidden;
 	int32_t mCursorInsideWindow;
-	bool    mCursorClipped;
+	bool    mCursorCaptured;
 	bool    mMinimizeRequested;
 
 #if WINDOW_DETAILS

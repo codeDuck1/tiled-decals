@@ -2491,7 +2491,7 @@ void platformUpdateUserInterface(float deltaTime)
 
 			if (pComponent->pPreProcessCallback)
 				pComponent->pPreProcessCallback(pComponent->pUserData);
-
+			
 			bool result = ImGui::Begin(title, pCloseButtonActiveValue, guiWinFlags);
 			if (result)
 			{
