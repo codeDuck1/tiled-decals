@@ -615,7 +615,6 @@ bool any(float3 x) { return any(x!= 0.0f); }
 #define OUTPUT_CONTROL_POINTS(X)
 #define MAX_TESS_FACTOR(X)
 
-#define INDIRECT_DRAW()
 #define SET_OUTPUT_FORMAT(target, fmt)
 #define PS_ZORDER_EARLYZ()
 

@@ -19,7 +19,7 @@
 #include "imgui.frag.fsl"
 #end
 
-#vert FT_MULTIVIEW imgui.vert
+#vert FT_VDP FT_MULTIVIEW imgui.vert
 #include "imgui.vert.fsl"
 #end
 

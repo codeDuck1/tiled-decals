@@ -837,7 +837,6 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 #define EndPSInterlock()
 #endif
 
-#define INDIRECT_DRAW()
 #define SET_OUTPUT_FORMAT(target, fmt)
 #define PS_ZORDER_EARLYZ()
 

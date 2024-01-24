@@ -2,7 +2,7 @@
 #include "Graph.frag.fsl"
 #end
 
-#vert Graph.vert
+#vert FT_VDP Graph.vert
 #include "Graph.vert.fsl"
 #end
 
@@ -10,7 +10,7 @@
 #include "Particle.frag.fsl"
 #end
 
-#vert FT_MULTIVIEW Particle.vert
+#vert FT_VDP FT_MULTIVIEW Particle.vert
 #include "Particle.vert.fsl"
 #end
 

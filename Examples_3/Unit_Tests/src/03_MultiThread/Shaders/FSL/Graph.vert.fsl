@@ -34,8 +34,6 @@ STRUCT(VSOutput)
 	DATA(float4, Color,    COLOR);
 };
 
-INDIRECT_DRAW()
-
 VSOutput VS_MAIN( VSInput In )
 {
     INIT_MAIN;

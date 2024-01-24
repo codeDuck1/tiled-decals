@@ -78,7 +78,8 @@ class Features(Enum):
     VRS = 2,
     MULTIVIEW = 3,
     NO_AB = 5,
-    ICB = 6,
+    ICB = 6, # indirect command
+    VDP, = 7, # Vertex Draw Parameters
 
 feature_mask = { f: [] for f in Features }
 feature_mask[Features.MULTIVIEW] = [Platforms.QUEST]
