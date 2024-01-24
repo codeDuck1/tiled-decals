@@ -48,8 +48,6 @@ STRUCT(VSOutput)
 	DATA(float3, pos,    POSITION);
 };
 
-INDIRECT_DRAW()
-
 VSOutput VS_MAIN( VSInput In )
 {
     INIT_MAIN;

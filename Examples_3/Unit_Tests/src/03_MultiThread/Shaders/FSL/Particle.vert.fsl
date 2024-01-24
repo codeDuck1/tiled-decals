@@ -37,8 +37,6 @@ STRUCT(VSOutput)
 	DATA(float, TexCoord, TEXCOORD);
 };
 
-INDIRECT_DRAW()
-
 VSOutput VS_MAIN( VSInput In )
 {
     INIT_MAIN;

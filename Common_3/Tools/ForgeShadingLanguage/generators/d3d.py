@@ -25,7 +25,7 @@
 from utils import Stages, DescriptorSets, WaveopsFlags, ShaderBinary, Platforms, iter_lines
 from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, is_groupshared_decl
 from utils import getMacroFirstArg, getHeader, getShader, getMacro, platform_langs, get_whitespace
-from utils import get_fn_table
+from utils import get_fn_table, Features
 import os, re
 
 def direct3d11(*args):
@@ -251,9 +251,9 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
                         line = line.replace(line[l1: l0+len('SV_PRIMITIVEID')], '')
 
             if pssl:
-                for dtype, darg in shader.flat_args:
-                    if 'SV_INSTANCEID' in dtype.upper():
-                        shader_src += pssl.set_indirect_draw()
+                if Features.ICB in binary.features or Features.VDP in binary.features:
+                    shader_src += pssl.set_indirect_draw()
+                    shader_src += pssl.set_apply_index_instance_offset()
 
         if 'INIT_MAIN' in line:
             ws = get_whitespace(line)
@@ -300,11 +300,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
             if 'EndPSInterlock();' in line:
                 line = line.replace('EndPSInterlock();', pssl.apply_end_ps_interlock())
-
-        if 'INDIRECT_DRAW(' in line:
-            if pssl:
-                shader_src += pssl.set_indirect_draw()
-            line = '//' + line
 
         if 'SET_OUTPUT_FORMAT(' in line:
             if pssl:
