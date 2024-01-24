@@ -1,7 +1,7 @@
 [submodule "Art"]
 	path = Art
 	url = ../Art.git
-	branch = master
+	branch = copyright_update
 [submodule "Documents"]
 	path = Documents
 	url = ../../Private/Documents.git
@@ -9,27 +9,27 @@
 [submodule "Jenkins"]
 	path = Jenkins
 	url = ../../Private/Jenkins.git
-	branch = master
+	branch = copyright_update
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = master
+	branch = copyright_update
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = master
+	branch = copyright_update
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = master
+	branch = copyright_update
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = master
+	branch = copyright_update
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git
-	branch = master
+	branch = copyright_update
 [submodule "Common_3/Graphics/ThirdParty/PrivateNvidia"]
 	path = Common_3/Graphics/ThirdParty/PrivateNvidia
 	url = ../../Private/PrivateNvidia.git
@@ -39,7 +39,7 @@
 	url = ../../Private/OculusMobileSDK.git
 	branch = master
 
-#Custom-Middleware/Ephemeris : master
+#Custom-Middleware/Ephemeris : copyright_update
 ## Custom-Middleware Repo next to Forge. Used by Jenkins.
 
 #JenkinsReferenceImages : master

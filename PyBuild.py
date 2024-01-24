@@ -1,5 +1,5 @@
 ﻿#!/usr/bin/python
-# Copyright (c) 2017-2023 The Forge Interactive Inc.
+# Copyright (c) 2017-2024 The Forge Interactive Inc.
 #
 # This file is part of The-Forge
 # (see https://github.com/ConfettiFX/The-Forge).
@@ -3656,7 +3656,7 @@ def CheckCopyright(directory_path):
 
 	# Please don't just put this line in the file, put the entire copyright notice copied from some file
 	copyright_lines = [
-		"Copyright (c) 2017-2023 The Forge Interactive Inc."
+		"Copyright (c) 2017-2024 The Forge Interactive Inc."
 	]
 
 	exclude = [
