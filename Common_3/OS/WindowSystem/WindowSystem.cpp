@@ -184,10 +184,10 @@ void wndShowCursor()
 	showCursor(); 
 }
 
-void wndUpdateClipCursor(void* pUserData)
+void wndUpdateCaptureCursor(void* pUserData)
 {
 #ifdef ENABLE_FORGE_INPUT
-	setEnableCaptureInput(pWindowRef->mCursorClipped);
+	setEnableCaptureInput(pWindowRef->mCursorCaptured);
 #endif
 }
 
@@ -678,12 +678,12 @@ void platformSetupWindowSystemUI(IApp* pApp)
 	inputControlsWidgets[CONTROLS_INSIDE_WINDOW_YES_WIDGET]->mType = WIDGET_TYPE_RADIO_BUTTON;
 
 	CheckboxWidget bClipCursor;
-	bClipCursor.pData = &pWindowRef->mCursorClipped;
+	bClipCursor.pData = &pWindowRef->mCursorCaptured;
 
-	strcpy(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->mLabel, "Clip Cursor to Window");
+	strcpy(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->mLabel, "Capture cursor");
 	inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->pWidget = &bClipCursor;
 	inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->mType = WIDGET_TYPE_CHECKBOX;
-	uiSetWidgetOnEditedCallback(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET], nullptr, wndUpdateClipCursor);
+	uiSetWidgetOnEditedCallback(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET], nullptr, wndUpdateCaptureCursor);
 
 	REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Cursor", &inputControlsWidget, WIDGET_TYPE_COLLAPSING_HEADER));
 #endif
