@@ -59,6 +59,8 @@
 #include "WindowsStackTraceDump.h"
 #endif
 
+#include "../../Renderer/ShaderServer/ShaderServer.h"
+
 #define elementsOf(a) (sizeof(a) / sizeof((a)[0]))
 
 // App Data
@@ -293,7 +295,6 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
 	uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 	
-	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
 	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
 
 	// API SWITCHING
@@ -708,7 +709,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 		
-		extern bool platformShaderServerShouldQuit(void);
 		if (platformShaderServerShouldQuit())
 			quit = true;
 

@@ -65,6 +65,7 @@
 
 #define CGLTF_IMPLEMENTATION
 #include "ThirdParty/OpenSource/cgltf/cgltf.h"
+#include "../../Renderer/ShaderServer/ShaderServer.h"
 
 // If facing strange gfx issues, corruption, GPU hangs, enable this for verbose logging of resource loading
 #define RESOURCE_LOADER_VERBOSE 0
@@ -4100,7 +4101,6 @@ static bool load_shader_stage_byte_code(
 
 	// NOTE: On some platforms, we might not be allowed to write in the `RD_SHADER_BINARIES` directory.
 	// If we want to load re-compiled binaries, then they must be cached elsewhere and queried here.
-	extern bool platformShaderServerGetBinary(const char* path, void** pByteCode, uint32_t * pByteCodeSize);
 
 	void* pCachedByteCode = NULL;
 	uint32_t cachedByteCodeSize = 0;

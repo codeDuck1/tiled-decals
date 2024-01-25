@@ -481,25 +481,6 @@ typedef struct GamePad
 	}
 } GamePad;
 
-typedef struct ControllerFeedback
-{
-	uint8_t  vibration_left;
-	uint8_t  vibration_right;
-	uint8_t  r;    // led color
-	uint8_t  g;    // led color
-	uint8_t  b;    // led color
-	uint32_t duration_ms;
-	ControllerFeedback()
-	{
-		vibration_left = 0;
-		vibration_right = 0;
-		r = 0;
-		g = 0;
-		b = 0;
-		duration_ms = 0;
-	}
-} ControllerFeedback;
-
 typedef struct GamePadInfo
 {
 	bool                 created;
@@ -1516,8 +1497,8 @@ public:
 		uint8_t buf[32] = {};
 		buf[0] = 0x05;
 		buf[1] = 0xFF;
-		buf[4] = data.vibration_right;
-		buf[5] = data.vibration_left;
+		buf[4] = uint8_t(data.vibration_right);
+		buf[5] = uint8_t(data.vibration_left);
 		buf[6] = cachedFeedBack.r;
 		buf[7] = cachedFeedBack.g;
 		buf[8] = cachedFeedBack.b;

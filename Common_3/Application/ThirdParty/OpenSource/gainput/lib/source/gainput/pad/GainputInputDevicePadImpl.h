@@ -5,6 +5,25 @@
 namespace gainput
 {
 
+typedef struct ControllerFeedback
+{
+	uint16_t  vibration_left;
+	uint16_t  vibration_right;
+	uint8_t  r;    // led color
+	uint8_t  g;    // led color
+	uint8_t  b;    // led color
+	uint32_t duration_ms;
+	ControllerFeedback()
+	{
+		vibration_left = 0;
+		vibration_right = 0;
+		r = 0;
+		g = 0;
+		b = 0;
+		duration_ms = 0;
+	}
+} ControllerFeedback;
+
 class InputDevicePadImpl
 {
 public:
