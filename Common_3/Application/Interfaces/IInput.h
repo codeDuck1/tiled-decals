@@ -647,7 +647,7 @@ typedef struct InputActionContext
 
 	float2*     pPosition = NULL;
 	const bool* pCaptured = NULL;
-	float       mScrollValue = 0.f;
+	int32_t     mScrollValue = 0;
 	uint32_t    mActionId = UINT_MAX;
 	/// What phase is the action currently in
 	uint8_t mPhase = INPUT_ACTION_PHASE_ENDED;
