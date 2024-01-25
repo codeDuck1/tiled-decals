@@ -22,18 +22,6 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{2473f081-29b4-414e-82a5-cc7fa0148492}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src">
-      <UniqueIdentifier>{e05fa981-f5b2-4c2d-96d9-62d6730d1889}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer">
-      <UniqueIdentifier>{e50aaa84-ac25-4ad6-8af8-43433338b140}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Resources\ResourceLoader\ThirdParty\OpenSource">
-      <UniqueIdentifier>{e6b79daa-a330-4b7d-ace8-0c1474f6fa04}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Resources\ResourceLoader\ThirdParty">
-      <UniqueIdentifier>{eba427fa-d371-4634-9c91-5ecf809c5e81}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Graphics\Interfaces">
       <UniqueIdentifier>{d4b4c524-73f1-4ddc-9a4b-ec953b0e2fb4}</UniqueIdentifier>
     </Filter>
@@ -71,21 +59,6 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
       <Filter>Resources\ResourceLoader</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
-      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
-      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
-      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
-      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
-      <Filter>Resources\ResourceLoader\ThirdParty\OpenSource\meshoptimizer\src</Filter>
     </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.h">
       <Filter>Graphics</Filter>

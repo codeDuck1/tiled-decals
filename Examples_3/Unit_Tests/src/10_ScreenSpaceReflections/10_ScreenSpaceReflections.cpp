@@ -1236,7 +1236,6 @@ class ScreenSpaceReflections: public IApp
 		GeometryLoadDesc sceneLoadDesc = {};
 		sceneLoadDesc.pVertexLayout = &gVertexLayoutModel;
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
-		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 		
 		gSanMiguelModelMat = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();

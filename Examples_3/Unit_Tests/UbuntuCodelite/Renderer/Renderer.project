@@ -37,15 +37,6 @@
     <File Name="../../../../Common_3/Graphics/Vulkan/VulkanRaytracing.cpp"/>
     <File Name="../../../../Common_3/Graphics/Vulkan/VulkanShaderReflection.cpp"/>
   </VirtualDirectory>
-  <VirtualDirectory Name="Dependencies">
-    <VirtualDirectory Name="meshoptimizer">
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/indexgenerator.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/overdrawoptimizer.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp"/>
-      <File Name="../../../../Common_3/Resources/ResourceLoader/ThirdParty/OpenSource/meshoptimizer/src/vfetchoptimizer.cpp"/>
-    </VirtualDirectory>
-  </VirtualDirectory>
   <Dependencies Name="Debug"/>
   <Dependencies Name="Release"/>
   <Settings Type="Static Library">

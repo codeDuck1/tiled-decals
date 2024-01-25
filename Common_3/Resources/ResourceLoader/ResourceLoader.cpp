@@ -32,10 +32,6 @@
 #include "ThirdParty/OpenSource/tinyimageformat/tinyimageformat_bits.h"
 #include "ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
-#if defined(ENABLE_MESHOPTIMIZER)
-#include "ThirdParty/OpenSource/meshoptimizer/src/meshoptimizer.h"
-#endif
-
 #define TINYKTX_IMPLEMENTATION
 #include "ThirdParty/OpenSource/tinyktx/tinyktx.h"
 
@@ -1578,147 +1574,6 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 	return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 }
 
-#if defined(ENABLE_MESHOPTIMIZER)
-static void
-geomOptimize(Geometry* geom, MeshOptimizerFlags optimizationFlags, BufferUpdateDesc& indexUpdateDesc, BufferUpdateDesc* vertexUpdateDesc, uint32_t positionBinding, void* positionPointer)
-{
-	if (optimizationFlags == MESH_OPTIMIZATION_FLAG_OFF || !geom)
-		return;
-
-	size_t optimizerScratchSize = 128 * 1024 * 1024;
-	size_t remapSize = (geom->mVertexCount * sizeof(uint32_t));
-
-	uint32_t* optimizerScratch = (uint32_t*)tf_malloc(optimizerScratchSize);
-	uint32_t* remap = (uint32_t*)tf_malloc(remapSize);
-
-	meshopt_SetScratchMemory(optimizerScratchSize, optimizerScratch);
-
-	meshopt_Stream streams[MAX_VERTEX_BINDINGS];
-	uint32_t validStreamCount = 0;
-	for (size_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
-	{
-		if (!geom->mVertexStrides[i])
-			continue;
-
-		streams[validStreamCount].data = vertexUpdateDesc[i].pMappedData;
-		streams[validStreamCount].size = geom->mVertexStrides[i];
-		streams[validStreamCount].stride = geom->mVertexStrides[i];
-		
-		validStreamCount++;
-	}
-	// Remap functions expect the same vertex count passed when generating the map, so we have to set the new vertex count later on 
-	uint32_t newVertCount = 0;
-
-	//generating remap & new vertex/index sets
-	if (geom->mIndexType == INDEX_TYPE_UINT16)
-	{
-		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, validStreamCount);
-		meshopt_remapIndexBuffer((uint16_t*)indexUpdateDesc.pMappedData, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
-	}
-	else
-	{
-		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount, streams, validStreamCount);
-		meshopt_remapIndexBuffer((uint32_t*)indexUpdateDesc.pMappedData, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
-	}
-
-	for (size_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
-	{
-		if (!geom->mVertexStrides[i])
-			continue;
-
-		meshopt_remapVertexBuffer(vertexUpdateDesc[i].pMappedData, vertexUpdateDesc[i].pMappedData, geom->mVertexCount, geom->mVertexStrides[i], remap);
-	}
-
-	geom->mVertexCount = newVertCount;
-
-	//optimize
-	//do we need to optmize per primitive ?
-	///optmizations like overdraw clearly can alter across primitives. but can vertex cache & vertex fetch do it ?
-	if (geom->mIndexType == INDEX_TYPE_UINT16)
-	{
-		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
-		{
-			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
-			{
-				uint16_t* src = &((uint16_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
-				meshopt_optimizeVertexCache(src, src, geom->pDrawArgs[i].mIndexCount, geom->mVertexCount);
-			}
-		}
-		//we can only run this if position data is not packed
-		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && positionPointer)
-		{
-			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
-			{
-				uint16_t* src = &((uint16_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
-
-				const float kThreshold = 1.01f;
-				meshopt_optimizeOverdraw(src, src, geom->pDrawArgs[i].mIndexCount, (float*)positionPointer, geom->mVertexCount, geom->mVertexStrides[positionBinding], kThreshold);
-			}
-		}
-
-		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXFETCH)
-		{
-			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
-			meshopt_remapIndexBuffer((uint16_t*)indexUpdateDesc.pMappedData, (uint16_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
-
-			for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
-			{
-				if (!geom->mVertexStrides[i])
-					continue;
-
-				meshopt_remapVertexBuffer(vertexUpdateDesc[i].pMappedData, vertexUpdateDesc[i].pMappedData, geom->mVertexCount, geom->mVertexStrides[i], remap);
-			}
-		}
-	}
-	else
-	{
-		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
-		{
-			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
-			{
-				uint32_t* src = &((uint32_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
-				meshopt_optimizeVertexCache(src, src, geom->pDrawArgs[i].mIndexCount, geom->mVertexCount);
-			}
-		}
-
-		//we can only run this if position data is not packed
-		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && positionPointer)
-		{
-			for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
-			{
-				uint32_t* src = &((uint32_t*)indexUpdateDesc.pMappedData)[geom->pDrawArgs[i].mStartIndex];
-
-				const float kThreshold = 1.01f;
-				meshopt_optimizeOverdraw(src, src, geom->pDrawArgs[i].mIndexCount, (float*)positionPointer, geom->mVertexCount, geom->mVertexStrides[positionBinding], kThreshold);
-			}
-		}
-
-		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXFETCH)
-		{
-			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, geom->mVertexCount);
-			meshopt_remapIndexBuffer((uint32_t*)indexUpdateDesc.pMappedData, (uint32_t*)indexUpdateDesc.pMappedData, geom->mIndexCount, remap);
-
-			for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
-			{
-				if (!geom->mVertexStrides[i])
-					continue;
-
-				meshopt_remapVertexBuffer(vertexUpdateDesc[i].pMappedData, vertexUpdateDesc[i].pMappedData, geom->mVertexCount, geom->mVertexStrides[i], remap);
-			}
-		}
-	}
-
-	geom->mVertexCount = newVertCount;
-	for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; i++)
-	{
-		vertexUpdateDesc[i].mSize = newVertCount * geom->mVertexStrides[i];
-	}
-
-	meshopt_FreeScratchMemory();
-	tf_free(remap);
-}
-#endif
-
 static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine, GeometryLoadDesc* pDesc, Geometry* geom, uint32_t* indexStride,
                                    BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS], BufferUpdateDesc indexUpdateDesc[1])
 {
@@ -1897,6 +1752,29 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
 		return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
 	}
 
+	if (geom->meshlets.mMeshletCount)
+	{
+		uint64_t meshlets_size = geom->meshlets.mMeshletCount * sizeof * geom->meshlets.mMeshlets;
+		uint64_t meshlets_data_size = geom->meshlets.mMeshletCount * sizeof * geom->meshlets.mMeshletsData;
+		uint64_t vertices_size = geom->meshlets.mVertexCount * sizeof * geom->meshlets.mVertices;
+		uint64_t triangles_size = geom->meshlets.mTriangleCount * sizeof * geom->meshlets.mTriangles;
+
+		uint64_t alloc_size = meshlets_size + meshlets_data_size + vertices_size + triangles_size;
+
+		void* mem = tf_malloc(alloc_size);
+
+		geom->meshlets.mMeshlets = (Meshlet*)mem;
+		geom->meshlets.mMeshletsData = (MeshletData*)(geom->meshlets.mMeshlets + geom->meshlets.mMeshletCount);
+		geom->meshlets.mVertices = (uint32_t*)(geom->meshlets.mMeshletsData + geom->meshlets.mMeshletCount);
+		geom->meshlets.mTriangles = (uint8_t*)(geom->meshlets.mVertices + geom->meshlets.mVertexCount);
+
+		size_t read = fsReadFromStream(&file, mem, alloc_size);
+		if (alloc_size != read)
+		{
+			return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+		}
+	}
+
 	fsCloseStream(&file);
 
 	geom->pDrawArgs = (IndirectDrawIndexArguments*)(geom + 1);    //-V1027
@@ -2055,20 +1933,9 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 	BufferUpdateDesc indexUpdateDesc = {};
 	BufferUpdateDesc vertexUpdateDesc[MAX_VERTEX_BINDINGS] = {};
 
-	//data for overdraw optimization
-	uint32_t positionBinding = 0;
-	void* positionPointer = NULL;
-
 	UploadFunctionResult res = loadGeometryCustomMeshFormat(pRenderer, pCopyEngine, pDesc, vertexUpdateDesc, &indexUpdateDesc);
 	if (res != UPLOAD_FUNCTION_RESULT_COMPLETED)
 		return res;
-
-#if defined(ENABLE_MESHOPTIMIZER)
-	if (!(*pDesc->ppGeometry)->pGeometryBuffer)
-	{
-		geomOptimize(*pDesc->ppGeometry, pDesc->mOptimizationFlags, indexUpdateDesc, vertexUpdateDesc, positionBinding, positionPointer);
-	}
-#endif
 
 	// Upload mesh
 	UploadFunctionResult uploadResult = UPLOAD_FUNCTION_RESULT_COMPLETED;
@@ -3509,6 +3376,7 @@ void removeResource(Geometry* pGeom)
 		}
 	}
 
+	tf_free(pGeom->meshlets.mMeshlets);
 	tf_free(pGeom);
 }
 

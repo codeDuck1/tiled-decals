@@ -42,6 +42,9 @@
 // TressFX
 #include "../../../Resources/AnimationSystem/ThirdParty/OpenSource/TressFX/TressFXAsset.h"
 
+// Meshoptimizer
+#include "../../ThirdParty/OpenSource/meshoptimizer/src/meshoptimizer.h"
+
 #ifdef ENABLE_ASSET_PIPELINE_CGLTF_WRITE_IMPLEMENTATION
 #define CGLTF_WRITE_IMPLEMENTATION
 #endif
@@ -1391,6 +1394,214 @@ void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gl
 	tf_free(fileData);
 }
 
+void buildMeshlets(const uint* indices, size_t indexCount, const float3* vertexPositions, size_t vertexCount, size_t vertexPositionsStride, size_t maxVertices, size_t maxTriangles, float coneWeight, uint** meshletVertices, uint8_t** meshletTriangles, Meshlet** meshlets, MeshletData** meshletsData)
+{
+	size_t optimizerScratchSize = 128 * 1024 * 1024;
+	uint32_t* optimizerScratch = (uint32_t*)tf_malloc(optimizerScratchSize);
+	meshopt_SetScratchMemory(optimizerScratchSize, optimizerScratch);
+
+	uint64_t maxMeshlets = meshopt_buildMeshletsBound(indexCount, maxVertices, maxTriangles);
+
+	meshopt_Meshlet* meshletsTmp = NULL;
+	arrsetlen(meshletsTmp, maxMeshlets);
+
+	MeshletData* meshletsDataTmp = NULL;
+	arrsetlen(meshletsDataTmp, maxMeshlets);
+
+	uint* meshletVerticesTmp = NULL;
+	arrsetlen(meshletVerticesTmp, maxMeshlets * maxVertices);
+
+	uint8_t* meshletTrianglesTmp = NULL;
+	arrsetlen(meshletTrianglesTmp, maxMeshlets * maxTriangles * 3);
+
+	uint64_t meshletCount = meshopt_buildMeshlets(
+		meshletsTmp,
+		meshletVerticesTmp,
+		meshletTrianglesTmp,
+		indices,
+		indexCount,
+		(float*)vertexPositions,
+		vertexCount,
+		vertexPositionsStride,
+		maxVertices,
+		maxTriangles,
+		coneWeight);
+
+	if (meshletsTmp && meshletsDataTmp && meshletVerticesTmp && meshletTrianglesTmp)
+	{
+		const meshopt_Meshlet& last = meshletsTmp[meshletCount - 1];
+
+		arrsetlen(meshletVerticesTmp, last.vertex_offset + last.vertex_count);
+		arrsetlen(meshletTrianglesTmp, last.triangle_offset + ((last.triangle_count * 3 + 3) & ~3));
+		arrsetlen(meshletsTmp, meshletCount);
+
+		for (uint m = 0; m < arrlenu(meshletsTmp); m++)
+		{
+			meshopt_Meshlet* meshlet = &meshletsTmp[m];
+			meshopt_Bounds bounds = meshopt_computeMeshletBounds(
+				&meshletVerticesTmp[meshlet->vertex_offset],
+				&meshletTrianglesTmp[meshlet->triangle_offset],
+				meshlet->triangle_count,
+				(float*)vertexPositions,
+				vertexCount,
+				vertexPositionsStride);
+
+			MeshletData* meshletData = &meshletsDataTmp[m];
+			meshletData->center = float3(bounds.center[0], bounds.center[1], bounds.center[2]);
+			meshletData->radius = bounds.radius;
+			meshletData->coneApex = float3(bounds.cone_apex[0], bounds.cone_apex[1], bounds.cone_apex[2]);
+			meshletData->coneAxis = float3(bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]);
+			meshletData->coneCutoff = bounds.cone_cutoff;
+		}
+
+		*meshlets = (Meshlet*)meshletsTmp;
+		*meshletsData = meshletsDataTmp;
+		*meshletVertices = meshletVerticesTmp;
+		*meshletTriangles = meshletTrianglesTmp;
+	}
+	else
+	{
+		LOGF(eERROR, "Failed to build meshlets");
+	}
+
+	meshopt_FreeScratchMemory();
+}
+
+static void geomOptimize(GeometryData* geomData, MeshOptimizerFlags optimizationFlags, IndexType indexType, uint32_t indexOffset, uint32_t indexCount, uint32_t vertexOffset, uint32_t* vertexCount)
+{
+	if (optimizationFlags == MESH_OPTIMIZATION_FLAG_OFF)
+		return;
+
+	size_t optimizerScratchSize = 128 * 1024 * 1024;
+	size_t remapSize = (*vertexCount * sizeof(uint32_t));
+
+	uint32_t* optimizerScratch = (uint32_t*)tf_malloc(optimizerScratchSize);
+	uint32_t* remap = (uint32_t*)tf_malloc(remapSize);
+
+	meshopt_SetScratchMemory(optimizerScratchSize, optimizerScratch);
+
+	meshopt_Stream streams[MAX_SEMANTICS];
+	uint32_t validStreamCount = 0;
+	int32_t posAttributeIdx = -1;
+	for (size_t i = 0; i < MAX_SEMANTICS; i++)
+	{
+		if (!geomData->pShadow->mVertexStrides[i])
+			continue;
+
+		if (i == SEMANTIC_POSITION)
+		{
+			posAttributeIdx = (int32_t)i;
+		}
+
+		streams[validStreamCount].data = (uint8_t*)geomData->pShadow->pAttributes[i] + vertexOffset * geomData->pShadow->mVertexStrides[i];
+		streams[validStreamCount].size = geomData->pShadow->mVertexStrides[i];
+		streams[validStreamCount].stride = geomData->pShadow->mVertexStrides[i];
+
+		validStreamCount++;
+	}
+	
+	// Remap functions expect the same vertex count passed when generating the map, so we have to set the new vertex count later on 
+	uint32_t newVertCount = 0;
+
+	//generating remap & new vertex/index sets
+	if (indexType == INDEX_TYPE_UINT16)
+	{
+		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint16_t*)geomData->pShadow->pIndices + indexOffset, indexCount, *vertexCount, streams, validStreamCount);
+		meshopt_remapIndexBuffer((uint16_t*)geomData->pShadow->pIndices + indexOffset, (uint16_t*)geomData->pShadow->pIndices + indexOffset, indexCount, remap);
+	}
+	else
+	{
+		newVertCount = (uint32_t)meshopt_generateVertexRemapMulti(remap, (uint32_t*)geomData->pShadow->pIndices + indexOffset, indexCount, *vertexCount, streams, validStreamCount);
+		meshopt_remapIndexBuffer((uint32_t*)geomData->pShadow->pIndices + indexOffset, (uint32_t*)geomData->pShadow->pIndices + indexOffset, indexCount, remap);
+	}
+
+	for (size_t i = 0; i < MAX_SEMANTICS; i++)
+	{
+		if (!geomData->pShadow->mVertexStrides[i])
+			continue;
+
+		uint8_t* buffer = (uint8_t*)geomData->pShadow->pAttributes[i] + vertexOffset * geomData->pShadow->mVertexStrides[i];
+		meshopt_remapVertexBuffer(buffer, buffer, *vertexCount, geomData->pShadow->mVertexStrides[i], remap);
+	}
+
+	*vertexCount = newVertCount;
+
+	//optimize
+	//do we need to optmize per primitive ?
+	///optmizations like overdraw clearly can alter across primitives. but can vertex cache & vertex fetch do it ?
+	if (indexType == INDEX_TYPE_UINT16)
+	{
+		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
+		{
+			uint16_t* src = (uint16_t*) geomData->pShadow->pIndices + indexOffset;
+			meshopt_optimizeVertexCache(src, src, indexCount, *vertexCount);
+		}
+		//we can only run this if position data is not packed
+		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && posAttributeIdx >= 0)
+		{
+			uint16_t* src = (uint16_t*)geomData->pShadow->pIndices + indexOffset;
+			float* pos = (float*)((uint8_t*)geomData->pShadow->pAttributes[posAttributeIdx] + vertexOffset * geomData->pShadow->mVertexStrides[posAttributeIdx]);
+
+			const float kThreshold = 1.01f;
+			meshopt_optimizeOverdraw(src, src, indexCount, pos, *vertexCount, geomData->pShadow->mVertexStrides[posAttributeIdx], kThreshold);
+		}
+
+		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXFETCH)
+		{
+			uint16_t* indices = (uint16_t*)geomData->pShadow->pIndices + indexOffset;
+			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, indices, indexCount, *vertexCount);
+			meshopt_remapIndexBuffer(indices, indices, indexCount, remap);
+
+			for (size_t i = 0; i < MAX_SEMANTICS; i++)
+			{
+				if (!geomData->pShadow->mVertexStrides[i])
+					continue;
+
+				uint8_t* buffer = (uint8_t*)geomData->pShadow->pAttributes[i] + vertexOffset * geomData->pShadow->mVertexStrides[i];
+				meshopt_remapVertexBuffer(buffer, buffer, *vertexCount, geomData->pShadow->mVertexStrides[i], remap);
+			}
+		}
+	}
+	else
+	{
+		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXCACHE)
+		{
+			uint32_t* src = (uint32_t*)geomData->pShadow->pIndices + indexOffset;
+			meshopt_optimizeVertexCache(src, src, indexCount, *vertexCount);
+		}
+
+		//we can only run this if position data is not packed
+		if ((optimizationFlags & MESH_OPTIMIZATION_FLAG_OVERDRAW) && posAttributeIdx >= 0)
+		{
+			uint32_t* src = (uint32_t*)geomData->pShadow->pIndices + indexOffset;
+			float* pos = (float*)((uint8_t*)geomData->pShadow->pAttributes[posAttributeIdx] + vertexOffset * geomData->pShadow->mVertexStrides[posAttributeIdx]);
+
+			const float kThreshold = 1.01f;
+			meshopt_optimizeOverdraw(src, src, indexCount, pos, *vertexCount, geomData->pShadow->mVertexStrides[posAttributeIdx], kThreshold);
+		}
+
+		if (optimizationFlags & MESH_OPTIMIZATION_FLAG_VERTEXFETCH)
+		{
+			uint32_t* indices = (uint32_t*)geomData->pShadow->pIndices + indexOffset;
+			newVertCount = (uint32_t)meshopt_optimizeVertexFetchRemap(remap, indices, indexCount, *vertexCount);
+			meshopt_remapIndexBuffer(indices, indices, indexCount, remap);
+
+			for (size_t i = 0; i < MAX_SEMANTICS; i++)
+			{
+				if (!geomData->pShadow->mVertexStrides[i])
+					continue;
+
+				uint8_t* buffer = (uint8_t*)geomData->pShadow->pAttributes[i] + vertexOffset * geomData->pShadow->mVertexStrides[i];
+				meshopt_remapVertexBuffer(buffer, buffer, *vertexCount, geomData->pShadow->mVertexStrides[i], remap);
+			}
+		}
+	}
+
+	*vertexCount = newVertCount;
+	meshopt_FreeScratchMemory();
+	tf_free(remap);
+}
+
 bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams)
 {
 	VertexLayout* pVertexLayout = glTFParams->pVertexLayout;
@@ -1569,7 +1780,7 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 		// Determine index stride
 		// This depends on vertex count rather than the stride specified in gltf
 		// since gltf assumes we have index buffer per primitive which is non optimal
-		const uint32_t indexStride = vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t);
+		const uint32_t indexStride = !glTFParams->mProcessMeshlets ? (vertexCount > UINT16_MAX ? sizeof(uint32_t) : sizeof(uint16_t)) : sizeof(uint32_t);
 
 		uint32_t totalGeomSize = 0;
 		totalGeomSize += round_up(sizeof(Geometry), 16);
@@ -1711,8 +1922,6 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 		}
 
 		geom->mDrawArgCount = drawCount;
-		geom->mIndexCount = indexCount;
-		geom->mVertexCount = vertexCount;
 		geom->mIndexType = (sizeof(uint16_t) == indexStride) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32;
 		geomData->mJointCount = jointCount;
 
@@ -1757,11 +1966,20 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 			geomData->mHair.mGuideCountPerStrand = atoi(json + tokens[4].start);
 		}
 
+		if (glTFParams->mOptimizationFlags != MESH_OPTIMIZATION_FLAG_OFF)
+		{
+			for (uint32_t s = 0; s < MAX_SEMANTICS; ++s)
+			{
+				geomData->pShadow->mAttributeCount[s] = 0;
+			}
+		}
+
 		for (uint32_t i = 0; i < data->meshes_count; ++i)
 		{
 			for (uint32_t p = 0; p < data->meshes[i].primitives_count; ++p)
 			{
 				const cgltf_primitive* prim = &data->meshes[i].primitives[p];
+
 				/************************************************************************/
 				// Fill index buffer for this primitive
 				/************************************************************************/
@@ -1769,29 +1987,35 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 				{
 					uint16_t* dst = (uint16_t*)geomData->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-						dst[indexCount + idx] = vertexCount + (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
+						dst[indexCount + idx] = (uint16_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 				else
 				{
 					uint32_t* dst = (uint32_t*)geomData->pShadow->pIndices;
 					for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
-						dst[indexCount + idx] = vertexCount + (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
+						dst[indexCount + idx] = (uint32_t)cgltf_accessor_read_index(prim->indices, idx);
 				}
 
 				/************************************************************************/
 				// Fill vertex buffers for this primitive
 				/************************************************************************/
+				cgltf_attribute* pos_attr = NULL;
 				for (uint32_t a = 0; a < prim->attributes_count; ++a)
 				{
 					cgltf_attribute* attr = &prim->attributes[a];
-					uint32_t         semanticIdx = util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
+					const uint32_t semanticIdx = (uint32_t)util_cgltf_attrib_type_to_semantic(attr->type, attr->index);
+					ASSERT(semanticIdx < TF_ARRAY_COUNT(geomData->pShadow->pAttributes));
 
+					if (semanticIdx == SEMANTIC_POSITION)
+						pos_attr = attr;
+
+					// TODO: this should probably be an ASSERT, we don't want to loose data when using pShadow
 					if (geomData->pShadow->mVertexStrides[semanticIdx] != 0)
 					{
 						const uint32_t stride = geomData->pShadow->mVertexStrides[semanticIdx];
 
 						const uint8_t* src = (uint8_t*)attr->data->buffer_view->buffer->data + attr->data->offset + attr->data->buffer_view->offset;
-						uint8_t* dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + vertexCount * stride;
+						uint8_t* dst = (uint8_t*)geomData->pShadow->pAttributes[semanticIdx] + (uint64_t)vertexCount * stride;
 
 						// For now we just copy attributes to it's own buffer, in case of interleaved attributes we pack them in the ResourceLoader during load
 						// TODO: Consider adding an option to make the attributes interleaved here in the AssetPipeline so that we don't have to do it in runtime.
@@ -1807,6 +2031,23 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 				}
 
 				/************************************************************************/
+				// Optimize mesh
+				/************************************************************************/
+				uint32_t optimizedVertexCount = (uint32_t)prim->attributes[0].data->count;
+				if (glTFParams->mOptimizationFlags != MESH_OPTIMIZATION_FLAG_OFF)
+				{
+					geomOptimize(geomData, MESH_OPTIMIZATION_FLAG_ALL, (IndexType)geom->mIndexType, indexCount, (uint32_t)(prim->indices->count), vertexCount, &optimizedVertexCount);
+
+					for (uint32_t s = 0; s < MAX_SEMANTICS; ++s)
+					{
+						if (geomData->pShadow->mVertexStrides[s] > 0)
+						{
+							geomData->pShadow->mAttributeCount[s] += optimizedVertexCount;
+						}
+					}
+				}
+
+				/************************************************************************/
 				// Fill draw arguments for this primitive
 				/************************************************************************/
 				geom->pDrawArgs[drawCount].mIndexCount = (uint32_t)prim->indices->count;
@@ -1818,10 +2059,118 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 				// need for changing shader code
 				geom->pDrawArgs[drawCount].mVertexOffset = 0;
 
+				if (glTFParams->mProcessMeshlets)
+				{
+					if (indexStride != 4)
+					{
+						LOGF(eERROR, "Cannot create meshlet when index type isn't 32-bit.");
+						error = true;
+						break;
+					}
+
+					if (!pos_attr || pos_attr->data->stride != 12)
+					{
+						LOGF(eERROR, "Cannot create meshlet when positions attribute is missing or layout is not float3.");
+						error = true;
+						break;
+					}
+
+					float3* positions = (float3*)((uint8_t*)geomData->pShadow->pAttributes[SEMANTIC_POSITION] + vertexCount * pos_attr->data->stride);
+
+					const uint64_t maxVertices = (uint64_t)glTFParams->mNumMaxVertices;
+					const uint64_t maxTriangles = (uint64_t)glTFParams->mNumMaxTriangles;
+					// 0.0 had better results overall
+					const float coneWeight = 0.0f;
+
+					Meshlet*     subMeshlets  = NULL;
+					MeshletData* meshletsData = NULL;
+					// indices for positions
+					uint*    meshletVertices  = NULL;
+					uint8_t* meshletTriangles = NULL;
+
+					buildMeshlets((uint32_t*)geomData->pShadow->pIndices + indexCount,
+					              prim->indices->count,
+					              positions,
+					              pos_attr->data->count,
+					              pos_attr->data->stride,
+					              maxVertices,
+					              maxTriangles,
+					              coneWeight,
+					              &meshletVertices,
+					              &meshletTriangles,
+					              &subMeshlets,
+					              &meshletsData);
+
+					arrsetlen(geom->meshlets.mVertices, geom->meshlets.mVertexCount + arrlenu(meshletVertices));
+					for (uint64_t index_id = 0; index_id < arrlenu(meshletVertices); ++index_id)
+					{
+						geom->meshlets.mVertices[geom->meshlets.mVertexCount + index_id] = meshletVertices[index_id] + vertexCount;
+					}
+
+					arrsetlen(geom->meshlets.mTriangles, geom->meshlets.mTriangleCount + arrlenu(meshletTriangles));
+					memcpy(geom->meshlets.mTriangles + geom->meshlets.mTriangleCount, meshletTriangles, arrlenu(meshletTriangles) * sizeof *meshletTriangles);
+
+					arrsetlen(geom->meshlets.mMeshletsData, geom->meshlets.mMeshletCount + arrlenu(subMeshlets));
+					memcpy((void*)(geom->meshlets.mMeshletsData + geom->meshlets.mMeshletCount), meshletsData, arrlenu(subMeshlets) * sizeof *meshletsData);    //-V595
+
+					arrsetlen(geom->meshlets.mMeshlets, geom->meshlets.mMeshletCount + arrlenu(subMeshlets));
+					memcpy(geom->meshlets.mMeshlets + geom->meshlets.mMeshletCount, subMeshlets, arrlenu(subMeshlets) * sizeof *subMeshlets);
+
+					for (uint64_t meshlet_id = 0; meshlet_id < arrlenu(subMeshlets); ++meshlet_id)
+					{
+						geom->meshlets.mMeshlets[geom->meshlets.mMeshletCount + meshlet_id].triangleOffset += (uint)geom->meshlets.mTriangleCount;
+						geom->meshlets.mMeshlets[geom->meshlets.mMeshletCount + meshlet_id].vertexOffset += (uint)geom->meshlets.mVertexCount;
+					}
+
+					geom->meshlets.mVertexCount += arrlenu(meshletVertices);
+					geom->meshlets.mTriangleCount += arrlenu(meshletTriangles);
+					geom->meshlets.mMeshletCount += arrlenu(subMeshlets);
+
+					arrfree(subMeshlets);
+					arrfree(meshletsData);
+					arrfree(meshletVertices);
+					arrfree(meshletTriangles);
+				}
+
+				for (uint32_t idx = 0; idx < prim->indices->count; ++idx)
+					((uint32_t*)geomData->pShadow->pIndices)[indexCount + idx] += vertexCount;
+
 				indexCount += (uint32_t)(prim->indices->count);
-				vertexCount += (uint32_t)(prim->attributes[0].data->count);
+				vertexCount += optimizedVertexCount;
 				++drawCount;
 			}
+		}
+
+		geom->mIndexCount = indexCount;
+		geom->mVertexCount = vertexCount;
+
+		// Tighten the vertex attribute buffers
+		if (glTFParams->mOptimizationFlags != MESH_OPTIMIZATION_FLAG_OFF)
+		{
+			size_t largestSizedAttribute = 0;
+			for (uint32_t s = SEMANTIC_POSITION + 1; s < MAX_SEMANTICS; ++s)
+			{
+				largestSizedAttribute = max(largestSizedAttribute, (size_t)geomData->pShadow->mVertexStrides[s] * geomData->pShadow->mAttributeCount[s]);
+			}
+			void* tempStagingBuffer = tf_malloc(largestSizedAttribute);
+
+			for (uint32_t s = SEMANTIC_POSITION + 1; s < MAX_SEMANTICS; ++s)
+			{
+				size_t size = (size_t)geomData->pShadow->mVertexStrides[s] * geomData->pShadow->mAttributeCount[s];
+				if (size > 0)
+				{
+					memcpy(tempStagingBuffer, geomData->pShadow->pAttributes[s], size);
+				}
+
+				geomData->pShadow->pAttributes[s] = (uint8_t*)geomData->pShadow->pAttributes[s - 1] + geomData->pShadow->mVertexStrides[s - 1] * geomData->pShadow->mAttributeCount[s - 1];
+
+				if (size > 0)
+				{
+					memcpy(geomData->pShadow->pAttributes[s], tempStagingBuffer, size);
+				}
+			}
+			
+			tf_free(tempStagingBuffer);
 		}
 
 		for (uint32_t j = 0; j < TF_ARRAY_COUNT(geom->mVertexStrides); ++j)
@@ -1855,6 +2204,22 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 			fsWriteToStream(&fStream, &shadowSize, sizeof(uint32_t));
 			fsWriteToStream(&fStream, geomData->pShadow, shadowSize);
 
+			if (geom->meshlets.mMeshletCount)
+			{
+				if (fsWriteToStream(&fStream, geom->meshlets.mMeshlets, sizeof(*geom->meshlets.mMeshlets) * geom->meshlets.mMeshletCount) !=
+				      sizeof(*geom->meshlets.mMeshlets) * geom->meshlets.mMeshletCount ||
+				    fsWriteToStream(&fStream, geom->meshlets.mMeshletsData, sizeof(*geom->meshlets.mMeshletsData) * geom->meshlets.mMeshletCount) !=
+				      sizeof(*geom->meshlets.mMeshletsData) * geom->meshlets.mMeshletCount ||
+				    fsWriteToStream(&fStream, geom->meshlets.mVertices, sizeof(*geom->meshlets.mVertices) * geom->meshlets.mVertexCount) !=
+				      sizeof(*geom->meshlets.mVertices) * geom->meshlets.mVertexCount ||
+				    fsWriteToStream(&fStream, geom->meshlets.mTriangles, sizeof(*geom->meshlets.mTriangles) * geom->meshlets.mTriangleCount) !=
+				      sizeof(*geom->meshlets.mTriangles) * geom->meshlets.mTriangleCount)
+				{
+					LOGF(eERROR, "Failed to write stream '%s'.", newFileName);
+					error = true;
+				}
+			}
+
 			if (!fsCloseStream(&fStream))
 			{
 				LOGF(eERROR, "Failed to close write stream for file '%s'.", newFileName);
@@ -1864,6 +2229,14 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 
 		tf_free(geomData->pShadow);
 		tf_free(geomData);
+
+		if (geom->meshlets.mMeshletCount)
+		{
+			arrfree(geom->meshlets.mMeshlets);
+			arrfree(geom->meshlets.mMeshletsData);
+			arrfree(geom->meshlets.mVertices);
+			arrfree(geom->meshlets.mTriangles);
+		}
 
 		tf_free(geom);
 
@@ -2145,12 +2518,58 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 
 	if (assetParams->mProcessType == PROCESS_GLTF)
 	{
+		bool error = false;
 		bool isHair = false;
+
+		MeshOptimizerFlags meshOptimizerFlags = MESH_OPTIMIZATION_FLAG_OFF;
+
+		bool processMeshlets = false;
+		/// Recommended number of vertices and triangles are from https://gpuopen.com/learn/mesh_shaders/mesh_shaders-optimization_and_best_practices/
+		int numMeshletVertices = 128;
+		int numMeshletTriangles = 256;
+
 		for (int32_t i = 0; i < assetParams->mFlagsCount; ++i)
 		{
 			if (strcmp(assetParams->mFlags[i], "--hair") == 0)
-				isHair = true;
+				isHair = true;				
+			else if (strcmp(assetParams->mFlags[i], "--optimize") == 0)
+				meshOptimizerFlags |= MESH_OPTIMIZATION_FLAG_ALL;
+			else if (strcmp(assetParams->mFlags[i], "--optimizecache") == 0)
+				meshOptimizerFlags |= MESH_OPTIMIZATION_FLAG_VERTEXCACHE;
+			else if (strcmp(assetParams->mFlags[i], "--optimizeoverdraw") == 0)
+				meshOptimizerFlags |= MESH_OPTIMIZATION_FLAG_OVERDRAW;
+			else if (strcmp(assetParams->mFlags[i], "--optimizefetch") == 0)
+				meshOptimizerFlags |= MESH_OPTIMIZATION_FLAG_VERTEXFETCH;
+			else if (strcmp(assetParams->mFlags[i], "--meshlets") == 0)
+				processMeshlets = true;
+			else if (strcmp(assetParams->mFlags[i], "--meshletnumvertices") == 0)
+			{
+				i++;
+				processMeshlets = true;
+				numMeshletVertices = (uint32_t) atoi(assetParams->mFlags[i]);
+
+				if (numMeshletVertices <= 0 || numMeshletVertices > 255)
+				{
+					LOGF(eERROR, "Maximum number of vertices in a meshlet should be larger than 0 and smaller than 256.");
+					error = true;
+				}
+			}
+			else if (strcmp(assetParams->mFlags[i], "--meshletnumtriangles") == 0)
+			{
+				i++;
+				processMeshlets = true;
+				numMeshletTriangles = (uint32_t) atoi(assetParams->mFlags[i]);
+
+				if (numMeshletTriangles <= 0 || numMeshletTriangles > 512)
+				{
+					LOGF(eERROR, "Maximum number of triangles in a meshlet should be larger than 0 and smaller than 513.");
+					error = true;
+				}
+			}
 		}
+
+		if (error)
+			return 1;
 		
 		VertexLayout vertexLayout = {};
 
@@ -2211,6 +2630,10 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		ProcessGLTFParams glTFParams = {};
 		glTFParams.pVertexLayout = &vertexLayout;
 		glTFParams.mIgnoreMissingAttributes = true;
+		glTFParams.mProcessMeshlets = processMeshlets;
+		glTFParams.mNumMaxVertices = numMeshletVertices;
+		glTFParams.mNumMaxTriangles = numMeshletTriangles;
+		glTFParams.mOptimizationFlags = meshOptimizerFlags;
 
 		BeginAssetPipelineSection("ProcessGLTF");
 		bool result = ProcessGLTF(assetParams, &glTFParams);

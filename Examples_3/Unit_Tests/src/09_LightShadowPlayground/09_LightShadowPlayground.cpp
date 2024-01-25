@@ -5721,7 +5721,6 @@ class LightShadowPlayground: public IApp
 		SyncToken sceneToken = {};
 		GeometryLoadDesc sceneLoadDesc = {};
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
-		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, sceneToken, false);
 		waitForToken(&sceneToken);
 
