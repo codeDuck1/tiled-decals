@@ -1896,7 +1896,28 @@ struct InputSystemImpl: public gainput::InputListener
 				mMousePosition[0] = pMouse->GetFloat(gainput::MouseAxisX);
 				mMousePosition[1] = pMouse->GetFloat(gainput::MouseAxisY);
 				ctx.pPosition = &mMousePosition;
-				ctx.mScrollValue = pMouse->GetFloat(gainput::MouseButtonMiddle);
+
+				// Scroll wheel position happens over three events
+				// Movement start (delta is 0), movement (delta changes), movement end (delta is 0)
+				// We only want to send the event when the delta changes
+				static int32_t previousMovementWheelPosition = 0;
+				static int32_t persistentScrollValue = 0;
+
+				int32_t mouseWheelCurrentPosition = 0;
+				if (deviceButton == gainput::MouseButtonWheelUp)
+					mouseWheelCurrentPosition = (int32_t)pMouse->GetFloat(gainput::MouseButtonWheelUp);
+				else if (deviceButton == gainput::MouseButtonWheelDown)
+					mouseWheelCurrentPosition = (int32_t)pMouse->GetFloat(gainput::MouseButtonWheelDown);
+
+				// Make sure delta value is based on the previous movement event
+				const int32_t mouseWheelPositionDelta = mouseWheelCurrentPosition - previousMovementWheelPosition;
+				if (mouseWheelCurrentPosition != 0 && mouseWheelPositionDelta != 0)
+				{
+					persistentScrollValue = mouseWheelPositionDelta;
+					previousMovementWheelPosition = mouseWheelCurrentPosition;
+				}
+
+				ctx.mScrollValue = persistentScrollValue;
 			}
 #endif
 			bool executeNext = true;
