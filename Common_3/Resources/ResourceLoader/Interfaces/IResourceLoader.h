@@ -137,6 +137,41 @@ typedef struct GeometryBuffer
 
 FORGE_CONSTEXPR const char GEOMETRY_FILE_MAGIC_STR[] = { 'G', 'e', 'o', 'm', 'e', 't', 'r', 'y', 'T', 'F' };
 
+typedef struct Meshlet
+{
+	/// Offsets within meshlet_vertices and meshlet_triangles arrays with meshlet data
+	uint vertexOffset;
+	uint triangleOffset;
+
+	/// Number of vertices and triangles used in the meshlet; data is stored in consecutive range defined by offset and count
+	uint vertexCount;
+	uint triangleCount;
+} Meshlet;
+
+typedef struct MeshletData
+{
+	float3 center;
+	float radius;
+
+	/// Normal cone, useful for backface culling
+	float3 coneApex;
+	float3 coneAxis;
+	float  coneCutoff; // = cos(angle/2)
+} MeshletData;
+
+typedef struct GeometryMeshlets
+{
+	uint64_t     mMeshletCount;
+	Meshlet*     mMeshlets;
+	MeshletData* mMeshletsData;
+
+	uint64_t  mVertexCount;
+	uint32_t* mVertices;
+
+	uint64_t mTriangleCount;
+	uint8_t* mTriangles;
+} GeometryMeshlets;
+
 typedef struct Geometry
 {
 	union
@@ -176,7 +211,9 @@ typedef struct Geometry
 	// If present, data is stored in pGeometryBuffer
 	GeometryBuffer* pGeometryBuffer;
 
-	uint32_t mPad[34];
+	GeometryMeshlets meshlets;
+
+	uint32_t mPad[20];
 } Geometry;
 
 static_assert(sizeof(Geometry) == 352, "If Geometry size changes we need to rebuild all custom binary meshes");
@@ -225,12 +262,16 @@ typedef struct GeometryData
 	/// Hair data
 	Hair mHair;
 
+	uint32_t mPad0[1];
+
+	MeshletData* meshlets;
+
 	// Custom data imported by the user in custom AssetPipelines, this can be data that was exported from a custom tool/plugin 
 	// specific to the engine/game. See AssetPipeline: callbacks in ProcessGLTFParams for more information.
 	void* pUserData;
 	uint32_t mUserDataSize;
 
-	uint32_t mPad[3];
+	uint32_t mPad1[5];
 } GeometryData;
 
 static_assert(sizeof(GeometryData) % 16 == 0, "GeometryData size must be a multiple of 16");
@@ -246,20 +287,6 @@ typedef enum GeometryLoadFlags
 	GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT = 0x4,
 } GeometryLoadFlags;
 MAKE_ENUM_FLAG(uint32_t, GeometryLoadFlags)
-
-typedef enum MeshOptimizerFlags
-{
-	MESH_OPTIMIZATION_FLAG_OFF = 0x0,
-	/// Vertex cache optimization
-	MESH_OPTIMIZATION_FLAG_VERTEXCACHE = 0x1,
-	/// Overdraw optimization
-	MESH_OPTIMIZATION_FLAG_OVERDRAW = 0x2,
-	/// Vertex fetch optimization
-	MESH_OPTIMIZATION_FLAG_VERTEXFETCH = 0x4,
-	/// All
-	MESH_OPTIMIZATION_FLAG_ALL = 0x7,
-} MeshOptimizerFlags;
-MAKE_ENUM_FLAG(uint32_t, MeshOptimizerFlags)
 
 typedef struct GeometryBufferLoadDesc
 {
@@ -296,8 +323,6 @@ typedef struct GeometryLoadDesc
 	const char* pFileName;
 	/// Loading flags
 	GeometryLoadFlags mFlags;
-	/// Optimization flags
-	MeshOptimizerFlags mOptimizationFlags;
 	/// Linked gpu node / Unlinked Renderer index
 	uint32_t mNodeIndex;
 	/// Specifies how to arrange the vertex data loaded from the file into GPU memory

@@ -49,6 +49,21 @@
     <Filter Include="Common_3\Resources">
       <UniqueIdentifier>{6d4f298a-4555-404c-b4a3-315105d8a819}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src">
+      <UniqueIdentifier>{95480503-9be5-4610-add0-af6797ef2c83}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty\OpenSource\meshoptimizer">
+      <UniqueIdentifier>{61a61533-f110-477e-8897-a8a275fd39a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty\OpenSource">
+      <UniqueIdentifier>{c3581767-81a3-4d35-aa5f-ebeb66215e8f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty">
+      <UniqueIdentifier>{ff104f14-e849-4a84-8ed1-8c55808b5757}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Tools">
+      <UniqueIdentifier>{814a736c-6b31-4e08-a68e-822000cbf1fb}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Common_3\Utilities\FileSystem">
       <UniqueIdentifier>{4672bc9a-6cbd-465c-87e0-86cdd5715019}</UniqueIdentifier>
     </Filter>
@@ -60,9 +75,6 @@
     </Filter>
     <Filter Include="Common_3\Tools\AssetPipeline">
       <UniqueIdentifier>{6f766b23-d529-4fab-b90b-a995f6f28a54}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Common_3\Tools">
-      <UniqueIdentifier>{814a736c-6b31-4e08-a68e-822000cbf1fb}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -77,6 +89,51 @@
     </ClCompile>
     <ClCompile Include="..\..\..\Resources\AnimationSystem\ThirdParty\OpenSource\TressFX\TressFXAsset.cpp">
       <Filter>Common_3\Resources\AnimationSystem\ThirdParty\OpenSource\TressFX</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\allocator.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\clusterizer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\indexcodec.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\indexgenerator.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\overdrawanalyzer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\overdrawoptimizer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\simplifier.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\spatialorder.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\stripifier.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vcacheanalyzer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vcacheoptimizer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vertexcodec.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vertexfilter.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vfetchanalyzer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\vfetchoptimizer.cpp">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Utilities\FileSystem\ToolFileSystem.c">
       <Filter>Common_3\Utilities\FileSystem</Filter>
@@ -95,6 +152,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\Resources\AnimationSystem\ThirdParty\OpenSource\TressFX\TressFXFileFormat.h">
       <Filter>Common_3\Resources\AnimationSystem\ThirdParty\OpenSource\TressFX</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\meshoptimizer.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
     </ClInclude>
     <ClInclude Include="..\src\AssetPipeline.h">
       <Filter>Common_3\Tools\AssetPipeline\src</Filter>

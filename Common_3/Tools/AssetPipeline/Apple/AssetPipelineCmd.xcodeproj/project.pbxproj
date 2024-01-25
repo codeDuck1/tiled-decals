@@ -14,6 +14,21 @@
 		261E72E32978631A00A5A3AD /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 261E72E22978631A00A5A3AD /* MetalPerformanceShaders.framework */; };
 		261E72F02978636200A5A3AD /* libBuny.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 261E72E92978632A00A5A3AD /* libBuny.a */; };
 		7F2CD95B2A392D4D00933652 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F2CD9512A392D4D00933652 /* GameController.framework */; };
+		AC2BCDF42B616CDC00DB94BE /* clusterizer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDE42B616CDC00DB94BE /* clusterizer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDF52B616CDC00DB94BE /* vcacheoptimizer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDE52B616CDC00DB94BE /* vcacheoptimizer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDF62B616CDC00DB94BE /* overdrawoptimizer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDE62B616CDC00DB94BE /* overdrawoptimizer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDF72B616CDC00DB94BE /* overdrawanalyzer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDE82B616CDC00DB94BE /* overdrawanalyzer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDF82B616CDC00DB94BE /* vertexcodec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDE92B616CDC00DB94BE /* vertexcodec.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDF92B616CDC00DB94BE /* stripifier.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDEA2B616CDC00DB94BE /* stripifier.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFA2B616CDC00DB94BE /* spatialorder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDEB2B616CDC00DB94BE /* spatialorder.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFB2B616CDC00DB94BE /* indexgenerator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDEC2B616CDC00DB94BE /* indexgenerator.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFC2B616CDC00DB94BE /* vcacheanalyzer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDED2B616CDC00DB94BE /* vcacheanalyzer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFD2B616CDC00DB94BE /* vertexfilter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDEE2B616CDC00DB94BE /* vertexfilter.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFE2B616CDC00DB94BE /* allocator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDEF2B616CDC00DB94BE /* allocator.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCDFF2B616CDC00DB94BE /* simplifier.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDF02B616CDC00DB94BE /* simplifier.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCE002B616CDC00DB94BE /* vfetchanalyzer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDF12B616CDC00DB94BE /* vfetchanalyzer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCE012B616CDC00DB94BE /* vfetchoptimizer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDF22B616CDC00DB94BE /* vfetchoptimizer.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
+		AC2BCE022B616CDC00DB94BE /* indexcodec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCDF32B616CDC00DB94BE /* indexcodec.cpp */; settings = {COMPILER_FLAGS = "-w"; }; };
 		B231A10A23F2DBA4006D7450 /* ozz_animation offline.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A10723F2DB7E006D7450 /* ozz_animation offline.a */; };
 		B231A10B23F2DBA4006D7450 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A0FF23F2DB7E006D7450 /* ozz_animation.a */; };
 		B231A10C23F2DBA4006D7450 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B231A10123F2DB7E006D7450 /* ozz_base.a */; };
@@ -118,6 +133,22 @@
 		261E72E22978631A00A5A3AD /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		261E72E42978632A00A5A3AD /* Buny.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = Buny.xcodeproj; path = ../../BunyArchive/Xcode/Buny.xcodeproj; sourceTree = "<group>"; };
 		7F2CD9512A392D4D00933652 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
+		AC2BCDE42B616CDC00DB94BE /* clusterizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = clusterizer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/clusterizer.cpp; sourceTree = "<group>"; };
+		AC2BCDE52B616CDC00DB94BE /* vcacheoptimizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vcacheoptimizer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp; sourceTree = "<group>"; };
+		AC2BCDE62B616CDC00DB94BE /* overdrawoptimizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = overdrawoptimizer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/overdrawoptimizer.cpp; sourceTree = "<group>"; };
+		AC2BCDE72B616CDC00DB94BE /* meshoptimizer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = meshoptimizer.h; path = ../../ThirdParty/OpenSource/meshoptimizer/src/meshoptimizer.h; sourceTree = "<group>"; };
+		AC2BCDE82B616CDC00DB94BE /* overdrawanalyzer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = overdrawanalyzer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/overdrawanalyzer.cpp; sourceTree = "<group>"; };
+		AC2BCDE92B616CDC00DB94BE /* vertexcodec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vertexcodec.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vertexcodec.cpp; sourceTree = "<group>"; };
+		AC2BCDEA2B616CDC00DB94BE /* stripifier.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = stripifier.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/stripifier.cpp; sourceTree = "<group>"; };
+		AC2BCDEB2B616CDC00DB94BE /* spatialorder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = spatialorder.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/spatialorder.cpp; sourceTree = "<group>"; };
+		AC2BCDEC2B616CDC00DB94BE /* indexgenerator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = indexgenerator.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/indexgenerator.cpp; sourceTree = "<group>"; };
+		AC2BCDED2B616CDC00DB94BE /* vcacheanalyzer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vcacheanalyzer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vcacheanalyzer.cpp; sourceTree = "<group>"; };
+		AC2BCDEE2B616CDC00DB94BE /* vertexfilter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vertexfilter.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vertexfilter.cpp; sourceTree = "<group>"; };
+		AC2BCDEF2B616CDC00DB94BE /* allocator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = allocator.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp; sourceTree = "<group>"; };
+		AC2BCDF02B616CDC00DB94BE /* simplifier.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = simplifier.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/simplifier.cpp; sourceTree = "<group>"; };
+		AC2BCDF12B616CDC00DB94BE /* vfetchanalyzer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vfetchanalyzer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vfetchanalyzer.cpp; sourceTree = "<group>"; };
+		AC2BCDF22B616CDC00DB94BE /* vfetchoptimizer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = vfetchoptimizer.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/vfetchoptimizer.cpp; sourceTree = "<group>"; };
+		AC2BCDF32B616CDC00DB94BE /* indexcodec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = indexcodec.cpp; path = ../../ThirdParty/OpenSource/meshoptimizer/src/indexcodec.cpp; sourceTree = "<group>"; };
 		B231A0E923F2DB2D006D7450 /* AssetPipelineCmd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = AssetPipelineCmd; sourceTree = BUILT_PRODUCTS_DIR; };
 		B231A0F323F2DB7E006D7450 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
 		B231A11623F2DBD5006D7450 /* AssetPipeline.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AssetPipeline.h; path = ../src/AssetPipeline.h; sourceTree = "<group>"; };
@@ -174,9 +205,33 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		AC2BCDE32B616C7500DB94BE /* meshoptimizer */ = {
+			isa = PBXGroup;
+			children = (
+				AC2BCDEF2B616CDC00DB94BE /* allocator.cpp */,
+				AC2BCDE42B616CDC00DB94BE /* clusterizer.cpp */,
+				AC2BCDF32B616CDC00DB94BE /* indexcodec.cpp */,
+				AC2BCDEC2B616CDC00DB94BE /* indexgenerator.cpp */,
+				AC2BCDE72B616CDC00DB94BE /* meshoptimizer.h */,
+				AC2BCDE82B616CDC00DB94BE /* overdrawanalyzer.cpp */,
+				AC2BCDE62B616CDC00DB94BE /* overdrawoptimizer.cpp */,
+				AC2BCDF02B616CDC00DB94BE /* simplifier.cpp */,
+				AC2BCDEB2B616CDC00DB94BE /* spatialorder.cpp */,
+				AC2BCDEA2B616CDC00DB94BE /* stripifier.cpp */,
+				AC2BCDED2B616CDC00DB94BE /* vcacheanalyzer.cpp */,
+				AC2BCDE52B616CDC00DB94BE /* vcacheoptimizer.cpp */,
+				AC2BCDE92B616CDC00DB94BE /* vertexcodec.cpp */,
+				AC2BCDEE2B616CDC00DB94BE /* vertexfilter.cpp */,
+				AC2BCDF12B616CDC00DB94BE /* vfetchanalyzer.cpp */,
+				AC2BCDF22B616CDC00DB94BE /* vfetchoptimizer.cpp */,
+			);
+			name = meshoptimizer;
+			sourceTree = "<group>";
+		};
 		B231A0E023F2DB2D006D7450 = {
 			isa = PBXGroup;
 			children = (
+				AC2BCDE32B616C7500DB94BE /* meshoptimizer */,
 				261E72E42978632A00A5A3AD /* Buny.xcodeproj */,
 				261E72D02978612A00A5A3AD /* The-Forge.xcodeproj */,
 				ED1CAE9C28F45666007987B9 /* ispc_texcomp.xcodeproj */,
@@ -387,12 +442,27 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC2BCDFB2B616CDC00DB94BE /* indexgenerator.cpp in Sources */,
+				AC2BCDF92B616CDC00DB94BE /* stripifier.cpp in Sources */,
+				AC2BCDF62B616CDC00DB94BE /* overdrawoptimizer.cpp in Sources */,
+				AC2BCE012B616CDC00DB94BE /* vfetchoptimizer.cpp in Sources */,
+				AC2BCDF82B616CDC00DB94BE /* vertexcodec.cpp in Sources */,
 				ED8E564328F404EF00E83F1F /* AssetPipeline_Textures.cpp in Sources */,
+				AC2BCDFD2B616CDC00DB94BE /* vertexfilter.cpp in Sources */,
+				AC2BCDF52B616CDC00DB94BE /* vcacheoptimizer.cpp in Sources */,
+				AC2BCDFA2B616CDC00DB94BE /* spatialorder.cpp in Sources */,
 				B231A11923F2DBD5006D7450 /* AssetPipeline.cpp in Sources */,
+				AC2BCDF42B616CDC00DB94BE /* clusterizer.cpp in Sources */,
 				B2B33C302980101900A5D377 /* ToolFileSystem.c in Sources */,
+				AC2BCE002B616CDC00DB94BE /* vfetchanalyzer.cpp in Sources */,
+				AC2BCDFC2B616CDC00DB94BE /* vcacheanalyzer.cpp in Sources */,
 				B2B33C2E2980101700A5D377 /* CocoaToolsFileSystem.mm in Sources */,
+				AC2BCE022B616CDC00DB94BE /* indexcodec.cpp in Sources */,
 				B231A11A23F2DBD5006D7450 /* AssetPipelineCmd.cpp in Sources */,
+				AC2BCDFE2B616CDC00DB94BE /* allocator.cpp in Sources */,
 				B231A11E23F2DBE9006D7450 /* TressFXAsset.cpp in Sources */,
+				AC2BCDF72B616CDC00DB94BE /* overdrawanalyzer.cpp in Sources */,
+				AC2BCDFF2B616CDC00DB94BE /* simplifier.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

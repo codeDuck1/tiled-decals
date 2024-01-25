@@ -47,6 +47,14 @@ void PrintHelp()
 	printf("\t\t--tsf | -tipseparationfactor\t: Separation factor for the follow hairs\n");
 	printf("\t\t--maxradius | -maxradius\t\t: Max radius of the random distribution to generate follow hairs\n");
 	printf("\n\t%s\t(GLTF to bin)\tProcessGLTF\n", gAssetPipelineCommands[PROCESS_GLTF].mCommandString);
+	printf("\n\t\t--hair\t\t: Processes the mesh as a hair mesh\n");
+	printf("\n\t\t--optimize\t\t: Enables all supported mesh optimization techniques\n");
+	printf("\n\t\t--optimizecache\t\t: Enables vertex cache optimization\n");
+	printf("\n\t\t--optimizeoverdraw\t\t: Enables overdraw optimization\n");
+	printf("\n\t\t--optimizefetch\t\t: Enables vertex fetch optimization\n");
+	printf("\n\t\t--meshlet\t\t: Enables meshlet generation. By default number of vertices and triangles in each meshlet is limited by 128 and 256 respectively\n");
+	printf("\n\t\t--meshletnumvertices [num]\t\t: Overrides maximum number of vertices in each meshlet\n");
+	printf("\n\t\t--meshletnumtriangles [num]\t\t: Overrides maximum number of triangles in each meshlet\n");
 	printf("\n\t%s\t(PNG/DDS/KTX to DDS/KTX)\tProcess Textures\n", gAssetPipelineCommands[PROCESS_TEXTURES].mCommandString);
 	printf("\n\t\t--astc\t\t Perform ASTC compression | default astc4x4 | overrides --astc4x4 --astc8x8 \n");
 	printf("\n\t\t--bc\t\t Perform DXT BC compression | default bc1 | overrides --bc1 --bc3 --bc4 --bc5 --bc7\n");
