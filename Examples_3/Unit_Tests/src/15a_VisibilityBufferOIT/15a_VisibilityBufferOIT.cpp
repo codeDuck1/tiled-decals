@@ -1142,24 +1142,8 @@ public:
 			addResource(&desc, NULL);
 		}
 
-		VertexLayout vertexLayout = {};
-		vertexLayout.mAttribCount = 3;
-		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		vertexLayout.mAttribs[0].mBinding = 0;
-		vertexLayout.mAttribs[0].mLocation = 0;
-		vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-		vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
-		vertexLayout.mAttribs[1].mBinding = 1;
-		vertexLayout.mAttribs[1].mLocation = 1;
-		vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-		vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
-		vertexLayout.mAttribs[2].mBinding = 2;
-		vertexLayout.mAttribs[2].mLocation = 2;
-
 		// Main Scene
 		GeometryLoadDesc sceneLoadDesc = {};
-		sceneLoadDesc.pVertexLayout = &vertexLayout;
 		sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
 		sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
@@ -1178,6 +1162,7 @@ public:
 		ASSERT(MAX_TEXTURE_UNITS >= gMaterialCount && "Not enough textures slots in the shader to bind all materials");
 
 		// Load Instance/Animated Mesh
+		VertexLayout vertexLayout = {};
 		vertexLayout.mAttribCount = 5;
 		vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
 		vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;

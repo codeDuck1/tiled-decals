@@ -746,7 +746,6 @@ public:
 
 		GeometryLoadDesc sceneLoadDesc = {};
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
-
 		SyncToken token = {};
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, false);
 
