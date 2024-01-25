@@ -1216,25 +1216,7 @@ class ScreenSpaceReflections: public IApp
 			uiShowDynamicWidgets(&SSSR_Widgets, pGui);
 		}
 
-		// Create vertex layout
-		VertexLayout gVertexLayoutModel = {};
-		gVertexLayoutModel.mBindingCount = 3;
-		gVertexLayoutModel.mAttribCount = 3;
-		gVertexLayoutModel.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		gVertexLayoutModel.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		gVertexLayoutModel.mAttribs[0].mBinding = 0;
-		gVertexLayoutModel.mAttribs[0].mLocation = 0;
-		gVertexLayoutModel.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutModel.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
-		gVertexLayoutModel.mAttribs[1].mBinding = 1;
-		gVertexLayoutModel.mAttribs[1].mLocation = 1;
-		gVertexLayoutModel.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutModel.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
-		gVertexLayoutModel.mAttribs[2].mBinding = 2;
-		gVertexLayoutModel.mAttribs[2].mLocation = 2;
-
 		GeometryLoadDesc sceneLoadDesc = {};
-		sceneLoadDesc.pVertexLayout = &gVertexLayoutModel;
 		sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 		
