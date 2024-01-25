@@ -6,6 +6,7 @@
     </Plugin>
   </Plugins>
   <VirtualDirectory Name="ShaderServer">
+    <File Name="../../../../Common_3/Renderer/ShaderServer/ShaderServer.h"/>
     <File Name="../../../../Common_3/Renderer/ShaderServer/ShaderServer.cpp"/>
     <File Name="../../../../Common_3/Renderer/ShaderServer/Network.h"/>
     <File Name="../../../../Common_3/Renderer/ShaderServer/Network.c"/>

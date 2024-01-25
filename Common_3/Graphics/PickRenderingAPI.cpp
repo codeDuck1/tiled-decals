@@ -23,6 +23,7 @@
 */
 #include "GraphicsConfig.h"
 #include "../Utilities/Interfaces/ILog.h"
+#include "../Renderer/ShaderServer/ShaderServer.h"
 #include "Interfaces/IGraphics.h"
 #include "Interfaces/IRay.h"
 #include "GPUConfig.h"
@@ -502,9 +503,6 @@ void updatePlatformParameters(Renderer* pRenderer)
 		}
 	}
 }
-
-extern bool platformInitShaderServer();
-extern void platformExitShaderServer();
 
 void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
 {

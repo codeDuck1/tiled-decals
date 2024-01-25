@@ -227,8 +227,8 @@ public:
 
 	virtual bool SetRumbleEffect(float leftMotor, float rightMotor, uint32_t duration_ms)
 	{
-		fb.vibration_left = uint8_t(leftMotor * MaxMotorSpeed);
-		fb.vibration_right = uint8_t(rightMotor * MaxMotorSpeed);
+		fb.vibration_left = uint16_t(leftMotor * MaxMotorSpeed);
+		fb.vibration_right = uint16_t(rightMotor * MaxMotorSpeed);
 		if(duration_ms)
 			fb.duration_ms = getSystemTime() + duration_ms;
 		else
@@ -241,8 +241,8 @@ public:
 			GAINPUT_ASSERT(leftMotor >= 0.0f && leftMotor <= 1.0f);
 			GAINPUT_ASSERT(rightMotor >= 0.0f && rightMotor <= 1.0f);
 			XINPUT_VIBRATION xvibration;
-			xvibration.wLeftMotorSpeed = static_cast<WORD>(leftMotor*MaxMotorSpeed);
-			xvibration.wRightMotorSpeed = static_cast<WORD>(rightMotor*MaxMotorSpeed);
+			xvibration.wLeftMotorSpeed = static_cast<WORD>(fb.vibration_left);
+			xvibration.wRightMotorSpeed = static_cast<WORD>(fb.vibration_right);
 			DWORD result = XInputSetState(padIndex_, &xvibration);
 			return result == ERROR_SUCCESS;
 		}
@@ -251,6 +251,12 @@ public:
 		default:
 			return false;
 		}
+	}
+
+	// targetOwningDevice discarded/ignored as it is only used for mobile phones... 
+	bool SetRumbleEffect(float leftMotor, float rightMotor, uint32_t duration_ms, bool targetOwningDevice)
+	{
+		return SetRumbleEffect(leftMotor, rightMotor, duration_ms);
 	}
 
 	virtual void SetLEDColor(uint8_t r, uint8_t g, uint8_t b)

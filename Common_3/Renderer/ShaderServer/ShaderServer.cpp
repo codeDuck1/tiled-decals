@@ -45,6 +45,7 @@ If an error occurs on the host:
 */
 
 #include "Network.h"
+#include "ShaderServer.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"

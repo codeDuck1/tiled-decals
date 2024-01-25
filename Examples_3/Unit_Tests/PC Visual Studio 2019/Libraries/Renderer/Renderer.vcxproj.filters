@@ -186,6 +186,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h">
       <Filter>Renderer\ShaderServer</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.h">
+      <Filter>Renderer\ShaderServer</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
       <Filter>Resources\ResourceLoader\Interfaces</Filter>
     </ClInclude>

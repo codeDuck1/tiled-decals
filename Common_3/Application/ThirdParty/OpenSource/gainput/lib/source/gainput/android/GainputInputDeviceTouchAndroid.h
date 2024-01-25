@@ -152,7 +152,7 @@ namespace gainput
 				const float y = AMotionEvent_getY(event, i);
 				HandleFloat(Touch0X + i * TouchDataElems, x);
 				HandleFloat(Touch0Y + i * TouchDataElems, y);
-				const int motionAction = AMotionEvent_getAction(event);
+				const int motionAction = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
 				const bool down = (motionAction == AMOTION_EVENT_ACTION_DOWN || motionAction == AMOTION_EVENT_ACTION_MOVE);
 				HandleBool(Touch0Down + i * TouchDataElems, down);
 				HandleFloat(Touch0Pressure + i * TouchDataElems, AMotionEvent_getPressure(event, i));

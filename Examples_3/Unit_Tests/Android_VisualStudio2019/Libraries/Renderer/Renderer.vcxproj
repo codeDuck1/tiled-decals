@@ -42,6 +42,7 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h" />
   </ItemGroup>
   <ItemGroup>
