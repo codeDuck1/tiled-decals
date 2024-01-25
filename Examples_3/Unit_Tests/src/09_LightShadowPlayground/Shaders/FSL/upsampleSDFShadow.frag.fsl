@@ -49,9 +49,9 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 4)
 	DATA(float4x4, InvViewProject, None);
 	DATA(float4, mCameraPos, None);
 	DATA(float, mNear, None);
+	DATA(float, mFar, None);
 	DATA(float, mFarNearDiff, None);
 	DATA(float, mFarNear, None);
-	DATA(float, paddingForAlignment0, None);
 	DATA(float2, mTwoOverRes, None);
 	DATA(float2, mWindowSize, None);
 	DATA(float4, mDeviceZToWorldZ, None);

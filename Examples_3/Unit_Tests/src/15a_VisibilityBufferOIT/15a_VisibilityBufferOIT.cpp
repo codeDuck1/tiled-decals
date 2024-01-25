@@ -4476,6 +4476,8 @@ public:
 		// Lighting data
 		/************************************************************************/
 		currentFrame->gPerFrameUniformData.camPos = v4ToF4(vec4(pCameraController->getViewPosition()));
+		currentFrame->gPerFrameUniformData.nearPlane = gAppSettings.nearPlane;
+		currentFrame->gPerFrameUniformData.farPlane = gAppSettings.farPlane;
 		currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
 		currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
 		currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;

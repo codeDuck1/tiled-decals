@@ -60,6 +60,7 @@
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
 #define MAX_PLANES 4
+#define SCENE_SCALE 10.0f
 
 #define FOREACH_SETTING(X) \
 		X(AddGeometryPassThrough, 0) \
@@ -107,16 +108,17 @@ struct UniformExtendedCamData
 	mat4 mInvViewProjMat;
 
 	vec4 mCameraWorldPos;
+
 	float2 mViewPortSize;
 	float mNear;
 	float mFar;
 
-	DATA(float3, mEnvColor, None);
-	DATA(uint, mPad, None);
-	DATA(float, mGroundRoughness, None);
-	DATA(float, mGroundMetallic, None);
-	DATA(uint, mUseEnvMap, None);
+	float3 mEnvColor;
+	float _pad1;
 
+	float mGroundRoughness;
+	float mGroundMetallic;
+	uint mUseEnvMap;
 };
 
 // Have a uniform for PPR properties
@@ -689,6 +691,11 @@ class ScreenSpaceReflections: public IApp
 		samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
 		samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
 		samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
+		samplerDesc.mMipLodBias = 0.0f;
+		samplerDesc.mSetLodRange = false;
+		samplerDesc.mMinLod = 0.0f;
+		samplerDesc.mMaxLod = 0.0f;
+		samplerDesc.mMaxAnisotropy = 8.0f;
 		addSampler(pRenderer, &samplerDesc, &pDefaultSampler);
 
 		samplerDesc = {};
@@ -1232,7 +1239,7 @@ class ScreenSpaceReflections: public IApp
 		sceneLoadDesc.mOptimizationFlags = MESH_OPTIMIZATION_FLAG_ALL;
 		Scene* pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 		
-		gSanMiguelModelMat = mat4::scale({ 10, 10, 10 }) * mat4::identity();
+		gSanMiguelModelMat = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();
 		gMeshCount = pScene->geom->mDrawArgCount;
 		gMaterialCount = pScene->geom->mDrawArgCount;
 		pSanMiguelModel = pScene->geom;
@@ -1914,8 +1921,10 @@ class ScreenSpaceReflections: public IApp
 		// Update camera
 		mat4        viewMat = pCameraController->getViewMatrix();
 		const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
-		const float horizontal_fov = PI / 2.0f;
-		mat4 projMat = CameraMatrix::perspective(horizontal_fov, aspectInverse, 0.1f, 1000.0f).getPrimaryMatrix();
+		const float horizontalFov = PI / 2.0f;
+		const float nearPlane = 0.1f;
+		const float farPlane = 1000.f;
+		mat4 projMat = CameraMatrix::perspective(horizontalFov, aspectInverse, nearPlane, farPlane).getPrimaryMatrix();
 		mat4 ViewProjMat = projMat * viewMat;
 		mat4 mvp = ViewProjMat * gSanMiguelModelMat;
 
@@ -1937,8 +1946,8 @@ class ScreenSpaceReflections: public IApp
 		gUniformDataExtenedCamera.mViewProjMat = ViewProjMat;
 		gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat);
 		gUniformDataExtenedCamera.mViewPortSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
-		gUniformDataExtenedCamera.mNear = 0.1f;
-		gUniformDataExtenedCamera.mFar = 1000.f;
+		gUniformDataExtenedCamera.mNear = nearPlane;
+		gUniformDataExtenedCamera.mFar = farPlane;
 		gUniformDataExtenedCamera.mUseEnvMap = gUseEnvMap ? 1 : 0;
 
 		//projection uniforms

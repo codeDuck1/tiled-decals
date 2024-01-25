@@ -75,12 +75,12 @@ inline float3x3 adjoint_float4x4(CONST_REF(float4x4) m)
 
 inline float linearizeDepth(float depth, float nearPlane, float farPlane)
 {
-	return nearPlane * farPlane / (farPlane + depth * (nearPlane - farPlane));
+	return (nearPlane * farPlane) / (farPlane + depth * (nearPlane - farPlane));
 }
 
 inline float linearizeDepthReverseZ(float depth, float nearPlane, float farPlane)
 {
-	return (farPlane * nearPlane) / (depth * (farPlane - nearPlane) + nearPlane);
+	return (nearPlane * farPlane) / (nearPlane + depth * (farPlane - nearPlane));
 }
 
 inline float2 octWrap_float2(float2 v)

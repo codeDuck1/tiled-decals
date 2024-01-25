@@ -195,6 +195,18 @@ GradientInterpolationResults Interpolate2DWithDeriv(BarycentricDeriv deriv,f3x2 
 	return result;
 }
 
+// https://registry.khronos.org/OpenGL/specs/gl/glspec42.core.pdf, chapter 3.9.11
+float CalcMipMapLevel(float2 ddx, float2 ddy, float2 textureDimensions)
+{
+	const float lodBias = 0.0;
+
+	float2 texelDdx = ddx * textureDimensions;
+	float2 texelDdy = ddy * textureDimensions;
+	float maxDeltaSquared = max(dot(texelDdx, texelDdx), dot(texelDdy, texelDdy));
+	float mipMapLevel = 0.5 * log2(maxDeltaSquared) + lodBias;
+	return max(mipMapLevel, 0.0);
+}
+
 // generates dx and dy for for 3x3 attributes
 DerivativesOutput Cal3DDeriv(BarycentricDeriv deriv,f3x3 attributes)
 {
@@ -203,16 +215,6 @@ DerivativesOutput Cal3DDeriv(BarycentricDeriv deriv,f3x3 attributes)
 	result.db_dy = mul(attributes,deriv.m_ddy);
 
 	return result;
-}
-
-float depthLinearization(float depth, float near, float far)
-{
-	return (2.0 * near) / (far + near - depth * (far - near));
-}
-
-float depthLinearizationRevZ(float depth, float near, float far)
-{
-	return (far * near) / (depth * (far - near) + near);
 }
 
 float3 perturb_normal(float3 normalMap, float3 normalVertex, DerivativesOutput dposition, DerivativesOutput duv)

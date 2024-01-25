@@ -177,14 +177,9 @@ float4 PS_MAIN(PsIn In)
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);
 
-			
-	float linearZ = depthLinearization(z/w, Get(CameraPlane).x, Get(CameraPlane).y);
-	float mip = pow(pow(linearZ, 0.9f) * 5.0f, 1.5f);
-	
-	float2 texCoordDX = results.dx * mip;
-	float2 texCoordDY = results.dy * mip;
-	float2 texCoord = results.interp ;
-
+	float2 texCoordDX = results.dx;
+	float2 texCoordDY = results.dy;
+	float2 texCoord = results.interp;
 
 	/////////////LOAD///////////////////////////////
 	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES

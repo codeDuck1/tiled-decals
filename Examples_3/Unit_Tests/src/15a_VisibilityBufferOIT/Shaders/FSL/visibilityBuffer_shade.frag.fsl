@@ -199,11 +199,12 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 			unpack2Floats(LoadByte(Get(vertexTexCoord), constIndex1 << 2)) ,
 			unpack2Floats(LoadByte(Get(vertexTexCoord), constIndex2 << 2)) 
 	);
-#if defined(USE_RAY_DIFFERENTIALS)
+
 	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP, pos0);
 	float4 wPos1 = mul(Get(transform)[VIEW_CAMERA].invVP, pos1);
 	float4 wPos2 = mul(Get(transform)[VIEW_CAMERA].invVP, pos2);
 
+#if defined(USE_RAY_DIFFERENTIALS)
 	float3 positionDX = mul(Get(transform)[VIEW_CAMERA].invVP, float4((screenPos+two_over_windowsize.x) * w, z, w)).xyz;
 	float3 positionDY = mul(Get(transform)[VIEW_CAMERA].invVP, float4((screenPos+two_over_windowsize.y) * w, z, w)).xyz;
 
@@ -211,18 +212,18 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 												Get(camPos).xyz);
 #endif
 
+	// potential results for geomSetBaseSlot + drawID are
+	// 0 - 299 - shadow alpha
+	// 300 - 599 - shadow no alpha
+	// 600 - 899 - camera alpha
+	uint materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
+
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);			
 
 	float2 texCoordDX = results.dx;
 	float2 texCoordDY = results.dy;
 	float2 texCoord = results.interp;
-
-	// potential results for geomSetBaseSlot + drawID are
-	// 0 - 299 - shadow alpha
-	// 300 - 599 - shadow no alpha
-	// 600 - 899 - camera alpha
-	uint materialID = Get(meshConstantsBuffer)[meshIndex].materialID;
 
 	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES
 	// Reconstruct normal map Z from X and Y

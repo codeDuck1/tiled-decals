@@ -47,14 +47,11 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 		GradientInterpolationResults results;
 		CalcDerivsAndInterpolate(pos0, pos1, pos2, indices, screenPos, interpolatedW, zVal, derivatives, results);
 
-		float mip = GetMip(interpolatedW, zVal);
-
 		uint materialID = GetMaterialIdFromIndirectMaterialBuffer(drawID, alpha1_opaque0);
 
-		float2 texCoord;
-		float2 texCoordDX;
-		float2 texCoordDY;
-		CaclGradTexCoords(results, mip, texCoord, texCoordDX, texCoordDY);
+		float2 texCoord = results.interp;
+		float2 texCoordDX = results.dx;
+		float2 texCoordDY = results.dy;
 		
 		albedo = GetAlbedo(materialID, texCoord, texCoordDX, texCoordDY);
 
