@@ -571,9 +571,9 @@ typedef struct CameraUniform
 	mat4  mInvViewProject;
 	vec4  mCameraPos;
 	float mNear;
+	float mFar;
 	float mFarNearDiff;
 	float mFarNear;
-	float paddingForAlignment0;
 	vec2 mTwoOverRes;
 	vec2 mWindowSize;
 	vec4 mDeviceZToWorldZ;
@@ -7045,10 +7045,10 @@ class LightShadowPlayground: public IApp
 			const uint32_t height = mSettings.mHeight;
 
 			float aspectInverse = (float)height / (float)width;
-			constexpr float horizontal_fov = PI / 2.0f;
-			constexpr float nearValue = 0.1f;
-			constexpr float farValue = 1000.f;
-			mat4 projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue).getPrimaryMatrix();
+			const float horizontalFov = PI / 2.0f;
+			const float nearPlane = 0.1f;
+			const float farPlane = 1000.f;
+			mat4 projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane).getPrimaryMatrix();
 
 			gCameraUniformData.mView = viewMat;
 			gCameraUniformData.mProject = projMat;
@@ -7056,9 +7056,10 @@ class LightShadowPlayground: public IApp
 			gCameraUniformData.mInvProj = inverse(projMat);
 			gCameraUniformData.mInvView = inverse(viewMat);
 			gCameraUniformData.mInvViewProject = inverse(gCameraUniformData.mViewProject);
-			gCameraUniformData.mNear = nearValue;
-			gCameraUniformData.mFarNearDiff = farValue - nearValue;    // if OpenGL convention was used this would be 2x the value
-			gCameraUniformData.mFarNear = nearValue * farValue;
+			gCameraUniformData.mNear = nearPlane;
+			gCameraUniformData.mFar = farPlane;
+			gCameraUniformData.mFarNearDiff = farPlane - nearPlane;    // if OpenGL convention was used this would be 2x the value
+			gCameraUniformData.mFarNear = nearPlane * farPlane;
 			gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
 
 			gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
@@ -7084,7 +7085,7 @@ class LightShadowPlayground: public IApp
 			// Skybox
 			/************************************************************************/
 			viewMat.setTranslation(vec3(0));
-			gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
+			gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane) * viewMat;
 
 			/************************************************************************/
 			// Light Matrix Update

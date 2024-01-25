@@ -149,6 +149,11 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 							}
 						}
 
+						if (collision)
+						{
+							break;
+						}
+
 						if (i != uint(element1.w) - 1)
 						{
 							element0 = Get(BVHTree)[dataOffset++].xyzw;

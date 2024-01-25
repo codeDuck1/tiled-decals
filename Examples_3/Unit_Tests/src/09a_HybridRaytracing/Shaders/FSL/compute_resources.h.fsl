@@ -26,8 +26,8 @@
 #define compute_resources_h
 
 #include "Shader_Defs.h.fsl"
-#include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 // UPDATE_FREQ_NONE
 RES(Tex2D(float),    depthBuffer,    UPDATE_FREQ_NONE, t1, binding = 15);
@@ -55,9 +55,9 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 13)
 	DATA(float4x4, InvViewProject, None);
 	DATA(float4, mCameraPos, None);
 	DATA(float, mNear, None);
+	DATA(float, mFar, None);
 	DATA(float, mFarNearDiff, None);
 	DATA(float, mFarNear, None);
-	DATA(float, paddingForAlignment0, None);
 	DATA(float2, mTwoOverRes, None);
 };
 

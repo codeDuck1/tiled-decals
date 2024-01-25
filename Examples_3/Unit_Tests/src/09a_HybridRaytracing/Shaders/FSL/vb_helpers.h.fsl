@@ -122,15 +122,6 @@ void CalcDerivsAndInterpolate(float4 pos0, float4 pos1, float4 pos2, uint3 indic
 	results = Interpolate2DWithDeriv(derivativesOut,texCoords);
 }
 
-float GetMip(float interpolatedW, float zVal)
-{
-	float farValue = Get(mFarNearDiff) + Get(mNear);
-	float linearZ = depthLinearization(zVal / interpolatedW, Get(mNear), farValue);
-
-	float mip = pow(pow(linearZ, 0.9f) * 5.0f, 1.5f);
-	return mip;
-}
-
 float3 GetInterpolatedVertexTangentFromIndices(uint3 indices, BarycentricDeriv derivatives)
 {
 	// TANGENT INTERPOLATION
@@ -170,13 +161,6 @@ uint GetMaterialIdFromIndirectMaterialBuffer(uint drawID, uint alpha1_opaque0)
 	return materialID;
 }
 
-void CaclGradTexCoords(GradientInterpolationResults results, float mip, out(float2) texCoord, out(float2) texCoordDX, out(float2) texCoordDY)
-{
-	texCoordDX = results.dx * mip;
-	texCoordDY = results.dy * mip;
-	texCoord = results.interp;
-}
-
 float3 GetInterpolatedNormal(uint3 indices, BarycentricDeriv derivatives)
 {
 	//Calculate pixel color using interpolated attributes
@@ -191,6 +175,15 @@ float3 GetInterpolatedNormal(uint3 indices, BarycentricDeriv derivatives)
 	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivatives, normals));;
 
 	return normal;
+}
+
+int2 GetTextureDimensions(uint materialID)
+{
+	int2 textureDimmensions;
+	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+		textureDimmensions = GetDimensions(Get(diffuseMaps)[materialID], NO_SAMPLER);
+	EndNonUniformResourceIndex();
+	return textureDimmensions;
 }
 
 float3 GetAlbedo(uint materialID, float2 texCoord, float2 texCoordDX, float2 texCoordDY)

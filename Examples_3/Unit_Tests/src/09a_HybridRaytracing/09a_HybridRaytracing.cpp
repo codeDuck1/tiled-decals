@@ -64,6 +64,7 @@
 
 #define MESH_COUNT 1
 #define TOTAL_IMGS 84
+#define SCENE_SCALE 10.0f
 
 Timer      gAccumTimer;
 
@@ -235,7 +236,7 @@ struct MeshInfoUniformBlock
 	CameraMatrix mWorldViewProjMat = CameraMatrix::identity();
 };
 
-typedef struct CameraUniform
+struct CameraUniform
 {
 	mat4  mView;
 	CameraMatrix  mProject;
@@ -245,17 +246,11 @@ typedef struct CameraUniform
 	CameraMatrix  mInvViewProject;
 	vec4  mCameraPos;
 	float mNear;
+	float mFar;
 	float mFarNearDiff;
 	float mFarNear;
-	float paddingForAlignment0;
 	vec2 mTwoOverRes;
-	float _pad1;
-	float _pad2;
-	vec2 mWindowSize;
-	float _pad3;
-	float _pad4;
-	vec4 mDeviceZToWorldZ;
-} CameraUniform;
+};
 
 // Per pass data
 struct DefaultpassUniformBuffer
@@ -1040,7 +1035,7 @@ public:
 		SanMiguelProp.mMaterialCount = pScene->geom->mDrawArgCount;
 		SanMiguelProp.pGeom = pScene->geom;
 		SanMiguelProp.pGeomData = pScene->geomData;
-		SanMiguelProp.mWorldMatrix = mat4::scale({ 10, 10, 10 }) * mat4::identity();
+		SanMiguelProp.mWorldMatrix = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();
 		SanMiguelProp.pTextureStorage = (Texture**)tf_malloc(sizeof(Texture*) * SanMiguelProp.mMaterialCount);
 
 		for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
@@ -1182,7 +1177,6 @@ public:
 
 		SyncToken token = {};
 		BufferLoadDesc desc = {};
-		desc.mDesc.mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
 		desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
 		desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
 		desc.mDesc.mSize = dataOffset;
@@ -1406,10 +1400,10 @@ public:
 		const uint32_t height = mSettings.mHeight;
 
 		float aspectInverse = (float)height / (float)width;
-		constexpr float horizontal_fov = PI / 2.0f;
-		constexpr float nearValue = 0.1f;
-		constexpr float farValue = 6000.f;
-		CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
+		const float horizontalFov = PI / 2.0f;
+		const float nearPlane = 0.1f;
+		const float farPlane = 6000.f;
+		CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
 
 		gCameraUniformData.mView = viewMat;
 		gCameraUniformData.mProject = projMat;
@@ -1417,11 +1411,11 @@ public:
 		gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
 		gCameraUniformData.mInvView = inverse(viewMat);
 		gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
-		gCameraUniformData.mNear = nearValue;
-		gCameraUniformData.mFarNearDiff = farValue - nearValue;    // if OpenGL convention was used this would be 2x the value
-		gCameraUniformData.mFarNear = nearValue * farValue;
+		gCameraUniformData.mNear = nearPlane;
+		gCameraUniformData.mFar = farPlane;
+		gCameraUniformData.mFarNearDiff = farPlane - nearPlane;    // if OpenGL convention was used this would be 2x the value
+		gCameraUniformData.mFarNear = nearPlane * farPlane;
 		gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.0f);
-
 		gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
 
 		for (int32_t i = 0; i < MESH_COUNT; ++i)
