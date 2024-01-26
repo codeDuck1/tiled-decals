@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import traceback
+import time
 from pathlib import Path
 from typing import List, Dict, Tuple, Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -38,7 +39,103 @@ DEFAULT_PORT = 6543
 LOG_PREFIX = "ShaderServer [HOST]"
 CURRENT_SCRIPT = Path(__file__).absolute()
 FSL = CURRENT_SCRIPT.parent.parent / 'fsl.py'
+GLOBAL_MUTEX_NAME = 'ShaderServerGlobalMutex'
 LOGGER = None
+
+
+if os.name == 'nt':
+    import ctypes
+    from ctypes import wintypes
+
+    # Create ctypes wrapper for Win32 functions we need, with correct argument/return types
+    _CreateMutex = ctypes.windll.kernel32.CreateMutexW
+    _CreateMutex.argtypes = [wintypes.LPCVOID, wintypes.BOOL, wintypes.LPCWSTR]
+    _CreateMutex.restype = wintypes.HANDLE
+
+    _WaitForSingleObject = ctypes.windll.kernel32.WaitForSingleObject
+    _WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    _WaitForSingleObject.restype = wintypes.DWORD
+
+    _ReleaseMutex = ctypes.windll.kernel32.ReleaseMutex
+    _ReleaseMutex.argtypes = [wintypes.HANDLE]
+    _ReleaseMutex.restype = wintypes.BOOL
+
+    _CloseHandle = ctypes.windll.kernel32.CloseHandle
+    _CloseHandle.argtypes = [wintypes.HANDLE]
+    _CloseHandle.restype = wintypes.BOOL
+
+
+    class GlobalMutex(object):
+        def __init__(self, name: str):
+            self.name = name
+            ret = _CreateMutex(None, False, f'Global{name}')
+            if not ret:
+                raise ctypes.WinError()
+            self.handle = ret
+
+        def acquire(self):
+            ret = _WaitForSingleObject(self.handle, 0)
+            if ret in (0, 0x80):
+                # Note that this doesn't distinguish between normally acquired (0) and
+                # acquired due to another owning process terminating without releasing (0x80)
+                return True
+            elif ret == 0x102:
+                # Timeout
+                return False
+            else:
+                raise ctypes.WinError()
+
+        def release(self):
+            ret = _ReleaseMutex(self.handle)
+            if not ret:
+                raise ctypes.WinError()
+
+        def close(self):
+            ret = _CloseHandle(self.handle)
+            if not ret:
+                raise ctypes.WinError()
+
+else:
+    import fcntl
+    import errno
+
+    class GlobalMutex(object):
+        def __init__(self, name: str):
+            self.fd = os.open(f'/tmp/{name}', os.O_CREAT)
+
+        def acquire(self):
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except OSError as e:
+                code = e.args[0]
+                if code != errno.EWOULDBLOCK:
+                    raise e
+                return False
+
+        def release(self):
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+
+        def close(self):
+            os.close(self.fd)
+
+
+class CustomLogger(object):
+    def __init__(self, file_path: Path):
+        self.file_path = file_path
+
+    def info(self, msg):
+        self._emit(logging.INFO, msg)
+
+    def error(self, msg):
+        self._emit(logging.ERROR, msg)
+
+    def _emit(self, level, msg):
+        now = time.time()
+        dec = f'{now - int(now):.6f}'
+        t = time.strftime('%d-%m-%Y %H:%M:%S', time.gmtime(now)) + dec[1:]
+        with open(self.file_path, 'a') as f:
+            f.write(f'{t} [{logging.getLevelName(level)}] {msg}\n')
 
 
 class Msg:
@@ -175,20 +272,9 @@ def recompile_shaders(ut_root: Path, intermediate_root: Path, platform: str) -> 
     return ret, output.decode()
 
 
-def setup_logging(file_name: str = 'server-log.txt', max_size_mb: int = 2):
-    from logging.handlers import RotatingFileHandler
-
+def setup_logging(file_name: str = 'server-log.txt'):
     global LOGGER
-    file_path = CURRENT_SCRIPT.parent / file_name
-    file_handler = RotatingFileHandler(file_path, mode='a', maxBytes=max_size_mb*1024*1024, encoding=None, delay=0)
-    file_handler.setFormatter(logging.Formatter('%(asctime)s [%(levelname)s] %(message)s'))
-    file_handler.setLevel(logging.INFO)
-
-    app_log = logging.getLogger('root')
-    app_log.setLevel(logging.INFO)
-    app_log.addHandler(file_handler)
-
-    LOGGER = app_log
+    LOGGER = CustomLogger(CURRENT_SCRIPT.parent / file_name)
 
 
 def log_info(error: str):
@@ -222,26 +308,32 @@ def server_loop(server: socket.socket) -> bool:
     except (TimeoutError, socket.timeout):
         return False
 
-    msg = conn.recv(1)
-    # Checking server status succeeds if a connection is made, so we have nothing to do
-    if msg == Msg.IS_RUNNING or msg == Msg.KILL_SERVER:
-        conn.close()
-        return msg == Msg.KILL_SERVER
-    
-    # We only allow the client to sent RECOMPILE messages that contain the shader binary root
-    if not msg or msg != Msg.RECOMPILE:
-        send_error_and_close(conn, f'Expected RECOMPILE message `{Msg.RECOMPILE}`, got `{msg}` instead')
-        return False
+    conn.settimeout(0.5)
+    try:
+        msg = conn.recv(1)
 
-    # Get binary root directories that will be used for shader recompilation
-    platform = decode_str_from_readable(lambda n: conn.recv(n))
-    ut_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
-    shaders_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
-    intermediate_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
-    for r in [ut_root, shaders_root, intermediate_root]:
-        if not r.exists():
-            send_error_and_close(conn, f'Path `{str(r)}` does not exist')
+        # Checking server status succeeds if a connection is made, so we have nothing to do
+        if msg == Msg.IS_RUNNING or msg == Msg.KILL_SERVER:
+            conn.close()
+            return msg == Msg.KILL_SERVER
+        
+        # We only allow the client to sent RECOMPILE messages that contain the shader binary root
+        if not msg or msg != Msg.RECOMPILE:
+            send_error_and_close(conn, f'Expected RECOMPILE message `{Msg.RECOMPILE}`, got `{msg}` instead')
             return False
+
+        # Get binary root directories that will be used for shader recompilation
+        platform = decode_str_from_readable(lambda n: conn.recv(n))
+        ut_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
+        shaders_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
+        intermediate_root = Path(decode_str_from_readable(lambda n: conn.recv(n)))
+        for r in [ut_root, shaders_root, intermediate_root]:
+            if not r.exists():
+                send_error_and_close(conn, f'Path `{str(r)}` does not exist')
+                return False
+    except (TimeoutError, socket.timeout):
+        send_error_and_close(conn, 'Timed out while communicating with client - please try again')
+        return False
     
     # To avoid requiring knowledge about `which` shaders are being compiled,
     # we collect ALL file times in the `shaders_root` directory before and after re-compilation
@@ -296,12 +388,26 @@ def enable_adb_port_reversal(port: int):
 
 def server(port: int):
     setup_logging()
+    
+    mutex = GlobalMutex(GLOBAL_MUTEX_NAME)
+    # We need to check again if the server is running since one could have been started since the
+    # check performed in `main` (which is done before starting the daemon to avoid doing that if not required).
+    already_running = not mutex.acquire()
+    if already_running:
+        log_info(f'server is already running on port {port}')
+        return
 
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.settimeout(1.0)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('0.0.0.0', port))
-    server.listen(1)
+    try:
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.settimeout(1.0)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(('0.0.0.0', port))
+        server.listen(-1)
+    except:
+        log_error(traceback.format_exc())
+        mutex.release()
+        mutex.close()
+        return
 
     while True:
         try:
@@ -316,6 +422,9 @@ def server(port: int):
         except:
             log_error(traceback.format_exc())
             continue
+
+    mutex.release()
+    mutex.close()
 
 
 def unix_daemonize():
@@ -371,20 +480,29 @@ def main():
             print(f'{LOG_PREFIX}: there are no servers running on port {args.port}')
         return
 
-    if send_message(Msg.IS_RUNNING, args.port):
+    mutex = GlobalMutex(GLOBAL_MUTEX_NAME)
+    if mutex.acquire():
+        already_running = False
+        mutex.release()
+    else:
+        already_running = True
+    mutex.close()
+
+    if already_running:
         print(f'{LOG_PREFIX}: server is already running on port {args.port}')
         return
-        
+
     if not args.daemon:
         print(f'{LOG_PREFIX}: listening on port {args.port}...')
+        enable_adb_port_reversal(args.port)
         server(args.port)
         return
     
     print(f'{LOG_PREFIX}: starting daemon process on port {args.port}...')
-    enable_adb_port_reversal(args.port)
     if os.name == 'nt':
         windows_daemon(args.port)
     else:
+        enable_adb_port_reversal(args.port)
         unix_daemonize()
         server(args.port)
 

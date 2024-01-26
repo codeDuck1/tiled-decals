@@ -71,7 +71,7 @@ def get_args():
     parser.add_argument('--mp', type=int, default=-1)
     parser.add_argument('--shaderServerPort', type=int, default=6543,
                         help='Port written to `shader-server.txt` which is used by the device to recompile shaders on a ShaderServer running on this port')
-    parser.add_argument('--no-cache', action='store_true', help='Skip caching arguments used to invoke the script and also skips generating `shader-server.txt`') 
+    parser.add_argument('--cache-args', action='store_true', help='Cache arguments used to invoke `fsl.py` and also generate `shader-server.txt` used by ShaderServer client application') 
     args = parser.parse_args()
     if args.language:
         args.language = args.language.split()
@@ -242,7 +242,7 @@ def main():
                 if ret != 0: 
                     exit_code = ret
 
-    if args.shaderServerPort and not args.no_cache:
+    if args.shaderServerPort and args.cache_args:
         generate_shader_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.shaderServerPort)
     
     return exit_code

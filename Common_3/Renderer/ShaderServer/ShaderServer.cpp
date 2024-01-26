@@ -44,6 +44,8 @@ If an error occurs on the host:
 	3. Shader-reloading is re-enabled
 */
 
+#include <string.h>
+
 #include "Network.h"
 #include "ShaderServer.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
@@ -63,6 +65,16 @@ If an error occurs on the host:
 #if defined(__APPLE__) && !defined(TARGET_IOS) && !defined(TARGET_IOS_SIMULATOR)
 #define TARGET_MACOS
 #endif
+
+#if (defined(_WINDOWS) && !defined(XBOX)) || defined(TARGET_MACOS) || (defined(__linux__) && !defined(ANDROID))
+#define TARGET_PC
+#endif
+
+// You can explicitly disable auto-start by defining `SHADER_SERVER_DISABLE_AUTO_START`
+#if defined(TARGET_PC) && !defined(SHADER_SERVER_DISABLE_AUTO_START)
+#define SHADER_SERVER_AUTO_START_ENABLED
+#endif
+
 
 // NOTE: There is no good cross-platform method of checking endianness at compile time
 static bool isLittleEndian()
@@ -97,12 +109,18 @@ typedef struct ShaderClient
 	UIComponent *pReloadShaderComponent;
 	tfrg_atomic32_t mDidReload;
 	tfrg_atomic32_t mShouldReenableButton;
+	tfrg_atomic32_t mIsReloading;
 	uint16_t mPort;
     bool mDidInit;
-	char mHost[SOCKET_HOST_MAX_SIZE];
-	char mProjectDir[FS_MAX_PATH];
-	char mBinaryDir[FS_MAX_PATH];
-	char mIntermediateDir[FS_MAX_PATH];
+	bstring mHost;
+	bstring mProjectDir;
+	bstring mBinaryDir;
+	bstring mIntermediateDir;
+	// File contains line for each of (host, port, projectDir, binaryDir, intermediateDir)
+	// Each line can have a max length of FS_MAX_PATH + 2, where 2 is the max number of line terminators '\r\n'.
+	// Therefore max size of the entire file is 5 * (FS_MAX_PATH + 2).
+	static constexpr int ExpectedLineCount = 5;
+	char mShaderServerFileBuf[ExpectedLineCount * (FS_MAX_PATH + 2)];
 } ShaderClient;
 
 static ShaderClient gClient{};
@@ -144,13 +162,8 @@ static bool readShaderServerFile()
 		return false;
 	}
 	
-	// File contains line for each of (host, port, projectDir, binaryDir, intermediateDir)
-	// Each line can have a max length of FS_MAX_PATH + 2, where 2 is the max number of line terminators '\r\n'.
-	// Therefore max size of the entire file is 5 * (FS_MAX_PATH + 2).
-	static constexpr int expectedLineCount = 5;
-	char buf[expectedLineCount * (FS_MAX_PATH + 2)];
-	size_t nRead = fsReadFromStream(&stream, buf, sizeof(buf));
-	if (nRead == sizeof(buf)) 
+	size_t nRead = fsReadFromStream(&stream, gClient.mShaderServerFileBuf, sizeof(gClient.mShaderServerFileBuf));
+	if (nRead > sizeof(gClient.mShaderServerFileBuf)) 
 	{
 		LOGF(
 			eERROR, 
@@ -160,29 +173,33 @@ static bool readShaderServerFile()
 		);
 		return false;
 	}
-	fsCloseStream(&stream);
+	fsCloseStream(&stream);	
+	
+	bstring contents = bconstfromblk(gClient.mShaderServerFileBuf, (int)min(nRead, sizeof(gClient.mShaderServerFileBuf)));
 
-	uint32_t lineCount = 0;
-	const char* lines[expectedLineCount];
-	size_t lineLength[expectedLineCount];	
-	char* ptr = buf;
-	size_t remaining = nRead;
-	while (lineCount < expectedLineCount && ptr < (buf + nRead)) {
-		char* lineEnd = (char*)memchr(ptr, '\n', remaining);
-		if (!lineEnd)
-		{
-			break;
+	struct SplitData {
+		bstring* contents;
+		uint32_t lineCount;
+		const char* lines[ShaderClient::ExpectedLineCount];
+	};
+	SplitData splitData = { &contents, 0, {} };
+	int ret = bsplitcb(&contents, '\n', 0, [](void* param, int ofs, int len){
+		if (len) {
+			SplitData* data = (SplitData*)param;
+			if (data->lineCount >= ShaderClient::ExpectedLineCount) {
+				return -1;
+			}
+			char* line = bdataofs(data->contents, ofs);
+			ASSERT(line);
+			// Replace `\n` with NULL so that each line is a NULL-terminated string (needed for `atoi`, also makes constructing bstrings easier).
+			// Also, if the string ends in `\r\n`, we want to replace `\r` with 0 instead of `\n`.
+			line[len - (line[len - 1] == '\r')] = 0;
+			data->lines[data->lineCount++] = line;
 		}
-		char* afterLineEnd = lineEnd + 1;
-		char *beforeLineEnd = (*(lineEnd - 1) == '\r') ? (lineEnd - 1) : lineEnd;
-		size_t length = (size_t)(beforeLineEnd - ptr);
-		lines[lineCount] = ptr;
-		lineLength[lineCount] = length;
-		++lineCount;
-		remaining -= (size_t)(afterLineEnd - ptr);
-		ptr = afterLineEnd;
-	}
-	if (lineCount != expectedLineCount)
+		return 0;
+	}, &splitData);
+
+	if (ret == -1 || splitData.lineCount != ShaderClient::ExpectedLineCount)
 	{
 		LOGF(
 			eERROR, 
@@ -197,28 +214,20 @@ static bool readShaderServerFile()
 	// On Android we can use `adb reverse tcp:PORT tcp:PORT` to forward requests to localhost:PORT
 	// on the device back to localhost:PORT on the host PC, which avoids requiring a network connection.
 #if defined(_WINDOWS) || defined(TARGET_MACOS) || defined(LINUX) || defined(ANDROID)
-	memcpy(gClient.mHost, "127.0.0.1", 10); // 10 = strlen("127.0.0.1") + 1 for NULL
+	gClient.mHost = bconstfromliteral("127.0.0.1");
 #else
-	memcpy(gClient.mHost, lines[0], lineLength[0]);
-	gClient.mHost[lineLength[0]] = 0;
+	gClient.mHost = bconstfromcstr(splitData.lines[0]);
 #endif
+	gClient.mPort = atoi(splitData.lines[1]);
+	gClient.mProjectDir = bconstfromcstr(splitData.lines[2]);
+	gClient.mBinaryDir = bconstfromcstr(splitData.lines[3]);
+	gClient.mIntermediateDir = bconstfromcstr(splitData.lines[4]);
+	
+	const char* host = bdata(&gClient.mHost);
+	ASSERT(host);
 
-	char port[32];
-	memcpy(port, lines[1], lineLength[1]);
-	port[lineLength[1]] = 0;
-	gClient.mPort = atoi(port);
-
-	memcpy(gClient.mProjectDir, lines[2], lineLength[2]);
-	gClient.mProjectDir[lineLength[2]] = 0;
-
-	memcpy(gClient.mBinaryDir, lines[3], lineLength[3]);
-	gClient.mBinaryDir[lineLength[3]] = 0;
-
-	memcpy(gClient.mIntermediateDir, lines[4], lineLength[4]);
-	gClient.mIntermediateDir[lineLength[4]] = 0;
-
-	if (!socketAddrFromHostPort(&gClient.mAddr, gClient.mHost, gClient.mPort)) {
-		LOGF(eERROR, "Failed to create socket address from invalid address `%s:%u`", gClient.mHost, gClient.mPort);
+	if (!socketAddrFromHostPort(&gClient.mAddr, host, gClient.mPort)) {
+		LOGF(eERROR, "Failed to create socket address from invalid address `%s:%u`", host, gClient.mPort);
 		return false;
 	}
 
@@ -232,14 +241,15 @@ static bool sendRecompileRequestToServer(Socket* pSock)
 	uint8_t buffer[1 + 3 * (FS_MAX_PATH + 5)];
 	uint8_t *ptr = buffer;
 	*(ptr++) = MSG_RECOMPILE;
-	const char *toSend[] = { getShaderPlatformName(), gClient.mProjectDir, gClient.mBinaryDir, gClient.mIntermediateDir };
+	const char *toSend[] = { getShaderPlatformName(), bdata(&gClient.mProjectDir), bdata(&gClient.mBinaryDir), bdata(&gClient.mIntermediateDir) };
+	uint32_t toSendLen[] = { (uint32_t)strnlen(toSend[0], FS_MAX_PATH), (uint32_t)blength(&gClient.mProjectDir), (uint32_t)blength(&gClient.mBinaryDir), (uint32_t)blength(&gClient.mIntermediateDir) };
 	for(int i = 0; i < 4; ++i) 
 	{
-		const char* s = toSend[i];		
-		size_t n = strnlen(s, FS_MAX_PATH);
-		encodeU32LE(&ptr, (uint32_t)n);
-		memcpy(ptr, s, n);
-		ptr += n;
+		encodeU32LE(&ptr, toSendLen[i]);
+		if (toSend[i]) {
+			memcpy(ptr, toSend[i], toSendLen[i]);
+		}
+		ptr += toSendLen[i];
 		*(ptr++) = 0;
 	}
 
@@ -285,9 +295,14 @@ static uint8_t* waitForServerToUploadShaders(Socket* pSock, bool* serverDidRetur
 	size_t total = 0;
 	size_t remaining = msgSize;
 	while (remaining) {
-		size_t received = socketRecv(pSock, buffer + total, remaining);
-		total += received;
-		remaining -= received;
+		ssize_t received = socketRecv(pSock, buffer + total, remaining);
+		if (received < 0) {
+			LOGF(eERROR, "`socketRecv` failed during upload of shaders, aborting shader upload...");
+			tf_free(buffer);
+			return NULL;
+		}
+		total += (size_t)received;
+		remaining -= (size_t)received;
 		if (received == 0) {
 			if (remaining) {
 				tf_free(buffer);
@@ -304,6 +319,11 @@ static uint8_t* waitForServerToUploadShaders(Socket* pSock, bool* serverDidRetur
 
 static void requestRecompileThreadFunc(void* userdata)
 {
+	MutexLock lock(gClient.mLock);
+	
+	const char* host = bdata(&gClient.mHost);
+	ASSERT(host);
+
 	LOGF(eDEBUG, "Connecting to ShaderServer");
 	Socket sock;
 	if (!socketCreateClient(&sock, &gClient.mAddr))
@@ -312,7 +332,7 @@ static void requestRecompileThreadFunc(void* userdata)
 			eERROR,
 			"Failed to connect to `ShaderServer` on address `%s:%u`. "
 			"Please ensure `ShaderServer` is running by executing `%s` in a terminal.",
-			gClient.mHost,
+			host,
 			(uint32_t)gClient.mPort,
 			DAEMON_CMD
 		);	
@@ -327,7 +347,7 @@ static void requestRecompileThreadFunc(void* userdata)
 			eERROR,
 			"Failed to send recompile request to `ShaderServer` on address `%s:%u`. "
 			"Please ensure `ShaderServer` is running by executing `%s` in a terminal.",
-			gClient.mHost,
+			host,
 			(uint32_t)gClient.mPort,
 			DAEMON_CMD
 		);
@@ -345,7 +365,7 @@ static void requestRecompileThreadFunc(void* userdata)
 			eERROR,
 			"Shader upload from `ShaderServer` on address `%s:%u` was interrupted. "
 			"Please ensure `ShaderServer` is running by executing `%s` in a terminal.",
-			gClient.mHost,
+			host,
 			(uint32_t)gClient.mPort,
 			DAEMON_CMD
 		);
@@ -382,6 +402,75 @@ static void requestRecompileThreadFunc(void* userdata)
 	}
 }
 
+
+#ifdef SHADER_SERVER_AUTO_START_ENABLED
+
+// NOTE: This can also be done with IDE properties/build-time macros, but that ends up being
+// quite ugly, difficult to understand, and far away from this code that needs it.
+// If ShaderServer.cpp is ever moved, this needs to be updated.
+#define THE_FORGE_ROOT_DIR  __FILE__ "/../../../.."
+
+#define THE_FORGE_PYTHON_PATH		"Tools/python-3.6.0-embed-amd64/python.exe"
+#define SHADER_SERVER_SCRIPT_PATH	"Common_3/Tools/ForgeShadingLanguage/server/server.py"
+
+#ifdef _WINDOWS
+#define PATH_ESCAPE "\""
+#else
+#define PATH_ESCAPE
+#endif
+
+typedef enum ShaderServerAction {
+    SHADER_SERVER_ACTION_START,
+    SHADER_SERVER_ACTION_KILL,
+} ShaderServerAction;
+
+void platformStartStopShaderServerOnHost(ShaderServerAction action)
+{
+    const bool kill = action == SHADER_SERVER_ACTION_KILL;
+
+#ifdef _WINDOWS
+    const char* python = THE_FORGE_ROOT_DIR "/" THE_FORGE_PYTHON_PATH;
+#else
+    const char* python = "python3";
+#endif
+
+    char port[64] = {};
+    snprintf(port, sizeof(port), "%u", gClient.mPort);
+
+    const char* args[] = {
+        PATH_ESCAPE THE_FORGE_ROOT_DIR "/" SHADER_SERVER_SCRIPT_PATH PATH_ESCAPE,
+        kill ? "--kill" : "--daemon",
+        "--port", 
+        port
+    };
+	
+    const char* outputFilename = kill ? "ShaderServerKill.txt" : "ShaderServerStart.txt";
+	char outputPathBuf[FS_MAX_PATH+1];
+    bstring outputPath = bemptyfromarr(outputPathBuf);
+	bcatcstr(&outputPath, fsGetResourceDirectory(RD_DEBUG));
+	bcatcstr(&outputPath, "/");
+	bcatcstr(&outputPath, outputFilename);
+
+    int ret = systemRun(python, args, sizeof(args)/sizeof(args[0]), bdata(&outputPath));
+    if (ret != 0)
+    {
+        FileStream fs;
+        if (fsOpenStreamFromPath(RD_DEBUG, outputFilename, FM_READ, &fs)) {
+
+            ssize_t size = fsGetStreamFileSize(&fs);            
+            char* output = (char*)tf_malloc(size);
+            size_t nRead = fsReadFromStream(&fs, (void*)output, (size_t)size);
+            fsCloseStream(&fs);
+            ASSERT(nRead == (size_t)size);
+            const char* action = kill ? "killing" : "starting";
+            LOGF(eERROR, "Error %s the ShaderServer process:\n%s\n", action, output);
+            tf_free(output);
+        }
+    }
+}
+
+#endif
+
 bool platformInitShaderServer(void)
 {
 	if (!initNetwork())
@@ -403,12 +492,14 @@ bool platformInitShaderServer(void)
 	}
 
 	SocketAddr addr;
-	if (!socketAddrFromHostPort(&addr, gClient.mHost, gClient.mPort)) 
+	const char* host = bdata(&gClient.mHost);
+	ASSERT(host);
+	if (!socketAddrFromHostPort(&addr, host, gClient.mPort)) 
 	{
 		LOGF(
 			eERROR, 
 			"Failed to create network address from host `%s` and port `%u`.", 
-			gClient.mHost, 
+			host, 
 			(uint32_t)gClient.mPort
 		);
 		return false;
@@ -416,6 +507,11 @@ bool platformInitShaderServer(void)
 	gClient.mDidInit = true;
 	tfrg_atomic32_store_release(&gClient.mDidReload, 0);
 	tfrg_atomic32_store_release(&gClient.mShouldReenableButton, 0);
+	tfrg_atomic32_store_release(&gClient.mIsReloading, 0);
+
+#ifdef SHADER_SERVER_AUTO_START_ENABLED
+    platformStartStopShaderServerOnHost(SHADER_SERVER_ACTION_START);
+#endif
 
 	return true;
 }
@@ -429,6 +525,11 @@ void platformExitShaderServer()
 
 	acquireMutex(&gClient.mLock);
 	releaseMutex(&gClient.mLock);
+    
+#ifdef SHADER_SERVER_AUTO_START_ENABLED
+    platformStartStopShaderServerOnHost(SHADER_SERVER_ACTION_KILL);
+#endif
+
 	destroyMutex(&gClient.mLock);
 
 	if (gClient.pUpdatedShaders) 
@@ -443,10 +544,7 @@ void platformExitShaderServer()
 
 void platformShaderServerRequestRecompile()
 {
-	// TODO: Do we really need a lock?
-	//	YES: if `platformShaderServerRequestRecompile` can be called by anyone
-	//  NO : if `platformShaderServerRequestRecompile` is only called via the `Reload shaders` button
-	if (!tryAcquireMutex(&gClient.mLock)) 
+	if (tfrg_atomic32_cas_relaxed(&gClient.mIsReloading, 0, 1) == 1) 
 	{
 		// Someone has already requested a recompile so we don't need to
 		return;
@@ -523,7 +621,8 @@ bool platformShaderServerShouldQuit(void)
 		// We need to join here, but the thread should be done though since setting mShouldReenableButton is one of the last things it does.
 		ASSERT(gClient.mThread);
 		joinThread(gClient.mThread);
-		releaseMutex(&gClient.mLock);
+		gClient.mThread = INVALID_THREAD_ID;
+		tfrg_atomic32_store_release(&gClient.mIsReloading, 0);
 		uiSetComponentActive(gClient.pReloadShaderComponent, true);
 	}
 
