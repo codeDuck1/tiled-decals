@@ -141,7 +141,7 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 		else:
 			platformName = "Windows"
 	
-	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Visiblity_Buffer|VisibilityBuffer|VisibilityBuffer|Aura|Ephemeris", resultsUTDirectory)[0]
+	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris", resultsUTDirectory)[0]
 	
 	#get the path to the reference UT directory
 	referenceUTDirectory = os.path.join(os.path.dirname(basePath), 'JenkinsReferenceImages', platformName, utName)
@@ -162,7 +162,7 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 
 	result = True
 	
-	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|VisibilityBuffer|Aura|Ephemeris", utPath)
+	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris", utPath)
 	if(len(pathSplit) > 0):
 		utName = pathSplit[0]
 	else:
