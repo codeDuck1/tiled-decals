@@ -30,7 +30,7 @@ if __name__ == '__main__':
     from fsl import main
 
     assert len(sys.argv) == 13
-    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform, tmp_path, shader_server_port, skip_cache = sys.argv
+    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform, tmp_path, shader_server_port, cache_args = sys.argv
     tmp_path = tmp_path.strip()
 
     windowsSDKPaths = windowsSDK.split(';')
@@ -60,8 +60,8 @@ if __name__ == '__main__':
         except ValueError:
             shader_server_args = []
     
-    if skip_cache.lower() == 'yes' or skip_cache.lower() == 'true' or skip_cache.lower() == '1':
-        shader_server_args.append('--no-cache')
+    if not (cache_args.lower() == 'no' or cache_args.lower() == 'false' or cache_args.lower() == '0'):
+        shader_server_args.append('--cache-args')
 
     sys.argv = [
         script,

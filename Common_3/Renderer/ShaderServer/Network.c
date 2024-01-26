@@ -22,6 +22,8 @@
 * under the License.
 */
 
+#include <string.h>
+
 #include "Network.h"
 #include "../../Utilities/Interfaces/ILog.h"
 
@@ -96,6 +98,16 @@ void exitNetwork(void) {}
 
 #endif
 
+// Some platforms require additional setup in order for sockets to behave similarly 
+// across platforms. These functions allow for this while minimizing code duplication.
+#if defined(__ORBIS__) || defined(__PROSPERO__)
+extern void platformSocketSetupClient(Socket s);
+extern bool platformSocketOnErrorConnect(const SocketAddr* addr);
+#else
+static void platformSocketSetupClient(Socket s) { (void)s; }
+static bool platformSocketOnErrorConnect(const SocketAddr* addr) { (void)addr;  return false; }
+#endif
+
 
 // Some consoles don't support IPV6 so we define fake structs here since they will never be used.
 #if defined(NX64) || defined(PROSPERO) || defined(ORBIS)
@@ -137,7 +149,7 @@ static const struct in6_addr in6addr_any;
 static const char* socketLastErrorMessage(void)
 {
 #if defined(_WINDOWS) || defined(XBOX)
-    static __declspec( thread ) char errorBuf[ 1024 ];
+    static __declspec(thread) char errorBuf[1024];
     FormatMessageA(
         FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK,
         NULL,
@@ -149,7 +161,7 @@ static const char* socketLastErrorMessage(void)
     );
     return errorBuf;
 #else
-    return strerror( socketLastError() );
+    return strerror(socketLastError());
 #endif
 }
 
@@ -180,7 +192,7 @@ bool socketAddrFromHostPort(SocketAddr* addr, const char* host, uint16_t port)
     // If no host is provided, then we default to IPV4
     int hasColon = host && host > SOCKET_HOST_ANY6 && memchr(host, ':', strnlen(host, SOCKET_HOST_MAX_SIZE));
     int family = (host == SOCKET_HOST_ANY6 || hasColon) ? AF_INET6 : AF_INET;
-    
+
     *addrPSaFamily(addr) = family;
     *addrPSinPort(addr) = htons(port);
 
@@ -209,7 +221,7 @@ bool socketAddrFromHostPort(SocketAddr* addr, const char* host, uint16_t port)
 void socketAddrToHostPort(const SocketAddr* addr, char* host, size_t hostSize, uint16_t* port)
 {
     ASSERT(addr);
-    
+
     if (host)
         inet_ntop(*addrPSaFamily(addr), addrPSinAddr(addr), host, (socklen_t)hostSize);
 
@@ -245,18 +257,28 @@ bool socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog)
 
 bool socketCreateClient(Socket* sock, const SocketAddr* addr)
 {
-	ASSERT(sock);
+    ASSERT(sock);
     *sock = SOCKET_INVALID;
 
-	int family = *addrPSaFamily(addr);
-	Socket s = socket(family, SOCK_STREAM, 0);
+    int family = *addrPSaFamily(addr);
+    Socket s = socket(family, SOCK_STREAM, 0);
 
-	if (s == INVALID_SOCKET_HANDLE)
-		return socketError("Failed to create socket", NULL);
-	
+    if (s == INVALID_SOCKET_HANDLE)
+        return socketError("Failed to create socket", NULL);
+
+    platformSocketSetupClient(s);
+
 	socklen_t len = addrLen(addr);
-	if (connect(s, (struct sockaddr*)addr->mStorage, len) != 0)
-		return socketError("Failed to connect to socket address", addr);
+    if (connect(s, (struct sockaddr*)addr->mStorage, len) != 0) {
+        if (platformSocketOnErrorConnect(addr)) 
+        {
+            return false;
+        }
+        else 
+        {
+            return socketError("Failed to connect socket", addr);
+        }
+    }
 
     *sock = s;
 	return true;

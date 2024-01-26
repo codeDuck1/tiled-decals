@@ -239,7 +239,7 @@
       <OutDir>$(OutDir)/../Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/../CompiledShaders</BinaryOutDir>
       <Language>ANDROID_VULKAN ANDROID_GLES</Language>
-      <SkipCache>true</SkipCache>
+      <CacheArgs>false</CacheArgs>
     </FSLShader>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
