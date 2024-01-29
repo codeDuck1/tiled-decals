@@ -501,6 +501,7 @@ typedef struct UISystemInputActions
 		UI_ACTION_MOUSE_MIDDLE,
 		UI_ACTION_MOUSE_SCROLL_UP,
 		UI_ACTION_MOUSE_SCROLL_DOWN,
+		UI_ACTION_MOUSE_MOVE,
 
 		// Navigation
 		UI_ACTION_NAV_TOGGLE_UI,				// toggles the user interface					// e.g. L3, ~ (Keyboard)

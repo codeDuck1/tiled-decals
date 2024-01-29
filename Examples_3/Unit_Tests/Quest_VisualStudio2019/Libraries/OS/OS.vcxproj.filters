@@ -1,17 +1,17 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Common_3\Application">
+      <UniqueIdentifier>{77a939f9-e84d-40ae-bf62-95dd8d39e845}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3">
+      <UniqueIdentifier>{908dd332-1b99-4a44-a34d-ad09d48c93a5}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Common_3\OS\Android">
       <UniqueIdentifier>{2051fcd0-5fca-481c-b6d7-4e84e24382ac}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\OS">
       <UniqueIdentifier>{9dd8ab04-e92b-4d9c-81ce-dd973fef609d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Common_3">
-      <UniqueIdentifier>{908dd332-1b99-4a44-a34d-ad09d48c93a5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Common_3\Application">
-      <UniqueIdentifier>{77a939f9-e84d-40ae-bf62-95dd8d39e845}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Utilities\Math">
       <UniqueIdentifier>{834f5227-e939-4089-b0b6-48bf7eac0cbc}</UniqueIdentifier>
@@ -171,6 +171,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\RemoteControl.cpp">
+      <Filter>Common_3\Application</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidBase.cpp">
       <Filter>Common_3\OS\Android</Filter>
     </ClCompile>
