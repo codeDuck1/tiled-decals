@@ -126,8 +126,10 @@ typedef struct UIWidget
 	bool mEdited = false;
 	bool mDeactivated = false;
 	bool mDeactivatedAfterEdit = false;
-} UIWidget;
 
+	// Stores the screen space position of the widget
+	float2 mDisplayPosition;
+} UIWidget;
 
 typedef struct CollapsingHeaderWidget
 {
@@ -460,13 +462,14 @@ typedef struct UserInterfaceDesc
 {
 	Renderer* pRenderer = NULL;
 	PipelineCache* pCache = NULL;
+	char const* mSettingsFilename = nullptr;
 
 	uint32_t mMaxDynamicUIUpdatesPerBatch = 20u;
 	uint32_t mMaxUIFonts = 10u;
 
 	uint32_t mFrameCount = 2u;
 	bool mEnableDocking = false;
-	char const* mSettingsFilename = nullptr;
+	bool mEnableRemoteUI = true;
 } UserInterfaceDesc;
 
 typedef struct UserInterfaceLoadDesc
@@ -479,6 +482,31 @@ typedef struct UserInterfaceLoadDesc
 	uint32_t        mDisplayWidth;
 	uint32_t        mDisplayHeight;
 } UserInterfaceLoadDesc;
+
+typedef struct UserInterfaceDrawCommand
+{
+	float4   mClipRect;
+	uint64_t mTextureId;
+	uint32_t mVertexOffset;
+	uint32_t mIndexOffset;
+	uint32_t mVertexCount;
+	uint32_t mIndexCount;
+	uint32_t mElemCount;
+} UserInterfaceDrawElement;
+
+typedef struct UserInterfaceDrawData
+{
+	uint32_t                   mVertexCount;
+	uint32_t                   mIndexCount;
+	uint32_t                   mVertexSize;
+	uint32_t                   mIndexSize;
+	float2                     mDisplayPos;
+	float2                     mDisplaySize;
+	uint32_t                   mNumDrawCommands;
+	unsigned char*             mVertexBufferData;
+	unsigned char*             mIndexBufferData;
+	UserInterfaceDrawCommand*  mDrawCommands;
+} UserInterfaceDrawData;
 
 /****************************************************************************/
 // MARK: - Application Life Cycle 
