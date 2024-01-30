@@ -1992,7 +1992,7 @@ void util_find_queue_family_index(
 	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamilyPropertyCount, NULL);
 	queueFamilyProperties = (VkQueueFamilyProperties*)alloca(queueFamilyPropertyCount * sizeof(VkQueueFamilyProperties));
 	vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamilyPropertyCount, queueFamilyProperties);
-
+	
 	uint32_t minQueueFlag = UINT32_MAX;
 
 	// Try to find a dedicated queue of this type
@@ -2000,7 +2000,8 @@ void util_find_queue_family_index(
 	{
 		VkQueueFlags queueFlags = queueFamilyProperties[index].queueFlags;
 		bool         graphicsQueue = (queueFlags & VK_QUEUE_GRAPHICS_BIT) ? true : false;
-		uint32_t     flagAnd = (queueFlags & requiredFlags);
+		uint32_t     matchingQueueFlags = (queueFlags & requiredFlags);
+		// Graphics queue - Usually only one graphics queue so choose first one with graphics bit
 		if (queueType == QUEUE_TYPE_GRAPHICS && graphicsQueue)
 		{
 			found = true;
@@ -2008,7 +2009,9 @@ void util_find_queue_family_index(
 			queueIndex = 0;
 			break;
 		}
-		if ((queueFlags & requiredFlags) && ((queueFlags & ~requiredFlags) == 0) &&
+		// Only flag set on this queue family is the one required - Most optimal choice
+		// Example: Required flag is VK_QUEUE_TRANSFER_BIT and the queue family has only VK_QUEUE_TRANSFER_BIT set
+		if (matchingQueueFlags && ((queueFlags & ~requiredFlags) == 0) &&
 			pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
@@ -2016,14 +2019,19 @@ void util_find_queue_family_index(
 			queueIndex = pRenderer->mVk.pUsedQueueCount[nodeIndex][index];
 			break;
 		}
-		if (flagAnd && ((queueFlags - flagAnd) < minQueueFlag) && !graphicsQueue &&
+		// Queue family has flags other than required flags - Choose the family with least number of other flags
+		// Example: Required flag is VK_QUEUE_TRANSFER_BIT
+		// Two queue families considered
+		// Queue family 1 has VK_QUEUE_TRANSFER_BIT | VK_QUEUE_COMPUTE_BIT
+		// Queue family 2 has VK_QUEUE_TRANSFER_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_SPARSE_BINDING_BIT
+		// Since 1 has less flags, we choose queue family 1
+		if (matchingQueueFlags && ((queueFlags - matchingQueueFlags) < minQueueFlag) && !graphicsQueue &&
 			pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
 		{
 			found = true;
-			minQueueFlag = (queueFlags - flagAnd);
+			minQueueFlag = (queueFlags - matchingQueueFlags);
 			queueFamilyIndex = index;
 			queueIndex = pRenderer->mVk.pUsedQueueCount[nodeIndex][index];
-			break;
 		}
 	}
 
