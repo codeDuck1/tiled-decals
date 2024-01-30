@@ -22,8 +22,6 @@
  * under the License.
 */
 
-#include <stdlib.h>
-
 #include "../../../../Common_3/Utilities/Math/Algorithms.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 

@@ -72,8 +72,6 @@
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 #include "../../../Visibility_Buffer/src/SanMiguelSDF.h"
 
-#include <string.h>
-
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define Epilson (1.e-4f)

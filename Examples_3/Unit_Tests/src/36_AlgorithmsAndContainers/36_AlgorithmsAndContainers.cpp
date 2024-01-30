@@ -24,8 +24,6 @@
 
 // NOTE: This unit test requires AUTOMATED_TESTING macro at the top of Config.h
 
-#include <stdlib.h>
-
 //Interfaces
 #include "AlgorithmsTest.h"
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
