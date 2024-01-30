@@ -138,9 +138,11 @@ TinyImageFormat GetASTCFormat(ASTC astc, bool isSrgb)
 	switch (astc)
 	{
 	case ASTC_4x4:
+	case ASTC_4x4_SLOW:
 		outFormat = isSrgb ? TinyImageFormat_ASTC_4x4_SRGB : TinyImageFormat_ASTC_4x4_UNORM;
 		break;
 	case ASTC_8x8:
+	case ASTC_8x8_SLOW:
 		outFormat = isSrgb ? TinyImageFormat_ASTC_8x8_SRGB : TinyImageFormat_ASTC_8x8_UNORM;
 		break;
 	default:
@@ -167,6 +169,9 @@ TinyImageFormat GetBCFormat(DXT dxt, uint32_t channels, bool isSrgb, bool isSign
 	case DXT_BC5:
 		outFormat = isSigned ? TinyImageFormat_DXBC5_SNORM : TinyImageFormat_DXBC5_UNORM;
 		break;
+	case DXT_BC6:
+		outFormat = isSigned ? TinyImageFormat_DXBC6H_SFLOAT : TinyImageFormat_DXBC6H_UFLOAT;
+		break;
 	case DXT_BC7:
 		outFormat = isSrgb ? TinyImageFormat_DXBC7_SRGB : TinyImageFormat_DXBC7_UNORM;
 		break;
@@ -186,31 +191,35 @@ TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, T
 	bool isSrgb = TinyImageFormat_IsSRGB(pDesc->mFormat);
 
 	ASTC astcCompression = pTexturesParams->mOverrideASTC != ASTC_NONE ? pTexturesParams->mOverrideASTC : ASTC_4x4; // Default to ASTC_4x4
-	DXT dxtCopmression = DXT_NONE;
+	DXT dxtCompression = DXT_NONE;
 
 	if (pTexturesParams->mOverrideBC == DXT_NONE)
 	{
 		if (channels == 1)
 		{
-			dxtCopmression = DXT_BC4;
+			dxtCompression = DXT_BC4;
 		}
 		else if (channels == 2)
 		{
-			dxtCopmression = DXT_BC5;
+			dxtCompression = DXT_BC5;
 		}
-		else
+		else if (channels == 3)
 		{
-			dxtCopmression = DXT_BC1; // Default to DXT_BC1
+			dxtCompression = DXT_BC1;
+		}
+		else if (channels == 4)
+		{
+			dxtCompression = DXT_BC3;
 		}
 	}
 	else
 	{
-		dxtCopmression = pTexturesParams->mOverrideBC;
+		dxtCompression = pTexturesParams->mOverrideBC;
 	}
 
 	pOutCompressImageDescriptor->mCompression = pTexturesParams->mCompression;
 	pOutCompressImageDescriptor->mASTCCompression = astcCompression;
-	pOutCompressImageDescriptor->mDXTCompression = dxtCopmression;
+	pOutCompressImageDescriptor->mDXTCompression = dxtCompression;
 
 	switch (pTexturesParams->mCompression)
 	{
@@ -218,11 +227,9 @@ TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, T
 		outFormat = GetASTCFormat(astcCompression, isSrgb);
 		break;
 	case COMPRESSION_BC:
-		outFormat = GetBCFormat(dxtCopmression, channels, isSrgb, isSigned);
+		outFormat = GetBCFormat(dxtCompression, channels, isSrgb, isSigned);
 		break;
 	default:
-		//TODO: handle DXBC formats
-		//TinyImageFormat_DXBC6H_SFLOAT
 		outFormat = pDesc->mFormat;
 		break;
 	}
@@ -234,7 +241,7 @@ bool LoadTextureData(
 	ResourceDirectory resourceDir, 
 	const char* pFilepath,
 	const char* pExtension,
-	const ProcessTexturesParams* pTextureParams,
+	ProcessTexturesParams* pTextureParams,
 	InputTextureData* pOut)
 {
 	ASSERT(pFilepath);
@@ -355,15 +362,8 @@ bool LoadTextureData(
 		{
 			LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", pFilepath , fileReadBytes, fileSize);
 			success = false;
-
 		}
 
-		// TODO: Adjust output format based on HDR image or not
-		// Check if input texture is a HDR image
-		//if (pInFileData)
-		//{
-		//	isHdr = (stbi_is_hdr_from_memory(pInFileData, (int32_t)inFileSize) != 0);
-		//}
 		int32_t componentCount = 0;
 		int32_t forceComponents = 0; // Optional to foce loading a certain amount of channels
 
@@ -372,44 +372,77 @@ bool LoadTextureData(
 		int32_t imageDepth = 1; //TODO: support loading 3D images stbi_image seems not to support this?
 		stbi_info_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount);
 
-		// TODO: Check which combinations needs forced channels
-		if (pTextureParams->mCompression != TextureCompression::COMPRESSION_NONE)
+		TinyImageFormat textureFormat = TinyImageFormat_UNDEFINED;
+		if (pTextureParams->mInputLinearColorSpace)
 		{
-			if (componentCount == 2 || componentCount == 3)
+			// Linear Color Space
+			if (pTextureParams->mCompression == TextureCompression::COMPRESSION_ASTC)
+			{
+				//ISPC Texture Compressor expects 32bit/pixel for ASTC compression
 				forceComponents = 4;
+				textureFormat = TinyImageFormat_R8G8B8A8_UNORM;
+			}
+			else
+			{
+				// BC compression (or uncompressed) doesn't need to have forced channels.
+				switch (componentCount)
+				{
+				case 1: textureFormat = TinyImageFormat_R8_UNORM; break;
+				case 2: textureFormat = TinyImageFormat_R8G8_UNORM; break;
+				case 3: textureFormat = TinyImageFormat_R8G8B8_UNORM; break;
+				case 4: textureFormat = TinyImageFormat_R8G8B8A8_UNORM; break;
+				default: textureFormat = TinyImageFormat_UNDEFINED; break;
+				}
+
+				//Unless we need to do BC1 compression; ISPC Texture Compressor expects 32bit/pixel for BC1
+				if (pTextureParams->mOverrideBC == DXT_BC1 ||
+					(pTextureParams->mCompression == TextureCompression::COMPRESSION_BC && componentCount == 3))
+				{
+					forceComponents = 4;
+					textureFormat = TinyImageFormat_R8G8B8A8_UNORM;
+					pTextureParams->mOverrideBC = DXT_BC1;
+				}
+			}
 		}
 		else
 		{
+			// sRGB Color Space
 			// DDS container srgb only supports 4 components
 			// KTX container with srgb doesn't support 3 components (at least gives some issues on Android)
-			if (pTextureParams->mConvertToSrgb)
+			forceComponents = 4;
+			textureFormat = TinyImageFormat_R8G8B8A8_SRGB;
+		}
+
+		if (textureFormat == TinyImageFormat_UNDEFINED)
+		{
+			LOGF(LogLevel::eERROR, "Cannot process texture with texure format UNDEFINED");
+			success = false;
+		}
+
+		if (pFileData)
+		{
+			bool isHDR = stbi_is_hdr_from_memory(pFileData, (int32_t)fileSize);
+			if (isHDR)
 			{
-				forceComponents = 4;
+				LOGF(LogLevel::eINFO, "HDR file being loaded is being mapped to LDR with gamma : %f and scale factor: %f",
+										stbi__l2h_gamma, stbi__l2h_scale);
 			}
 		}
 
-		pOut->pData[0] = stbi_load_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-		pOut->mDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
-
-		pOut->mDesc.mWidth = imageWidth;
-		pOut->mDesc.mHeight = imageHeight;
-		pOut->mDesc.mDepth = imageDepth;
-
-		pOut->mDesc.mMipLevels = 1;
-		pOut->mDesc.mArraySize = 1;
-		pOut->mDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-
-		switch (forceComponents ? forceComponents : componentCount)
+		if (success)
 		{
-		case 1: pOut->mDesc.mFormat = TinyImageFormat_R8_UNORM; break;
-		case 2: pOut->mDesc.mFormat = TinyImageFormat_R8G8_UNORM; break;
-		case 3: pOut->mDesc.mFormat = TinyImageFormat_R8G8B8_UNORM; break;
-		case 4: pOut->mDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM; break;
+			pOut->pData[0] = stbi_load_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+			pOut->mDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount);
 
-		default:
-			LOGF(LogLevel::eERROR, "Unknown component count {%d} from input texture {%s}", componentCount, pFilepath);
+			pOut->mDesc.mWidth = imageWidth;
+			pOut->mDesc.mHeight = imageHeight;
+			pOut->mDesc.mDepth = imageDepth;
+
+			pOut->mDesc.mMipLevels = 1;
+			pOut->mDesc.mArraySize = 1;
+			pOut->mDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+			pOut->mDesc.mFormat = textureFormat;
 		}
-
 
 		// Release loaded input file data
 		if (pFileData)
@@ -429,18 +462,29 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 	ASSERT(pDesc);
 	ASSERT(pTexDesc->mWidth && pTexDesc->mHeight); // widht/height cannot be 0
 
-	const uint32_t blockSizeX = pDesc->mASTCCompression == ASTC_4x4 ? 4 : 8;
-	const uint32_t blockSizeY = pDesc->mASTCCompression == ASTC_4x4 ? 4 : 8;
+	const uint32_t blockSizeX = pDesc->mASTCCompression == ASTC_4x4 || pDesc->mASTCCompression == ASTC_4x4_SLOW ? 4 : 8;
+	const uint32_t blockSizeY = pDesc->mASTCCompression == ASTC_4x4 || pDesc->mASTCCompression == ASTC_4x4_SLOW ? 4 : 8;
 	const uint32_t channels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
 	ASSERT(channels >= 3); // ISPC astc compression requires atleast 3 channels
+
+	if (TinyImageFormat_BitSizeOfBlock(pTexDesc->mFormat) != 32)
+	{
+		LOGF(LogLevel::eERROR, "Fast ISPC Texture Compressor only supports 32bits per pixel for ASTC");
+		return false;
+	}
 
 	// Get astc encoder settings
 	astc_enc_settings astcEncSettings = {};
 	if (channels > 3)
 	{
-		//TODO: differ between profiles
-		GetProfile_astc_alpha_fast(&astcEncSettings, blockSizeX, blockSizeY);
-		//GetProfile_astc_alpha_slow(&astcEncSettings, blockSizeX, blockSizeY);
+		if (pDesc->mASTCCompression == ASTC_4x4_SLOW || pDesc->mASTCCompression == ASTC_8x8_SLOW)
+		{
+			GetProfile_astc_alpha_slow(&astcEncSettings, blockSizeX, blockSizeY);
+		}
+		else
+		{
+			GetProfile_astc_alpha_fast(&astcEncSettings, blockSizeX, blockSizeY);
+		}
 	}
 	else
 	{
@@ -450,68 +494,82 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 	// Store if texture mip 0 is padded and use that in the and for the texture descriptor
 	uint32_t adjustedWidth = pTexDesc->mWidth;
 	uint32_t adjustedHeight = pTexDesc->mHeight;
+	uint32_t slices = pTexDesc->mArraySize;
 
 	for (uint32_t i = 0; i < pTexDesc->mMipLevels; ++i)
 	{
 		uint32_t width = max(1u, (pTexDesc->mWidth >> i));
 		uint32_t height = max(1u, (pTexDesc->mHeight >> i));
 		uint8_t* pData = NULL;
-
-		bool padded = false;
-
-		if (width % blockSizeX != 0 || height % blockSizeY != 0)
+		for (uint32_t slice_index = 0; slice_index < slices; ++slice_index)
 		{
+			bool padded = false;
+			uint32_t slice_offset = width * height * channels * slice_index;
+
+			if (width % blockSizeX != 0 || height % blockSizeY != 0)
+			{
+				rgba_surface input;
+				input.width = width;
+				input.height = height;
+				input.stride = width * channels;
+				input.ptr = ppData[i] + slice_offset;
+
+				uint32_t resizedImageWidth = width % blockSizeX == 0 ? width : width + (blockSizeX - width % blockSizeX);
+				uint32_t resizedImageHeight = height % blockSizeY == 0 ? height : height + (blockSizeY - height % blockSizeY);
+
+				pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * channels);
+				rgba_surface input_padded;
+				input_padded.width = resizedImageWidth;
+				input_padded.height = resizedImageHeight;
+				input_padded.stride = resizedImageWidth * channels;
+				input_padded.ptr = pData;
+
+				ReplicateBorders(&input_padded, &input, 0, 0, 32 /* or 64 */);
+
+				width = resizedImageWidth;
+				height = resizedImageHeight;
+				padded = true;
+
+				if (i == 0)
+				{
+					adjustedWidth = width;
+					adjustedHeight = height;
+				}
+			}
+			else
+			{
+				pData = ppData[i] + slice_offset;
+			}
+
+			const uint32_t xblocks = (width + blockSizeX - 1) / blockSizeX;
+			const uint32_t yblocks = (height + blockSizeY - 1) / blockSizeY;
+			const uint32_t bytesPerBlock = 16;
+
+			uint32_t compressed_offset = 0;
+			if (ppOutCompressed[i] == NULL)
+			{
+				pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
+				ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
+			}
+			else
+			{
+				compressed_offset = pCompressedSize[i];
+				pCompressedSize[i] += xblocks * yblocks * bytesPerBlock;
+				ppOutCompressed[i] = (uint8_t*)tf_realloc(ppOutCompressed[i], pCompressedSize[i]);
+			}
+
 			rgba_surface input;
 			input.width = width;
 			input.height = height;
 			input.stride = width * channels;
-			input.ptr = ppData[i];
+			input.ptr = pData;
 
-			uint32_t resizedImageWidth = width % blockSizeX == 0 ? width : width + (blockSizeX - width % blockSizeX);
-			uint32_t resizedImageHeight = height % blockSizeY == 0 ? height : height + (blockSizeY - height % blockSizeY);
+			CompressBlocksASTC(&input, ppOutCompressed[i] + compressed_offset, &astcEncSettings);
 
-			pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * channels);
-			rgba_surface input_padded;
-			input_padded.width = resizedImageWidth;
-			input_padded.height = resizedImageHeight;
-			input_padded.stride = resizedImageWidth * channels;
-			input_padded.ptr = pData;
-
-			ReplicateBorders(&input_padded, &input, 0, 0, 32 /* or 64 */);
-
-			width = resizedImageWidth;
-			height = resizedImageHeight;
-			padded = true;
-
-			if (i == 0)
+			if (padded)
 			{
-				adjustedWidth = width;
-				adjustedHeight = height;
+				tf_free(pData);
 			}
-		}
-		else
-		{
-			pData = ppData[i];
-		}
-
-		const uint32_t xblocks = (width + blockSizeX - 1) / blockSizeX;
-		const uint32_t yblocks = (height + blockSizeY - 1) / blockSizeY;
-		const uint32_t bytesPerBlock = 16;
-
-		pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
-		ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
-
-		rgba_surface input;
-		input.width = width;
-		input.height = height;
-		input.stride = width * channels;
-		input.ptr = pData;
-
-		CompressBlocksASTC(&input, ppOutCompressed[i], &astcEncSettings);
-
-		if (padded)
-		{
-			tf_free(pData);
 		}
 	}
 
@@ -525,7 +583,7 @@ bool ASTCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MA
 typedef void(*BCCompressionFunc)(const rgba_surface* src, uint8_t* dst);
 
 #define DECLARE_COMPRESS_FUNCTION_BC6H(profile)                              \
-void CompressBlocskBC6H_ ## profile(const rgba_surface* src, uint8_t* dst)   \
+void CompressBlocksBC6H_## profile(const rgba_surface* src, uint8_t* dst)   \
 {                                                                            \
     bc6h_enc_settings settings;                                              \
     GetProfile_bc6h_##profile(&settings);                                    \
@@ -569,6 +627,7 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 
 	uint32_t inputChannels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
 	uint32_t requiredInputChannels = 4;
+	uint32_t bitsPerPixel = TinyImageFormat_BitSizeOfBlock(pTexDesc->mFormat);
 
 	//-LDR input is 32 bit / pixel(sRGB), HDR is 64 bit / pixel(half float)
 	//	- for BC4 input is 8bit / pixel(R8), for BC5 input is 16bit / pixel(RG8)
@@ -592,94 +651,117 @@ bool BCCompression(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[MAX_
 		bcCompress = CompressBlocksBC5;
 		requiredInputChannels = 2;
 		break;
+	case DXT_BC6:
+		bcCompress = CompressBlocksBC6H_fast;
+		requiredInputChannels = 4;
+		if (bitsPerPixel != 64 && !TinyImageFormat_IsFloat(pTexDesc->mFormat))
+		{
+			LOGF(LogLevel::eERROR, "%s is an unsupported format for BC6 compression", TinyImageFormat_Name(pTexDesc->mFormat));
+			return false;
+		}
+		break;
 	case DXT_BC7:
 		bcCompress = inputChannels > 3 ? CompressBlocksBC7_alpha_fast : CompressBlocksBC7_fast;
 		break;
 	default:
-		ASSERT(false || "Unknown BC compression request");
+		ASSERT(false && "Unknown BC compression request");
 	}
-	ASSERT(requiredInputChannels <= inputChannels || "Input should always have more data available");
+	ASSERT(requiredInputChannels <= inputChannels && "Input should always have more data available");
 
 	// Store if texture mip 0 is padded and use that in the and for the texture descriptor
 	uint32_t adjustedWidth = pTexDesc->mWidth;
 	uint32_t adjustedHeight = pTexDesc->mHeight;
+	uint32_t slices = pTexDesc->mArraySize;
 
 	for (uint32_t i = 0; i < pTexDesc->mMipLevels; ++i)
 	{
 		uint32_t width = max(1u, (pTexDesc->mWidth >> i));
 		uint32_t height = max(1u, (pTexDesc->mHeight >> i));
 		uint8_t* pData = NULL;
-		bool padded = false;
 
-		if (width % blockSize != 0 || height % blockSize != 0)
+		for (uint32_t slice_index = 0; slice_index < slices; ++slice_index)
 		{
+			bool padded = false;
+			uint32_t slice_offset = width * height * inputChannels * slice_index;
+
+			if (width % blockSize != 0 || height % blockSize != 0)
+			{
+				rgba_surface input;
+				input.width = width;
+				input.height = height;
+				input.stride = width * inputChannels;
+				input.ptr = ppData[i] + slice_offset;
+
+				uint32_t resizedImageWidth = width % blockSize == 0 ? width : width + (blockSize - width % blockSize);
+				uint32_t resizedImageHeight = height % blockSize == 0 ? height : height + (blockSize - height % blockSize);
+
+				pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * inputChannels);
+				rgba_surface input_padded;
+				input_padded.width = resizedImageWidth;
+				input_padded.height = resizedImageHeight;
+				input_padded.stride = resizedImageWidth * inputChannels;
+				input_padded.ptr = pData;
+
+				ReplicateBorders(&input_padded, &input, 0, 0, bitsPerPixel);
+
+				width = resizedImageWidth;
+				height = resizedImageHeight;
+				padded = true;
+
+				if (i == 0)
+				{
+					adjustedWidth = width;
+					adjustedHeight = height;
+				}
+			}
+			else
+			{
+				pData = ppData[i] + slice_offset;
+			}
+
+			const uint32_t xblocks = (width + blockSize - 1) / blockSize;
+			const uint32_t yblocks = (height + blockSize - 1) / blockSize;
+
+			uint32_t compressed_offset = 0;
+			if (ppOutCompressed[i] == NULL)
+			{
+				pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
+				ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
+			}
+			else
+			{
+				compressed_offset = pCompressedSize[i];
+				pCompressedSize[i] += xblocks * yblocks * bytesPerBlock;
+				ppOutCompressed[i] = (uint8_t*)tf_realloc(ppOutCompressed[i], pCompressedSize[i]);
+			}
+
+			// Reorder data
+			if (requiredInputChannels != inputChannels)
+			{
+				const uint32_t pixelCount = width * height;
+				for (uint32_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex)
+				{
+					uint32_t inputDataIndex = pixelIndex * inputChannels;
+					uint32_t outputDataIndex = pixelIndex * requiredInputChannels;
+					for (uint32_t reorderChannel = 0; reorderChannel < requiredInputChannels; ++reorderChannel)
+					{
+						pData[outputDataIndex + reorderChannel] = pData[inputDataIndex + reorderChannel];
+					}
+				}
+			}
+
 			rgba_surface input;
 			input.width = width;
 			input.height = height;
-			input.stride = width * inputChannels;
-			input.ptr = ppData[i];
+			input.stride = width * requiredInputChannels;
+			input.ptr = pData;
 
-			uint32_t resizedImageWidth = width % blockSize == 0 ? width : width + (blockSize - width % blockSize);
-			uint32_t resizedImageHeight = height % blockSize == 0 ? height : height + (blockSize - height % blockSize);
+			bcCompress(&input, ppOutCompressed[i] + compressed_offset);
 
-			pData = (uint8_t*)tf_malloc(resizedImageWidth*resizedImageHeight* inputChannels);
-			rgba_surface input_padded;
-			input_padded.width = resizedImageWidth;
-			input_padded.height = resizedImageHeight;
-			input_padded.stride = resizedImageWidth * inputChannels;
-			input_padded.ptr = pData;
-
-			ReplicateBorders(&input_padded, &input, 0, 0, 32 /* or 64 */);
-
-			width = resizedImageWidth;
-			height = resizedImageHeight;
-			padded = true;
-			pData = input_padded.ptr;
-
-			if (i == 0)
+			if (padded)
 			{
-				adjustedWidth = width;
-				adjustedHeight = height;
+				tf_free(pData);
 			}
-		}
-		else
-		{
-			pData = ppData[i];
-		}
-
-		const uint32_t xblocks = (width + blockSize - 1) / blockSize;
-		const uint32_t yblocks = (height + blockSize - 1) / blockSize;
-
-
-		pCompressedSize[i] = xblocks * yblocks * bytesPerBlock;
-		ppOutCompressed[i] = (uint8_t*)tf_malloc(pCompressedSize[i]);
-
-		// Reorder data
-		if (requiredInputChannels != inputChannels)
-		{
-			const uint32_t pixelCount = width * height;
-			for (uint32_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex)
-			{
-				uint32_t inputDataIndex = pixelIndex * inputChannels;
-				uint32_t outputDataIndex = pixelIndex * requiredInputChannels;
-				for (uint32_t reorderChannel = 0; reorderChannel < requiredInputChannels; ++reorderChannel)
-				{
-					pData[outputDataIndex + reorderChannel] = pData[inputDataIndex + reorderChannel];
-				}
-			}
-		}
-
-		rgba_surface input;
-		input.width = width;
-		input.height = height;
-		input.stride = width * requiredInputChannels;
-		input.ptr = pData;
-
-		bcCompress(&input, ppOutCompressed[i]);
-
-		if (padded)
-		{
-			tf_free(pData);
 		}
 	}
 
@@ -708,18 +790,6 @@ bool CompressImageData(uint8_t* ppData[MAX_MIPLEVELS], uint8_t* ppOutCompressed[
 		default:
 			LOGF(eERROR, "Unknown compression!");
 			return false;
-	}
-}
-
-void ConvertToSrgb(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextDesc)
-{
-	for (uint32_t mip = 0; mip < pTextDesc->mMipLevels; ++mip)
-	{
-		for (uint32_t i = 0; i < pImageDataSize[mip]; ++i)
-		{
-			float value = stbir__srgb_uchar_to_linear_float[ppData[mip][i]];
-			ppData[mip][i] = stbir__linear_to_srgb_uchar(value);
-		}
 	}
 }
 
@@ -763,7 +833,7 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
 
 void GenerateVMFFilteredMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextureDesc, uint32_t channelCount, void* pUserData)
 {
-	ASSERT(channelCount > 2 || "Minimum of 3 channels input is required");
+	ASSERT(channelCount > 2 && "Minimum of 3 channels input is required");
 
 	const uint32_t width = pTextureDesc->mWidth;
 	const uint32_t height = pTextureDesc->mHeight;
@@ -972,12 +1042,13 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			}
 		}
 
-		LOGF(eINFO, "Converting texture %s from .%s to .%s", inFileName, copyTextureParams.mInExt, "tex");
+		LOGF(eINFO, "Converting texture %s from .%s to .%s with output container : %s",
+					inFileName, copyTextureParams.mInExt, "tex", gExtensions[copyTextureParams.mContainer]);
 
 		/////////////////////////////////
 		// Load raw image data
 		////////////////////////////////
-		InputTextureData inputTextureData = {};		
+		InputTextureData inputTextureData = {};
 		if (!LoadTextureData(assetParams->mRDInput, inFileName, inExtension, &copyTextureParams, &inputTextureData))
 		{
 			error = true;
@@ -1025,19 +1096,6 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 		}
 
 		/////////////////////////////////
-		// Convert to srgb
-		/////////////////////////////////
-		if (copyTextureParams.mConvertToSrgb && !TinyImageFormat_IsSRGB(inputTextureData.mDesc.mFormat) && !inputTextureData.isCompressed && !useVMF)
-		{
-			if (inputTextureData.pData[0])
-			{
-				ConvertToSrgb(inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc);
-			}
-
-			inputTextureData.mDesc.mFormat = TinyImageFormat_ToSRGB(inputTextureData.mDesc.mFormat);
-		}
-
-		/////////////////////////////////
 		// Generate mipmaps
 		/////////////////////////////////
 		if (copyTextureParams.mGenerateMipmaps == MIPMAP_CUSTOM)
@@ -1080,6 +1138,13 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
 		uint8_t* pCompressedData[MAX_MIPLEVELS] = { NULL };
 		uint32_t compressedDataSize[MAX_MIPLEVELS] = { 0 };
+
+		if (outFormat == TinyImageFormat_UNDEFINED)
+		{
+			LOGF(eERROR, "Undefined Image format");
+			error = true;
+			continue;
+		}
 
 		if (!inputTextureData.isCompressed && copyTextureParams.mCompression != TextureCompression::COMPRESSION_NONE)
 		{
@@ -1238,6 +1303,12 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 			outData.mMipLevels = inputTextureData.mDesc.mMipLevels;
 			outData.mFormat = (uint32_t)inputTextureData.mDesc.mFormat;
 			arrpush(*copyTextureParams.ppOutProcessedTextureData, outData);
+		}
+
+		// Remove the output file if it was created but process textures failed.
+		if (error)
+		{
+			fsRemoveFile(assetParams->mRDOutput, outFileName);
 		}
 	}
 
