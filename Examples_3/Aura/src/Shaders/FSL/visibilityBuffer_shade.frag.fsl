@@ -12,7 +12,6 @@
  * You may not use the material for commercial purposes.
 */
 
-#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shading.h.fsl"
 #include "lpvCommon_example.h.fsl"
 #include "wind.h.fsl"
@@ -257,8 +256,11 @@ float4 PS_MAIN(PsIn In)
 
 	float3 shadedColor = f3(0.0f);
 
-	float3 F0 = specularColor.xyz;
-	float3 DiffuseColor = diffuseColor.xyz;
+	// calculate color contribution from specular lighting
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
+
 	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(Get(lightingMode)));
 
@@ -277,7 +279,7 @@ float4 PS_MAIN(PsIn In)
                                         position,
                                         Get(shadowMap),
                                         DiffuseColor,
-                                        F0,
+                                        SpecularColor,
                                         Roughness,
                                         Metallic,			
                                         Get(depthSampler),
@@ -312,7 +314,7 @@ float4 PS_MAIN(PsIn In)
                                        posLS,
                                        position,
                                        DiffuseColor,
-                                       F0,
+                                       SpecularColor,
                                        Roughness,
                                        Metallic,		
                                        isBackFace,
@@ -346,8 +348,8 @@ float4 PS_MAIN(PsIn In)
                                   indirectLight);
 	}
 
-	shadedColor += diffuseColor.xyz * indirectLight.diffuse.xyz;
-	shadedColor += diffuseColor.xyz * indirectLight.specular.xyz;
+	shadedColor += diffuseColor.rgb * indirectLight.diffuse.xyz;
+	shadedColor += diffuseColor.rgb * indirectLight.specular.xyz;
 #endif
 
 	RETURN(float4(shadedColor, 1.0f));

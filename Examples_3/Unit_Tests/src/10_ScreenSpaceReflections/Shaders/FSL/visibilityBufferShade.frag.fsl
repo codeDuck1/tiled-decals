@@ -24,7 +24,6 @@
 
 #include "Shader_Defs.h.fsl"
 #include "shading.h.fsl"
-#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 STRUCT(Light)
@@ -284,6 +283,11 @@ PsOut PS_MAIN( PsIn In )
 	float3 Lo = f3(0.0f);
 	float NoV = saturate(dot(normal, V));
 	float3 R = reflect(-V, normal);
+	
+	// calculate color contribution from specular lighting
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
 	//Directional Lights
 	for(int i = 0; i < Get(currAmountOfDLights); ++i)
@@ -309,8 +313,8 @@ PsOut PS_MAIN( PsIn In )
 			camPos.xyz,
 			L.xyz,
 			WorldPos,
-			diffuseColor.xyz,
-			diffuseColor.xyz,
+			DiffuseColor,
+			SpecularColor,
 			Roughness,
 			Metallic,
 			isBackFace,
@@ -355,8 +359,8 @@ PsOut PS_MAIN( PsIn In )
 			camPos.xyz,
 			L.xyz,
 			WorldPos,
-			diffuseColor.xyz,
-			diffuseColor.xyz,
+			DiffuseColor,
+			SpecularColor,
 			Roughness,
 			Metallic,
 			isBackFace,
@@ -367,10 +371,6 @@ PsOut PS_MAIN( PsIn In )
 		Lo += shadedColor * radiance * NoL;
 	}
 
-	// 0.04 is the index of refraction for metal
-	float3 F0 = f3(0.04f);
-	F0 = lerp(F0, diffuseColor.xyz, Metallic);
-
 	float3 F = FresnelSchlickRoughness(NoV, F0, Roughness);
 	float3 kS = F;
 	float3 kD = f3(1.0f) - kS;
@@ -379,10 +379,10 @@ PsOut PS_MAIN( PsIn In )
 	bool useEnvMap = Get(mUseEnvMap) != 0;
 
 	float3 irradiance = SampleTexCube(Get(irradianceMap), Get(envSampler), normal).rgb;
-	float3 diffuse = irradiance * diffuseColor.xyz;
+	float3 diffuse = irradiance * DiffuseColor;
 	float3 specColor = useEnvMap ? SampleLvlTexCube(Get(specularMap), Get(envSampler), R, Roughness * 4).rgb : Get(mEnvColor).rgb;
 	float2 brdf = SampleTex2D(Get(brdfIntegrationMap), Get(defaultSampler), float2(NoV, Roughness)).rg;
-	float3 specular = specColor * (F * brdf.x + brdf.y);
+	float3 specular = specColor * (SpecularColor * brdf.x + brdf.y);
 
 	float ao = 1.0f;
 	float3 ambient = (kD * diffuse + specular) * ao;

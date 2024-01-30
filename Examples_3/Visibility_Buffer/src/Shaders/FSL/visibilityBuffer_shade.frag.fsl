@@ -27,7 +27,6 @@
 // gradients instead of screen-space projected triangles method.
 //#define USE_RAY_DIFFERENTIALS
 
-#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "shading.h.fsl"
 #include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
@@ -273,8 +272,11 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	float3 shadedColor = f3(0.0f);
 
-	float3 F0 = specularColor.xyz;
-	float3 DiffuseColor = diffuseColor.xyz;
+	// calculate color contribution from specular lighting
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
+
 	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(Get(lightingMode)));
 
@@ -292,7 +294,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			position,
 			Get(shadowMap),
 			DiffuseColor,
-			F0,
+			SpecularColor,
 			Roughness,
 			Metallic,
 			Get(depthSampler),
@@ -329,7 +331,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		posLS,
 		position,
 		DiffuseColor,
-		F0,
+		SpecularColor,
 		Roughness,
 		Metallic,		
 		isBackFace,
@@ -337,7 +339,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	}
 
 	float ambientIntencity = 0.05f * ao;
-	float3 ambient = diffuseColor.xyz * ambientIntencity;
+	float3 ambient = diffuseColor.rgb * ambientIntencity;
 
 	float3 FinalColor = shadedColor + ambient;
 
