@@ -57,9 +57,9 @@ void PrintHelp()
 	printf("\n\t\t--meshletnumtriangles [num]\t\t: Overrides maximum number of triangles in each meshlet\n");
 	printf("\n\t%s\t(PNG/DDS/KTX to DDS/KTX)\tProcess Textures\n", gAssetPipelineCommands[PROCESS_TEXTURES].mCommandString);
 	printf("\n\t\t--astc\t\t Perform ASTC compression | default astc4x4 | overrides --astc4x4 --astc8x8 \n");
-	printf("\n\t\t--bc\t\t Perform DXT BC compression | default bc1 | overrides --bc1 --bc3 --bc4 --bc5 --bc7\n");
+	printf("\n\t\t--bc\t\t Perform DXT BC compression | default bc3 | overrides --bc1 --bc3 --bc4 --bc5 --bc7\n");
 	printf("\n\t\t--genmips\t Generate mip maps if not existing \n");
-	printf("\n\t\t--srgb\t\t Convert linear image to srgb \n");
+	printf("\n\t\t--in-linear\t\t Specify input Color space as Linear \n");
 	printf("\n\t\t--vmf [RoughnessFileName]\t\t Create vMF filtered normal mipmaps using given roughness texture \n");
 	printf("\n\t%s\t(filtered zip)\tProcessWriteZip\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP].mCommandString);
 	printf("\n\t\t--filter [extension filters]\t: Only zip files with the chosen extensions\n");

@@ -134,6 +134,7 @@ typedef enum DXT
 	DXT_BC3, // RGB + 8A
 	DXT_BC4, // Single Channel
 	DXT_BC5, // Two channels
+	DXT_BC6, // RGB HalfFloats
 	DXT_BC7,
 } DXT;
 
@@ -141,7 +142,9 @@ typedef enum ASTC
 {
 	ASTC_NONE,
 	ASTC_4x4,
+	ASTC_4x4_SLOW,
 	ASTC_8x8,
+	ASTC_8x8_SLOW,
 } ASTC;
 
 typedef enum TextureContainer
@@ -186,8 +189,8 @@ typedef struct ProcessTexturesParams
 	TextureCompression mCompression;
 	ASTC mOverrideASTC;
 	DXT mOverrideBC;
+	bool mInputLinearColorSpace;
 	TextureMipmap mGenerateMipmaps;
-	bool mConvertToSrgb;
 	GenerateMipmapsCallback pGenerateMipmapsCallback;
 	void* pCallbackUserData;
 

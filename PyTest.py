@@ -58,6 +58,7 @@ import signal
 import subprocess
 import time
 import zipfile
+import hashlib
 from abc import ABC, abstractmethod
 from enum import Enum
 from pathlib import Path
@@ -411,8 +412,9 @@ class TestAssetPipeline(Test):
     def __init__(
         self,
         platform: Platform,
-        copy_skybox_textures: bool = True,
-        copy_cooked_stormtrooper: bool = True,
+        copy_skybox_textures: bool = False,
+        copy_cooked_stormtrooper: bool = False,
+        verify_asset_pipeline_output: bool = True,
     ):
         assert platform.is_pc(), 'TestAssetPipeline is only for PC platforms'
         self.successes = []
@@ -420,6 +422,7 @@ class TestAssetPipeline(Test):
         self.platform = platform
         self.copy_skybox_textures = copy_skybox_textures
         self.copy_cooked_stormtrooper = copy_cooked_stormtrooper
+        self.verify_asset_pipeline_output = verify_asset_pipeline_output
 
     def name(self) -> str:
         return 'AssetPipeline'
@@ -437,11 +440,20 @@ class TestAssetPipeline(Test):
 
         return Path(f'Common_3/Tools/AssetPipeline/{sub_dir}/Release/{cmd}')
 
-    def res_root(self) -> Path:
-        return Project.UnitTests.resources(self.platform)
+    def res_root(self, relative=False) -> Path:
+        if relative:
+            return Path(os.path.relpath(Project.UnitTests.resources(self.platform), self.exe())[1:])
+        else:
+            return Project.UnitTests.resources(self.platform)
 
-    def processed_root(self) -> Path:
-        return self.res_root() / 'ProcessedFiles'
+    def processed_root(self, relative=False) -> Path:
+        return self.res_root(relative) / 'ProcessedFiles'
+
+    def art_root(self, relative=False) -> Path:
+        if relative:
+            return Path(os.path.relpath(Path('Art'), self.exe())[1:])
+        else:
+            return Path('Art')
 
     def run(self):
         exe = self.exe()
@@ -479,7 +491,7 @@ class TestAssetPipeline(Test):
                 self.failures.append(TestResult(label, '', 'Sanitizer errors', begin))
                 continue
 
-            if not detect_memory_leaks(log):
+            if detect_memory_leaks(log):
                 self.failures.append(TestResult(label, '', 'Memory leaks', begin))
                 continue
 
@@ -487,6 +499,14 @@ class TestAssetPipeline(Test):
 
         if self.copy_cooked_stormtrooper:
             self.do_copy_cooked_stormtrooper()
+
+        if self.verify_asset_pipeline_output:
+            begin = time.time()
+            print("Verifying asseting pipeline")
+            if(self.verify_asset_pipeline_textures_output()):
+                self.successes.append(TestResult("Verify Asset Pipeline", '', 'success', begin))
+            else:
+                self.failures.append(TestResult("Verify Asset Pipeline", '', 'failure', begin))
 
     def do_copy_skybox_textures(self):
         res_root = self.res_root()
@@ -536,10 +556,49 @@ class TestAssetPipeline(Test):
                 begin
             ))
 
+    def verify_asset_pipeline_textures_output(self) -> bool:
+        #Verifies the generated files against pre generated hashes
+        from Jenkins.PyGenerateHashFile import GenerateHashesForDir
+        res_root = self.res_root()
+        dds_output_path = res_root / 'Textures' / 'Testing' / 'Processed' / 'dds'
+        ktx_output_path = res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx'
+        dds_compressed_output_path = dds_output_path / 'Compressed'
+        ktx_compressed_output_path = ktx_output_path / 'Compressed'
+
+        try:
+            from Jenkins.AssetPipelineTestHashes import dds_hashes, ktx_hashes, dds_compressed_hashes, ktx_compressed_hashes
+        except ModuleNotFoundError:
+            print("Failed to verify output assets. Generated Hashes not found")
+            return False
+
+        generated_dds_hashes = GenerateHashesForDir(dds_output_path)
+        generated_ktx_hashes = GenerateHashesForDir(ktx_output_path)
+        generated_dds_compressed_hashes = GenerateHashesForDir(dds_compressed_output_path)
+        generated_ktx_compressed_hashes = GenerateHashesForDir(ktx_compressed_output_path)
+
+        compare_items = [
+            (generated_dds_hashes, dds_hashes, "DDS"),
+            (generated_ktx_hashes, ktx_hashes, "KTX"),
+            (generated_dds_compressed_hashes, dds_compressed_hashes, "DDS Compressed"),
+            (generated_ktx_compressed_hashes, ktx_compressed_hashes, "KTX Compressed"),
+        ]
+
+        for item in compare_items:
+            if len(item[0]) != len(item[1]):
+                print("Mismatch in Hashes for ", item[2])
+                return False
+            else:
+                for file, hash in item[0].items():
+                    if (hash != item[1][file]):
+                        print("Mismatch in Hashes for file ", file, item[2])
+                        return False
+
+        return True
+
     def commands(self) -> List[Tuple[str, List[Union[str, PathLike]]]]:
         exe = self.exe()
-        art = Path('Art')
-        res_root = Project.UnitTests.resources(self.platform)
+        art = self.art_root(relative=True)
+        res_root = self.res_root(relative=True)
         processed_root = res_root / 'ProcessedFiles'
         return [
             ('Process Animations', [
@@ -603,6 +662,288 @@ class TestAssetPipeline(Test):
                 '--name',
                 '28-ArchiveFileSystem.buny',
                 '--force'
+            ]),
+            ('Test Process Texture DDS RGBA8', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds'
+            ]),
+            ('Test Process Texture DDS RGB8', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds'
+            ]),
+            ('Test Process Texture DDS RGBA8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds',
+                '--in-linear'
+            ]),
+            ('Test Process Texture DDS RGB8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds',
+                '--in-linear'
+            ]),
+            ('Test Process Texture DDS RA8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds',
+                '--in-linear'
+            ]),
+            ('Test Process Texture DDS R8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
+                '--force',
+                '--out-dds',
+                '--in-linear'
+            ]),
+            ('Test Process Texture DDS BC1 RGB8_UNORM', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture DDS BC1 RGB8_SRGB', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc1'
+            ]),
+            ('Test Process Texture DDS BC3 RGBA8_UNORM', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture DDS BC3 RGBA8_SRGB', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc3'
+            ]),
+            ('Test Process Texture DDS BC4 R8_UNORM', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture DDS BC4 R8_SRGB', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_r8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc4'
+            ]),
+            ('Test Process Texture DDS BC5 RA8_UNORM', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture DDS BC5 RA8_SRGB', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_ra8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc5'
+            ]),
+            ('Test Process Texture KTX RGBA8', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx'
+            ]),
+            ('Test Process Texture KTX RGB8', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx'
+            ]),
+            ('Test Process Texture KTX RGBA8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx',
+                '--in-linear'
+            ]),
+            ('Test Process Texture KTX RGB8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx',
+                '--in-linear'
+            ]),
+            ('Test Process Texture KTX RA8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx',
+                '--in-linear'
+            ]),
+            ('Test Process Texture KTX R8 Linear', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
+                '--force',
+                '--out-ktx',
+                '--in-linear'
+            ]),
+            ('Test Process Texture KTX RGBA8 ASTC4x4', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
+                '--force',
+                '--out-ktx',
+                '--astc'
+            ]),
+            ('Test Process Texture KTX RGBA8 ASTC8x8', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
+                '--force',
+                '--out-ktx',
+                '--astc8x8'
+            ]),
+            ('Test Process Texture DDS -> DDS Cubemap BC3', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromdds.dds',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture DDS -> KTX Cubemap ASTC', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromdds.dds',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
+                '--force',
+                '--out-ktx',
+                '--astc'
+            ]),
+            ('Test Process Texture KTX -> DDS Cubemap BC', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromktx.ktx',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
+                '--force',
+                '--out-dds',
+                '--bc'
+            ]),
+            ('Test Process Texture KTX -> KTX Cubemap ASTC', [
+                exe,
+                '-pt',
+                '--input-file',
+                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromktx.ktx',
+                '--output',
+                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
+                '--force',
+                '--out-ktx',
+                '--astc'
             ]),
         ]
 
@@ -1772,7 +2113,7 @@ def test_all(
             return 1
         exes = [exe for exe in exes if config in str(exe)]
 
-    if not exes:
+    if not exes and not test_asset_pipeline:
         print(f'Could not find any executables for `{platform}` | `{project}`, was it built before testing?')
         return 1
 
@@ -1783,8 +2124,9 @@ def test_all(
     if test_asset_pipeline:
         tests.append(TestAssetPipeline(
             platform,
-            copy_skybox_textures=True,
-            copy_cooked_stormtrooper=True,
+            copy_skybox_textures=False,
+            copy_cooked_stormtrooper=False,
+            verify_asset_pipeline_output=True,
         ))
 
     if test_examples:
@@ -1944,6 +2286,9 @@ def main() -> int:
     if Path.cwd().name != 'The-Forge':
         cur_dir = Path.cwd()
         os.chdir('The-Forge')
+
+    if args.asset_pipeline:
+        args.projects = [Project('UnitTests')]
 
     for i, project in enumerate(args.projects):
         if test_all(

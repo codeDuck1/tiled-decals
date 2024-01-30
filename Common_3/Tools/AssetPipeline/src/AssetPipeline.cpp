@@ -2649,7 +2649,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 		texturesParams.mCompression = COMPRESSION_NONE;
 		texturesParams.mContainer = CONTAINER_DDS; // default container
 		texturesParams.mGenerateMipmaps = MIPMAP_NONE;
-		texturesParams.mConvertToSrgb = false;
+		texturesParams.mInputLinearColorSpace = false;
 
 		bool error = false;
 		for(int i = 0; i < assetParams->mFlagsCount; i++)
@@ -2747,10 +2747,20 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 				texturesParams.mCompression = COMPRESSION_ASTC;
 				texturesParams.mOverrideASTC = ASTC_4x4;
 			}
+			else if (STRCMP(flag, "--astc4x4-slow"))
+			{
+				texturesParams.mCompression = COMPRESSION_ASTC;
+				texturesParams.mOverrideASTC = ASTC_4x4_SLOW;
+			}
 			else if (STRCMP(flag, "--astc8x8"))
 			{
 				texturesParams.mCompression = COMPRESSION_ASTC;
 				texturesParams.mOverrideASTC = ASTC_8x8;
+			}
+			else if (STRCMP(flag, "--astc8x8-slow"))
+			{
+			texturesParams.mCompression = COMPRESSION_ASTC;
+			texturesParams.mOverrideASTC = ASTC_8x8_SLOW;
 			}
 			else if (STRCMP(flag, "--bc"))
 			{
@@ -2785,13 +2795,13 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
 			{
 				texturesParams.mGenerateMipmaps = MIPMAP_DEFAULT;
 			}
-			else if (STRCMP(flag, "--srgb"))
-			{
-				texturesParams.mConvertToSrgb = true;
-			}
 			else if (STRCMP(flag, "--vmf"))
 			{
 				texturesParams.pRoughnessFilePath = assetParams->mFlags[++i];
+			}
+			else if (STRCMP(flag, "--in-linear"))
+			{
+				texturesParams.mInputLinearColorSpace = true;
 			}
 			else
 			{
