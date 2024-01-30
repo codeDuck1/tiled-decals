@@ -4,10 +4,6 @@ end
 
 loader.SetShadowType(4) -- MSM
 math.randomseed( 1 )
-sun_control_x = random_range(-3.0, 3.0)
-sun_control_y = random_range(-3.0, 3.0)
-
-loader.SetSunControl(sun_control_x, sun_control_y)
 
 loader.SetRoundingErrorCorrection(random_range(1e-6, 6e-5))
 loader.SetMSMBleedingReduction(random_range(0.0, 1.0))
