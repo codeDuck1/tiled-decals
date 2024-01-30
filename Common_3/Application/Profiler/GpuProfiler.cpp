@@ -206,11 +206,15 @@ ProfileToken cmdBeginGpuTimestampQuery(
 {
 	GpuTimer* node = NULL;
 	size_t nameHash = tf_mem_hash<char>(pName, strlen(pName));
+	for (GpuTimer* parent = pGpuProfiler->pCurrentNode; parent; parent = parent->pParent)
+	{
+		nameHash = tf_mem_hash<char>(parent->mName, strlen(parent->mName), nameHash);
+	}
+
 	for (uint32_t i = 0; i < pGpuProfiler->mCurrentPoolIndex; ++i)
 	{
-		size_t nodeHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex], 1, nameHash);
 		GpuTimer* tNode = &pGpuProfiler->pGpuTimerPool[i];
-		if (nodeHash == tNode->mHash)
+		if (nameHash == tNode->mHash)
 		{
 			node = tNode;
 			break;
@@ -224,7 +228,7 @@ ProfileToken cmdBeginGpuTimestampQuery(
 		node = &pGpuProfiler->pGpuTimerPool[pGpuProfiler->mCurrentPoolIndex];
 		strncpy(node->mName, pName, sizeof node->mName - 1);
 		node->mName[sizeof node->mName - 1] = 0;
-		node->mHash = tf_mem_hash<uint32_t>(&pGpuProfiler->mCurrentTimerCount[pGpuProfiler->mBufferIndex], 1, nameHash);
+		node->mHash = nameHash;
 		node->mHistoryIndex = 0;
 		node->mGpuMaxTime = 0;
 		node->mGpuMinTime = -1;
