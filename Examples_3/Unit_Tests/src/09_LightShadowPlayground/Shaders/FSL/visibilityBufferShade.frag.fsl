@@ -30,7 +30,6 @@
 #define SAMPLE_COUNT 4
 #endif
 
-#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "Shader_Defs.h.fsl"
 #include "shading.h.fsl"
 #include "ASMShader_Defs.h.fsl"
@@ -175,32 +174,6 @@ STRUCT(PsOut)
 {
     DATA(float4, FinalColor, SV_Target0);
 };
-
-float calcESMShadowFactor(float3 worldPos)
-{
-	float4 posLS = mul(Get(mLightViewProj), float4(worldPos.xyz, 1.0));
-	posLS /= posLS.w;
-	posLS.y *= -1;
-	posLS.xy = posLS.xy * 0.5 + f2(0.5);
-
-	float shadowFactor = 0.0;
-
-	// const float esmControl = mEsmControl;
-
-	if( AllGreaterThan(abs(posLS.xy-f2(0.5)), 0.5) )
-	{
-		return shadowFactor;
-	}
-
-	float4 shadowDepthSample = float4(0, 0, 0, 0);
-	shadowDepthSample.x = SampleLvlTex2D(Get(ESMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0).r;
-	shadowDepthSample.y = SampleLvlOffsetTex2D(Get(ESMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0, int2(1, 0)).r;
-	shadowDepthSample.z = SampleLvlOffsetTex2D(Get(ESMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0, int2(0, 1)).r;
-	shadowDepthSample.w = SampleLvlOffsetTex2D(Get(ESMShadowTexture), Get(clampMiplessLinearSampler), posLS.xy, 0, int2(1, 1)).r;
-	float avgShadowDepthSample = (shadowDepthSample.x + shadowDepthSample.y + shadowDepthSample.z + shadowDepthSample.w) * 0.25f;
-	shadowFactor = saturate(2.0 - exp((posLS.z - avgShadowDepthSample) * Get(mEsmControl)));
-	return shadowFactor;
-}
 
 float2 calcVsmMoments(float2 depth)
 {
@@ -697,7 +670,12 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	}
 	else if(Get(ShadowType) == SHADOW_TYPE_ESM)
 	{
-		shadowFactor = calcESMShadowFactor(WorldPos);
+		float4 posLS = mul(Get(mLightViewProj), float4(WorldPos.xyz, 1.0));
+		posLS /= posLS.w;
+		posLS.y *= -1;
+		posLS.xy = posLS.xy * 0.5 + f2(0.5);
+
+		shadowFactor = calcESMShadowFactor(posLS, Get(ESMShadowTexture), Get(clampMiplessLinearSampler), Get(mEsmControl));
 	}
 	else if(Get(ShadowType) == SHADOW_TYPE_MESH_BAKED_SDF)
 	{
@@ -740,7 +718,10 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float3 shadedColor;
 
-	// float3 F0 = specularColor.xyz;
+	// calculate color contribution from specular lighting
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
 	shadedColor = calculateIllumination(
 		    normal,
@@ -751,8 +732,8 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 			camPos.xyz,
 			lightDir.xyz,
 			WorldPos,
-			diffuseColor.xyz,
-			diffuseColor.xyz,
+			DiffuseColor,
+			SpecularColor,
 			Roughness,
 			Metallic,
 			isBackFace,
@@ -762,7 +743,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL;
 
 	float ambientIntencity = 0.05f;
-    float3 ambient = diffuseColor.xyz * ambientIntencity;
+    float3 ambient = diffuseColor.rgb * ambientIntencity;
 
 	shadedColor += ambient;
     
