@@ -829,6 +829,14 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	pRenderer->pGpu = &pRenderer->pContext->mGpus[gpuIndex];
 	pRenderer->mLinkedNodeCount = 1;
 
+	// rejection rules from gpu.cfg
+	bool driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
+	if (!driverValid)
+	{
+		setRendererInitializationError("Driver rejection return invalid result.\nPlease, update your driver to the latest version.");
+		return false;
+	}
+
 	//print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
 	LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mSettings.mGpuVendorPreset.mGpuName);
@@ -1171,7 +1179,6 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		uint32_t       mRevisionId;
 		char           mName[MAX_GPU_VENDOR_STRING_LENGTH];
 		GPUPresetLevel mPreset;
-		GpuVendor      mVendor;
 	} GpuDesc;
 
 	uint32_t       gpuCount = 0;
@@ -1290,7 +1297,6 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 					gpuDesc[gpuCount].mMaxSupportedFeatureLevel = featLevelOut;
 					gpuDesc[gpuCount].mDedicatedVideoMemory = desc.DedicatedVideoMemory;
 					gpuDesc[gpuCount].mFeatureDataOptions = featureData;
-					gpuDesc[gpuCount].mVendor = getGPUVendor(desc.VendorId);
 
 					//save vendor and model Id as string
 					//char hexChar[10];
@@ -1357,8 +1363,6 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		strncpy(gpu->mSettings.mGpuVendorPreset.mGpuName, gpuDesc[i].mName, MAX_GPU_VENDOR_STRING_LENGTH);
 		//get preset
 		gpu->mSettings.mGpuVendorPreset.mPresetLevel = gpuDesc[i].mPreset;
-		//assign vendor type
-		gpu->mSettings.mGpuVendorPreset.mGpuVendor = gpuDesc[i].mVendor;
 
 		// Determine root signature size for this gpu driver
 		gpu->mSettings.mMaxRootSignatureDWORDS = 0U;    // no such thing
@@ -1383,6 +1387,8 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 
 		gpu->mDx11.mPartialUpdateConstantBufferSupported = gpuDesc[i].mFeatureDataOptions.ConstantBufferPartialUpdate;
 		gpu->mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
+
+		applyConfigurationSettings(&gpu->mSettings, &gpu->mCapBits);
 
 		// Determine root signature size for this gpu driver
 		DXGI_ADAPTER_DESC adapterDesc;

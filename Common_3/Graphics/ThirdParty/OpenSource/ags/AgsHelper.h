@@ -44,7 +44,6 @@ static void agsExit()
 #endif
 }
 
-#if defined(DIRECT3D12)
 static void agsPrintDriverInfo()
 {
 #if defined(AMDAGS)
@@ -55,7 +54,6 @@ static void agsPrintDriverInfo()
 	}
 #endif
 }
-#endif
 
 #if defined(AMDAGS)
 static AGSDeviceInfo::AsicFamily agsGetAsicFamily(uint32_t deviceId)

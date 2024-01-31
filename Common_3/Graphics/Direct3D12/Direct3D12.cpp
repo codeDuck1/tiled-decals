@@ -1903,8 +1903,6 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	gpuSettings.mGpuVendorPreset.mModelId = pGpuDesc->mDeviceId;
 	//assign vendor ID
 	gpuSettings.mGpuVendorPreset.mVendorId = pGpuDesc->mVendorId;
-	//assign vendor enum
-	gpuSettings.mGpuVendorPreset.mGpuVendor = getGPUVendor(pGpuDesc->mVendorId);
 	//assign Revision ID
 	gpuSettings.mGpuVendorPreset.mRevisionId = pGpuDesc->mRevisionId;
 	//get name from api
@@ -1950,42 +1948,44 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
 	// Determine root signature size for this gpu driver
 	DXGI_ADAPTER_DESC adapterDesc;
 	pGpuDesc->pGpu->GetDesc(&adapterDesc);
-	GpuVendor vendor = getGPUVendor(adapterDesc.VendorId);
 
-	static constexpr uint32_t rootSignatureDWORDSHigh = 64;
-	static constexpr uint32_t rootSignatureDWORDSLow = 13;
-
-	//fill in driver info
-	switch (vendor)
+	// set default driver to be very high to avoid triggering driver rejection rules if NVAPI or AMDAGS fails
+	snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", 999999, 99);
+	if(gpuVendorEquals(adapterDesc.VendorId, "nvidia"))
 	{
-	case GPU_VENDOR_NVIDIA:
 #if defined(NVAPI)
 		if (NvAPI_Status::NVAPI_OK == gNvStatus)
 		{
 			snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
 		}
 #endif
-		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSHigh;
-		break;
-	case GPU_VENDOR_AMD:
+	}
+	else if (gpuVendorEquals(adapterDesc.VendorId, "amd"))
+	{
 #if defined(AMDAGS)
-		//populating driver info
 		if (AGSReturnCode::AGS_SUCCESS == gAgsStatus)
 		{
 			snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", gAgsGpuInfo.driverVersion);
 		}
 #endif
-		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
-		break;
-	case GPU_VENDOR_INTEL:
-		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSHigh;
-		break;
-	default:
-		gpuSettings.mMaxRootSignatureDWORDS = rootSignatureDWORDSLow;
-		snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", "1.0");
-		break;
 	}
-
+	// fallback to windows version (device manager number), works for intel not for nvidia
+	else 
+	{
+		IDXGIDevice* dxgiDevice;
+		LARGE_INTEGER umdVersion;
+		HRESULT hr = pGpuDesc->pGpu->CheckInterfaceSupport(__uuidof(dxgiDevice), &umdVersion);
+		if (SUCCEEDED(hr))
+		{
+			// 31.0.101.5074 -> 101.5074, only use build number like it's done for vulkan
+			//WORD product = HIWORD(umdVersion.HighPart);
+			//WORD version = LOWORD(umdVersion.HighPart);
+			WORD subVersion = HIWORD(umdVersion.LowPart);
+			WORD build = LOWORD(umdVersion.LowPart);
+			snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%d.%d", subVersion, build);
+		}
+	}
+	gpuSettings.mMaxRootSignatureDWORDS = 13;
 	gpuSettings.mMaxBoundTextures = UINT32_MAX;
 
 	QueryRaytracingSupport(pDevice, pSettings);
@@ -2191,6 +2191,14 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
 	// Get the latest and greatest feature level gpu
 	pRenderer->pGpu = &pRenderer->pContext->mGpus[gpuIndex];
 	ASSERT(pRenderer->pGpu != NULL);
+
+	//  driver rejection rules from gpu.cfg
+	bool driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
+	if (!driverValid)
+	{
+		setRendererInitializationError("Driver rejection return invalid result.\nPlease, update your driver to the latest version.");
+		return false;
+	}
 
 	// Print selected GPU information
 	LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
@@ -2443,6 +2451,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 	QueryGPUSettings(device, &gpuDesc, &gpu->mSettings);
 	d3d12CapsBuilder(device, &gpu->mCapBits);
 	gpu->mDx.pDevice = device;
+	applyConfigurationSettings(&gpu->mSettings, &gpu->mCapBits);
 #else
 	InitCommon(pDesc, pContext);
 
@@ -2479,6 +2488,8 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
 			= gpuDesc[i].mFeatureDataOptions.ResourceBindingTier == D3D12_RESOURCE_BINDING_TIER::D3D12_RESOURCE_BINDING_TIER_1 ?
 			128 :
 			1000000;
+
+		applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
 		LOGF(
 			LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,

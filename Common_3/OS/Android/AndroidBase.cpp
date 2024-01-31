@@ -85,7 +85,7 @@ UIWidget* pSelectApUIWidget = NULL;
 
 static uint32_t gSelectedApiIndex = 0;
 
-// Renderer.cpp
+// PickRenderingAPI.cpp
 extern PlatformParameters gPlatformParameters;
 extern bool gGLESUnsupported;
 
@@ -606,6 +606,12 @@ int AndroidMain(void* param, IApp* app)
 
     if (!pApp->Init())
     {
+		const char* pRendererReason;
+		if(hasRendererInitializationError(&pRendererReason))
+		{
+			pApp->ShowUnsupportedMessage(pRendererReason);
+		}
+
 		if (pApp->mUnsupported)
 		{
 			android_app->onAppCmd = NULL;

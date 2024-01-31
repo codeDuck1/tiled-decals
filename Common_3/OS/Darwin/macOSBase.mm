@@ -671,6 +671,12 @@ char benchmarkOutput[1024] = { "\0" };
 			//if app init fails then exit the app
 			if (!pApp->Init())
 			{
+				const char* pRendererReason;
+				if(hasRendererInitializationError(&pRendererReason))
+				{
+					pApp->ShowUnsupportedMessage(pRendererReason);
+				}
+
 				if (pApp->mUnsupported)
 				{
 					errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle, []()
