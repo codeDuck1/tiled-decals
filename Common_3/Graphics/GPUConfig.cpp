@@ -36,6 +36,25 @@ GPUPresetLevel gDefaultPresetLevel;
 
 typedef uint64_t(*PropertyGetter)(const GPUSettings* pSetting);
 typedef void (*PropertySetter)(GPUSettings* pSetting, uint64_t value);
+
+#define GPU_CONFIG_PROPERTY(name, prop)                                                                  \
+{                                                                                                        \
+	name,                                                                                                \
+	[](const GPUSettings* pSetting) { return (uint64_t)pSetting->prop; },                                \
+	[](GPUSettings* pSetting, uint64_t value)                                                            \
+	{                                                                                                    \
+		COMPILE_ASSERT(sizeof(decltype(pSetting->prop)) <= sizeof(value));                               \
+		pSetting->prop = (decltype(pSetting->prop))value;                                                \
+	}                                                                                                    \
+}
+
+#define GPU_CONFIG_PROPERTY_READ_ONLY(name, prop)                                            \
+{                                                                                            \
+	name,                                                                                    \
+	[](const GPUSettings* pSetting) { return (uint64_t)pSetting->prop; },                    \
+	[](GPUSettings* pSetting, uint64_t value) { UNREF_PARAM(value); LOGF(eDEBUG, "GPUConfig: Unsupported setting %s from gpu.cfg", name); ASSERT(false); }                                \
+}
+
 struct GPUProperty
 {
 	const char* name;
@@ -44,88 +63,64 @@ struct GPUProperty
 };
 
 // should we enable all setter? modifying the model or vendor id for example...
-const GPUProperty availableGpuProperties[] = {
-	{ "allowbuffertextureinsameheap",		[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mAllowBufferTextureInSameHeap; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mAllowBufferTextureInSameHeap = (uint32_t)value; } },
-	{ "amdasicfamily",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mAmdAsicFamily; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mAmdAsicFamily = (uint32_t)value; } },
-	{ "builtindrawid",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mBuiltinDrawID; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mBuiltinDrawID = (uint32_t)value; } },
+const GPUProperty availableGpuProperties[] =
+{
+	GPU_CONFIG_PROPERTY("allowbuffertextureinsameheap", mAllowBufferTextureInSameHeap),
+	GPU_CONFIG_PROPERTY("amdasicfamily", mAmdAsicFamily),
+	GPU_CONFIG_PROPERTY("builtindrawid", mBuiltinDrawID),
 #if defined(METAL)
-	{ "cubemaptexturearraysupported",		[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mCubeMapTextureArraySupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mCubeMapTextureArraySupported = (uint32_t)value; } },
-	{ "tessellationindirectdrawsupported",	[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mTessellationIndirectDrawSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mTessellationIndirectDrawSupported = (uint32_t)value; } },
+	GPU_CONFIG_PROPERTY("cubemaptexturearraysupported", mCubeMapTextureArraySupported),
+	GPU_CONFIG_PROPERTY("tessellationindirectdrawsupported", mTessellationIndirectDrawSupported),
 #if !defined(TARGET_IOS)
-	{ "isheadless",							[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mIsHeadLess; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mIsHeadLess = (uint32_t)value; } },
+	GPU_CONFIG_PROPERTY("isheadless", mIsHeadLess),
 #endif
 #endif
-	{ "deviceid",							[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mGpuVendorPreset.mModelId; },
-											[](GPUSettings* pSetting, uint64_t value) { LOGF(LogLevel::eWARNING, "unsupported setting deviceId from gpu.cfg"); } },
+	GPU_CONFIG_PROPERTY_READ_ONLY("deviceid", mGpuVendorPreset.mModelId),
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
-	{ "directxfeaturelevel",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mFeatureLevel; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mFeatureLevel = (D3D_FEATURE_LEVEL)value; } },
+	GPU_CONFIG_PROPERTY("directxfeaturelevel", mFeatureLevel),
 #endif
-	{ "geometryshadersupported",			[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mGeometryShaderSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mGeometryShaderSupported = (uint32_t)value; } },
-	{ "gpupresetlevel",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mGpuVendorPreset.mPresetLevel; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mGpuVendorPreset.mPresetLevel = (GPUPresetLevel)value; } },
-	{ "graphicqueuesupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mGraphicsQueueSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mGraphicsQueueSupported = (uint32_t)value; } },
-	{ "hdrsupported",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mHDRSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mHDRSupported = (uint32_t)value; } },
+	GPU_CONFIG_PROPERTY("geometryshadersupported", mGeometryShaderSupported),
+	GPU_CONFIG_PROPERTY("gpupresetlevel", mGpuVendorPreset.mPresetLevel),
+	GPU_CONFIG_PROPERTY("graphicqueuesupported", mGraphicsQueueSupported),
+	GPU_CONFIG_PROPERTY("hdrsupported", mHDRSupported),
 #if defined(VULKAN)
-	{ "dynamicrenderingenabled",			[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mDynamicRenderingEnabled; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mDynamicRenderingEnabled = (uint32_t)value; } },
+	GPU_CONFIG_PROPERTY("dynamicrenderingenabled", mDynamicRenderingSupported),
 #endif
-	{ "indirectcommandbuffer",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mIndirectCommandBuffer; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mIndirectCommandBuffer = (uint32_t)value; } },
-	{ "indirectrootconstant",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mIndirectRootConstant; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mIndirectRootConstant = (uint32_t)value; } },
-	{ "maxboundtextures",					[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mMaxBoundTextures; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mMaxBoundTextures = (uint32_t)value; } },
-	{ "maxrootsignaturedwords",			    [](const GPUSettings* pSetting) { return (uint64_t)pSetting->mMaxRootSignatureDWORDS; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mMaxRootSignatureDWORDS = (uint32_t)value; } },
-	{ "maxvertexinputbindings",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mMaxVertexInputBindings; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mMaxVertexInputBindings = (uint32_t)value; } },
-	{ "multidrawindirect",					[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mMultiDrawIndirect; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mMultiDrawIndirect = (uint32_t)value; } },
-	{ "occlusionqueries",					[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mOcclusionQueries; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mOcclusionQueries = (uint32_t)value; } },
-	{ "pipelinestatsqueries",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mPipelineStatsQueries; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mPipelineStatsQueries = (uint32_t)value; } },
-	{ "primitiveidsupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mPrimitiveIdSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mPrimitiveIdSupported = (uint32_t)value; } },
-	{ "rasterorderviewsupport",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mROVsSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mROVsSupported = (uint32_t)value; } },
-	{ "raytracingsupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mRaytracingSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mRaytracingSupported = (uint32_t)value; } },
-	{ "rayquerysupported",					[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mRayQuerySupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mRayQuerySupported = (uint32_t)value; } },
-	{ "raypipelinesupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mRayPipelineSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mBuiltinDrawID = (uint32_t)value; } },
-	{ "softwarevrssupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mSoftwareVRSSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mSoftwareVRSSupported = (uint32_t)value; } },
-	{ "tessellationsupported",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mTessellationSupported; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mTessellationSupported = (uint32_t)value; } },
-	{ "timestampqueries",					[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mTimestampQueries; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mTimestampQueries = (uint32_t)value; } },
-	{ "uniformbufferalignment",				[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mUniformBufferAlignment; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mUniformBufferAlignment = (uint32_t)value; } },
-	{ "uploadbuffertexturealignment",		[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mUploadBufferTextureAlignment; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mUploadBufferTextureAlignment = (uint32_t)value; } },
-	{ "uploadbuffertexturerowalignment",	[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mUploadBufferTextureRowAlignment; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mUploadBufferTextureRowAlignment = (uint32_t)value; } },
-	{ "vendorid",							[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mGpuVendorPreset.mVendorId; },
-											[](GPUSettings* pSetting, uint64_t value) { LOGF(LogLevel::eWARNING, "unsupported setting vendorID from gpu.cfg"); } },
-	{ "vram",								[](const GPUSettings* pSetting) { return pSetting->mVRAM; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mVRAM = value; } },
-	{ "wavelanecount",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mWaveLaneCount; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mWaveLaneCount = (uint32_t)value; } },
-	{ "waveopssupport",						[](const GPUSettings* pSetting) { return (uint64_t)pSetting->mWaveOpsSupportFlags; },
-											[](GPUSettings* pSetting, uint64_t value) { pSetting->mWaveOpsSupportFlags = (WaveOpsSupportFlags)value; } },
+	GPU_CONFIG_PROPERTY("indirectcommandbuffer", mIndirectCommandBuffer),
+	GPU_CONFIG_PROPERTY("indirectrootconstant", mIndirectRootConstant),
+	GPU_CONFIG_PROPERTY("maxboundtextures", mMaxBoundTextures),
+#if defined(DIRECT3D12)
+	GPU_CONFIG_PROPERTY("maxrootsignaturedwords", mMaxRootSignatureDWORDS),
+#endif
+	GPU_CONFIG_PROPERTY("maxvertexinputbindings", mMaxVertexInputBindings),
+	GPU_CONFIG_PROPERTY("multidrawindirect", mMultiDrawIndirect),
+	GPU_CONFIG_PROPERTY("occlusionqueries", mOcclusionQueries),
+	GPU_CONFIG_PROPERTY("pipelinestatsqueries", mPipelineStatsQueries),
+	GPU_CONFIG_PROPERTY("primitiveidsupported", mPrimitiveIdSupported),
+	GPU_CONFIG_PROPERTY("rasterorderviewsupport", mROVsSupported),
+	GPU_CONFIG_PROPERTY("raytracingsupported", mRaytracingSupported),
+	GPU_CONFIG_PROPERTY("rayquerysupported", mRayQuerySupported),
+	GPU_CONFIG_PROPERTY("raypipelinesupported", mRayPipelineSupported),
+	GPU_CONFIG_PROPERTY("softwarevrssupported", mSoftwareVRSSupported),
+	GPU_CONFIG_PROPERTY("tessellationsupported", mTessellationSupported),
+	GPU_CONFIG_PROPERTY("timestampqueries", mTimestampQueries),
+	GPU_CONFIG_PROPERTY("uniformbufferalignment", mUniformBufferAlignment),
+	GPU_CONFIG_PROPERTY("uploadbuffertexturealignment", mUploadBufferTextureAlignment),
+	GPU_CONFIG_PROPERTY("uploadbuffertexturerowalignment", mUploadBufferTextureRowAlignment),
+	GPU_CONFIG_PROPERTY_READ_ONLY("vendorid", mGpuVendorPreset.mVendorId),
+	GPU_CONFIG_PROPERTY("vram", mVRAM),
+	GPU_CONFIG_PROPERTY("wavelanecount", mWaveLaneCount),
+	GPU_CONFIG_PROPERTY("waveopssupport", mWaveOpsSupportFlags),
 };
+
+void setDefaultGPUSettings(GPUSettings* pGpuSettings)
+{
+	memset(pGpuSettings, 0, sizeof(GPUSettings));
+
+	pGpuSettings->mSamplerAnisotropySupported = 1;
+	pGpuSettings->mGraphicsQueueSupported = 1;
+	pGpuSettings->mPrimitiveIdSupported = 1;
+}
 
 /* ------------------------ gpu.data ------------------------ */
 // intel use 3 identifiers 0x163C, 0x8086, 0x8087;
@@ -1083,15 +1078,6 @@ FORGE_API bool checkDriverRejectionSettings(const GPUSettings* pGpuSettings)
 		}
 	}
 	return true;
-}
-
-void setDefaultGPUSettings(GPUSettings* pGpuSettings)
-{
-	memset(pGpuSettings, 0, sizeof(GPUSettings));
-
-	pGpuSettings->mSamplerAnisotropySupported = 1;
-	pGpuSettings->mGraphicsQueueSupported = 1;
-	pGpuSettings->mPrimitiveIdSupported = 1;
 }
 
 GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, uint32_t revId)

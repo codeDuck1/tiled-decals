@@ -2923,7 +2923,9 @@ typedef struct GPUSettings
 	uint32_t            mUploadBufferTextureAlignment;
 	uint32_t            mUploadBufferTextureRowAlignment;
 	uint32_t            mMaxVertexInputBindings;
+#if defined(DIRECT3D12)
 	uint32_t            mMaxRootSignatureDWORDS;
+#endif
 	uint32_t            mWaveLaneCount;
 	WaveOpsSupportFlags mWaveOpsSupportFlags;
 	GPUVendorPreset     mGpuVendorPreset;
@@ -2953,7 +2955,7 @@ typedef struct GPUSettings
 	D3D_FEATURE_LEVEL   mFeatureLevel;
 #endif
 #if defined(VULKAN)
-	uint32_t            mDynamicRenderingEnabled : 1;
+	uint32_t            mDynamicRenderingSupported : 1;
 #endif
 	uint32_t            mMaxBoundTextures;
 	uint32_t            mSamplerAnisotropySupported : 1;
@@ -3151,7 +3153,6 @@ typedef struct GpuInfo
 			uint32_t                     mAMDShaderInfoExtension : 1;
 			uint32_t                     mDescriptorIndexingExtension : 1;
 			uint32_t                     mDynamicRenderingExtension : 1;
-			uint32_t                     mDynamicRenderingSupported : 1;
 			uint32_t                     mShaderSampledImageArrayDynamicIndexingSupported : 1;
 			uint32_t                     mBufferDeviceAddressSupported : 1;
 			uint32_t                     mDrawIndirectCountExtension : 1;
