@@ -24,7 +24,6 @@
     <File Name="../../../../Common_3/Graphics/Interfaces/IGraphics.h"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"/>
     <File Name="../../../../Common_3/Graphics/CommonShaderReflection.cpp"/>
-    <File Name="../../../../Common_3/Graphics/DependencyTracking.cpp"/>
     <File Name="../../../../Common_3/Graphics/Interfaces/IShaderReflection.h"/>
     <File Name="../../../../Common_3/Graphics/PickRenderingAPI.cpp"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/ResourceLoader.cpp"/>

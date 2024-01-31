@@ -2095,16 +2095,12 @@ void d3d11_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, S
 
 	createPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
 
-	addShaderDependencies(pShaderProgram, pDesc);
-
 	*ppShaderProgram = pShaderProgram;
 }
 
 void d3d11_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
 	UNREF_PARAM(pRenderer);
-
-	removeShaderDependencies(pShaderProgram);
 
 	//remove given shader
 	destroyPipelineReflection(pShaderProgram->pReflection);
@@ -2962,16 +2958,12 @@ void d3d11_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootS
 	arrfree(shaderResources);
 	arrfree(staticSamplers);
 
-	addRootSignatureDependencies(pRootSignature, pRootSignatureDesc);
-
 	*ppRootSignature = pRootSignature;
 }
 
 void d3d11_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
 	ASSERT(pRootSignature);
-
-	removeRootSignatureDependencies(pRootSignature);
 
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 
@@ -3193,16 +3185,12 @@ void d3d11_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline*
 			break;
 		}
 	}
-
-	addPipelineDependencies(*ppPipeline, pDesc);
 }
 
 void d3d11_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
-
-	removePipelineDependencies(pPipeline);
 
 	//delete pipeline from device
 	SAFE_RELEASE(pPipeline->mDx11.pInputLayout);

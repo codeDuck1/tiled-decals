@@ -98,8 +98,6 @@
 		81856F14229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		81FF8E2C2237A9D30009402D /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81FF8E292237A9D30009402D /* InputSystem.cpp */; };
 		81FF8E2D2237A9D30009402D /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81FF8E292237A9D30009402D /* InputSystem.cpp */; };
-		95464A662899D721003FE481 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95464A652899D721003FE481 /* DependencyTracking.cpp */; };
-		95464A672899D721003FE481 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95464A652899D721003FE481 /* DependencyTracking.cpp */; };
 		995021942824EB5F009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
 		995021952824EB64009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
 		997C838128A217B60080C097 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */; };
@@ -402,7 +400,6 @@
 		65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = MetalRaytracing.mm; path = Metal/MetalRaytracing.mm; sourceTree = "<group>"; usesTabs = 1; };
 		65F9793621EDFA44008EC741 /* IRay.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IRay.h; path = Interfaces/IRay.h; sourceTree = "<group>"; };
 		81FF8E292237A9D30009402D /* InputSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = InputSystem.cpp; path = ../Application/InputSystem.cpp; sourceTree = "<group>"; };
-		95464A652899D721003FE481 /* DependencyTracking.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = DependencyTracking.cpp; sourceTree = "<group>"; };
 		995021932824EB5F009266F5 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_aarch64_iOS.c; path = ../OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_iOS.c; sourceTree = "<group>"; };
 		ACA65F132B63FF50001C0602 /* RemoteControl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = RemoteControl.cpp; path = ../Application/RemoteControl.cpp; sourceTree = "<group>"; };
 		B20011FB28770F7F00193A34 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = ../Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
@@ -1138,7 +1135,6 @@
 			isa = PBXGroup;
 			children = (
 				B2090A9229FAD95E00E5289F /* ShaderServer */,
-				95464A652899D721003FE481 /* DependencyTracking.cpp */,
 				EDF77C0E287593F1003A3168 /* GPUConfig.cpp */,
 				ED2C4D3528756FA800D3CD40 /* IGraphics.h */,
 				ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */,
@@ -1459,7 +1455,6 @@
 				5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */,
 				B2B3E4AA286236A100D71D88 /* (null) in Sources */,
 				5C172FE721414CC60074EE71 /* MathTypes.h in Sources */,
-				95464A672899D721003FE481 /* DependencyTracking.cpp in Sources */,
 				654D97BD21E92F9300113964 /* SkeletonBatcher.cpp in Sources */,
 				B26D70782696322E00E24E41 /* loslib.c in Sources */,
 				B26D708A2696322E00E24E41 /* luac.c in Sources */,
@@ -1643,7 +1638,6 @@
 				81856F06229D729000F3A92B /* (null) in Sources */,
 				B26D709A2696322E00E24E41 /* lbaselib.c in Sources */,
 				E967DE3C233B0A2C0032E4BA /* DarwinLog.c in Sources */,
-				95464A662899D721003FE481 /* DependencyTracking.cpp in Sources */,
 				B26D70982696322E00E24E41 /* ldo.c in Sources */,
 				65F9793221ED9F9B008EC741 /* MetalRaytracing.mm in Sources */,
 				B2B33B4A297FD7C400A5D377 /* zstd_decompress_block.c in Sources */,
