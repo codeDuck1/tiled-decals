@@ -265,6 +265,7 @@ const char* gVkWantedDeviceExtensions[] =
 #endif
 
 	VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME,
+	VK_EXT_DEVICE_FAULT_EXTENSION_NAME,
 	// Fragment shader interlock extension to be used for ROV type functionality in Vulkan
 	VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME,
 	/************************************************************************/
@@ -403,6 +404,78 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 #define DECLARE_ZERO(type, var) type var = { 0 };
 #endif
 
+
+void OnVkDeviceLost(Renderer* pRenderer)
+{
+	ASSERT(pRenderer);
+	ASSERT(pRenderer->mVk.pDevice);
+
+	if (!pRenderer->pGpu->mVk.mDeviceFaultSupported)
+	{
+		return;
+	}
+
+	VkDeviceFaultCountsEXT faultCounts = { VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT };
+	VkResult vkres = vkGetDeviceFaultInfoEXT(pRenderer->mVk.pDevice, &faultCounts, nullptr);
+	if (vkres != VK_SUCCESS)
+	{
+		LOGF(eERROR, "vkGetDeviceFaultInfoEXT returned %d when getting fault count, skipping VK_EXT_device_fault report...", vkres);
+		return;
+	}
+
+	VkDeviceFaultInfoEXT faultInfo = { VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT };
+	faultInfo.pVendorInfos = faultCounts.vendorInfoCount ? (VkDeviceFaultVendorInfoEXT*)tf_malloc(faultCounts.vendorInfoCount * sizeof(VkDeviceFaultVendorInfoEXT)) : NULL;
+	faultInfo.pAddressInfos = faultCounts.addressInfoCount ? (VkDeviceFaultAddressInfoEXT*)tf_malloc(faultCounts.addressInfoCount * sizeof(VkDeviceFaultAddressInfoEXT)) : NULL;
+	faultCounts.vendorBinarySize = 0;
+	vkres = vkGetDeviceFaultInfoEXT(pRenderer->mVk.pDevice, &faultCounts, &faultInfo);
+	if (vkres != VK_SUCCESS)
+	{
+		LOGF(eERROR, "vkGetDeviceFaultInfoEXT returned %d when getting fault info, skipping VK_EXT_device_fault report...", vkres);
+	}
+	else
+	{
+		LOGF(eINFO, "** Report from VK_EXT_device_fault **");
+		LOGF(eINFO, "Description: %s", faultInfo.description);
+		LOGF(eINFO, "Vendor infos");
+		for (uint32_t vd = 0; vd < faultCounts.vendorInfoCount; ++vd)
+		{
+			const VkDeviceFaultVendorInfoEXT* vendorInfo = &faultInfo.pVendorInfos[vd];
+			LOGF(eINFO, "Info[%u]", vd);
+			LOGF(eINFO, "   Description: %s", vendorInfo->description);
+			LOGF(eINFO, "   Fault code : %zu", (size_t)vendorInfo->vendorFaultCode);
+			LOGF(eINFO, "   Fault data : %zu", (size_t)vendorInfo->vendorFaultData);
+		}
+
+		static constexpr const char* addressTypeNames[] =
+		{
+			"NONE",
+			"READ_INVALID",
+			"WRITE_INVALID",
+			"EXECUTE_INVALID",
+			"INSTRUCTION_POINTER_UNKNOWN",
+			"INSTRUCTION_POINTER_INVALID",
+			"INSTRUCTION_POINTER_FAULT",
+		};
+		LOGF(eINFO, "Address infos");
+		for (uint32_t ad = 0; ad < faultCounts.addressInfoCount; ++ad)
+		{
+			const VkDeviceFaultAddressInfoEXT* addrInfo = &faultInfo.pAddressInfos[ad];
+			// From https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkDeviceFaultAddressInfoEXT.html
+			const VkDeviceAddress lower = (addrInfo->reportedAddress & ~(addrInfo->addressPrecision - 1));
+			const VkDeviceAddress upper = (addrInfo->reportedAddress | (addrInfo->addressPrecision - 1));
+			LOGF(eINFO, "Info[%u]", ad);
+			LOGF(eINFO, "   Type            : %s", addressTypeNames[addrInfo->addressType]);
+			LOGF(eINFO, "   Reported address: %zu", (size_t)addrInfo->reportedAddress);
+			LOGF(eINFO, "   Lower address   : %zu", (size_t)lower);
+			LOGF(eINFO, "   Upper address   : %zu", (size_t)upper);
+			LOGF(eINFO, "   Precision       : %zu", (size_t)addrInfo->addressPrecision);
+		}
+	}
+
+	SAFE_FREE(faultInfo.pVendorInfos);
+	SAFE_FREE(faultInfo.pAddressInfos);
+}
+
 // Internal utility functions (may become external one day)
 VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount);
 
@@ -441,7 +514,7 @@ static void add_descriptor_pool(
 	CHECK_VKRESULT(vkCreateDescriptorPool(pRenderer->mVk.pDevice, &poolCreateInfo, &gVkAllocationCallbacks, pPool));
 }
 
-static void consume_descriptor_sets(VkDevice pDevice, VkDescriptorPool pPool, const VkDescriptorSetLayout* pLayouts, uint32_t numDescriptorSets, VkDescriptorSet** pSets)
+static void consume_descriptor_sets(Renderer* pRenderer, VkDescriptorPool pPool, const VkDescriptorSetLayout* pLayouts, uint32_t numDescriptorSets, VkDescriptorSet** pSets)
 {
 	DECLARE_ZERO(VkDescriptorSetAllocateInfo, alloc_info);
 	alloc_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -449,7 +522,7 @@ static void consume_descriptor_sets(VkDevice pDevice, VkDescriptorPool pPool, co
 	alloc_info.descriptorPool = pPool;
 	alloc_info.descriptorSetCount = numDescriptorSets;
 	alloc_info.pSetLayouts = pLayouts;
-	CHECK_VKRESULT(vkAllocateDescriptorSets(pDevice, &alloc_info, *pSets));
+	CHECK_VKRESULT(vkAllocateDescriptorSets(pRenderer->mVk.pDevice, &alloc_info, *pSets));
 }
 
 /************************************************************************/
@@ -1035,6 +1108,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL DebugReportCallback(
 	return VK_FALSE;
 }
 #endif
+
 /************************************************************************/
 /************************************************************************/
 static inline FORGE_CONSTEXPR VkColorComponentFlags ToColorComponentFlags(ColorMask mask)
@@ -2208,6 +2282,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 							pGpu->mVk.mDynamicRenderingExtension = true;
 						if (strcmp(wantedDeviceExtensions[k], VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME) == 0)
 							pGpu->mSettings.mSoftwareVRSSupported = true;
+						if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEVICE_FAULT_EXTENSION_NAME) == 0)
+							pGpu->mVk.mDeviceFaultExtension = true;
 #if defined(QUEST_VR)
 						if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
 							pGpu->mVk.mMultiviewExtension = true;
@@ -2261,6 +2337,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mAccelerationStructureExtension, accelerationStructureFeatures);
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayQueryExtension, rayQueryFeatures);
+	
+	VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
+	ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
 
 	vkGetPhysicalDeviceFeatures2KHR(pGpu->mVk.pGpu, &gpuFeatures2);
 
@@ -2293,6 +2372,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mRaytracingSupported = pGpu->mSettings.mRayPipelineSupported || pGpu->mSettings.mRayQuerySupported;
 
 	pGpu->mVk.mDedicatedAllocationExtension = pGpu->mVk.mDedicatedAllocationExtension && pGpu->mVk.mMemoryReq2Extension;
+
+	const bool deviceFaultSupported = deviceFaultFeatures.deviceFault;
+	pGpu->mVk.mDeviceFaultSupported = deviceFaultSupported;
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 	pGpu->mVk.mExternalMemoryExtension = pGpu->mVk.mExternalMemoryExtension && pGpu->mVk.mExternalMemoryWin32Extension;
@@ -2801,7 +2883,7 @@ void CreateInstance(
 		for (int i = 0; i < arrlen(layerTemp); i++)
 			LOGF(eINFO, "\tLayer %i: %s", i, layerTemp[i]);
 
-		CHECK_VKRESULT(vkCreateInstance(&create_info, &gVkAllocationCallbacks, &(pContext->mVk.pInstance)));
+		CHECK_VKRESULT_INSTANCE(vkCreateInstance(&create_info, &gVkAllocationCallbacks, &(pContext->mVk.pInstance)));
 		arrfree(layerTemp);
 		arrfree(wantedInstanceExtensions);
 	}
@@ -2882,7 +2964,7 @@ static bool SelectBestGpu(Renderer* pRenderer)
 
 	uint32_t gpuCount = 0;
 
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pRenderer->pContext->mVk.pInstance, &gpuCount, NULL));
+	CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDevices(pRenderer->pContext->mVk.pInstance, &gpuCount, NULL));
 
 	if (gpuCount < 1)
 	{
@@ -2959,7 +3041,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 			props[i].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GROUP_PROPERTIES_KHR;
 			props[i].pNext = NULL;
 		}
-		CHECK_VKRESULT(vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->pContext->mVk.pInstance, &deviceGroupCount, props));
+		CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDeviceGroupsKHR(pRenderer->pContext->mVk.pInstance, &deviceGroupCount, props));
 
 		// If the first device group has more than one physical device. create
 		// a logical device using all of the physical devices.
@@ -3097,10 +3179,14 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR };
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR };
 	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
+
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mBufferDeviceAddressExtension, bufferDeviceAddressFeatures);
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mAccelerationStructureExtension, accelerationStructureFeatures);
 	ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayQueryExtension, rayQueryFeatures);
+	
+	VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
+	ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
 
 	vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures2);
 
@@ -3191,7 +3277,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	// Add Device Group Extension if requested and available
 	/************************************************************************/
 	ADD_TO_NEXT_CHAIN(pRenderer->mGpuMode == GPU_MODE_LINKED, deviceGroupInfo);
-	CHECK_VKRESULT(vkCreateDevice(pGpu->mVk.pGpu, &create_info, &gVkAllocationCallbacks, &pRenderer->mVk.pDevice));
+	CHECK_VKRESULT_INSTANCE(vkCreateDevice(pGpu->mVk.pGpu, &create_info, &gVkAllocationCallbacks, &pRenderer->mVk.pDevice));
 
 	// Load Vulkan device functions to bypass loader
 	if (pRenderer->mGpuMode != GPU_MODE_UNLINKED)
@@ -3253,6 +3339,11 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 	if (pGpu->mVk.mDynamicRenderingSupported)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Dynamic Rendering extension");
+	}
+	
+	if (pGpu->mVk.mDeviceFaultExtension)
+	{
+		LOGF(LogLevel::eINFO, "Successfully loaded Device Fault extension");
 	}
 
 	return true;
@@ -3337,11 +3428,11 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 #endif
 
 	uint32_t gpuCount = 0;
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, NULL));
+	CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, NULL));
 	gpuCount = min((uint32_t)MAX_MULTIPLE_GPUS, gpuCount);
 
 	VkPhysicalDevice gpus[MAX_MULTIPLE_GPUS] = {};
-	CHECK_VKRESULT(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, gpus));
+	CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, gpus));
 
 	bool gpuValid[MAX_MULTIPLE_GPUS] = {};
 	uint32_t realGpuCount = 0;
@@ -3596,7 +3687,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	VkDescriptorSet* emptySets[] = { &pRenderer->mVk.pEmptyDescriptorSet };
 	layoutCreateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
 	CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo, &gVkAllocationCallbacks, &pRenderer->mVk.pEmptyDescriptorSetLayout));
-	consume_descriptor_sets(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
+	consume_descriptor_sets(pRenderer, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
 
 	if (!pRenderer->pGpu->mVk.mDynamicRenderingSupported)
 	{
@@ -3799,10 +3890,8 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 	pQueue->mVk.mQueueIndex = queueIndex;
 	pQueue->mVk.mGpuMode = pRenderer->mGpuMode;
 	pQueue->mVk.mTimestampPeriod = pRenderer->pGpu->mVk.mGpuProperties.properties.limits.timestampPeriod;
+	pQueue->mVk.pRenderer = pRenderer;
 	pQueue->mVk.pSubmitMutex = &pRenderer->pNullDescriptors->mSubmitMutex;
-#if defined(_WINDOWS)
-	pQueue->mVk.pDevice = pRenderer->mVk.pDevice;;
-#endif
 	// override node index
 	if (pRenderer->mGpuMode == GPU_MODE_UNLINKED)
 	{
@@ -3998,7 +4087,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.flags = 0;
 			add_info.hinstance = ::GetModuleHandle(NULL);
 			add_info.hwnd = (HWND)hwnd.window;
-			CHECK_VKRESULT(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4010,7 +4099,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.flags = 0;
 			add_info.dpy = hwnd.display;      //TODO
 			add_info.window = hwnd.window;    //TODO
-			CHECK_VKRESULT(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4022,7 +4111,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.flags = 0;
 			add_info.connection = hwnd.connection;    //TODO
 			add_info.window = hwnd.window;            //TODO
-			CHECK_VKRESULT(vkCreateXcbSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateXcbSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4034,7 +4123,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.flags = 0;
 			add_info.display = hwnd.wl_display;
 			add_info.surface = hwnd.wl_surface;
-			CHECK_VKRESULT(vkCreateWaylandSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateWaylandSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4045,7 +4134,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.pNext = NULL;
 			add_info.flags = 0;
 			add_info.window = hwnd.window;
-			CHECK_VKRESULT(vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4056,7 +4145,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
 			add_info.pNext = NULL;
 			add_info.flags = 0;
 			add_info.window = hwnd.window;
-			CHECK_VKRESULT(vkCreateViSurfaceNN(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+			CHECK_VKRESULT_INSTANCE(vkCreateViSurfaceNN(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
 			break;
 		}
 #endif
@@ -4099,7 +4188,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	}
 
 	DECLARE_ZERO(VkSurfaceCapabilitiesKHR, caps);
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &caps));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &caps));
 
 	if ((caps.maxImageCount > 0) && (pDesc->mImageCount > caps.maxImageCount))
 	{
@@ -4125,11 +4214,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	VkSurfaceFormatKHR* formats = NULL;
 
 	// Get surface formats count
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
 
 	// Allocate and get surface formats
 	formats = (VkSurfaceFormatKHR*)tf_calloc(surfaceFormatCount, sizeof(*formats));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
 
 	if ((1 == surfaceFormatCount) && (VK_FORMAT_UNDEFINED == formats[0].format))
 	{
@@ -4171,11 +4260,11 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
 	uint32_t          presentModeCount = 0;
 	VkPresentModeKHR* modes = NULL;
 	// Get present mode count
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &presentModeCount, NULL));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &presentModeCount, NULL));
 
 	// Allocate and get present modes
 	modes = (VkPresentModeKHR*)alloca(presentModeCount * sizeof(*modes));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &presentModeCount, modes));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfacePresentModesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &presentModeCount, modes));
 
 	VkPresentModeKHR preferredModeList[] =
 	{
@@ -5301,7 +5390,7 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
 		add_descriptor_pool(pRenderer, pDesc->mMaxSets, 0,
 			poolSizes, pRootSignature->mVk.mPoolSizeCount[updateFreq],
 			&pDescriptorSet->mVk.pDescriptorPool);
-		consume_descriptor_sets(pRenderer->mVk.pDevice, pDescriptorSet->mVk.pDescriptorPool, pLayouts, pDesc->mMaxSets, pHandles);
+		consume_descriptor_sets(pRenderer, pDescriptorSet->mVk.pDescriptorPool, pLayouts, pDesc->mMaxSets, pHandles);
 
 		for (uint32_t descIndex = 0; descIndex < pRootSignature->mDescriptorCount; ++descIndex)
 		{
@@ -6555,7 +6644,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 					pRootSignature->mVk.mPoolSizes[setIndex], pRootSignature->mVk.mPoolSizeCount[setIndex],
 					&pRootSignature->mVk.pEmptyDescriptorPool[setIndex]);
 				VkDescriptorSet* emptySet[] = { &pRootSignature->mVk.pEmptyDescriptorSet[setIndex] };
-				consume_descriptor_sets(pRenderer->mVk.pDevice, pRootSignature->mVk.pEmptyDescriptorPool[setIndex],
+				consume_descriptor_sets(pRenderer, pRootSignature->mVk.pEmptyDescriptorPool[setIndex],
 					&pRootSignature->mVk.mDescriptorSetLayouts[setIndex],
 					1, emptySet);
 			}
@@ -7157,6 +7246,7 @@ void vk_beginCmd(Cmd* pCmd)
 		begin_info.pNext = &deviceGroupBeginInfo;
 	}
 
+	Renderer* pRenderer = pCmd->pRenderer;
 	CHECK_VKRESULT(vkBeginCommandBuffer(pCmd->mVk.pCmdBuf, &begin_info));
 
 	// Reset CPU side data
@@ -7179,6 +7269,7 @@ void vk_endCmd(Cmd* pCmd)
 		pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
 	}
 
+	Renderer* pRenderer = pCmd->pRenderer;
 	CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
 }
 
@@ -8151,6 +8242,11 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
 			vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence);
 			return;
 		}
+
+		if (vk_res == VK_ERROR_DEVICE_LOST)
+		{
+			OnVkDeviceLost(pRenderer);
+		}
 	}
 	else
 	{
@@ -8290,12 +8386,12 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 	// Many setups have just one queue family and one queue. In this case, async compute, async transfer doesn't exist and we end up using
 	// the same queue for all three operations
 	MutexLock lock(*pQueue->mVk.pSubmitMutex);
-
+	Renderer* pRenderer = pQueue->mVk.pRenderer;
 	if (pFence)
 	{
 		// Validate that fence is not pending before we submit it
-		CHECK_VKRESULT(vkGetFenceStatus(ppCmds[0]->pRenderer->mVk.pDevice, pFence->mVk.pFence));
-		CHECK_VKRESULT(vkResetFences(ppCmds[0]->pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence));
+		CHECK_VKRESULT(vkGetFenceStatus(pRenderer->mVk.pDevice, pFence->mVk.pFence));
+		CHECK_VKRESULT(vkResetFences(pRenderer->mVk.pDevice, 1, &pFence->mVk.pFence));
 	}
 
 	CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
@@ -8361,6 +8457,7 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
 		if (vk_res == VK_ERROR_DEVICE_LOST)
 		{
+			OnVkDeviceLost(pQueue->mVk.pRenderer);
 			// Will crash normally on Android.
 #if defined(_WINDOWS)
 			threadSleep(5000);    // Wait for a few seconds to allow the driver to come back online before doing a reset.
@@ -8401,6 +8498,7 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
 		{
 			if (VK_ERROR_DEVICE_LOST == result)
 			{
+				OnVkDeviceLost(pRenderer);
 				// Device lost notification is asynchronous to the NVIDIA display
 				// driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
 				// thread some time to do its work before terminating the process.
@@ -8417,11 +8515,14 @@ void vk_waitQueueIdle(Queue* pQueue)
 {
 	MutexLock lock(*pQueue->mVk.pSubmitMutex);
 
+	Renderer* pRenderer = pQueue->mVk.pRenderer;
 	CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVk.pQueue));
 #if defined(_WINDOWS)
+	// #NOTE: In unlinked mode, vkQueueWaitIdle is not enough to ensure GPU idle.
+	// vkDeviceWaitIdle call is needed otherwise validation complains about objects in flight being destroyed
 	if (GPU_MODE_UNLINKED == pQueue->mVk.mGpuMode)
 	{
-		CHECK_VKRESULT(vkDeviceWaitIdle(pQueue->mVk.pDevice));
+		CHECK_VKRESULT(vkDeviceWaitIdle(pRenderer->mVk.pDevice));
 	}
 #endif
 }
@@ -8484,9 +8585,9 @@ TinyImageFormat vk_getSupportedSwapchainFormat(Renderer *pRenderer, const SwapCh
 	// Get surface formats
 	VkSurfaceFormatKHR* formats = NULL;
 	uint32_t            surfaceFormatCount = 0;
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, NULL));
 	formats = (VkSurfaceFormatKHR*)alloca(surfaceFormatCount * sizeof(*formats));
-	CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
+	CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceFormatsKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &surfaceFormatCount, formats));
 
 	VkColorSpaceKHR requested_color_space = util_to_vk_colorspace(colorSpace);
 	TinyImageFormat format = TinyImageFormat_UNDEFINED;
