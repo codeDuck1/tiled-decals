@@ -898,37 +898,35 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	// Set active GPU settings
 	static RendererContext context = {};
 	context.mGpuCount = 1;
+	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
+	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
+	util_init_extension_support(&gExtensionSupport, glExtensions);
+
 	GPUSettings& gpuSettings = context.mGpus[0].mSettings;
 	setDefaultGPUSettings(&gpuSettings);
+	// see extension GL_NVX_gpu_memory_info or WGL_AMD_gpu_association
+	gpuSettings.mVRAM = 0;
+
+	glCapsBuilder(&context.mGpus[0], glExtensions);
+	//apply rules from gpu.cfg
+	applyConfigurationSettings(&context.mGpus[0].mSettings, &context.mGpus[0].mCapBits);
+	// set hard coded openGL limitation
 	gpuSettings.mUniformBufferAlignment = 4;
 	gpuSettings.mUploadBufferTextureAlignment = unpackAlignment;
 	gpuSettings.mUploadBufferTextureRowAlignment = unpackAlignment;
 	gpuSettings.mMaxVertexInputBindings = min((uint32_t)MAX_VERTEX_ATTRIBS, (uint32_t)maxVertexAttr);
 	gpuSettings.mMaxBoundTextures = maxCombinedTextureImageUnits;
-
 	gpuSettings.mMultiDrawIndirect = 0;
 	gpuSettings.mROVsSupported = 0;
 	gpuSettings.mTessellationSupported = 0;
 	gpuSettings.mGeometryShaderSupported = 0;
-
+	gpuSettings.mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
+	gpuSettings.mOcclusionQueries = false;
+	gpuSettings.mPipelineStatsQueries = false;
 	gpuSettings.mMaxTotalComputeThreads = 0;
 	gpuSettings.mMaxComputeThreads[0] = 0;
 	gpuSettings.mMaxComputeThreads[1] = 0;
 	gpuSettings.mMaxComputeThreads[2] = 0;
-
-	// see extension GL_NVX_gpu_memory_info or WGL_AMD_gpu_association
-	gpuSettings.mVRAM = 0;
-
-	char* glExtensions = (char*)glGetString(GL_EXTENSIONS);
-	LOGF(LogLevel::eINFO, "Extensions: %s", glExtensions);
-
-	util_init_extension_support(&gExtensionSupport, glExtensions);
-
-	gpuSettings.mTimestampQueries = gExtensionSupport.mHasDisjointTimerQueryEXT;
-	gpuSettings.mOcclusionQueries = false;
-	gpuSettings.mPipelineStatsQueries = false;
-
-	glCapsBuilder(&context.mGpus[0], glExtensions);
 
 	// Validate requested device extensions
 	uint32_t supportedExtensions = 0;
@@ -960,7 +958,6 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	gpuVendorPresets.mPresetLevel = getGPUPresetLevel(gpuVendorPresets.mVendorId,
 														gpuVendorPresets.mModelId,
 														gpuVendorPresets.mRevisionId);
-	gpuVendorPresets.mGpuVendor = getVendorID(glVendor);
 
 	pRenderer->pContext = &context;
 	pRenderer->pGpu = &context.mGpus[0];

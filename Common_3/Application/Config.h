@@ -77,6 +77,13 @@ char(*array_counter(const T(&)[N]))[N];
 #define TF_ARRAY_COUNT(array) (sizeof(array) / (sizeof(array[0]) * (sizeof(array) != PTR_SIZE || sizeof(array[0]) <= PTR_SIZE)))
 #endif
 
+#ifndef TF_MIN
+#define TF_MIN(a,b) ((a) < (b) ? (a) : (b))
+#endif
+#ifndef TF_MAX
+#define TF_MAX(a,b) ((a) > (b) ? (a) : (b))
+#endif
+
 #if defined(_MSC_VER) && !defined(__clang__)
 	#if !defined(_DEBUG) && !defined(NDEBUG)
 		#define NDEBUG

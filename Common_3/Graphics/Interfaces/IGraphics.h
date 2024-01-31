@@ -2870,27 +2870,12 @@ typedef struct RendererDesc
 	bool mDisableShaderServer;
 } RendererDesc;
 
-typedef enum GpuVendor
-{
-	GPU_VENDOR_NVIDIA,
-	GPU_VENDOR_AMD,
-	GPU_VENDOR_INTEL,
-	GPU_VENDOR_ARM,
-	GPU_VENDOR_QCOM,
-	GPU_VENDOR_IMGTEC,
-	GPU_VENDOR_SAMSUNG,
-	GPU_VENDOR_APPLE,
-	GPU_VENDOR_UNKNOWN,
-	GPU_VENDOR_COUNT,
-} GpuVendor;
-
 typedef struct GPUVendorPreset
 {
 	uint32_t       mVendorId;
 	uint32_t       mModelId;
 	uint32_t       mRevisionId;    // Optional as not all gpu's have that. Default is : 0x00
 	GPUPresetLevel mPresetLevel;
-	GpuVendor      mGpuVendor;
 	char           mGpuName[MAX_GPU_VENDOR_STRING_LENGTH];    //If GPU Name is missing then value will be empty string
 	char           mGpuDriverVersion[MAX_GPU_VENDOR_STRING_LENGTH];
 	char           mGpuDriverDate[MAX_GPU_VENDOR_STRING_LENGTH];
@@ -2934,6 +2919,7 @@ typedef enum WaveOpsSupportFlags
 } WaveOpsSupportFlags;
 MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 
+// update availableGpuProperties in GPUConfig.cpp if you made changes to this list
 typedef struct GPUSettings
 {
 	uint64_t            mVRAM; // set to 0 on OpenGLES platform
@@ -2969,6 +2955,9 @@ typedef struct GPUSettings
 	uint32_t            mPrimitiveIdSupported : 1;
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
 	D3D_FEATURE_LEVEL   mFeatureLevel;
+#endif
+#if defined(VULKAN)
+	uint32_t            mDynamicRenderingEnabled : 1;
 #endif
 	uint32_t            mMaxBoundTextures;
 	uint32_t            mSamplerAnisotropySupported : 1;
@@ -3332,6 +3321,10 @@ typedef struct QueuePresentDesc
 #endif
 
 // clang-format off
+// Utilities functions
+FORGE_RENDERER_API void setRendererInitializationError(const char* reason);
+FORGE_RENDERER_API bool hasRendererInitializationError(const char** outReason);
+
 // API functions
 
 // Multiple renderer API (optional)

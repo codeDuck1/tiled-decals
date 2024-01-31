@@ -61,6 +61,8 @@
 #endif
 
 #include "../ThirdParty/OpenSource/VulkanMemoryAllocator/VulkanMemoryAllocator.h"
+#include "../ThirdParty/OpenSource/ags/AgsHelper.h"
+#include "../ThirdParty/OpenSource/nvapi/NvApiHelper.h"
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #elif defined(__GNUC__)
@@ -2273,10 +2275,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	VkPhysicalDeviceProperties2KHR gpuProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &subgroupProperties };
 	vkGetPhysicalDeviceProperties2KHR(pGpu->mVk.pGpu, &gpuProperties);
 
-	const GpuVendor gpuVendor = getGPUVendor(gpuProperties.properties.vendorID);
-
-	const bool dynamicRenderingFeature = dynamicRenderingFeatures.dynamicRendering;
-	pGpu->mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension && gpuVendor != GpuVendor::GPU_VENDOR_INTEL; // the Intel condition is here due driver bugs
+	pGpu->mVk.mDynamicRenderingSupported = dynamicRenderingFeatures.dynamicRendering;
 
 	const bool bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
 	pGpu->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
@@ -2382,7 +2381,6 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	pGpu->mSettings.mGpuVendorPreset.mModelId = gpuProperties.properties.deviceID;
 	pGpu->mSettings.mGpuVendorPreset.mVendorId = gpuProperties.properties.vendorID;
 	strncpy(pGpu->mSettings.mGpuVendorPreset.mGpuName, gpuProperties.properties.deviceName, MAX_GPU_VENDOR_STRING_LENGTH);
-	pGpu->mSettings.mGpuVendorPreset.mGpuVendor = getGPUVendor(gpuProperties.properties.vendorID);
 
 	//TODO: Fix once vulkan adds support for revision ID
 	pGpu->mSettings.mGpuVendorPreset.mRevisionId = 0;
@@ -2390,27 +2388,46 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 		pGpu->mSettings.mGpuVendorPreset.mVendorId, pGpu->mSettings.mGpuVendorPreset.mModelId,
 		pGpu->mSettings.mGpuVendorPreset.mRevisionId);
 
-	//fill in driver info
-	uint32_t major, minor, secondaryBranch, tertiaryBranch;
-	switch (pGpu->mSettings.mGpuVendorPreset.mGpuVendor)
+	// set default driver to be very high to not trigger driver rejection rules if NVAPI or AMDAGS fails
+	snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", 999999, 99);
+	if (gpuVendorEquals(pGpu->mSettings.mGpuVendorPreset.mVendorId, "nvidia"))
 	{
-	case GPU_VENDOR_NVIDIA:
+#if defined(NVAPI)
+		if (NvAPI_Status::NVAPI_OK == gNvStatus)
+		{
+			snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100, gNvGpuInfo.driverVersion % 100);
+		}
+#else
+		uint32_t major, minor, secondaryBranch, tertiaryBranch;
 		major = (gpuProperties.properties.driverVersion >> 22) & 0x3ff;
 		minor = (gpuProperties.properties.driverVersion >> 14) & 0x0ff;
 		secondaryBranch = (gpuProperties.properties.driverVersion >> 6) & 0x0ff;
 		tertiaryBranch = (gpuProperties.properties.driverVersion) & 0x003f;
-
 		snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u.%u.%u", major, minor, secondaryBranch, tertiaryBranch);
-		break;
-	default:
-		VK_FORMAT_VERSION(gpuProperties.properties.driverVersion, pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
-		break;
+#endif
 	}
-
-	// #ANDROID_NOTE: Lot of driver issues on Mali with tessellation. Best to disable it
-	if (GPU_VENDOR_ARM == pGpu->mSettings.mGpuVendorPreset.mGpuVendor)
+	else if (gpuVendorEquals(pGpu->mSettings.mGpuVendorPreset.mVendorId, "amd"))
 	{
-		pGpu->mSettings.mTessellationSupported = false;
+#if defined(AMDAGS)
+		if (AGSReturnCode::AGS_SUCCESS == gAgsStatus)
+		{
+			snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%s", gAgsGpuInfo.driverVersion);
+		}
+#else
+		VK_FORMAT_VERSION(gpuProperties.properties.driverVersion, pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
+		LOGF(eWARNING, "Parsing amd driver version without ags lib is unreliable, setting to default value: %s", pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
+#endif
+	}
+	else if (gpuVendorEquals(pGpu->mSettings.mGpuVendorPreset.mVendorId, "intel"))
+	{
+		VK_FORMAT_VERSION(gpuProperties.properties.driverVersion, pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
+		uint32_t major = gpuProperties.properties.driverVersion >> 14;
+		uint32_t minor = gpuProperties.properties.driverVersion & 0x3fff;
+		snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", major, minor);
+	}
+	else
+	{
+		VK_FORMAT_VERSION(gpuProperties.properties.driverVersion, pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion);
 	}
 
 	gpuProperties.pNext = NULL;
@@ -2901,6 +2918,13 @@ static bool SelectBestGpu(Renderer* pRenderer)
 	}
 
 	uint32_t gpuIndex = util_select_best_gpu(gpuSettings, pRenderer->pContext->mGpuCount);
+	//  driver rejection rules from gpu.cfg
+	bool driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
+	if (!driverValid)
+	{
+		setRendererInitializationError("Driver rejection return invalid result.\nPlease, update your driver to the latest version.");
+		return false;
+	}
 
 	// If we don't own the instance or device, then we need to set the gpuIndex to the correct physical device
 #if defined(VK_USE_DISPATCH_TABLES)
@@ -3305,6 +3329,18 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		setDefaultGPUSettings(&pContext->mGpus[i].mSettings);
 	}
 
+	AGSReturnCode agsRet = agsInit();
+	if (AGSReturnCode::AGS_SUCCESS == agsRet)
+	{
+		agsPrintDriverInfo();
+	}
+
+	NvAPI_Status nvStatus = nvapiInit();
+	if (NvAPI_Status::NVAPI_OK == nvStatus)
+	{
+		nvapiPrintDriverInfo();
+	}
+
 #if defined(VK_USE_DISPATCH_TABLES)
 	VkResult vkRes = volkInitializeWithDispatchTables(pRenderer);
 	if (vkRes != VK_SUCCESS)
@@ -3332,7 +3368,6 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		return;
 	}
 
-	agsInit();
 	CreateInstance(appName, pDesc, instanceLayerCount, instanceLayers, pContext);
 #endif
 
@@ -3389,6 +3424,13 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		pContext->mGpus[realGpu].mVk.pGpu = gpus[i];
 		QueryGpuSettings(pDesc, pContext, &pContext->mGpus[realGpu]);
 		vkCapsBuilder(&pContext->mGpus[realGpu]);
+		applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
+
+		// ----- update vulkan features based on gpu.cfg
+		const bool dynamicRenderingFeature = pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported;
+		pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension && (pContext->mGpus[i].mSettings.mDynamicRenderingEnabled != 0);
+		// set the value back to gpuSettings for the application's side
+		pContext->mGpus[i].mSettings.mDynamicRenderingEnabled = pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported;
 
 		LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", realGpu,
 			pContext->mGpus[realGpu].mSettings.mGpuVendorPreset.mVendorId,
@@ -3407,6 +3449,8 @@ void vk_exitRendererContext(RendererContext* pContext)
 	ASSERT(gRendererCount == 0);
 
 	agsExit();
+	nvapiExit();
+
 #if !defined(VK_USE_DISPATCH_TABLES)
 	RemoveInstance(pContext);
 #endif

@@ -1586,7 +1586,6 @@ void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 			{
 				uint32_t vendorID = GetEntryProperty(parent, CFSTR("vendor-id"));
 				uint32_t deviceID = GetEntryProperty(parent, CFSTR("device-id"));
-				gpuVendor.mGpuVendor = getGPUVendor(vendorID);
 				gpuVendor.mVendorId = vendorID;
 				gpuVendor.mModelId = deviceID;
 				IOObjectRelease(parent);
@@ -2128,6 +2127,14 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
 #endif
 #endif
 
+	// no proper driver support on darwin, currently returning: GpuFamily: %d OSVersion: %s
+	//bool driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
+	//if (!driverValid)
+	//{
+	//	setRendererInitializationError("Driver rejection return invalid result.\nPlease, update your driver to the latest version.");
+	//	return false;
+	//}
+
 	ASSERT(gpuIndex < pContext->mGpuCount);
 	pRenderer->pDevice = gpus[gpuIndex].pGPU;
 	pRenderer->pGpu = &gpus[gpuIndex];
@@ -2180,6 +2187,7 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
 		pContext->mGpus[i].pGPU = gpus[i];
 		QueryGPUSettings(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mSettings);
 		mtlCapsBuilder(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mCapBits);
+		applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
 		LOGF(
 			LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,

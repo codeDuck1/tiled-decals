@@ -197,6 +197,8 @@ DECLARE_INTERNAL_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Tex
 // <-- This should move to graphic Properties --> */
 bool        gD3D11Unsupported = false; 
 bool        gGLESUnsupported = false; 
+bool        gRendererUnsupported = false;
+const char* pRendererUnsupportedReason = "";
 // < ------------------------------------------ > */
 
 PlatformParameters gPlatformParameters;
@@ -278,6 +280,18 @@ static bool apiIsUnsupported(const RendererApi api)
 #endif
 
 	return false; 
+}
+
+void setRendererInitializationError(const char* reason)
+{
+	gRendererUnsupported = true;
+	pRendererUnsupportedReason = reason;
+}
+
+bool hasRendererInitializationError(const char** outReason)
+{
+	*outReason = pRendererUnsupportedReason;
+	return gRendererUnsupported;
 }
 
 static void initRendererAPI(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer, const RendererApi api)
@@ -442,6 +456,10 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
 
 	ASSERT(pSettings);
 
+	// no need for extendedSettings for configuring gpu, applyExtendedSettings is not called in this function
+	ExtendedSettings* extendedSettings = NULL;
+	initGPUSettings(extendedSettings);
+
 	gD3D11Unsupported = !pSettings->mD3D11Supported;
 	gGLESUnsupported = !pSettings->mGLESSupported;
 
@@ -467,6 +485,8 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
 		initRendererContextAPI(appName, pSettings, ppContext, gPlatformParameters.mSelectedRendererApi);
 	}
 #endif
+
+	exitGPUSettings();
 }
 
 void exitRendererContext(RendererContext* pContext)
@@ -518,6 +538,8 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 	// GPUConfig.cpp preferred device
 	gPreferredGPUDeviceId = gPlatformParameters.mPreferedGpuId;
 
+	initGPUSettings(pSettings->pExtendedSettings);
+
 	// Init requested renderer API
 	if (!apiIsUnsupported(gPlatformParameters.mSelectedRendererApi))
 	{
@@ -543,7 +565,7 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 
 	// Advanced renderer settings
 	if (pSettings->pExtendedSettings && *ppRenderer)
-		setExtendedSettings(pSettings->pExtendedSettings, &(*ppRenderer)->pGpu->mSettings);
+		applyExtendedSettings(pSettings->pExtendedSettings, &(*ppRenderer)->pGpu->mSettings);
 
 	// Update platform properties
 	updatePlatformParameters(*ppRenderer);
@@ -575,6 +597,8 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 			"This message is here to remind everyone to re-enable ShaderServer if it has been disabled for whatever reason."
 		);
 	}
+
+	exitGPUSettings();
 }
 
 void exitRenderer(Renderer* pRenderer)
