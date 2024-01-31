@@ -78,12 +78,31 @@
 #define VK_OVERRIDE_LAYER_PATH 1
 #endif
 
+extern void OnVkDeviceLost(struct Renderer*);
+
+// Validate VkResult for functions that take a VkDevice or object created using VkDevice
+// Needs Renderer* pRenderer to be declared in scope
 #define CHECK_VKRESULT(exp)                                                      \
+	{                                                                            \
+		VkResult vkres = (exp);                                                  \
+		if (vkres == VK_ERROR_DEVICE_LOST)                                       \
+		{                                                                        \
+			OnVkDeviceLost(pRenderer);                                           \
+		}                                                                        \
+		if (VK_SUCCESS != vkres)                                                 \
+		{                                                                        \
+			LOGF(eERROR, "%s: FAILED with VkResult: %d", #exp, vkres);           \
+			ASSERT(false);                                                       \
+		}                                                                        \
+	}
+
+// Validate VkResult for functions that take a VkInstance or object created using VkInstance
+#define CHECK_VKRESULT_INSTANCE(exp)                                             \
 	{                                                                            \
 		VkResult vkres = (exp);                                                  \
 		if (VK_SUCCESS != vkres)                                                 \
 		{                                                                        \
-			LOGF(eERROR, "%s: FAILED with VkResult: %d", #exp, vkres); \
+			LOGF(eERROR, "%s: FAILED with VkResult: %d", #exp, vkres);           \
 			ASSERT(false);                                                       \
 		}                                                                        \
 	}

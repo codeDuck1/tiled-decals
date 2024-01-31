@@ -2146,17 +2146,13 @@ typedef struct Queue
 #if defined(VULKAN)
 		struct
 		{
-			VkQueue  pQueue;
-#if defined(_WINDOWS)
-			// #NOTE: In unlinked mode, vkQueueWaitIdle is not enough to ensure GPU idle.
-			// vkDeviceWaitIdle call is needed otherwise validation complains about objects in flight being destroyed
-			VkDevice pDevice;
-#endif
-			Mutex*   pSubmitMutex;
-			float    mTimestampPeriod;
-			uint32_t mQueueFamilyIndex : 5;
-			uint32_t mQueueIndex : 5;
-			uint32_t mGpuMode : 3;
+			VkQueue   pQueue;
+			Renderer* pRenderer;
+			Mutex*    pSubmitMutex;
+			float     mTimestampPeriod;
+			uint32_t  mQueueFamilyIndex : 5;
+			uint32_t  mQueueIndex : 5;
+			uint32_t  mGpuMode : 3;
 		} mVk;
 #endif
 #if defined(GLES)
@@ -3171,6 +3167,8 @@ typedef struct GpuInfo
 			uint32_t                     mShaderFloatControlsExtension : 1;
 			uint32_t                     mSpirv14Extension : 1;
 			uint32_t                     mDeferredHostOperationsExtension : 1;
+			uint32_t                     mDeviceFaultExtension : 1;
+			uint32_t					 mDeviceFaultSupported : 1;
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 			uint32_t                     mExternalMemoryExtension : 1;
 			uint32_t                     mExternalMemoryWin32Extension : 1;
