@@ -59,7 +59,7 @@
 #include "WindowsStackTraceDump.h"
 #endif
 
-#include "../../Renderer/ShaderServer/ShaderServer.h"
+#include "../../Tools/ReloadServer/ReloadClient.h"
 
 #define elementsOf(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -295,7 +295,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 	uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
 	uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 	
-	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
+	platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 
 	// API SWITCHING
 	uiDesc = {};
@@ -715,7 +715,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 		
-		if (platformShaderServerShouldQuit())
+		if (platformReloadClientShouldQuit())
 			quit = true;
 
 #ifdef AUTOMATED_TESTING

@@ -78,6 +78,7 @@ LOCAL_APPDATA = Path(os.environ.get('LOCALAPPDATA', ''))
 WINDOWS_KD = Path('C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd.exe')
 VULKAN_SDK = Path('Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK')
 FSL_ROOT = Path('Common_3/Tools/ForgeShadingLanguage')
+SERVER_ROOT = Path('Common_3/Tools/ReloadServer')
 MAX_IDLE_TIME = 10
 
 
@@ -1163,8 +1164,8 @@ class TestShaderServer(TestExample):
         # is to overwrite them before running the test.
         for path in files_with_ext('lua', in_dir=self.exe.parent):
             path.write_text("")
-        execute([sys.executable, str(FSL_ROOT / 'server' / 'server.py'), '--kill'])
-        child = execute([sys.executable, str(FSL_ROOT / 'server' / 'server.py')], wait=False)
+        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill'])
+        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False)
         super().run()
         child.send_signal(signal.SIGTERM)
         child.wait()

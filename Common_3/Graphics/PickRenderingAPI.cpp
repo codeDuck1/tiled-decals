@@ -23,7 +23,7 @@
 */
 #include "GraphicsConfig.h"
 #include "../Utilities/Interfaces/ILog.h"
-#include "../Renderer/ShaderServer/ShaderServer.h"
+#include "../Tools/ReloadServer/ReloadClient.h"
 #include "Interfaces/IGraphics.h"
 #include "Interfaces/IRay.h"
 #include "GPUConfig.h"
@@ -581,7 +581,7 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
 
 	if (!disableShaderServer)
 	{
-		if (!platformInitShaderServer())
+		if (!platformInitReloadClient())
 		{
 			LOGF(eERROR, "Failed to initialize ShaderServer");
 			ASSERT(false);
@@ -605,7 +605,7 @@ void exitRenderer(Renderer* pRenderer)
 {
 	ASSERT(pRenderer);
 
-	platformExitShaderServer();
+	platformExitReloadClient();
 	exitRendererAPI(pRenderer, pRenderer->mRendererApi);
 	clearPlatformParameters();
 

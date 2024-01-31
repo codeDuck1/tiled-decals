@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Project Name="OS" InternalType="Library" Version="11000">
+  <VirtualDirectory Name="Tools">
+    <VirtualDirectory Name="ReloadServer">
+      <File Name="../../../../Common_3/Tools/ReloadServer/ReloadClient.cpp"/>
+      <File Name="../../../../Common_3/Tools/ReloadServer/ReloadClient.h"/>
+    </VirtualDirectory>
+    <VirtualDirectory Name="Network">
+      <File Name="../../../../Common_3/Tools/Network/Network.c"/>
+      <File Name="../../../../Common_3/Tools/Network/Network.h"/>
+    </VirtualDirectory>
+  </VirtualDirectory>
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>

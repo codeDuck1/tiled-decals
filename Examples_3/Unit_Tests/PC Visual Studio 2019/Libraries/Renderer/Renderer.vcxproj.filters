@@ -13,20 +13,26 @@
     <Filter Include="Graphics\Vulkan">
       <UniqueIdentifier>{812cc3a5-aab2-42f6-b1d8-82ab4c16cef7}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Renderer\ShaderServer">
-      <UniqueIdentifier>{e711f2a5-eb06-4f1c-a2a5-df48fb248a28}</UniqueIdentifier>
+    <Filter Include="Renderer\VisibilityBuffer">
+      <UniqueIdentifier>{a7b826e6-b691-446a-beb8-602d92d3416e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Renderer">
       <UniqueIdentifier>{e54f1672-a52f-4a40-b679-41bb637dbd4e}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Renderer\VisibilityBuffer">
-      <UniqueIdentifier>{a7b826e6-b691-446a-beb8-602d92d3416e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resources\ResourceLoader">
       <UniqueIdentifier>{288ebe25-9d17-4b7d-9e68-404d7cc31e34}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resources">
       <UniqueIdentifier>{fada182c-3c20-4d5c-aed2-d56d0ce4180e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Tools\Network">
+      <UniqueIdentifier>{0448af72-9b85-4820-bdc4-adc964493500}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Tools">
+      <UniqueIdentifier>{fbbf2d57-4819-4eab-8ba1-a58587347d26}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Tools\ReloadServer">
+      <UniqueIdentifier>{29d1ed1f-3cdb-4ee9-b899-0e84f432f2a2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Graphics\Interfaces">
       <UniqueIdentifier>{30c490e4-aa55-4620-800d-9ae607301f9d}</UniqueIdentifier>
@@ -96,17 +102,17 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
       <Filter>Graphics\Vulkan</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.c">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.cpp">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
       <Filter>Renderer\VisibilityBuffer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
       <Filter>Resources\ResourceLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Tools\Network\Network.c">
+      <Filter>Tools\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.cpp">
+      <Filter>Tools\ReloadServer</Filter>
     </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
       <Filter>Graphics\Direct3D11</Filter>
@@ -153,17 +159,17 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer.h">
       <Filter>Renderer\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.h">
-      <Filter>Renderer\ShaderServer</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
       <Filter>Resources\ResourceLoader\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\TextureContainers.h">
       <Filter>Resources\ResourceLoader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Tools\Network\Network.h">
+      <Filter>Tools\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.h">
+      <Filter>Tools\ReloadServer</Filter>
     </ClInclude>
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
