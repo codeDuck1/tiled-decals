@@ -1365,7 +1365,6 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
 		gpu->mSettings.mGpuVendorPreset.mPresetLevel = gpuDesc[i].mPreset;
 
 		// Determine root signature size for this gpu driver
-		gpu->mSettings.mMaxRootSignatureDWORDS = 0U;    // no such thing
 #if WINVER > _WIN32_WINNT_WINBLUE
 		gpu->mSettings.mROVsSupported = gpuDesc[i].mFeatureDataOptions2.ROVsSupported ? true : false;
 #else

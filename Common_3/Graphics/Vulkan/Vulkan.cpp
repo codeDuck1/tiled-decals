@@ -2354,7 +2354,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 	VkPhysicalDeviceProperties2KHR gpuProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &subgroupProperties };
 	vkGetPhysicalDeviceProperties2KHR(pGpu->mVk.pGpu, &gpuProperties);
 
-	pGpu->mVk.mDynamicRenderingSupported = dynamicRenderingFeatures.dynamicRendering;
+	pGpu->mSettings.mDynamicRenderingSupported = dynamicRenderingFeatures.dynamicRendering;
 
 	const bool bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
 	pGpu->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
@@ -3360,7 +3360,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 		LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Query extensions");
 	}
 
-	if (pGpu->mVk.mDynamicRenderingSupported)
+	if (pGpu->mSettings.mDynamicRenderingSupported)
 	{
 		LOGF(LogLevel::eINFO, "Successfully loaded Dynamic Rendering extension");
 	}
@@ -3518,10 +3518,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
 		applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
 		// ----- update vulkan features based on gpu.cfg
-		const bool dynamicRenderingFeature = pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported;
-		pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported = dynamicRenderingFeature && gEnableDynamicRenderingExtension && (pContext->mGpus[i].mSettings.mDynamicRenderingEnabled != 0);
-		// set the value back to gpuSettings for the application's side
-		pContext->mGpus[i].mSettings.mDynamicRenderingEnabled = pContext->mGpus[realGpu].mVk.mDynamicRenderingSupported;
+		pContext->mGpus[realGpu].mSettings.mDynamicRenderingSupported &= gEnableDynamicRenderingExtension;
 
 		LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", realGpu,
 			pContext->mGpus[realGpu].mSettings.mGpuVendorPreset.mVendorId,
@@ -3586,7 +3583,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 				for (uint32_t gpuIndex = 1; gpuIndex < pDesc->pContext->mGpuCount; ++gpuIndex)
 				{
 					const GpuInfo* gpuInfo = &pDesc->pContext->mGpus[gpuIndex];
-					if (gpuInfo->mVk.mDynamicRenderingSupported != firstGpuInfo->mVk.mDynamicRenderingSupported)
+					if (gpuInfo->mSettings.mDynamicRenderingSupported != firstGpuInfo->mSettings.mDynamicRenderingSupported)
 					{
 						dynamicRenderingSupportMismatch = true;
 						break;
@@ -3598,9 +3595,9 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 					for (uint32_t gpuIndex = 0; gpuIndex < pDesc->pContext->mGpuCount; ++gpuIndex)
 					{
 						GpuInfo* gpuInfo = &pDesc->pContext->mGpus[gpuIndex];
-						if (gpuInfo->mVk.mDynamicRenderingSupported)
+						if (gpuInfo->mSettings.mDynamicRenderingSupported)
 						{
-							gpuInfo->mVk.mDynamicRenderingSupported = 0;
+							gpuInfo->mSettings.mDynamicRenderingSupported = 0;
 							LOGF(LogLevel::eWARNING, "Dynamic rendering feature was disabled for gpu: %u: %s.", gpuIndex, gpuInfo->mVk.mGpuProperties.properties.deviceName);
 						}
 					}
@@ -3733,7 +3730,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 	CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo, &gVkAllocationCallbacks, &pRenderer->mVk.pEmptyDescriptorSetLayout));
 	consume_descriptor_sets(pRenderer, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
 
-	if (!pRenderer->pGpu->mVk.mDynamicRenderingSupported)
+	if (!pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
 	{
 		initMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
 		gRenderPassMap[pRenderer->mUnlinkedRendererIndex] = NULL;
@@ -3789,7 +3786,7 @@ void vk_exitRenderer(Renderer* pRenderer)
 
 	remove_default_resources(pRenderer);
 
-	if (!pRenderer->pGpu->mVk.mDynamicRenderingSupported)
+	if (!pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
 	{
 		destroyMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
 
@@ -6772,7 +6769,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 	VkPipelineRenderingCreateInfoKHR rc = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
 	VkFormat rcColorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = {};
 
-	if (pRenderer->pGpu->mVk.mDynamicRenderingSupported)
+	if (pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
 	{
 		for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
 		{
@@ -7036,7 +7033,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 		add_info.pColorBlendState = &cb;
 		add_info.pDynamicState = &dy;
 		add_info.layout = pDesc->pRootSignature->mVk.pPipelineLayout;
-		if (pRenderer->pGpu->mVk.mDynamicRenderingSupported)
+		if (pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
 		{
 			add_info.pNext = &rc;
 			add_info.renderPass = VK_NULL_HANDLE;
@@ -9285,7 +9282,7 @@ void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Rend
 
 	vk_initRenderer(appName, pSettings, ppRenderer);
 
-	if ((*ppRenderer) && (*ppRenderer)->pGpu->mVk.mDynamicRenderingSupported)
+	if ((*ppRenderer) && (*ppRenderer)->pGpu->mSettings.mDynamicRenderingSupported)
 	{
 		cmdBindRenderTargets = vk_cmdBindRenderTargetsDynamic;
 	}
