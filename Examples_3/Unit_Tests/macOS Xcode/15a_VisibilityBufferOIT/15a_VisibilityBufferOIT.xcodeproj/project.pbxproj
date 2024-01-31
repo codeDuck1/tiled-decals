@@ -106,6 +106,7 @@
 
 /* Begin PBXFileReference section */
 		09D4FF4F2821FDD9000E3229 /* ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = ShaderList.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/ShaderList.fsl; sourceTree = "<group>"; };
+		644D60842B68550800E088D3 /* godray_blur.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = godray_blur.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/godray_blur.comp.fsl; sourceTree = "<group>"; };
 		651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		7F6E00482A93DA4500981E7B /* Debug_iOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Debug_iOS.xcconfig; path = "../../../../Common_3/IDE/XCode Build Configs/Debug_iOS.xcconfig"; sourceTree = "<group>"; };
 		7F6E00492A93DA4500981E7B /* Release_MacOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release_MacOS.xcconfig; path = "../../../../Common_3/IDE/XCode Build Configs/Release_MacOS.xcconfig"; sourceTree = "<group>"; };
@@ -122,7 +123,6 @@
 		B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
 		B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = pre_skin_vertexes.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/pre_skin_vertexes.comp.fsl; sourceTree = "<group>"; };
 		B2C19CAA27B3418B002A446D /* CurveConversion.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = CurveConversion.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/CurveConversion.frag.fsl; sourceTree = "<group>"; };
-		B2C19CAB27B3418B002A446D /* sun.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = sun.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/sun.vert.fsl; sourceTree = "<group>"; };
 		B2C19CAC27B3418B002A446D /* visibilityBuffer_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass_alpha.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_pass_alpha.frag.fsl; sourceTree = "<group>"; };
 		B2C19CAD27B3418B002A446D /* visibilityBuffer_pass_transparent_ret.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass_transparent_ret.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_pass_transparent_ret.vert.fsl; sourceTree = "<group>"; };
 		B2C19CAE27B3418B002A446D /* shadow_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_alpha.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass_alpha.frag.fsl; sourceTree = "<group>"; };
@@ -143,7 +143,6 @@
 		B2C19CC027B3418B002A446D /* triangle_filtering.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = triangle_filtering.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/triangle_filtering.comp.fsl; sourceTree = "<group>"; };
 		B2C19CC127B3418B002A446D /* visibilityBuffer_shade.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_shade.frag.fsl; sourceTree = "<group>"; };
 		B2C19CC227B3418B002A446D /* clear_light_clusters.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = clear_light_clusters.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/clear_light_clusters.comp.fsl; sourceTree = "<group>"; };
-		B2C19CC327B3418B002A446D /* sun.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = sun.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/sun.frag.fsl; sourceTree = "<group>"; };
 		B2C19CC427B3418B002A446D /* shadow_pass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass.vert.fsl; sourceTree = "<group>"; };
 		B2C19CC527B3418B002A446D /* shadow_pass_transparent.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_transparent.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass_transparent.vert.fsl; sourceTree = "<group>"; };
 		B2C19CC727B3418B002A446D /* resolve.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = resolve.vert.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolve.vert.fsl; sourceTree = "<group>"; };
@@ -151,7 +150,6 @@
 		B2C19CCB27B3418B002A446D /* batch_compaction.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = batch_compaction.comp.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/batch_compaction.comp.fsl; sourceTree = "<group>"; };
 		B2C19CCC27B3418C002A446D /* visibilityBuffer_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilityBuffer_pass.frag.fsl; sourceTree = "<group>"; };
 		B2C19CCD27B3418C002A446D /* oitClear.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = oitClear.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/oitClear.frag.fsl; sourceTree = "<group>"; };
-		B2C19CCE27B3418C002A446D /* resolveGodray.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = resolveGodray.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolveGodray.frag.fsl; sourceTree = "<group>"; };
 		B2C19CCF27B3418C002A446D /* shader_defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shader_defs.h.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shader_defs.h.fsl; sourceTree = "<group>"; };
 		B2C19CD027B3418C002A446D /* display.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = display.frag.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/display.frag.fsl; sourceTree = "<group>"; };
 		B2C19CD127B3418C002A446D /* shading.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shading.h.fsl; path = ../../src/15a_VisibilityBufferOIT/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
@@ -256,6 +254,7 @@
 		D2C8A3D21F13CD650099B68D /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				644D60842B68550800E088D3 /* godray_blur.comp.fsl */,
 				B2AE337029AE127F0039BEC0 /* pre_skin_vertexes.comp.fsl */,
 				09D4FF4F2821FDD9000E3229 /* ShaderList.fsl */,
 				B2C19CCB27B3418B002A446D /* batch_compaction.comp.fsl */,
@@ -270,7 +269,6 @@
 				B2C19CCD27B3418C002A446D /* oitClear.frag.fsl */,
 				B2C19CBB27B3418B002A446D /* resolve.frag.fsl */,
 				B2C19CC727B3418B002A446D /* resolve.vert.fsl */,
-				B2C19CCE27B3418C002A446D /* resolveGodray.frag.fsl */,
 				B2C19CCF27B3418C002A446D /* shader_defs.h.fsl */,
 				B2C19CD127B3418C002A446D /* shading.h.fsl */,
 				B2C19CAE27B3418B002A446D /* shadow_pass_alpha.frag.fsl */,
@@ -280,8 +278,6 @@
 				B2C19CC427B3418B002A446D /* shadow_pass.vert.fsl */,
 				B2C19CB127B3418B002A446D /* skybox.frag.fsl */,
 				B2C19CBC27B3418B002A446D /* skybox.vert.fsl */,
-				B2C19CC327B3418B002A446D /* sun.frag.fsl */,
-				B2C19CAB27B3418B002A446D /* sun.vert.fsl */,
 				B2C19CC027B3418B002A446D /* triangle_filtering.comp.fsl */,
 				B2C19CB927B3418B002A446D /* vb_resources.h.fsl */,
 				B2C19CAC27B3418B002A446D /* visibilityBuffer_pass_alpha.frag.fsl */,

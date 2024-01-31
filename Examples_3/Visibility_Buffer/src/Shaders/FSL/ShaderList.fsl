@@ -65,20 +65,27 @@
 #include "cluster_lights.comp.fsl"
 #end
 
-#vert sun.vert
-#include "sun.vert.fsl"
-#end
-
-#frag sun.frag
-#include "sun.frag.fsl"
-#end
-
 #vert display.vert
 #include "display.vert.fsl"
 #end
 
-#frag godray.frag
+#frag godray_SAMPLE_COUNT_1.frag
+#define SAMPLE_COUNT 1
 #include "godray.frag.fsl"
+#end
+
+#frag godray_SAMPLE_COUNT_2.frag
+#define SAMPLE_COUNT 2
+#include "godray.frag.fsl"
+#end
+
+#frag godray_SAMPLE_COUNT_4.frag
+#define SAMPLE_COUNT 4
+#include "godray.frag.fsl"
+#end
+
+#comp godray_blur.comp
+#include "godray_blur.comp.fsl"
 #end
 
 #frag CurveConversion.frag
@@ -149,19 +156,4 @@
 #frag resolve_SAMPLE_4.frag
 #define SAMPLE_COUNT 4
 #include "resolve.frag.fsl"
-#end
-
-#frag resolveGodray_SAMPLE_1.frag
-#define SAMPLE_COUNT 1
-#include "resolveGodray.frag.fsl"
-#end
-
-#frag resolveGodray_SAMPLE_2.frag
-#define SAMPLE_COUNT 2
-#include "resolveGodray.frag.fsl"
-#end
-
-#frag resolveGodray_SAMPLE_4.frag
-#define SAMPLE_COUNT 4
-#include "resolveGodray.frag.fsl"
 #end

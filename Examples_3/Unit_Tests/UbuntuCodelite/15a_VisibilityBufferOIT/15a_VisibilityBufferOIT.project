@@ -13,6 +13,7 @@
     <File Name="../../src/15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
+    <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/godray_blur.comp.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/batch_compaction.comp.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/clear_buffers.comp.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/clear_light_clusters.comp.fsl"/>
@@ -28,7 +29,6 @@
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/light_cull_resources.h"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolve.frag.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolve.vert.fsl"/>
-    <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/resolveGodray.frag.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/shader_defs.h"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/shading.h"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass.vert.fsl"/>
@@ -36,8 +36,6 @@
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/shadow_pass_alpha.vert.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/skybox.frag.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/skybox.vert.fsl"/>
-    <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/sun.frag.fsl"/>
-    <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/sun.vert.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/triangle_filtering.comp.fsl"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/vb_resources.h"/>
     <File Name="../../src/15a_VisibilityBufferOIT/Shaders/FSL/visibilitybuffer_pass.vert.fsl"/>

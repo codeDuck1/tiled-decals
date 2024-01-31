@@ -75,6 +75,7 @@
 		5C592E1528703F770088AE68 /* shading.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shading.h.fsl; path = ../src/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
 		5C592E1828703F770088AE68 /* light_cull_resources.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = light_cull_resources.h.fsl; path = ../src/Shaders/FSL/light_cull_resources.h.fsl; sourceTree = "<group>"; };
 		5C592E1A28703F770088AE68 /* shader_defs.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shader_defs.h.fsl; path = ../src/Shaders/FSL/shader_defs.h.fsl; sourceTree = "<group>"; };
+		644D60662B68547300E088D3 /* godray_blur.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = godray_blur.comp.fsl; path = ../src/Shaders/FSL/godray_blur.comp.fsl; sourceTree = "<group>"; };
 		651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		7F6E016F2A940B9500981E7B /* TF_App_Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = TF_App_Shared.xcconfig; path = "../../../Common_3/IDE/XCode Build Configs/TF_App_Shared.xcconfig"; sourceTree = "<group>"; };
 		7F6E01702A940B9500981E7B /* TF_Lib_Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = TF_Lib_Shared.xcconfig; path = "../../../Common_3/IDE/XCode Build Configs/TF_Lib_Shared.xcconfig"; sourceTree = "<group>"; };
@@ -94,12 +95,10 @@
 		97E942D625BF4C90009F2F2B /* shadow_pass_alpha.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_alpha.frag.fsl; path = ../src/Shaders/FSL/shadow_pass_alpha.frag.fsl; sourceTree = "<group>"; };
 		97E942D925BF4C91009F2F2B /* visibilityBuffer_shade.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.frag.fsl; path = ../src/Shaders/FSL/visibilityBuffer_shade.frag.fsl; sourceTree = "<group>"; };
 		97E942DC25BF4C91009F2F2B /* shadow_pass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass.vert.fsl; path = ../src/Shaders/FSL/shadow_pass.vert.fsl; sourceTree = "<group>"; };
-		97E942DD25BF4C91009F2F2B /* sun.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = sun.vert.fsl; path = ../src/Shaders/FSL/sun.vert.fsl; sourceTree = "<group>"; };
 		97E942DE25BF4C91009F2F2B /* visibilityBuffer_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass.frag.fsl; path = ../src/Shaders/FSL/visibilityBuffer_pass.frag.fsl; sourceTree = "<group>"; };
 		97E942DF25BF4C91009F2F2B /* CurveConversion.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = CurveConversion.frag.fsl; path = ../src/Shaders/FSL/CurveConversion.frag.fsl; sourceTree = "<group>"; };
 		97E942E025BF4C91009F2F2B /* godray.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = godray.frag.fsl; path = ../src/Shaders/FSL/godray.frag.fsl; sourceTree = "<group>"; };
 		97E942E125BF4C91009F2F2B /* visibilityBuffer_shade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.vert.fsl; path = ../src/Shaders/FSL/visibilityBuffer_shade.vert.fsl; sourceTree = "<group>"; };
-		97E942E225BF4C91009F2F2B /* sun.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = sun.frag.fsl; path = ../src/Shaders/FSL/sun.frag.fsl; sourceTree = "<group>"; };
 		97E942E525BF4C91009F2F2B /* visibilitybuffer_pass_alpha.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilitybuffer_pass_alpha.vert.fsl; path = ../src/Shaders/FSL/visibilitybuffer_pass_alpha.vert.fsl; sourceTree = "<group>"; };
 		97E942E625BF4C91009F2F2B /* skybox.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = skybox.frag.fsl; path = ../src/Shaders/FSL/skybox.frag.fsl; sourceTree = "<group>"; };
 		97E942E925BF4C91009F2F2B /* triangle_filtering.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = triangle_filtering.comp.fsl; path = ../src/Shaders/FSL/triangle_filtering.comp.fsl; sourceTree = "<group>"; };
@@ -111,7 +110,6 @@
 		97E942F425BF4C92009F2F2B /* skybox.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = skybox.vert.fsl; path = ../src/Shaders/FSL/skybox.vert.fsl; sourceTree = "<group>"; };
 		97E942F725BF4C92009F2F2B /* clear_buffers.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = clear_buffers.comp.fsl; path = ../src/Shaders/FSL/clear_buffers.comp.fsl; sourceTree = "<group>"; };
 		97E942F825BF4C92009F2F2B /* clear_light_clusters.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = clear_light_clusters.comp.fsl; path = ../src/Shaders/FSL/clear_light_clusters.comp.fsl; sourceTree = "<group>"; };
-		97E942F925BF4C92009F2F2B /* resolveGodray.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = resolveGodray.frag.fsl; path = ../src/Shaders/FSL/resolveGodray.frag.fsl; sourceTree = "<group>"; };
 		994BB7BE289A3A680076DA97 /* Visibility_Buffer_iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Visibility_Buffer_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		994BB7D1289A3C7C0076DA97 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.5.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		994BB7D3289A3C800076DA97 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.5.sdk/System/Library/Frameworks/Metal.framework; sourceTree = DEVELOPER_DIR; };
@@ -215,6 +213,7 @@
 		D2C8A3D21F13CD650099B68D /* Shaders */ = {
 			isa = PBXGroup;
 			children = (
+				644D60662B68547300E088D3 /* godray_blur.comp.fsl */,
 				5C592E1828703F770088AE68 /* light_cull_resources.h.fsl */,
 				5C592E1A28703F770088AE68 /* shader_defs.h.fsl */,
 				5C592E1528703F770088AE68 /* shading.h.fsl */,
@@ -230,14 +229,11 @@
 				97E942E025BF4C91009F2F2B /* godray.frag.fsl */,
 				97E942EB25BF4C91009F2F2B /* resolve.frag.fsl */,
 				97E942F125BF4C92009F2F2B /* resolve.vert.fsl */,
-				97E942F925BF4C92009F2F2B /* resolveGodray.frag.fsl */,
 				97E942D625BF4C90009F2F2B /* shadow_pass_alpha.frag.fsl */,
 				97E942F325BF4C92009F2F2B /* shadow_pass_alpha.vert.fsl */,
 				97E942DC25BF4C91009F2F2B /* shadow_pass.vert.fsl */,
 				97E942E625BF4C91009F2F2B /* skybox.frag.fsl */,
 				97E942F425BF4C92009F2F2B /* skybox.vert.fsl */,
-				97E942E225BF4C91009F2F2B /* sun.frag.fsl */,
-				97E942DD25BF4C91009F2F2B /* sun.vert.fsl */,
 				97E942E925BF4C91009F2F2B /* triangle_filtering.comp.fsl */,
 				97E942D125BF4C90009F2F2B /* visibilityBuffer_pass_alpha.frag.fsl */,
 				97E942E525BF4C91009F2F2B /* visibilitybuffer_pass_alpha.vert.fsl */,

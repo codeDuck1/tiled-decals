@@ -142,15 +142,36 @@ struct SCurveInfo
 
 SCurveInfo gSCurveInfomation;
 
-struct GodrayInfo
+struct GodRayConstant
 {
-	float exposure;
-	float decay;
-	float density;
-	float weight;
-	float2 lightPosInSS;
-	uint NUM_SAMPLES;
+	float mScatterFactor;
 };
+
+GodRayConstant gGodRayConstant{ 0.5f };
+
+struct GodRayBlurConstant
+{
+	uint32_t mBlurPassType; // Horizontal or Vertical pass
+	uint32_t mFilterRadius;
+};
+
+#define MAX_BLUR_KERNEL_SIZE 8
+
+struct BlurWeights
+{
+	float mBlurWeights[MAX_BLUR_KERNEL_SIZE];
+};
+
+GodRayBlurConstant	gGodRayBlurConstant;
+BlurWeights			gBlurWeightsUniform;
+float gGaussianBlurSigma[2] = { 1.0f, 1.0f };
+
+static float gaussian(float x, float sigma)
+{
+	x = abs(x) / sigma;
+	x *= x;
+	return exp(-0.5f * x);
+}
 
 typedef enum CurveConversionMode
 {
@@ -188,6 +209,13 @@ struct DisplayChromacities
 	float BlueY;
 	float WhiteX;
 	float WhiteY;
+};
+
+enum BlurPassType
+{
+	BLUR_PASS_TYPE_HORIZONTAL,
+	BLUR_PASS_TYPE_VERTICAL,
+	BLUR_PASS_TYPE_COUNT
 };
 
 //--------------------------------------------------------------------------------------------
@@ -320,15 +348,13 @@ typedef struct AppSettings
 	// adjust directional sunlight angle
 	float2 mSunControl = { -2.1f, 0.164f };
 
-	float mSunSize = 300.0f;
-
 	float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
 
 	UIWidget* pOutputSupportsHDRWidget = NULL;
 	DynamicUIWidgets  mDynamicUIWidgetsGR;
-	GodrayInfo        gGodrayInfo = {};
+
     bool              mEnableGodray = true;
-	uint              gGodrayInteration = 3;
+	uint32_t          mFilterRadius = 3;
 
 	float mEsmControl = 80.0f;
 
@@ -369,9 +395,6 @@ typedef struct AppSettings
 /************************************************************************/
 // Constants
 /************************************************************************/
-const char* gSunName = "sun.bin";
-
-// Constants
 const uint32_t gShadowMapSize = 1024;
 const uint32_t gNumViews = NUM_CULLING_VIEWPORTS;
 
@@ -386,14 +409,7 @@ struct UniformDataSkyboxTri
 	mat4 mInverseViewProjection;
 };
 
-struct UniformDataSunMatrices
-{
-	mat4 mProjectView;
-	mat4 mModelMat;
-	vec4 mLightColor;
-};
-
-int                    gGodrayScale = 8;
+int gGodrayScale = 2;
 
 /************************************************************************/
 // Per frame staging data
@@ -406,7 +422,6 @@ struct PerFrameData
 	PerFrameVBConstants gPerFrameVBUniformData = {};
 	UniformDataSkybox gUniformDataSky;
 	UniformDataSkyboxTri gUniformDataSkyTri;
-	UniformDataSunMatrices gUniformDataSunMatrices;
 
 	InstanceData gInstanceData[gMaxMeshInstances] = {};
 	mat4 gJointMatrixes[gMaxJointMatrixes] = {};
@@ -524,10 +539,6 @@ Pipeline*         pPipelineResolve = nullptr;
 Pipeline*         pPipelineResolvePost = nullptr;
 RootSignature*    pRootSignatureResolve = nullptr;
 DescriptorSet*    pDescriptorSetResolve = { NULL };
-
-Shader*           pShaderGodrayResolve[MSAA_LEVELS_COUNT] = { nullptr };
-Pipeline*         pPipelineGodrayResolve = nullptr;
-Pipeline*         pPipelineGodrayResolvePost = nullptr;
 /************************************************************************/
 // Skybox pipeline
 /************************************************************************/
@@ -540,20 +551,21 @@ Texture*          pSkyboxTri = NULL;
 /************************************************************************/
 // Godray pipeline
 /************************************************************************/
-Shader*           pSunPass = nullptr;
-Pipeline*         pPipelineSunPass = nullptr;
-RootSignature*    pRootSigSunPass = nullptr;
-DescriptorSet*    pDescriptorSetSunPass = { NULL };
-VertexLayout      gVertexLayoutSun = {};
-
-Shader*           pGodRayPass = nullptr;
+Shader*           pGodRayPass[MSAA_LEVELS_COUNT] = { nullptr };
 Pipeline*         pPipelineGodRayPass = nullptr;
 RootSignature*    pRootSigGodRayPass = nullptr;
 DescriptorSet*    pDescriptorSetGodRayPass = NULL;
 DescriptorSet*    pDescriptorSetGodRayPassPerFrame = NULL;
-DescriptorSet*    pDescriptorSetGodRayPassPerDraw = NULL;
-Buffer*           pGodrayInfoBuffer[gDataBufferCount] = { NULL };
-Geometry*         pSun = NULL;
+Buffer*           pBufferGodRayConstant = nullptr;
+uint32_t          gGodRayConstantIndex = 0;
+
+Shader*           pShaderGodRayBlurPass = nullptr;
+Pipeline*         pPipelineGodRayBlurPass = nullptr;
+RootSignature*    pRootSignatureGodRayBlurPass = nullptr;
+DescriptorSet*    pDescriptorSetGodRayBlurPass = nullptr;
+Buffer*           pBufferBlurWeights = nullptr;
+Buffer*           pBufferGodRayBlurConstant = nullptr;
+uint32_t          gGodRayBlurConstantIndex = 0;
 /************************************************************************/
 // Curve Conversion pipeline
 /************************************************************************/
@@ -584,8 +596,6 @@ RenderTarget* pRenderTargetVBPass = NULL;
 RenderTarget* pRenderTargetMSAA = NULL;
 RenderTarget* pRenderTargetShadow = NULL;
 RenderTarget* pIntermediateRenderTarget = NULL;
-RenderTarget* pRenderTargetSun = NULL;
-RenderTarget* pRenderTargetSunResolved = NULL;
 RenderTarget* pRenderTargetGodRay[2] = { NULL };
 RenderTarget* pCurveConversionRenderTarget = NULL;
 /************************************************************************/
@@ -643,7 +653,6 @@ Buffer*       pLightsBuffer = NULL;
 Buffer**      gPerBatchUniformBuffers = NULL;
 Buffer*       pLightClustersCount[gDataBufferCount] = { NULL };
 Buffer*       pLightClusters[gDataBufferCount] = { NULL };
-Buffer*       pUniformBufferSun[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSky[gDataBufferCount] = { NULL };
 Buffer*       pUniformBufferSkyTri[gDataBufferCount] = { NULL };
 uint64_t      gFrameCount = 0;
@@ -1002,17 +1011,37 @@ public:
 		addSampler(pRenderer, &pointDesc, &pSamplerPointClamp);
 		addSampler(pRenderer, &bilinearClampDesc, &pSamplerBilinearClamp);
 
-		BufferLoadDesc godrayInfoBufferDesc = {};
-		godrayInfoBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		godrayInfoBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		godrayInfoBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		godrayInfoBufferDesc.mDesc.mSize = sizeof(GodrayInfo);
-		godrayInfoBufferDesc.mDesc.pName = "godrayInfo";
-		for (uint32_t i = 0; i < gDataBufferCount; i++)
+		BufferLoadDesc godrayConstantBufferDesc = {};
+		godrayConstantBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		godrayConstantBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		godrayConstantBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		godrayConstantBufferDesc.mDesc.mSize = sizeof(GodRayConstant);
+		godrayConstantBufferDesc.pData = &gGodRayConstant;
+		godrayConstantBufferDesc.ppBuffer = &pBufferGodRayConstant;
+		addResource(&godrayConstantBufferDesc, NULL);
+
+		BufferLoadDesc godrayBlurConstantBufferDesc = {};
+		godrayBlurConstantBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		godrayBlurConstantBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		godrayBlurConstantBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		godrayBlurConstantBufferDesc.mDesc.mSize = sizeof(GodRayBlurConstant);
+		godrayBlurConstantBufferDesc.pData = &gGodRayBlurConstant;
+		godrayBlurConstantBufferDesc.ppBuffer = &pBufferGodRayBlurConstant;
+		addResource(&godrayBlurConstantBufferDesc, NULL);
+
+		for (int i = 0; i < MAX_BLUR_KERNEL_SIZE; i++)
 		{
-			godrayInfoBufferDesc.ppBuffer = &pGodrayInfoBuffer[i];
-			addResource(&godrayInfoBufferDesc, NULL);
+			gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, gGaussianBlurSigma[0]);
 		}
+
+		BufferLoadDesc blurWeightsBufferDesc = {};
+		blurWeightsBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		blurWeightsBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+		blurWeightsBufferDesc.mDesc.mSize = sizeof(BlurWeights);
+		blurWeightsBufferDesc.ppBuffer = &pBufferBlurWeights;
+		blurWeightsBufferDesc.pData = &gBlurWeightsUniform;
+		blurWeightsBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+		addResource(&blurWeightsBufferDesc, NULL);
 
 		/************************************************************************/
 		// Load resources for skybox
@@ -1393,30 +1422,6 @@ public:
 		}
 		ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
 
-		gVertexLayoutSun.mBindingCount = 1;
-		gVertexLayoutSun.mAttribCount = 3;
-		gVertexLayoutSun.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-		gVertexLayoutSun.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-		gVertexLayoutSun.mAttribs[0].mBinding = 0;
-		gVertexLayoutSun.mAttribs[0].mLocation = 0;
-		gVertexLayoutSun.mAttribs[0].mOffset = 0;
-		gVertexLayoutSun.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-		gVertexLayoutSun.mAttribs[1].mFormat = TinyImageFormat_R32_UINT;
-		gVertexLayoutSun.mAttribs[1].mBinding = 0;
-		gVertexLayoutSun.mAttribs[1].mLocation = 1;
-		gVertexLayoutSun.mAttribs[1].mOffset = sizeof(float3);
-		gVertexLayoutSun.mAttribs[2].mSemantic = SEMANTIC_TEXCOORD0;
-		gVertexLayoutSun.mAttribs[2].mFormat = TinyImageFormat_R32_UINT;
-		gVertexLayoutSun.mAttribs[2].mBinding = 0;
-		gVertexLayoutSun.mAttribs[2].mLocation = 2;
-		gVertexLayoutSun.mAttribs[2].mOffset = sizeof(float3) + sizeof(uint32_t);
-
-		GeometryLoadDesc loadDesc = {};
-		loadDesc.pFileName = gSunName;
-		loadDesc.ppGeometry = &pSun;
-		loadDesc.pVertexLayout = &gVertexLayoutSun;
-		addResource(&loadDesc, NULL);
-
 		const uint32_t numScripts = TF_ARRAY_COUNT(gTestScripts);
 		LuaScriptDesc scriptDescs[numScripts] = {};
 		for (uint32_t i = 0; i < numScripts; ++i)
@@ -1601,12 +1606,6 @@ public:
 		sunX.mStep = float2(0.001f);
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
 
-		gAppSettings.gGodrayInfo.exposure = 0.06f;
-		gAppSettings.gGodrayInfo.decay = 0.9f;
-		gAppSettings.gGodrayInfo.density = 2.0f;
-		gAppSettings.gGodrayInfo.weight = 1.4f;
-		gAppSettings.gGodrayInfo.NUM_SAMPLES = 80;
-
 		SliderFloat4Widget lightColorUI;
 		lightColorUI.pData = &gAppSettings.mLightColor;
 		lightColorUI.mMin = float4(0.0f);
@@ -1618,22 +1617,22 @@ public:
 		luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable Godray", &checkbox, WIDGET_TYPE_CHECKBOX));
 
 		SliderFloatWidget sliderFloat;
-		sliderFloat.pData = &gAppSettings.mSunSize;
-		sliderFloat.mMin = 1.0f;
-		sliderFloat.mMax = 1000.0f;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Sun Size", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-		sliderFloat.pData = &gAppSettings.gGodrayInfo.exposure;
+		sliderFloat.pData = &gGodRayConstant.mScatterFactor;
 		sliderFloat.mMin = 0.0f;
-		sliderFloat.mMax = 0.1f;
-		sliderFloat.mStep = 0.001f;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray: Exposure", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+		sliderFloat.mMax = 1.0f;
+		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Scatter Factor", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
 
 		SliderUintWidget sliderUint;
-		sliderUint.pData = &gAppSettings.gGodrayInteration;
-		sliderUint.mMin = 1;
-		sliderUint.mMax = 4;
-		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray: Quality", &sliderUint, WIDGET_TYPE_SLIDER_UINT);
+		sliderUint.pData = &gAppSettings.mFilterRadius;
+		sliderUint.mMin = 1u;
+		sliderUint.mMax = 8u;
+		sliderUint.mStep = 1u;
+		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Kernel Size", &sliderUint, WIDGET_TYPE_SLIDER_UINT);
+
+		sliderFloat.pData = &gGaussianBlurSigma[0];
+		sliderFloat.mMin = 0.1f;
+		sliderFloat.mMax = 5.0f;
+		uiCreateDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Sigma", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
 
 		if (gAppSettings.mEnableGodray)
 			uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
@@ -1827,10 +1826,11 @@ public:
 
 		exitCameraController(pCameraController);
 
-		for (uint32_t i = 0; i < gDataBufferCount; i++)
-		{
-			removeResource(pGodrayInfoBuffer[i]);
-		}
+		removeResource(pBufferGodRayConstant);
+
+		removeResource(pBufferGodRayBlurConstant);
+		removeResource(pBufferBlurWeights);
+
 		removeResource(pSkyboxTri);
 		removeTriangleFilteringBuffers();
 		uiDestroyDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
@@ -1866,10 +1866,6 @@ public:
 
 		removeGeometryBuffer(pGeometryBuffer);
 		pGeometryBuffer = nullptr;
-
-		removeResource(pSun);
-		pSun = nullptr;
-
 
 		for (uint32_t i = 0; i < gAnimatedMeshInstanceCount; ++i)
 		{
@@ -2162,6 +2158,15 @@ public:
 		}
 
 		updateUniformData(gFrameCount % gDataBufferCount);
+
+		if (gGaussianBlurSigma[1] != gGaussianBlurSigma[0])
+		{
+			gGaussianBlurSigma[1] = gGaussianBlurSigma[0];
+			for (int i = 0; i < MAX_BLUR_KERNEL_SIZE; i++)
+			{
+				gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, gGaussianBlurSigma[0]);
+			}
+		}
 	}
 
 	void Draw()
@@ -2339,13 +2344,6 @@ public:
 			update = { pUniformBufferSkyTri[frameIdx] };
 			beginUpdateResource(&update);
 			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSkyTri, sizeof(gPerFrame[frameIdx].gUniformDataSkyTri));
-			endUpdateResource(&update);
-
-			// Update uniform buffers
-			update = { pUniformBufferSun[frameIdx] };
-			update.mSize = sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices);
-			beginUpdateResource(&update);
-			memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSunMatrices, sizeof(gPerFrame[frameIdx].gUniformDataSunMatrices));
 			endUpdateResource(&update);
 
 			// Update InstanceData
@@ -2527,6 +2525,7 @@ public:
 			if (gAppSettings.mEnableGodray)
 			{
 				drawGodray(graphicsCmd, frameIdx);
+				blurGodRay(graphicsCmd, frameIdx);
 				drawColorconversion(graphicsCmd);
 			}
 
@@ -2620,20 +2619,18 @@ public:
 		setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
 		// Resolve
-		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
+		setDesc = { pRootSignatureResolve, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetResolve);
-		// Sun
-		setDesc = { pRootSigSunPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSunPass);
 		// God Ray
 		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPass);
 		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerFrame);
-		setDesc = { pRootSigGodRayPass, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, 3 };
-		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayPassPerDraw);
+		// God Ray Blur
+		setDesc = { pRootSignatureGodRayBlurPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayBlurPass);
 		// Curve Conversion
-		setDesc = { pRootSigCurveConversionPass, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
+		setDesc = { pRootSigCurveConversionPass, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
 		addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetCurveConversionPass);
 		// Sky
 		setDesc = { pRootSignatureSkyboxTri, DESCRIPTOR_UPDATE_FREQ_NONE, gDataBufferCount };
@@ -2653,10 +2650,9 @@ public:
 		removeDescriptorSet(pRenderer, pDescriptorSetSkyboxTri);
 		removeDescriptorSet(pRenderer, pDescriptorSetResolve);
 		removeDescriptorSet(pRenderer, pDescriptorSetCurveConversionPass);
+		removeDescriptorSet(pRenderer, pDescriptorSetGodRayBlurPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerFrame);
-		removeDescriptorSet(pRenderer, pDescriptorSetGodRayPassPerDraw);
-		removeDescriptorSet(pRenderer, pDescriptorSetSunPass);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[0]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBShade[1]);
 		removeDescriptorSet(pRenderer, pDescriptorSetVBPass[0]);
@@ -2904,47 +2900,45 @@ public:
 			params[0].pName = "msaaSource";
 			params[0].ppTextures = &pRenderTargetMSAA->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetResolve, 1, params);
-			params[0].ppTextures = &pRenderTargetSun->pTexture;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetResolve, 1, params);
-		}
-		// Sun
-		{
-			for (uint32_t i = 0; i < gDataBufferCount; ++i)
-			{
-				DescriptorData sunParams[1] = {};
-				sunParams[0].pName = "UniformBufferSunMatrices";
-				sunParams[0].ppBuffers = &pUniformBufferSun[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetSunPass, 1, sunParams);
-			}
 		}
 		// God Ray
 		{
-			DescriptorData GodrayParams[1] = {};
-			GodrayParams[0].pName = "godrayInfo";
-			for (uint32_t i = 0; i < gDataBufferCount; i++) {
-				GodrayParams[0].ppBuffers = &pGodrayInfoBuffer[i];
-				updateDescriptorSet(pRenderer, i, pDescriptorSetGodRayPassPerFrame, 1, GodrayParams);
+			DescriptorData params[2] = {};
+			params[0].pName = "depthTexture";
+			params[0].ppTextures = &pDepthBuffer->pTexture;
+			params[1].pName = "shadowMap";
+			params[1].ppTextures = &pRenderTargetShadow->pTexture;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPass, 2, params);
+			
+			for (uint32_t i = 0; i < gDataBufferCount; i++) 
+			{
+				DescriptorData GodrayParams[2] = {};
+				GodrayParams[0].pName = "PerFrameConstants";
+				GodrayParams[0].ppBuffers = &pPerFrameUniformBuffers[i];
+				GodrayParams[1].pName = "PerFrameVBConstants";
+				GodrayParams[1].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+				updateDescriptorSet(pRenderer, i, pDescriptorSetGodRayPassPerFrame, 2, GodrayParams);
 			}
-			GodrayParams[0] = {};
-
-			GodrayParams[0].pName = "uTex0";
-			GodrayParams[0].ppTextures = gAppSettings.mMsaaLevel > 1 ? &pRenderTargetSunResolved->pTexture : &pRenderTargetSun->pTexture;
-			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
-			GodrayParams[0].ppTextures = &pRenderTargetGodRay[0]->pTexture;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
-			GodrayParams[0].ppTextures = &pRenderTargetGodRay[1]->pTexture;
-			updateDescriptorSet(pRenderer, 2, pDescriptorSetGodRayPassPerDraw, 1, GodrayParams);
+		}
+		// God Ray Blur
+		{
+			Texture* textures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
+			DescriptorData params[2] = {};
+			params[0].pName = "godrayTextures";
+			params[0].ppTextures = textures;
+			params[0].mCount = 2;
+			params[1].pName = "BlurWeights";
+			params[1].ppBuffers = &pBufferBlurWeights;
+			updateDescriptorSet(pRenderer, 0, pDescriptorSetGodRayBlurPass, 2, params);
 		}
 		// Curve conversion
 		{
-			DescriptorData CurveConversionParams[3] = {};
+			DescriptorData CurveConversionParams[2] = {};
 			CurveConversionParams[0].pName = "SceneTex";
 			CurveConversionParams[0].ppTextures = &pIntermediateRenderTarget->pTexture;
 			CurveConversionParams[1].pName = "GodRayTex";
 			CurveConversionParams[1].ppTextures = &pRenderTargetGodRay[0]->pTexture;
 			updateDescriptorSet(pRenderer, 0, pDescriptorSetCurveConversionPass, 2, CurveConversionParams);
-			CurveConversionParams[1].ppTextures = &pRenderTargetGodRay[1]->pTexture;
-			updateDescriptorSet(pRenderer, 1, pDescriptorSetCurveConversionPass, 2, CurveConversionParams);
 		}
 		// Sky
 		{
@@ -3193,24 +3187,13 @@ public:
 		GRRTDesc.mArraySize = 1;
 		GRRTDesc.mClearValue = {{0.0f, 0.0f, 0.0f, 1.0f}};
 		GRRTDesc.mDepth = 1;
-		GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-		GRRTDesc.mFormat = pSwapChain->mFormat;
 		GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-		GRRTDesc.mHeight = height;
-		GRRTDesc.mWidth = width;
-		GRRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
-		GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-		GRRTDesc.pName = "Sun RT";
-		addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetSun);
-
-		GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-		GRRTDesc.pName = "Sun Resolve RT";
-		addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetSunResolved);
-
 		GRRTDesc.mHeight = height / gGodrayScale;
 		GRRTDesc.mWidth = width / gGodrayScale;
+		GRRTDesc.mFormat = TinyImageFormat_B10G11R11_UFLOAT;
+		GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
 		GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-		GRRTDesc.mFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+		GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		GRRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
 
 		GRRTDesc.pName = "GodRay RT A";
@@ -3245,8 +3228,6 @@ public:
 	{
 		removeRenderTarget(pRenderer, pCurveConversionRenderTarget);
 
-		removeRenderTarget(pRenderer, pRenderTargetSun);
-		removeRenderTarget(pRenderer, pRenderTargetSunResolved);
 		removeRenderTarget(pRenderer, pRenderTargetGodRay[0]);
 		removeRenderTarget(pRenderer, pRenderTargetGodRay[1]);
 
@@ -3325,15 +3306,17 @@ public:
 		CurveConversionRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
 		addRootSignature(pRenderer, &CurveConversionRootSigDesc, &pRootSigCurveConversionPass);
 
-		RootSignatureDesc sunPassShaderRootSigDesc = { &pSunPass, 1 };
-		addRootSignature(pRenderer, &sunPassShaderRootSigDesc, &pRootSigSunPass);
-
 		const char* pGodRayStaticSamplerNames[] = { "uSampler0" };
-		RootSignatureDesc godrayPassShaderRootSigDesc = { &pGodRayPass, 1 };
+		RootSignatureDesc godrayPassShaderRootSigDesc = { pGodRayPass, MSAA_LEVELS_COUNT };
 		godrayPassShaderRootSigDesc.mStaticSamplerCount = 1;
 		godrayPassShaderRootSigDesc.ppStaticSamplerNames = pGodRayStaticSamplerNames;
 		godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
 		addRootSignature(pRenderer, &godrayPassShaderRootSigDesc, &pRootSigGodRayPass);
+		gGodRayConstantIndex = getDescriptorIndexFromName(pRootSigGodRayPass, "GodRayRootConstant");
+
+		RootSignatureDesc godrayBlurPassRootSigDesc = { &pShaderGodRayBlurPass, 1 };
+		addRootSignature(pRenderer, &godrayBlurPassRootSigDesc, &pRootSignatureGodRayBlurPass);
+		gGodRayBlurConstantIndex = getDescriptorIndexFromName(pRootSignatureGodRayBlurPass, "BlurRootConstant");
 
 		RootSignatureDesc oitHeadIndexClearRootSigDesc = { &pShaderClearHeadIndexOIT, 1 };
 		addRootSignature(pRenderer, &oitHeadIndexClearRootSigDesc, &pRootSignatureClearHeadIndexOIT);
@@ -3370,8 +3353,8 @@ public:
 		removeRootSignature(pRenderer, pRootSignatureSkyboxTri);
 		removeRootSignature(pRenderer, pRootSignatureClearHeadIndexOIT);
 
-		removeRootSignature(pRenderer, pRootSigSunPass);
 		removeRootSignature(pRenderer, pRootSigGodRayPass);
+		removeRootSignature(pRenderer, pRootSignatureGodRayBlurPass);
 		removeRootSignature(pRenderer, pRootSigCurveConversionPass);
 
 		removeRootSignature(pRenderer, pRootSigPresentPass);
@@ -3399,7 +3382,6 @@ public:
 		ShaderLoadDesc vbPassTrans = {};
 		ShaderLoadDesc vbShade[2 * MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc resolvePass[MSAA_LEVELS_COUNT] = {};
-		ShaderLoadDesc resolveGodrayPass[MSAA_LEVELS_COUNT] = {};
 		ShaderLoadDesc clearBuffer = {};
 		ShaderLoadDesc preSkinVertexes = {};
 		ShaderLoadDesc preSkinVertexesAsync = {};
@@ -3473,20 +3455,12 @@ public:
 			"resolve_SAMPLE_COUNT_2.frag",
 			"resolve_SAMPLE_COUNT_4.frag"
 		};
-		const char* resolveGodray[] = {
-			"resolveGodray_SAMPLE_COUNT_1.frag",
-			"resolveGodray_SAMPLE_COUNT_2.frag",
-			"resolveGodray_SAMPLE_COUNT_4.frag"
-		};
 
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			// Resolve shader
 			resolvePass[i].mStages[0].pFileName = "resolve.vert";
 			resolvePass[i].mStages[1].pFileName = resolve[i];
-
-			resolveGodrayPass[i].mStages[0].pFileName = "resolve.vert";
-			resolveGodrayPass[i].mStages[1].pFileName = resolveGodray[i];
 		}
 
 		preSkinVertexes.mStages[0].pFileName = "pre_skin_vertexes.comp";
@@ -3508,15 +3482,18 @@ public:
 		oitHeadIndexClearDesc.mStages[1].pFileName = "oitClear.frag";
 		addShader(pRenderer, &oitHeadIndexClearDesc, &pShaderClearHeadIndexOIT);
 
-		ShaderLoadDesc sunShaderDesc       = {};
-		sunShaderDesc.mStages[0].pFileName = "sun.vert";
-		sunShaderDesc.mStages[1].pFileName = "sun.frag";
-		addShader(pRenderer, &sunShaderDesc, &pSunPass);
+		const char* godrayShaderFileName[] = { "godray_SAMPLE_COUNT_1.frag", "godray_SAMPLE_COUNT_2.frag", "godray_SAMPLE_COUNT_4.frag" };
+		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
+		{
+			ShaderLoadDesc godrayShaderDesc = {};
+			godrayShaderDesc.mStages[0].pFileName = "display.vert";
+			godrayShaderDesc.mStages[1].pFileName = godrayShaderFileName[i];
+			addShader(pRenderer, &godrayShaderDesc, &pGodRayPass[i]);
+		}
 
-		ShaderLoadDesc godrayShaderDesc       = {};
-		godrayShaderDesc.mStages[0].pFileName = "display.vert";
-		godrayShaderDesc.mStages[1].pFileName = "godray.frag";
-		addShader(pRenderer, &godrayShaderDesc, &pGodRayPass);
+		ShaderLoadDesc godrayBlurShaderDesc       = {};
+		godrayBlurShaderDesc.mStages[0].pFileName = "godray_blur.comp";
+		addShader(pRenderer, &godrayBlurShaderDesc, &pShaderGodRayBlurPass);
 
 		ShaderLoadDesc CurveConversionShaderDesc       = {};
 		CurveConversionShaderDesc.mStages[0].pFileName = "display.vert";
@@ -3550,7 +3527,6 @@ public:
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			addShader(pRenderer, &resolvePass[i], &pShaderResolve[i]);
-			addShader(pRenderer, &resolveGodrayPass[i], &pShaderGodrayResolve[i]);
 		}
 		addShader(pRenderer, &batchCompaction, &pShaderBatchCompaction);
 		addShader(pRenderer, &skyboxTriShaderDesc, &pShaderSkyboxTri);
@@ -3579,13 +3555,13 @@ public:
 		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
 		{
 			removeShader(pRenderer, pShaderResolve[i]);
-			removeShader(pRenderer, pShaderGodrayResolve[i]);
 		}
 
 		removeShader(pRenderer, pShaderClearHeadIndexOIT);
 
-		removeShader(pRenderer, pSunPass);
-		removeShader(pRenderer, pGodRayPass);
+		for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
+			removeShader(pRenderer, pGodRayPass[i]);
+		removeShader(pRenderer, pShaderGodRayBlurPass);
 
 		removeShader(pRenderer, pShaderSkyboxTri);
 		removeShader(pRenderer, pShaderCurveConversion);
@@ -3663,6 +3639,11 @@ public:
 		computePipelineSettings.pRootSignature = pRootSignatureClearBuffers;
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
 
+		// God Ray Blur Pass
+		computePipelineSettings.pShaderProgram = pShaderGodRayBlurPass;
+		computePipelineSettings.pRootSignature = pRootSignatureGodRayBlurPass;
+		addPipeline(pRenderer, &pipelineDesc, &pPipelineGodRayBlurPass);
+
 		// Pre Skin Vertexes
 		computePipelineSettings.pShaderProgram = pShaderPreSkinVertexes[PRE_SKIN_SYNC];
 		computePipelineSettings.pRootSignature = pRootSignaturePreSkinVertexes[PRE_SKIN_SYNC];
@@ -3727,20 +3708,6 @@ public:
 		headIndexPipelineSettings.pRootSignature = pRootSignatureClearHeadIndexOIT;
 		headIndexPipelineSettings.pShaderProgram = pShaderClearHeadIndexOIT;
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineClearHeadIndexOIT);
-
-		GraphicsPipelineDesc& resolveGodrayPipelineSettings = pipelineDesc.mGraphicsDesc;
-		resolveGodrayPipelineSettings = { 0 };
-		resolveGodrayPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		resolveGodrayPipelineSettings.mRenderTargetCount = 1;
-		resolveGodrayPipelineSettings.pDepthState = &depthStateDisableDesc;
-		resolveGodrayPipelineSettings.pColorFormats = &pRenderTargetSun->mFormat;
-		resolveGodrayPipelineSettings.mSampleCount = SAMPLE_COUNT_1;
-		resolveGodrayPipelineSettings.mSampleQuality = 0;
-		resolveGodrayPipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-		resolveGodrayPipelineSettings.pRootSignature = pRootSignatureResolve;
-		resolveGodrayPipelineSettings.pShaderProgram = pShaderGodrayResolve[gAppSettings.mMsaaIndex];
-		addPipeline(pRenderer, &pipelineDesc, &pPipelineGodrayResolve);
-		addPipeline(pRenderer, &pipelineDesc, &pPipelineGodrayResolvePost);
 
 		/************************************************************************/
 		// Setup the Shadow Pass Pipeline
@@ -3908,28 +3875,6 @@ public:
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineSkyboxTri);
 
 		/************************************************************************/
-		// Setup Sun pipeline
-		/************************************************************************/
-		//layout and pipeline for skybox draw
-		//Draw Sun
-		GraphicsPipelineDesc& pipelineSettingsSun = pipelineDesc.mGraphicsDesc;
-		pipelineSettingsSun = { 0 };
-		pipelineSettingsSun.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-		pipelineSettingsSun.pRasterizerState = &rasterizerStateCullBackDesc;
-		pipelineSettingsSun.pDepthState = &depthStateDesc;
-		pipelineSettingsSun.mDepthStencilFormat = pDepthBuffer->mFormat;
-
-		pipelineSettingsSun.mRenderTargetCount = 1;
-		pipelineSettingsSun.pColorFormats = &pRenderTargetSun->mFormat;
-		pipelineSettingsSun.mSampleCount = gAppSettings.mMsaaLevel;
-		pipelineSettingsSun.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-
-		pipelineSettingsSun.pVertexLayout = &gVertexLayoutSun;
-		pipelineSettingsSun.pRootSignature = pRootSigSunPass;
-		pipelineSettingsSun.pShaderProgram = pSunPass;
-		addPipeline(pRenderer, &pipelineDesc, &pPipelineSunPass);
-
-		/************************************************************************/
 		// Setup Godray pipeline
 		/************************************************************************/
 		GraphicsPipelineDesc& pipelineSettingsGodRay = pipelineDesc.mGraphicsDesc;
@@ -3941,7 +3886,7 @@ public:
 		pipelineSettingsGodRay.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
 		pipelineSettingsGodRay.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 		pipelineSettingsGodRay.pRootSignature = pRootSigGodRayPass;
-		pipelineSettingsGodRay.pShaderProgram = pGodRayPass;
+		pipelineSettingsGodRay.pShaderProgram = pGodRayPass[gAppSettings.mMsaaIndex];
 		addPipeline(pRenderer, &pipelineDesc, &pPipelineGodRayPass);
 
 		/************************************************************************/
@@ -3988,13 +3933,10 @@ public:
 
 		removePipeline(pRenderer, pPipelineSkyboxTri);
 
-		removePipeline(pRenderer, pPipelineSunPass);
 		removePipeline(pRenderer, pPipelineGodRayPass);
+		removePipeline(pRenderer, pPipelineGodRayBlurPass);
 
 		removePipeline(pRenderer, pPipelineClearHeadIndexOIT);
-
-		removePipeline(pRenderer, pPipelineGodrayResolve);
-		removePipeline(pRenderer, pPipelineGodrayResolvePost);
 
 		removePipeline(pRenderer, pPipelineCurveConversionPass);
 		removePipeline(pRenderer, pPipelinePresentPass);
@@ -4316,19 +4258,6 @@ public:
 			addResource(&lightClustersDataBufferDesc, NULL);
 		}
 
-		BufferLoadDesc sunDataBufferDesc = {};
-		sunDataBufferDesc.mDesc.mSize = sizeof(UniformDataSunMatrices);
-		sunDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		sunDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-		sunDataBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-		sunDataBufferDesc.pData = NULL;
-		sunDataBufferDesc.mDesc.pName = "Sun matrices Data Buffer Desc";
-		for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-		{
-			sunDataBufferDesc.ppBuffer = &pUniformBufferSun[frameIdx];
-			addResource(&sunDataBufferDesc, NULL);
-		}
-
 		BufferLoadDesc skyTriDataBufferDesc = {};
 		skyTriDataBufferDesc.mDesc.mSize = sizeof(UniformDataSkyboxTri);
 		skyTriDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -4407,7 +4336,6 @@ public:
 		{
 			removeResource(pLightClustersCount[frameIdx]);
 			removeResource(pLightClusters[frameIdx]);
-			removeResource(pUniformBufferSun[frameIdx]);
 			removeResource(pUniformBufferSky[frameIdx]);
 			removeResource(pUniformBufferSkyTri[frameIdx]);
 		}
@@ -4500,30 +4428,6 @@ public:
 		currentFrame->gPerFrameUniformData.lightColor = gAppSettings.mLightColor;
 		currentFrame->gPerFrameUniformData.lightingMode = (uint32_t)gAppSettings.mLightingMode;
 		currentFrame->gPerFrameUniformData.outputMode = (uint32_t)gAppSettings.mOutputMode;
-		/************************************************************************/
-		// Sun, God ray
-		/************************************************************************/
-		mat4 sunScale = mat4::scale(vec3(gAppSettings.mSunSize, gAppSettings.mSunSize, gAppSettings.mSunSize));
-		mat4 sunTrans = mat4::translation(vec3(-lightDir.getX() * 2000.0f, -lightDir.getY() * 1400.0f, -lightDir.getZ() * 2000.0f));
-		mat4  SunMVP = cameraProj * cameraView * sunTrans * sunScale;
-
-		currentFrame->gUniformDataSunMatrices.mProjectView = cameraProj * cameraView;
-		currentFrame->gUniformDataSunMatrices.mModelMat = sunTrans * sunScale;
-		currentFrame->gUniformDataSunMatrices.mLightColor = f4Tov4(gAppSettings.mLightColor);
-
-		vec4 lightPos = SunMVP[3];
-		lightPos /= lightPos.getW();
-
-		float2 lightPosSS;
-
-		lightPosSS.x = (lightPos.getX() + 1.0f) * 0.5f;
-		lightPosSS.y = (1.0f - lightPos.getY()) * 0.5f;
-
-		gAppSettings.gGodrayInfo.lightPosInSS = lightPosSS;
-		BufferUpdateDesc godrayInfoUpdateDesc = { pGodrayInfoBuffer[frameIdx] };
-		beginUpdateResource(&godrayInfoUpdateDesc);
-		memcpy(godrayInfoUpdateDesc.pMappedData, &gAppSettings.gGodrayInfo, sizeof(GodrayInfo));
-		endUpdateResource(&godrayInfoUpdateDesc);
 		/************************************************************************/
 		// Skybox
 		/************************************************************************/
@@ -4900,23 +4804,6 @@ public:
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 	}
 
-	void resolveGodrayMSAA(Cmd* cmd, RenderTarget* msaaRT, RenderTarget* destRT)
-	{
-		// Set load actions to clear the screen to black
-		LoadActionsDesc loadActions = {};
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = destRT->mClearValue;
-
-		cmdBindRenderTargets(cmd, 1, &destRT, NULL, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(cmd, 0.0f, 0.0f, (float)msaaRT->mWidth, (float)msaaRT->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, msaaRT->mWidth, msaaRT->mHeight);
-		cmdBindPipeline(cmd, pPipelineGodrayResolve);
-		cmdBindDescriptorSet(cmd, 1, pDescriptorSetResolve);
-		cmdDraw(cmd, 3, 0);
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-	}
-
 	// Executes a compute shader to clear (reset) the the light clusters on the GPU
 	void clearLightClusters(Cmd* cmd, uint32_t frameIdx)
 	{
@@ -5005,64 +4892,13 @@ public:
 	{
 		RenderTargetBarrier barrier[] = {
 			{ pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-			{ pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-			{ pDepthBufferOIT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-			{ pRenderTargetSun, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+			{ pRenderTargetGodRay[0], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 		};
-		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, barrier);
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barrier);
 
-		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God ray");
+		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God Ray");
 
-		LoadActionsDesc loadActions = {};
-		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-		loadActions.mClearColorValues[0] = pRenderTargetSun->mClearValue;
-		loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
-
-		cmdBindRenderTargets(cmd, 1, &pRenderTargetSun, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
-		cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetSun->mWidth, (float)pRenderTargetSun->mHeight, 0.0f, 1.0f);
-		cmdSetScissor(cmd, 0, 0, pRenderTargetSun->mWidth, pRenderTargetSun->mHeight);
-
-		cmdBindPipeline(cmd, pPipelineSunPass);
-		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetSunPass);
-		cmdBindVertexBuffer(cmd, 1, &pSun->pVertexBuffers[0], pSun->mVertexStrides, NULL);
-		cmdBindIndexBuffer(cmd, pSun->pIndexBuffer, pSun->mIndexType, 0);
-
-		cmdDrawIndexed(cmd, pSun->mIndexCount, 0, 0);
-
-		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
-
-		if (gAppSettings.mMsaaLevel > 1)
-		{
-			RenderTargetBarrier barrier2[] = {
-				{ pRenderTargetSun, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-				{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pDepthBufferOIT, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetGodRay[0], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-				{ pRenderTargetSunResolved, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, sizeof(barrier2) / sizeof(barrier2[0]), barrier2);
-		}
-		else
-		{
-			RenderTargetBarrier barrier2[] = {
-				{ pRenderTargetSun, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-				{ pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pDepthBufferOIT, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE },
-				{ pRenderTargetGodRay[0], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-			};
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, sizeof(barrier2) / sizeof(barrier2[0]), barrier2);
-		}
-
-		if (gAppSettings.mMsaaLevel > 1)
-		{
-			// Pixel Puzzle needs the unresolved MSAA texture
-			cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "GR Resolve Pass");
-			resolveGodrayMSAA(cmd, pRenderTargetSun, pRenderTargetSunResolved);
-			RenderTargetBarrier barrier33[] = { { pRenderTargetSunResolved, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barrier33);
-			cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-		}
-
+		LoadActionsDesc loadActions{};
 		loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
 		loadActions.mClearColorValues[0] = pRenderTargetGodRay[0]->mClearValue;
 
@@ -5073,7 +4909,7 @@ public:
 		cmdBindPipeline(cmd, pPipelineGodRayPass);
 		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPass);
 		cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetGodRayPassPerFrame);
-		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayPassPerDraw);
+		cmdBindPushConstants(cmd, pRootSigGodRayPass, gGodRayConstantIndex, &gGodRayConstant);
 		cmdDraw(cmd, 3, 0);
 
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
@@ -5081,27 +4917,48 @@ public:
 		RenderTargetBarrier barrier3[] = { { pRenderTargetGodRay[0], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
 		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barrier3);
 
-		for (uint loop = 0; loop < gAppSettings.gGodrayInteration - 1; loop++)
-		{
-			RenderTargetBarrier barrier2[] = { { pRenderTargetGodRay[!(loop & 0x1)], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET } };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barrier2);
+		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+	}
 
-			//LoadActionsDesc loadActions = {};
-			loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-			loadActions.mClearColorValues[0] = pRenderTargetGodRay[!(loop & 0x1)]->mClearValue;
+	void blurGodRay(Cmd* cmd, uint frameIdx)
+	{
+		cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God Ray Blur");
 
-			cmdBindRenderTargets(cmd, 1, &pRenderTargetGodRay[!(loop & 0x1)], NULL, &loadActions, NULL, NULL, -1, -1);
-			cmdSetViewport(
-				cmd, 0.0f, 0.0f, (float)pRenderTargetGodRay[!(loop & 0x1)]->mWidth, (float)pRenderTargetGodRay[!(loop & 0x1)]->mHeight, 0.0f, 1.0f);
-			cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[!(loop & 0x1)]->mWidth, pRenderTargetGodRay[!(loop & 0x1)]->mHeight);
-			cmdBindDescriptorSet(cmd, 1 + (loop & 0x1), pDescriptorSetGodRayPassPerDraw);
-			cmdDraw(cmd, 3, 0);
+		BufferUpdateDesc bufferUpdate = { pBufferBlurWeights };
+		beginUpdateResource(&bufferUpdate);
+		memcpy(bufferUpdate.pMappedData, &gBlurWeightsUniform, sizeof(gBlurWeightsUniform));
+		endUpdateResource(&bufferUpdate);
 
-			cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+		RenderTargetBarrier renderTargetBarrier[2];
+		renderTargetBarrier[0] = { pRenderTargetGodRay[0], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+		renderTargetBarrier[1] = { pRenderTargetGodRay[1], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, renderTargetBarrier);
 
-			RenderTargetBarrier barrier3[] = { { pRenderTargetGodRay[!(loop & 0x1)], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
-			cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barrier3);
-		}
+		cmdBindPipeline(cmd, pPipelineGodRayBlurPass);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetGodRayBlurPass);
+		
+		const uint32_t threadGroupSizeX = pRenderTargetGodRay[0]->mWidth / 16 + 1;
+		const uint32_t threadGroupSizeY = pRenderTargetGodRay[0]->mHeight / 16 + 1;
+
+		// Horizontal Pass
+		gGodRayBlurConstant.mBlurPassType = BLUR_PASS_TYPE_HORIZONTAL;
+		gGodRayBlurConstant.mFilterRadius = gAppSettings.mFilterRadius;
+		cmdBindPushConstants(cmd, pRootSignatureGodRayBlurPass, gGodRayBlurConstantIndex, &gGodRayBlurConstant);
+		cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+
+		renderTargetBarrier[0] = { pRenderTargetGodRay[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		renderTargetBarrier[1] = { pRenderTargetGodRay[1], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, renderTargetBarrier);
+
+		// Vertical Pass
+		gGodRayBlurConstant.mBlurPassType = BLUR_PASS_TYPE_VERTICAL;
+		gGodRayBlurConstant.mFilterRadius = gAppSettings.mFilterRadius;
+		cmdBindPushConstants(cmd, pRootSignatureGodRayBlurPass, gGodRayBlurConstantIndex, &gGodRayBlurConstant);
+		cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+
+		renderTargetBarrier[0] = { pRenderTargetGodRay[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+		renderTargetBarrier[1] = { pRenderTargetGodRay[1], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+		cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, renderTargetBarrier);
 
 		cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 	}
@@ -5127,7 +4984,7 @@ public:
 		cmdSetScissor(cmd, 0, 0, pCurveConversionRenderTarget->mWidth, pCurveConversionRenderTarget->mHeight);
 
 		cmdBindPipeline(cmd, pPipelineCurveConversionPass);
-		cmdBindDescriptorSet(cmd, !(gAppSettings.gGodrayInteration & 0x1), pDescriptorSetCurveConversionPass);
+		cmdBindDescriptorSet(cmd, 0, pDescriptorSetCurveConversionPass);
 		cmdDraw(cmd, 3, 0);
 		cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
 

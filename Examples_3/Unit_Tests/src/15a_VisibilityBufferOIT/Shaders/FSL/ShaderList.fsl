@@ -56,8 +56,21 @@
 #include "display.vert.fsl"
 #end
 
-#frag godray.frag
+#frag godray_SAMPLE_COUNT_1.frag
+#define SAMPLE_COUNT 1
 #include "godray.frag.fsl"
+#end
+#frag godray_SAMPLE_COUNT_2.frag
+#define SAMPLE_COUNT 2
+#include "godray.frag.fsl"
+#end
+#frag godray_SAMPLE_COUNT_4.frag
+#define SAMPLE_COUNT 4
+#include "godray.frag.fsl"
+#end
+
+#comp godray_blur.comp
+#include "godray_blur.comp.fsl"
 #end
 
 #frag oitClear.frag
@@ -66,19 +79,6 @@
 
 #vert resolve.vert
 #include "resolve.vert.fsl"
-#end
-
-#frag resolveGodray_SAMPLE_COUNT_1.frag
-#define SAMPLE_COUNT 1
-#include "resolveGodray.frag.fsl"
-#end
-#frag resolveGodray_SAMPLE_COUNT_2.frag
-#define SAMPLE_COUNT 2
-#include "resolveGodray.frag.fsl"
-#end
-#frag resolveGodray_SAMPLE_COUNT_4.frag
-#define SAMPLE_COUNT 4
-#include "resolveGodray.frag.fsl"
 #end
 
 #vert FT_ICB shadow_pass.vert
@@ -107,14 +107,6 @@
 
 #vert skybox_tri.vert
 #include "skybox_tri.vert.fsl"
-#end
-
-#frag sun.frag
-#include "sun.frag.fsl"
-#end
-
-#vert sun.vert
-#include "sun.vert.fsl"
 #end
 
 #vert FT_PRIM_ID FT_ICB visibilityBuffer_pass.vert
