@@ -104,7 +104,6 @@
 		5C55830C21413D550019960B /* Log.h in Sources */ = {isa = PBXBuildFile; fileRef = EA463CE71EF81FC5005AC8C7 /* Log.h */; };
 		5C55831121413D550019960B /* Timer.c in Sources */ = {isa = PBXBuildFile; fileRef = EA463CEA1EF81FC5005AC8C7 /* Timer.c */; };
 		5CED8128247C65AE00266BCD /* MetalAvailabilityMacros.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CED8127247C65AE00266BCD /* MetalAvailabilityMacros.h */; };
-		6459D0582B59A9AC007D1194 /* ShaderServer.h in Headers */ = {isa = PBXBuildFile; fileRef = 6459D0572B59A9AC007D1194 /* ShaderServer.h */; };
 		650CCC3C2223C17A003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172FBF21414BE60074EE71 /* MetalPerformanceShaders.framework */; };
 		654D979421E922F400113964 /* ClipController.h in Headers */ = {isa = PBXBuildFile; fileRef = 654D978621E922F300113964 /* ClipController.h */; };
 		654D979521E922F400113964 /* Rig.h in Headers */ = {isa = PBXBuildFile; fileRef = 654D978721E922F300113964 /* Rig.h */; };
@@ -270,17 +269,18 @@
 		B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
 		B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
 		B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
-		B2D4B7C229FA9A7400E95E79 /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7BF29FA9A7400E95E79 /* Network.c */; };
-		B2D4B7C329FA9A7400E95E79 /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7BF29FA9A7400E95E79 /* Network.c */; };
-		B2D4B7C429FA9A7400E95E79 /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = B2D4B7C029FA9A7400E95E79 /* Network.h */; };
-		B2D4B7C529FA9A7400E95E79 /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */; };
-		B2D4B7C629FA9A7400E95E79 /* ShaderServer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */; };
 		B2DE327827ACBD4A00FB8676 /* WindowSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */; };
 		B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */; };
 		B2DE327F27ACBF4500FB8676 /* macOSWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = B2DE327E27ACBF4500FB8676 /* macOSWindow.mm */; };
 		B2DE340D27ADFDE100FB8676 /* iOSWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */; };
 		B2F2AACE23FA9C2B006A0A66 /* GpuProfiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B231A24223F40207006D7450 /* GpuProfiler.cpp */; };
 		B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48427DE560600670028 /* impl_x86_macos.c */; };
+		DD3ABA8F2B6956C500DA53AE /* ReloadClient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA8D2B6956C400DA53AE /* ReloadClient.cpp */; };
+		DD3ABA902B6956C500DA53AE /* ReloadClient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA8D2B6956C400DA53AE /* ReloadClient.cpp */; };
+		DD3ABA912B6956C500DA53AE /* ReloadClient.h in Headers */ = {isa = PBXBuildFile; fileRef = DD3ABA8E2B6956C500DA53AE /* ReloadClient.h */; };
+		DD3ABA942B69576300DA53AE /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA922B69576300DA53AE /* Network.c */; };
+		DD3ABA952B69576300DA53AE /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA922B69576300DA53AE /* Network.c */; };
+		DD3ABA962B69576300DA53AE /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = DD3ABA932B69576300DA53AE /* Network.h */; };
 		E95891EB2341596500B68D6A /* SystemRun.c in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.c */; };
 		E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
@@ -416,7 +416,6 @@
 		5C5582E021413D180019960B /* libThe-Forge.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libThe-Forge.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CABF32C214151F500EFD76A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS11.4.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		5CED8127247C65AE00266BCD /* MetalAvailabilityMacros.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MetalAvailabilityMacros.h; path = ../Graphics/Metal/MetalAvailabilityMacros.h; sourceTree = "<group>"; };
-		6459D0572B59A9AC007D1194 /* ShaderServer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ShaderServer.h; sourceTree = "<group>"; };
 		650E6C1F21667E2C00F511AB /* assimp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = assimp.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/assimp.a"; sourceTree = "<group>"; };
 		650E6C2021667E2D00F511AB /* zlibstatic.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = zlibstatic.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/zlibstatic.a"; sourceTree = "<group>"; };
 		650E6C2121667E2D00F511AB /* IrrXML.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = IrrXML.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/IrrXML.a"; sourceTree = "<group>"; };
@@ -535,9 +534,6 @@
 		B2CE780D25664A9600A0FF1B /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = Screenshot.cpp; path = Application/Screenshot.cpp; sourceTree = "<group>"; };
 		B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ShaderUtilities.h.fsl; sourceTree = "<group>"; };
 		B2D1CEA320EAD15F001BB8C4 /* gainput.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = gainput.xcodeproj; path = ../../../../Common_3/Application/ThirdParty/OpenSource/gainput/Apple/lib/gainput.xcodeproj; sourceTree = "<group>"; };
-		B2D4B7BF29FA9A7400E95E79 /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Network.c; sourceTree = "<group>"; };
-		B2D4B7C029FA9A7400E95E79 /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Network.h; sourceTree = "<group>"; };
-		B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ShaderServer.cpp; sourceTree = "<group>"; };
 		B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
 		B2DE327E27ACBF4500FB8676 /* macOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = macOSWindow.mm; sourceTree = "<group>"; };
 		B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
@@ -549,6 +545,10 @@
 		C91D461A1FD9974F00564C8B /* MemoryTracking.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = MemoryTracking.c; path = ../Utilities/MemoryTracking/MemoryTracking.c; sourceTree = "<group>"; };
 		D09CF41A22968419001D13F2 /* Interfaces */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Interfaces; sourceTree = "<group>"; };
 		D20D92111F3879C4004B3A42 /* CameraController.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = CameraController.cpp; sourceTree = "<group>"; };
+		DD3ABA8D2B6956C400DA53AE /* ReloadClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ReloadClient.cpp; path = Tools/ReloadServer/ReloadClient.cpp; sourceTree = "<group>"; };
+		DD3ABA8E2B6956C500DA53AE /* ReloadClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ReloadClient.h; path = Tools/ReloadServer/ReloadClient.h; sourceTree = "<group>"; };
+		DD3ABA922B69576300DA53AE /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Network.c; path = Tools/Network/Network.c; sourceTree = "<group>"; };
+		DD3ABA932B69576300DA53AE /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Network.h; path = Tools/Network/Network.h; sourceTree = "<group>"; };
 		E967DE38233B0A2C0032E4BA /* DarwinThread.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinThread.c; sourceTree = "<group>"; };
 		E967DE39233B0A2C0032E4BA /* DarwinLog.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinLog.c; sourceTree = "<group>"; };
 		E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CocoaFileSystem.mm; sourceTree = "<group>"; };
@@ -999,18 +999,6 @@
 			path = ../../../../Common_3;
 			sourceTree = "<group>";
 		};
-		B2D4B7BE29FA9A7400E95E79 /* ShaderServer */ = {
-			isa = PBXGroup;
-			children = (
-				6459D0572B59A9AC007D1194 /* ShaderServer.h */,
-				B2D4B7BF29FA9A7400E95E79 /* Network.c */,
-				B2D4B7C029FA9A7400E95E79 /* Network.h */,
-				B2D4B7C129FA9A7400E95E79 /* ShaderServer.cpp */,
-			);
-			name = ShaderServer;
-			path = ../Renderer/ShaderServer;
-			sourceTree = "<group>";
-		};
 		B2DE327627ACBD2400FB8676 /* WindowSystem */ = {
 			isa = PBXGroup;
 			children = (
@@ -1088,6 +1076,33 @@
 				C91D461A1FD9974F00564C8B /* MemoryTracking.c */,
 			);
 			name = MemoryManager;
+			sourceTree = "<group>";
+		};
+		DD3ABA8A2B69569F00DA53AE /* Tools */ = {
+			isa = PBXGroup;
+			children = (
+				DD3ABA8C2B6956B000DA53AE /* ReloadServer */,
+				DD3ABA8B2B6956A900DA53AE /* Network */,
+			);
+			name = Tools;
+			sourceTree = "<group>";
+		};
+		DD3ABA8B2B6956A900DA53AE /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				DD3ABA922B69576300DA53AE /* Network.c */,
+				DD3ABA932B69576300DA53AE /* Network.h */,
+			);
+			name = Network;
+			sourceTree = "<group>";
+		};
+		DD3ABA8C2B6956B000DA53AE /* ReloadServer */ = {
+			isa = PBXGroup;
+			children = (
+				DD3ABA8D2B6956C400DA53AE /* ReloadClient.cpp */,
+				DD3ABA8E2B6956C500DA53AE /* ReloadClient.h */,
+			);
+			name = ReloadServer;
 			sourceTree = "<group>";
 		};
 		E9E601C3233B098900B21FD6 /* Darwin */ = {
@@ -1186,7 +1201,6 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
-				B2D4B7BE29FA9A7400E95E79 /* ShaderServer */,
 				B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */,
 				EDA02B87291D01570067A459 /* IVisibilityBuffer.h */,
 				ED2B119E2912F96500688D30 /* VibilityBuffer */,
@@ -1223,6 +1237,7 @@
 		EA463CEC1EF81FC5005AC8C7 /* Common_3 */ = {
 			isa = PBXGroup;
 			children = (
+				DD3ABA8A2B69569F00DA53AE /* Tools */,
 				E9F5E30B23446A500036861A /* Core */,
 				EA463CDC1EF81FC5005AC8C7 /* OS */,
 				EA463CE01EF81FC5005AC8C7 /* Renderer */,
@@ -1329,18 +1344,18 @@
 				B231A25323F40207006D7450 /* ProfilerHTML.h in Headers */,
 				559C35F42716EBCD00823211 /* Config.h in Headers */,
 				654D979521E922F400113964 /* Rig.h in Headers */,
+				DD3ABA912B6956C500DA53AE /* ReloadClient.h in Headers */,
 				5C172F50214148840074EE71 /* IGraphics.h in Headers */,
 				2683447F29783D5E00F4F318 /* debug.h in Headers */,
 				268344492978343E00F4F318 /* IFileSystem.h in Headers */,
 				B24325212874829800B1A081 /* IMiddleware.h in Headers */,
 				B243250A28747FE900B1A081 /* GPUConfig.h in Headers */,
-				6459D0582B59A9AC007D1194 /* ShaderServer.h in Headers */,
 				ED609567286F36D500331537 /* UnixThreadID.h in Headers */,
 				ED609563286F36D500331537 /* Atomics.h in Headers */,
 				2683446929783D5E00F4F318 /* bits.h in Headers */,
 				B243251F2874829800B1A081 /* ICameraController.h in Headers */,
 				5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */,
-				B2D4B7C429FA9A7400E95E79 /* Network.h in Headers */,
+				DD3ABA962B69576300DA53AE /* Network.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
 				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
 				55E0CEFD27FEF2F300A60EF1 /* bstrlib.h in Headers */,
@@ -1513,13 +1528,13 @@
 				2683447A29783D5E00F4F318 /* xxhash.c in Sources */,
 				55E0CEFC27FEF2F300A60EF1 /* bstrlib.c in Sources */,
 				2683448529783D5E00F4F318 /* threading.c in Sources */,
-				B2D4B7C329FA9A7400E95E79 /* Network.c in Sources */,
 				2683449829783D9B00F4F318 /* huf_decompress_amd64.S in Sources */,
 				2683443A297831F800F4F318 /* lz4.c in Sources */,
 				654D97BA21E92F8A00113964 /* ClipController.cpp in Sources */,
 				2683446D29783D5E00F4F318 /* fse_decompress.c in Sources */,
 				B274E4BD27DE57FE00670028 /* CPUConfig.cpp in Sources */,
 				B23498B52693B83600504010 /* ldblib.c in Sources */,
+				DD3ABA902B6956C500DA53AE /* ReloadClient.cpp in Sources */,
 				5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */,
 				B23498972693B83600504010 /* lvm.c in Sources */,
 				2683448129783D5E00F4F318 /* error_private.c in Sources */,
@@ -1564,6 +1579,7 @@
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
 				55E0CF0927FEF32500A60EF1 /* Algorithms.c in Sources */,
 				B23498552693B79000504010 /* LuaSystem.cpp in Sources */,
+				DD3ABA952B69576300DA53AE /* Network.c in Sources */,
 				B23498B12693B83600504010 /* lstate.c in Sources */,
 				654D97BC21E92F9100113964 /* Rig.cpp in Sources */,
 				5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */,
@@ -1572,7 +1588,6 @@
 				B234988B2693B83600504010 /* loslib.c in Sources */,
 				B234989B2693B83600504010 /* lparser.c in Sources */,
 				81856F07229D729000F3A92B /* (null) in Sources */,
-				B2D4B7C629FA9A7400E95E79 /* ShaderServer.cpp in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
 				B22CEE9325D682460062036A /* PickRenderingApi.cpp in Sources */,
 				81856F09229D729000F3A92B /* (null) in Sources */,
@@ -1640,7 +1655,6 @@
 				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B23498962693B83600504010 /* lvm.c in Sources */,
 				5C5582F621413D550019960B /* MemoryTracking.c in Sources */,
-				B2D4B7C529FA9A7400E95E79 /* ShaderServer.cpp in Sources */,
 				B234982B2693B72500504010 /* UI.cpp in Sources */,
 				2683447C29783D5E00F4F318 /* zstd_common.c in Sources */,
 				B23498942693B83600504010 /* lmem.c in Sources */,
@@ -1662,7 +1676,7 @@
 				B2432510287480BC00B1A081 /* GPUConfig.cpp in Sources */,
 				2683449C29783D9B00F4F318 /* zstd_decompress.c in Sources */,
 				B23498632693B7EC00504010 /* FontSystem.cpp in Sources */,
-				B2D4B7C229FA9A7400E95E79 /* Network.c in Sources */,
+				DD3ABA8F2B6956C500DA53AE /* ReloadClient.cpp in Sources */,
 				2683446A29783D5E00F4F318 /* entropy_common.c in Sources */,
 				B23498A62693B83600504010 /* lcode.c in Sources */,
 				B23498A02693B83600504010 /* luac.c in Sources */,
@@ -1703,6 +1717,7 @@
 				E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */,
 				B23498C22693B83600504010 /* llex.c in Sources */,
 				B23498BE2693B83600504010 /* lcorolib.c in Sources */,
+				DD3ABA942B69576300DA53AE /* Network.c in Sources */,
 				B234984D2693B77E00504010 /* imgui_draw.cpp in Sources */,
 				2683449A29783D9B00F4F318 /* zstd_decompress_block.c in Sources */,
 				B2DE327827ACBD4A00FB8676 /* WindowSystem.cpp in Sources */,

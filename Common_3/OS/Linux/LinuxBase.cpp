@@ -256,8 +256,8 @@ void setupPlatformUI(int32_t width, int32_t height)
 	// MICROPROFILER UI
 	toggleProfilerMenuUI(true);
 
-    extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
-	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
+    extern void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
@@ -555,8 +555,8 @@ int LinuxMain(int argc, char** argv, IApp* app)
 			togglePlatformUI(); 
 		}
 
-		extern bool platformShaderServerShouldQuit(void);
-		if (platformShaderServerShouldQuit())
+		extern bool platformReloadClientShouldQuit(void);
+		if (platformReloadClientShouldQuit())
 			gQuit = true;
 
 #ifdef AUTOMATED_TESTING

@@ -38,7 +38,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 DEFAULT_PORT = 6543
 LOG_PREFIX = "ShaderServer [HOST]"
 CURRENT_SCRIPT = Path(__file__).absolute()
-FSL = CURRENT_SCRIPT.parent.parent / 'fsl.py'
+FSL = CURRENT_SCRIPT.parent.parent / 'ForgeShadingLanguage' / 'fsl.py'
 GLOBAL_MUTEX_NAME = 'ShaderServerGlobalMutex'
 LOGGER = None
 

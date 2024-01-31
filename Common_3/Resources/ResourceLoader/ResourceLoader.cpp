@@ -61,7 +61,7 @@
 
 #define CGLTF_IMPLEMENTATION
 #include "ThirdParty/OpenSource/cgltf/cgltf.h"
-#include "../../Renderer/ShaderServer/ShaderServer.h"
+#include "../../Tools/ReloadServer/ReloadClient.h"
 
 // If facing strange gfx issues, corruption, GPU hangs, enable this for verbose logging of resource loading
 #define RESOURCE_LOADER_VERBOSE 0
@@ -3972,7 +3972,7 @@ static bool load_shader_stage_byte_code(
 
 	void* pCachedByteCode = NULL;
 	uint32_t cachedByteCodeSize = 0;
-	const bool result = platformShaderServerGetBinary(binaryShaderPath, &pCachedByteCode, &cachedByteCodeSize)
+	const bool result = platformReloadClientGetShaderBinary(binaryShaderPath, &pCachedByteCode, &cachedByteCodeSize)
 		? fsOpenStreamFromMemory(pCachedByteCode, cachedByteCodeSize, FM_READ, false, &binaryFileStream)
 		: fsOpenStreamFromPath(RD_SHADER_BINARIES, binaryShaderPath, FM_READ, &binaryFileStream);
 

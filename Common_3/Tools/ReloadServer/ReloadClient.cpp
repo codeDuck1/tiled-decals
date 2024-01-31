@@ -30,8 +30,8 @@ How ShaderServer works:
 	4. ShaderServer daemon loads the cached `fsl.py` args from the directories sent by App
 	5. ShaderServer daemon recompiles shaders using cached args and uploads modified shaders back to App
 	6. App caches uploaded shaders and sets `gClient.mDidReload`
-	7. On next call to `App.update`, `platformShaderServerShouldQuit` calls `requestReload(ReloadDesc{ RELOAD_TYPE_SHADER })` (and shader-reloading is enabled again)
-	8. When shaders are reloaded, `platformShaderServerGetBinary` checks if the given path was updated and provides the new shader bytecode
+	7. On next call to `App.update`, `platformReloadClientShouldQuit` calls `requestReload(ReloadDesc{ RELOAD_TYPE_SHADER })` (and shader-reloading is enabled again)
+	8. When shaders are reloaded, `platformReloadClientGetShaderBinary` checks if the given path was updated and provides the new shader bytecode
 	9. Shader changes are now visible in App
 
 If an error occurs on the device:
@@ -46,8 +46,8 @@ If an error occurs on the host:
 
 #include <string.h>
 
-#include "Network.h"
-#include "ShaderServer.h"
+#include "../Network/Network.h"
+#include "ReloadClient.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"
@@ -95,12 +95,12 @@ static bool isLittleEndian()
 #define SHADER_SERVER_FILE "shader-server.txt"
 
 #if defined(LINUX) || defined(TARGET_MACOS) || defined(TARGET_IOS) || defined(TARGET_IOS_SIMULATOR)
-	#define DAEMON_CMD "Common_3/Tools/ForgeShadingLanguage/server/server.sh"
+	#define DAEMON_CMD "Common_3/Tools/ReloadServer/ReloadServer.sh"
 #else
-	#define DAEMON_CMD "Common_3\\Tools\\ForgeShadingLanguage\\server\\server.bat"
+	#define DAEMON_CMD "Common_3\\Tools\\ReloadServer\\ReloadServer.bat"
 #endif
 
-typedef struct ShaderClient
+typedef struct ReloadClient
 {
 	SocketAddr mAddr;
 	Mutex mLock;
@@ -121,9 +121,9 @@ typedef struct ShaderClient
 	// Therefore max size of the entire file is 5 * (FS_MAX_PATH + 2).
 	static constexpr int ExpectedLineCount = 5;
 	char mShaderServerFileBuf[ExpectedLineCount * (FS_MAX_PATH + 2)];
-} ShaderClient;
+} ReloadClient;
 
-static ShaderClient gClient{};
+static ReloadClient gClient{};
 
 #if defined(AUTOMATED_TESTING)
 uint32_t gShaderServerRequestRecompileAfter = 0;
@@ -180,13 +180,13 @@ static bool readShaderServerFile()
 	struct SplitData {
 		bstring* contents;
 		uint32_t lineCount;
-		const char* lines[ShaderClient::ExpectedLineCount];
+		const char* lines[ReloadClient::ExpectedLineCount];
 	};
 	SplitData splitData = { &contents, 0, {} };
 	int ret = bsplitcb(&contents, '\n', 0, [](void* param, int ofs, int len){
 		if (len) {
 			SplitData* data = (SplitData*)param;
-			if (data->lineCount >= ShaderClient::ExpectedLineCount) {
+			if (data->lineCount >= ReloadClient::ExpectedLineCount) {
 				return -1;
 			}
 			char* line = bdataofs(data->contents, ofs);
@@ -199,7 +199,7 @@ static bool readShaderServerFile()
 		return 0;
 	}, &splitData);
 
-	if (ret == -1 || splitData.lineCount != ShaderClient::ExpectedLineCount)
+	if (ret == -1 || splitData.lineCount != ReloadClient::ExpectedLineCount)
 	{
 		LOGF(
 			eERROR, 
@@ -405,19 +405,15 @@ static void requestRecompileThreadFunc(void* userdata)
 
 #ifdef SHADER_SERVER_AUTO_START_ENABLED
 
+#include "../../Utilities/Interfaces/IToolFileSystem.h"
+
 // NOTE: This can also be done with IDE properties/build-time macros, but that ends up being
 // quite ugly, difficult to understand, and far away from this code that needs it.
-// If ShaderServer.cpp is ever moved, this needs to be updated.
+// If ReloadClient.cpp is ever moved, this needs to be updated.
 #define THE_FORGE_ROOT_DIR  __FILE__ "/../../../.."
 
 #define THE_FORGE_PYTHON_PATH		"Tools/python-3.6.0-embed-amd64/python.exe"
-#define SHADER_SERVER_SCRIPT_PATH	"Common_3/Tools/ForgeShadingLanguage/server/server.py"
-
-#ifdef _WINDOWS
-#define PATH_ESCAPE "\""
-#else
-#define PATH_ESCAPE
-#endif
+#define SHADER_SERVER_SCRIPT_PATH	"Common_3/Tools/ReloadServer/ReloadServer.py"
 
 typedef enum ShaderServerAction {
     SHADER_SERVER_ACTION_START,
@@ -427,41 +423,47 @@ typedef enum ShaderServerAction {
 void platformStartStopShaderServerOnHost(ShaderServerAction action)
 {
     const bool kill = action == SHADER_SERVER_ACTION_KILL;
-
+	 
+	char rootTheForge[FS_MAX_PATH] = {};
+	fsNormalizePath(THE_FORGE_ROOT_DIR, '/', rootTheForge);
+	
 #ifdef _WINDOWS
-    const char* python = THE_FORGE_ROOT_DIR "/" THE_FORGE_PYTHON_PATH;
+	char python[FS_MAX_PATH] = {};
+	fsAppendPathComponent(rootTheForge, THE_FORGE_PYTHON_PATH, python);
 #else
     const char* python = "python3";
 #endif
 
+	char scriptPath[FS_MAX_PATH] = {};
+	fsAppendPathComponent(rootTheForge, SHADER_SERVER_SCRIPT_PATH, scriptPath);
+	
     char port[64] = {};
     snprintf(port, sizeof(port), "%u", gClient.mPort);
 
     const char* args[] = {
-        PATH_ESCAPE THE_FORGE_ROOT_DIR "/" SHADER_SERVER_SCRIPT_PATH PATH_ESCAPE,
+		scriptPath,
         kill ? "--kill" : "--daemon",
         "--port", 
         port
     };
 	
     const char* outputFilename = kill ? "ShaderServerKill.txt" : "ShaderServerStart.txt";
-	char outputPathBuf[FS_MAX_PATH+1];
-    bstring outputPath = bemptyfromarr(outputPathBuf);
-	bcatcstr(&outputPath, fsGetResourceDirectory(RD_DEBUG));
-	bcatcstr(&outputPath, "/");
-	bcatcstr(&outputPath, outputFilename);
+	
+	char outputPath[FS_MAX_PATH] = {};
+	fsAppendPathComponent(fsGetResourceDirectory(RD_DEBUG), outputFilename, outputPath);
 
-    int ret = systemRun(python, args, sizeof(args)/sizeof(args[0]), bdata(&outputPath));
+    int ret = systemRun(python, args, sizeof(args)/sizeof(args[0]), outputPath);
     if (ret != 0)
     {
         FileStream fs;
         if (fsOpenStreamFromPath(RD_DEBUG, outputFilename, FM_READ, &fs)) {
 
             ssize_t size = fsGetStreamFileSize(&fs);            
-            char* output = (char*)tf_malloc(size);
+            char* output = (char*)tf_malloc(size + 1);
             size_t nRead = fsReadFromStream(&fs, (void*)output, (size_t)size);
             fsCloseStream(&fs);
             ASSERT(nRead == (size_t)size);
+            output[size] = '\0';
             const char* action = kill ? "killing" : "starting";
             LOGF(eERROR, "Error %s the ShaderServer process:\n%s\n", action, output);
             tf_free(output);
@@ -471,7 +473,7 @@ void platformStartStopShaderServerOnHost(ShaderServerAction action)
 
 #endif
 
-bool platformInitShaderServer(void)
+bool platformInitReloadClient(void)
 {
 	if (!initNetwork())
 	{
@@ -516,7 +518,7 @@ bool platformInitShaderServer(void)
 	return true;
 }
 
-void platformExitShaderServer()
+void platformExitReloadClient()
 {
     if (!gClient.mDidInit) 
     {
@@ -539,10 +541,10 @@ void platformExitShaderServer()
 
 	exitNetwork();
 
-	memset(&gClient, 0, sizeof(ShaderClient));
+	memset(&gClient, 0, sizeof(ReloadClient));
 }
 
-void platformShaderServerRequestRecompile()
+void platformReloadClientRequestShaderRecompile()
 {
 	if (tfrg_atomic32_cas_relaxed(&gClient.mIsReloading, 0, 1) == 1) 
 	{
@@ -560,7 +562,7 @@ void platformShaderServerRequestRecompile()
 	}
 }
 
-bool platformShaderServerGetBinary(const char* path, void** pByteCode, uint32_t* pByteCodeSize)
+bool platformReloadClientGetShaderBinary(const char* path, void** pByteCode, uint32_t* pByteCodeSize)
 {    
     if (!gClient.mDidInit) 
     {
@@ -604,13 +606,13 @@ bool platformShaderServerGetBinary(const char* path, void** pByteCode, uint32_t*
 // NOTE: Since `requestReload` is not thread safe, this function allows us to 
 // call `requestReload` on the main thread when shaders have been uploaded,
 // and exit the application when testing (by returning true).
-bool platformShaderServerShouldQuit(void)
+bool platformReloadClientShouldQuit(void)
 {
 #if defined(AUTOMATED_TESTING)
 	static uint32_t nFrames = 0;
 	if (gShaderServerRequestRecompileAfter != 0 && ++nFrames == gShaderServerRequestRecompileAfter) 
 	{
-		platformShaderServerRequestRecompile();
+		platformReloadClientRequestShaderRecompile();
 	}
 #endif
 
@@ -638,7 +640,7 @@ bool platformShaderServerShouldQuit(void)
 	return false;
 }
 
-void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent)
+void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderComponent)
 {
 	if (!gClient.mDidInit)
 	{
@@ -647,7 +649,7 @@ void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderCompon
 
 	ButtonWidget shaderReload;
 	UIWidget* pShaderReload = uiCreateComponentWidget(pReloadShaderComponent, "Reload shaders", &shaderReload, WIDGET_TYPE_BUTTON);
-	uiSetWidgetOnEditedCallback(pShaderReload, nullptr, [](void* pUserData) { platformShaderServerRequestRecompile(); });
+	uiSetWidgetOnEditedCallback(pShaderReload, nullptr, [](void* pUserData) { platformReloadClientRequestShaderRecompile(); });
 	REGISTER_LUA_WIDGET(pShaderReload);
 
 	gClient.pReloadShaderComponent = pReloadShaderComponent;
@@ -656,7 +658,7 @@ void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderCompon
 		DefaultInputActions::RELOAD_SHADERS,
 		[](InputActionContext* ctx)
 		{
-			platformShaderServerRequestRecompile();
+			platformReloadClientRequestShaderRecompile();
 			return true;
 		}
 	};

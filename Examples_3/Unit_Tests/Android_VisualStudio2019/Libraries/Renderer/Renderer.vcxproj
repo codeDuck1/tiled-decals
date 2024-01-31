@@ -20,10 +20,10 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.c" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Tools\Network\Network.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.h" />
@@ -35,9 +35,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\OpenGLES\GLESContextCreator.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\Network.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Renderer\ShaderServer\ShaderServer.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Tools\Network\Network.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OS\OS.vcxproj">

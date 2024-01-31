@@ -25,7 +25,7 @@
 #include "../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../Utilities/Interfaces/ILog.h"
 #include "../Utilities/Interfaces/IThread.h"
-#include "../Renderer/ShaderServer/Network.h"
+#include "../Tools/Network/Network.h"
 #include "../Utilities/Threading/Atomics.h"
 #include "Interfaces/IUI.h"
 

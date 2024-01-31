@@ -346,8 +346,8 @@ void setupPlatformUI(int32_t width, int32_t height)
 	// MICROPROFILER UI
 	toggleProfilerMenuUI(true);
 
-	extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
-	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
+	extern void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
@@ -786,8 +786,8 @@ char benchmarkOutput[1024] = { "\0" };
 		togglePlatformUI(); 
 	}
 
-	extern bool platformShaderServerShouldQuit(void);
-	if (platformShaderServerShouldQuit())
+	extern bool platformReloadClientShouldQuit(void);
+	if (platformReloadClientShouldQuit())
 	{
 		for (ForgeNSWindow* window in [NSApplication sharedApplication].windows)
 		{

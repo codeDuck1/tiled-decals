@@ -411,8 +411,8 @@ void setupPlatformUI(int32_t width, int32_t height)
 	// MICROPROFILER UI
 	toggleProfilerMenuUI(true);
 
-    extern void platformShaderServerAddReloadShadersButton(UIComponent* pReloadShaderComponent);
-	platformShaderServerAddReloadShadersButton(pReloadShaderComponent);
+    extern void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderComponent);
+	platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 
 	gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
 
@@ -801,8 +801,8 @@ int AndroidMain(void* param, IApp* app)
 			togglePlatformUI();
 		}
 
-		extern bool platformShaderServerShouldQuit(void);
-		if (platformShaderServerShouldQuit())
+		extern bool platformReloadClientShouldQuit(void);
+		if (platformReloadClientShouldQuit())
 		{
 			ANativeActivity_finish(android_app->activity);
 			pApp->mSettings.mQuit = true;
