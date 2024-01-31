@@ -138,8 +138,6 @@
 		81856F0F229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		81856F11229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		81856F14229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		95E45DD22899C95000F5EB31 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */; };
-		95E45DD32899C95000F5EB31 /* DependencyTracking.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */; };
 		9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48627DE563100670028 /* impl_aarch64_iOS.c */; };
 		AC697E102B51727700ADF31C /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC697E0F2B51727700ADF31C /* RemoteControl.cpp */; };
 		ACA65F0F2B63EF57001C0602 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC697E0F2B51727700ADF31C /* RemoteControl.cpp */; };
@@ -445,7 +443,6 @@
 		7F6EFFD52A93D78100981E7B /* Release_MacOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release_MacOS.xcconfig; path = "../../../../Common_3/IDE/XCode Build Configs/Release_MacOS.xcconfig"; sourceTree = "<group>"; };
 		7F6EFFD62A93D78100981E7B /* CommonSettingsDebug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = CommonSettingsDebug.xcconfig; path = "../../../../Common_3/IDE/XCode Build Configs/CommonSettingsDebug.xcconfig"; sourceTree = "<group>"; };
 		7F6EFFD72A93D78100981E7B /* TF_Lib_Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = TF_Lib_Shared.xcconfig; path = "../../../../Common_3/IDE/XCode Build Configs/TF_Lib_Shared.xcconfig"; sourceTree = "<group>"; };
-		95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = DependencyTracking.cpp; sourceTree = "<group>"; };
 		997EE4D52A37F34600FB75C1 /* GameKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameKit.framework; path = System/Library/Frameworks/GameKit.framework; sourceTree = SDKROOT; };
 		997EE4DC2A37F38500FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
 		AC697E0F2B51727700ADF31C /* RemoteControl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = RemoteControl.cpp; path = ../Application/RemoteControl.cpp; sourceTree = "<group>"; };
@@ -1193,7 +1190,6 @@
 				B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */,
 				EDA02B87291D01570067A459 /* IVisibilityBuffer.h */,
 				ED2B119E2912F96500688D30 /* VibilityBuffer */,
-				95E45DD12899C95000F5EB31 /* DependencyTracking.cpp */,
 				B243250F287480BC00B1A081 /* GPUConfig.cpp */,
 				B243250928747FE900B1A081 /* GPUConfig.h */,
 				55EF1A5926E0E99100880C04 /* GraphicsConfig.h */,
@@ -1500,7 +1496,6 @@
 				B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */,
 				B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */,
 				EDA02B86291D01440067A459 /* VisibilityBuffer.cpp in Sources */,
-				95E45DD32899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
 				E98584E72334397C00692529 /* SystemRun.c in Sources */,
 				E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */,
 				2683447529783D5E00F4F318 /* debug.c in Sources */,
@@ -1648,7 +1643,6 @@
 				B2D4B7C529FA9A7400E95E79 /* ShaderServer.cpp in Sources */,
 				B234982B2693B72500504010 /* UI.cpp in Sources */,
 				2683447C29783D5E00F4F318 /* zstd_common.c in Sources */,
-				95E45DD22899C95000F5EB31 /* DependencyTracking.cpp in Sources */,
 				B23498942693B83600504010 /* lmem.c in Sources */,
 				55E0CF0827FEF32500A60EF1 /* Algorithms.c in Sources */,
 				5C3EDDB8247873A3003C9434 /* MetalRaytracing.mm in Sources */,

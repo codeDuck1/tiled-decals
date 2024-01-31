@@ -3154,16 +3154,12 @@ void mtl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Sha
 		pShaderProgram->mTessellation = pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone;
 	}
 
-	addShaderDependencies(pShaderProgram, pDesc);
-
 	*ppShaderProgram = pShaderProgram;
 }
 
 void mtl_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
 	ASSERT(pShaderProgram);
-
-	removeShaderDependencies(pShaderProgram);
 
 	pShaderProgram->pVertexShader = nil;
 	pShaderProgram->pFragmentShader = nil;
@@ -3472,8 +3468,6 @@ void mtl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSig
 		}] mutableCopy];
 	}
 
-	addRootSignatureDependencies(pRootSignature, pRootSignatureDesc);
-
 	*ppRootSignature = pRootSignature;
 	arrfree(shaderResources);
 	shfree(staticSamplerMap);
@@ -3483,8 +3477,6 @@ void mtl_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
 	ASSERT(pRenderer);
 	ASSERT(pRootSignature);
-
-	removeRootSignatureDependencies(pRootSignature);
 
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
@@ -3737,15 +3729,11 @@ void mtl_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** 
 			ASSERT(false);    // unknown pipeline type
 			break;
 	}
-
-	addPipelineDependencies(*ppPipeline, pDesc);
 }
 
 void mtl_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
 	ASSERT(pPipeline);
-
-	removePipelineDependencies(pPipeline);
 
 	pPipeline->pRenderPipelineState = nil;
 	pPipeline->pComputePipelineState = nil;

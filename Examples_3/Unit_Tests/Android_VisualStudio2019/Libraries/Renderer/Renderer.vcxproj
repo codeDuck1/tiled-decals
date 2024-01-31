@@ -12,7 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\DependencyTracking.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GPUConfig.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\PickRenderingApi.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\OpenGLES\EGLContextCreator.cpp" />

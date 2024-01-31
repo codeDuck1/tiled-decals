@@ -1660,16 +1660,12 @@ void gl_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 
 	createPipelineReflection(pShaderProgram->pReflection->mStageReflections, 1, pShaderProgram->pReflection);
 
-	addShaderDependencies(pShaderProgram, pDesc);
-
 	*ppShaderProgram = pShaderProgram;
 }
 
 void gl_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
 	UNREF_PARAM(pRenderer);
-
-	removeShaderDependencies(pShaderProgram);
 
 	CHECK_GLRESULT(glDeleteProgram(pShaderProgram->mGLES.mProgram));
 
@@ -2197,8 +2193,6 @@ void gl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		}
 	}
 
-	addRootSignatureDependencies(pRootSignature, pRootSignatureDesc);
-
 	*ppRootSignature = pRootSignature;
 	arrfree(shaderResources);
 	arrfree(uboVariableSizes);
@@ -2207,8 +2201,6 @@ void gl_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 void gl_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
-	removeRootSignatureDependencies(pRootSignature);
-
 	shfree(pRootSignature->pDescriptorNameToIndexMap);
 	SAFE_FREE(pRootSignature);
 }
@@ -2411,16 +2403,12 @@ void gl_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 	}
 
 	addGraphicsPipeline(pRenderer, &pDesc->mGraphicsDesc, ppPipeline);
-
-	addPipelineDependencies(*ppPipeline, pDesc);
 }
 
 void gl_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
-
-	removePipelineDependencies(pPipeline);
 
 	if (pPipeline->mGLES.pVAOState)
     {

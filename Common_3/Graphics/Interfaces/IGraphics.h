@@ -246,26 +246,6 @@ typedef struct DescriptorSet      DescriptorSet;
 typedef struct DescriptorIndexMap DescriptorIndexMap;
 typedef struct PipelineCache      PipelineCache;
 
-#ifdef ENABLE_DEPENDENCY_TRACKER
-typedef struct
-{
-	Shader* key;
-	int value;
-} ShaderDependencyNode;
-
-typedef struct
-{
-	RootSignature* key;
-	int value;
-} RootSignatureDependencyNode;
-
-typedef struct
-{
-	Pipeline* key;
-	int value;
-} PipelineDependencyNode;
-#endif
-
 // Raytracing
 typedef struct Raytracing            Raytracing;
 typedef struct RaytracingHitGroup    RaytracingHitGroup;
@@ -1694,11 +1674,6 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
 	};
 #endif
 
-#ifdef ENABLE_DEPENDENCY_TRACKER
-	ShaderDependencyNode* pShaderDependencies;
-	PipelineDependencyNode* pPipelineDependencies;
-#endif
-
 } RootSignature;
 #if defined(VULKAN)
 COMPILE_ASSERT(sizeof(RootSignature) <= 72 * sizeof(uint64_t));
@@ -2335,10 +2310,6 @@ typedef struct Shader
 #endif
 	PipelineReflection* pReflection;
 
-#ifdef ENABLE_DEPENDENCY_TRACKER
-	RootSignatureDependencyNode* pRootSignatureDependencies;
-#endif
-
 } Shader;
 
 typedef struct BlendStateDesc
@@ -2568,10 +2539,6 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
 	};
-#endif
-
-#ifdef ENABLE_DEPENDENCY_TRACKER
-	RootSignatureDependencyNode* pRootSignatureDependencies;
 #endif
 
 } Pipeline;
@@ -3362,22 +3329,6 @@ typedef struct QueuePresentDesc
 #define DECLARE_RENDERER_FUNCTION(ret, name, ...)                     \
 	typedef ret(FORGE_CALLCONV* name##Fn)(__VA_ARGS__); \
 	FORGE_RENDERER_API extern name##Fn       name;
-#endif
-
-#ifdef ENABLE_DEPENDENCY_TRACKER
-FORGE_RENDERER_API void removeShaderDependencies(Shader* pShaderProgram);
-FORGE_RENDERER_API void removeRootSignatureDependencies(RootSignature* pRootSignature);
-FORGE_RENDERER_API void removePipelineDependencies(Pipeline* pPipeline);
-FORGE_RENDERER_API void addShaderDependencies(Shader* pShaderProgram, const BinaryShaderDesc*);
-FORGE_RENDERER_API void addRootSignatureDependencies(RootSignature* pRootSignature, const RootSignatureDesc* pRootSignatureDesc);
-FORGE_RENDERER_API void addPipelineDependencies(Pipeline* pPipeline, const PipelineDesc* pPipelineDesc);
-#else
-#define removeShaderDependencies(...)
-#define removeRootSignatureDependencies(...)
-#define removePipelineDependencies(...)
-#define addShaderDependencies(...)
-#define addRootSignatureDependencies(...)
-#define addPipelineDependencies(...)
 #endif
 
 // clang-format off

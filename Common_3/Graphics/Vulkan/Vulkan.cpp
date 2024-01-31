@@ -6084,8 +6084,6 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 
 	createPipelineReflection(stageReflections, counter, pShaderProgram->pReflection);
 
-	addShaderDependencies(pShaderProgram, pDesc);
-
 #if defined(QUEST_VR)
 	pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
 #endif
@@ -6095,8 +6093,6 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
 
 void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
-	removeShaderDependencies(pShaderProgram);
-
 	ASSERT(pRenderer);
 
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
@@ -6566,8 +6562,6 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 		}
 	}
 
-	addRootSignatureDependencies(pRootSignature, pRootSignatureDesc);
-
 	*ppRootSignature = pRootSignature;
 	for (uint32_t i = 0; i < kMaxLayoutCount; ++i)
 	{
@@ -6581,8 +6575,6 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
 
 void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
-	removeRootSignatureDependencies(pRootSignature);
-
 	for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
 	{
 		if (pRootSignature->mVk.mDescriptorSetLayouts[i] != pRenderer->mVk.pEmptyDescriptorSetLayout)
@@ -7005,8 +6997,6 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 	// Both members in union have pShaderProgram at same offset
 	(*ppPipeline)->mVk.mShaderStages = pDesc->mComputeDesc.pShaderProgram->mStages;
 #endif
-	addPipelineDependencies(*ppPipeline, pDesc);
-
 	if (*ppPipeline && pDesc->pName)
 	{
 		setPipelineName(pRenderer, *ppPipeline, pDesc->pName);
@@ -7015,8 +7005,6 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
 
 void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
-	removePipelineDependencies(pPipeline);
-
 	ASSERT(pRenderer);
 	ASSERT(pPipeline);
 	ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
