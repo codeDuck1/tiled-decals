@@ -23,382 +23,380 @@
  */
 
 #include "ThreadSystem.h"
-#include "Atomics.h"
-#include "../Interfaces/IThread.h"
-#include "../Interfaces/ILog.h"
-#include "../Interfaces/ITime.h"
+
 #include "../ThirdParty/OpenSource/Nothings/stb_ds.h"
+
+#include "../Interfaces/ILog.h"
+#include "../Interfaces/IThread.h"
+#include "../Interfaces/ITime.h"
+
+#include "Atomics.h"
 
 #define OPTIMAL_TASK_SLOTS_COUNT 128
 
 struct ThreadSystemTask
 {
-	TaskFunc func;
-	void*    user;
+    TaskFunc func;
+    void*    user;
 };
 
 struct ThreadSystemData
 {
-	Mutex mutex;
+    Mutex mutex;
 
-	// const
-	const char* name;
-	uint64_t    threadCount;
+    // const
+    const char* name;
+    uint64_t    threadCount;
 
-	// [threadCount]
-	ThreadHandle* threads;
+    // [threadCount]
+    ThreadHandle* threads;
 
-	// Protected by mutex
-	// TODO optimize queued task IO
-	struct ThreadSystemTask* tasks;
-	uint64_t                 tasksTaken;
-	uint64_t                 tasksQueued;
-	ConditionVariable        conditionTasks;
-	ConditionVariable        conditionIsIdle;
-	tfrg_atomic32_t          activatedThreadCount_Atomic;
-	uint32_t                 idleThreadCount;
-	//
+    // Protected by mutex
+    // TODO optimize queued task IO
+    struct ThreadSystemTask* tasks;
+    uint64_t                 tasksTaken;
+    uint64_t                 tasksQueued;
+    ConditionVariable        conditionTasks;
+    ConditionVariable        conditionIsIdle;
+    tfrg_atomic32_t          activatedThreadCount_Atomic;
+    uint32_t                 idleThreadCount;
+    //
 
-	tfrg_atomic32_t references_Atomic;
+    tfrg_atomic32_t references_Atomic;
 
-	bool stopAbandon; // stop even if tasks are scheduled
-	bool stop;
+    bool stopAbandon; // stop even if tasks are scheduled
+    bool stop;
 };
 
 static void threadSystemCleanup(struct ThreadSystemData* t)
 {
-	ASSERT(tfrg_atomic32_load_relaxed(&t->references_Atomic) == 0);
+    ASSERT(tfrg_atomic32_load_relaxed(&t->references_Atomic) == 0);
 
-	destroyMutex(&t->mutex);
-	destroyConditionVariable(&t->conditionTasks);
-	destroyConditionVariable(&t->conditionIsIdle);
+    destroyMutex(&t->mutex);
+    destroyConditionVariable(&t->conditionTasks);
+    destroyConditionVariable(&t->conditionIsIdle);
 
-	arrfree(t->tasks);
-	tf_free(t);
+    arrfree(t->tasks);
+    tf_free(t);
 }
 
-static inline void acquireThreadSystemHandle(struct ThreadSystemData* t)
-{
-	tfrg_atomic32_add_relaxed(&t->references_Atomic, 1);
-}
+static inline void acquireThreadSystemHandle(struct ThreadSystemData* t) { tfrg_atomic32_add_relaxed(&t->references_Atomic, 1); }
 
 static inline void releaseThreadSystemHandle(struct ThreadSystemData* t)
 {
-	uint64_t threadCount = tfrg_atomic32_add_relaxed(&t->references_Atomic, -1);
-	if (threadCount == 1)
-		threadSystemCleanup(t);
+    uint64_t threadCount = tfrg_atomic32_add_relaxed(&t->references_Atomic, -1);
+    if (threadCount == 1)
+        threadSystemCleanup(t);
 }
 
 static struct ThreadSystemTask getTask(struct ThreadSystemData* t, uint64_t tid)
 {
-	struct ThreadSystemTask task = { 0 };
+    struct ThreadSystemTask task = { 0 };
 
-	if (t->stopAbandon)
-		return task;
+    if (t->stopAbandon)
+        return task;
 
-	acquireMutex(&t->mutex);
+    acquireMutex(&t->mutex);
 
-	bool idleSet = false;
+    bool idleSet = false;
 
-	for (;;)
-	{
-		if (t->tasksTaken < t->tasksQueued)
-		{
-			task = t->tasks[t->tasksTaken++];
-			break;
-		}
+    for (;;)
+    {
+        if (t->tasksTaken < t->tasksQueued)
+        {
+            task = t->tasks[t->tasksTaken++];
+            break;
+        }
 
-		if (t->stop)
-			break;
+        if (t->stop)
+            break;
 
-		if (!idleSet && tid != UINT64_MAX)
-		{
-			idleSet = true;
-			++t->idleThreadCount;
-		}
-		wakeAllConditionVariable(&t->conditionIsIdle);
-		waitConditionVariable(&t->conditionTasks, &t->mutex, TIMEOUT_INFINITE);
-	}
+        if (!idleSet && tid != UINT64_MAX)
+        {
+            idleSet = true;
+            ++t->idleThreadCount;
+        }
+        wakeAllConditionVariable(&t->conditionIsIdle);
+        waitConditionVariable(&t->conditionTasks, &t->mutex, TIMEOUT_INFINITE);
+    }
 
-	if (idleSet)
-		--t->idleThreadCount;
+    if (idleSet)
+        --t->idleThreadCount;
 
-	uint64_t scheduledCount = t->tasksQueued - t->tasksTaken;
-	if (t->tasksTaken > scheduledCount * 3)
-	{
-		if (scheduledCount)
-		{
-			memcpy(t->tasks, t->tasks + t->tasksTaken, scheduledCount * sizeof task); //-V595
-		}
+    uint64_t scheduledCount = t->tasksQueued - t->tasksTaken;
+    if (t->tasksTaken > scheduledCount * 3)
+    {
+        if (scheduledCount)
+        {
+            memcpy(t->tasks, t->tasks + t->tasksTaken, scheduledCount * sizeof task); //-V595
+        }
 
-		t->tasksQueued -= t->tasksTaken;
-		t->tasksTaken = 0;
-	}
+        t->tasksQueued -= t->tasksTaken;
+        t->tasksTaken = 0;
+    }
 
-	size_t arrayLimit = arrlenu(t->tasks); //-V595
-	if (arrayLimit > OPTIMAL_TASK_SLOTS_COUNT * 2)
-		arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
+    size_t arrayLimit = arrlenu(t->tasks); //-V595
+    if (arrayLimit > OPTIMAL_TASK_SLOTS_COUNT * 2)
+        arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
 
-	releaseMutex(&t->mutex);
+    releaseMutex(&t->mutex);
 
-	return task;
+    return task;
 }
 
 static void taskThreadFunc(void* threadUserData)
 {
-	struct ThreadSystemData* t = threadUserData;
+    struct ThreadSystemData* t = threadUserData;
 
-	uint64_t tid = tfrg_atomic32_add_relaxed(&t->activatedThreadCount_Atomic, 1);
+    uint64_t tid = tfrg_atomic32_add_relaxed(&t->activatedThreadCount_Atomic, 1);
 
-	{
-		char buffer[MAX_THREAD_NAME_LENGTH];
-		snprintf(buffer, MAX_THREAD_NAME_LENGTH, "%s %llu", t->name, (unsigned long long)tid);
-		setCurrentThreadName(buffer);
-	}
+    {
+        char buffer[MAX_THREAD_NAME_LENGTH];
+        snprintf(buffer, MAX_THREAD_NAME_LENGTH, "%s %llu", t->name, (unsigned long long)tid);
+        setCurrentThreadName(buffer);
+    }
 
-	struct ThreadSystemTask task = { 0 };
-	while (!t->stopAbandon)
-	{
-		if (task.func)
-		{
-			task.func(task.user, tid);
-			memset(&task, 0, sizeof task);
-		}
+    struct ThreadSystemTask task = { 0 };
+    while (!t->stopAbandon)
+    {
+        if (task.func)
+        {
+            task.func(task.user, tid);
+            memset(&task, 0, sizeof task);
+        }
 
-		task = getTask(t, tid);
-		if (t->stop && !task.func)
-			break;
-	}
+        task = getTask(t, tid);
+        if (t->stop && !task.func)
+            break;
+    }
 
-	releaseThreadSystemHandle(t);
+    releaseThreadSystemHandle(t);
 }
 
 bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc)
 {
-	*out = NULL;
-	if (desc->threadCount == 0) // dummy run
-		return true;
+    *out = NULL;
+    if (desc->threadCount == 0) // dummy run
+        return true;
 
-	uint64_t cpuCount = getNumCPUCores();
-	uint64_t count    = desc->threadCount;
+    uint64_t cpuCount = getNumCPUCores();
+    uint64_t count = desc->threadCount;
 
-	if (count > cpuCount)
-		count = cpuCount;
+    if (count > cpuCount)
+        count = cpuCount;
 
-	if (count == 0) // something went wrong (maybe getNumCPUCores returned 0)
-		return false;
+    if (count == 0) // something went wrong (maybe getNumCPUCores returned 0)
+        return false;
 
-	struct ThreadSystemData* t = tf_calloc(1, sizeof(*t) + sizeof(ThreadHandle) * count);
-	if (!t)
-		return false;
+    struct ThreadSystemData* t = tf_calloc(1, sizeof(*t) + sizeof(ThreadHandle) * count);
+    if (!t)
+        return false;
 
-	t->threads = (ThreadHandle*)(t + 1);
-	t->name    = desc->threadName ? desc->threadName : "ThreadSystem";
+    t->threads = (ThreadHandle*)(t + 1);
+    t->name = desc->threadName ? desc->threadName : "ThreadSystem";
 
-	bool success = false;
+    bool success = false;
 
-	do
-	{
-		if (!initMutex(&t->mutex))
-		{
-			memset(&t->mutex, 0, sizeof t->mutex);
-			break;
-		}
+    do
+    {
+        if (!initMutex(&t->mutex))
+        {
+            memset(&t->mutex, 0, sizeof t->mutex);
+            break;
+        }
 
-		if (!initConditionVariable(&t->conditionTasks))
-		{
-			memset(&t->conditionTasks, 0, sizeof t->conditionTasks);
-			break;
-		}
+        if (!initConditionVariable(&t->conditionTasks))
+        {
+            memset(&t->conditionTasks, 0, sizeof t->conditionTasks);
+            break;
+        }
 
-		if (!initConditionVariable(&t->conditionIsIdle))
-		{
-			memset(&t->conditionIsIdle, 0, sizeof t->conditionIsIdle);
-			break;
-		}
+        if (!initConditionVariable(&t->conditionIsIdle))
+        {
+            memset(&t->conditionIsIdle, 0, sizeof t->conditionIsIdle);
+            break;
+        }
 
-		success = true;
-	}
-	while (false);
+        success = true;
+    } while (false);
 
-	if (!success)
-	{
-		threadSystemCleanup(t);
-	}
+    if (!success)
+    {
+        threadSystemCleanup(t);
+    }
 
-	ThreadDesc threadDesc = { 0 };
+    ThreadDesc threadDesc = { 0 };
 
-	threadDesc.pFunc = taskThreadFunc;
-	threadDesc.pData = t;
+    threadDesc.pFunc = taskThreadFunc;
+    threadDesc.pData = t;
 
 #if defined(_WINDOWS) // for some reason on Windows thread name won't change after creation
-	strncpy(threadDesc.mThreadName, t->name, sizeof threadDesc.mThreadName);
-	threadDesc.mThreadName[sizeof(threadDesc.mThreadName) - 1] = 0;
+    strncpy(threadDesc.mThreadName, t->name, sizeof threadDesc.mThreadName);
+    threadDesc.mThreadName[sizeof(threadDesc.mThreadName) - 1] = 0;
 #endif
 
-	if (desc->setAffinityMask)
-	{
-		threadDesc.setAffinityMask = true;
-		memcpy(threadDesc.affinityMask, desc->affinityMask, sizeof threadDesc.affinityMask);
-	}
+    if (desc->setAffinityMask)
+    {
+        threadDesc.setAffinityMask = true;
+        memcpy(threadDesc.affinityMask, desc->affinityMask, sizeof threadDesc.affinityMask);
+    }
 
-	arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
+    arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
 
-	t->threadCount = count;
+    t->threadCount = count;
 
-	for (uint64_t ti = 0; ti < count; ++ti)
-	{
-		acquireThreadSystemHandle(t);
+    for (uint64_t ti = 0; ti < count; ++ti)
+    {
+        acquireThreadSystemHandle(t);
 
-		if (initThread(&threadDesc, t->threads + ti))
-			continue;
+        if (initThread(&threadDesc, t->threads + ti))
+            continue;
 
-		t->stop        = true;
-		t->stopAbandon = true;
+        t->stop = true;
+        t->stopAbandon = true;
 
-		releaseThreadSystemHandle(t);
-		return false;
-	}
+        releaseThreadSystemHandle(t);
+        return false;
+    }
 
-	acquireThreadSystemHandle(t);
-	*out = t;
-	return true;
+    acquireThreadSystemHandle(t);
+    *out = t;
+    return true;
 }
 
 void threadSystemExit(ThreadSystem* thandle, const struct ThreadSystemExitDesc* desc)
 {
-	struct ThreadSystemData* t = *thandle;
-	if (!t)
-		return;
-	*thandle = NULL;
+    struct ThreadSystemData* t = *thandle;
+    if (!t)
+        return;
+    *thandle = NULL;
 
-	acquireMutex(&t->mutex);
-	t->stop = true;
-	if (desc->abandonTasks)
-		t->stopAbandon = true;
-	wakeAllConditionVariable(&t->conditionTasks);
-	releaseMutex(&t->mutex);
+    acquireMutex(&t->mutex);
+    t->stop = true;
+    if (desc->abandonTasks)
+        t->stopAbandon = true;
+    wakeAllConditionVariable(&t->conditionTasks);
+    releaseMutex(&t->mutex);
 
-	if (!desc->detachThreads)
-	{
-		for (uint64_t ti = 0; ti < t->threadCount; ++ti)
-			joinThread(t->threads[ti]);
-	}
-	else
-	{
-		for (uint64_t ti = 0; ti < t->threadCount; ++ti)
-			detachThread(t->threads[ti]);
-	}
+    if (!desc->detachThreads)
+    {
+        for (uint64_t ti = 0; ti < t->threadCount; ++ti)
+            joinThread(t->threads[ti]);
+    }
+    else
+    {
+        for (uint64_t ti = 0; ti < t->threadCount; ++ti)
+            detachThread(t->threads[ti]);
+    }
 
-	releaseThreadSystemHandle(t);
+    releaseThreadSystemHandle(t);
 }
 
 void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, uint64_t userSize, void* users)
 {
-	if (count == 0)
-		return;
-	if (!VERIFY(func))
-		return;
+    if (count == 0)
+        return;
+    if (!VERIFY(func))
+        return;
 
-	struct ThreadSystemData* t = thandle;
+    struct ThreadSystemData* t = thandle;
 
-	if (!t) // dummy run
-	{
-		for (uint64_t ti = 0; ti < count; ++ti)
-			func((uint8_t*)users + ti * userSize, 0);
-		return;
-	}
+    if (!t) // dummy run
+    {
+        for (uint64_t ti = 0; ti < count; ++ti)
+            func((uint8_t*)users + ti * userSize, 0);
+        return;
+    }
 
-	acquireMutex(&t->mutex);
+    acquireMutex(&t->mutex);
 
-	uint64_t offset = t->tasksQueued;
+    uint64_t offset = t->tasksQueued;
 
-	t->tasksQueued += count;
+    t->tasksQueued += count;
 
-	uint64_t len = arrlenu(t->tasks);
+    uint64_t len = arrlenu(t->tasks);
 
-	if (t->tasksQueued > len)
-	{
-		// Resize the task array to a multiple of OPTIMAL_TASK_SLOTS_COUNT that is large enough to contain all of the requested tasks.
-		uint64_t newTasksLength = t->tasksQueued / OPTIMAL_TASK_SLOTS_COUNT;
-		newTasksLength += (t->tasksQueued % OPTIMAL_TASK_SLOTS_COUNT) == 0 ? 0 : 1;
-		newTasksLength *= OPTIMAL_TASK_SLOTS_COUNT;
-		arrsetlen(t->tasks, newTasksLength);
-	}
+    if (t->tasksQueued > len)
+    {
+        // Resize the task array to a multiple of OPTIMAL_TASK_SLOTS_COUNT that is large enough to contain all of the requested tasks.
+        uint64_t newTasksLength = t->tasksQueued / OPTIMAL_TASK_SLOTS_COUNT;
+        newTasksLength += (t->tasksQueued % OPTIMAL_TASK_SLOTS_COUNT) == 0 ? 0 : 1;
+        newTasksLength *= OPTIMAL_TASK_SLOTS_COUNT;
+        arrsetlen(t->tasks, newTasksLength);
+    }
 
-	for (uint64_t ti = 0; ti < count; ++ti)
-	{
-		t->tasks[offset + ti] = (struct ThreadSystemTask) {
-			func,
-			users ? ((uint8_t*)users + ti * userSize) : NULL,
-		};
-	}
+    for (uint64_t ti = 0; ti < count; ++ti)
+    {
+        t->tasks[offset + ti] = (struct ThreadSystemTask){
+            func,
+            users ? ((uint8_t*)users + ti * userSize) : NULL,
+        };
+    }
 
-	if (count == 1)
-		wakeOneConditionVariable(&t->conditionTasks);
-	else
-		wakeAllConditionVariable(&t->conditionTasks);
+    if (count == 1)
+        wakeOneConditionVariable(&t->conditionTasks);
+    else
+        wakeAllConditionVariable(&t->conditionTasks);
 
-	releaseMutex(&t->mutex);
-	return;
+    releaseMutex(&t->mutex);
+    return;
 }
 
 bool threadSystemAssist(ThreadSystem thandle)
 {
-	struct ThreadSystemData* t = thandle;
-	if (!t)
-		return false;
+    struct ThreadSystemData* t = thandle;
+    if (!t)
+        return false;
 
-	struct ThreadSystemTask task = getTask(t, UINT64_MAX);
-	if (task.func)
-		task.func(task.user, UINT64_MAX);
-	return task.func;
+    struct ThreadSystemTask task = getTask(t, UINT64_MAX);
+    if (task.func)
+        task.func(task.user, UINT64_MAX);
+    return task.func;
 }
 
 bool threadSystemWaitIdleTimeout(ThreadSystem thandle, uint32_t timeout_ms)
 {
-	struct ThreadSystemData* t = thandle;
-	if (!t)
-		return true;
+    struct ThreadSystemData* t = thandle;
+    if (!t)
+        return true;
 
-	Timer timer;
-	initTimer(&timer);
+    Timer timer;
+    initTimer(&timer);
 
-	bool idle = false;
-	acquireMutex(&t->mutex);
-	for (;;)
-	{
-		idle = (t->tasksTaken >= t->tasksQueued) &&
-		       (t->idleThreadCount >= tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1);
-		if (idle || timeout_ms == 0)
-			break;
+    bool idle = false;
+    acquireMutex(&t->mutex);
+    for (;;)
+    {
+        idle = (t->tasksTaken >= t->tasksQueued) && (t->idleThreadCount >= tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1);
+        if (idle || timeout_ms == 0)
+            break;
 
-		if (timeout_ms != UINT32_MAX)
-		{
-			uint32_t ms = getTimerMSec(&timer, false);
-			if (ms > timeout_ms)
-				break;
-			waitConditionVariable(&t->conditionIsIdle, &t->mutex, timeout_ms - ms);
-		}
-		else
-		{
-			waitConditionVariable(&t->conditionIsIdle, &t->mutex, TIMEOUT_INFINITE);
-		}
-	}
-	releaseMutex(&t->mutex);
-	return idle;
+        if (timeout_ms != UINT32_MAX)
+        {
+            uint32_t ms = getTimerMSec(&timer, false);
+            if (ms > timeout_ms)
+                break;
+            waitConditionVariable(&t->conditionIsIdle, &t->mutex, timeout_ms - ms);
+        }
+        else
+        {
+            waitConditionVariable(&t->conditionIsIdle, &t->mutex, TIMEOUT_INFINITE);
+        }
+    }
+    releaseMutex(&t->mutex);
+    return idle;
 }
 
 void threadSystemGetInfo(ThreadSystem thandle, struct ThreadSystemInfo* outInfo)
 {
-	memset(outInfo, 0, sizeof *outInfo);
+    memset(outInfo, 0, sizeof *outInfo);
 
-	struct ThreadSystemData* t = thandle;
-	if (!t)
-		return;
+    struct ThreadSystemData* t = thandle;
+    if (!t)
+        return;
 
-	outInfo->threadCount         = t->threadCount;
-	outInfo->executedThreadCount = tfrg_atomic32_load_relaxed(&t->activatedThreadCount_Atomic);
-	outInfo->activeThreadCount   = tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1;
-	outInfo->threadName          = t->name;
+    outInfo->threadCount = t->threadCount;
+    outInfo->executedThreadCount = tfrg_atomic32_load_relaxed(&t->activatedThreadCount_Atomic);
+    outInfo->activeThreadCount = tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1;
+    outInfo->threadName = t->name;
 }

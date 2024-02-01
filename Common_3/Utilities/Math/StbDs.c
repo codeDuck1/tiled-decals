@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #define STB_DS_IMPLEMENTATION
 #include "BStringHashMap.h"

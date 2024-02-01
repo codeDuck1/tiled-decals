@@ -20,13 +20,13 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #pragma once
 
 #include "../Application/Config.h"
-#include "Interfaces/IGraphics.h"
 
+#include "Interfaces/IGraphics.h"
 
 // read gpu.cfg and store all its content in specific structures
 FORGE_API void initGPUSettings(ExtendedSettings* pExtendedSettings);
@@ -37,7 +37,7 @@ FORGE_API void exitGPUSettings();
 // set default value, samplerAnisotropySupported, graphicsQueueSupported, primitiveID
 FORGE_API void setDefaultGPUSettings(GPUSettings* pGpuSettings);
 
-// selects best gpu depending on the gpu comparison rules stored in gpu.cfg 
+// selects best gpu depending on the gpu comparison rules stored in gpu.cfg
 FORGE_API uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount);
 
 // reads the gpu data and sets the preset level of all available gpu's
@@ -55,4 +55,4 @@ FORGE_API bool checkDriverRejectionSettings(const GPUSettings* pGpuSettings);
 // ------ utilities ------
 FORGE_API const char*    presetLevelToString(GPUPresetLevel preset);
 FORGE_API GPUPresetLevel stringToPresetLevel(const char* presetLevel);
-FORGE_API bool gpuVendorEquals(uint32_t vendorId, const char* vendorName);
+FORGE_API bool           gpuVendorEquals(uint32_t vendorId, const char* vendorName);

@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #ifndef ISCRIPTING_H
 #define ISCRIPTING_H
@@ -31,11 +31,15 @@
 #include "../Scripting/LuaManager.h"
 
 #ifdef ENABLE_FORGE_SCRIPTING
-#define REGISTER_LUA_WIDGET(x) luaRegisterWidget((x))
+#define REGISTER_LUA_WIDGET(x)   luaRegisterWidget((x))
 #define DEFINE_LUA_SCRIPTS(x, y) luaDefineScripts((x), (y))
 #else
 #define REGISTER_LUA_WIDGET(x) (void)(x)
-#define DEFINE_LUA_SCRIPTS(x, y) { (void)(x); (void)(y); }
+#define DEFINE_LUA_SCRIPTS(x, y) \
+    {                            \
+        (void)(x);               \
+        (void)(y);               \
+    }
 #endif
 
 /****************************************************************************/
@@ -44,8 +48,8 @@
 
 typedef struct LuaScriptDesc
 {
-	const char* pScriptFileName = NULL;
-	const bool* pWaitCondition = NULL; // if pWaitCondition is not NULL, the script will not be executed until *pWaitCondition == true
+    const char* pScriptFileName = NULL;
+    const bool* pWaitCondition = NULL; // if pWaitCondition is not NULL, the script will not be executed until *pWaitCondition == true
 } LuaScriptDesc;
 
 /****************************************************************************/

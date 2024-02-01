@@ -236,3 +236,7 @@ Common_3/Application/ThirdParty/noesisgui/SDK/_build/**/build
 
 #Benchmarks
 /**/**Benchmarks/**
+
+#clang-format
+Tools/clang-tools/clang-format-files.txt
+Tools/clang-tools/out-files.txt

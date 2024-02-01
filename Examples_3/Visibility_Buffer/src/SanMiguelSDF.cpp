@@ -20,94 +20,73 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 #include "SanMiguelSDF.h"
 
 #include "../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
+
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, SDFVolumeData** sdfVolumeInstances,
-	GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc)
+                      GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc)
 {
-	uint32_t idxFirstMeshInGroup = 0;
+    uint32_t idxFirstMeshInGroup = 0;
 
-	// for each submesh group.
-	// in case there is no submesh groups, numSubMeshesGroups = numSubMeshes in the geometry
-	for (uint32_t groupNum = 0; groupNum < outMesh->numSubMeshesGroups; ++groupNum)
-	{
-		MeshInfo& meshInfo = outMesh->pSubMeshesInfo[idxFirstMeshInGroup];
-		uint32_t meshGroupSize = outMesh->pSubMeshesGroupsSizes ? outMesh->pSubMeshesGroupsSizes[groupNum] : 1;
-		SDFVolumeData* volumeData = NULL;
+    // for each submesh group.
+    // in case there is no submesh groups, numSubMeshesGroups = numSubMeshes in the geometry
+    for (uint32_t groupNum = 0; groupNum < outMesh->numSubMeshesGroups; ++groupNum)
+    {
+        MeshInfo&      meshInfo = outMesh->pSubMeshesInfo[idxFirstMeshInGroup];
+        uint32_t       meshGroupSize = outMesh->pSubMeshesGroupsSizes ? outMesh->pSubMeshesGroupsSizes[groupNum] : 1;
+        SDFVolumeData* volumeData = NULL;
 
-		(*generateVolumeDataFromFileFunc)(&volumeData, &meshInfo);
+        (*generateVolumeDataFromFileFunc)(&volumeData, &meshInfo);
 
-		sdfVolumeInstances[startIdx++] = volumeData;
+        sdfVolumeInstances[startIdx++] = volumeData;
 
-		if (volumeData)
-		{
-			meshInfo.sdfGenerated = true;
-			++outMesh->numGeneratedSDFMeshes;
-		}
+        if (volumeData)
+        {
+            meshInfo.sdfGenerated = true;
+            ++outMesh->numGeneratedSDFMeshes;
+        }
 
-		idxFirstMeshInGroup += meshGroupSize;
-	}
+        idxFirstMeshInGroup += meshGroupSize;
+    }
 }
 
 void adjustAABB(AABB* ownerAABB, const vec3& point)
 {
-	ownerAABB->minBounds.setX(fmin(point.getX(),
-		ownerAABB->minBounds.getX()));
-	ownerAABB->minBounds.setY(fmin(point.getY(),
-		ownerAABB->minBounds.getY()));
-	ownerAABB->minBounds.setZ(fmin(point.getZ(),
-		ownerAABB->minBounds.getZ()));
+    ownerAABB->minBounds.setX(fmin(point.getX(), ownerAABB->minBounds.getX()));
+    ownerAABB->minBounds.setY(fmin(point.getY(), ownerAABB->minBounds.getY()));
+    ownerAABB->minBounds.setZ(fmin(point.getZ(), ownerAABB->minBounds.getZ()));
 
-	ownerAABB->maxBounds.setX(fmax(point.getX(),
-		ownerAABB->maxBounds.getX()));
-	ownerAABB->maxBounds.setY(fmax(point.getY(),
-		ownerAABB->maxBounds.getY()));
-	ownerAABB->maxBounds.setZ(fmax(point.getZ(),
-		ownerAABB->maxBounds.getZ()));
+    ownerAABB->maxBounds.setX(fmax(point.getX(), ownerAABB->maxBounds.getX()));
+    ownerAABB->maxBounds.setY(fmax(point.getY(), ownerAABB->maxBounds.getY()));
+    ownerAABB->maxBounds.setZ(fmax(point.getZ(), ownerAABB->maxBounds.getZ()));
 }
 void adjustAABB(AABB* ownerAABB, const AABB& otherAABB)
 {
-	ownerAABB->minBounds.setX(fmin(otherAABB.minBounds.getX(),
-		ownerAABB->minBounds.getX()));
-	ownerAABB->minBounds.setY(fmin(otherAABB.minBounds.getY(),
-		ownerAABB->minBounds.getY()));
-	ownerAABB->minBounds.setZ(fmin(otherAABB.minBounds.getZ(),
-		ownerAABB->minBounds.getZ()));
+    ownerAABB->minBounds.setX(fmin(otherAABB.minBounds.getX(), ownerAABB->minBounds.getX()));
+    ownerAABB->minBounds.setY(fmin(otherAABB.minBounds.getY(), ownerAABB->minBounds.getY()));
+    ownerAABB->minBounds.setZ(fmin(otherAABB.minBounds.getZ(), ownerAABB->minBounds.getZ()));
 
-	ownerAABB->maxBounds.setX(fmax(otherAABB.maxBounds.getX(),
-		ownerAABB->maxBounds.getX()));
-	ownerAABB->maxBounds.setY(fmax(otherAABB.maxBounds.getY(),
-		ownerAABB->maxBounds.getY()));
-	ownerAABB->maxBounds.setZ(fmax(otherAABB.maxBounds.getZ(),
-		ownerAABB->maxBounds.getZ()));
+    ownerAABB->maxBounds.setX(fmax(otherAABB.maxBounds.getX(), ownerAABB->maxBounds.getX()));
+    ownerAABB->maxBounds.setY(fmax(otherAABB.maxBounds.getY(), ownerAABB->maxBounds.getY()));
+    ownerAABB->maxBounds.setZ(fmax(otherAABB.maxBounds.getZ(), ownerAABB->maxBounds.getZ()));
 }
 
 void alignAABB(AABB* ownerAABB, float alignment)
 {
-	vec3 boxMin = ownerAABB->minBounds / alignment;
-	boxMin = vec3(floorf(boxMin.getX()) * alignment, floorf(boxMin.getY()) * alignment, 0.0f);
-	vec3 boxMax = ownerAABB->maxBounds / alignment;
-	boxMax = vec3(ceilf(boxMax.getX()) * alignment, ceilf(boxMax.getY()) * alignment, 0.0f);
-	*ownerAABB = AABB(boxMin, boxMax);
+    vec3 boxMin = ownerAABB->minBounds / alignment;
+    boxMin = vec3(floorf(boxMin.getX()) * alignment, floorf(boxMin.getY()) * alignment, 0.0f);
+    vec3 boxMax = ownerAABB->maxBounds / alignment;
+    boxMax = vec3(ceilf(boxMax.getX()) * alignment, ceilf(boxMax.getY()) * alignment, 0.0f);
+    *ownerAABB = AABB(boxMin, boxMax);
 }
 
-vec3 calculateAABBSize(const AABB* ownerAABB)
-{
-	return ownerAABB->maxBounds - ownerAABB->minBounds;
-}
+vec3 calculateAABBSize(const AABB* ownerAABB) { return ownerAABB->maxBounds - ownerAABB->minBounds; }
 
-vec3 calculateAABBExtent(const AABB* ownerAABB)
-{
-	return 0.5f * (ownerAABB->maxBounds - ownerAABB->minBounds);
-}
+vec3 calculateAABBExtent(const AABB* ownerAABB) { return 0.5f * (ownerAABB->maxBounds - ownerAABB->minBounds); }
 
-vec3 calculateAABBCenter(const AABB* ownerAABB)
-{
-	return (ownerAABB->maxBounds + ownerAABB->minBounds) * 0.5f;
-}
-
+vec3 calculateAABBCenter(const AABB* ownerAABB) { return (ownerAABB->maxBounds + ownerAABB->minBounds) * 0.5f; }

@@ -20,27 +20,24 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
+
+#include <dirent.h>
+#include <fcntl.h> //for open and O_* enums
+#include <pwd.h>
+#include <stdlib.h>
+#include <sys/sendfile.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <sys/sendfile.h>
-#include <unistd.h>
-#include <pwd.h>
-#include <fcntl.h>           //for open and O_* enums
-#include <dirent.h>
-#include <stdlib.h>
-
-static bool gInitialized = false;
+static bool        gInitialized = false;
 static const char* gResourceMounts[RM_COUNT];
 
-static const char* getResourceMount(ResourceMount mount)
-{
-	return gResourceMounts[mount];
-}
+static const char* getResourceMount(ResourceMount mount) { return gResourceMounts[mount]; }
 
 static char gApplicationPath[FS_MAX_PATH] = { 0 };
 
@@ -50,58 +47,55 @@ void fsGetParentPath(const char* path, char* output);
 
 bool initFileSystem(FileSystemInitDesc* pDesc)
 {
-	if (gInitialized)
-	{
-		LOGF(eWARNING, "FileSystem already initialized.");
-		return true;
-	}
-	ASSERT(pDesc);
+    if (gInitialized)
+    {
+        LOGF(eWARNING, "FileSystem already initialized.");
+        return true;
+    }
+    ASSERT(pDesc);
 
-	// Get application directory
-	char applicationFilePath[FS_MAX_PATH] = { 0 };
-	if (readlink("/proc/self/exe", applicationFilePath, FS_MAX_PATH) < 0)
-	{
-		LOGF(eERROR, "Failed to acquire self directory.");
-		return false;
-	}
+    // Get application directory
+    char applicationFilePath[FS_MAX_PATH] = { 0 };
+    if (readlink("/proc/self/exe", applicationFilePath, FS_MAX_PATH) < 0)
+    {
+        LOGF(eERROR, "Failed to acquire self directory.");
+        return false;
+    }
 
-	pSystemFileIO->GetResourceMount = getResourceMount;
+    pSystemFileIO->GetResourceMount = getResourceMount;
 
-	for (uint32_t i = 0; i < RM_COUNT; ++i)
-		gResourceMounts[i] = "";
+    for (uint32_t i = 0; i < RM_COUNT; ++i)
+        gResourceMounts[i] = "";
 
-	fsGetParentPath(applicationFilePath, gApplicationPath);
-	gResourceMounts[RM_CONTENT] = gApplicationPath;
-	gResourceMounts[RM_DEBUG] = gApplicationPath;
-	gResourceMounts[RM_SAVE_0] = gApplicationPath;
+    fsGetParentPath(applicationFilePath, gApplicationPath);
+    gResourceMounts[RM_CONTENT] = gApplicationPath;
+    gResourceMounts[RM_DEBUG] = gApplicationPath;
+    gResourceMounts[RM_SAVE_0] = gApplicationPath;
 
-	// Get user directory
-	if ((gHomedir = getenv("HOME")) == NULL)
-	{
-		gHomedir = getpwuid(getuid())->pw_dir;
-	}
-	gResourceMounts[RM_DOCUMENTS] = gHomedir;
+    // Get user directory
+    if ((gHomedir = getenv("HOME")) == NULL)
+    {
+        gHomedir = getpwuid(getuid())->pw_dir;
+    }
+    gResourceMounts[RM_DOCUMENTS] = gHomedir;
 
-	// Override Resource mounts
-	for (uint32_t i = 0; i < RM_COUNT; ++i)
-	{
-		if (pDesc->pResourceMounts[i])
-			gResourceMounts[i] = pDesc->pResourceMounts[i];
-	}
+    // Override Resource mounts
+    for (uint32_t i = 0; i < RM_COUNT; ++i)
+    {
+        if (pDesc->pResourceMounts[i])
+            gResourceMounts[i] = pDesc->pResourceMounts[i];
+    }
 
-	// Get temp directory
-	//const char* tempdir;
-	//if ((tempdir = getenv("TMPDIR")) == NULL)
-	//{
-	//	tempdir = getpwuid(getuid())->pw_dir;
-	//}
-	//fsAppendPathComponent(tempdir, "tmp", gTempDirectory);
+    // Get temp directory
+    // const char* tempdir;
+    // if ((tempdir = getenv("TMPDIR")) == NULL)
+    //{
+    //	tempdir = getpwuid(getuid())->pw_dir;
+    //}
+    // fsAppendPathComponent(tempdir, "tmp", gTempDirectory);
 
-	gInitialized = true;
-	return true;
+    gInitialized = true;
+    return true;
 }
 
-void exitFileSystem(void)
-{
-	gInitialized = false;
-}
+void exitFileSystem(void) { gInitialized = false; }

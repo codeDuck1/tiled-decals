@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include "../../Application/Config.h"
 
@@ -32,11 +32,9 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
-static bool gInitialized = false;
+static bool        gInitialized = false;
 static const char* gResourceMounts[RM_COUNT];
-const char* getResourceMount(ResourceMount mount) {
-	return gResourceMounts[mount];
-}
+const char*        getResourceMount(ResourceMount mount) { return gResourceMounts[mount]; }
 
 static char gSaveUrl[FS_MAX_PATH] = {};
 #ifndef TARGET_IOS
@@ -47,81 +45,86 @@ static char gDebugUrl[FS_MAX_PATH] = {};
 
 extern "C"
 {
-void fsGetParentPath(const char* path, char* output);
+    void fsGetParentPath(const char* path, char* output);
 }
 
 bool initFileSystem(FileSystemInitDesc* pDesc)
 {
-	if (gInitialized)
-	{
-		LOGF(LogLevel::eWARNING, "FileSystem already initialized.");
-		return true;
-	}
-	ASSERT(pDesc);
-	pSystemFileIO->GetResourceMount = getResourceMount;
+    if (gInitialized)
+    {
+        LOGF(LogLevel::eWARNING, "FileSystem already initialized.");
+        return true;
+    }
+    ASSERT(pDesc);
+    pSystemFileIO->GetResourceMount = getResourceMount;
 
-	for (uint32_t i = 0; i < RM_COUNT; ++i)
-		gResourceMounts[i] = "";
+    for (uint32_t i = 0; i < RM_COUNT; ++i)
+        gResourceMounts[i] = "";
 
     NSFileManager* fileManager = [NSFileManager defaultManager];
-	// Get application directory
-	gResourceMounts[RM_CONTENT] = [[[[NSBundle mainBundle] resourceURL] relativePath] UTF8String];
+    // Get application directory
+    gResourceMounts[RM_CONTENT] = [[[[NSBundle mainBundle] resourceURL] relativePath] UTF8String];
 
-	if(!pDesc->pResourceMounts[RM_CONTENT])
-	{
-		[fileManager changeCurrentDirectoryPath:[[NSBundle mainBundle] bundlePath]];
-	}
+    if (!pDesc->pResourceMounts[RM_CONTENT])
+    {
+        [fileManager changeCurrentDirectoryPath:[[NSBundle mainBundle] bundlePath]];
+    }
 
-	// Get save directory
+    // Get save directory
     NSError* error = nil;
-    NSURL* pSaveUrl = [fileManager URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
+    NSURL*   pSaveUrl = [fileManager URLForDirectory:NSDocumentDirectory
+                                          inDomain:NSUserDomainMask
+                                 appropriateForURL:nil
+                                            create:true
+                                             error:&error];
 
     if (!error)
-	{
-		const char* pSaveUrlStr = [[pSaveUrl path] UTF8String];
-		strcpy(gSaveUrl, pSaveUrlStr);
-		gResourceMounts[RM_DOCUMENTS] = gSaveUrl;
+    {
+        const char* pSaveUrlStr = [[pSaveUrl path] UTF8String];
+        strcpy(gSaveUrl, pSaveUrlStr);
+        gResourceMounts[RM_DOCUMENTS] = gSaveUrl;
     }
-	else
-	{
-		LOGF(LogLevel::eERROR, "Error retrieving user documents directory: %s", [[error description] UTF8String]);
-		return false;
-	}
+    else
+    {
+        LOGF(LogLevel::eERROR, "Error retrieving user documents directory: %s", [[error description] UTF8String]);
+        return false;
+    }
 
-	// Get debug directory
+    // Get debug directory
 #ifdef TARGET_IOS
-	// Place log files in the application support directory on iOS.
-	NSURL* pDebugUrl = [fileManager URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask appropriateForURL:nil create:true error:&error];
-	if (!error)
-	{
-		const char* pDebugUrlStr = [[pDebugUrl path] UTF8String];
-		strcpy(gDebugUrl, pDebugUrlStr);
-		gResourceMounts[RM_DEBUG] = gDebugUrl;
-		gResourceMounts[RM_SAVE_0] = gDebugUrl;
-	}
-	else
-	{
-		LOGF(LogLevel::eERROR, "Error retrieving application support directory: %s", [[error description] UTF8String]);
-	}
+    // Place log files in the application support directory on iOS.
+    NSURL* pDebugUrl = [fileManager URLForDirectory:NSApplicationSupportDirectory
+                                           inDomain:NSUserDomainMask
+                                  appropriateForURL:nil
+                                             create:true
+                                              error:&error];
+    if (!error)
+    {
+        const char* pDebugUrlStr = [[pDebugUrl path] UTF8String];
+        strcpy(gDebugUrl, pDebugUrlStr);
+        gResourceMounts[RM_DEBUG] = gDebugUrl;
+        gResourceMounts[RM_SAVE_0] = gDebugUrl;
+    }
+    else
+    {
+        LOGF(LogLevel::eERROR, "Error retrieving application support directory: %s", [[error description] UTF8String]);
+    }
 #else
-	const char* path = [[[NSBundle mainBundle] bundlePath] UTF8String];
-	fsGetParentPath(path, gApplicationPath);
-	gResourceMounts[RM_DEBUG] = gApplicationPath;
-	gResourceMounts[RM_SAVE_0] = gApplicationPath;
+    const char* path = [[[NSBundle mainBundle] bundlePath] UTF8String];
+    fsGetParentPath(path, gApplicationPath);
+    gResourceMounts[RM_DEBUG] = gApplicationPath;
+    gResourceMounts[RM_SAVE_0] = gApplicationPath;
 #endif
 
-	// Override Resource mounts
-	for (uint32_t i = 0; i < RM_COUNT; ++i)
-	{
-		if (pDesc->pResourceMounts[i])
-			gResourceMounts[i] = pDesc->pResourceMounts[i];
-	}
+    // Override Resource mounts
+    for (uint32_t i = 0; i < RM_COUNT; ++i)
+    {
+        if (pDesc->pResourceMounts[i])
+            gResourceMounts[i] = pDesc->pResourceMounts[i];
+    }
 
-	gInitialized = true;
-	return true;
+    gInitialized = true;
+    return true;
 }
 
-void exitFileSystem()
-{
-	gInitialized = false;
-}
+void exitFileSystem() { gInitialized = false; }

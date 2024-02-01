@@ -20,196 +20,197 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include <UIKit/UIKit.h>
 
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IToolFileSystem.h"
 
-
-
-bool fsGetFilesWithExtension(ResourceDirectory resourceDir, const char* subDirectory, const char* extension, char *** out, int * count)
+bool fsGetFilesWithExtension(ResourceDirectory resourceDir, const char* subDirectory, const char* extension, char*** out, int* count)
 {
-	char directory[FS_MAX_PATH] = {};
-	fsAppendPathComponent(fsGetResourceDirectory(resourceDir), subDirectory, directory);
-	
-		NSURL *pathURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:directory]];
-		NSDirectoryEnumerator<NSURL*>* enumerator = [[NSFileManager defaultManager] enumeratorAtURL:pathURL includingPropertiesForKeys:@[NSURLPathKey] options:NSDirectoryEnumerationSkipsSubdirectoryDescendants errorHandler:^BOOL(NSURL * _Nonnull url, NSError * _Nonnull error)
-	{
-				LOGF(LogLevel::eWARNING, "Error enumerating directory at url %s: %s", [[url path] UTF8String], [[error description] UTF8String]);
-				return YES;
-		}];
-	NSString *pathComponent = nil;
+    char directory[FS_MAX_PATH] = {};
+    fsAppendPathComponent(fsGetResourceDirectory(resourceDir), subDirectory, directory);
 
-	if(extension[0] == '*')
-	{
-		++extension;
-	}
-	if(extension[0] == '.')
-	{
-		++extension;
-	}
+    NSURL*                         pathURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:directory]];
+    NSDirectoryEnumerator<NSURL*>* enumerator =
+        [[NSFileManager defaultManager] enumeratorAtURL:pathURL
+                             includingPropertiesForKeys:@[ NSURLPathKey ]
+                                                options:NSDirectoryEnumerationSkipsSubdirectoryDescendants
+                                           errorHandler:^BOOL(NSURL* _Nonnull url, NSError* _Nonnull error) {
+                                               LOGF(LogLevel::eWARNING, "Error enumerating directory at url %s: %s",
+                                                    [[url path] UTF8String], [[error description] UTF8String]);
+                                               return YES;
+                                           }];
+    NSString* pathComponent = nil;
 
-	bool hasAnyRegex = false;
+    if (extension[0] == '*')
+    {
+        ++extension;
+    }
+    if (extension[0] == '.')
+    {
+        ++extension;
+    }
 
-	NSString* beforeAnyRegex = nil;
-	NSString* afterAnyRegex = nil;
-	if (extension != 0)
-	{
-		pathComponent = [NSString stringWithUTF8String:extension];
+    bool hasAnyRegex = false;
 
-		const char* fullExpression = extension;
-		while(*fullExpression != '\0')
-		{
-			if (*fullExpression == '*')
-			{
-				size_t index = fullExpression - extension;
-				size_t last = [pathComponent length] - 1;
+    NSString* beforeAnyRegex = nil;
+    NSString* afterAnyRegex = nil;
+    if (extension != 0)
+    {
+        pathComponent = [NSString stringWithUTF8String:extension];
 
-				if(index == 0 || index == last)
-				{
-					break;
-				}
+        const char* fullExpression = extension;
+        while (*fullExpression != '\0')
+        {
+            if (*fullExpression == '*')
+            {
+                size_t index = fullExpression - extension;
+                size_t last = [pathComponent length] - 1;
 
-				hasAnyRegex = true;
+                if (index == 0 || index == last)
+                {
+                    break;
+                }
 
-				NSRange range = NSMakeRange(0, index);
-				beforeAnyRegex = [pathComponent substringWithRange:range];
-				range = NSMakeRange(index + 1, last - index);
-				afterAnyRegex = [pathComponent substringWithRange:range];
+                hasAnyRegex = true;
 
-				break;
-			}
-			
-			++fullExpression;
-		}
-	}
+                NSRange range = NSMakeRange(0, index);
+                beforeAnyRegex = [pathComponent substringWithRange:range];
+                range = NSMakeRange(index + 1, last - index);
+                afterAnyRegex = [pathComponent substringWithRange:range];
 
-	NSMutableArray *unsortedArray = [NSMutableArray array];
+                break;
+            }
 
-	for (NSURL* url in enumerator)
-	{
-		NSString* lastPathComponent = url.lastPathComponent;
-		if(hasAnyRegex)
-		{
-			if(![lastPathComponent containsString:beforeAnyRegex] ||
-				 ![lastPathComponent containsString:afterAnyRegex])
-			{
-				continue;
-			}
-		}
-		else
-		{
-			if ([pathComponent length] && ![lastPathComponent containsString:pathComponent])
-			{
-				continue;
-			}
-		}
+            ++fullExpression;
+        }
+    }
 
-		[unsortedArray addObject:url];
-	}
+    NSMutableArray* unsortedArray = [NSMutableArray array];
 
-	NSArray* sortedArray = [unsortedArray sortedArrayUsingComparator:^NSComparisonResult(NSURL* _Nonnull first, NSURL* _Nonnull second)
-	{
-		return [[first path] compare:[second path]];
-	}];
+    for (NSURL* url in enumerator)
+    {
+        NSString* lastPathComponent = url.lastPathComponent;
+        if (hasAnyRegex)
+        {
+            if (![lastPathComponent containsString:beforeAnyRegex] || ![lastPathComponent containsString:afterAnyRegex])
+            {
+                continue;
+            }
+        }
+        else
+        {
+            if ([pathComponent length] && ![lastPathComponent containsString:pathComponent])
+            {
+                continue;
+            }
+        }
 
-	NSEnumerator* sortedEnumerator = [sortedArray objectEnumerator];
+        [unsortedArray addObject:url];
+    }
 
-	int filesFound = 0;
-	for (NSURL* url in sortedEnumerator)
-	{
-		(void)url;
-		filesFound += 1;
-	}
+    NSArray* sortedArray = [unsortedArray sortedArrayUsingComparator:^NSComparisonResult(NSURL* _Nonnull first, NSURL* _Nonnull second) {
+        return [[first path] compare:[second path]];
+    }];
 
-	*out = NULL;
-	*count = 0;
-	if (filesFound > 0)
-	{
-		char** stringList = (char**)tf_malloc(filesFound * sizeof(char*) + filesFound * sizeof(char) * FS_MAX_PATH);
-		char* firstString = ((char*)stringList + filesFound * sizeof(char*));
-		for (int i = 0; i < filesFound; ++i)
-		{
-			stringList[i] = firstString + (sizeof(char) * FS_MAX_PATH * i);
-		}
-		*out = stringList;
-		*count = filesFound;
-	}
-	else
-		return false;
+    NSEnumerator* sortedEnumerator = [sortedArray objectEnumerator];
 
-	int strIndex = 0;
-	sortedEnumerator = [sortedArray objectEnumerator];
-	for (NSURL* url in sortedEnumerator)
-	{
-		char result[FS_MAX_PATH] = {};
-		const char* filename = [[url lastPathComponent] UTF8String];
-		fsAppendPathComponent(subDirectory, filename, result);
+    int filesFound = 0;
+    for (NSURL* url in sortedEnumerator)
+    {
+        (void)url;
+        filesFound += 1;
+    }
 
-		char * dest = (*out)[strIndex++];
-		strcpy(dest, result);
-	}
-	
-	return true;
+    *out = NULL;
+    *count = 0;
+    if (filesFound > 0)
+    {
+        char** stringList = (char**)tf_malloc(filesFound * sizeof(char*) + filesFound * sizeof(char) * FS_MAX_PATH);
+        char*  firstString = ((char*)stringList + filesFound * sizeof(char*));
+        for (int i = 0; i < filesFound; ++i)
+        {
+            stringList[i] = firstString + (sizeof(char) * FS_MAX_PATH * i);
+        }
+        *out = stringList;
+        *count = filesFound;
+    }
+    else
+        return false;
+
+    int strIndex = 0;
+    sortedEnumerator = [sortedArray objectEnumerator];
+    for (NSURL* url in sortedEnumerator)
+    {
+        char        result[FS_MAX_PATH] = {};
+        const char* filename = [[url lastPathComponent] UTF8String];
+        fsAppendPathComponent(subDirectory, filename, result);
+
+        char* dest = (*out)[strIndex++];
+        strcpy(dest, result);
+    }
+
+    return true;
 }
 
 bool fsRemoveFile(const ResourceDirectory resourceDir, const char* fileName)
 {
-	const char* resourcePath = fsGetResourceDirectory(resourceDir);
-	char filePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(resourcePath, fileName, filePath);
+    const char* resourcePath = fsGetResourceDirectory(resourceDir);
+    char        filePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(resourcePath, fileName, filePath);
 
-	return !remove(filePath);
+    return !remove(filePath);
 }
 
 bool fsRenameFile(const ResourceDirectory resourceDir, const char* fileName, const char* newFileName)
 {
-	const char* resourcePath = fsGetResourceDirectory(resourceDir);
-	char filePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(resourcePath, fileName, filePath);
+    const char* resourcePath = fsGetResourceDirectory(resourceDir);
+    char        filePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(resourcePath, fileName, filePath);
 
-	char newfilePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(resourcePath, newFileName, newfilePath);
+    char newfilePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(resourcePath, newFileName, newfilePath);
 
-	return !rename(filePath, newfilePath);
+    return !rename(filePath, newfilePath);
 }
 
-bool fsCopyFile(const ResourceDirectory sourceResourceDir, const char* sourceFileName, const ResourceDirectory destResourceDir, const char* destFileName)
+bool fsCopyFile(const ResourceDirectory sourceResourceDir, const char* sourceFileName, const ResourceDirectory destResourceDir,
+                const char* destFileName)
 {
-	const char* sourceResourcePath = fsGetResourceDirectory(sourceResourceDir);
-	const char* destResourcePath = fsGetResourceDirectory(destResourceDir);
-	
-	char sourceFilePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(sourceResourcePath, sourceFileName, sourceFilePath);
-	
-	char destFilePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(destResourcePath, destFileName, destFilePath);
-	
-	NSString *nsSourceFileName = [NSString stringWithUTF8String:sourceFilePath];
-	NSString *nsDestFileName = [NSString stringWithUTF8String:destFilePath];
-	
-	NSFileManager *fileManager = [NSFileManager defaultManager];
-	if ([fileManager copyItemAtPath:nsSourceFileName toPath:nsDestFileName  error:NULL])
-	{
-		return true;
-	}
-	
-	return false;
+    const char* sourceResourcePath = fsGetResourceDirectory(sourceResourceDir);
+    const char* destResourcePath = fsGetResourceDirectory(destResourceDir);
+
+    char sourceFilePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(sourceResourcePath, sourceFileName, sourceFilePath);
+
+    char destFilePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(destResourcePath, destFileName, destFilePath);
+
+    NSString* nsSourceFileName = [NSString stringWithUTF8String:sourceFilePath];
+    NSString* nsDestFileName = [NSString stringWithUTF8String:destFilePath];
+
+    NSFileManager* fileManager = [NSFileManager defaultManager];
+    if ([fileManager copyItemAtPath:nsSourceFileName toPath:nsDestFileName error:NULL])
+    {
+        return true;
+    }
+
+    return false;
 }
 
 bool fsFileExist(const ResourceDirectory resourceDir, const char* fileName)
 {
-	const char* resourcePath = fsGetResourceDirectory(resourceDir);
-	char filePath[FS_MAX_PATH] = {};
-	fsAppendPathComponent(resourcePath, fileName, filePath);
+    const char* resourcePath = fsGetResourceDirectory(resourceDir);
+    char        filePath[FS_MAX_PATH] = {};
+    fsAppendPathComponent(resourcePath, fileName, filePath);
 
-	NSFileManager *fileManager = [NSFileManager defaultManager];
-	NSString *nsFilePath = [NSString stringWithUTF8String:filePath];
-	if([fileManager fileExistsAtPath:nsFilePath ])
-		return true;
-	return false;
+    NSFileManager* fileManager = [NSFileManager defaultManager];
+    NSString*      nsFilePath = [NSString stringWithUTF8String:filePath];
+    if ([fileManager fileExistsAtPath:nsFilePath])
+        return true;
+    return false;
 }
 
 bool fsCreateDirectory(const ResourceDirectory resourceDir, const char* path, bool recursive)
@@ -221,10 +222,10 @@ bool fsCreateDirectory(const ResourceDirectory resourceDir, const char* path, bo
     char        directoryPath[FS_MAX_PATH] = {};
     fsAppendPathComponent(resourcePath, path, directoryPath);
 
-	BOOL isRecusive = recursive ? YES : NO;
-    NSURL *pathURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:directoryPath]];
-    NSFileManager *fileManager= [NSFileManager defaultManager];
-    if(![fileManager createDirectoryAtURL:pathURL withIntermediateDirectories:isRecusive attributes:nil error:nil])
+    BOOL           isRecusive = recursive ? YES : NO;
+    NSURL*         pathURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:directoryPath]];
+    NSFileManager* fileManager = [NSFileManager defaultManager];
+    if (![fileManager createDirectoryAtURL:pathURL withIntermediateDirectories:isRecusive attributes:nil error:nil])
     {
         LOGF(LogLevel::eERROR, "Unable to create directory {%s}!", directoryPath);
         return false;

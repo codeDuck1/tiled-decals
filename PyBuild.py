@@ -351,7 +351,7 @@ def FindMSBuild17():
 def AddPreprocessorToFile(filePath, defineString, stringToReplace):
 	if not os.path.exists(filePath):
 		return
-	with open(filePath,'r+') as f:
+	with open(filePath,'r+', newline='') as f:
 			lines = f.readlines()
 			for i, line in enumerate(lines):
 				if line.startswith(stringToReplace) :

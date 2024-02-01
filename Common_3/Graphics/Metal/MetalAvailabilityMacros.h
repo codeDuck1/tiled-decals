@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #pragma once
 
@@ -134,9 +134,9 @@
 #define MTL_RAYTRACING_SUPPORTED IOS17_RUNTIME
 
 #ifdef ARGUMENT_ACCESS_DEPRECATED
-    #define MTL_ACCESS_TYPE MTLBindingAccess
-    #define MTL_ACCESS_ENUM(X) MTLBindingAccess##X
+#define MTL_ACCESS_TYPE    MTLBindingAccess
+#define MTL_ACCESS_ENUM(X) MTLBindingAccess##X
 #else
-    #define MTL_ACCESS_TYPE MTLArgumentAccess
-    #define MTL_ACCESS_ENUM(X) MTLArgumentAccess##X
+#define MTL_ACCESS_TYPE    MTLArgumentAccess
+#define MTL_ACCESS_ENUM(X) MTLArgumentAccess##X
 #endif

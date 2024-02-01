@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #ifndef SanMiguel_SDF_h
 #define SanMiguel_SDF_h
@@ -28,6 +28,7 @@
 #define MAX_MESH_NAME_LEN 128
 
 #include "../../../Common_3/Utilities/Math/MathTypes.h"
+
 #include "SanMiguel.h"
 /************************************************************************/
 // Meshes
@@ -35,33 +36,31 @@
 struct SDFVolumeData;
 struct MeshInfo;
 
-typedef bool(*GenerateVolumeDataFromFileFunc) (SDFVolumeData**, MeshInfo*);
+typedef bool (*GenerateVolumeDataFromFileFunc)(SDFVolumeData**, MeshInfo*);
 
 struct MeshInfo
 {
-	const char*   name = NULL;
-	MaterialFlags materialFlags = MATERIAL_FLAG_NONE;
-	float         twoSidedWorldSpaceBias = 0.0f;
-	bool          sdfGenerated = false;
+    const char*   name = NULL;
+    MaterialFlags materialFlags = MATERIAL_FLAG_NONE;
+    float         twoSidedWorldSpaceBias = 0.0f;
+    bool          sdfGenerated = false;
 
     MeshInfo() {}
-    MeshInfo(const char* name, MaterialFlags materialFlags, float twoSidedWorldSpaceBias) :
-        name(name),
-        materialFlags(materialFlags),
-        twoSidedWorldSpaceBias(twoSidedWorldSpaceBias),
-        sdfGenerated(false)
-    {}
+    MeshInfo(const char* name, MaterialFlags materialFlags, float twoSidedWorldSpaceBias):
+        name(name), materialFlags(materialFlags), twoSidedWorldSpaceBias(twoSidedWorldSpaceBias), sdfGenerated(false)
+    {
+    }
 };
 
 struct SDFMesh
 {
-	Geometry* pGeometry = NULL;
-	GeometryData* pGeometryData = NULL;
-	MeshInfo* pSubMeshesInfo = NULL;
-	uint32_t* pSubMeshesGroupsSizes = NULL;
-	uint32_t* pSubMeshesIndices = NULL;
-	uint32_t  numSubMeshesGroups = 0;
-	uint32_t  numGeneratedSDFMeshes = 0;
+    Geometry*     pGeometry = NULL;
+    GeometryData* pGeometryData = NULL;
+    MeshInfo*     pSubMeshesInfo = NULL;
+    uint32_t*     pSubMeshesGroupsSizes = NULL;
+    uint32_t*     pSubMeshesIndices = NULL;
+    uint32_t      numSubMeshesGroups = 0;
+    uint32_t      numGeneratedSDFMeshes = 0;
 };
 
 void adjustAABB(AABB* ownerAABB, const vec3& point);
@@ -71,11 +70,7 @@ vec3 calculateAABBSize(const AABB* ownerAABB);
 vec3 calculateAABBExtent(const AABB* ownerAABB);
 vec3 calculateAABBCenter(const AABB* ownerAABB);
 
-
-
 void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolumeData, SDFVolumeData** sdfVolumeInstances,
-	GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc);
-
+                      GenerateVolumeDataFromFileFunc generateVolumeDataFromFileFunc);
 
 #endif
-

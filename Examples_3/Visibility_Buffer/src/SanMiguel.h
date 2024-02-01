@@ -20,7 +20,7 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #ifndef SanMiguel_h
 #define SanMiguel_h
@@ -34,23 +34,23 @@ typedef uint32_t MaterialFlags;
 
 enum MaterialFlagBits
 {
-	MATERIAL_FLAG_NONE              = 0,
-	MATERIAL_FLAG_TWO_SIDED         = (1 << 0),
-	MATERIAL_FLAG_ALPHA_TESTED      = (1 << 1),
-    MATERIAL_FLAG_TRANSPARENT       = (1 << 2),
-	MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 3),
-	MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
+    MATERIAL_FLAG_NONE = 0,
+    MATERIAL_FLAG_TWO_SIDED = (1 << 0),
+    MATERIAL_FLAG_ALPHA_TESTED = (1 << 1),
+    MATERIAL_FLAG_TRANSPARENT = (1 << 2),
+    MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 3),
+    MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
 };
 
 typedef struct Scene
 {
-	Geometry*      geom;
-	GeometryData*  geomData;
-	MaterialFlags* materialFlags;
-	char**         textures;
-	char**         normalMaps;
-	char**         specularMaps;
-	uint32_t       materialCount;
+    Geometry*      geom;
+    GeometryData*  geomData;
+    MaterialFlags* materialFlags;
+    char**         textures;
+    char**         normalMaps;
+    char**         specularMaps;
+    uint32_t       materialCount;
 } Scene;
 
 Scene* loadSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool transparentFlags);

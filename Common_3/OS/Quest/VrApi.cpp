@@ -20,19 +20,20 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include "VrApi.h"
 
-#include "VrApi.h"
 #include <android_native_app_glue.h>
 
 #include "../../Application/Interfaces/IApp.h"
+#include "../../Graphics/Interfaces/IGraphics.h"
 #include "../../Utilities/Interfaces/ILog.h"
+
+#include "../../Graphics/Quest/VrApiHooks.h"
 #include "../../Utilities/Math/MathTypes.h"
 
-#include "../../Graphics/Interfaces/IGraphics.h"
-#include "../../Graphics/Quest/VrApiHooks.h"
+#include "VrApi.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
@@ -52,7 +53,8 @@ bool initVrApi(android_app* pAndroidApp, JNIEnv* pJavaEnv)
     ovrInitParms initParms = vrapi_DefaultInitParms(&java);
     initParms.GraphicsAPI = VRAPI_GRAPHICS_API_VULKAN_1;
     int32_t initResult = vrapi_Initialize(&initParms);
-    if (initResult != VRAPI_INITIALIZE_SUCCESS) {
+    if (initResult != VRAPI_INITIALIZE_SUCCESS)
+    {
         LOGF(eERROR, "Failed to initialize VrApi");
         return false;
     }
@@ -97,7 +99,7 @@ void updateVrApi()
         // Below we convert the projection matrix the left handed which then inverts it again.
         headOrientation.setZ(-headOrientation.getZ());
 
-        pQuest->mViewMatrix = mat4::translation(headPosition) * mat4::rotation(headOrientation); 
+        pQuest->mViewMatrix = mat4::translation(headPosition) * mat4::rotation(headOrientation);
     }
 }
 
@@ -107,12 +109,11 @@ void hook_poll_events(bool appResumed, bool windowReady, ANativeWindow* nativeWi
     {
         if (!pQuest->pOvr)
         {
-            ovrModeParmsVulkan parms =
-                vrapi_DefaultModeParmsVulkan(&pQuest->mJava, (unsigned long long)pSynchronisationQueue->mVk.pQueue);
+            ovrModeParmsVulkan parms = vrapi_DefaultModeParmsVulkan(&pQuest->mJava, (unsigned long long)pSynchronisationQueue->mVk.pQueue);
             parms.ModeParms.Flags &= ~VRAPI_MODE_FLAG_RESET_WINDOW_FULLSCREEN;
             parms.ModeParms.Flags |= VRAPI_MODE_FLAG_NATIVE_WINDOW;
-			if(pQuest->isSrgb)
-				parms.ModeParms.Flags |= VRAPI_MODE_FLAG_FRONT_BUFFER_SRGB;
+            if (pQuest->isSrgb)
+                parms.ModeParms.Flags |= VRAPI_MODE_FLAG_FRONT_BUFFER_SRGB;
             parms.ModeParms.WindowSurface = (unsigned long long)nativeWindow;
             // Leave explicit egl objects defaulted.
             parms.ModeParms.Display = 0;
@@ -137,7 +138,7 @@ void hook_poll_events(bool appResumed, bool windowReady, ANativeWindow* nativeWi
             vrapi_SetTrackingSpace(pQuest->pOvr, VRAPI_TRACKING_SPACE_LOCAL);
         }
     }
-    else if(pQuest->pOvr)
+    else if (pQuest->pOvr)
     {
         LOGF(eINFO, "vrapi_LeaveVrMode()");
         vrapi_LeaveVrMode(pQuest->pOvr);

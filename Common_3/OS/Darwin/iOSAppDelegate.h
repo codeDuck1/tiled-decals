@@ -20,15 +20,15 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #import <UIKit/UIKit.h>
 
-@interface AppDelegate: UIResponder<UIApplicationDelegate>
+@interface AppDelegate: UIResponder <UIApplicationDelegate>
 
-@property (nullable, nonatomic, strong) UIWindow *window ;
+@property(nullable, nonatomic, strong) UIWindow*      window;
 // Use for synchronizing to the display's vblanks
-@property (nullable, nonatomic, strong) CADisplayLink * displayLink;
+@property(nullable, nonatomic, strong) CADisplayLink* displayLink;
 // Use to override target display's frame rate.
-@property(nonatomic) NSInteger displayLinkRefreshRate;
+@property(nonatomic) NSInteger                        displayLinkRefreshRate;
 @end
