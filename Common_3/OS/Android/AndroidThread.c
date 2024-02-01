@@ -25,7 +25,9 @@
 #ifdef __ANDROID__
 
 #define _GNU_SOURCE // sched_setaffinity
+#define __USE_GNU
 
+#include <sched.h>
 #include <sys/prctl.h>
 #include <sys/time.h>
 
