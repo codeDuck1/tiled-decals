@@ -336,9 +336,21 @@ static void requestRecompileThreadFunc(void* userdata)
     const char* host = bdata(&gClient.mHost);
     ASSERT(host);
 
-    LOGF(eDEBUG, "Connecting to ShaderServer");
     Socket sock;
-    if (!socketCreateClient(&sock, &gClient.mAddr))
+    int    tryCount = 0;
+    bool   success = false;
+    while (!success && tryCount < 5)
+    {
+        LOGF(eDEBUG, "Connecting to ShaderServer...");
+        success = socketCreateClient(&sock, &gClient.mAddr);
+        if (!success)
+        {
+            threadSleep(1000);
+        }
+        ++tryCount;
+    }
+
+    if (!success)
     {
         LOGF(eERROR,
              "Failed to connect to `ShaderServer` on address `%s:%u`. "

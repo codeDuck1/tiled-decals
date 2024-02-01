@@ -1,2 +1,2 @@
 #!/bin/sh
-python3 Common_3/Tools/ForgeShadingLanguage/server/ReloadServer.py $@
+python3 Common_3/Tools/ReloadServer/ReloadServer.py $@
