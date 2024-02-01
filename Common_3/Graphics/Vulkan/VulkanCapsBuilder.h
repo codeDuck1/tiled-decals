@@ -20,53 +20,47 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #pragma once
 
-#include "../GraphicsConfig.h"
-
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
+
+#include "../GraphicsConfig.h"
 
 inline void vkCapsBuilder(GpuInfo* pGpu)
 {
-	for (uint32_t i = 0; i < TinyImageFormat_Count;++i)
-	{
-		VkFormatProperties formatSupport;
-		VkFormat fmt = (VkFormat)TinyImageFormat_ToVkFormat((TinyImageFormat)i);
-		if (
-			VK_FORMAT_UNDEFINED == fmt
-			// these values were deprecated and will cause validation errors
-			|| VK_FORMAT_PVRTC1_2BPP_UNORM_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC2_2BPP_UNORM_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC2_4BPP_UNORM_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC1_2BPP_SRGB_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC1_4BPP_SRGB_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC2_2BPP_SRGB_BLOCK_IMG == fmt
-			|| VK_FORMAT_PVRTC2_4BPP_SRGB_BLOCK_IMG == fmt)
-		{
-			continue;
-		}
+    for (uint32_t i = 0; i < TinyImageFormat_Count; ++i)
+    {
+        VkFormatProperties formatSupport;
+        VkFormat           fmt = (VkFormat)TinyImageFormat_ToVkFormat((TinyImageFormat)i);
+        if (VK_FORMAT_UNDEFINED == fmt
+            // these values were deprecated and will cause validation errors
+            || VK_FORMAT_PVRTC1_2BPP_UNORM_BLOCK_IMG == fmt || VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG == fmt ||
+            VK_FORMAT_PVRTC2_2BPP_UNORM_BLOCK_IMG == fmt || VK_FORMAT_PVRTC2_4BPP_UNORM_BLOCK_IMG == fmt ||
+            VK_FORMAT_PVRTC1_2BPP_SRGB_BLOCK_IMG == fmt || VK_FORMAT_PVRTC1_4BPP_SRGB_BLOCK_IMG == fmt ||
+            VK_FORMAT_PVRTC2_2BPP_SRGB_BLOCK_IMG == fmt || VK_FORMAT_PVRTC2_4BPP_SRGB_BLOCK_IMG == fmt)
+        {
+            continue;
+        }
 
-		vkGetPhysicalDeviceFormatProperties(pGpu->mVk.pGpu, fmt, &formatSupport);
+        vkGetPhysicalDeviceFormatProperties(pGpu->mVk.pGpu, fmt, &formatSupport);
 
-		if (formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)
-		{
-			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER;
-		}
-		if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
-		{
-			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_READ;
-		}
-		if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)
-		{
-			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_WRITE | FORMAT_CAP_READ_WRITE;
-		}
-		if (formatSupport.optimalTilingFeatures & (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
-		{
-			pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_RENDER_TARGET;
-		}
-
-	}
+        if (formatSupport.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)
+        {
+            pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_LINEAR_FILTER;
+        }
+        if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
+        {
+            pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_READ;
+        }
+        if (formatSupport.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)
+        {
+            pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_WRITE | FORMAT_CAP_READ_WRITE;
+        }
+        if (formatSupport.optimalTilingFeatures & (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
+        {
+            pGpu->mCapBits.mFormatCaps[i] |= FORMAT_CAP_RENDER_TARGET;
+        }
+    }
 }

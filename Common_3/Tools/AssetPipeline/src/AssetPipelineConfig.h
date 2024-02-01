@@ -20,18 +20,18 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #pragma once
 
-//Support external config file override
+// Support external config file override
 #if defined(EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH)
-	#include EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH
+#include EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH
 #elif defined(EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH_NO_STRING)
 // When invoking clanng from FastBuild the EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH define doesn't get expanded to a string,
 // quotes are removed, that's why we add this variation of the macro that turns the define back into a valid string
 #define TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY2(x) #x
-#define TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY(x) TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY2(x)
+#define TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY(x)  TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY2(x)
 
 #include TF_EXTERNAL_ASSET_PIPELINE_CONFIG_STRINGIFY(EXTERNAL_ASSET_PIPELINE_CONFIG_FILEPATH_NO_STRING)
 
@@ -40,7 +40,8 @@
 #else
 
 // Define these for the asset pipeline to add the proper defines to implement the functions of these libraries.
-// Don't define them if the AssetPipeline is linked against some other library that already implements these functions (it would generate linker errors).
+// Don't define them if the AssetPipeline is linked against some other library that already implements these functions (it would generate
+// linker errors).
 #define ENABLE_ASSET_PIPELINE_CGLTF_WRITE_IMPLEMENTATION
 #define ENABLE_ASSET_PIPELINE_CGLTF_IMPLEMENTATION
 #define ENABLE_ASSET_PIPELINE_TINYDDS_IMPLEMENTATION

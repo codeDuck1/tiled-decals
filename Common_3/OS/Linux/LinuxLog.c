@@ -20,60 +20,58 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include "../../Application/Config.h"
 
 #ifdef __linux__
 
+#include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <signal.h>
-#include "stdarg.h"
+
 #include "../Interfaces/IOperatingSystem.h"
 
+#include "stdarg.h"
+
 // interfaces
-#include "../../Utilities/Interfaces/ILog.h"
 #include <assert.h>
+
+#include "../../Utilities/Interfaces/ILog.h"
+
 #include "../../Utilities/Interfaces/IMemory.h"
 
 static bool gIsInteractiveMode = true;
 
-void _EnableInteractiveMode(bool isInteractiveMode)
-{
-	gIsInteractiveMode = isInteractiveMode;
-}
+void _EnableInteractiveMode(bool isInteractiveMode) { gIsInteractiveMode = isInteractiveMode; }
 
-bool _IsInteractiveMode(void)
-{
-	return gIsInteractiveMode;
-}
+bool _IsInteractiveMode(void) { return gIsInteractiveMode; }
 
 void _OutputDebugStringV(const char* str, va_list args)
 {
 #if defined(FORGE_DEBUG)
-	vprintf(str, args);
+    vprintf(str, args);
 #endif
 }
 
 void _OutputDebugString(const char* str, ...)
 {
 #if defined(FORGE_DEBUG)
-	va_list arglist;
-	va_start(arglist, str);
-	vprintf(str, arglist);
-	va_end(arglist);
+    va_list arglist;
+    va_start(arglist, str);
+    vprintf(str, arglist);
+    va_end(arglist);
 #endif
 }
 
 void _FailedAssertImpl(const char* file, int line, const char* statement, const char* message)
 {
-	if (gIsInteractiveMode)
-	{
-		raise(SIGTRAP);
-	}
+    if (gIsInteractiveMode)
+    {
+        raise(SIGTRAP);
+    }
 }
 
 void _PrintUnicode(const char* str, bool error) { printf("%s", str); }
 
-#endif    // ifdef __linux__
+#endif // ifdef __linux__

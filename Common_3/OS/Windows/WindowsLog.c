@@ -20,19 +20,20 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
-*/
+ */
 
 #include "../../Application/Config.h"
 
 #ifdef _WINDOWS
 
-#include <io.h>    // _isatty
+#include <io.h> // _isatty
 
 // interfaces
 #include "../../OS/Interfaces/IOperatingSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
-#include "../../Utilities/Interfaces/IMemory.h"
 #include "../../Utilities/Interfaces/IThread.h"
+
+#include "../../Utilities/Interfaces/IMemory.h"
 
 #define BUFFER_SIZE 4096
 
@@ -40,106 +41,100 @@ HWND* gLogWindowHandle = NULL;
 
 static bool gIsInteractiveMode = true;
 
-void _EnableInteractiveMode(bool isInteractiveMode)
-{
-	gIsInteractiveMode = isInteractiveMode;
-}
+void _EnableInteractiveMode(bool isInteractiveMode) { gIsInteractiveMode = isInteractiveMode; }
 
-bool _IsInteractiveMode(void)
-{
-	return gIsInteractiveMode;
-}
+bool _IsInteractiveMode(void) { return gIsInteractiveMode; }
 
 void _OutputDebugStringV(const char* str, va_list args)
 {
-    char           buf[BUFFER_SIZE];
+    char buf[BUFFER_SIZE];
 
     vsprintf_s(buf, BUFFER_SIZE, str, args);
-	OutputDebugStringA(buf);
+    OutputDebugStringA(buf);
 }
 
 void _OutputDebugString(const char* str, ...)
 {
-	va_list arglist;
-	va_start(arglist, str);
-	_OutputDebugStringV(str, arglist);
-	va_end(arglist);
+    va_list arglist;
+    va_start(arglist, str);
+    _OutputDebugStringV(str, arglist);
+    va_end(arglist);
 }
 
 void _FailedAssertImpl(const char* file, int line, const char* statement, const char* message)
 {
-	if (!gIsInteractiveMode)
-	{
-		return;
-	}
+    if (!gIsInteractiveMode)
+    {
+        return;
+    }
 
-	static bool debug = true;
+    static bool debug = true;
 
-	if (debug)
-	{
-		WCHAR str[1024];
-		WCHAR wstatement[1024];
-		WCHAR wfile[1024];
-		mbstowcs(wstatement, statement, 1024);
-		mbstowcs(wfile, file, 1024);
-		wsprintfW(str, L"Failed: (%s)\n\nFile: %s\nLine: %d\n\n", wstatement, wfile, line);
+    if (debug)
+    {
+        WCHAR str[1024];
+        WCHAR wstatement[1024];
+        WCHAR wfile[1024];
+        mbstowcs(wstatement, statement, 1024);
+        mbstowcs(wfile, file, 1024);
+        wsprintfW(str, L"Failed: (%s)\n\nFile: %s\nLine: %d\n\n", wstatement, wfile, line);
 
-		if (message)
-		{
-			WCHAR wmessage[1024];
-			mbstowcs(wmessage, message, 1024);
-			wcscat(str, L"Message: ");
-			wcscat(str, wmessage);
-			wcscat(str, L"\n\n");
-		}
+        if (message)
+        {
+            WCHAR wmessage[1024];
+            mbstowcs(wmessage, message, 1024);
+            wcscat(str, L"Message: ");
+            wcscat(str, wmessage);
+            wcscat(str, L"\n\n");
+        }
 
-		const HWND hwnd = (gLogWindowHandle && isMainThread()) ? *gLogWindowHandle : NULL;
+        const HWND hwnd = (gLogWindowHandle && isMainThread()) ? *gLogWindowHandle : NULL;
 
-		if (IsDebuggerPresent())
-		{
-			wcscat(str, L"Debug?");
-			const int res = MessageBoxW(hwnd, str, L"Assert failed", MB_YESNOCANCEL | MB_ICONERROR | MB_SETFOREGROUND);
+        if (IsDebuggerPresent())
+        {
+            wcscat(str, L"Debug?");
+            const int res = MessageBoxW(hwnd, str, L"Assert failed", MB_YESNOCANCEL | MB_ICONERROR | MB_SETFOREGROUND);
 
-			if (res == IDYES) //-V779
-			{
-				__debugbreak();
-			}
-			else if (res == IDCANCEL)
-			{
-				debug = false;
-			}
-		}
-		else
-		{
+            if (res == IDYES) //-V779
+            {
+                __debugbreak();
+            }
+            else if (res == IDCANCEL)
+            {
+                debug = false;
+            }
+        }
+        else
+        {
 #ifdef ENABLE_FORGE_STACKTRACE_DUMP
-			__debugbreak();
+            __debugbreak();
 #else
-			wcscat(str, L"Display more asserts?");
-			if (MessageBoxW(hwnd, str, L"Assert failed", MB_YESNO | MB_ICONERROR | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES)
-			{
-				debug = false;
-			}
+            wcscat(str, L"Display more asserts?");
+            if (MessageBoxW(hwnd, str, L"Assert failed", MB_YESNO | MB_ICONERROR | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES)
+            {
+                debug = false;
+            }
 #endif
-		}
-	}
+        }
+    }
 }
 
 void _PrintUnicode(const char* str, bool error)
 {
-	// If the output stream has been redirected, use fprintf instead of WriteConsoleW,
-	// though it means that proper Unicode output will not work
-	FILE* out = error ? stderr : stdout;
-	if (!_isatty(_fileno(out)))
-		fprintf(out, "%s", str);
-	else
-	{
-		if (error)
-			printf("%s", str);    // use this for now because WriteCosnoleW sometimes cause blocking
-		else
-			printf("%s", str);    //-V523
-	}
+    // If the output stream has been redirected, use fprintf instead of WriteConsoleW,
+    // though it means that proper Unicode output will not work
+    FILE* out = error ? stderr : stdout;
+    if (!_isatty(_fileno(out)))
+        fprintf(out, "%s", str);
+    else
+    {
+        if (error)
+            printf("%s", str); // use this for now because WriteCosnoleW sometimes cause blocking
+        else
+            printf("%s", str); //-V523
+    }
 
-	_OutputDebugString("%s", str);
+    _OutputDebugString("%s", str);
 }
 
 #endif
