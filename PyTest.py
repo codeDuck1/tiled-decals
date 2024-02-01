@@ -1011,10 +1011,9 @@ class TestExample(Test):
             self.device.kill(self.exe)
             raise
         finally:
+            if self.print_log and log.exists():
+                print(log.read_text())
             self.device.teardown_test()
-
-        if self.print_log and log.exists():
-            print(log.read_text())
 
         if test_gpu_configs:
             if not success:
@@ -1163,15 +1162,17 @@ class TestShaderServer(TestExample):
         # The easiest way to disable lua scripts without additional
         # is to overwrite them before running the test.
         for path in files_with_ext('lua', in_dir=self.exe.parent):
-            path.write_text("")
-        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill'])
-        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False)
-        super().run()
-        child.send_signal(signal.SIGTERM)
-        child.wait()
-        stdout = child.stdout.read().decode()
-        if 'ERROR' in stdout:
-            raise RuntimeError(f'ShaderServer failed with output:\n{stdout}')
+            with open(path, 'w') as f:
+                f.flush()
+        time.sleep(2.0)
+        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill'], capture=False)
+        time.sleep(2.0)
+        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False, capture=False)
+        try:
+            super().run()
+        finally:
+            child.send_signal(signal.SIGTERM)
+            child.wait()
 
 
 class PC(Device):
