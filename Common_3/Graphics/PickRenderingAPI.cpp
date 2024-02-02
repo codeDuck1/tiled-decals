@@ -25,6 +25,7 @@
 #include "Interfaces/IGraphics.h"
 #include "Interfaces/IRay.h"
 
+#include "../Tools/Network/Network.h"
 #include "../Tools/ReloadServer/ReloadClient.h"
 
 #include "GPUConfig.h"
@@ -580,6 +581,10 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
     const bool disableShaderServer = true;
 #else
     const bool disableShaderServer = pSettings->mDisableShaderServer;
+#endif
+
+#if defined(ENABLE_FORGE_REMOTE_UI)
+    initNetwork();
 #endif
 
     if (!disableShaderServer)
