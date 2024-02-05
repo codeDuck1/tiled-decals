@@ -35,7 +35,6 @@
 #include "ThirdParty/OpenSource/tinyktx/tinyktx.h"
 
 #define TINYDDS_IMPLEMENTATION
-#include "../../Utilities/ThirdParty/OpenSource/basis_universal/transcoder/basisu_transcoder.h"
 #include "ThirdParty/OpenSource/tinydds/tinydds.h"
 
 #include "../../Graphics/Interfaces/IGraphics.h"
@@ -1464,22 +1463,6 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                     uint32_t mipSize = 0;
                     fsReadFromStream(pStream, &mipSize, sizeof(mipSize));
                 };
-            }
-            break;
-        }
-        case TEXTURE_CONTAINER_BASIS:
-        {
-            void*    data = NULL;
-            uint32_t dataSize = 0;
-            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
-            if (success)
-            {
-                success = loadBASISTextureDesc(&stream, &textureDesc, &data, &dataSize);
-                if (success)
-                {
-                    fsCloseStream(&stream);
-                    fsOpenStreamFromMemory(data, dataSize, FM_READ, true, &stream);
-                }
             }
             break;
         }
