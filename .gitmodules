@@ -13,19 +13,19 @@
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = master
+	branch = 841-ut-09a-merge-lighting-and-composite-passes
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = master
+	branch = 841-ut-09a-merge-lighting-and-composite-passes
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = master
+	branch = 841-ut-09a-merge-lighting-and-composite-passes
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = master
+	branch = 841-ut-09a-merge-lighting-and-composite-passes
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git
@@ -42,5 +42,5 @@
 #Custom-Middleware/Ephemeris : master
 ## Custom-Middleware Repo next to Forge. Used by Jenkins.
 
-#JenkinsReferenceImages : master
+#JenkinsReferenceImages : 841-ut-09a-merge-lighting-and-composite-passes
 ## JenkinsReferenceImages Repo next to Forge. Used by Jenkins.
