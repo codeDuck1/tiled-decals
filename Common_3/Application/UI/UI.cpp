@@ -95,7 +95,7 @@ typedef struct UserInterface
         uint32_t  mFontId = 0;
         float     mFontSize = 0.f;
         uintptr_t pFont = 0;
-    }*        pCachedFontsArr = NULL;
+    }* pCachedFontsArr = NULL;
     uintptr_t pDefaultFallbackFont = 0;
     float     dpiScale[2] = { 0.0f };
     uint32_t  frameIdx = 0;

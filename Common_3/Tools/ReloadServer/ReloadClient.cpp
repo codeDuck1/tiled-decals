@@ -249,7 +249,7 @@ static bool sendRecompileRequestToServer(Socket* pSock)
     const char* toSend[] = { getShaderPlatformName(), bdata(&gClient.mProjectDir), bdata(&gClient.mBinaryDir),
                              bdata(&gClient.mIntermediateDir) };
     uint32_t    toSendLen[] = { (uint32_t)strnlen(toSend[0], FS_MAX_PATH), (uint32_t)blength(&gClient.mProjectDir),
-                                (uint32_t)blength(&gClient.mBinaryDir), (uint32_t)blength(&gClient.mIntermediateDir) };
+                             (uint32_t)blength(&gClient.mBinaryDir), (uint32_t)blength(&gClient.mIntermediateDir) };
     for (int i = 0; i < 4; ++i)
     {
         encodeU32LE(&ptr, toSendLen[i]);

@@ -1193,7 +1193,7 @@ void mtl_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet*
                             TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, as);
                             extern void getMTLAccelerationStructureBottomReferences(
                                 AccelerationStructure * pAccelerationStructure, uint32_t * pOutReferenceCount, NOREFS id * *pOutReferences);
-                            uint32_t   bottomRefCount = 0;
+                            uint32_t bottomRefCount = 0;
                             NOREFS id* bottomRefs = NULL;
                             // Mark primitive acceleration structures as used since only the instance acceleration structure references
                             // them.
@@ -1218,7 +1218,7 @@ void mtl_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet*
                         extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure * pAccelerationStructure,
                                                                                 uint32_t * pOutReferenceCount, NOREFS id * *pOutReferences);
                         uint32_t    bottomRefCount = 0;
-                        NOREFS id*  bottomRefs = NULL;
+                        NOREFS id* bottomRefs = NULL;
                         getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[0], &bottomRefCount, &bottomRefs);
                         for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
                         {
@@ -4802,7 +4802,7 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
     {
         // set the queue built-in semaphore to signal when all command lists finished their execution
         __block tfrg_atomic32_t commandsFinished = 0;
-        __block Fence*          completedFence = NULL;
+        __block Fence* completedFence = NULL;
 
         if (pFence)
         {

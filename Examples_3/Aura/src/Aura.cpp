@@ -991,7 +991,7 @@ public:
             return true;
         };
 
-        typedef bool (*CameraInputHandler)(InputActionContext* ctx, DefaultInputActions::DefaultInputAction action);
+        typedef bool (*CameraInputHandler)(InputActionContext * ctx, DefaultInputActions::DefaultInputAction action);
         static CameraInputHandler onCameraInput = [](InputActionContext* ctx, DefaultInputActions::DefaultInputAction action)
         {
             if (*(ctx->pCaptured))
@@ -3248,7 +3248,7 @@ public:
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, pAura->mCascadeCount * NUM_GRIDS_PER_CASCADE, pBarriers);
 
         mat4       invMvp = inverse(mat4::scale(vec3(0.5, -0.5, 1)) * mat4::translation(vec3(1, -1, 0)) *
-                                    gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
+                              gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
         aura::vec3 camPos =
             aura::vec3(gPerFrame[frameIdx].gPerFrameUniformData.camPos.getX(), gPerFrame[frameIdx].gPerFrameUniformData.camPos.getY(),
                        gPerFrame[frameIdx].gPerFrameUniformData.camPos.getZ());

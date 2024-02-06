@@ -1075,7 +1075,7 @@ public:
             return true;
         };
 
-        typedef bool (*CameraInputHandler)(InputActionContext* ctx, DefaultInputActions::DefaultInputAction action);
+        typedef bool (*CameraInputHandler)(InputActionContext * ctx, DefaultInputActions::DefaultInputAction action);
         static CameraInputHandler onCameraInput = [](InputActionContext* ctx, DefaultInputActions::DefaultInputAction action)
         {
             if (*(ctx->pCaptured))
@@ -1930,7 +1930,7 @@ public:
             cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Hair rendering");
 
             uint32_t            shadowDescriptorSetIndex[2] = { gFrameIndex * MAX_NUM_DIRECTIONAL_LIGHTS * HAIR_TYPE_COUNT,
-                                                                gFrameIndex * gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS };
+                                                     gFrameIndex * gHairDynamicDescriptorSetCount * MAX_NUM_DIRECTIONAL_LIGHTS };
             RenderTargetBarrier rtBarriers[2] = {};
             BufferBarrier       bufferBarrier[1] = {};
 
@@ -2504,7 +2504,7 @@ public:
         Sampler*    pStaticSamplers[] = { pSamplerBilinearRepeat,
                                        gSupportLinearSamplingBRDFTextures ? pSamplerBilinearClampToEdge : pSamplerPointClampToEdge,
                                        gSupportLinearSamplingBRDFTextures ? pSamplerBilinearRepeat : pSamplerPointRepeat,
-                                          pSamplerBilinearRepeat, pSamplerPointClampToBorder };
+                                       pSamplerBilinearRepeat, pSamplerPointClampToBorder };
         uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
         RootSignatureDesc brdfRootDesc = {};
@@ -2695,7 +2695,7 @@ public:
         Sampler*    pStaticSamplers[] = { pSamplerBilinearRepeat,
                                        gSupportLinearSamplingBRDFTextures ? pSamplerBilinearClampToEdge : pSamplerPointClampToEdge,
                                        gSupportLinearSamplingBRDFTextures ? pSamplerBilinearRepeat : pSamplerPointRepeat,
-                                          pSamplerBilinearRepeat, pSamplerPointClampToBorder };
+                                       pSamplerBilinearRepeat, pSamplerPointClampToBorder };
         uint        numStaticSamplers = sizeof(pStaticSamplerNames) / sizeof(pStaticSamplerNames[0]);
 
         RootSignatureDesc skyboxRootDesc = { &pShaderSkybox, 1 };

@@ -345,7 +345,7 @@ public:
         InputActionDesc actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN,
                                        [](InputActionContext* ctx)
                                        {
-                                           WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
+                                           WindowDesc*winDesc = ((IApp*)ctx->pUserData)->pWindow;
                                            if (winDesc->fullScreen)
                                                winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect),
                                                                                          getRectHeight(&winDesc->clientRect))

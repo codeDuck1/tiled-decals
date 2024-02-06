@@ -432,7 +432,7 @@ void captureScreenshot(SwapChain* pSwapChain, uint32_t swapChainRtIndex, bool no
         uint32_t                   floatBufferSize = pRenderTarget->mWidth * pRenderTarget->mHeight * sizeof(float4);
         float*                     pDecoded = (float*)tf_malloc(floatBufferSize);
         const bool                 result = TinyImageFormat_DecodeLogicalPixelsF(pRenderTarget->mFormat, &fetchInput,
-                                                                                 pRenderTarget->mWidth * pRenderTarget->mHeight, pDecoded);
+                                                                 pRenderTarget->mWidth * pRenderTarget->mHeight, pDecoded);
         ASSERT(result);
 
         pEncoded = tf_malloc(floatBufferSize);

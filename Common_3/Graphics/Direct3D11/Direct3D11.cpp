@@ -876,9 +876,9 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
     D3D_FEATURE_LEVEL featureLevel;
     HRESULT           hr = d3d11dll_CreateDevice(pRenderer->pGpu->mDx11.pGpu, D3D_DRIVER_TYPE_UNKNOWN, (HMODULE)0, deviceFlags,
-                                                 &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
-                                                 &featureLevel, // max feature level
-                                                 &pRenderer->mDx11.pContext);
+                                       &featureLevels[levelIndex], featureLevelCount, D3D11_SDK_VERSION, &pRenderer->mDx11.pDevice,
+                                       &featureLevel, // max feature level
+                                       &pRenderer->mDx11.pContext);
 
     if (FAILED(hr))
     {
