@@ -3179,7 +3179,7 @@ public:
         vec3        halfSize = 0.5f * (mBBox.maxBounds - mBBox.minBounds);
         const vec3& curQuadIndxOffset = quadrantOffsets[childIndex];
         vec3        bboxMin = mBBox.minBounds + vec3(curQuadIndxOffset.getX() * halfSize.getX(), curQuadIndxOffset.getY() * halfSize.getY(),
-                                                     curQuadIndxOffset.getZ() * halfSize.getZ());
+                                              curQuadIndxOffset.getZ() * halfSize.getZ());
 
         vec3 bboxMax = bboxMin + halfSize;
         return AABB(bboxMin, bboxMax);
@@ -3750,9 +3750,9 @@ private:
             SortStruct& ss = nodesToSort[i];
             const AABB& nodeBBox = ss.m_pNode->mBBox;
             vec3        testMin(min(sortedBBox.minBounds.getX(), nodeBBox.minBounds.getX()),
-                                min(sortedBBox.minBounds.getY(), nodeBBox.minBounds.getY()), 0.f);
+                         min(sortedBBox.minBounds.getY(), nodeBBox.minBounds.getY()), 0.f);
             vec3        testMax(max(sortedBBox.maxBounds.getX(), nodeBBox.maxBounds.getX()),
-                                max(sortedBBox.maxBounds.getY(), nodeBBox.maxBounds.getY()), 0.f);
+                         max(sortedBBox.maxBounds.getY(), nodeBBox.maxBounds.getY()), 0.f);
 
             if ((testMax.getX() - testMin.getX()) > sortRegionMaxSize.getX() ||
                 (testMax.getY() - testMin.getY()) > sortRegionMaxSize.getY())
@@ -5537,7 +5537,7 @@ public:
             return true;
         };
 
-        typedef bool (*CameraInputHandler)(InputActionContext* ctx, DefaultInputActions::DefaultInputAction action);
+        typedef bool (*CameraInputHandler)(InputActionContext * ctx, DefaultInputActions::DefaultInputAction action);
         static CameraInputHandler onCameraInput = [](InputActionContext* ctx, DefaultInputActions::DefaultInputAction action)
         {
             if (*(ctx->pCaptured))
@@ -9167,7 +9167,7 @@ void GuiController::addGui()
 
         ButtonWidget generateSDFButtonWidget;
         UIWidget*    pGenerateSDF = uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF",
-                                                           &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
+                                                        &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
         uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFDataAsync);
         luaRegisterWidget(pGenerateSDF);
 

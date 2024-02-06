@@ -4377,7 +4377,7 @@ void ProfileSendSocket(MpSocket Socket, const char* pData, size_t nSize)
 #ifdef MSG_NOSIGNAL
     int nFlags = MSG_NOSIGNAL;
 #else
-    int nFlags = 0;
+    int                          nFlags = 0;
 #endif
 
     send(Socket, pData, (int)nSize, nFlags);
@@ -4944,7 +4944,7 @@ void ProfileTraceThread(void*)
     while (!S.bContextSwitchStop)
     {
         FileSystem* fileSystem = fsGetSystemFileSystem();
-        PathHandle  path = fsCreatePath(fileSystem, "/tmp/microprofile-contextswitch");
+        PathHandle path = fsCreatePath(fileSystem, "/tmp/microprofile-contextswitch");
         FileStream* fh = fsOpenStreamFromPath(path, FM_READ);
         if (!fh)
         {
@@ -4954,7 +4954,7 @@ void ProfileTraceThread(void*)
 
         S.bContextSwitchRunning = true;
 
-        char   line[1024] = {};
+        char line[1024] = {};
         size_t cap = 0;
         size_t len = 0;
 
@@ -4965,10 +4965,10 @@ void ProfileTraceThread(void*)
             if (strncmp(line, "MPTD ", 5) != 0)
                 continue;
 
-            char*   pos = line + 4;
-            long    cpu = strtol(pos + 1, &pos, 16);
-            long    pid = strtol(pos + 1, &pos, 16);
-            long    tid = strtol(pos + 1, &pos, 16);
+            char* pos = line + 4;
+            long cpu = strtol(pos + 1, &pos, 16);
+            long pid = strtol(pos + 1, &pos, 16);
+            long tid = strtol(pos + 1, &pos, 16);
             int64_t timestamp = strtoll(pos + 1, &pos, 16);
 
             if (cpu < PROFILE_MAX_CONTEXT_SWITCH_THREADS)
