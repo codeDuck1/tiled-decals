@@ -1983,8 +1983,8 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
     DXGI_ADAPTER_DESC adapterDesc;
     pGpuDesc->pGpu->GetDesc(&adapterDesc);
 
-    // set default driver to be very high to avoid triggering driver rejection rules if NVAPI or AMDAGS fails
-    snprintf(gpuSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", 999999, 99);
+    // set default driver version as empty string
+    gpuSettings.mGpuVendorPreset.mGpuDriverVersion[0] = '\0';
     if (gpuVendorEquals(adapterDesc.VendorId, "nvidia"))
     {
 #if defined(NVAPI)
