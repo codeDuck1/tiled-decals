@@ -2358,13 +2358,16 @@ public:
 
     void addRenderTargets()
     {
-        const uint32_t width = mSettings.mWidth;
-        const uint32_t height = mSettings.mHeight;
+        const uint32_t   width = mSettings.mWidth;
+        const uint32_t   height = mSettings.mHeight;
         /************************************************************************/
         /************************************************************************/
-        ClearValue     optimizedDepthClear = { { 1.0f, 0 } };
-        ClearValue     optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-        ClearValue     optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
+        const ClearValue depthStencilClear = { { 0.0f, 0 } };
+        // Used for ESM render target shadow
+        const ClearValue lessEqualDepthStencilClear = { { 1.f, 0 } };
+
+        ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
+        ClearValue optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
 
         /************************************************************************/
         // Main depth buffer
@@ -2373,7 +2376,7 @@ public:
         BEGINALLOCATION("Depth Buffer", 0u);
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
-        depthRT.mClearValue = optimizedDepthClear;
+        depthRT.mClearValue = depthStencilClear;
         depthRT.mDepth = 1;
         depthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         depthRT.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -2395,7 +2398,7 @@ public:
         /************************************************************************/
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = optimizedDepthClear;
+        shadowRTDesc.mClearValue = lessEqualDepthStencilClear;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -2849,8 +2852,14 @@ public:
         DepthStateDesc depthStateDesc = {};
         depthStateDesc.mDepthTest = true;
         depthStateDesc.mDepthWrite = true;
-        depthStateDesc.mDepthFunc = CMP_LEQUAL;
+        depthStateDesc.mDepthFunc = CMP_GEQUAL;
         DepthStateDesc depthStateDisableDesc = {};
+
+        // Shadow mapping...
+        DepthStateDesc depthStateLEQUALEnabledDesc = {};
+        depthStateLEQUALEnabledDesc.mDepthFunc = CMP_LEQUAL;
+        depthStateLEQUALEnabledDesc.mDepthWrite = true;
+        depthStateLEQUALEnabledDesc.mDepthTest = true;
 
         RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
 
@@ -2905,7 +2914,7 @@ public:
         GraphicsPipelineDesc& shadowPipelineSettings = pipelineDesc.mGraphicsDesc;
         shadowPipelineSettings = { 0 };
         shadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        shadowPipelineSettings.pDepthState = &depthStateDesc;
+        shadowPipelineSettings.pDepthState = &depthStateLEQUALEnabledDesc;
         shadowPipelineSettings.mDepthStencilFormat = pRenderTargetShadow->mFormat;
         shadowPipelineSettings.mSampleCount = pRenderTargetShadow->mSampleCount;
         shadowPipelineSettings.mSampleQuality = pRenderTargetShadow->mSampleQuality;
@@ -3454,7 +3463,7 @@ public:
         mat4 cameraModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
         // mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         mat4 cameraView = pCameraController->getViewMatrix();
-        mat4 cameraProj = mat4::perspectiveLH(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+        mat4 cameraProj = mat4::perspectiveLH_ReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         // Compute light matrices
         vec3 lightSourcePos(50.0f, 000.0f, 450.0f);

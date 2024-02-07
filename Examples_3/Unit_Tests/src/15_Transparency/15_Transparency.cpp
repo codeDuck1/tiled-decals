@@ -1018,7 +1018,7 @@ public:
         mat4         viewMat = pCameraController->getViewMatrix();
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspective(horizontal_fov, aspectInverse, zNear, zFar); // view matrix
+        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, zNear, zFar); // view matrix
         vec3         camPos = pCameraController->getViewPosition();
         CameraMatrix vpMatrix = projMat * viewMat;
         /************************************************************************/
@@ -3199,7 +3199,7 @@ public:
         const uint32_t width = mSettings.mWidth;
         const uint32_t height = mSettings.mHeight;
 
-        const ClearValue depthClear = { { 1.0f, 0 } };
+        const ClearValue depthClear = { { 0.0f, 0 } };
         const ClearValue colorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         const ClearValue colorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
         const ClearValue colorClearTransparentWhite = { { 1.0f, 1.0f, 1.0f, 0.0f } };
@@ -3409,10 +3409,15 @@ public:
         depthStateDisabledDesc.mDepthWrite = false;
         depthStateDisabledDesc.mDepthTest = false;
 
-        DepthStateDesc depthStateNoWriteDesc = {};
-        depthStateNoWriteDesc.mDepthFunc = CMP_LEQUAL;
-        depthStateNoWriteDesc.mDepthWrite = false;
-        depthStateNoWriteDesc.mDepthTest = true;
+        DepthStateDesc reverseDepthStateEnabledDesc = {};
+        reverseDepthStateEnabledDesc.mDepthFunc = CMP_GEQUAL;
+        reverseDepthStateEnabledDesc.mDepthWrite = true;
+        reverseDepthStateEnabledDesc.mDepthTest = true;
+
+        DepthStateDesc reverseDepthStateNoWriteDesc = {};
+        reverseDepthStateNoWriteDesc.mDepthFunc = CMP_GEQUAL;
+        reverseDepthStateNoWriteDesc.mDepthWrite = false;
+        reverseDepthStateNoWriteDesc.mDepthTest = true;
 
         BlendStateDesc blendStateAlphaDesc = {};
         blendStateAlphaDesc.mSrcFactors[0] = BC_SRC_ALPHA;
@@ -3654,7 +3659,7 @@ public:
         forwardPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         forwardPipelineDesc.pVertexLayout = &vertexLayoutDefault;
         forwardPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
-        forwardPipelineDesc.pDepthState = &depthStateEnabledDesc;
+        forwardPipelineDesc.pDepthState = &reverseDepthStateEnabledDesc;
         forwardPipelineDesc.pBlendState = NULL;
         addPipeline(pRenderer, &desc, &pPipelineForward);
 
@@ -3670,7 +3675,7 @@ public:
         forwardPTPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         forwardPTPipelineDesc.pVertexLayout = &vertexLayoutDefault;
         forwardPTPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
-        forwardPTPipelineDesc.pDepthState = &depthStateEnabledDesc;
+        forwardPTPipelineDesc.pDepthState = &reverseDepthStateEnabledDesc;
         forwardPTPipelineDesc.pBlendState = NULL;
         addPipeline(pRenderer, &desc, &pPipelinePTForward);
 
@@ -3687,7 +3692,7 @@ public:
         transparentForwardPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         transparentForwardPipelineDesc.pVertexLayout = &vertexLayoutDefault;
         transparentForwardPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
-        transparentForwardPipelineDesc.pDepthState = &depthStateEnabledDesc;
+        transparentForwardPipelineDesc.pDepthState = &reverseDepthStateEnabledDesc;
         transparentForwardPipelineDesc.pBlendState = &blendStateAlphaDesc;
         addPipeline(pRenderer, &desc, &pPipelineTransparentForwardFront);
 
@@ -3707,7 +3712,7 @@ public:
         wboitShadePipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         wboitShadePipelineDesc.pVertexLayout = &vertexLayoutDefault;
         wboitShadePipelineDesc.pRasterizerState = &rasterStateNoneDesc;
-        wboitShadePipelineDesc.pDepthState = &depthStateNoWriteDesc;
+        wboitShadePipelineDesc.pDepthState = &reverseDepthStateNoWriteDesc;
         wboitShadePipelineDesc.pBlendState = &blendStateWBOITShadeDesc;
         addPipeline(pRenderer, &desc, &pPipelineWBOITShade);
 
@@ -3741,7 +3746,7 @@ public:
         wboitVolitionShadePipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         wboitVolitionShadePipelineDesc.pVertexLayout = &vertexLayoutDefault;
         wboitVolitionShadePipelineDesc.pRasterizerState = &rasterStateNoneDesc;
-        wboitVolitionShadePipelineDesc.pDepthState = &depthStateNoWriteDesc;
+        wboitVolitionShadePipelineDesc.pDepthState = &reverseDepthStateNoWriteDesc;
         wboitVolitionShadePipelineDesc.pBlendState = &blendStateWBOITVolitionShadeDesc;
         addPipeline(pRenderer, &desc, &pPipelineWBOITVShade);
 
@@ -3775,7 +3780,7 @@ public:
         ptShadePipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         ptShadePipelineDesc.pVertexLayout = &vertexLayoutDefault;
         ptShadePipelineDesc.pRasterizerState = &rasterStateFrontDesc;
-        ptShadePipelineDesc.pDepthState = &depthStateNoWriteDesc;
+        ptShadePipelineDesc.pDepthState = &reverseDepthStateNoWriteDesc;
         ptShadePipelineDesc.pBlendState = &blendStatePTShadeDesc;
         addPipeline(pRenderer, &desc, &pPipelinePTShade);
 
@@ -3840,7 +3845,7 @@ public:
             aoitShadePipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
             aoitShadePipelineDesc.pVertexLayout = &vertexLayoutDefault;
             aoitShadePipelineDesc.pRasterizerState = &rasterStateNoneDesc;
-            aoitShadePipelineDesc.pDepthState = &depthStateNoWriteDesc;
+            aoitShadePipelineDesc.pDepthState = &reverseDepthStateNoWriteDesc;
             aoitShadePipelineDesc.pBlendState = NULL;
             addPipeline(pRenderer, &desc, &pPipelineAOITShade);
 

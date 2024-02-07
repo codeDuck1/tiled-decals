@@ -330,6 +330,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                     interpolation_modifier = get_interpolation_modifier(dtype)
                     if 'SV_POSITION' in sem:
                         attribute = '[[position]]'
+                        entry_declarations += [f'{var}.{name}.w = rcp({var}.{name}.w);\n']
                     elif 'SV_RENDERTARGETARRAYINDEX' in sem:
                         attribute = '[[render_target_array_index]]'
                     elif interpolation_modifier:

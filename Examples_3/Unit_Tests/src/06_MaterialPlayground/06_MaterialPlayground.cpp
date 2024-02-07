@@ -4261,11 +4261,6 @@ public:
         depthStateNoWriteDesc.mDepthWrite = false;
         depthStateNoWriteDesc.mDepthFunc = CMP_GEQUAL;
 
-        DepthStateDesc depthStateDepthResolveDesc = {};
-        depthStateDepthResolveDesc.mDepthTest = true;
-        depthStateDepthResolveDesc.mDepthWrite = true;
-        depthStateDepthResolveDesc.mDepthFunc = CMP_GEQUAL;
-
         BlendStateDesc blendStateDesc = {};
         blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
         blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
@@ -4372,7 +4367,7 @@ public:
         pipelineSettings = {};
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineSettings.mRenderTargetCount = 0;
-        pipelineSettings.pDepthState = &depthStateDepthResolveDesc;
+        pipelineSettings.pDepthState = &depthStateDesc;
         pipelineSettings.pColorFormats = NULL;
         pipelineSettings.mSampleCount = SAMPLE_COUNT_1;
         pipelineSettings.mSampleQuality = 0;
