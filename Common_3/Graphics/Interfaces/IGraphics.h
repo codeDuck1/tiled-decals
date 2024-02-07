@@ -3173,6 +3173,7 @@ typedef struct GpuInfo
             uint32_t                    mDeferredHostOperationsExtension : 1;
             uint32_t                    mDeviceFaultExtension : 1;
             uint32_t                    mDeviceFaultSupported : 1;
+            uint32_t                    mASTCDecodeModeExtension : 1;
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
             uint32_t mExternalMemoryExtension : 1;
             uint32_t mExternalMemoryWin32Extension : 1;
