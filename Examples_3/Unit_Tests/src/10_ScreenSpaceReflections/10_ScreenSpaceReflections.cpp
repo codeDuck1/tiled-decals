@@ -1942,7 +1942,7 @@ public:
         const float horizontalFov = PI / 2.0f;
         const float nearPlane = 0.1f;
         const float farPlane = 1000.f;
-        mat4        projMat = CameraMatrix::perspective(horizontalFov, aspectInverse, nearPlane, farPlane).getPrimaryMatrix();
+        mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
         mat4        ViewProjMat = projMat * viewMat;
         mat4        mvp = ViewProjMat * gSanMiguelModelMat;
 
@@ -1958,7 +1958,7 @@ public:
 
         // data uniforms
         gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCameraController->getViewPosition(), 1.0);
-        gUniformDataExtenedCamera.mViewMat = pCameraController->getViewMatrix();
+        gUniformDataExtenedCamera.mViewMat = viewMat;
         gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
         gUniformDataExtenedCamera.mProjMat = projMat;
         gUniformDataExtenedCamera.mViewProjMat = ViewProjMat;
@@ -3507,10 +3507,7 @@ public:
         DepthStateDesc depthStateTestAndWriteDesc = {};
         depthStateTestAndWriteDesc.mDepthTest = true;
         depthStateTestAndWriteDesc.mDepthWrite = true;
-        depthStateTestAndWriteDesc.mDepthFunc = CMP_LEQUAL;
-        DepthStateDesc depthStateTestOnlyDesc = {};
-        depthStateTestOnlyDesc.mDepthTest = true;
-        depthStateTestOnlyDesc.mDepthFunc = CMP_LEQUAL;
+        depthStateTestAndWriteDesc.mDepthFunc = CMP_GEQUAL;
 
         // Create rasteriser state objects
         RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
@@ -3636,6 +3633,16 @@ public:
         }
 
         // layout and pipeline for skybox draw
+        BlendStateDesc blendStateSkyBoxDesc = {};
+        blendStateSkyBoxDesc.mBlendModes[0] = BM_ADD;
+        blendStateSkyBoxDesc.mBlendAlphaModes[0] = BM_ADD;
+        blendStateSkyBoxDesc.mSrcFactors[0] = BC_ONE_MINUS_DST_ALPHA;
+        blendStateSkyBoxDesc.mDstFactors[0] = BC_DST_ALPHA;
+        blendStateSkyBoxDesc.mSrcAlphaFactors[0] = BC_ZERO;
+        blendStateSkyBoxDesc.mDstAlphaFactors[0] = BC_ONE;
+        blendStateSkyBoxDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
+        blendStateSkyBoxDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
+
         VertexLayout vertexLayoutSkybox = {};
         vertexLayoutSkybox.mBindingCount = 1;
         vertexLayoutSkybox.mAttribCount = 1;
@@ -3649,8 +3656,8 @@ public:
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& skyboxPipelineDesc = desc.mGraphicsDesc;
         skyboxPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        skyboxPipelineDesc.pDepthState = &depthStateTestOnlyDesc;
-        skyboxPipelineDesc.pBlendState = NULL;
+        skyboxPipelineDesc.pDepthState = NULL;
+        skyboxPipelineDesc.pBlendState = &blendStateSkyBoxDesc;
         skyboxPipelineDesc.mRenderTargetCount = 1;
         skyboxPipelineDesc.pColorFormats = &pSceneBuffer->mFormat;
         skyboxPipelineDesc.mSampleCount = pSceneBuffer->mSampleCount;
@@ -3968,7 +3975,7 @@ public:
         // Add depth buffer
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
-        depthRT.mClearValue = { { 1.0f, 0 } };
+        depthRT.mClearValue = { { 0.0f, 0 } };
         depthRT.mDepth = 1;
         depthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         depthRT.mFormat = TinyImageFormat_D32_SFLOAT;

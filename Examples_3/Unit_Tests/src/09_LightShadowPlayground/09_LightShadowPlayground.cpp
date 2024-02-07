@@ -6107,11 +6107,6 @@ public:
         Point3 lightSourcePos(10.f, 000.0f, 10.f);
         lightSourcePos[0] += (20.f);
         lightSourcePos[0] += (SAN_MIGUEL_OFFSETX);
-        // directional light rotation & translation
-        // mat4 translation = mat4::translation(-vec3(lightSourcePos));
-
-        // mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
-        // mat4 lightView = rotation * translation;
 
         //
         /************************************************************************/
@@ -6147,6 +6142,8 @@ public:
                 gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, 0.0f, gGaussianBlurSigma[0]);
             }
         }
+
+        UpdateUniformData();
     }
 
     static void drawShadowMap(Cmd* cmd)
@@ -6564,7 +6561,7 @@ public:
         endUpdateResource(&asmUpdateUbDesc);
     }
 
-    void UpdateInDraw()
+    void UpdateUniformData()
     {
         // update camera with time
         mat4           viewMat = pCameraController->getViewMatrix();
@@ -6574,11 +6571,11 @@ public:
         const uint32_t width = mSettings.mWidth;
         const uint32_t height = mSettings.mHeight;
 
-        float       aspectInverse = (float)height / (float)width;
-        const float horizontalFov = PI / 2.0f;
-        const float nearPlane = 0.1f;
-        const float farPlane = 1000.f;
-        mat4        projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane).getPrimaryMatrix();
+        float           aspectInverse = (float)height / (float)width;
+        constexpr float horizontal_fov = PI / 2.0f;
+        constexpr float nearValue = 0.1f;
+        constexpr float farValue = 1000.f;
+        mat4            projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue).getPrimaryMatrix();
 
         gCameraUniformData.mView = viewMat;
         gCameraUniformData.mProject = projMat;
@@ -6586,10 +6583,9 @@ public:
         gCameraUniformData.mInvProj = inverse(projMat);
         gCameraUniformData.mInvView = inverse(viewMat);
         gCameraUniformData.mInvViewProject = inverse(gCameraUniformData.mViewProject);
-        gCameraUniformData.mNear = nearPlane;
-        gCameraUniformData.mFar = farPlane;
-        gCameraUniformData.mFarNearDiff = farPlane - nearPlane; // if OpenGL convention was used this would be 2x the value
-        gCameraUniformData.mFarNear = nearPlane * farPlane;
+        gCameraUniformData.mNear = nearValue;
+        gCameraUniformData.mFarNearDiff = farValue - nearValue; // if OpenGL convention was used this would be 2x the value
+        gCameraUniformData.mFarNear = nearValue * farValue;
         gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
 
         gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
@@ -6615,7 +6611,7 @@ public:
         // Skybox
         /************************************************************************/
         viewMat.setTranslation(vec3(0));
-        gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane) * viewMat;
+        gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
 
         /************************************************************************/
         // Light Matrix Update
@@ -6694,7 +6690,6 @@ public:
 
         resetCmdPool(pRenderer, elem.pCmdPool);
 
-        UpdateInDraw();
         if (gCurrentShadowType == SHADOW_TYPE_ASM)
         {
             prepareASM();
@@ -7391,9 +7386,7 @@ public:
         depthAtlasRTDesc.mArraySize = 1;
         depthAtlasRTDesc.mClearValue = colorClearBlack;
         depthAtlasRTDesc.mDepth = 1;
-        depthAtlasRTDesc.mFormat = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
-                                       ? TinyImageFormat_R32_SFLOAT
-                                       : TinyImageFormat_R16_SFLOAT;
+        depthAtlasRTDesc.mFormat = TinyImageFormat_R32_SFLOAT;
         depthAtlasRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         depthAtlasRTDesc.mWidth = gs_ASMDepthAtlasTextureWidth;
         depthAtlasRTDesc.mHeight = gs_ASMDepthAtlasTextureHeight;

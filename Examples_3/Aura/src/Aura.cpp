@@ -1922,7 +1922,9 @@ public:
         const uint32_t   height = mSettings.mHeight;
         /************************************************************************/
         /************************************************************************/
-        ClearValue       optimizedDepthClear = { { 1.0f, 0 } };
+        const ClearValue depthStencilClear = { { 0.0f, 0 } };
+        const ClearValue lessEqualDepthStencilClear = { { 1.f, 0 } }; // shadow mapping
+
         ClearValue       optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         ClearValue       optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
         /************************************************************************/
@@ -1931,7 +1933,7 @@ public:
         // Add depth buffer
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
-        depthRT.mClearValue = optimizedDepthClear;
+        depthRT.mClearValue = depthStencilClear;
         depthRT.mDepth = 1;
         depthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         depthRT.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -1948,7 +1950,7 @@ public:
         /************************************************************************/
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = optimizedDepthClear;
+        shadowRTDesc.mClearValue = lessEqualDepthStencilClear;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -2010,7 +2012,7 @@ public:
         addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMAlbedo);
         addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMNormal);
 
-        rsmRTDesc.mClearValue = optimizedDepthClear;
+        rsmRTDesc.mClearValue = lessEqualDepthStencilClear;
         rsmRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         rsmRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
         addRenderTarget(pRenderer, &rsmRTDesc, &pRenderTargetRSMDepth);
@@ -2342,8 +2344,14 @@ public:
         DepthStateDesc depthStateDesc = {};
         depthStateDesc.mDepthTest = true;
         depthStateDesc.mDepthWrite = true;
-        depthStateDesc.mDepthFunc = CMP_LEQUAL;
+        depthStateDesc.mDepthFunc = CMP_GEQUAL;
         DepthStateDesc depthStateDisableDesc = {};
+
+        // Shadow mapping
+        DepthStateDesc depthStateLEQUALEnabledDesc = {};
+        depthStateLEQUALEnabledDesc.mDepthFunc = CMP_LEQUAL;
+        depthStateLEQUALEnabledDesc.mDepthWrite = true;
+        depthStateLEQUALEnabledDesc.mDepthTest = true;
 
         RasterizerStateDesc rasterizerStateCullFrontDesc = { CULL_MODE_FRONT };
         RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
@@ -2373,7 +2381,7 @@ public:
         GraphicsPipelineDesc& shadowPipelineSettings = pipelineDesc.mGraphicsDesc;
         shadowPipelineSettings = { 0 };
         shadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        shadowPipelineSettings.pDepthState = &depthStateDesc;
+        shadowPipelineSettings.pDepthState = &depthStateLEQUALEnabledDesc;
         shadowPipelineSettings.mDepthStencilFormat = pRenderTargetShadow->mFormat;
         shadowPipelineSettings.mSampleCount = pRenderTargetShadow->mSampleCount;
         shadowPipelineSettings.mSampleQuality = pRenderTargetShadow->mSampleQuality;
@@ -2530,7 +2538,7 @@ public:
         fillRSMPipelineSettings.mType = PIPELINE_TYPE_GRAPHICS;
         fillRSMPipelineSettings.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         fillRSMPipelineSettings.mGraphicsDesc.mRenderTargetCount = 2;
-        fillRSMPipelineSettings.mGraphicsDesc.pDepthState = &depthStateDesc;
+        fillRSMPipelineSettings.mGraphicsDesc.pDepthState = &depthStateLEQUALEnabledDesc;
 #if TEST_RSM
         fillRSMPipelineSettings.mGraphicsDesc.mDepthStencilFormat = pRenderTargetRSMDepth[0]->mFormat;
         fillRSMPipelineSettings.mGraphicsDesc.mSampleCount = pRenderTargetRSMAlbedo[0]->mSampleCount;
@@ -2866,7 +2874,7 @@ public:
 
         mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         mat4 cameraView = currentFrame->gCameraView = gCamera.pCameraController->getViewMatrix();
-        mat4 cameraProj = mat4::perspectiveLH(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+        mat4 cameraProj = mat4::perspectiveLH_ReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         currentFrame->gCameraModelView = cameraView * cameraModel;
 
