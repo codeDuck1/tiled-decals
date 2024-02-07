@@ -331,6 +331,7 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME,
 	VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME,
 #endif
+	VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME,
 	/************************************************************************/
 	/************************************************************************/
 	// Debug marker extension in case debug utils is not supported. Should be last element in the array
@@ -2291,6 +2292,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
                 {
                     if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
                     {
+                        if (strcmp(wantedDeviceExtensions[k], VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME) == 0)
+                            pGpu->mVk.mASTCDecodeModeExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEBUG_MARKER_EXTENSION_NAME) == 0)
                             pGpu->mVk.mDebugMarkerExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME) == 0)
@@ -5023,6 +5026,14 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
     {
         srvDesc.subresourceRange.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
         CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVk.pSRVStencilDescriptor));
+    }
+
+    // ASTC decode mode extension
+    VkImageViewASTCDecodeModeEXT astcDecodeMode = { VK_STRUCTURE_TYPE_IMAGE_VIEW_ASTC_DECODE_MODE_EXT };
+    astcDecodeMode.decodeMode = VK_FORMAT_R8G8B8A8_UNORM;
+    if (pRenderer->pGpu->mVk.mASTCDecodeModeExtension && TinyImageFormat_IsCompressedASTC(pDesc->mFormat))
+    {
+        srvDesc.pNext = &astcDecodeMode;
     }
 
     // UAV
