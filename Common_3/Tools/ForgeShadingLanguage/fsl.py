@@ -69,9 +69,9 @@ def get_args():
     parser.add_argument('--rootSignature', default=None)
     parser.add_argument('--incremental', default=False, action='store_true')
     parser.add_argument('--mp', type=int, default=-1)
-    parser.add_argument('--shaderServerPort', type=int, default=6543,
-                        help='Port written to `shader-server.txt` which is used by the device to recompile shaders on a ShaderServer running on this port')
-    parser.add_argument('--cache-args', action='store_true', help='Cache arguments used to invoke `fsl.py` and also generate `shader-server.txt` used by ShaderServer client application') 
+    parser.add_argument('--reloadServerPort', type=int, default=6543,
+                        help='Port written to `reload-server.txt` which is used by the device to recompile shaders on a ReloadServer running on this port')
+    parser.add_argument('--cache-args', action='store_true', help='Cache arguments used to invoke `fsl.py` and also generate `reload-server.txt` used by ReloadServer client application') 
     args = parser.parse_args()
     if args.language:
         args.language = args.language.split()
@@ -139,15 +139,13 @@ def get_host_ip():
     raise RuntimeError(f'Could not find local network IP in the list of all IP addresses: {ips}')
 
 
-def generate_shader_server_info(fsl_input, binary_dir, intermediate_dir, port):
+def generate_reload_server_info(fsl_input, binary_dir, intermediate_dir, port):
     # write info to text file
-    shader_server_file = os.path.join(binary_dir, 'shader-server.txt')
-    with open(shader_server_file, 'w') as f:
+    reload_server_file = os.path.join(binary_dir, 'reload-server.txt')
+    with open(reload_server_file, 'w') as f:
         lines = [
             get_host_ip(),
             str(port),
-            os.getcwd(), 
-            binary_dir, 
             intermediate_dir
         ]
         for line in lines:
@@ -242,8 +240,8 @@ def main():
                 if ret != 0: 
                     exit_code = ret
 
-    if args.shaderServerPort and args.cache_args:
-        generate_shader_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.shaderServerPort)
+    if args.reloadServerPort and args.cache_args and not args.fsl_input.endswith('ShaderList.txt'):
+        generate_reload_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.reloadServerPort)
     
     return exit_code
 

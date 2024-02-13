@@ -2864,9 +2864,9 @@ typedef struct RendererDesc
     bool mPreferVulkan;
 #endif
 
-    // Also, if `ShaderServer` code is interfering with debugging (due to threads/networking), then it can be temporarily disabled via this
-    // flag. NOTE: This flag overrides the behaviour specified by the `EnableShaderServer` field.
-    bool mDisableShaderServer;
+    // Also, if `ReloadServer` code is interfering with debugging (due to threads/networking), then it can be temporarily disabled via this
+    // flag. NOTE: This flag overrides the behaviour specified by the `EnableReloadServer` field.
+    bool mDisableReloadServer;
 } RendererDesc;
 
 typedef struct GPUVendorPreset
