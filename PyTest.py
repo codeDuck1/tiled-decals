@@ -22,11 +22,11 @@
 
 """
 This file is a first attempt at extracting and refactoring the testing code from `PyBuild.py`.
-ShaderServer is an extension to all projects, so a ShaderServer test should reuse existing
+ReloadServer is an extension to all projects, so a ReloadServer test should reuse existing
 test infrastructure as much as possible to benefit from things like memory leak detection and logging.
 In May 2023, `PyBuild.py` was in a state where it was difficult to reuse code, so this file was
 created as an example of how to build a minimally reusable live-device testing infrastructure. While all
-of the testing code has been ported from `PyBuild.py`, only the parts used by ShaderServer tests have 
+of the testing code has been ported from `PyBuild.py`, only the parts used by ReloadServer tests have 
 been thoroughly tested. However any future efforts to refactor/organize `PyBuild.py` and to add features
 to the testing infrastructure can use this file as a starting point. This file was written quickly with a 
 specific goal in mind, so any ideas on how to improve the infrastructure and clean up the code are welcome.
@@ -1131,7 +1131,7 @@ class TestExample(Test):
         return {'running': found, 'line': line}
 
 
-class TestShaderServer(TestExample):
+class TestReloadServer(TestExample):
     def __init__(
         self,
         platform: Platform,
@@ -1152,13 +1152,13 @@ class TestShaderServer(TestExample):
         self.args = f'{self.args} --request-recompile-after {request_recompile_after}'
 
     def name(self) -> str:
-        return 'ShaderServer'
+        return 'ReloadServer'
 
     def bench_result(self) -> Optional[BenchResult]:
         return None
 
     def run(self):
-        # Lua test scripts interfere with ShaderServer tests.
+        # Lua test scripts interfere with ReloadServer tests.
         # The easiest way to disable lua scripts without additional
         # is to overwrite them before running the test.
         for path in files_with_ext('lua', in_dir=self.exe.parent):
@@ -1390,7 +1390,7 @@ class Switch(Device):
             str(tools / 'ControlTarget.exe'),
             'terminate'
         ])
-        # NOTE: Resetting the switch disconnects internet which is needed for ShaderServer on Switch
+        # NOTE: Resetting the switch disconnects internet which is needed for ReloadServer on Switch
         # execute([
         #     str(tools / 'ControlTarget.exe'),
         #     'reset'
@@ -2083,13 +2083,13 @@ def test_all(
     n_frames: int = 1024,
     test_asset_pipeline: bool = True,
     test_examples: bool = True,
-    test_shader_server: bool = True,
+    test_reload_server: bool = True,
     print_logs: bool = True,
     print_benches: bool = True,
     device_id: str = '',
     request_recompile_after: int = 100,
 ) -> int:
-    if not test_asset_pipeline and not test_examples and not test_shader_server:
+    if not test_asset_pipeline and not test_examples and not test_reload_server:
         print('Did not select any tests to run')
         return 1
 
@@ -2142,8 +2142,8 @@ def test_all(
                 device=device,
             ))
 
-    if test_shader_server:
-        tests.append(TestShaderServer(
+    if test_reload_server:
+        tests.append(TestReloadServer(
             platform,
             exes[0],
             device=device,
@@ -2215,9 +2215,9 @@ def parse_args() -> argparse.Namespace:
         help='Test example applications for selected projects'
     )
     parser.add_argument(
-        '--shader-server',
+        '--reload-server',
         action='store_true',
-        help='Test ShaderServer for selected projects'
+        help='Test ReloadServer for selected projects'
     )
     parser.add_argument(
         '--quiet',
@@ -2249,7 +2249,7 @@ def parse_args() -> argparse.Namespace:
         '--request-recompile-after',
         type=int,
         default=100,
-        help='Specify the number of frames to wait before requesting dynamic recompile from ShaderServer'
+        help='Specify the number of frames to wait before requesting dynamic recompile from ReloadServer'
     )
     return parser.parse_args()
 
@@ -2301,7 +2301,7 @@ def main() -> int:
             n_frames=args.benchmark,
             test_asset_pipeline=args.asset_pipeline and i == 0,
             test_examples=args.examples,
-            test_shader_server=args.shader_server,
+            test_reload_server=args.reload_server,
             print_logs=not args.quiet,
             print_benches=not args.quiet,
             device_id=args.device_id,

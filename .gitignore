@@ -100,8 +100,8 @@ PBR.zip
 **/D3D12/Compiled/
 **/Shaders/Compiled/
 
-# ShaderServer
-**/shader-server.txt
+# ReloadServer
+**/reload-server.txt
 **/server-log.txt
 
 # MacOS Common Shaders
