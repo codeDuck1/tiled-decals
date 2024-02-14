@@ -416,9 +416,10 @@ public:
         };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-        LoadActionsDesc loadActions = {};
-        loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-        cmdBindRenderTargets(cmd, 1, &pRenderTarget, nullptr, &loadActions, NULL, NULL, -1, -1);
+        BindRenderTargetsDesc bindRenderTargets = {};
+        bindRenderTargets.mRenderTargetCount = 1;
+        bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+        cmdBindRenderTargets(cmd, &bindRenderTargets);
 
         cmdDrawUserInterface((Cmd*)cmd);
         UserInterfaceDrawData* drawData = remoteControlReceiveDrawData();
@@ -430,10 +431,10 @@ public:
                 barriers[0] = { gRemoteRenderTarget.pRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
                 cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-                LoadActionsDesc loadActions = {};
-                loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-                loadActions.mClearColorValues[0] = gRemoteRenderTarget.pRenderTarget->mClearValue;
-                cmdBindRenderTargets(cmd, 1, &gRemoteRenderTarget.pRenderTarget, nullptr, &loadActions, NULL, NULL, -1, -1);
+                BindRenderTargetsDesc bindRenderTargets = {};
+                bindRenderTargets.mRenderTargetCount = 1;
+                bindRenderTargets.mRenderTargets[0] = { gRemoteRenderTarget.pRenderTarget, LOAD_ACTION_CLEAR };
+                cmdBindRenderTargets(cmd, &bindRenderTargets);
 
                 cmdDrawUserInterface((Cmd*)cmd, drawData);
 
@@ -443,7 +444,7 @@ public:
         }
         remoteControlSendInputData();
 
-        cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+        cmdBindRenderTargets(cmd, NULL);
         barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 

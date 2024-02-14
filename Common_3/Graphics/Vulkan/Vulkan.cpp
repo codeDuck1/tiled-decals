@@ -598,25 +598,8 @@ typedef struct RenderPassDesc
 
 typedef struct RenderPass
 {
-    VkRenderPass   pRenderPass;
-    RenderPassDesc mDesc;
+    VkRenderPass pRenderPass;
 } RenderPass;
-
-typedef struct FrameBufferDesc
-{
-    RenderPass*    pRenderPass;
-    RenderTarget** ppRenderTargets;
-#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-    StoreActionType* pRenderTargetResolveActions;
-#endif
-    RenderTarget* pDepthStencil;
-    uint32_t*     pColorArraySlices;
-    uint32_t*     pColorMipSlices;
-    uint32_t      mDepthArraySlice;
-    uint32_t      mDepthMipSlice;
-    uint32_t      mRenderTargetCount;
-    bool          mVRFoveatedRendering;
-} FrameBufferDesc;
 
 typedef struct FrameBuffer
 {
@@ -628,11 +611,10 @@ typedef struct FrameBuffer
 
 #define VK_MAX_ATTACHMENT_ARRAY_COUNT ((MAX_RENDER_TARGET_ATTACHMENTS + 2) * 2)
 
-static void add_render_pass(Renderer* pRenderer, const RenderPassDesc* pDesc, RenderPass* pRenderPass)
+static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, RenderPass* pRenderPass)
 {
     ASSERT(pRenderPass);
     *pRenderPass = {};
-    pRenderPass->mDesc = *pDesc;
     /************************************************************************/
     // Add render pass
     /************************************************************************/
@@ -784,69 +766,90 @@ static void add_render_pass(Renderer* pRenderer, const RenderPassDesc* pDesc, Re
     CHECK_VKRESULT(vkCreateRenderPass(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &(pRenderPass->pRenderPass)));
 }
 
-static void remove_render_pass(Renderer* pRenderer, RenderPass* pRenderPass)
+static void RemoveRenderPass(Renderer* pRenderer, RenderPass* pRenderPass)
 {
     vkDestroyRenderPass(pRenderer->mVk.pDevice, pRenderPass->pRenderPass, &gVkAllocationCallbacks);
 }
 
-static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, FrameBuffer* pFrameBuffer)
+static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const BindRenderTargetsDesc* pDesc, FrameBuffer* pFrameBuffer)
 {
     ASSERT(pFrameBuffer);
     *pFrameBuffer = {};
 
     uint32_t colorAttachmentCount = pDesc->mRenderTargetCount;
-    uint32_t depthAttachmentCount = (pDesc->pDepthStencil) ? 1 : 0;
+    uint32_t depthAttachmentCount = pDesc->mDepthStencil.pDepthStencil ? 1 : 0;
 
     if (colorAttachmentCount)
     {
-        pFrameBuffer->mWidth =
-            pDesc->pColorMipSlices ? (pDesc->ppRenderTargets[0]->mWidth >> pDesc->pColorMipSlices[0]) : pDesc->ppRenderTargets[0]->mWidth;
-        pFrameBuffer->mHeight =
-            pDesc->pColorMipSlices ? (pDesc->ppRenderTargets[0]->mHeight >> pDesc->pColorMipSlices[0]) : pDesc->ppRenderTargets[0]->mHeight;
-        if (pDesc->pColorArraySlices)
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[0];
+        pFrameBuffer->mWidth = desc->mUseMipSlice ? (desc->pRenderTarget->mWidth >> desc->mMipSlice) : desc->pRenderTarget->mWidth;
+        pFrameBuffer->mHeight = desc->mUseMipSlice ? (desc->pRenderTarget->mHeight >> desc->mMipSlice) : desc->pRenderTarget->mHeight;
+        if (desc->mUseArraySlice)
+        {
             pFrameBuffer->mArraySize = 1;
+        }
         else
-            pFrameBuffer->mArraySize = pDesc->ppRenderTargets[0]->mVRMultiview ? 1 : pDesc->ppRenderTargets[0]->mArraySize;
+        {
+            pFrameBuffer->mArraySize = desc->pRenderTarget->mVRMultiview ? 1 : desc->pRenderTarget->mArraySize;
+        }
     }
     else if (depthAttachmentCount)
     {
-        pFrameBuffer->mWidth =
-            (pDesc->mDepthMipSlice != UINT32_MAX) ? (pDesc->pDepthStencil->mWidth >> pDesc->mDepthMipSlice) : pDesc->pDepthStencil->mWidth;
-        pFrameBuffer->mHeight = (pDesc->mDepthMipSlice != UINT32_MAX) ? (pDesc->pDepthStencil->mHeight >> pDesc->mDepthMipSlice)
-                                                                      : pDesc->pDepthStencil->mHeight;
-        if (pDesc->mDepthArraySlice != UINT32_MAX)
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        pFrameBuffer->mWidth = desc->mUseMipSlice ? (desc->pDepthStencil->mWidth >> desc->mMipSlice) : desc->pDepthStencil->mWidth;
+        pFrameBuffer->mHeight = desc->mUseMipSlice ? (desc->pDepthStencil->mHeight >> desc->mMipSlice) : desc->pDepthStencil->mHeight;
+        if (desc->mUseArraySlice)
+        {
             pFrameBuffer->mArraySize = 1;
+        }
         else
-            pFrameBuffer->mArraySize = pDesc->pDepthStencil->mVRMultiview ? 1 : pDesc->pDepthStencil->mArraySize;
+        {
+            pFrameBuffer->mArraySize = desc->pDepthStencil->mVRMultiview ? 1 : desc->pDepthStencil->mArraySize;
+        }
     }
     else
     {
-        ASSERT(0 && "No color or depth attachments");
+        ASSERT(pDesc->mExtent[0] && pDesc->mExtent[1]);
+        pFrameBuffer->mWidth = pDesc->mExtent[0];
+        pFrameBuffer->mHeight = pDesc->mExtent[1];
+        pFrameBuffer->mArraySize = 1;
     }
 
-    if (colorAttachmentCount && pDesc->ppRenderTargets[0]->mDepth > 1)
+    if (pDesc->mRenderTargetCount && pDesc->mRenderTargets[0].pRenderTarget->mDepth > 1)
     {
-        pFrameBuffer->mArraySize = pDesc->ppRenderTargets[0]->mDepth;
+        pFrameBuffer->mArraySize = pDesc->mRenderTargets[0].pRenderTarget->mDepth;
     }
-
+    else if (depthAttachmentCount && pDesc->mDepthStencil.pDepthStencil->mDepth > 1)
+    {
+        pFrameBuffer->mArraySize = pDesc->mDepthStencil.pDepthStencil->mDepth;
+    }
     /************************************************************************/
     // Add frame buffer
     /************************************************************************/
     VkImageView  imageViews[VK_MAX_ATTACHMENT_ARRAY_COUNT] = {};
     VkImageView* iterViews = imageViews;
+    bool         vrFoveatedRendering = false;
+    UNREF_PARAM(vrFoveatedRendering);
 
     // Color
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
-        if (!pDesc->pColorMipSlices && !pDesc->pColorArraySlices)
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+        vrFoveatedRendering |= desc->pRenderTarget->mVRFoveatedRendering;
+
+#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
+        bool resolveAttachment = desc->pRenderTarget->pTexture->mLazilyAllocated && IsStoreActionResolve(desc->mStoreAction);
+#endif
+        if (!desc->mUseArraySlice && !desc->mUseMipSlice)
         {
-            *iterViews = pDesc->ppRenderTargets[i]->mVk.pDescriptor;
+            *iterViews = desc->pRenderTarget->mVk.pDescriptor;
             ++iterViews;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-            if (IsStoreActionResolve(pDesc->pRenderTargetResolveActions[i]))
+            if (resolveAttachment)
             {
-                *iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVk.pDescriptor;
+                ASSERT(desc->pRenderTarget->pResolveAttachment);
+                *iterViews = desc->pRenderTarget->pResolveAttachment->mVk.pDescriptor;
                 ++iterViews;
             }
 #endif
@@ -854,58 +857,70 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
         else
         {
             uint32_t handle = 0;
-            if (pDesc->pColorMipSlices)
+            if (desc->mUseMipSlice)
             {
-                if (pDesc->pColorArraySlices)
-                    handle = pDesc->pColorMipSlices[i] * pDesc->ppRenderTargets[i]->mArraySize + pDesc->pColorArraySlices[i];
+                if (desc->mUseArraySlice)
+                {
+                    handle = desc->mMipSlice * desc->pRenderTarget->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = pDesc->pColorMipSlices[i];
+                {
+                    handle = desc->mMipSlice;
+                }
             }
-            else if (pDesc->pColorArraySlices)
+            else if (desc->mUseArraySlice)
             {
-                handle = pDesc->pColorArraySlices[i];
+                handle = desc->mArraySlice;
             }
-            *iterViews = pDesc->ppRenderTargets[i]->mVk.pSliceDescriptors[handle];
+            *iterViews = desc->pRenderTarget->mVk.pSliceDescriptors[handle];
             ++iterViews;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-            if (IsStoreActionResolve(pDesc->pRenderTargetResolveActions[i]))
+            if (resolveAttachment)
             {
-                *iterViews = pDesc->ppRenderTargets[i]->pResolveAttachment->mVk.pSliceDescriptors[handle];
+                ASSERT(desc->pRenderTarget->pResolveAttachment);
+                *iterViews = desc->pRenderTarget->pResolveAttachment->mVk.pSliceDescriptors[handle];
                 ++iterViews;
             }
 #endif
         }
     }
     // Depth/stencil
-    if (pDesc->pDepthStencil)
+    if (depthAttachmentCount)
     {
-        if (UINT32_MAX == pDesc->mDepthMipSlice && UINT32_MAX == pDesc->mDepthArraySlice)
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
+
+        if (!desc->mUseArraySlice && !desc->mUseMipSlice)
         {
-            *iterViews = pDesc->pDepthStencil->mVk.pDescriptor;
+            *iterViews = desc->pDepthStencil->mVk.pDescriptor;
             ++iterViews;
         }
         else
         {
             uint32_t handle = 0;
-            if (pDesc->mDepthMipSlice != UINT32_MAX)
+            if (desc->mUseMipSlice)
             {
-                if (pDesc->mDepthArraySlice != UINT32_MAX)
-                    handle = pDesc->mDepthMipSlice * pDesc->pDepthStencil->mArraySize + pDesc->mDepthArraySlice;
+                if (desc->mUseArraySlice)
+                {
+                    handle = desc->mMipSlice * desc->pDepthStencil->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = pDesc->mDepthMipSlice;
+                {
+                    handle = desc->mMipSlice;
+                }
             }
-            else if (pDesc->mDepthArraySlice != UINT32_MAX)
+            else if (desc->mUseArraySlice)
             {
-                handle = pDesc->mDepthArraySlice;
+                handle = desc->mArraySlice;
             }
-            *iterViews = pDesc->pDepthStencil->mVk.pSliceDescriptors[handle];
+            *iterViews = desc->pDepthStencil->mVk.pSliceDescriptors[handle];
             ++iterViews;
         }
     }
 
 #if defined(QUEST_VR)
-    if (pDesc->mVRFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
+    if (vrFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
     {
         *iterViews = pFragmentDensityMask->mVk.pDescriptor;
         ++iterViews;
@@ -916,7 +931,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
     createInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
     createInfo.pNext = NULL;
     createInfo.flags = 0;
-    createInfo.renderPass = pDesc->pRenderPass->pRenderPass;
+    createInfo.renderPass = renderPass;
     createInfo.attachmentCount = (uint32_t)(iterViews - imageViews);
     createInfo.pAttachments = imageViews;
     createInfo.width = pFrameBuffer->mWidth;
@@ -927,7 +942,7 @@ static void add_framebuffer(Renderer* pRenderer, const FrameBufferDesc* pDesc, F
     /************************************************************************/
 }
 
-static void remove_framebuffer(Renderer* pRenderer, FrameBuffer* pFrameBuffer)
+static void RemoveFramebuffer(Renderer* pRenderer, FrameBuffer* pFrameBuffer)
 {
     ASSERT(pRenderer);
     ASSERT(pFrameBuffer);
@@ -3880,7 +3895,9 @@ void vk_exitRenderer(Renderer* pRenderer)
             RenderPassNode** pMap = gRenderPassMap[pRenderer->mUnlinkedRendererIndex][i].value;
             RenderPassNode*  map = *pMap;
             for (ptrdiff_t j = 0; j < hmlen(map); ++j)
-                remove_render_pass(pRenderer, &map[j].value);
+            {
+                RemoveRenderPass(pRenderer, &map[j].value);
+            }
             hmfree(map);
             tf_free(pMap);
         }
@@ -3891,7 +3908,9 @@ void vk_exitRenderer(Renderer* pRenderer)
             FrameBufferNode** pMap = gFrameBufferMap[pRenderer->mUnlinkedRendererIndex][i].value;
             FrameBufferNode*  map = *pMap;
             for (ptrdiff_t j = 0; j < hmlen(map); ++j)
-                remove_framebuffer(pRenderer, &map[j].value);
+            {
+                RemoveFramebuffer(pRenderer, &map[j].value);
+            }
             hmfree(map);
             tf_free(pMap);
         }
@@ -6875,12 +6894,14 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 #endif
         renderPassDesc.mStoreActionDepth = gDefaultStoreActions[0];
         renderPassDesc.mStoreActionStencil = gDefaultStoreActions[1];
-        add_render_pass(pRenderer, &renderPassDesc, &renderPass);
+        AddRenderPass(pRenderer, &renderPassDesc, &renderPass);
     }
 
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
+    {
         ASSERT(VK_NULL_HANDLE != pShaderProgram->mVk.pShaderModules[i]);
+    }
 
     const VkSpecializationInfo* specializationInfo = pShaderProgram->mVk.pSpecializationInfo;
 
@@ -7142,7 +7163,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 
         if (renderPass.pRenderPass)
         {
-            remove_render_pass(pRenderer, &renderPass);
+            RemoveRenderPass(pRenderer, &renderPass);
         }
     }
 
@@ -7409,9 +7430,7 @@ void vk_endCmd(Cmd* pCmd)
     CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
 }
 
-void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil,
-                                    const LoadActionsDesc* pLoadActions /* = NULL*/, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices,
-                                    uint32_t depthArraySlice, uint32_t depthMipSlice)
+void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -7422,40 +7441,41 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         pCmd->mVk.mIsRendering = false;
     }
 
-    if (!renderTargetCount && !pDepthStencil)
+    if (!pDesc)
+    {
         return;
+    }
 
-    bool                      vrFoveatedRendering = false;
+    bool vrFoveatedRendering = false;
+    UNREF_PARAM(vrFoveatedRendering);
     VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = {};
     VkRenderingAttachmentInfo depthAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
     VkRenderingAttachmentInfo stencilAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
-    bool                      hasStencil = false;
+    const bool                hasDepth = pDesc->mDepthStencil.pDepthStencil;
+    const bool                hasStencil = hasDepth && TinyImageFormat_HasStencil(pDesc->mDepthStencil.pDepthStencil->mFormat);
 
-    for (uint32_t i = 0; i < renderTargetCount; ++i)
+    for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
-        vrFoveatedRendering |= ppRenderTargets[i]->mVRFoveatedRendering;
-        const LoadActionType loadAction = pLoadActions ? pLoadActions->mLoadActionsColor[i] : gDefaultLoadActions[i];
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+        vrFoveatedRendering |= desc->pRenderTarget->mVRFoveatedRendering;
+        const LoadActionType loadAction = desc->mLoadAction;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         StoreActionType storeAction;
-        bool            resolveAttachment = pLoadActions && IsStoreActionResolve(pLoadActions->mStoreActionsColor[i]);
+        bool            resolveAttachment = IsStoreActionResolve(desc->mStoreAction);
         if (resolveAttachment)
         {
-            storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+            storeAction = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
 
             colorAttachments[i].resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
             colorAttachments[i].resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
         }
         else
         {
-            storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated
-                              ? STORE_ACTION_DONTCARE
-                              : (pLoadActions ? pLoadActions->mStoreActionsColor[i] : gDefaultStoreActions[i]);
+            storeAction = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
         }
 #else
-        const StoreActionType storeAction = ppRenderTargets[i]->pTexture->mLazilyAllocated
-                                                ? STORE_ACTION_DONTCARE
-                                                : (pLoadActions ? pLoadActions->mStoreActionsColor[i] : gDefaultStoreActions[i]);
+        const StoreActionType storeAction = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
 #endif
 
         colorAttachments[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR;
@@ -7464,65 +7484,64 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         colorAttachments[i].loadOp = gVkAttachmentLoadOpTranslator[loadAction];
         colorAttachments[i].storeOp = gVkAttachmentStoreOpTranslator[storeAction];
 
-        if (!pColorMipSlices && !pColorArraySlices)
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
-            colorAttachments[i].imageView = ppRenderTargets[i]->mVk.pDescriptor;
+            colorAttachments[i].imageView = desc->pRenderTarget->mVk.pDescriptor;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
             if (resolveAttachment)
             {
-                colorAttachments[i].resolveImageView = ppRenderTargets[i]->pResolveAttachment->mVk.pDescriptor;
+                colorAttachments[i].resolveImageView = desc->pRenderTarget->pResolveAttachment->mVk.pDescriptor;
             }
 #endif
         }
         else
         {
             uint32_t handle = 0;
-            if (pColorMipSlices)
+            if (desc->mUseMipSlice)
             {
-                if (pColorArraySlices)
-                    handle = pColorMipSlices[i] * ppRenderTargets[i]->mArraySize + pColorArraySlices[i];
+                if (desc->mUseArraySlice)
+                {
+                    handle = desc->mMipSlice * desc->pRenderTarget->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = pColorMipSlices[i];
+                {
+                    handle = desc->mMipSlice;
+                }
             }
-            else if (pColorArraySlices)
+            else if (desc->mUseArraySlice)
             {
-                handle = pColorArraySlices[i];
+                handle = desc->mArraySlice;
             }
-            colorAttachments[i].imageView = ppRenderTargets[i]->mVk.pSliceDescriptors[handle];
+            colorAttachments[i].imageView = desc->pRenderTarget->mVk.pSliceDescriptors[handle];
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
             if (resolveAttachment)
             {
-                colorAttachments[i].resolveImageView = ppRenderTargets[i]->pResolveAttachment->mVk.pSliceDescriptors[handle];
+                colorAttachments[i].resolveImageView = desc->pRenderTarget->pResolveAttachment->mVk.pSliceDescriptors[handle];
             }
 #endif
         }
-
-        if (pLoadActions)
-        {
-            ClearValue clearValue = pLoadActions->mClearColorValues[i];
-            colorAttachments[i].clearValue.color = { { clearValue.r, clearValue.g, clearValue.b, clearValue.a } };
-        }
+        const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pRenderTarget->mClearValue;
+        colorAttachments[i].clearValue.color = { { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
     }
-    if (pDepthStencil)
+    if (hasDepth)
     {
-        hasStencil = TinyImageFormat_HasStencil(pDepthStencil->mFormat);
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
 
-        vrFoveatedRendering |= pDepthStencil->mVRFoveatedRendering;
-        const LoadActionType depthLoadAction = pLoadActions ? pLoadActions->mLoadActionDepth : gDefaultLoadActions[0];
-        const LoadActionType stencilLoadAction = pLoadActions ? pLoadActions->mLoadActionStencil : gDefaultLoadActions[0];
+        vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
+        const LoadActionType depthLoadAction = desc->mLoadAction;
+        const LoadActionType stencilLoadAction = desc->mLoadActionStencil;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         // Dynamic rendering allows depth stencil auto resolve
         StoreActionType depthStoreAction;
         StoreActionType stencilStoreAction;
-        bool            resolveAttachment = pLoadActions && (IsStoreActionResolve(pLoadActions->mStoreActionDepth) ||
-                                                  IsStoreActionResolve(pLoadActions->mStoreActionStencil));
+        bool            resolveAttachment = IsStoreActionResolve(desc->mStoreAction) || IsStoreActionResolve(desc->mStoreActionStencil);
         if (resolveAttachment)
         {
-            depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
-            stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+            depthStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+            stencilStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
             depthAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
             depthAttachment.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
             stencilAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -7530,20 +7549,14 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         }
         else
         {
-            depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                                   ? STORE_ACTION_DONTCARE
-                                   : (pLoadActions ? pLoadActions->mStoreActionDepth : gDefaultStoreActions[0]);
-            stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                                     ? STORE_ACTION_DONTCARE
-                                     : (pLoadActions ? pLoadActions->mStoreActionStencil : gDefaultStoreActions[0]);
+            depthStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
+            stencilStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreActionStencil;
         }
 #else
-        const StoreActionType depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                                                     ? STORE_ACTION_DONTCARE
-                                                     : (pLoadActions ? pLoadActions->mStoreActionDepth : gDefaultStoreActions[0]);
-        const StoreActionType stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                                                       ? STORE_ACTION_DONTCARE
-                                                       : (pLoadActions ? pLoadActions->mStoreActionStencil : gDefaultStoreActions[0]);
+        const StoreActionType depthStoreAction =
+            desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
+        const StoreActionType stencilStoreAction =
+            desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreActionStencil;
 #endif
 
         depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -7554,37 +7567,41 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         stencilAttachment.loadOp = gVkAttachmentLoadOpTranslator[stencilLoadAction];
         stencilAttachment.storeOp = gVkAttachmentStoreOpTranslator[stencilStoreAction];
 
-        if (UINT32_MAX == depthMipSlice && UINT32_MAX == depthArraySlice)
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
-            depthAttachment.imageView = pDepthStencil->mVk.pDescriptor;
+            depthAttachment.imageView = desc->pDepthStencil->mVk.pDescriptor;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
             if (resolveAttachment)
             {
-                depthAttachment.resolveImageView = pDepthStencil->pResolveAttachment->mVk.pDescriptor;
+                depthAttachment.resolveImageView = desc->pDepthStencil->pResolveAttachment->mVk.pDescriptor;
             }
 #endif
         }
         else
         {
             uint32_t handle = 0;
-            if (depthMipSlice != UINT32_MAX)
+            if (desc->mUseMipSlice)
             {
-                if (depthArraySlice != UINT32_MAX)
-                    handle = depthMipSlice * pDepthStencil->mArraySize + depthArraySlice;
+                if (desc->mUseArraySlice)
+                {
+                    handle = desc->mMipSlice * desc->pDepthStencil->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = depthMipSlice;
+                {
+                    handle = desc->mMipSlice;
+                }
             }
-            else if (depthArraySlice != UINT32_MAX)
+            else if (desc->mUseArraySlice)
             {
-                handle = depthArraySlice;
+                handle = desc->mArraySlice;
             }
-            depthAttachment.imageView = pDepthStencil->mVk.pSliceDescriptors[handle];
+            depthAttachment.imageView = desc->pDepthStencil->mVk.pSliceDescriptors[handle];
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
             if (resolveAttachment)
             {
-                depthAttachment.resolveImageView = pDepthStencil->pResolveAttachment->mVk.pSliceDescriptors[handle];
+                depthAttachment.resolveImageView = desc->pDepthStencil->pResolveAttachment->mVk.pSliceDescriptors[handle];
             }
 #endif
         }
@@ -7592,11 +7609,9 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         stencilAttachment.imageView = depthAttachment.imageView;
         stencilAttachment.resolveImageView = depthAttachment.resolveImageView;
 
-        if (pLoadActions)
-        {
-            depthAttachment.clearValue.depthStencil = { pLoadActions->mClearDepth.depth, pLoadActions->mClearDepth.stencil };
-            stencilAttachment.clearValue.depthStencil = { pLoadActions->mClearDepth.depth, pLoadActions->mClearDepth.stencil };
-        }
+        const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
+        depthAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
+        stencilAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
     }
 
     VkRect2D renderArea = {};
@@ -7604,41 +7619,59 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
     renderArea.offset.y = 0;
 
     uint32_t layerCount = 0;
-    if (renderTargetCount)
+    if (pDesc->mRenderTargetCount)
     {
-        renderArea.extent.width = ppRenderTargets[0]->mWidth;
-        renderArea.extent.height = ppRenderTargets[0]->mHeight;
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[0];
+        renderArea.extent.width = desc->pRenderTarget->mWidth >> (desc->mUseMipSlice ? desc->mMipSlice : 0);
+        renderArea.extent.height = desc->pRenderTarget->mHeight >> (desc->mUseMipSlice ? desc->mMipSlice : 0);
 
-        if (pColorArraySlices)
+        if (desc->mUseArraySlice)
+        {
             layerCount = 1;
+        }
         else
-            layerCount = ppRenderTargets[0]->mVRMultiview ? 1 : ppRenderTargets[0]->mArraySize;
+        {
+            layerCount = desc->pRenderTarget->mVRMultiview ? 1 : desc->pRenderTarget->mArraySize;
+        }
     }
-    else if (pDepthStencil)
+    else if (hasDepth)
     {
-        renderArea.extent.width = pDepthStencil->mWidth;
-        renderArea.extent.height = pDepthStencil->mHeight;
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        renderArea.extent.width = desc->pDepthStencil->mWidth >> (desc->mUseMipSlice ? desc->mMipSlice : 0);
+        renderArea.extent.height = desc->pDepthStencil->mHeight >> (desc->mUseMipSlice ? desc->mMipSlice : 0);
 
-        if (depthArraySlice != UINT32_MAX)
+        if (desc->mUseArraySlice)
+        {
             layerCount = 1;
+        }
         else
-            layerCount = pDepthStencil->mVRMultiview ? 1 : pDepthStencil->mArraySize;
+        {
+            layerCount = desc->pDepthStencil->mVRMultiview ? 1 : desc->pDepthStencil->mArraySize;
+        }
     }
     else
     {
-        ASSERT(0 && "No color or depth attachments");
+        // Empty render pass - Need to set layerCount to 1
+        ASSERT(pDesc->mExtent[0] && pDesc->mExtent[1]);
+        renderArea.extent = { pDesc->mExtent[0], pDesc->mExtent[1] };
+        renderArea.offset = {};
+        layerCount = 1;
     }
 
-    if (renderTargetCount && ppRenderTargets[0]->mDepth > 1)
+    if (pDesc->mRenderTargetCount && pDesc->mRenderTargets[0].pRenderTarget->mDepth > 1)
     {
-        layerCount = ppRenderTargets[0]->mDepth;
+        layerCount = pDesc->mRenderTargets[0].pRenderTarget->mDepth;
+    }
+    else if (hasDepth && pDesc->mDepthStencil.pDepthStencil->mDepth > 1)
+    {
+        layerCount = pDesc->mDepthStencil.pDepthStencil->mDepth;
     }
 
     VkRenderingInfoKHR renderingInfo = { VK_STRUCTURE_TYPE_RENDERING_INFO_KHR };
     renderingInfo.pColorAttachments = colorAttachments;
-    renderingInfo.colorAttachmentCount = renderTargetCount;
-    renderingInfo.pDepthAttachment = pDepthStencil ? &depthAttachment : NULL;
-    renderingInfo.pStencilAttachment = (pDepthStencil && hasStencil) ? &stencilAttachment : NULL;
+    renderingInfo.colorAttachmentCount = pDesc->mRenderTargetCount;
+    renderingInfo.pDepthAttachment = hasDepth ? &depthAttachment : NULL;
+    renderingInfo.pStencilAttachment = hasStencil ? &stencilAttachment : NULL;
     renderingInfo.renderArea = renderArea;
     renderingInfo.layerCount = layerCount;
 
@@ -7655,17 +7688,13 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, uint32_t renderTargetCount, Rende
         fragDensityAttachmentInfo.imageView = pFragmentDensityMask->mVk.pDescriptor;
     }
     renderingInfo.pNext = &fragDensityAttachmentInfo;
-#else
-    (void)vrFoveatedRendering; // Fixes unnused variable warning when QUEST_VR is not defined
 #endif
 
     vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
     pCmd->mVk.mIsRendering = true;
 }
 
-void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil,
-                             const LoadActionsDesc* pLoadActions /* = NULL*/, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices,
-                             uint32_t depthArraySlice, uint32_t depthMipSlice)
+void vk_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -7676,8 +7705,12 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
         pCmd->mVk.pActiveRenderPass = VK_NULL_HANDLE;
     }
 
-    if (!renderTargetCount && !pDepthStencil)
+    if (!pDesc)
+    {
         return;
+    }
+
+    const bool hasDepth = pDesc->mDepthStencil.pDepthStencil;
 
     size_t          renderPassHash = 0;
     size_t          frameBufferHash = 0;
@@ -7693,74 +7726,71 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
     // We hash those two values to generate render pass hash
     // Frame buffer is the actual array of all the VkImageViews
     // We hash the texture id associated with the render target to generate frame buffer hash
-    for (uint32_t i = 0; i < renderTargetCount; ++i)
+    for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-        bool resolveAttachment = pLoadActions && IsStoreActionResolve(pLoadActions->mStoreActionsColor[i]);
+        bool resolveAttachment = IsStoreActionResolve(desc->mStoreAction);
         if (resolveAttachment)
         {
-            colorStoreAction[i] = ppRenderTargets[i]->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
+            colorStoreAction[i] = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_RESOLVE_DONTCARE : STORE_ACTION_DONTCARE;
         }
         else
 #endif
         {
-            colorStoreAction[i] = ppRenderTargets[i]->pTexture->mLazilyAllocated
-                                      ? STORE_ACTION_DONTCARE
-                                      : (pLoadActions ? pLoadActions->mStoreActionsColor[i] : gDefaultStoreActions[i]);
+            colorStoreAction[i] = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
         }
 
-        uint32_t renderPassHashValues[] = { (uint32_t)ppRenderTargets[i]->mFormat, (uint32_t)ppRenderTargets[i]->mSampleCount,
-                                            pLoadActions ? (uint32_t)pLoadActions->mLoadActionsColor[i] : gDefaultLoadActions[i],
-                                            (uint32_t)colorStoreAction[i] };
-        uint32_t frameBufferHashValues[] = {
-            ppRenderTargets[i]->mVk.mId,
+        uint32_t renderPassHashValues[] = { (uint32_t)desc->pRenderTarget->mFormat, (uint32_t)desc->pRenderTarget->mSampleCount,
+                                            (uint32_t)desc->mLoadAction, (uint32_t)colorStoreAction[i] };
+        uint32_t frameBufferHashValues[] =
+        {
+            desc->pRenderTarget->mVk.mId,
+            ((uint32_t)desc->mUseArraySlice << 1) | ((uint32_t)desc->mUseMipSlice),
+            (uint32_t)desc->mArraySlice,
+            (uint32_t)desc->mMipSlice,
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-            resolveAttachment ? ppRenderTargets[i]->pResolveAttachment->mVk.mId : 0
+            resolveAttachment ? desc->pRenderTarget->pResolveAttachment->mVk.mId : 0
 #endif
         };
         renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
         frameBufferHash = tf_mem_hash<uint32_t>(frameBufferHashValues, TF_ARRAY_COUNT(frameBufferHashValues), frameBufferHash);
-        vrFoveatedRendering |= ppRenderTargets[i]->mVRFoveatedRendering;
+        vrFoveatedRendering |= desc->pRenderTarget->mVRFoveatedRendering;
 
         ++frameBufferRenderTargetCount;
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         frameBufferRenderTargetCount += resolveAttachment ? 1 : 0;
 #endif
     }
-    if (pDepthStencil)
+    if (hasDepth)
     {
-        depthStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                               ? STORE_ACTION_DONTCARE
-                               : (pLoadActions ? pLoadActions->mStoreActionDepth : gDefaultStoreActions[0]);
-        stencilStoreAction = pDepthStencil->pTexture->mLazilyAllocated
-                                 ? STORE_ACTION_DONTCARE
-                                 : (pLoadActions ? pLoadActions->mStoreActionStencil : gDefaultStoreActions[0]);
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        depthStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
+        stencilStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreActionStencil;
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         // Dont support depth stencil auto resolve
         ASSERT(!(IsStoreActionResolve(depthStoreAction) || IsStoreActionResolve(stencilStoreAction)));
 #endif
 
-        uint32_t hashValues[] = {
-            (uint32_t)pDepthStencil->mFormat,
-            (uint32_t)pDepthStencil->mSampleCount,
-            pLoadActions ? (uint32_t)pLoadActions->mLoadActionDepth : gDefaultLoadActions[0],
-            pLoadActions ? (uint32_t)pLoadActions->mLoadActionStencil : gDefaultLoadActions[0],
+        uint32_t renderPassHashValues[] = {
+            (uint32_t)desc->pDepthStencil->mFormat,
+            (uint32_t)desc->pDepthStencil->mSampleCount,
+            (uint32_t)desc->mLoadAction,
+            (uint32_t)desc->mLoadActionStencil,
             (uint32_t)depthStoreAction,
             (uint32_t)stencilStoreAction,
         };
-        renderPassHash = tf_mem_hash<uint32_t>(hashValues, 6, renderPassHash);
-        frameBufferHash = tf_mem_hash<uint32_t>(&pDepthStencil->mVk.mId, 1, frameBufferHash);
-        vrFoveatedRendering |= pDepthStencil->mVRFoveatedRendering;
+        uint32_t frameBufferHashValues[] = {
+            desc->pDepthStencil->mVk.mId,
+            ((uint32_t)desc->mUseArraySlice << 1) | ((uint32_t)desc->mUseMipSlice),
+            (uint32_t)desc->mArraySlice,
+            (uint32_t)desc->mMipSlice,
+        };
+        renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
+        frameBufferHash = tf_mem_hash<uint32_t>(frameBufferHashValues, TF_ARRAY_COUNT(frameBufferHashValues), frameBufferHash);
+        vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
     }
-    if (pColorArraySlices)
-        frameBufferHash = tf_mem_hash<uint32_t>(pColorArraySlices, renderTargetCount, frameBufferHash);
-    if (pColorMipSlices)
-        frameBufferHash = tf_mem_hash<uint32_t>(pColorMipSlices, renderTargetCount, frameBufferHash);
-    if (depthArraySlice != UINT32_MAX)
-        frameBufferHash = tf_mem_hash<uint32_t>(&depthArraySlice, 1, frameBufferHash);
-    if (depthMipSlice != UINT32_MAX)
-        frameBufferHash = tf_mem_hash<uint32_t>(&depthMipSlice, 1, frameBufferHash);
 
     SampleCount sampleCount = SAMPLE_COUNT_1;
 
@@ -7775,39 +7805,40 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
     if (!pNode)
     {
         TinyImageFormat colorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+        LoadActionType  colorLoadActions[MAX_RENDER_TARGET_ATTACHMENTS] = {};
         TinyImageFormat depthStencilFormat = TinyImageFormat_UNDEFINED;
         bool            vrMultiview = false;
-        for (uint32_t i = 0; i < renderTargetCount; ++i)
+        for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
         {
-            colorFormats[i] = ppRenderTargets[i]->mFormat;
-            vrMultiview |= ppRenderTargets[i]->mVRMultiview;
+            const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+            colorFormats[i] = desc->pRenderTarget->mFormat;
+            colorLoadActions[i] = desc->mLoadAction;
+            vrMultiview |= desc->pRenderTarget->mVRMultiview;
+            sampleCount = desc->pRenderTarget->mSampleCount;
         }
-        if (pDepthStencil)
+        if (hasDepth)
         {
-            depthStencilFormat = pDepthStencil->mFormat;
-            sampleCount = pDepthStencil->mSampleCount;
-            vrMultiview |= pDepthStencil->mVRMultiview;
-        }
-        else if (renderTargetCount)
-        {
-            sampleCount = ppRenderTargets[0]->mSampleCount;
+            const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+            depthStencilFormat = desc->pDepthStencil->mFormat;
+            sampleCount = desc->pDepthStencil->mSampleCount;
+            vrMultiview |= desc->pDepthStencil->mVRMultiview;
         }
 
         RenderPass     renderPass = {};
         RenderPassDesc renderPassDesc = {};
-        renderPassDesc.mRenderTargetCount = renderTargetCount;
+        renderPassDesc.mRenderTargetCount = pDesc->mRenderTargetCount;
         renderPassDesc.mSampleCount = sampleCount;
         renderPassDesc.pColorFormats = colorFormats;
         renderPassDesc.mDepthStencilFormat = depthStencilFormat;
-        renderPassDesc.pLoadActionsColor = pLoadActions ? pLoadActions->mLoadActionsColor : gDefaultLoadActions;
-        renderPassDesc.mLoadActionDepth = pLoadActions ? pLoadActions->mLoadActionDepth : gDefaultLoadActions[0];
-        renderPassDesc.mLoadActionStencil = pLoadActions ? pLoadActions->mLoadActionStencil : gDefaultLoadActions[0];
+        renderPassDesc.pLoadActionsColor = colorLoadActions;
+        renderPassDesc.mLoadActionDepth = pDesc->mDepthStencil.mLoadAction;
+        renderPassDesc.mLoadActionStencil = pDesc->mDepthStencil.mLoadActionStencil;
         renderPassDesc.pStoreActionsColor = colorStoreAction;
         renderPassDesc.mStoreActionDepth = depthStoreAction;
         renderPassDesc.mStoreActionStencil = stencilStoreAction;
         renderPassDesc.mVRMultiview = vrMultiview;
         renderPassDesc.mVRFoveatedRendering = vrFoveatedRendering;
-        add_render_pass(pCmd->pRenderer, &renderPassDesc, &renderPass);
+        AddRenderPass(pCmd->pRenderer, &renderPassDesc, &renderPass);
 
         // No need of a lock here since this map is per thread
         hmput(*pRenderPassMap, renderPassHash, renderPass);
@@ -7820,21 +7851,8 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
     // If a frame buffer of this combination already exists just use it or create a new one
     if (!pFrameBufferNode)
     {
-        FrameBuffer     frameBuffer = {};
-        FrameBufferDesc desc = {};
-        desc.mRenderTargetCount = renderTargetCount;
-        desc.pDepthStencil = pDepthStencil;
-        desc.ppRenderTargets = ppRenderTargets;
-#if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-        desc.pRenderTargetResolveActions = colorStoreAction;
-#endif
-        desc.pRenderPass = pRenderPass;
-        desc.pColorArraySlices = pColorArraySlices;
-        desc.pColorMipSlices = pColorMipSlices;
-        desc.mDepthArraySlice = depthArraySlice;
-        desc.mDepthMipSlice = depthMipSlice;
-        desc.mVRFoveatedRendering = vrFoveatedRendering;
-        add_framebuffer(pCmd->pRenderer, &desc, &frameBuffer);
+        FrameBuffer frameBuffer = {};
+        AddFramebuffer(pCmd->pRenderer, pRenderPass->pRenderPass, pDesc, &frameBuffer);
 
         // No need of a lock here since this map is per thread
         hmput(*pFrameBufferMap, frameBufferHash, frameBuffer);
@@ -7844,26 +7862,27 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
 
     FrameBuffer* pFrameBuffer = &pFrameBufferNode->value;
 
-    DECLARE_ZERO(VkRect2D, render_area);
-    render_area.offset.x = 0;
-    render_area.offset.y = 0;
-    render_area.extent.width = pFrameBuffer->mWidth;
-    render_area.extent.height = pFrameBuffer->mHeight;
+    VkRect2D renderArea = {};
+    renderArea.offset.x = 0;
+    renderArea.offset.y = 0;
+    renderArea.extent.width = pFrameBuffer->mWidth;
+    renderArea.extent.height = pFrameBuffer->mHeight;
 
     uint32_t     clearValueCount = frameBufferRenderTargetCount;
     VkClearValue clearValues[VK_MAX_ATTACHMENT_ARRAY_COUNT] = {};
-    if (pLoadActions)
+
+    for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
-        for (uint32_t i = 0; i < renderTargetCount; ++i)
-        {
-            ClearValue clearValue = pLoadActions->mClearColorValues[i];
-            clearValues[i].color = { { clearValue.r, clearValue.g, clearValue.b, clearValue.a } };
-        }
-        if (pDepthStencil)
-        {
-            clearValues[frameBufferRenderTargetCount].depthStencil = { pLoadActions->mClearDepth.depth, pLoadActions->mClearDepth.stencil };
-            ++clearValueCount;
-        }
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+        const ClearValue*           clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pRenderTarget->mClearValue;
+        clearValues[i].color = { { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
+    }
+    if (hasDepth)
+    {
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        const ClearValue*          clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
+        clearValues[frameBufferRenderTargetCount].depthStencil = { clearValue->depth, clearValue->stencil };
+        ++clearValueCount;
     }
 
     DECLARE_ZERO(VkRenderPassBeginInfo, begin_info);
@@ -7871,7 +7890,7 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget
     begin_info.pNext = NULL;
     begin_info.renderPass = pRenderPass->pRenderPass;
     begin_info.framebuffer = pFrameBuffer->pFramebuffer;
-    begin_info.renderArea = render_area;
+    begin_info.renderArea = renderArea;
     begin_info.clearValueCount = clearValueCount;
     begin_info.pClearValues = clearValues;
 

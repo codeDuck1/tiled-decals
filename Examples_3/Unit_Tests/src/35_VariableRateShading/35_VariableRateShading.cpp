@@ -653,16 +653,10 @@ public:
                 // Depth and velocity prepass
                 {
                     cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Depth and velocity prepass");
-                    LoadActionsDesc loadActions = {};
-                    loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-                    loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-                    loadActions.mLoadActionStencil = LOAD_ACTION_CLEAR;
-                    loadActions.mClearDepth.depth = 1.0f;
-                    loadActions.mClearDepth.stencil = 0;
-
-                    RenderTarget* renderTargets[3] = {};
-                    uint32_t      rtCount = 1;
-                    renderTargets[0] = pVelocityRenderTarget;
+                    BindRenderTargetsDesc bindRenderTargets = {};
+                    bindRenderTargets.mRenderTargetCount = 1;
+                    bindRenderTargets.mRenderTargets[0] = { pVelocityRenderTarget, LOAD_ACTION_CLEAR };
+                    bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_CLEAR, LOAD_ACTION_CLEAR };
                     Pipeline* pFillVelocityPipeline = pVelocityPipeline;
 
                     if (gClearHistoryTextures)
@@ -673,14 +667,12 @@ public:
                         pFillVelocityPipeline = pVelocityPipelineClear;
                         for (uint32_t i = 0; i < 2; ++i)
                         {
-                            loadActions.mLoadActionsColor[1 + i] = LOAD_ACTION_CLEAR;
-                            loadActions.mClearColorValues[1 + i] = { { 0xff, 0, 0, 0 } };
-                            renderTargets[1 + i] = pHistoryRenderTarget[i];
+                            bindRenderTargets.mRenderTargets[1 + i] = { pHistoryRenderTarget[i], LOAD_ACTION_CLEAR };
                         }
-                        rtCount += 2;
+                        bindRenderTargets.mRenderTargetCount += 2;
                     }
 
-                    cmdBindRenderTargets(cmd, rtCount, renderTargets, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+                    cmdBindRenderTargets(cmd, &bindRenderTargets);
                     cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
                     cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
@@ -696,7 +688,7 @@ public:
                     }
                     cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
                 }
-                cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+                cmdBindRenderTargets(cmd, NULL);
                 barriers[0] = { pVelocityRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
                 uint32_t bCount = 1;
                 if (gClearHistoryTextures)
@@ -709,11 +701,11 @@ public:
                 // Generate the shading rate image
                 {
                     cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Generate the shading rate image");
-                    LoadActionsDesc loadActions = {};
-                    loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
-                    loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
-                    loadActions.mLoadActionStencil = LOAD_ACTION_LOAD;
-                    cmdBindRenderTargets(cmd, 1, &pHistoryRenderTarget[gFrameIndex], pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+                    BindRenderTargetsDesc bindRenderTargets = {};
+                    bindRenderTargets.mRenderTargetCount = 1;
+                    bindRenderTargets.mRenderTargets[0] = { pHistoryRenderTarget[gFrameIndex], LOAD_ACTION_LOAD };
+                    bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_LOAD, LOAD_ACTION_LOAD };
+                    cmdBindRenderTargets(cmd, &bindRenderTargets);
                     cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
                     cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
@@ -729,18 +721,17 @@ public:
                     }
                     cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
                 }
-                cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+                cmdBindRenderTargets(cmd, NULL);
                 // Draw
                 {
                     barriers[0] = { pColorRenderTarget, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
                     cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-                    LoadActionsDesc loadActions = {};
-                    loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-                    loadActions.mClearColorValues[0] = pColorRenderTarget->mClearValue;
-                    loadActions.mLoadActionDepth = LOAD_ACTION_LOAD;
-                    loadActions.mLoadActionStencil = LOAD_ACTION_LOAD;
-                    cmdBindRenderTargets(cmd, 1, &pColorRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+                    BindRenderTargetsDesc bindRenderTargets = {};
+                    bindRenderTargets.mRenderTargetCount = 1;
+                    bindRenderTargets.mRenderTargets[0] = { pColorRenderTarget, LOAD_ACTION_CLEAR };
+                    bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_LOAD, LOAD_ACTION_LOAD };
+                    cmdBindRenderTargets(cmd, &bindRenderTargets);
                     cmdSetViewport(cmd, 0.0f, 0.0f, (float)pColorRenderTarget->mWidth, (float)pColorRenderTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(cmd, 0, 0, pColorRenderTarget->mWidth, pColorRenderTarget->mHeight);
                     cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
@@ -771,7 +762,7 @@ public:
                         cmdDraw(cmd, 3, 0);
                         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
                     }
-                    cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+                    cmdBindRenderTargets(cmd, NULL);
                 }
                 {
                     barriers[0] = { pHistoryRenderTarget[gFrameIndex], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
@@ -800,9 +791,10 @@ public:
                     cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 0, NULL);
                     cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw screen");
 
-                    LoadActionsDesc loadActions = {};
-                    loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-                    cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
+                    BindRenderTargetsDesc bindRenderTargets = {};
+                    bindRenderTargets.mRenderTargetCount = 1;
+                    bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+                    cmdBindRenderTargets(cmd, &bindRenderTargets);
                     cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
@@ -811,18 +803,19 @@ public:
                     cmdBindPushConstants(cmd, pRootSignatureComposite, gDebugViewRootConstantIndex, &toggleDebugView);
 
                     cmdDraw(cmd, 3, 0);
-                    cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+                    cmdBindRenderTargets(cmd, NULL);
                     cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
                 }
             }
         }
         // UI and Other Overlays
         {
-            LoadActionsDesc loadActions = {};
-            loadActions.mLoadActionsColor[0] = LOAD_ACTION_LOAD;
             cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
             cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
-            cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
+            BindRenderTargetsDesc bindRenderTargets = {};
+            bindRenderTargets.mRenderTargetCount = 1;
+            bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
+            cmdBindRenderTargets(cmd, &bindRenderTargets);
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
             const float txtIndent = 8.f;
@@ -835,7 +828,7 @@ public:
 
             cmdDrawUserInterface(cmd);
 
-            cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+            cmdBindRenderTargets(cmd, NULL);
             cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
             barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
@@ -915,7 +908,7 @@ public:
         desc.mSampleCount = SAMPLE_COUNT_4;
         desc.mFormat = TinyImageFormat_R8_UINT;
         desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        desc.mClearValue.r = 0.0f;
+        desc.mClearValue = { { 0xff, 0, 0, 0 } };
         desc.mSampleQuality = 0;
         desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         desc.pName = "Color History RT";

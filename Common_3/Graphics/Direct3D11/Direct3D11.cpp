@@ -3593,17 +3593,23 @@ void set_shader_resources(ID3D11DeviceContext* pContext, ShaderStage used_stages
 }
 
 // Beginning of the rendering pass.
-void d3d11_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil,
-                                const LoadActionsDesc* pLoadActions /* = NULL*/, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices,
-                                uint32_t depthArraySlice, uint32_t depthMipSlice)
+void d3d11_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
 
-    if (!renderTargetCount && !pDepthStencil)
-        return;
-
     Renderer*            pRenderer = pCmd->pRenderer;
     ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
+
+    if (!pDesc)
+    {
+        return;
+    }
+
+    if (!pDesc->mRenderTargetCount && !pDesc->mDepthStencil.pDepthStencil)
+    {
+        pContext->OMSetRenderTargets(0, NULL, NULL);
+        return;
+    }
 
     // Reset any shader settings left from previous render passes.
     reset_shader_resources(pContext);
@@ -3615,95 +3621,89 @@ void d3d11_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTar
     ID3D11RenderTargetView* ppTargets[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
 
     // Make a list of d3d11 rendertargets to bind.
-    for (uint32_t i = 0; i < renderTargetCount; ++i)
+    for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
-        if (!pColorMipSlices && !pColorArraySlices)
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
-            ppTargets[i] = ppRenderTargets[i]->mDx11.pRtvDescriptor;
+            ppTargets[i] = desc->pRenderTarget->mDx11.pRtvDescriptor;
         }
         else
         {
             uint32_t handle = 0;
-            if (pColorMipSlices)
+            if (desc->mUseMipSlice)
             {
-                if (pColorArraySlices)
+                if (desc->mUseArraySlice)
                 {
-                    handle = pColorMipSlices[i] * ppRenderTargets[i]->mArraySize + pColorArraySlices[i];
+                    handle = desc->mMipSlice * desc->pRenderTarget->mArraySize + desc->mArraySlice;
                 }
                 else
                 {
-                    handle = pColorMipSlices[i];
+                    handle = desc->mMipSlice;
                 }
             }
-            else if (pColorArraySlices)
+            else if (desc->mUseArraySlice)
             {
-                handle = pColorArraySlices[i];
+                handle = desc->mArraySlice;
             }
 
-            ppTargets[i] = ppRenderTargets[i]->mDx11.pRtvSliceDescriptors[handle];
+            ppTargets[i] = desc->pRenderTarget->mDx11.pRtvSliceDescriptors[handle];
+        }
+
+        if (desc->mLoadAction == LOAD_ACTION_CLEAR)
+        {
+            const FLOAT* clear = (FLOAT*)(desc->mOverrideClearValue ? &desc->mClearValue.r : &desc->pRenderTarget->mClearValue.r);
+            pContext->ClearRenderTargetView(ppTargets[i], clear);
         }
     }
 
     // Get the d3d11 depth/stencil target to bind.
     ID3D11DepthStencilView* pDepthStencilTarget = 0;
 
-    if (pDepthStencil)
+    if (pDesc->mDepthStencil.pDepthStencil)
     {
-        if (-1 == depthMipSlice && -1 == depthArraySlice)
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
-            pDepthStencilTarget = pDepthStencil->mDx11.pDsvDescriptor;
+            pDepthStencilTarget = desc->pDepthStencil->mDx11.pDsvDescriptor;
         }
         else
         {
             uint32_t handle = 0;
-            if (depthMipSlice != -1)
+            if (desc->mUseMipSlice)
             {
-                if (depthArraySlice != -1)
-                    handle = depthMipSlice * pDepthStencil->mArraySize + depthArraySlice;
+                if (desc->mUseArraySlice)
+                    handle = desc->mMipSlice * desc->pDepthStencil->mArraySize + desc->mArraySlice;
                 else
-                    handle = depthMipSlice;
+                    handle = desc->mMipSlice;
             }
-            else if (depthArraySlice != -1)
+            else if (desc->mUseArraySlice)
             {
-                handle = depthArraySlice;
+                handle = desc->mArraySlice;
             }
-            pDepthStencilTarget = pDepthStencil->mDx11.pDsvSliceDescriptors[handle];
+            pDepthStencilTarget = desc->pDepthStencil->mDx11.pDsvSliceDescriptors[handle];
+        }
+
+        if (desc->mLoadAction == LOAD_ACTION_CLEAR || desc->mLoadActionStencil == LOAD_ACTION_CLEAR)
+        {
+            uint32_t clearFlag = 0;
+            if (desc->mLoadAction == LOAD_ACTION_CLEAR)
+            {
+                clearFlag |= D3D11_CLEAR_DEPTH;
+            }
+            if (desc->mLoadActionStencil == LOAD_ACTION_CLEAR)
+            {
+                clearFlag |= D3D11_CLEAR_STENCIL;
+                ASSERT(TinyImageFormat_HasStencil(desc->pDepthStencil->mFormat));
+            }
+
+            const ClearValue* clear = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
+            pContext->ClearDepthStencilView(pDepthStencilTarget, clearFlag, clear->depth, clear->stencil);
         }
     }
 
     // Bind the render targets and the depth-stencil target.
-    pContext->OMSetRenderTargets(renderTargetCount, ppTargets, pDepthStencilTarget);
-
-    // Clear RTs and Depth-Stencil views bound to the render pass.
-    LoadActionsDesc targetLoadActions = {};
-
-    if (pLoadActions)
-    {
-        targetLoadActions = *pLoadActions;
-    }
-
-    for (uint32_t i = 0; i < renderTargetCount; ++i)
-    {
-        if (targetLoadActions.mLoadActionsColor[i] == LOAD_ACTION_CLEAR)
-        {
-            FLOAT clear[4] = { targetLoadActions.mClearColorValues[i].r, targetLoadActions.mClearColorValues[i].g,
-                               targetLoadActions.mClearColorValues[i].b, targetLoadActions.mClearColorValues[i].a };
-
-            pContext->ClearRenderTargetView(ppTargets[i], clear);
-        }
-    }
-
-    if (pDepthStencilTarget &&
-        (targetLoadActions.mLoadActionDepth == LOAD_ACTION_CLEAR || targetLoadActions.mLoadActionStencil == LOAD_ACTION_CLEAR))
-    {
-        uint32_t clearFlag = 0;
-        if (targetLoadActions.mLoadActionDepth == LOAD_ACTION_CLEAR)
-            clearFlag |= D3D11_CLEAR_DEPTH;
-        if (targetLoadActions.mLoadActionStencil == LOAD_ACTION_CLEAR)
-            clearFlag |= D3D11_CLEAR_STENCIL;
-        pContext->ClearDepthStencilView(pDepthStencilTarget, clearFlag, targetLoadActions.mClearDepth.depth,
-                                        targetLoadActions.mClearDepth.stencil);
-    }
+    pContext->OMSetRenderTargets(pDesc->mRenderTargetCount, ppTargets, pDepthStencilTarget);
 }
 
 void d3d11_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)

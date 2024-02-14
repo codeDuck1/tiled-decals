@@ -1030,12 +1030,6 @@ public:
             Cmd*           cmd = gGraphicsCmdRing[i].pCmds[gFrameIndex][0];
 
             // simply record the screen cleaning command
-            LoadActionsDesc loadActions = {};
-            loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-            loadActions.mClearColorValues[0] = gClearColor;
-            loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-            loadActions.mClearDepth = gClearDepth;
-
             beginCmd(cmd);
             cmdBeginGpuFrameProfile(cmd, gGpuProfilerTokens[i]);
 
@@ -1052,7 +1046,11 @@ public:
             }
 
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
-            cmdBindRenderTargets(cmd, 1, &pRenderTarget, pDepthBuffer, &loadActions, NULL, NULL, -1, -1);
+            BindRenderTargetsDesc bindRenderTargets = {};
+            bindRenderTargets.mRenderTargetCount = 1;
+            bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+            bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_CLEAR };
+            cmdBindRenderTargets(cmd, &bindRenderTargets);
 
             cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
             cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
@@ -1076,7 +1074,7 @@ public:
             cmdDrawInstanced(cmd, gNumberOfSpherePoints / 6, 0, gNumPlanets, 0);
             cmdEndGpuTimestampQuery(cmd, gGpuProfilerTokens[i]);
 
-            cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+            cmdBindRenderTargets(cmd, NULL);
 
             if (i == 0 || !gMultiGPUCurrent)
             {
@@ -1175,11 +1173,6 @@ public:
             uint32_t swapchainImageIndex;
             acquireNextImage(pRenderer[0], pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
-            LoadActionsDesc loadActions = {};
-            loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-            loadActions.mClearColorValues[0] = gClearColor;
-            loadActions.mLoadActionDepth = LOAD_ACTION_DONTCARE;
-
             Cmd*          cmd = gGraphicsCmdRing[0].pCmds[gFrameIndex][1];
             RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
 
@@ -1189,7 +1182,10 @@ public:
             RenderTargetBarrier barriers[] = { { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET } };
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-            cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
+            BindRenderTargetsDesc bindRenderTargets = {};
+            bindRenderTargets.mRenderTargetCount = 1;
+            bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+            cmdBindRenderTargets(cmd, &bindRenderTargets);
 
             cmdBeginGpuTimestampQuery(cmd, gGpuProfilerTokens[gViewCount], "Panini Projection");
 
@@ -1226,7 +1222,7 @@ public:
 
             cmdDrawUserInterface(cmd);
 
-            cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+            cmdBindRenderTargets(cmd, NULL);
 
             barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
