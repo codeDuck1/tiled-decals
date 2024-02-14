@@ -1373,18 +1373,6 @@ typedef struct SampleLocations
     int8_t mY;
 } SampleLocations;
 
-typedef struct LoadActionsDesc
-{
-    LoadActionType  mLoadActionsColor[MAX_RENDER_TARGET_ATTACHMENTS];
-    LoadActionType  mLoadActionDepth;
-    LoadActionType  mLoadActionStencil;
-    ClearValue      mClearColorValues[MAX_RENDER_TARGET_ATTACHMENTS];
-    ClearValue      mClearDepth;
-    StoreActionType mStoreActionsColor[MAX_RENDER_TARGET_ATTACHMENTS];
-    StoreActionType mStoreActionDepth;
-    StoreActionType mStoreActionStencil;
-} LoadActionsDesc;
-
 typedef struct SamplerDesc
 {
     FilterType  mMinFilter;
@@ -3310,6 +3298,45 @@ typedef struct QueuePresentDesc
     bool        mSubmitDone;
 } QueuePresentDesc;
 
+typedef struct BindRenderTargetDesc
+{
+    RenderTarget*   pRenderTarget;
+    LoadActionType  mLoadAction;
+    StoreActionType mStoreAction;
+    ClearValue      mClearValue;
+    LoadActionType  mLoadActionStencil;
+    StoreActionType mStoreActionStencil;
+    uint32_t        mArraySlice;
+    uint32_t        mMipSlice : 10;
+    uint32_t        mOverrideClearValue : 1;
+    uint32_t        mUseArraySlice : 1;
+    uint32_t        mUseMipSlice : 1;
+} BindRenderTargetDesc;
+
+typedef struct BindDepthTargetDesc
+{
+    RenderTarget*   pDepthStencil;
+    LoadActionType  mLoadAction;
+    LoadActionType  mLoadActionStencil;
+    StoreActionType mStoreAction;
+    StoreActionType mStoreActionStencil;
+    ClearValue      mClearValue;
+    uint32_t        mArraySlice;
+    uint32_t        mMipSlice : 10;
+    uint32_t        mOverrideClearValue : 1;
+    uint32_t        mUseArraySlice : 1;
+    uint32_t        mUseMipSlice : 1;
+} BindDepthTargetDesc;
+
+typedef struct BindRenderTargetsDesc
+{
+    uint32_t             mRenderTargetCount;
+    BindRenderTargetDesc mRenderTargets[MAX_RENDER_TARGET_ATTACHMENTS];
+    BindDepthTargetDesc  mDepthStencil;
+    // Explicit viewport for empty render pass
+    uint32_t             mExtent[2];
+} BindRenderTargetsDesc;
+
 #ifdef __INTELLISENSE__
 // IntelliSense is the code completion engine in Visual Studio. When it parses the source files, __INTELLISENSE__ macro is defined.
 // Here we trick IntelliSense into thinking that the renderer functions are not function pointers, but just regular functions.
@@ -3399,7 +3426,7 @@ DECLARE_RENDERER_FUNCTION(void, updateDescriptorSet, Renderer* pRenderer, uint32
 DECLARE_RENDERER_FUNCTION(void, resetCmdPool, Renderer* pRenderer, CmdPool* pCmdPool)
 DECLARE_RENDERER_FUNCTION(void, beginCmd, Cmd* pCmd)
 DECLARE_RENDERER_FUNCTION(void, endCmd, Cmd* pCmd)
-DECLARE_RENDERER_FUNCTION(void, cmdBindRenderTargets, Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil, const LoadActionsDesc* loadActions, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices, uint32_t depthArraySlice, uint32_t depthMipSlice)
+DECLARE_RENDERER_FUNCTION(void, cmdBindRenderTargets, Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 DECLARE_RENDERER_FUNCTION(void, cmdSetSampleLocations, Cmd* pCmd, SampleCount samplesCount, uint32_t gridSizeX, uint32_t gridSizeY, SampleLocations* plocations);
 DECLARE_RENDERER_FUNCTION(void, cmdSetViewport, Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 DECLARE_RENDERER_FUNCTION(void, cmdSetScissor, Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)

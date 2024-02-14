@@ -1412,14 +1412,13 @@ void drawVisibilityBufferPass(Cmd* cmd)
                                        { pRenderTargetDepth, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE } };
     cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
 
-    const char*     profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
-    LoadActionsDesc loadActions = {};
-    loadActions.mLoadActionsColor[0] = LOAD_ACTION_CLEAR;
-    loadActions.mClearColorValues[0] = pRenderTargetVBPass->mClearValue;
-    loadActions.mLoadActionDepth = LOAD_ACTION_CLEAR;
-    loadActions.mClearDepth = pRenderTargetDepth->mClearValue;
+    const char* profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
 
-    cmdBindRenderTargets(cmd, 1, &pRenderTargetVBPass, pRenderTargetDepth, &loadActions, NULL, NULL, -1, -1);
+    BindRenderTargetsDesc bindRenderTargets = {};
+    bindRenderTargets.mRenderTargetCount = 1;
+    bindRenderTargets.mRenderTargets[0] = { pRenderTargetVBPass, LOAD_ACTION_CLEAR };
+    bindRenderTargets.mDepthStencil = { pRenderTargetDepth, LOAD_ACTION_CLEAR };
+    cmdBindRenderTargets(cmd, &bindRenderTargets);
     cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
     cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
 
@@ -1444,7 +1443,7 @@ void drawVisibilityBufferPass(Cmd* cmd)
 
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
     }
-    cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+    cmdBindRenderTargets(cmd, NULL);
 }
 
 void Draw()
@@ -1599,8 +1598,10 @@ void Draw()
 
     // Copy results to the backbuffer & draw text *****************************************************************
     {
-        LoadActionsDesc loadActions = {};
-        cmdBindRenderTargets(cmd, 1, &pRenderTarget, NULL, &loadActions, NULL, NULL, -1, -1);
+        BindRenderTargetsDesc bindRenderTargets = {};
+        bindRenderTargets.mRenderTargetCount = 1;
+        bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_DONTCARE };
+        cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
@@ -1626,7 +1627,7 @@ void Draw()
         cmdDrawUserInterface(cmd);
         cmdEndDebugMarker(cmd);
 
-        cmdBindRenderTargets(cmd, 0, NULL, NULL, NULL, NULL, NULL, -1, -1);
+        cmdBindRenderTargets(cmd, NULL);
     }
 
     {

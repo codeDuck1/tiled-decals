@@ -621,7 +621,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             shader_src += ['#line {}\n'.format(line_index), '//'+line]
             continue
 
-        if re.search('(^|\s+)RETURN', line):
+        if re.search(r'(^|\s+)RETURN', line):
             ws = get_whitespace(line)
             return_statement = [ ws+'{\n' ]
 

@@ -5831,113 +5831,122 @@ void d3d12_endCmd(Cmd* pCmd)
     CHECK_HRESULT(pCmd->mDx.pCmdList->Close());
 }
 
-void d3d12_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** pRenderTargets, RenderTarget* pDepthStencil,
-                                const LoadActionsDesc* pLoadActions /* = NULL*/, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices,
-                                uint32_t depthArraySlice, uint32_t depthMipSlice)
+void d3d12_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
     ASSERT(pCmd->mDx.pCmdList);
 
-    if (!renderTargetCount && !pDepthStencil)
+    if (!pDesc)
+    {
         return;
+    }
+
+    if (!pDesc->mRenderTargetCount && !pDesc->mDepthStencil.pDepthStencil)
+    {
+        pCmd->mDx.pCmdList->OMSetRenderTargets(0, NULL, FALSE, NULL);
+        return;
+    }
 
     D3D12_CPU_DESCRIPTOR_HANDLE dsv = {};
     D3D12_CPU_DESCRIPTOR_HANDLE rtvs[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    const bool                  hasDepth = pDesc->mDepthStencil.pDepthStencil;
 
-    for (uint32_t i = 0; i < renderTargetCount; ++i)
+    for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
+        const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
 #if defined(XBOX)
-        pCmd->mDx.mSampleCount = pRenderTargets[i]->mSampleCount;
+        pCmd->mDx.mSampleCount = desc->pRenderTarget->mSampleCount;
 #endif
-        if (!pColorMipSlices && !pColorArraySlices)
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
             rtvs[i] = descriptor_id_to_cpu_handle(pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
-                                                  pRenderTargets[i]->mDx.mDescriptors);
+                                                  desc->pRenderTarget->mDx.mDescriptors);
         }
         else
         {
             uint32_t handle = 0;
-            if (pColorMipSlices)
+            if (desc->mUseMipSlice)
             {
-                if (pColorArraySlices)
-                    handle = 1 + pColorMipSlices[i] * (uint32_t)pRenderTargets[i]->mArraySize + pColorArraySlices[i];
+                if (desc->mUseArraySlice)
+                {
+                    handle = 1 + desc->mMipSlice * (uint32_t)desc->pRenderTarget->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = 1 + pColorMipSlices[i];
+                {
+                    handle = 1 + desc->mMipSlice;
+                }
             }
-            else if (pColorArraySlices)
+            else if (desc->mUseArraySlice)
             {
-                handle = 1 + pColorArraySlices[i];
+                handle = 1 + desc->mArraySlice;
             }
 
             rtvs[i] = descriptor_id_to_cpu_handle(pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_RTV],
-                                                  pRenderTargets[i]->mDx.mDescriptors + handle);
+                                                  desc->pRenderTarget->mDx.mDescriptors + handle);
+        }
+
+        if (desc->mLoadAction == LOAD_ACTION_CLEAR)
+        {
+            const float* clearValue = desc->mOverrideClearValue ? &desc->mClearValue.r : &desc->pRenderTarget->mClearValue.r;
+            pCmd->mDx.pCmdList->ClearRenderTargetView(rtvs[i], clearValue, 0, NULL);
         }
     }
 
-    if (pDepthStencil)
+    if (hasDepth)
     {
+        const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
 #if defined(XBOX)
-        pCmd->mDx.mSampleCount = pDepthStencil->mSampleCount;
+        pCmd->mDx.mSampleCount = desc->pDepthStencil->mSampleCount;
 #endif
 
-        if (-1 == depthMipSlice && -1 == depthArraySlice)
+        if (!desc->mUseMipSlice && !desc->mUseArraySlice)
         {
             dsv = descriptor_id_to_cpu_handle(pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
-                                              pDepthStencil->mDx.mDescriptors);
+                                              desc->pDepthStencil->mDx.mDescriptors);
         }
         else
         {
             uint32_t handle = 0;
-            if (depthMipSlice != -1)
+            if (desc->mUseMipSlice)
             {
-                if (depthArraySlice != -1)
-                    handle = 1 + depthMipSlice * (uint32_t)pDepthStencil->mArraySize + depthArraySlice;
+                if (desc->mUseArraySlice)
+                {
+                    handle = 1 + desc->mMipSlice * (uint32_t)desc->pDepthStencil->mArraySize + desc->mArraySlice;
+                }
                 else
-                    handle = 1 + depthMipSlice;
+                {
+                    handle = 1 + desc->mMipSlice;
+                }
             }
-            else if (depthArraySlice != -1)
+            else if (desc->mUseArraySlice)
             {
-                handle = 1 + depthArraySlice;
+                handle = 1 + desc->mArraySlice;
             }
 
             dsv = descriptor_id_to_cpu_handle(pCmd->pRenderer->mDx.pCPUDescriptorHeaps[D3D12_DESCRIPTOR_HEAP_TYPE_DSV],
-                                              pDepthStencil->mDx.mDescriptors + handle);
+                                              desc->pDepthStencil->mDx.mDescriptors + handle);
         }
-    }
 
-    pCmd->mDx.pCmdList->OMSetRenderTargets(renderTargetCount, rtvs, FALSE, dsv.ptr != D3D12_GPU_VIRTUAL_ADDRESS_NULL ? &dsv : NULL);
-
-    // process clear actions (clear color/depth)
-    if (pLoadActions)
-    {
-        for (uint32_t i = 0; i < renderTargetCount; ++i)
+        ASSERT(dsv.ptr != D3D12_GPU_VIRTUAL_ADDRESS_NULL);
+        if (desc->mLoadAction == LOAD_ACTION_CLEAR || desc->mLoadActionStencil == LOAD_ACTION_CLEAR)
         {
-            if (pLoadActions->mLoadActionsColor[i] == LOAD_ACTION_CLEAR)
-            {
-                float color_rgba[4] = {
-                    pLoadActions->mClearColorValues[i].r,
-                    pLoadActions->mClearColorValues[i].g,
-                    pLoadActions->mClearColorValues[i].b,
-                    pLoadActions->mClearColorValues[i].a,
-                };
-
-                pCmd->mDx.pCmdList->ClearRenderTargetView(rtvs[i], color_rgba, 0, NULL);
-            }
-        }
-        if (pDepthStencil && (pLoadActions->mLoadActionDepth == LOAD_ACTION_CLEAR || pLoadActions->mLoadActionStencil == LOAD_ACTION_CLEAR))
-        {
-            ASSERT(dsv.ptr != D3D12_GPU_VIRTUAL_ADDRESS_NULL);
-
             D3D12_CLEAR_FLAGS flags = (D3D12_CLEAR_FLAGS)0;
-            if (pLoadActions->mLoadActionDepth == LOAD_ACTION_CLEAR)
+            if (desc->mLoadAction == LOAD_ACTION_CLEAR)
+            {
                 flags |= D3D12_CLEAR_FLAG_DEPTH;
-            if (pLoadActions->mLoadActionStencil == LOAD_ACTION_CLEAR)
+            }
+            if (desc->mLoadActionStencil == LOAD_ACTION_CLEAR)
+            {
                 flags |= D3D12_CLEAR_FLAG_STENCIL;
+                ASSERT(TinyImageFormat_HasStencil(desc->pDepthStencil->mFormat));
+            }
             ASSERT(flags > 0);
-            pCmd->mDx.pCmdList->ClearDepthStencilView(dsv, flags, pLoadActions->mClearDepth.depth, (UINT8)pLoadActions->mClearDepth.stencil,
-                                                      0, NULL);
+            const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
+            pCmd->mDx.pCmdList->ClearDepthStencilView(dsv, flags, clearValue->depth, (UINT8)clearValue->stencil, 0, NULL);
         }
     }
+
+    pCmd->mDx.pCmdList->OMSetRenderTargets(pDesc->mRenderTargetCount, rtvs, FALSE, dsv.ptr != D3D12_GPU_VIRTUAL_ADDRESS_NULL ? &dsv : NULL);
 }
 
 void d3d12_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)

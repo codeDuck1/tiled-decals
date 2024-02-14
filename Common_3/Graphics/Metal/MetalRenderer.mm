@@ -3905,13 +3905,11 @@ void mtl_endCmd(Cmd* pCmd)
     }
 }
 
-void mtl_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarget** ppRenderTargets, RenderTarget* pDepthStencil,
-                              const LoadActionsDesc* pLoadActions, uint32_t* pColorArraySlices, uint32_t* pColorMipSlices,
-                              uint32_t depthArraySlice, uint32_t depthMipSlice)
+void mtl_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
 
-    if (!renderTargetCount && !pDepthStencil)
+    if (!pDesc)
     {
         return;
     }
@@ -3929,123 +3927,127 @@ void mtl_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarge
         pCmd->mShouldRebindPipeline = 1;
     }
 
+    const bool hasDepth = pDesc->mDepthStencil.pDepthStencil;
+
     @autoreleasepool
     {
         MTLRenderPassDescriptor* renderPassDesc = [MTLRenderPassDescriptor renderPassDescriptor];
 
         // Flush color attachments
-        for (uint32_t i = 0; i < renderTargetCount; i++)
+        for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
         {
-            Texture* colorAttachment = ppRenderTargets[i]->pTexture;
+            const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+            Texture*                    colorAttachment = desc->pRenderTarget->pTexture;
 
             renderPassDesc.colorAttachments[i].texture = colorAttachment->pTexture;
-            renderPassDesc.colorAttachments[i].level = pColorMipSlices ? pColorMipSlices[i] : 0;
-            if (pColorArraySlices)
+            renderPassDesc.colorAttachments[i].level = desc->mUseMipSlice ? desc->mMipSlice : 0;
+            if (desc->mUseArraySlice)
             {
-                if (ppRenderTargets[i]->mDepth > 1)
+                if (desc->pRenderTarget->mDepth > 1)
                 {
-                    renderPassDesc.colorAttachments[i].depthPlane = pColorArraySlices[i];
+                    renderPassDesc.colorAttachments[i].depthPlane = desc->mArraySlice;
                 }
                 else
                 {
-                    renderPassDesc.colorAttachments[i].slice = pColorArraySlices[i];
+                    renderPassDesc.colorAttachments[i].slice = desc->mArraySlice;
                 }
             }
-            else if (ppRenderTargets[i]->mArraySize > 1)
+            else if (desc->pRenderTarget->mArraySize > 1)
             {
-                renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mArraySize;
+                renderPassDesc.renderTargetArrayLength = desc->pRenderTarget->mArraySize;
             }
-            else if (ppRenderTargets[i]->mDepth > 1)
+            else if (desc->pRenderTarget->mDepth > 1)
             {
-                renderPassDesc.renderTargetArrayLength = ppRenderTargets[i]->mDepth;
+                renderPassDesc.renderTargetArrayLength = desc->pRenderTarget->mDepth;
             }
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-            bool resolveAttachment = pLoadActions && (STORE_ACTION_RESOLVE_STORE == pLoadActions->mStoreActionsColor[i] ||
-                                                      STORE_ACTION_RESOLVE_DONTCARE == pLoadActions->mStoreActionsColor[i]);
+            bool resolveAttachment =
+                STORE_ACTION_RESOLVE_STORE == desc->mStoreAction || STORE_ACTION_RESOLVE_DONTCARE == desc->mStoreAction;
 
             if (resolveAttachment)
             {
-                ASSERT(ppRenderTargets[i]->pResolveAttachment);
+                ASSERT(desc->pRenderTarget->pResolveAttachment);
 
-                id<MTLTexture> resolveAttachment = ppRenderTargets[i]->pResolveAttachment->pTexture->pTexture;
+                id<MTLTexture> resolveAttachment = desc->pRenderTarget->pResolveAttachment->pTexture->pTexture;
                 renderPassDesc.colorAttachments[i].resolveTexture = resolveAttachment;
-                renderPassDesc.colorAttachments[i].resolveLevel = pColorMipSlices ? pColorMipSlices[i] : 0;
-                if (pColorArraySlices)
+                renderPassDesc.colorAttachments[i].resolveLevel = desc->mUseMipSlice ? desc->mMipSlice : 0;
+                if (desc->mUseArraySlice)
                 {
-                    if (ppRenderTargets[i]->mDepth > 1)
+                    if (desc->pRenderTarget->mDepth > 1)
                     {
-                        renderPassDesc.colorAttachments[i].resolveDepthPlane = pColorArraySlices[i];
+                        renderPassDesc.colorAttachments[i].resolveDepthPlane = desc->mArraySlice;
                     }
                     else
                     {
-                        renderPassDesc.colorAttachments[i].resolveSlice = pColorArraySlices[i];
+                        renderPassDesc.colorAttachments[i].resolveSlice = desc->mArraySlice;
                     }
                 }
             }
 #endif
 
-            renderPassDesc.colorAttachments[i].loadAction =
-                (pLoadActions ? util_to_mtl_load_action(pLoadActions->mLoadActionsColor[i]) : MTLLoadActionDontCare);
+            renderPassDesc.colorAttachments[i].loadAction = util_to_mtl_load_action(desc->mLoadAction);
 
             // For on-tile (memoryless) textures, we never need to store.
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
             if (resolveAttachment)
             {
-                renderPassDesc.colorAttachments[i].storeAction = colorAttachment->mLazilyAllocated
-                                                                     ? MTLStoreActionMultisampleResolve
-                                                                     : util_to_mtl_store_action(pLoadActions->mStoreActionsColor[i]);
+                renderPassDesc.colorAttachments[i].storeAction =
+                    colorAttachment->mLazilyAllocated ? MTLStoreActionMultisampleResolve : util_to_mtl_store_action(desc->mStoreAction);
             }
             else
 #endif
             {
                 renderPassDesc.colorAttachments[i].storeAction =
-                    colorAttachment->mLazilyAllocated
-                        ? MTLStoreActionDontCare
-                        : (pLoadActions ? util_to_mtl_store_action(pLoadActions->mStoreActionsColor[i]) : MTLStoreActionStore);
+                    colorAttachment->mLazilyAllocated ? MTLStoreActionDontCare : util_to_mtl_store_action(desc->mStoreAction);
             }
 
-            if (pLoadActions != NULL)
-            {
-                const ClearValue& clearValue = pLoadActions->mClearColorValues[i];
-                renderPassDesc.colorAttachments[i].clearColor = MTLClearColorMake(clearValue.r, clearValue.g, clearValue.b, clearValue.a);
-            }
+            const ClearValue& clearValue = desc->mOverrideClearValue ? desc->mClearValue : desc->pRenderTarget->mClearValue;
+            renderPassDesc.colorAttachments[i].clearColor = MTLClearColorMake(clearValue.r, clearValue.g, clearValue.b, clearValue.a);
         }
 
-        if (pDepthStencil)
+        if (hasDepth)
         {
-            renderPassDesc.depthAttachment.texture = pDepthStencil->pTexture->pTexture;
-            renderPassDesc.depthAttachment.level = (depthMipSlice != -1 ? depthMipSlice : 0);
-            renderPassDesc.depthAttachment.slice = (depthArraySlice != -1 ? depthArraySlice : 0);
+            const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+            renderPassDesc.depthAttachment.texture = desc->pDepthStencil->pTexture->pTexture;
+            if (desc->mUseMipSlice)
+            {
+                renderPassDesc.depthAttachment.level = desc->mMipSlice;
+            }
+            if (desc->mUseArraySlice)
+            {
+                renderPassDesc.depthAttachment.slice = desc->mArraySlice;
+            }
 #ifndef TARGET_IOS
-            bool isStencilEnabled = pDepthStencil->pTexture->pPixelFormat == MTLPixelFormatDepth24Unorm_Stencil8;
+            bool isStencilEnabled = desc->pDepthStencil->pTexture->pPixelFormat == MTLPixelFormatDepth24Unorm_Stencil8;
 #else
             bool isStencilEnabled = false;
 #endif
-            isStencilEnabled = isStencilEnabled || pDepthStencil->pTexture->pPixelFormat == MTLPixelFormatDepth32Float_Stencil8;
+            isStencilEnabled = isStencilEnabled || desc->pDepthStencil->pTexture->pPixelFormat == MTLPixelFormatDepth32Float_Stencil8;
             if (isStencilEnabled)
             {
-                renderPassDesc.stencilAttachment.texture = pDepthStencil->pTexture->pTexture;
-                renderPassDesc.stencilAttachment.level = (depthMipSlice != -1 ? depthMipSlice : 0);
-                renderPassDesc.stencilAttachment.slice = (depthArraySlice != -1 ? depthArraySlice : 0);
+                renderPassDesc.stencilAttachment.texture = desc->pDepthStencil->pTexture->pTexture;
+                if (desc->mUseMipSlice)
+                {
+                    renderPassDesc.stencilAttachment.level = desc->mMipSlice;
+                }
+                if (desc->mUseArraySlice)
+                {
+                    renderPassDesc.stencilAttachment.slice = desc->mArraySlice;
+                }
             }
 
-            renderPassDesc.depthAttachment.loadAction =
-                (pLoadActions ? util_to_mtl_load_action(pLoadActions->mLoadActionDepth) : MTLLoadActionDontCare);
+            renderPassDesc.depthAttachment.loadAction = util_to_mtl_load_action(desc->mLoadAction);
             // For on-tile (memoryless) textures, we never need to store.
             renderPassDesc.depthAttachment.storeAction =
-                pDepthStencil->pTexture->mLazilyAllocated
-                    ? MTLStoreActionDontCare
-                    : (pLoadActions ? util_to_mtl_store_action(pLoadActions->mStoreActionDepth) : MTLStoreActionStore);
+                desc->pDepthStencil->pTexture->mLazilyAllocated ? MTLStoreActionDontCare : util_to_mtl_store_action(desc->mStoreAction);
 
             if (isStencilEnabled)
             {
-                renderPassDesc.stencilAttachment.loadAction =
-                    pLoadActions ? util_to_mtl_load_action(pLoadActions->mLoadActionStencil) : MTLLoadActionDontCare;
-                renderPassDesc.stencilAttachment.storeAction =
-                    pDepthStencil->pTexture->mLazilyAllocated
-                        ? MTLStoreActionDontCare
-                        : (pLoadActions ? util_to_mtl_store_action(pLoadActions->mStoreActionStencil) : MTLStoreActionStore);
+                renderPassDesc.stencilAttachment.loadAction = util_to_mtl_load_action(desc->mLoadActionStencil);
+                renderPassDesc.stencilAttachment.storeAction = desc->pDepthStencil->pTexture->mLazilyAllocated
+                                                                   ? MTLStoreActionDontCare
+                                                                   : util_to_mtl_store_action(desc->mStoreActionStencil);
             }
             else
             {
@@ -4053,11 +4055,11 @@ void mtl_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarge
                 renderPassDesc.stencilAttachment.storeAction = MTLStoreActionDontCare;
             }
 
-            if (pLoadActions)
+            const ClearValue& clearValue = desc->mOverrideClearValue ? desc->mClearValue : desc->pDepthStencil->mClearValue;
+            renderPassDesc.depthAttachment.clearDepth = clearValue.depth;
+            if (isStencilEnabled)
             {
-                renderPassDesc.depthAttachment.clearDepth = pLoadActions->mClearDepth.depth;
-                if (isStencilEnabled)
-                    renderPassDesc.stencilAttachment.clearStencil = pLoadActions->mClearDepth.stencil;
+                renderPassDesc.stencilAttachment.clearStencil = clearValue.stencil;
             }
         }
         else
@@ -4068,12 +4070,19 @@ void mtl_cmdBindRenderTargets(Cmd* pCmd, uint32_t renderTargetCount, RenderTarge
             renderPassDesc.stencilAttachment.storeAction = MTLStoreActionDontCare;
         }
 
-        if (pCmd->mSampleLocationsCount > 0 && renderTargetCount > 0)
+        if (pCmd->mSampleLocationsCount > 0 && pDesc->mRenderTargetCount > 0)
         {
-            if (ppRenderTargets[0]->mSampleCount > SAMPLE_COUNT_1)
+            if (pDesc->mRenderTargets[0].pRenderTarget->mSampleCount > SAMPLE_COUNT_1)
             {
                 [renderPassDesc setSamplePositions:pCmd->mSamplePositions count:pCmd->mSampleLocationsCount];
             }
+        }
+
+        if (!pDesc->mRenderTargetCount && !hasDepth)
+        {
+            renderPassDesc.renderTargetWidth = pDesc->mExtent[0];
+            renderPassDesc.renderTargetHeight = pDesc->mExtent[1];
+            renderPassDesc.defaultRasterSampleCount = 1;
         }
 
         util_end_current_encoders(pCmd, false);
