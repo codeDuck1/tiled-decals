@@ -109,3 +109,34 @@ extern void OnVkDeviceLost(struct Renderer*);
 
 // #NOTE: Keep the door open to disable the extension on buggy drivers as it is still new
 extern bool gEnableDynamicRenderingExtension;
+
+/******************************************/
+// Driver memory tracking
+/******************************************/
+typedef enum VkTrackedObjectType
+{
+    VK_TRACKED_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_KHR = VK_OBJECT_TYPE_COMMAND_POOL + 1,
+    VK_TRACKED_OBJECT_TYPE_SURFACE_KHR,
+    VK_TRACKED_OBJECT_TYPE_SWAPCHAIN_KHR,
+    VK_TRACKED_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT,
+    VK_TRACKED_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT,
+    VK_TRACKED_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR,
+    VK_TRACKED_OBJECT_TYPE_COUNT
+} VkTrackedObjectType;
+
+typedef enum VkTrackedSystemAllocationScope
+{
+    VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
+} VkTrackedSystemAllocationScope;
+
+#define TRACKED_OBJECT_TYPE_COUNT VK_TRACKED_OBJECT_TYPE_COUNT
+
+extern VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType objType);
+extern const char*            GetTrackedObjectName(uint32_t obj);
+
+// Driver memory getters
+extern uint64_t GetDriverAllocationsCount();
+extern uint64_t GetDriverMemoryAmount();
+extern uint64_t GetDriverAllocationsPerObject(uint32_t obj);
+extern uint64_t GetDriverMemoryPerObject(uint32_t obj);
+extern uint32_t GetTrackedObjectCount();

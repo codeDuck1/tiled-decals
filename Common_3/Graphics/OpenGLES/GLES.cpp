@@ -970,8 +970,6 @@ DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTe
 #if defined(VULKAN) && defined(ANDROID)
 #include "../../../Common_3/Graphics/ThirdParty/OpenSource/volk/volk.h"
 
-extern VkAllocationCallbacks gVkAllocationCallbacks;
-
 // temporarily initializes vulkan to verify that gpu is whitelisted
 static bool verifyGPU()
 {
@@ -983,7 +981,7 @@ static bool verifyGPU()
 	instanceInfo.pApplicationInfo = NULL;
 
 	VkInstance instance;
-	if (vkCreateInstance(&instanceInfo, &gVkAllocationCallbacks, &instance) != VK_SUCCESS)
+	if (vkCreateInstance(&instanceInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_INSTANCE), &instance) != VK_SUCCESS)
 		return false;
 	volkLoadInstanceOnly(instance);
 
@@ -992,11 +990,11 @@ static bool verifyGPU()
 	VkPhysicalDevice device;
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, &device) != VK_SUCCESS || deviceCount != 1)
 	{
-		vkDestroyInstance(instance, &gVkAllocationCallbacks);
+		vkDestroyInstance(instance, GetAllocationCallbacks(VK_OBJECT_TYPE_INSTANCE));
 		return false;
 	}
 
-	vkDestroyInstance(instance, &gVkAllocationCallbacks);
+	vkDestroyInstance(instance, GetAllocationCallbacks(VK_OBJECT_TYPE_INSTANCE));
 	return true;
 }
 #endif
