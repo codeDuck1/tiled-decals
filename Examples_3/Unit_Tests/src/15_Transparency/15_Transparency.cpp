@@ -116,7 +116,7 @@ typedef struct Object
 
 typedef struct ParticleSystem
 {
-    Buffer* pParticleBuffer;
+    Buffer* pParticleBuffer[gDataBufferCount];
     Object  mObject;
 
     vec3   mParticlePositions[MAX_NUM_PARTICLES];
@@ -510,24 +510,27 @@ void AddObject(MeshResource mesh, const vec3& position, TextureResource texture,
 void AddParticleSystem(const vec3& position, const vec4& color, const vec3& translucency = vec3(0.0f), const vec3& scale = vec3(1.0f),
                        const vec3& orientation = vec3(0.0f))
 {
-    Buffer*        pParticleBuffer = NULL;
-    BufferLoadDesc particleBufferDesc = {};
-    particleBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
-    particleBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-    particleBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-    particleBufferDesc.mDesc.mSize = sizeof(ParticleVertex) * 6 * MAX_NUM_PARTICLES;
-    particleBufferDesc.ppBuffer = &pParticleBuffer;
-    addResource(&particleBufferDesc, NULL);
-
     ASSERT(gScene.mParticleSystemCount < sizeof(gScene.mParticleSystems) / sizeof(*gScene.mParticleSystems));
-    gScene.mParticleSystems[gScene.mParticleSystemCount++] = ParticleSystem{
-        pParticleBuffer,
+    int particleSystemIndex = gScene.mParticleSystemCount++;
+    gScene.mParticleSystems[particleSystemIndex] = ParticleSystem{
+        { NULL },
         Object{ position, scale, orientation, MESH_PARTICLE_SYSTEM, { v4ToF4(color), float4(v3ToF3(translucency), 0.0f), 1.0f, 1.0f } },
         {},
         {},
         {},
         0
     };
+
+    BufferLoadDesc particleBufferDesc = {};
+    particleBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
+    particleBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+    particleBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    particleBufferDesc.mDesc.mSize = sizeof(ParticleVertex) * 6 * MAX_NUM_PARTICLES;
+    for (uint32_t i = 0; i < gDataBufferCount; ++i)
+    {
+        particleBufferDesc.ppBuffer = &gScene.mParticleSystems[particleSystemIndex].pParticleBuffer[i];
+        addResource(&particleBufferDesc, NULL);
+    }
 }
 
 static void CreateScene()
@@ -907,7 +910,8 @@ public:
         exitFontSystem();
 
         for (size_t i = 0; i < gScene.mParticleSystemCount; ++i)
-            removeResource(gScene.mParticleSystems[i].pParticleBuffer);
+            for (size_t j = 0; j < gDataBufferCount; ++j)
+                removeResource(gScene.mParticleSystems[i].pParticleBuffer[j]);
 
         removeSamplers();
         removeResources();
@@ -1073,11 +1077,6 @@ public:
         {
             ParticleSystem* pParticleSystem = &gScene.mParticleSystems[i];
 
-            BufferUpdateDesc particleBufferUpdateDesc = { pParticleSystem->pParticleBuffer };
-            particleBufferUpdateDesc.mSize = sizeof(ParticleVertex) * 6 * pParticleSystem->mLifeParticleCount;
-            beginUpdateResource(&particleBufferUpdateDesc);
-            ParticleVertex* particleVertexData = (ParticleVertex*)particleBufferUpdateDesc.pMappedData;
-
             // Remove dead particles
             for (size_t j = 0; j < pParticleSystem->mLifeParticleCount; ++j)
             {
@@ -1112,6 +1111,13 @@ public:
                 pParticleSystem->mParticlePositions[j] += pParticleSystem->mParticleVelocities[j] * deltaTime;
                 pParticleSystem->mParticleVelocities[j] *= 1.0f - 0.2f * deltaTime;
             }
+
+            // After particle system update we want to query and update particles vertex data...
+            // This is done after update to sync vertex data with newly added particles...
+            BufferUpdateDesc particleBufferUpdateDesc = { pParticleSystem->pParticleBuffer[gFrameIndex], 0u };
+            particleBufferUpdateDesc.mSize = sizeof(ParticleVertex) * 6 * pParticleSystem->mLifeParticleCount;
+            beginUpdateResource(&particleBufferUpdateDesc);
+            ParticleVertex* particleVertexData = (ParticleVertex*)particleBufferUpdateDesc.pMappedData;
 
             // Update vertex buffers
             static uint packedNorm = packFloat3DirectionToHalf2(float3(0.0f, 1.0f, 0.0f));
@@ -1632,7 +1638,7 @@ public:
                 if (dc->mMesh == MESH_PARTICLE_SYSTEM)
                 {
                     const uint32_t stride = sizeof(ParticleVertex);
-                    cmdBindVertexBuffer(pCmd, 1, &gScene.mParticleSystems[dc->mIndex].pParticleBuffer, &stride, NULL);
+                    cmdBindVertexBuffer(pCmd, 1, &gScene.mParticleSystems[dc->mIndex].pParticleBuffer[gFrameIndex], &stride, NULL);
                     vertexCount = (uint)gScene.mParticleSystems[dc->mIndex].mLifeParticleCount * 6;
                     indexCount = 0;
                     boundMesh = MESH_PARTICLE_SYSTEM;
@@ -3709,7 +3715,7 @@ public:
         transparentForwardPipelineDesc.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
         transparentForwardPipelineDesc.pVertexLayout = &vertexLayoutDefault;
         transparentForwardPipelineDesc.pRasterizerState = &rasterStateFrontDesc;
-        transparentForwardPipelineDesc.pDepthState = &reverseDepthStateEnabledDesc;
+        transparentForwardPipelineDesc.pDepthState = &reverseDepthStateNoWriteDesc;
         transparentForwardPipelineDesc.pBlendState = &blendStateAlphaDesc;
         addPipeline(pRenderer, &desc, &pPipelineTransparentForwardFront);
 
