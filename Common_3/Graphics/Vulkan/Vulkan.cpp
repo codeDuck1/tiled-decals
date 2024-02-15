@@ -342,54 +342,6 @@ const char* gVkWantedDeviceExtensions[] =
 // #NOTE: Keep the door open to disable the extension on buggy drivers as it is still new
 bool gEnableDynamicRenderingExtension = true;
 
-static void* VKAPI_PTR gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope)
-{
-    return tf_memalign(alignment, size);
-}
-
-static void* VKAPI_PTR gVkReallocation(void* pUserData, void* pOriginal, size_t size, size_t alignment,
-                                       VkSystemAllocationScope allocationScope)
-{
-    return tf_realloc(pOriginal, size);
-}
-
-static void VKAPI_PTR gVkFree(void* pUserData, void* pMemory) { tf_free(pMemory); }
-
-static void VKAPI_PTR gVkInternalAllocation(void* pUserData, size_t size, VkInternalAllocationType allocationType,
-                                            VkSystemAllocationScope allocationScope)
-{
-}
-
-static void VKAPI_PTR gVkInternalFree(void* pUserData, size_t size, VkInternalAllocationType allocationType,
-                                      VkSystemAllocationScope allocationScope)
-{
-}
-
-VkAllocationCallbacks gVkAllocationCallbacks = {
-    // pUserData
-    NULL,
-    // pfnAllocation
-    gVkAllocation,
-    // pfnReallocation
-    gVkReallocation,
-    // pfnFree
-    gVkFree,
-    // pfnInternalAllocation
-    gVkInternalAllocation,
-    // pfnInternalFree
-    gVkInternalFree
-};
-
-#if VK_KHR_draw_indirect_count
-PFN_vkCmdDrawIndirectCountKHR        pfnVkCmdDrawIndirectCountKHR = NULL;
-PFN_vkCmdDrawIndexedIndirectCountKHR pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
-#else
-PFN_vkCmdDrawIndirectCountAMD        pfnVkCmdDrawIndirectCountKHR = NULL;
-PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
-#endif
-/************************************************************************/
-// IMPLEMENTATION
-/************************************************************************/
 //-V:SAFE_FREE:779
 #define SAFE_FREE(p_var)       \
     if (p_var)                 \
@@ -401,6 +353,244 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 //-V:SAFE_FREE:547 - The TF memory manager might not appreciate having null passed to tf_free.
 // Don't trigger PVS warnings about always-true/false on this macro
 
+#ifdef DRIVER_MEMORY_TRACKING
+bool gEnableDriverMemoryTracking = true;
+
+// Total driver memory and allocation amount
+tfrg_atomic64_t gDriverMemoryTotal = 0;
+tfrg_atomic64_t gDriverMemoryAllocCount = 0;
+// Amount of driver memory for every object type
+tfrg_atomic64_t gDriverMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+// Amount of allocations for every object type
+tfrg_atomic64_t gDriverMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+
+const char* GetTrackedObjectName(uint32_t typeIndex)
+{
+    static constexpr const char* vkTrackedObjectTypeNames[] = { "UNKNOWN",
+                                                                "INSTANCE",
+                                                                "PHYSICAL_DEVICE",
+                                                                "DEVICE",
+                                                                "QUEUE",
+                                                                "SEMAPHORE",
+                                                                "COMMAND_BUFFER",
+                                                                "FENCE",
+                                                                "DEVICE_MEMORY",
+                                                                "BUFFER",
+                                                                "IMAGE",
+                                                                "EVENT",
+                                                                "QUERY_POOL",
+                                                                "BUFFER_VIEW",
+                                                                "IMAGE_VIEW",
+                                                                "SHADER_MODULE",
+                                                                "PIPELINE_CACHE",
+                                                                "PIPELINE_LAYOUT",
+                                                                "RENDER_PASS",
+                                                                "PIPELINE",
+                                                                "DESCRIPTOR_SET_LAYOUT",
+                                                                "SAMPLER",
+                                                                "DESCRIPTOR_POOL",
+                                                                "DESCRIPTOR_SET",
+                                                                "FRAMEBUFFER",
+                                                                "COMMAND_POOL",
+                                                                "DESCRIPTOR_UPDATE_TEMPLATE_KHR",
+                                                                "SURFACE_KHR",
+                                                                "SWAPCHAIN_KHR",
+                                                                "DEBUG_UTILS_MESSENGER_EXT",
+                                                                "DEBUG_REPORT_CALLBACK_EXT",
+                                                                "ACCELERATION_STRUCTURE" };
+
+    COMPILE_ASSERT(TF_ARRAY_COUNT(vkTrackedObjectTypeNames) == VK_TRACKED_OBJECT_TYPE_COUNT);
+    return vkTrackedObjectTypeNames[typeIndex];
+}
+
+VkTrackedObjectType GetTrackedObjectType(VkObjectType type)
+{
+    if (type > VK_OBJECT_TYPE_COMMAND_POOL)
+    {
+        switch (type)
+        {
+        case VK_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_KHR:
+            return VK_TRACKED_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_KHR;
+        case VK_OBJECT_TYPE_SURFACE_KHR:
+            return VK_TRACKED_OBJECT_TYPE_SURFACE_KHR;
+        case VK_OBJECT_TYPE_SWAPCHAIN_KHR:
+            return VK_TRACKED_OBJECT_TYPE_SWAPCHAIN_KHR;
+        case VK_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT:
+            return VK_TRACKED_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT;
+        case VK_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT:
+            return VK_TRACKED_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT;
+        case VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR:
+            return VK_TRACKED_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR;
+        default:
+            ASSERTMSG(false,
+                      "Unknown VkObjectType enum value %d. Please add it to VkTrackedObjectType, switch statement in "
+                      "util_to_tracked_object_type.",
+                      (int)type);
+            return (VkTrackedObjectType)VK_OBJECT_TYPE_UNKNOWN;
+        }
+    }
+
+    return (VkTrackedObjectType)type;
+}
+
+struct VkMemoryHeader
+{
+    size_t                  size;
+    VkSystemAllocationScope allocationScope;
+    VkObjectType            type;
+};
+
+uint64_t GetDriverAllocationsCount() { return gDriverMemoryAllocCount; }
+
+uint64_t GetDriverMemoryAmount() { return gDriverMemoryTotal; }
+
+uint32_t GetTrackedObjectCount() { return VK_TRACKED_OBJECT_TYPE_COUNT; }
+
+uint64_t GetDriverAllocationsPerObject(uint32_t obj)
+{
+    uint64_t ret = 0;
+    for (uint32_t i = 0; i < VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT; i++)
+    {
+        ret += gDriverMemoryAllocsPerObject[obj][i];
+    }
+    return ret;
+}
+
+uint64_t GetDriverMemoryPerObject(uint32_t obj)
+{
+    uint64_t ret = 0;
+    for (uint32_t i = 0; i < VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT; i++)
+    {
+        ret += gDriverMemoryPerObject[obj][i];
+    }
+    return ret;
+}
+#endif
+
+VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
+{
+    // clang-format off
+    static VkAllocationCallbacks defaultCallbacks = {
+        NULL,
+        [](void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
+        {
+            return tf_memalign(alignment, size);
+        },
+        [](void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
+        {
+            return tf_realloc(pOriginal, size);
+        },
+        [](void* pUserData, void* pMemory)
+        {
+            SAFE_FREE(pMemory);
+        }
+    };
+    // clang-format on
+
+#if defined(DRIVER_MEMORY_TRACKING)
+    if (!gEnableDriverMemoryTracking)
+    {
+        return &defaultCallbacks;
+    }
+
+    static VkAllocationCallbacks trackingCallbacks = {
+        NULL,
+        [](void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
+        {
+            static constexpr size_t kTrackingDataAlignment = 32;
+            VkObjectType            type = (VkObjectType)(*(uint32_t*)pUserData);
+
+            tfrg_atomic64_add_relaxed(&gDriverMemoryPerObject[type][allocationScope], size);
+            tfrg_atomic64_add_relaxed(&gDriverMemoryTotal, size);
+
+            tfrg_atomic64_add_relaxed(&gDriverMemoryAllocsPerObject[type][allocationScope], 1);
+            tfrg_atomic64_add_relaxed(&gDriverMemoryAllocCount, 1);
+
+            alignment = max(alignment, kTrackingDataAlignment);
+            uint8_t*        ret = (uint8_t*)tf_memalign(alignment, size + alignment);
+            VkMemoryHeader* header = (VkMemoryHeader*)ret;
+            header->size = size;
+            header->allocationScope = allocationScope;
+            header->type = type;
+
+            *(size_t*)(ret + alignment - sizeof(size_t)) = alignment;
+            return ret + alignment;
+        },
+        [](void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
+        {
+            if (!pOriginal)
+            {
+                VkObjectType type = static_cast<VkObjectType>(*reinterpret_cast<uint32_t*>(pUserData));
+                return GetAllocationCallbacks(type)->pfnAllocation(pUserData, size, alignment, allocationScope);
+            }
+            uint8_t* mem = (uint8_t*)pOriginal;
+            alignment = *(size_t*)(mem - sizeof(size_t));
+            VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
+
+            // Subtract previous size
+            tfrg_atomic64_add_relaxed(&gDriverMemoryPerObject[header->type][header->allocationScope], -(int64_t)header->size);
+            tfrg_atomic64_add_relaxed(&gDriverMemoryTotal, -(int64_t)header->size);
+
+            // Add new size
+            tfrg_atomic64_add_relaxed(&gDriverMemoryPerObject[header->type][header->allocationScope], size);
+            tfrg_atomic64_add_relaxed(&gDriverMemoryTotal, size);
+
+            uint8_t* ret = (uint8_t*)tf_realloc(header, size + alignment);
+            header = (VkMemoryHeader*)ret;
+            header->size = size;
+            return ret + alignment;
+        },
+        [](void* pUserData, void* pMemory)
+        {
+            if (!pMemory)
+            {
+                return;
+            }
+
+            uint8_t*        mem = (uint8_t*)pMemory;
+            size_t          alignment = *(size_t*)(mem - sizeof(size_t));
+            VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
+
+            tfrg_atomic64_add_relaxed(&gDriverMemoryPerObject[header->type][header->allocationScope], -(int64_t)(header->size));
+            tfrg_atomic64_add_relaxed(&gDriverMemoryAllocsPerObject[header->type][header->allocationScope], -(int64_t)1);
+            tfrg_atomic64_add_relaxed(&gDriverMemoryTotal, -(int64_t)(header->size));
+            tfrg_atomic64_add_relaxed(&gDriverMemoryAllocCount, -1);
+
+            tf_free(header);
+        }
+    };
+
+    static VkAllocationCallbacks objectCallbacks[VK_TRACKED_OBJECT_TYPE_COUNT];
+    static uint32_t              objectUserData[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+
+    // Assign callbacks for each type of object, pass the type as the user data
+    if (!objectCallbacks[0].pfnAllocation)
+    {
+        for (uint32_t c = 0; c < VK_TRACKED_OBJECT_TYPE_COUNT; ++c)
+        {
+            objectCallbacks[c] = trackingCallbacks;
+            objectUserData[c] = c;
+            objectCallbacks[c].pUserData = &objectUserData[c];
+        }
+    }
+
+    uint32_t typeIndex = GetTrackedObjectType(type);
+    return &objectCallbacks[typeIndex];
+#else
+    return &defaultCallbacks;
+#endif
+}
+
+#if VK_KHR_draw_indirect_count
+PFN_vkCmdDrawIndirectCountKHR        pfnVkCmdDrawIndirectCountKHR = NULL;
+PFN_vkCmdDrawIndexedIndirectCountKHR pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
+#else
+PFN_vkCmdDrawIndirectCountAMD pfnVkCmdDrawIndirectCountKHR = NULL;
+PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
+#endif
+/************************************************************************/
+// IMPLEMENTATION
+/************************************************************************/
 #if defined(__cplusplus)
 #define DECLARE_ZERO(type, var) type var = {};
 #else
@@ -515,7 +705,8 @@ static void add_descriptor_pool(Renderer* pRenderer, uint32_t numDescriptorSets,
     poolCreateInfo.pPoolSizes = pPoolSizes;
     poolCreateInfo.flags = flags;
     poolCreateInfo.maxSets = numDescriptorSets;
-    CHECK_VKRESULT(vkCreateDescriptorPool(pRenderer->mVk.pDevice, &poolCreateInfo, &gVkAllocationCallbacks, pPool));
+    CHECK_VKRESULT(
+        vkCreateDescriptorPool(pRenderer->mVk.pDevice, &poolCreateInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_POOL), pPool));
 }
 
 static void consume_descriptor_sets(Renderer* pRenderer, VkDescriptorPool pPool, const VkDescriptorSetLayout* pLayouts,
@@ -763,12 +954,13 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     }
 #endif
 
-    CHECK_VKRESULT(vkCreateRenderPass(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &(pRenderPass->pRenderPass)));
+    CHECK_VKRESULT(vkCreateRenderPass(pRenderer->mVk.pDevice, &createInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_RENDER_PASS),
+                                      &(pRenderPass->pRenderPass)));
 }
 
 static void RemoveRenderPass(Renderer* pRenderer, RenderPass* pRenderPass)
 {
-    vkDestroyRenderPass(pRenderer->mVk.pDevice, pRenderPass->pRenderPass, &gVkAllocationCallbacks);
+    vkDestroyRenderPass(pRenderer->mVk.pDevice, pRenderPass->pRenderPass, GetAllocationCallbacks(VK_OBJECT_TYPE_RENDER_PASS));
 }
 
 static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const BindRenderTargetsDesc* pDesc, FrameBuffer* pFrameBuffer)
@@ -937,7 +1129,8 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
     createInfo.width = pFrameBuffer->mWidth;
     createInfo.height = pFrameBuffer->mHeight;
     createInfo.layers = pFrameBuffer->mArraySize;
-    CHECK_VKRESULT(vkCreateFramebuffer(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &(pFrameBuffer->pFramebuffer)));
+    CHECK_VKRESULT(vkCreateFramebuffer(pRenderer->mVk.pDevice, &createInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_FRAMEBUFFER),
+                                       &(pFrameBuffer->pFramebuffer)));
     /************************************************************************/
     /************************************************************************/
 }
@@ -947,7 +1140,7 @@ static void RemoveFramebuffer(Renderer* pRenderer, FrameBuffer* pFrameBuffer)
     ASSERT(pRenderer);
     ASSERT(pFrameBuffer);
 
-    vkDestroyFramebuffer(pRenderer->mVk.pDevice, pFrameBuffer->pFramebuffer, &gVkAllocationCallbacks);
+    vkDestroyFramebuffer(pRenderer->mVk.pDevice, pFrameBuffer->pFramebuffer, GetAllocationCallbacks(VK_OBJECT_TYPE_FRAMEBUFFER));
 }
 /************************************************************************/
 // Per Thread Render Pass synchronization logic
@@ -2986,7 +3179,8 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
         for (int i = 0; i < arrlen(layerTemp); i++)
             LOGF(eINFO, "\tLayer %i: %s", i, layerTemp[i]);
 
-        CHECK_VKRESULT_INSTANCE(vkCreateInstance(&create_info, &gVkAllocationCallbacks, &(pContext->mVk.pInstance)));
+        CHECK_VKRESULT_INSTANCE(
+            vkCreateInstance(&create_info, GetAllocationCallbacks(VK_OBJECT_TYPE_INSTANCE), &(pContext->mVk.pInstance)));
         arrfree(layerTemp);
         arrfree(wantedInstanceExtensions);
     }
@@ -3010,7 +3204,8 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
             VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
         create_info.flags = 0;
         create_info.pUserData = NULL;
-        debugCallbackRes = vkCreateDebugUtilsMessengerEXT(pContext->mVk.pInstance, &create_info, &gVkAllocationCallbacks,
+        debugCallbackRes = vkCreateDebugUtilsMessengerEXT(pContext->mVk.pInstance, &create_info,
+                                                          GetAllocationCallbacks(VK_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT),
                                                           &(pContext->mVk.pDebugUtilsMessenger));
         if (VK_SUCCESS != debugCallbackRes)
         {
@@ -3031,7 +3226,8 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
 #endif
                             VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_DEBUG_BIT_EXT /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/;
         VkResult res =
-            vkCreateDebugReportCallbackEXT(pContext->mVk.pInstance, &create_info, &gVkAllocationCallbacks, &(pContext->mVk.pDebugReport));
+            vkCreateDebugReportCallbackEXT(pContext->mVk.pInstance, &create_info,
+                                           GetAllocationCallbacks(VK_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT), &(pContext->mVk.pDebugReport));
         if (VK_SUCCESS != res)
         {
             internal_log(eERROR, "vkCreateDebugReportCallbackEXT failed - disabling Vulkan debug callbacks", "internal_vk_init_instance");
@@ -3046,16 +3242,18 @@ static void RemoveInstance(RendererContext* pContext)
 
     if (pContext->mVk.pDebugUtilsMessenger)
     {
-        vkDestroyDebugUtilsMessengerEXT(pContext->mVk.pInstance, pContext->mVk.pDebugUtilsMessenger, &gVkAllocationCallbacks);
+        vkDestroyDebugUtilsMessengerEXT(pContext->mVk.pInstance, pContext->mVk.pDebugUtilsMessenger,
+                                        GetAllocationCallbacks(VK_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT));
         pContext->mVk.pDebugUtilsMessenger = NULL;
     }
     if (pContext->mVk.pDebugReport)
     {
-        vkDestroyDebugReportCallbackEXT(pContext->mVk.pInstance, pContext->mVk.pDebugReport, &gVkAllocationCallbacks);
+        vkDestroyDebugReportCallbackEXT(pContext->mVk.pInstance, pContext->mVk.pDebugReport,
+                                        GetAllocationCallbacks(VK_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT));
         pContext->mVk.pDebugReport = NULL;
     }
 
-    vkDestroyInstance(pContext->mVk.pInstance, &gVkAllocationCallbacks);
+    vkDestroyInstance(pContext->mVk.pInstance, GetAllocationCallbacks(VK_OBJECT_TYPE_INSTANCE));
 }
 
 static bool SelectBestGpu(Renderer* pRenderer)
@@ -3398,7 +3596,8 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     // Add Device Group Extension if requested and available
     /************************************************************************/
     ADD_TO_NEXT_CHAIN(pRenderer->mGpuMode == GPU_MODE_LINKED, deviceGroupInfo);
-    CHECK_VKRESULT_INSTANCE(vkCreateDevice(pGpu->mVk.pGpu, &create_info, &gVkAllocationCallbacks, &pRenderer->mVk.pDevice));
+    CHECK_VKRESULT_INSTANCE(
+        vkCreateDevice(pGpu->mVk.pGpu, &create_info, GetAllocationCallbacks(VK_OBJECT_TYPE_DEVICE), &pRenderer->mVk.pDevice));
 
     // Load Vulkan device functions to bypass loader
     if (pRenderer->mGpuMode != GPU_MODE_UNLINKED)
@@ -3472,9 +3671,11 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-    vkDestroyDescriptorSetLayout(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorSetLayout, &gVkAllocationCallbacks);
-    vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool, &gVkAllocationCallbacks);
-    vkDestroyDevice(pRenderer->mVk.pDevice, &gVkAllocationCallbacks);
+    vkDestroyDescriptorSetLayout(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorSetLayout,
+                                 GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT));
+    vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool,
+                            GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_POOL));
+    vkDestroyDevice(pRenderer->mVk.pDevice, GetAllocationCallbacks(VK_OBJECT_TYPE_DEVICE));
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
     if (pRenderer->pGpu->mVk.mAftermathSupport)
@@ -3538,7 +3739,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
     }
 #else
     const char** instanceLayers = (const char**)alloca((2 + pDesc->mVk.mInstanceLayerCount) * sizeof(char*));
-    uint32_t     instanceLayerCount = 0;
+    uint32_t instanceLayerCount = 0;
 
 #if defined(ENABLE_GRAPHICS_DEBUG)
     // this turns on all validation layers
@@ -3816,7 +4017,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 #endif
 
         createInfo.pVulkanFunctions = &vulkanFunctions;
-        createInfo.pAllocationCallbacks = &gVkAllocationCallbacks;
+        createInfo.pAllocationCallbacks = GetAllocationCallbacks(VK_OBJECT_TYPE_DEVICE_MEMORY);
         vmaCreateAllocator(&createInfo, &pRenderer->mVk.pVmaAllocator);
     }
 
@@ -3827,7 +4028,8 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
     VkDescriptorSetLayoutCreateInfo layoutCreateInfo = {};
     VkDescriptorSet*                emptySets[] = { &pRenderer->mVk.pEmptyDescriptorSet };
     layoutCreateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo, &gVkAllocationCallbacks,
+    CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo,
+                                               GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT),
                                                &pRenderer->mVk.pEmptyDescriptorSetLayout));
     consume_descriptor_sets(pRenderer, pRenderer->mVk.pEmptyDescriptorPool, &pRenderer->mVk.pEmptyDescriptorSetLayout, 1, emptySets);
 
@@ -3963,7 +4165,7 @@ void vk_addFence(Renderer* pRenderer, Fence** ppFence)
     add_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     add_info.pNext = NULL;
     add_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    CHECK_VKRESULT(vkCreateFence(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pFence->mVk.pFence));
+    CHECK_VKRESULT(vkCreateFence(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_FENCE), &pFence->mVk.pFence));
 
     *ppFence = pFence;
 }
@@ -3975,7 +4177,7 @@ void vk_removeFence(Renderer* pRenderer, Fence* pFence)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pFence->mVk.pFence);
 
-    vkDestroyFence(pRenderer->mVk.pDevice, pFence->mVk.pFence, &gVkAllocationCallbacks);
+    vkDestroyFence(pRenderer->mVk.pDevice, pFence->mVk.pFence, GetAllocationCallbacks(VK_OBJECT_TYPE_FENCE));
 
     SAFE_FREE(pFence);
 }
@@ -3993,7 +4195,8 @@ void vk_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
     add_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
     add_info.pNext = NULL;
     add_info.flags = 0;
-    CHECK_VKRESULT(vkCreateSemaphore(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pSemaphore->mVk.pSemaphore)));
+    CHECK_VKRESULT(vkCreateSemaphore(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE),
+                                     &(pSemaphore->mVk.pSemaphore)));
     // Set signal initial state.
     pSemaphore->mVk.mSignaled = false;
 
@@ -4007,7 +4210,7 @@ void vk_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pSemaphore->mVk.pSemaphore);
 
-    vkDestroySemaphore(pRenderer->mVk.pDevice, pSemaphore->mVk.pSemaphore, &gVkAllocationCallbacks);
+    vkDestroySemaphore(pRenderer->mVk.pDevice, pSemaphore->mVk.pSemaphore, GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE));
 
     SAFE_FREE(pSemaphore);
 }
@@ -4108,7 +4311,8 @@ void vk_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCm
         add_info.flags |= VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
     }
 
-    CHECK_VKRESULT(vkCreateCommandPool(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pCmdPool->pCmdPool)));
+    CHECK_VKRESULT(
+        vkCreateCommandPool(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_COMMAND_POOL), &(pCmdPool->pCmdPool)));
 
     *ppCmdPool = pCmdPool;
 }
@@ -4120,7 +4324,7 @@ void vk_removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pCmdPool->pCmdPool);
 
-    vkDestroyCommandPool(pRenderer->mVk.pDevice, pCmdPool->pCmdPool, &gVkAllocationCallbacks);
+    vkDestroyCommandPool(pRenderer->mVk.pDevice, pCmdPool->pCmdPool, GetAllocationCallbacks(VK_OBJECT_TYPE_COMMAND_POOL));
 
     SAFE_FREE(pCmdPool);
 }
@@ -4228,8 +4432,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.flags = 0;
         add_info.hinstance = ::GetModuleHandle(NULL);
         add_info.hwnd = (HWND)hwnd.window;
-        CHECK_VKRESULT_INSTANCE(
-            vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                        GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4241,7 +4445,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.flags = 0;
         add_info.dpy = hwnd.display;   // TODO
         add_info.window = hwnd.window; // TODO
-        CHECK_VKRESULT_INSTANCE(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateXlibSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                       GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4253,7 +4458,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.flags = 0;
         add_info.connection = hwnd.connection; // TODO
         add_info.window = hwnd.window;         // TODO
-        CHECK_VKRESULT_INSTANCE(vkCreateXcbSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateXcbSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                      GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4265,8 +4471,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.flags = 0;
         add_info.display = hwnd.wl_display;
         add_info.surface = hwnd.wl_surface;
-        CHECK_VKRESULT_INSTANCE(
-            vkCreateWaylandSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateWaylandSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                          GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4277,8 +4483,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.pNext = NULL;
         add_info.flags = 0;
         add_info.window = hwnd.window;
-        CHECK_VKRESULT_INSTANCE(
-            vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateAndroidSurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                          GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4289,7 +4495,8 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         add_info.pNext = NULL;
         add_info.flags = 0;
         add_info.window = hwnd.window;
-        CHECK_VKRESULT_INSTANCE(vkCreateViSurfaceNN(pRenderer->pContext->mVk.pInstance, &add_info, &gVkAllocationCallbacks, outSurface));
+        CHECK_VKRESULT_INSTANCE(vkCreateViSurfaceNN(pRenderer->pContext->mVk.pInstance, &add_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
         break;
     }
 #endif
@@ -4543,7 +4750,8 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
     swapChainCreateInfo.presentMode = presentMode;
     swapChainCreateInfo.clipped = VK_TRUE;
     swapChainCreateInfo.oldSwapchain = 0;
-    CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, &gVkAllocationCallbacks, &vkSwapchain));
+    CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_SWAPCHAIN_KHR),
+                                        &vkSwapchain));
 
     ((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surfaceFormat.format);
 
@@ -4613,8 +4821,8 @@ void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
         removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
     }
 
-    vkDestroySwapchainKHR(pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, &gVkAllocationCallbacks);
-    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, pSwapChain->mVk.pSurface, &gVkAllocationCallbacks);
+    vkDestroySwapchainKHR(pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, GetAllocationCallbacks(VK_OBJECT_TYPE_SWAPCHAIN_KHR));
+    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, pSwapChain->mVk.pSurface, GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR));
 
     SAFE_FREE(pSwapChain);
 }
@@ -4668,12 +4876,12 @@ void vk_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, Resourc
     InitializeBufferCreateInfo(pRenderer, pDesc, &bufferInfo);
 
     VkBuffer buffer = VK_NULL_HANDLE;
-    CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &bufferInfo, &gVkAllocationCallbacks, &buffer));
+    CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &bufferInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER), &buffer));
 
     VkMemoryRequirements vkMemReq = {};
     vkGetBufferMemoryRequirements(pRenderer->mVk.pDevice, buffer, &vkMemReq);
 
-    vkDestroyBuffer(pRenderer->mVk.pDevice, buffer, &gVkAllocationCallbacks);
+    vkDestroyBuffer(pRenderer->mVk.pDevice, buffer, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER));
 
     pOut->mSize = vkMemReq.size;
     pOut->mAlignment = vkMemReq.alignment;
@@ -4691,12 +4899,12 @@ void vk_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, Resou
     InitializeImageCreateInfo(pRenderer, pDesc, &add_info, &imageCreateInfoExtras);
 
     VkImage image = VK_NULL_HANDLE;
-    vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &image);
+    vkCreateImage(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE), &image);
 
     VkMemoryRequirements vkMemReq = {};
     vkGetImageMemoryRequirements(pRenderer->mVk.pDevice, image, &vkMemReq);
 
-    vkDestroyImage(pRenderer->mVk.pDevice, image, &gVkAllocationCallbacks);
+    vkDestroyImage(pRenderer->mVk.pDevice, image, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE));
 
     pOut->mSize = vkMemReq.size;
     pOut->mAlignment = vkMemReq.alignment;
@@ -4747,15 +4955,22 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
         const uint64_t placementOffset = pDesc->pPlacement->mOffset;
         ASSERT(pHeap);
 
-        CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pBuffer->mVk.pBuffer));
+        CHECK_VKRESULT(
+            vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER), &pBuffer->mVk.pBuffer));
         CHECK_VKRESULT(vkBindBufferMemory(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, pHeap->mVk.pMemory, placementOffset));
         alloc_info.deviceMemory = pHeap->mVk.pMemory;
         alloc_info.pMappedData = pHeap->mVk.pCpuMappedAddress ? ((uint8_t*)pHeap->mVk.pCpuMappedAddress + placementOffset) : NULL;
     }
     else
     {
-        CHECK_VKRESULT(vmaCreateBuffer(pRenderer->mVk.pVmaAllocator, &add_info, &vma_mem_reqs, &pBuffer->mVk.pBuffer,
-                                       &pBuffer->mVk.pAllocation, &alloc_info));
+        CHECK_VKRESULT(
+            vkCreateBuffer(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER), &pBuffer->mVk.pBuffer));
+        CHECK_VKRESULT(vmaAllocateMemoryForBuffer(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pBuffer, &vma_mem_reqs,
+                                                  &pBuffer->mVk.pAllocation, &alloc_info));
+        CHECK_VKRESULT(vmaBindBufferMemory2(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, 0, pBuffer->mVk.pBuffer, NULL));
+#if VMA_STATS_STRING_ENABLED
+        pBuffer->mVk.pAllocation->InitBufferImageUsage(add_info.usage);
+#endif
     }
 
     pBuffer->pCpuMappedAddress = alloc_info.pMappedData;
@@ -4814,7 +5029,8 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
         }
         else
         {
-            CHECK_VKRESULT(vkCreateBufferView(pRenderer->mVk.pDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVk.pUniformTexelView));
+            CHECK_VKRESULT(vkCreateBufferView(pRenderer->mVk.pDevice, &viewInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER_VIEW),
+                                              &pBuffer->mVk.pUniformTexelView));
         }
     }
     if (add_info.usage & VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT)
@@ -4833,7 +5049,8 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
         }
         else
         {
-            CHECK_VKRESULT(vkCreateBufferView(pRenderer->mVk.pDevice, &viewInfo, &gVkAllocationCallbacks, &pBuffer->mVk.pStorageTexelView));
+            CHECK_VKRESULT(vkCreateBufferView(pRenderer->mVk.pDevice, &viewInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER_VIEW),
+                                              &pBuffer->mVk.pStorageTexelView));
         }
     }
 
@@ -4863,23 +5080,21 @@ void vk_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 
     if (pBuffer->mVk.pUniformTexelView)
     {
-        vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pUniformTexelView, &gVkAllocationCallbacks);
+        vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pUniformTexelView, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER_VIEW));
         pBuffer->mVk.pUniformTexelView = VK_NULL_HANDLE;
     }
     if (pBuffer->mVk.pStorageTexelView)
     {
-        vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pStorageTexelView, &gVkAllocationCallbacks);
+        vkDestroyBufferView(pRenderer->mVk.pDevice, pBuffer->mVk.pStorageTexelView, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER_VIEW));
         pBuffer->mVk.pStorageTexelView = VK_NULL_HANDLE;
     }
 
+    vkDestroyBuffer(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER));
+    pBuffer->mVk.pBuffer = VK_NULL_HANDLE;
     if (pBuffer->mVk.pAllocation)
     {
-        vmaDestroyBuffer(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pBuffer, pBuffer->mVk.pAllocation);
-    }
-    else
-    {
-        vkDestroyBuffer(pRenderer->mVk.pDevice, pBuffer->mVk.pBuffer, &gVkAllocationCallbacks);
-        pBuffer->mVk.pBuffer = VK_NULL_HANDLE;
+        vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation);
+        pBuffer->mVk.pAllocation = VMA_NULL;
     }
 
     SAFE_FREE(pBuffer);
@@ -4944,13 +5159,20 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
         {
             ResourceHeap* pHeap = pDesc->pPlacement->pHeap;
             ASSERT(pHeap);
-            CHECK_VKRESULT(vkCreateImage(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &pTexture->mVk.pImage));
+            CHECK_VKRESULT(
+                vkCreateImage(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE), &pTexture->mVk.pImage));
             CHECK_VKRESULT(vkBindImageMemory(pRenderer->mVk.pDevice, pTexture->mVk.pImage, pHeap->mVk.pMemory, pDesc->pPlacement->mOffset));
         }
         else
         {
-            CHECK_VKRESULT(vmaCreateImage(pRenderer->mVk.pVmaAllocator, &add_info, &mem_reqs, &pTexture->mVk.pImage,
-                                          &pTexture->mVk.pAllocation, NULL));
+            CHECK_VKRESULT(
+                vkCreateImage(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE), &pTexture->mVk.pImage));
+            CHECK_VKRESULT(
+                vmaAllocateMemoryForImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, &mem_reqs, &pTexture->mVk.pAllocation, NULL));
+            CHECK_VKRESULT(vmaBindImageMemory2(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation, 0, pTexture->mVk.pImage, NULL));
+#if VMA_STATS_STRING_ENABLED
+            pTexture->mVk.pAllocation->InitBufferImageUsage(add_info.usage);
+#endif
         }
 
         /************************************************************************/
@@ -5037,14 +5259,16 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
 
     if (descriptors & DESCRIPTOR_TYPE_TEXTURE)
     {
-        CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVk.pSRVDescriptor));
+        CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
+                                         &pTexture->mVk.pSRVDescriptor));
     }
 
     // SRV stencil
     if ((TinyImageFormat_HasStencil(pDesc->mFormat)) && (descriptors & DESCRIPTOR_TYPE_TEXTURE))
     {
         srvDesc.subresourceRange.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
-        CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, &gVkAllocationCallbacks, &pTexture->mVk.pSRVStencilDescriptor));
+        CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &srvDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
+                                         &pTexture->mVk.pSRVStencilDescriptor));
     }
 
     // ASTC decode mode extension
@@ -5067,7 +5291,8 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
         for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
         {
             uavDesc.subresourceRange.baseMipLevel = i;
-            CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &uavDesc, &gVkAllocationCallbacks, &pTexture->mVk.pUAVDescriptors[i]));
+            CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &uavDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
+                                             &pTexture->mVk.pUAVDescriptors[i]));
         }
     }
     /************************************************************************/
@@ -5099,36 +5324,35 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pTexture->mVk.pImage);
 
-    if (pTexture->mOwnsImage)
-    {
-        if (pTexture->mVk.pAllocation)
-        {
-            vmaDestroyImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, pTexture->mVk.pAllocation);
-        }
-        else
-        {
-            vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, &gVkAllocationCallbacks);
-        }
-    }
-
     if (VK_NULL_HANDLE != pTexture->mVk.pSRVDescriptor)
     {
-        vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVDescriptor, &gVkAllocationCallbacks);
+        vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVDescriptor, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
     }
 
     if (VK_NULL_HANDLE != pTexture->mVk.pSRVStencilDescriptor)
     {
-        vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVStencilDescriptor, &gVkAllocationCallbacks);
+        vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pSRVStencilDescriptor, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
     }
 
     if (pTexture->mVk.pUAVDescriptors)
     {
         for (uint32_t i = 0; i < pTexture->mMipLevels; ++i)
         {
-            vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pUAVDescriptors[i], &gVkAllocationCallbacks);
+            vkDestroyImageView(pRenderer->mVk.pDevice, pTexture->mVk.pUAVDescriptors[i], GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
         }
     }
 
+    if (pTexture->mOwnsImage)
+    {
+        vkDestroyImage(pRenderer->mVk.pDevice, pTexture->mVk.pImage, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE));
+        if (pTexture->mVk.pAllocation)
+        {
+            vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation);
+            pTexture->mVk.pAllocation = VMA_NULL;
+        }
+    }
+
+    pTexture->mVk.pImage = VK_NULL_HANDLE;
     SAFE_FREE(pTexture);
 }
 
@@ -5257,7 +5481,8 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
     rtvDesc.subresourceRange.baseArrayLayer = 0;
     rtvDesc.subresourceRange.layerCount = depthOrArraySize;
 
-    CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVk.pDescriptor));
+    CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
+                                     &pRenderTarget->mVk.pDescriptor));
 
     for (uint32_t i = 0; i < pDesc->mMipLevels; ++i)
     {
@@ -5269,14 +5494,14 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
             {
                 rtvDesc.subresourceRange.layerCount = 1;
                 rtvDesc.subresourceRange.baseArrayLayer = j;
-                CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
                                                  &pRenderTarget->mVk.pSliceDescriptors[i * depthOrArraySize + j]));
             }
         }
         else
         {
-            CHECK_VKRESULT(
-                vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, &gVkAllocationCallbacks, &pRenderTarget->mVk.pSliceDescriptors[i]));
+            CHECK_VKRESULT(vkCreateImageView(pRenderer->mVk.pDevice, &rtvDesc, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW),
+                                             &pRenderTarget->mVk.pSliceDescriptors[i]));
         }
     }
 
@@ -5322,7 +5547,7 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
     ::removeTexture(pRenderer, pRenderTarget->pTexture);
 
-    vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pDescriptor, &gVkAllocationCallbacks);
+    vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pDescriptor, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
 
     const uint32_t depthOrArraySize = pRenderTarget->mArraySize * pRenderTarget->mDepth;
     if ((pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
@@ -5331,12 +5556,13 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
         for (uint32_t i = 0; i < pRenderTarget->mMipLevels; ++i)
             for (uint32_t j = 0; j < depthOrArraySize; ++j)
                 vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pSliceDescriptors[i * depthOrArraySize + j],
-                                   &gVkAllocationCallbacks);
+                                   GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
     }
     else
     {
         for (uint32_t i = 0; i < pRenderTarget->mMipLevels; ++i)
-            vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pSliceDescriptors[i], &gVkAllocationCallbacks);
+            vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pSliceDescriptors[i],
+                               GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
     }
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
@@ -5424,7 +5650,8 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
         conversion_info.yChromaOffset = (VkChromaLocation)conversionDesc.mChromaOffsetY;
         conversion_info.chromaFilter = util_to_vk_filter(conversionDesc.mChromaFilter);
         conversion_info.forceExplicitReconstruction = conversionDesc.mForceExplicitReconstruction ? VK_TRUE : VK_FALSE;
-        CHECK_VKRESULT(vkCreateSamplerYcbcrConversion(pRenderer->mVk.pDevice, &conversion_info, &gVkAllocationCallbacks,
+        CHECK_VKRESULT(vkCreateSamplerYcbcrConversion(pRenderer->mVk.pDevice, &conversion_info,
+                                                      GetAllocationCallbacks(VK_OBJECT_TYPE_SAMPLER_YCBCR_CONVERSION),
                                                       &pSampler->mVk.pSamplerYcbcrConversion));
 
         pSampler->mVk.mSamplerYcbcrConversionInfo = {};
@@ -5434,7 +5661,8 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
         add_info.pNext = &pSampler->mVk.mSamplerYcbcrConversionInfo;
     }
 
-    CHECK_VKRESULT(vkCreateSampler(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pSampler->mVk.pSampler)));
+    CHECK_VKRESULT(
+        vkCreateSampler(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_SAMPLER), &(pSampler->mVk.pSampler)));
 
     *ppSampler = pSampler;
 }
@@ -5446,11 +5674,12 @@ void vk_removeSampler(Renderer* pRenderer, Sampler* pSampler)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pSampler->mVk.pSampler);
 
-    vkDestroySampler(pRenderer->mVk.pDevice, pSampler->mVk.pSampler, &gVkAllocationCallbacks);
+    vkDestroySampler(pRenderer->mVk.pDevice, pSampler->mVk.pSampler, GetAllocationCallbacks(VK_OBJECT_TYPE_SAMPLER));
 
     if (NULL != pSampler->mVk.pSamplerYcbcrConversion)
     {
-        vkDestroySamplerYcbcrConversion(pRenderer->mVk.pDevice, pSampler->mVk.pSamplerYcbcrConversion, &gVkAllocationCallbacks);
+        vkDestroySamplerYcbcrConversion(pRenderer->mVk.pDevice, pSampler->mVk.pSamplerYcbcrConversion,
+                                        GetAllocationCallbacks(VK_OBJECT_TYPE_SAMPLER_YCBCR_CONVERSION));
     }
 
     SAFE_FREE(pSampler);
@@ -5647,7 +5876,8 @@ void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
     ASSERT(pRenderer);
     ASSERT(pDescriptorSet);
 
-    vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pDescriptorSet->mVk.pDescriptorPool, &gVkAllocationCallbacks);
+    vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pDescriptorSet->mVk.pDescriptorPool,
+                            GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_POOL));
     SAFE_FREE(pDescriptorSet);
 }
 
@@ -6180,7 +6410,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mVert.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mVert.pByteCode;
                 pStageDesc = &pDesc->mVert;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6195,7 +6426,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mHull.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mHull.pByteCode;
                 pStageDesc = &pDesc->mHull;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6210,7 +6442,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mDomain.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mDomain.pByteCode;
                 pStageDesc = &pDesc->mDomain;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6225,7 +6458,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mGeom.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mGeom.pByteCode;
                 pStageDesc = &pDesc->mGeom;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6240,7 +6474,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mFrag.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mFrag.pByteCode;
                 pStageDesc = &pDesc->mFrag;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6255,7 +6490,8 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
                 create_info.codeSize = pDesc->mComp.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mComp.pByteCode;
                 pStageDesc = &pDesc->mComp;
-                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
                                                     &(pShaderProgram->mVk.pShaderModules[counter])));
 
                 SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
@@ -6332,36 +6568,37 @@ void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     if (pShaderProgram->mStages & SHADER_STAGE_VERT)
     {
         vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex],
-                              &gVkAllocationCallbacks);
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_TESC)
     {
         vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex],
-                              &gVkAllocationCallbacks);
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_TESE)
     {
         vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex],
-                              &gVkAllocationCallbacks);
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
     {
         vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex],
-                              &gVkAllocationCallbacks);
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
     {
         vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex],
-                              &gVkAllocationCallbacks);
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_COMP)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0], &gVkAllocationCallbacks);
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0],
+                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     destroyPipelineReflection(pShaderProgram->pReflection);
@@ -6705,7 +6942,8 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
                 layoutInfo.pBindings = layout.mBindings;
                 layoutInfo.flags = 0;
 
-                CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutInfo, &gVkAllocationCallbacks,
+                CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutInfo,
+                                                           GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT),
                                                            &pRootSignature->mVk.mDescriptorSetLayouts[layoutIndex]));
             }
             else
@@ -6765,8 +7003,8 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
     add_info.pSetLayouts = descriptorSetLayouts;
     add_info.pushConstantRangeCount = pushConstantCount;
     add_info.pPushConstantRanges = pushConstants;
-    CHECK_VKRESULT(
-        vkCreatePipelineLayout(pRenderer->mVk.pDevice, &add_info, &gVkAllocationCallbacks, &(pRootSignature->mVk.pPipelineLayout)));
+    CHECK_VKRESULT(vkCreatePipelineLayout(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE_LAYOUT),
+                                          &(pRootSignature->mVk.pPipelineLayout)));
     /************************************************************************/
     // Update templates
     /************************************************************************/
@@ -6805,17 +7043,20 @@ void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
     {
         if (pRootSignature->mVk.mDescriptorSetLayouts[i] != pRenderer->mVk.pEmptyDescriptorSetLayout)
         {
-            vkDestroyDescriptorSetLayout(pRenderer->mVk.pDevice, pRootSignature->mVk.mDescriptorSetLayouts[i], &gVkAllocationCallbacks);
+            vkDestroyDescriptorSetLayout(pRenderer->mVk.pDevice, pRootSignature->mVk.mDescriptorSetLayouts[i],
+                                         GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT));
         }
         if (VK_NULL_HANDLE != pRootSignature->mVk.pEmptyDescriptorPool[i])
         {
-            vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRootSignature->mVk.pEmptyDescriptorPool[i], &gVkAllocationCallbacks);
+            vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRootSignature->mVk.pEmptyDescriptorPool[i],
+                                    GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_POOL));
         }
     }
 
     shfree(pRootSignature->pDescriptorNameToIndexMap);
 
-    vkDestroyPipelineLayout(pRenderer->mVk.pDevice, pRootSignature->mVk.pPipelineLayout, &gVkAllocationCallbacks);
+    vkDestroyPipelineLayout(pRenderer->mVk.pDevice, pRootSignature->mVk.pPipelineLayout,
+                            GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE_LAYOUT));
 
     SAFE_FREE(pRootSignature);
 }
@@ -7158,8 +7399,8 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         add_info.subpass = 0;
         add_info.basePipelineHandle = VK_NULL_HANDLE;
         add_info.basePipelineIndex = -1;
-        CHECK_VKRESULT(vkCreateGraphicsPipelines(pRenderer->mVk.pDevice, psoCache, 1, &add_info, &gVkAllocationCallbacks,
-                                                 &(pPipeline->mVk.pPipeline)));
+        CHECK_VKRESULT(vkCreateGraphicsPipelines(pRenderer->mVk.pDevice, psoCache, 1, &add_info,
+                                                 GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
 
         if (renderPass.pRenderPass)
         {
@@ -7207,8 +7448,8 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
         create_info.layout = pDesc->pRootSignature->mVk.pPipelineLayout;
         create_info.basePipelineHandle = 0;
         create_info.basePipelineIndex = 0;
-        CHECK_VKRESULT(vkCreateComputePipelines(pRenderer->mVk.pDevice, psoCache, 1, &create_info, &gVkAllocationCallbacks,
-                                                &(pPipeline->mVk.pPipeline)));
+        CHECK_VKRESULT(vkCreateComputePipelines(pRenderer->mVk.pDevice, psoCache, 1, &create_info,
+                                                GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
     }
 
     *ppPipeline = pPipeline;
@@ -7253,7 +7494,7 @@ void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(VK_NULL_HANDLE != pPipeline->mVk.pPipeline);
 
-    vkDestroyPipeline(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, &gVkAllocationCallbacks);
+    vkDestroyPipeline(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE));
 
     SAFE_FREE(pPipeline);
 }
@@ -7271,8 +7512,8 @@ void vk_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, Pi
     psoCacheCreateInfo.initialDataSize = pDesc->mSize;
     psoCacheCreateInfo.pInitialData = pDesc->pData;
     psoCacheCreateInfo.flags = util_to_pipeline_cache_flags(pDesc->mFlags);
-    CHECK_VKRESULT(
-        vkCreatePipelineCache(pRenderer->mVk.pDevice, &psoCacheCreateInfo, &gVkAllocationCallbacks, &pPipelineCache->mVk.pCache));
+    CHECK_VKRESULT(vkCreatePipelineCache(pRenderer->mVk.pDevice, &psoCacheCreateInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE_CACHE),
+                                         &pPipelineCache->mVk.pCache));
 
     *ppPipelineCache = pPipelineCache;
 }
@@ -7284,7 +7525,7 @@ void vk_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
 
     if (pPipelineCache->mVk.pCache)
     {
-        vkDestroyPipelineCache(pRenderer->mVk.pDevice, pPipelineCache->mVk.pCache, &gVkAllocationCallbacks);
+        vkDestroyPipelineCache(pRenderer->mVk.pDevice, pPipelineCache->mVk.pCache, GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE_CACHE));
     }
 
     SAFE_FREE(pPipelineCache);
@@ -8755,7 +8996,7 @@ TinyImageFormat vk_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapCh
         }
     }
 
-    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, vkSurface, &gVkAllocationCallbacks);
+    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, vkSurface, GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR));
 
     return format;
 }
@@ -8773,7 +9014,7 @@ uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowH
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->pGpu->mVk.pGpu, surface, &surfaceCaps);
     uint32_t imageCount = min(surfaceCaps.minImageCount + 1, (uint32_t)MAX_SWAPCHAIN_IMAGES);
     imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, imageCount);
-    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, surface, &gVkAllocationCallbacks);
+    vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, surface, GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR));
     return imageCount;
 #endif
 }
@@ -8941,7 +9182,8 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
     createInfo.queryType = pQueryPool->mVk.mType;
     createInfo.flags = 0;
     createInfo.pipelineStatistics = VK_QUERY_TYPE_PIPELINE_STATISTICS == pQueryPool->mVk.mType ? pipelineStatsFlags : 0;
-    CHECK_VKRESULT(vkCreateQueryPool(pRenderer->mVk.pDevice, &createInfo, &gVkAllocationCallbacks, &pQueryPool->mVk.pQueryPool));
+    CHECK_VKRESULT(vkCreateQueryPool(pRenderer->mVk.pDevice, &createInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_QUERY_POOL),
+                                     &pQueryPool->mVk.pQueryPool));
     SetVkObjectName(pRenderer, (uint64_t)pQueryPool->mVk.pQueryPool, VK_OBJECT_TYPE_QUERY_POOL, VK_DEBUG_REPORT_OBJECT_TYPE_QUERY_POOL_EXT,
                     pDesc->pName);
     ResetQueryPool(pRenderer, pQueryPool);
@@ -8953,7 +9195,7 @@ void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pQueryPool);
-    vkDestroyQueryPool(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool, &gVkAllocationCallbacks);
+    vkDestroyQueryPool(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool, GetAllocationCallbacks(VK_OBJECT_TYPE_QUERY_POOL));
 
     SAFE_FREE(pQueryPool);
 }
