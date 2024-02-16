@@ -524,7 +524,7 @@ typedef struct LinearAllocator
 	inline void Reserve(size_t newCapacity)
 	{
 		capacity = newCapacity;
-		buffer = (uint8_t*)malloc(capacity);
+		buffer = (uint8_t*)tf_malloc(capacity);
 	}
 
 	inline uint8_t* Allocate(size_t size)
@@ -550,7 +550,7 @@ typedef struct LinearAllocator
 
 	inline void Reset() { offset = 0; }
 
-	~LinearAllocator() { free(buffer); }
+	~LinearAllocator() { tf_free(buffer); }
 
 	private:
 	uint8_t* buffer;
@@ -609,7 +609,7 @@ static XInputType IsXInputDevice(const GUID* pGuidProductFromDirectInput)
 			return XInputType::InputTypeNone;
 		}
 
-		RawDevList = (PRAWINPUTDEVICELIST)malloc(sizeof(RAWINPUTDEVICELIST) * RawDevListCount);
+		RawDevList = (PRAWINPUTDEVICELIST)tf_malloc(sizeof(RAWINPUTDEVICELIST) * RawDevListCount);
 		if (RawDevList == NULL)
 		{
 			return XInputType::InputTypeNone;
@@ -617,7 +617,7 @@ static XInputType IsXInputDevice(const GUID* pGuidProductFromDirectInput)
 
 		if (GetRawInputDeviceList(RawDevList, &RawDevListCount, sizeof(RAWINPUTDEVICELIST)) == -1)
 		{
-			free(RawDevList);
+			tf_free(RawDevList);
 			RawDevList = NULL;
 			return XInputType::InputTypeNone;
 		}
