@@ -22,9 +22,6 @@
  * under the License.
  */
 
-#include <inttypes.h>
-#include <wchar.h>
-
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 #include "../ThirdParty/OpenSource/imgui/imgui.h"
 #include "../ThirdParty/OpenSource/imgui/imgui_internal.h"
@@ -295,7 +292,7 @@ static void SetDefaultStyle()
     style.ScaleAllSizes(min(dpiScale[0], dpiScale[1]));
 }
 
-#if defined(DRIVER_MEMORY_TRACKING)
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
 static void DrawDriverMemoryTrackingUI()
 {
     uint64_t totDriverMemory = GetDriverMemoryAmount();
@@ -314,9 +311,9 @@ static void DrawDriverMemoryTrackingUI()
     };
 
     // Gather all entries
-    DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT] = {};
+    DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
 
-    for (uint32_t i = 0; i < TRACKED_OBJECT_TYPE_COUNT; i++)
+    for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
     {
         entries[i].mName = GetTrackedObjectName(i);
         entries[i].mMemAmount = GetDriverMemoryPerObject(i);
@@ -330,17 +327,14 @@ static void DrawDriverMemoryTrackingUI()
         static bool driverMemUsageShowKB = false;
         ImGui::Checkbox("Driver Memory Show In Kilobytes", &driverMemUsageShowKB);
         const char* memUnit = driverMemUsageShowKB ? "KB" : "MB";
-        size_t      memDivisor = driverMemUsageShowKB ? 1024 : 1024 * 1024;
+        size_t      memDivisor = driverMemUsageShowKB ? TF_KB : TF_MB;
 
-        char label[MAX_LABEL_LENGTH];
-        snprintf(label, MAX_LABEL_LENGTH, "Total Driver Memory Usage: %" PRIu64 "%s | Alloc Count: %" PRIu64, totDriverMemory / memDivisor,
-                 memUnit, totDriverAllocs);
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_CollapsingHeader;
-        if (ImGui::CollapsingHeader((const char*)label, flags))
+        if (ImGui::TreeNode("DriverMemoryTracking", "Total Driver Memory Usage: %zu %s | Alloc Count: %zu",
+                            (size_t)(totDriverMemory / memDivisor), memUnit, (size_t)totDriverAllocs))
         {
             // Sort entries by amount of memory
             qsort(
-                entries, TRACKED_OBJECT_TYPE_COUNT, sizeof(DriverMemoryEntry),
+                entries, GetTrackedObjectTypeCount(), sizeof(DriverMemoryEntry),
                 +[](const void* lhs, const void* rhs)
                 {
                     DriverMemoryEntry* pLhs = (DriverMemoryEntry*)lhs;
@@ -354,28 +348,30 @@ static void DrawDriverMemoryTrackingUI()
             const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
             if (ImGui::BeginTable("DriverMemoryTrackingTable", 3, tableFlags))
             {
-                for (uint32_t type = 0; type < TRACKED_OBJECT_TYPE_COUNT; ++type)
+                for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
                 {
-                    float colors[2] = { 0.25f, 0.5f };
+                    float colors[2] = { 0.05f, 0.4f };
                     ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     ImGui::Text("%s", entries[type].mName);
 
                     ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("Memory: %lu %s", entries[type].mMemAmount / memDivisor, memUnit);
+                    ImGui::Text("Memory: %zu %s", (size_t)(entries[type].mMemAmount / memDivisor), memUnit);
 
                     ImGui::TableSetColumnIndex(2);
-                    ImGui::Text("Alloc count: %lu", entries[type].mMemAllocs);
+                    ImGui::Text("Alloc count: %zu", (size_t)entries[type].mMemAllocs);
                     ImGui::PopStyleColor();
                 }
                 ImGui::EndTable();
             }
+
+            ImGui::TreePop();
         }
     }
     ImGui::End();
 }
-#endif // DRIVER_MEMORY_TRACKING
+#endif // GFX_DRIVER_MEMORY_TRACKING
 
 /****************************************************************************/
 // MARK: - Non-static Function Definitions
@@ -2669,7 +2665,7 @@ void platformUpdateUserInterface(float deltaTime)
         }
     }
 
-#if defined(DRIVER_MEMORY_TRACKING)
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
     if (gDriverMemoryWidgetUIEnabled)
     {
         DrawDriverMemoryTrackingUI();

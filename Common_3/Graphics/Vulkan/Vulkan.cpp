@@ -353,7 +353,24 @@ bool gEnableDynamicRenderingExtension = true;
 //-V:SAFE_FREE:547 - The TF memory manager might not appreciate having null passed to tf_free.
 // Don't trigger PVS warnings about always-true/false on this macro
 
-#ifdef DRIVER_MEMORY_TRACKING
+#ifdef GFX_DRIVER_MEMORY_TRACKING
+
+typedef enum VkTrackedObjectType
+{
+    VK_TRACKED_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_KHR = VK_OBJECT_TYPE_COMMAND_POOL + 1,
+    VK_TRACKED_OBJECT_TYPE_SURFACE_KHR,
+    VK_TRACKED_OBJECT_TYPE_SWAPCHAIN_KHR,
+    VK_TRACKED_OBJECT_TYPE_DEBUG_UTILS_MESSENGER_EXT,
+    VK_TRACKED_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT,
+    VK_TRACKED_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR,
+    VK_TRACKED_OBJECT_TYPE_COUNT
+} VkTrackedObjectType;
+
+typedef enum VkTrackedSystemAllocationScope
+{
+    VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
+} VkTrackedSystemAllocationScope;
+
 bool gEnableDriverMemoryTracking = true;
 
 // Total driver memory and allocation amount
@@ -363,6 +380,12 @@ tfrg_atomic64_t gDriverMemoryAllocCount = 0;
 tfrg_atomic64_t gDriverMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
 // Amount of allocations for every object type
 tfrg_atomic64_t gDriverMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+
+uint32_t GetTrackedObjectTypeCount()
+{
+    COMPILE_ASSERT(VK_TRACKED_OBJECT_TYPE_COUNT <= TRACKED_OBJECT_TYPE_COUNT_MAX);
+    return VK_TRACKED_OBJECT_TYPE_COUNT;
+}
 
 const char* GetTrackedObjectName(uint32_t typeIndex)
 {
@@ -392,11 +415,11 @@ const char* GetTrackedObjectName(uint32_t typeIndex)
                                                                 "DESCRIPTOR_SET",
                                                                 "FRAMEBUFFER",
                                                                 "COMMAND_POOL",
-                                                                "DESCRIPTOR_UPDATE_TEMPLATE_KHR",
+                                                                "DESCRIPTOR_UPDATE_TEMPLATE",
                                                                 "SURFACE_KHR",
                                                                 "SWAPCHAIN_KHR",
-                                                                "DEBUG_UTILS_MESSENGER_EXT",
-                                                                "DEBUG_REPORT_CALLBACK_EXT",
+                                                                "DEBUG_UTILS_MESSENGER",
+                                                                "DEBUG_REPORT_CALLBACK",
                                                                 "ACCELERATION_STRUCTURE" };
 
     COMPILE_ASSERT(TF_ARRAY_COUNT(vkTrackedObjectTypeNames) == VK_TRACKED_OBJECT_TYPE_COUNT);
@@ -487,7 +510,7 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
     };
     // clang-format on
 
-#if defined(DRIVER_MEMORY_TRACKING)
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
     if (!gEnableDriverMemoryTracking)
     {
         return &defaultCallbacks;
