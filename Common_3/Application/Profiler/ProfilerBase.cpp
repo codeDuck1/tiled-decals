@@ -1984,7 +1984,7 @@ void initProfiler(ProfilerDesc* pDesc)
     checkbox.pData = &gProfilerWidgetUIEnabled;
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "Toggle Profiler", &checkbox, WIDGET_TYPE_CHECKBOX));
 
-#if defined(DRIVER_MEMORY_TRACKING)
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
     CheckboxWidget driverMemoryCheckbox;
     driverMemoryCheckbox.pData = &gDriverMemoryWidgetUIEnabled;
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "Toggle Driver Memory", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
