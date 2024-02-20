@@ -34,6 +34,9 @@ then
     exit 1
 fi
 
+git lfs fetch
+git lfs checkout
+
 echo ""
 echo "Updating submodule remotes from .gitmodules..."
 set +e
