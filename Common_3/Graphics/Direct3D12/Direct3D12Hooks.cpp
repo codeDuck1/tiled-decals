@@ -269,4 +269,6 @@ void hook_modify_shader_compile_flags(uint32_t, bool, const WCHAR**, uint32_t* p
 void hook_modify_rootsignature_flags(uint32_t, D3D12_ROOT_SIGNATURE_FLAGS*) {}
 
 void hook_modify_command_signature_desc(D3D12_COMMAND_SIGNATURE_DESC* pInOutDesc, uint32_t padding) { pInOutDesc->ByteStride += padding; }
+
+void hook_pre_resolve_query(Cmd* pCmd) {}
 #endif

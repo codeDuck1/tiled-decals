@@ -5632,6 +5632,7 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
     pipeline_state_desc.pRootSignature = pDesc->pRootSignature->mDx.pRootSignature;
     pipeline_state_desc.CS = CS;
     pipeline_state_desc.CachedPSO = cached_pso_desc;
+
 #if !defined(XBOX)
     pipeline_state_desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 #endif
@@ -6829,7 +6830,9 @@ void d3d12_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPo
     BufferDesc bufDesc = {};
     bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
     bufDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+    bufDesc.mElementCount = queryCount;
     bufDesc.mSize = queryCount * pQueryPool->mStride;
+    bufDesc.mStructStride = pQueryPool->mStride;
     bufDesc.pName = pDesc->pName;
     bufDesc.mNodeIndex = pDesc->mNodeIndex;
     bufDesc.mStartState = RESOURCE_STATE_COPY_DEST;
@@ -6919,7 +6922,10 @@ void d3d12_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery
     ASSERT(pQueryPool);
     ASSERT(queryCount);
 
+    hook_pre_resolve_query(pCmd);
+
     const uint32_t internalQueryCount = (D3D12_QUERY_TYPE_TIMESTAMP == pQueryPool->mDx.mType ? 2 : 1);
+
     pCmd->mDx.pCmdList->ResolveQueryData(pQueryPool->mDx.pQueryHeap, pQueryPool->mDx.mType, startQuery * internalQueryCount,
                                          queryCount * internalQueryCount, pQueryPool->mDx.pReadbackBuffer->mDx.pResource,
                                          (uint64_t)startQuery * internalQueryCount * pQueryPool->mStride);
