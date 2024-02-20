@@ -592,7 +592,9 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
         if (!platformInitReloadClient())
         {
             LOGF(eERROR, "Failed to initialize ReloadServer");
+#ifdef AUTOMATED_TESTING
             ASSERT(false);
+#endif
         }
     }
     else

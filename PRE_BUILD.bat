@@ -24,6 +24,9 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
+git lfs fetch
+git lfs checkout
+
 echo.
 echo Updating submodule remotes from .gitmodules...
 git submodule sync --recursive
