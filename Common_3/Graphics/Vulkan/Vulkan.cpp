@@ -332,6 +332,9 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME,
 #endif
 	VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME,
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+    VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME,
+#endif
 	/************************************************************************/
 	/************************************************************************/
 	// Debug marker extension in case debug utils is not supported. Should be last element in the array
@@ -353,7 +356,7 @@ bool gEnableDynamicRenderingExtension = true;
 //-V:SAFE_FREE:547 - The TF memory manager might not appreciate having null passed to tf_free.
 // Don't trigger PVS warnings about always-true/false on this macro
 
-#ifdef GFX_DRIVER_MEMORY_TRACKING
+#if defined(GFX_DRIVER_MEMORY_TRACKING) || defined(GFX_DEVICE_MEMORY_TRACKING)
 
 typedef enum VkTrackedObjectType
 {
@@ -365,21 +368,6 @@ typedef enum VkTrackedObjectType
     VK_TRACKED_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR,
     VK_TRACKED_OBJECT_TYPE_COUNT
 } VkTrackedObjectType;
-
-typedef enum VkTrackedSystemAllocationScope
-{
-    VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
-} VkTrackedSystemAllocationScope;
-
-bool gEnableDriverMemoryTracking = true;
-
-// Total driver memory and allocation amount
-tfrg_atomic64_t gDriverMemoryTotal = 0;
-tfrg_atomic64_t gDriverMemoryAllocCount = 0;
-// Amount of driver memory for every object type
-tfrg_atomic64_t gDriverMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
-// Amount of allocations for every object type
-tfrg_atomic64_t gDriverMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
 
 uint32_t GetTrackedObjectTypeCount()
 {
@@ -456,6 +444,25 @@ VkTrackedObjectType GetTrackedObjectType(VkObjectType type)
     return (VkTrackedObjectType)type;
 }
 
+#endif
+
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+
+typedef enum VkTrackedSystemAllocationScope
+{
+    VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
+} VkTrackedSystemAllocationScope;
+
+bool gEnableDriverMemoryTracking = true;
+
+// Total driver memory and allocation amount
+tfrg_atomic64_t gDriverMemoryTotal = 0;
+tfrg_atomic64_t gDriverMemoryAllocCount = 0;
+// Amount of driver memory for every object type
+tfrg_atomic64_t gDriverMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+// Amount of allocations for every object type
+tfrg_atomic64_t gDriverMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+
 struct VkMemoryHeader
 {
     size_t                  size;
@@ -466,8 +473,6 @@ struct VkMemoryHeader
 uint64_t GetDriverAllocationsCount() { return gDriverMemoryAllocCount; }
 
 uint64_t GetDriverMemoryAmount() { return gDriverMemoryTotal; }
-
-uint32_t GetTrackedObjectCount() { return VK_TRACKED_OBJECT_TYPE_COUNT; }
 
 uint64_t GetDriverAllocationsPerObject(uint32_t obj)
 {
@@ -603,6 +608,100 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
     return &defaultCallbacks;
 #endif
 }
+
+#ifdef GFX_DEVICE_MEMORY_TRACKING
+typedef struct VkObjectMemoryNode
+{
+    uint64_t key;
+    uint64_t value;
+} VkObjectMemoryNode;
+
+bool gEnableDeviceMemoryTracking = true;
+
+// Total device memory and allocation amount
+tfrg_atomic64_t     gDeviceMemoryTotal = 0;
+tfrg_atomic64_t     gDeviceMemoryAllocCount = 0;
+// Amount of device memory for every object type
+tfrg_atomic64_t     gDeviceMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+// Amount of device allocations for every object type
+tfrg_atomic64_t     gDeviceMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+// Amount of memory per object id (stb hashmap, must be freed on exit)
+VkObjectMemoryNode* gDeviceMemoryMap = NULL;
+
+uint64_t GetDeviceAllocationsCount() { return gDeviceMemoryAllocCount; }
+
+uint64_t GetDeviceMemoryAmount() { return gDeviceMemoryTotal; }
+
+uint64_t GetDeviceAllocationsPerObject(uint32_t obj) { return gDeviceMemoryAllocsPerObject[obj]; }
+
+uint64_t GetDeviceMemoryPerObject(uint32_t obj) { return gDeviceMemoryPerObject[obj]; }
+
+static void MemoryReportCallback(const VkDeviceMemoryReportCallbackDataEXT* pCallbackData, void* pUserData)
+{
+    if (!pCallbackData)
+    {
+        return;
+    }
+
+    // Only process allocations and deallocations
+    switch (pCallbackData->type)
+    {
+    case VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_ALLOCATE_EXT:
+    case VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_FREE_EXT:
+        break;
+    default:
+        return;
+    }
+
+    const VkTrackedObjectType objType = GetTrackedObjectType(pCallbackData->objectType);
+    int                       currObjIndex = (int)hmgeti(gDeviceMemoryMap, pCallbackData->memoryObjectId);
+
+    if (pCallbackData->type == VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_ALLOCATE_EXT)
+    {
+        if (currObjIndex != -1)
+        {
+            // Realloc, subtract previous size, add new size
+            const size_t oldSize = gDeviceMemoryMap[currObjIndex].value;
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryTotal, -(int64_t)oldSize);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryPerObject[objType], -(int64_t)oldSize);
+
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryTotal, pCallbackData->size);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryPerObject[objType], pCallbackData->size);
+
+            gDeviceMemoryMap[currObjIndex].value = pCallbackData->size;
+        }
+        else
+        {
+            // New allocation
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryTotal, pCallbackData->size);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryAllocCount, 1);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryPerObject[objType], pCallbackData->size);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryAllocsPerObject[objType], 1);
+
+            hmput(gDeviceMemoryMap, pCallbackData->memoryObjectId, pCallbackData->size);
+        }
+    }
+
+    // Deallocation
+    if (pCallbackData->type == VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_FREE_EXT)
+    {
+        int currObjIndex = (int)hmgeti(gDeviceMemoryMap, pCallbackData->memoryObjectId);
+
+        if (currObjIndex != -1)
+        {
+            uint64_t size = gDeviceMemoryMap[currObjIndex].value;
+
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryTotal, -(int64_t)size);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryAllocCount, -(int64_t)1);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryPerObject[objType], -(int64_t)size);
+            tfrg_atomic64_add_relaxed(&gDeviceMemoryAllocsPerObject[objType], -(int64_t)1);
+
+            hmdel(gDeviceMemoryMap, pCallbackData->memoryObjectId);
+        }
+    }
+}
+
+#endif
 
 #if VK_KHR_draw_indirect_count
 PFN_vkCmdDrawIndirectCountKHR        pfnVkCmdDrawIndirectCountKHR = NULL;
@@ -2523,6 +2622,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
                 {
                     if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
                     {
+                        if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME) == 0)
+                            pGpu->mVk.mDeviceMemoryReportExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME) == 0)
                             pGpu->mVk.mASTCDecodeModeExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEBUG_MARKER_EXTENSION_NAME) == 0)
@@ -2639,6 +2740,11 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 
     VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
     ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
+
+    VkPhysicalDeviceDeviceMemoryReportFeaturesEXT memoryReportFeatures = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_MEMORY_REPORT_FEATURES_EXT
+    };
+    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension, memoryReportFeatures);
 
     vkGetPhysicalDeviceFeatures2KHR(pGpu->mVk.pGpu, &gpuFeatures2);
 
@@ -2760,6 +2866,12 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     pGpu->mSettings.mGpuVendorPreset.mModelId = gpuProperties.properties.deviceID;
     pGpu->mSettings.mGpuVendorPreset.mVendorId = gpuProperties.properties.vendorID;
     strncpy(pGpu->mSettings.mGpuVendorPreset.mGpuName, gpuProperties.properties.deviceName, MAX_GPU_VENDOR_STRING_LENGTH);
+
+    // Disable memory device report on Xclipse GPUs since it can cause crashes
+    if (gpuVendorEquals(pGpu->mSettings.mGpuVendorPreset.mVendorId, "samsung"))
+    {
+        pGpu->mVk.mDeviceMemoryReportExtension = 0;
+    }
 
     // TODO: Fix once vulkan adds support for revision ID
     pGpu->mSettings.mGpuVendorPreset.mRevisionId = 0;
@@ -3529,6 +3641,15 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
 
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures2);
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+    VkDeviceDeviceMemoryReportCreateInfoEXT memoryReport = {};
+    memoryReport.flags = 0;
+    memoryReport.pfnUserCallback = MemoryReportCallback;
+    memoryReport.pUserData = (void*)&gDeviceMemoryAllocCount;
+    memoryReport.sType = VK_STRUCTURE_TYPE_DEVICE_DEVICE_MEMORY_REPORT_CREATE_INFO_EXT;
+    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension && gEnableDeviceMemoryTracking, memoryReport);
+#endif
 
     // Get queue family properties
     uint32_t queueFamiliesCount = 0;
@@ -8007,8 +8128,7 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
         uint32_t renderPassHashValues[] = { (uint32_t)desc->pRenderTarget->mFormat, (uint32_t)desc->pRenderTarget->mSampleCount,
                                             (uint32_t)desc->mLoadAction, (uint32_t)colorStoreAction[i] };
-        uint32_t frameBufferHashValues[] =
-        {
+        uint32_t frameBufferHashValues[] = {
             desc->pRenderTarget->mVk.mId,
             ((uint32_t)desc->mUseArraySlice << 1) | ((uint32_t)desc->mUseMipSlice),
             (uint32_t)desc->mArraySlice,

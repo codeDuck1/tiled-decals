@@ -71,9 +71,11 @@ bool        gProfilerWidgetMenuUIEnabled = false;
 bool        gProfilerDrawingEnabled = true;
 // UI.cpp
 extern bool gDriverMemoryWidgetUIEnabled;
+extern bool gDeviceMemoryWidgetUIEnabled;
+
 // To re-alloc all dynamic data when screen resize unloads it.
-bool        gUnloaded = true;
-float2      gCurrWindowSize;
+bool   gUnloaded = true;
+float2 gCurrWindowSize;
 
 float2 gScreenPos;
 char   gCpuProfileText[512];
@@ -1987,8 +1989,17 @@ void initProfiler(ProfilerDesc* pDesc)
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
     CheckboxWidget driverMemoryCheckbox;
     driverMemoryCheckbox.pData = &gDriverMemoryWidgetUIEnabled;
-    REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "Toggle Driver Memory", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
+    REGISTER_LUA_WIDGET(
+        uiCreateComponentWidget(pMenuUIComponent, "Toggle Driver Memory tracker", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
 #endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+    CheckboxWidget deviceMemoryCheckbox;
+    deviceMemoryCheckbox.pData = &gDeviceMemoryWidgetUIEnabled;
+    REGISTER_LUA_WIDGET(
+        uiCreateComponentWidget(pMenuUIComponent, "Toggle Device Memory tracker", &deviceMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
+#endif
+
     SeparatorWidget separator;
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
 
