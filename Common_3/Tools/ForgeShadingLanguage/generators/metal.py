@@ -266,11 +266,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         if 'EARLY_FRAGMENT_TESTS' in line:
             line = '[[early_fragment_tests]]\n'
 
-        if 'BeginNonUniformResourceIndex' in line:
-            nuri = getMacro(line)
-            if type(nuri) is str:
-                line = line.replace(nuri, nuri + ', None')
-
         #  Shader I/O
         if struct and line.strip().startswith('DATA('):
             if shader.returnType and struct in shader.returnType:
