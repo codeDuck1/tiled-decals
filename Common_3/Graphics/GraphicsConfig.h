@@ -130,6 +130,7 @@ enum
 
 #if defined(FORGE_DEBUG) && defined(VULKAN)
 #define GFX_DRIVER_MEMORY_TRACKING
+#define GFX_DEVICE_MEMORY_TRACKING
 #endif
 
 #if defined(_WIN32) && !defined(XBOX)

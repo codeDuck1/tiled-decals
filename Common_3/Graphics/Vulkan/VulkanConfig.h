@@ -111,7 +111,7 @@ extern void OnVkDeviceLost(struct Renderer*);
 extern bool gEnableDynamicRenderingExtension;
 
 /******************************************/
-// Driver memory tracking
+// Driver / device memory tracking
 /******************************************/
 #define TRACKED_OBJECT_TYPE_COUNT_MAX 40
 
@@ -124,4 +124,9 @@ extern uint64_t GetDriverAllocationsCount();
 extern uint64_t GetDriverMemoryAmount();
 extern uint64_t GetDriverAllocationsPerObject(uint32_t obj);
 extern uint64_t GetDriverMemoryPerObject(uint32_t obj);
-extern uint32_t GetTrackedObjectCount();
+
+// Device memory getters
+extern uint64_t GetDeviceAllocationsCount();
+extern uint64_t GetDeviceMemoryAmount();
+extern uint64_t GetDeviceAllocationsPerObject(uint32_t obj);
+extern uint64_t GetDeviceMemoryPerObject(uint32_t obj);
