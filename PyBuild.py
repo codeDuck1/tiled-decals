@@ -1062,6 +1062,9 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				command.append("-b")
 				command.append(str(benchmarkFrames))
 
+			#Always force shader recompilation at the time of PSO creation
+			os.environ['MTL_SHADER_CACHE_SIZE'] = '0'
+
 			#Always enable API validation
 			os.environ['MTL_DEBUG_LAYER'] = '1'
 
