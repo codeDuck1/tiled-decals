@@ -2876,8 +2876,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     // TODO: Fix once vulkan adds support for revision ID
     pGpu->mSettings.mGpuVendorPreset.mRevisionId = 0;
     pGpu->mSettings.mGpuVendorPreset.mPresetLevel =
-        getGPUPresetLevel(pGpu->mSettings.mGpuVendorPreset.mVendorId, pGpu->mSettings.mGpuVendorPreset.mModelId,
-                          pGpu->mSettings.mGpuVendorPreset.mRevisionId);
+        getGPUPresetLevel(getGPUVendorName(pGpu->mSettings.mGpuVendorPreset.mVendorId), pGpu->mSettings.mGpuVendorPreset.mGpuName,
+                          pGpu->mSettings.mGpuVendorPreset.mModelId, pGpu->mSettings.mGpuVendorPreset.mRevisionId);
 
     // set default driver to be very high to not trigger driver rejection rules if NVAPI or AMDAGS fails
     snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", 999999, 99);
@@ -4080,7 +4080,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
         }
 
         // anything below LOW preset is not supported and we will exit
-        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_VERYLOW)
         {
             // remove device and any memory we allocated in just above as this is the first function called
             // when initializing the forge
@@ -4094,7 +4094,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
             LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
 
             // have the condition in the assert as well so its cleared when the assert message box appears
-            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW); //-V547
+            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_VERYLOW); //-V547
 
             // return NULL pRenderer so that client can gracefully handle exit
             // This is better than exiting from here in case client has allocated memory or has fallbacks

@@ -1529,27 +1529,7 @@ TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapC
 
 uint32_t mtl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*) { return 3; }
 
-#ifndef TARGET_IOS
-static uint32_t GetEntryProperty(io_registry_entry_t entry, CFStringRef propertyName)
-{
-    uint32_t  value = 0;
-    CFTypeRef cfProp = IORegistryEntrySearchCFProperty(entry, kIOServicePlane, propertyName, kCFAllocatorDefault,
-                                                       kIORegistryIterateRecursively | kIORegistryIterateParents);
-    if (cfProp)
-    {
-        const uint32_t* pValue = (const uint32_t*)(CFDataGetBytePtr((CFDataRef)cfProp));
-        if (pValue)
-        {
-            value = *pValue;
-        }
-        CFRelease(cfProp);
-    }
-
-    return value;
-}
-#endif
-
-void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
+bool FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 {
     strncpy(gpuVendor.mGpuName, [gpu.name UTF8String], MAX_GPU_VENDOR_STRING_LENGTH);
 
@@ -1557,33 +1537,34 @@ void FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
     NSString* version = [[NSProcessInfo processInfo] operatingSystemVersionString];
     snprintf(gpuVendor.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "GpuFamily: %d OSVersion: %s", familyTier, version.UTF8String);
 
-#ifdef TARGET_IOS
-    constexpr uint32_t kAppleVendorId = 0x106b;
-    gpuVendor.mVendorId = kAppleVendorId;
-    gpuVendor.mModelId = familyTier;
-#else
-    io_registry_entry_t entry;
-    uint64_t            regID = 0;
-    regID = [gpu registryID];
-    if (regID)
+    // We just need the vendorName and gpuName for apple devices.
+    gpuVendor.mModelId = 0x0;
+
+    if (strstr(gpuVendor.mGpuName, "Apple") != NULL)
     {
-        entry = IOServiceGetMatchingService(kIOMasterPortDefault, IORegistryEntryIDMatching(regID));
-        if (entry)
-        {
-            // That returned the IOGraphicsAccelerator nub. Its parent, then, is the actual PCI device.
-            io_registry_entry_t parent;
-            if (IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent) == kIOReturnSuccess)
-            {
-                uint32_t vendorID = GetEntryProperty(parent, CFSTR("vendor-id"));
-                uint32_t deviceID = GetEntryProperty(parent, CFSTR("device-id"));
-                gpuVendor.mVendorId = vendorID;
-                gpuVendor.mModelId = deviceID;
-                IOObjectRelease(parent);
-            }
-            IOObjectRelease(entry);
-        }
+        strncpy(gpuVendor.mVendorName, "apple", 5);
     }
-#endif
+    else if (strstr(gpuVendor.mGpuName, "AMD") != NULL)
+    {
+        strncpy(gpuVendor.mVendorName, "amd", 3);
+    }
+    else if (strstr(gpuVendor.mGpuName, "Intel") != NULL)
+    {
+        strncpy(gpuVendor.mVendorName, "intel", 5);
+    }
+    else if (strstr(gpuVendor.mGpuName, "NVIDIA") != NULL)
+    {
+        strncpy(gpuVendor.mVendorName, "nvidia", 6);
+    }
+    else
+    {
+        gpuVendor.mPresetLevel = getDefaultPresetLevel();
+        LOGF(LogLevel::eERROR, "Failed to get the vendor name for gpu: %s", gpuVendor.mGpuName);
+        return false;
+    }
+    gpuVendor.mVendorId = getGPUVendorID(gpuVendor.mVendorName);
+    gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorName, gpuVendor.mGpuName);
+    return true;
 }
 
 uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
@@ -2105,8 +2086,6 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
         pOutSettings->mRaytracingSupported = pOutSettings->mRayQuerySupported || pOutSettings->mRayPipelineSupported;
     }
 #endif
-
-    gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorId, gpuVendor.mModelId, gpuVendor.mRevisionId);
 }
 
 static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
@@ -2254,9 +2233,9 @@ void mtl_initRenderer(const char* appName, const RendererDesc* settings, Rendere
         }
 
         // exit app if gpu being used has an office preset.
-        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_VERYLOW)
         {
-            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW);
+            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_VERYLOW);
 
             // set device to null
             pRenderer->pDevice = nil;

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ImportGroup Label="PropertySheets" />
-
   <ItemDefinitionGroup Condition="'$(ConfigurationType)' == 'Application'">
     <PostBuildEvent>
       <Command>
@@ -10,9 +9,17 @@
         xcopy "$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\ags\ags_lib\lib\amd_ags_x64.dll" "$(OutDir)amd_ags_x64.dll"* /S /Y /D
         xcopy "$(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxcompiler.dll" "$(OutDir)dxcompiler.dll"* /S /Y /D
         xcopy "$(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\winpixeventruntime\bin\WinPixEventRuntime.dll" "$(OutDir)WinPixEventRunTime.dll"* /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        IF "$(SolutionName)"=="Unit_Tests" (
+          xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        )
+        IF NOT "$(SolutionName)"=="Unit_Tests" (
+          IF NOT "$(SolutionName)"=="Ephemeris" (
+            xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+          )
+        )
         %(Command)
       </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
-
 </Project>

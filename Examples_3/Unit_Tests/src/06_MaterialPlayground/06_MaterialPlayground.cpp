@@ -825,7 +825,6 @@ public:
     {
         // FILE PATHS
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
-        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_COMPILED_MATERIALS, "CompiledMaterials");
@@ -3317,6 +3316,7 @@ public:
         const char* brdfIntegrationShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
             "BRDFIntegration_SAMPLES_0.comp",   // GPU_PRESET_NONE
             "BRDFIntegration_SAMPLES_0.comp",   // GPU_PRESET_OFFICE
+            "BRDFIntegration_SAMPLES_32.comp",  // GPU_PRESET_VERYLOW
             "BRDFIntegration_SAMPLES_64.comp",  // GPU_PRESET_LOW
             "BRDFIntegration_SAMPLES_128.comp", // GPU_PRESET_MEDIUM
             "BRDFIntegration_SAMPLES_256.comp", // GPU_PRESET_HIGH
@@ -3324,8 +3324,9 @@ public:
         };
 
         const char* irradianceShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
-            "computeIrradianceMap_SAMPLE_DELTA_025.comp",  // GPU_PRESET_NONE
-            "computeIrradianceMap_SAMPLE_DELTA_025.comp",  // GPU_PRESET_OFFICE
+            "computeIrradianceMap_SAMPLE_DELTA_05.comp",   // GPU_PRESET_NONE
+            "computeIrradianceMap_SAMPLE_DELTA_05.comp",   // GPU_PRESET_OFFICE
+            "computeIrradianceMap_SAMPLE_DELTA_05.comp",   // GPU_PRESET_VERYLOW
             "computeIrradianceMap_SAMPLE_DELTA_025.comp",  // GPU_PRESET_LOW
             "computeIrradianceMap_SAMPLE_DELTA_0125.comp", // GPU_PRESET_MEDIUM
             "computeIrradianceMap_SAMPLE_DELTA_005.comp",  // GPU_PRESET_HIGH
@@ -3335,6 +3336,7 @@ public:
         const char* specularShaders[GPUPresetLevel::GPU_PRESET_COUNT] = {
             "computeSpecularMap_SAMPLES_0.comp",   // GPU_PRESET_NONE
             "computeSpecularMap_SAMPLES_0.comp",   // GPU_PRESET_OFFICE
+            "computeSpecularMap_SAMPLES_32.comp",  // GPU_PRESET_VERYLOW
             "computeSpecularMap_SAMPLES_64.comp",  // GPU_PRESET_LOW
             "computeSpecularMap_SAMPLES_128.comp", // GPU_PRESET_MEDIUM
             "computeSpecularMap_SAMPLES_256.comp", // GPU_PRESET_HIGH
@@ -3598,7 +3600,7 @@ public:
         headTransform.mAttachedBone = gAnimationRig.FindJoint(gHeadAttachmentJointName);
         gTransforms[0] = headTransform;
 
-        float gpuPresetScore = (float)((uint)gGPUPresetLevel - GPU_PRESET_LOW) / (float)(GPU_PRESET_ULTRA - GPU_PRESET_LOW);
+        float gpuPresetScore = (float)((uint)gGPUPresetLevel - GPU_PRESET_VERYLOW) / (float)(GPU_PRESET_ULTRA - GPU_PRESET_VERYLOW);
 
         // Load all hair meshes
         HairSectionShadingParameters ponytailHairShadingParameters = {};
