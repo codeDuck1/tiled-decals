@@ -672,7 +672,8 @@ typedef enum ColorSpace
 typedef enum GPUPresetLevel
 {
     GPU_PRESET_NONE = 0,
-    GPU_PRESET_OFFICE, // This means unsupported
+    GPU_PRESET_OFFICE,  // This means unsupported
+    GPU_PRESET_VERYLOW, // Mostly for mobile GPU
     GPU_PRESET_LOW,
     GPU_PRESET_MEDIUM,
     GPU_PRESET_HIGH,
@@ -681,7 +682,7 @@ typedef enum GPUPresetLevel
 } GPUPresetLevel;
 
 // Material Unit test use this enum to index a shader table
-COMPILE_ASSERT(GPU_PRESET_COUNT == 6);
+COMPILE_ASSERT(GPU_PRESET_COUNT == 7);
 
 typedef struct BufferBarrier
 {
@@ -2863,6 +2864,7 @@ typedef struct GPUVendorPreset
     uint32_t       mModelId;
     uint32_t       mRevisionId; // Optional as not all gpu's have that. Default is : 0x00
     GPUPresetLevel mPresetLevel;
+    char           mVendorName[MAX_GPU_VENDOR_STRING_LENGTH];
     char           mGpuName[MAX_GPU_VENDOR_STRING_LENGTH]; // If GPU Name is missing then value will be empty string
     char           mGpuDriverVersion[MAX_GPU_VENDOR_STRING_LENGTH];
     char           mGpuDriverDate[MAX_GPU_VENDOR_STRING_LENGTH];

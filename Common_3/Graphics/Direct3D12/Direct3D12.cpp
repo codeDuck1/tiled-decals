@@ -1877,7 +1877,8 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
                             d3d12dll_CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&device));
                             hook_fill_gpu_desc(device, feature_levels[level], pGpuDesc);
                             // get preset for current gpu description
-                            pGpuDesc->mPreset = getGPUPresetLevel(pGpuDesc->mVendorId, pGpuDesc->mDeviceId, pGpuDesc->mRevisionId);
+                            pGpuDesc->mPreset = getGPUPresetLevel(getGPUVendorName(pGpuDesc->mVendorId), pGpuDesc->mName,
+                                                                  pGpuDesc->mDeviceId, pGpuDesc->mRevisionId);
                             SAFE_RELEASE(device);
                         }
                         else
@@ -2598,7 +2599,7 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
 
 #if !defined(XBOX)
         // anything below LOW preset is not supported and we will exit
-        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_VERYLOW)
         {
             // remove device and any memory we allocated in just above as this is the first function called
             // when initializing the forge
@@ -2608,7 +2609,7 @@ void d3d12_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer
             LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
 
             // have the condition in the assert as well so its cleared when the assert message box appears
-            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW); //-V547
+            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_VERYLOW); //-V547
 
             // return NULL pRenderer so that client can gracefully handle exit
             // This is better than exiting from here in case client has allocated memory or has fallbacks

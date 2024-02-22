@@ -1307,14 +1307,14 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
                     gpuDesc[gpuCount].mVendorId = desc.VendorId;
                     // convert Revision Id
                     gpuDesc[gpuCount].mRevisionId = desc.Revision;
-
-                    // get preset for current gpu description
-                    gpuDesc[gpuCount].mPreset =
-                        getGPUPresetLevel(gpuDesc[gpuCount].mVendorId, gpuDesc[gpuCount].mDeviceId, gpuDesc[gpuCount].mRevisionId);
-
                     // save gpu name (Some situtations this can show description instead of name)
                     // char sName[MAX_PATH];
                     wcstombs(gpuDesc[gpuCount].mName, desc.Description, FS_MAX_PATH);
+
+                    // get preset for current gpu description
+                    gpuDesc[gpuCount].mPreset = getGPUPresetLevel(getGPUVendorName(gpuDesc[gpuCount].mVendorId), gpuDesc[gpuCount].mName,
+                                                                  gpuDesc[gpuCount].mDeviceId, gpuDesc[gpuCount].mRevisionId);
+
                     ++gpuCount;
                     SAFE_RELEASE(device);
 
@@ -1462,7 +1462,7 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
         }
 
         // anything below LOW preset is not supported and we will exit
-        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_LOW)
+        if (pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel < GPU_PRESET_VERYLOW)
         {
             // remove device and any memory we allocated in just above as this is the first function called
             // when initializing the forge
@@ -1472,7 +1472,7 @@ void d3d11_initRenderer(const char* appName, const RendererDesc* settings, Rende
             LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
 
             // have the condition in the assert as well so its cleared when the assert message box appears
-            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_LOW); //-V547
+            ASSERT(pRenderer->pGpu->mSettings.mGpuVendorPreset.mPresetLevel >= GPU_PRESET_VERYLOW); //-V547
 
             // return NULL pRenderer so that client can gracefully handle exit
             // This is better than exiting from here in case client has allocated memory or has fallbacks
