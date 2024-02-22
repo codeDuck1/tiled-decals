@@ -4263,7 +4263,34 @@ void ProfileDumpHtml(ProfileWriteCallback CB, void* Handle, int nMaxFrames, cons
 }
 #endif
 
-void ProfileWriteFile(void* Handle, size_t nSize, const char* pData) { fsWriteToStream((FileStream*)Handle, pData, nSize); }
+struct ProfileWriteFileData
+{
+    bstring    mBuffer;
+    FileStream mStream;
+};
+
+static void ProfileWriteFileFlush(ProfileWriteFileData* data)
+{
+    const size_t length = (size_t)blength(&data->mBuffer);
+    if (length > 0)
+    {
+        const char* bufData = bdata(&data->mBuffer);
+        VERIFY(fsWriteToStream(&data->mStream, bufData, length) == length);
+        btrunc(&data->mBuffer, 0); // Clear the buffer
+    }
+}
+
+void ProfileWriteFile(void* Handle, size_t nSize, const char* pData)
+{
+    ProfileWriteFileData* data = (ProfileWriteFileData*)Handle;
+    bcatblk(&data->mBuffer, pData, (int)nSize);
+
+    if (blength(&data->mBuffer) > 4096)
+    {
+        // Buffer is sufficiently big, flush it to disk
+        ProfileWriteFileFlush(data);
+    }
+}
 
 void ProfileDumpToFile(Renderer* pRenderer)
 {
@@ -4273,16 +4300,19 @@ void ProfileDumpToFile(Renderer* pRenderer)
     MutexLock lock(ProfileMutex());
     Profile&  S = g_Profile;
 
-    FileStream fh = {};
-    if (fsOpenStreamFromPath(RD_LOG, S.DumpFile, FM_WRITE, &fh))
+    ProfileWriteFileData data = {};
+    data.mBuffer = bempty();
+    if (fsOpenStreamFromPath(RD_LOG, S.DumpFile, FM_WRITE, &data.mStream))
     {
         if (S.eDumpType == ProfileDumpTypeHtml)
-            ProfileDumpHtml(ProfileWriteFile, &fh, S.nDumpFrames, 0);
+            ProfileDumpHtml(ProfileWriteFile, &data, S.nDumpFrames, 0);
         else if (S.eDumpType == ProfileDumpTypeCsv)
-            ProfileDumpCsv(ProfileWriteFile, &fh, S.nDumpFrames);
+            ProfileDumpCsv(ProfileWriteFile, &data, S.nDumpFrames);
 
-        fsCloseStream(&fh);
+        ProfileWriteFileFlush(&data);
+        fsCloseStream(&data.mStream);
     }
+    bdestroy(&data.mBuffer);
 }
 
 void dumpProfileData(const char* appName, uint32_t nMaxFrames)
@@ -4301,12 +4331,15 @@ void dumpProfileData(const char* appName, uint32_t nMaxFrames)
 
     char name[256] = {};
     snprintf(name, sizeof(name), "%s%s", appName, time);
-    FileStream fh = {};
-    if (fsOpenStreamFromPath(RD_LOG, name, FM_WRITE, &fh))
+    ProfileWriteFileData data = {};
+    data.mBuffer = bempty();
+    if (fsOpenStreamFromPath(RD_LOG, name, FM_WRITE, &data.mStream))
     {
-        ProfileDumpHtml(ProfileWriteFile, &fh, nMaxFrames, 0);
-        fsCloseStream(&fh);
+        ProfileDumpHtml(ProfileWriteFile, &data, nMaxFrames, 0);
+        ProfileWriteFileFlush(&data);
+        fsCloseStream(&data.mStream);
     }
+    bdestroy(&data.mBuffer);
 }
 
 void dumpBenchmarkData(IApp::Settings* pSettings, const char* outFilename, const char* appName)
