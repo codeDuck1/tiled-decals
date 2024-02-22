@@ -1985,24 +1985,10 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
     if (pTextureCopy.pWaitSemaphore)
         arrpush(pCopyEngine->mWaitSemaphores, pTextureCopy.pWaitSemaphore);
 
-#if defined(VULKAN)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
-    {
-        TextureBarrier barrier = { texture, pTextureCopy.mTextureState, RESOURCE_STATE_COPY_SOURCE };
-        barrier.mAcquire = 1;
-        barrier.mQueueType = pTextureCopy.mQueueType;
-        cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-    }
-#endif
-#if defined(DIRECT3D12)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
-    {
-        TextureBarrier barrier = { texture, pTextureCopy.mTextureState, RESOURCE_STATE_COPY_SOURCE };
-        barrier.mAcquire = 1;
-        barrier.mQueueType = pTextureCopy.mQueueType;
-        cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-    }
-#endif
+    TextureBarrier barrier = { texture, pTextureCopy.mTextureState, RESOURCE_STATE_COPY_SOURCE };
+    barrier.mAcquire = 1;
+    barrier.mQueueType = pTextureCopy.mQueueType;
+    cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
 
     uint32_t numBytes = 0;
     uint32_t rowBytes = 0;
@@ -2027,24 +2013,12 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
     subresourceDesc.mSlicePitch = subSlicePitch;
 #endif
     cmdCopySubresource(cmd, pTextureCopy.pBuffer, pTextureCopy.pTexture, &subresourceDesc);
-#if defined(DIRECT3D12)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D12)
-    {
-        TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_SOURCE, pTextureCopy.mTextureState };
-        barrier.mRelease = 1;
-        barrier.mQueueType = pTextureCopy.mQueueType;
-        cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-    }
-#endif
-#if defined(VULKAN)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
-    {
-        TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_SOURCE, pTextureCopy.mTextureState };
-        barrier.mRelease = 1;
-        barrier.mQueueType = pTextureCopy.mQueueType;
-        cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
-    }
-#endif
+
+    barrier = { texture, RESOURCE_STATE_COPY_SOURCE, pTextureCopy.mTextureState };
+    barrier.mRelease = 1;
+    barrier.mQueueType = pTextureCopy.mQueueType;
+    cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
+
     return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
 /************************************************************************/
