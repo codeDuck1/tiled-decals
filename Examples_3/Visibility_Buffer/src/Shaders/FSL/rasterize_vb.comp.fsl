@@ -1,0 +1,144 @@
+/*
+ * Copyright (c) 2017-2024 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#include "shader_defs.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
+RES(ByteBuffer, vertexPositionBuffer, UPDATE_FREQ_NONE, t0, binding = 11);
+RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t1, binding = 12);
+RES(Buffer(uint), indirectFilteredBatches, UPDATE_FREQ_PER_FRAME, t2, binding = 13);
+#if defined(METAL)
+RES(Buffer(uint), depthBuffer, UPDATE_FREQ_NONE, t3, binding = 14);
+#else
+RES(Tex2D(uint), depthBuffer, UPDATE_FREQ_NONE, t3, binding = 14);
+#endif
+
+RES(WTex2D(float4), vbOutput, UPDATE_FREQ_NONE, u2, binding = 16);
+
+PUSH_CONSTANT(RootConstantViewInfo, b0)
+{
+    DATA(uint, view, None);
+    DATA(int, targetWidth, None);
+    DATA(int, targetHeight, None);
+};
+
+#include "rasterizer.h.fsl"
+
+float4 LoadVertex(uint index)
+{
+    return float4(asfloat(LoadByte4(Get(vertexPositionBuffer), index * 12)).xyz, 1);
+}
+
+NUM_THREADS(RASTERIZE_BATCH_SIZE, 1, 1)
+void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId )
+{
+    INIT_MAIN;
+
+    // Get the information regarding the batch we are rasterizing.
+    uint alphaBit_triID_materialID = Get(indirectFilteredBatches)[BATCH_DISPATCH_ARGUMENTS_OFFSET + groupId.x];
+    uint maxTriangleID = (alphaBit_triID_materialID >> TRI_ID_LOW_BIT) & 0x000000FF; // Maximum number of triangles in this batch
+    uint geomSet = (alphaBit_triID_materialID >> ALPH_IS_LOW_BIT);
+
+    if (threadInGroupId.x > maxTriangleID)
+    {
+        RETURN();
+    }
+
+    // Get the primitive id and load its indices
+    uint primitiveId = groupId.x * RASTERIZE_BATCH_SIZE + threadInGroupId.x;
+    uint indices[3] = { 0, 0, 0 };
+    indices[0] = LoadByte(Get(filteredIndexBuffer), (primitiveId * 3 + 0) << 2);
+    indices[1] = LoadByte(Get(filteredIndexBuffer), (primitiveId * 3 + 1) << 2);
+    indices[2] = LoadByte(Get(filteredIndexBuffer), (primitiveId * 3 + 2) << 2);
+
+    // Load the vertices in model space
+    float4 verticesMS[3] =
+    {
+        LoadVertex(indices[0]),
+        LoadVertex(indices[1]),
+        LoadVertex(indices[2])
+    };
+
+    // Rasterize
+    {
+        // Get the render target dimensions, transformation matrix and the camera plane which is used for clipping
+        float2 targetTextureSize = float2(Get(targetWidth), Get(targetHeight));
+        float4x4 worldViewProjection = Get(transform)[Get(view)].mvp;
+        float2 cameraPlane = Get(transform)[Get(view)].cameraPlane;
+
+        float4 verticesCS[3];
+        float4 verticesSS[3];
+        
+        TransformVerticesToClippingSpace(verticesMS, worldViewProjection, verticesCS);
+
+        // Clip vertices, as otherwise we end up with artifacts.
+        bool p0Behind = verticesCS[0].z > cameraPlane.x;
+        bool p1Behind = verticesCS[1].z > cameraPlane.x;
+        bool p2Behind = verticesCS[2].z > cameraPlane.x;
+
+        if (p0Behind || p1Behind || p2Behind)
+        {
+            RETURN();
+        }
+
+        TransformVerticesToScreenSpace(verticesCS, targetTextureSize, verticesSS);
+        Triangle_t tri = SetupTriangle(verticesSS[0], verticesSS[1], verticesSS[2], geomSet, targetTextureSize);
+
+        if (tri.cull)
+        {
+            RETURN();
+        }
+        
+        uint vbId = GET_OUTPUT_VB_ID(threadInGroupId.x, groupId.x);
+        vbId |= (geomSet << ALPH_IS_LOW_BIT);
+        float4 unpackedVbId = unpackUnorm4x8(vbId);
+
+        RasterizeBegin(tri, w0, w1, w2, x, y);
+        {
+            int2 coord = int2(int(x), int(y));
+            if( coord.x >= Get(targetWidth) || coord.y >= Get(targetHeight)) continue;
+
+            #if defined(ORBIS) || defined(PROSPERO)
+                float depth = __invariant(w0 * verticesSS[0].z + w1 * verticesSS[1].z + w2 * verticesSS[2].z);
+                uint storedDepth = LoadTex2D(Get(depthBuffer), NO_SAMPLER, coord, 0).r;
+            #elif defined(METAL)
+                float depth = w0 * verticesSS[0].z + w1 * verticesSS[1].z + w2 * verticesSS[2].z;
+                uint storedDepth = Get(depthBuffer)[int(x) + int(y) * Get(targetWidth)];
+            #else
+                precise float depth = w0 * verticesSS[0].z + w1 * verticesSS[1].z + w2 * verticesSS[2].z;
+                uint storedDepth = LoadTex2D(Get(depthBuffer), NO_SAMPLER, coord, 0).r;
+            #endif
+
+            // Check if the depth is the same as the depth that was calculated in the depth pass.
+            if (storedDepth == asuint(depth))
+            {
+                Write2D(Get(vbOutput), coord, unpackedVbId);
+            }
+
+        }
+        RasterizeEnd(tri);
+    }
+
+    RETURN();
+}

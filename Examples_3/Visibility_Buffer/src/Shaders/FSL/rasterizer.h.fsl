@@ -1,0 +1,230 @@
+/*
+ * Copyright (c) 2017-2024 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+STATIC const float FloatMax = 3.402823466e+38;
+STATIC const float FloatMin = 1.175494351e-38;
+
+STATIC const uint SUBPIXEL_BITS = 8;
+STATIC const uint SUBPIXEL_MASK = 0xFF;
+STATIC const uint SUBPIXEL_SAMPLES = 1U << SUBPIXEL_BITS;
+
+#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/vb_shading_utilities.h.fsl"
+
+RES(SamplerState, textureSampler, UPDATE_FREQ_NONE, s0, binding = 20);
+#if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t6, binding = 21);
+#else
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t6, binding = 21);
+#endif
+
+// Convert model space vertices to clipping space
+#define TransformVerticesToClippingSpace(verticesMS, worldViewProjection, verticesCS) \
+{ \
+    verticesCS[0] = mul(worldViewProjection, verticesMS[0]); \
+    verticesCS[1] = mul(worldViewProjection, verticesMS[1]); \
+    verticesCS[2] = mul(worldViewProjection, verticesMS[2]); \
+}
+
+// Convert clipping space vertices to world space
+#define TransformVerticesToScreenSpace(verticesCS, targetTextureSize, verticesSS) \
+{ \
+	for (int i = 0; i < 3; i++) \
+	{ \
+		verticesSS[i] = verticesCS[i]; \
+        float inverseW = 1.0f / verticesSS[i].w; \
+        verticesSS[i].xyz *= inverseW; \
+        verticesSS[i].xy = (verticesSS[i].xy * float2(0.5, -0.5) + float2(0.5, 0.5)) * targetTextureSize; \
+    } \
+}
+
+/// Below functions are from our Software Rasterizer Unit test
+
+float Area(float2 v0, float2 v1, float2 v2)
+{
+	float2 e0 = v1 - v0;
+	float2 e1 = v2 - v0;
+	return e0.x * e1.y - e1.x * e0.y;
+}
+
+void EdgeFunction(float2 v0, float2 v1, float2 p, out(float) area, out(float2) dxdy)
+{
+	float2 e0 = v1 - v0;
+	float2 e1 = p - v0;
+	area = e0.x * e1.y - e1.x * e0.y;
+	dxdy = e0;
+}
+
+float3 EdgeVsScanline(float3 edgeY)
+{
+	float xx = edgeY.x == 0.0 ? FloatMax : (rcp(edgeY.x));
+	float yy = edgeY.y == 0.0 ? FloatMax : (rcp(edgeY.y));
+	float zz = edgeY.z == 0.0 ? FloatMax : (rcp(edgeY.z));
+
+	return float3(xx, yy, zz);
+}
+
+float EdgeRayX(float v0, float v1, float t)
+{
+	return v0 + (v1 - v0) * t;
+}
+
+float4 EdgeRayVsNearPlane(float4 v0CS, float4 v1CS, float near)
+{
+	float4 edgeRay = v1CS - v0CS;
+	float t = (near - v0CS.z) / edgeRay.z;
+	return float4(v0CS.xy + t * edgeRay.xy, near, v0CS.w + t * edgeRay.w);
+}
+
+struct Triangle_t
+{
+	float4 verticesSS0;
+	float4 verticesSS1;
+	float4 verticesSS2;
+
+	float2 minP;
+	float2 maxP;
+
+	float2 dxdy0;
+	float2 dxdy1;
+	float2 dxdy2;
+
+	float invArea;
+	float area0;
+	float area1;
+	float area2;
+
+	float3 edgeVsScanline;
+
+	bool isBackFace;
+	bool cull;
+};
+
+Triangle_t SetupTriangle(in(float4) verticesSS0, in(float4) verticesSS1, in(float4) verticesSS2, in(uint) geomSet, in(float2) targetTextureSize)
+{
+	Triangle_t tri;
+	tri.cull = false;
+	tri.verticesSS0 = verticesSS0;
+	tri.verticesSS1 = verticesSS1;
+	tri.verticesSS2 = verticesSS2;
+
+	// Get the minimum and maximum screen space coordinates of the vertices that making up the tri
+    tri.minP = min(min(verticesSS0.xy, verticesSS1.xy), verticesSS2.xy);
+	tri.maxP = max(max(verticesSS0.xy, verticesSS1.xy), verticesSS2.xy);
+
+	// Clamp the vertices with render target size
+    tri.minP = clamp(tri.minP, float2(0.0, 0.0), targetTextureSize);
+	tri.maxP = clamp(tri.maxP, float2(0.0, 0.0), targetTextureSize);
+        
+	// Align to the middle of the pixel
+    tri.minP = ceil(tri.minP - float2(0.5, 0.5)) + float2(0.5, 0.5);
+        
+	// Below is the code for scanline rasterization, borrowed from our Software Rasterizer
+    float area = Area(verticesSS0.xy, verticesSS1.xy, verticesSS2.xy);
+
+	tri.isBackFace = area <= 0;
+	// Check if it's a single sided geometry and we are rasterizing it's back face.
+	if (geomSet == 0 && tri.isBackFace)
+	{
+		tri.cull = true;
+        return tri;
+    }
+
+    tri.invArea = 1.0 / area;
+
+	EdgeFunction(verticesSS1.xy, verticesSS2.xy, tri.minP, tri.area0, tri.dxdy0);
+	EdgeFunction(verticesSS2.xy, verticesSS0.xy, tri.minP, tri.area1, tri.dxdy1);
+	EdgeFunction(verticesSS0.xy, verticesSS1.xy, tri.minP, tri.area2, tri.dxdy2);
+
+	tri.edgeVsScanline = EdgeVsScanline(float3(tri.dxdy0.y, tri.dxdy1.y, tri.dxdy2.y));
+	return tri;
+}
+
+#define RasterizeBegin(tri, w0, w1, w2, x, y) \
+	float area0 = tri.area0; \
+	float area1 = tri.area1; \
+	\
+	for (float y = tri.minP.y; y <= tri.maxP.y; y += 1.0) \
+	{ \
+		float3 yDiff = float3(y - tri.verticesSS1.y, y - tri.verticesSS2.y, y - tri.verticesSS0.y); \
+		float3 t = tri.edgeVsScanline * yDiff; \
+		\
+		float x0 = EdgeRayX(tri.verticesSS1.x, tri.verticesSS2.x, t.x); \
+		float x1 = EdgeRayX(tri.verticesSS2.x, tri.verticesSS0.x, t.y); \
+		float x2 = EdgeRayX(tri.verticesSS0.x, tri.verticesSS1.x, t.z); \
+		\
+		bool e0Test = (0.0 <= t.x && t.x <= 1.0); \
+		bool e1Test = (0.0 <= t.y && t.y <= 1.0); \
+		bool e2Test = (0.0 <= t.z && t.z <= 1.0); \
+		\
+		if ((!e0Test && !e1Test) || (!e1Test && !e2Test) || (!e2Test && !e0Test)) \
+		{ \
+			continue; \
+		} \
+		\
+		float candidate0 = e0Test ? x0 : lerp(x1, x2, 0.5); \
+		float candidate1 = e1Test ? x1 : lerp(x2, x0, 0.5); \
+		float candidate2 = e2Test ? x2 : lerp(x0, x1, 0.5); \
+		\
+		float xMin = min(candidate0, min(candidate1, candidate2)); \
+		float xMax = max(candidate0, max(candidate1, candidate2)); \
+		xMin = ceil(xMin - 0.5) - 0.5; \
+		xMax = ceil(xMax - 0.5) + 0.5; \
+		\
+		float xDiff = xMin - tri.minP.x; \
+		float area0tmp = area0 - tri.dxdy0.y * xDiff; \
+		float area1tmp = area1 - tri.dxdy1.y * xDiff; \
+		\
+        for (float x = xMin; x <= xMax; x += 1.0) \
+        { \
+			float w0 = area0tmp * tri.invArea; \
+			float w1 = area1tmp * tri.invArea; \
+			float w2 = 1.0 - w0 - w1; \
+			if (min(min(w0, w1), w2) >= -0.001) \
+			{
+
+#define RasterizeEnd(tri) \
+			} \
+			area0tmp -= tri.dxdy0.y; \
+			area1tmp -= tri.dxdy1.y; \
+		} \
+		area0 += tri.dxdy0.x; \
+		area1 += tri.dxdy1.x; \
+	}
+
+bool AlphaTest(in(BarycentricDeriv) derivatives, in(f3x2) texCoords, in(uint) materialID, in(float) linearZ)
+{
+	float3 attr0 = getRow0(texCoords);
+	float3 attr1 = getRow1(texCoords);
+	
+	float2 texCoord;
+	texCoord.x = InterpolateWithDeriv_float3(derivatives, attr0);
+	texCoord.y = InterpolateWithDeriv_float3(derivatives, attr1);
+
+	float4 diffuseColor;
+	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+		diffuseColor = SampleLvlTex2D(Get(diffuseMaps)[materialID], Get(textureSampler), texCoord, 0);
+	EndNonUniformResourceIndex();
+
+	return diffuseColor.a > 0.5;
+}

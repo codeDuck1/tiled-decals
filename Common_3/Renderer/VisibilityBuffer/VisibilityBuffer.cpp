@@ -21,7 +21,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"

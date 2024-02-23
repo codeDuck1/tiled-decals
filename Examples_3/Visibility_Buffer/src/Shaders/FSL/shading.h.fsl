@@ -164,7 +164,7 @@ float3 calculateIllumination(
 			offset = float2(offset.x * c + offset.y * s, offset.x * -s + offset.y * c);
 			offset *= shadowFilterSize;
 			float shadowMapValue = SampleLvlTex2D(pShadowMap, sh, posLS.xy + offset, 0).x;
-			shadowFactor += (shadowMapValue < posLS.z - 0.002 ? 0 : 1);
+			shadowFactor += (shadowMapValue > posLS.z + 0.002 ? 0 : 1);
 		}
 		shadowFactor *= NUM_SHADOW_SAMPLES_INV;
 #elif SHADOW == SHADOW_ESM
@@ -174,7 +174,6 @@ float3 calculateIllumination(
 		shadowFactor = calcESMShadowFactor(posLS, pShadowMap, sh, pEsmControl);
 #endif
 	}
-
 
 	float3 finalColor;
 

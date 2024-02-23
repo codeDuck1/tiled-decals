@@ -80,6 +80,8 @@ class Features(Enum):
     NO_AB = 5,
     ICB = 6, # indirect command
     VDP, = 7, # Vertex Draw Parameters
+    METAL_NO_FAST_MATH = 8,
+    METAL_NO_FP_CONTRACTIONS = 9,
 
 feature_mask = { f: [] for f in Features }
 feature_mask[Features.MULTIVIEW] = [Platforms.QUEST]

@@ -404,6 +404,8 @@ ivec4 _to4(in(int)   x)  { return ivec4(x, 0, 0, 0); }
 #define AtomicMax3D( DST, COORD, VALUE, ORIGINAL_VALUE ) ((ORIGINAL_VALUE) = imageAtomicMax((DST), ivec3((COORD).xyz), (VALUE)))
 #define AtomicMin(DST, VALUE) atomicMin(DST, VALUE)
 #define AtomicMax(DST, VALUE) atomicMax(DST, VALUE)
+#define AtomicMin2D(DST, COORD, VALUE) imageAtomicMin(DST, COORD, VALUE)
+#define AtomicMax2D(DST, COORD, VALUE) imageAtomicMax(DST, COORD, VALUE)
 
 #define UNROLL_N(X)
 #define UNROLL
