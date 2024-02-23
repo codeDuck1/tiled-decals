@@ -61,17 +61,26 @@
 #define MAX_TEMP_BUFFER_SIZE     30
 
 // Must be initialized with application's ui before drawing.
-Renderer*    pRendererRef = 0;
-UIComponent* pWidgetUIComponent = 0;
-UIComponent* pMenuUIComponent = 0;
-float        gGuiTransparency = 0.1f;
+Renderer*    pRendererRef = NULL;
+UIComponent* pWidgetUIComponent = NULL;
+UIComponent* pMenuUIComponent = NULL;
 
-bool        gProfilerWidgetUIEnabled = false;
-bool        gProfilerWidgetMenuUIEnabled = false;
-bool        gProfilerDrawingEnabled = true;
+float gGuiTransparency = 0.1f;
+
+bool gProfilerWidgetUIEnabled = false;
+bool gProfilerWidgetMenuUIEnabled = false;
+bool gProfilerDrawingEnabled = true;
+
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+UIComponent* pDriverMemTrackerUIComponent = NULL;
+bool         gDriverMemoryWidgetUIEnabled = false;
+#endif
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+UIComponent* pDeviceMemTrackerUIComponent = NULL;
+bool         gDeviceMemoryWidgetUIEnabled = false;
+#endif
+
 // UI.cpp
-extern bool gDriverMemoryWidgetUIEnabled;
-extern bool gDeviceMemoryWidgetUIEnabled;
 
 // To re-alloc all dynamic data when screen resize unloads it.
 bool   gUnloaded = true;
@@ -1987,17 +1996,46 @@ void initProfiler(ProfilerDesc* pDesc)
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "Toggle Profiler", &checkbox, WIDGET_TYPE_CHECKBOX));
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
-    CheckboxWidget driverMemoryCheckbox;
-    driverMemoryCheckbox.pData = &gDriverMemoryWidgetUIEnabled;
-    REGISTER_LUA_WIDGET(
-        uiCreateComponentWidget(pMenuUIComponent, "Toggle Driver Memory tracker", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
+    if (GetDriverMemoryAmount())
+    {
+        CheckboxWidget driverMemoryCheckbox;
+        driverMemoryCheckbox.pData = &gDriverMemoryWidgetUIEnabled;
+        UIWidget* widget =
+            uiCreateComponentWidget(pMenuUIComponent, "Toggle Driver Memory tracker", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX);
+        uiSetWidgetOnEditedCallback(widget, NULL,
+                                    [](void*) { pDriverMemTrackerUIComponent->mActive = !pDriverMemTrackerUIComponent->mActive; });
+
+        UIComponentDesc guiMenuDesc = {};
+        uiCreateComponent("Driver memory tracking", &guiMenuDesc, &pDriverMemTrackerUIComponent);
+        pDriverMemTrackerUIComponent->mActive = gDriverMemoryWidgetUIEnabled;
+        pDriverMemTrackerUIComponent->mFlags &= ~GUI_COMPONENT_FLAGS_START_COLLAPSED;
+        extern void  DrawDriverMemoryTrackingUI(void*);
+        CustomWidget trackerWidget = {};
+        trackerWidget.pCallback = DrawDriverMemoryTrackingUI;
+        uiCreateComponentWidget(pDriverMemTrackerUIComponent, "Custom", &trackerWidget, WIDGET_TYPE_CUSTOM);
+    }
 #endif
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
-    CheckboxWidget deviceMemoryCheckbox;
-    deviceMemoryCheckbox.pData = &gDeviceMemoryWidgetUIEnabled;
-    REGISTER_LUA_WIDGET(
-        uiCreateComponentWidget(pMenuUIComponent, "Toggle Device Memory tracker", &deviceMemoryCheckbox, WIDGET_TYPE_CHECKBOX));
+    if (GetDeviceMemoryAmount())
+    {
+        // Vulkan.cpp
+        CheckboxWidget deviceMemoryCheckbox;
+        deviceMemoryCheckbox.pData = &gDeviceMemoryWidgetUIEnabled;
+        UIWidget* widget =
+            uiCreateComponentWidget(pMenuUIComponent, "Toggle Device Memory tracker", &deviceMemoryCheckbox, WIDGET_TYPE_CHECKBOX);
+        uiSetWidgetOnEditedCallback(widget, NULL,
+                                    [](void*) { pDeviceMemTrackerUIComponent->mActive = !pDeviceMemTrackerUIComponent->mActive; });
+
+        UIComponentDesc guiMenuDesc = {};
+        uiCreateComponent("Device memory tracking", &guiMenuDesc, &pDeviceMemTrackerUIComponent);
+        pDeviceMemTrackerUIComponent->mActive = gDeviceMemoryWidgetUIEnabled;
+        pDeviceMemTrackerUIComponent->mFlags &= ~GUI_COMPONENT_FLAGS_START_COLLAPSED;
+        extern void  DrawDeviceMemoryReportUI(void*);
+        CustomWidget trackerWidget = {};
+        trackerWidget.pCallback = DrawDeviceMemoryReportUI;
+        uiCreateComponentWidget(pDeviceMemTrackerUIComponent, "Custom", &trackerWidget, WIDGET_TYPE_CUSTOM);
+    }
 #endif
 
     SeparatorWidget separator;
