@@ -1280,7 +1280,7 @@ static void processCollapsingHeaderWidget(UIWidget* pWidget)
 
     if (pOriginalWidget->mPreviousCollapsed != pOriginalWidget->mCollapsed)
     {
-        ImGui::SetNextItemOpen(!pOriginalWidget->mCollapsed);
+        ImGui::SetNextItemOpen(pOriginalWidget->mCollapsed);
         pOriginalWidget->mPreviousCollapsed = pOriginalWidget->mCollapsed;
     }
 
@@ -1371,6 +1371,11 @@ static void processButtonWidget(UIWidget* pWidget)
     COMPILE_ASSERT(sizeof(pWidget->pOnEdited) == sizeof(void*));
     bformat(&label, "%s##%p", pWidget->mLabel, (void*)pWidget->pOnEdited);
     ASSERT(!bownsdata(&label));
+
+    if (pWidget->mSameLine)
+    {
+        ImGui::SameLine();
+    }
 
     pWidget->mEdited = ImGui::Button((const char*)label.data);
     processWidgetCallbacks(pWidget);
@@ -2444,6 +2449,14 @@ void uiSetWidgetOnDeactivatedAfterEditCallback(UIWidget* pWidget, void* pUserDat
 
     pWidget->pOnDeactivatedAfterEditUserData = pUserData;
     pWidget->pOnDeactivatedAfterEdit = callback;
+#endif
+}
+
+/// Set whether or not a given UI Widget should be on the sameline than the previous one
+FORGE_API void uiSetSameLine(UIWidget* pGuiComponent, bool sameLine)
+{
+#ifdef ENABLE_FORGE_UI
+    pGuiComponent->mSameLine = sameLine;
 #endif
 }
 

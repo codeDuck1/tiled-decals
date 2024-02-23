@@ -11,6 +11,8 @@
     <VirtualDirectory Name="Ephemeris">
       <File Name="../../../../../Custom-Middleware/Ephemeris/src/Perlin.cpp"/>
       <File Name="../../../../../Custom-Middleware/Ephemeris/src/Perlin.h"/>
+      <File Name="../../../../../Custom-Middleware/Ephemeris/src/AppSettings.cpp"/>
+      <File Name="../../../../../Custom-Middleware/Ephemeris/src/AppSettings.h"/>
       <VirtualDirectory Name="Sky">
         <File Name="../../../../../Custom-Middleware/Ephemeris/Sky/src/Aurora.cpp"/>
         <File Name="../../../../../Custom-Middleware/Ephemeris/Sky/src/Aurora.h"/>

@@ -2811,6 +2811,8 @@ def TestAndroidProjects(benchmarkFrames, quest):
 	if not quest:
 		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
+		ephemeris_solutionPath = "./Examples_3/Ephemeris/Android_VisualStudio2019"
+		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
 
 	fileList = []
 
