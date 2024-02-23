@@ -900,14 +900,11 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
     if (FAILED(hr))
         LOGF(LogLevel::eERROR, "Failed to create D3D11 device and context.");
 
+    pRenderer->mDx11.pContext1 = NULL;
     hr = pRenderer->mDx11.pContext->QueryInterface(&pRenderer->mDx11.pContext1);
     if (SUCCEEDED(hr))
     {
         LOGF(LogLevel::eINFO, "Device supports ID3D11DeviceContext1.");
-    }
-    else
-    {
-        pRenderer->mDx11.pContext1 = NULL;
     }
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
@@ -928,6 +925,7 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 static void RemoveDevice(Renderer* pRenderer)
 {
+    SAFE_RELEASE(pRenderer->mDx11.pUserDefinedAnnotation);
     SAFE_RELEASE(pRenderer->mDx11.pContext1);
     SAFE_RELEASE(pRenderer->mDx11.pContext);
 #if defined(ENABLE_GRAPHICS_DEBUG) && !defined(ENABLE_NSIGHT_AFTERMATH)
@@ -943,7 +941,7 @@ static void RemoveDevice(Renderer* pRenderer)
 #else
         // Debug device is released first so report live objects don't show its ref as a warning.
         pDebugDevice->Release();
-        pDebugDevice->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL);
+        pDebugDevice->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
 #endif
     }
 #else

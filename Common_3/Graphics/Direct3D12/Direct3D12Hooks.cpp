@@ -53,11 +53,14 @@ void hook_post_init_renderer(Renderer*) {}
 
 void hook_post_remove_renderer(Renderer*) {}
 
+HRESULT WINAPI d3d12dll_DXGIGetDebugInterface1(UINT Flags, REFIID riid, void** ppFactory);
+
 void hook_enable_debug_layer(const RendererContextDesc* pDesc, RendererContext* pContext)
 {
     UNREF_PARAM(pContext);
 #if defined(ENABLE_GRAPHICS_DEBUG)
     pContext->mDx.pDebug->EnableDebugLayer();
+
     ID3D12Debug1* pDebug1 = NULL;
     if (SUCCEEDED(pContext->mDx.pDebug->QueryInterface(IID_PPV_ARGS(&pDebug1))))
     {
@@ -147,7 +150,8 @@ TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const
     IDXGIAdapter1* dxgiAdapter = NULL;
     CHECK_HRESULT(pRenderer->pContext->mDx.pDXGIFactory->EnumAdapters1(0, &dxgiAdapter));
     UINT         i = 0;
-    IDXGIOutput *currentOutput, *bestOutput;
+    IDXGIOutput* currentOutput = NULL;
+    IDXGIOutput* bestOutput = NULL;
     LONG         bestIntersection = -1;
     while (dxgiAdapter->EnumOutputs(i, &currentOutput) != DXGI_ERROR_NOT_FOUND)
     {
@@ -156,15 +160,24 @@ TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const
         LONG intersection = util_compute_intersection(windowBounds, desc.DesktopCoordinates);
         if (intersection > bestIntersection)
         {
+            SAFE_RELEASE(bestOutput);
             bestIntersection = intersection;
             bestOutput = currentOutput;
         }
+        else
+        {
+            SAFE_RELEASE(currentOutput);
+        }
         ++i;
     }
+    SAFE_RELEASE(dxgiAdapter);
+
     IDXGIOutput6* output6;
     CHECK_HRESULT(bestOutput->QueryInterface(IID_PPV_ARGS(&output6)));
     DXGI_OUTPUT_DESC1 desc1;
     CHECK_HRESULT(output6->GetDesc1(&desc1));
+    SAFE_RELEASE(output6);
+    SAFE_RELEASE(bestOutput);
     const bool outputSupportsHDR = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 == desc1.ColorSpace;
     if (outputSupportsHDR)
     {
