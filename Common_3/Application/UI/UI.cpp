@@ -129,9 +129,6 @@ typedef struct UserInterface
     bool mEnableRemoteUI = true;
 } UserInterface;
 
-bool gDriverMemoryWidgetUIEnabled = true;
-bool gDeviceMemoryWidgetUIEnabled = true;
-
 #if defined(ENABLE_FORGE_REMOTE_UI)
 extern void initRemoteAppServer(uint16_t port);
 extern void exitRemoteAppServer();
@@ -294,15 +291,10 @@ static void SetDefaultStyle()
 }
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
-static void DrawDriverMemoryTrackingUI()
+void DrawDriverMemoryTrackingUI(void*)
 {
     uint64_t totDriverMemory = GetDriverMemoryAmount();
     uint64_t totDriverAllocs = GetDriverAllocationsCount();
-
-    if (!totDriverMemory)
-    {
-        return;
-    }
 
     struct DriverMemoryEntry
     {
@@ -311,71 +303,71 @@ static void DrawDriverMemoryTrackingUI()
         uint64_t    mMemAllocs;
     };
 
-    // Add UI components
-    ImGuiWindowFlags windowFlags = ImGuiWindowFlags_AlwaysAutoResize;
-    if (ImGui::Begin("Driver memory tracking", NULL, windowFlags))
+    if (totDriverMemory == 0)
     {
-        static bool driverMemUsageShowKB = false;
-        ImGui::Checkbox("Driver Memory Show In Kilobytes", &driverMemUsageShowKB);
-        const char* memUnit = driverMemUsageShowKB ? "KB" : "MB";
-        size_t      memDivisor = driverMemUsageShowKB ? TF_KB : TF_MB;
-
-        if (ImGui::TreeNode("DriverMemoryTracking", "Total Driver Memory Usage: %zu %s | Alloc Count: %zu",
-                            (size_t)(totDriverMemory / memDivisor), memUnit, (size_t)totDriverAllocs))
-        {
-            // Gather all entries
-            DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
-
-            for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
-            {
-                entries[i].mName = GetTrackedObjectName(i);
-                entries[i].mMemAmount = GetDriverMemoryPerObject(i);
-                entries[i].mMemAllocs = GetDriverAllocationsPerObject(i);
-            }
-
-            // Sort entries by amount of memory
-            qsort(
-                entries, GetTrackedObjectTypeCount(), sizeof(DriverMemoryEntry),
-                +[](const void* lhs, const void* rhs)
-                {
-                    DriverMemoryEntry* pLhs = (DriverMemoryEntry*)lhs;
-                    DriverMemoryEntry* pRhs = (DriverMemoryEntry*)rhs;
-                    if (pLhs->mMemAmount == pRhs->mMemAmount)
-                        return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
-
-                    return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
-                });
-
-            const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
-            if (ImGui::BeginTable("DriverMemoryTrackingTable", 3, tableFlags))
-            {
-                for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
-                {
-                    float colors[2] = { 0.05f, 0.4f };
-                    ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::Text("%s", entries[type].mName);
-
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("Memory: %zu %s", (size_t)(entries[type].mMemAmount / memDivisor), memUnit);
-
-                    ImGui::TableSetColumnIndex(2);
-                    ImGui::Text("Alloc count: %zu", (size_t)entries[type].mMemAllocs);
-                    ImGui::PopStyleColor();
-                }
-                ImGui::EndTable();
-            }
-
-            ImGui::TreePop();
-        }
+        return;
     }
-    ImGui::End();
+
+    // Add UI components
+    static bool driverMemUsageShowKB = false;
+    ImGui::Checkbox("Driver Memory Show In Kilobytes", &driverMemUsageShowKB);
+    const char* memUnit = driverMemUsageShowKB ? "KB" : "MB";
+    size_t      memDivisor = driverMemUsageShowKB ? TF_KB : TF_MB;
+
+    if (ImGui::TreeNodeEx("DriverMemoryTracking", ImGuiTreeNodeFlags_DefaultOpen, "Total Driver Memory Usage: %zu %s | Alloc Count: %zu",
+                          (size_t)(totDriverMemory / memDivisor), memUnit, (size_t)totDriverAllocs))
+    {
+        // Gather all entries
+        DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
+
+        for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
+        {
+            entries[i].mName = GetTrackedObjectName(i);
+            entries[i].mMemAmount = GetDriverMemoryPerObject(i);
+            entries[i].mMemAllocs = GetDriverAllocationsPerObject(i);
+        }
+
+        // Sort entries by amount of memory
+        qsort(
+            entries, GetTrackedObjectTypeCount(), sizeof(DriverMemoryEntry),
+            +[](const void* lhs, const void* rhs)
+            {
+                DriverMemoryEntry* pLhs = (DriverMemoryEntry*)lhs;
+                DriverMemoryEntry* pRhs = (DriverMemoryEntry*)rhs;
+                if (pLhs->mMemAmount == pRhs->mMemAmount)
+                    return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
+
+                return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
+            });
+
+        const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
+        if (ImGui::BeginTable("DriverMemoryTrackingTable", 3, tableFlags))
+        {
+            for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
+            {
+                float colors[2] = { 0.05f, 0.4f };
+                ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::Text("%s", entries[type].mName);
+
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Text("Memory: %zu %s", (size_t)(entries[type].mMemAmount / memDivisor), memUnit);
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text("Alloc count: %zu", (size_t)entries[type].mMemAllocs);
+                ImGui::PopStyleColor();
+            }
+            ImGui::EndTable();
+        }
+
+        ImGui::TreePop();
+    }
 }
 #endif // GFX_DRIVER_MEMORY_TRACKING
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
-static void DrawDeviceMemoryReportUI()
+void DrawDeviceMemoryReportUI(void*)
 {
     struct DeviceMemoryEntry
     {
@@ -387,71 +379,65 @@ static void DrawDeviceMemoryReportUI()
     const uint64_t memReportTotalMemory = GetDeviceMemoryAmount();
     const uint64_t memReportTotalAllocCount = GetDeviceAllocationsCount();
 
-    if (!memReportTotalMemory)
+    if (memReportTotalMemory == 0)
     {
         return;
     }
 
-    ImGuiWindowFlags windowFlags = ImGuiWindowFlags_AlwaysAutoResize;
-    if (ImGui::Begin("Device memory report", NULL, windowFlags))
+    static bool memReportMemUsageShowKB = false;
+    ImGui::Checkbox("Memory Report EXT Memory Show In Kilobytes", &memReportMemUsageShowKB);
+    const char*  memUnit = memReportMemUsageShowKB ? "KB" : "MB";
+    const size_t memDivisor = memReportMemUsageShowKB ? TF_KB : TF_MB;
+
+    if (ImGui::TreeNodeEx("DeviceMemoryReport", ImGuiTreeNodeFlags_DefaultOpen, "Total GPU Memory: %zu %s | Alloc Count: %zu",
+                          memReportTotalMemory / memDivisor, memUnit, memReportTotalAllocCount))
     {
-        static bool memReportMemUsageShowKB = false;
-        ImGui::Checkbox("Memory Report EXT Memory Show In Kilobytes", &memReportMemUsageShowKB);
-        const char*  memUnit = memReportMemUsageShowKB ? "KB" : "MB";
-        const size_t memDivisor = memReportMemUsageShowKB ? TF_KB : TF_MB;
+        // Gather all entries
+        DeviceMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
 
-        if (ImGui::TreeNode("DeviceMemoryReport", "Total GPU Memory: %zu %s | Alloc Count: %zu", memReportTotalMemory / memDivisor, memUnit,
-                            memReportTotalAllocCount))
+        for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
         {
-            // Gather all entries
-            DeviceMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
-
-            for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
-            {
-                entries[i].mName = GetTrackedObjectName(i);
-                entries[i].mMemAmount = GetDeviceMemoryPerObject(i);
-                entries[i].mMemAllocs = GetDeviceAllocationsPerObject(i);
-            }
-
-            // Sort entries by amount of memory
-            qsort(
-                entries, GetTrackedObjectTypeCount(), sizeof(DeviceMemoryEntry),
-                +[](const void* lhs, const void* rhs)
-                {
-                    DeviceMemoryEntry* pLhs = (DeviceMemoryEntry*)lhs;
-                    DeviceMemoryEntry* pRhs = (DeviceMemoryEntry*)rhs;
-                    if (pLhs->mMemAmount == pRhs->mMemAmount)
-                        return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
-
-                    return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
-                });
-
-            const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
-            if (ImGui::BeginTable("DeviceMemoryTrackingTable", 3, tableFlags))
-            {
-                for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
-                {
-                    float colors[2] = { 0.05f, 0.4f };
-                    ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::Text("%s", entries[type].mName);
-
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::Text("Memory: %lu %s", entries[type].mMemAmount / memDivisor, memUnit);
-
-                    ImGui::TableSetColumnIndex(2);
-                    ImGui::Text("Alloc count: %lu", entries[type].mMemAllocs);
-                    ImGui::PopStyleColor();
-                }
-                ImGui::EndTable();
-            }
-
-            ImGui::TreePop();
+            entries[i].mName = GetTrackedObjectName(i);
+            entries[i].mMemAmount = GetDeviceMemoryPerObject(i);
+            entries[i].mMemAllocs = GetDeviceAllocationsPerObject(i);
         }
-    }
 
-    ImGui::End();
+        // Sort entries by amount of memory
+        qsort(
+            entries, GetTrackedObjectTypeCount(), sizeof(DeviceMemoryEntry),
+            +[](const void* lhs, const void* rhs)
+            {
+                DeviceMemoryEntry* pLhs = (DeviceMemoryEntry*)lhs;
+                DeviceMemoryEntry* pRhs = (DeviceMemoryEntry*)rhs;
+                if (pLhs->mMemAmount == pRhs->mMemAmount)
+                    return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
+
+                return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
+            });
+
+        const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
+        if (ImGui::BeginTable("DeviceMemoryTrackingTable", 3, tableFlags))
+        {
+            for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
+            {
+                float colors[2] = { 0.05f, 0.4f };
+                ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::Text("%s", entries[type].mName);
+
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Text("Memory: %lu %s", entries[type].mMemAmount / memDivisor, memUnit);
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text("Alloc count: %lu", entries[type].mMemAllocs);
+                ImGui::PopStyleColor();
+            }
+            ImGui::EndTable();
+        }
+
+        ImGui::TreePop();
+    }
 }
 #endif // GFX_DEVICE_MEMORY_TRACKING
 
@@ -2759,21 +2745,6 @@ void platformUpdateUserInterface(float deltaTime)
             ImGui::PopFont();
         }
     }
-
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-    if (gDriverMemoryWidgetUIEnabled)
-    {
-        DrawDriverMemoryTrackingUI();
-        ImGui::SetNextWindowPos({ ImGui::GetCursorPosX(), ImGui::GetCursorPosY() + 100.0f });
-    }
-#endif
-
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-    if (gDeviceMemoryWidgetUIEnabled)
-    {
-        DrawDeviceMemoryReportUI();
-    }
-#endif
 
     uiEndFrame();
 
