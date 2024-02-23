@@ -22,14 +22,11 @@
  * under the License.
 */
 
-#include "shader_defs.h.fsl"
-#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#ifndef _VB_CLEAR_BUFFERS_H
+#define _VB_CLEAR_BUFFERS_H
+
+
 #include "vb_resources.h.fsl"
 
-float4 PS_MAIN( PsInVBOpaque In, SV_PrimitiveID(uint) primitiveId )
-{
-    INIT_MAIN;
-    float4 Out;
-    Out = unpackUnorm4x8(GET_OUTPUT_VB_ID(getDrawID(), primitiveId));
-    RETURN(Out);
-}
+
+#endif //!_VB_CLEAR_BUFFERS_H

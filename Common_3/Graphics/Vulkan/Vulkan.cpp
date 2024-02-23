@@ -8176,6 +8176,11 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
     }
 
+    if (!hasDepth && !pDesc->mRenderTargetCount)
+    {
+        frameBufferHash = tf_mem_hash<uint32_t>(pDesc->mExtent, TF_ARRAY_COUNT(pDesc->mExtent), frameBufferHash);
+    }
+
     SampleCount sampleCount = SAMPLE_COUNT_1;
 
     // Need pointer to pointer in order to reassign hash map when it is resized

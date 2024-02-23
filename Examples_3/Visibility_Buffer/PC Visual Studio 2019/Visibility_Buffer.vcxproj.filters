@@ -1,100 +1,124 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Shaders\FSL">
-      <UniqueIdentifier>{b43b33bc-c6de-4cff-ba8b-3d2170161340}</UniqueIdentifier>
+    <Filter Include="Common_3\Renderer\VisibilityBuffer2">
+      <UniqueIdentifier>{728f07e9-bd07-4f1a-9402-10d2db344f83}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Shaders">
-      <UniqueIdentifier>{5b86c801-b383-4a3b-85ae-bb1f4a2152b7}</UniqueIdentifier>
+    <Filter Include="Common_3\Renderer">
+      <UniqueIdentifier>{5bca4137-7241-40d9-9b5f-f5f7c4533920}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3">
+      <UniqueIdentifier>{672c5fd0-e852-46ef-8c96-bb836e2aff71}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Examples_3\Visibility_Buffer\src">
+      <UniqueIdentifier>{bcb784dd-ed44-40fb-91c4-a771420ac6bf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Examples_3\Visibility_Buffer">
+      <UniqueIdentifier>{64271658-f472-45ec-bb80-f9acdc7e0230}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Examples_3">
+      <UniqueIdentifier>{804e8389-3cdb-431a-aee7-64f4050af4aa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Examples_3\Visibility_Buffer\src\Shaders\FSL">
+      <UniqueIdentifier>{7b6f4159-864c-4eb7-aedb-adaa2fca08b8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Examples_3\Visibility_Buffer\src\Shaders">
+      <UniqueIdentifier>{26ac5c02-8b48-4147-b041-bb7664f71ef9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
-    <ClCompile Include="..\src\Visibility_Buffer.cpp" />
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClCompile Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\VisibilityBuffer.cpp">
+      <Filter>Common_3\Renderer\VisibilityBuffer2</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
+      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\Visibility_Buffer.cpp">
+      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
+      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\vb_resources.h.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </ClInclude>
     <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\clear_light_clusters.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\clear_render_target.comp.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\cluster_lights.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\display.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\display.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\draw_bigTriangles.frag.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\draw_bigTriangles.vert.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\draw_bigTrianglesDepth.frag.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\godray.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\godray_blur.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\resolve.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+    <FSLShader Include="..\src\Shaders\FSL\rasterizer.h.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\resolve.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+    <FSLShader Include="..\src\Shaders\FSL\rasterize_vb.comp.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\rasterize_vb_depth.comp.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\triangle_filtering.comp.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_blitDepth.frag.fsl">
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.frag.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
-      <Filter>Shaders\FSL</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src\Shaders\FSL</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

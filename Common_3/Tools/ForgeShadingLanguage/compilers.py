@@ -248,6 +248,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params = '-sdk macosx metal '.split(' ')
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
+            
+            if Features.METAL_NO_FAST_MATH in binary.features:
+                params += ['-fno-fast-math']
+            if Features.METAL_NO_FP_CONTRACTIONS in binary.features:
+                params += ['-ffp-contract=off']
+            
             params += [f"-std=macos-metal{util_shadertarget_metal(platform, binary)}"]
             params += ['-Wno-unused-variable']
 
@@ -269,6 +275,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-mios-version-min=11.0']
                 params += ['-I', fsl_basepath]
                 params += ['-dD', src, '-o', compiled_filepath]
+            
+            if Features.METAL_NO_FAST_MATH in binary.features:
+                params += ['-fno-fast-math']
+            if Features.METAL_NO_FP_CONTRACTIONS in binary.features:
+                params += ['-ffp-contract=off']
+            
             params += [f"-std=ios-metal{util_shadertarget_metal(platform, binary)}"]
             params += ['-Wno-unused-variable']
 

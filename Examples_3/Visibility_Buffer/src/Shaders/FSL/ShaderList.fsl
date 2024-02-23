@@ -1,39 +1,5 @@
-// need to use FT_ICB for all shaders which will be used with indirect command buffers
-
-#vert FT_ICB shadow_pass.vert
-#include "shadow_pass.vert.fsl"
-#end
-
-#vert FT_ICB shadow_pass_alpha.vert
-#include "shadow_pass_alpha.vert.fsl"
-#end
-
-#frag FT_ICB shadow_pass_alpha.frag
-#include "shadow_pass_alpha.frag.fsl"
-#end
-
-#vert FT_PRIM_ID FT_ICB visibilityBuffer_pass.vert
-#include "visibilityBuffer_pass.vert.fsl"
-#end
-
-#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass.frag
-#include "visibilityBuffer_pass.frag.fsl"
-#end
-
-#vert FT_PRIM_ID FT_ICB visibilityBuffer_pass_alpha.vert
-#include "visibilityBuffer_pass_alpha.vert.fsl"
-#end
-
-#frag FT_PRIM_ID FT_ICB visibilityBuffer_pass_alpha.frag
-#include "visibilityBuffer_pass_alpha.frag.fsl"
-#end
-
 #comp triangle_filtering.comp
 #include "triangle_filtering.comp.fsl"
-#end
-
-#comp batch_compaction.comp
-#include "batch_compaction.comp.fsl"
 #end
 
 #comp clear_buffers.comp
@@ -44,11 +10,6 @@
 #comp triangle_filtering_icb.comp
 #define INDIRECT_COMMAND_BUFFER 1
 #include "triangle_filtering.comp.fsl"
-#end
-
-#comp batch_compaction_icb.comp
-#define INDIRECT_COMMAND_BUFFER 1
-#include "batch_compaction.comp.fsl"
 #end
 
 #comp clear_buffers_icb.comp
@@ -69,18 +30,8 @@
 #include "display.vert.fsl"
 #end
 
-#frag godray_SAMPLE_COUNT_1.frag
+#frag godray.frag
 #define SAMPLE_COUNT 1
-#include "godray.frag.fsl"
-#end
-
-#frag godray_SAMPLE_COUNT_2.frag
-#define SAMPLE_COUNT 2
-#include "godray.frag.fsl"
-#end
-
-#frag godray_SAMPLE_COUNT_4.frag
-#define SAMPLE_COUNT 4
 #include "godray.frag.fsl"
 #end
 
@@ -108,10 +59,6 @@
 #include "visibilityBuffer_shade.vert.fsl"
 #end
 
-#vert resolve.vert
-#include "resolve.vert.fsl"
-#end
-
 // We should have a better way of generating these
 #frag visibilityBuffer_shade_SAMPLE_1.frag
 #define SAMPLE_COUNT 1
@@ -123,37 +70,30 @@
 #include "visibilityBuffer_shade.frag.fsl"
 #end
 
-#frag visibilityBuffer_shade_SAMPLE_2.frag
-#define SAMPLE_COUNT 2
-#include "visibilityBuffer_shade.frag.fsl"
+#comp FT_METAL_NO_FAST_MATH rasterize_vb.comp
+#include "rasterize_vb.comp.fsl"
 #end
 
-#frag visibilityBuffer_shade_SAMPLE_2_AO.frag
-#define SAMPLE_COUNT 2
-#include "visibilityBuffer_shade.frag.fsl"
+#comp FT_METAL_NO_FAST_MATH rasterize_vb_depth.comp
+#include "rasterize_vb_depth.comp.fsl"
 #end
 
-#frag visibilityBuffer_shade_SAMPLE_4.frag
-#define SAMPLE_COUNT 4
-#include "visibilityBuffer_shade.frag.fsl"
+#frag visibilityBuffer_blitDepth.frag
+#include "visibilityBuffer_blitDepth.frag.fsl"
 #end
 
-#frag visibilityBuffer_shade_SAMPLE_4_AO.frag
-#define SAMPLE_COUNT 4
-#include "visibilityBuffer_shade.frag.fsl"
+#comp clear_render_target.comp
+#include "clear_render_target.comp.fsl"
 #end
 
-#frag resolve_SAMPLE_1.frag
-#define SAMPLE_COUNT 1
-#include "resolve.frag.fsl"
+#vert draw_bigTriangles.vert
+#include "draw_bigTriangles.vert.fsl"
 #end
 
-#frag resolve_SAMPLE_2.frag
-#define SAMPLE_COUNT 2
-#include "resolve.frag.fsl"
+#frag draw_bigTriangles.frag
+#include "draw_bigTriangles.frag.fsl"
 #end
 
-#frag resolve_SAMPLE_4.frag
-#define SAMPLE_COUNT 4
-#include "resolve.frag.fsl"
+#frag draw_bigTrianglesDepth.frag
+#include "draw_bigTrianglesDepth.frag.fsl"
 #end

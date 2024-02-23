@@ -25,10 +25,24 @@
 #ifndef vb_resources_h
 #define vb_resources_h
 
-RES(SamplerState, textureFilter, UPDATE_FREQ_NONE, s0, binding = 2);
-RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE], UPDATE_FREQ_NONE, t1, binding = 4);
-RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding=3);
-// RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t1, binding=4 + MAX_TEXTURE_UNITS * 3);
+RES(SamplerState, textureSampler, UPDATE_FREQ_NONE, s0, binding = 2);
+#if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  UPDATE_FREQ_NONE, t6, binding = 21);
+#else
+	RES(Tex2D(float4), diffuseMaps[INSTANCE_BUFFER_SIZE],  space4, t6, binding = 21);
+#endif
+
+RES(ByteBuffer, vertexPositionBuffer, UPDATE_FREQ_NONE, t0, binding = 11);
+RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t1, binding = 12);
+RES(Buffer(uint), indirectFilteredBatches, UPDATE_FREQ_PER_FRAME, t2, binding = 13);
+RES(ByteBuffer, vertexTexCoordBuffer, UPDATE_FREQ_NONE, t5, binding = 18);
+
+PUSH_CONSTANT(RootConstantViewInfo, b0)
+{
+	DATA(uint, view, None);
+    DATA(int, targetWidth, None);
+    DATA(int, targetHeight, None);
+};
 
 #if defined(INDIRECT_ROOT_CONSTANT)
 	PUSH_CONSTANT(indirectRootConstant, b1)
@@ -40,44 +54,6 @@ RES(Buffer(uint), indirectMaterialBuffer, UPDATE_FREQ_PER_FRAME, t0, binding=3);
     #define getDrawID() In.drawId
 #endif
 
-STRUCT(VsInShadowOpaque)
-{
-    DATA(float3, position, POSITION);
-};
-
-STRUCT(PsInShadowOpaque)
-{
-	DATA(float4, position, SV_Position);
-};
-
-STRUCT(VsInShadowAlphaTested)
-{
-    DATA(float3, position, POSITION);
-    DATA(uint, texCoord, TEXCOORD);
-};
-
-STRUCT(PsInShadowAlphaTested)
-{
-	DATA(float4, position, SV_Position);
-	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
-
-STRUCT(VsInVBOpaque)
-{
-    DATA(float3, position, POSITION);
-};
-
-STRUCT(PsInVBOpaque)
-{
-	DATA(float4, position, SV_Position);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
-};
-
 STRUCT(VsInVBAlphaTested)
 {
     DATA(float3, position, POSITION);
@@ -88,9 +64,8 @@ STRUCT(PsInVBAlphaTested)
 {
 	DATA(float4, position, SV_Position);
 	DATA(float2, texCoord, TEXCOORD0);
-#if !defined(INDIRECT_ROOT_CONSTANT)
-    DATA(FLAT(uint), drawId, TEXCOORD3);
-#endif
+	DATA(FLAT(uint), vbData, TEXCOORD1);
+	DATA(FLAT(uint), batchData, TEXCOORD2);
 };
 
 #endif /* vb_resources_h */

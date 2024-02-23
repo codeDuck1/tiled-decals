@@ -28,7 +28,7 @@
 //#define USE_RAY_DIFFERENTIALS
 
 #include "shading.h.fsl"
-#include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
+#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 // This shader loads draw / triangle Id per pixel and reconstruct interpolated vertex data.
 
@@ -68,9 +68,8 @@ RES(ByteBuffer, vertexTexCoord,      UPDATE_FREQ_NONE, t11, binding=1);
 RES(ByteBuffer, vertexNormal,        UPDATE_FREQ_NONE, t12, binding=2);
 RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t14, binding=4);
 
-RES(Buffer(uint), indirectMaterialBuffer,       UPDATE_FREQ_PER_FRAME, t15, binding=5);
-RES(Buffer(uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, t17, binding=9);
-RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t16, binding=6);
+RES(Buffer(uint), indirectFilteredBatches, UPDATE_FREQ_PER_FRAME, t15, binding = 15);
+RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t17, binding=6);
 RES(Buffer(LightData), lights,                  UPDATE_FREQ_NONE, t19, binding=11);
 
 RES(ByteBuffer, lightClustersCount, UPDATE_FREQ_PER_FRAME, t20, binding=12);
@@ -89,29 +88,22 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float4 visRaw = LoadTex2D(Get(vbTex), Get(depthSampler), uint2(In.position.xy), 0);
 #endif
 	// Unpack float4 render target data into uint to extract data
-	uint alphaBit_drawID_triID = packUnorm4x8(visRaw);
+	uint alphaBit_triID_batchID = packUnorm4x8(visRaw);
 
 	// Early exit if this pixel doesn't contain triangle data
-	if (alphaBit_drawID_triID == ~0u)
+	if (alphaBit_triID_batchID == ~0u)
 	{
 		discard;
 	}
 
 	// Extract packed data
-	uint drawID = (alphaBit_drawID_triID >> DRAW_ID_LOW_BIT) & 0x000000FF;
-	uint triangleID = (alphaBit_drawID_triID & PRIM_ID_MASK);
-	uint alpha1_opaque0 = (alphaBit_drawID_triID >> ALPH_IS_LOW_BIT);
+	uint triangleID = (alphaBit_triID_batchID >> TRI_ID_LOW_BIT) & 0x000000FF;
+	uint batchID = (alphaBit_triID_batchID & BATCH_ID_MASK);
+	uint alpha1_opaque0 = (alphaBit_triID_batchID >> ALPH_IS_LOW_BIT);
 
-	// This is the start vertex of the current draw batch
-	uint startIndexOffset = INDIRECT_DRAW_ARGUMENTS_START_INDEX_OFFSET;
-
-	// View is always 0, since only CAMERA_VIEW sets are stored
-	uint indirectStartElemIndex = GET_INDIRECT_DRAW_ELEM_INDEX(0, alpha1_opaque0, drawID * INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS + startIndexOffset);
-	uint startIndex = Get(indirectDrawArgs)[indirectStartElemIndex];
-
-	uint triIdx0 = (triangleID * 3 + 0) + startIndex;
-	uint triIdx1 = (triangleID * 3 + 1) + startIndex;
-	uint triIdx2 = (triangleID * 3 + 2) + startIndex;
+	uint triIdx0 = (batchID * RASTERIZE_BATCH_SIZE * 3 + triangleID * 3 + 0);
+	uint triIdx1 = (batchID * RASTERIZE_BATCH_SIZE * 3 + triangleID * 3 + 1);
+	uint triIdx2 = (batchID * RASTERIZE_BATCH_SIZE * 3 + triangleID * 3 + 2);
 
 	uint index0 = LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
 	uint index1 = LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
@@ -163,27 +155,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,position,positionDX,positionDY,
 												Get(camPos).xyz);
 #endif
-
-	/////////////LOAD///////////////////////////////
-	// BaseInstanceBuffer returns constant offset values
-	// The following value defines the maximum amount of indirect draw calls that will be 
-	// drawn at once. This value depends on the number of submeshes or individual objects 
-	// in the scene. Changing a scene will require to change this value accordingly.
-	// #define MAX_DRAWS_INDIRECT 300 
-	//
-	// These values are offsets used to point to the material data depending on the 
-	// type of geometry and on the culling view
-	// #define MATERIAL_BASE_ALPHA0 0
-	// #define MATERIAL_BASE_NOALPHA0 MAX_DRAWS_INDIRECT
-	// #define MATERIAL_BASE_ALPHA1 (MAX_DRAWS_INDIRECT*2)
-	// #define MATERIAL_BASE_NOALPHA1 (MAX_DRAWS_INDIRECT*3)
-	uint materialBaseSlot = BaseInstanceBuffer(alpha1_opaque0, VIEW_CAMERA);
-
-	// potential results for materialBaseSlot + drawID are
-	// 0 - 299 - shadow alpha
-	// 300 - 599 - shadow no alpha
-	// 600 - 899 - camera alpha
-	uint materialID = Get(indirectMaterialBuffer)[materialBaseSlot + drawID];
+	// Get the material id from the per batch indirection data buffer. 
+	uint batchData = Get(indirectFilteredBatches)[BATCH_DISPATCH_ARGUMENTS_OFFSET + batchID];
+	uint materialID = (batchData & MATERIAL_ID_MASK);
 
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);
