@@ -102,6 +102,9 @@
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\src\Perlin.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\src\AppSettings.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\Custom-Middleware\Ephemeris\Terrain\src\HeightData.cpp">
       <Filter>Terrain\src</Filter>
     </ClCompile>
@@ -157,6 +160,9 @@
       <Filter>src\EphemerisExample\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\src\Perlin.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\src\AppSettings.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Shaders\FSL\TerrainCommon.h">
@@ -292,6 +298,18 @@
       <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\PostProcessWithBlur.frag.fsl">
+      <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\RealTimeVolumetricCloud.comp.fsl">
+      <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\RealTimeVolumetricCloud.frag.fsl">
+      <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\RealTimeVolumetricCloudWithDepth.comp.fsl">
+      <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\RealTimeVolumetricCloudWithDepth.frag.fsl">
       <Filter>VolumetricClouds\resources\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Shaders\FSL\Reprojection.frag.fsl">
