@@ -1975,16 +1975,6 @@ public:
 
         exitResourceLoaderInterface(pRenderer);
 
-        /*
-         #ifdef _DEBUG
-         ID3D12DebugDevice *pDebugDevice = NULL;
-         pRenderer->pDevice->QueryInterface(&pDebugDevice);
-
-         pDebugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_IGNORE_INTERNAL);
-         pDebugDevice->Release();
-         #endif
-         */
-
         exitRenderer(pRenderer);
         pRenderer = NULL;
     }

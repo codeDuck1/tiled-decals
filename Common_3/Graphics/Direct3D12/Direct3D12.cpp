@@ -74,6 +74,10 @@
 #error "Windows is needed!"
 #endif
 
+#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+#include <dxgidebug.h>
+#endif
+
 //
 // C++ is the only language supported by D3D12:
 //   https://msdn.microsoft.com/en-us/library/windows/desktop/dn899120(v=vs.85).aspx
@@ -1254,12 +1258,15 @@ typedef HRESULT(WINAPI* PFN_D3D12_SerializeVersionedRootSignature)(const D3D12_V
 
 typedef HRESULT(WINAPI* PFN_DXGI_CreateDXGIFactory2)(UINT, REFIID riid, void** ppFactory);
 
+typedef HRESULT(WINAPI* PFN_DXGI_DXGIGetDebugInterface1)(UINT Flags, REFIID riid, _COM_Outptr_ void** pDebug);
+
 static bool                                      gD3D12dllInited = false;
 static PFN_D3D12_CREATE_DEVICE_FIXED             gPfnCreateDevice = NULL;
 static PFN_D3D12_GET_DEBUG_INTERFACE             gPfnGetDebugInterface = NULL;
 static PFN_D3D12_EnableExperimentalFeatures      gPfnEnableExperimentalFeatures = NULL;
 static PFN_D3D12_SerializeVersionedRootSignature gPfnSerializeVersionedRootSignature = NULL;
 static PFN_DXGI_CreateDXGIFactory2               gPfnCreateDXGIFactory2 = NULL;
+static PFN_DXGI_DXGIGetDebugInterface1           gPfnDXGIGetDebugInterface1 = NULL;
 static HMODULE                                   gD3D12dll = NULL;
 static HMODULE                                   gDXGIdll = NULL;
 
@@ -1281,6 +1288,7 @@ void d3d12dll_exit()
     if (gDXGIdll)
     {
         gPfnCreateDXGIFactory2 = NULL;
+        gPfnDXGIGetDebugInterface1 = NULL;
         FreeLibrary(gDXGIdll);
         gDXGIdll = NULL;
     }
@@ -1311,6 +1319,7 @@ bool d3d12dll_init()
     if (gDXGIdll)
     {
         gPfnCreateDXGIFactory2 = (PFN_DXGI_CreateDXGIFactory2)(GetProcAddress(gDXGIdll, "CreateDXGIFactory2"));
+        gPfnDXGIGetDebugInterface1 = (PFN_DXGI_DXGIGetDebugInterface1)(GetProcAddress(gDXGIdll, "DXGIGetDebugInterface1"));
     }
 
     gD3D12dllInited = gDXGIdll && gD3D12dll;
@@ -1375,6 +1384,17 @@ static HRESULT WINAPI d3d12dll_CreateDXGIFactory2(UINT Flags, REFIID riid, void*
     return DXGI_ERROR_UNSUPPORTED;
 #else
     return CreateDXGIFactory2(Flags, riid, ppFactory);
+#endif
+}
+
+HRESULT WINAPI d3d12dll_DXGIGetDebugInterface1(UINT Flags, REFIID riid, void** ppFactory) //-V835
+{                                                                                         //-V835
+#if defined(FORGE_D3D12_DYNAMIC_LOADING)
+    if (gPfnDXGIGetDebugInterface1)
+        return gPfnDXGIGetDebugInterface1(Flags, riid, ppFactory);
+    return DXGI_ERROR_UNSUPPORTED;
+#else
+    return DXGIGetDebugInterface1(Flags, riid, ppFactory);
 #endif
 }
 #endif
@@ -2356,21 +2376,7 @@ static void RemoveDevice(Renderer* pRenderer)
     SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
 #endif
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
-    ID3D12DebugDevice* pDebugDevice = NULL;
-    pRenderer->mDx.pDevice->QueryInterface(&pDebugDevice);
-
     SAFE_RELEASE(pRenderer->mDx.pDevice);
-
-    if (pDebugDevice)
-    {
-        // Debug device is released first so report live objects don't show its ref as a warning.
-        pDebugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_IGNORE_INTERNAL);
-        pDebugDevice->Release();
-    }
-#else
-    SAFE_RELEASE(pRenderer->mDx.pDevice);
-#endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
     DestroyAftermathTracker(&pRenderer->mAftermathTracker);
@@ -2432,6 +2438,17 @@ void ExitCommon(RendererContext* pContext)
 #if defined(USE_DRED)
     SAFE_RELEASE(pContext->pDredSettings);
 #endif
+
+#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+    IDXGIDebug1* dxgiDebug = NULL;
+    if (SUCCEEDED(d3d12dll_DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug))))
+    {
+        dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL,
+                                     DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_DETAIL | DXGI_DEBUG_RLO_SUMMARY | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
+        SAFE_RELEASE(dxgiDebug);
+    }
+#endif
+
     nvapiExit();
     agsExit();
     d3d12dll_exit();
@@ -3286,6 +3303,7 @@ void d3d12_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
 {
     UNREF_PARAM(pRenderer);
 
+    SAFE_RELEASE(pHeap->mDx.pHeap);
     SAFE_FREE(pHeap);
 }
 
