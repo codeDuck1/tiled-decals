@@ -1959,6 +1959,9 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             uint32_t mStrides[MAX_VERTEX_BINDINGS];
             uint32_t mFirstVertex;
 #endif
+#ifdef ENABLE_GRAPHICS_DEBUG
+            char mDebugMarker[MAX_DEBUG_NAME_LENGTH];
+#endif
         };
 #endif
 #if defined(DIRECT3D11)
@@ -3235,6 +3238,12 @@ typedef struct RendererContext
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
     };
+#endif
+#if defined(METAL)
+    struct
+    {
+        uint32_t mExtendedEncoderDebugReport : 1;
+    } mMtl;
 #endif
     GpuInfo  mGpus[MAX_MULTIPLE_GPUS];
     uint32_t mGpuCount;

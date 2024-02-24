@@ -274,6 +274,8 @@ void mtl_createShaderReflection(Renderer* pRenderer, Shader* shader, ShaderStage
 
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier);
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
+void util_set_debug_group(Cmd* pCmd);
+void util_unset_debug_group(Cmd* pCmd);
 
 // GPU frame time accessor for macOS and iOS
 #define GPU_FREQUENCY 1000000.0
@@ -1584,7 +1586,7 @@ uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
 
     if (error != nil)
     {
-        LOGF(LogLevel::eWARNING, "Could not create library for simple compute shader: %s", [[error localizedDescription] UTF8String]);
+        LOGF(LogLevel::eWARNING, "Could not create library for simple compute shader: %s", [error.description UTF8String]);
         return 0;
     }
 
@@ -1595,8 +1597,7 @@ uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
     id<MTLComputePipelineState> computePipelineState = [gpu newComputePipelineStateWithFunction:kernelFunction error:&error];
     if (error != nil)
     {
-        LOGF(LogLevel::eWARNING, "Could not create compute pipeline state for simple compute shader: %s",
-             [[error localizedDescription] UTF8String]);
+        LOGF(LogLevel::eWARNING, "Could not create compute pipeline state for simple compute shader: %s", [error.description UTF8String]);
         return 0;
     }
 
@@ -1917,7 +1918,7 @@ static uint64_t util_get_free_memory()
 
     if (host_statistics(hostPort, HOST_VM_INFO, (host_info_t)&vmStat, &hostSize) != KERN_SUCCESS)
     {
-        NSLog(@"Failed to fetch vm statistics");
+        LOGF(LogLevel::eERROR, "Failed to fetch vm statistics");
         return UINT64_MAX;
     }
 
@@ -2187,6 +2188,11 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
              pContext->mGpus[i].mSettings.mGpuVendorPreset.mGpuName);
     }
 
+    if (IOS14_RUNTIME)
+    {
+        pContext->mMtl.mExtendedEncoderDebugReport = true;
+    }
+
     *ppContext = pContext;
 }
 
@@ -2386,9 +2392,9 @@ void mtl_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
     ASSERT(pQueue);
 
     const char* queueNames[] = {
-        "GRAPHICS",
-        "TRANSFER",
-        "COMPUTE",
+        "GRAPHICS_QUEUE",
+        "TRANSFER_QUEUE",
+        "COMPUTE_QUEUE",
     };
     COMPILE_ASSERT(TF_ARRAY_COUNT(queueNames) == MAX_QUEUE_TYPE);
 
@@ -3671,7 +3677,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
                                                                                          error:&error];
     if (!pPipeline->pRenderPipelineState)
     {
-        LOGF(LogLevel::eERROR, "Failed to create render pipeline state, error:\n%s", [[error localizedDescription] UTF8String]);
+        LOGF(LogLevel::eERROR, "Failed to create render pipeline state, error:\n%s", [error.description UTF8String]);
         ASSERT(false);
         return;
     }
@@ -3733,7 +3739,7 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
                                                                                            error:&error];
     if (!pPipeline->pComputePipelineState)
     {
-        LOGF(LogLevel::eERROR, "Failed to create compute pipeline state, error:\n%s", [[error localizedDescription] UTF8String]);
+        LOGF(LogLevel::eERROR, "Failed to create compute pipeline state, error:\n%s", [error.description UTF8String]);
         SAFE_FREE(pPipeline);
         return;
     }
@@ -3861,7 +3867,27 @@ void mtl_beginCmd(Cmd* pCmd)
         pCmd->pBoundPipeline = NULL;
         pCmd->mBoundIndexBuffer = nil;
         pCmd->pLastFrameQuery = nil;
-        pCmd->pCommandBuffer = [pCmd->pQueue->pCommandQueue commandBuffer];
+#ifdef ENABLE_GRAPHICS_DEBUG
+        pCmd->mDebugMarker[0] = '\0';
+#endif
+
+        // 'mExtendedEncoderDebugReport' should be disabled already if current OS version is < IOS14_RUNTIME.
+        if (pCmd->pRenderer->pContext->mMtl.mExtendedEncoderDebugReport)
+        {
+            // Need this to supress '@available' warnings.
+            if (IOS14_RUNTIME)
+            {
+                // Enable command buffer to save additional info. on GPU runtime error..
+                MTLCommandBufferDescriptor* pDesc = [[MTLCommandBufferDescriptor alloc] init];
+                pDesc.errorOptions = MTLCommandBufferErrorOptionEncoderExecutionStatus;
+                pCmd->pCommandBuffer = [pCmd->pQueue->pCommandQueue commandBufferWithDescriptor:pDesc];
+            }
+        }
+        else
+        {
+            pCmd->pCommandBuffer = [pCmd->pQueue->pCommandQueue commandBuffer];
+        }
+
         [pCmd->pCommandBuffer setLabel:[pCmd->pQueue->pCommandQueue label]];
     }
 
@@ -4066,6 +4092,19 @@ void mtl_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
         util_end_current_encoders(pCmd, false);
         pCmd->pRenderEncoder = [pCmd->pCommandBuffer renderCommandEncoderWithDescriptor:renderPassDesc];
+
+#ifdef ENABLE_GRAPHICS_DEBUG
+        util_set_debug_group(pCmd);
+        if (pDesc->mRenderTargetCount)
+        {
+            pCmd->pRenderEncoder.label = pDesc->mRenderTargets[0].pRenderTarget->pTexture->pTexture.label;
+        }
+        else if (pDesc->mDepthStencil.pDepthStencil)
+        {
+            pCmd->pRenderEncoder.label = pDesc->mDepthStencil.pDepthStencil->pTexture->pTexture.label;
+        }
+#endif
+
         util_barrier_required(pCmd, QUEUE_TYPE_GRAPHICS); // apply the graphics barriers before flushing them
 
         util_set_heaps_graphics(pCmd);
@@ -4179,6 +4218,7 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
             {
                 util_end_current_encoders(pCmd, barrierRequired);
                 pCmd->pComputeEncoder = [pCmd->pCommandBuffer computeCommandEncoder];
+                util_set_debug_group(pCmd);
 
                 util_set_heaps_compute(pCmd);
             }
@@ -4522,6 +4562,7 @@ void mtl_cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint
             {
                 util_end_current_encoders(pCmd, false);
                 pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+                util_set_debug_group(pCmd);
                 util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
             }
 
@@ -4535,6 +4576,7 @@ void mtl_cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint
             {
                 util_end_current_encoders(pCmd, false);
                 pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+                util_set_debug_group(pCmd);
                 util_barrier_required(pCmd, QUEUE_TYPE_TRANSFER);
             }
             [pCmd->pBlitEncoder resetCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
@@ -4658,6 +4700,7 @@ void mtl_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer*
     {
         util_end_current_encoders(pCmd, false);
         pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+        util_set_debug_group(pCmd);
     }
 
     [pCmd->pBlitEncoder copyFromBuffer:pSrcBuffer->pBuffer
@@ -4703,6 +4746,7 @@ void mtl_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pIntermediat
     {
         util_end_current_encoders(pCmd, false);
         pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+        util_set_debug_group(pCmd);
     }
 
     // Copy to the texture's final subresource.
@@ -4728,6 +4772,7 @@ void mtl_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, co
     {
         util_end_current_encoders(pCmd, false);
         pCmd->pBlitEncoder = [pCmd->pCommandBuffer blitCommandEncoder];
+        util_set_debug_group(pCmd);
     }
 
     // Copy to the texture's final subresource.
@@ -4821,6 +4866,12 @@ void mtl_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
                         dispatch_semaphore_signal(completedFence->pSemaphore);
                     }
                 }
+
+                // Log any error that occurred while executing commands..
+                if (nil != buffer.error)
+                {
+                    LOGF(LogLevel::eERROR, "Failed to execute commands with error (%s)", [buffer.error.description UTF8String]);
+                }
             }];
         }
 
@@ -4893,6 +4944,7 @@ void mtl_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
         // after committing a command buffer no more commands can be encoded on it: create a new command buffer for future commands
         pSwapChain->presentCommandBuffer = [pQueue->pCommandQueue commandBuffer];
+        pSwapChain->presentCommandBuffer.label = @"PRESENT";
 
         [pSwapChain->presentCommandBuffer presentDrawable:pSwapChain->mMTKDrawable];
 
@@ -4962,27 +5014,13 @@ void getRawTextureHandle(Renderer* pRenderer, Texture* pTexture, void** ppHandle
 /************************************************************************/
 void mtl_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-    if (pCmd->pRenderEncoder)
-    {
-        [pCmd->pRenderEncoder pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
-    }
-    else
-    {
-        [pCmd->pCommandBuffer pushDebugGroup:[NSString stringWithFormat:@"%s", pName]];
-    }
+#ifdef ENABLE_GRAPHICS_DEBUG
+    snprintf(pCmd->mDebugMarker, MAX_DEBUG_NAME_LENGTH, "%s", pName);
+    util_set_debug_group(pCmd);
+#endif
 }
 
-void mtl_cmdEndDebugMarker(Cmd* pCmd)
-{
-    if (pCmd->pRenderEncoder)
-    {
-        [pCmd->pRenderEncoder popDebugGroup];
-    }
-    else
-    {
-        [pCmd->pCommandBuffer popDebugGroup];
-    }
-}
+void mtl_cmdEndDebugMarker(Cmd* pCmd) { util_unset_debug_group(pCmd); }
 
 void mtl_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
@@ -5458,6 +5496,47 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 
         pCmd->pQueue->mBarrierFlags = 0;
     }
+}
+
+void util_set_debug_group(Cmd* pCmd)
+{
+#ifdef ENABLE_GRAPHICS_DEBUG
+    if (pCmd->mDebugMarker[0] == '\0')
+    {
+        return;
+    }
+    if (nil != pCmd->pRenderEncoder)
+    {
+        [pCmd->pRenderEncoder pushDebugGroup:[NSString stringWithUTF8String:pCmd->mDebugMarker]];
+    }
+    else if (nil != pCmd->pComputeEncoder)
+    {
+        [pCmd->pComputeEncoder pushDebugGroup:[NSString stringWithUTF8String:pCmd->mDebugMarker]];
+    }
+    if (nil != pCmd->pBlitEncoder)
+    {
+        [pCmd->pBlitEncoder pushDebugGroup:[NSString stringWithUTF8String:pCmd->mDebugMarker]];
+    }
+#endif
+}
+
+void util_unset_debug_group(Cmd* pCmd)
+{
+#ifdef ENABLE_GRAPHICS_DEBUG
+    pCmd->mDebugMarker[0] = '\0';
+    if (nil != pCmd->pRenderEncoder)
+    {
+        [pCmd->pRenderEncoder popDebugGroup];
+    }
+    else if (nil != pCmd->pComputeEncoder)
+    {
+        [pCmd->pComputeEncoder popDebugGroup];
+    }
+    if (nil != pCmd->pBlitEncoder)
+    {
+        [pCmd->pBlitEncoder popDebugGroup];
+    }
+#endif
 }
 
 void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, const bool isRT, uint32_t pixelFormat,
