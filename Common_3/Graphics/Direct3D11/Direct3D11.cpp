@@ -215,6 +215,7 @@ void d3d11dll_exit()
 #if defined(FORGE_D3D11_DYNAMIC_LOADING)
     if (gD3D11dll)
     {
+        LOGF(LogLevel::eINFO, "Unloading d3d11.dll");
         gPfnD3D11dllCreateDevice = NULL;
         FreeLibrary(gD3D11dll);
         gD3D11dll = NULL;
@@ -222,6 +223,7 @@ void d3d11dll_exit()
 
     if (gDXGIdll)
     {
+        LOGF(LogLevel::eINFO, "Unloading dxgi.dll");
         gPfnD3D11dllCreateDXGIFactory1 = NULL;
         FreeLibrary(gDXGIdll);
         gDXGIdll = NULL;
@@ -237,12 +239,14 @@ bool d3d11dll_init()
     if (gD3D11dllInited)
         return true;
 
+    LOGF(LogLevel::eINFO, "Loading d3d11.dll");
     gD3D11dll = LoadLibraryExA("d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (gD3D11dll)
     {
         gPfnD3D11dllCreateDevice = (PFN_D3D11_CREATE_DEVICE)(GetProcAddress(gD3D11dll, "D3D11CreateDevice"));
     }
 
+    LOGF(LogLevel::eINFO, "Loading dxgi.dll");
     gDXGIdll = LoadLibraryExA("dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (gDXGIdll)
     {
@@ -935,14 +939,13 @@ static void RemoveDevice(Renderer* pRenderer)
 
     if (pDebugDevice)
     {
-#if WINVER > _WIN32_WINNT_WINBLUE
+        LOGF(eWARNING, "Printing live D3D11 objects to the debugger output window...");
         pDebugDevice->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
         pDebugDevice->Release();
-#else
-        // Debug device is released first so report live objects don't show its ref as a warning.
-        pDebugDevice->Release();
-        pDebugDevice->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
-#endif
+    }
+    else
+    {
+        LOGF(eWARNING, "Unable to retrieve the D3D11 debug interface, cannot print live D3D11 objects.");
     }
 #else
     SAFE_RELEASE(pRenderer->mDx11.pDevice);

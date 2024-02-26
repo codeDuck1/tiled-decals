@@ -1277,6 +1277,7 @@ void d3d12dll_exit()
 #if defined(FORGE_D3D12_DYNAMIC_LOADING)
     if (gD3D12dll)
     {
+        LOGF(LogLevel::eINFO, "Unloading d3d12.dll");
         gPfnCreateDevice = NULL;
         gPfnGetDebugInterface = NULL;
         gPfnEnableExperimentalFeatures = NULL;
@@ -1287,6 +1288,7 @@ void d3d12dll_exit()
 
     if (gDXGIdll)
     {
+        LOGF(LogLevel::eINFO, "Unloading dxgi.dll");
         gPfnCreateDXGIFactory2 = NULL;
         gPfnDXGIGetDebugInterface1 = NULL;
         FreeLibrary(gDXGIdll);
@@ -1304,6 +1306,7 @@ bool d3d12dll_init()
     if (gD3D12dllInited)
         return true;
 
+    LOGF(LogLevel::eINFO, "Loading d3d12.dll");
     gD3D12dll = LoadLibraryExA("d3d12.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (gD3D12dll)
     {
@@ -1315,6 +1318,7 @@ bool d3d12dll_init()
             (PFN_D3D12_SerializeVersionedRootSignature)(GetProcAddress(gD3D12dll, "D3D12SerializeVersionedRootSignature"));
     }
 
+    LOGF(LogLevel::eINFO, "Loading dxgi.dll");
     gDXGIdll = LoadLibraryExA("dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (gDXGIdll)
     {
@@ -2443,9 +2447,15 @@ void ExitCommon(RendererContext* pContext)
     IDXGIDebug1* dxgiDebug = NULL;
     if (SUCCEEDED(d3d12dll_DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug))))
     {
+        LOGF(eWARNING, "Printing live D3D12 objects to the debugger output window...");
+
         dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL,
                                      DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_DETAIL | DXGI_DEBUG_RLO_SUMMARY | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
         SAFE_RELEASE(dxgiDebug);
+    }
+    else
+    {
+        LOGF(eWARNING, "Unable to retrieve the D3D12 DXGI debug interface, cannot print live D3D12 objects.");
     }
 #endif
 

@@ -858,8 +858,9 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 
 RET_CODE_NORMAL                 = 0x00
 RET_CODE_CRITICAL_ERROR         = 0xFF
-RET_CODE_SCREENSHOT_TEST_FAILED = 0x01
-RET_CODE_NO_LOG_FILE            = 0x02
+RET_CODE_WARNING                = 0x02
+
+RET_CODE_SCREENSHOT_TEST_FAILED = RET_CODE_CRITICAL_ERROR
 
 def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):	
 	errorOccured = False
@@ -1653,19 +1654,54 @@ def AppendToLogFilename(logName, stringToAppend):
 			print("Error Renaming {0} to {1}".format(logName, newLogName))
 			print(ex)
 
-def PrintWindowsLog(exeFilePath) -> bool:
+def GetWinDbgLogFile(exeFilePath) -> str:
 	logFile = GetLogFile(exeFilePath)
+	logFile = logFile[:-4]                  # Remove .log
+	logFile = f'{logFile}.exe.WinDbgX.log'  # Point at WinDbgX log
+	return logFile
+
+def PrintAndCheckWindowsLog(exeFilePath) -> int:
+	logFile = GetWinDbgLogFile(exeFilePath)
 	if not os.path.exists(logFile):
-		return False
+		print(f"Log file doesn't exist: {logFile}")
+		return RET_CODE_CRITICAL_ERROR
+	
+	hasException = False
+	hasValidationErrors = False
+	hasValidationWarnings = False
+	exitedCleanly = False
 
 	with open(logFile) as f:
 		for line in f:
 			print(line, end="")
 
-	return True
+			if ("D3D12 ERROR" in line) or ("D3D11 ERROR" in line):
+				hasValidationErrors = True
+			elif ("D3D12 WARNING" in line) or ("D3D11 WARNING" in line):
+				hasValidationWarnings = True
+			elif not ".echo [TF_PYBUILD_MARKER] " in line:
+				if "[TF_PYBUILD_MARKER] Hit exception" in line:
+					hasException = True
+				elif "[TF_PYBUILD_MARKER] Exiting process" in line:
+					exitedCleanly = True
+
+	if hasException:
+		print("WinDbg exception detected in log")
+		return RET_CODE_CRITICAL_ERROR
+	elif not exitedCleanly:
+		print("Couldn't find clean exit message in log")
+		return RET_CODE_CRITICAL_ERROR
+	elif hasValidationErrors:
+		print("D3D validation errors detected in log")
+		return RET_CODE_WARNING  # TEMP these really should be errors
+	elif hasValidationWarnings:
+		print("D3D validation warnings detected in log")
+		return RET_CODE_WARNING  # TEMP these probably should be errors
+	
+	return RET_CODE_NORMAL
 
 def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
-	errorOccured: bool = False
+	returnCode: int = RET_CODE_NORMAL
 	allScreenshotTestingPassed: bool = True
 	allLogsPresent: bool = True
 
@@ -1680,7 +1716,8 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			fileList.append(proj)
 
 	for proj in fileList:
-		if not ShouldRunStep(proj):
+		filename = proj.split(os.sep)[-1]
+		if not ShouldRunStep(filename[:-4]):
 			continue
 
 		basePath = os.getcwd()
@@ -1700,9 +1737,12 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		#change working directory to sln file
 		os.chdir(rootPath)
 
-		filename = proj.split(os.sep)[-1]
 		origFilename = filename
-		command = [filename]
+
+		# Run under WinDbgX
+		winDbgInitScript = os.path.join(currDir, "Jenkins\\windbg_init_script.txt")
+		command = ["WinDbgX", "-logo", f'{filename}.WinDbgX.log', "-v", "-c", f'$<{winDbgInitScript}']
+		command.append(filename)
 
 		isBuny: bool = "buny" in proj
 
@@ -1732,17 +1772,22 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			currentGpuRun = 0
 			resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
 			while resultGpu['running'] == True:
-				retCode = ExecuteTest(command, filename, False, resultGpu['lineMatch'])
+				ExecuteTest(command, filename, False, resultGpu['lineMatch'])
 				#rename log file to have gpu info in name
-				logPresent: bool = PrintWindowsLog(origFilename)
+				returnCode = PrintAndCheckWindowsLog(origFilename)
+				if returnCode == RET_CODE_CRITICAL_ERROR:
+					break
+
 				currentGpuRun += 1
 				AppendToLogFilename(origFilename.split(".")[0] + ".log", resultGpu['lineMatch'].split(";")[3])
 				resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
 		else:
-			retCode = ExecuteTest(command, filename,False)
-			logPresent: bool = PrintWindowsLog(origFilename)
+			ExecuteTest(command, filename,False)
+			returnCode = PrintAndCheckWindowsLog(origFilename)
 
-		leaksDetected: bool = FindMemoryLeaks(memleakFile)
+		# Check for memory leaks
+		if returnCode != RET_CODE_CRITICAL_ERROR and FindMemoryLeaks(memleakFile):
+			returnCode = RET_CODE_CRITICAL_ERROR
 
 		#strip ./ from path
 		utPath = os.path.dirname(proj)
@@ -1752,41 +1797,26 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		config = "Release" if "Release" in proj else "Debug"
 
 		# Test screenshots
-		screenshotTestingPassed: bool = TestScreenshots(basePath, utPath, config, False)
+		if returnCode != RET_CODE_CRITICAL_ERROR and not TestScreenshots(basePath, utPath, config, False):
+			returnCode = RET_CODE_CRITICAL_ERROR
 
-		if retCode == 0 and (leaksDetected or not logPresent or not screenshotTestingPassed):
-			reason: str = ""
-
-			if leaksDetected:
-				reason += "Memory Leaks;"
-				errorOccured = True
-			if not isBuny:
-				if not logPresent:
-					reason += " No log file found;"
-					allLogsPresent = False
-				if not screenshotTestingPassed:
-					reason += " Screenshot testing failed"
-					allScreenshotTestingPassed = False
+		if returnCode != RET_CODE_NORMAL:
+			reason: str = "Unknown error"
+			if returnCode == RET_CODE_WARNING:
+				reason = "warning"
+			elif returnCode == RET_CODE_CRITICAL_ERROR:
+				reason = "error"
                 
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
 
-		if retCode != 0:
-			errorOccured = True
-		elif benchmarkFrames > 0:
+		if returnCode != RET_CODE_CRITICAL_ERROR and benchmarkFrames > 0:
 			benchmarkData = RecordBenchmarkFilePath("Windows", origFilename.split(".")[0], ".")
 			print(benchmarkData)
 
 		os.chdir(currDir)
 
-	if errorOccured:
-		return RET_CODE_CRITICAL_ERROR
-	elif not allScreenshotTestingPassed:
-		return RET_CODE_SCREENSHOT_TEST_FAILED
-	elif not allLogsPresent:
-		return RET_CODE_NO_LOG_FILE
-	else:
-		return RET_CODE_NORMAL
+	return returnCode
 
 def GetGdkDir():
 	return os.environ['GameDK'] + 'bin\\'
