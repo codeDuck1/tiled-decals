@@ -2119,9 +2119,11 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
         }
 
         tf_free(pWidget->pWidget);
+        pWidget->pWidget = NULL;
     }
 
     tf_free(pWidget);
+    pWidget = NULL;
 }
 
 #endif // ENABLE_FORGE_UI
@@ -2539,16 +2541,6 @@ void platformExitUserInterface()
         tf_free(pUserInterface->mComponents[i]);
     }
     arrfree(pUserInterface->mComponents);
-
-    /************************************************************************/
-    // Remote Control
-    /************************************************************************/
-#if defined(ENABLE_FORGE_REMOTE_UI)
-    if (pUserInterface->mEnableRemoteUI)
-    {
-        exitRemoteAppServer();
-    }
-#endif
 
     ImGui::DestroyContext(pUserInterface->context);
 
@@ -3202,17 +3194,18 @@ void unloadUserInterface(uint32_t unloadType)
 void cmdDrawUserInterface(Cmd* pCmd, UserInterfaceDrawData* pUIDrawData)
 {
 #ifdef ENABLE_FORGE_UI
+
+#if defined(ENABLE_FORGE_REMOTE_UI)
+    bool removeDataAfterRendering = false;
+#else
     // Early return if UI rendering has been disabled
     if (!pUserInterface->mEnableRendering)
     {
         return;
     }
+#endif
 
     UserInterfaceDrawData localDrawData = {};
-
-#if defined(ENABLE_FORGE_REMOTE_UI)
-    bool removeDataAfterRendering = false;
-#endif
 
     if (!pUIDrawData)
     {
@@ -3232,6 +3225,15 @@ void cmdDrawUserInterface(Cmd* pCmd, UserInterfaceDrawData* pUIDrawData)
             ImDrawData* pImDrawData = ImGui::GetDrawData();
             fillDrawInformation(&localDrawData, pImDrawData);
             pUIDrawData = &localDrawData;
+        }
+
+        if (!pUserInterface->mEnableRendering)
+        {
+            if (removeDataAfterRendering)
+            {
+                removeUIDrawData(pUIDrawData);
+            }
+            return;
         }
 #else
         ImGui::SetCurrentContext(pUserInterface->context);
@@ -3407,7 +3409,12 @@ void uiOnButton(uint32_t actionId, bool press, const float2* pVec)
             pUserInterface->mActive = !pUserInterface->mActive;
         }
         break;
-
+    case UISystemInputActions::UI_ACTION_NAV_HIDE_UI_TOGGLE:
+        if (!press)
+        {
+            pUserInterface->mEnableRendering = !pUserInterface->mEnableRendering;
+        }
+        break;
     case UISystemInputActions::UI_ACTION_NAV_ACTIVATE:
         pUserInterface->mNavInputs[ImGuiNavInput_Activate] = (float)press;
         break;
