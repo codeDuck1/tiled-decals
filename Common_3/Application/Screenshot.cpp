@@ -56,11 +56,20 @@ extern PlatformParameters gPlatformParameters;
 bool gCaptureFlag = false;
 char gScreenshotName[FS_MAX_PATH] = "";
 
+#ifdef ENABLE_FORGE_REMOTE_UI
+extern bool remoteAppIsConnected();
+#endif // DEBUG
+
 // Hide or show the UI depending on the current state of gCaptureFlag
 void updateUIVisibility()
 {
     bool shouldShowUI = !gCaptureFlag;
-    uiToggleRendering(shouldShowUI);
+#ifdef ENABLE_FORGE_REMOTE_UI
+    if (!remoteAppIsConnected())
+#endif // ENABLE_FORGE_REMOTE_UI
+    {
+        uiToggleRendering(shouldShowUI);
+    }
     toggleProfilerDrawing(shouldShowUI);
 }
 
