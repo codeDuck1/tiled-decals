@@ -23,40 +23,22 @@
 */
 
 #include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "shader_defs.h.fsl"
+#include "vb_resources.h.fsl"
 
-#if defined(METAL)
-RES(Buffer(uint), vbDepth, UPDATE_FREQ_NONE, t0, binding = 0);
-#else
-RES(Tex2D(uint), vbDepth, UPDATE_FREQ_NONE, t0, binding = 0);
-#endif
+PS_ZORDER_EARLYZ()
 
-STRUCT(VSOutput)
+void PS_MAIN( PsInShadowAlphaTested In )
 {
-	DATA(float4, position, SV_Position);
-	DATA(float2, screenPos, TEXCOORD0);
-};
+    INIT_MAIN;
+    uint matBaseSlot = BaseInstanceBuffer(GEOMSET_ALPHA_CUTOUT, VIEW_SHADOW); //1 is camera view, 0 is shadow map view
+    uint materialID = Get(indirectMaterialBuffer)[matBaseSlot + getDrawID()];
 
-STRUCT(PSOutput)
-{
-	DATA(float, depth, SV_Depth);
-};
+    float alpha = 0.0f;
+    BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
+		alpha = SampleTex2D(Get(diffuseMaps)[materialID], Get(textureFilter), In.texCoord).a;
+    EndNonUniformResourceIndex();
 
-PUSH_CONSTANT(RootConstant, b0)
-{
-    DATA(int, width, None);
-};
-
-PSOutput PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
-{
-	INIT_MAIN;
-
-	PSOutput Out;
- 
- #if defined(METAL)
-	Out.depth = asfloat(Get(vbDepth)[int(In.position.x) + int(In.position.y) * Get(width)]);
-#else
-    Out.depth = asfloat(LoadTex2D(Get(vbDepth), NO_SAMPLER, uint2(In.position.xy), 0).r);
-#endif
-
-	RETURN(Out);
+    clip(alpha - 0.5f);
+    RETURN();
 }

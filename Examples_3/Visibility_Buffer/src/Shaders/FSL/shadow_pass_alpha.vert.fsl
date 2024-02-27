@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2017-2024 The Forge Interactive Inc.
  * 
@@ -23,40 +22,16 @@
  * under the License.
 */
 
-#include "shader_defs.h.fsl"
 #include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
 
-#if defined(METAL)
-RES(RWBuffer(uint), depthBufferRW, UPDATE_FREQ_NONE, u1, binding = 10);
-#else
-RES(RWTex2D(uint), depthBufferRW, UPDATE_FREQ_NONE, u1, binding = 10);
-#endif
-
-void PS_MAIN( PsInVBAlphaTested In )
+PsInShadowAlphaTested VS_MAIN( VsInShadowAlphaTested In, SV_InstanceID(uint) instanceId )
 {
-    INIT_MAIN;
-
-    uint batchData = In.batchData;
-    uint materialID = (batchData & MATERIAL_ID_MASK);
-	uint geomSet = (batchData >> ALPH_IS_LOW_BIT);
-
-    if (geomSet == 1)
-    {
-        float alpha = 0.0f;
-        BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		    alpha = SampleTex2D(Get(diffuseMaps)[materialID], Get(textureSampler), In.texCoord).a;
-        EndNonUniformResourceIndex();
-        clip(alpha - 0.5f);
-    }
-
-    #if defined(METAL)
-        int coord = int(In.position.x) + int(In.position.y) * Get(targetWidth);
-    #else
-        int2 coord = int2(int(In.position.x), int(In.position.y));
-    #endif
-
-    AtomicMax2D(Get(depthBufferRW), coord, asuint(In.position.z));
-
-    RETURN();
+	INIT_MAIN;
+	PsInShadowAlphaTested Out;
+    Out.position = mul(Get(transform)[VIEW_SHADOW].mvp, float4(In.position, 1.0f));
+    Out.texCoord = unpack2Floats(In.texCoord);
+    SET_DRAW_ID(Out, drawId, instanceId);
+    RETURN(Out);
 }

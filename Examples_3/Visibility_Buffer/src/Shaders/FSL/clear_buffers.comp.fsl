@@ -23,29 +23,20 @@
 */
 
 #include "shader_defs.h.fsl"
-#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/clear_buffers.h.fsl"
+#include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/clear_buffers.h.fsl"
 
-NUM_THREADS(1, 1, 1)
+NUM_THREADS(CLEAR_THREAD_COUNT, 1, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 {
 	INIT_MAIN;
+    if (threadID.x >= MAX_DRAWS_INDIRECT - 1)
+        return;
+
+	ClearUncompactedDrawArgsBuffer(threadID.x);
 
     if (threadID.x == 0)
     {
-       UNROLL_N(NUM_CULLING_VIEWPORTS)
-       for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
-       {
-           // IndirectDispatchArguments
-           Get(indirectFilteredBatches)[i][0] = 0;
-           Get(indirectFilteredBatches)[i][1] = 1;
-           Get(indirectFilteredBatches)[i][2] = 1;
-
-           // IndirectDrawArguments
-           Get(indirectFilteredBatches)[i][HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET] = 0;
-           Get(indirectFilteredBatches)[i][HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET + 1] = 1;
-           Get(indirectFilteredBatches)[i][HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET + 2] = 0;
-           Get(indirectFilteredBatches)[i][HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET + 3] = 0;
-       }
+	   ClearIndirectDrawArgsBuffer();
     }
 	RETURN();
 }
