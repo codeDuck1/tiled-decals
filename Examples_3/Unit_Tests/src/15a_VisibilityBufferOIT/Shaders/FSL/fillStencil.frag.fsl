@@ -22,17 +22,11 @@
  * under the License.
 */
 
-#include "shaderDefs.h.fsl"
+#include "vrs_resources.h.fsl"
+#include "shader_defs.h.fsl"
 
 RES(Tex2D(float4), prevFrameTex, UPDATE_FREQ_NONE, t0, binding = 0);
-RES(Tex2DMS(float2, SAMPLE_COUNT), velocityTex, UPDATE_FREQ_NONE, t1, binding = 1);
-RES(Tex2DMS(uint, SAMPLE_COUNT), prevHistoryTex, UPDATE_FREQ_NONE, t2, binding = 2);
-
-PUSH_CONSTANT(cbRootConstant, b0)
-{
-    DATA(int, width, None);
-    DATA(int, height, None);
-};
+RES(Tex2DMS(uint, SAMPLE_COUNT), prevHistoryTex, UPDATE_FREQ_NONE, t2, binding = 1);
 
 STRUCT(PsIn)
 {
@@ -93,12 +87,15 @@ uint calcRate1Sample(float qualityThreshold, float black,
 uint calcRate4Samples(int2 pixelPos, float qualityThreshold, float black)
 {
 	float colors[4][4];
+	uint windowWidth = uint(Get(cullingViewports)[VIEW_CAMERA].windowSize.x);
+	uint windowHeight = uint(Get(cullingViewports)[VIEW_CAMERA].windowSize.y);
+
 	for(int yOffset=-1; yOffset<=2; yOffset++)
 	{
 		for(int xOffset=-1; xOffset<=2; xOffset++)
 		{
 			int2 samplePos = (pixelPos*2) + int2(xOffset, yOffset);
-			samplePos = clamp(samplePos, int2(1, 1), int2(Get(width)-2, Get(height)-2));
+			samplePos = clamp(samplePos, int2(1, 1), int2(windowWidth-2, windowHeight-2));
 
 			colors[xOffset+1][yOffset+1] = samplePrevFrameLuma(samplePos);
 		}
@@ -130,7 +127,7 @@ uint calcRate4Samples(int2 pixelPos, float qualityThreshold, float black)
 		{
 			int yOffset=2;
 			int2 samplePos = (pixelPos*2) + int2(xOffset, yOffset);
-			samplePos = clamp(samplePos, int2(1, 1), int2(Get(width)-2, Get(height)-2));
+			samplePos = clamp(samplePos, int2(1, 1), int2(windowWidth-2, windowHeight-2));
 			colors[xOffset+1][yOffset+1] = samplePrevFrameLuma(samplePos);
 		}
 	}
@@ -153,8 +150,7 @@ PSOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i)
 #endif
 
 	int2 pixelPos = int2(In.position.xy);
-	float2 vel = LoadTex2DMS(Get(velocityTex), NO_SAMPLER, pixelPos, i).rg;
-	int2 prevPixelPos = pixelPos - int2(round(vel/2));
+	int2 prevPixelPos = pixelPos;
 
 	uint history = SHADING_RATE_2X2;
 
