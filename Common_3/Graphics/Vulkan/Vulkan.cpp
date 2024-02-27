@@ -7504,6 +7504,15 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         ms.alphaToCoverageEnable = VK_FALSE;
         ms.alphaToOneEnable = VK_FALSE;
 
+        DECLARE_ZERO(VkPipelineSampleLocationsStateCreateInfoEXT, sl);
+        if (pDesc->mUseCustomSampleLocations)
+        {
+            sl.sType = VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT;
+            sl.sampleLocationsEnable = VK_TRUE;
+            sl.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
+            ms.pNext = &sl;
+        }
+
         DECLARE_ZERO(VkPipelineRasterizationStateCreateInfo, rs);
         rs = pDesc->pRasterizerState ? util_to_rasterizer_desc(pRenderer, pDesc->pRasterizerState) : gDefaultRasterizerDesc;
 

@@ -22,16 +22,17 @@
  * under the License.
 */
 
-#include "shaderDefs.h.fsl"
+#include "vrs_resources.h.fsl"
 
 PUSH_CONSTANT(cbRootConstant, b0)
 {
-    DATA(float, toggleVRS, None);
+    DATA(float, drawVRSDebug, None);
 };
 
 RES(Tex2DMS(uint, SAMPLE_COUNT), historyTex, UPDATE_FREQ_NONE, t0, binding = 0);
 RES(Tex2DMS(float4, SAMPLE_COUNT), msaaSource, UPDATE_FREQ_NONE, t1, binding = 1);
 RES(WTex2D(float4), resolvedTex, UPDATE_FREQ_NONE, u0, binding = 2);
+RES(WTex2D(float4), debugVRSTex, UPDATE_FREQ_NONE, u1, binding = 3);
 
 float3 sampleOpaque(uint2 msaaSampleLocation)
 {
@@ -55,13 +56,9 @@ void CS_MAIN( SV_DispatchThreadID(uint3) DTid )
 	bool has2VSamples = rate == SHADING_RATE_1X2;
 	bool has4Samples  = rate == SHADING_RATE_1X1;
 
-	if (Get(toggleVRS) == 0.0)
-    {
-		has4Samples = true;
-	}
 	uint2 msaaSampleLocations[SAMPLE_COUNT];
 	for(int sampleIndex=0; sampleIndex < SAMPLE_COUNT; sampleIndex++)
-		msaaSampleLocations[sampleIndex] = (msaaLocation * 2) + sampleOffsets[sampleIndex];
+		msaaSampleLocations[sampleIndex] = (msaaLocation * 2) + uint2(sampleOffsets[sampleIndex]);
 
 	int2 dim = GetDimensions(Get(resolvedTex), NO_SAMPLER);
 	bool atRightEdge  = msaaLocation.x >= (dim.x/2)-1;
@@ -116,6 +113,29 @@ void CS_MAIN( SV_DispatchThreadID(uint3) DTid )
 		Write2D(Get(resolvedTex), msaaSampleLocations[1], float4((sample0 + sampleR)*0.5, 1));
 		Write2D(Get(resolvedTex), msaaSampleLocations[2], float4((sample0 + sampleB)*0.5, 1));
 		Write2D(Get(resolvedTex), msaaSampleLocations[3], float4((sample0 + sampleR + sampleB + sampleBR) * 0.25, 1));
+	}
+
+	if (Get(drawVRSDebug) == 1.0)
+    {
+		float4 debugColor = float4(1.0, 1.0, 1.0, 1.0);
+		if (has4Samples)
+		{
+			debugColor = float4(0.0, 1.0, 0.0, 1.0);
+		}
+		else if(has2VSamples)
+		{
+			debugColor = float4(1.0, 0.0, 0.0, 1.0);
+		}
+		else if(has2HSamples)
+		{
+			debugColor = float4(0.0, 0.0, 1.0, 1.0);
+		}
+			
+		for(int sampleIndex=0; sampleIndex < SAMPLE_COUNT; sampleIndex++)
+		{
+			uint2 msaaSampleLocation = msaaSampleLocations[sampleIndex];
+			Write2D(Get(debugVRSTex), msaaSampleLocation, debugColor);
+		}
 	}
 
     RETURN();
