@@ -53,46 +53,36 @@
 RES(ByteBuffer, indexDataBuffer, UPDATE_FREQ_NONE, t1, binding = 4);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t2, binding = 5);
 RES(Buffer(uint), materialProps, UPDATE_FREQ_NONE, t3, binding = 6);
-
-#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/triangle_filtering.h.fsl"
+#include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/triangle_filtering.h.fsl"
 
 
 NUM_THREADS(FILTER_BATCH_SIZE, 1, 1)
 void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 {
     INIT_MAIN;
-
 	if (inGroupId.x == 0)
 	{
         UNROLL_N(NUM_CULLING_VIEWPORTS)
 		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
-		{
-            AtomicStore(workGroupSmallTriangleIndexCount[i], 0u);
-            AtomicStore(workGroupBigTriangleIndexCount[i], 0u);
-		}
+            AtomicStore(workGroupIndexCount[i], 0u);
 	}
 
     GroupMemoryBarrier();
 
 	bool cull[NUM_CULLING_VIEWPORTS];
-	bool isBigTriangle[NUM_CULLING_VIEWPORTS];
-	uint threadSmallTriangleOutputSlot[NUM_CULLING_VIEWPORTS];
-	uint threadBigTriangleOutputSlot[NUM_CULLING_VIEWPORTS];
+	uint threadOutputSlot[NUM_CULLING_VIEWPORTS];
 
     UNROLL_N(NUM_CULLING_VIEWPORTS)
 	for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 	{
-		threadSmallTriangleOutputSlot[i] = 0;
+		threadOutputSlot[i] = 0;
 		cull[i] = true;
-		isBigTriangle[i] = false;
 	}
 
 	uint batchMeshIndex = Get(filterBatchDataBuffer)[groupId.x].meshIndex;
 	uint batchInputIndexOffset = (Get(meshConstantsBuffer)[batchMeshIndex].indexOffset + Get(filterBatchDataBuffer)[groupId.x].indexOffset);
 	uint vertexOffset = Get(meshConstantsBuffer)[batchMeshIndex].vertexOffset;
 	bool twoSided = (Get(meshConstantsBuffer)[batchMeshIndex].twoSided == 1);
-	uint matID = Get(meshConstantsBuffer)[batchMeshIndex].materialID;
-	uint geomSet = Get(materialProps)[matID];
 
 	uint indices[3] = { 0, 0, 0 };
 	if (inGroupId.x < Get(filterBatchDataBuffer)[groupId.x].faceCount)
@@ -120,87 +110,56 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 			};
 
 			CullingViewPort viewport = Get(cullingViewports)[i];
-			cull[i] = FilterTriangle(indices, vertices, !twoSided, viewport.windowSize, viewport.sampleCount, viewport.forceHWRasterizer, isBigTriangle[i]);
-			
+			cull[i] = FilterTriangle(indices, vertices, !twoSided, viewport.windowSize, viewport.sampleCount);
 			if (!cull[i])
-			{
-				if (isBigTriangle[i])
-				{
-					AtomicAdd(workGroupBigTriangleIndexCount[i], 3, threadBigTriangleOutputSlot[i]);
-				}
-				else
-				{
-					AtomicAdd(workGroupSmallTriangleIndexCount[i], 3, threadSmallTriangleOutputSlot[i]);
-				}
-			}
+                AtomicAdd(workGroupIndexCount[i], 3, threadOutputSlot[i]);
 		}
 	}
 
     GroupMemoryBarrier();
+
+	uint accumBatchDrawIndex = Get(filterBatchDataBuffer)[groupId.x].accumDrawIndex;
 
 	if (inGroupId.x == 0)
 	{
         UNROLL_N(NUM_CULLING_VIEWPORTS)
 		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 		{
-            uint indexCount = AtomicLoad(workGroupSmallTriangleIndexCount[i]);
-			// Small Triangle
-			if (indexCount > 0)
-			{
-				uint maxTriangleId = indexCount / 3 - 1u;
-				uint batches = uint(ceil(indexCount / 3.0 / RASTERIZE_BATCH_SIZE));
-
-                AtomicAdd(Get(indirectFilteredBatches)[i][0], batches, workGroupSmallTriangleOutputSlot[i]);
-                uint batchId = AtomicLoad(workGroupSmallTriangleOutputSlot[i]);
-				for (uint k = 0; k < batches; k++)
-				{
-					uint batchdata = PACK_BATCH_DATA(geomSet, min(RASTERIZE_BATCH_SIZE - 1u, maxTriangleId), matID);
-					uint offset = BATCH_DISPATCH_ARGUMENTS_OFFSET + batchId + k;
-                    AtomicStore(Get(indirectFilteredBatches)[i][offset], batchdata);
-					maxTriangleId -= RASTERIZE_BATCH_SIZE;
-				}
-			}
-			// Big Triangle
-            indexCount = AtomicLoad(workGroupBigTriangleIndexCount[i]);
-			if (indexCount > 0)
-			{
-				uint maxTriangleId = indexCount / 3 - 1u;
-				uint batches = uint(ceil(indexCount / 3.0 / RASTERIZE_BATCH_SIZE));
-
-                AtomicAdd(Get(indirectFilteredBatches)[i][HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET], batches * 3 * RASTERIZE_BATCH_SIZE, workGroupBigTriangleOutputSlot[i]);
-                uint batchId = AtomicLoad(workGroupBigTriangleOutputSlot[i]) / 3 / RASTERIZE_BATCH_SIZE;
-				for (uint k = 0; k < batches; k++)
-				{
-					uint batchdata = PACK_BATCH_DATA(geomSet, min(RASTERIZE_BATCH_SIZE - 1u, maxTriangleId), matID);
-					uint offset = BATCH_DISPATCH_ARGUMENTS_OFFSET + HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET + batchId + k;
-                    AtomicStore(Get(indirectFilteredBatches)[i][offset], batchdata);
-					maxTriangleId -= RASTERIZE_BATCH_SIZE;
-				}
-			}
+			AtomicAdd(Get(uncompactedDrawArgsRW)[GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex)].numIndices, workGroupIndexCount[i], workGroupOutputSlot[i]);
 		}
 	}
 
-    GroupMemoryBarrier();
+    AllMemoryBarrier();
 
     UNROLL_N(NUM_CULLING_VIEWPORTS)
 	for (uint j = 0; j < NUM_CULLING_VIEWPORTS; ++j)
 	{
 		if (!cull[j])
 		{
-			uint offset = 0;
-			if (isBigTriangle[j])
-			{
-				uint batchId = AtomicLoad(workGroupBigTriangleOutputSlot[j]) / 3 / RASTERIZE_BATCH_SIZE + threadBigTriangleOutputSlot[j] / (RASTERIZE_BATCH_SIZE * 3);
-				offset = (HW_RASTERIZED_BATCH_ARGUMENTS_OFFSET + batchId) * RASTERIZE_BATCH_SIZE * 3 + threadBigTriangleOutputSlot[j] % (RASTERIZE_BATCH_SIZE * 3);
-			}
-			else
-			{
-				uint batchId = AtomicLoad(workGroupSmallTriangleOutputSlot[j]) + threadSmallTriangleOutputSlot[j] / (RASTERIZE_BATCH_SIZE * 3);
-				offset = batchId * RASTERIZE_BATCH_SIZE * 3 + threadSmallTriangleOutputSlot[j] % (RASTERIZE_BATCH_SIZE * 3);
-			}
-			StoreByte(Get(filteredIndicesBuffer)[j], (offset + 0) << 2, indices[0]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (offset + 1) << 2, indices[1]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (offset + 2) << 2, indices[2]);
+            uint index = AtomicLoad(workGroupOutputSlot[j]);
+			
+			// We store indexes without vertexOffset because the offset is then stored in indirectDrawArgs and applied by the draw call
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 0) << 2, indices[0] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 1) << 2, indices[1] - vertexOffset);
+			StoreByte(Get(filteredIndicesBuffer)[j], (index + Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset + threadOutputSlot[j] + 2) << 2, indices[2] - vertexOffset);
 		}
 	}
+
+	if (inGroupId.x == 0 && groupId.x == Get(filterBatchDataBuffer)[groupId.x].drawBatchStart)
+	{
+		uint outIndexOffset = Get(filterBatchDataBuffer)[groupId.x].outputIndexOffset;
+		uint matID = Get(meshConstantsBuffer)[batchMeshIndex].materialID;
+		uint geomSet = Get(materialProps)[matID];
+
+        UNROLL_N(NUM_CULLING_VIEWPORTS)
+		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
+		{
+			uint uncompactIndex = GET_UNCOMPACT_DRAW_INDEX(i,accumBatchDrawIndex);
+			Get(uncompactedDrawArgsRW)[uncompactIndex].startIndex = outIndexOffset;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].vertexOffset = vertexOffset;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].geometrySet = geomSet;
+			Get(uncompactedDrawArgsRW)[uncompactIndex].instanceDataIndex = matID;
+		}
+	}
+    RETURN();
 }

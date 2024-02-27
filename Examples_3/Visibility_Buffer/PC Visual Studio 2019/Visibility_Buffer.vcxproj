@@ -11,7 +11,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\VisibilityBuffer.cpp" />
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
@@ -26,24 +25,25 @@
     <FSLShader Include="..\src\Shaders\FSL\batch_compaction.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\clear_buffers.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\clear_light_clusters.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\clear_render_target.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\cluster_lights.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\display.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\display.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\draw_bigTriangles.frag.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\draw_bigTriangles.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\draw_bigTrianglesDepth.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\godray.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\godray_blur.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\rasterizer.h.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\rasterize_vb.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\rasterize_vb_depth.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\resolve.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\resolve.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\skybox.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\triangle_filtering.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_blitDepth.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_pass_alpha.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
   </ItemGroup>

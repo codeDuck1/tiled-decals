@@ -11,9 +11,9 @@
     <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
     <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
     <File Name="../../src/Visibility_Buffer.cpp"/>
-    <File Name="../../../../Common_3/Renderer/VisibilityBuffer2/VisibilityBuffer.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
+    <File Name="../../src/Shaders/FSL/godray_blur.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/batch_compaction.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/clear_buffers.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/clear_light_clusters.comp.fsl"/>
@@ -22,11 +22,12 @@
     <File Name="../../src/Shaders/FSL/display.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/display.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/godray.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/godray_blur.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/HDAO.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/HDAO.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/icb.comp.fsl" ExcludeProjConfig="Debug"/>
     <File Name="../../src/Shaders/FSL/light_cull_resources.h"/>
+    <File Name="../../src/Shaders/FSL/resolve.frag.fsl"/>
+    <File Name="../../src/Shaders/FSL/resolve.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/shader_defs.h"/>
     <File Name="../../src/Shaders/FSL/shading.h"/>
     <File Name="../../src/Shaders/FSL/shadow_pass.vert.fsl"/>
@@ -36,13 +37,12 @@
     <File Name="../../src/Shaders/FSL/skybox.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/triangle_filtering.comp.fsl"/>
     <File Name="../../src/Shaders/FSL/vb_resources.h"/>
-    <File Name="../../src/Shaders/FSL/clear_render_target.comp.fsl"/>
-    <File Name="../../src/Shaders/FSL/draw_bigTriangles.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/draw_bigTriangles.vert.fsl"/>
-    <File Name="../../src/Shaders/FSL/draw_bigTrianglesDepth.frag.fsl"/>
-    <File Name="../../src/Shaders/FSL/rasterizer.h.fsl"/>
-    <File Name="../../src/Shaders/FSL/rasterize_vb.comp.fsl"/>
-    <File Name="../../src/Shaders/FSL/rasterize_vb_depth.comp.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilitybuffer_pass.vert.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilityBuffer_pass.frag.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilitybuffer_pass_alpha.vert.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilityBuffer_pass_alpha.frag.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.frag.fsl"/>
+    <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.vert.fsl"/>
     <File Name="../../src/Shaders/FSL/ShaderList.fsl"/>
   </VirtualDirectory>
   <Dependencies Name="Release">

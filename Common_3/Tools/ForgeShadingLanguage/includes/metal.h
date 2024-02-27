@@ -296,17 +296,6 @@ void AtomicAdd(device uint& DEST, threadgroup atomic_uint& VALUE, threadgroup at
         memory_order_relaxed);
 }
 
-void AtomicAdd(device atomic_uint& DEST, uint VALUE, threadgroup atomic_uint& ORIGINAL_VALUE)
-{ 
-    atomic_store_explicit(&ORIGINAL_VALUE, atomic_fetch_add_explicit(&(DEST), VALUE, memory_order_relaxed), memory_order_relaxed);
-}
-
-void AtomicAdd(device uint& DEST, threadgroup atomic_uint& VALUE, thread uint& ORIGINAL_VALUE)
-{ 
-    uint index = atomic_load_explicit(&VALUE, memory_order_relaxed);
-    ORIGINAL_VALUE = atomic_fetch_add_explicit((device atomic_uint*)&(DEST), index, memory_order_relaxed);
-}
-
 #define AtomicStore(DEST, VALUE) \
     atomic_store_explicit(&DEST, VALUE, memory_order_relaxed)
 #define AtomicLoad(SRC) \
@@ -325,12 +314,6 @@ void AtomicMax(device uint& DEST, uint VALUE)
 { atomic_fetch_max_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
 void AtomicMin(device uint& DEST, uint VALUE)
 { atomic_fetch_min_explicit((device atomic_uint*)&(DEST), VALUE, memory_order_relaxed); }
-
-#define AtomicMin2D(DST, COORD, VALUE) \
-{ atomic_fetch_min_explicit(((device atomic_uint*)&(DST)[uint(COORD)]), (VALUE), memory_order_relaxed ); }
-
-#define AtomicMax2D(DST, COORD, VALUE) \
-{ atomic_fetch_max_explicit(((device atomic_uint*)&(DST)[uint(COORD)]), (VALUE), memory_order_relaxed ); }
 
 // #define AtomicMax(DST, VAL) \
 // atomic_fetch_max_explicit((device atomic_uint*)&fsData.IntermediateBuffer[index], UINT_MAX, memory_order_relaxed);

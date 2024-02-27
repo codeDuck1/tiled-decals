@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2017-2024 The Forge Interactive Inc.
  * 
@@ -23,34 +22,30 @@
  * under the License.
 */
 
-#include "shader_defs.h.fsl"
-#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
-#include "vb_resources.h.fsl"
-
-#if defined(METAL)
-RES(Buffer(uint), depthBuffer, UPDATE_FREQ_NONE, t3, binding = 14);
-#else
-RES(Tex2D(uint), depthBuffer, UPDATE_FREQ_NONE, t3, binding = 14);
+// USERMACRO: SAMPLE_COUNT [1,2,4]
+#ifndef SAMPLE_COUNT
+    #define SAMPLE_COUNT 1
 #endif
 
-float4 PS_MAIN( PsInVBAlphaTested In )
+STRUCT(PsIn)
+{
+	DATA(float4, position, SV_Position);
+};
+
+RES(Tex2DMS(float4, SAMPLE_COUNT), msaaSource, UPDATE_FREQ_NONE, t0, binding = 0);
+RES(SamplerState, dummySampler, UPDATE_FREQ_NONE, s0, binding = 1);
+
+float4 PS_MAIN( PsIn In )
 {
     INIT_MAIN;
     float4 Out;
+    float4 value = f4(0);
 
-    #if defined(METAL)
-        uint storedDepth = Get(depthBuffer)[int(In.position.x) + int(In.position.y) * Get(targetWidth)];
-    #else
-        int2 coord = int2(int(In.position.x), int(In.position.y));
-        uint storedDepth = LoadTex2D(Get(depthBuffer), NO_SAMPLER, coord, 0).r;
-    #endif
+    uint2 texCoord = uint2(In.position.xy);
+    for(int i = 0; i < SAMPLE_COUNT; ++i)
+        value += LoadTex2DMS(Get(msaaSource), dummySampler, texCoord, i);
+    value /= SAMPLE_COUNT;
 
-	// Check if the depth is the same as the depth that was calculated in the depth pass.
-    if (storedDepth != asuint(In.position.z))
-    {
-        discard;
-    }
-
-    Out = unpackUnorm4x8(In.vbData);
+    Out = value;
     RETURN(Out);
 }

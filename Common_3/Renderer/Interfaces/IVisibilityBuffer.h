@@ -146,9 +146,6 @@ typedef struct VisibilityBuffer
     Buffer** ppFilteredIndirectDrawArgumentsBuffers;
     Buffer** ppFilteredIndexBuffer;
     Buffer** ppIndirectDataIndexBuffer;
-    // Visibility Buffer 2.0
-    Buffer** ppIndirectFilteredBatchDataBuffer; // Per batch indirection data, uint32_t per each batch. Stores material id, geometry set and
-                                                // the maximum number of triangles in a batch.
 } VisibilityBuffer;
 
 typedef struct VisibilityBufferDesc
@@ -171,8 +168,6 @@ typedef struct VisibilityBufferDesc
     uint32_t mFilterBatchCount; // Set as FILTER_BATCH_COUNT, defines the limit to the amount of triangle batches we can process on the GPU
     uint32_t mFilterBatchSize;  // Set as FILTER_BATCH_SIZE, this should be equal to the amount of triangles that will be processed in
                                 // parallel by the triangle filter shader
-    // Visibility Buffer 2.0
-    uint32_t mMaxBatches; // Set as MAX_BATCHES
 
     uint32_t mNumGeometrySets;
     uint32_t mNumViews;
