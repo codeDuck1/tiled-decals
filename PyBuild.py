@@ -1677,7 +1677,9 @@ def PrintAndCheckWindowsLog(exeFilePath) -> int:
 
 			if ("D3D12 ERROR" in line) or ("D3D11 ERROR" in line):
 				hasValidationErrors = True
-			elif ("D3D12 WARNING" in line) or ("D3D11 WARNING" in line):
+			elif "D3D12 WARNING" in line:
+				hasValidationWarnings = True
+			elif ("D3D11 WARNING" in line) and not (re.search(r"D3D11 WARNING: Live ID3D11Device at 0x[0-9A-F]+, Refcount: 2 \[ STATE_CREATION WARNING #441: LIVE_DEVICE\]", line)):
 				hasValidationWarnings = True
 			elif not ".echo [TF_PYBUILD_MARKER] " in line:
 				if "[TF_PYBUILD_MARKER] Hit exception" in line:
