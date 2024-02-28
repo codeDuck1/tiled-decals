@@ -24,7 +24,7 @@
 FSL shader generator tool
 """
 
-import os, sys, argparse, json, hashlib, socket
+import os, sys, argparse
 from inspect import currentframe, getframeinfo
 from multiprocessing import Pool, cpu_count
 
@@ -130,36 +130,6 @@ def process_binary_declaration(job):
             binary.stage = temp_stage
     return 0
 
-
-def get_host_ip():
-    (_, _, ips) = socket.gethostbyname_ex(socket.gethostname())
-    for ip in sorted(ips):
-        if ip.startswith('192.168'):
-            return ip
-    raise RuntimeError(f'Could not find local network IP in the list of all IP addresses: {ips}')
-
-
-def generate_reload_server_info(fsl_input, binary_dir, intermediate_dir, port):
-    # write info to text file
-    reload_server_file = os.path.join(binary_dir, 'reload-server.txt')
-    with open(reload_server_file, 'w') as f:
-        lines = [
-            get_host_ip(),
-            str(port),
-            intermediate_dir
-        ]
-        for line in lines:
-            f.write(line)
-            f.write('\n')
-
-    # write arguments to JSON file
-    fsl_cmds = os.path.join(intermediate_dir, 'fsl_cmds')
-    os.makedirs(fsl_cmds, exist_ok=True)
-    file_name = str(hashlib.md5(fsl_input.encode()).hexdigest()) + '.json'
-    with open(os.path.join(fsl_cmds, file_name), 'w') as f:
-        json.dump(sys.argv[1:], f)
-
-
 def main():
     args = get_args()
 
@@ -240,8 +210,11 @@ def main():
                 if ret != 0: 
                     exit_code = ret
 
-    if args.reloadServerPort and args.cache_args and not args.fsl_input.endswith('ShaderList.txt'):
-        generate_reload_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.reloadServerPort)
+    if args.reloadServerPort and args.cache_args and not args.fsl_input.endswith('ShaderList.txt'):        
+        reload_server_dir = os.path.sep.join(os.path.abspath(__file__).split(os.path.sep)[:-3] + ['Tools', 'ReloadServer'])
+        sys.path.append(reload_server_dir)
+        from ReloadServer import generate_reload_server_info
+        generate_reload_server_info(args.fsl_input, args.binaryDestination, args.intermediateDestination, args.reloadServerPort, sys.argv[1:])
     
     return exit_code
 
