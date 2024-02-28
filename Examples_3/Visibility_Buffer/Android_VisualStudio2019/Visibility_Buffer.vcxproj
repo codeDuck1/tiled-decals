@@ -119,7 +119,7 @@ xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASS
 xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
 xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\Graphics\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
 </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -163,7 +163,7 @@ xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASS
 xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
 xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\Graphics\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
+xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
 </Command>
     </PostBuildEvent>
     <Manifest>

@@ -1501,13 +1501,6 @@ GPUPresetLevel getSinglePresetLevel(const char* line, const char* inVendorName, 
     if (!parseConfigLine(line, inVendorName, inModelName, inModelId, inRevId, vendorName, deviceName, deviceId, revisionId, &presetLevel))
         return GPU_PRESET_NONE;
 
-    // if we have a revision Id then we want to match it as well
-    if (inRevId)
-    {
-        if (stricmp(inRevId, "0x00") != 0 && strlen(revisionId) && stricmp(revisionId, "0x00") != 0 && stricmp(inRevId, revisionId) != 0)
-            return GPU_PRESET_NONE;
-    }
-
     return presetLevel;
 }
 
@@ -1554,7 +1547,8 @@ bool parseConfigLine(const char* pLine, const char* pInVendorName, const char* p
     // convert ids to lower case
     stringToLower(presetLevel);
     stringToLower(pOutModelId);
-    stringToLower(pOutRevisionId);
+    stringToLower(pOutRevisionId); // RevisionID is no longer used for comparision. Just compare name and modelID if provided in gpu.data
+
     // Parsing logic
 
     *pOutPresetLevel = stringToPresetLevel(presetLevel);
@@ -1564,11 +1558,16 @@ bool parseConfigLine(const char* pLine, const char* pInVendorName, const char* p
     success = success && strcmp(pInVendorName, pOutVendorName) == 0;
     success = success && strcmp(pInModelName, pOutModelName) == 0;
 
-    if (pInModelId && pOutModelId[0] != '\0')
-        success = success && strcmp(pInModelId, pOutModelId) == 0;
-
-    if (pInRevisionId && pOutRevisionId[0] != '\0')
-        success = success && strcmp(pInRevisionId, pOutRevisionId) == 0;
+    if (success && pInModelId && pOutModelId[0] != '\0')
+    {
+        if (strcmp(pInModelId, pOutModelId) != 0)
+        {
+            LOGF(LogLevel::eWARNING, "Entry with matching GPUName found in gpu.data, however there was a mismatch in device IDs. \
+                                      Entry has ID: %s | Device has ID: %s",
+                 pInModelId, pInModelName);
+            success = false;
+        }
+    }
 
     return success;
 }
