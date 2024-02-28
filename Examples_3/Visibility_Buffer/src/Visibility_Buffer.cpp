@@ -1048,6 +1048,9 @@ public:
         gAppSettings.mEnableAO = false;
 #endif
 
+        gAppSettings.mHoldFilteredResults = false;
+        gAppSettings.mFilterTriangles = true;
+
         CheckboxWidget checkbox;
         checkbox.pData = &gAppSettings.mHoldFilteredResults;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Hold filtered results", &checkbox, WIDGET_TYPE_CHECKBOX));
