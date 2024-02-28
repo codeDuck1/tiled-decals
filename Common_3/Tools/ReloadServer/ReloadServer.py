@@ -22,6 +22,7 @@
 
 import argparse
 import json
+import hashlib
 import logging
 import os
 import platform
@@ -158,6 +159,47 @@ class Shader(object):
     def __init__(self, relative_path: str, bytecode: bytes):
         self.relative_path = relative_path
         self.bytecode = bytecode
+
+
+def get_host_ip():
+    try:
+        (_, _, ips) = socket.gethostbyname_ex(socket.gethostname())
+        for ip in sorted(ips):
+            if ip.startswith('192.168'):
+                return ip
+    except:
+        pass
+    print(f'Could not find local network IP in the list of all IP addresses: {ips}')
+    return None
+
+
+def generate_reload_server_info(fsl_input, binary_dir, intermediate_dir, port, args_to_cache):
+    # write arguments to JSON file
+    fsl_cmds = os.path.join(intermediate_dir, 'fsl_cmds')
+    os.makedirs(fsl_cmds, exist_ok=True)
+    file_name = str(hashlib.md5(fsl_input.encode()).hexdigest()) + '.json'
+    with open(os.path.join(fsl_cmds, file_name), 'w') as f:
+        json.dump(args_to_cache, f)
+
+    # write info to text file
+    mutex = GlobalMutex(f'{hashlib.md5(str(binary_dir).encode()).hexdigest()}')
+    if not mutex.acquire():
+        return
+    try:
+        reload_server_file = os.path.join(binary_dir, 'reload-server.txt')
+        with open(reload_server_file, 'w') as f:
+            lines = [
+                get_host_ip() or '127.0.0.1',
+                str(port),
+                intermediate_dir
+            ]
+            for line in lines:
+                f.write(line)
+                f.write('\n')
+    except:
+        raise
+    finally:
+        mutex.release()
 
 
 def kwargs_ensure_no_popup_console() -> dict:    
