@@ -282,6 +282,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 output_semantic = ''
                 if 'SV_POSITION' in sem:
                     output_semantic = '[[position]]'
+                    if Features.INVARIANT in binary.features:
+                        output_semantic = '[[position, invariant]]'
                 if 'SV_POINTSIZE' in sem:
                     output_semantic = '[[point_size]]'
                 if 'SV_DEPTH' in sem:
