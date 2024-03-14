@@ -183,15 +183,18 @@ DescriptorSet* pDescriptorSetBatchCompaction = NULL;
 /************************************************************************/
 // VB pass pipeline
 /************************************************************************/
-Shader*        pShaderVBBufferPass[gNumGeomSets] = {};
-Pipeline*      pPipelineVBBufferPass[gNumGeomSets] = {};
+// The last shader / pipeline in the array is used to simulate a crash
+Shader*        pShaderVBBufferPass[gNumGeomSets + 1] = {};
+Pipeline*      pPipelineVBBufferPass[gNumGeomSets + 1] = {};
 RootSignature* pRootSignatureVBPass = NULL;
 DescriptorSet* pDescriptorSetVBPass[2] = { NULL };
 
 enum Enum
 {
     Composite,
+    CompositeCrash,
     RaytracedShadows,
+    RaytracedShadowsCrash,
     CopyToBackbuffer,
     RenderPassCount
 };
@@ -329,6 +332,42 @@ PropData SanMiguelProp;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 ProfileToken gGpuProfileToken;
+
+/// GPU Breadcrumbs
+/* Markers to be used to pinpoint which command has caused GPU hang.
+ * In this example, four markers get injected into the command list: one before drawing the VB, one after,
+ * then one before blitting to the swapchain and one after.
+ * Pressing one of the crash buttons will make the application hang at that point.
+ * When a crash is detected, the marker buffer is read to understand which of the 2 steps is missing the
+ * marker inserted after the rendering operation.
+ * Markers aren't perfectly reliable and can be subject to GPU command reordering.
+ * Establishing clear dependencies between render passes can help make them more reliable.
+ */
+
+// Rendering steps where we insert markers
+enum RenderingStep
+{
+    RENDERING_STEP_DRAW_VB_PASS = 0,
+    RENDERING_STEP_RAYTRACE_SHADOWS_PASS,
+    RENDERING_STEP_COMPOSITE_PASS,
+    RENDERING_STEP_COUNT
+};
+
+enum MarkerType
+{
+    MARKER_TASK_INDEX = 0,
+    MARKER_FRAME_INDEX,
+    MARKER_COUNT,
+};
+#define MARKER_OFFSET(type) ((type)*GPU_MARKER_SIZE)
+
+bool bHasCrashed = false;
+bool bCrashedSteps[RENDERING_STEP_COUNT] = {};
+
+Buffer*        pMarkerBuffer = {};
+const uint32_t gMarkerInitialValue = UINT32_MAX;
+const char*    gMarkerNames[] = { "Draw Visibility Buffer", "Raytrace Shadows", "Composite" };
+COMPILE_ASSERT(TF_ARRAY_COUNT(gMarkerNames) == RENDERING_STEP_COUNT);
 
 // forward declarations
 void subdivide(BVHNode* bvhNode, Triangle* tri, uint* triIdx, uint& nodesUsed, uint nodeIdx);
@@ -805,12 +844,35 @@ public:
             addResource(&ubDesc, NULL);
         }
     }
+
+    // Initialize breadcrumb buffer to write markers in it.
+    if (pRenderer->pGpu->mSettings.mGpuMarkers)
+    {
+        initMarkers();
+    }
 }
 
 UIComponentDesc guiDesc = {};
 guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
 ;
 uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
+
+if (pRenderer->pGpu->mSettings.mGpuMarkers)
+{
+    static uint32_t renderingStepIndices[RENDERING_STEP_COUNT];
+    for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
+    {
+        renderingStepIndices[i] = i;
+
+        char label[MAX_LABEL_STR_LENGTH];
+        snprintf(label, MAX_LABEL_STR_LENGTH, "Simulate crash (%s)", gMarkerNames[i]);
+        ButtonWidget   crashButton;
+        UIWidget*      pCrashButton = uiCreateComponentWidget(pGuiWindow, label, &crashButton, WIDGET_TYPE_BUTTON);
+        WidgetCallback crashCallback = [](void* pUserData) { bCrashedSteps[*(uint32_t*)pUserData] = true; };
+        uiSetWidgetOnEditedCallback(pCrashButton, &renderingStepIndices[i], crashCallback);
+        REGISTER_LUA_WIDGET(pCrashButton);
+    }
+}
 
 SliderFloatWidget lightRotXSlider;
 lightRotXSlider.pData = &gLightRotationX;
@@ -953,6 +1015,11 @@ void Exit()
     exitCameraController(pCameraController);
 
     exitProfiler();
+
+    if (pRenderer->pGpu->mSettings.mGpuMarkers)
+    {
+        exitMarkers();
+    }
 
     exitUserInterface();
 
@@ -1413,6 +1480,16 @@ void drawVisibilityBufferPass(Cmd* cmd)
 
     const char* profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
 
+    cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw VB pass");
+    if (pRenderer->pGpu->mSettings.mGpuMarkers)
+    {
+        MarkerDesc marker = {};
+        marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+        marker.mValue = RENDERING_STEP_DRAW_VB_PASS;
+        marker.pBuffer = pMarkerBuffer;
+        cmdWriteMarker(cmd, &marker);
+    }
+
     BindRenderTargetsDesc bindRenderTargets = {};
     bindRenderTargets.mRenderTargetCount = 1;
     bindRenderTargets.mRenderTargets[0] = { pRenderTargetVBPass, LOAD_ACTION_CLEAR };
@@ -1428,8 +1505,18 @@ void drawVisibilityBufferPass(Cmd* cmd)
 
     for (uint32_t i = 0; i < gNumGeomSets; ++i)
     {
+        Pipeline* pipeline = pPipelineVBBufferPass[i];
+        // Using the malfunctioned pipeline
+        if (pRenderer->pGpu->mSettings.mGpuMarkers && bCrashedSteps[RENDERING_STEP_DRAW_VB_PASS])
+        {
+            bCrashedSteps[RENDERING_STEP_DRAW_VB_PASS] = false;
+            bHasCrashed = true;
+            pipeline = pPipelineVBBufferPass[gNumGeomSets];
+            LOGF(LogLevel::eERROR, "[Breadcrumb] Simulating a GPU crash situation (DRAW VISIBILITY BUFFER)...");
+        }
+
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, profileNames[i]);
-        cmdBindPipeline(cmd, pPipelineVBBufferPass[i]);
+        cmdBindPipeline(cmd, pipeline);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
         cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass[1]);
         cmdBindVertexBuffer(cmd, i == GEOMSET_OPAQUE ? 1 : 2, pVertexBuffersPosTex, SanMiguelProp.pGeom->mVertexStrides, NULL);
@@ -1443,6 +1530,8 @@ void drawVisibilityBufferPass(Cmd* cmd)
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
     }
     cmdBindRenderTargets(cmd, NULL);
+
+    cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 }
 
 void Draw()
@@ -1462,6 +1551,17 @@ void Draw()
     getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
     if (FENCE_STATUS_INCOMPLETE == fenceStatus)
         waitForFences(pRenderer, 1, &elem.pFence);
+
+    if (pRenderer->pGpu->mSettings.mGpuMarkers)
+    {
+        // Check breadcrumb markers
+        bool crashed = checkMarkers();
+        if (crashed)
+        {
+            requestShutdown();
+            return;
+        }
+    }
 
     gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
     gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_SHADOW] = gPerFrameData[gFrameIndex].mEyeObjectSpace[VIEW_CAMERA];
@@ -1499,6 +1599,17 @@ void Draw()
 
     Cmd* cmd = elem.pCmds[0];
     beginCmd(cmd);
+
+    MarkerDesc marker = {};
+    marker.pBuffer = pMarkerBuffer;
+
+    marker.mValue = gMarkerInitialValue;
+    marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+    cmdWriteMarker(cmd, &marker);
+
+    marker.mOffset = MARKER_OFFSET(MARKER_FRAME_INDEX);
+    marker.mValue = gFrameIndex;
+    cmdWriteMarker(cmd, &marker);
 
     cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
@@ -1555,8 +1666,26 @@ void Draw()
     // Raytraced shadow pass ************************************************************************
     {
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Raytraced shadow Pass");
+        if (pRenderer->pGpu->mSettings.mGpuMarkers)
+        {
+            MarkerDesc marker = {};
+            marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+            marker.mValue = RENDERING_STEP_RAYTRACE_SHADOWS_PASS;
+            marker.pBuffer = pMarkerBuffer;
+            cmdWriteMarker(cmd, &marker);
+        }
 
-        cmdBindPipeline(cmd, pPipeline[RaytracedShadows]);
+        Pipeline* pipeline = pPipeline[RaytracedShadows];
+        // Using the malfunctioned pipeline
+        if (pRenderer->pGpu->mSettings.mGpuMarkers && bCrashedSteps[RENDERING_STEP_RAYTRACE_SHADOWS_PASS])
+        {
+            bCrashedSteps[RENDERING_STEP_RAYTRACE_SHADOWS_PASS] = false;
+            bHasCrashed = true;
+            pipeline = pPipeline[RaytracedShadowsCrash];
+            LOGF(LogLevel::eERROR, "[Breadcrumb] Simulating a GPU crash situation (RAYTRACE SHADOWS)...");
+        }
+
+        cmdBindPipeline(cmd, pipeline);
         cmdBindDescriptorSet(cmd, Texture_RaytracedShadows, pDescriptorSetCompNonFreq);
         cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_RaytracedShadows + gFrameIndex, pDescriptorSetCompFreq);
 
@@ -1571,6 +1700,14 @@ void Draw()
     // Composite pass *********************************************************************************
     {
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Composite Pass");
+        if (pRenderer->pGpu->mSettings.mGpuMarkers)
+        {
+            MarkerDesc marker = {};
+            marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+            marker.mValue = RENDERING_STEP_COMPOSITE_PASS;
+            marker.pBuffer = pMarkerBuffer;
+            cmdWriteMarker(cmd, &marker);
+        }
 
         // Transfer albedo and lighting to SRV State
         TextureBarrier barriers[] = { { pTextures[Texture_RaytracedShadows], RESOURCE_STATE_UNORDERED_ACCESS,
@@ -1578,7 +1715,17 @@ void Draw()
                                       { pTextures[Texture_Composite], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
         cmdResourceBarrier(cmd, 0, NULL, TF_ARRAY_COUNT(barriers), barriers, 0, NULL);
 
-        cmdBindPipeline(cmd, pPipeline[Composite]);
+        Pipeline* pipeline = pPipeline[Composite];
+        // Using the malfunctioned pipeline
+        if (pRenderer->pGpu->mSettings.mGpuMarkers && bCrashedSteps[RENDERING_STEP_COMPOSITE_PASS])
+        {
+            bCrashedSteps[RENDERING_STEP_COMPOSITE_PASS] = false;
+            bHasCrashed = true;
+            pipeline = pPipeline[CompositeCrash];
+            LOGF(LogLevel::eERROR, "[Breadcrumb] Simulating a GPU crash situation (COMPOSE FRAME)...");
+        }
+
+        cmdBindPipeline(cmd, pipeline);
         cmdBindDescriptorSet(cmd, Texture_Composite, pDescriptorSetCompNonFreq);
         cmdBindDescriptorSet(cmd, gDataBufferCount * Texture_Composite + gFrameIndex, pDescriptorSetCompFreq);
 
@@ -1595,8 +1742,18 @@ void Draw()
         cmdResourceBarrier(cmd, 0, NULL, 1, barriers, 1, rtBarriers);
     }
 
+    if (pRenderer->pGpu->mSettings.mGpuMarkers)
+    {
+        MarkerDesc marker = {};
+        marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+        marker.mValue = gMarkerInitialValue;
+        marker.pBuffer = pMarkerBuffer;
+        cmdWriteMarker(cmd, &marker);
+    }
+
     // Copy results to the backbuffer & draw text *****************************************************************
     {
+        // draw fullscreen triangle
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_DONTCARE };
@@ -1606,13 +1763,12 @@ void Draw()
 
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Copy to Backbuffer Pass");
 
+        Pipeline* pipeline = pPipeline[CopyToBackbuffer];
+
         // Draw  results
-        cmdBindPipeline(cmd, pPipeline[CopyToBackbuffer]);
+        cmdBindPipeline(cmd, pipeline);
         cmdBindDescriptorSet(cmd, 1, pDescriptorSetNonFreq);
-
-        // draw fullscreen triangle
         cmdDraw(cmd, 3, 0);
-
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
         cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
@@ -1923,7 +2079,8 @@ void addRootSignatures()
 
     const char*       vbPassSamplerNames[] = { "nearClampSampler" };
     Sampler*          vbPassSamplers[] = { pSamplerMiplessNear };
-    RootSignatureDesc vbPassRootDesc = { pShaderVBBufferPass, gNumGeomSets };
+    // Include the crash shader
+    RootSignatureDesc vbPassRootDesc = { pShaderVBBufferPass, gNumGeomSets + 1 };
     vbPassRootDesc.mMaxBindlessTextures = SanMiguelProp.mMaterialCount;
     vbPassRootDesc.ppStaticSamplerNames = vbPassSamplerNames;
     vbPassRootDesc.mStaticSamplerCount = TF_ARRAY_COUNT(vbPassSamplers);
@@ -2027,15 +2184,23 @@ void addShaders()
     }
     addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
+    ShaderLoadDesc vbCrashDesc = shaderVBrepass;
+    vbCrashDesc.mStages[0].pFileName = "visibilityBufferPassCrash.vert";
+    addShader(pRenderer, &vbCrashDesc, &pShaderVBBufferPass[gNumGeomSets]);
+
     // shader for Shadow pass
     ShaderLoadDesc shadowsShader = {};
     shadowsShader.mStages[0].pFileName = "raytracedShadowsPass.comp";
     addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadows]);
+    shadowsShader.mStages[0].pFileName = "raytracedShadowsPassCrash.comp";
+    addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadowsCrash]);
 
     // shader for Composite pass
     ShaderLoadDesc compositeShader = {};
     compositeShader.mStages[0].pFileName = "compositePass.comp";
     addShader(pRenderer, &compositeShader, &pShader[Composite]);
+    compositeShader.mStages[0].pFileName = "compositePassCrash.comp";
+    addShader(pRenderer, &compositeShader, &pShader[CompositeCrash]);
 
     // Load shaders for copy to backbufferpass
     ShaderLoadDesc copyShader = {};
@@ -2051,8 +2216,11 @@ void removeShaders()
     removeShader(pRenderer, pShaderBatchCompaction);
     removeShader(pRenderer, pShaderVBBufferPass[GEOMSET_OPAQUE]);
     removeShader(pRenderer, pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
+    removeShader(pRenderer, pShaderVBBufferPass[gNumGeomSets]);
     removeShader(pRenderer, pShader[Composite]);
+    removeShader(pRenderer, pShader[CompositeCrash]);
     removeShader(pRenderer, pShader[RaytracedShadows]);
+    removeShader(pRenderer, pShader[RaytracedShadowsCrash]);
     removeShader(pRenderer, pShader[CopyToBackbuffer]);
 }
 
@@ -2137,6 +2305,11 @@ void addPipelines()
             desc.mExtensionCount = 0;
         }
 
+        vbPassPipelineSettings.pVertexLayout = &vertexLayoutPositionOnly;
+        vbPassPipelineSettings.pRasterizerState = &rasterStateDesc;
+        vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[gNumGeomSets];
+        addPipeline(pRenderer, &desc, &pPipelineVBBufferPass[gNumGeomSets]);
+
         desc.mGraphicsDesc = {};
         desc.mType = PIPELINE_TYPE_COMPUTE;
         desc.mComputeDesc = {};
@@ -2167,6 +2340,8 @@ void addPipelines()
         pipelineDesc.pRootSignature = pRootSignatureComp;
         pipelineDesc.pShaderProgram = pShader[RaytracedShadows];
         addPipeline(pRenderer, &desc, &pPipeline[RaytracedShadows]);
+        pipelineDesc.pShaderProgram = pShader[RaytracedShadowsCrash];
+        addPipeline(pRenderer, &desc, &pPipeline[RaytracedShadowsCrash]);
     }
 
     // create composite pipeline
@@ -2177,6 +2352,8 @@ void addPipelines()
         pipelineDesc.pRootSignature = pRootSignatureComp;
         pipelineDesc.pShaderProgram = pShader[Composite];
         addPipeline(pRenderer, &desc, &pPipeline[Composite]);
+        pipelineDesc.pShaderProgram = pShader[CompositeCrash];
+        addPipeline(pRenderer, &desc, &pPipeline[CompositeCrash]);
     }
 
     // create copy to backbuffer pipeline
@@ -2205,14 +2382,55 @@ void removePipelines()
     removePipeline(pRenderer, pPipelineClearBuffers);
     removePipeline(pRenderer, pPipelineTriangleFiltering);
     removePipeline(pRenderer, pPipelineBatchCompaction);
-    for (uint32_t i = 0; i < gNumGeomSets; ++i)
+    for (uint32_t i = 0; i <= gNumGeomSets; ++i)
     {
         removePipeline(pRenderer, pPipelineVBBufferPass[i]);
     }
     removePipeline(pRenderer, pPipeline[RaytracedShadows]);
+    removePipeline(pRenderer, pPipeline[RaytracedShadowsCrash]);
     removePipeline(pRenderer, pPipeline[Composite]);
+    removePipeline(pRenderer, pPipeline[CompositeCrash]);
     removePipeline(pRenderer, pPipeline[CopyToBackbuffer]);
 }
+
+void initMarkers()
+{
+    BufferLoadDesc breadcrumbBuffer = {};
+    breadcrumbBuffer.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNDEFINED;
+    breadcrumbBuffer.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
+    breadcrumbBuffer.mDesc.mSize = GPU_MARKER_SIZE * MARKER_COUNT;
+    breadcrumbBuffer.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+#if defined(VULKAN)
+    breadcrumbBuffer.mDesc.mFlags |= BUFFER_CREATION_FLAG_MARKER;
+#endif
+    breadcrumbBuffer.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+    breadcrumbBuffer.pData = NULL;
+    breadcrumbBuffer.ppBuffer = &pMarkerBuffer;
+    addResource(&breadcrumbBuffer, NULL);
+}
+
+bool checkMarkers()
+{
+    if (!bHasCrashed)
+    {
+        return false;
+    }
+
+    threadSleep(2000);
+    uint32_t* markersValue = (uint32_t*)pMarkerBuffer->pCpuMappedAddress;
+    if (!markersValue)
+    {
+        return true;
+    }
+    uint32_t    taskIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_TASK_INDEX * GPU_MARKER_SIZE);
+    uint32_t    frameIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_FRAME_INDEX * GPU_MARKER_SIZE);
+    const char* stepName = taskIndex != gMarkerInitialValue ? gMarkerNames[taskIndex] : "Unknown";
+    LOGF(LogLevel::eINFO, "Last rendering step (approx): %s, crashed frame: %u", stepName, frameIndex);
+    bHasCrashed = false;
+    return true;
+}
+
+void exitMarkers() { removeResource(pMarkerBuffer); }
 }
 ;
 
