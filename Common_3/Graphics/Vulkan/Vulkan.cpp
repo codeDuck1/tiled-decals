@@ -283,6 +283,8 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_AMD_DRAW_INDIRECT_COUNT_EXTENSION_NAME,
 	VK_AMD_SHADER_BALLOT_EXTENSION_NAME,
 	VK_AMD_GCN_SHADER_EXTENSION_NAME,
+    VK_AMD_BUFFER_MARKER_EXTENSION_NAME,
+    VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME,
 	/************************************************************************/
 	// Multi GPU Extensions
 	/************************************************************************/
@@ -2632,6 +2634,10 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
                 {
                     if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
                     {
+                        if (strcmp(wantedDeviceExtensions[k], VK_AMD_BUFFER_MARKER_EXTENSION_NAME) == 0)
+                            pGpu->mVk.mAMDBufferMarkerExtension = true;
+                        if (strcmp(wantedDeviceExtensions[k], VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME) == 0)
+                            pGpu->mVk.mAMDDeviceCoherentMemoryExtension = true;
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME) == 0)
                             pGpu->mVk.mDeviceMemoryReportExtension = gEnableDeviceMemoryTracking;
@@ -2758,6 +2764,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     };
     ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension, memoryReportFeatures);
 
+    VkPhysicalDeviceCoherentMemoryFeaturesAMD deviceCoherentFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD };
+    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
+
     vkGetPhysicalDeviceFeatures2KHR(pGpu->mVk.pGpu, &gpuFeatures2);
 
     // Get memory properties
@@ -2819,6 +2828,8 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
 #if !defined(NX64) && !defined(__ANDROID__)
     pGpu->mSettings.mHDRSupported = true;
 #endif
+    pGpu->mSettings.mGpuMarkers = true;
+    pGpu->mVk.mAMDDeviceCoherentMemorySupported = deviceCoherentFeatures.deviceCoherentMemory;
     /************************************************************************/
     // To find VRAM in Vulkan, loop through all the heaps and find if the
     // heap has the DEVICE_LOCAL_BIT flag set
@@ -3655,6 +3666,14 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
     ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
 
+    VkPhysicalDeviceDeviceMemoryReportFeaturesEXT memoryReportFeatures = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_MEMORY_REPORT_FEATURES_EXT
+    };
+    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension, memoryReportFeatures);
+
+    VkPhysicalDeviceCoherentMemoryFeaturesAMD deviceCoherentFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD };
+    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
+
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures2);
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
@@ -4140,6 +4159,11 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
         if (pRenderer->pGpu->mVk.mBufferDeviceAddressSupported)
         {
             createInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+        }
+
+        if (pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported)
+        {
+            createInfo.flags |= VMA_ALLOCATOR_CREATE_AMD_DEVICE_COHERENT_MEMORY_BIT;
         }
 
         VmaVulkanFunctions vulkanFunctions = {};
@@ -5105,6 +5129,10 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
         vma_mem_reqs.requiredFlags |= VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
     if (pDesc->mFlags & BUFFER_CREATION_FLAG_HOST_COHERENT)
         vma_mem_reqs.requiredFlags |= VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    if (pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
+        vma_mem_reqs.preferredFlags |= VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD | VK_MEMORY_PROPERTY_DEVICE_UNCACHED_BIT_AMD;
+    if (!pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
+        vma_mem_reqs.preferredFlags |= VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
 #if defined(ANDROID) || defined(NX64)
     // UMA for Android and NX64 devices
@@ -9564,9 +9592,33 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 #endif
 }
 
-uint32_t vk_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValue, Buffer* pBuffer, size_t offset, bool useAutoFlags)
+void vk_cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
 {
-    return 0;
+    ASSERT(pCmd);
+    ASSERT(pDesc);
+    ASSERT(pDesc->pBuffer);
+
+    if (pCmd->pRenderer->pGpu->mVk.mAMDBufferMarkerExtension)
+    {
+        VkPipelineStageFlagBits pipeStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        if (pDesc->mFlags & MARKER_FLAG_WAIT_FOR_WRITE)
+        {
+            pipeStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+        }
+        vkCmdWriteBufferMarkerAMD(pCmd->mVk.pCmdBuf, pipeStage, pDesc->pBuffer->mVk.pBuffer, pDesc->mOffset, pDesc->mValue);
+    }
+    else
+    {
+        vkCmdFillBuffer(pCmd->mVk.pCmdBuf, pDesc->pBuffer->mVk.pBuffer, pDesc->mOffset, sizeof(uint32_t), pDesc->mValue);
+        if (pDesc->mFlags & MARKER_FLAG_WAIT_FOR_WRITE)
+        {
+            VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+            barrier.srcAccessMask = util_to_vk_access_flags(ResourceState(UINT32_MAX)); //-V1016
+            barrier.dstAccessMask = barrier.srcAccessMask;
+            vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &barrier,
+                                 0, NULL, 0, NULL);
+        }
+    }
 }
 /************************************************************************/
 // Resource Debug Naming Interface

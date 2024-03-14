@@ -4475,11 +4475,6 @@ void d3d11_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* p
     SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->pRenderer->mDx11.pContext, pName);
 #endif
 }
-
-uint32_t d3d11_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValue, Buffer* pBuffer, size_t offset, bool useAutoFlags)
-{
-    return 0;
-}
 /************************************************************************/
 // Resource Debug Naming Interface
 /************************************************************************/
@@ -4648,7 +4643,6 @@ void initD3D11Renderer(const char* appName, const RendererDesc* pSettings, Rende
     cmdBeginDebugMarker = d3d11_cmdBeginDebugMarker;
     cmdEndDebugMarker = d3d11_cmdEndDebugMarker;
     cmdAddDebugMarker = d3d11_cmdAddDebugMarker;
-    cmdWriteMarker = d3d11_cmdWriteMarker;
     /************************************************************************/
     // Resource Debug Naming Interface
     /************************************************************************/

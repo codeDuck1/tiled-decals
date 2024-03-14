@@ -1384,6 +1384,39 @@ id<MTLDepthStencilState> util_to_depth_state(Renderer* pRenderer, const DepthSta
 /************************************************************************/
 // Create default resources to be used a null descriptors in case user does not specify some descriptors
 /************************************************************************/
+static void AddFillBufferPipeline(Renderer* pRenderer)
+{
+    NSError*  error = nil;
+    NSString* fillBuffer = @"#include <metal_stdlib>\n"
+                            "using namespace metal;\n"
+                            "kernel void cs_fill_buffer(device uint32_t* dstBuffer [[buffer(0)]], constant uint2& valueCount "
+                            "[[buffer(1)]], uint dtid [[thread_position_in_grid]])\n"
+                            "{"
+                            "if (dtid >= valueCount.y) return;"
+                            "dstBuffer[dtid] = valueCount.x;"
+                            "}";
+
+    id<MTLLibrary> lib = [pRenderer->pDevice newLibraryWithSource:fillBuffer options:nil error:&error];
+    if (error != nil)
+    {
+        LOGF(LogLevel::eWARNING, "Could not create library for fillBuffer compute shader: %s", [error.description UTF8String]);
+        return;
+    }
+
+    // Load the kernel function from the library
+    id<MTLFunction> func = [lib newFunctionWithName:@"cs_fill_buffer"];
+    // Create the compute pipeline state
+    pRenderer->pFillBufferPipeline = [pRenderer->pDevice newComputePipelineStateWithFunction:func error:&error];
+    if (error != nil)
+    {
+        LOGF(LogLevel::eWARNING, "Could not create compute pipeline state for simple compute shader: %s", [error.description UTF8String]);
+        return;
+    }
+
+    lib = nil;
+    func = nil;
+}
+
 void add_default_resources(Renderer* pRenderer)
 {
     TextureDesc texture1DDesc = {};
@@ -1478,6 +1511,8 @@ void add_default_resources(Renderer* pRenderer)
 
     gDefaultRasterizerState = {};
     gDefaultRasterizerState.mCullMode = CULL_MODE_NONE;
+
+    AddFillBufferPipeline(pRenderer);
 }
 
 void remove_default_resources(Renderer* pRenderer)
@@ -1495,6 +1530,8 @@ void remove_default_resources(Renderer* pRenderer)
     removeSampler(pRenderer, pDefaultSampler);
 
     pDefaultDepthState = nil;
+
+    pRenderer->pFillBufferPipeline = nil;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1978,6 +2015,7 @@ static void QueryGPUSettings(id<MTLDevice> gpu, GPUSettings* pOutSettings)
     pOutSettings->mTimestampQueries = true;
     pOutSettings->mOcclusionQueries = false;
     pOutSettings->mPipelineStatsQueries = false;
+    pOutSettings->mGpuMarkers = true;
 
     const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
     pOutSettings->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
@@ -5032,9 +5070,35 @@ void mtl_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNa
         [pCmd->pBlitEncoder insertDebugSignpost:[NSString stringWithFormat:@"%s", pName]];
 }
 
-uint32_t mtl_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValue, Buffer* pBuffer, size_t offset, bool useAutoFlags)
+void mtl_cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
 {
-    return 0;
+    ASSERT(pCmd);
+    ASSERT(pDesc);
+    ASSERT(pDesc->pBuffer);
+
+    const bool waitForWrite = pDesc->mFlags & MARKER_FLAG_WAIT_FOR_WRITE;
+    if (!pCmd->pComputeEncoder)
+    {
+        util_end_current_encoders(pCmd, waitForWrite);
+        pCmd->pComputeEncoder = [pCmd->pCommandBuffer computeCommandEncoder];
+        util_set_debug_group(pCmd);
+        util_set_heaps_compute(pCmd);
+    }
+
+    MTLSize  threadgroupCount = MTLSizeMake(1, 1, 1);
+    MTLSize  threadsPerGroup = MTLSizeMake(1, 1, 1);
+    uint32_t valueCount[2] = { pDesc->mValue, 1 };
+    cmdBeginDebugMarker(pCmd, 1.0f, 1.0f, 0.0f, "WriteMarker");
+    [pCmd->pComputeEncoder setComputePipelineState:pCmd->pRenderer->pFillBufferPipeline];
+    [pCmd->pComputeEncoder setBuffer:pDesc->pBuffer->pBuffer offset:pDesc->mOffset atIndex:0];
+    [pCmd->pComputeEncoder setBytes:valueCount length:sizeof(valueCount) atIndex:1];
+    [pCmd->pComputeEncoder dispatchThreadgroups:threadgroupCount threadsPerThreadgroup:threadsPerGroup];
+    cmdEndDebugMarker(pCmd);
+
+    if (waitForWrite)
+    {
+        util_end_current_encoders(pCmd, waitForWrite);
+    }
 }
 
 void mtl_getTimestampFrequency(Queue* pQueue, double* pFrequency) { *pFrequency = GPU_FREQUENCY; }

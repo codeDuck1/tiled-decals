@@ -4312,12 +4312,6 @@ void gl_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 		CHECK_GLRESULT(glInsertEventMarkerEXT(strlen(pName), pName));
 #endif
 }
-
-uint32_t gl_cmdWriteMarker(Cmd* pCmd, MarkerType markerType, uint32_t markerValue, Buffer* pBuffer, size_t offset, bool useAutoFlags)
-{
-	return 0;
-}
-
 /************************************************************************/
 // Resource Debug Naming Interface
 /************************************************************************/
@@ -4509,7 +4503,6 @@ void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Render
 	cmdBeginDebugMarker = gl_cmdBeginDebugMarker;
 	cmdEndDebugMarker = gl_cmdEndDebugMarker;
 	cmdAddDebugMarker = gl_cmdAddDebugMarker;
-	cmdWriteMarker = gl_cmdWriteMarker;
 	/************************************************************************/
 	// Resource Debug Naming Interface
 	/************************************************************************/
