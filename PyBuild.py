@@ -169,7 +169,7 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 		print("No UT found at this path")
 		print("Path", utPath)
 		return True
-	
+
 	psnrThreshold = 70.0
 
 	# TODO: Remove special cases once fixed - see issue #753 for details
@@ -247,9 +247,10 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 			sk_img_diff = exposure.rescale_intensity(sk_img_diff)  # Make it more obvious where the differences are
 			skio.imsave(diffFileName, img_as_ubyte(sk_img_diff), check_contrast=False)
 
+			build_url = os.environ.get('BUILD_URL', 'NotJenkins')
 			print(f'\tAfter this platform finishes, these links will be valid:')
-			print(f'\tResult: {os.environ["BUILD_URL"]}artifact/Results/Screenshots/{platformName}/{utName}/{img}')
-			print(f'\tDiff:   {os.environ["BUILD_URL"]}artifact/Results/Diffs/{platformName}/{img}')
+			print(f'\tResult: {build_url}artifact/Results/Screenshots/{platformName}/{utName}/{img}')
+			print(f'\tDiff:   {build_url}artifact/Results/Diffs/{platformName}/{img}')
 
 		else:
 			print(f'\tOutput screenshot is a 100% identical match with reference image.')
@@ -1080,7 +1081,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 			os.environ['MTL_DEBUG_LAYER_VALIDATE_STORE_ACTIONS'] = '1'
 
 			# Don't enable shader validation for certain UTs that have issues
-			if filename not in disable_shader_validation_for_projects[os_version]:
+			if filename not in disable_shader_validation_for_projects.get(os_version, []):
 				os.environ['MTL_SHADER_VALIDATION'] = '1'
 				os.environ['MTL_SHADER_VALIDATION_ENABLE_ERROR_REPORTING'] = '1'
 				os.environ['MTL_SHADER_VALIDATION_FAIL_MODE'] = 'allow'
@@ -1100,23 +1101,24 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 				# Try every second, for 20 times. Worst case, we wait 20 seconds.
 				for _ in range(20):
 					time.sleep(1)
-					for reportFilename in os.listdir(crashReportRoot):
-						fullPath = os.path.join(crashReportRoot, reportFilename)
-						try:
-							if os.path.isfile(fullPath) and filename in reportFilename and reportFilename.endswith(".crash"):
-								with open(fullPath) as f:
-									log = f.read()
-									begin = log.find('Crashed:') - 9
-									end = log.find('\n\n', begin)
-									log = log[begin:end]
-									print("***\nCrash Report\n***")
-									print(log)
-									loadedLog = True
-								break
-						except Exception as e:
-							print(f"Failed to print {fullPath} due to {e}")
-					if loadedLog:
-						break
+					if os.path.exists(crashReportRoot):
+						for reportFilename in os.listdir(crashReportRoot):
+							fullPath = os.path.join(crashReportRoot, reportFilename)
+							try:
+								if os.path.isfile(fullPath) and filename in reportFilename and reportFilename.endswith(".crash"):
+									with open(fullPath) as f:
+										log = f.read()
+										begin = log.find('Crashed:') - 9
+										end = log.find('\n\n', begin)
+										log = log[begin:end]
+										print("***\nCrash Report\n***")
+										print(log)
+										loadedLog = True
+									break
+							except Exception as e:
+								print(f"Failed to print {fullPath} due to {e}")
+						if loadedLog:
+							break
 				if not loadedLog:
 					print("Failed to load crash report file")
 			elif benchmarkFrames > 0:
