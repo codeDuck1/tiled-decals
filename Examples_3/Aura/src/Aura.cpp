@@ -541,6 +541,11 @@ public:
 
         pAuraApp = this;
 
+#if defined(AUTOMATED_TESTING) && defined(ENABLE_CPU_PROPAGATION)
+        LuaScriptDesc scripts[] = { { "Test_CPU_Propagation_Switching.lua" }, { "Test_CPU_propagation.lua" } };
+        luaDefineScripts(scripts, 2);
+#endif
+
         /************************************************************************/
         // Initialize the Forge renderer with the appropriate parameters.
         /************************************************************************/
