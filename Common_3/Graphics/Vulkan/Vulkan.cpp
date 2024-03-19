@@ -2479,6 +2479,31 @@ void util_find_queue_family_index(const Renderer* pRenderer, uint32_t nodeIndex,
             queueIndex = 0;
             break;
         }
+#if defined(__ANDROID__)
+        // Note: Xclipse 920 GPU has issues with the transfer queue from the non-graphics queue family in the recent driver, Android OS U
+        // But since Vulkan properties always provide 2.0.0 driver version for all Xclipse GPUs
+        // We have to apply this workaround for Xclipse 920 in general
+        // Expected to be fixed in Android OS V update
+        if (pRenderer->pGpu->mSettings.mXclipseTransferQueueWorkaround)
+        {
+            if (queueType == QUEUE_TYPE_TRANSFER)
+            {
+                if (graphicsQueue)
+                {
+                    found = true;
+                    queueFamilyIndex = index;
+                    queueIndex = (pRenderer->mVk.pUsedQueueCount[nodeIndex][index] < pRenderer->mVk.pAvailableQueueCount[nodeIndex][index])
+                                     ? pRenderer->mVk.pUsedQueueCount[nodeIndex][index]
+                                     : 0;
+                    break;
+                }
+                else
+                {
+                    continue;
+                }
+            }
+        }
+#endif
         // Only flag set on this queue family is the one required - Most optimal choice
         // Example: Required flag is VK_QUEUE_TRANSFER_BIT and the queue family has only VK_QUEUE_TRANSFER_BIT set
         if (matchingQueueFlags && ((queueFlags & ~requiredFlags) == 0) &&

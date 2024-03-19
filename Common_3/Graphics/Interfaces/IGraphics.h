@@ -2976,6 +2976,7 @@ typedef struct GPUSettings
 #endif
 #if defined(VULKAN)
     uint32_t mDynamicRenderingSupported : 1;
+    uint32_t mXclipseTransferQueueWorkaround : 1;
 #endif
     uint32_t mMaxBoundTextures;
     uint32_t mSamplerAnisotropySupported : 1;
