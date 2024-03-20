@@ -688,7 +688,7 @@ public:
         gAppSettings.propagationValueIndex = 5;
         gAppSettings.specularQuality = 2;
         gAppSettings.useLPV = true;
-        gAppSettings.enableSun = false;
+        gAppSettings.enableSun = true;
         gAppSettings.useSpecular = true;
         gAppSettings.useColorMaps = true;
 
