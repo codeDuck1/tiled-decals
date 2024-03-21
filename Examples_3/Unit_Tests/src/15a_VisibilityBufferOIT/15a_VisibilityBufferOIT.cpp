@@ -228,7 +228,8 @@ struct StaticMeshInstance
 };
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
-const uint32_t  gDataBufferCount = 2;
+const uint32_t gDataBufferCount = 2;
+
 // VRS related constants
 uint32_t        gDivider = 2;
 SampleLocations gLocations[4] = { { -4, -4 }, { 4, -4 }, { -4, 4 }, { 4, 4 } };
@@ -324,9 +325,7 @@ typedef struct AppSettings
 
     // This variable enables or disables triangle filtering. When filtering is disabled, all the scene is rendered unconditionally.
     bool mFilterTriangles = true;
-    // Turns off cluster culling by default
-    // Cluster culling increases CPU time and does not provide enough benefit in terms of culling results to keep it enabled by default
-    bool mClusterCulling = false;
+
     bool mAsyncCompute = DEFAULT_ASYNC_COMPUTE;
     // toggle rendering of local point lights
     bool mRenderLocalLights = true;
@@ -418,12 +417,6 @@ struct PerFrameData
 
     InstanceData gInstanceData[gMaxMeshInstances] = {};
     mat4         gJointMatrixes[gMaxJointMatrixes] = {};
-
-    // These are just used for statistical information
-    uint32_t gTotalClusters = 0;
-    uint32_t gCulledClusters = 0;
-    uint32_t gDrawCount[NUM_GEOMETRY_SETS] = {};
-    uint32_t gTotalDrawCount = {};
 };
 
 /************************************************************************/
@@ -440,6 +433,7 @@ ProfileToken      gComputeProfileToken;
 /************************************************************************/
 Renderer*         pRenderer = NULL;
 VisibilityBuffer* pVisibilityBuffer = NULL;
+VBPreFilterStats  gVBPreFilterStats[gDataBufferCount];
 /************************************************************************/
 // Queues and Command buffers
 /************************************************************************/
@@ -670,8 +664,8 @@ Buffer*          pLightClusters[gDataBufferCount] = { NULL };
 Buffer*          pUniformBufferSky[gDataBufferCount] = { NULL };
 Buffer*          pUniformBufferSkyTri[gDataBufferCount] = { NULL };
 uint64_t         gFrameCount = 0;
-FilterContainer* pFilterContainers = NULL;
-uint32_t         gFilterContainerMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
+VBMeshInstance*  pVBMeshInstances = NULL;
+uint32_t         gVBMeshInstanceMeshCount = 0; // gMainSceneMeshCount + instances (one per instance)
 PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
 BufferChunk      gPreSkinGeometryChunks[2] = {}; // Position, Normal
 uint32_t         gMaxMeshCount = 0;              // gMainSceneMeshCount + gMaxMeshInstances
@@ -779,33 +773,7 @@ void SetupDebugTexturesWindow()
     }
 }
 
-static void AddVisBuffFilterContainer(Geometry* geom, uint32_t drawArgIndex, uint32_t meshIndex, FilterContainerType containerType,
-                                      uint32_t geomSet, uint32_t instanceIndex, bool twoSided, FilterContainer* pOut,
-                                      const float3* pPositions = nullptr, const uint32_t* pIndices = nullptr)
-{
-    FilterContainerDescriptor desc = {};
-    desc.mType = containerType;
-    desc.mBaseIndex = geom->mIndexBufferChunk.mOffset / IndexTypeToSize(geom->mIndexType) + (geom->pDrawArgs + drawArgIndex)->mStartIndex;
-    desc.mInstanceIndex = instanceIndex;
-
-    desc.mIndexCount = (geom->pDrawArgs + drawArgIndex)->mIndexCount;
-    desc.mMeshIndex = meshIndex;
-
-    desc.mGeometrySet = geomSet;
-
-    desc.mIsTwoSided = twoSided;
-
-    if (containerType == FILTER_CONTAINER_TYPE_CLUSTER)
-    {
-        ASSERT(pPositions && pIndices && "Can't create clusters without indices or positions");
-        desc.pPositions = pPositions;
-        desc.pIndices = pIndices;
-    }
-
-    addVBFilterContainer(&desc, pOut);
-}
-
-const char* gTestScripts[] = { "Test_Cluster_Culling.lua", "Test_MSAA.lua", "Test_VRS.lua" };
+const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
@@ -1199,7 +1167,6 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
         sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-        sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
         Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, true);
         if (!pScene)
             return false;
@@ -1208,7 +1175,7 @@ public:
 
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
-        gMaxMeshCount = pSanMiguelGeometry->mDrawArgCount + gMaxMeshInstances + gMaxAnimatedInstances;
+        gMaxMeshCount = pSanMiguelGeometry->mDrawArgCount + gMaxMeshInstances;
 
         const uint32_t mainSceneMaterialCount = pScene->materialCount;
         gMaterialCount = mainSceneMaterialCount + 1; // +1 to store the stormtrooper material too
@@ -1318,7 +1285,6 @@ public:
 
         // Init visibility buffer
         VisibilityBufferDesc vbDesc = {};
-        vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
         vbDesc.mNumFrames = gDataBufferCount;
         vbDesc.mNumBuffers = gDataBufferCount;
         vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
@@ -1327,7 +1293,7 @@ public:
         vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
         vbDesc.mDrawArgCount = gMaxMeshCount;
         vbDesc.mIndexCount = visibilityBufferFilteredIndexCount;
-        vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
+        vbDesc.mComputeThreads = VB_COMPUTE_THEADS;
         vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
         // PreSkin Pass
         vbDesc.mEnablePreSkinPass = true;
@@ -1335,12 +1301,12 @@ public:
         vbDesc.mPreSkinBatchCount = SKIN_BATCH_COUNT;
         initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-        pFilterContainers = (FilterContainer*)tf_calloc(gMaxMeshCount, sizeof(FilterContainer));
+        pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMaxMeshCount, sizeof(VBMeshInstance));
 
         HiresTimer clusterTimer;
         initHiresTimer(&clusterTimer);
 
-        // Calculate clusters
+        // Create filter containers
         uint32_t meshIndex = 0;
         for (uint32_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
         {
@@ -1352,27 +1318,23 @@ public:
             if (materialFlags & MATERIAL_FLAG_TRANSPARENT)
                 geomSet = GEOMSET_ALPHA_BLEND;
 
-            const bool      twoSided = (materialFlags & MATERIAL_FLAG_TWO_SIDED) != 0;
-            const float3*   pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
-            const uint32_t* pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
-            AddVisBuffFilterContainer(pSanMiguelGeometry, i, meshIndex++, FILTER_CONTAINER_TYPE_CLUSTER, geomSet, INSTANCE_INDEX_NONE,
-                                      twoSided, &pFilterContainers[i], pPositions, pIndices);
+            pVBMeshInstances[i].mGeometrySet = geomSet;
+            pVBMeshInstances[i].mMeshIndex = meshIndex++;
+            pVBMeshInstances[i].mTriangleCount = (pSanMiguelGeometry->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
         }
-        gFilterContainerMeshCount = pSanMiguelGeometry->mDrawArgCount;
+        gVBMeshInstanceMeshCount = pSanMiguelGeometry->mDrawArgCount;
 
         // Add  dynamic instances
         for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
         {
-            const uint32_t instanceIndex = i;
-            const uint32_t geomSet = gStaticMeshInstances[i].mGeomSet;
-            const bool     twoSided = false;
-
-            // We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
-            // static meshes are stored in model space, not world.
-            AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided,
-                                      &pFilterContainers[gFilterContainerMeshCount++]);
+            pVBMeshInstances[gVBMeshInstanceMeshCount].mGeometrySet = gStaticMeshInstances[i].mGeomSet;
+            pVBMeshInstances[gVBMeshInstanceMeshCount].mMeshIndex = meshIndex;
+            pVBMeshInstances[gVBMeshInstanceMeshCount].mTriangleCount = pTroopGeometry->pDrawArgs->mIndexCount / 3;
+            pVBMeshInstances[gVBMeshInstanceMeshCount].mInstanceIndex = i;
+            ++gVBMeshInstanceMeshCount;
         }
-        ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
+        ASSERT(gVBMeshInstanceMeshCount <= gMaxMeshCount);
 
         removeGeometryShadowData(pScene->geomData);
         LOGF(LogLevel::eINFO, "Load clusters : %f ms", getHiresTimerUSec(&clusterTimer, true) / 1000.0f);
@@ -1429,29 +1391,33 @@ public:
 
                 gPreSkinContainers[i].mOutputVertexOffset = currPreSkinnedOutputVertex;
             }
-
-            // Create filter container (input to triangle filtering stage)
-            {
-                // TODO: If we want to support AlphaCutout and AlphaBlend we need to modify the shaders to get the correct UVs.
-                //            We have the problem of needing texture UVs that are not animated, currently Shadow shaders take Position and
-                //            UVs as input, this is fine as long as the mesh is animated because index of position is the same as UVs, but
-                //            with animated objects the animated positions are stored at a different index than the UVs.
-                ASSERT(gAnimatedMeshInstances[i].mGeomSet == GEOMSET_OPAQUE);
-                const uint32_t geomSet = gAnimatedMeshInstances[i].mGeomSet;
-                const bool     twoSided = false;
-
-                const uint32_t instanceIndex = gStaticMeshInstanceCount + i;
-
-                // We use FILTER_CONTAINER_TYPE_LIST instead of clusters because we cannot create clusters since triangles of these
-                // static meshes are stored in model space, not world.
-                AddVisBuffFilterContainer(pTroopGeometry, 0, meshIndex, FILTER_CONTAINER_TYPE_LIST, geomSet, instanceIndex, twoSided,
-                                          &pFilterContainers[gFilterContainerMeshCount++]);
-            }
+            // TODO: If we want to support AlphaCutout and AlphaBlend we need to modify the shaders to get the correct UVs.
+            //            We have the problem of needing texture UVs that are not animated, currently Shadow shaders take Position and
+            //            UVs as input, this is fine as long as the mesh is animated because index of position is the same as UVs, but
+            //            with animated objects the animated positions are stored at a different index than the UVs.
+            ASSERT(gAnimatedMeshInstances[i].mGeomSet == GEOMSET_OPAQUE);
 
             currPreSkinnedOutputVertex += pTroopGeometry->mVertexCount;
             currJointMatrixOffset += pMeshGeomData->mJointCount;
+            // Create VB Mesh Instances (input to triangle filtering stage)
+            {
+                pVBMeshInstances[gVBMeshInstanceMeshCount].mGeometrySet = gAnimatedMeshInstances[i].mGeomSet;
+                pVBMeshInstances[gVBMeshInstanceMeshCount].mMeshIndex = meshIndex;
+                pVBMeshInstances[gVBMeshInstanceMeshCount].mTriangleCount = pTroopGeometry->pDrawArgs->mIndexCount / 3;
+                pVBMeshInstances[gVBMeshInstanceMeshCount].mInstanceIndex = gStaticMeshInstanceCount + i;
+                ++gVBMeshInstanceMeshCount;
+            }
         }
-        ASSERT(gFilterContainerMeshCount <= gMaxMeshCount);
+
+        ASSERT(gVBMeshInstanceMeshCount <= gMaxMeshCount);
+        UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
+        updateVBMeshFilterGroupsDesc.mNumMeshInstance = gVBMeshInstanceMeshCount;
+        updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            updateVBMeshFilterGroupsDesc.mFrameIndex = i;
+            gVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
+        }
 
         const uint32_t numScripts = TF_ARRAY_COUNT(gTestScripts);
         LuaScriptDesc  scriptDescs[numScripts] = {};
@@ -1616,9 +1582,6 @@ public:
 
         checkbox.pData = &gAppSettings.mFilterTriangles;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Triangle Filtering", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-        checkbox.pData = &gAppSettings.mClusterCulling;
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cluster Culling", &checkbox, WIDGET_TYPE_CHECKBOX));
 
         checkbox.pData = &gAppSettings.mAsyncCompute;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Async Compute", &checkbox, WIDGET_TYPE_CHECKBOX));
@@ -1994,11 +1957,6 @@ public:
         gClip.Exit();
         gRig.Exit();
 
-        // Destroy clusters
-        for (uint32_t i = 0; i < gFilterContainerMeshCount; ++i)
-        {
-            removeVBFilterContainer(&pFilterContainers[i]);
-        }
         // Remove Textures
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
@@ -2010,7 +1968,7 @@ public:
         tf_free(gDiffuseMapsStorage);
         tf_free(gNormalMapsStorage);
         tf_free(gSpecularMapsStorage);
-        tf_free(pFilterContainers);
+        tf_free(pVBMeshInstances);
 
         /************************************************************************/
         /************************************************************************/
@@ -2339,34 +2297,24 @@ public:
             preSkinDesc.mGpuProfileToken = gComputeProfileToken;
             cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, computeCmd, &preSkinDesc);
 
-            TriangleFilteringPassDesc triangleFilteringDesc = {};
-            triangleFilteringDesc.pFilterContainers = pFilterContainers;
-            triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
-            triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
+            if (gAppSettings.mFilterTriangles)
+            {
+                TriangleFilteringPassDesc triangleFilteringDesc = {};
+                triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+                triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+                triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
 
-            triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
-            triangleFilteringDesc.pViewportObjectSpace = gPerFrame[frameIdx].gEyeObjectSpace;
+                triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+                triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+                triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+                triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
 
-            triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
-            triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-            triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
-
-            triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
-            triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
-            triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
-            triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
-
-            triangleFilteringDesc.mFrameIndex = frameIdx;
-            triangleFilteringDesc.mBuffersIndex = frameIdx;
-            triangleFilteringDesc.mGpuProfileToken = gComputeProfileToken;
-            triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
-
-            FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, computeCmd, &triangleFilteringDesc);
-
-            gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
-            gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
-            gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
-            gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
+                triangleFilteringDesc.mFrameIndex = frameIdx;
+                triangleFilteringDesc.mBuffersIndex = frameIdx;
+                triangleFilteringDesc.mGpuProfileToken = gComputeProfileToken;
+                triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIdx];
+                cmdVBTriangleFilteringPass(pVisibilityBuffer, computeCmd, &triangleFilteringDesc);
+            }
 
             cmdBeginGpuTimestampQuery(computeCmd, gComputeProfileToken, "Clear Light Clusters");
             clearLightClusters(computeCmd, frameIdx);
@@ -2507,42 +2455,23 @@ public:
                 barriers[0] = { pPreSkinOutputVtxBuffers[0], RESOURCE_STATE_UNORDERED_ACCESS, gVertexBufferState };
                 barriers[1] = { pPreSkinOutputVtxBuffers[1], RESOURCE_STATE_UNORDERED_ACCESS, gVertexBufferState };
                 cmdResourceBarrier(graphicsCmd, TF_ARRAY_COUNT(barriers), barriers, 0, NULL, 0, NULL);
-
-                TriangleFilteringPassDesc triangleFilteringDesc = {};
-                triangleFilteringDesc.pFilterContainers = pFilterContainers;
-                triangleFilteringDesc.mNumContainers = gFilterContainerMeshCount;
-                triangleFilteringDesc.mCullClusters = gAppSettings.mClusterCulling;
-
-                triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
-                triangleFilteringDesc.pViewportObjectSpace = gPerFrame[frameIdx].gEyeObjectSpace;
-
-                triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
-                triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-                triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
-
-                triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
-                triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
-                triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
-                triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
-
-                triangleFilteringDesc.mFrameIndex = frameIdx;
-                triangleFilteringDesc.mBuffersIndex = frameIdx;
-                triangleFilteringDesc.mGpuProfileToken = gGraphicsProfileToken;
-                triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
-
-                FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
-
-                gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
-                gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
-                gPerFrame[frameIdx].gDrawCount[GEOMSET_ALPHA_BLEND] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_BLEND];
-                gPerFrame[frameIdx].gTotalDrawCount = stats.mTotalDrawCount;
-            }
-
-            if (!gAppSettings.mFilterTriangles)
-            {
-                for (uint32_t g = 0; g < NUM_GEOMETRY_SETS; ++g)
+                if (gAppSettings.mFilterTriangles)
                 {
-                    gPerFrame[frameIdx].gDrawCount[g] = gDrawCountAll[g];
+                    TriangleFilteringPassDesc triangleFilteringDesc = {};
+                    triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+                    triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+                    triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
+
+                    triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+                    triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+                    triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+                    triangleFilteringDesc.pDescriptorSetBatchCompaction = pDescriptorSetBatchCompaction;
+
+                    triangleFilteringDesc.mFrameIndex = frameIdx;
+                    triangleFilteringDesc.mBuffersIndex = frameIdx;
+                    triangleFilteringDesc.mGpuProfileToken = gGraphicsProfileToken;
+                    triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIdx];
+                    cmdVBTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
                 }
             }
 
@@ -2881,7 +2810,7 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData filterParamsPerFrame[4] = {};
+                DescriptorData filterParamsPerFrame[5] = {};
                 filterParamsPerFrame[0].pName = "PerFrameVBConstants";
                 filterParamsPerFrame[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
                 filterParamsPerFrame[1].pName = "filteredIndicesBuffer";
@@ -2891,7 +2820,10 @@ public:
                 filterParamsPerFrame[2].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[i];
                 filterParamsPerFrame[3].pName = "instanceData";
                 filterParamsPerFrame[3].ppBuffers = &pInstanceDataBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 4, filterParamsPerFrame);
+                filterParamsPerFrame[4].pName = "filterDispatchGroupDataBuffer";
+                filterParamsPerFrame[4].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
+
+                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParamsPerFrame);
             }
         }
         // Batch Compaction
@@ -4421,7 +4353,7 @@ public:
                                         i, meshIndex++, instanceDataIndex);
         }
 
-        // Setup the draw call for our custom instances, one per instance
+        // Setup the draw call for our custom instances (used when triangle filtering is disabled), one per instance
         for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
         {
             const uint32_t instanceIndex = i;
@@ -5040,7 +4972,7 @@ public:
             Buffer*  pIndirectBufferPositionOnly = gAppSettings.mFilterTriangles
                                                        ? pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[frameIdx]
                                                        : pIndirectDrawArgumentsBufferAll;
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, gPerFrame[frameIdx].gDrawCount[i], pIndirectBufferPositionOnly,
+            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, gVBPreFilterStats[frameIdx].mGeomsetMaxDrawCounts[i], pIndirectBufferPositionOnly,
                                indirectBufferByteOffset, pIndirectBufferPositionOnly, indirectBufferCounterByteOffset);
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
@@ -5176,8 +5108,8 @@ public:
             uint64_t indirectBufferCounterByteOffset = indirectBufferByteOffset + DRAW_COUNTER_SLOT_OFFSET_IN_BYTES;
             Buffer*  pIndirectBuffer = gAppSettings.mFilterTriangles ? pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[frameIdx]
                                                                      : pIndirectDrawArgumentsBufferAll;
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, gPerFrame[frameIdx].gDrawCount[i], pIndirectBuffer, indirectBufferByteOffset,
-                               pIndirectBuffer, indirectBufferCounterByteOffset);
+            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, gVBPreFilterStats[frameIdx].mGeomsetMaxDrawCounts[i], pIndirectBuffer,
+                               indirectBufferByteOffset, pIndirectBuffer, indirectBufferCounterByteOffset);
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
 
