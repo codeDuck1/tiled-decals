@@ -219,7 +219,6 @@ Buffer* pBufferVBConstants[gDataBufferCount] = { NULL };
 Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
 
 Buffer* pBufferMeshConstants = NULL;
-Buffer* pBufferMaterialProperty = NULL;
 
 RenderTarget* pRenderTargetVBPass = { NULL };
 RenderTarget* pRenderTargetDepth = NULL;
@@ -288,10 +287,9 @@ struct PropData
     uint32_t         mMaterialCount = 0;
     Buffer*          pConstantBuffer = NULL;
     Texture**        pTextureStorage = NULL;
-    FilterContainer* pFilterContainers = NULL;
+    VBMeshInstance*  pVBMeshInstances = NULL;
+    VBPreFilterStats mVBPreFilterStats[gDataBufferCount] = {};
     MaterialFlags*   mMaterialFlags = NULL;
-    uint32_t         numAlpha = 0;
-    uint32_t         numNoAlpha = 0;
 };
 
 Renderer*  pRenderer = NULL;
@@ -892,8 +890,9 @@ if (!LoadSanMiguel())
 for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
 {
     // alpha tested materials can be split here
-    gPerFrameData[frameIdx].mDrawCount[GEOMSET_OPAQUE] = SanMiguelProp.numNoAlpha;
-    gPerFrameData[frameIdx].mDrawCount[GEOMSET_ALPHA_CUTOUT] = SanMiguelProp.numAlpha;
+    gPerFrameData[frameIdx].mDrawCount[GEOMSET_OPAQUE] = SanMiguelProp.mVBPreFilterStats[frameIdx].mGeomsetMaxDrawCounts[GEOMSET_OPAQUE];
+    gPerFrameData[frameIdx].mDrawCount[GEOMSET_ALPHA_CUTOUT] =
+        SanMiguelProp.mVBPreFilterStats[frameIdx].mGeomsetMaxDrawCounts[GEOMSET_ALPHA_CUTOUT];
 }
 
 CreateBVHBuffers();
@@ -1045,13 +1044,8 @@ void Exit()
     }
 
     removeResource(pBufferMeshConstants);
-    removeResource(pBufferMaterialProperty);
 
-    for (uint32_t i = 0; i < SanMiguelProp.mMeshCount; ++i)
-    {
-        removeVBFilterContainer(&SanMiguelProp.pFilterContainers[i]);
-    }
-    tf_free(SanMiguelProp.pFilterContainers);
+    tf_free(SanMiguelProp.pVBMeshInstances);
 
     removeSemaphore(pRenderer, pImageAcquiredSemaphore);
     removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
@@ -1119,7 +1113,6 @@ bool LoadSanMiguel()
 
     // Cluster creation
     VisibilityBufferDesc vbDesc = {};
-    vbDesc.mFilterBatchCount = FILTER_BATCH_COUNT;
     vbDesc.mNumFrames = gDataBufferCount;
     vbDesc.mNumBuffers = 1; // We don't use Async Compute for triangle filtering, 1 buffer is enough
     vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
@@ -1128,42 +1121,25 @@ bool LoadSanMiguel()
     vbDesc.mIndirectElementCount = INDIRECT_DRAW_ARGUMENTS_STRUCT_NUM_ELEMENTS;
     vbDesc.mDrawArgCount = SanMiguelProp.mMeshCount;
     vbDesc.mIndexCount = SanMiguelProp.pGeom->mIndexCount;
-    vbDesc.mFilterBatchSize = FILTER_BATCH_SIZE;
+    vbDesc.mComputeThreads = VB_COMPUTE_THEADS;
     vbDesc.mMaxPrimitivesPerDrawIndirect = MAX_PRIMITIVES_PER_DRAW_INDIRECT;
     initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-    // Calculate clusters
+    // Calculate mesh constants and filter containers
     SanMiguelProp.mMaterialFlags = (MaterialFlags*)tf_calloc(SanMiguelProp.mMeshCount, sizeof(MaterialFlags));
-    SanMiguelProp.pFilterContainers = (FilterContainer*)tf_calloc(SanMiguelProp.mMeshCount, sizeof(FilterContainer));
+    SanMiguelProp.pVBMeshInstances = (VBMeshInstance*)tf_calloc(SanMiguelProp.mMeshCount, sizeof(VBMeshInstance));
     MeshConstants* meshConstants = (MeshConstants*)tf_malloc(SanMiguelProp.mMeshCount * sizeof(MeshConstants));
 
     for (uint32_t i = 0; i < SanMiguelProp.mMeshCount; ++i)
     {
         MaterialFlags materialFlag = pScene->materialFlags[i];
         SanMiguelProp.mMaterialFlags[i] = materialFlag;
+        uint32_t geomSet = materialFlag & MATERIAL_FLAG_ALPHA_TESTED ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
 
-        FilterContainerDescriptor desc = {};
-        desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
-        desc.mMeshIndex = i;
-        desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
-        desc.mGeometrySet = GEOMSET_OPAQUE;
-        desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
-        desc.mInstanceIndex = INSTANCE_INDEX_NONE;
-        desc.pPositions = (float3*)pScene->geomData->pShadow->pAttributes[SEMANTIC_POSITION];
-        desc.pIndices = (uint32_t*)pScene->geomData->pShadow->pIndices;
-        desc.mIsTwoSided = materialFlag & MATERIAL_FLAG_TWO_SIDED;
-
-        if (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
-        {
-            desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
-            ++SanMiguelProp.numAlpha;
-        }
-        else
-        {
-            ++SanMiguelProp.numNoAlpha;
-        }
-
-        addVBFilterContainer(&desc, &SanMiguelProp.pFilterContainers[i]);
+        SanMiguelProp.pVBMeshInstances[i].mGeometrySet = geomSet;
+        SanMiguelProp.pVBMeshInstances[i].mMeshIndex = i;
+        SanMiguelProp.pVBMeshInstances[i].mTriangleCount = (pScene->geom->pDrawArgs + i)->mIndexCount / 3;
+        SanMiguelProp.pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
 
         meshConstants[i].indexOffset = SanMiguelProp.pGeom->pDrawArgs[i].mStartIndex;
         meshConstants[i].vertexOffset = SanMiguelProp.pGeom->pDrawArgs[i].mVertexOffset;
@@ -1182,27 +1158,18 @@ bool LoadSanMiguel()
     meshConstantDesc.mDesc.pName = "Mesh Constant desc";
     addResource(&meshConstantDesc, NULL);
 
-    uint32_t* materialAlphaData = (uint32_t*)tf_malloc(SanMiguelProp.mMaterialCount * sizeof(uint32_t));
-    for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
+    UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
+    updateVBMeshFilterGroupsDesc.mNumMeshInstance = SanMiguelProp.mMeshCount;
+    updateVBMeshFilterGroupsDesc.pVBMeshInstances = SanMiguelProp.pVBMeshInstances;
+    for (uint32_t i = 0; i < gDataBufferCount; ++i)
     {
-        materialAlphaData[i] = (pScene->materialFlags[i] & MATERIAL_FLAG_ALPHA_TESTED) ? 1 : 0;
+        updateVBMeshFilterGroupsDesc.mFrameIndex = i;
+        SanMiguelProp.mVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
     }
-
-    BufferLoadDesc materialPropDesc = {};
-    materialPropDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
-    materialPropDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-    materialPropDesc.mDesc.mElementCount = SanMiguelProp.mMaterialCount;
-    materialPropDesc.mDesc.mStructStride = sizeof(uint32_t);
-    materialPropDesc.mDesc.mSize = materialPropDesc.mDesc.mElementCount * sizeof(uint32_t);
-    materialPropDesc.pData = materialAlphaData;
-    materialPropDesc.ppBuffer = &pBufferMaterialProperty;
-    materialPropDesc.mDesc.pName = "Material Prop Desc";
-    addResource(&materialPropDesc, NULL);
 
     waitForAllResourceLoads();
     unloadSanMiguel(pScene);
     tf_free(meshConstants);
-    tf_free(materialAlphaData);
 
     return true;
 }
@@ -1616,13 +1583,6 @@ void Draw()
     // Visibility Prepass *********************************************************************************
     {
         TriangleFilteringPassDesc triangleFilteringDesc = {};
-        triangleFilteringDesc.pFilterContainers = SanMiguelProp.pFilterContainers;
-        triangleFilteringDesc.mNumContainers = SanMiguelProp.mMeshCount;
-        triangleFilteringDesc.mCullClusters = false;
-
-        triangleFilteringDesc.mNumCullingViewports = NUM_CULLING_VIEWPORTS;
-        triangleFilteringDesc.pViewportObjectSpace = gPerFrameData[gFrameIndex].mEyeObjectSpace;
-
         triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
         triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
         triangleFilteringDesc.pPipelineBatchCompaction = pPipelineBatchCompaction;
@@ -1635,11 +1595,13 @@ void Draw()
         triangleFilteringDesc.mFrameIndex = gFrameIndex;
         triangleFilteringDesc.mBuffersIndex = 0; // We don't use Async Compute for triangle filtering, we just have 1 buffer
         triangleFilteringDesc.mGpuProfileToken = gGpuProfileToken;
-        triangleFilteringDesc.mClearThreadCount = CLEAR_THREAD_COUNT;
-        FilteringStats stats = cmdVisibilityBufferTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
+        triangleFilteringDesc.mVBPreFilterStats = SanMiguelProp.mVBPreFilterStats[gFrameIndex];
+        cmdVBTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
 
-        gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_OPAQUE] = stats.mGeomsetDrawCounts[GEOMSET_OPAQUE];
-        gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_ALPHA_CUTOUT] = stats.mGeomsetDrawCounts[GEOMSET_ALPHA_CUTOUT];
+        gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_OPAQUE] =
+            SanMiguelProp.mVBPreFilterStats[gFrameIndex].mGeomsetMaxDrawCounts[GEOMSET_OPAQUE];
+        gPerFrameData[gFrameIndex].mDrawCount[GEOMSET_ALPHA_CUTOUT] =
+            SanMiguelProp.mVBPreFilterStats[gFrameIndex].mGeomsetMaxDrawCounts[GEOMSET_ALPHA_CUTOUT];
         {
             const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
             BufferBarrier  barriers2[numBarriers] = {};
@@ -1846,20 +1808,18 @@ void prepareDescriptorSets()
     }
     // Triangle Filtering
     {
-        DescriptorData filterParams[4] = {};
+        DescriptorData filterParams[3] = {};
         filterParams[0].pName = "vertexPositionBuffer";
         filterParams[0].ppBuffers = &SanMiguelProp.pGeom->pVertexBuffers[0];
         filterParams[1].pName = "indexDataBuffer";
         filterParams[1].ppBuffers = &SanMiguelProp.pGeom->pIndexBuffer;
         filterParams[2].pName = "meshConstantsBuffer";
         filterParams[2].ppBuffers = &pBufferMeshConstants;
-        filterParams[3].pName = "materialProps";
-        filterParams[3].ppBuffers = &pBufferMaterialProperty;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 4, filterParams);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetTriangleFiltering[0], 3, filterParams);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            DescriptorData filterParams[3] = {};
+            DescriptorData filterParams[4] = {};
             filterParams[0].pName = "filteredIndicesBuffer";
             filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
             filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
@@ -1867,7 +1827,9 @@ void prepareDescriptorSets()
             filterParams[1].ppBuffers = &pVisibilityBuffer->ppUncompactedDrawArgumentsBuffer[0];
             filterParams[2].pName = "PerFrameVBConstants";
             filterParams[2].ppBuffers = &pBufferVBConstants[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 3, filterParams);
+            filterParams[3].pName = "filterDispatchGroupDataBuffer";
+            filterParams[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 4, filterParams);
         }
     }
     // Batch Compaction
