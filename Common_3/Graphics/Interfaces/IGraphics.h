@@ -783,8 +783,16 @@ typedef struct QueryPool
 #if defined(METAL)
         struct
         {
-            double mGpuTimestampStart;
-            double mGpuTimestampEnd;
+            // Length: 'mCount'
+            // Not dynamic. It is of length n, given when a queryPool is added, look at: mtl_addQueryPool()
+            // Take a look into QuerySampleRange in MetalRenderer.mm..
+            void*                      pQueries;
+            // Sampling done only at encoder level..
+            id<MTLCounterSampleBuffer> pSampleBuffer;
+            // Offset from the start of their relative origin
+            uint32_t                   mRenderSamplesOffset;  // Origin: 0.
+            uint32_t                   mComputeSamplesOffset; // Origin: RenderSampleCount * mCount.
+            uint32_t                   mType;
         };
 #endif
 #if defined(DIRECT3D11)
@@ -1954,8 +1962,8 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             // - cmdDraw functions to check for tessellation and patch control point count
             // - cmdDispatch functions to check for num threads per group (Metal needs to specify numThreadsPerThreadGroup explicitly)
             Pipeline*  pBoundPipeline;
-            // To store the begin-end timestamp for this command buffer
-            QueryPool* pLastFrameQuery;
+            QueryPool* pCurrentQueryPool;
+            int32_t    mCurrentQueryIndex;
             // Stored in cmdBindIndexBuffer and used in cmdDrawIndexed functions (no bindIndexBuffer in Metal)
             NOREFS id<MTLBuffer> mBoundIndexBuffer;
             // Stored in cmdBindIndexBuffer and used in cmdDrawIndexed functions (no bindIndexBuffer in Metal)
@@ -3222,7 +3230,9 @@ typedef struct GpuInfo
     };
 #endif
 #if defined(METAL)
-    id<MTLDevice> pGPU;
+    id<MTLDevice>     pGPU;
+    id<MTLCounterSet> pCounterSetTimestamp;
+    uint32_t          mCounterTimestampEnabled : 1;
 #endif
     GPUSettings mSettings;
     GPUCapBits  mCapBits;

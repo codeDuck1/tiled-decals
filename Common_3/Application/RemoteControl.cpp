@@ -730,7 +730,7 @@ static void unpackUserInterfaceDrawData(unsigned char* pData, UserInterfaceDrawD
     drawData->mIndexSize = remoteDrawData->mIndexSize;
 }
 
-static void freeUserInterfaceDrawData(UserInterfaceDrawData* data)
+static void removeUserInterfaceDrawData(UserInterfaceDrawData* data)
 {
     if (data)
     {
@@ -862,7 +862,7 @@ static void client(void* pData)
 
     // Free all received draw data
     remove_circular_buffer(&pRemoteControlClient->mReceivedDrawData);
-    freeUserInterfaceDrawData(&pRemoteControlClient->mLastReceivedDrawData);
+    removeUserInterfaceDrawData(&pRemoteControlClient->mLastReceivedDrawData);
     remove_circular_buffer(&pRemoteControlClient->mReceivedTextureData);
 
     for (uint32_t i = 0; i < hmlen(pRemoteControlClient->mTextureHashmap); i++)

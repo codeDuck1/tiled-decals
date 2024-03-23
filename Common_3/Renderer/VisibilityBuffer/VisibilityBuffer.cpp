@@ -270,8 +270,9 @@ void cmdVBTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, 
     /************************************************************************/
     // Clear previous indirect arguments
     /************************************************************************/
-    cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers");
+    cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear/Sync Buffers, Filter Triangles, Batch Compact");
     cmdBindPipeline(pCmd, pDesc->pPipelineClearBuffers);
+    cmdBeginGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken, "Clear Buffers");
     cmdBindDescriptorSet(pCmd, pDesc->mBuffersIndex, pDesc->pDescriptorSetClearBuffers);
     uint32_t numGroups = (pDesc->mVBPreFilterStats.mTotalMaxDrawCount + gVBSettings.mComputeThreads - 1) / gVBSettings.mComputeThreads;
     cmdDispatch(pCmd, numGroups, 1, 1);
@@ -323,6 +324,7 @@ void cmdVBTriangleFilteringPass(VisibilityBuffer* pVisibilityBuffer, Cmd* pCmd, 
     cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
     /************************************************************************/
     /************************************************************************/
+    cmdEndGpuTimestampQuery(pCmd, pDesc->mGpuProfileToken);
 }
 
 static void addPreSkinACAliasedBuffer(Renderer* pRenderer, PreSkinACVertexBuffersDesc* pDesc, ResourceHeap* pHeap, uint64_t heapOffset,

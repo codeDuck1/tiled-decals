@@ -1057,6 +1057,8 @@ public:
         };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
+        cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Skybox/Planets");
+
         // simply record the screen cleaning command
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
@@ -1087,6 +1089,7 @@ public:
 
         cmdDrawIndexedInstanced(cmd, gSphereIndexCount, 0, gNumPlanets, 0, 0);
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+        cmdEndGpuTimestampQuery(cmd, gGpuProfileToken); // Draw Skybox/Planets
         cmdBindRenderTargets(cmd, NULL);
 
         if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
@@ -1098,13 +1101,13 @@ public:
             cmdBeginQuery(cmd, pPipelineStatsQueryPool[gFrameIndex], &queryDesc);
         }
 
+        cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
+
         bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
         bindRenderTargets.mDepthStencil = { NULL, LOAD_ACTION_DONTCARE };
         cmdBindRenderTargets(cmd, &bindRenderTargets);
-
-        cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
         gFrameTimeDraw.mFontColor = 0xff00ffff;
         gFrameTimeDraw.mFontSize = 18.0f;
