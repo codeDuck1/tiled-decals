@@ -6278,6 +6278,8 @@ public:
 
         const char* profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
 
+        cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB pass");
+
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pRenderTargetVBPass, LOAD_ACTION_CLEAR };
@@ -6308,7 +6310,7 @@ public:
                                indirectBufferByteOffset, pIndirectDrawBuffer, indirectBufferCounterByteOffset);
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
-
+        cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         cmdBindRenderTargets(cmd, NULL);
     }
 

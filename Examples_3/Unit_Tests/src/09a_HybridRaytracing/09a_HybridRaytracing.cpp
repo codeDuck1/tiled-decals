@@ -1625,6 +1625,8 @@ void Draw()
         cmdResourceBarrier(cmd, 0, NULL, 1, &uav, 2, barriers);
     }
 
+    cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Shadow/Composite Pass");
+
     // Raytraced shadow pass ************************************************************************
     {
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Raytraced shadow Pass");
@@ -1704,6 +1706,8 @@ void Draw()
         cmdResourceBarrier(cmd, 0, NULL, 1, barriers, 1, rtBarriers);
     }
 
+    cmdEndGpuTimestampQuery(cmd, gGpuProfileToken); // Shadow / Composite Pass
+
     if (pRenderer->pGpu->mSettings.mGpuMarkers)
     {
         MarkerDesc marker = {};
@@ -1715,6 +1719,8 @@ void Draw()
 
     // Copy results to the backbuffer & draw text *****************************************************************
     {
+        cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Copy to Backbuffer Pass");
+
         // draw fullscreen triangle
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
@@ -1722,8 +1728,6 @@ void Draw()
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
-
-        cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Copy to Backbuffer Pass");
 
         Pipeline* pipeline = pPipeline[CopyToBackbuffer];
 

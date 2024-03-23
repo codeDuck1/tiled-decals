@@ -5026,6 +5026,8 @@ public:
         // Clear OIT Head Index Texture
         /************************************************************************/
 
+        cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, "Clear OIT Head Index");
+
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mDepthStencil = { pDepthBufferOIT, LOAD_ACTION_DONTCARE, LOAD_ACTION_DONTCARE, STORE_ACTION_DONTCARE,
                                             STORE_ACTION_DONTCARE };
@@ -5033,8 +5035,6 @@ public:
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth * gDivider, (float)pRenderTargetVBPass->mHeight * gDivider, 0.0f,
                        1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth * gDivider, pRenderTargetVBPass->mHeight * gDivider);
-
-        cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, "Clear OIT Head Index");
 
         // A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
         cmdBindPipeline(cmd, pPipelineClearHeadIndexOIT);
@@ -5060,6 +5060,9 @@ public:
         /************************************************************************/
         // Visibility Buffer Pass
         /************************************************************************/
+
+        cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, "VB Pass");
+
         // Start render pass and apply load actions
         bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
@@ -5113,6 +5116,7 @@ public:
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
 
+        cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         cmdBindRenderTargets(cmd, NULL);
 
         BufferBarrier bufferBarriers[2] = {};

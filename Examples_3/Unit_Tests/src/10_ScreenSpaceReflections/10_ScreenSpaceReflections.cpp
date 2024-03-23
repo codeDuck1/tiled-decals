@@ -2018,6 +2018,7 @@ public:
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
 
         const char* profileNames[gNumGeomSets] = { "VB pass Opaque", "VB pass Alpha" };
+        cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB pass");
 
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 2;
@@ -2046,9 +2047,10 @@ public:
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppFilteredIndirectDrawArgumentsBuffers[0];
             cmdExecuteIndirect(cmd, pCmdSignatureVBPass, gPerFrameData[gFrameIndex].mDrawCount[i], pIndirectDrawBuffer,
                                indirectBufferByteOffset, pIndirectDrawBuffer, indirectBufferCounterByteOffset);
-
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
+
+        cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         cmdBindRenderTargets(cmd, NULL);
     }
 
@@ -2242,6 +2244,8 @@ public:
             rtBarriers[3] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, rtBarriers);
 
+            cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "ReflectionPass");
+
             BindRenderTargetsDesc bindRenderTargets = {};
             bindRenderTargets.mRenderTargetCount = 1;
             bindRenderTargets.mRenderTargets[0] = { pReflectionBuffer, LOAD_ACTION_CLEAR };
@@ -2249,7 +2253,6 @@ public:
             cmdSetViewport(cmd, 0.0f, 0.0f, (float)pReflectionBuffer->mWidth, (float)pReflectionBuffer->mHeight, 0.0f, 1.0f);
             cmdSetScissor(cmd, 0, 0, pReflectionBuffer->mWidth, pReflectionBuffer->mHeight);
 
-            cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "ReflectionPass");
             cmdBindPipeline(cmd, pPPR_ReflectionPipeline);
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetPPR_Reflection[0]);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPPR_Reflection[1]);
@@ -2268,8 +2271,6 @@ public:
         {
             cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Stochastic Screen Space Reflections");
 
-            cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Depth mips generation");
-
             uint32_t dim_x = (pDepthBuffer->mWidth + 7) / 8;
             uint32_t dim_y = (pDepthBuffer->mHeight + 7) / 8;
 
@@ -2278,6 +2279,9 @@ public:
             cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 0, NULL);
 
             cmdBindPipeline(cmd, pCopyDepthPipeline);
+
+            cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Depth mips generation");
+
             cmdBindDescriptorSet(cmd, 0, pDescriptorCopyDepth);
             cmdDispatch(cmd, dim_x, dim_y, 1);
 
