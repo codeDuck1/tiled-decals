@@ -4184,13 +4184,9 @@ void mtl_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
 #ifdef ENABLE_GRAPHICS_DEBUG
         util_set_debug_group(pCmd);
-        if (pDesc->mRenderTargetCount)
+        if (pCmd->mDebugMarker[0])
         {
-            pCmd->pRenderEncoder.label = pDesc->mRenderTargets[0].pRenderTarget->pTexture->pTexture.label;
-        }
-        else if (pDesc->mDepthStencil.pDepthStencil)
-        {
-            pCmd->pRenderEncoder.label = pDesc->mDepthStencil.pDepthStencil->pTexture->pTexture.label;
+            pCmd->pRenderEncoder.label = [NSString stringWithUTF8String:pCmd->mDebugMarker];
         }
 #endif
 
@@ -4332,7 +4328,13 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 
                     util_end_current_encoders(pCmd, barrierRequired);
                     pCmd->pComputeEncoder = [pCmd->pCommandBuffer computeCommandEncoderWithDescriptor:computePassDescriptor];
+#ifdef ENABLE_GRAPHICS_DEBUG
                     util_set_debug_group(pCmd);
+                    if (pCmd->mDebugMarker[0])
+                    {
+                        pCmd->pRenderEncoder.label = [NSString stringWithUTF8String:pCmd->mDebugMarker];
+                    }
+#endif
 
                     util_set_heaps_compute(pCmd);
                 }
