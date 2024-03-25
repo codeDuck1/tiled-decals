@@ -1562,14 +1562,7 @@ public:
                                         else
                                         {
                                             LOGF(LogLevel::eWARNING, "Programmable sample locations are not supported on this device");
-#if defined(AUTOMATED_TESTING) && defined(METAL)
-                                            gAppSettings.mMsaaIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
-                                            ReloadDesc reloadDescriptor;
-                                            reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                            requestReload(&reloadDescriptor);
-#else
                                             gAppSettings.mEnableVRS = false;
-#endif
                                         }
                                     });
         luaRegisterWidget(vrsWidget);
@@ -2683,7 +2676,11 @@ public:
         setDesc = { pRootSignatureVBPass, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBPass[1]);
         // VB Shade
+#if defined(METAL)
+        setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 2 };
+#else
         setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+#endif
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[0]);
         setDesc = { pRootSignatureVBShade, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount * 2 };
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetVBShade[1]);
@@ -2916,7 +2913,7 @@ public:
         }
         // VB Shade
         {
-            DescriptorData vbShadeParams[12] = {};
+            DescriptorData vbShadeParams[13] = {};
             DescriptorData vbShadeParamsPerFrame[8] = {};
             vbShadeParams[0].pName = "vbTex";
             vbShadeParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
@@ -2945,7 +2942,17 @@ public:
             vbShadeParams[10].ppBuffers = &pHeadIndexBufferOIT;
             vbShadeParams[11].pName = "vbDepthLinkedListSRV";
             vbShadeParams[11].ppBuffers = &pVisBufLinkedListBufferOIT;
+
+#if defined(METAL)
+            vbShadeParams[12].pName = "historyTex";
+            for (uint32_t i = 0; i < 2; ++i)
+            {
+                vbShadeParams[12].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+                updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[0], 13, vbShadeParams);
+            }
+#else
             updateDescriptorSet(pRenderer, 0, pDescriptorSetVBShade[0], 12, vbShadeParams);
+#endif
 
             DescriptorDataRange dataRange = { GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, 0, 0) * sizeof(uint32_t),
                                               MAX_DRAWS_INDIRECT_ELEMENTS * NUM_GEOMETRY_SETS * sizeof(uint32_t), sizeof(uint32_t) };
@@ -3823,7 +3830,12 @@ public:
         DepthStateDesc depthStateOnlyStencilDesc = {};
         depthStateOnlyStencilDesc.mStencilWriteMask = 0x00;
         depthStateOnlyStencilDesc.mStencilReadMask = 0xFF;
+#if defined(METAL)
+        depthStateOnlyStencilDesc.mStencilTest = false;
+
+#else
         depthStateOnlyStencilDesc.mStencilTest = true;
+#endif
         depthStateOnlyStencilDesc.mStencilFrontFunc = CMP_EQUAL;
         depthStateOnlyStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
         depthStateOnlyStencilDesc.mStencilFrontPass = STENCIL_OP_KEEP;
@@ -5138,7 +5150,11 @@ public:
         cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
 
         cmdBindPipeline(cmd, pPipelineVisibilityBufferShadeSrgb[0]);
+#if defined(METAL)
+        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetVBShade[0]);
+#else
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBShade[0]);
+#endif
         cmdBindDescriptorSet(cmd, frameIdx * 2 + (uint32_t)(!gAppSettings.mFilterTriangles), pDescriptorSetVBShade[1]);
         if (gAppSettings.mEnableVRS)
         {
