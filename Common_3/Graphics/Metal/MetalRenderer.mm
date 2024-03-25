@@ -2053,10 +2053,9 @@ static void QueryGPUSettings(GpuInfo* gpuInfo, GPUSettings* pOutSettings)
     pOutSettings->mGeometryShaderSupported = false;
     pOutSettings->mWaveLaneCount = queryThreadExecutionWidth(gpu);
 
-    // Note: disabled for now, due to issues with MS stencil testing - We are getting no performance benefit for stencil samples other than
-    // first
-    bool disableVRS = true;
-    pOutSettings->mSoftwareVRSSupported = [gpu areProgrammableSamplePositionsSupported] && !disableVRS;
+    // Note: With enabled Shader Validation we are getting no performance benefit for stencil samples other than
+    // first even if stencil test for those samples was failed
+    pOutSettings->mSoftwareVRSSupported = [gpu areProgrammableSamplePositionsSupported];
 
     // Wave ops crash the compiler if not supported by gpu
     pOutSettings->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
