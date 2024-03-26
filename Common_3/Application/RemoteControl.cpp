@@ -368,7 +368,8 @@ static bool serverSend(Socket* socket)
     unsigned char* drawDataToSend = get_read_buffer(&pRemoteAppServer->mAwaitingSendDrawData);
     if (drawDataToSend)
     {
-        sendSucceed &= (bufferedSend(socket, drawDataToSend, ((RemoteCommandUserInterfaceDrawData*)drawDataToSend)->mHeader.mSize) > 0);
+        sendSucceed =
+            sendSucceed && (bufferedSend(socket, drawDataToSend, ((RemoteCommandUserInterfaceDrawData*)drawDataToSend)->mHeader.mSize) > 0);
         mark_buffer_processed(&pRemoteAppServer->mAwaitingSendDrawData);
     }
 
@@ -770,11 +771,12 @@ static bool clientSend(Socket* socket)
     unsigned char* inputDataToSend = get_read_buffer(&pRemoteControlClient->mAwaitingSendInput);
     if (inputDataToSend)
     {
-        sendSucceed &= (bufferedSend(socket, inputDataToSend, ((RemoteCommandUserInterfaceInput*)inputDataToSend)->mHeader.mSize) > 0);
+        sendSucceed =
+            sendSucceed && (bufferedSend(socket, inputDataToSend, ((RemoteCommandUserInterfaceInput*)inputDataToSend)->mHeader.mSize) > 0);
         mark_buffer_processed(&pRemoteControlClient->mAwaitingSendInput);
     }
 
-    if (!sendSucceed)
+    if (!sendSucceed || *socket == SOCKET_INVALID)
     {
         return false;
     }
