@@ -2925,10 +2925,9 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     }
 
     // TODO: Fix once vulkan adds support for revision ID
-    pGpu->mSettings.mGpuVendorPreset.mRevisionId = 0;
-    pGpu->mSettings.mGpuVendorPreset.mPresetLevel =
-        getGPUPresetLevel(getGPUVendorName(pGpu->mSettings.mGpuVendorPreset.mVendorId), pGpu->mSettings.mGpuVendorPreset.mGpuName,
-                          pGpu->mSettings.mGpuVendorPreset.mModelId, pGpu->mSettings.mGpuVendorPreset.mRevisionId);
+    GPUVendorPreset* preset = &pGpu->mSettings.mGpuVendorPreset;
+    preset->mRevisionId = 0;
+    preset->mPresetLevel = getGPUPresetLevel(preset->mVendorId, preset->mModelId, preset->mVendorName, preset->mGpuName);
 
     // set default driver to be very high to not trigger driver rejection rules if NVAPI or AMDAGS fails
     snprintf(pGpu->mSettings.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%u.%u", 999999, 99);

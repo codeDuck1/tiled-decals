@@ -1901,8 +1901,8 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, GpuDes
                             d3d12dll_CreateDevice(adapter, feature_levels[level], IID_PPV_ARGS(&device));
                             hook_fill_gpu_desc(device, feature_levels[level], pGpuDesc);
                             // get preset for current gpu description
-                            pGpuDesc->mPreset = getGPUPresetLevel(getGPUVendorName(pGpuDesc->mVendorId), pGpuDesc->mName,
-                                                                  pGpuDesc->mDeviceId, pGpuDesc->mRevisionId);
+                            pGpuDesc->mPreset = getGPUPresetLevel(pGpuDesc->mVendorId, pGpuDesc->mDeviceId,
+                                                                  getGPUVendorName(pGpuDesc->mVendorId), pGpuDesc->mName);
                             SAFE_RELEASE(device);
                         }
                         else
