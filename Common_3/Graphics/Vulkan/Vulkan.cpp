@@ -88,6 +88,10 @@
 extern RenderTarget* pFragmentDensityMask;
 #endif
 
+#if defined(GFX_ENABLE_SWAPPY)
+#include "swappy/swappyVk.h"
+#endif
+
 #include "../../Utilities/Interfaces/IMemory.h"
 
 #if defined(AUTOMATED_TESTING)
@@ -2981,6 +2985,11 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     return true;
 }
 
+#if defined(GFX_ENABLE_SWAPPY)
+bool     gSwappyEnabled = true;
+uint64_t gSwapIntervalNS = SWAPPY_SWAP_60FPS;
+#endif
+
 void InitializeBufferCreateInfo(Renderer* pRenderer, const BufferDesc* pDesc, VkBufferCreateInfo* pOutInfo)
 {
     ASSERT(pRenderer);
@@ -3513,6 +3522,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
     // These are the extensions that we have loaded
     const char* deviceExtensionCache[MAX_DEVICE_EXTENSIONS] = {};
+    uint32_t    extension_count = 0;
 
     VkDeviceGroupDeviceCreateInfoKHR   deviceGroupInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO_KHR };
     VkPhysicalDeviceGroupPropertiesKHR props[MAX_LINKED_GPUS] = {};
@@ -3579,6 +3589,33 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     VkExtensionProperties* exts = (VkExtensionProperties*)alloca(sizeof(VkExtensionProperties) * extCount);
     vkEnumerateDeviceExtensionProperties(pGpu->mVk.pGpu, NULL, &extCount, exts);
 
+#if defined(GFX_ENABLE_SWAPPY)
+    // Swappy could require some extensions to work, so find and enable them
+    uint32_t swappyExtensionCount = 0;
+    char**   pSwappyExtensions = NULL;
+    char*    pSwappyExtensionsData = NULL;
+
+    if (gSwappyEnabled)
+    {
+        // Determine the number of required extensions.
+        SwappyVk_determineDeviceExtensions(pGpu->mVk.pGpu, extCount, exts, &swappyExtensionCount, nullptr);
+
+        // Determine the required extensions.
+        pSwappyExtensions = (char**)tf_malloc(swappyExtensionCount * sizeof(char*));
+        pSwappyExtensionsData = (char*)tf_malloc(swappyExtensionCount * (VK_MAX_EXTENSION_NAME_SIZE + 1));
+        for (uint32_t i = 0; i < swappyExtensionCount; i++)
+        {
+            pSwappyExtensions[i] = &pSwappyExtensionsData[i * (VK_MAX_EXTENSION_NAME_SIZE + 1)];
+        }
+        SwappyVk_determineDeviceExtensions(pGpu->mVk.pGpu, extCount, exts, &swappyExtensionCount, pSwappyExtensions);
+
+        for (uint32_t i = 0; i < swappyExtensionCount; i++)
+        {
+            deviceExtensionCache[extension_count++] = pSwappyExtensions[i];
+        }
+    }
+#endif
+
 #if VK_DEBUG_LOG_EXTENSIONS
     for (uint32_t i = 0; i < layerCount; ++i)
     {
@@ -3590,8 +3627,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
         internal_log(eINFO, exts[i].extensionName, "vkdevice-ext");
     }
 #endif
-
-    uint32_t extension_count = 0;
 
     // Standalone extensions
     {
@@ -3868,6 +3903,14 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded Device Fault extension");
     }
+
+#if defined(GFX_ENABLE_SWAPPY)
+    if (gSwappyEnabled)
+    {
+        tf_free(pSwappyExtensions);
+        tf_free(pSwappyExtensionsData);
+    }
+#endif
 
     return true;
 }
@@ -4480,6 +4523,13 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 
     *ppQueue = pQueue;
 
+#if defined(GFX_ENABLE_SWAPPY)
+    if (pQueue->mType == QUEUE_TYPE_GRAPHICS && gSwappyEnabled)
+    {
+        SwappyVk_setQueueFamilyIndex(pRenderer->mVk.pDevice, pQueue->mVk.pQueue, queueFamilyIndex);
+    }
+#endif
+
 #if defined(QUEST_VR)
     extern Queue* pSynchronisationQueue;
     if (pDesc->mType == QUEUE_TYPE_GRAPHICS)
@@ -4968,9 +5018,26 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
     swapChainCreateInfo.oldSwapchain = 0;
     CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_SWAPCHAIN_KHR),
                                         &vkSwapchain));
-
     ((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surfaceFormat.format);
 
+#if defined(GFX_ENABLE_SWAPPY)
+    if (gSwappyEnabled)
+    {
+        // Setup Swappy
+        // AndroidWindow.cpp, used to retrieve the Java activity
+        extern WindowDesc gWindow;
+        uint64_t          refreshDuration;
+
+        JNIEnv* pJavaEnv = NULL;
+        gWindow.handle.activity->vm->AttachCurrentThread(&pJavaEnv, NULL);
+
+        SwappyVk_initAndGetRefreshCycleDuration(pJavaEnv, gWindow.handle.activity->clazz, pRenderer->pGpu->mVk.pGpu, pRenderer->mVk.pDevice,
+                                                vkSwapchain, &refreshDuration);
+        SwappyVk_setAutoSwapInterval(false);
+        // Don't swap faster than the monitor refresh rate
+        SwappyVk_setSwapIntervalNS(pRenderer->mVk.pDevice, vkSwapchain, max(refreshDuration, gSwapIntervalNS));
+    }
+#endif
     // Create rendertargets from swapchain
     uint32_t imageCount = 0;
     CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVk.pDevice, vkSwapchain, &imageCount, NULL));
@@ -5026,6 +5093,13 @@ void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 {
     ASSERT(pRenderer);
     ASSERT(pSwapChain);
+
+#if defined(GFX_ENABLE_SWAPPY)
+    if (gSwappyEnabled)
+    {
+        SwappyVk_destroySwapchain(pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain);
+    }
+#endif
 
 #if defined(QUEST_VR)
     hook_remove_swap_chain(pRenderer, pSwapChain);
@@ -9068,8 +9142,19 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
         // Lightweight lock to make sure multiple threads dont use the same queue simultaneously
         MutexLock lock(*pQueue->mVk.pSubmitMutex);
-        VkResult  vk_res =
-            vkQueuePresentKHR(pSwapChain->mVk.pPresentQueue ? pSwapChain->mVk.pPresentQueue : pQueue->mVk.pQueue, &present_info);
+
+        VkResult vk_res;
+#if defined(GFX_ENABLE_SWAPPY)
+        if (gSwappyEnabled)
+        {
+            vk_res =
+                SwappyVk_queuePresent(pSwapChain->mVk.pPresentQueue ? pSwapChain->mVk.pPresentQueue : pQueue->mVk.pQueue, &present_info);
+        }
+        else
+#endif
+        {
+            vk_res = vkQueuePresentKHR(pSwapChain->mVk.pPresentQueue ? pSwapChain->mVk.pPresentQueue : pQueue->mVk.pQueue, &present_info);
+        }
 
         if (vk_res == VK_ERROR_DEVICE_LOST)
         {
