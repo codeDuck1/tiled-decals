@@ -1313,8 +1313,8 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
                     wcstombs(gpuDesc[gpuCount].mName, desc.Description, FS_MAX_PATH);
 
                     // get preset for current gpu description
-                    gpuDesc[gpuCount].mPreset = getGPUPresetLevel(getGPUVendorName(gpuDesc[gpuCount].mVendorId), gpuDesc[gpuCount].mName,
-                                                                  gpuDesc[gpuCount].mDeviceId, gpuDesc[gpuCount].mRevisionId);
+                    gpuDesc[gpuCount].mPreset = getGPUPresetLevel(gpuDesc[gpuCount].mVendorId, gpuDesc[gpuCount].mDeviceId,
+                                                                  getGPUVendorName(gpuDesc[gpuCount].mVendorId), gpuDesc[gpuCount].mName);
 
                     ++gpuCount;
                     SAFE_RELEASE(device);

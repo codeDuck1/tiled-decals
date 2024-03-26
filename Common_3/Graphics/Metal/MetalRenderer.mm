@@ -1589,6 +1589,28 @@ TinyImageFormat mtl_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapC
 
 uint32_t mtl_getRecommendedSwapchainImageCount(Renderer*, const WindowHandle*) { return 3; }
 
+#if !defined(TARGET_IOS)
+static uint32_t GetEntryProperty(io_registry_entry_t entry, CFStringRef propertyName)
+{
+    uint32_t  value = 0;
+    CFTypeRef cfProp = IORegistryEntrySearchCFProperty(entry, kIOServicePlane, propertyName, kCFAllocatorDefault,
+                                                       kIORegistryIterateRecursively | kIORegistryIterateParents);
+    if (cfProp)
+    {
+        const uint32_t* pValue = (const uint32_t*)(CFDataGetBytePtr((CFDataRef)cfProp));
+        if (pValue)
+        {
+            value = *pValue;
+        }
+        CFRelease(cfProp);
+    }
+
+    return value;
+}
+#endif
+
+#define VENDOR_ID_APPLE 0x106b
+
 bool FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
 {
     strncpy(gpuVendor.mGpuName, [gpu.name UTF8String], MAX_GPU_VENDOR_STRING_LENGTH);
@@ -1597,33 +1619,48 @@ bool FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
     NSString* version = [[NSProcessInfo processInfo] operatingSystemVersionString];
     snprintf(gpuVendor.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "GpuFamily: %d OSVersion: %s", familyTier, version.UTF8String);
 
-    // We just need the vendorName and gpuName for apple devices.
     gpuVendor.mModelId = 0x0;
 
-    if (strstr(gpuVendor.mGpuName, "Apple") != NULL)
+    // No vendor id, device id for Apple GPUs
+    if (strstr(gpuVendor.mGpuName, "Apple"))
     {
-        strncpy(gpuVendor.mVendorName, "apple", 5);
-    }
-    else if (strstr(gpuVendor.mGpuName, "AMD") != NULL)
-    {
-        strncpy(gpuVendor.mVendorName, "amd", 3);
-    }
-    else if (strstr(gpuVendor.mGpuName, "Intel") != NULL)
-    {
-        strncpy(gpuVendor.mVendorName, "intel", 5);
-    }
-    else if (strstr(gpuVendor.mGpuName, "NVIDIA") != NULL)
-    {
-        strncpy(gpuVendor.mVendorName, "nvidia", 6);
+        strncpy(gpuVendor.mVendorName, "apple", MAX_GPU_VENDOR_STRING_LENGTH);
+        extern uint32_t getGPUModelID(const char* modelName);
+        gpuVendor.mModelId = getGPUModelID(gpuVendor.mGpuName);
+        gpuVendor.mVendorId = VENDOR_ID_APPLE;
     }
     else
     {
-        gpuVendor.mPresetLevel = getDefaultPresetLevel();
-        LOGF(LogLevel::eERROR, "Failed to get the vendor name for gpu: %s", gpuVendor.mGpuName);
-        return false;
+#if defined(TARGET_IOS)
+        ASSERTFAIL("Non-Apple GPU not supported");
+#else
+        io_registry_entry_t entry;
+        uint64_t            regID = 0;
+        regID = [gpu registryID];
+        if (regID)
+        {
+            entry = IOServiceGetMatchingService(kIOMasterPortDefault, IORegistryEntryIDMatching(regID));
+            if (entry)
+            {
+                // That returned the IOGraphicsAccelerator nub. Its parent, then, is the actual PCI device.
+                io_registry_entry_t parent;
+                if (IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent) == kIOReturnSuccess)
+                {
+                    uint32_t vendorID = GetEntryProperty(parent, CFSTR("vendor-id"));
+                    uint32_t deviceID = GetEntryProperty(parent, CFSTR("device-id"));
+                    gpuVendor.mVendorId = vendorID;
+                    gpuVendor.mModelId = deviceID;
+                    IOObjectRelease(parent);
+                }
+                IOObjectRelease(entry);
+            }
+        }
+
+        strncpy(gpuVendor.mVendorName, getGPUVendorName(gpuVendor.mVendorId), MAX_GPU_VENDOR_STRING_LENGTH);
+#endif
     }
-    gpuVendor.mVendorId = getGPUVendorID(gpuVendor.mVendorName);
-    gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorName, gpuVendor.mGpuName);
+
+    gpuVendor.mPresetLevel = getGPUPresetLevel(gpuVendor.mVendorId, gpuVendor.mModelId, gpuVendor.mVendorName, gpuVendor.mGpuName);
     return true;
 }
 

@@ -1128,8 +1128,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 	strncpy(gpuVendorPresets.mVendorName, glVendor, MAX_GPU_VENDOR_STRING_LENGTH);
 	strncpy(gpuVendorPresets.mGpuName, glRenderer, MAX_GPU_VENDOR_STRING_LENGTH);
 	strncpy(gpuVendorPresets.mGpuDriverVersion, glVersion, MAX_GPU_VENDOR_STRING_LENGTH);
-	gpuVendorPresets.mPresetLevel = getGPUPresetLevel(gpuVendorPresets.mVendorName,
-														gpuVendorPresets.mGpuName);
+	gpuVendorPresets.mPresetLevel = getGPUPresetLevel(gpuVendorPresets.mVendorId, gpuVendorPresets.mModelId, gpuVendorPresets.mVendorName, gpuVendorPresets.mGpuName);
 
 	pRenderer->pContext = &context;
 	pRenderer->pGpu = &context.mGpus[0];
