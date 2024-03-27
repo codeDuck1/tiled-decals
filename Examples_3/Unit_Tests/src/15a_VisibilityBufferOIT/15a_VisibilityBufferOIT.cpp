@@ -3395,7 +3395,7 @@ public:
         resolveVRSRTDesc.mArraySize = 1;
         resolveVRSRTDesc.mMipLevels = 1;
         resolveVRSRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        resolveVRSRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+        resolveVRSRTDesc.mFormat = TinyImageFormat_B10G11R11_UFLOAT;
         resolveVRSRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         resolveVRSRTDesc.mSampleQuality = 0;
         resolveVRSRTDesc.pName = "VRS Resolve RT A";
@@ -3403,6 +3403,7 @@ public:
         resolveVRSRTDesc.pName = "VRS Resolve RT B";
         addRenderTarget(pRenderer, &resolveVRSRTDesc, &pResolveVRSRenderTarget[1]);
         resolveVRSRTDesc.pName = "VRS Debug RT";
+        resolveVRSRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
         addRenderTarget(pRenderer, &resolveVRSRTDesc, &pDebugVRSRenderTarget);
         /************************************************************************/
         /************************************************************************/
@@ -3990,7 +3991,7 @@ public:
         shadowPipelineSettings.mSupportIndirectCommandBuffer = true;
 
         shadowPipelineSettings.pRasterizerState =
-            gAppSettings.mMsaaLevel > 1 ? &rasterizerStateCullFrontMsDesc : &rasterizerStateCullFrontDesc;
+            gAppSettings.mMsaaLevel > 1 ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
         shadowPipelineSettings.pVertexLayout = &vertexLayoutPositionOnly;
         shadowPipelineSettings.pShaderProgram = pShaderShadowPass[GEOMSET_OPAQUE];
         addPipeline(pRenderer, &pipelineDesc, &pPipelineShadowPass[GEOMSET_OPAQUE]);
