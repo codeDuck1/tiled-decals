@@ -461,6 +461,11 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		nodeIdx = Get(headIndexBufferSRV)[bufferIdx];
 	}
 
+	if(nodeIdx == OIT_HEAD_INVALID && opaqueShaded == 0u)
+	{
+		discard;
+	}
+
 	float transAlpha = 0.f;
 	if (nodeIdx != OIT_HEAD_INVALID)
 	{
@@ -531,10 +536,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 			transparentShaded = 1; 
 		}
-	}
-	else if (opaqueShaded == 0)
-	{
-		discard; 
 	}
 
 	float OutAlpha = (transparentShaded == 1 && opaqueShaded == 0) ? transAlpha : 1.0f; 
