@@ -720,11 +720,6 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		shadowFactor = calcMSMShadowFactor(WorldPos);
 	}
 
-	if (bool(Get(mSSSEnabled)))
-	{
-		float screenSpaceShadowValue = sampleScreenSpaceShadowValue(uint2(In.Position.xy));
-		shadowFactor = min(shadowFactor, screenSpaceShadowValue);
-	}
 
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
@@ -744,6 +739,13 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	}
 
 	float3 lightDir = -Get(mLightDir);
+
+	if (bool(Get(mSSSEnabled)))
+	{
+		float screenSpaceShadowValue = sampleScreenSpaceShadowValue(uint2(In.Position.xy));
+		screenSpaceShadowValue = max(screenSpaceShadowValue, step(dot(lightDir, normal), 0.0f)); 
+		shadowFactor = min(shadowFactor, screenSpaceShadowValue);
+	}
 
 	float3 HalfVec = normalize(ViewVec + lightDir);
 	float NoV = saturate(dot(normal, ViewVec));
