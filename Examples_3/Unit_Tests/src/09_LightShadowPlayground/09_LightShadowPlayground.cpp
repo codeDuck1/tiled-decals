@@ -9410,7 +9410,7 @@ void GuiController::addGui()
 
     SliderFloatWidget msmBleedingReductionFactorControlUI;
     msmBleedingReductionFactorControlUI.pData = &gMSMUniformData.mBleedingReduction;
-    msmBleedingReductionFactorControlUI.mMin = 0.0f;
+    msmBleedingReductionFactorControlUI.mMin = 0.01f;
     msmBleedingReductionFactorControlUI.mMax = 1.0f;
     msmBleedingReductionFactorControlUI.mStep = 0.01f;
 
