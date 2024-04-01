@@ -272,6 +272,13 @@ float ComputeMSMShadowIntensity(float4 b, float zf)
 	float z2 = (-c.y - discriminant) / (2 * c.z);
 	float z3 = (-c.y + discriminant) / (2 * c.z);
 
+	if (z3 < z2)
+	{
+		float temp = z2;
+		z2 = z3;
+		z3 = temp;
+	}
+
 	float case2 = step(z2, zf) * step(zf, z3);
 	float case3 = step(z3, zf);
 
