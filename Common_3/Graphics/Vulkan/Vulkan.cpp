@@ -73,7 +73,6 @@
 
 #include "../../Utilities/Math/AlgorithmsImpl.h"
 #include "../../Utilities/Threading/Atomics.h"
-#include "../GPUConfig.h"
 
 #include "VulkanCapsBuilder.h"
 
@@ -4059,7 +4058,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
         pContext->mGpus[realGpu].mVk.pGpu = gpus[i];
         QueryGpuSettings(pDesc, pContext, &pContext->mGpus[realGpu]);
         vkCapsBuilder(&pContext->mGpus[realGpu]);
-        applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
+        applyGPUConfigurationRules(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
         // ----- update vulkan features based on gpu.cfg
         pContext->mGpus[realGpu].mSettings.mDynamicRenderingSupported &= gEnableDynamicRenderingExtension;

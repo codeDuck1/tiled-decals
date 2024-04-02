@@ -61,7 +61,6 @@
 
 #include "../../Utilities/Math/AlgorithmsImpl.h"
 #include "../../Utilities/Math/MathTypes.h"
-#include "../GPUConfig.h"
 
 #include "Direct3D12CapBuilder.h"
 #include "Direct3D12Hooks.h"
@@ -2511,7 +2510,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
     QueryGPUSettings(device, &gpuDesc, &gpu->mSettings);
     d3d12CapsBuilder(device, &gpu->mCapBits);
     gpu->mDx.pDevice = device;
-    applyConfigurationSettings(&gpu->mSettings, &gpu->mCapBits);
+    applyGPUConfigurationRules(&gpu->mSettings, &gpu->mCapBits);
 #else
     InitCommon(pDesc, pContext);
 
@@ -2548,7 +2547,7 @@ void d3d12_initRendererContext(const char* appName, const RendererContextDesc* p
             gpuDesc[i].mFeatureDataOptions.ResourceBindingTier == D3D12_RESOURCE_BINDING_TIER::D3D12_RESOURCE_BINDING_TIER_1 ? 128
                                                                                                                              : 1000000;
 
-        applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
+        applyGPUConfigurationRules(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
         LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Revision ID: %#x, Preset: %s, GPU Name: %s", i,
              pContext->mGpus[i].mSettings.mGpuVendorPreset.mVendorId, pContext->mGpus[i].mSettings.mGpuVendorPreset.mModelId,

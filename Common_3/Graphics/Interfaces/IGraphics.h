@@ -673,18 +673,6 @@ typedef enum ColorSpace
     COLOR_SPACE_EXTENDED_SRGB, // Extended sRGB with linear EOTF
 } ColorSpace;
 
-typedef enum GPUPresetLevel
-{
-    GPU_PRESET_NONE = 0,
-    GPU_PRESET_OFFICE,  // This means unsupported
-    GPU_PRESET_VERYLOW, // Mostly for mobile GPU
-    GPU_PRESET_LOW,
-    GPU_PRESET_MEDIUM,
-    GPU_PRESET_HIGH,
-    GPU_PRESET_ULTRA,
-    GPU_PRESET_COUNT
-} GPUPresetLevel;
-
 // Material Unit test use this enum to index a shader table
 COMPILE_ASSERT(GPU_PRESET_COUNT == 7);
 
@@ -2805,13 +2793,6 @@ typedef enum GpuMode
     GPU_MODE_UNLINKED,
 } GpuMode;
 
-typedef struct ExtendedSettings
-{
-    uint32_t     mNumSettings;
-    uint32_t*    pSettings;
-    const char** ppSettingNames;
-} ExtendedSettings;
-
 typedef struct RendererDesc
 {
 #if defined(USE_MULTIPLE_RENDER_APIS)
@@ -2887,10 +2868,6 @@ typedef struct RendererDesc
 #if defined(VULKAN) && defined(ANDROID)
     bool mPreferVulkan;
 #endif
-
-    // Also, if `ReloadServer` code is interfering with debugging (due to threads/networking), then it can be temporarily disabled via this
-    // flag. NOTE: This flag overrides the behaviour specified by the `EnableReloadServer` field.
-    bool mDisableReloadServer;
 } RendererDesc;
 
 typedef struct GPUVendorPreset
@@ -2943,7 +2920,7 @@ typedef enum WaveOpsSupportFlags
 } WaveOpsSupportFlags;
 MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 
-// update availableGpuProperties in GPUConfig.cpp if you made changes to this list
+// update availableGpuProperties in GraphicsConfig.cpp if you made changes to this list
 typedef struct GPUSettings
 {
     uint64_t mVRAM; // set to 0 on OpenGLES platform

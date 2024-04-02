@@ -59,7 +59,6 @@
 
 #include "../../Utilities/Interfaces/ILog.h"
 
-#include "../../Graphics/GPUConfig.h"
 #include "../../Utilities/Math/MathTypes.h"
 #include "../../Utilities/Threading/Atomics.h"
 
@@ -2282,7 +2281,7 @@ void mtl_initRendererContext(const char* appName, const RendererContextDesc* pDe
         pContext->mGpus[i].pGPU = gpus[i];
         QueryGPUSettings(&pContext->mGpus[i], &pContext->mGpus[i].mSettings);
         mtlCapsBuilder(pContext->mGpus[i].pGPU, &pContext->mGpus[i].mCapBits);
-        applyConfigurationSettings(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
+        applyGPUConfigurationRules(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
         LOGF(LogLevel::eINFO, "GPU[%i] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", i,
              pContext->mGpus[i].mSettings.mGpuVendorPreset.mVendorId, pContext->mGpus[i].mSettings.mGpuVendorPreset.mModelId,
