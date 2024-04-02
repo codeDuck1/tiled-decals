@@ -41,7 +41,6 @@
 #include "../Interfaces/IGraphics.h"
 #include "../Interfaces/IRay.h"
 
-#include "../../Graphics/GPUConfig.h"
 #include "../../Utilities/Math/AlgorithmsImpl.h"
 #include "../../Utilities/RingBuffer.h"
 
@@ -1082,7 +1081,7 @@ static bool addDevice(Renderer* pRenderer, const RendererDesc* pDesc)
 
 	glCapsBuilder(&context.mGpus[0], glExtensions);
 	//apply rules from gpu.cfg
-	applyConfigurationSettings(&context.mGpus[0].mSettings, &context.mGpus[0].mCapBits);
+	applyGPUConfigurationRules(&context.mGpus[0].mSettings, &context.mGpus[0].mCapBits);
 	// set hard coded openGL limitation
 	gpuSettings.mUniformBufferAlignment = 4;
 	gpuSettings.mUploadBufferTextureAlignment = unpackAlignment;

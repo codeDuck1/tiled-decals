@@ -44,7 +44,6 @@
 #include "../Interfaces/IGraphics.h"
 
 #include "../../Utilities/RingBuffer.h"
-#include "../GPUConfig.h"
 
 #include "Direct3D11CapBuilder.h"
 
@@ -1397,7 +1396,7 @@ void d3d11_initRendererContext(const char* appName, const RendererContextDesc* p
         gpu->mDx11.mPartialUpdateConstantBufferSupported = gpuDesc[i].mFeatureDataOptions.ConstantBufferPartialUpdate;
         gpu->mSettings.mFeatureLevel = gpuDesc[i].mMaxSupportedFeatureLevel;
 
-        applyConfigurationSettings(&gpu->mSettings, &gpu->mCapBits);
+        applyGPUConfigurationRules(&gpu->mSettings, &gpu->mCapBits);
 
         // Determine root signature size for this gpu driver
         DXGI_ADAPTER_DESC adapterDesc;

@@ -22,12 +22,13 @@
  * under the License.
  */
 
-#include "GPUConfig.h"
+#include "GraphicsConfig.h"
 
 #include "../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
 #include "../Utilities/Interfaces/IFileSystem.h"
+#include "Interfaces/IGraphics.h"
 
 #include "../Utilities/Interfaces/IMemory.h"
 
@@ -40,8 +41,8 @@
 #define GPUCFG_VERSION_MAJOR           0
 #define GPUCFG_VERSION_MINOR           2
 
-extern uint32_t gPreferredGPUDeviceId;
-GPUPresetLevel  gDefaultPresetLevel;
+extern PlatformParameters gPlatformParameters;
+GPUPresetLevel            gDefaultPresetLevel;
 
 typedef uint64_t (*PropertyGetter)(const GPUSettings* pSetting);
 typedef void (*PropertySetter)(GPUSettings* pSetting, uint64_t value);
@@ -271,7 +272,7 @@ static uint32_t             gDriverRejectionRulesCount = 0;
 static uint32_t             gConfigurationSettingsCount = 0;
 static uint32_t             gUserExtendedSettingsCount = 0;
 
-void initGPUSettings(ExtendedSettings* pExtendedSettings)
+void addGPUConfigurationRules(ExtendedSettings* pExtendedSettings)
 {
     fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
     parseGPUDataFile();
@@ -603,7 +604,7 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
     fsCloseStream(&fh);
 }
 
-void exitGPUSettings()
+void removeGPUConfigurationRules()
 {
     tf_free(gGpuDataFileBuffer);
     tf_free(gDriverRejectionRules);
@@ -914,7 +915,7 @@ void parseConfigurationRules(ConfigurationRule** ppConfigurationRules, uint32_t*
             // hack for preferred gpu
             if (strstr(stringToLower(parsedValue), "preferredgpu") != 0)
             {
-                currentComparisonRule->comparatorValue = gPreferredGPUDeviceId;
+                currentComparisonRule->comparatorValue = gPlatformParameters.mPreferedGpuId;
             }
             else
             {
@@ -1044,7 +1045,7 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
     {
         for (uint32_t i = 0; i < gpuCount; ++i)
         {
-            if (availableSettings[i].mGpuVendorPreset.mModelId == gPreferredGPUDeviceId)
+            if (availableSettings[i].mGpuVendorPreset.mModelId == gPlatformParameters.mPreferedGpuId)
             {
                 gpuIndex = i;
                 break;
@@ -1061,7 +1062,7 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
     return gpuIndex;
 }
 
-void applyConfigurationSettings(GPUSettings* pGpuSettings, GPUCapBits* pCapBits)
+void applyGPUConfigurationRules(GPUSettings* pGpuSettings, GPUCapBits* pCapBits)
 {
     for (uint32_t i = 0; i < gConfigurationSettingsCount; i++)
     {
@@ -1090,7 +1091,7 @@ void applyConfigurationSettings(GPUSettings* pGpuSettings, GPUCapBits* pCapBits)
     }
 }
 
-void applyExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
+void setupExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
 {
     ASSERT(pExtendedSettings && pExtendedSettings->pSettings);
 
