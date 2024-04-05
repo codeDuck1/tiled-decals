@@ -1197,9 +1197,7 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
                 id<MTLTexture> __strong* pUAVDescriptors;
                 id<MTLTexture>           pStencilTexture;
             };
-            id       mpsTextureAllocator;
-            uint32_t pPixelFormat;
-            uint32_t mRT : 1;
+            id mpsTextureAllocator;
         };
 #endif
 #if defined(DIRECT3D11)
