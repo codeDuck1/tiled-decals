@@ -710,6 +710,23 @@ void mtl_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, D
         ShaderStage shaderStages =
             (pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
 
+#ifdef ENABLE_GRAPHICS_DEBUG
+        // to circumvent a metal validation bug which overwrites the arguments array, we make a local copy
+        NSMutableArray<MTLArgumentDescriptor*>* descriptorsCopy = [[NSMutableArray alloc] init];
+        for (MTLArgumentDescriptor* myArrayElement in descriptors)
+        {
+            MTLArgumentDescriptor* argDescriptor = [MTLArgumentDescriptor argumentDescriptor];
+            argDescriptor.access = myArrayElement.access;
+            argDescriptor.arrayLength = myArrayElement.arrayLength;
+            argDescriptor.constantBlockAlignment = myArrayElement.constantBlockAlignment;
+            argDescriptor.dataType = myArrayElement.dataType;
+            argDescriptor.index = myArrayElement.index;
+            argDescriptor.textureType = myArrayElement.textureType;
+            [descriptorsCopy addObject:argDescriptor];
+        }
+        descriptors = descriptorsCopy;
+#endif
+
         // create encoder
         pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:descriptors];
         ASSERT(pDescriptorSet->mArgumentEncoder);
