@@ -3851,7 +3851,7 @@ public:
         desc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
         desc.mDepth = 1;
         desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        desc.mFormat = TinyImageFormat_R16G16B16A16_UNORM;
+        desc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
         desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         desc.mHeight = mSettings.mHeight;
         desc.mWidth = mSettings.mWidth;
