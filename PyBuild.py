@@ -1430,11 +1430,11 @@ def TestAssetPipeline():
 
 	#relative paths
 	artSubmoduleRelativePath = os.path.normpath("../../../../../../Art")
-	examplesRelativeResourcePath = os.path.normpath("../../../../../../Examples_3/Unit_Tests/UnitTestResources")
+	examplesRelativeResourcePath = os.path.normpath("../../../../../../Art/UnitTestResources")
 	examplesRelativeProcessedPath = os.path.join(examplesRelativeResourcePath, "ProcessedFiles")
 
 	#absolute paths
-	examplesAbsoluteResourcePath = os.path.join(os.getcwd(), os.path.normpath("Examples_3/Unit_Tests/UnitTestResources"))
+	examplesAbsoluteResourcePath = os.path.join(os.getcwd(), os.path.normpath("Art/UnitTestResources"))
 	examplesAbsoluteProcessedPath = os.path.join(examplesAbsoluteResourcePath, "ProcessedFiles")
 
 	#create needed dirs if they don't exist.
