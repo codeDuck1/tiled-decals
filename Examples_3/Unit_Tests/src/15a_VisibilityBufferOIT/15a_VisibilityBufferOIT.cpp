@@ -758,7 +758,9 @@ void SetupDebugTexturesWindow()
     static const Texture* VBRTs[6];
     int                   textureCount = 0;
 
+#if !defined(XBOXONE)
     VBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
+#endif
     VBRTs[textureCount++] = pRenderTargetShadow->pTexture;
     VBRTs[textureCount++] = pDebugVRSRenderTarget->pTexture;
     ASSERT(textureCount <= (int)(sizeof(VBRTs) / sizeof(VBRTs[0])));
@@ -951,8 +953,8 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = gSceneWidth;
-        profiler.mHeightUI = gSceneHeight;
+        profiler.mWidthUI = mSettings.mWidth;
+        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
