@@ -602,9 +602,6 @@ void SetupDebugTexturesWindow()
     static const Texture* pVBRTs[6];
     uint32_t              textureCount = 0;
 
-#if !defined(XBOXONE)
-    pVBRTs[textureCount++] = pRenderTargetVBPass->pTexture;
-#endif
     pVBRTs[textureCount++] = pRenderTargetShadow->pTexture;
 
     if (pDebugTexturesWindow)
