@@ -754,7 +754,6 @@ def isBaseType(dtype):
         'void',
         'int',
         'uint',
-        'atomic_uint',
         'float',
         'float2',
         'float3',

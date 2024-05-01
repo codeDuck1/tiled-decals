@@ -43,7 +43,7 @@ RES(Buffer(uint), indirectDataBuffer, UPDATE_FREQ_PER_FRAME, t8, binding = 15);
 RES(ByteBuffer, vertexTexCoordBuffer, UPDATE_FREQ_NONE, t6, binding = 8);
 RES(ByteBuffer, vertexPositionBuffer, UPDATE_FREQ_NONE, t7, binding = 9);
 
-RES(RWBuffer(atomic_uint),    headIndexBufferUAV, UPDATE_FREQ_NONE, u2, binding = 10); 
+RES(RWBuffer(uint),    headIndexBufferUAV, UPDATE_FREQ_NONE, u2, binding = 10); 
 RES(RWBuffer(TransparentNodeOIT), vbDepthLinkedListUAV, UPDATE_FREQ_NONE, u3, binding = 11); 
 RES(RWBuffer(GeometryCountOIT), geometryCountBuffer, UPDATE_FREQ_NONE, u4, binding = 12);
 

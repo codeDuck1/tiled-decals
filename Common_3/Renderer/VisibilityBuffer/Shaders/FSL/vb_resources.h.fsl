@@ -30,7 +30,7 @@ RES(RWBuffer(uint), indirectDrawArgs, UPDATE_FREQ_NONE, u0, binding = 0);
 #endif
 
 #ifdef _VB_TRIANGLE_FILTERING_H
-RES(RWBuffer(atomic_uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, u0, binding = 7);
+RES(RWBuffer(uint), indirectDrawArgs, UPDATE_FREQ_PER_FRAME, u0, binding = 7);
 RES(RWBuffer(uint), indirectDataBuffer, UPDATE_FREQ_PER_FRAME, u2, binding = 6);
 
 RES(RWByteBuffer, filteredIndicesBuffer[NUM_CULLING_VIEWPORTS], UPDATE_FREQ_PER_FRAME, u3, binding = 8);
