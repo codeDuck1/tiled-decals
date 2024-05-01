@@ -335,8 +335,6 @@ EXPR(uint) \
 EXPR(half) \
 EXPR(float)
 
-#define atomic_uint uint
-
 #if defined(DIRECT3D12) || defined(DIRECT3D11)
 #define GetRes(X) X
 #else

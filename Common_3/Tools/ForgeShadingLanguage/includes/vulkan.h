@@ -526,8 +526,6 @@ f2x2 setRow(inout(f2x2) M, in(vec2) row, const uint i) { M[0][i] = row[0]; M[1][
 #define setRow2(M, R) setRow(M, R, 2)
 #define setRow3(M, R) setRow(M, R, 3)
 
-
-#define atomic_uint uint
 #define packed_float3 vec3
 
 #define int2 ivec2
@@ -793,7 +791,7 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
     #endif
 
     #ifdef WAVE_OPS_BALLOT_BIT
-        #define WavePrefixCountBits(X) subgroupBallotInclusiveBitCount(subgroupBallot(X))
+        #define WavePrefixCountBits(X) subgroupBallotExclusiveBitCount(subgroupBallot(X))
         #define WaveActiveCountBits(X) subgroupBallotBitCount(subgroupBallot(X))
         
         #ifdef TARGET_ANDROID
