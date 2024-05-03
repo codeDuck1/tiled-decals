@@ -39,11 +39,6 @@
 
 #include "Shaders/FSL/shader_defs.h.fsl"
 
-#if defined(XBOX)
-#include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
-#include "../../../Xbox/Common_3/Graphics/IESRAMManager.h"
-#endif
-
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define FOREACH_SETTING(X)       \
@@ -1212,9 +1207,7 @@ public:
                 }
 #endif
 
-#if defined(XBOX)
-                esramResetAllocations(pRenderer->mDx.pESRAMManager);
-#endif
+                ESRAM_RESET_ALLOCS(pRenderer);
             }
         }
 
@@ -2253,7 +2246,7 @@ public:
         {
             vbPassPipelineSettings.pShaderProgram = pShaderVisibilityBufferPass[i];
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
@@ -2294,7 +2287,7 @@ public:
             vbShadePipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
             vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);

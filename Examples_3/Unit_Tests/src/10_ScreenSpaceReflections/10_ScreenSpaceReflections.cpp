@@ -3434,7 +3434,7 @@ public:
             {
                 vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
                 ExtendedGraphicsPipelineDesc edescs[2] = {};
                 edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
                 initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
@@ -3467,7 +3467,7 @@ public:
             vbShadePipelineSettings.mSampleCount = SAMPLE_COUNT_1;
             vbShadePipelineSettings.pColorFormats = formats;
             vbShadePipelineSettings.mSampleQuality = pSceneBuffer->mSampleQuality;
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);

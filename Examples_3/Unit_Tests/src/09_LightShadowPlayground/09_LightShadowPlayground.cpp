@@ -55,11 +55,6 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
-#if defined(XBOX)
-#include "../../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
-#include "../../../../Xbox/Common_3/Graphics/IESRAMManager.h"
-#endif
-
 // Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
@@ -2819,7 +2814,7 @@ public:
                 break;
             }
 
-#if defined(XBOX)
+#if defined(GFX_RESOURCE_INIT_NON_ZERO)
             // On Xbox the texture is initialized with garbage value, so texture that isn't cleared every frame
             // needs to be cleared at the begininng for xbox.
             if (mDEMFirstTimeRender)
@@ -3240,7 +3235,7 @@ public:
 
     ASMFrustum(const Config& cfg, bool useMRF, bool isPreRender):
         mIsPrerender(isPreRender), m_cfg(cfg), m_lodClampTexture(NULL), m_layerIndirectionTexture(NULL)
-#if defined(XBOX)
+#if defined(GFX_RESOURCE_INIT_NON_ZERO)
         ,
         mFirstTimeRender(true)
 #endif
@@ -3950,7 +3945,7 @@ private:
 
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
-#if defined(XBOX)
+#if defined(GFX_RESOURCE_INIT_NON_ZERO)
         if (mFirstTimeRender)
         {
             bindRenderTargets.mRenderTargets[0].mLoadAction = LOAD_ACTION_CLEAR;
@@ -4024,7 +4019,7 @@ private:
     }
 
 private:
-#if defined(XBOX)
+#if defined(GFX_RESOURCE_INIT_NON_ZERO)
     bool mFirstTimeRender;
 #endif
 };
@@ -4138,7 +4133,7 @@ void ASMTileCache::RenderTiles(uint32_t numTiles, ASMTileCacheEntry** tiles, Ren
             BindRenderTargetsDesc copyDepthQuadBindDesc = {};
             copyDepthQuadBindDesc.mRenderTargetCount = 1;
             copyDepthQuadBindDesc.mRenderTargets[0] = { pRenderTargetASMDepthAtlas, LOAD_ACTION_LOAD };
-#if defined(XBOX)
+#if defined(GFX_RESOURCE_INIT_NON_ZERO)
             if (mDepthFirstTimeRender)
             {
                 copyDepthQuadBindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_CLEAR;
@@ -5961,9 +5956,8 @@ public:
                 uiDestroyComponent(pUIASMDebugTexturesWindow);
                 pUIASMDebugTexturesWindow = NULL;
             }
-#if defined(XBOX)
-            esramResetAllocations(pRenderer->mDx.pESRAMManager);
-#endif
+
+            ESRAM_RESET_ALLOCS(pRenderer);
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -8837,7 +8831,7 @@ public:
         {
             vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
@@ -8875,7 +8869,7 @@ public:
             vbShadePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
             vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         }
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
         ExtendedGraphicsPipelineDesc edescs[2] = {};
         edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
         initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
