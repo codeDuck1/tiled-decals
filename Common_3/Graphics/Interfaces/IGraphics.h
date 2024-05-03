@@ -1888,6 +1888,13 @@ typedef struct MarkerDesc
 #define GPU_MARKER_VALUE(markerBuffer, offset) (*((uint32_t*)markerBuffer->pCpuMappedAddress) + ((offset) / GPU_MARKER_SIZE))
 #endif
 
+#if !defined(GFX_ESRAM_ALLOCATIONS)
+#define ESRAM_BEGIN_ALLOC(...)
+#define ESRAM_CURRENT_OFFSET(...) 0u
+#define ESRAM_END_ALLOC(...)
+#define ESRAM_RESET_ALLOCS(...)
+#endif
+
 typedef struct DEFINE_ALIGNED(Cmd, 64)
 {
 #if defined(USE_MULTIPLE_RENDER_APIS)

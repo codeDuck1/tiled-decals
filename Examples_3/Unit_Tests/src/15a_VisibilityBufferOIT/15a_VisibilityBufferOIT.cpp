@@ -53,18 +53,6 @@
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/shader_defs.h.fsl"
 
-#if defined(XBOX)
-#include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
-#include "../../../Xbox/Common_3/Graphics/IESRAMManager.h"
-#define BEGINALLOCATION(X, O) esramBeginAllocation(pRenderer->mDx.pESRAMManager, X, O)
-#define ALLOCATIONOFFSET()    esramGetCurrentOffset(pRenderer->mDx.pESRAMManager)
-#define ENDALLOCATION(X)      esramEndAllocation(pRenderer->mDx.pESRAMManager)
-#else
-#define BEGINALLOCATION(X, O)
-#define ALLOCATIONOFFSET() 0u
-#define ENDALLOCATION(X)
-#endif
-
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
 #define FOREACH_SETTING(X)  \
@@ -2069,9 +2057,7 @@ public:
             {
                 removeOrderIndependentTransparencyResources();
 
-#if defined(XBOX)
-                esramResetAllocations(pRenderer->mDx.pESRAMManager);
-#endif
+                ESRAM_RESET_ALLOCS(pRenderer);
             }
         }
 
@@ -3206,14 +3192,12 @@ public:
         shadowRTDesc.pName = "Shadow Map RT";
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
 
-#if defined(XBOX)
-        const uint32_t depthAllocationOffset = ALLOCATIONOFFSET();
-#endif
-
+        const uint32_t depthAllocationOffset = ESRAM_CURRENT_OFFSET(pRenderer);
+        UNREF_PARAM(depthAllocationOffset);
         /************************************************************************/
         // Visibility buffer pass render target
         /************************************************************************/
-        BEGINALLOCATION("VB RT", depthAllocationOffset);
+        ESRAM_BEGIN_ALLOC(pRenderer, "VB RT", depthAllocationOffset);
         RenderTargetDesc vbRTDesc = {};
         vbRTDesc.mArraySize = 1;
         vbRTDesc.mClearValue = optimizedColorClearWhite;
@@ -3228,7 +3212,7 @@ public:
         vbRTDesc.mWidth = width / gDivider;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
-        ENDALLOCATION("VB RT");
+        ESRAM_END_ALLOC(pRenderer);
         /************************************************************************/
         // MSAA render target
         /************************************************************************/
@@ -3249,7 +3233,7 @@ public:
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
-        BEGINALLOCATION("Intermediate", depthAllocationOffset);
+        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", depthAllocationOffset);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -3285,11 +3269,11 @@ public:
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[0]);
         GRRTDesc.pName = "GodRay RT B";
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[1]);
-        ENDALLOCATION("Intermediate");
+        ESRAM_END_ALLOC(pRenderer);
         /************************************************************************/
         // Color Conversion render target
         /************************************************************************/
-        BEGINALLOCATION("CurveConversion", 0u);
+        ESRAM_BEGIN_ALLOC(pRenderer, "CurveConversion", 0u);
         RenderTargetDesc postCurveConversionRTDesc = {};
         postCurveConversionRTDesc.mArraySize = 1;
         postCurveConversionRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -3304,7 +3288,7 @@ public:
         postCurveConversionRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         postCurveConversionRTDesc.pName = "pCurveConversionRenderTarget";
         addRenderTarget(pRenderer, &postCurveConversionRTDesc, &pCurveConversionRenderTarget);
-        ENDALLOCATION("CurveConversion");
+        ESRAM_END_ALLOC(pRenderer);
         /************************************************************************/
         // VRS History render targets
         /************************************************************************/
@@ -3922,7 +3906,7 @@ public:
                                                           : &rasterizerStateCullNoneMsDesc;
             vbPassPipelineSettings.pShaderProgram = pShaderVisibilityBufferPass[i];
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
@@ -3971,7 +3955,7 @@ public:
                 vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
             }
 
-#if defined(XBOX)
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
             ExtendedGraphicsPipelineDesc edescs[2] = {};
             edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
             initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
