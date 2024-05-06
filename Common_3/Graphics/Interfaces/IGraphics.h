@@ -3177,6 +3177,7 @@ typedef struct GpuInfo
             uint32_t                    mAccelerationStructureExtension : 1;
             uint32_t                    mRayTracingPipelineExtension : 1;
             uint32_t                    mRayQueryExtension : 1;
+            uint32_t                    mShaderAtomicInt64Extension : 1;
             uint32_t                    mBufferDeviceAddressFeature : 1;
             uint32_t                    mShaderFloatControlsExtension : 1;
             uint32_t                    mSpirv14Extension : 1;
