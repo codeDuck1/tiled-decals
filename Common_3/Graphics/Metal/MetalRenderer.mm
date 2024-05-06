@@ -2202,6 +2202,12 @@ static void QueryGPUSettings(GpuInfo* gpuInfo, GPUSettings* pOutSettings)
     }
 #endif
 
+    pOutSettings->m64BitAtomicsSupported = [gpuInfo->pGPU supportsFamily:MTLGPUFamilyApple9];
+    if ([gpuInfo->pGPU supportsFamily:MTLGPUFamilyApple8] && [gpuInfo->pGPU supportsFamily:MTLGPUFamilyMac2])
+    {
+        pOutSettings->m64BitAtomicsSupported = true;
+    }
+
     // Get the supported counter set.
     // We only support timestamps at stage boundary..
     gpuInfo->pCounterSetTimestamp = util_get_counterset(gpu);
@@ -4391,7 +4397,14 @@ void mtl_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
                     util_set_debug_group(pCmd);
                     if (pCmd->mDebugMarker[0])
                     {
-                        pCmd->pRenderEncoder.label = [NSString stringWithUTF8String:pCmd->mDebugMarker];
+                        if (pCmd->pRenderEncoder)
+                        {
+                            pCmd->pRenderEncoder.label = [NSString stringWithUTF8String:pCmd->mDebugMarker];
+                        }
+                        if (pCmd->pComputeEncoder)
+                        {
+                            pCmd->pComputeEncoder.label = [NSString stringWithUTF8String:pCmd->mDebugMarker];
+                        }
                     }
 #endif
 

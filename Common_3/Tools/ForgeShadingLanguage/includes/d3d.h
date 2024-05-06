@@ -691,6 +691,11 @@ inline void AtomicMax2D(RWTexture2D<TYPE> tex, int2 p, TYPE val, out TYPE origin
 { InterlockedMax(tex[p], val, original_val); }
 _DECL_AtomicMax2D(uint)
 
+#if defined(FT_ATOMICS_64)
+#define AtomicMinU64(DST, VALUE) InterlockedMin(DST, VALUE)
+#define AtomicMaxU64(DST, VALUE) InterlockedMax(DST, VALUE)
+#endif
+
 // #define _DECL_AtomicMin2DArray(TYPE) \
 // inline void AtomicMin2DArray(RWTexture2DArray<TYPE> tex, int2 p, int layer, TYPE val, out TYPE original_val) \
 // { InterlockedMin(tex[int3(p, layer)], val, original_val); }
