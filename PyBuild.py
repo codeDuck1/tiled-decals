@@ -141,7 +141,7 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 		else:
 			platformName = "Windows"
 	
-	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris", resultsUTDirectory)[0]
+	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris", resultsUTDirectory)[0]
 	
 	#get the path to the reference UT directory
 	referenceUTDirectory = os.path.join(os.path.dirname(basePath), 'JenkinsReferenceImages', platformName, utName)

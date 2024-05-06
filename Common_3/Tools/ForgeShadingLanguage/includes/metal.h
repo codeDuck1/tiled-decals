@@ -304,6 +304,13 @@ void AtomicMin(device uint& dst, uint val)
 #define AtomicMin3D NO_TEXTURE_ATOMIC_SUPPORT
 #define AtomicMax3D NO_TEXTURE_ATOMIC_SUPPORT
 
+#if defined(FT_ATOMICS_64)
+void AtomicMinU64(device uint64_t& DEST, ulong VALUE)
+{ atomic_min_explicit((device atomic_ulong*)&(DEST), VALUE, memory_order_relaxed); }
+void AtomicMaxU64(device uint64_t& DEST, ulong VALUE)
+{ atomic_max_explicit((device atomic_ulong*)&(DEST), VALUE, memory_order_relaxed); }
+#endif
+
 #define clip(COND) if( (COND) < 0 )  discard_fragment()
 
 #define BeginNonUniformResourceIndex(X, Y) { uint __resourceIndex = X; uint X = min(__resourceIndex, Y-1U);
@@ -379,6 +386,9 @@ vec<T, 4> _LoadTex3D(texture3d<T, A> tex, uint3 p, uint lod)
 #define METAL_int2   int
 #define METAL_int3   int
 #define METAL_int4   int
+#ifdef FT_ATOMICS_64
+#define METAL_uint64_t uint64_t
+#endif
 #define METAL_T(ELEM_TYPE) METAL_##ELEM_TYPE
 
 template<typename T, metal::access A>
