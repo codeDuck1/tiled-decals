@@ -137,6 +137,8 @@ typedef struct AppSettings
 
     // Aura settings
     bool  useCPUPropagation = false;
+    bool  useAdvancedDirectionsCPU = false;
+    bool  useAdvancedDirectionsGPU = true;
     bool  useCPUPropagationDecoupled = false;
     bool  useMultipleReflections = false;
     bool  alternateGPUUpdates = false;
@@ -652,6 +654,8 @@ public:
         /************************************************************************/
         // LPV settings
         gAppSettings.useCPUPropagation = false;
+        gAppSettings.useAdvancedDirectionsCPU = false;
+        gAppSettings.useAdvancedDirectionsGPU = true;
         gAppSettings.useCPUPropagationDecoupled = false;
         gAppSettings.useMultipleReflections = false;
         gAppSettings.alternateGPUUpdates = false;
@@ -2703,6 +2707,7 @@ public:
     {
         params->bUseMultipleReflections = gAppSettings.useMultipleReflections;
         params->bUseCPUPropagation = gAppSettings.useCPUPropagation;
+        params->bUseAdvancedPropagation = gAppSettings.useAdvancedDirectionsGPU;
         params->bAlternateGPUUpdates = gAppSettings.alternateGPUUpdates;
         params->fPropagationScale = gAppSettings.propagationScale;
         params->bDebugLight = false;
@@ -2722,6 +2727,7 @@ public:
 
         cpuParams->eMTMode = aura::MT_ExtremeTasks;
         cpuParams->bDecoupled = gAppSettings.useCPUPropagationDecoupled;
+        cpuParams->bAdvancedDirections = gAppSettings.useAdvancedDirectionsCPU;
     }
 
     /************************************************************************/
@@ -3277,7 +3283,13 @@ public:
 #ifdef ENABLE_CPU_PROPAGATION
         checkbox.pData = &gAppSettings.useCPUPropagation;
         luaRegisterWidget(uiCreateComponentWidget(pAuraGuiWindow, "CPU Propagation", &checkbox, WIDGET_TYPE_CHECKBOX));
+
+        checkbox.pData = &gAppSettings.useAdvancedDirectionsCPU;
+        luaRegisterWidget(uiCreateComponentWidget(pAuraGuiWindow, "Use CPU Advanced Directions", &checkbox, WIDGET_TYPE_CHECKBOX));
 #endif
+        checkbox.pData = &gAppSettings.useAdvancedDirectionsGPU;
+        luaRegisterWidget(uiCreateComponentWidget(pAuraGuiWindow, "Use GPU Advanced Directions", &checkbox, WIDGET_TYPE_CHECKBOX));
+
         // pAuraGuiWindow->AddWidget(UIProperty("CPU Asynchronous Mapping", gAppSettings.useCPUAsyncMapping));
         checkbox.pData = &gAppSettings.alternateGPUUpdates;
         luaRegisterWidget(uiCreateComponentWidget(pAuraGuiWindow, "Alternate GPU Updates", &checkbox, WIDGET_TYPE_CHECKBOX));
