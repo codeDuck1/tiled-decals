@@ -3394,7 +3394,7 @@ public:
         cmdBindPushConstants(cmd, pRootSignatureVisibilityBufferDepthRaster, gVisibilityBufferDepthRasterRootConstantIndex,
                              &pushConstantData);
         const uint ts = 128;
-        cmdDispatch(cmd, (pushConstantData.width + ts - 1) / ts, (pushConstantData.height + ts - 1) / ts, 4);
+        cmdDispatch(cmd, (pushConstantData.width + ts - 1) / ts, (pushConstantData.height + ts - 1) / ts, 8);
 #ifdef METAL
         // force a barrier to anchor the small triangle dispatch to the frame // TODO: check if still necessary
         cmdResourceBarrier(cmd, 1, NULL, 0, NULL, 0, NULL);
