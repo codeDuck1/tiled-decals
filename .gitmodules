@@ -9,7 +9,7 @@
 [submodule "Jenkins"]
 	path = Jenkins
 	url = ../../Private/Jenkins.git
-	branch = vb2-all
+	branch = master
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
