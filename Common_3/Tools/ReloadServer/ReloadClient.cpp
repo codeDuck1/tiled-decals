@@ -135,6 +135,7 @@ typedef struct ReloadClient
     UpdatedShader*       pUpdatedShaders;
     UpdatedShader*       pUpdatedShadersEnd;
     UIComponent*         pReloadShaderComponent;
+    bool                 mPrevReloadShaderComponentState;
     tfrg_atomic32_t      mDidReload;
     tfrg_atomic32_t      mShouldReenableButton;
     tfrg_atomic32_t      mIsReloading;
@@ -671,6 +672,7 @@ void platformReloadClientRequestShaderRecompile()
         return;
     }
 
+    gClient.mPrevReloadShaderComponentState = gClient.pReloadShaderComponent->mActive;
     uiSetComponentActive(gClient.pReloadShaderComponent, false);
 
     ThreadDesc desc = { requestRecompileThreadFunc, nullptr, "ShaderRecompile" };
@@ -725,7 +727,7 @@ bool platformReloadClientShouldQuit(void)
         joinThread(gClient.mThread);
         gClient.mThread = INVALID_THREAD_ID;
         tfrg_atomic32_store_release(&gClient.mIsReloading, 0);
-        uiSetComponentActive(gClient.pReloadShaderComponent, true);
+        uiSetComponentActive(gClient.pReloadShaderComponent, gClient.mPrevReloadShaderComponentState);
     }
 
     if (tfrg_atomic32_store_release(&gClient.mDidReload, 0) == 1)
