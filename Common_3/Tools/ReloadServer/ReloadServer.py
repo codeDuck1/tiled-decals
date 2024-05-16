@@ -226,9 +226,8 @@ def get_file_times_recursive(root: Path) -> Dict[Path, float]:
 
 def get_fsl_arg_index(cmd: list, *args: str) -> int:
     for arg in args:
-        index = cmd.index(arg)
-        if index != -1:
-            return index
+        if arg in cmd:
+            return cmd.index(arg)
     return -1
 
 
