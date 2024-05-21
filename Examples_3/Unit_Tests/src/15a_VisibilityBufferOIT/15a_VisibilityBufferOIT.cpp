@@ -372,6 +372,11 @@ typedef struct AppSettings
 /************************************************************************/
 // Constants
 /************************************************************************/
+Scene* pScene = NULL;
+
+/************************************************************************/
+// Constants
+/************************************************************************/
 const uint32_t gShadowMapSize = 1024;
 const uint32_t gNumViews = NUM_CULLING_VIEWPORTS;
 
@@ -1140,7 +1145,7 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
         sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-        Scene* pScene = loadSanMiguel(&sceneLoadDesc, token, true);
+        pScene = initSanMiguel(&sceneLoadDesc, token, true);
         if (!pScene)
             return false;
         gSceneMeshCount = pScene->geom->mDrawArgCount;
@@ -1734,9 +1739,6 @@ public:
 
         LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
 
-        removeResource(pScene->geomData);
-        unloadSanMiguel(pScene);
-
         /************************************************************************/
         // Setup the fps camera for navigating through the scene
         /************************************************************************/
@@ -1867,6 +1869,9 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
+        removeResource(pScene->geomData);
+        exitSanMiguel(pScene);
+
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             tf_free(gPerFrame[i].pMeshData);

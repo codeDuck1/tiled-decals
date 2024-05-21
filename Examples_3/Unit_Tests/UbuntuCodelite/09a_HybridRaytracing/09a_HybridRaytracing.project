@@ -19,6 +19,7 @@
     <File Name="../../src/09a_HybridRaytracing/Shaders/FSL/gbufferPass.frag.fsl"/>
     <File Name="../../src/09a_HybridRaytracing/Shaders/FSL/gbufferPass.vert.fsl"/>
     <File Name="../../src/09a_HybridRaytracing/Shaders/FSL/raytracedShadowsPass.comp.fsl"/>
+    <File Name="../../src/09a_HybridRaytracing/Shaders/FSL/rayqueryShadowsPass.comp.fsl"/>
     <File Name="../../src/09a_HybridRaytracing/Shaders/FSL/ShaderList.fsl"/>
   </VirtualDirectory>
   <Dependencies Name="Debug">
@@ -86,6 +87,7 @@
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
         <Command Enabled="no"># Misc</Command>
         <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
       </PostBuild>
@@ -162,6 +164,7 @@ shaders:&#xD;
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
         <Command Enabled="no"># Misc</Command>
         <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
       </PostBuild>

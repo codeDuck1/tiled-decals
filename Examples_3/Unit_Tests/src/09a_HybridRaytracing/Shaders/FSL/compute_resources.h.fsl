@@ -36,6 +36,12 @@ RES(Tex2D(float),    shadowbuffer,   UPDATE_FREQ_NONE, t3, binding = 4);
 RES(WTex2D(float4), outputRT,       UPDATE_FREQ_NONE, u4, binding = 5);
 RES(WTex2D(float),  outputShadowRT, UPDATE_FREQ_NONE, u9, binding = 6);
 
+#ifdef RAY_QUERY_SHADER
+RES(RaytracingAccelerationStructure, gRtScene, UPDATE_FREQ_NONE, t0, binding = 1);
+RES(ByteBuffer, indexOffsets, UPDATE_FREQ_NONE, t10, binding = 7);
+RES(ByteBuffer, indexBuffers, UPDATE_FREQ_NONE, t11, binding = 12);
+#endif
+
 RES(Tex2D(float4), vbPassTexture, UPDATE_FREQ_NONE, t5, binding = 24);
 
 RES(ByteBuffer, vertexPos,                      UPDATE_FREQ_NONE, t6, binding = 8);

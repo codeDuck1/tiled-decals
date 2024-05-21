@@ -526,6 +526,7 @@ Texture** gSpecularMapsStorage = NULL;
 VBMeshInstance*  pVBMeshInstances = NULL;
 VBPreFilterStats gVBPreFilterStats[gDataBufferCount] = {};
 
+Scene*    pScene = NULL;
 Geometry* pSanMiguelModel;
 uint32_t  gMeshCount = 0;
 uint32_t  gMaterialCount = 0;
@@ -1216,7 +1217,7 @@ public:
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
         GeometryLoadDesc sceneLoadDesc = {};
-        Scene*           pScene = loadSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
+        pScene = initSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 
         gSanMiguelModelMat = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();
         gMeshCount = pScene->geom->mDrawArgCount;
@@ -1412,9 +1413,6 @@ public:
 
         waitForToken(&token);
 
-        removeResource(pScene->geomData);
-        pScene->geomData = NULL;
-        unloadSanMiguel(pScene);
         tf_free(meshConstants);
 
         return true;
@@ -1445,6 +1443,9 @@ public:
         tf_free(gDiffuseMapsStorage);
         tf_free(gNormalMapsStorage);
         tf_free(gSpecularMapsStorage);
+        removeResource(pScene->geomData);
+        pScene->geomData = NULL;
+        exitSanMiguel(pScene);
 
         removeResource(pSpecularMap);
         removeResource(pIrradianceMap);

@@ -2388,6 +2388,12 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 static void RemoveDevice(Renderer* pRenderer)
 {
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
+    // bypass AMD driver issue with vk and dxgi swapchains resource states
+    D3D12_MESSAGE_ID        hide[] = { D3D12_MESSAGE_ID_INVALID_SUBRESOURCE_STATE };
+    D3D12_INFO_QUEUE_FILTER filter = {};
+    filter.DenyList.NumIDs = 1;
+    filter.DenyList.pIDList = hide;
+    pRenderer->mDx.pDebugValidation->PushStorageFilter(&filter);
     SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
 #endif
 

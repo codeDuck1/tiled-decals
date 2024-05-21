@@ -51,3 +51,15 @@
 #define GPU_CRASH
 #include "raytracedShadowsPass.comp.fsl"
 #end
+
+
+#ifndef TARGET_ORBIS
+#comp FT_RAYTRACING rayqueryShadowsPass.comp
+#include "rayqueryShadowsPass.comp.fsl"
+#end
+
+#comp FT_RAYTRACING rayqueryShadowsPassCrash.comp
+#define GPU_CRASH
+#include "rayqueryShadowsPass.comp.fsl"
+#end
+#endif
