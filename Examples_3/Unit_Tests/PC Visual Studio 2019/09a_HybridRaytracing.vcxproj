@@ -21,6 +21,7 @@
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\compute_resources.h.fsl" />
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\display.frag.fsl" />
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\display.vert.fsl" />
+    <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\rayqueryShadowsPass.comp.fsl" />
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\raytracedShadowsPass.comp.fsl" />
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\raytracingCommon.h.fsl" />
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\ShaderList.fsl" />
@@ -35,6 +36,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\09a_HybridRaytracing\Scripts\Test_GPUSoftwareRaytracing.lua" />
+    <None Include="..\src\09a_HybridRaytracing\Scripts\Test_GPUHardwareRaytracing.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A29200ED-1F8E-47A1-8A38-BB4A82668C15}</ProjectGuid>
@@ -117,6 +122,7 @@ xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
+xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
 xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
 xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
@@ -177,6 +183,7 @@ xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
 xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
+xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
 xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
 xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D

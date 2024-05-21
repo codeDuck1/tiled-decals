@@ -83,6 +83,7 @@ struct PropData
 };
 
 PropData SanMiguelProp;
+Scene*   pScene;
 
 uint32_t gFontID = 0;
 
@@ -247,7 +248,6 @@ public:
         uiCreateDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel,
                                WIDGET_TYPE_LABEL);
 
-        Scene* pScene = NULL;
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {
             SliderFloatWidget lightDirXSlider;
@@ -308,7 +308,7 @@ public:
             GeometryLoadDesc loadDesc = {};
             loadDesc.pVertexLayout = &vertexLayout;
             loadDesc.mFlags = GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT;
-            pScene = loadSanMiguel(&loadDesc, token, false);
+            pScene = initSanMiguel(&loadDesc, token, false);
 
             SanMiguelProp.mMaterialCount = pScene->geom->mDrawArgCount;
             SanMiguelProp.pGeom = pScene->geom;
@@ -343,6 +343,8 @@ public:
                 desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
                 addResource(&desc, NULL);
             }
+
+            waitForAllResourceLoads();
 
             /************************************************************************/
             // Raytracing setup
@@ -555,13 +557,6 @@ public:
 
         waitForAllResourceLoads();
 
-        if (pScene)
-        {
-            removeResource(pScene->geomData);
-            pScene->geomData = NULL;
-            unloadSanMiguel(pScene);
-        }
-
         return true;
     }
 
@@ -579,6 +574,13 @@ public:
         exitUserInterface();
 
         exitFontSystem();
+
+        if (pScene)
+        {
+            removeResource(pScene->geomData);
+            pScene->geomData = NULL;
+            exitSanMiguel(pScene);
+        }
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {

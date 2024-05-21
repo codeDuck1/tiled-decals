@@ -1080,6 +1080,7 @@ uint32_t     gSSSRootConstantIndex = 0;
 
 Renderer*         pRenderer = NULL;
 VisibilityBuffer* pVisibilityBuffer = NULL;
+Scene*            pScene = NULL;
 
 Queue*     pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
@@ -5262,7 +5263,7 @@ public:
         SyncToken        sceneToken = {};
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
-        Scene* pScene = loadSanMiguel(&sceneLoadDesc, sceneToken, false);
+        pScene = initSanMiguel(&sceneLoadDesc, sceneToken, false);
         waitForToken(&sceneToken);
 
         threadSystemWaitIdle(gThreadSystem);
@@ -5495,8 +5496,6 @@ public:
         }
 
         GuiController::addGui();
-
-        unloadSanMiguel(pScene);
 
         CameraMotionParameters cmp{ 146.0f, 300.0f, 140.0f };
         vec3                   camPos = vec3(120.f + SAN_MIGUEL_OFFSETX, 98.f, 14.f);
@@ -5764,6 +5763,7 @@ public:
         tf_free(gDiffuseMapsStorage);
         tf_free(gNormalMapsStorage);
         tf_free(gSpecularMapsStorage);
+        exitSanMiguel(pScene);
 
         exitUserInterface();
 

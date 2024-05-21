@@ -241,6 +241,10 @@ typedef struct DebugVisualizationSettings
 } DebugVisualizationSettings;
 
 /************************************************************************/
+// Scene
+/************************************************************************/
+Scene*                     pScene = NULL;
+/************************************************************************/
 // Settings
 /************************************************************************/
 AppSettings                gAppSettings;
@@ -734,7 +738,7 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
         SyncToken token = {};
-        Scene*    pScene = loadSanMiguel(&sceneLoadDesc, token, false);
+        pScene = initSanMiguel(&sceneLoadDesc, token, false);
 
         if (!pScene)
             return false;
@@ -877,8 +881,6 @@ public:
         }
 
         LOGF(LogLevel::eINFO, "Total Load Time : %f ms", getHiresTimerUSec(&totalTimer, true) / 1000.0f);
-
-        unloadSanMiguel(pScene);
 
         // Camera Walking
         FileStream fh = {};
@@ -1048,6 +1050,8 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
+        exitSanMiguel(pScene);
+
         // Destroy scene buffers
         removeResource(pGeom);
 
