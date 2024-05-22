@@ -90,6 +90,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY_READ_ONLY("deviceid", mGpuVendorPreset.mModelId),
 #if defined(DIRECT3D11) || defined(DIRECT3D12)
     GPU_CONFIG_PROPERTY("directxfeaturelevel", mFeatureLevel),
+    GPU_CONFIG_PROPERTY("suppressinvalidsubresourcestateafterexit", mSuppressInvalidSubresourceStateAfterExit),
 #endif
     GPU_CONFIG_PROPERTY("geometryshadersupported", mGeometryShaderSupported),
     GPU_CONFIG_PROPERTY("gpupresetlevel", mGpuVendorPreset.mPresetLevel),
