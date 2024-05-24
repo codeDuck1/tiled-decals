@@ -2212,6 +2212,51 @@ static void InitializeTextureDesc(Renderer* pRenderer, const TextureDesc* pDesc,
         *pStartResourceState = actualStartState;
 }
 
+#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+void DebugMessageCallback(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id, LPCSTR pDescription,
+                          void* pContext)
+{
+    Renderer*        pRenderer = (Renderer*)pContext;
+    D3D12_MESSAGE_ID ignoreMessageIDs[] = {
+        // Trying to load a PSO that isn't in loaded library is expected. New PSOs will always trigger this warning.
+        D3D12_MESSAGE_ID_LOADPIPELINE_NAMENOTFOUND,
+        // Required when we want to Alias the same memory from multiple buffers and use them at the same time
+        // (we know from the App that we don't read/write on the same memory at the same time)
+        D3D12_MESSAGE_ID_HEAP_ADDRESS_RANGE_INTERSECTS_MULTIPLE_BUFFERS,
+        // Just a baggage
+        D3D12_MESSAGE_ID_CREATE_COMMANDLIST12,
+        D3D12_MESSAGE_ID_DESTROY_COMMANDLIST12,
+        D3D12_MESSAGE_ID_INVALID_SUBRESOURCE_STATE,
+        // Bug in validation when using acceleration structure in compute or graphics pipeline
+        // D3D12 ERROR: ID3D12CommandList::Dispatch: Static Descriptor SRV resource dimensions (UNKNOWN (11)) differs from that expected by
+        // shader (D3D12_SRV_DIMENSION_BUFFER) UNKNOWN (11) is D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE
+        D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH,
+        D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE,
+    };
+
+    for (uint32_t m = 0; m < TF_ARRAY_COUNT(ignoreMessageIDs); ++m)
+        if (ignoreMessageIDs[m] == id)
+            return;
+
+    if (severity == D3D12_MESSAGE_SEVERITY_CORRUPTION)
+    {
+        LOGF(LogLevel::eERROR, "[Corruption] [%d] : %s (%d)", category, pDescription, id);
+    }
+    else if (severity == D3D12_MESSAGE_SEVERITY_ERROR)
+    {
+        LOGF(LogLevel::eERROR, "[Error] [%d] : %s (%d)", category, pDescription, id);
+    }
+    else if (severity == D3D12_MESSAGE_SEVERITY_WARNING)
+    {
+        LOGF(LogLevel::eWARNING, "[%d] : %s (%d)", category, pDescription, id);
+    }
+    else if (severity == D3D12_MESSAGE_SEVERITY_INFO)
+    {
+        LOGF(LogLevel::eINFO, "[%d] : %s (%d)", category, pDescription, id);
+    }
+}
+#endif
+
 /************************************************************************/
 // Internal init functions
 /************************************************************************/
@@ -2334,6 +2379,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 #if defined(_WINDOWS) && defined(FORGE_DEBUG)
     HRESULT hr = pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&pRenderer->mDx.pDebugValidation));
+    pRenderer->mDx.mUseDebugCallback = true;
+    if (!SUCCEEDED(hr))
+    {
+        SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
+        pRenderer->mDx.mUseDebugCallback = false;
+        hr = pRenderer->mDx.pDevice->QueryInterface(__uuidof(ID3D12InfoQueue), IID_PPV_ARGS_Helper(&pRenderer->mDx.pDebugValidation));
+    }
     if (SUCCEEDED(hr))
     {
         pRenderer->mDx.pDebugValidation->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
@@ -2367,7 +2419,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
         }
 
         D3D12_MESSAGE_ID hide[] = {
-            // Required when we want to Alias the same meory from multiple buffers and use them at the same time
+            // Required when we want to Alias the same memory from multiple buffers and use them at the same time
             // (we know from the App that we don't read/write on the same memory at the same time)
             D3D12_MESSAGE_ID_HEAP_ADDRESS_RANGE_INTERSECTS_MULTIPLE_BUFFERS,
         };
@@ -2375,6 +2427,19 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
         filter.DenyList.NumIDs = _countof(hide);
         filter.DenyList.pIDList = hide;
         pRenderer->mDx.pDebugValidation->AddStorageFilterEntries(&filter);
+
+        if (pRenderer->mDx.mUseDebugCallback)
+        {
+            pRenderer->mDx.pDebugValidation->SetMuteDebugOutput(true);
+            // D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, will enable all message filtering in the callback function, no need to use Push/Pop,
+            // but we stick with FLAG_NONE for failsafe
+            HRESULT res = pRenderer->mDx.pDebugValidation->RegisterMessageCallback(DebugMessageCallback, D3D12_MESSAGE_CALLBACK_FLAG_NONE,
+                                                                                   pRenderer, &pRenderer->mDx.mCallbackCookie);
+            if (!SUCCEEDED(res))
+            {
+                internal_log(eERROR, "RegisterMessageCallback failed - disabling DirectX12 ID3D12InfoQueue1 debug callbacks", "AddDevice");
+            }
+        }
     }
 #endif
 
@@ -2397,6 +2462,8 @@ static void RemoveDevice(Renderer* pRenderer)
         filter.DenyList.pIDList = hide;
         pRenderer->mDx.pDebugValidation->PushStorageFilter(&filter);
     }
+    if (pRenderer->mDx.mUseDebugCallback)
+        pRenderer->mDx.pDebugValidation->UnregisterMessageCallback(pRenderer->mDx.mCallbackCookie);
     SAFE_RELEASE(pRenderer->mDx.pDebugValidation);
 #endif
 
