@@ -146,6 +146,27 @@ extern void remoteControlSendTexture(TinyImageFormat format, uint64_t textureId,
                                      unsigned char* ptr);
 #endif
 
+#if defined(GFX_DRIVER_MEMORY_TRACKING) || defined(GFX_DEVICE_MEMORY_TRACKING)
+extern uint32_t    GetTrackedObjectTypeCount();
+extern const char* GetTrackedObjectName(uint32_t obj);
+#endif
+
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+// Driver memory getters
+extern uint64_t GetDriverAllocationsCount();
+extern uint64_t GetDriverMemoryAmount();
+extern uint64_t GetDriverAllocationsPerObject(uint32_t obj);
+extern uint64_t GetDriverMemoryPerObject(uint32_t obj);
+#endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+// Device memory getters
+extern uint64_t GetDeviceAllocationsCount();
+extern uint64_t GetDeviceMemoryAmount();
+extern uint64_t GetDeviceAllocationsPerObject(uint32_t obj);
+extern uint64_t GetDeviceMemoryPerObject(uint32_t obj);
+#endif
+
 #ifdef ENABLE_FORGE_UI
 static UserInterface* pUserInterface = NULL;
 
