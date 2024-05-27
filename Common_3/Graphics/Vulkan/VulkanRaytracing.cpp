@@ -41,7 +41,7 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
-extern VkAllocationCallbacks gVkAllocationCallbacks;
+extern VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType objType);
 
 struct Raytracing
 {

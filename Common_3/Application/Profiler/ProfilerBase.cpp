@@ -1991,6 +1991,7 @@ void initProfiler(ProfilerDesc* pDesc)
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pMenuUIComponent, "Toggle Profiler", &checkbox, WIDGET_TYPE_CHECKBOX));
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
+    extern uint64_t GetDriverMemoryAmount();
     if (GetDriverMemoryAmount())
     {
         CheckboxWidget driverMemoryCheckbox;
@@ -2012,6 +2013,7 @@ void initProfiler(ProfilerDesc* pDesc)
 #endif
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
+    extern uint64_t GetDeviceMemoryAmount();
     if (GetDeviceMemoryAmount())
     {
         // Vulkan.cpp
