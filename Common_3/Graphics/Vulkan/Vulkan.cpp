@@ -507,6 +507,11 @@ uint64_t GetDriverMemoryPerObject(uint32_t obj)
     }
     return ret;
 }
+
+void* gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope);
+void* gVkReallocation(void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope);
+void  gVkFree(void* pUserData, void* pMemory);
+
 #endif
 
 VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
@@ -537,69 +542,9 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
 
     static VkAllocationCallbacks trackingCallbacks = {
         NULL,
-        [](void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
-        {
-            static constexpr size_t kTrackingDataAlignment = 32;
-            VkObjectType            type = (VkObjectType)(*(uint32_t*)pUserData);
-
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[type][allocationScope], size);
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, size);
-
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocsPerObject[type][allocationScope], 1);
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocCount, 1);
-
-            alignment = max(alignment, kTrackingDataAlignment);
-            uint8_t*        ret = (uint8_t*)tf_memalign(alignment, size + alignment);
-            VkMemoryHeader* header = (VkMemoryHeader*)ret;
-            header->size = size;
-            header->allocationScope = allocationScope;
-            header->type = type;
-
-            *(size_t*)(ret + alignment - sizeof(size_t)) = alignment;
-            return ret + alignment;
-        },
-        [](void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
-        {
-            if (!pOriginal)
-            {
-                VkObjectType type = static_cast<VkObjectType>(*reinterpret_cast<uint32_t*>(pUserData));
-                return GetAllocationCallbacks(type)->pfnAllocation(pUserData, size, alignment, allocationScope);
-            }
-            uint8_t* mem = (uint8_t*)pOriginal;
-            alignment = *(size_t*)(mem - sizeof(size_t));
-            VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
-
-            // Subtract previous size
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], -(int64_t)header->size);
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, -(int64_t)header->size);
-
-            // Add new size
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], size);
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, size);
-
-            uint8_t* ret = (uint8_t*)tf_realloc(header, size + alignment);
-            header = (VkMemoryHeader*)ret;
-            header->size = size;
-            return ret + alignment;
-        },
-        [](void* pUserData, void* pMemory)
-        {
-            if (!pMemory)
-            {
-                return;
-            }
-
-            uint8_t*        mem = (uint8_t*)pMemory;
-            size_t          alignment = *(size_t*)(mem - sizeof(size_t));
-            VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
-
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], -(int64_t)(header->size));
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocsPerObject[header->type][header->allocationScope], -(int64_t)1);
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, -(int64_t)(header->size));
-            tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocCount, -1);
-
-            tf_free(header);
-        }
+        gVkAllocation,
+        gVkReallocation,
+        gVkFree,
     };
 
     static VkAllocationCallbacks objectCallbacks[VK_TRACKED_OBJECT_TYPE_COUNT];
@@ -623,7 +568,73 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
 #endif
 }
 
-#ifdef GFX_DEVICE_MEMORY_TRACKING
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+void* gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope)
+{
+    static constexpr size_t kTrackingDataAlignment = 32;
+    VkObjectType            type = (VkObjectType)(*(uint32_t*)pUserData);
+
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[type][allocationScope], size);
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, size);
+
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocsPerObject[type][allocationScope], 1);
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocCount, 1);
+
+    alignment = max(alignment, kTrackingDataAlignment);
+    uint8_t*        ret = (uint8_t*)tf_memalign(alignment, size + alignment);
+    VkMemoryHeader* header = (VkMemoryHeader*)ret;
+    header->size = size;
+    header->allocationScope = allocationScope;
+    header->type = type;
+
+    *(size_t*)(ret + alignment - sizeof(size_t)) = alignment;
+    return ret + alignment;
+}
+
+void* gVkReallocation(void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope)
+{
+    if (!pOriginal)
+    {
+        VkObjectType type = static_cast<VkObjectType>(*reinterpret_cast<uint32_t*>(pUserData));
+        return GetAllocationCallbacks(type)->pfnAllocation(pUserData, size, alignment, allocationScope);
+    }
+    uint8_t* mem = (uint8_t*)pOriginal;
+    alignment = *(size_t*)(mem - sizeof(size_t));
+    VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
+
+    // Subtract previous size
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], -(int64_t)header->size);
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, -(int64_t)header->size);
+
+    // Add new size
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], size);
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, size);
+
+    uint8_t* ret = (uint8_t*)tf_realloc(header, size + alignment);
+    header = (VkMemoryHeader*)ret;
+    header->size = size;
+    return ret + alignment;
+}
+
+void gVkFree(void* pUserData, void* pMemory)
+{
+    if (!pMemory)
+    {
+        return;
+    }
+
+    uint8_t*        mem = (uint8_t*)pMemory;
+    size_t          alignment = *(size_t*)(mem - sizeof(size_t));
+    VkMemoryHeader* header = (VkMemoryHeader*)(mem - alignment);
+
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[header->type][header->allocationScope], -(int64_t)(header->size));
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocsPerObject[header->type][header->allocationScope], -(int64_t)1);
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, -(int64_t)(header->size));
+    tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocCount, -1);
+
+    tf_free(header);
+}
+
 typedef struct VkObjectMemoryNode
 {
     uint64_t key;
