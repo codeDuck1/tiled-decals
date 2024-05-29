@@ -999,27 +999,27 @@ public:
         // Point light
         Light light = {};
         light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
-        light.mPos = vec4(-12.5f, -3.5f, 4.7f, 0.0f);
-        light.mRadius = 10.0f;
-        light.mIntensity = 1.0f;
+        light.mPos = vec4(15.0f, 40.0f, 4.7f, 0.0f);
+        light.mRadius = 100.0f;
+        light.mIntensity = 100.0f;
         gUniformDataLights.mLights[0] = light;
 
-        light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
-        light.mPos = vec4(-12.5f, -3.5f, -3.7f, 0.0f);
-        light.mRadius = 10.0f;
-        light.mIntensity = 1.0f;
+        light.mCol = vec4(1.0f, 0.1f, 0.5f, 0.0f);
+        light.mPos = vec4(-25.0f, 40.0f, -3.7f, 0.0f);
+        light.mRadius = 100.0f;
+        light.mIntensity = 100.0f;
         gUniformDataLights.mLights[1] = light;
 
-        light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
-        light.mPos = vec4(9.5f, -3.5f, 4.7f, 0.0f);
-        light.mRadius = 10.0f;
-        light.mIntensity = 1.0f;
+        light.mCol = vec4(0.5f, 1.0f, 0.1f, 0.0f);
+        light.mPos = vec4(40.0f, 40.0f, 4.7f, 0.0f);
+        light.mRadius = 100.0f;
+        light.mIntensity = 100.0f;
         gUniformDataLights.mLights[2] = light;
 
-        light.mCol = vec4(1.0f, 0.5f, 0.1f, 0.0f);
-        light.mPos = vec4(9.5f, -3.5f, -3.7f, 0.0f);
-        light.mRadius = 10.0f;
-        light.mIntensity = 1.0f;
+        light.mCol = vec4(0.5f, 0.1f, 1.0f, 0.0f);
+        light.mPos = vec4(-60.0f, 40.0f, -3.7f, 0.0f);
+        light.mRadius = 100.0f;
+        light.mIntensity = 100.0f;
         gUniformDataLights.mLights[3] = light;
 
         gUniformDataLights.mCurrAmountOfLights = 4;
