@@ -3088,7 +3088,8 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
     DECLARE_ZERO(VkImageCreateInfo, add_info);
     add_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     add_info.pNext = NULL;
-    add_info.flags = 0;
+    add_info.flags =
+        pDesc->mFlags & TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE ? VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT : 0;
     add_info.imageType = image_type;
     add_info.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
     add_info.extent.width = pDesc->mWidth;
