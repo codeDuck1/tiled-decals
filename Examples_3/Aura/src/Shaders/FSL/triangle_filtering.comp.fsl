@@ -116,7 +116,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId)
 
 			CullingViewPort viewport = Get(cullingViewports)[i];
 
-			cull[i] = Get(meshConstantsBuffer)[batchMeshIndex].materialID != CLOTH_ID && FilterTriangle(indices, vertices, !twoSided, viewport.windowSize, viewport.sampleCount);
+			cull[i] = Get(meshConstantsBuffer)[batchMeshIndex].materialID != CLOTH_ID && FilterTriangle(indices, vertices, twoSided, viewport.windowSize, viewport.sampleCount);
 			if (!cull[i])
                 AtomicAdd(Get(workGroupIndexCount)[i], 3, threadOutputSlot[i]);
 		}
