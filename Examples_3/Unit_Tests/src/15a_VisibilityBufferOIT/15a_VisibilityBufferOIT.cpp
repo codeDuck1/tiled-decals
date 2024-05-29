@@ -3161,6 +3161,7 @@ public:
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = width / gDivider;
         depthRT.pName = "Depth Buffer RT";
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
         // Add OIT dummy depth buffer
