@@ -237,7 +237,7 @@ f2x2 setRow(inout f2x2 M, in float2 row, const uint i) { M[i] = row; return M; }
 // }
 
 bool2 And(const bool2 a, const bool2 b)
-{ return a && b; }
+{ return and(a, b); }
 
 #define _GREATER_THAN(TYPE) \
 // bool2 GreaterThan(const TYPE##2 a, const TYPE b) { return a > b; } \
