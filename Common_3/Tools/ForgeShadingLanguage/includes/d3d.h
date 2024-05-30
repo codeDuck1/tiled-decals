@@ -236,8 +236,13 @@ f2x2 setRow(inout f2x2 M, in float2 row, const uint i) { M[i] = row; return M; }
 //     return all(a > float2(b, b));
 // }
 
+#if defined( DIRECT3D11 )
+bool2 And(const bool2 a, const bool2 b)
+{ return a && b; }
+#else
 bool2 And(const bool2 a, const bool2 b)
 { return and(a, b); }
+#endif
 
 #define _GREATER_THAN(TYPE) \
 // bool2 GreaterThan(const TYPE##2 a, const TYPE b) { return a > b; } \
