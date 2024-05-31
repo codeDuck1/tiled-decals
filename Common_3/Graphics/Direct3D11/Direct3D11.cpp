@@ -4260,7 +4260,7 @@ static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
     switch (type)
     {
     case QUERY_TYPE_PIPELINE_STATISTICS:
-        return sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS);
+        return sizeof(D3D11_QUERY_DATA_PIPELINE_STATISTICS);
     default:
         return sizeof(uint64_t);
     }
