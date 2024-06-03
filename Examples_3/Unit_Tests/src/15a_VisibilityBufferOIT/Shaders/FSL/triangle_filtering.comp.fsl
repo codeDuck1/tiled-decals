@@ -136,7 +136,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
 			};
 
 			CullingViewPort viewport = Get(cullingViewports)[i];
-			cull[i] = FilterTriangle(indices, vertices, twoSided, viewport.windowSize, viewport.sampleCount);
+			cull[i] = FilterTriangle(indices, vertices, true, twoSided, viewport.windowSize, viewport.sampleCount);
 			if (!cull[i])
 			{
                 AtomicAdd(workGroupIndexCount[i], 3, threadOutputSlot[i]);

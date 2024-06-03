@@ -84,25 +84,28 @@ float4 LoadVertex(uint index)
 STATIC const uint cullFlags = 0xFFFFFFFF;
 
 // Performs all the culling tests given 3 vertices
-bool FilterTriangle(uint indices[3], float4 vertices[3], bool twoSided, float2 windowSize, uint samples)
+bool FilterTriangle(uint indices[3], float4 vertices[3], bool cullBackFace, bool twoSided, float2 windowSize, uint samples)
 {
 #if ENABLE_CULL_BACKFACE
-	// Culling in homogeneus coordinates.
-	// Read: "Triangle Scan Conversion using 2D Homogeneus Coordinates"
-	//       by Marc Olano, Trey Greer
-	//
-	// If the determinant is = 0, the triangle is being viewed edge-on or is degenerate, and has 0 screen-space area.
+	if (cullBackFace)
+	{
+		// Culling in homogeneus coordinates.
+		// Read: "Triangle Scan Conversion using 2D Homogeneus Coordinates"
+		//       by Marc Olano, Trey Greer
+		//
+		// If the determinant is = 0, the triangle is being viewed edge-on or is degenerate, and has 0 screen-space area.
 
-	float det = determinant(float3x3(vertices[0].xyw, vertices[1].xyw, vertices[2].xyw));
+		float det = determinant(float3x3(vertices[0].xyw, vertices[1].xyw, vertices[2].xyw));
 #ifdef ENABLE_CULL_BACKFACE_CCW
-	// If the determinant is < 0, the triangle is backfacing.
-	if (det == 0 || (det < 0 && !twoSided))
-		return true;
+		// If the determinant is < 0, the triangle is backfacing.
+		if (det == 0 || (det < 0 && !twoSided))
+			return true;
 #else
-	// If the determinant is > 0, the triangle is backfacing.
-	if (det == 0 || (det > 0 && !twoSided))
-		return true;
+		// If the determinant is > 0, the triangle is backfacing.
+		if (det == 0 || (det > 0 && !twoSided))
+			return true;
 #endif
+	}
 #endif
 
 #if ENABLE_CULL_FRUSTUM || ENABLE_CULL_SMALL_PRIMITIVES
