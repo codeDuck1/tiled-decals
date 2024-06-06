@@ -1416,6 +1416,16 @@ static VkBool32 VKAPI_PTR DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBits
             // https://github.com/KhronosGroup/Vulkan-Docs/issues/152
             // https://www.khronos.org/blog/resolving-longstanding-issues-with-wsi
             -1588160456,
+
+        // These validation errors only happen in debug builds and are caused by the function vrapi_SubmitFrame2(pQuest->pOvr, &frameDesc)
+        // in VrApiHooks.cpp when trying to present a frame.
+        // Ignorning them because they have to do with the implementation of the function
+        // and with VrApi being deprecated there won't be an update to fix it.
+#if defined(QUEST_VR)
+            369360862,
+            448332540,
+            1755645774
+#endif
         };
 
         bool ignoreError = false;

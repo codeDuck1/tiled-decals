@@ -650,6 +650,7 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
         for platform in platforms:
             cmd = pp + [
                 *include_dirs,
+                '-D__fsl',
                 f'-DD_{abs(hash(binary))}',
                 f'-D{platform_langs[platform]}',
                 f'-DTARGET_{get_target(platform)}',

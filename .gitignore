@@ -65,6 +65,11 @@ Examples_3/Ephemeris/Android_VisualStudio2019/Android-*
 **/.agde
 Common_3/OS/Android/Packaging/build/**
 
+#Quest build artifacts
+Examples_3/Visibility_Buffer/Quest_VisualStudio2019/Android-*
+Examples_3/Unit_Tests/Quest_VisualStudio2019/Android-*
+Examples_3/Ephemeris/Quest_VisualStudio2019/Android-*
+
 ##Xcode User settings
 xcuserdata/
 ## compatibility with Xcode 8 and earlier (ignoring not required starting Xcode 9)

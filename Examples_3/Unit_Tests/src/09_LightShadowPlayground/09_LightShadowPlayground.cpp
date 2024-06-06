@@ -539,30 +539,30 @@ uint32_t gASMMaxTilesPerPass = 4;
 
 typedef struct LightUniformBlock
 {
-    mat4 mLightViewProj;
-    vec4 mLightPosition;
-    vec4 mLightColor = { 1, 0, 0, 1 };
-    vec4 mLightUpVec;
-    vec4 mTanLightAngleAndThresholdValue;
-    vec3 mLightDir;
+    CameraMatrix mLightViewProj;
+    vec4         mLightPosition;
+    vec4         mLightColor = { 1, 0, 0, 1 };
+    vec4         mLightUpVec;
+    vec4         mTanLightAngleAndThresholdValue;
+    vec3         mLightDir;
 } LightUniformBlock;
 
 typedef struct CameraUniform
 {
-    mat4  mView;
-    mat4  mProject;
-    mat4  mViewProject;
-    mat4  mInvView;
-    mat4  mInvProj;
-    mat4  mInvViewProject;
-    vec4  mCameraPos;
-    float mNear;
-    float mFar;
-    float mFarNearDiff;
-    float mFarNear;
-    vec2  mTwoOverRes;
-    vec2  mWindowSize;
-    vec4  mDeviceZToWorldZ;
+    mat4         mView;
+    CameraMatrix mProject;
+    CameraMatrix mViewProject;
+    mat4         mInvView;
+    CameraMatrix mInvProj;
+    CameraMatrix mInvViewProject;
+    vec4         mCameraPos;
+    float        mNear;
+    float        mFar;
+    float        mFarNearDiff;
+    float        mFarNear;
+    vec2         mTwoOverRes;
+    vec2         mWindowSize;
+    vec4         mDeviceZToWorldZ;
 } CameraUniform;
 
 typedef struct ESMInputConstants
@@ -2234,12 +2234,12 @@ float Get3DRefinementDistanceSq(const AABB& BBox, const vec2& refinementPos)
 
 struct ASMProjectionData
 {
-    mat4 mViewMat;
-    mat4 mInvViewMat;
-    mat4 mProjMat;
-    mat4 mInvProjMat;
-    mat4 mViewProjMat;
-    mat4 mInvViewProjMat;
+    mat4         mViewMat;
+    mat4         mInvViewMat;
+    CameraMatrix mProjMat;
+    CameraMatrix mInvProjMat;
+    CameraMatrix mViewProjMat;
+    CameraMatrix mInvViewProjMat;
 };
 
 class ConvexHull2D
@@ -2264,7 +2264,7 @@ public:
         vec2 vertices[numVertices];
         vertices[0] = vec2(projectedFrustumPos.getX(), projectedFrustumPos.getY());
 
-        mat4 projMat = projection.mProjMat;
+        mat4 projMat = projection.mProjMat.mCamera;
 
         float hz = Project(vec3(0, 0, frustumZMaxOverride), 1.f, projMat).getZ();
 
@@ -2275,7 +2275,7 @@ public:
             vec3(-1.0f, +1.0f, hz),
         };
 
-        mat4 tm = viewProj * projection.mInvViewProjMat;
+        mat4 tm = viewProj * projection.mInvViewProjMat.mCamera;
         for (uint32_t i = 1; i < numVertices; ++i)
         {
             vec3 indxProjectedFrustumPos = Project(frustumCorners[i - 1], 1.f, tm);
@@ -2946,7 +2946,7 @@ public:
         for (int32_t i = 0; i < MESH_COUNT; ++i)
         {
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat =
-                renderProjectionData.mViewProjMat * gMeshInfoData[i].mWorldMat;
+                renderProjectionData.mViewProjMat.mCamera * gMeshInfoData[i].mWorldMat;
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mViewID = VIEW_SHADOW + tileIndex;
         }
 
@@ -3445,15 +3445,15 @@ public:
 
         if (reverseZ)
         {
-            renderProjection.mProjMat = mat4::orthographicLH(-hw, hw, -hh, hh, farPlane, 0);
+            renderProjection.mProjMat = CameraMatrix::orthographic(-hw, hw, -hh, hh, farPlane, 0);
         }
         else
         {
-            renderProjection.mProjMat = mat4::orthographicLH(-hw, hw, -hh, hh, 0, farPlane);
+            renderProjection.mProjMat = CameraMatrix::orthographic(-hw, hw, -hh, hh, 0, farPlane);
         }
 
         renderProjection.mInvViewMat = inverse(viewMat);
-        renderProjection.mInvProjMat = inverse(renderProjection.mProjMat);
+        renderProjection.mInvProjMat = CameraMatrix::inverse(renderProjection.mProjMat);
         renderProjection.mViewProjMat = renderProjection.mProjMat * viewMat;
         renderProjection.mInvViewProjMat = renderProjection.mInvViewMat * renderProjection.mInvProjMat;
 
@@ -3788,7 +3788,7 @@ private:
             m_indexViewMat = renderProjection.mViewMat;
 
             static const mat4 screenToTexCoordMatrix = mat4::translation(vec3(0.5f, 0.5f, 0.f)) * mat4::scale(vec3(0.5f, -0.5f, 1.f));
-            m_indexTexMat = screenToTexCoordMatrix * renderProjection.mViewProjMat;
+            m_indexTexMat = screenToTexCoordMatrix * renderProjection.mViewProjMat.mCamera;
         }
     }
     void FillIndirectionTextureData(bool processLayers)
@@ -6311,7 +6311,7 @@ public:
         int            dispatchCount = 0;
 
         vec3 lightDir = normalize(-gLightUniformData.mLightDir);
-        mat4 viewProject = gCameraUniformData.mViewProject;
+        mat4 viewProject = gCameraUniformData.mViewProject.mCamera;
 
         vec4      lightProjection = viewProject * vec4(lightDir, 0.0f);
         const int waveSize = 64;
@@ -6731,7 +6731,7 @@ public:
         mainViewProjection.mViewMat = gCameraUniformData.mView;
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
-        mainViewProjection.mInvProjMat = inverse(mainViewProjection.mProjMat);
+        mainViewProjection.mInvProjMat = CameraMatrix::inverse(mainViewProjection.mProjMat);
         mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
         mainViewProjection.mInvViewProjMat = mainViewProjection.mInvViewMat * mainViewProjection.mInvProjMat;
 
@@ -6744,7 +6744,7 @@ public:
             for (size_t i = 0; i < size; i++)
             {
                 gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW + i] =
-                    (renderBatchProjection[i]->mInvViewProjMat * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+                    (renderBatchProjection[i]->mInvViewProjMat.mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
                 gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp =
                     renderBatchProjection[i]->mViewProjMat * gMeshInfoData[0].mWorldMat;
@@ -6764,7 +6764,7 @@ public:
         mainViewProjection.mViewMat = gCameraUniformData.mView;
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
-        mainViewProjection.mInvProjMat = inverse(mainViewProjection.mProjMat);
+        mainViewProjection.mInvProjMat = CameraMatrix::inverse(mainViewProjection.mProjMat);
         mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
         mainViewProjection.mInvViewProjMat = mainViewProjection.mInvViewMat * mainViewProjection.mInvProjMat;
 
@@ -6809,14 +6809,14 @@ public:
         constexpr float horizontal_fov = PI / 2.0f;
         constexpr float nearValue = 0.1f;
         constexpr float farValue = 1000.f;
-        mat4            projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue).getPrimaryMatrix();
+        CameraMatrix    projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
 
         gCameraUniformData.mView = viewMat;
         gCameraUniformData.mProject = projMat;
         gCameraUniformData.mViewProject = projMat * viewMat;
-        gCameraUniformData.mInvProj = inverse(projMat);
+        gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
         gCameraUniformData.mInvView = inverse(viewMat);
-        gCameraUniformData.mInvViewProject = inverse(gCameraUniformData.mViewProject);
+        gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
         gCameraUniformData.mNear = nearValue;
         gCameraUniformData.mFarNearDiff = farValue - nearValue; // if OpenGL convention was used this would be 2x the value
         gCameraUniformData.mFarNear = nearValue * farValue;
@@ -6824,8 +6824,8 @@ public:
 
         gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
 
-        float depthMul = projMat[2][2];
-        float depthAdd = projMat[3][2];
+        float depthMul = projMat.mCamera[2][2];
+        float depthAdd = projMat.mCamera[3][2];
 
         if (depthAdd == 0.f)
         {
@@ -6833,7 +6833,7 @@ public:
             depthAdd = 0.00000001f;
         }
 
-        if (projMat[3][3] < 1.0f)
+        if (projMat.mCamera[3][3] < 1.0f)
         {
             float subtractValue = depthMul / depthAdd;
             subtractValue -= 0.00000001f;
@@ -6857,9 +6857,9 @@ public:
         mat4 rotation = mat4::rotationXY(gLightCpuSettings.mSunControl.x, gLightCpuSettings.mSunControl.y);
         mat4 translation = mat4::translation(-vec3(lightSourcePos));
 
-        vec3 newLightDir = vec4(inverse(rotation) * vec4(0, 0, 1, 0)).getXYZ();
-        mat4 lightProjMat = mat4::orthographicLH(-140, 140, -210, 90, -220, 100);
-        mat4 lightView = rotation * translation;
+        vec3         newLightDir = vec4(inverse(rotation) * vec4(0, 0, 1, 0)).getXYZ();
+        CameraMatrix lightProjMat = CameraMatrix::orthographic(-140, 140, -210, 90, -220, 100);
+        mat4         lightView = rotation * translation;
 
         gLightUniformData.mLightPosition = vec4(0.f);
         gLightUniformData.mLightViewProj = lightProjMat * lightView;
@@ -6878,7 +6878,7 @@ public:
             mat4 offsetTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mOffsetTranslation));
             gMeshInfoData[i].mWorldMat = gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
 
-            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
+            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject.mCamera * gMeshInfoData[i].mWorldMat;
 
             if (gCurrentShadowType == SHADOW_TYPE_ASM)
             {
@@ -6888,7 +6888,7 @@ public:
                      gCurrentShadowType == SHADOW_TYPE_MSM)
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat =
-                    gLightUniformData.mLightViewProj * gMeshInfoData[i].mWorldMat;
+                    gLightUniformData.mLightViewProj.mCamera * gMeshInfoData[i].mWorldMat;
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mViewID = VIEW_SHADOW;
             }
         }
@@ -6931,7 +6931,7 @@ public:
         else if (gCurrentShadowType == SHADOW_TYPE_ESM || gCurrentShadowType == SHADOW_TYPE_VSM || gCurrentShadowType == SHADOW_TYPE_MSM)
         {
             gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
-                (inverse(gLightUniformData.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+                (CameraMatrix::inverse(gLightUniformData.mLightViewProj).mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
             gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoData[0].mWorldMat;
             gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;

@@ -22,6 +22,7 @@
  * under the License.
  */
 
+#include "../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -30,7 +31,6 @@
 
 #include "../../../Common_3/Utilities/RingBuffer.h"
 
-#define NO_FSL_DEFINITIONS
 #include "../VisibilityBuffer/Shaders/FSL/vb_structs.h.fsl"
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
