@@ -228,9 +228,9 @@ struct PerFrameData
     mat4                gCameraView;
     mat4                gCameraModelView;
 
-    mat4  gRSMCascadeProjection[gRSMCascadeCount] = {};
-    mat4  gRSMCascadeView[gRSMCascadeCount] = {};
-    float gRSMViewSize[gRSMCascadeCount] = {};
+    CameraMatrix gRSMCascadeProjection[gRSMCascadeCount] = {};
+    mat4         gRSMCascadeView[gRSMCascadeCount] = {};
+    float        gRSMViewSize[gRSMCascadeCount] = {};
 };
 
 typedef struct DebugVisualizationSettings
@@ -2597,9 +2597,10 @@ public:
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
-        mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
-        mat4 cameraView = currentFrame->gCameraView = gCamera.pCameraController->getViewMatrix();
-        mat4 cameraProj = mat4::perspectiveLH_ReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+        mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
+        mat4         cameraView = currentFrame->gCameraView = gCamera.pCameraController->getViewMatrix();
+        CameraMatrix cameraProj =
+            CameraMatrix::perspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         currentFrame->gCameraModelView = cameraView * cameraModel;
 
@@ -2607,9 +2608,9 @@ public:
         mat4 rotation = mat4::rotationXY(gDirectionalLight.mRotationXY.x, gDirectionalLight.mRotationXY.y);
         vec4 lightDir = (inverse(rotation) * vec4(0, 0, 1, 0));
 
-        mat4 lightModel = mat4::scale(vec3(SCENE_SCALE));
-        mat4 lightView = rotation;
-        mat4 lightProj = mat4::orthographicLH(-600, 600, -950, 350, -1100, 500);
+        mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
+        mat4         lightView = rotation;
+        CameraMatrix lightProj = CameraMatrix::orthographic(-600, 600, -950, 350, -1100, 500);
 
         float2 twoOverRes;
         twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
@@ -2627,14 +2628,14 @@ public:
         /************************************************************************/
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp = lightProj * lightView;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].invVP =
-            inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
+            CameraMatrix::inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].projection = lightProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp * lightModel;
 
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp = cameraProj * cameraView;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].invVP =
-            inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
+            CameraMatrix::inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection = cameraProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].mvp =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp * cameraModel;
@@ -2662,7 +2663,7 @@ public:
         /************************************************************************/
         cameraView.setTranslation(vec3(0));
         currentFrame->gUniformDataSky.mCamPos = gActiveCamera->pCameraController->getViewPosition();
-        currentFrame->gUniformDataSky.mProjectView = cameraProj * cameraView;
+        currentFrame->gUniformDataSky.mProjectView = cameraProj.mCamera * cameraView;
 
         if (gAppSettings.useLPV)
         {
@@ -2676,12 +2677,12 @@ public:
                 /************************************************************************/
                 // Matrix data
                 /************************************************************************/
-                mat4 cascadeProjection = currentFrame->gRSMCascadeProjection[i];
-                mat4 cascadeTransform = currentFrame->gRSMCascadeView[i];
+                CameraMatrix cascadeProjection = currentFrame->gRSMCascadeProjection[i];
+                mat4         cascadeTransform = currentFrame->gRSMCascadeView[i];
                 currentFrame->gPerFrameVBUniformData.transform[viewID].projection = cascadeProjection;
                 currentFrame->gPerFrameVBUniformData.transform[viewID].vp = cascadeProjection * cascadeTransform;
                 currentFrame->gPerFrameVBUniformData.transform[viewID].invVP =
-                    inverse(currentFrame->gPerFrameVBUniformData.transform[viewID].vp);
+                    CameraMatrix::inverse(currentFrame->gPerFrameVBUniformData.transform[viewID].vp);
                 currentFrame->gPerFrameVBUniformData.transform[viewID].mvp =
                     currentFrame->gPerFrameVBUniformData.transform[viewID].vp * cameraModel;
                 /************************************************************************/
@@ -2855,10 +2856,10 @@ public:
 #endif
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, srvBarriers);
 
-            mat4 cascadeViewProjection = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_RSM_CASCADE0 + i].vp;
+            CameraMatrix cascadeViewProjection = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_RSM_CASCADE0 + i].vp;
             // Convert into worldspace directly from [0..1] range instead of [-1..1] clip-space range
-            mat4 inverseCascadeViewProjection =
-                inverse(cascadeViewProjection) * mat4::translation(vec3(-1.0f, 1.0f, 0.0f)) * mat4::scale(vec3(2.0f, -2.0f, 1.0f));
+            mat4         inverseCascadeViewProjection =
+                inverse(cascadeViewProjection.mCamera) * mat4::translation(vec3(-1.0f, 1.0f, 0.0f)) * mat4::scale(vec3(2.0f, -2.0f, 1.0f));
 
             vec4       camDir = normalize(gPerFrame[frameIdx].gRSMCascadeView[i].getRow(2));
             aura::vec3 cameraDir(camDir.getX(), camDir.getY(), camDir.getZ());
@@ -2937,8 +2938,9 @@ public:
         }
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, pAura->mCascadeCount * NUM_GRIDS_PER_CASCADE, pBarriers);
 
-        mat4       invMvp = inverse(mat4::scale(vec3(0.5, -0.5, 1)) * mat4::translation(vec3(1, -1, 0)) *
-                              gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
+        mat4 invMvp = CameraMatrix::inverse(mat4::scale(vec3(0.5, -0.5, 1)) * mat4::translation(vec3(1, -1, 0)) *
+                                            gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp)
+                          .mCamera;
         aura::vec3 camPos =
             aura::vec3(gPerFrame[frameIdx].gPerFrameUniformData.camPos.getX(), gPerFrame[frameIdx].gPerFrameUniformData.camPos.getY(),
                        gPerFrame[frameIdx].gPerFrameUniformData.camPos.getZ());
@@ -3082,15 +3084,16 @@ public:
         if (gDebugVisualizationSettings.isEnabled)
         {
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileTokens[0], "LPV Visualization");
-            mat4       projection = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].projection;
-            mat4       view = gPerFrame[frameIdx].gCameraView;
-            mat4       invView = inverse(view);
-            aura::mat4 inverseView = aura::convertMatrix4FromClient((float*)&invView);
+            CameraMatrix projection = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].projection;
+            mat4         view = gPerFrame[frameIdx].gCameraView;
+            mat4         invView = inverse(view);
+            aura::mat4   inverseView = aura::convertMatrix4FromClient((float*)&invView);
 
             RenderTarget* lpvVisualisationRenderTarget = pScreenRenderTarget;
 
+            mat4 projectMat = projection.mCamera;
             aura::drawLpvVisualization(cmd, pRenderer, pAura, lpvVisualisationRenderTarget, pDepthBuffer,
-                                       aura::convertMatrix4FromClient((float*)&projection), aura::convertMatrix4FromClient((float*)&view),
+                                       aura::convertMatrix4FromClient((float*)&projectMat), aura::convertMatrix4FromClient((float*)&view),
                                        inverseView, gDebugVisualizationSettings.cascadeIndex, gDebugVisualizationSettings.probeRadius);
             cmdEndGpuTimestampQuery(cmd, gGpuProfileTokens[0]);
         }
@@ -3480,7 +3483,7 @@ public:
     }
 #endif
 
-    void calculateRSMCascadesForLPV(const mat4& lightView, int cascadeCount, mat4* cascadeProjections, mat4* cascadeTransforms,
+    void calculateRSMCascadesForLPV(const mat4& lightView, int cascadeCount, CameraMatrix* cascadeProjections, mat4* cascadeTransforms,
                                     float* viewSize)
     {
         aura::Box  boundsLightspace[gRSMCascadeCount] = {};
@@ -3511,7 +3514,7 @@ public:
             mat4 worldToCascade = lightView * translation;
 
             float halfSize = size * 0.5f;
-            cascadeProjections[i] = mat4::orthographicLH(-halfSize, halfSize, -halfSize, halfSize, -5000.0f, 5000.0f);
+            cascadeProjections[i] = CameraMatrix::orthographic(-halfSize, halfSize, -halfSize, halfSize, -5000.0f, 5000.0f);
             cascadeTransforms[i] = worldToCascade;
             viewSize[i] = size;
         }

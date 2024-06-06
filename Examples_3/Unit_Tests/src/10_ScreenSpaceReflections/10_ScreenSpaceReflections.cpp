@@ -1895,20 +1895,20 @@ public:
         pCameraController->update(deltaTime);
 
         // Update camera
-        mat4        viewMat = pCameraController->getViewMatrix();
-        const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
-        const float horizontalFov = PI / 2.0f;
-        const float nearPlane = 10.0f;
-        const float farPlane = 1000.f;
-        mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
-        mat4        ViewProjMat = projMat * viewMat;
-        mat4        mvp = ViewProjMat * gSanMiguelModelMat;
+        mat4         viewMat = pCameraController->getViewMatrix();
+        const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
+        const float  horizontalFov = PI / 2.0f;
+        const float  nearPlane = 10.0f;
+        const float  farPlane = 1000.f;
+        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
+        CameraMatrix ViewProjMat = projMat * viewMat;
+        CameraMatrix mvp = ViewProjMat * gSanMiguelModelMat;
 
         viewMat.setTranslation(vec3(0));
-        gUniformDataSky.mProjectView = projMat * viewMat;
+        gUniformDataSky.mProjectView = projMat.mCamera * viewMat;
 
         gMeshInfoUniformData[gFrameIndex].mPrevWorldViewProjMat = gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat;
-        gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp;
+        gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mCamera;
 
         gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = mvp;
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
@@ -1918,9 +1918,9 @@ public:
         gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCameraController->getViewPosition(), 1.0);
         gUniformDataExtenedCamera.mViewMat = viewMat;
         gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
-        gUniformDataExtenedCamera.mProjMat = projMat;
-        gUniformDataExtenedCamera.mViewProjMat = ViewProjMat;
-        gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat);
+        gUniformDataExtenedCamera.mProjMat = projMat.mCamera;
+        gUniformDataExtenedCamera.mViewProjMat = ViewProjMat.mCamera;
+        gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat.mCamera);
         gUniformDataExtenedCamera.mViewPortSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
         gUniformDataExtenedCamera.mNear = nearPlane;
         gUniformDataExtenedCamera.mFar = farPlane;
@@ -1966,8 +1966,8 @@ public:
         gUniformSSSRConstantsData.g_prev_view_proj =
             transpose(transpose(gUniformSSSRConstantsData.g_proj) * transpose(gUniformSSSRConstantsData.g_view));
         gUniformSSSRConstantsData.g_inv_view_proj = transpose(gUniformDataExtenedCamera.mInvViewProjMat);
-        gUniformSSSRConstantsData.g_proj = transpose(projMat);
-        gUniformSSSRConstantsData.g_inv_proj = transpose(inverse(projMat));
+        gUniformSSSRConstantsData.g_proj = transpose(projMat.mCamera);
+        gUniformSSSRConstantsData.g_inv_proj = transpose(inverse(projMat.mCamera));
         gUniformSSSRConstantsData.g_view = transpose(gUniformDataExtenedCamera.mViewMat);
         gUniformSSSRConstantsData.g_inv_view = transpose(inverse(gUniformDataExtenedCamera.mViewMat));
 

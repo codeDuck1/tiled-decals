@@ -317,6 +317,9 @@ textureGrad(sampler2D(TEX, SMP), P, DX, DY)
 #define GatherRedTex2D(TEX, SMP, P) _GatherRedTex2D((TEX), (SMP), vec2(P.xy))
 vec4 _GatherRedTex2D(texture2D TEX, sampler SMP, vec2 P) { return textureGather(sampler2D(TEX, SMP), P, 0 ); }
 
+#define GatherRedTex3D(TEX, SMP, P) _GatherRedTex3D((TEX), (SMP), vec3(P.xyz))
+vec4 _GatherRedTex3D(texture2DArray TEX, sampler SMP, vec3 P) { return textureGather(sampler2DArray(TEX, SMP), P, 0 ); }
+
 #define GatherRedOffsetTex2D(TEX, SMP, P, O) _GatherRedOffsetTex2D((TEX), (SMP), vec2(P.xy), ivec2(O))
 vec4 _GatherRedOffsetTex2D(texture2D TEX, sampler SMP, vec2 P, ivec2 O) { return textureGatherOffset(sampler2D(TEX, SMP), P, O, 0 ); }
 

@@ -1675,8 +1675,7 @@ public:
             gCommonUniformData.mLightDir = lightDir;
         }
 
-        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp =
-            gCameraUniformData.mViewProject.getPrimaryMatrix() * SanMiguelProp.mWorldMatrix;
+        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject * SanMiguelProp.mWorldMatrix;
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 

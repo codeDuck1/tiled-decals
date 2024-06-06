@@ -322,8 +322,6 @@ CameraMatrix::CameraMatrix(const CameraMatrix& mat)
 #endif
 }
 
-mat4 CameraMatrix::getPrimaryMatrix() const { return mCamera; }
-
 void CameraMatrix::applyProjectionSampleOffset(float xOffset, float yOffset)
 {
     mLeftEye[2][0] += xOffset;

@@ -649,6 +649,7 @@ int AndroidMain(void* param, IApp* app)
 
     bool baseSubsystemAppDrawn = false;
     bool quit = false;
+
     while (!quit)
     {
         // Used to poll the events in the main loop
@@ -658,12 +659,20 @@ int AndroidMain(void* param, IApp* app)
         if (ALooper_pollAll(windowReady ? 1 : 0, NULL, &events, (void**)&source) >= 0)
         {
             if (source != NULL)
+            {
+#if defined(QUEST_VR)
+                // Don't try to handle the Home, Volume Up and Volume Down buttons.
+                if (source->process != android_app->inputPollSource.process)
+                    source->process(android_app, source);
+#else
                 source->process(android_app, source);
+#endif
+            }
+        }
 
 #if defined(QUEST_VR)
-            hook_poll_events(isActive, windowReady, pApp->pWindow->handle.window);
+        hook_poll_events(isActive, windowReady, pApp->pWindow->handle.window);
 #endif
-        }
 
         float deltaTime = getHiresTimerSeconds(&deltaTimer, true);
         // if framerate appears to drop below about 6, assume we're at a breakpoint and simulate 20fps.
