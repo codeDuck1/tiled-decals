@@ -755,6 +755,7 @@ const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     LuaScriptDesc runDesc = {};
     runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
     luaQueueScriptToRun(&runDesc);
@@ -1480,6 +1481,7 @@ public:
         uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
                                     [](void* pUserData)
                                     {
+                                        UNREF_PARAM(pUserData);
                                         if (gAppSettings.mEnableVRS)
                                             gAppSettings.mMsaaIndexRequested = 2;
                                         else
@@ -1497,6 +1499,7 @@ public:
         uiSetWidgetOnEditedCallback(vrsWidget, nullptr,
                                     [](void* pUserData)
                                     {
+                                        UNREF_PARAM(pUserData);
                                         if (pRenderer->pGpu->mSettings.mSoftwareVRSSupported)
                                         {
                                             gAppSettings.mMsaaIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
@@ -1584,6 +1587,7 @@ public:
         uiSetWidgetOnEditedCallback(pGRSelector, nullptr,
                                     [](void* pUserData)
                                     {
+                                        UNREF_PARAM(pUserData);
                                         ReloadDesc reloadDescriptor;
                                         reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
                                         requestReload(&reloadDescriptor);
@@ -1776,6 +1780,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -1831,6 +1836,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -2186,7 +2192,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -2564,7 +2570,7 @@ public:
             gPrevGraphicsSemaphore = graphicsElem.pSemaphore;
 
             QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = presentIndex;
+            presentDesc.mIndex = (uint8_t)presentIndex;
             presentDesc.mWaitSemaphoreCount = 1;
             presentDesc.ppWaitSemaphores = &pPresentSemaphore;
             presentDesc.pSwapChain = pSwapChain;
@@ -4144,8 +4150,9 @@ public:
     // This method sets the contents of the buffers to indicate the rendering pass that
     // the whole scene triangles must be rendered (no cluster / triangle filtering).
     // This is useful for testing purposes to compare visual / performance results.
-    void addTriangleFilteringBuffers(Scene* pScene)
+    void addTriangleFilteringBuffers(Scene* pScene_)
     {
+        UNREF_PARAM(pScene_);
         /************************************************************************/
         // Mesh constants
         /************************************************************************/
@@ -4768,7 +4775,7 @@ public:
             cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
             if (i == GEOMSET_ALPHA_BLEND)
             {
-                BindRenderTargetsDesc bindRenderTargets = {};
+                bindRenderTargets = {};
                 bindRenderTargets.mDepthStencil = { pDepthBufferOIT, LOAD_ACTION_CLEAR };
                 cmdBindRenderTargets(cmd, &bindRenderTargets);
                 cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth * gDivider,
@@ -4979,6 +4986,7 @@ public:
 
     void blurGodRay(Cmd* cmd, uint frameIdx)
     {
+        UNREF_PARAM(frameIdx);
         cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God Ray Blur");
 
         BufferUpdateDesc bufferUpdate = { pBufferBlurWeights };

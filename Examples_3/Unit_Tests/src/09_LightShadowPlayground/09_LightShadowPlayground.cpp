@@ -1524,6 +1524,7 @@ void CalculateBounds(BVHTree* bvhTree, int32_t begin, int32_t end, vec3& outMinB
 
 BVHNode* CreateBVHNodeSHA(BVHTree* bvhTree, int32_t begin, int32_t end, float parentSplitCost)
 {
+    UNREF_PARAM(parentSplitCost);
     int32_t count = end - begin + 1;
 
     vec3 minBounds;
@@ -1718,6 +1719,7 @@ struct SDFVolumeData
         mSDFVolumeSize(0), mLocalBoundingBox(), mDistMinMax(FLT_MAX, FLT_MIN), mIsTwoSided(false), mTwoSidedWorldSpaceBias(0.f),
         mSDFVolumeTextureNode(this)
     {
+        UNREF_PARAM(mainMesh);
     }
 
     SDFVolumeData():
@@ -1838,6 +1840,7 @@ struct CalculateMeshSDFTask
 
 void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 {
+    UNREF_PARAM(index);
     CalculateMeshSDFTask* task = (CalculateMeshSDFTask*)(dataPtr);
 
     const AABB&  sdfVolumeBounds = *task->mSDFVolumeBounds;
@@ -2484,6 +2487,7 @@ public:
 
     void Add(CItem* pItem, bool mayBeAlreadyInserted = false)
     {
+        UNREF_PARAM(mayBeAlreadyInserted);
         SHandleSetter& handle = static_cast<SHandleSetter&>((pItem->*GetHandle)());
         if (!handle.IsInserted())
         {
@@ -2493,6 +2497,7 @@ public:
     }
     void Remove(CItem* pItem, bool mayBeNotInserted = false)
     {
+        UNREF_PARAM(mayBeNotInserted);
         SHandleSetter& handle = static_cast<SHandleSetter&>((pItem->*GetHandle)());
         if (handle.IsInserted())
         {
@@ -2935,6 +2940,7 @@ public:
     void RenderIndirectModelSceneTile(const vec2& viewPortLoc, const vec2& viewPortSize, const ASMProjectionData& renderProjectionData,
                                       bool isLayer, ASMSShadowMapRenderContext& renderContext, uint32_t tileIndex, uint32_t geomSet)
     {
+        UNREF_PARAM(isLayer);
         Cmd* pCurCmd = renderContext.m_pRendererContext->m_pCmd;
 
         cmdSetViewport(pCurCmd, static_cast<float>(viewPortLoc.getX()), static_cast<float>(viewPortLoc.getY()),
@@ -3432,6 +3438,7 @@ public:
     const ASMProjectionData CalcCamera(const vec3& cameraPos, const AABB& BBoxLS, const vec2& viewportScaleFactor, bool reverseZ = true,
                                        bool customCamera = false) const
     {
+        UNREF_PARAM(customCamera);
         mat4              viewMat = mat4::lookAtRH(Point3(cameraPos), Point3(cameraPos + m_lightDir), vec3(0.f, 1.f, 0.f));
         ASMProjectionData renderProjection;
         renderProjection.mViewMat = viewMat;
@@ -3923,6 +3930,8 @@ private:
     void UpdateIndirectionTexture(RenderTarget* indirectionTexture, ASMSShadowMapRenderContext context, bool disableHierarchy,
                                   bool isPreRender)
     {
+        UNREF_PARAM(indirectionTexture);
+        UNREF_PARAM(isPreRender);
         ASMRendererContext* curRendererContext = context.m_pRendererContext;
 
         IndirectionRenderData* finalIndirectionRenderData =
@@ -4028,6 +4037,7 @@ private:
 void ASMTileCache::RenderTiles(uint32_t numTiles, ASMTileCacheEntry** tiles, RenderTarget* workBufferDepth, RenderTarget* workBufferColor,
                                ASMSShadowMapRenderContext& context, bool allowDEM)
 {
+    UNREF_PARAM(workBufferColor);
     if (!numTiles)
         return;
 
@@ -4285,14 +4295,14 @@ public:
         return m_cache->PrepareRenderTilesBatch(context);
     }
 
-    void Render(RenderTarget* pRenderTargetDepth, RenderTarget* pRenderTargetColor, ASMRendererContext& renderContext,
+    void Render(RenderTarget* pDepthTarget, RenderTarget* pRenderTargetColor, ASMRendererContext& renderContext,
                 ASMProjectionData* projectionRender)
     {
         ASMSShadowMapRenderContext context = { &renderContext, projectionRender };
 
         if (!m_cache->NothingToRender())
         {
-            m_cache->RenderTilesBatch(pRenderTargetDepth, pRenderTargetColor, context);
+            m_cache->RenderTilesBatch(pDepthTarget, pRenderTargetColor, context);
         }
 
         m_cache->CreateDEM(pRenderTargetColor, context, false);
@@ -4318,6 +4328,8 @@ public:
               const vec3& halfwayLightDir, uint32_t currentTime, uint32_t dt, bool disableWarping, bool forceUpdate,
               uint32_t updateDeltaTime)
     {
+        UNREF_PARAM(currentTime);
+        UNREF_PARAM(updateDeltaTime);
         // mTickData = tickData;
 
         vec3 sunDir = lightDir;
@@ -4576,6 +4588,7 @@ ASM* pASM;
 
 void SetupASMDebugTextures(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     if (!gASMCpuSettings.mShowDebugTextures)
     {
         if (pUIASMDebugTexturesWindow)
@@ -4658,6 +4671,7 @@ const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua",    "Test_SDF.lua"
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     LuaScriptDesc runDesc = {};
     runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
     luaQueueScriptToRun(&runDesc);
@@ -4681,10 +4695,15 @@ public:
         uint32_t startIdx = 0;
     } sdfLoadData[NUM_SDF_MESHES];
 
-    static void refreshASM(void* pUserData) { pASM->Reset(); }
+    static void refreshASM(void* pUserData)
+    {
+        UNREF_PARAM(pUserData);
+        pASM->Reset();
+    }
 
     static void resetLightDir(void* pUserData)
     {
+        UNREF_PARAM(pUserData);
         asmCurrentTime = 0.f;
         refreshASM(pUserData);
     }
@@ -5530,12 +5549,14 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
         addInputAction(&actionDesc);
         InputActionCallback onUIInput = [](InputActionContext* ctx)
         {
+            UNREF_PARAM(ctx);
             if (ctx->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
             {
                 uiOnInput(ctx->mActionId, ctx->mBool, ctx->pPosition, &ctx->mFloat2);
@@ -5585,6 +5606,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -6904,7 +6926,7 @@ public:
 
     void Draw() override
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -7038,18 +7060,18 @@ public:
             {
                 const uint32_t numBarriers = NUM_CULLING_VIEWPORTS + 2;
                 BufferBarrier  barriers2[numBarriers] = {};
-                uint32_t       barrierCount = 0;
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS,
-                                              RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[gFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS,
-                                              RESOURCE_STATE_SHADER_RESOURCE };
+                uint32_t       barrierCount2 = 0;
+                barriers2[barrierCount2++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS,
+                                               RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+                barriers2[barrierCount2++] = { pVisibilityBuffer->ppIndirectDataBuffer[gFrameIndex], RESOURCE_STATE_UNORDERED_ACCESS,
+                                               RESOURCE_STATE_SHADER_RESOURCE };
                 for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
                 {
-                    barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS,
-                                                  RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
+                    barriers2[barrierCount2++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS,
+                                                   RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
                 }
 
-                cmdResourceBarrier(cmd, barrierCount, barriers2, 0, NULL, 0, NULL);
+                cmdResourceBarrier(cmd, barrierCount2, barriers2, 0, NULL, 0, NULL);
             }
             RenderTargetBarrier barriers[19] = {};
             uint32_t            barrierCount = 0;
@@ -7228,17 +7250,17 @@ public:
                 const uint32_t      numBarriers = NUM_CULLING_VIEWPORTS + 2;
                 RenderTargetBarrier barrierPresent = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
                 BufferBarrier       barriers2[numBarriers] = {};
-                uint32_t            barrierCount = 0;
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0],
-                                              RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE,
-                                              RESOURCE_STATE_UNORDERED_ACCESS };
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE,
-                                              RESOURCE_STATE_UNORDERED_ACCESS };
+                uint32_t            barrierCount2 = 0;
+                barriers2[barrierCount2++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0],
+                                               RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE,
+                                               RESOURCE_STATE_UNORDERED_ACCESS };
+                barriers2[barrierCount2++] = { pVisibilityBuffer->ppIndirectDataBuffer[gFrameIndex], RESOURCE_STATE_SHADER_RESOURCE,
+                                               RESOURCE_STATE_UNORDERED_ACCESS };
                 for (uint32_t i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
                 {
-                    barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-                                                  RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE,
-                                                  RESOURCE_STATE_UNORDERED_ACCESS };
+                    barriers2[barrierCount2++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
+                                                   RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE,
+                                                   RESOURCE_STATE_UNORDERED_ACCESS };
                 }
 
                 cmdResourceBarrier(cmd, numBarriers, barriers2, 0, NULL, 1, &barrierPresent);
@@ -7263,7 +7285,7 @@ public:
             submitDesc.pSignalFence = elem.pFence;
             queueSubmit(pGraphicsQueue, &submitDesc);
             QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = swapchainImageIndex;
+            presentDesc.mIndex = (uint8_t)swapchainImageIndex;
             presentDesc.mWaitSemaphoreCount = 1;
             presentDesc.ppWaitSemaphores = &elem.pSemaphore;
             presentDesc.pSwapChain = pSwapChain;
@@ -7324,6 +7346,7 @@ public:
 
     void presentImage(Cmd* cmd, Texture* pSrc, uint32_t index, RenderTarget* pDstCol)
     {
+        UNREF_PARAM(pSrc);
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Present Image");
 
         BindRenderTargetsDesc bindRenderTargets = {};
@@ -7898,19 +7921,19 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData filterParams[5] = {};
-                filterParams[0].pName = "filteredIndicesBuffer";
-                filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
-                filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
-                filterParams[1].pName = "indirectDataBuffer";
-                filterParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                filterParams[2].pName = "PerFrameVBConstants";
-                filterParams[2].ppBuffers = &pBufferVBConstants[i];
-                filterParams[3].pName = "filterDispatchGroupDataBuffer";
-                filterParams[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
-                filterParams[4].pName = "indirectDrawArgs";
-                filterParams[4].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParams);
+                DescriptorData filterParamsIdx[5] = {};
+                filterParamsIdx[0].pName = "filteredIndicesBuffer";
+                filterParamsIdx[0].mCount = NUM_CULLING_VIEWPORTS;
+                filterParamsIdx[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+                filterParamsIdx[1].pName = "indirectDataBuffer";
+                filterParamsIdx[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                filterParamsIdx[2].pName = "PerFrameVBConstants";
+                filterParamsIdx[2].ppBuffers = &pBufferVBConstants[i];
+                filterParamsIdx[3].pName = "filterDispatchGroupDataBuffer";
+                filterParamsIdx[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
+                filterParamsIdx[4].pName = "indirectDrawArgs";
+                filterParamsIdx[4].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParamsIdx);
             }
         }
         // Gaussian Blur
@@ -8003,30 +8026,30 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData vbShadeParams[11] = {};
-                vbShadeParams[0].pName = "objectUniformBlock";
-                vbShadeParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
-                vbShadeParams[1].pName = "indirectDataBuffer";
-                vbShadeParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                vbShadeParams[2].pName = "filteredIndexBuffer";
-                vbShadeParams[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                vbShadeParams[3].pName = "cameraUniformBlock";
-                vbShadeParams[3].ppBuffers = &pBufferCameraUniform[i];
-                vbShadeParams[4].pName = "lightUniformBlock";
-                vbShadeParams[4].ppBuffers = &pBufferLightUniform[i];
-                vbShadeParams[5].pName = "ASMUniformBlock";
-                vbShadeParams[5].ppBuffers = &pBufferASMDataUniform[i];
-                vbShadeParams[6].pName = "renderSettingUniformBlock";
-                vbShadeParams[6].ppBuffers = &pBufferRenderSettings[i];
-                vbShadeParams[7].pName = "ESMInputConstants";
-                vbShadeParams[7].ppBuffers = &pBufferESMUniform[i];
-                vbShadeParams[8].pName = "VSMInputConstants";
-                vbShadeParams[8].ppBuffers = &pBufferVSMUniform[i];
-                vbShadeParams[9].pName = "MSMInputConstants";
-                vbShadeParams[9].ppBuffers = &pBufferMSMUniform[i];
-                vbShadeParams[10].pName = "SSSEnabled";
-                vbShadeParams[10].ppBuffers = &pBufferSSSEnabled[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 11, vbShadeParams);
+                DescriptorData vbShadeParamsObj[11] = {};
+                vbShadeParamsObj[0].pName = "objectUniformBlock";
+                vbShadeParamsObj[0].ppBuffers = &pBufferMeshTransforms[0][i];
+                vbShadeParamsObj[1].pName = "indirectDataBuffer";
+                vbShadeParamsObj[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                vbShadeParamsObj[2].pName = "filteredIndexBuffer";
+                vbShadeParamsObj[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+                vbShadeParamsObj[3].pName = "cameraUniformBlock";
+                vbShadeParamsObj[3].ppBuffers = &pBufferCameraUniform[i];
+                vbShadeParamsObj[4].pName = "lightUniformBlock";
+                vbShadeParamsObj[4].ppBuffers = &pBufferLightUniform[i];
+                vbShadeParamsObj[5].pName = "ASMUniformBlock";
+                vbShadeParamsObj[5].ppBuffers = &pBufferASMDataUniform[i];
+                vbShadeParamsObj[6].pName = "renderSettingUniformBlock";
+                vbShadeParamsObj[6].ppBuffers = &pBufferRenderSettings[i];
+                vbShadeParamsObj[7].pName = "ESMInputConstants";
+                vbShadeParamsObj[7].ppBuffers = &pBufferESMUniform[i];
+                vbShadeParamsObj[8].pName = "VSMInputConstants";
+                vbShadeParamsObj[8].ppBuffers = &pBufferVSMUniform[i];
+                vbShadeParamsObj[9].pName = "MSMInputConstants";
+                vbShadeParamsObj[9].ppBuffers = &pBufferMSMUniform[i];
+                vbShadeParamsObj[10].pName = "SSSEnabled";
+                vbShadeParamsObj[10].ppBuffers = &pBufferSSSEnabled[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], 11, vbShadeParamsObj);
             }
         }
         // Resolve
@@ -9193,7 +9216,7 @@ public:
 
 void GuiController::updateDynamicUI()
 {
-    if (gRenderSettings.mShadowType != GuiController::currentlyShadowType)
+    if ((int)gRenderSettings.mShadowType != GuiController::currentlyShadowType)
     {
         if (GuiController::currentlyShadowType == SHADOW_TYPE_ESM)
             uiHideDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
@@ -9314,6 +9337,7 @@ void GuiController::addGui()
         uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
                                     [](void* pUserData)
                                     {
+                                        UNREF_PARAM(pUserData);
                                         ReloadDesc reloadDesc;
                                         reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
                                         requestReload(&reloadDesc);

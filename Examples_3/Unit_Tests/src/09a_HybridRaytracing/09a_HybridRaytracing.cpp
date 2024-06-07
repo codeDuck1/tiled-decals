@@ -108,6 +108,7 @@ const char* gTestScripts[] = {
 uint32_t gCurrentScriptIndex = 0;
 void     RunScript(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     LuaScriptDesc runDesc = {};
     runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
     luaQueueScriptToRun(&runDesc);
@@ -864,19 +865,21 @@ public:
             }
 
             // Mesh transform constant buffer
-            BufferLoadDesc ubDesc = {};
-            ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-            ubDesc.mDesc.mSize = sizeof(MeshInfoUniformBlock);
-            ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-            ubDesc.pData = NULL;
-
-            for (uint32_t j = 0; j < MESH_COUNT; ++j)
             {
-                for (uint32_t i = 0; i < gDataBufferCount; ++i)
+                BufferLoadDesc ubDesc = {};
+                ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+                ubDesc.mDesc.mSize = sizeof(MeshInfoUniformBlock);
+                ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+                ubDesc.pData = NULL;
+
+                for (uint32_t j = 0; j < MESH_COUNT; ++j)
                 {
-                    ubDesc.ppBuffer = &pBufferMeshTransforms[j][i];
-                    addResource(&ubDesc, NULL);
+                    for (uint32_t i = 0; i < gDataBufferCount; ++i)
+                    {
+                        ubDesc.ppBuffer = &pBufferMeshTransforms[j][i];
+                        addResource(&ubDesc, NULL);
+                    }
                 }
             }
 
@@ -958,6 +961,7 @@ public:
             uiSetWidgetOnEditedCallback(softwareRaytracingWidget, NULL,
                                         [](void* pUserData)
                                         {
+                                            UNREF_PARAM(pUserData);
                                             if (gShadowMode == GPUSoftware && !gBVHLoaded)
                                             {
                                                 ResetDesc resetDesc;
@@ -1254,6 +1258,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -1310,6 +1315,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -1741,7 +1747,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if (pSwapChain->mEnableVsync != (uint32_t)mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -1859,7 +1865,7 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Raytraced shadow Pass");
         if (pRenderer->pGpu->mSettings.mGpuMarkers)
         {
-            MarkerDesc marker = {};
+            marker = {};
             marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
             marker.mValue = RENDERING_STEP_RAYTRACE_SHADOWS_PASS;
             marker.pBuffer = pMarkerBuffer;
@@ -1900,11 +1906,12 @@ public:
             cmdBindDescriptorSet(cmd, gFrameIndex, pRayqueryDescriptorSetCompFreq);
         }
 #endif
+        {
+            const uint32_t threadGroupSizeX = (mSettings.mWidth + 8 - 1) / 8;
+            const uint32_t threadGroupSizeY = (mSettings.mHeight + 8 - 1) / 8;
 
-        const uint32_t threadGroupSizeX = (mSettings.mWidth + 8 - 1) / 8;
-        const uint32_t threadGroupSizeY = (mSettings.mHeight + 8 - 1) / 8;
-
-        cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+            cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
+        }
 
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
@@ -1913,11 +1920,11 @@ public:
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Composite Pass");
             if (pRenderer->pGpu->mSettings.mGpuMarkers)
             {
-                MarkerDesc marker = {};
-                marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
-                marker.mValue = RENDERING_STEP_COMPOSITE_PASS;
-                marker.pBuffer = pMarkerBuffer;
-                cmdWriteMarker(cmd, &marker);
+                MarkerDesc mkr = {};
+                mkr.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
+                mkr.mValue = RENDERING_STEP_COMPOSITE_PASS;
+                mkr.pBuffer = pMarkerBuffer;
+                cmdWriteMarker(cmd, &mkr);
             }
 
             // Transfer albedo and lighting to SRV State
@@ -1958,7 +1965,7 @@ public:
 
         if (pRenderer->pGpu->mSettings.mGpuMarkers)
         {
-            MarkerDesc marker = {};
+            marker = {};
             marker.mOffset = MARKER_OFFSET(MARKER_TASK_INDEX);
             marker.mValue = gMarkerInitialValue;
             marker.pBuffer = pMarkerBuffer;
@@ -2039,7 +2046,7 @@ public:
         submitDesc.pSignalFence = elem.pFence;
         queueSubmit(pGraphicsQueue, &submitDesc);
         QueuePresentDesc presentDesc = {};
-        presentDesc.mIndex = swapchainImageIndex;
+        presentDesc.mIndex = (uint8_t)swapchainImageIndex;
         presentDesc.mWaitSemaphoreCount = 1;
         presentDesc.ppWaitSemaphores = &elem.pSemaphore;
         presentDesc.pSwapChain = pSwapChain;
@@ -2078,19 +2085,19 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData filterParams[5] = {};
-                filterParams[0].pName = "filteredIndicesBuffer";
-                filterParams[0].mCount = NUM_CULLING_VIEWPORTS;
-                filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
-                filterParams[1].pName = "indirectDataBuffer";
-                filterParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                filterParams[2].pName = "PerFrameVBConstants";
-                filterParams[2].ppBuffers = &pBufferVBConstants[i];
-                filterParams[3].pName = "filterDispatchGroupDataBuffer";
-                filterParams[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
-                filterParams[4].pName = "indirectDrawArgs";
-                filterParams[4].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParams);
+                DescriptorData filterParamsIdx[5] = {};
+                filterParamsIdx[0].pName = "filteredIndicesBuffer";
+                filterParamsIdx[0].mCount = NUM_CULLING_VIEWPORTS;
+                filterParamsIdx[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[0];
+                filterParamsIdx[1].pName = "indirectDataBuffer";
+                filterParamsIdx[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                filterParamsIdx[2].pName = "PerFrameVBConstants";
+                filterParamsIdx[2].ppBuffers = &pBufferVBConstants[i];
+                filterParamsIdx[3].pName = "filterDispatchGroupDataBuffer";
+                filterParamsIdx[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
+                filterParamsIdx[4].pName = "indirectDrawArgs";
+                filterParamsIdx[4].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParamsIdx);
             }
         }
 
@@ -2109,12 +2116,12 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData objectParams[2] = {};
-                objectParams[0].pName = "objectUniformBlock";
-                objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
-                objectParams[1].pName = "indirectDataBuffer";
-                objectParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 2, objectParams);
+                DescriptorData objectParamsUniform[2] = {};
+                objectParamsUniform[0].pName = "objectUniformBlock";
+                objectParamsUniform[0].ppBuffers = &pBufferMeshTransforms[0][i];
+                objectParamsUniform[1].pName = "indirectDataBuffer";
+                objectParamsUniform[1].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 2, objectParamsUniform);
             }
         }
 
@@ -2143,14 +2150,14 @@ public:
             updateDescriptorSet(pRenderer, Texture_RaytracedShadows, pDescriptorSetCompNonFreq, 9, params);
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[3] = {};
-                params[0].pName = "cbPerPass";
-                params[0].ppBuffers = &pCommonUniformBuffer[i];
-                params[1].pName = "cameraUniformBlock";
-                params[1].ppBuffers = &pBufferCameraUniform[i];
-                params[2].pName = "filteredIndexBuffer";
-                params[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, Texture_RaytracedShadows * gDataBufferCount + i, pDescriptorSetCompFreq, 3, params);
+                DescriptorData paramsObj[3] = {};
+                paramsObj[0].pName = "cbPerPass";
+                paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
+                paramsObj[1].pName = "cameraUniformBlock";
+                paramsObj[1].ppBuffers = &pBufferCameraUniform[i];
+                paramsObj[2].pName = "filteredIndexBuffer";
+                paramsObj[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+                updateDescriptorSet(pRenderer, Texture_RaytracedShadows * gDataBufferCount + i, pDescriptorSetCompFreq, 3, paramsObj);
             }
         }
 
@@ -2186,14 +2193,14 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[3] = {};
-                params[0].pName = "cbPerPass";
-                params[0].ppBuffers = &pCommonUniformBuffer[i];
-                params[1].pName = "cameraUniformBlock";
-                params[1].ppBuffers = &pBufferCameraUniform[i];
-                params[2].pName = "filteredIndexBuffer";
-                params[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, i, pRayqueryDescriptorSetCompFreq, 3, params);
+                DescriptorData paramsObj[3] = {};
+                paramsObj[0].pName = "cbPerPass";
+                paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
+                paramsObj[1].pName = "cameraUniformBlock";
+                paramsObj[1].ppBuffers = &pBufferCameraUniform[i];
+                paramsObj[2].pName = "filteredIndexBuffer";
+                paramsObj[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+                updateDescriptorSet(pRenderer, i, pRayqueryDescriptorSetCompFreq, 3, paramsObj);
             }
         }
 #endif
@@ -2226,16 +2233,16 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[4] = {};
-                params[0].pName = "cbPerPass";
-                params[0].ppBuffers = &pCommonUniformBuffer[i];
-                params[1].pName = "cameraUniformBlock";
-                params[1].ppBuffers = &pBufferCameraUniform[i];
-                params[2].pName = "indirectDataBuffer";
-                params[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                params[3].pName = "filteredIndexBuffer";
-                params[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, Texture_Composite * gDataBufferCount + i, pDescriptorSetCompFreq, 4, params);
+                DescriptorData paramsObj[4] = {};
+                paramsObj[0].pName = "cbPerPass";
+                paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
+                paramsObj[1].pName = "cameraUniformBlock";
+                paramsObj[1].ppBuffers = &pBufferCameraUniform[i];
+                paramsObj[2].pName = "indirectDataBuffer";
+                paramsObj[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                paramsObj[3].pName = "filteredIndexBuffer";
+                paramsObj[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+                updateDescriptorSet(pRenderer, Texture_Composite * gDataBufferCount + i, pDescriptorSetCompFreq, 4, paramsObj);
             }
         }
 
@@ -2375,14 +2382,14 @@ public:
 
         if (gGpuSettings.mRayquerySupported)
         {
-            RootSignatureDesc rootCompDesc = {};
-            rootCompDesc.mShaderCount = 1;
-            rootCompDesc.ppShaders = &pShader[RayqueryShadows];
-            rootCompDesc.mStaticSamplerCount = TF_ARRAY_COUNT(pStaticCompSamplers);
-            rootCompDesc.ppStaticSamplers = compSamplers;
-            rootCompDesc.ppStaticSamplerNames = pStaticCompSamplers;
-            rootCompDesc.mMaxBindlessTextures = TOTAL_IMGS;
-            addRootSignature(pRenderer, &rootCompDesc, &pRayqueryRootSignatureComp);
+            RootSignatureDesc rootCompDescRQ = {};
+            rootCompDescRQ.mShaderCount = 1;
+            rootCompDescRQ.ppShaders = &pShader[RayqueryShadows];
+            rootCompDescRQ.mStaticSamplerCount = TF_ARRAY_COUNT(pStaticCompSamplers);
+            rootCompDescRQ.ppStaticSamplers = compSamplers;
+            rootCompDescRQ.ppStaticSamplerNames = pStaticCompSamplers;
+            rootCompDescRQ.mMaxBindlessTextures = TOTAL_IMGS;
+            addRootSignature(pRenderer, &rootCompDescRQ, &pRayqueryRootSignatureComp);
         }
     }
 
