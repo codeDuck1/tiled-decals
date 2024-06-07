@@ -327,7 +327,7 @@ struct PerFrameData
 /************************************************************************/
 // Scene
 /************************************************************************/
-Scene*            pScene = NULL;
+Scene*            gScene = NULL;
 /************************************************************************/
 // Settings
 /************************************************************************/
@@ -617,7 +617,14 @@ UIWidget* addResolutionProperty(UIComponent* pUIManager, uint32_t& resolutionInd
         pControl->pOnEdited = onResolutionChanged;
         return pControl;
     }
+#else
+    UNREF_PARAM(pUIManager);
+    UNREF_PARAM(resolutionIndex);
+    UNREF_PARAM(resCount);
+    UNREF_PARAM(pResolutions);
+    UNREF_PARAM(onResolutionChanged);
 #endif
+
     return NULL;
 }
 
@@ -626,6 +633,7 @@ const char* gTestScripts[] = { "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_
 uint32_t gCurrentScriptIndex = 0;
 void     RunScript(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     LuaScriptDesc runDesc = {};
     runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
     luaQueueScriptToRun(&runDesc);
@@ -862,16 +870,16 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
         SyncToken token = {};
-        pScene = initSanMiguel(&sceneLoadDesc, token, false);
+        gScene = initSanMiguel(&sceneLoadDesc, token, false);
 
-        if (!pScene)
+        if (!gScene)
             return false;
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
-        gMeshCount = pScene->geom->mDrawArgCount;
-        gMaterialCount = pScene->geom->mDrawArgCount;
+        gMeshCount = gScene->geom->mDrawArgCount;
+        gMaterialCount = gScene->geom->mDrawArgCount;
         pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMeshCount, sizeof(VBMeshInstance));
-        pGeom = pScene->geom;
+        pGeom = gScene->geom;
         /************************************************************************/
         // Texture loading
         /************************************************************************/
@@ -882,19 +890,19 @@ public:
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
             TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
+            desc.pFileName = gScene->textures[i];
             desc.ppTexture = &gDiffuseMapsStorage[i];
             // Textures representing color should be stored in SRGB or HDR format
             desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
             addResource(&desc, NULL);
             desc = {};
 
-            desc.pFileName = pScene->normalMaps[i];
+            desc.pFileName = gScene->normalMaps[i];
             desc.ppTexture = &gNormalMapsStorage[i];
             addResource(&desc, NULL);
             desc = {};
 
-            desc.pFileName = pScene->specularMaps[i];
+            desc.pFileName = gScene->specularMaps[i];
             desc.ppTexture = &gSpecularMapsStorage[i];
             addResource(&desc, NULL);
         }
@@ -910,13 +918,13 @@ public:
         // Calculate clusters
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            MaterialFlags material = pScene->materialFlags[i];
+            MaterialFlags material = gScene->materialFlags[i];
             uint32_t      geomSet = material & MATERIAL_FLAG_ALPHA_TESTED ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
-            visibilityBufferFilteredIndexCount[geomSet] += (pScene->geom->pDrawArgs + i)->mIndexCount;
+            visibilityBufferFilteredIndexCount[geomSet] += (gScene->geom->pDrawArgs + i)->mIndexCount;
 
             pVBMeshInstances[i].mGeometrySet = geomSet;
             pVBMeshInstances[i].mMeshIndex = i;
-            pVBMeshInstances[i].mTriangleCount = (pScene->geom->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mTriangleCount = (gScene->geom->pDrawArgs + i)->mIndexCount / 3;
             pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
         }
 
@@ -929,8 +937,8 @@ public:
         vbDesc.mComputeThreads = VB_COMPUTE_THREADS;
         initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
-        removeResource(pScene->geomData);
-        pScene->geomData = nullptr;
+        removeResource(gScene->geomData);
+        gScene->geomData = nullptr;
         LOGF(LogLevel::eINFO, "Setup vb : %f ms", getHiresTimerUSec(&vbSetupTimer, true) / 1000.0f);
 
         UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
@@ -1129,6 +1137,7 @@ public:
         uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
                                     [](void* pUserData)
                                     {
+                                        UNREF_PARAM(pUserData);
                                         ReloadDesc reloadDescriptor;
                                         reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
                                         requestReload(&reloadDescriptor);
@@ -1255,7 +1264,7 @@ public:
 
         HiresTimer setupBuffersTimer;
         initHiresTimer(&setupBuffersTimer);
-        addTriangleFilteringBuffers(pScene);
+        addTriangleFilteringBuffers(gScene);
 
         LOGF(LogLevel::eINFO, "Setup buffers : %f ms", getHiresTimerUSec(&setupBuffersTimer, true) / 1000.0f);
 
@@ -1298,6 +1307,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -1353,6 +1363,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -1397,7 +1408,7 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
-        exitSanMiguel(pScene);
+        exitSanMiguel(gScene);
 
         // Destroy scene buffers
         removeResource(pGeom);
@@ -1616,7 +1627,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -1900,7 +1911,7 @@ public:
             prevGraphicsSemaphore = graphicsElem.pSemaphore;
 
             QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = presentIndex;
+            presentDesc.mIndex = (uint8_t)presentIndex;
             presentDesc.mWaitSemaphoreCount = 1;
             presentDesc.ppWaitSemaphores = &pPresentSemaphore;
             presentDesc.pSwapChain = pSwapChain;
@@ -3640,6 +3651,7 @@ public:
 
     void blurGodRay(Cmd* cmd, uint frameIdx)
     {
+        UNREF_PARAM(frameIdx);
         cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God Ray Blur");
 
         BufferUpdateDesc bufferUpdate = { pBufferBlurWeights };

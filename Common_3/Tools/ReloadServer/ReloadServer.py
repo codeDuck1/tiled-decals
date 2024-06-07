@@ -164,7 +164,7 @@ class Shader(object):
 def get_host_ip():
     ips = None
     try:
-        (_, _, ips) = socket.gethostbyname_ex(socket.gethostname())
+        ips = socket.gethostbyname_ex(socket.gethostname())[2]
         for ip in sorted(ips):
             if ip.startswith('192.168'):
                 return ip

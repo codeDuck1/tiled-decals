@@ -243,7 +243,7 @@ typedef struct DebugVisualizationSettings
 /************************************************************************/
 // Scene
 /************************************************************************/
-Scene*                     pScene = NULL;
+Scene*                     gScene = NULL;
 /************************************************************************/
 // Settings
 /************************************************************************/
@@ -497,6 +497,13 @@ UIWidget* addResolutionProperty(UIComponent* pUIManager, uint32_t& resolutionInd
         return pControl;
     }
 
+#else
+
+    UNREF_PARAM(pUIManager);
+    UNREF_PARAM(resolutionIndex);
+    UNREF_PARAM(resCount);
+    UNREF_PARAM(pResolutions);
+    UNREF_PARAM(onResolutionChanged);
 #endif
     return NULL;
 }
@@ -738,16 +745,16 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
         SyncToken token = {};
-        pScene = initSanMiguel(&sceneLoadDesc, token, false);
+        gScene = initSanMiguel(&sceneLoadDesc, token, false);
 
-        if (!pScene)
+        if (!gScene)
             return false;
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
-        gMeshCount = pScene->geom->mDrawArgCount;
-        gMaterialCount = pScene->geom->mDrawArgCount;
+        gMeshCount = gScene->geom->mDrawArgCount;
+        gMaterialCount = gScene->geom->mDrawArgCount;
         pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMeshCount, sizeof(VBMeshInstance));
-        pGeom = pScene->geom;
+        pGeom = gScene->geom;
         /************************************************************************/
         // Texture loading
         /************************************************************************/
@@ -758,16 +765,16 @@ public:
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
             TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
+            desc.pFileName = gScene->textures[i];
             desc.ppTexture = &gDiffuseMapsStorage[i];
             // Textures representing color should be stored in SRGB or HDR format
             desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
             addResource(&desc, NULL);
             desc.mCreationFlag = TEXTURE_CREATION_FLAG_NONE;
-            desc.pFileName = pScene->normalMaps[i];
+            desc.pFileName = gScene->normalMaps[i];
             desc.ppTexture = &gNormalMapsStorage[i];
             addResource(&desc, NULL);
-            desc.pFileName = pScene->specularMaps[i];
+            desc.pFileName = gScene->specularMaps[i];
             desc.ppTexture = &gSpecularMapsStorage[i];
             addResource(&desc, NULL);
         }
@@ -782,15 +789,15 @@ public:
 
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            MaterialFlags material = pScene->materialFlags[i];
+            MaterialFlags material = gScene->materialFlags[i];
             uint32_t      geomSet = material & MATERIAL_FLAG_ALPHA_TESTED ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
-            visibilityBufferFilteredIndexCount[geomSet] += (pScene->geom->pDrawArgs + i)->mIndexCount;
+            visibilityBufferFilteredIndexCount[geomSet] += (gScene->geom->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
             pVBMeshInstances[i].mMeshIndex = i;
-            pVBMeshInstances[i].mTriangleCount = (pScene->geom->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mTriangleCount = (gScene->geom->pDrawArgs + i)->mIndexCount / 3;
             pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
         }
-        removeResource(pScene->geomData);
+        removeResource(gScene->geomData);
 
         // Init visibility buffer
         VisibilityBufferDesc vbDesc = {};
@@ -865,7 +872,7 @@ public:
 
         HiresTimer setupBuffersTimer;
         initHiresTimer(&setupBuffersTimer);
-        addTriangleFilteringBuffers(pScene);
+        addTriangleFilteringBuffers(gScene);
 
         LOGF(LogLevel::eINFO, "Setup buffers : %f ms", getHiresTimerUSec(&setupBuffersTimer, true) / 1000.0f);
 
@@ -955,6 +962,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -1011,6 +1019,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                gActiveCamera->pCameraController->resetView();
                            return true;
@@ -1050,7 +1059,7 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
-        exitSanMiguel(pScene);
+        exitSanMiguel(gScene);
 
         // Destroy scene buffers
         removeResource(pGeom);
@@ -1270,7 +1279,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -1557,7 +1566,7 @@ public:
             prevGraphicsSemaphore = graphicsElem.pSemaphore;
 
             QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = presentIndex;
+            presentDesc.mIndex = (uint8_t)presentIndex;
             presentDesc.mWaitSemaphoreCount = 1;
             presentDesc.ppWaitSemaphores = &pPresentSemaphore;
             presentDesc.pSwapChain = pSwapChain;
@@ -1664,19 +1673,19 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData filterParams[5] = {};
-                filterParams[0].pName = "filteredIndicesBuffer";
-                filterParams[0].mCount = gNumViews;
-                filterParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
-                filterParams[1].pName = "indirectDrawArgs";
-                filterParams[1].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[i];
-                filterParams[2].pName = "PerFrameVBConstants";
-                filterParams[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
-                filterParams[3].pName = "filterDispatchGroupDataBuffer";
-                filterParams[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
-                filterParams[4].pName = "indirectDataBuffer";
-                filterParams[4].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParams);
+                DescriptorData filterParamsIdx[5] = {};
+                filterParamsIdx[0].pName = "filteredIndicesBuffer";
+                filterParamsIdx[0].mCount = gNumViews;
+                filterParamsIdx[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS];
+                filterParamsIdx[1].pName = "indirectDrawArgs";
+                filterParamsIdx[1].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[i];
+                filterParamsIdx[2].pName = "PerFrameVBConstants";
+                filterParamsIdx[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
+                filterParamsIdx[3].pName = "filterDispatchGroupDataBuffer";
+                filterParamsIdx[3].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
+                filterParamsIdx[4].pName = "indirectDataBuffer";
+                filterParamsIdx[4].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFiltering[1], 5, filterParamsIdx);
             }
         }
         // Light Clustering
@@ -1712,14 +1721,14 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[3] = {};
-                params[0].pName = "indirectDataBuffer";
-                params[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                params[1].pName = "PerFrameConstants";
-                params[1].ppBuffers = &pPerFrameUniformBuffers[i];
-                params[2].pName = "PerFrameVBConstants";
-                params[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 3, params);
+                DescriptorData paramsIndirect[3] = {};
+                paramsIndirect[0].pName = "indirectDataBuffer";
+                paramsIndirect[0].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                paramsIndirect[1].pName = "PerFrameConstants";
+                paramsIndirect[1].ppBuffers = &pPerFrameUniformBuffers[i];
+                paramsIndirect[2].pName = "PerFrameVBConstants";
+                paramsIndirect[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass[1], 3, paramsIndirect);
             }
         }
         // VB Shade
@@ -2949,7 +2958,10 @@ public:
         aura::getLightApplyData(pAura, aura::convertMatrix4FromClient((float*)&invMvp), camPos, &lightApplyData);
         BufferUpdateDesc update = { pUniformBufferAuraLightApply[frameIdx] };
         beginUpdateResource(&update);
-        memcpy(update.pMappedData, &lightApplyData, sizeof(lightApplyData));
+        if (update.pMappedData)
+        {
+            memcpy(update.pMappedData, &lightApplyData, sizeof(lightApplyData));
+        }
         endUpdateResource(&update);
 
         // Set load actions to clear the screen to black
@@ -2982,6 +2994,7 @@ public:
 
     void fillRSM(Cmd* cmd, uint32_t frameIdx, ProfileToken nGpuProfileToken, uint32_t cascadeIndex)
     {
+        UNREF_PARAM(nGpuProfileToken);
         uint32_t viewId = VIEW_RSM_CASCADE0 + cascadeIndex;
 
         // Render target is cleared to (1,1,1,1) because (0,0,0,0) represents the first triangle of the first draw batch

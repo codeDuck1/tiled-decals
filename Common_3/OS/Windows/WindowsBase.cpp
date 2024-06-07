@@ -123,6 +123,7 @@ void requestReload(const ReloadDesc* pReloadDesc) { gReloadDescriptor = *pReload
 
 void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle, errorMessagePopupCallbackFn callback)
 {
+    UNREF_PARAM(handle);
 #if defined(AUTOMATED_TESTING)
     LOGF(eERROR, title);
     LOGF(eERROR, msg);
@@ -320,6 +321,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     pSelectApUIWidget = uiCreateComponentWidget(pAPISwitchingComponent, "Select API", &selectApUIWidget, WIDGET_TYPE_DROPDOWN);
     pSelectApUIWidget->pOnEdited = [](void* pUserData)
     {
+        UNREF_PARAM(pUserData);
         ResetDesc resetDescriptor{ RESET_TYPE_API_SWITCH };
         requestReset(&resetDescriptor);
     };
@@ -337,6 +339,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
         uiCreateComponentWidget(pAPISwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
     pSelectGraphicCardWidget->pOnEdited = [](void* pUserData)
     {
+        UNREF_PARAM(pUserData);
         ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH };
         requestReset(&resetDescriptor);
     };
@@ -385,6 +388,8 @@ const char** IApp::argv;
 
 int WindowsMain(int argc, char** argv, IApp* app)
 {
+    UNREF_PARAM(argc);
+    UNREF_PARAM(argv);
     if (!initMemAlloc(app->GetName()))
         return EXIT_FAILURE;
 

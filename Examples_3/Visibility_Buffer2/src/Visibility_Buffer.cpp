@@ -344,7 +344,7 @@ uint32_t gIndexCount = 0;
 /************************************************************************/
 // Scene
 /************************************************************************/
-Scene*            pScene = NULL;
+Scene*            gScene = NULL;
 /************************************************************************/
 // Settings
 /************************************************************************/
@@ -892,16 +892,16 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
         SyncToken token = {};
-        pScene = initSanMiguel(&sceneLoadDesc, token, false);
+        gScene = initSanMiguel(&sceneLoadDesc, token, false);
 
-        if (!pScene)
+        if (!gScene)
             return false;
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
-        gMeshCount = pScene->geom->mDrawArgCount;
-        gMaterialCount = pScene->geom->mDrawArgCount;
+        gMeshCount = gScene->geom->mDrawArgCount;
+        gMaterialCount = gScene->geom->mDrawArgCount;
         pFilterContainers = (FilterContainer*)tf_calloc(gMeshCount, sizeof(FilterContainer));
-        pGeom = pScene->geom;
+        pGeom = gScene->geom;
         /************************************************************************/
         // Texture loading
         /************************************************************************/
@@ -912,19 +912,19 @@ public:
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
             TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
+            desc.pFileName = gScene->textures[i];
             desc.ppTexture = &gDiffuseMapsStorage[i];
             // Textures representing color should be stored in SRGB or HDR format
             desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
             addResource(&desc, NULL);
             desc = {};
 
-            desc.pFileName = pScene->normalMaps[i];
+            desc.pFileName = gScene->normalMaps[i];
             desc.ppTexture = &gNormalMapsStorage[i];
             addResource(&desc, NULL);
             desc = {};
 
-            desc.pFileName = pScene->specularMaps[i];
+            desc.pFileName = gScene->specularMaps[i];
             desc.ppTexture = &gSpecularMapsStorage[i];
             addResource(&desc, NULL);
         }
@@ -934,7 +934,7 @@ public:
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
             gIndexCount +=
-                (uint32_t)ceil((pScene->geom->pDrawArgs + i)->mIndexCount / 3.f / RASTERIZE_BATCH_SIZE) * RASTERIZE_BATCH_SIZE * 3;
+                (uint32_t)ceil((gScene->geom->pDrawArgs + i)->mIndexCount / 3.f / RASTERIZE_BATCH_SIZE) * RASTERIZE_BATCH_SIZE * 3;
         }
 
         gIndexCount = MAX_BATCHES * RASTERIZE_BATCH_SIZE * 3;
@@ -959,18 +959,18 @@ public:
         // Calculate clusters
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            MaterialFlags material = pScene->materialFlags[i];
+            MaterialFlags material = gScene->materialFlags[i];
 
             FilterContainerDescriptor desc = {};
             // desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
-            desc.mBaseIndex = (pScene->geom->pDrawArgs + i)->mStartIndex;
+            desc.mBaseIndex = (gScene->geom->pDrawArgs + i)->mStartIndex;
             desc.mInstanceIndex = INSTANCE_INDEX_NONE;
 
             desc.mGeometrySet = GEOMSET_OPAQUE;
             if (material & MATERIAL_FLAG_ALPHA_TESTED)
                 desc.mGeometrySet = GEOMSET_ALPHA_CUTOUT;
 
-            desc.mIndexCount = (pScene->geom->pDrawArgs + i)->mIndexCount;
+            desc.mIndexCount = (gScene->geom->pDrawArgs + i)->mIndexCount;
             desc.mMeshIndex = i;
             addVBFilterContainer(&desc, &pFilterContainers[i]);
         }
@@ -1250,7 +1250,7 @@ public:
 
         HiresTimer setupBuffersTimer;
         initHiresTimer(&setupBuffersTimer);
-        addTriangleFilteringBuffers(pScene);
+        addTriangleFilteringBuffers(gScene);
 
         LOGF(LogLevel::eINFO, "Setup buffers : %f ms", getHiresTimerUSec(&setupBuffersTimer, true) / 1000.0f);
 
@@ -1293,6 +1293,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -1348,6 +1349,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -1392,7 +1394,7 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
-        exitSanMiguel(pScene);
+        exitSanMiguel(gScene);
 
         // Destroy scene buffers
         removeResource(pGeom);
@@ -1604,7 +1606,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if (pSwapChain->mEnableVsync != (uint32_t)mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -1885,7 +1887,7 @@ public:
             prevGraphicsSemaphore = graphicsElem.pSemaphore;
 
             QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = presentIndex;
+            presentDesc.mIndex = (uint8_t)presentIndex;
             presentDesc.mWaitSemaphoreCount = 1;
             presentDesc.ppWaitSemaphores = &pPresentSemaphore;
             presentDesc.pSwapChain = pSwapChain;
@@ -2064,14 +2066,14 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[4] = {};
-                params[0].pName = "PerFrameVBConstants";
-                params[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-                params[1].pName = "binBuffer";
-                params[1].ppBuffers = &pVisibilityBuffer->ppBinBuffer[i];
-                params[2].pName = "visibilityBuffer";
-                params[2].ppBuffers = &pVBDepthBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetShadowRasterizationPass[1], 3, params);
+                DescriptorData paramsPerFrame[4] = {};
+                paramsPerFrame[0].pName = "PerFrameVBConstants";
+                paramsPerFrame[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+                paramsPerFrame[1].pName = "binBuffer";
+                paramsPerFrame[1].ppBuffers = &pVisibilityBuffer->ppBinBuffer[i];
+                paramsPerFrame[2].pName = "visibilityBuffer";
+                paramsPerFrame[2].ppBuffers = &pVBDepthBuffer[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetShadowRasterizationPass[1], 3, paramsPerFrame);
             }
         }
 
@@ -2093,14 +2095,14 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[4] = {};
-                params[0].pName = "PerFrameVBConstants";
-                params[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
-                params[1].pName = "binBuffer";
-                params[1].ppBuffers = &pVisibilityBuffer->ppBinBuffer[i];
-                params[2].pName = "visibilityBuffer";
-                params[2].ppBuffers = &pVBDepthBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetVBDepthRaster[1], 3, params);
+                DescriptorData paramsPerFrame[4] = {};
+                paramsPerFrame[0].pName = "PerFrameVBConstants";
+                paramsPerFrame[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+                paramsPerFrame[1].pName = "binBuffer";
+                paramsPerFrame[1].ppBuffers = &pVisibilityBuffer->ppBinBuffer[i];
+                paramsPerFrame[2].pName = "visibilityBuffer";
+                paramsPerFrame[2].ppBuffers = &pVBDepthBuffer[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetVBDepthRaster[1], 3, paramsPerFrame);
             }
         }
 
@@ -3388,6 +3390,8 @@ public:
     // Render the shadow mapping pass. This pass updates the shadow map texture.
     void drawShadowMapPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t frameIdx)
     {
+        UNREF_PARAM(pGpuProfiler);
+
         RasterizerPushConstantData pushConstantData = {};
         pushConstantData.view = VIEW_SHADOW;
         pushConstantData.width = gShadowMapSize;
@@ -3411,6 +3415,8 @@ public:
     // less memory bandwidth is used.
     void drawVisibilityBufferPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t frameIdx)
     {
+        UNREF_PARAM(pGpuProfiler);
+
         RasterizerPushConstantData pushConstantData = {};
         pushConstantData.view = VIEW_CAMERA;
         pushConstantData.width = (int)pRenderTargetVBPass->mWidth;
@@ -3427,6 +3433,8 @@ public:
 
     void blitVisibilityBufferDepthPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t view, uint32_t frameIdx, RenderTarget* depthTarget)
     {
+        UNREF_PARAM(pGpuProfiler);
+
         // cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, "Blit Depth Buffer");
         {
             RenderTargetBarrier rtBarriers[] = {
@@ -3590,6 +3598,8 @@ public:
 
     void blurGodRay(Cmd* cmd, uint frameIdx)
     {
+        UNREF_PARAM(frameIdx);
+
         cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "God Ray Blur");
 
         BufferUpdateDesc bufferUpdate = { pBufferBlurWeights };

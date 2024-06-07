@@ -336,12 +336,12 @@ public:
 
             for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
             {
-                TextureLoadDesc desc = {};
-                desc.pFileName = pScene->textures[i];
-                desc.ppTexture = &SanMiguelProp.pTextureStorage[i];
+                TextureLoadDesc texDesc = {};
+                texDesc.pFileName = pScene->textures[i];
+                texDesc.ppTexture = &SanMiguelProp.pTextureStorage[i];
                 // Textures representing color should be stored in SRGB or HDR format
-                desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-                addResource(&desc, NULL);
+                texDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+                addResource(&texDesc, NULL);
             }
 
             waitForAllResourceLoads();
@@ -490,6 +490,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            requestShutdown();
                            return true;
                        } };
@@ -545,6 +546,7 @@ public:
         addInputAction(&actionDesc);
         actionDesc = { DefaultInputActions::RESET_CAMERA, [](InputActionContext* ctx)
                        {
+                           UNREF_PARAM(ctx);
                            if (!uiWantTextInput())
                                pCameraController->resetView();
                            return true;
@@ -805,7 +807,7 @@ public:
 
     void Draw()
     {
-        if (pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
+        if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pQueue);
             ::toggleVSync(pRenderer, &pSwapChain);
@@ -1056,7 +1058,7 @@ public:
         submitDesc.pSignalFence = elem.pFence;
         queueSubmit(pQueue, &submitDesc);
         QueuePresentDesc presentDesc = {};
-        presentDesc.mIndex = swapchainImageIndex;
+        presentDesc.mIndex = (uint8_t)swapchainImageIndex;
         presentDesc.mWaitSemaphoreCount = 1;
         presentDesc.ppWaitSemaphores = &elem.pSemaphore;
         presentDesc.pSwapChain = pSwapChain;
@@ -1389,10 +1391,10 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData params[1] = {};
-                params[0].pName = "gSettings";
-                params[0].ppBuffers = &pRayGenConfigBuffer[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms[t], 1, params);
+                DescriptorData uParams[1] = {};
+                uParams[0].pName = "gSettings";
+                uParams[0].ppBuffers = &pRayGenConfigBuffer[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms[t], 1, uParams);
             }
         }
 
