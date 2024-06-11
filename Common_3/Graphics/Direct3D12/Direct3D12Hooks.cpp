@@ -149,6 +149,7 @@ HRESULT hook_add_special_resource(Renderer* pRenderer, const D3D12_RESOURCE_DESC
     desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
     ASSERT(D3D12_RESOURCE_STATE_COPY_DEST == state);
     hres = device->CreatePlacedResource(heap, 0, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&pBuffer->mDx.pResource));
+    SAFE_RELEASE(device);
     ASSERT(SUCCEEDED(hres));
     pBuffer->mDx.pMarkerBufferHeap = heap;
     pBuffer->mDx.mMarkerBuffer = true;
