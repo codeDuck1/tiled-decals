@@ -1594,7 +1594,6 @@ class Xbox(Device):
 
         cmd = XBOX_GDK / 'bin' / 'xbconnect.exe'
         ip = execute([str(cmd), '/Q', '/S'], is_xbox=True).stdout_str().strip()
-        ip = subprocess.check_output([str(cmd), '/Q', '/S']).decode().strip()
         if not ip:
             raise RuntimeError(f'There are no Xboxes connected to the host PC')
         

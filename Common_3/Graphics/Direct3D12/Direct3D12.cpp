@@ -2238,6 +2238,7 @@ void DebugMessageCallback(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERIT
         // shader (D3D12_SRV_DIMENSION_BUFFER) UNKNOWN (11) is D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE
         D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH,
         D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE,
+        D3D12_MESSAGE_ID_CREATERESOURCE_STATE_IGNORED,
     };
 
     for (uint32_t m = 0; m < TF_ARRAY_COUNT(ignoreMessageIDs); ++m)
@@ -2433,6 +2434,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
             // Required when we want to Alias the same memory from multiple buffers and use them at the same time
             // (we know from the App that we don't read/write on the same memory at the same time)
             D3D12_MESSAGE_ID_HEAP_ADDRESS_RANGE_INTERSECTS_MULTIPLE_BUFFERS,
+            D3D12_MESSAGE_ID_CREATERESOURCE_STATE_IGNORED,
         };
         D3D12_INFO_QUEUE_FILTER filter = {};
         filter.DenyList.NumIDs = _countof(hide);
