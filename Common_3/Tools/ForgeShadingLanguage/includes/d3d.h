@@ -237,7 +237,7 @@ f2x2 setRow(inout f2x2 M, in float2 row, const uint i) { M[i] = row; return M; }
 //     return all(a > float2(b, b));
 // }
 
-#if defined( DIRECT3D11 )
+#if defined( DIRECT3D11 ) || defined( ORBIS )
 bool2 And(const bool2 a, const bool2 b)
 { return a && b; }
 #else

@@ -618,46 +618,6 @@ void SetupDebugTexturesWindow()
     }
 }
 
-UIWidget* addResolutionProperty(UIComponent* pUIManager, uint32_t& resolutionIndex, uint32_t resCount, Resolution* pResolutions,
-                                WidgetCallback onResolutionChanged)
-{
-#if defined(_WINDOWS)
-    if (pUIManager)
-    {
-        ResolutionData& data = gGuiResolution;
-
-        static const uint32_t maxResNameLength = 16;
-        arrsetlen(data.mResNameContainer, 0);
-        arrsetcap(data.mResNameContainer, maxResNameLength * resCount);
-        arrsetlen(data.mResNamePointers, resCount);
-
-        char* pBuf = data.mResNameContainer;
-        int   remainingLen = (int)arrcap(data.mResNameContainer);
-
-        for (uint32_t i = 0; i < resCount; ++i)
-        {
-            int res = snprintf(pBuf, remainingLen, "%ux%u", pResolutions[i].mWidth, pResolutions[i].mHeight);
-            ASSERT(res >= 0 && res < remainingLen);
-
-            data.mResNamePointers[i] = pBuf;
-
-            pBuf += res + 1;
-            remainingLen -= res + 1;
-        }
-
-        DropdownWidget control;
-        control.pData = &resolutionIndex;
-        control.pNames = data.mResNamePointers;
-        control.mCount = resCount;
-
-        UIWidget* pControl = uiCreateComponentWidget(pUIManager, "Screen Resolution", &control, WIDGET_TYPE_DROPDOWN);
-        pControl->pOnEdited = onResolutionChanged;
-        return pControl;
-    }
-#endif
-    return NULL;
-}
-
 class Visibility_Buffer: public IApp
 {
 public:
@@ -2517,7 +2477,7 @@ public:
         RootSignatureDesc godrayPassShaderRootSigDesc = { &pGodRayPass, 1 };
         godrayPassShaderRootSigDesc.mStaticSamplerCount = 1;
         godrayPassShaderRootSigDesc.ppStaticSamplerNames = pGodRayStaticSamplerNames;
-        godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
+        godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerPointClamp;
         addRootSignature(pRenderer, &godrayPassShaderRootSigDesc, &pRootSigGodRayPass);
         gGodRayConstantIndex = getDescriptorIndexFromName(pRootSigGodRayPass, "GodRayRootConstant");
 
