@@ -2474,7 +2474,7 @@ public:
         RootSignatureDesc godrayPassShaderRootSigDesc = { pGodRayPass, MSAA_LEVELS_COUNT };
         godrayPassShaderRootSigDesc.mStaticSamplerCount = 1;
         godrayPassShaderRootSigDesc.ppStaticSamplerNames = pGodRayStaticSamplerNames;
-        godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerBilinearClamp;
+        godrayPassShaderRootSigDesc.ppStaticSamplers = &pSamplerPointClamp;
         addRootSignature(pRenderer, &godrayPassShaderRootSigDesc, &pRootSigGodRayPass);
         gGodRayConstantIndex = getDescriptorIndexFromName(pRootSigGodRayPass, "GodRayRootConstant");
 

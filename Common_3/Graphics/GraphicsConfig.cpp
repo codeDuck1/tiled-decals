@@ -1191,7 +1191,6 @@ GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, const char
 {
     UNREF_PARAM(vendorName);
     UNREF_PARAM(modelName);
-
     GPUPresetLevel presetLevel = GPU_PRESET_NONE;
 
     if (arrlenu(gGPUModels))
