@@ -59,6 +59,9 @@
       <FileRef
          location = "group:34_Input/34_Input.xcodeproj">
       </FileRef>
+      <FileRef
+         location = "group:39_ParticleSystem/39_ParticleSystem.xcodeproj">
+      </FileRef>
    </Group>
    <Group
       location = "container:"
