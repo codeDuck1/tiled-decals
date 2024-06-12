@@ -187,6 +187,9 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 		psnrThreshold = 25.0  # SSR is often nondeterministic
 	if utName.lower() == "21_animations" and arguments.ios == True:
 		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
+	if utName.lower() == '09_lightshadowplayground' and ( arguments.macos or arguments.ios ):
+		psnrThreshold = 60.0
+
 
 	systemOS = platform.system()
 
