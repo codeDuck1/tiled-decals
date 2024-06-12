@@ -5015,7 +5015,8 @@ void d3d12_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSe
         }
         else
         {
-            VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName ? pParam->pName : "<NULL>");
+            VALIDATE_DESCRIPTOR(pDesc, "Descriptor with param name (%s) not found in root signature, make sure it is not optimized away",
+                                pParam->pName ? pParam->pName : "<NULL>");
         }
 
         const DescriptorType type = (DescriptorType)pDesc->mType; //-V522
