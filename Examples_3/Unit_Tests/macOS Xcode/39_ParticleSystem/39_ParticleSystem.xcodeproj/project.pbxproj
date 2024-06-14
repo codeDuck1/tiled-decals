@@ -26,6 +26,7 @@
 		B21F76BF21420E7000DF2297 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B21F76BC21420E7000DF2297 /* MetalKit.framework */; };
 		B21F76C021420E7000DF2297 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B21F76BD21420E7000DF2297 /* Metal.framework */; };
 		B2A6E01F2C18373C007992D1 /* 39_ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A6E01E2C18373C007992D1 /* 39_ParticleSystem.cpp */; };
+		B2E6AD032C1B59C60053251F /* 39_ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2A6E01E2C18373C007992D1 /* 39_ParticleSystem.cpp */; };
 		B2FCC3A62C1836C600E9457B /* cluster_lights.comp.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC38A2C1836C500E9457B /* cluster_lights.comp.fsl */; };
 		B2FCC3A72C1836C600E9457B /* resolve.frag.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC38B2C1836C500E9457B /* resolve.frag.fsl */; };
 		B2FCC3A82C1836C600E9457B /* vb_resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC38C2C1836C500E9457B /* vb_resources.h.fsl */; };
@@ -577,6 +578,7 @@
 			files = (
 				5C17300521414D110074EE71 /* AppDelegate.m in Sources */,
 				E6E431162B190C0A0039E7CC /* SanMiguel.cpp in Sources */,
+				B2E6AD032C1B59C60053251F /* 39_ParticleSystem.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
