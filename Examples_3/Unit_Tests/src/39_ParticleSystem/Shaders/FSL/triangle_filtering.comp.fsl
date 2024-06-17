@@ -119,7 +119,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 				mul(Get(transform)[i].mvp.mat, vert[2])
 			};
 
-			cull[i] = FilterTriangle(indices, vertices, true, twoSided, Get(cullingViewports)[i].windowSize, Get(cullingViewports)[i].sampleCount);
+			cull[i] = FilterTriangle(indices, vertices, !twoSided, Get(cullingViewports)[i].windowSize, Get(cullingViewports)[i].sampleCount);
 			if (!cull[i])
 				AtomicAdd(workGroupIndexCount[i], 3, threadOutputSlot[i]);
 		}
@@ -185,7 +185,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 					if (abs(vertices[0].w) > lightRadius && abs(vertices[1].w) > lightRadius && abs(vertices[2].w) > lightRadius)
 						continue;
 
-					cull[VIEW_POINT_SHADOW+j] = cull[VIEW_POINT_SHADOW+j] && FilterTriangle(indices, vertices, true, twoSided, Get(cullingViewports)[faceIdx].windowSize, Get(cullingViewports)[faceIdx].sampleCount);
+					cull[VIEW_POINT_SHADOW+j] = cull[VIEW_POINT_SHADOW+j] && FilterTriangle(indices, vertices, !twoSided, Get(cullingViewports)[faceIdx].windowSize, Get(cullingViewports)[faceIdx].sampleCount);
 				}
 
 				if (!cull[VIEW_POINT_SHADOW+j])
