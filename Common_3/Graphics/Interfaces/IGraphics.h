@@ -2905,11 +2905,6 @@ typedef struct GPUCapBits
     FormatCapability mFormatCaps[TinyImageFormat_Count];
 } GPUCapBits;
 
-typedef enum DefaultResourceAlignment
-{
-    RESOURCE_BUFFER_ALIGNMENT = 4U,
-} DefaultResourceAlignment;
-
 typedef enum WaveOpsSupportFlags
 {
     WAVE_OPS_SUPPORT_FLAG_NONE = 0x0,
@@ -2931,6 +2926,7 @@ typedef struct GPUSettings
 {
     uint64_t mVRAM; // set to 0 on OpenGLES platform
     uint32_t mUniformBufferAlignment;
+    uint32_t mUploadBufferAlignment;
     uint32_t mUploadBufferTextureAlignment;
     uint32_t mUploadBufferTextureRowAlignment;
     uint32_t mMaxVertexInputBindings;
@@ -2945,6 +2941,8 @@ typedef struct GPUSettings
     uint32_t mMaxTotalComputeThreads;
     uint32_t mMaxComputeThreads[3];
     uint32_t mMultiDrawIndirect : 1;
+    uint32_t mMultiDrawIndirectCount : 1;
+    uint32_t mRootConstant : 1;
     uint32_t mIndirectRootConstant : 1;
     uint32_t mBuiltinDrawID : 1;
     uint32_t mIndirectCommandBuffer : 1;

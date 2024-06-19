@@ -1071,12 +1071,14 @@ static MappedMemoryRange allocateStagingMemory(CopyEngine* pCopyEngine, uint64_t
     acquireCmd(pCopyEngine);
 
     CopyResourceSet* pResourceSet = &pCopyEngine->resourceSets[pCopyEngine->activeSet];
+    Renderer*        pRenderer = pResourceLoader->ppRenderers[nodeIndex];
     uint64_t         size = (uint64_t)pResourceSet->mBuffer->mSize;
-    alignment = max((uint32_t)RESOURCE_BUFFER_ALIGNMENT, alignment);
+    alignment = max((uint32_t)pRenderer->pGpu->mSettings.mUploadBufferAlignment, alignment);
     memoryRequirement = round_up_64(memoryRequirement, alignment);
+
     if (memoryRequirement > size)
     {
-        MappedMemoryRange range = allocateUploadMemory(pResourceLoader->ppRenderers[nodeIndex], memoryRequirement, alignment);
+        MappedMemoryRange range = allocateUploadMemory(pRenderer, memoryRequirement, alignment);
         LOADER_LOGF(
             LogLevel::eINFO,
             "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer capacity of %llu",
@@ -1124,8 +1126,10 @@ static UploadFunctionResult updateBuffer(Renderer* pRenderer, CopyEngine* pCopyE
     }
 
     MappedMemoryRange range = bufUpdateDesc.mInternal.mMappedRange;
-    cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset,
-                    bufUpdateDesc.mSize ? bufUpdateDesc.mSize : range.mSize);
+    uint64_t          size = bufUpdateDesc.mSize ? bufUpdateDesc.mSize : range.mSize;
+    size = min(range.pBuffer->mSize, size);
+    size = round_up_64(size, pRenderer->pGpu->mSettings.mUploadBufferAlignment);
+    cmdUpdateBuffer(pCmd, pBuffer, bufUpdateDesc.mDstOffset, range.pBuffer, range.mOffset, size);
 
     if (IssueBufferCopyBarriers() && bufUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
     {
@@ -1159,7 +1163,7 @@ static UploadFunctionResult loadBuffer(Renderer* pRenderer, CopyEngine* pCopyEng
     }
     else
     {
-        range = allocateStagingMemory(pCopyEngine, loadDesc.pBuffer->mSize, RESOURCE_BUFFER_ALIGNMENT, pCopyEngine->nodeIndex);
+        range = allocateStagingMemory(pCopyEngine, loadDesc.pBuffer->mSize, 1, pCopyEngine->nodeIndex);
         if (!range.pData)
         {
             return UPLOAD_FUNCTION_RESULT_STAGING_BUFFER_FULL;
@@ -1185,6 +1189,11 @@ static UploadFunctionResult loadBuffer(Renderer* pRenderer, CopyEngine* pCopyEng
         }
 
         return UPLOAD_FUNCTION_RESULT_COMPLETED;
+    }
+
+    if (mapped)
+    {
+        unmapBuffer(pRenderer, loadDesc.pSrcBuffer);
     }
 
     UploadFunctionResult res = updateBuffer(pRenderer, pCopyEngine, updateDesc);
@@ -1597,7 +1606,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
     }
     else
     {
-        indexUpdateDesc->mInternal.mMappedRange.pData = (uint8_t*)tf_calloc_memalign(1, RESOURCE_BUFFER_ALIGNMENT, indexUpdateDesc->mSize);
+        indexUpdateDesc->mInternal.mMappedRange.pData = (uint8_t*)tf_calloc_memalign(1, 4, indexUpdateDesc->mSize);
     }
     indexUpdateDesc->pMappedData = indexUpdateDesc->mInternal.mMappedRange.pData;
 
@@ -1650,8 +1659,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
         }
         else
         {
-            vertexUpdateDesc[i].mInternal.mMappedRange.pData =
-                (uint8_t*)tf_calloc_memalign(1, RESOURCE_BUFFER_ALIGNMENT, vertexUpdateDesc[i].mSize);
+            vertexUpdateDesc[i].mInternal.mMappedRange.pData = (uint8_t*)tf_calloc_memalign(1, 4, vertexUpdateDesc[i].mSize);
         }
         vertexUpdateDesc[i].pMappedData = vertexUpdateDesc[i].mInternal.mMappedRange.pData;
         ++bufferCounter;
@@ -1769,11 +1777,12 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
             (uint32_t*)((uint8_t*)geomData->pInverseBindPoses + round_up(geomData->mJointCount * sizeof(*geomData->pInverseBindPoses), 16));
     }
 
+    uint8_t* pUserData = geomData->mJointCount > 0
+                             ? ((uint8_t*)geomData->pJointRemaps + round_up(geomData->mJointCount * sizeof(uint32_t), 16))
+                             : (uint8_t*)(geomData + 1);
     if (geomData->mUserDataSize > 0)
     {
-        geomData->pUserData = geomData->mJointCount > 0
-                                  ? ((uint8_t*)geomData->pJointRemaps + round_up(geomData->mJointCount * sizeof(uint32_t), 16))
-                                  : (uint8_t*)(geomData + 1);
+        geomData->pUserData = pUserData;
     }
 
     // Determine index stride
@@ -1933,8 +1942,7 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
     if (!gUma || (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress))
     {
         indexUpdateDesc.mCurrentState = gUma ? indexUpdateDesc.mCurrentState : RESOURCE_STATE_COPY_DEST;
-        indexUpdateDesc.mInternal.mMappedRange =
-            allocateStagingMemory(pCopyEngine, indexUpdateDesc.mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+        indexUpdateDesc.mInternal.mMappedRange = allocateStagingMemory(pCopyEngine, indexUpdateDesc.mSize, 1, pDesc->mNodeIndex);
         ASSERT(indexUpdateDesc.pMappedData);
         memcpy(indexUpdateDesc.mInternal.mMappedRange.pData, indexUpdateDesc.pMappedData, indexUpdateDesc.mSize);
         tf_free(indexUpdateDesc.pMappedData);
@@ -1956,7 +1964,7 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
             {
                 vertexUpdateDesc[i].mCurrentState = gUma ? vertexUpdateDesc[i].mCurrentState : RESOURCE_STATE_COPY_DEST;
                 vertexUpdateDesc[i].mInternal.mMappedRange =
-                    allocateStagingMemory(pCopyEngine, vertexUpdateDesc[i].mSize, RESOURCE_BUFFER_ALIGNMENT, pDesc->mNodeIndex);
+                    allocateStagingMemory(pCopyEngine, vertexUpdateDesc[i].mSize, 1, pDesc->mNodeIndex);
                 ASSERT(vertexUpdateDesc[i].pMappedData);
                 memcpy(vertexUpdateDesc[i].mInternal.mMappedRange.pData, vertexUpdateDesc[i].pMappedData, vertexUpdateDesc[i].mSize);
                 tf_free(vertexUpdateDesc[i].pMappedData);
@@ -3746,10 +3754,10 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
         MutexLock         lock(pResourceLoader->mUploadEngineMutex);
         const uint32_t    nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
         CopyEngine*       pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];
-        MappedMemoryRange range = allocateStagingMemory(pCopyEngine, size, RESOURCE_BUFFER_ALIGNMENT, nodeIndex);
+        MappedMemoryRange range = allocateStagingMemory(pCopyEngine, size, 1, nodeIndex);
         if (!range.pData)
         {
-            range = allocateUploadMemory(pRenderer, size, RESOURCE_BUFFER_ALIGNMENT);
+            range = allocateUploadMemory(pRenderer, size, 0);
             arrpush(pCopyEngine->resourceSets[pCopyEngine->activeSet].mTempBuffers, range.pBuffer);
         }
 
