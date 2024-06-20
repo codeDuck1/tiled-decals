@@ -608,11 +608,12 @@ int2 fntGetFontAtlasSize()
 {
 #ifdef ENABLE_FORGE_FONTS
     ASSERT(gFontstash.mRenderInitialized && "Font Rendering not initialized! Make sure to call initFontRendering!");
-
     int2         size = {};
     FONScontext* fs = gFontstash.pContext;
     fonsGetAtlasSize(fs, &size.x, &size.y);
     return size;
+#else
+    return int2(0, 0);
 #endif
 }
 
