@@ -138,13 +138,13 @@ void setDefaultGPUSettings(GPUSettings* pGpuSettings)
 }
 
 /* ------------------------ gpu.data ------------------------ */
-#define MAX_GPU_VENDOR_COUNT                 64
-#define MAX_GPU_VENDOR_IDENTIFIER_LENGTH     16
-#define MAX_INDENTIFIER_PER_GPU_VENDOR_COUNT 8
+#define MAX_GPU_VENDOR_COUNT                64
+#define MAX_GPU_VENDOR_IDENTIFIER_LENGTH    16
+#define MAX_IDENTIFIER_PER_GPU_VENDOR_COUNT 8
 struct GPUVendorDefinition
 {
     char     vendorName[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-    uint32_t identifierArray[MAX_INDENTIFIER_PER_GPU_VENDOR_COUNT] = {};
+    uint32_t identifierArray[MAX_IDENTIFIER_PER_GPU_VENDOR_COUNT] = {};
     uint32_t identifierCount = 0;
 };
 
@@ -218,10 +218,6 @@ bool  stringToInteger(char* str, uint32_t* pOutResult, uint32_t base);
 bool  stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base);
 bool  contains(char* str, const char* sub_str);
 void  tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens);
-bool  parseConfigLine(const char* pLine, const char* pInVendorName, const char* pInModelName, const char* pInModelId,
-                      const char* pInRevisionId, char pOutVendorName[MAX_GPU_VENDOR_STRING_LENGTH],
-                      char pOutModelName[MAX_GPU_VENDOR_STRING_LENGTH], char pOutModelId[MAX_GPU_VENDOR_STRING_LENGTH],
-                      char pOutRevisionId[MAX_GPU_VENDOR_STRING_LENGTH], GPUPresetLevel* pOutPresetLevel);
 void  parseGPUDataFile();
 void  parseGPUConfigFile(ExtendedSettings* pExtendedSettings);
 void  parseDefaultDataConfigurationLine(char* currentLine);
@@ -260,7 +256,6 @@ typedef enum ConfigParsingStatus
 // ------ gpu.data
 static GPUVendorDefinition  gGPUVendorDefinitions[MAX_GPU_VENDOR_COUNT] = {};
 static uint32_t             gGPUVendorCount = 0;
-static char*                gGpuDataFileBuffer = nullptr;
 // ------ gpu.cfg
 static GPUComparisonChoice  gGPUComparisonChoices[MAXIMUM_GPU_COMPARISON_CHOICES] = {};
 static ConfigurationSetting gConfigurationSettings[MAXIMUM_GPU_SETTINGS];
@@ -296,10 +291,10 @@ void parseGPUDataFile()
     char* gpuListEndFileCursor = nullptr;
 
     size_t fileSize = fsGetStreamFileSize(&fh);
-    gGpuDataFileBuffer = (char*)tf_malloc(fileSize * sizeof(char));
-    fsReadFromStream(&fh, (void*)gGpuDataFileBuffer, fileSize);
-    char* fileCursor = gGpuDataFileBuffer;
-    char* gGpuDataFileEnd = gGpuDataFileBuffer + fileSize;
+    char*  gpuDataFileBuffer = (char*)tf_malloc(fileSize * sizeof(char));
+    fsReadFromStream(&fh, (void*)gpuDataFileBuffer, fileSize);
+    char* fileCursor = gpuDataFileBuffer;
+    char* gGpuDataFileEnd = gpuDataFileBuffer + fileSize;
     char* previousLineCursor = fileCursor;
 
     if (bufferedGetLine(currentLineStr, &fileCursor, gGpuDataFileEnd))
@@ -425,6 +420,7 @@ void parseGPUDataFile()
         LOGF(eINFO, "Could not find a valid list of gpu in gpu.data please check BEGIN_GPU_LIST; END_GPU_LIST; is properly defined");
     }
 
+    tf_free(gpuDataFileBuffer);
     fsCloseStream(&fh);
 }
 
@@ -588,7 +584,6 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
 
 void removeGPUConfigurationRules()
 {
-    tf_free(gGpuDataFileBuffer);
     tf_free(gDriverRejectionRules);
     arrfree(gGPUModels);
     gDriverRejectionRules = NULL;
@@ -661,6 +656,12 @@ void parseGPUVendorLine(char* currentLine)
         optionLength = TF_MIN(optionLength, MAX_GPU_VENDOR_IDENTIFIER_LENGTH - 1);
         strncpy(gpuIdentifier, currentIdentifier, optionLength);
         gpuIdentifier[optionLength] = '\0';
+        if (currentVendor->identifierCount >= MAX_IDENTIFIER_PER_GPU_VENDOR_COUNT)
+        {
+            LOGF(eDEBUG, "max number of GPU vendor identifiers exceeded %d in '%s'.", MAX_IDENTIFIER_PER_GPU_VENDOR_COUNT, currentLine);
+            break;
+        }
+
         bool validConversion = stringToInteger(gpuIdentifier, &currentVendor->identifierArray[currentVendor->identifierCount], 16);
         if (validConversion)
         {
@@ -1521,11 +1522,11 @@ void tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, c
             --end;
 
         ptrdiff_t length = end - begin;
-        //  NOTE: the last character must be NULL, this assert makes sure the string isnt a
+        //  NOTE: the last character must be NULL, this assert makes sure the string isn't a
         //  full 256 characters, as that would leave no room for a null-terminator
         ASSERT(length < MAX_GPU_VENDOR_STRING_LENGTH - 1);
 
-        strncpy(pTokens[i], begin, length);
+        strncpy(pTokens[i], begin, TF_MIN(length, MAX_GPU_VENDOR_STRING_LENGTH));
         //  set token to be NUL-terminated
         pTokens[i][length] = '\0';
     }
