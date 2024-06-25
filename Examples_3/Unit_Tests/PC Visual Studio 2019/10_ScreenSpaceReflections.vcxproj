@@ -90,14 +90,14 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    <IncludePath>$(SolutionDir)\..\..\..;$(IncludePath)</IncludePath>
+    <IncludePath>$(TheForgeRoot);$(IncludePath)</IncludePath>
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <IntDir>$(SolutionDir)\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
-    <IncludePath>$(SolutionDir)\..\..\..;$(IncludePath)</IncludePath>
+    <IncludePath>$(TheForgeRoot);$(IncludePath)</IncludePath>
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
   </PropertyGroup>
@@ -114,14 +114,22 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies)
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
       <Message>
       </Message>
@@ -129,26 +137,25 @@
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Art files
-%(Command) set ART=$(ProjectDir)..\..\..\Art\
+      <Command>
+        %(Command) :: Copy Art files
 
-xcopy /Y /S /D "%ART%\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
@@ -174,7 +181,14 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies)
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <FxCompile>
@@ -185,7 +199,8 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
       <Message>
       </Message>
@@ -193,26 +208,25 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Art files
-%(Command) set ART=$(ProjectDir)..\..\..\Art\
+      <Command>
+        %(Command) :: Copy Art files
 
-xcopy /Y /S /D "%ART%\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>

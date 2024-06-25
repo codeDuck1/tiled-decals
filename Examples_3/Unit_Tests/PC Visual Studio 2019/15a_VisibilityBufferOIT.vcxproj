@@ -117,38 +117,50 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;ozz_base.lib;ozz_animation.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+      Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        ozz_base.lib;
+        ozz_animation.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
 
-if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
-if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
-
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        
+        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
+        if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
+        
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>
@@ -184,38 +196,50 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;ozz_base.lib;ozz_animation.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        ozz_base.lib;
+        ozz_animation.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
 
-if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
-if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
-
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        
+        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
+        if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
+        
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>

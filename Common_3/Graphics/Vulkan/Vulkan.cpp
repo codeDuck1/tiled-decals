@@ -60,8 +60,8 @@
 #endif
 
 #include "../ThirdParty/OpenSource/VulkanMemoryAllocator/VulkanMemoryAllocator.h"
-#include "../ThirdParty/OpenSource/ags/AgsHelper.h"
-#include "../ThirdParty/OpenSource/nvapi/NvApiHelper.h"
+#include "../../../Data/Libraries/ags/AgsHelper.h"
+#include "../../../Data/Libraries/nvapi/NvApiHelper.h"
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #elif defined(__GNUC__)
@@ -96,7 +96,6 @@ extern RenderTarget* pFragmentDensityMask;
 #if defined(AUTOMATED_TESTING)
 #include "../../Application/Interfaces/IScreenshot.h"
 #endif
-#include "../ThirdParty/OpenSource/ags/AgsHelper.h"
 
 extern void vk_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage,
                                       ShaderReflection* pOutReflection);

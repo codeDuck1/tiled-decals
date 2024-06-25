@@ -72,19 +72,18 @@
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) 
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+      <Command>
+        %(Command)
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders\"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders\"
-
-
-
-</Command>
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders\"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders\"
+      </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>

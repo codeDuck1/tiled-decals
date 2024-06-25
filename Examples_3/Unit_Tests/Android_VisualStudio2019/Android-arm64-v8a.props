@@ -12,7 +12,7 @@
     <ClCompile>
         <AdditionalIncludeDirectories>
           $(VS_NdkRoot)\sources\android\native_app_glue\;
-          $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\agdk\include;
+          $(TheForgeRoot)Data\Libraries\agdk\include;
           %(AdditionalIncludeDirectories)
         </AdditionalIncludeDirectories>
         <PreprocessorDefinitions>ANDROID_ARM_NEON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -33,8 +33,8 @@
   <ItemDefinitionGroup Condition="'$(UseQuest)' != ''">
 	<ClCompile>
       <AdditionalIncludeDirectories>
-        $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\3rdParty\khronos\vulkan_1.1.100.0;
-        $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Include;
+        $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\3rdParty\khronos\vulkan_1.1.100.0;
+        $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Include;
         %(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
       <PreprocessorDefinitions>QUEST_VR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -42,7 +42,7 @@
 	<Link>
 	  <AdditionalLibraryDirectories>
         $(SolutionDir)\$(Platform)\$(Configuration);
-        $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Libs\Android\$(PlatformTarget)\$(Configuration);
+        $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Libs\Android\$(PlatformTarget)\$(Configuration);
         $(AdditionalLibraryDirectories)
       </AdditionalLibraryDirectories>
       <LibraryDependencies>vrapi;%(LibraryDependencies)</LibraryDependencies>
@@ -80,17 +80,17 @@
       <Command>
         %(Command)
         RD /S /Q $(AndroidGradleBuildOutputDir)
-        xcopy $(SolutionDir)..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Android\*.* $(OutDir) /s /y /d
+        xcopy $(TheForgeRoot)Data\Libraries\VulkanSDK\bin\Android\*.* $(OutDir) /s /y /d
       </Command>
       <Command Condition="'$(UseQuest)' != ''">
         %(Command)
-        xcopy  $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Libs\Android\$(PlatformTarget)\$(Configuration)\*.so $(OutDir) /s /y /d
+        xcopy  $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\ovr_sdk_mobile\VrApi\Libs\Android\$(PlatformTarget)\$(Configuration)\*.so $(OutDir) /s /y /d
       </Command>
     </PreBuildEvent>
     <Link>
       <AdditionalDependencies>
-        $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libmemory_advice_static.a;
-        $(SolutionDir)..\..\..\Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libswappy_static.a;
+        $(TheForgeRoot)Data\Libraries\agdk\libs\arm64-v8a_cpp_static_Release\libmemory_advice_static.a;
+        $(TheForgeRoot)Data\Libraries\agdk\libs\arm64-v8a_cpp_static_Release\libswappy_static.a;
         %(AdditionalDependencies)
       </AdditionalDependencies>
     </Link>

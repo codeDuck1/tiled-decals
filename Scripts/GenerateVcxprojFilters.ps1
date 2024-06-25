@@ -132,6 +132,7 @@ function ProcessProjectFile(
     $rootNS = $projectElem.NamespaceURI
     $projDir = [System.IO.Path]::GetFileNameWithoutExtension($ProjectFile)
     $projectPath = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($ProjectFile))
+    $theForgePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 
     $tfOuterDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../.."))
     Write-Verbose "Project Dir = $projDir ($projectPath)"
@@ -145,6 +146,7 @@ function ProcessProjectFile(
         Write-Verbose $compiledFileNameOriginal
 
         $compiledFileName = $compiledFileName.Replace("`$(ProjectDir)", "$projectPath\")
+        $compiledFileName = $compiledFileName.Replace("`$(TheForgeRoot)", "$theForgePath\")
 
         if (($compiledFileName -like "*`$(SCE_PROSPERO_SDK_DIR)*") -or ($compiledFileName -like "*`$(SCE_ORBIS_SDK_DIR)*")) {
             $compiledFileName = $compiledFileName.Replace("`$(SCE_PROSPERO_SDK_DIR)", "ProsperoSDK")

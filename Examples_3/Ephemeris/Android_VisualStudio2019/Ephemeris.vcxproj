@@ -161,11 +161,13 @@
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>
@@ -177,26 +179,29 @@
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>%(Command) set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "%ASSETS%Fonts\"
+      <Command>
+        %(Command)
+        set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "%ASSETS%Fonts\"
 
-:: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\ktx\*.tex" "%ASSETS%Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
+        :: Copy Textures
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Sky\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Sky\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\ktx\*.tex" "%ASSETS%Textures\SpaceObjects\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
 
-:: Copy Shaders
-xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
-xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
+        :: Copy Shaders
+        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
+        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-:: Copy GPUCfg file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "%ASSETS%GPUCfg\"
-xcopy "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        :: Copy GPUCfg file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "%ASSETS%GPUCfg\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
 
-:: Copy Script file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "%ASSETS%Scripts\"</Command>
+        :: Copy Script file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "%ASSETS%Scripts\"
+      </Command>
     </PreLinkEvent>
     <FSLShader>
       <Language>ANDROID_VULKAN</Language>
@@ -225,11 +230,13 @@ xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\Ephemer
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>
@@ -241,26 +248,29 @@ xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\Ephemer
       </Outputs>
     </CustomBuildStep>
     <PreLinkEvent>
-      <Command>%(Command) set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "%ASSETS%Fonts\"
+      <Command>
+        %(Command)
+        set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "%ASSETS%Fonts\"
 
-:: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\ktx\*.tex" "%ASSETS%Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
+        :: Copy Textures
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Sky\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Sky\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\ktx\*.tex" "%ASSETS%Textures\SpaceObjects\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
 
-:: Copy Shaders
-xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
-xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
+        :: Copy Shaders
+        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
+        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-:: Copy GPUCfg file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "%ASSETS%GPUCfg\"
-xcopy "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        :: Copy GPUCfg file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "%ASSETS%GPUCfg\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
 
-:: Copy Script file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "%ASSETS%Scripts\"</Command>
+        :: Copy Script file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "%ASSETS%Scripts\"
+      </Command>
     </PreLinkEvent>
     <FSLShader>
       <Language>ANDROID_VULKAN</Language>
