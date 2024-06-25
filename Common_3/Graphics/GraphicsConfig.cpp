@@ -138,7 +138,6 @@ void setDefaultGPUSettings(GPUSettings* pGpuSettings)
 }
 
 /* ------------------------ gpu.data ------------------------ */
-// intel use 3 identifiers 0x163C, 0x8086, 0x8087;
 #define MAX_GPU_VENDOR_COUNT                 64
 #define MAX_GPU_VENDOR_IDENTIFIER_LENGTH     16
 #define MAX_INDENTIFIER_PER_GPU_VENDOR_COUNT 8
@@ -214,27 +213,26 @@ uint32_t           getSettingIndex(const char* string, uint32_t numSettings, con
 bool               parseDriverVersion(const char* driverStr, DriverVersion* pDriverVersionOut);
 
 // -------- Parsing Helpers ------- //
-char*          stringToLower(char* str);
-bool           stringToInteger(char* str, uint32_t* pOutResult, uint32_t base);
-bool           stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base);
-bool           contains(char* str, const char* sub_str);
-void           tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens);
-GPUPresetLevel getSinglePresetLevel(const char* line, const char* inVendorName, const char* inModelName, const char* inModelId,
-                                    const char* inRevId);
-bool           parseConfigLine(const char* pLine, const char* pInVendorName, const char* pInModelName, const char* pInModelId,
-                               const char* pInRevisionId, char pOutVendorName[MAX_GPU_VENDOR_STRING_LENGTH],
-                               char pOutModelName[MAX_GPU_VENDOR_STRING_LENGTH], char pOutModelId[MAX_GPU_VENDOR_STRING_LENGTH],
-                               char pOutRevisionId[MAX_GPU_VENDOR_STRING_LENGTH], GPUPresetLevel* pOutPresetLevel);
-void           parseGPUDataFile();
-void           parseGPUConfigFile(ExtendedSettings* pExtendedSettings);
-void           parseDefaultDataConfigurationLine(char* currentLine);
-void           parseGPUVendorLine(char* currentLine);
-void           parseGPUSelectionLine(char* currentLine);
-void           parseDriverRejectionLine(char* currentLine);
-void           parseConfigurationSettingLine(char* currentLine);
-void           parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtendedSettings);
-void           parseConfigurationRules(ConfigurationRule** ppConfigurationRules, uint32_t* pRulesCount, char* ruleStr);
-void           printConfigureRules(ConfigurationRule* pRules, uint32_t rulesCount, char* result);
+char* stringToLower(char* str);
+bool  stringToInteger(char* str, uint32_t* pOutResult, uint32_t base);
+bool  stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base);
+bool  contains(char* str, const char* sub_str);
+void  tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens);
+bool  parseConfigLine(const char* pLine, const char* pInVendorName, const char* pInModelName, const char* pInModelId,
+                      const char* pInRevisionId, char pOutVendorName[MAX_GPU_VENDOR_STRING_LENGTH],
+                      char pOutModelName[MAX_GPU_VENDOR_STRING_LENGTH], char pOutModelId[MAX_GPU_VENDOR_STRING_LENGTH],
+                      char pOutRevisionId[MAX_GPU_VENDOR_STRING_LENGTH], GPUPresetLevel* pOutPresetLevel);
+void  parseGPUDataFile();
+void  parseGPUConfigFile(ExtendedSettings* pExtendedSettings);
+void  parseDefaultDataConfigurationLine(char* currentLine);
+void  parseGPUVendorLine(char* currentLine);
+void  parseGPUModelLine(char* currentLine, const char* pLineEnd);
+void  parseGPUSelectionLine(char* currentLine);
+void  parseDriverRejectionLine(char* currentLine);
+void  parseConfigurationSettingLine(char* currentLine);
+void  parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtendedSettings);
+void  parseConfigurationRules(ConfigurationRule** ppConfigurationRules, uint32_t* pRulesCount, char* ruleStr);
+void  printConfigureRules(ConfigurationRule* pRules, uint32_t rulesCount, char* result);
 
 // -------- Buffered file reader ------- //
 bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, const char* bufferEnd);
@@ -376,25 +374,7 @@ void parseGPUDataFile()
             }
             else
             {
-                char  vendorIdStr[256] = {};
-                char  modelIdStr[256] = {};
-                char  presetStr[256] = {};
-                char  vendorNameStr[256] = {};
-                char  modelNameStr[256] = {};
-                char* tokens[] = { vendorIdStr, modelIdStr, presetStr, vendorNameStr, modelNameStr };
-                tokenizeLine(currentLineStr, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
-                GPUModelDefinition model = {};
-                model.mVendorId = (uint32_t)strtoul(vendorIdStr + 2, NULL, 16);
-                model.mDeviceId = (uint32_t)strtoul(modelIdStr + 2, NULL, 16);
-                model.mPreset = stringToPresetLevel(presetStr);
-                if (modelNameStr[0] != '\0')
-                {
-                    strncpy(model.mModelName, modelNameStr, TF_ARRAY_COUNT(modelNameStr));
-                }
-                if (model.mVendorId && model.mDeviceId)
-                {
-                    arrpush(gGPUModels, model);
-                }
+                parseGPUModelLine(currentLineStr, pLineEnd);
             }
             break;
         case DataParsingStatus::DATA_PARSE_DEFAULT_CONFIGURATION:
@@ -702,6 +682,29 @@ void parseGPUVendorLine(char* currentLine)
     else
     {
         LOGF(eDEBUG, "Error could not parse GPU vendor in '%s'.", currentLine);
+    }
+}
+
+void parseGPUModelLine(char* pCurrentLine, const char* pLineEnd)
+{
+    char  vendorIdStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    char  modelIdStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    char  presetStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    char  vendorNameStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    char  modelNameStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
+    char* tokens[] = { vendorIdStr, modelIdStr, presetStr, vendorNameStr, modelNameStr };
+    tokenizeLine(pCurrentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    GPUModelDefinition model = {};
+    model.mVendorId = (uint32_t)strtoul(vendorIdStr + 2, NULL, 16);
+    model.mDeviceId = (uint32_t)strtoul(modelIdStr + 2, NULL, 16);
+    model.mPreset = stringToPresetLevel(presetStr);
+    if (modelNameStr[0] != '\0')
+    {
+        strncpy(model.mModelName, modelNameStr, TF_ARRAY_COUNT(modelNameStr));
+    }
+    if (model.mVendorId && model.mDeviceId)
+    {
+        arrpush(gGPUModels, model);
     }
 }
 
@@ -1528,88 +1531,4 @@ void tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, c
     }
 }
 
-GPUPresetLevel getSinglePresetLevel(const char* line, const char* inVendorName, const char* inModelName, const char* inModelId,
-                                    const char* inRevId)
-{
-    char           vendorName[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-    char           deviceName[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-    char           deviceId[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-    char           revisionId[MAX_GPU_VENDOR_STRING_LENGTH] = {};
-    GPUPresetLevel presetLevel = {};
-
-    // check if current vendor line is one of the selected gpu's
-    if (!parseConfigLine(line, inVendorName, inModelName, inModelId, inRevId, vendorName, deviceName, deviceId, revisionId, &presetLevel))
-        return GPU_PRESET_NONE;
-
-    return presetLevel;
-}
-
-bool parseConfigLine(const char* pLine, const char* pInVendorName, const char* pInModelName, const char* pInModelId,
-                     const char* pInRevisionId, char pOutVendorName[MAX_GPU_VENDOR_STRING_LENGTH],
-                     char pOutModelName[MAX_GPU_VENDOR_STRING_LENGTH], char pOutModelId[MAX_GPU_VENDOR_STRING_LENGTH],
-                     char pOutRevisionId[MAX_GPU_VENDOR_STRING_LENGTH], GPUPresetLevel* pOutPresetLevel)
-{
-    UNREF_PARAM(pInRevisionId);
-    const char* pOrigLine = pLine;
-    ASSERT(pLine && pOutPresetLevel);
-    ASSERT(pInVendorName);
-    ASSERT(pInModelName);
-    *pOutPresetLevel = GPU_PRESET_LOW;
-
-    // exclude comments from line
-    size_t      lineSize = strcspn(pLine, "#");
-    const char* pLineEnd = pLine + lineSize;
-
-    // Exclude whitespace in the beginning (for early exit)
-    while (pLine != pLineEnd && isspace(*pLine))
-        ++pLine;
-
-    if (pLine == pLineEnd)
-        return false;
-
-    char presetLevel[MAX_GPU_VENDOR_STRING_LENGTH];
-
-    char* tokens[] = {
-        pOutVendorName, pOutModelName, presetLevel, pOutModelId, pOutRevisionId,
-        // codename is not used
-    };
-    tokenizeLine(pLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
-
-    // validate required fields
-    if (pOutVendorName[0] == '\0' || pOutModelName[0] == '\0' || presetLevel[0] == '\0')
-    {
-        LOGF(eWARNING,
-             "GPU config requires VendorName, DeviceName and PresetLevel. "
-             "Following line has invalid format:\n'%s'",
-             pOrigLine);
-        return false;
-    }
-
-    // convert ids to lower case
-    stringToLower(presetLevel);
-    stringToLower(pOutModelId);
-    stringToLower(pOutRevisionId); // RevisionID is no longer used for comparision. Just compare name and modelID if provided in gpu.data
-
-    // Parsing logic
-
-    *pOutPresetLevel = stringToPresetLevel(presetLevel);
-
-    bool success = true;
-
-    success = success && strcmp(pInVendorName, pOutVendorName) == 0;
-    success = success && strcmp(pInModelName, pOutModelName) == 0;
-
-    if (success && pInModelId && pOutModelId[0] != '\0')
-    {
-        if (strcmp(pInModelId, pOutModelId) != 0)
-        {
-            LOGF(LogLevel::eWARNING, "Entry with matching GPUName found in gpu.data, however there was a mismatch in device IDs. \
-                                      Entry has ID: %s | Device has ID: %s",
-                 pInModelId, pInModelName);
-            success = false;
-        }
-    }
-
-    return success;
-}
 ///////////////////////////////////////////////////////////
