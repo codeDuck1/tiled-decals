@@ -3718,6 +3718,7 @@ def CheckCopyright(directory_path):
 		'ShaderList.fsl',
 		'android_native_app_glue.c',
 		'licenseheaders',
+		'Data',
 
 		# Copyright - Kostas Anagnostou
 		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),

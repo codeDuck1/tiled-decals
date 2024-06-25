@@ -152,27 +152,35 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
-
-xcopy /Y /S /D "$(OutDir)OS\Shaders\VULKAN\*.*" "$(OutDir)Shaders\VULKAN\"
-xcopy /Y /S /D "$(OutDir)OS\Shaders\DIRECT3D12\*.*" "$(OutDir)Shaders\DIRECT3D12\"
-
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
+        
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
+        
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <Language>VULKAN DIRECT3D12</Language>
@@ -193,27 +201,35 @@ xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GP
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
-
-xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
-xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
-
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
+        
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
+        
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <Language>VULKAN DIRECT3D12</Language>
@@ -246,21 +262,21 @@ xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GP
       </EntryPointName>
     </FxCompile>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\*.dds" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D "$(OutDir)..\OS\Shaders\VULKAN\*.*" "$(OutDir)Shaders\VULKAN\"
-xcopy /Y /S /D "$(OutDir)..\OS\Shaders\DIRECT3D11\*.*" "$(OutDir)Shaders\DIRECT3D11\"
-xcopy /Y /S /D "$(OutDir)..\OS\Shaders\DIRECT3D12\*.*" "$(OutDir)Shaders\DIRECT3D12\"
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
 
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -288,7 +304,14 @@ xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GP
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <FxCompile>
@@ -296,20 +319,21 @@ xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GP
       </EntryPointName>
     </FxCompile>
     <PostBuildEvent>
-      <Command>%(Command) set ART=$(ProjectDir)..\..\..\Art\SanMiguel_3\
+      <Command>
+        %(Command)
 
-xcopy /Y /S /D "%ART%\Meshes\*" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\Textures\dds\*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "$(OutDir)"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\SanMiguel_3\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
 
-xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
-xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
 
-xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-</Command>
+        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\$(ProjectName)\src\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+      </Command>
     </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>

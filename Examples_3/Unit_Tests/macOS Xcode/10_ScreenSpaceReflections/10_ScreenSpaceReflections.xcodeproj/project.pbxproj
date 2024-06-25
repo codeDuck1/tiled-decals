@@ -119,9 +119,6 @@
 		AC29F9CD2A617EB100868119 /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SanMiguel.h; path = ../../../../Visibility_Buffer/src/SanMiguel.h; sourceTree = "<group>"; };
 		B2087DF921421A76006F372D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B2087DFA21421A76006F372D /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
-		B212C48220DD6CCA00211A33 /* assimp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = assimp.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/iOS-build/assimp.a"; sourceTree = "<group>"; };
-		B212C48320DD6CCA00211A33 /* IrrXML.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = IrrXML.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/iOS-build/IrrXML.a"; sourceTree = "<group>"; };
-		B212C48420DD6CCA00211A33 /* zlibstatic.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = zlibstatic.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/iOS-build/zlibstatic.a"; sourceTree = "<group>"; };
 		B21F76F121420EF500DF2297 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS12.0.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		B21F76F221420EF500DF2297 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS12.0.sdk/System/Library/Frameworks/MetalKit.framework; sourceTree = DEVELOPER_DIR; };
 		B21F76F321420EF500DF2297 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS12.0.sdk/System/Library/Frameworks/Metal.framework; sourceTree = DEVELOPER_DIR; };
@@ -132,9 +129,6 @@
 		D00A0D6B20DB69F400895D71 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D00A0D6C20DB69F400895D71 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D00A0D8120DB6B6A00895D71 /* 10_ScreenSpaceReflections.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; indentWidth = 2; name = 10_ScreenSpaceReflections.cpp; path = ../../../src/10_ScreenSpaceReflections/10_ScreenSpaceReflections.cpp; sourceTree = "<group>"; tabWidth = 2; usesTabs = 1; };
-		D00A0D9320DB6FDA00895D71 /* assimp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = assimp.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/assimp.a"; sourceTree = "<group>"; };
-		D00A0D9420DB6FDA00895D71 /* IrrXML.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = IrrXML.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/IrrXML.a"; sourceTree = "<group>"; };
-		D00A0D9520DB6FDA00895D71 /* zlibstatic.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = zlibstatic.a; path = "../../../../Common_3/ThirdParty/OpenSource/assimp/4.1.0/macOS-build/zlibstatic.a"; sourceTree = "<group>"; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		E6390D6F2AF0460200482DC0 /* visibilityBufferShade.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferShade.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferShade.frag.fsl; sourceTree = "<group>"; };
 		E6390D702AF0460200482DC0 /* shading.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shading.h.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
@@ -252,12 +246,6 @@
 				B2087DF921421A76006F372D /* MetalKit.framework */,
 				B21F76F121420EF500DF2297 /* UIKit.framework */,
 				5CABF37D2141545A00EFD76A /* GameController.framework */,
-				B212C48220DD6CCA00211A33 /* assimp.a */,
-				B212C48320DD6CCA00211A33 /* IrrXML.a */,
-				B212C48420DD6CCA00211A33 /* zlibstatic.a */,
-				D00A0D9320DB6FDA00895D71 /* assimp.a */,
-				D00A0D9420DB6FDA00895D71 /* IrrXML.a */,
-				D00A0D9520DB6FDA00895D71 /* zlibstatic.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -388,7 +376,6 @@
 				TargetAttributes = {
 					C95132EC2010E68A002E584B = {
 						CreatedOnToolsVersion = 9.2;
-						DevelopmentTeam = BT67ZY58A8;
 						ProvisioningStyle = Automatic;
 					};
 					EA463C8A1EF81E8F005AC8C7 = {

@@ -112,14 +112,24 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;ozz_base.lib;ozz_animation.lib;Renderer.lib;OS.lib;%(AdditionalDependencies);</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        ozz_base.lib;
+        ozz_animation.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
       <Message>
       </Message>
@@ -127,31 +137,30 @@
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Art files
-set ART=$(ProjectDir)..\..\..\Art\
-xcopy /Y /S /D "%ART%\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
-xcopy /Y /S /D "%ART%\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
+      <Command>
+        %(Command) :: Copy Art files
+        xcopy /Y /S /D "$(TheForgeRoot)Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D "%ART%\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
 
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-
-"$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
-</Command>
+        "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(TheForgeRoot)" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
@@ -177,7 +186,16 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;ozz_base.lib;ozz_animation.lib;Renderer.lib;OS.lib;%(AdditionalDependencies);</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        ozz_base.lib;
+        ozz_animation.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <FxCompile>
@@ -188,7 +206,8 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
       <Message>
       </Message>
@@ -196,31 +215,30 @@ xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "
       </Outputs>
     </CustomBuildStep>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Art files
-set ART=$(ProjectDir)..\..\..\Art\
-xcopy /Y /S /D "%ART%\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
-xcopy /Y /S /D "%ART%\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
+      <Command>
+        %(Command) :: Copy Art files
+        xcopy /Y /S /D "$(TheForgeRoot)Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-xcopy /Y /S /D "%ART%\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
 
-xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
+        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
 
-xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-xcopy /Y /S /D "%ART%\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
 
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-
-"$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
-</Command>
+        "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
+      </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>

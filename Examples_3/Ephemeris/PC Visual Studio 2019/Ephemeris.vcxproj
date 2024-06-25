@@ -161,35 +161,45 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Fonts
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
+      <Command>
+        %(Command) :: Copy Fonts
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-:: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
+        :: Copy Textures
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
 
-:: Copy Shaders
-xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
-xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
+        :: Copy Shaders
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
 
-:: Copy GPUCfg file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "$(OutDir)GPUCfg\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        :: Copy GPUCfg file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "$(OutDir)GPUCfg\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
 
-:: Copy Script file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "$(OutDir)Scripts\"</Command>
+        :: Copy Script file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "$(OutDir)Scripts\"
+      </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command)
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>
@@ -224,35 +234,45 @@ xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\Ephemer
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        gainputstatic.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
     <PostBuildEvent>
-      <Command>%(Command) :: Copy Fonts
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
+      <Command>
+        %(Command) :: Copy Fonts
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Resources\Fonts\*.otf" "$(OutDir)Fonts\"
 
-:: Copy Textures
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
+        :: Copy Textures
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Sky\resources\Textures\dds\*.tex" "$(OutDir)Textures\Sky\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\SpaceObjects\resources\Textures\dds\*.tex" "$(OutDir)Textures\SpaceObjects\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\dds\*.tex" "$(OutDir)Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "$(OutDir)Textures\Terrain\"
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\dds\*.tex" "$(OutDir)Textures\VolumetricClouds\"
 
-:: Copy Shaders
-xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
-xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
+        :: Copy Shaders
+        xcopy /E /Y /S /D "$(OutDir)OS\Shaders\" "$(OutDir)Shaders\"
+        xcopy /E /Y /S /D "$(OutDir)OS\CompiledShaders\" "$(OutDir)CompiledShaders\"
 
-:: Copy GPUCfg file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "$(OutDir)GPUCfg\"
-xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
+        :: Copy GPUCfg file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\GPUCfg\*.*" "$(OutDir)GPUCfg\"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
 
-:: Copy Script file
-xcopy /Y /S /D "$(ProjectDir)..\..\..\..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "$(OutDir)Scripts\"</Command>
+        :: Copy Script file
+        xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\src\EphemerisExample\Scripts\*.lua" "$(OutDir)Scripts\"
+      </Command>
     </PostBuildEvent>
     <CustomBuildStep>
-      <Command>%(Command) 
+      <Command>
+        %(Command) 
       </Command>
     </CustomBuildStep>
     <CustomBuildStep>

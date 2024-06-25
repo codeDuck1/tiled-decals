@@ -317,7 +317,6 @@
 				TargetAttributes = {
 					28A5ABFF201F58BF000E571F = {
 						CreatedOnToolsVersion = 9.2;
-						DevelopmentTeam = BT67ZY58A8;
 						ProvisioningStyle = Automatic;
 					};
 					EA463C8A1EF81E8F005AC8C7 = {
