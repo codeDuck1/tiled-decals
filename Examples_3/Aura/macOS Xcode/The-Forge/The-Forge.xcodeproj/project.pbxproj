@@ -81,24 +81,6 @@
 		6562C7EE2207FAB300721714 /* MetalRaytracing.mm in Sources */ = {isa = PBXBuildFile; fileRef = 65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */; };
 		65F9793721EDFA45008EC741 /* IRay.h in Headers */ = {isa = PBXBuildFile; fileRef = 65F9793621EDFA44008EC741 /* IRay.h */; };
 		65F9793C21EE0001008EC741 /* libgainputstatic.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2D1CEA920EAD160001BB8C4 /* libgainputstatic.a */; };
-		81856F00229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F01229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F02229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F03229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F04229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F05229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F06229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F07229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F08229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F09229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0C229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0D229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0E229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0F229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F10229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F11229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F13229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F14229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		81FF8E2C2237A9D30009402D /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81FF8E292237A9D30009402D /* InputSystem.cpp */; };
 		81FF8E2D2237A9D30009402D /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81FF8E292237A9D30009402D /* InputSystem.cpp */; };
 		9950218F2824EB2A009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */; };
@@ -121,9 +103,6 @@
 		B26E99AA27BC6EEA005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E99A927BC6EEA005873E3 /* stbtt.cpp */; };
 		B26E99AB27BC6EEA005873E3 /* stbtt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B26E99A927BC6EEA005873E3 /* stbtt.cpp */; };
 		B280ED67290297C100E29778 /* IScreenshot.h in Headers */ = {isa = PBXBuildFile; fileRef = B280ED66290297AD00E29778 /* IScreenshot.h */; };
-		B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C12472F7BF00B483FF /* rmem_get_module_info.cpp */; };
-		B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C22472F7BF00B483FF /* rmem_hook.cpp */; };
-		B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C52472F7D200B483FF /* rmem_lib.cpp */; };
 		B2B33ACA297FD62000A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33AC9297FD62000A5D377 /* FileSystem.c */; };
 		B2B33ACB297FD62000A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33AC9297FD62000A5D377 /* FileSystem.c */; };
 		B2B33AD1297FD65C00A5D377 /* lz4.h in Headers */ = {isa = PBXBuildFile; fileRef = B2B33ACF297FD65C00A5D377 /* lz4.h */; };
@@ -1492,10 +1471,8 @@
 				B2B33ACB297FD62000A5D377 /* FileSystem.c in Sources */,
 				B2D8BF3726963988009EE13D /* lauxlib.c in Sources */,
 				654D97B821E92F8300113964 /* Animation.cpp in Sources */,
-				81856F01229D729000F3A92B /* (null) in Sources */,
 				B2D8BF1D26963987009EE13D /* lcode.c in Sources */,
 				B2D8BF3E26963988009EE13D /* ltm.c in Sources */,
-				81856F14229D72EF00F3A92B /* (null) in Sources */,
 				550F7A7828007822007F29D2 /* bstrlib.c in Sources */,
 				B2D8BF5126963988009EE13D /* lmathlib.c in Sources */,
 				654D97BA21E92F8A00113964 /* ClipController.cpp in Sources */,
@@ -1503,7 +1480,6 @@
 				B2D8BF1B26963987009EE13D /* lzio.c in Sources */,
 				B2B33B18297FD6E600A5D377 /* fse_decompress.c in Sources */,
 				5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */,
-				81856F0D229D729000F3A92B /* (null) in Sources */,
 				5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */,
 				B2B33B16297FD6E600A5D377 /* error_private.c in Sources */,
 				B2D8BF69269639DA009EE13D /* imgui_widgets.cpp in Sources */,
@@ -1523,8 +1499,6 @@
 				B2B33B20297FD6E600A5D377 /* xxhash.c in Sources */,
 				B2B33AE1297FD6C000A5D377 /* zstd_decompress.c in Sources */,
 				B2D8BF3226963988009EE13D /* lmem.c in Sources */,
-				81856F05229D729000F3A92B /* (null) in Sources */,
-				81856F11229D729000F3A92B /* (null) in Sources */,
 				B2D8BF8E26963A6D009EE13D /* LuaSystem.cpp in Sources */,
 				B2D8BF2826963987009EE13D /* ldo.c in Sources */,
 				E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */,
@@ -1544,18 +1518,14 @@
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
 				654D97BC21E92F9100113964 /* Rig.cpp in Sources */,
 				5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */,
-				81856F07229D729000F3A92B /* (null) in Sources */,
-				81856F09229D729000F3A92B /* (null) in Sources */,
 				B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */,
 				B2D8BF0226963987009EE13D /* lstate.c in Sources */,
-				81856F0F229D729000F3A92B /* (null) in Sources */,
 				654D97B921E92F8700113964 /* Clip.cpp in Sources */,
 				B2D8BEFC26963987009EE13D /* lundump.c in Sources */,
 				B2D8BF4426963988009EE13D /* lopcodes.c in Sources */,
 				B26E99AB27BC6EEA005873E3 /* stbtt.cpp in Sources */,
 				B2D8BF1926963987009EE13D /* lbaselib.c in Sources */,
 				5C172FF721414CC60074EE71 /* Log.c in Sources */,
-				81856F03229D729000F3A92B /* (null) in Sources */,
 				B2D8BF6F269639DA009EE13D /* imgui_demo.cpp in Sources */,
 				995021902824EB34009266F5 /* impl_aarch64_iOS.c in Sources */,
 				E967DE3D233B0A2C0032E4BA /* DarwinLog.c in Sources */,
@@ -1584,8 +1554,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B2D8BF4E26963988009EE13D /* lstrlib.c in Sources */,
-				81856F08229D729000F3A92B /* (null) in Sources */,
-				81856F10229D729000F3A92B /* (null) in Sources */,
 				B2D8BF5226963988009EE13D /* lfunc.c in Sources */,
 				654D979921E922F400113964 /* ClipController.cpp in Sources */,
 				B2D8BF6E269639DA009EE13D /* imgui_demo.cpp in Sources */,
@@ -1594,7 +1562,6 @@
 				B2D8BF4326963988009EE13D /* lopcodes.c in Sources */,
 				5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */,
 				B2D8BF0E26963987009EE13D /* ltable.c in Sources */,
-				81856F13229D72EF00F3A92B /* (null) in Sources */,
 				B2B33B15297FD6E600A5D377 /* error_private.c in Sources */,
 				B2D8BF1826963987009EE13D /* lbaselib.c in Sources */,
 				B2D8BF0126963987009EE13D /* lstate.c in Sources */,
@@ -1607,7 +1574,6 @@
 				550F7A672800777E007F29D2 /* Algorithms.c in Sources */,
 				B2D8BF3626963988009EE13D /* lauxlib.c in Sources */,
 				B2B33AE4297FD6C000A5D377 /* huf_decompress.c in Sources */,
-				B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */,
 				ED2C4D3D2875743600D3CD40 /* PickRenderingApi.cpp in Sources */,
 				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B2D8BF9926963A8F009EE13D /* FontSystem.cpp in Sources */,
@@ -1617,7 +1583,6 @@
 				263751842983BAA5006821BC /* ThreadSystem.c in Sources */,
 				B2D8BF5026963988009EE13D /* lmathlib.c in Sources */,
 				B2D8BF4026963988009EE13D /* ltablib.c in Sources */,
-				81856F04229D729000F3A92B /* (null) in Sources */,
 				550F7A7728007822007F29D2 /* bstrlib.c in Sources */,
 				5C3EDDB8247873A3003C9434 /* MetalRaytracing.mm in Sources */,
 				B2D8BF2B26963987009EE13D /* lbitlib.c in Sources */,
@@ -1631,23 +1596,18 @@
 				B2DE354C27B1F55A00FB8676 /* WindowSystem.cpp in Sources */,
 				654D979721E922F400113964 /* ClipMask.cpp in Sources */,
 				B2D8BF2226963987009EE13D /* lparser.c in Sources */,
-				B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */,
 				B2D8BF5626963988009EE13D /* liolib.c in Sources */,
 				654D979F21E922F400113964 /* AnimatedObject.cpp in Sources */,
 				B2B33B06297FD6E600A5D377 /* zstd_common.c in Sources */,
 				B231A24B23F40207006D7450 /* GpuProfiler.cpp in Sources */,
-				81856F02229D729000F3A92B /* (null) in Sources */,
 				B2B33B1A297FD6E600A5D377 /* debug.c in Sources */,
 				B2D8BF9426963A7C009EE13D /* UI.cpp in Sources */,
-				81856F00229D729000F3A92B /* (null) in Sources */,
 				B2B33AE8297FD6C000A5D377 /* zstd_decompress_block.c in Sources */,
 				654D979B21E922F400113964 /* Animation.cpp in Sources */,
 				B2B33AE2297FD6C000A5D377 /* zstd_ddict.c in Sources */,
-				81856F0E229D729000F3A92B /* (null) in Sources */,
 				B2B33B1D297FD6E600A5D377 /* threading.c in Sources */,
 				B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */,
 				654D97A021E922F400113964 /* Clip.cpp in Sources */,
-				81856F0C229D729000F3A92B /* (null) in Sources */,
 				B2D8BF8B26963A6D009EE13D /* LuaManager.cpp in Sources */,
 				B2D8BF0726963987009EE13D /* lutf8lib.c in Sources */,
 				B2D8BF1E26963987009EE13D /* lgc.c in Sources */,
@@ -1676,7 +1636,6 @@
 				B2B33ACA297FD62000A5D377 /* FileSystem.c in Sources */,
 				B2D8BF8F26963A6D009EE13D /* LuaManagerImpl.cpp in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
-				B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */,
 				5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */,
 				E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */,
 				B2D8BF6A269639DA009EE13D /* imgui.cpp in Sources */,
@@ -1684,7 +1643,6 @@
 				B2D8BF6C269639DA009EE13D /* imgui_draw.cpp in Sources */,
 				9950218F2824EB2A009266F5 /* impl_aarch64_iOS.c in Sources */,
 				B2D8BF1526963987009EE13D /* luac.c in Sources */,
-				81856F06229D729000F3A92B /* (null) in Sources */,
 				EDD52FA5291D2E5D00FA33CA /* VisibilityBuffer.cpp in Sources */,
 				B2D8BF0C26963987009EE13D /* lstring.c in Sources */,
 				B210D42C299D831A002C1112 /* UnixFileSystem.c in Sources */,
@@ -1875,9 +1833,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = NO;
 				GCC_WARN_UNUSED_VARIABLE = NO;
-				"HEADER_SEARCH_PATHS[arch=*]" = (
-					"$(SRCROOT)/../../../../Common_3/Application/ThirdParty/OpenSource/gainput/lib/include/**",
-				);
+				"HEADER_SEARCH_PATHS[arch=*]" = "$(SRCROOT)/../../../../Common_3/Application/ThirdParty/OpenSource/gainput/lib/include/**";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
 				MACOSX_DEPLOYMENT_TARGET = 10.11;
 				MTL_ENABLE_DEBUG_INFO = YES;

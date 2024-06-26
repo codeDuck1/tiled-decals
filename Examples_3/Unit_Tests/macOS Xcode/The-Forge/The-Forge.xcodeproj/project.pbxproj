@@ -130,15 +130,6 @@
 		6562C7EE2207FAB300721714 /* MetalRaytracing.mm in Sources */ = {isa = PBXBuildFile; fileRef = 65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */; };
 		65F9793721EDFA45008EC741 /* IRay.h in Headers */ = {isa = PBXBuildFile; fileRef = 65F9793621EDFA44008EC741 /* IRay.h */; };
 		7F6E01072A94031000981E7B /* Animation.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 654D978D21E922F300113964 /* Animation.cpp */; };
-		81856F01229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F03229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F05229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F07229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F09229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0D229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F0F229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F11229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
-		81856F14229D72EF00F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48627DE563100670028 /* impl_aarch64_iOS.c */; };
 		AC697E102B51727700ADF31C /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC697E0F2B51727700ADF31C /* RemoteControl.cpp */; };
 		ACA65F0F2B63EF57001C0602 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC697E0F2B51727700ADF31C /* RemoteControl.cpp */; };
@@ -263,9 +254,6 @@
 		B274E48727DE563100670028 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48627DE563100670028 /* impl_aarch64_iOS.c */; };
 		B274E4BC27DE57FE00670028 /* CPUConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B274E4BB27DE57FE00670028 /* CPUConfig.cpp */; };
 		B274E4BD27DE57FE00670028 /* CPUConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B274E4BB27DE57FE00670028 /* CPUConfig.cpp */; };
-		B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C12472F7BF00B483FF /* rmem_get_module_info.cpp */; };
-		B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C22472F7BF00B483FF /* rmem_hook.cpp */; };
-		B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2B2F1C52472F7D200B483FF /* rmem_lib.cpp */; };
 		B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
 		B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33A79297D649F00A5D377 /* FileSystem.c */; };
 		B2CE780E25664A9600A0FF1B /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B2CE780D25664A9600A0FF1B /* Screenshot.cpp */; };
@@ -694,7 +682,6 @@
 				997EE4DC2A37F38500FB75C1 /* GameController.framework */,
 				997EE4D52A37F34600FB75C1 /* GameKit.framework */,
 				FA7B2F9F249C15B4007B9D2F /* IOKit.framework */,
-				E967DF0E233B2C390032E4BA /* libzlibstatic_iOS.a */,
 				E9E601BD233AFB0700B21FD6 /* libbz2.tbd */,
 				5CABF32C214151F500EFD76A /* UIKit.framework */,
 				5C17301721414D940074EE71 /* MetalPerformanceShaders.framework */,
@@ -1519,7 +1506,6 @@
 				B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */,
 				B23498BB2693B83600504010 /* lctype.c in Sources */,
 				641F52992AE6796E005B8EC1 /* ParticleSystem.cpp in Sources */,
-				B285F7FE276CA3FF00D015CE /* indexcodec.cpp in Sources */,
 				B23498A52693B83600504010 /* lfunc.c in Sources */,
 				B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */,
 				B2DE327B27ACBD5300FB8676 /* WindowSystem.cpp in Sources */,
@@ -1533,10 +1519,8 @@
 				B23498A72693B83600504010 /* lcode.c in Sources */,
 				654D97B821E92F8300113964 /* Animation.cpp in Sources */,
 				2683446B29783D5E00F4F318 /* entropy_common.c in Sources */,
-				81856F01229D729000F3A92B /* (null) in Sources */,
 				B23498952693B83600504010 /* lmem.c in Sources */,
 				B243252A2874847400B1A081 /* InputSystem.cpp in Sources */,
-				81856F14229D72EF00F3A92B /* (null) in Sources */,
 				B23498AB2693B83600504010 /* loadlib.c in Sources */,
 				2683447A29783D5E00F4F318 /* xxhash.c in Sources */,
 				55E0CEFC27FEF2F300A60EF1 /* bstrlib.c in Sources */,
@@ -1551,7 +1535,6 @@
 				5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */,
 				B23498972693B83600504010 /* lvm.c in Sources */,
 				2683448129783D5E00F4F318 /* error_private.c in Sources */,
-				81856F0D229D729000F3A92B /* (null) in Sources */,
 				B23498B72693B83600504010 /* lstring.c in Sources */,
 				B23498542693B79000504010 /* LuaManager.cpp in Sources */,
 				5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */,
@@ -1569,12 +1552,9 @@
 				B23498BD2693B83600504010 /* lzio.c in Sources */,
 				5C172FEB21414CC60074EE71 /* CommonShaderReflection.cpp in Sources */,
 				B23498A12693B83600504010 /* luac.c in Sources */,
-				81856F05229D729000F3A92B /* (null) in Sources */,
 				B234984E2693B77E00504010 /* imgui_draw.cpp in Sources */,
 				B26E985427BC52FD005873E3 /* stbtt.cpp in Sources */,
-				81856F05229D729000F3A92B /* (null) in Sources */,
 				55E0CF0427FEF32500A60EF1 /* StbDs.c in Sources */,
-				81856F11229D729000F3A92B /* (null) in Sources */,
 				E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */,
 				654D97B721E92F8100113964 /* AnimatedObject.cpp in Sources */,
 				5C172FEE21414CC60074EE71 /* IGraphics.h in Sources */,
@@ -1598,16 +1578,13 @@
 				26E0A3022983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				B234988B2693B83600504010 /* loslib.c in Sources */,
 				B234989B2693B83600504010 /* lparser.c in Sources */,
-				81856F07229D729000F3A92B /* (null) in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
 				B22CEE9325D682460062036A /* PickRenderingApi.cpp in Sources */,
-				81856F09229D729000F3A92B /* (null) in Sources */,
 				B234984C2693B77E00504010 /* imgui_widgets.cpp in Sources */,
 				B234988F2693B83600504010 /* lundump.c in Sources */,
 				B23498912693B83600504010 /* lutf8lib.c in Sources */,
 				B2CE780F25664A9600A0FF1B /* Screenshot.cpp in Sources */,
 				B23498B92693B83600504010 /* ltm.c in Sources */,
-				81856F0F229D729000F3A92B /* (null) in Sources */,
 				B23498C52693B83600504010 /* ldebug.c in Sources */,
 				654D97B921E92F8700113964 /* Clip.cpp in Sources */,
 				B23498992693B83600504010 /* liolib.c in Sources */,
@@ -1618,7 +1595,6 @@
 				5C172FF721414CC60074EE71 /* Log.c in Sources */,
 				2683449429783D9B00F4F318 /* huf_decompress.c in Sources */,
 				2683449D29783D9B00F4F318 /* zstd_decompress.c in Sources */,
-				81856F03229D729000F3A92B /* (null) in Sources */,
 				E967DE3D233B0A2C0032E4BA /* DarwinLog.c in Sources */,
 				B234984A2693B77E00504010 /* imgui.cpp in Sources */,
 				B23498AF2693B83600504010 /* lobject.c in Sources */,
@@ -1661,7 +1637,6 @@
 				B23498B02693B83600504010 /* lstate.c in Sources */,
 				B23498AA2693B83600504010 /* loadlib.c in Sources */,
 				B234984B2693B77E00504010 /* imgui_widgets.cpp in Sources */,
-				B2B2F1C62472F7D200B483FF /* rmem_lib.cpp in Sources */,
 				2683449129783D9B00F4F318 /* zstd_ddict.c in Sources */,
 				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B23498962693B83600504010 /* lvm.c in Sources */,
@@ -1677,16 +1652,12 @@
 				B234989C2693B83600504010 /* lapi.c in Sources */,
 				654D979721E922F400113964 /* ClipMask.cpp in Sources */,
 				AC697E102B51727700ADF31C /* RemoteControl.cpp in Sources */,
-				B2B2F1C32472F7BF00B483FF /* rmem_get_module_info.cpp in Sources */,
 				2683447929783D5E00F4F318 /* xxhash.c in Sources */,
 				B23498BC2693B83600504010 /* lzio.c in Sources */,
 				654D979F21E922F400113964 /* AnimatedObject.cpp in Sources */,
 				B23498CA2693B83600504010 /* ldo.c in Sources */,
 				B231A24B23F40207006D7450 /* GpuProfiler.cpp in Sources */,
 				641F524F2AE66819005B8EC1 /* ParticleSystem.cpp in Sources */,
-				B285F7F9276CA3FF00D015CE /* vcacheoptimizer.cpp in Sources */,
-				B285F7F7276CA3FF00D015CE /* spatialorder.cpp in Sources */,
-				B285F810276CA3FF00D015CE /* vfetchoptimizer.cpp in Sources */,
 				B23498B62693B83600504010 /* lstring.c in Sources */,
 				B2432510287480BC00B1A081 /* GraphicsConfig.cpp in Sources */,
 				2683449C29783D9B00F4F318 /* zstd_decompress.c in Sources */,
@@ -1722,7 +1693,6 @@
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
 				B234983A2693B74100504010 /* LuaManagerImpl.cpp in Sources */,
-				B2B2F1C42472F7BF00B483FF /* rmem_hook.cpp in Sources */,
 				B23498BA2693B83600504010 /* lctype.c in Sources */,
 				B22CEE9225D682460062036A /* PickRenderingApi.cpp in Sources */,
 				5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */,

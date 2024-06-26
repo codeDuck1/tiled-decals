@@ -25,10 +25,6 @@
 
 #include "wchar.h"
 
-#if !defined(TARGET_IOS)
-#include "../ThirdParty/OpenSource/rmem/inc/rmem.h"
-#endif
-
 #include <memory.h>
 #include <stdlib.h>
 

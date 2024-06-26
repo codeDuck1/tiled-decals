@@ -107,8 +107,8 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\\Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\\Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "%ASSETS%Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\ktx\*.tex" "%ASSETS%Textures\"
         xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "%ASSETS%"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
@@ -152,8 +152,8 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\\Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\\Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "%ASSETS%Meshes\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\ktx\*.tex" "%ASSETS%Textures\"
         xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "%ASSETS%"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
