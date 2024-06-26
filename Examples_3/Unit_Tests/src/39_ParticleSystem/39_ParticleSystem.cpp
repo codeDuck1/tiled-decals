@@ -68,6 +68,12 @@
 #define GENERATE_STRING(x, y) #x,
 #define GENERATE_STRUCT(x, y) uint32_t m##x = y;
 
+#if defined(ANDROID) || defined(AUTOMATED_TESTING)
+#define DEFAULT_ASYNC_COMPUTE false
+#else
+#define DEFAULT_ASYNC_COMPUTE true
+#endif
+
 typedef enum ESettings
 {
     FOREACH_SETTING(GENERATE_ENUM) Count
@@ -143,14 +149,7 @@ UIComponent* pGuiWindow = NULL;
 float4       gTextColor = { 1, 1, 1, 1 };
 
 bool gJustLoaded = true;
-bool gTakeScreenshot = false;
-
-void takeScreenshot(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    if (!gTakeScreenshot)
-        gTakeScreenshot = true;
-}
+bool gAsyncComputeEnabled = DEFAULT_ASYNC_COMPUTE;
 
 /************************************************************************/
 // Per frame staging data
@@ -169,6 +168,7 @@ struct PerFrameData
 // Profiling
 /************************************************************************/
 ProfileToken      gGraphicsProfileToken;
+ProfileToken      gComputeProfileToken;
 /************************************************************************/
 // Rendering data
 /************************************************************************/
@@ -177,10 +177,10 @@ VisibilityBuffer* pVisibilityBuffer = NULL;
 /************************************************************************/
 // Queues and Command buffers
 /************************************************************************/
-// Hack for texture bug on Xclipse 920
-Queue*            pDummyComputeQueue = NULL;
+Queue*            pComputeQueue = NULL;
 Queue*            pGraphicsQueue = NULL;
 GpuCmdRing        gGraphicsCmdRing = {};
+GpuCmdRing        gComputeCmdRing = {};
 /************************************************************************/
 // Swapchain
 /************************************************************************/
@@ -393,7 +393,8 @@ public:
 
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_COMPUTE;
-        addQueue(pRenderer, &queueDesc, &pDummyComputeQueue);
+        queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
+        addQueue(pRenderer, &queueDesc, &pComputeQueue);
 
         queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -406,6 +407,13 @@ public:
         cmdRingDesc.mCmdPerPoolCount = 2;
         cmdRingDesc.mAddSyncPrimitives = true;
         addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+
+        cmdRingDesc = {};
+        cmdRingDesc.pQueue = pComputeQueue;
+        cmdRingDesc.mPoolCount = gDataBufferCount;
+        cmdRingDesc.mCmdPerPoolCount = 1;
+        cmdRingDesc.mAddSyncPrimitives = true;
+        addGpuCmdRing(pRenderer, &cmdRingDesc, &gComputeCmdRing);
 
         addSemaphore(pRenderer, &pImageAcquiredSemaphore);
         addSemaphore(pRenderer, &pPresentSemaphore);
@@ -456,11 +464,10 @@ public:
         gParticlesCountsWidget.pColor = &gTextColor;
         uiCreateComponentWidget(pGuiWindow, "Particles count", &gParticlesCountsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
 
-        // Take a screenshot with a button.
-        ButtonWidget screenshot;
-        UIWidget*    pScreenshot = uiCreateComponentWidget(pGuiWindow, "Screenshot", &screenshot, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pScreenshot, nullptr, takeScreenshot);
-        REGISTER_LUA_WIDGET(pScreenshot);
+        CheckboxWidget asyncCompute;
+        asyncCompute.pData = &gAsyncComputeEnabled;
+        UIWidget* pAsyncCompute = uiCreateComponentWidget(pGuiWindow, "Enable async compute", &asyncCompute, WIDGET_TYPE_CHECKBOX);
+        REGISTER_LUA_WIDGET(pAsyncCompute);
 
         CheckboxWidget cameraWalkingCheckbox;
         cameraWalkingCheckbox.pData = &gCameraWalking;
@@ -512,6 +519,7 @@ public:
         }
 
         gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gComputeProfileToken = addGpuProfiler(pRenderer, pComputeQueue, "Compute");
         /************************************************************************/
         // Start timing the scene load
         /************************************************************************/
@@ -605,7 +613,7 @@ public:
             bufferLoadDesc.mForceReset = false;
             bufferLoadDesc.mDesc.pName = "ParticlesDataBuffer";
             bufferLoadDesc.ppBuffer = &pParticlesBuffer;
-            bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
             addResource(&bufferLoadDesc, NULL);
 
             bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
@@ -813,6 +821,7 @@ public:
         removeResource(pDepthBoundsBuffer);
 
         removeGpuProfiler(gGraphicsProfileToken);
+        removeGpuProfiler(gComputeProfileToken);
         exitProfiler();
 
         exitUserInterface();
@@ -846,8 +855,9 @@ public:
         removeSemaphore(pRenderer, pSemaphorePreParticles);
 
         removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        removeGpuCmdRing(pRenderer, &gComputeCmdRing);
         removeQueue(pRenderer, pGraphicsQueue);
-        removeQueue(pRenderer, pDummyComputeQueue);
+        removeQueue(pRenderer, pComputeQueue);
 
         removeSampler(pRenderer, pSamplerTrilinearAniso);
         removeSampler(pRenderer, pSamplerBilinear);
@@ -1013,6 +1023,7 @@ public:
     void Unload(ReloadDesc* pReloadDesc)
     {
         waitQueueIdle(pGraphicsQueue);
+        waitQueueIdle(pComputeQueue);
 
         unloadFontSystem(pReloadDesc->mType);
         unloadUserInterface(pReloadDesc->mType);
@@ -1081,9 +1092,16 @@ public:
 
     void Draw()
     {
-        if (gTakeScreenshot)
+        uint32_t presentIndex = 0;
+        uint32_t frameIdx = gFrameCount % gDataBufferCount;
+
+        static Fence*     pPrevFence = NULL;
+        static Semaphore* prevGraphicsSemaphore = NULL;
+        static Semaphore* computeSemaphores[gDataBufferCount] = {};
+
+        if (gFrameCount == 0)
         {
-            setCaptureScreenshot("Screen");
+            pPrevFence = NULL;
         }
 
         if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
@@ -1092,296 +1110,332 @@ public:
             ::toggleVSync(pRenderer, &pSwapChain);
         }
 
-        static Fence* pPrevFence;
-        if (gFrameCount == 0)
-            pPrevFence = NULL;
-        uint32_t          presentIndex = 0;
-        uint32_t          frameIdx = gFrameCount % gDataBufferCount;
-        GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
-
-        BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
-        beginUpdateResource(&update);
-        memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-        endUpdateResource(&update);
-
-        update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
-        beginUpdateResource(&update);
-        memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
-        endUpdateResource(&update);
-
-        update = { pPerFrameUniformBuffers[frameIdx] };
-        beginUpdateResource(&update);
-        memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameUniformData, sizeof(gPerFrame[frameIdx].gPerFrameUniformData));
-        endUpdateResource(&update);
-
-        particleSystemUpdateConstantBuffers(frameIdx, &pParticleSystemConstantData[frameIdx]);
-
-        // check to see if we can use the cmd buffer
-        FenceStatus fenceStatus;
-        getFenceStatus(pRenderer, graphicsElem.pFence, &fenceStatus);
-        if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+        /*****************************************/
+        // ASYNC COMPUTE PASS
+        /*****************************************/
+        if (gAsyncComputeEnabled)
         {
-            waitForFences(pRenderer, 1, &graphicsElem.pFence);
+            GpuCmdRingElement computeElem = getNextGpuCmdRingElement(&gComputeCmdRing, true, 1);
+
+            // check to see if we can use the cmd buffer
+            FenceStatus fenceStatus;
+            getFenceStatus(pRenderer, computeElem.pFence, &fenceStatus);
+            if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+                waitForFences(pRenderer, 1, &computeElem.pFence);
+
+            BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
+            beginUpdateResource(&update);
+            memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+            endUpdateResource(&update);
+
+            Cmd* computeCmd = computeElem.pCmds[0];
+
+            resetCmdPool(pRenderer, computeElem.pCmdPool);
+            beginCmd(computeCmd);
+
+            // Filter triangles
+            cmdBeginGpuFrameProfile(computeCmd, gComputeProfileToken);
+            triangleFilteringPass(computeCmd, frameIdx, gComputeProfileToken);
+            cmdEndGpuFrameProfile(computeCmd, gComputeProfileToken);
+
+            endCmd(computeCmd);
+
+            FlushResourceUpdateDesc flushUpdateDesc = {};
+            flushUpdateDesc.mNodeIndex = 0;
+            flushResourceUpdates(&flushUpdateDesc);
+            Semaphore* computeWaitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, gFrameCount > 1 ? prevGraphicsSemaphore : NULL };
+
+            QueueSubmitDesc submitDesc = {};
+            submitDesc.mCmdCount = 1;
+            submitDesc.mSignalSemaphoreCount = 1;
+            submitDesc.mWaitSemaphoreCount = computeWaitSemaphores[1] ? TF_ARRAY_COUNT(computeWaitSemaphores) : 1;
+            submitDesc.ppCmds = &computeCmd;
+            submitDesc.ppSignalSemaphores = &computeElem.pSemaphore;
+            submitDesc.ppWaitSemaphores = computeWaitSemaphores;
+            submitDesc.pSignalFence = computeElem.pFence;
+            submitDesc.mSubmitDone = (gFrameCount < 1);
+            queueSubmit(pComputeQueue, &submitDesc);
+
+            computeSemaphores[frameIdx] = computeElem.pSemaphore;
         }
-        resetCmdPool(pRenderer, graphicsElem.pCmdPool);
 
         /************************************************************************/
-        // Compute pass
+        // GRAPHICS PASS
         /************************************************************************/
-        Cmd* graphicsCmd = graphicsElem.pCmds[0];
-        beginCmd(graphicsCmd);
-        cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
+        if (!gAsyncComputeEnabled || gFrameCount > 0)
         {
-            /************************************************************************/
-            // Triangle filtering pass
-            /************************************************************************/
-            TriangleFilteringPassDesc triangleFilteringDesc = {};
-            triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
-            triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-            triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
-            triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
-            triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
-            triangleFilteringDesc.mFrameIndex = frameIdx;
-            triangleFilteringDesc.mBuffersIndex = 0;
-            triangleFilteringDesc.mGpuProfileToken = gGraphicsProfileToken;
-            triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIdx];
+            GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
+
+            BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
+            beginUpdateResource(&update);
+            memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+            endUpdateResource(&update);
+
+            update = { pPerFrameUniformBuffers[frameIdx] };
+            beginUpdateResource(&update);
+            memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameUniformData, sizeof(gPerFrame[frameIdx].gPerFrameUniformData));
+            endUpdateResource(&update);
+
+            if (!gAsyncComputeEnabled)
+            {
+                update = { pPerFrameVBUniformBuffers[VB_UB_COMPUTE][frameIdx] };
+                beginUpdateResource(&update);
+                memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameVBUniformData, sizeof(gPerFrame[frameIdx].gPerFrameVBUniformData));
+                endUpdateResource(&update);
+            }
+
+            particleSystemUpdateConstantBuffers(frameIdx, &pParticleSystemConstantData[frameIdx]);
+
+            // check to see if we can use the cmd buffer
+            FenceStatus fenceStatus;
+            getFenceStatus(pRenderer, graphicsElem.pFence, &fenceStatus);
+            if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+            {
+                waitForFences(pRenderer, 1, &graphicsElem.pFence);
+            }
+            resetCmdPool(pRenderer, graphicsElem.pCmdPool);
+
+            Cmd* graphicsCmd = graphicsElem.pCmds[0];
+            beginCmd(graphicsCmd);
+            cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
+
+            if (!gAsyncComputeEnabled)
+            {
+                triangleFilteringPass(graphicsCmd, frameIdx, gGraphicsProfileToken);
+            }
 
             TextureBarrier texBarriers[] = { { pShadowCollector, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
             BufferBarrier  bufBarriers[] = {
                 { pTransparencyListBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
                 { pTransparencyListHeadBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-                { pParticleBitfields, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-                { pParticlesBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
             };
-            cmdResourceBarrier(graphicsCmd, 4, bufBarriers, 1, texBarriers, 0, NULL);
-
-            cmdVBTriangleFilteringPass(pVisibilityBuffer, graphicsCmd, &triangleFilteringDesc);
+            cmdResourceBarrier(graphicsCmd, 2, bufBarriers, 1, texBarriers, 0, NULL);
 
             // Clear shadow collector
             cmdBindPipeline(graphicsCmd, pPipelineCleanTexture);
             cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetCleanTexture);
             cmdDispatch(graphicsCmd, (uint32_t)ceil((float)mSettings.mWidth / 16), (uint32_t)ceil((float)mSettings.mHeight / 16), 1);
-        }
 
-        /************************/
-        // Draw Pass
-        /************************/
-        {
-            // Transition swapchain buffer to be used as a render target
-            const uint32_t      rtBarriersCount = 5;
-            RenderTargetBarrier rtBarriers[rtBarriersCount] = {
-                { pScreenRenderTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-                { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-                { pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-                { pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
-                { pDepthCube, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE }
-            };
-
-            // Sync resources
-            const uint32_t maxNumBarriers = NUM_UNIQUE_GEOMETRIES + 3;
-            uint32_t       barrierCount = 0;
-            BufferBarrier  barriers2[maxNumBarriers] = {};
+            /************************/
+            // Draw Pass
+            /************************/
             {
-                // VB barriers
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0], RESOURCE_STATE_UNORDERED_ACCESS,
-                                              RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS,
-                                              RESOURCE_STATE_SHADER_RESOURCE };
-                for (uint32_t i = 0; i < NUM_UNIQUE_GEOMETRIES; i++)
+                // Transition swapchain buffer to be used as a render target
+                const uint32_t      rtBarriersCount = 5;
+                RenderTargetBarrier rtBarriers[rtBarriersCount] = {
+                    { pScreenRenderTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+                    { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
+                    { pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+                    { pRenderTargetShadow, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
+                    { pDepthCube, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE }
+                };
+
+                // Sync resources
+                const uint32_t maxNumBarriers = NUM_UNIQUE_GEOMETRIES + 3;
+                uint32_t       barrierCount = 0;
+                BufferBarrier  barriers2[maxNumBarriers] = {};
                 {
-                    barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS,
-                                                  RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
+                    // VB barriers
+                    barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS,
+                                                  RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE };
+                    barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS,
+                                                  RESOURCE_STATE_SHADER_RESOURCE };
+                    for (uint32_t i = 0; i < NUM_UNIQUE_GEOMETRIES; i++)
+                    {
+                        barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i], RESOURCE_STATE_UNORDERED_ACCESS,
+                                                      RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE };
+                    }
                 }
-            }
-            cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, rtBarriersCount, rtBarriers);
+                cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, rtBarriersCount, rtBarriers);
 
-            drawScene(graphicsCmd, frameIdx);
-            cmdBindRenderTargets(graphicsCmd, NULL);
-
-            {
-                // VB barriers
-                barrierCount = 0;
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[0],
-                                              RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE,
-                                              RESOURCE_STATE_UNORDERED_ACCESS };
-                barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[frameIdx], RESOURCE_STATE_SHADER_RESOURCE,
-                                              RESOURCE_STATE_UNORDERED_ACCESS };
-                for (uint32_t i = 0; i < NUM_UNIQUE_GEOMETRIES; ++i)
-                {
-                    barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
-                                                  RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE,
-                                                  RESOURCE_STATE_UNORDERED_ACCESS };
-                }
-
-                RenderTargetBarrier rtBarrier = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-                cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 1, &rtBarrier);
-            }
-
-            endCmd(graphicsCmd);
-
-            // Submit the available work, so that while waiting for the previous simulation the GPU can already start doing work
-            FlushResourceUpdateDesc flushUpdateDesc = {};
-            flushResourceUpdates(&flushUpdateDesc);
-
-            QueueSubmitDesc submitDesc = {};
-            submitDesc.mCmdCount = 1;
-            submitDesc.mSignalSemaphoreCount = 1;
-            submitDesc.ppCmds = &graphicsCmd;
-            submitDesc.ppSignalSemaphores = &pSemaphorePreParticles;
-            submitDesc.pSignalFence = NULL;
-            submitDesc.ppWaitSemaphores = &flushUpdateDesc.pOutSubmittedSemaphore;
-            submitDesc.mWaitSemaphoreCount = 1;
-            queueSubmit(pGraphicsQueue, &submitDesc);
-
-            graphicsCmd = graphicsElem.pCmds[1];
-
-            beginCmd(graphicsCmd);
-
-            /*************************/
-            // Particle system drawing
-            /*************************/
-            particleSystemCmdBegin(graphicsCmd, frameIdx);
-
-            cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemRender");
-            {
-                // Render particle system
-                BindRenderTargetsDesc bindDesc = {};
-                bindDesc.mRenderTargetCount = 1;
-                bindDesc.mRenderTargets[0].pRenderTarget = pScreenRenderTarget;
-                bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
-                bindDesc.mDepthStencil.pDepthStencil = pDepthBuffer;
-                bindDesc.mDepthStencil.mLoadAction = LOAD_ACTION_LOAD;
-                cmdBindRenderTargets(graphicsCmd, &bindDesc);
-
-                cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)pScreenRenderTarget->mWidth, (float)pScreenRenderTarget->mHeight, 0.0f,
-                               1.0f);
-                cmdSetScissor(graphicsCmd, 0, 0, pScreenRenderTarget->mWidth, pScreenRenderTarget->mHeight);
-
-                if (pPrevFence != NULL)
-                {
-                    FenceStatus prevFenceStatus;
-                    getFenceStatus(pRenderer, pPrevFence, &prevFenceStatus);
-                    if (prevFenceStatus != FENCE_STATUS_COMPLETE)
-                        waitForFences(pRenderer, 1, &pPrevFence);
-                }
-                particleSystemCmdRender(graphicsCmd, frameIdx);
+                drawScene(graphicsCmd, frameIdx);
                 cmdBindRenderTargets(graphicsCmd, NULL);
 
-                RenderTargetBarrier rtBarrier = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
-                cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, &rtBarrier);
-            }
-            cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
-
-            // Simulate particle system
-            cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemSimulate");
-            {
-                particleSystemCmdSimulate(graphicsCmd, frameIdx);
-            }
-            cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
-
-            BufferBarrier bufferBarriers[] = {
-                { pParticlesBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-                { pParticleBitfields, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-                { pTransparencyListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
-                { pTransparencyListHeadBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE }
-            };
-            RenderTargetBarrier screenBarrier = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-            cmdResourceBarrier(graphicsCmd, 4, bufferBarriers, 0, NULL, 1, &screenBarrier);
-
-            // Full screen quad
-            acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
-            RenderTarget*       finalTarget = pSwapChain->ppRenderTargets[presentIndex];
-            RenderTargetBarrier rtBarrier[] = {
-                { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
-            };
-            TextureBarrier texBarrier[] = { { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
-
-            cmdResourceBarrier(graphicsCmd, 0, NULL, 1, texBarrier, 1, rtBarrier);
-            {
-                BindRenderTargetsDesc bindDesc = {};
-
-                // Draw full screen quad
-                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Full Screen Quad");
                 {
-                    bindDesc.mRenderTargetCount = 1;
-                    bindDesc.mRenderTargets[0].pRenderTarget = finalTarget;
-                    bindDesc.mRenderTargets[0].mClearValue = finalTarget->mClearValue;
-                    bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_CLEAR;
-
-                    cmdBindRenderTargets(graphicsCmd, &bindDesc);
-                    cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
-                    cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
-
-                    struct PushConstants
+                    // VB barriers
+                    barrierCount = 0;
+                    barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx],
+                                                  RESOURCE_STATE_INDIRECT_ARGUMENT | RESOURCE_STATE_SHADER_RESOURCE,
+                                                  RESOURCE_STATE_UNORDERED_ACCESS };
+                    barriers2[barrierCount++] = { pVisibilityBuffer->ppIndirectDataBuffer[frameIdx], RESOURCE_STATE_SHADER_RESOURCE,
+                                                  RESOURCE_STATE_UNORDERED_ACCESS };
+                    for (uint32_t i = 0; i < NUM_UNIQUE_GEOMETRIES; ++i)
                     {
-                        uint2 size;
-                    } pushConsts;
-                    pushConsts.size = uint2(finalTarget->mWidth, finalTarget->mHeight);
+                        barriers2[barrierCount++] = { pVisibilityBuffer->ppFilteredIndexBuffer[i],
+                                                      RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE,
+                                                      RESOURCE_STATE_UNORDERED_ACCESS };
+                    }
 
-                    cmdBindPipeline(graphicsCmd, pPipelinePresent);
-                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPresent);
-                    cmdBindPushConstants(graphicsCmd, pRootSignaturePresent, gPresentPushConstantsIndex, &pushConsts);
-                    cmdDraw(graphicsCmd, 3, 0);
-                    cmdBindRenderTargets(graphicsCmd, NULL);
+                    RenderTargetBarrier rtBarrier = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
+                    cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 1, &rtBarrier);
                 }
-                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
-                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw UI");
-                // Draw UI
+                endCmd(graphicsCmd);
+
+                // Submit the available work, so that while waiting for the previous simulation the GPU can already start doing work
+                FlushResourceUpdateDesc flushUpdateDesc = {};
+                flushResourceUpdates(&flushUpdateDesc);
+
+                Semaphore*      particleWaitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, computeSemaphores[frameIdx] };
+                QueueSubmitDesc submitDesc = {};
+                submitDesc.mCmdCount = 1;
+                submitDesc.mSignalSemaphoreCount = 1;
+                submitDesc.ppCmds = &graphicsCmd;
+                submitDesc.ppSignalSemaphores = &pSemaphorePreParticles;
+                submitDesc.pSignalFence = NULL;
+                submitDesc.ppWaitSemaphores = particleWaitSemaphores;
+                submitDesc.mWaitSemaphoreCount = gAsyncComputeEnabled ? TF_ARRAY_COUNT(particleWaitSemaphores) : 1;
+                queueSubmit(pGraphicsQueue, &submitDesc);
+
+                graphicsCmd = graphicsElem.pCmds[1];
+
+                beginCmd(graphicsCmd);
+
+                /*************************/
+                // Particle system drawing
+                /*************************/
+                particleSystemCmdBegin(graphicsCmd, frameIdx);
+
+                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemRender");
                 {
+                    // Render particle system
+                    BindRenderTargetsDesc bindDesc = {};
+                    bindDesc.mRenderTargetCount = 1;
+                    bindDesc.mRenderTargets[0].pRenderTarget = pScreenRenderTarget;
                     bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
-                    bindDesc.mDepthStencil = {};
-
+                    bindDesc.mDepthStencil.pDepthStencil = pDepthBuffer;
+                    bindDesc.mDepthStencil.mLoadAction = LOAD_ACTION_LOAD;
                     cmdBindRenderTargets(graphicsCmd, &bindDesc);
-                    cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
-                    cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
-                    drawGUI(graphicsCmd);
+
+                    cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)pScreenRenderTarget->mWidth, (float)pScreenRenderTarget->mHeight, 0.0f,
+                                   1.0f);
+                    cmdSetScissor(graphicsCmd, 0, 0, pScreenRenderTarget->mWidth, pScreenRenderTarget->mHeight);
+
+                    if (pPrevFence != NULL)
+                    {
+                        FenceStatus prevFenceStatus;
+                        getFenceStatus(pRenderer, pPrevFence, &prevFenceStatus);
+                        if (prevFenceStatus != FENCE_STATUS_COMPLETE)
+                            waitForFences(pRenderer, 1, &pPrevFence);
+                    }
+                    particleSystemCmdRender(graphicsCmd, frameIdx);
+                    cmdBindRenderTargets(graphicsCmd, NULL);
+
+                    RenderTargetBarrier rtBarrier = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
+                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, &rtBarrier);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
-                rtBarrier[0] = { finalTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
-                cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarrier);
+                // Simulate particle system
+                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemSimulate");
+                {
+                    particleSystemCmdSimulate(graphicsCmd, frameIdx);
+                }
+                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+
+                BufferBarrier bufferBarriers[] = {
+                    { pParticlesBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+                    { pParticleBitfields, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+                    { pTransparencyListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+                    { pTransparencyListHeadBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE }
+                };
+                RenderTargetBarrier screenBarrier = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET,
+                                                      RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+                cmdResourceBarrier(graphicsCmd, 4, bufferBarriers, 0, NULL, 1, &screenBarrier);
+
+                // Full screen quad
+                acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
+                RenderTarget*       finalTarget = pSwapChain->ppRenderTargets[presentIndex];
+                RenderTargetBarrier rtBarrier[] = {
+                    { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET },
+                };
+                TextureBarrier texBarrier[] = { { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS,
+                                                  RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
+
+                cmdResourceBarrier(graphicsCmd, 0, NULL, 1, texBarrier, 1, rtBarrier);
+                {
+                    BindRenderTargetsDesc bindDesc = {};
+
+                    // Draw full screen quad
+                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Full Screen Quad");
+                    {
+                        bindDesc.mRenderTargetCount = 1;
+                        bindDesc.mRenderTargets[0].pRenderTarget = finalTarget;
+                        bindDesc.mRenderTargets[0].mClearValue = finalTarget->mClearValue;
+                        bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_CLEAR;
+
+                        cmdBindRenderTargets(graphicsCmd, &bindDesc);
+                        cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
+                        cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
+
+                        struct PushConstants
+                        {
+                            uint2 size;
+                        } pushConsts;
+                        pushConsts.size = uint2(finalTarget->mWidth, finalTarget->mHeight);
+
+                        cmdBindPipeline(graphicsCmd, pPipelinePresent);
+                        cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPresent);
+                        cmdBindPushConstants(graphicsCmd, pRootSignaturePresent, gPresentPushConstantsIndex, &pushConsts);
+                        cmdDraw(graphicsCmd, 3, 0);
+                        cmdBindRenderTargets(graphicsCmd, NULL);
+                    }
+                    cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+
+                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw UI");
+                    // Draw UI
+                    {
+                        bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
+                        bindDesc.mDepthStencil = {};
+
+                        cmdBindRenderTargets(graphicsCmd, &bindDesc);
+                        cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
+                        cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
+                        drawGUI(graphicsCmd);
+                    }
+                    cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+
+                    rtBarrier[0] = { finalTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
+                    bufferBarriers[0] = { pParticleBitfields, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+                    bufferBarriers[1] = { pParticlesBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+                    cmdResourceBarrier(graphicsCmd, 2, bufferBarriers, 0, NULL, 1, rtBarrier);
+                }
+                cmdEndGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
+                endCmd(graphicsCmd);
+
+                flushUpdateDesc = {};
+                flushResourceUpdates(&flushUpdateDesc);
+
+                Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, pSemaphorePreParticles, flushUpdateDesc.pOutSubmittedSemaphore };
+                Semaphore* signalSemaphores[] = { graphicsElem.pSemaphore, pPresentSemaphore };
+
+                submitDesc = {};
+                submitDesc.mCmdCount = 1;
+                submitDesc.mSignalSemaphoreCount = TF_ARRAY_COUNT(signalSemaphores);
+                submitDesc.ppCmds = &graphicsCmd;
+                submitDesc.ppSignalSemaphores = signalSemaphores;
+                submitDesc.pSignalFence = graphicsElem.pFence;
+                submitDesc.ppWaitSemaphores = waitSemaphores;
+                submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
+                queueSubmit(pGraphicsQueue, &submitDesc);
+
+                pPrevFence = graphicsElem.pFence;
+                prevGraphicsSemaphore = graphicsElem.pSemaphore;
+
+                QueuePresentDesc presentDesc = {};
+                presentDesc.mIndex = (uint8_t)presentIndex;
+                presentDesc.mWaitSemaphoreCount = 1;
+                presentDesc.ppWaitSemaphores = &pPresentSemaphore;
+                presentDesc.pSwapChain = pSwapChain;
+                presentDesc.mSubmitDone = true;
+                queuePresent(pGraphicsQueue, &presentDesc);
+
+                flipProfiler();
+                gJustLoaded = false;
             }
-            cmdEndGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
-            endCmd(graphicsCmd);
-
-            flushUpdateDesc = {};
-            flushResourceUpdates(&flushUpdateDesc);
-
-            Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, pSemaphorePreParticles, flushUpdateDesc.pOutSubmittedSemaphore };
-            Semaphore* signalSemaphores[] = { graphicsElem.pSemaphore, pPresentSemaphore };
-
-            submitDesc = {};
-            submitDesc.mCmdCount = 1;
-            submitDesc.mSignalSemaphoreCount = TF_ARRAY_COUNT(signalSemaphores);
-            submitDesc.ppCmds = &graphicsCmd;
-            submitDesc.ppSignalSemaphores = signalSemaphores;
-            submitDesc.pSignalFence = graphicsElem.pFence;
-            submitDesc.ppWaitSemaphores = waitSemaphores;
-            submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores);
-            queueSubmit(pGraphicsQueue, &submitDesc);
-
-            pPrevFence = graphicsElem.pFence;
-
-            QueuePresentDesc presentDesc = {};
-            presentDesc.mIndex = (uint8_t)presentIndex;
-            presentDesc.mWaitSemaphoreCount = 1;
-            presentDesc.ppWaitSemaphores = &pPresentSemaphore;
-            presentDesc.pSwapChain = pSwapChain;
-            presentDesc.mSubmitDone = true;
-            queuePresent(pGraphicsQueue, &presentDesc);
-
-            if (gTakeScreenshot)
-            {
-                gTakeScreenshot = false;
-                captureScreenshot(pSwapChain, presentIndex, false, false);
-            }
-
-            flipProfiler();
         }
 
         ++gFrameCount;
-        gJustLoaded = false;
     }
 
     const char* GetName() { return "Particle_System"; }
@@ -1458,7 +1512,7 @@ public:
                 uint32_t       clearParamsCount = 0;
                 DescriptorData clearParams[2] = {};
                 clearParams[clearParamsCount].pName = "indirectDrawArgs";
-                clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+                clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[i];
                 clearParams[clearParamsCount].pName = "VBConstantBuffer";
                 clearParams[clearParamsCount++].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
                 updateDescriptorSet(pRenderer, i, pDescriptorSetClearBuffers, clearParamsCount, clearParams);
@@ -1489,7 +1543,7 @@ public:
                 filterParamsPerFrame[2].pName = "PerFrameVBConstants";
                 filterParamsPerFrame[2].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_COMPUTE][i];
                 filterParamsPerFrame[3].pName = "indirectDrawArgs";
-                filterParamsPerFrame[3].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+                filterParamsPerFrame[3].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[i];
                 filterParamsPerFrame[4].pName = "indirectDataBuffer";
                 filterParamsPerFrame[4].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
 
@@ -2268,7 +2322,7 @@ public:
         // Init visibility buffer
         VisibilityBufferDesc vbDesc = {};
         vbDesc.mNumFrames = gDataBufferCount;
-        vbDesc.mNumBuffers = 1;
+        vbDesc.mNumBuffers = gDataBufferCount;
         vbDesc.mNumGeometrySets = NUM_GEOMETRY_SETS;
         vbDesc.mNumViews = NUM_CULLING_VIEWPORTS;
         vbDesc.mComputeThreads = VB_COMPUTE_THREADS;
@@ -2521,6 +2575,24 @@ public:
         gCurrTime += deltaTime;
     }
 
+    void triangleFilteringPass(Cmd* cmd, uint32_t frameIndex, ProfileToken profileToken)
+    {
+        /************************************************************************/
+        // Triangle filtering pass
+        /************************************************************************/
+        TriangleFilteringPassDesc triangleFilteringDesc = {};
+        triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
+        triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
+        triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetClearBuffers;
+        triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetTriangleFiltering[0];
+        triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetTriangleFiltering[1];
+        triangleFilteringDesc.mFrameIndex = frameIndex;
+        triangleFilteringDesc.mBuffersIndex = frameIndex;
+        triangleFilteringDesc.mGpuProfileToken = profileToken;
+        triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIndex];
+        cmdVBTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
+    }
+
     void drawShadowGeometry(Cmd* cmd, uint32_t frameIdx, bool alphaTested, uint32_t cubeIndex, uint32_t particleIndex)
     {
         uint32_t resourceIndex = alphaTested ? 1 : 0;
@@ -2534,7 +2606,7 @@ public:
 
         uint32_t view = cubeIndex == 0 ? VIEW_SHADOW : VIEW_POINT_SHADOW + particleIndex;
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(view, geomSets[resourceIndex], 0) * sizeof(uint32_t);
-        Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+        Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
         cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
     }
 
@@ -2634,7 +2706,7 @@ public:
             cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetVBPass[1]);
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
-            Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
+            Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
             cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
         }
         cmdBindRenderTargets(cmd, NULL);
@@ -2793,7 +2865,7 @@ public:
 
         if (SHADOW_COUNT > 0)
         {
-            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Shadowmap filtering pass");
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Point shadows filtering pass");
             {
                 struct FilterConsts
                 {
@@ -2831,7 +2903,7 @@ public:
     void drawGUI(Cmd* cmd)
     {
         gFrameTimeDraw.mFontColor = 0xff00ffff;
-#if defined(ANDROID)
+#if defined(ANDROID) || defined(IOS)
         gFrameTimeDraw.mFontSize = 10.0f;
         gFrameTimeDraw.mFontID = gFontID;
 #else
@@ -2841,6 +2913,7 @@ public:
 
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
         cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
+        cmdDrawGpuProfile(cmd, float2(8.0f, 500.0f), gComputeProfileToken, &gFrameTimeDraw);
         cmdDrawUserInterface(cmd);
 
         cmdBindRenderTargets(cmd, NULL);
