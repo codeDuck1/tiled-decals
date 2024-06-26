@@ -137,11 +137,6 @@
       <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.c"/>
       <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"/>
     </VirtualDirectory>
-    <VirtualDirectory Name="rmem">
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/rmem/src/rmem_get_module_info.cpp"/>
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/rmem/src/rmem_hook.cpp"/>
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/rmem/src/rmem_lib.cpp"/>
-    </VirtualDirectory>
     <VirtualDirectory Name="imgui">
       <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imconfig.h"/>
       <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui.cpp"/>
