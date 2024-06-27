@@ -48,37 +48,37 @@ float4 PS_MAIN( VSOutput In )
     {
         newtextcoord = (In.TexCoord.zy) / 20 + 0.5;
         newtextcoord = float2(1 - newtextcoord.x, 1 - newtextcoord.y);
-        Out = SampleTex2D(Get(RightText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(RightText, SkySampler, newtextcoord);
     }
     else if (side == 2.0f)
     {
         newtextcoord = (In.TexCoord.zy) / 20 + 0.5;
         newtextcoord = float2(newtextcoord.x, 1 - newtextcoord.y);
-        Out = SampleTex2D(Get(LeftText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(LeftText, SkySampler, newtextcoord);
     }
     else if (side == 4.0f)
     {
         newtextcoord = (In.TexCoord.xz) / 20 + 0.5;
         newtextcoord = float2(newtextcoord.x, 1 - newtextcoord.y);
-        Out = SampleTex2D(Get(BotText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(BotText, SkySampler, newtextcoord);
     }
     else if (side == 5.0f)
     {
         newtextcoord = (In.TexCoord.xy) / 20 + 0.5;
         newtextcoord = float2(newtextcoord.x, 1 - newtextcoord.y);
-        Out = SampleTex2D(Get(FrontText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(FrontText, SkySampler, newtextcoord);
     }
     else if (side == 6.0f)
     {
         newtextcoord = (In.TexCoord.xy) / 20 + 0.5;
         newtextcoord = float2(1 - newtextcoord.x, 1 - newtextcoord.y);
-        Out = SampleTex2D(Get(BackText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(BackText, SkySampler, newtextcoord);
     }
     else
     {
         newtextcoord = (In.TexCoord.xz) / 20 + 0.5;
         newtextcoord = float2(newtextcoord.x, newtextcoord.y);
-        Out = SampleTex2D(Get(TopText), Get(SkySampler), newtextcoord);
+        Out = SampleTex2D(TopText, SkySampler, newtextcoord);
     }
 	RETURN(Out);
 }

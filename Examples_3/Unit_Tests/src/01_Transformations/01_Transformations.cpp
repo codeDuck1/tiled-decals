@@ -73,8 +73,8 @@ struct UniformBlock
     float        mGeometryWeight[MAX_PLANETS][4];
 
     // Point Light Information
-    vec3 mLightPosition;
-    vec3 mLightColor;
+    vec4 mLightPosition;
+    vec4 mLightColor;
 };
 
 struct UniformBlockSky
@@ -939,8 +939,8 @@ public:
         gUniformData.mProjectView = projMat * viewMat;
 
         // point light parameters
-        gUniformData.mLightPosition = vec3(0, 0, 0);
-        gUniformData.mLightColor = vec3(0.9f, 0.9f, 0.7f); // Pale Yellow
+        gUniformData.mLightPosition = vec4(0, 0, 0, 0);
+        gUniformData.mLightColor = vec4(0.9f, 0.9f, 0.7f, 1.0f); // Pale Yellow
 
         // update planet transformations
         for (unsigned int i = 0; i < gNumPlanets; i++)

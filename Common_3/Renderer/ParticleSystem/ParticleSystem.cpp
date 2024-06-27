@@ -258,7 +258,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
     for (uint32_t i = 0; i < gPSSettings.mFramesInFlight; ++i)
     {
         DescriptorData params[8] = {};
-        params[0].pName = "ParticleConstantBufferData";
+        params[0].pName = "ParticleConstantBuffer";
         params[0].ppBuffers = &gPSSettings.ppParticleConstantBuffer[i];
         params[1].pName = "ParticlesDataBuffer";
         params[1].ppBuffers = &gPSSettings.pParticlesData;
@@ -288,7 +288,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
     for (uint32_t i = 0; i < gPSSettings.mFramesInFlight; ++i)
     {
         DescriptorData params[13] = {};
-        params[0].pName = "ParticleConstantBufferData";
+        params[0].pName = "ParticleConstantBuffer";
         params[0].ppBuffers = &gPSSettings.ppParticleConstantBuffer[i];
         params[1].pName = "DepthBuffer";
         params[1].ppTextures = &gPSSettings.pDepthBuffer;
@@ -333,7 +333,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
 
         for (uint32_t i = 0; i < gPSSettings.mFramesInFlight; ++i)
         {
-            params[0].pName = "ParticleConstantBufferData";
+            params[0].pName = "ParticleConstantBuffer";
             params[0].ppBuffers = &gPSSettings.ppParticleConstantBuffer[i];
             params[1].pName = "ParticleCountsBuffer";
             params[1].ppBuffers = &gPSSettings.pParticleCountsBuffer;

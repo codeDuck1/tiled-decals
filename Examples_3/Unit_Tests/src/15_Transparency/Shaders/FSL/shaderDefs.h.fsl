@@ -119,36 +119,41 @@ RES(SamplerState,  LinearSampler, UPDATE_FREQ_NONE, s0, binding = 6);
 RES(SamplerState,  VSMSampler, UPDATE_FREQ_NONE, s2, binding = 8);
 
 // UPDATE_FREQ_PER_FRAME
-CBUFFER(ObjectUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+STRUCT(ObjectUniformBlockData)
 {
 	DATA(ObjectInfo, objectInfo[MAX_NUM_OBJECTS], None);
 };
+RES(CBUFFER(ObjectUniformBlockData), ObjectUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
 
-CBUFFER(LightUniformBlock, UPDATE_FREQ_PER_FRAME, b3, binding = 3)
+STRUCT(LightUniformBlockData)
 {
 	DATA(float4x4, lightViewProj, None);
 	DATA(float4, lightDirection, None);
 	DATA(float4, lightColor, None);
 };
+RES(CBUFFER(LightUniformBlockData), LightUniformBlock, UPDATE_FREQ_PER_FRAME, b3, binding = 3);
 
-CBUFFER(CameraUniform, UPDATE_FREQ_PER_FRAME, b1, binding = 1)
+STRUCT(CameraUniformData)
 {
 #if FT_MULTIVIEW
-    DATA(float4x4, camViewProj[VR_MULTIVIEW_COUNT], None);
+    DATA(float4x4, ViewProj[VR_MULTIVIEW_COUNT], None);
 #else
-    DATA(float4x4, camViewProj, None);
+    DATA(float4x4, ViewProj, None);
 #endif
-	DATA(float4x4, camViewMat, None);
-	DATA(float4, camClipInfo, None);
-	DATA(float4, camPosition, None);
+	DATA(float4x4, ViewMat, None);
+	DATA(float4, ClipInfo, None);
+	DATA(float4, Position, None);
 };
+RES(CBUFFER(CameraUniformData), CameraUniform, UPDATE_FREQ_PER_FRAME, b1, binding = 1);
 
-CBUFFER(MaterialUniform, UPDATE_FREQ_PER_FRAME, b2, binding = 2)
+
+STRUCT(MaterialUniformData)
 {
 	DATA(Material, Materials[MAX_NUM_OBJECTS], None);
 };
+RES(CBUFFER(MaterialUniformData), MaterialUniform, UPDATE_FREQ_PER_FRAME, b2, binding = 2);
 
-CBUFFER(WBOITSettings, UPDATE_FREQ_PER_FRAME, b4, binding = 4)
+STRUCT(WBOITSettingsData)
 {
  #ifdef VOLITION
 	DATA(float, opacitySensitivity, None); // Should be greater than 1, so that we only downweight nearly transparent things. Otherwise, everything at the same depth should get equal weight. Can be artist controlled
@@ -167,12 +172,13 @@ CBUFFER(WBOITSettings, UPDATE_FREQ_PER_FRAME, b4, binding = 4)
  	DATA(float, overflowLimit, None);	// Decrease to reduce overflow artifacts.
  #endif
 };
+RES(CBUFFER(WBOITSettingsData), WBOITSettings, UPDATE_FREQ_PER_FRAME, b4, binding = 4);
 
-// PUSH_CONSTANTS
-PUSH_CONSTANT(DrawInfoRootConstant, b0)
+// ROOT_CONSTANTS
+STRUCT(DrawInfoRootConstantData)
 {
 	DATA(uint, baseInstance, None);
 };
-
+RES(ROOT_CONSTANT(DrawInfoRootConstantData), DrawInfoRootConstant, UPDATE_FREQ_NONE, b0, binding = 0);
 #endif
 

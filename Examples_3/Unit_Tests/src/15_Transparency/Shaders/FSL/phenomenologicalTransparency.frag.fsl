@@ -88,8 +88,8 @@ PSOutput PS_MAIN( VSOutput In )
 	INIT_MAIN;
 	PSOutput Out;
 
-	float3 transmission = Get(Materials)[In.MatID].Transmission.xyz;
-	float collimation = Get(Materials)[In.MatID].Collimation;
+	float3 transmission = MaterialUniform.Materials[In.MatID].Transmission.xyz;
+	float collimation = MaterialUniform.Materials[In.MatID].Collimation;
 	float4 finalColor = Shade(In.MatID, In.UV.xy, In.WorldPosition.xyz, normalize(In.Normal.xyz), VR_VIEW_ID(In.ViewID));
 
 	float d = 1.0f - (In.Position.z / In.Position.w); // no need to rcp(In.Position.w) since it is reverse z, we will one minus depth to make up for it... one less div...
@@ -106,11 +106,11 @@ PSOutput PS_MAIN( VSOutput In )
 	if (collimation < 1.0f)
 	{
 #if FT_MULTIVIEW
-		float backgroundDepth = LoadTex3D(Get(DepthTexture), Get(PointSampler), int3(In.Position.xy, VR_VIEW_ID(In.ViewID)), 0).r;
+		float backgroundDepth = LoadTex3D(DepthTexture, PointSampler, int3(In.Position.xy, VR_VIEW_ID(In.ViewID)), 0).r;
 #else
-		float backgroundDepth = LoadTex2D(Get(DepthTexture), Get(PointSampler), int2(In.Position.xy), 0).r;
+		float backgroundDepth = LoadTex2D(DepthTexture, PointSampler, int2(In.Position.xy), 0).r;
 #endif
-		backgroundDepth = Get(camClipInfo)[0] / (Get(camClipInfo)[1] * backgroundDepth + Get(camClipInfo)[2]);
+		backgroundDepth = CameraUniform.ClipInfo[0] / (CameraUniform.ClipInfo[1] * backgroundDepth + CameraUniform.ClipInfo[2]);
 
 		const float scaling = 8.0f;
 		const float focusRate = 0.1f;
@@ -127,7 +127,7 @@ PSOutput PS_MAIN( VSOutput In )
 
 
 #if PT_USE_REFRACTION != 0
-	float eta = 1.0f / Get(Materials)[In.MatID].RefractionRatio;
+	float eta = 1.0f / MaterialUniform.Materials[In.MatID].RefractionRatio;
 	float2 refractionOffset = f2(0.0f);
 	if (eta != 1.0f)
 		refractionOffset = ComputeRefractionOffset(normalize(In.CSNormal.xyz), In.CSPosition.xyz, eta);

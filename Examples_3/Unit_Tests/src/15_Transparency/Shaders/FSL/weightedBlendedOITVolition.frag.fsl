@@ -59,7 +59,7 @@ void weighted_oit_process(out(float4) accum, out(float) revealage, out(float) em
 	//On the one hand, we want a low sensitivity so we don't get dark halos around "feathered" emissive alpha that overlap with eachother
 	//On the other hand, we want a high sensitivity so that dim emissive holograms don't get overly downweighted.
 	//We expose this to the artist to let them choose what is more important.
-	const float emissive_sensitivity = 1.0/Get(emissiveSensitivityValue);
+	const float emissive_sensitivity = 1.0 / WBOITSettings.emissiveSensitivityValue;
 
 	float clamped_emissive = saturate(relative_emissive_luminance);
 	float clamped_alpha = saturate(premultiplied_alpha_color.a);
@@ -70,7 +70,7 @@ void weighted_oit_process(out(float4) accum, out(float) revealage, out(float) em
 	// keep emissive values that have low coverage weighted appropriately
 	// so, we'll add the emissive luminance to the alpha when computing the alpha portion of the weight
 	// NOTE: We also don't add a small value to a, we allow it to go all the way to zero, so that completely invisible portions do not influence the result
-	float a = saturate((clamped_alpha*Get(opacitySensitivity)) + (clamped_emissive*emissive_sensitivity));
+	float a = saturate((clamped_alpha * WBOITSettings.opacitySensitivity) + (clamped_emissive * emissive_sensitivity));
 
 	// NOTE: This differs from McGuire's sample code. In order to avoid having to tune the algorithm separately for different
 	// near/far plane values, we produce a "canonical" depth value from the view-depth, using an fixed near plane and a tunable far plane
@@ -81,16 +81,16 @@ void weighted_oit_process(out(float4) accum, out(float) revealage, out(float) em
 	float b = 1.0 - canonical_depth;
 
 	// clamp color to combat overflow (weight will be clamped too)
-	float3 clamped_color = min(premultiplied_alpha_color.rgb, Get(maximumColorValue));
+	float3 clamped_color = min(premultiplied_alpha_color.rgb, WBOITSettings.maximumColorValue);
 
-	float w = Get(precisionScalar) * b * b * b; //basic depth based weight
-	w += Get(weightBias); //NOTE: This differs from McGuire's code. It is an alternate way to prevent underflow and limits near/far weight ratio
-	w = min(w, Get(maximumWeight)); //clamp by maximum weight BEFORE multiplying by opacity weight (so that we'll properly reduce near faint stuff in weight)
+	float w = WBOITSettings.precisionScalar * b * b * b; //basic depth based weight
+	w += WBOITSettings.weightBias; //NOTE: This differs from McGuire's code. It is an alternate way to prevent underflow and limits near/far weight ratio
+	w = min(w, WBOITSettings.maximumWeight); //clamp by maximum weight BEFORE multiplying by opacity weight (so that we'll properly reduce near faint stuff in weight)
 	w *= a * a * a; //incorporate opacity weight as the last step
 
 	accum = float4(clamped_color*w, w); //NOTE: This differs from McGuire's sample code because we want to be able to handle fully additive alpha (e.g. emissive), which has a coverage of 0 (revealage of 1.0)
 	revealage = clamped_alpha; //blend state will invert this to produce actual revealage
-	emissive_weight = saturate(relative_emissive_luminance*Get(additiveSensitivity))/8.0f; //we're going to store this into an 8-bit channel, so we divide by the maximum number of additive layers we can support
+	emissive_weight = saturate(relative_emissive_luminance * WBOITSettings.additiveSensitivity)/8.0f; //we're going to store this into an 8-bit channel, so we divide by the maximum number of additive layers we can support
 }
 
 PSOutput PS_MAIN( VSOutput In )

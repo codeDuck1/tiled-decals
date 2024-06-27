@@ -33,7 +33,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadInDispatch )
 {
 	INIT_MAIN;
 
-	float2 windowSize = Get(cullingViewports)[VIEW_CAMERA].windowSize;
+	float2 windowSize = PerFrameVBConstants.cullingViewports[VIEW_CAMERA].windowSize;
 	uint2 coords = threadInDispatch.xy;
 	if (coords.x >= windowSize.x || coords.y >= windowSize.y)
 	{
@@ -55,16 +55,16 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadInDispatch )
 		RETURN();
 	}
 
-	minMaxDepth.x = float(Get(DepthBoundsBuffer)[clusterId * DEPTH_BOUNDS_ENTRY_SIZE]);
-	minMaxDepth.y = float(Get(DepthBoundsBuffer)[clusterId * DEPTH_BOUNDS_ENTRY_SIZE + 1]);
+	minMaxDepth.x = float(DepthBoundsBuffer[clusterId * DEPTH_BOUNDS_ENTRY_SIZE]);
+	minMaxDepth.y = float(DepthBoundsBuffer[clusterId * DEPTH_BOUNDS_ENTRY_SIZE + 1]);
 	minMaxDepth = (minMaxDepth / INT_MAX) * (CAMERA_FAR-CAMERA_NEAR) + CAMERA_NEAR;
 	
 	// Build bitmask
-	float depth = linearizeDepthReverseZ(LoadTex2D(Get(DepthBuffer), NO_SAMPLER, coords, 0).x, CAMERA_NEAR, CAMERA_FAR);
+	float depth = linearizeDepthReverseZ(LoadTex2D(DepthBuffer, NO_SAMPLER, coords, 0).x, CAMERA_NEAR, CAMERA_FAR);
 	depthBitmask = depthBitmask | (1 << GetDepthBitmaskIndex(minMaxDepth.x, minMaxDepth.y, depth));
 
 	uint tmp;
-	AtomicOr(Get(DepthBoundsBuffer)[clusterId * DEPTH_BOUNDS_ENTRY_SIZE+2], depthBitmask, tmp);
+	AtomicOr(DepthBoundsBuffer[clusterId * DEPTH_BOUNDS_ENTRY_SIZE+2], depthBitmask, tmp);
 
 	RETURN();
 }

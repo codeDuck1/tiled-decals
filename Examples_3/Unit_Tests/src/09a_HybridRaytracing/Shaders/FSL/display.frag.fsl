@@ -36,7 +36,7 @@ float4 PS_MAIN( PsIn In )
 {
 	INIT_MAIN;
 	float4 Out;
-	float3 colour = LoadTex2D(Get(inputRT), NO_SAMPLER, int2(In.position.xy), 0).xyz;
+	float3 colour = LoadTex2D(inputRT, NO_SAMPLER, int2(In.position.xy), 0).xyz;
 
 	colour = pow(abs(colour), f3(1 / 2.2));
 

@@ -22,10 +22,11 @@
  * under the License.
 */
 
-PUSH_CONSTANT(RootConstant, b0)
+STRUCT(RootConstant)
 {
 	DATA(float, aspect, None);
 };
+RES(ROOT_CONSTANT(RootConstant), uRootConstant, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
 
 STRUCT(InstanceData)
 {
@@ -49,7 +50,7 @@ float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
 	float4 Out;
-    float4 diffuse = SampleTex2D(Get(uTexture0), Get(uSampler0), In.uv);
+    float4 diffuse = SampleTex2D(uTexture0, uSampler0, In.uv);
     float lum = dot(diffuse.rgb, f3(0.333));
     diffuse.rgb = lerp(diffuse.rgb, f3(lum), 0.8);
     diffuse.rgb *= In.color.rgb;

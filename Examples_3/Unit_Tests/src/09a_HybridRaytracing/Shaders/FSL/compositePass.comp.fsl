@@ -49,9 +49,9 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 
 		float3 normal = GetInterpolatedNormal(indices, derivatives);
 
-		float NdotL = saturate(dot(normal, Get(lightDir).xyz));
+		float NdotL = saturate(dot(normal, cbPerPass.lightDir.xyz));
 
-		float shadowFactor = LoadTex2D(Get(shadowbuffer), NO_SAMPLER, DTid.xy, 0).x;
+		float shadowFactor = LoadTex2D(shadowbuffer, NO_SAMPLER, DTid.xy, 0).x;
 
 		//add some fake "up-down" ambient to add some contrast to shadowed areas
 		float ambient = lerp(0.5, 0.2, normal.y * 0.5 + 0.5);
@@ -60,7 +60,7 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
 		const float3 lightColour = float3(1, 1, 0.5);
 		float3 diffuse = (lightIntensity * shadowFactor * NdotL) *  lightColour + ambient;
 
-		uint materialID = Get(indirectDataBuffer)[indices[0]];
+		uint materialID = indirectDataBuffer[indices[0]];
 
 		float2 texCoord = results.interp;
 		float2 texCoordDX = results.dx;
@@ -82,11 +82,11 @@ void CS_MAIN( SV_GroupID(uint3) Gid, SV_DispatchThreadID(uint3) DTid, SV_GroupTh
         outputColor.xyz += float3(0.1, 0.2, 0.3);
         counter += outputColor.r;
 		counter -= 0.0000001;
-		Write2D(Get(outputRT), DTid.xy, outputColor);
+		Write2D(outputRT, DTid.xy, outputColor);
     }
 #endif
 
-	Write2D(Get(outputRT), DTid.xy, outputColor);
+	Write2D(outputRT, DTid.xy, outputColor);
 
 	RETURN();
 }

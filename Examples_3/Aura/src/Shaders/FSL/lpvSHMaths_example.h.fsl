@@ -53,30 +53,30 @@ RES(Tex3D(float4), GridOccluderSecondary,  UPDATE_FREQ_NONE, t113, binding = 93)
 
 #define SHSampleGrid(s, gridPos, offset) \
 	SHSpectralCoeffs(SHCoeffs[3]( \
-		SampleLvlOffsetTex3D(Get(LPVGrid)[0], s, gridPos, 0, offset), \
-		SampleLvlOffsetTex3D(Get(LPVGrid)[1], s, gridPos, 0, offset), \
-		SampleLvlOffsetTex3D(Get(LPVGrid)[2], s, gridPos, 0, offset)) \
+		SampleLvlOffsetTex3D(LPVGrid[0], s, gridPos, 0, offset), \
+		SampleLvlOffsetTex3D(LPVGrid[1], s, gridPos, 0, offset), \
+		SampleLvlOffsetTex3D(LPVGrid[2], s, gridPos, 0, offset)) \
 	)
 
 #define SHSampleGridForCascade(cascadeIndex, s, gridPos, offset) \
 	SHSpectralCoeffs(SHCoeffs[3]( \
-		SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex], s, gridPos, 0, offset),     \
-		SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex + 1], s, gridPos, 0, offset), \
-		SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex + 2], s, gridPos, 0, offset)) \
+		SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex], s, gridPos, 0, offset),     \
+		SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex + 1], s, gridPos, 0, offset), \
+		SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex + 2], s, gridPos, 0, offset)) \
 	)
 
-#define SHSampleOccluder(s, gridPos, offset) SampleLvlOffsetTex3D(Get(GridOccluder), s, gridPos, 0, offset) * restoreOccluderScaler
+#define SHSampleOccluder(s, gridPos, offset) SampleLvlOffsetTex3D(GridOccluder, s, gridPos, 0, offset) * restoreOccluderScaler
 
-#define SHSampleOccluderSecondary(s, gridPos, offset) SampleLvlOffsetTex3D(Get(GridOccluderSecondary), s, gridPos, 0, offset) * restoreOccluderScaler
+#define SHSampleOccluderSecondary(s, gridPos, offset) SampleLvlOffsetTex3D(GridOccluderSecondary, s, gridPos, 0, offset) * restoreOccluderScaler
 
 #else
 
 SHSpectralCoeffs SHSampleGrid(SamplerState s, const float3 gridPos, const int3 offset)
 {
 	SHSpectralCoeffs res;
-	res.c[0] = SampleLvlOffsetTex3D(Get(LPVGrid)[0], s, gridPos, 0, offset);
-	res.c[1] = SampleLvlOffsetTex3D(Get(LPVGrid)[1], s, gridPos, 0, offset);
-	res.c[2] = SampleLvlOffsetTex3D(Get(LPVGrid)[2], s, gridPos, 0, offset);
+	res.c[0] = SampleLvlOffsetTex3D(LPVGrid[0], s, gridPos, 0, offset);
+	res.c[1] = SampleLvlOffsetTex3D(LPVGrid[1], s, gridPos, 0, offset);
+	res.c[2] = SampleLvlOffsetTex3D(LPVGrid[2], s, gridPos, 0, offset);
 
 	return res;
 }
@@ -84,21 +84,21 @@ SHSpectralCoeffs SHSampleGrid(SamplerState s, const float3 gridPos, const int3 o
 SHSpectralCoeffs SHSampleGridForCascade(const uint cascadeIndex, SamplerState s, const float3 gridPos, const int3 offset)
 {
 	SHSpectralCoeffs res;
-	res.c[0] = SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex], s, gridPos, 0, offset);
-	res.c[1] = SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex + 1], s, gridPos, 0, offset);
-	res.c[2] = SampleLvlOffsetTex3D(Get(LPVGridCascades)[3 * cascadeIndex + 2], s, gridPos, 0, offset);
+	res.c[0] = SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex], s, gridPos, 0, offset);
+	res.c[1] = SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex + 1], s, gridPos, 0, offset);
+	res.c[2] = SampleLvlOffsetTex3D(LPVGridCascades[3 * cascadeIndex + 2], s, gridPos, 0, offset);
 
 	return res;
 }
 
 SHCoeffs SHSampleOccluder(SamplerState s, const float3 gridPos, const int3 offset)
 {
-	return SampleLvlOffsetTex3D(Get(GridOccluder), s, gridPos, 0, offset) * restoreOccluderScaler;
+	return SampleLvlOffsetTex3D(GridOccluder, s, gridPos, 0, offset) * restoreOccluderScaler;
 }
 
 SHCoeffs SHSampleOccluderSecondary(SamplerState s, const float3 gridPos, const int3 offset)
 {
-	return SampleLvlOffsetTex3D(Get(GridOccluderSecondary), s, gridPos, 0, offset) * restoreOccluderScaler;
+	return SampleLvlOffsetTex3D(GridOccluderSecondary, s, gridPos, 0, offset) * restoreOccluderScaler;
 }
 
 #endif

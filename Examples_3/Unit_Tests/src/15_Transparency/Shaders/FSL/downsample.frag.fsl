@@ -39,7 +39,7 @@ float4 PS_MAIN( VSOutput In )
 	UNROLL for (int x = 0; x < 4; ++x)
 	{
 		UNROLL for(int y = 0; y < 4; ++y)
-			total += LoadTex2D(Get(Source), Get(PointSampler), uint2(In.Position.xy) * 4 + uint2(x, y), 0);
+			total += LoadTex2D(Source, PointSampler, uint2(In.Position.xy) * 4 + uint2(x, y), 0);
 	}
 
 	Out = total / 16.0f;

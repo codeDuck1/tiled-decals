@@ -70,7 +70,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		for (uint i = 0; i < NUM_UNIQUE_GEOMETRIES; ++i)
         	AtomicStore(workGroupIndexCount[i], 0u);
 
-		filterDispatchGroupData = Get(filterDispatchGroupDataBuffer)[groupId.x];
+		filterDispatchGroupData = filterDispatchGroupDataBuffer[groupId.x];
 	}
 
     GroupMemoryBarrier();
@@ -87,21 +87,21 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 
 	uint batchMeshIndex = filterDispatchGroupData.meshIndex;
 	uint batchGeomSet = ((filterDispatchGroupData.geometrySet_faceCount & BATCH_GEOMETRY_MASK) >> BATCH_GEOMETRY_LOW_BIT);
-	uint batchInputIndexOffset = (Get(meshConstantsBuffer)[batchMeshIndex].indexOffset + filterDispatchGroupData.indexOffset);
-	uint vertexOffset = Get(meshConstantsBuffer)[batchMeshIndex].vertexOffset;
-	bool twoSided = (Get(meshConstantsBuffer)[batchMeshIndex].twoSided == 1);
+	uint batchInputIndexOffset = (meshConstantsBuffer[batchMeshIndex].indexOffset + filterDispatchGroupData.indexOffset);
+	uint vertexOffset = meshConstantsBuffer[batchMeshIndex].vertexOffset;
+	bool twoSided = (meshConstantsBuffer[batchMeshIndex].twoSided == 1);
 	uint batchFaceCount =  ((filterDispatchGroupData.geometrySet_faceCount & BATCH_FACE_COUNT_MASK) >> BATCH_FACE_COUNT_LOW_BIT);
 
 	uint indices[3] = { 0, 0, 0 };
 	if (threadId.x < batchFaceCount)
 	{
-		indices[0] = vertexOffset + LoadByte(Get(indexDataBuffer), (threadId.x * 3 + 0 + batchInputIndexOffset) << 2);
-		indices[1] = vertexOffset + LoadByte(Get(indexDataBuffer), (threadId.x * 3 + 1 + batchInputIndexOffset) << 2);
-		indices[2] = vertexOffset + LoadByte(Get(indexDataBuffer), (threadId.x * 3 + 2 + batchInputIndexOffset) << 2);
+		indices[0] = vertexOffset + LoadByte(indexDataBuffer, (threadId.x * 3 + 0 + batchInputIndexOffset) << 2);
+		indices[1] = vertexOffset + LoadByte(indexDataBuffer, (threadId.x * 3 + 1 + batchInputIndexOffset) << 2);
+		indices[2] = vertexOffset + LoadByte(indexDataBuffer, (threadId.x * 3 + 2 + batchInputIndexOffset) << 2);
 
-		Get(indirectDataBuffer)[indices[0]] = batchMeshIndex;
-		Get(indirectDataBuffer)[indices[1]] = batchMeshIndex;
-		Get(indirectDataBuffer)[indices[2]] = batchMeshIndex;
+		indirectDataBuffer[indices[0]] = batchMeshIndex;
+		indirectDataBuffer[indices[1]] = batchMeshIndex;
+		indirectDataBuffer[indices[2]] = batchMeshIndex;
 
 		float4 vert[3] =
 		{
@@ -114,12 +114,12 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		{
 			float4 vertices[3] =
 			{
-				mul(Get(transform)[i].mvp.mat, vert[0]),
-				mul(Get(transform)[i].mvp.mat, vert[1]),
-				mul(Get(transform)[i].mvp.mat, vert[2])
+				mul(PerFrameVBConstants.transform[i].mvp.mat, vert[0]),
+				mul(PerFrameVBConstants.transform[i].mvp.mat, vert[1]),
+				mul(PerFrameVBConstants.transform[i].mvp.mat, vert[2])
 			};
 
-			cull[i] = FilterTriangle(indices, vertices, !twoSided, Get(cullingViewports)[i].windowSize, Get(cullingViewports)[i].sampleCount);
+			cull[i] = FilterTriangle(indices, vertices, !twoSided, PerFrameVBConstants.cullingViewports[i].windowSize, PerFrameVBConstants.cullingViewports[i].sampleCount);
 			if (!cull[i])
 				AtomicAdd(workGroupIndexCount[i], 3, threadOutputSlot[i]);
 		}
@@ -130,12 +130,12 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		UNROLL_N(SHADOW_COUNT)
 		for (uint j=0; j<SHADOW_COUNT && cull[VIEW_POINT_SHADOW+j]; j++)
 		{
-			uint Bitfield = Get(BitfieldBuffer)[j];
+			uint Bitfield = BitfieldBuffer[j];
 
 			if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) > 0 && (Bitfield & PARTICLE_BITFIELD_LIGHT_CULLED) < 1)
 			{
 				// Face order: +x, -x, +y, -y, +z, -z
-				ParticleData particle = Get(ParticlesDataBuffer)[j];
+				ParticleData particle = ParticlesDataBuffer[j];
 
 				float3 pos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particle);
 				float lightRadius = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadius;
@@ -152,7 +152,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 				{
 					float4 currPoint = float4(pos, 1.0);
 					currPoint[i/2] += lightRadius;
-					currPoint = mul(Get(transform)[VIEW_CAMERA].mvp.mat, currPoint);
+					currPoint = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, currPoint);
 					currPoint.xyz /= currPoint.w;
 
 					if (currPoint[i/2] > 1)
@@ -162,7 +162,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 
 					currPoint = float4(pos, 1.0);
 					currPoint[i/2] -= lightRadius;
-					currPoint = mul(Get(transform)[VIEW_CAMERA].mvp.mat, currPoint);
+					currPoint = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, currPoint);
 					currPoint.xyz /= currPoint.w;
 
 					if (currPoint[i/2] < -1)
@@ -177,15 +177,15 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 					uint faceIdx = validFaces[i] + 2;
 					float4 vertices[3] =
 					{
-						mul(Get(transform)[faceIdx].mvp.mat, vert[0] - float4(pos.xyz, 0.0)),
-						mul(Get(transform)[faceIdx].mvp.mat, vert[1] - float4(pos.xyz, 0.0)),
-						mul(Get(transform)[faceIdx].mvp.mat, vert[2] - float4(pos.xyz, 0.0))
+						mul(PerFrameVBConstants.transform[faceIdx].mvp.mat, vert[0] - float4(pos.xyz, 0.0)),
+						mul(PerFrameVBConstants.transform[faceIdx].mvp.mat, vert[1] - float4(pos.xyz, 0.0)),
+						mul(PerFrameVBConstants.transform[faceIdx].mvp.mat, vert[2] - float4(pos.xyz, 0.0))
 					};
 
 					if (abs(vertices[0].w) > lightRadius && abs(vertices[1].w) > lightRadius && abs(vertices[2].w) > lightRadius)
 						continue;
 
-					cull[VIEW_POINT_SHADOW+j] = cull[VIEW_POINT_SHADOW+j] && FilterTriangle(indices, vertices, !twoSided, Get(cullingViewports)[faceIdx].windowSize, Get(cullingViewports)[faceIdx].sampleCount);
+					cull[VIEW_POINT_SHADOW+j] = cull[VIEW_POINT_SHADOW+j] && FilterTriangle(indices, vertices, !twoSided, PerFrameVBConstants.cullingViewports[faceIdx].windowSize, PerFrameVBConstants.cullingViewports[faceIdx].sampleCount);
 				}
 
 				if (!cull[VIEW_POINT_SHADOW+j])
@@ -202,7 +202,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		for (uint i = 0; i < NUM_UNIQUE_GEOMETRIES; ++i)
 		{
 			uint indirectDrawIndex = GET_INDIRECT_DRAW_ELEM_INDEX(i, batchGeomSet, 0);
-            AtomicAdd(Get(indirectDrawArgs)[indirectDrawIndex], workGroupIndexCount[i], workGroupOutputSlot[i]);		
+            AtomicAdd(indirectDrawArgs[indirectDrawIndex], workGroupIndexCount[i], workGroupOutputSlot[i]);		
 		}
 	}
 
@@ -216,9 +216,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
             uint outputIndex = (AtomicLoad(workGroupOutputSlot[j]) + threadOutputSlot[j]);
             
 			// Write index
-			StoreByte(Get(filteredIndicesBuffer)[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 0) << 2, indices[0]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 1) << 2, indices[1]);
-			StoreByte(Get(filteredIndicesBuffer)[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 2) << 2, indices[2]);
+			StoreByte(filteredIndicesBuffer[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 0) << 2, indices[0]);
+			StoreByte(filteredIndicesBuffer[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 1) << 2, indices[1]);
+			StoreByte(filteredIndicesBuffer[j], (INDEXBUFFER_OFFSET(batchGeomSet) + outputIndex + 2) << 2, indices[2]);
 		}
 	}
 

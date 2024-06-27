@@ -48,18 +48,18 @@ float ChebyshevUpperBound(float2 moments, float t)
 float3 ShadowContribution(float2 shadowMapPos, float distanceToLight, uint ViewID)
 {
 #if FT_MULTIVIEW
-	float2 moments = SampleTex2DArray(Get(VSM), Get(VSMSampler), float3(shadowMapPos, ViewID)).xy;
+	float2 moments = SampleTex2DArray(VSM, VSMSampler, float3(shadowMapPos, ViewID)).xy;
 #else
-	float2 moments = SampleTex2D(Get(VSM), Get(VSMSampler), shadowMapPos).xy;
+	float2 moments = SampleTex2D(VSM, VSMSampler, shadowMapPos).xy;
 #endif
 	float3 shadow = f3(ChebyshevUpperBound(moments, distanceToLight));
 
 #if PT_USE_CAUSTICS != 0
-	moments = SampleTex2D(Get(VSMRed), Get(VSMSampler), shadowMapPos).xy;
+	moments = SampleTex2D(VSMRed, VSMSampler, shadowMapPos).xy;
 	shadow.r *= ChebyshevUpperBound(moments, distanceToLight);
-	moments = SampleTex2D(Get(VSMGreen), Get(VSMSampler), shadowMapPos).xy;
+	moments = SampleTex2D(VSMGreen, VSMSampler, shadowMapPos).xy;
 	shadow.g *= ChebyshevUpperBound(moments, distanceToLight);
-	moments = SampleTex2D(Get(VSMBlue) ,Get(VSMSampler), shadowMapPos).xy;
+	moments = SampleTex2D(VSMBlue ,VSMSampler, shadowMapPos).xy;
 	shadow.b *= ChebyshevUpperBound(moments, distanceToLight);
 #endif
 

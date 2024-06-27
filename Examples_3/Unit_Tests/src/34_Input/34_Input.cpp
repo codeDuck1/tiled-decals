@@ -2298,7 +2298,7 @@ public:
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             DescriptorData uParam = {};
-            uParam.pName = "InputData";
+            uParam.pName = "uInputData";
             uParam.ppBuffers = &pInputDataUniformBuffer[i];
             updateDescriptorSet(pRenderer, i, pDescriptorInputData, 1, &uParam);
         }

@@ -69,18 +69,18 @@ PSOutput PS_MAIN( VSOutput In )
 { 
 	INIT_MAIN;
 	PSOutput Out;
-	Material mat = Get(Materials)[In.MatID];
+	Material mat = MaterialUniform.Materials[In.MatID];
 	float4 matColor = f4(0);
 	uint index = mat.AlbedoTexID;
 	BeginNonUniformResourceIndex(index, MAX_NUM_TEXTURES);
-		matColor = (mat.TextureFlags & 1) != 0 ? SampleTex2D(Get(MaterialTextures)[index], Get(LinearSampler), In.UV.xy) : mat.Color;
+		matColor = (mat.TextureFlags & 1) != 0 ? SampleTex2D(MaterialTextures[index], LinearSampler, In.UV.xy) : mat.Color;
 	EndNonUniformResourceIndex();
 	float3 p = float3(1.0f - mat.Transmission.xyz) * matColor.a;
 	float e = noise(In.WorldPosition.xyz * 10000.0f);
 
 	float3 normal = normalize(In.Normal.xyz);
 
-	float3 ld = float3(Get(camViewMat)[2][0], Get(camViewMat)[2][1], Get(camViewMat)[2][2]);
+	float3 ld = float3(CameraUniform.ViewMat[2][0], CameraUniform.ViewMat[2][1], CameraUniform.ViewMat[2][2]);
 	float s = saturate((mat.RefractionRatio - 1.0f) * 0.5f);
 	float g = 2.0f * saturate(1.0f - pow(dot(normalize(normal), -ld.xyz), 128.0f * s*s)) - 1.0f;
 	p = min(f3(1.0f), (1.0f + g * pow(s, 0.2f)) * p);

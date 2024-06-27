@@ -55,22 +55,22 @@ VSOutput VS_MAIN( VSInput In, SV_InstanceID(uint) InstanceID)
 	INIT_MAIN;
 	VSOutput Out;
 
-	uint instanceID = InstanceID + Get(baseInstance);
+	uint instanceID = InstanceID + DrawInfoRootConstant.baseInstance;
 	Out.UV = unpack2Floats(In.UV).xyyy;
-	Out.Normal = normalize(mul(Get(objectInfo)[instanceID].normalMat, float4(decodeDir(unpackUnorm2x16(In.Normal)), 0)));
-	Out.WorldPosition = mul(Get(objectInfo)[instanceID].toWorld, In.Position);
+	Out.Normal = normalize(mul(ObjectUniformBlock.objectInfo[instanceID].normalMat, float4(decodeDir(unpackUnorm2x16(In.Normal)), 0)));
+	Out.WorldPosition = mul(ObjectUniformBlock.objectInfo[instanceID].toWorld, In.Position);
 #if FT_MULTIVIEW
-	Out.Position = mul(Get(camViewProj)[VR_VIEW_ID], Out.WorldPosition);
+	Out.Position = mul(CameraUniform.ViewProj[VR_VIEW_ID], Out.WorldPosition);
 #else
-	Out.Position = mul(Get(camViewProj), Out.WorldPosition);
+	Out.Position = mul(CameraUniform.ViewProj, Out.WorldPosition);
 #endif
-	Out.MatID = Get(objectInfo)[instanceID].matID;
+	Out.MatID = ObjectUniformBlock.objectInfo[instanceID].matID;
 
 #if (PT_USE_REFRACTION + PT_USE_DIFFUSION) != 0
-	Out.CSPosition = mul(Get(camViewMat), Out.WorldPosition);
+	Out.CSPosition = mul(CameraUniform.ViewMat, Out.WorldPosition);
 #endif
 #if PT_USE_REFRACTION != 0
-	Out.CSNormal  = mul(Get(camViewMat), float4(Out.Normal.xyz, 0));
+	Out.CSNormal  = mul(CameraUniform.ViewMat, float4(Out.Normal.xyz, 0));
 	Out.CSNormal.xyz = normalize(Out.CSNormal.xyz);
 #endif
 

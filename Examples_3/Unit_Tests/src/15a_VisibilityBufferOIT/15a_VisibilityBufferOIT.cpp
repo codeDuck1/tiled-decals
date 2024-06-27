@@ -399,11 +399,11 @@ int gGodrayScale = 2;
 struct PerFrameData
 {
     // Stores the camera/eye position in object space for cluster culling
-    vec3                 gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
-    PerFrameConstants    gPerFrameUniformData = {};
-    PerFrameVBConstants  gPerFrameVBUniformData = {};
-    UniformDataSkybox    gUniformDataSky;
-    UniformDataSkyboxTri gUniformDataSkyTri;
+    vec3                    gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
+    PerFrameConstantsData   gPerFrameUniformData = {};
+    PerFrameVBConstantsData gPerFrameVBUniformData = {};
+    UniformDataSkybox       gUniformDataSky;
+    UniformDataSkyboxTri    gUniformDataSkyTri;
 
     MeshData* pMeshData = NULL;
     mat4      gJointMatrixes[gMaxJointMatrixes] = {};
@@ -4234,7 +4234,7 @@ public:
         /************************************************************************/
         // Per Frame Constant Buffers
         /************************************************************************/
-        uint64_t       size = sizeof(PerFrameConstants);
+        uint64_t       size = sizeof(PerFrameConstantsData);
         BufferLoadDesc ubDesc = {};
         ubDesc.mDesc.mSize = size;
         ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -4249,7 +4249,7 @@ public:
             addResource(&ubDesc, NULL);
         }
 
-        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstantsData);
         ubDesc.mDesc.pName = "Uniform Buffer PerFrameVBConstants";
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {

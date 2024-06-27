@@ -49,7 +49,7 @@ STRUCT(MeshConstants)
 	DATA(uint, twoSided, None); //0 or 1
 };
 
-CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+STRUCT(PerFrameConstantsData)
 {
 	DATA(float4, camPos, None);
 	//========================================
@@ -71,6 +71,7 @@ CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 	DATA(float, aoIntensity, None);
 	DATA(uint, visualizeAo, None);
 };
+RES(CBUFFER(PerFrameConstantsData), PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
 
 STRUCT(LightData)
 {

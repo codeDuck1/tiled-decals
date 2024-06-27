@@ -28,6 +28,7 @@ from shutil import copyfile
 import subprocess, hashlib
 from os.path import dirname, join
 import tempfile
+import re
 
 class Platforms(Enum):
     DIRECT3D11 =      0
@@ -134,12 +135,15 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
     if condition: return False
 
     if platform in [Platforms.ANDROID_VULKAN, Platforms.VULKAN]:
-        for error in message.split('ERROR: '):
+        for error in re.split('ERROR: |WARNING: |\r\n', message):
             fne = error.find(':', 2)
             if fne > 0:
                 src = error[:fne]
                 line, msg = error[fne+1:].split(':', 1)
-                message = '{}({}): ERROR : {}\n'.format(src, line, msg )
+                if 'ERROR:' in message:
+                    message = '{}({}): ERROR : {}\n'.format(src, line, msg)
+                elif 'WARNING:' in message:
+                    message = '{}({}): WARNING : {}\n'.format(src, line, msg)
                 break
     
     if platform in [Platforms.MACOS, Platforms.IOS]:
@@ -207,8 +211,8 @@ def iter_lines(lines):
     file, lineno = None, 0
     for line in lines:
         if line.startswith('#line ') or line.startswith('# '):
-            _, lineno, file = line.split()[:3]
-            lineno, file = int(lineno) - 1, file.strip('"')
+            _, lineno, file = re.split('\"| ', line, maxsplit=2)[:3]
+            lineno, file = int(lineno) - 1, file.replace('"', '').replace('\r', '').replace('\n', '')
         else:
             lineno += 1
         yield file, lineno, line
@@ -358,19 +362,13 @@ def collect_resources(lines: list):
         if 'PUSH_CONSTANT(' in line:
             dt = StructType.PUSH_CONSTANT
             decl = tuple(getMacro(line))
-            fsl_assert(2 == len(decl), fi, ln, f"Malformed PUSH_CONSTANT declaration, should be PUSH_CONSTANT(name, register)")
-            decls[dt][decl] = []
-
-        elif 'CBUFFER(' in line:
-            decl = tuple(getMacro(line))
-            dt = StructType.CBUFFER
-            fsl_assert(4 == len(decl), fi, ln, f"Malformed CBUFFER declaration, should be CBUFFER(name, freq, register, binding)")
+            fsl_assert(2 == len(decl), fi, ln, f"Malformed PUSH_CONSTANT declaration: \"{decl}\", should be PUSH_CONSTANT(name, register)")
             decls[dt][decl] = []
 
         elif 'STRUCT(' in line:
             decl = getMacro(line)
             dt = StructType.STRUCT
-            fsl_assert(str == type(decl), fi, ln, f"Malformed STRUCT declaration, should be STRUCT(name)")
+            fsl_assert(str == type(decl), fi, ln, f"Malformed STRUCT declaration: \"{decl}\", should be STRUCT(name)") 
             decls[dt][decl] = []
 
     return \

@@ -59,18 +59,18 @@ RES(Buffer(uint), lightClustersCount,     UPDATE_FREQ_PER_FRAME, t4, binding = 3
 RES(Buffer(uint), lightClusters,          UPDATE_FREQ_PER_FRAME, t5, binding = 4);
 RES(ByteBuffer,   filteredIndexBuffer,    UPDATE_FREQ_PER_FRAME, t6, binding = 5);
 
-CBUFFER(auraApplyLightData, UPDATE_FREQ_PER_FRAME, b2, binding = 6)
+STRUCT(auraApplyLight)
 {
 	DATA(LightApplyData, lightApplyData, None);
 };
-
+RES(CBUFFER(auraApplyLight), auraApplyLightData, UPDATE_FREQ_PER_FRAME, b2, binding = 6);
 #include "lpvLightApply.h.fsl"
 
 float4 PS_MAIN(PsIn In)
 {
 	INIT_MAIN;
 	// Load Visibility Buffer raw packed float4 data from render target
-	float4 visRaw = LoadTex2D(Get(vbTex), Get(depthSampler), uint2(In.position.xy), 0);
+	float4 visRaw = LoadTex2D(vbTex, depthSampler, uint2(In.position.xy), 0);
 	// Unpack float4 render target data into uint to extract data
 	uint geomSetPrimID = packUnorm4x8(visRaw);
 
@@ -88,35 +88,35 @@ float4 PS_MAIN(PsIn In)
 	uint triIdx1 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 1;
 	uint triIdx2 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 2;
 
-	uint index0 = LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
-	uint index1 = LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
-	uint index2 = LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
+	uint index0 = LoadByte(filteredIndexBuffer, triIdx0 << 2);
+	uint index1 = LoadByte(filteredIndexBuffer, triIdx1 << 2);
+	uint index2 = LoadByte(filteredIndexBuffer, triIdx2 << 2);
 
 	// Load vertex data of the 3 vertices
-	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), index0 * 12)).xyz;
-	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), index1 * 12)).xyz;
-	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), index2 * 12)).xyz;
+	float3 v0pos = asfloat(LoadByte4(vertexPos, index0 * 12)).xyz;
+	float3 v1pos = asfloat(LoadByte4(vertexPos, index1 * 12)).xyz;
+	float3 v2pos = asfloat(LoadByte4(vertexPos, index2 * 12)).xyz;
 
-	uint materialID = Get(indirectDataBuffer)[index0];
+	uint materialID = indirectDataBuffer[index0];
 	// Apply wind transform if material ID matches cloth
 	if (materialID == CLOTH_ID)
 	{
-		v0pos.xyz = WindTransformWorldPosition(v0pos.xyz, Get(windData));
-		v1pos.xyz = WindTransformWorldPosition(v1pos.xyz, Get(windData));
-		v2pos.xyz = WindTransformWorldPosition(v2pos.xyz, Get(windData));
+		v0pos.xyz = WindTransformWorldPosition(v0pos.xyz, PerFrameConstants.windData);
+		v1pos.xyz = WindTransformWorldPosition(v1pos.xyz, PerFrameConstants.windData);
+		v2pos.xyz = WindTransformWorldPosition(v2pos.xyz, PerFrameConstants.windData);
 	}
 
 	// Transform positions to clip space
-	float4 pos0 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v0pos, 1.0f));
-	float4 pos1 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v1pos, 1.0f));
-	float4 pos2 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v2pos, 1.0f));
+	float4 pos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v0pos, 1.0f));
+	float4 pos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v1pos, 1.0f));
+	float4 pos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v2pos, 1.0f));
 
 	// Calculate vertices' world coordinates
-	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos0);
-	float4 wPos1 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos1);
-	float4 wPos2 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos2);
+	float4 wPos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos0);
+	float4 wPos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos1);
+	float4 wPos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos2);
 
-	float2 two_over_windowsize = Get(twoOverRes);
+	float2 two_over_windowsize = PerFrameConstants.twoOverRes;
 	// Compute partial derivatives. This is necessary to interpolate triangle attributes per pixel.
 	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.screenPos, two_over_windowsize);
 	
@@ -126,25 +126,25 @@ float4 PS_MAIN(PsIn In)
 
 	// Reconstruct the Z value at this screen point performing only the necessary matrix * vector multiplication
 	// operations that involve computing Z
-	float z = w * getElem(Get(transform)[VIEW_CAMERA].projection.mat, 2, 2) + getElem(Get(transform)[VIEW_CAMERA].projection.mat, 3, 2);
+	float z = w * getElem(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat, 2, 2) + getElem(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat, 3, 2);
 
 	// Calculate the world position coordinates:
 	// First the projected coordinates at this point are calculated using In.screenPos and the computed Z value at this point.
 	// Then, multiplying the perspective projected coordinates by the inverse view-projection matrix (invVP) produces world coordinates
-	float3 position = mul(Get(transform)[VIEW_CAMERA].invVP.mat, float4(In.screenPos * w, z, w)).xyz;
+	float3 position = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4(In.screenPos * w, z, w)).xyz;
 
 	// TEXTURE COORD INTERPOLATION
 	f3x2 texCoords = make_f3x2_cols(
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index0 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index1 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index2 << 2)) 
+			unpack2Floats(LoadByte(vertexTexCoord, index0 << 2)) ,
+			unpack2Floats(LoadByte(vertexTexCoord, index1 << 2)) ,
+			unpack2Floats(LoadByte(vertexTexCoord, index2 << 2)) 
 	);
 #if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(Get(transform)[VIEW_CAMERA].invVP[0], float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
-	float3 positionDY = mul(Get(transform)[VIEW_CAMERA].invVP[0], float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
+	float3 positionDX = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
+	float3 positionDY = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
 
 	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,position,positionDX,positionDY,
-												Get(camPos).xyz);
+												camPos.xyz);
 #endif
 
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
@@ -165,9 +165,9 @@ float4 PS_MAIN(PsIn In)
 	float4 diffuseColor;
 	float4 specularColor;
 	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapRG   = SampleGradTex2D(Get(normalMaps)[materialID],   Get(textureSampler), texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(Get(diffuseMaps)[materialID],  Get(textureSampler), texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(Get(specularMaps)[materialID], Get(textureSampler), texCoord, texCoordDX, texCoordDY);
+		normalMapRG   = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
+		diffuseColor  = SampleGradTex2D(diffuseMaps[materialID],  textureSampler, texCoord, texCoordDX, texCoordDY);
+		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	float3 reconstructedNormalMap;
@@ -176,9 +176,9 @@ float4 PS_MAIN(PsIn In)
 
 	// NORMAL INTERPOLATION
 	float3x3 normals = make_f3x3_rows(
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index0 << 2))) ,
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index1 << 2))) ,
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2))) 
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index0 << 2))) ,
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index1 << 2))) ,
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index2 << 2))) 
 	);
 
 	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
@@ -202,15 +202,15 @@ float4 PS_MAIN(PsIn In)
 	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
 
 	// Sample Diffuse color
-	float4 posLS = mul(Get(transform)[VIEW_SHADOW].vp.mat, float4(position, 1.0f));
+	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].vp.mat, float4(position, 1.0f));
 	
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
 
-	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && bool(Get(meshConstantsBuffer)[materialID].twoSided);
+	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && bool(meshConstantsBuffer[materialID].twoSided);
 	bool isBackFace = false;
 
-	float3 ViewVec = normalize(Get(camPos).xyz - position.xyz);
+	float3 ViewVec = normalize(PerFrameConstants.camPos.xyz - position.xyz);
 	
 	//if it is backface
 	//this should be < 0 but our mesh's edge normals are smoothed, badly
@@ -221,11 +221,11 @@ float4 PS_MAIN(PsIn In)
 		isBackFace = true;
 	}
 
-	float3 HalfVec = normalize(ViewVec - Get(lightDir).xyz);
+	float3 HalfVec = normalize(ViewVec - PerFrameConstants.lightDir.xyz);
 	float3 ReflectVec = reflect(-ViewVec, normal);
 	float NoV = saturate(dot(normal, ViewVec));
 
-	float NoL = dot(normal, -Get(lightDir).xyz);
+	float NoL = dot(normal, -PerFrameConstants.lightDir.xyz);
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
@@ -238,7 +238,7 @@ float4 PS_MAIN(PsIn In)
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
 	float shadowFactor = 1.0f;
-	float fLightingMode = saturate(float(Get(lightingMode)));
+	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 #if ENABLE_SUN
 	shadedColor = calculateIllumination(
@@ -248,33 +248,33 @@ float4 PS_MAIN(PsIn In)
                                         ReflectVec,
                                         NoL,
                                         NoV,
-                                        Get(camPos).xyz,
-                                        Get(esmControl),
-                                        Get(lightDir).xyz,
+                                        PerFrameConstants.camPos.xyz,
+                                        PerFrameConstants.esmControl,
+                                        PerFrameConstants.lightDir.xyz,
                                         posLS,
                                         position,
-                                        Get(shadowMap),
+                                        shadowMap,
                                         DiffuseColor,
                                         SpecularColor,
                                         Roughness,
                                         Metallic,			
-                                        Get(depthSampler),
+                                        depthSampler,
                                         isBackFace,
                                         fLightingMode,
                                         shadowFactor);
 		
-	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL;
+	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
 #endif
 	// point lights
 	// Find the light cluster for the current pixel
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH, LIGHT_CLUSTER_HEIGHT)));
 
-	uint numLightsInCluster = Get(lightClustersCount)[LIGHT_CLUSTER_COUNT_POS(clusterCoords.x, clusterCoords.y)];
+	uint numLightsInCluster = lightClustersCount[LIGHT_CLUSTER_COUNT_POS(clusterCoords.x, clusterCoords.y)];
 
 	// Accumulate light contributions
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
-		uint lightId = Get(lightClusters)[LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y)];
+		uint lightId = lightClusters[LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y)];
 
 		shadedColor += pointLightShade(
                                        normal,
@@ -283,10 +283,10 @@ float4 PS_MAIN(PsIn In)
                                        ReflectVec,
                                        NoL,
                                        NoV,
-                                       Get(lights)[lightId].position.xyz,
-                                       Get(lights)[lightId].color.xyz,
-                                       Get(camPos).xyz,
-                                       Get(lightDir).xyz,
+                                       lights[lightId].position.xyz,
+                                       lights[lightId].color.xyz,
+                                       PerFrameConstants.camPos.xyz,
+                                       PerFrameConstants.lightDir.xyz,
                                        posLS,
                                        position,
                                        DiffuseColor,
@@ -302,25 +302,25 @@ float4 PS_MAIN(PsIn In)
 	indirectLight.diffuse  = float4(0.0f, 0.0f, 0.0f, 1.0f);
 	indirectLight.specular = float4(0.0f, 0.0f, 0.0f, 1.0f);
 
-	for (uint j = 0; j < Get(lightApplyData).cascadeCount; ++j)
+	for (uint j = 0; j < auraApplyLightData.lightApplyData.cascadeCount; ++j)
 	{
 		Aura_ApplyLightForCascade(
                                   j,
                                   position,
                                   normal,
-                                  Get(lightApplyData).normalScale,
-                                  Get(lightApplyData).cascade[j].WorldToGridScale,
-                                  Get(lightApplyData).cascade[j].WorldToGridTranslate,
-                                  Get(lightApplyData).cascade[j].smoothGridPosOffset,
-                                  Get(lightApplyData).camPos,
-                                  Get(lightApplyData).cascade[j].lightScale,
-                                  Get(lightApplyData).GIStrength,
-                                  Get(lightApplyData).lumScale.x,
-                                  Get(lightApplyData).lumScale.y,
-                                  Get(lightApplyData).lumScale.z,
-                                  Get(lightApplyData).cascade[j].cellFalloff,
-                                  int(Get(specularQuality)),
-                                  Get(linearBorderSampler),
+                                  auraApplyLightData.lightApplyData.normalScale,
+                                  auraApplyLightData.lightApplyData.cascade[j].WorldToGridScale,
+                                  auraApplyLightData.lightApplyData.cascade[j].WorldToGridTranslate,
+                                  auraApplyLightData.lightApplyData.cascade[j].smoothGridPosOffset,
+                                  auraApplyLightData.lightApplyData.camPos,
+                                  auraApplyLightData.lightApplyData.cascade[j].lightScale,
+                                  auraApplyLightData.lightApplyData.GIStrength,
+                                  auraApplyLightData.lightApplyData.lumScale.x,
+                                  auraApplyLightData.lightApplyData.lumScale.y,
+                                  auraApplyLightData.lightApplyData.lumScale.z,
+                                  auraApplyLightData.lightApplyData.cascade[j].cellFalloff,
+                                  int(PerFrameConstants.specularQuality),
+                                  linearBorderSampler,
                                   indirectLight);
 	}
 

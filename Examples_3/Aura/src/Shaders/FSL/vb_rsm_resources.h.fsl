@@ -40,26 +40,26 @@ STRUCT(PsInAlphaTested)
 #endif
 };
 
-PUSH_CONSTANT(materialRootConstant, b1)
+STRUCT(materialData)
 {
 	DATA(uint, viewID,       None);
 	DATA(bool, useColorMaps, None);
 };
-
+RES(ROOT_CONSTANT(materialData), materialRootConstant, UPDATE_FREQ_NONE, b1, binding = 0);
 
 float4 LoadVertex(uint index)
 {
-    return float4(asfloat(LoadByte4(Get(vertexPositionBuffer), index * 12)).xyz, 1);
+    return float4(asfloat(LoadByte4(vertexPositionBuffer, index * 12)).xyz, 1);
 }
 
 float2 LoadTexCoord(uint index)
 {
-	return unpack2Floats(LoadByte(Get(vertexTexCoordBuffer), index << 2));
+	return unpack2Floats(LoadByte(vertexTexCoordBuffer, index << 2));
 }
 
 float3 LoadNormal(uint index)
 {
-	return decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormalBuffer), index << 2)));
+	return decodeDir(unpackUnorm2x16(LoadByte(vertexNormalBuffer, index << 2)));
 }
 
 #endif // VB_RSM_RESOURCES_H

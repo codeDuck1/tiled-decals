@@ -23,18 +23,20 @@ STRUCT(VsOut)
 	DATA(float3, pos,      POSITION);
 };
 
-CBUFFER(UniformCameraSky, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+STRUCT(UniformCameraSkyData)
 {
 	DATA(float4x4, projView, None);
 	DATA(float3,   camPos,   None);
 };
+RES(CBUFFER(UniformCameraSkyData), UniformCameraSky, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
+
 
 VsOut VS_MAIN(VsIn In)
 {
     INIT_MAIN;
 
     VsOut Out;
-    Out.Position = mul(Get(projView), In.Position);
+    Out.Position = mul(UniformCameraSky.projView, In.Position);
 	Out.Position = Out.Position.xyww; //this makes depth buffer 1.0
 	Out.pos = In.Position.xyz;
 

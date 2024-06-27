@@ -158,7 +158,7 @@ STRUCT(ParticleTransparencyNode)
 	DATA(float, Depth, None);
 };
 
-CBUFFER(ParticleConstantBufferData, UPDATE_FREQ_PER_FRAME, b10, binding = 2)
+STRUCT(ParticleConstantBufferData)
 {
 	// Seed used to generate random values
 	DATA(uint, Seed, None);
@@ -177,12 +177,13 @@ CBUFFER(ParticleConstantBufferData, UPDATE_FREQ_PER_FRAME, b10, binding = 2)
 	// Screen size
 	DATA(uint2, ScreenSize, None);
 	// Point to follow when flocking
-	DATA(float3, SeekPosition, None);
+	DATA(float4, SeekPosition, None);
 	
 	DATA(float4x4, ViewTransform, None);
 	DATA(float4x4, ProjTransform, None);
 	DATA(float4x4, ViewProjTransform, None);
 	DATA(float4, CameraPosition, None);
 };
+RES(CBUFFER(ParticleConstantBufferData), ParticleConstantBuffer, UPDATE_FREQ_PER_FRAME, b10, binding = 2);
 
 #endif

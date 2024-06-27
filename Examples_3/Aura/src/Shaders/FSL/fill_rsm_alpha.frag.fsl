@@ -31,12 +31,12 @@ PsOut PS_MAIN( PsInAlphaTested In)
 	Out.Normal.xyz = In.normal;
 	Out.Normal.w   = 0.0f;
 
-	if (Get(useColorMaps))
+	if (materialRootConstant.useColorMaps)
 	{
 		uint matID = In.materialID;
 
 		BeginNonUniformResourceIndex(matID, MAX_TEXTURE_UNITS);
-			Out.Albedo = SampleTex2D(Get(diffuseMaps)[matID], Get(rsmFilter), In.texCoord);
+			Out.Albedo = SampleTex2D(diffuseMaps[matID], rsmFilter, In.texCoord);
 		EndNonUniformResourceIndex();
 	}
 

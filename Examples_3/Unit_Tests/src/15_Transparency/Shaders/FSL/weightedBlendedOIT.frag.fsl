@@ -51,7 +51,7 @@ STRUCT(PSOutput)
 
 float WeightFunction(float alpha, float depth)
 {
-	return pow(alpha, Get(colorResistance)) * clamp(0.3f / (1e-5f + pow(depth / Get(depthRange), Get(orderingStrength))), Get(underflowLimit), Get(overflowLimit));
+	return pow(alpha, WBOITSettings.colorResistance) * clamp(0.3f / (1e-5f + pow(depth / WBOITSettings.depthRange, WBOITSettings.orderingStrength)), WBOITSettings.underflowLimit, WBOITSettings.overflowLimit);
 }
 
 PSOutput PS_MAIN( VSOutput In )

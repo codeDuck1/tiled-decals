@@ -544,7 +544,7 @@ typedef struct LightUniformBlock
     vec4         mLightColor = { 1, 0, 0, 1 };
     vec4         mLightUpVec;
     vec4         mTanLightAngleAndThresholdValue;
-    vec3         mLightDir;
+    vec4         mLightDir;
 } LightUniformBlock;
 
 typedef struct CameraUniform
@@ -676,9 +676,9 @@ uint32_t gSDFNumObjects = 0;
 
 typedef struct UpdateSDFVolumeTextureAtlasConstants
 {
-    ivec3 mSourceAtlasVolumeMinCoord;
-    ivec3 mSourceDimensionSize;
-    ivec3 mSourceAtlasVolumeMaxCoord;
+    ivec4 mSourceAtlasVolumeMinCoord;
+    ivec4 mSourceDimensionSize;
+    ivec4 mSourceAtlasVolumeMaxCoord;
 } UpdateSDFVolumeTextureAtlasConstants;
 
 struct ASMCpuSettings
@@ -1054,7 +1054,7 @@ float             gGaussianBlurSigma[2] = { 1.0f, 1.0f };
 QuadDataUniform gQuadUniformData;
 MeshInfoStruct  gMeshInfoData[MESH_COUNT] = {};
 
-PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
+PerFrameVBConstantsData gVBConstants[gDataBufferCount] = {};
 
 vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 
@@ -4955,7 +4955,7 @@ public:
         BufferLoadDesc vbConstantUBDesc = {};
         vbConstantUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         vbConstantUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+        vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstantsData);
         vbConstantUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
         vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
         vbConstantUBDesc.pData = NULL;
@@ -6332,7 +6332,7 @@ public:
         DispatchParams dispatchList[8] = {};
         int            dispatchCount = 0;
 
-        vec3 lightDir = normalize(-gLightUniformData.mLightDir);
+        vec3 lightDir = normalize(-gLightUniformData.mLightDir.getXYZ());
         mat4 viewProject = gCameraUniformData.mViewProject.mCamera;
 
         vec4      lightProjection = viewProject * vec4(lightDir, 0.0f);
@@ -6545,10 +6545,10 @@ public:
         memcpy(updateDesc.pMappedData, node->mSDFVolumeData->mSDFVolumeList, arrlen(node->mSDFVolumeData->mSDFVolumeList) * sizeof(float));
         endUpdateResource(&updateDesc);
 
-        gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMinCoord = node->mAtlasAllocationCoord;
-        gUpdateSDFVolumeTextureAtlasConstants.mSourceDimensionSize = node->mSDFVolumeData->mSDFVolumeSize;
+        gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMinCoord = ivec4(node->mAtlasAllocationCoord.get128());
+        gUpdateSDFVolumeTextureAtlasConstants.mSourceDimensionSize = ivec4(node->mSDFVolumeData->mSDFVolumeSize.get128());
         gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMaxCoord =
-            node->mAtlasAllocationCoord + (node->mSDFVolumeData->mSDFVolumeSize - ivec3(1));
+            ivec4((node->mAtlasAllocationCoord + (node->mSDFVolumeData->mSDFVolumeSize - ivec3(1))).get128());
 
         BufferUpdateDesc meshSDFConstantUpdate = { pBufferUpdateSDFVolumeTextureAtlasConstants[gFrameIndex] };
 
@@ -6887,7 +6887,7 @@ public:
         gLightUniformData.mLightViewProj = lightProjMat * lightView;
         gLightUniformData.mLightColor = vec4(1, 1, 1, 1);
         gLightUniformData.mLightUpVec = transpose(lightView)[1];
-        gLightUniformData.mLightDir = newLightDir;
+        gLightUniformData.mLightDir = vec4(newLightDir, 0.0f);
 
         const float lightSourceAngle = clamp(gLightCpuSettings.mSourceAngle, 0.001f, 4.0f) * PI / 180.0f;
         gLightUniformData.mTanLightAngleAndThresholdValue =
@@ -8187,7 +8187,7 @@ public:
             {
                 params[0].pName = "SDFVolumeDataBuffer";
                 params[0].ppBuffers = &pBufferSDFVolumeData[i];
-                params[1].pName = "UpdateSDFVolumeTextureAtlasCB";
+                params[1].pName = "updateSDFVolumeAtlas";
                 params[1].ppBuffers = &pBufferUpdateSDFVolumeTextureAtlasConstants[i];
                 updateDescriptorSet(pRenderer, i, pDescriptorSetUpdateSDFVolumeTextureAtlas[1], 2, params);
             }
@@ -8286,7 +8286,7 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; i++)
             {
-                params[2].pName = "SSSUniformData";
+                params[2].pName = "SSSUniform";
                 params[2].ppBuffers = &pBufferSSSUniform[i];
                 params[2].mCount = 1;
 
