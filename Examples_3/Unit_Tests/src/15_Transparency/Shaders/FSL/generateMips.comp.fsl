@@ -30,16 +30,17 @@ RES(RTex2D(float3), Source, UPDATE_FREQ_PER_DRAW, u0, binding = 0);
 RES(WTex2D(float3), Destination, UPDATE_FREQ_PER_DRAW, u1, binding = 1);
 #endif
 
-PUSH_CONSTANT(RootConstant, b0)
+STRUCT(RootConstantData)
 {
 	DATA(uint2, MipSize, None);
 };
+RES(ROOT_CONSTANT(RootConstantData), RootConstant, UPDATE_FREQ_NONE, b0, binding = 0);
 
 NUM_THREADS(16, 16, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) id) 
 {    
 	INIT_MAIN;
-	if (id.x < Get(MipSize).x && id.y < Get(MipSize).y)
+	if (id.x < RootConstant.MipSize.x && id.y < RootConstant.MipSize.y)
 	{
 		float3 color = f3(0.0f);
 		UNROLL for (int x = 0; x < 2; ++x)
@@ -47,16 +48,16 @@ void CS_MAIN( SV_DispatchThreadID(uint3) id)
 			UNROLL for (int y = 0; y < 2; ++y)
 			{
 #if FT_MULTIVIEW
-				color += LoadRWTex3D(Get(Source), uint3(id.xy * 2 + uint2(x, y), id.z)).rgb;
+				color += LoadRWTex3D(Source, uint3(id.xy * 2 + uint2(x, y), id.z)).rgb;
 #else
-				color += LoadRWTex2D(Get(Source), id.xy * 2 + uint2(x, y)).rgb;
+				color += LoadRWTex2D(Source, id.xy * 2 + uint2(x, y)).rgb;
 #endif
 			}
 		}
 #if FT_MULTIVIEW
-		Write3D(Get(Destination), id.xyz, color * 0.25f);
+		Write3D(Destination, id.xyz, color * 0.25f);
 #else
-		Write2D(Get(Destination), id.xy, color * 0.25f);
+		Write2D(Destination, id.xy, color * 0.25f);
 #endif
 	}
 	RETURN();

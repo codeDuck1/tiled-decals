@@ -53,6 +53,7 @@
 
 # Pycharm IDE files
 **.idea
+**.bak
 
 # Android build artifacts
 Examples_3/Unit_Tests/Android_VisualStudio2017/Android-*

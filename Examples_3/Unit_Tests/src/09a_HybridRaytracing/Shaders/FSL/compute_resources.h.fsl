@@ -50,7 +50,7 @@ RES(ByteBuffer, vertexNormal,                   UPDATE_FREQ_NONE, t8, binding = 
 RES(ByteBuffer, vertexTangent,                  UPDATE_FREQ_NONE, t9, binding = 11);
 
 // UPDATE_FREQ_PER_FRAME
-CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 13)
+STRUCT(cameraUniformBlockData)
 {
     DATA(float4x4, View, None);
     DATA(float4x4, Project, None);
@@ -65,12 +65,14 @@ CBUFFER(cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 13)
 	DATA(float, mFarNear, None);
 	DATA(float2, mTwoOverRes, None);
 };
+RES(CBUFFER(cameraUniformBlockData), cameraUniformBlock, UPDATE_FREQ_PER_FRAME, b0, binding = 13);
 
-CBUFFER(cbPerPass, UPDATE_FREQ_PER_FRAME, b1, binding = 14)
+STRUCT(cbPerPassData)
 {
 	DATA(float4, rtSize, None);
 	DATA(float4, lightDir, None);
 };
+RES(CBUFFER(cbPerPassData), cbPerPass, UPDATE_FREQ_PER_FRAME, b1, binding = 14);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t25, binding = 25);

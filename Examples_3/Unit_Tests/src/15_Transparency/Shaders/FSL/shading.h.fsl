@@ -30,22 +30,22 @@
 
 float4 Shade(uint matID, float2 uv, float3 worldPos, float3 normal, uint ViewID)
 {
-	float nDotl = dot(normal, -Get(lightDirection).xyz);
-	Material mat = Get(Materials)[matID];
+	float nDotl = dot(normal, -LightUniformBlock.lightDirection.xyz);
+	Material mat = MaterialUniform.Materials[matID];
 	float4 matColor = f4(0);
 	uint index = mat.AlbedoTexID;
 	BeginNonUniformResourceIndex(index, MAX_NUM_TEXTURES);
-		matColor = (mat.TextureFlags & 1) > 0 ? SampleTex2D(Get(MaterialTextures)[index], Get(LinearSampler), uv) : mat.Color;
+		matColor = (mat.TextureFlags & 1) > 0 ? SampleTex2D(MaterialTextures[index], LinearSampler, uv) : mat.Color;
 	EndNonUniformResourceIndex();
-	float3 viewVec = normalize(worldPos - Get(camPosition).xyz);
+	float3 viewVec = normalize(worldPos - CameraUniform.Position.xyz);
 	if (nDotl < 0.05f)
 		nDotl = 0.05f;//set as ambient color
-	float3 diffuse = Get(lightColor).xyz * matColor.xyz * nDotl;
-	float3 specular = Get(lightColor).xyz * pow(saturate(dot(reflect(-Get(lightDirection).xyz, normal), viewVec)), SPECULAR_EXP);
+	float3 diffuse = LightUniformBlock.lightColor.xyz * matColor.xyz * nDotl;
+	float3 specular = LightUniformBlock.lightColor.xyz * pow(saturate(dot(reflect(-LightUniformBlock.lightDirection.xyz, normal), viewVec)), SPECULAR_EXP);
 	float3 finalColor = saturate(diffuse + specular * 0.5f);
 
 #if USE_SHADOWS != 0
-	float4 shadowMapPos = mul(Get(lightViewProj), float4(worldPos, 1.0f));
+	float4 shadowMapPos = mul(LightUniformBlock.lightViewProj, float4(worldPos, 1.0f));
 	shadowMapPos.y = -shadowMapPos.y;
 	shadowMapPos.xy = (shadowMapPos.xy + 1.0f) * 0.5f;
 	if (clamp(shadowMapPos.x, 0.01f, 0.99f) == shadowMapPos.x &&

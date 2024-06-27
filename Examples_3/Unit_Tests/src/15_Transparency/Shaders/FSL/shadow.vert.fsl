@@ -42,12 +42,12 @@ VSOutput VS_MAIN( VSInput In, SV_InstanceID(uint) InstanceID)
 	INIT_MAIN;
 	VSOutput Out;
 
-	uint instanceID = InstanceID + Get(baseInstance);
-	float4 pos = mul(Get(objectInfo)[instanceID].toWorld, In.Position);
+	uint instanceID = InstanceID + DrawInfoRootConstant.baseInstance;
+	float4 pos = mul(ObjectUniformBlock.objectInfo[instanceID].toWorld, In.Position);
 #if FT_MULTIVIEW
-	Out.Position = mul(Get(camViewProj)[0], pos);
+	Out.Position = mul(CameraUniform.ViewProj[0], pos);
  #else
-	Out.Position = mul(Get(camViewProj), pos);
+	Out.Position = mul(CameraUniform.ViewProj, pos);
  #endif
 	
 	RETURN(Out);

@@ -98,7 +98,7 @@ float3 calculateIllumination(
 	float NoV,
 	float3 camPos, float esmControl,
 	float3 normalizedDirToLight, float4 posLS, float3 position,
-	Tex2D(float) shadowMap,
+	Tex2D(float) pShadowMap,
 	float3 albedo,
 	float3 specularColor,
 	float Roughness,
@@ -134,7 +134,7 @@ float3 calculateIllumination(
 			float2 offset = float2(shadowSamples[i * 2], shadowSamples[i * 2 + 1]);
 			offset = float2(offset.x * c + offset.y * s, offset.x * -s + offset.y * c);
 			offset *= shadowFilterSize;
-			float shadowMapValue = SampleLvlTex2D(shadowMap, sh, posLS.xy + offset, 0).x;
+			float shadowMapValue = SampleLvlTex2D(pShadowMap, sh, posLS.xy + offset, 0).x;
 			shadowFactor += (shadowMapValue < posLS.z - 0.002f ? 0.0f : 1.0f);
 		}
 		shadowFactor *= NUM_SHADOW_SAMPLES_INV;
@@ -142,7 +142,7 @@ float3 calculateIllumination(
 		// ESM
 		float2 HalfGaps = float2(0.00048828125, 0.00048828125);
 		posLS.xy += HalfGaps;
-		shadowFactor = calcESMShadowFactor(posLS, shadowMap, sh, esmControl);
+		shadowFactor = calcESMShadowFactor(posLS, pShadowMap, sh, esmControl);
 #endif
 	}
 

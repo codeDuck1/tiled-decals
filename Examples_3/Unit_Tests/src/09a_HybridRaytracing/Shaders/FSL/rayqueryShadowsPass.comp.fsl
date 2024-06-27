@@ -37,19 +37,19 @@ NUM_THREADS(8, 8, 1)
 void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 {
     INIT_MAIN;
-    if (tid.x >= Get(rtSize).x || tid.y >= Get(rtSize).y)
+    if (tid.x >= cbPerPass.rtSize.x || tid.y >= cbPerPass.rtSize.y)
     {
         RETURN();
     }
 
-    uint2 launchDim = uint2(Get(rtSize).xy);
+    uint2 launchDim = uint2(cbPerPass.rtSize.xy);
 
     float2 dims = float2(launchDim);
 
     float2 d = ((float2(tid) / dims) * 2.f - 1.f);
     d.y *= -1;
 
-    float depth = LoadTex2D(Get(depthBuffer), NO_SAMPLER, tid.xy, 0).x;
+    float depth = LoadTex2D(depthBuffer, NO_SAMPLER, tid.xy, 0).x;
 
     // calculate normal from the visibility buffer
     uint primitiveID = 0;
@@ -71,16 +71,16 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
     CalcDerivsAndInterpolate(pos0, pos1, pos2, indices, screenPos, interpolatedW, zVal, derivatives, results);
     float3 normal = GetInterpolatedNormal(indices, derivatives);
 
-    float2 uv = float2(tid.xy) * Get(rtSize).zw;
+    float2 uv = float2(tid.xy) * cbPerPass.rtSize.zw;
 
     // get world position from depth
     float4 clipPos = float4(2 * uv - 1, depth, 1);
     clipPos.y = -clipPos.y;
 
-    float4 worldPos = mul(Get(InvViewProject), clipPos);
+    float4 worldPos = mul(cameraUniformBlock.InvViewProject, clipPos);
     worldPos.xyz /= worldPos.w;
 
-    float3 rayDir = Get(lightDir).xyz;
+    float3 rayDir = cbPerPass.lightDir.xyz;
 
     // offset to avoid selfshadows
     worldPos.xyz += 5 * normal;
@@ -95,7 +95,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
     const RayTraversalFlags traversalFlags =
         RAY_TRAVERSAL_FLAG_USE_SHARED_STACK | RAY_TRAVERSAL_FLAG_NO_AABB_GEOMETRY | RAY_TRAVERSAL_FLAG_NO_AABB_INSTANCE;
 
-    RayQueryAnyHit(Get(gRtScene), traversalFlags, RAY_FLAG_SKIP_AABB, shadowRay, 0xFF, shadowHit);
+    RayQueryAnyHit(gRtScene, traversalFlags, RAY_FLAG_SKIP_AABB, shadowRay, 0xFF, shadowHit);
 
     LOOP RayQueryBeginForEachCandidate(shadowHit)
     {
@@ -104,27 +104,27 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
             uint   triangleIndex = RayQueryCandidatePrimitiveIndex(shadowHit);
             float2 barycentricCoords = RayQueryCandidateBarycentrics(shadowHit);
             uint   geometryIndex = RayQueryCandidateGeometryIndex(shadowHit);
-            uint   indexOffset = LoadByte(Get(indexOffsets), geometryIndex << 2);
+            uint   indexOffset = LoadByte(indexOffsets, geometryIndex << 2);
 
             // Barycentric coordinates sum to one
             float3 uvw;
             uvw.yz = barycentricCoords;
             uvw.x = 1.0f - uvw.y - uvw.z;
 
-            uint4 i012 = LoadByte4(Get(indexBuffers), ((3 * triangleIndex + indexOffset) << 2));
+            uint4 i012 = LoadByte4(indexBuffers, ((3 * triangleIndex + indexOffset) << 2));
             uint  i0 = i012[0];
             uint  i1 = i012[1];
             uint  i2 = i012[2];
 
-            float2 uv012[3] = { unpack2Floats(LoadByte(Get(vertexTexCoord), i0 << 2)),
-                                unpack2Floats(LoadByte(Get(vertexTexCoord), i1 << 2)),
-                                unpack2Floats(LoadByte(Get(vertexTexCoord), i2 << 2)) };
+            float2 uv012[3] = { unpack2Floats(LoadByte(vertexTexCoord, i0 << 2)),
+                                unpack2Floats(LoadByte(vertexTexCoord, i1 << 2)),
+                                unpack2Floats(LoadByte(vertexTexCoord, i2 << 2)) };
 
             float2 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
             float alpha;
             BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
-            alpha = SampleLvlTex2D(Get(diffuseMaps)[geometryIndex], Get(textureSampler), uv, 0).a;
+            alpha = SampleLvlTex2D(diffuseMaps[geometryIndex], textureSampler, uv, 0).a;
             EndNonUniformResourceIndex();
 
             if (alpha > 0.5)
@@ -146,10 +146,10 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
             collision = collision && bool(counter);
             counter += float(collision);
             counter -= 0.0000001;
-            Write2D(Get(outputShadowRT), tid.xy, 1.0f - float(collision));
+            Write2D(outputShadowRT, tid.xy, 1.0f - float(collision));
         }
     #endif
 
-    Write2D(Get(outputShadowRT), tid.xy, float(!RayQueryIsHit(shadowHit)));
+    Write2D(outputShadowRT, tid.xy, float(!RayQueryIsHit(shadowHit)));
     RETURN();
 }

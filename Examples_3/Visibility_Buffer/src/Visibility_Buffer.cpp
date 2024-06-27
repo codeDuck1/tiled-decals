@@ -318,10 +318,10 @@ const uint32_t gNumGeomSets = NUM_GEOMETRY_SETS;
 struct PerFrameData
 {
     // Stores the camera/eye position in object space for cluster culling
-    vec3                gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
-    PerFrameConstants   gPerFrameUniformData = {};
-    PerFrameVBConstants gPerFrameVBUniformData = {};
-    UniformDataSkybox   gUniformDataSky;
+    vec3                    gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
+    PerFrameConstantsData   gPerFrameUniformData = {};
+    PerFrameVBConstantsData gPerFrameVBUniformData = {};
+    UniformDataSkybox       gUniformDataSky;
 };
 
 /************************************************************************/
@@ -3034,7 +3034,7 @@ public:
         /************************************************************************/
         // Per Frame Constant Buffers
         /************************************************************************/
-        uint64_t       size = sizeof(PerFrameConstants);
+        uint64_t       size = sizeof(PerFrameConstantsData);
         BufferLoadDesc ubDesc = {};
         ubDesc.mDesc.mSize = size;
         ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -3049,7 +3049,7 @@ public:
             addResource(&ubDesc, NULL);
         }
 
-        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstantsData);
         ubDesc.mDesc.pName = "PerFrameVBConstants Uniform Buffer Desc";
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {

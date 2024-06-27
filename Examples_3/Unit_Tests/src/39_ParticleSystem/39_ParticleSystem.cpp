@@ -157,9 +157,9 @@ bool gAsyncComputeEnabled = DEFAULT_ASYNC_COMPUTE;
 struct PerFrameData
 {
     // Stores the camera/eye position in object space for cluster culling
-    vec3                gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
-    PerFrameConstants   gPerFrameUniformData = {};
-    PerFrameVBConstants gPerFrameVBUniformData = {};
+    vec3                    gEyeObjectSpace[NUM_CULLING_VIEWPORTS] = {};
+    PerFrameConstantsData   gPerFrameUniformData = {};
+    PerFrameVBConstantsData gPerFrameVBUniformData = {};
 
     uint32_t gDrawCount[NUM_GEOMETRY_SETS] = {};
 };
@@ -1677,7 +1677,7 @@ public:
                 vbShadeParamsPerFrame[5].pName = "filteredIndexBuffer";
                 vbShadeParamsPerFrame[5].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
 
-                vbShadeParamsPerFrame[6].pName = "ParticleConstantBufferData";
+                vbShadeParamsPerFrame[6].pName = "ParticleConstantBuffer";
                 vbShadeParamsPerFrame[6].ppBuffers = &pParticleConstantBuffer[i];
 
                 vbShadeParamsPerFrame[7].pName = "ParticlesDataBuffer";
@@ -2358,7 +2358,7 @@ public:
         /************************************************************************/
         // Per Frame Constant Buffers
         /************************************************************************/
-        uint64_t       size = sizeof(PerFrameConstants);
+        uint64_t       size = sizeof(PerFrameConstantsData);
         BufferLoadDesc ubDesc = {};
         ubDesc.mDesc.mSize = size;
         ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -2373,7 +2373,7 @@ public:
             addResource(&ubDesc, NULL);
         }
 
-        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+        ubDesc.mDesc.mSize = sizeof(PerFrameVBConstantsData);
         ubDesc.mDesc.pName = "PerFrameVBConstants Uniform Buffer Desc";
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -2448,7 +2448,7 @@ public:
         pParticleSystemConstantData[currentFrameIdx].ResetParticles = gJustLoaded ? 1 : 0;
         pParticleSystemConstantData[currentFrameIdx].Time = gCurrTime;
         pParticleSystemConstantData[currentFrameIdx].ParticleSetCount = MAX_PARTICLE_SET_COUNT;
-        pParticleSystemConstantData[currentFrameIdx].SeekPosition = float3(firefliesX, firefliesY, firefliesZ);
+        pParticleSystemConstantData[currentFrameIdx].SeekPosition = float4(firefliesX, firefliesY, firefliesZ, 1.0f);
 #if defined(AUTOMATED_TESTING)
         pParticleSystemConstantData[currentFrameIdx].Seed = INT_MAX / 2;
         pParticleSystemConstantData[currentFrameIdx].TimeDelta = 1.0f / 30.0f;

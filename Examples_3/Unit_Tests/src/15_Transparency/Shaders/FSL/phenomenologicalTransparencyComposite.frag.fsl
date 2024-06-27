@@ -57,16 +57,16 @@ float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
 	float4 Out;
-	float4 modulationAndDiffusion = SampleTex2DArray(Get(ModulationTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
+	float4 modulationAndDiffusion = SampleTex2DArray(ModulationTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
 	float3 modulation = modulationAndDiffusion.rgb;
 
 	if (MinComponent(modulation) == 1.0f)
 	{
-		Out = SampleTex2DArray(Get(BackgroundTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
+		Out = SampleTex2DArray(BackgroundTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
 		RETURN(Out);
 	}
 
-	float4 accumulation = SampleTex2DArray(Get(AccumulationTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
+	float4 accumulation = SampleTex2DArray(AccumulationTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
 
 	// Handle overflow
 	if (isinf(accumulation.a))
@@ -79,7 +79,7 @@ float4 PS_MAIN( VSOutput In )
 	accumulation.rgb *= 0.5f + max(modulation, epsilon) / (2.0f * max(epsilon, MaxComponent(modulation)));
 
 #if PT_USE_REFRACTION != 0
-	float2 delta = 3.0f * SampleTex2DArray(Get(RefractionTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID))).xy * (1.0f / 8.0f);
+	float2 delta = 3.0f * SampleTex2DArray(RefractionTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID))).xy * (1.0f / 8.0f);
 #else
 	float2 delta = f2(0.0f);
 #endif
@@ -91,7 +91,7 @@ float4 PS_MAIN( VSOutput In )
 	float diffusion2 = modulationAndDiffusion.a * pixelDiffusion2;
 	if (diffusion2 > 0)
 	{
-		int2 backgroundSize = GetDimensions(Get(BackgroundTexture), NO_SAMPLER).xy;
+		int2 backgroundSize = GetDimensions(BackgroundTexture, NO_SAMPLER).xy;
 
 		float kernelRadius = min(sqrt(diffusion2), 32.0f) * 2.0f;
 		float mipLevel = max(log(kernelRadius) / log(2.0f), 0.0f);
@@ -99,19 +99,19 @@ float4 PS_MAIN( VSOutput In )
 			mipLevel = 0.0f;
 
 		float2 offset = pow(2.0f, mipLevel) / float2(backgroundSize);
-		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.5f;
-		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta - offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(offset.x, -offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(In.UV.xy + delta + float2(-offset.x, offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(In.UV.xy + delta, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.5f;
+		background += SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(In.UV.xy + delta + offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(In.UV.xy + delta - offset, VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(In.UV.xy + delta + float2(offset.x, -offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(In.UV.xy + delta + float2(-offset.x, offset.y), VR_VIEW_ID(In.ViewID)), mipLevel).rgb * 0.125f;
 	}
 	else
 	{
 #endif
 #if PT_USE_REFRACTION != 0
-	background = SampleLvlTex2DArray(Get(BackgroundTexture), Get(LinearSampler), float3(clamp(delta + In.UV.xy, 0.001f, 0.999f), VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
+	background = SampleLvlTex2DArray(BackgroundTexture, LinearSampler, float3(clamp(delta + In.UV.xy, 0.001f, 0.999f), VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
 #else
-	background = SampleLvlTex2DArray(Get(BackgroundTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
+	background = SampleLvlTex2DArray(BackgroundTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)), 0.0f).rgb;
 #endif
 #if PT_USE_DIFFUSION != 0
 	}
@@ -134,16 +134,16 @@ float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
 	float4 Out;
-	float4 modulationAndDiffusion = SampleTex2D(Get(ModulationTexture), Get(PointSampler), In.UV.xy);
+	float4 modulationAndDiffusion = SampleTex2D(ModulationTexture, PointSampler, In.UV.xy);
 	float3 modulation = modulationAndDiffusion.rgb;
 
 	if (MinComponent(modulation) == 1.0f)
 	{
-		Out = SampleTex2D(Get(BackgroundTexture), Get(PointSampler), In.UV.xy);
+		Out = SampleTex2D(BackgroundTexture, PointSampler, In.UV.xy);
 		RETURN(Out);
 	}
 
-	float4 accumulation = SampleTex2D(Get(AccumulationTexture), Get(PointSampler), In.UV.xy);
+	float4 accumulation = SampleTex2D(AccumulationTexture, PointSampler, In.UV.xy);
 
 	// Handle overflow
 	if (isinf(accumulation.a))
@@ -156,7 +156,7 @@ float4 PS_MAIN( VSOutput In )
 	accumulation.rgb *= 0.5f + max(modulation, epsilon) / (2.0f * max(epsilon, MaxComponent(modulation)));
 
 #if PT_USE_REFRACTION != 0
-	float2 delta = 3.0f * SampleTex2D(Get(RefractionTexture), Get(PointSampler), In.UV.xy).xy * (1.0f / 8.0f);
+	float2 delta = 3.0f * SampleTex2D(RefractionTexture, PointSampler, In.UV.xy).xy * (1.0f / 8.0f);
 #else
 	float2 delta = f2(0.0f);
 #endif
@@ -168,7 +168,7 @@ float4 PS_MAIN( VSOutput In )
 	float diffusion2 = modulationAndDiffusion.a * pixelDiffusion2;
 	if (diffusion2 > 0)
 	{
-		int2 backgroundSize = GetDimensions(Get(BackgroundTexture), NO_SAMPLER);
+		int2 backgroundSize = GetDimensions(BackgroundTexture, NO_SAMPLER);
 
 		float kernelRadius = min(sqrt(diffusion2), 32.0f) * 2.0f;
 		float mipLevel = max(log(kernelRadius) / log(2.0f), 0.0f);
@@ -176,19 +176,19 @@ float4 PS_MAIN( VSOutput In )
 			mipLevel = 0.0f;
 
 		float2 offset = pow(2.0f, mipLevel) / float2(backgroundSize);
-		background += SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), In.UV.xy + delta, mipLevel).rgb * 0.5f;
-		background += SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), In.UV.xy + delta + offset, mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), In.UV.xy + delta - offset, mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), In.UV.xy + delta + float2(offset.x, -offset.y), mipLevel).rgb * 0.125f;
-		background += SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), In.UV.xy + delta + float2(-offset.x, offset.y), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2D(BackgroundTexture, LinearSampler, In.UV.xy + delta, mipLevel).rgb * 0.5f;
+		background += SampleLvlTex2D(BackgroundTexture, LinearSampler, In.UV.xy + delta + offset, mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2D(BackgroundTexture, LinearSampler, In.UV.xy + delta - offset, mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2D(BackgroundTexture, LinearSampler, In.UV.xy + delta + float2(offset.x, -offset.y), mipLevel).rgb * 0.125f;
+		background += SampleLvlTex2D(BackgroundTexture, LinearSampler, In.UV.xy + delta + float2(-offset.x, offset.y), mipLevel).rgb * 0.125f;
 	}
 	else
 	{
 #endif
 #if PT_USE_REFRACTION != 0
-	background = SampleLvlTex2D(Get(BackgroundTexture), Get(LinearSampler), clamp(delta + In.UV.xy, 0.001f, 0.999f), 0.0f).rgb;
+	background = SampleLvlTex2D(BackgroundTexture, LinearSampler, clamp(delta + In.UV.xy, 0.001f, 0.999f), 0.0f).rgb;
 #else
-	background = SampleLvlTex2D(Get(BackgroundTexture), Get(PointSampler), In.UV.xy, 0.0f).rgb;
+	background = SampleLvlTex2D(BackgroundTexture, PointSampler, In.UV.xy, 0.0f).rgb;
 #endif
 #if PT_USE_DIFFUSION != 0
 	}

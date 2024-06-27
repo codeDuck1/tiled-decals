@@ -21,7 +21,8 @@
 	#define STATIC static
 	#define STRUCT(NAME) struct NAME
 	#define DATA(TYPE, NAME, SEM) TYPE NAME
-	#define CBUFFER(NAME, REG, FREQ, BINDING) struct NAME
+	#define RES(RESOURCE, NANE, FREQ, REGISTER, BINDING) 
+	#define CBUFFER(NAME) struct NAME
 	#define f4x4 mat4
 	#define uint uint32_t
 #endif
@@ -70,7 +71,7 @@ STRUCT(LightData)
 	DATA(float4, color,    None);
 };
 
-CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
+STRUCT(PerFrameConstantsData)
 {
 	DATA(float4,            camPos,                                  None);
 	DATA(float4,            lightDir,                                None);
@@ -83,6 +84,8 @@ CBUFFER(PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0)
 	DATA(uint,              specularQuality,                         None);
 	DATA(WindConstants,     windData,                                None);
 };
+RES(CBUFFER(PerFrameConstantsData), PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
+
 
 #include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
 

@@ -20,7 +20,7 @@ void CS_MAIN(SV_DispatchThreadID(uint3) threadID)
 {
 	INIT_MAIN;
 
-	AtomicStore(Get(lightClustersCount)[LIGHT_CLUSTER_COUNT_POS(threadID.x, threadID.y)], 0);
+	AtomicStore(lightClustersCount[LIGHT_CLUSTER_COUNT_POS(threadID.x, threadID.y)], 0);
 
 	RETURN();
 }

@@ -22,10 +22,11 @@
  * under the License.
 */
 
-PUSH_CONSTANT(RootConstant, b0)
+STRUCT(RootConstant)
 {
-	DATA(float, aspect, None);
+    DATA(float, aspect, None);
 };
+RES(ROOT_CONSTANT(RootConstant), uRootConstant, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
 
 STRUCT(InstanceData)
 {
@@ -56,10 +57,10 @@ VSOutput VS_MAIN( VsIn In, SV_InstanceID(uint) instanceId)
 	VSOutput Out;
     float x = float(int(In.position) / 2);
     float y = float(fmod(In.position, 2.0));
-    float4 posScale   = Get(instanceBuffer)[instanceId].posScale;
-    float4 colorIndex = Get(instanceBuffer)[instanceId].colorIndex;
+    float4 posScale   = instanceBuffer[instanceId].posScale;
+    float4 colorIndex = instanceBuffer[instanceId].colorIndex;
     Out.pos.x = posScale.x + (x-0.5f) * posScale.z;
-    Out.pos.y = posScale.y + (y-0.5f) * posScale.z * Get(aspect);
+    Out.pos.y = posScale.y + (y-0.5f) * posScale.z * uRootConstant.aspect;
     Out.pos.z = 0.0f;
     Out.pos.w = 1.0f;
     Out.uv    = float2((x + colorIndex.w)/8.0,1.0-y);

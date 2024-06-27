@@ -881,7 +881,7 @@ public:
         rootDesc.ppStaticSamplerNames = pStaticSamplers;
         rootDesc.ppStaticSamplers = &pLinearClampSampler;
         addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-        gAspectRootConstantIndex = getDescriptorIndexFromName(pRootSignature, "RootConstant");
+        gAspectRootConstantIndex = getDescriptorIndexFromName(pRootSignature, "uRootConstant");
     }
 
     void removeRootSignatures() { removeRootSignature(pRenderer, pRootSignature); }

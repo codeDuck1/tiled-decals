@@ -86,9 +86,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	INIT_MAIN;
 	// Load Visibility Buffer raw packed float4 data from render target
 #if(SAMPLE_COUNT > 1)
-	float4 visRaw = LoadTex2DMS(Get(vbTex), Get(depthSampler), uint2(In.position.xy), i);
+	float4 visRaw = LoadTex2DMS(vbTex, depthSampler, uint2(In.position.xy), i);
 #else
-	float4 visRaw = LoadTex2D(Get(vbTex), Get(depthSampler), uint2(In.position.xy), 0);
+	float4 visRaw = LoadTex2D(vbTex, depthSampler, uint2(In.position.xy), 0);
 #endif
 	// Unpack float4 render target data into uint to extract data
 	uint geomSetPrimID = packUnorm4x8(visRaw);
@@ -106,26 +106,26 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	uint triIdx1 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 1;
 	uint triIdx2 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 2;
 
-	uint index0 = LoadByte(Get(filteredIndexBuffer), triIdx0 << 2);
-	uint index1 = LoadByte(Get(filteredIndexBuffer), triIdx1 << 2);
-	uint index2 = LoadByte(Get(filteredIndexBuffer), triIdx2 << 2);
+	uint index0 = LoadByte(filteredIndexBuffer, triIdx0 << 2);
+	uint index1 = LoadByte(filteredIndexBuffer, triIdx1 << 2);
+	uint index2 = LoadByte(filteredIndexBuffer, triIdx2 << 2);
 
-	uint materialID = Get(indirectDataBuffer)[index0];
-	MeshConstants meshConstant = Get(meshConstantsBuffer)[materialID];
+	uint materialID = indirectDataBuffer[index0];
+	MeshConstants meshConstant = meshConstantsBuffer[materialID];
 
 	// Load vertex data of the 3 vertices
-	float3 v0pos = asfloat(LoadByte4(Get(vertexPos), index0 * 12)).xyz;
-	float3 v1pos = asfloat(LoadByte4(Get(vertexPos), index1 * 12)).xyz;
-	float3 v2pos = asfloat(LoadByte4(Get(vertexPos), index2 * 12)).xyz;
+	float3 v0pos = asfloat(LoadByte4(vertexPos, index0 * 12)).xyz;
+	float3 v1pos = asfloat(LoadByte4(vertexPos, index1 * 12)).xyz;
+	float3 v2pos = asfloat(LoadByte4(vertexPos, index2 * 12)).xyz;
 
 	// Transform positions to clip space
-	float4 pos0 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v0pos, 1.0f));
-	float4 pos1 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v1pos, 1.0f));
-	float4 pos2 = mul(Get(transform)[VIEW_CAMERA].mvp.mat, float4(v2pos, 1.0f));
+	float4 pos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v0pos, 1.0f));
+	float4 pos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v1pos, 1.0f));
+	float4 pos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(v2pos, 1.0f));
 
 	// Compute partial derivatives and baycentric coordinates.
 	// This is necessary to interpolate triangle attributes per pixel.
-	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.screenPos, Get(twoOverRes));
+	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.screenPos, PerFrameConstants.twoOverRes);
 
 	// Interpolated 1/w (one_over_w) for all three vertices of the triangle
 	// using the barycentric coordinates and the delta vector
@@ -133,36 +133,36 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	// Reconstruct the Z value at this screen point performing only the necessary matrix * vector multiplication
 	// operations that involve computing Z
-	float z = w * getElem(Get(transform)[VIEW_CAMERA].projection.mat, 2, 2) + getElem(Get(transform)[VIEW_CAMERA].projection.mat, 3, 2);
+	float z = w * getElem(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat, 2, 2) + getElem(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat, 3, 2);
 
 	// Calculate the world position coordinates:
 	// First the projected coordinates at this point are calculated using In.screenPos and the computed Z value at this point.
 	// Then, multiplying the perspective projected coordinates by the inverse view-projection matrix (invVP) produces world coordinates
-	float3 wsPosition = mul(Get(transform)[VIEW_CAMERA].invVP.mat, float4(In.screenPos * w, z, w)).xyz;
+	float3 wsPosition = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4(In.screenPos * w, z, w)).xyz;
 
 
 	f3x2 texCoords = make_f3x2_cols(
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index0 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index1 << 2)) ,
-			unpack2Floats(LoadByte(Get(vertexTexCoord), index2 << 2)) 
+			unpack2Floats(LoadByte(vertexTexCoord, index0 << 2)) ,
+			unpack2Floats(LoadByte(vertexTexCoord, index1 << 2)) ,
+			unpack2Floats(LoadByte(vertexTexCoord, index2 << 2)) 
 	);
 
-	float4 wPos0 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos0);
-	float4 wPos1 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos1);
-	float4 wPos2 = mul(Get(transform)[VIEW_CAMERA].invVP.mat,pos2);
+	float4 wPos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat,pos0);
+	float4 wPos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat,pos1);
+	float4 wPos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat,pos2);
 
 #if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(Get(transform)[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
-	float3 positionDY = mul(Get(transform)[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
+	float3 positionDX = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
+	float3 positionDY = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
 
 	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,wsPosition,positionDX,positionDY,
-												Get(camPos).xyz);
+												camPos.xyz);
 #endif
 
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);
 	
-	float linearZ = linearizeDepth(z/w, Get(CameraPlane).x, Get(CameraPlane).y);
+	float linearZ = linearizeDepth(z/w, PerFrameConstants.CameraPlane.x, PerFrameConstants.CameraPlane.y);
 	float mip = pow(pow(linearZ, 0.9f) * 5.0f, 1.5f);
 	
 	float2 texCoordDX = results.dx * mip;
@@ -179,9 +179,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float4 diffuseColor;
 	float4 specularColor;
 	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapRG   = SampleGradTex2D(Get(normalMaps)[materialID],   Get(textureSampler), texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(Get(diffuseMaps)[materialID],  Get(textureSampler), texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(Get(specularMaps)[materialID], Get(textureSampler), texCoord, texCoordDX, texCoordDY);
+		normalMapRG   = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
+		diffuseColor  = SampleGradTex2D(diffuseMaps[materialID],  textureSampler, texCoord, texCoordDX, texCoordDY);
+		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	float3 reconstructedNormalMap;
@@ -190,9 +190,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	// NORMAL INTERPOLATION
 	float3x3 normals = make_f3x3_rows(
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index0 << 2))),
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index1 << 2))),
-		decodeDir(unpackUnorm2x16(LoadByte(Get(vertexNormal), index2 << 2)))
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index0 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index1 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(vertexNormal, index2 << 2)))
 	);
 	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
 	
@@ -208,17 +208,17 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
 
 	// Sample Diffuse color
-	float4 posLS = mul(Get(transform)[VIEW_SHADOW].mvp.mat, float4(wsPosition, 1.0f));
+	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, float4(wsPosition, 1.0f));
 	
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
 
 	float ao = 1.0f;
 
-	bool isTwoSided =  (geomSet == GEOMSET_ALPHA_CUTOUT) && (Get(meshConstantsBuffer)[materialID].twoSided == 1);
+	bool isTwoSided =  (geomSet == GEOMSET_ALPHA_CUTOUT) && (meshConstantsBuffer[materialID].twoSided == 1);
 	bool isBackFace = false;
 
-	float3 ViewVec = normalize(Get(camPos).xyz - wsPosition.xyz);
+	float3 ViewVec = normalize(PerFrameConstants.camPos.xyz - wsPosition.xyz);
 	
 	//if it is backface
 	//this should be < 0 but our mesh's edge normals are smoothed, badly
@@ -229,11 +229,11 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		isBackFace = true;
 	}
 
-	float3 HalfVec = normalize(ViewVec - normalize(Get(lightDir).xyz));
+	float3 HalfVec = normalize(ViewVec - normalize(PerFrameConstants.lightDir.xyz));
 	float3 ReflectVec = reflect(-ViewVec, normal);
 	float NoV = saturate(dot(normal, ViewVec));
 
-	float NoL = dot(normal, -normalize(Get(lightDir).xyz));	
+	float NoL = dot(normal, -normalize(PerFrameConstants.lightDir.xyz));	
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
@@ -243,7 +243,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 F0 = specularColor.xyz * 0.8;
 	float3 DiffuseColor = diffuseColor.xyz;
 	float shadowFactor = 1.0f;
-	float fLightingMode = saturate(float(Get(lightingMode)));
+	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 	shadedColor = calculateIllumination(
 		    normal,
@@ -252,44 +252,44 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			ReflectVec,
 			NoL,
 			NoV,
-			Get(camPos).xyz,
-			Get(esmControl),
-			normalize(Get(lightDir).xyz),
+			PerFrameConstants.camPos.xyz,
+			PerFrameConstants.esmControl,
+			normalize(PerFrameConstants.lightDir.xyz),
 			posLS,
 			wsPosition,
-			Get(shadowMap),
+			shadowMap,
 			DiffuseColor,
 			F0,
 			Roughness,
 			Metallic,			
-			Get(depthSampler),
+			depthSampler,
 			isBackFace,
 			fLightingMode,
 			shadowFactor);
 			
-	shadedColor = shadedColor * Get(lightColor).rgb * Get(lightColor).a * NoL * ao * 0.2;
+	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL * ao * 0.2;
 
 	// Find the light cluster for the current pixel
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
-	uint numLightsInCluster = Get(lightClustersCount)[clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT];
+	uint numLightsInCluster = lightClustersCount[clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT];
 
 	float currShadow = 1.0;
 
 	// Accumulate light contributions
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
-		uint lightId = Get(lightClusters)[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
+		uint lightId = lightClusters[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
 		
-		uint Bitfield = Get(BitfieldBuffer)[lightId];
-		ParticleData particle = Get(ParticlesDataBuffer)[lightId];
+		uint Bitfield = BitfieldBuffer[lightId];
+		ParticleData particle = ParticlesDataBuffer[lightId];
 		bool castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
 		
 		float3 pointLightPos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particle);
 		float3 fragToLight = wsPosition - pointLightPos;
 		float lightDistance = length(fragToLight);
 
-		float blinkFactor = castShadows ? 1.0 : clamp(sin((float(Get(Time)) + lightId) * 1.0) + 0.5, 0.0, 1.0);
-		float modulationFactor = sin(Get(Time) + (float(lightId) / LIGHT_COUNT) * 8 * PI);
+		float blinkFactor = castShadows ? 1.0 : clamp(sin((float(ParticleConstantBuffer.Time) + lightId) * 1.0) + 0.5, 0.0, 1.0);
+		float modulationFactor = sin(ParticleConstantBuffer.Time + (float(lightId) / LIGHT_COUNT) * 8 * PI);
 		modulationFactor = clamp(modulationFactor, -LIGHT_SIZE/3, LIGHT_SIZE/3);
 
 		float lightRadius = (GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadius + modulationFactor * 0.05) * blinkFactor;
@@ -308,7 +308,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		if (castShadows)
 		{
 			float lightDistanceNorm = (lightDistance - CAMERA_NEAR) / (CAMERA_FAR - CAMERA_NEAR);
-			float cubeDepth = 1.0 - SampleLvlTexCubeArray(Get(depthCube), Get(textureSampler), normalize(fragToLight), lightId).x;
+			float cubeDepth = 1.0 - SampleLvlTexCubeArray(depthCube, textureSampler, normalize(fragToLight), lightId).x;
 
 			float occluderDistance = (cubeDepth * (CAMERA_FAR - CAMERA_NEAR)) + CAMERA_NEAR;
 			// TODO: use a falloff curve instead of linear interpolation to better align with the light
@@ -320,7 +320,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 			/* TODO: SOFT SHADOWS
 			float4 shadowValue = float4(saturate(currShadow), 0, 0, 0);
-			float coarseDepth = (1.0 - SampleLvlTexCube(Get(coarseMaps)[k], Get(pointSampler), sampleDir, 0).x) * (CAMERA_FAR - CAMERA_NEAR) + CAMERA_NEAR;
+			float coarseDepth = (1.0 - SampleLvlTexCube(coarseMaps[k], pointSampler, sampleDir, 0).x) * (CAMERA_FAR - CAMERA_NEAR) + CAMERA_NEAR;
 			float occluderDistance = abs(length(fragToLight) - coarseDepth);
 
 			float dReceiverBlocker = occluderDistance;
@@ -347,7 +347,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		NoV,
 		pointLightPos,
 		lightColor.xyz,
-		Get(camPos).xyz,
+		PerFrameConstants.camPos.xyz,
 		normalize(fragToLight),
 		posLS,
 		wsPosition,
@@ -363,7 +363,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// TODO: Mask pixels that aren't affected by shadows
 	// Save shadow data
 	if (currShadow < 1.0)
-		Write2D(Get(shadowCollector), uint2(In.position.xy), saturate(currShadow));
+		Write2D(shadowCollector, uint2(In.position.xy), saturate(currShadow));
 
 	// Shaded + ambient color
 	float3 FinalColor = shadedColor + diffuseColor.xyz * 0.05;

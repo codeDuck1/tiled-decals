@@ -25,7 +25,7 @@ float4 PS_MAIN(PsIn In)
 {
 	INIT_MAIN;
 
-	float4 Out = SampleTexCube(Get(skyboxTex), Get(skyboxSampler), In.pos);
+	float4 Out = SampleTexCube(skyboxTex, skyboxSampler, In.pos);
 
     RETURN(Out);
 }

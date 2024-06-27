@@ -174,7 +174,7 @@ uint AOITAddrGen(uint3 addr3D, int3 dim)
 #ifdef AOIT_UNORDERED_ACCESS
 uint AOITAddrGenUAV(uint3 addr3D)
 {
-	int3 dim = GetDimensions(Get(AOITClearMaskUAV), NO_SAMPLER);
+	int3 dim = GetDimensions(AOITClearMaskUAV, NO_SAMPLER);
 	return AOITAddrGen(addr3D, dim);
 }
 #endif
@@ -182,7 +182,7 @@ uint AOITAddrGenUAV(uint3 addr3D)
 #ifdef AOIT_ORDERED_ACCESS
 uint AOITAddrGenSRV(uint3 addr3D)
 {
-    int3 dim = GetDimensions(Get(AOITClearMaskSRV), NO_SAMPLER);
+    int3 dim = GetDimensions(AOITClearMaskSRV, NO_SAMPLER);
     return AOITAddrGen(addr3D, dim);
 }
 #endif
@@ -200,7 +200,7 @@ void AOITLoadControlSurface(in(uint) data, inout(AOITControlSurface) surface)
 #ifdef AOIT_UNORDERED_ACCESS
 void AOITLoadControlSurfaceUAV(in(uint2) pixelAddr, in(uint) ViewID, inout(AOITControlSurface) surface)
 {
-	uint data = LoadRWTex3D(Get(AOITClearMaskUAV), uint3(pixelAddr, ViewID)).r;
+	uint data = LoadRWTex3D(AOITClearMaskUAV, uint3(pixelAddr, ViewID)).r;
 	AOITLoadControlSurface(data, surface);
 }
 
@@ -210,7 +210,7 @@ void AOITStoreControlSurfaceUAV(uint2 pixelAddr, uint ViewID, in(AOITControlSurf
 	data = asuint(surface.depth) & 0xFFFFFFFCU;
 	data |= surface.opaque ? 0x2 : 0x0;
 	data |= surface.clear ? 0x1 : 0x0;
-	Write2DArray(Get(AOITClearMaskUAV), pixelAddr, ViewID, data);
+	Write2DArray(AOITClearMaskUAV, pixelAddr, ViewID, data);
 }
 
 void AOITLoadDataUAV(in(uint2) pixelAddr, in(uint) ViewID, out_array(AOITNode, nodeArray) [AOIT_NODE_COUNT])
@@ -219,7 +219,7 @@ void AOITLoadDataUAV(in(uint2) pixelAddr, in(uint) ViewID, out_array(AOITNode, n
 	uint addr = AOITAddrGenUAV(uint3(pixelAddr, ViewID));
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		data.color[_ci] = Get(AOITColorDataUAV)[addr].color[_ci];
+		data.color[_ci] = AOITColorDataUAV[addr].color[_ci];
 	}
 
 #if AOIT_NODE_COUNT == 2
@@ -231,7 +231,7 @@ void AOITLoadDataUAV(in(uint2) pixelAddr, in(uint) ViewID, out_array(AOITNode, n
 #else
 	UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 	{
-		data.depth[_di] = Get(AOITDepthDataUAV)[addr].depth[_di];
+		data.depth[_di] = AOITDepthDataUAV[addr].depth[_di];
 	}
 
 	UNROLL for (uint i = 0; i < AOIT_RT_COUNT; ++i)
@@ -269,12 +269,12 @@ void AOITStoreDataUAV(in(uint2) pixelAddr, in(uint) ViewID, AOITNode nodeArray[A
 	}
 	UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 	{
-		Get(AOITDepthDataUAV)[addr].depth[_di] = data.depth[_di];
+		AOITDepthDataUAV[addr].depth[_di] = data.depth[_di];
 	}
 #endif
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		Get(AOITColorDataUAV)[addr].color[_ci] = data.color[_ci];
+		AOITColorDataUAV[addr].color[_ci] = data.color[_ci];
 	}
 }
 #endif
@@ -282,7 +282,7 @@ void AOITStoreDataUAV(in(uint2) pixelAddr, in(uint) ViewID, AOITNode nodeArray[A
 #ifdef AOIT_ORDERED_ACCESS
 void AOITLoadControlSurfaceSRV(in(uint2) pixelAddr, in(uint) ViewID, inout(AOITControlSurface) surface)
 {
-	uint data = LoadTex3D(Get(AOITClearMaskSRV), NO_SAMPLER, uint3(pixelAddr, ViewID), 0).r;
+	uint data = LoadTex3D(AOITClearMaskSRV, NO_SAMPLER, uint3(pixelAddr, ViewID), 0).r;
 	AOITLoadControlSurface(data, surface);
 }
 
@@ -292,7 +292,7 @@ void AOITLoadDataSRV(in(uint2) pixelAddr, in(uint) ViewID, out_array(AOITNode, n
 	uint addr = AOITAddrGenSRV(uint3(pixelAddr, ViewID));
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		data.color[_ci] = Get(AOITColorDataSRV)[addr].color[_ci];
+		data.color[_ci] = AOITColorDataSRV[addr].color[_ci];
 	}
 
 #if AOIT_NODE_COUNT == 2
@@ -432,15 +432,15 @@ void WriteNewPixelToAOIT(float2 position, uint ViewID, float depth, float4 color
 #if AOIT_NODE_COUNT != 2
 		UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 		{
-			Get(AOITDepthDataUAV)[addr].depth[_di] = data.depth[_di];
+			AOITDepthDataUAV[addr].depth[_di] = data.depth[_di];
 		}
 #endif
 		UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 		{
-			Get(AOITColorDataUAV)[addr].color[_ci] = data.color[_ci];
+			AOITColorDataUAV[addr].color[_ci] = data.color[_ci];
 		}
 
-		Write2DArray(Get(AOITClearMaskUAV), pixelAddr, ViewID, 0u);
+		Write2DArray(AOITClearMaskUAV, pixelAddr, ViewID, 0u);
 	}
 	else
 	{
@@ -473,7 +473,7 @@ uint AOITAddrGen(uint2 addr2D, uint width)
 #ifdef AOIT_UNORDERED_ACCESS
 uint AOITAddrGenUAV(uint2 addr2D)
 {
-	int2 dim = GetDimensions(Get(AOITClearMaskUAV), NO_SAMPLER);
+	int2 dim = GetDimensions(AOITClearMaskUAV, NO_SAMPLER);
 	return AOITAddrGen(addr2D, dim[0]);
 }
 #endif
@@ -481,7 +481,7 @@ uint AOITAddrGenUAV(uint2 addr2D)
 #ifdef AOIT_ORDERED_ACCESS
 uint AOITAddrGenSRV(uint2 addr2D)
 {
-	int2 dim = GetDimensions(Get(AOITClearMaskSRV), NO_SAMPLER);
+	int2 dim = GetDimensions(AOITClearMaskSRV, NO_SAMPLER);
 	return AOITAddrGen(addr2D, dim[0]);
 }
 #endif
@@ -499,7 +499,7 @@ void AOITLoadControlSurface(in(uint) data, inout(AOITControlSurface) surface)
 #ifdef AOIT_UNORDERED_ACCESS
 void AOITLoadControlSurfaceUAV(in(uint2) pixelAddr, inout(AOITControlSurface) surface)
 {
-	uint data = LoadRWTex2D(Get(AOITClearMaskUAV), pixelAddr).r;
+	uint data = LoadRWTex2D(AOITClearMaskUAV, pixelAddr).r;
 	AOITLoadControlSurface(data, surface);
 }
 
@@ -509,7 +509,7 @@ void AOITStoreControlSurfaceUAV(uint2 pixelAddr, in(AOITControlSurface) surface)
 	data = asuint(surface.depth) & 0xFFFFFFFCU;
 	data |= surface.opaque ? 0x2 : 0x0;
 	data |= surface.clear ? 0x1 : 0x0;
-	Write2D(Get(AOITClearMaskUAV), pixelAddr, data);
+	Write2D(AOITClearMaskUAV, pixelAddr, data);
 }
 
 void AOITLoadDataUAV(in(uint2) pixelAddr, out_array(AOITNode, nodeArray) [AOIT_NODE_COUNT])
@@ -518,7 +518,7 @@ void AOITLoadDataUAV(in(uint2) pixelAddr, out_array(AOITNode, nodeArray) [AOIT_N
 	uint addr = AOITAddrGenUAV(pixelAddr);
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		data.color[_ci] = Get(AOITColorDataUAV)[addr].color[_ci];
+		data.color[_ci] = AOITColorDataUAV[addr].color[_ci];
 	}
 
 #if AOIT_NODE_COUNT == 2
@@ -530,7 +530,7 @@ void AOITLoadDataUAV(in(uint2) pixelAddr, out_array(AOITNode, nodeArray) [AOIT_N
 #else
 	UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 	{
-		data.depth[_di] = Get(AOITDepthDataUAV)[addr].depth[_di];
+		data.depth[_di] = AOITDepthDataUAV[addr].depth[_di];
 	}
 
 	UNROLL for (uint i = 0; i < AOIT_RT_COUNT; ++i)
@@ -568,12 +568,12 @@ void AOITStoreDataUAV(in(uint2) pixelAddr, AOITNode nodeArray[AOIT_NODE_COUNT])
 	}
 	UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 	{
-		Get(AOITDepthDataUAV)[addr].depth[_di] = data.depth[_di];
+		AOITDepthDataUAV[addr].depth[_di] = data.depth[_di];
 	}
 #endif
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		Get(AOITColorDataUAV)[addr].color[_ci] = data.color[_ci];
+		AOITColorDataUAV[addr].color[_ci] = data.color[_ci];
 	}
 }
 #endif
@@ -581,7 +581,7 @@ void AOITStoreDataUAV(in(uint2) pixelAddr, AOITNode nodeArray[AOIT_NODE_COUNT])
 #ifdef AOIT_ORDERED_ACCESS
 void AOITLoadControlSurfaceSRV(in(uint2) pixelAddr, inout(AOITControlSurface) surface)
 {
-	uint data = LoadTex2D(Get(AOITClearMaskSRV), NO_SAMPLER, pixelAddr, 0).r;
+	uint data = LoadTex2D(AOITClearMaskSRV, NO_SAMPLER, pixelAddr, 0).r;
 	AOITLoadControlSurface(data, surface);
 }
 
@@ -591,7 +591,7 @@ void AOITLoadDataSRV(in(uint2) pixelAddr, out_array(AOITNode, nodeArray) [AOIT_N
 	uint addr = AOITAddrGenSRV(pixelAddr);
 	UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 	{
-		data.color[_ci] = Get(AOITColorDataSRV)[addr].color[_ci];
+		data.color[_ci] = AOITColorDataSRV[addr].color[_ci];
 	}
 
 #if AOIT_NODE_COUNT == 2
@@ -731,15 +731,15 @@ void WriteNewPixelToAOIT(float2 position, float depth, float4 color)
 #if AOIT_NODE_COUNT != 2
 		UNROLL for (uint _di = 0; _di < AOIT_RT_COUNT; ++_di)
 		{
-			Get(AOITDepthDataUAV)[addr].depth[_di] = data.depth[_di];
+			AOITDepthDataUAV[addr].depth[_di] = data.depth[_di];
 		}
 #endif
 		UNROLL for (uint _ci = 0; _ci < AOIT_RT_COUNT; ++_ci)
 		{
-			Get(AOITColorDataUAV)[addr].color[_ci] = data.color[_ci];
+			AOITColorDataUAV[addr].color[_ci] = data.color[_ci];
 		}
 
-		Write2D(Get(AOITClearMaskUAV), pixelAddr, 0u);
+		Write2D(AOITClearMaskUAV, pixelAddr, 0u);
 	}
 	else
 	{

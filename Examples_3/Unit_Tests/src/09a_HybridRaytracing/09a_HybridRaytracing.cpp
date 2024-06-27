@@ -273,7 +273,7 @@ enum Textures
 
 Texture* pTextures[TextureCount] = { NULL };
 
-PerFrameVBConstants gVBConstants[gDataBufferCount] = {};
+PerFrameVBConstantsData gVBConstants[gDataBufferCount] = {};
 
 struct MeshInfoUniformBlock
 {
@@ -852,7 +852,7 @@ public:
                 BufferLoadDesc vbConstantUBDesc = {};
                 vbConstantUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
                 vbConstantUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-                vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstants);
+                vbConstantUBDesc.mDesc.mSize = sizeof(PerFrameVBConstantsData);
                 vbConstantUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
                 vbConstantUBDesc.mDesc.pName = "PerFrameVBConstants Buffer Desc";
                 vbConstantUBDesc.pData = NULL;
@@ -1797,7 +1797,7 @@ public:
 
         BufferUpdateDesc updateVisibilityBufferConstantDesc = { pBufferVBConstants[gFrameIndex] };
         beginUpdateResource(&updateVisibilityBufferConstantDesc);
-        memcpy(updateVisibilityBufferConstantDesc.pMappedData, &gVBConstants[gFrameIndex], sizeof(PerFrameVBConstants));
+        memcpy(updateVisibilityBufferConstantDesc.pMappedData, &gVBConstants[gFrameIndex], sizeof(PerFrameVBConstantsData));
         endUpdateResource(&updateVisibilityBufferConstantDesc);
 
         resetCmdPool(pRenderer, elem.pCmdPool);

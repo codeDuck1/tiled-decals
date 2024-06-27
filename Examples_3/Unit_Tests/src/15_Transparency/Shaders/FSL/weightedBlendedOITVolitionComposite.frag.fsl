@@ -51,11 +51,11 @@ float4 PS_MAIN( VSOutput In )
 
 	// high-res alpha
 #if FT_MULTIVIEW
-	float4 temp = SampleTex2DArray(Get(RevealageTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
-	accum = SampleTex2DArray(Get(AccumulationTexture), Get(PointSampler), float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
+	float4 temp = SampleTex2DArray(RevealageTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
+	accum = SampleTex2DArray(AccumulationTexture, PointSampler, float3(In.UV.xy, VR_VIEW_ID(In.ViewID)));
 #else
-	float4 temp = SampleTex2D(Get(RevealageTexture), Get(PointSampler), In.UV.xy);
-	accum = SampleTex2D(Get(AccumulationTexture), Get(PointSampler), In.UV.xy);
+	float4 temp = SampleTex2D(RevealageTexture, PointSampler, In.UV.xy);
+	accum = SampleTex2D(AccumulationTexture, PointSampler, In.UV.xy);
 #endif
 	revealage = temp.r;
 	additiveness = temp.w;

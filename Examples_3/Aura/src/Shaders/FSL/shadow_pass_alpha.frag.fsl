@@ -25,7 +25,7 @@ void PS_MAIN(PsInAlphaTested In)
 
 	float4 texColor;
     BeginNonUniformResourceIndex(matID, MAX_TEXTURE_UNITS);
-		texColor = SampleTex2D(Get(diffuseMaps)[matID], Get(textureFilter), In.texCoord);
+		texColor = SampleTex2D(diffuseMaps[matID], textureFilter, In.texCoord);
     EndNonUniformResourceIndex();
 
     clip(texColor.a - 0.5f);
