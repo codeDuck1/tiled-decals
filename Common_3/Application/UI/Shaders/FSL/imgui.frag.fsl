@@ -21,11 +21,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
- 
-#if GLES
-#undef SAMPLE_COUNT
-#define SAMPLE_COUNT 1
-#endif
 
 #if SAMPLE_COUNT == 1
 RES(Tex2D(float4), uTex, UPDATE_FREQ_PER_BATCH, t1, binding = 1);

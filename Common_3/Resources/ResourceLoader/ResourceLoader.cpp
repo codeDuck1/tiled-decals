@@ -45,10 +45,6 @@
 
 #include "../../Utilities/Math/ShaderUtilities.h" // Packing functions
 
-#if defined(GLES)
-#include "../../Graphics/OpenGLES/GLESContextCreator.h"
-#endif
-
 #include "TextureContainers.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
@@ -818,18 +814,6 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
     if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
     {
         // There is no such thing as staging buffer in D3D11
-        // To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
-        buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
-        *buffer = {};
-        buffer->pCpuMappedAddress = buffer + 1;
-        buffer->mSize = memoryRequirement;
-    }
-    else
-#endif
-#if defined(GLES)
-        if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
-    {
-        // There is no such thing as staging buffer in GLES
         // To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
         buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
         *buffer = {};
@@ -2057,15 +2041,6 @@ static void streamerThreadFunc(void* pThreadData)
     ResourceLoader* pLoader = (ResourceLoader*)pThreadData;
     ASSERT(pLoader);
 
-#if defined(GLES)
-    GLContext localContext;
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
-    {
-        if (!pLoader->mDesc.mSingleThreaded)
-            initGLContext(pLoader->ppRenderers[0]->mGLES.pConfig, &localContext, pLoader->ppRenderers[0]->mGLES.pContext);
-    }
-#endif
-
     while (pLoader->mRun)
     {
         acquireMutex(&pLoader->mQueueMutex);
@@ -2207,8 +2182,6 @@ static void streamerThreadFunc(void* pThreadData)
         streamerFlush(&pLoader->pCopyEngines[nodeIndex]);
 #if defined(DIRECT3D11)
         const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
-#elif defined(GLES)
-        const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES;
 #else
         const bool wait = true;
 #endif
@@ -2219,14 +2192,6 @@ static void streamerThreadFunc(void* pThreadData)
 
         cleanupCopyEngine(pLoader->ppRenderers[nodeIndex], &pLoader->pCopyEngines[nodeIndex]);
     }
-
-#if defined(GLES)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
-    {
-        if (!pResourceLoader->mDesc.mSingleThreaded)
-            removeGLContext(&localContext);
-    }
-#endif
 }
 
 static void CopyEngineFlush(CopyEngine* pCopyEngine)
@@ -2381,8 +2346,6 @@ static void exitResourceLoader(ResourceLoader* pLoader)
     {
 #if defined(DIRECT3D11)
         const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
-#elif defined(GLES)
-        const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_GLES;
 #else
         const bool wait = true;
 #endif
@@ -4071,32 +4034,6 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
 
                 size = pDerivatives[i].mSize;
 
-#if defined(GLES)
-#if defined(USE_MULTIPLE_RENDER_APIS)
-                if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_GLES)
-#endif
-                {
-                    char* code = (char*)tf_malloc(size + 1);
-
-                    if (code)
-                    {
-                        if (fsReadFromStream(&binaryFileStream, code, size) != size)
-                        {
-                            LOGF(eERROR, "Failed to read file '%s'", binaryShaderPath);
-                        }
-                        else
-                        {
-                            code[size] = 0;
-                            if (!gl_compileShader(pRenderer, stage, binaryShaderPath, (uint32_t)size, code, pOut, pOut->pEntryPoint))
-                                LOGF(eERROR, "Failed to compile shader file '%s'", binaryShaderPath);
-                        }
-
-                        tf_free(code);
-                    }
-
-                    break;
-                }
-#endif
                 pOut->pByteCode = allocShaderByteCode(pShaderByteCodeBuffer, 256, (uint32_t)size, binaryShaderPath);
                 pOut->mByteCodeSize = (uint32_t)pDerivatives[i].mSize;
                 if (fsReadFromStream(&binaryFileStream, (void*)pOut->pByteCode, size) != (size_t)size)
@@ -4157,11 +4094,6 @@ const char* getShaderPlatformName()
         return "VULKAN";
         break;
 #endif
-#endif
-#if defined(GLES)
-    case RENDERER_API_GLES:
-        return "ANDROID_GLES";
-        break;
 #endif
 #if defined(METAL)
 #if defined(TARGET_IOS)

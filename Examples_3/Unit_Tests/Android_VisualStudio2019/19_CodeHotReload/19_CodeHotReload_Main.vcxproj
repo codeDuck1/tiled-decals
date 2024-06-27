@@ -71,7 +71,7 @@
       <SubSystem>Windows</SubSystem>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\19a_CodeHotReload_Game\$(PlatformTarget)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <LibraryDependencies>19a_CodeHotReload_Game;atomic;android;log;GLESv2;EGL</LibraryDependencies>
+      <LibraryDependencies>19a_CodeHotReload_Game;atomic;android;log</LibraryDependencies>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -130,7 +130,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\19a_CodeHotReload_Game\$(PlatformTarget)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <LibraryDependencies>19a_CodeHotReload_Game;atomic;android;log;GLESv2;EGL;</LibraryDependencies>
+      <LibraryDependencies>19a_CodeHotReload_Game;atomic;android;log;</LibraryDependencies>
     </Link>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
@@ -173,7 +173,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>
     <FSLShader>
-      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
+      <Language>ANDROID_VULKAN</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -237,7 +237,7 @@
     <FSLShader>
       <OutDir>$(OutDir)/../Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/../CompiledShaders</BinaryOutDir>
-      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
+      <Language>ANDROID_VULKAN</Language>
       <CacheArgs>false</CacheArgs>
     </FSLShader>
   </ItemDefinitionGroup>
@@ -258,7 +258,7 @@
     <FSLShader>
       <OutDir>$(OutDir)/../Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/../CompiledShaders</BinaryOutDir>
-      <Language>ANDROID_VULKAN ANDROID_GLES</Language>
+      <Language>ANDROID_VULKAN</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

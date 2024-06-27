@@ -780,8 +780,6 @@ public:
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
         settings.mD3D11Supported = true;
-        settings.mGLESSupported =
-            false; // We're using bitwise operations to unpack vertex attributes on the vertex shader and GLES 2.0 doesn't support it
         initRenderer(GetName(), &settings, &pRenderer);
 
         // check for init success

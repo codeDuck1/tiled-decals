@@ -58,9 +58,6 @@
 #elif defined(__APPLE__)
 #include "Metal/MetalConfig.h"
 #elif defined(__ANDROID__)
-#ifndef QUEST_VR
-#include "OpenGLES/GLESConfig.h"
-#endif
 #ifdef ARCH_ARM64
 #include "Vulkan/VulkanConfig.h"
 #endif
@@ -100,7 +97,7 @@ enum
 #endif
 
 #ifdef ENABLE_PROFILER
-#if defined(DIRECT3D12) || defined(VULKAN) || defined(DIRECT3D11) || defined(METAL) || defined(ORBIS) || defined(PROSPERO) || defined(GLES)
+#if defined(DIRECT3D12) || defined(VULKAN) || defined(DIRECT3D11) || defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 #define ENABLE_GPU_PROFILER
 #endif
 #endif
@@ -116,10 +113,10 @@ enum
 #endif
 #endif
 
-#if (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(GLES) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + \
+#if (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + \
      defined(NX64)) == 0
 #error "No rendering API defined"
-#elif (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(GLES) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + \
+#elif (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + \
        defined(NX64)) > 1
 #define USE_MULTIPLE_RENDER_APIS
 #endif

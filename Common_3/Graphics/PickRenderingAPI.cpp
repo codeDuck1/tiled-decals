@@ -197,7 +197,6 @@ DECLARE_INTERNAL_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Tex
 
 // <-- This should move to graphic Properties --> */
 bool               gD3D11Unsupported = false;
-bool               gGLESUnsupported = false;
 bool               gRendererUnsupported = false;
 const char*        pRendererUnsupportedReason = "";
 // < ------------------------------------------ > */
@@ -237,11 +236,6 @@ extern void initMetalRendererContext(const char* appName, const RendererContextD
 extern void exitMetalRendererContext(RendererContext* pContext);
 #endif
 
-#if defined(GLES)
-extern void initGLESRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
-extern void exitGLESRenderer(Renderer* pRenderer);
-#endif
-
 #if defined(ORBIS)
 extern void initOrbisRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
 extern void exitOrbisRenderer(Renderer* pRenderer);
@@ -262,10 +256,6 @@ bool d3d11dll_init();
 
 static bool apiIsUnsupported(const RendererApi api)
 {
-#if defined(GLES)
-    if (api == RENDERER_API_GLES && gGLESUnsupported)
-        return true;
-#endif
 
 #if defined(DIRECT3D11)
     if (api == RENDERER_API_D3D11 && (gD3D11Unsupported || !d3d11dll_init()))
@@ -319,11 +309,6 @@ static void initRendererAPI(const char* appName, const RendererDesc* pSettings, 
         initMetalRenderer(appName, pSettings, ppRenderer);
         break;
 #endif
-#if defined(GLES)
-    case RENDERER_API_GLES:
-        initGLESRenderer(appName, pSettings, ppRenderer);
-        break;
-#endif
 #if defined(ORBIS)
     case RENDERER_API_ORBIS:
         initOrbisRenderer(appName, pSettings, ppRenderer);
@@ -363,11 +348,6 @@ static void exitRendererAPI(Renderer* pRenderer, const RendererApi api)
 #if defined(METAL)
     case RENDERER_API_METAL:
         exitMetalRenderer(pRenderer);
-        break;
-#endif
-#if defined(GLES)
-    case RENDERER_API_GLES:
-        exitGLESRenderer(pRenderer);
         break;
 #endif
 #if defined(ORBIS)
@@ -459,7 +439,6 @@ void initRendererContext(const char* appName, const RendererContextDesc* pSettin
     addGPUConfigurationRules(extendedSettings);
 
     gD3D11Unsupported = !pSettings->mD3D11Supported;
-    gGLESUnsupported = !pSettings->mGLESSupported;
 
     // Init requested renderer API
     if (!apiIsUnsupported(gPlatformParameters.mSelectedRendererApi))
@@ -524,7 +503,6 @@ void initRenderer(const char* appName, const RendererDesc* pSettings, Renderer**
     ASSERT(pSettings);
 
     gD3D11Unsupported = !pSettings->mD3D11Supported;
-    gGLESUnsupported = !pSettings->mGLESSupported;
 
     addGPUConfigurationRules(pSettings->pExtendedSettings);
 
@@ -570,5 +548,4 @@ void exitRenderer(Renderer* pRenderer)
     gPlatformParameters.mAvailableGpuCount = 0;
     gPlatformParameters.mSelectedGpuIndex = 0;
     gD3D11Unsupported = false;
-    gGLESUnsupported = false;
 }
