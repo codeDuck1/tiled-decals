@@ -4233,7 +4233,6 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
             contextDesc.mEnableShaderStats = pDesc->mEnableShaderStats;
 #endif
             contextDesc.mD3D11Supported = pDesc->mD3D11Supported;
-            contextDesc.mGLESSupported = pDesc->mGLESSupported;
 #if defined(ANDROID)
             contextDesc.mPreferVulkan = pDesc->mPreferVulkan;
 #endif

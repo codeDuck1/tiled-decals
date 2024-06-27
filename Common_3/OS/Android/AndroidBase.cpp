@@ -33,11 +33,6 @@
 
 #include "../../Graphics/GraphicsConfig.h"
 
-#if defined(GLES)
-#include <EGL/egl.h>
-#include <GLES2/gl2.h>
-#endif
-
 #include "../../Application/Interfaces/IApp.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IProfiler.h"
@@ -429,15 +424,6 @@ void setupPlatformUI(int32_t width, int32_t height)
     uint32_t           apiIndex[RENDERER_API_COUNT] = {};
     uint32_t           apiNameCount = 0;
 
-#if defined(GLES)
-    if (!gGLESUnsupported)
-    {
-        apiNames[apiNameCount] = "GLES";
-        gRendererApis[apiNameCount] = RENDERER_API_GLES;
-        apiIndex[RENDERER_API_GLES] = apiNameCount;
-        ++apiNameCount;
-    }
-#endif
 #if defined(VULKAN)
     apiNames[apiNameCount] = "Vulkan";
     gRendererApis[apiNameCount] = RENDERER_API_VULKAN;

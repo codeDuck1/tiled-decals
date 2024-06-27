@@ -103,9 +103,6 @@ typedef int32_t DxDescriptorID;
 
 typedef enum RendererApi
 {
-#if defined(GLES)
-    RENDERER_API_GLES,
-#endif
 #if defined(DIRECT3D12)
     RENDERER_API_D3D12,
 #endif
@@ -791,13 +788,6 @@ typedef struct QueryPool
             D3D11_QUERY   mType;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            uint32_t* pQueries;
-            uint32_t  mType;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         struct
         {
@@ -1079,14 +1069,6 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
             uint64_t                   mPadA;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            GLuint mBuffer;
-            GLenum mTarget;
-            void*  pGLCpuMappedAddress;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisBuffer mStruct;
 #endif
@@ -1211,17 +1193,6 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
             uint64_t                    mPadB;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            GLuint mTexture;
-            GLenum mTarget;
-            GLenum mGlFormat;
-            GLenum mInternalFormat;
-            GLenum mType;
-            bool   mStateModified;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisTexture mStruct;
         /// Contains resource allocation info such as parent heap, offset in heap
@@ -1329,15 +1300,6 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
                 ID3D11DepthStencilView** pDsvSliceDescriptors;
             };
         } mDx11;
-#endif
-#if defined(GLES)
-        struct
-        {
-            GLuint mType;
-            GLuint mFramebuffer;
-            GLuint mDepthTarget;
-            GLuint mStencilTarget;
-        } mGLES;
 #endif
 #if defined(ORBIS)
         struct
@@ -1447,17 +1409,6 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
             ID3D11SamplerState* pSamplerState;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            GLenum mMinFilter;
-            GLenum mMagFilter;
-            GLenum mMipMapMode;
-            GLenum mAddressS;
-            GLenum mAddressT;
-            GLenum mCompareFunc;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisSampler mStruct;
 #endif
@@ -1472,8 +1423,6 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
 COMPILE_ASSERT(sizeof(Sampler) == 8 * sizeof(uint64_t));
 #elif defined(VULKAN)
 COMPILE_ASSERT(sizeof(Sampler) <= 8 * sizeof(uint64_t));
-#elif defined(GLES)
-COMPILE_ASSERT(sizeof(Sampler) == 4 * sizeof(uint64_t));
 #else
 COMPILE_ASSERT(sizeof(Sampler) == 2 * sizeof(uint64_t));
 #endif
@@ -1539,17 +1488,6 @@ typedef struct DEFINE_ALIGNED(DescriptorInfo, 16)
             uint32_t mReg : 20;
             uint32_t mPadA;
         } mDx11;
-#endif
-#if defined(GLES)
-        struct
-        {
-            union
-            {
-                uint32_t mGlType;
-                uint32_t mUBOSize;
-                uint32_t mVariableStart;
-            };
-        } mGLES;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
     };
@@ -1646,17 +1584,6 @@ typedef struct DEFINE_ALIGNED(RootSignature, 64)
             uint8_t              mDynamicCbvCount[DESCRIPTOR_UPDATE_FREQ_COUNT];
 
         } mDx11;
-#endif
-#if defined(GLES)
-        struct
-        {
-            uint32_t           mProgramCount : 6;
-            uint32_t           mVariableCount : 10;
-            uint32_t*          pProgramTargets;
-            int32_t*           pDescriptorGlLocations;
-            struct GlVariable* pVariables;
-            Sampler*           pSampler;
-        } mGLES;
 #endif
 #if defined(ORBIS)
         OrbisRootSignature mStruct;
@@ -1808,15 +1735,6 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
             uint32_t                    mUpdateFrequency : 3;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            struct DescriptorDataArray* pHandles;
-            uint8_t                     mUpdateFrequency;
-            const RootSignature*        pRootSignature;
-            uint16_t                    mMaxSets;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisDescriptorSet mStruct;
 #endif
@@ -1845,9 +1763,6 @@ typedef struct CmdPool
 #endif
 #if defined(VULKAN)
         VkCommandPool pCmdPool;
-#endif
-#if defined(GLES)
-        struct CmdCache* pCmdCache;
 #endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
     };
@@ -1996,12 +1911,6 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             ID3D11Buffer* pRootConstantBuffer;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            CmdPool* pCmdPool;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisCmd mStruct;
 #endif
@@ -2056,12 +1965,6 @@ typedef struct Fence
             ID3D11Query* pDX11Query;
             uint32_t     mSubmitted : 1;
         } mDx11;
-#endif
-#if defined(GLES)
-        struct
-        {
-            uint32_t mSubmitted : 1;
-        } mGLES;
 #endif
 #if defined(ORBIS)
         OrbisFence mStruct;
@@ -2119,12 +2022,6 @@ typedef struct Semaphore
             uint64_t     mSignaled : 1;
         };
 #endif
-#if defined(GLES)
-        struct
-        {
-            uint32_t mSignaled : 1;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisSemaphore mStruct;
 #endif
@@ -2173,12 +2070,6 @@ typedef struct Queue
             uint32_t  mQueueIndex : 5;
             uint32_t  mGpuMode : 3;
         } mVk;
-#endif
-#if defined(GLES)
-        struct
-        {
-            struct CmdCache* pCmdCache;
-        } mGLES;
 #endif
 #if defined(METAL)
         struct
@@ -2230,9 +2121,6 @@ typedef struct BinaryShaderStageDesc
 #if defined(METAL)
     uint32_t    mNumThreadsPerGroup[3];
     uint32_t    mOutputRenderTargetTypesMask;
-#endif
-#if defined(GLES)
-    GLuint      mShader;
 #endif
 #endif
 } BinaryShaderStageDesc;
@@ -2307,12 +2195,6 @@ typedef struct Shader
             };
             ID3DBlob* pInputSignature;
         } mDx11;
-#endif
-#if defined(GLES)
-        struct
-        {
-            GLuint mProgram;
-        } mGLES;
 #endif
 #if defined(ORBIS)
         OrbisShader mStruct;
@@ -2530,23 +2412,6 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
             D3D_PRIMITIVE_TOPOLOGY   mPrimitiveTopology;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            uint16_t                    mVertexLayoutSize;
-            uint16_t                    mRootSignatureIndex;
-            uint16_t                    mVAOStateCount;
-            uint16_t                    mVAOStateLoop;
-            struct GLVAOState*          pVAOState;
-            struct GlVertexAttrib*      pVertexLayout;
-            struct GLRasterizerState*   pRasterizerState;
-            struct GLDepthStencilState* pDepthStencilState;
-            struct GLBlendState*        pBlendState;
-            RootSignature*              pRootSignature;
-            uint32_t                    mType;
-            GLenum                      mGlPrimitiveTopology;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisPipeline mStruct;
 #endif
@@ -2748,12 +2613,6 @@ typedef struct SwapChain
             DXGI_SWAP_EFFECT mSwapEffect;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            GLSurface pSurface;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisSwapChain mStruct;
 #endif
@@ -2834,13 +2693,6 @@ typedef struct RendererDesc
             bool mUseDefaultGpu;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            const char** ppDeviceExtensions;
-            uint32_t     mDeviceExtensionCount;
-        } mGLES;
-#endif
 #if defined(ORBIS)
         OrbisExtendedDesc mExt;
 #endif
@@ -2870,7 +2722,6 @@ typedef struct RendererDesc
 #endif
 
     bool mD3D11Supported;
-    bool mGLESSupported;
 #if defined(VULKAN) && defined(ANDROID)
     bool mPreferVulkan;
 #endif
@@ -2924,7 +2775,7 @@ MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 // update availableGpuProperties in GraphicsConfig.cpp if you made changes to this list
 typedef struct GPUSettings
 {
-    uint64_t mVRAM; // set to 0 on OpenGLES platform
+    uint64_t mVRAM;
     uint32_t mUniformBufferAlignment;
     uint32_t mUploadBufferAlignment;
     uint32_t mUploadBufferTextureAlignment;
@@ -3060,13 +2911,6 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
             ID3DUserDefinedAnnotation* pUserDefinedAnnotation;
         } mDx11;
 #endif
-#if defined(GLES)
-        struct
-        {
-            GLContext pContext;
-            GLConfig  pConfig;
-        } mGLES;
-#endif
 #if defined(USE_MULTIPLE_RENDER_APIS)
     };
 #endif
@@ -3132,7 +2976,6 @@ typedef struct RendererContextDesc
     bool mEnableShaderStats;
 #endif
     bool mD3D11Supported;
-    bool mGLESSupported;
 #if defined(VULKAN) && defined(ANDROID)
     bool mPreferVulkan;
 #endif

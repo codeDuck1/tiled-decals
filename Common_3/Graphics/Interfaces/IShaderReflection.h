@@ -25,9 +25,6 @@
 #pragma once
 
 #include "../GraphicsConfig.h"
-#ifdef GLES
-#include "../ThirdParty/OpenSource/OpenGL/GLES2/gl2.h"
-#endif
 
 #include <ctype.h>
 
@@ -122,10 +119,6 @@ struct ShaderVariable
 
     // name size
     uint32_t name_size;
-
-#if defined(GLES)
-    GLenum type; // Needed to use the right glUniform(i) function to upload the data
-#endif
 };
 
 struct ShaderReflection

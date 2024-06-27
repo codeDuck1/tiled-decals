@@ -39,10 +39,9 @@ class Platforms(Enum):
     PROSPERO =        6
     XBOX =            7
     SCARLETT =        8
-    ANDROID_GLES =    9
-    SWITCH =         10
-    ANDROID_VULKAN = 11
-    QUEST =          12
+    SWITCH =          9
+    ANDROID_VULKAN = 10
+    QUEST =          11
 
 platform_langs = {
     Platforms.DIRECT3D11:      'DIRECT3D11',
@@ -56,12 +55,11 @@ platform_langs = {
     Platforms.SCARLETT :       'DIRECT3D12',
     Platforms.SWITCH :         'VULKAN',
     Platforms.ANDROID_VULKAN : 'VULKAN',
-    Platforms.ANDROID_GLES :   'GLES',
     Platforms.QUEST :          'VULKAN',
 }
 
 def get_target(platform: Platforms):
-    if platform in [Platforms.ANDROID_VULKAN, Platforms.ANDROID_GLES]:
+    if platform is Platforms.ANDROID_VULKAN:
         return 'ANDROID'
     return platform.name
 
@@ -143,23 +141,6 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
                 line, msg = error[fne+1:].split(':', 1)
                 message = '{}({}): ERROR : {}\n'.format(src, line, msg )
                 break
-
-    if Platforms.ANDROID_GLES == platform:
-        errors = message.strip().splitlines()[:-1]
-        src = errors.pop(0)
-        for error in errors:
-            sl, desc = error.split(' ', maxsplit=2)[1:]
-            source_index, line = sl.split(':')[:2]
-            error_src = 'UNKNOWN'
-            with open(src) as gen_src:
-                for l in gen_src.readlines():
-                    if l.startswith('#line'):
-                        index, filepath = l.split()[2:]
-                        if source_index == index:
-                            error_src = filepath[3:].strip('"')
-                            break
-            message = f'{error_src}({line}): ERROR: {desc}'
-            break
     
     if platform in [Platforms.MACOS, Platforms.IOS]:
         if "metal2.4" in message:
@@ -200,11 +181,9 @@ def internal_dependencies():
         os.path.join(os.path.dirname(__file__), 'includes', 'metal.h'),
         os.path.join(os.path.dirname(__file__), 'includes', 'vulkan.h'),
         os.path.join(os.path.dirname(__file__), 'includes', 'd3d.h'),
-        os.path.join(os.path.dirname(__file__), 'includes', 'gles.h'),
         os.path.join(os.path.dirname(__file__), 'generators', 'metal.py'),
         os.path.join(os.path.dirname(__file__), 'generators', 'vulkan.py'),
         os.path.join(os.path.dirname(__file__), 'generators', 'd3d.py'),
-        os.path.join(os.path.dirname(__file__), 'generators', 'gles.py'),
     ]
 
 def internal_timestamp():

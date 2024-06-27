@@ -497,7 +497,6 @@ public:
 
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
-        settings.mGLESSupported = true;
         initRenderer(GetName(), &settings, &pRenderer);
         // check for init success
         if (!pRenderer)
