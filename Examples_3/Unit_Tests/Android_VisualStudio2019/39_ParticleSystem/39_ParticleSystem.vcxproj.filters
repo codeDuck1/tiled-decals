@@ -37,6 +37,9 @@
     <Filter Include="Examples_3\Unit_Tests\src\39_ParticleSystem\Shaders">
       <UniqueIdentifier>{007a1611-2bb2-48a0-bb27-450294eb6879}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Examples_3\Unit_Tests\src\39_ParticleSystem\Scripts">
+      <UniqueIdentifier>{f6d4cb7d-1deb-42b6-9515-62ef5643a912}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -159,5 +162,8 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>Examples_3\Unit_Tests\src\39_ParticleSystem\Shaders\FSL</Filter>
     </FSLShader>
+    <None Include="..\..\src\39_ParticleSystem\Scripts\Test_AllSets.lua">
+      <Filter>Examples_3\Unit_Tests\src\39_ParticleSystem\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

@@ -176,11 +176,20 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
     {
         ShaderLoadDesc shaderDesc = {};
         shaderDesc.mStages[0] = { "particle.vert" };
+#if defined(AUTOMATED_TESTING)
+        shaderDesc.mStages[1] = { "particle_hq.frag" };
+#else
         shaderDesc.mStages[1] = { "particle.frag" };
+#endif
         addShader(gPSSettings.pRenderer, &shaderDesc, &gPSSettings.pParticleRenderShader);
 
         shaderDesc = {};
+#if defined(AUTOMATED_TESTING)
+        shaderDesc.mStages[0] = { "particle_simulate_hq.comp" };
+#else
         shaderDesc.mStages[0] = { "particle_simulate.comp" };
+#endif
+
         addShader(gPSSettings.pRenderer, &shaderDesc, &gPSSettings.pParticleSimulateShader);
         shaderDesc.mStages[0] = { "particle_clear_sorting_structs.comp" };
         addShader(gPSSettings.pRenderer, &shaderDesc, &gPSSettings.pResetSortingShader);

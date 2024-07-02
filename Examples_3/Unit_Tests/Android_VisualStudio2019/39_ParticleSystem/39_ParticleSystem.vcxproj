@@ -68,6 +68,9 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\visibilityBuffer_shade.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\39_ParticleSystem\Scripts\Test_AllSets.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{8ACC82DD-1721-45DC-9244-E07D9A177070}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

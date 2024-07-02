@@ -30,13 +30,13 @@
 
 ParticleSet GetParticleSet(uint idx)
 {
-	const float gSteeringStrength = 0.4f;
-	const float gBoidsSeek = 4.0f;
-	const float gBoidsAvoid = 0.01f;
+	const float gSteeringStrength = 1.0f;
+	const float gBoidsSeek = 1.0f;
+	const float gBoidsAvoid = 0.25f;
 	const float gBoidsFlee = 0.0f;
-	const float gBoidsSeparation = 0.001f;
-	const float gBoidsCohesion = 5.0f;
-	const float gBoidsAlignment = 2.0f;
+	const float gBoidsSeparation = 0.5f;
+	const float gBoidsCohesion = 1.0f;
+	const float gBoidsAlignment = 1.0f;
 
 	ParticleSet swarm;
 	swarm.Position = float3(8,6,11);
@@ -54,7 +54,7 @@ ParticleSet GetParticleSet(uint idx)
 	swarm.BoidsAvoidSeekStrength = pack2Floats(gBoidsAvoid, gBoidsSeek);
 	swarm.BoidsCohesionAlignmentStrength = pack2Floats(gBoidsCohesion, gBoidsAlignment);
 	swarm.BoidsSeparationFleeStrength = pack2Floats(gBoidsSeparation, gBoidsFlee);
-	swarm.SteeringStrengthMaxSpeed = pack2Floats(gSteeringStrength, 5.0f);
+	swarm.SteeringStrengthMaxSpeed = pack2Floats(gSteeringStrength, 1.0f);
 	swarm.LightRadius = LIGHT_SIZE;
 	swarm.Size = float4(float3(8,8,8)/8, 0.007);
 

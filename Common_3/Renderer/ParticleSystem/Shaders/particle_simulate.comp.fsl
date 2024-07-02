@@ -36,6 +36,11 @@ GroupShared(uint, HelpIndicesWriteIdx);
 GroupShared(uint, HelpIndicesReadIdx);
 GroupShared(uint, HelpBufferSection);
 
+GroupShared(uint, AvgPos[3]);
+GroupShared(uint, AvgVel[3]);
+GroupShared(float3, OtherPos[PARTICLES_BATCH_X]);
+GroupShared(uint, ValidAmount);
+
 // Current batch size is 32x1, each thread simulates and renders 1 particle
 NUM_THREADS(PARTICLES_BATCH_X, PARTICLES_BATCH_Y, 1)
 void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3) inDispatchThreadId)
@@ -54,11 +59,20 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		HelpIndicesWriteIdx = 0;
 		HelpIndicesReadIdx = 0;
 
+		for (uint i=0; i<3; i++)
+		{
+			AvgPos[i] = 0;
+			AvgVel[i] = 0;
+		}
+		
+		ValidAmount = 0;
+
 		for (uint i=0; i<PARTICLE_SWAP_HELP_THRESHOLD; i++)
 			AtomicStore(HelpIndices[i], PARTICLE_COUNT);
 	}
 
-	AllMemoryBarrier();
+	OtherPos[groupIdx] = uint3(0,0,0);
+	GroupMemoryBarrier();
 
 	if (particleIdx >= PARTICLE_COUNT)
 	{
@@ -444,40 +458,33 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 			float2 separationFlee = unpack2Floats(particleSet.BoidsSeparationFleeStrength);
 			float2 cohesionAlignment = unpack2Floats(particleSet.BoidsCohesionAlignmentStrength);
 
-			float3 avgPosition = float3(0.0, 0.0, 0.0);
-			float3 avgVelocity = float3(0.0, 0.0, 0.0);
-			float3 steering = float3(0.0, 0.0, 0.0);
+			float3 steering = float3(0,0,0);
 			uint validAmount = 0;
 
-			for (uint i=0; i<BOIDS_SAMPLE_COUNT; i++)
+			for (uint i=0; i<3; i++)
 			{
-				uint otherIdx = (particleIdx + i) - BOIDS_SAMPLE_COUNT / 2;
-				if (otherIdx >= totParticleCount)
-					break;
-
-				uint otherBitfield = BitfieldBuffer[otherIdx];
-
-				if (i != groupIdx && (otherBitfield & PARTICLE_BITFIELD_IS_ALIVE) > 0 && (otherBitfield & PARTICLE_BITFIELD_TYPE_FIREFLIES_BOIDS) > 0 &&
-					(otherBitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) == setIndex)
-				{
-					float3 otherPos = GetParticlePosition(particleSet, ParticlesDataBuffer[otherIdx]);
-					avgPosition += otherPos;
-					avgVelocity += GetParticleVelocity(particleSet, ParticlesDataBuffer[otherIdx]);
-					validAmount++;
-
-					float dist = length(Position - otherPos);
-					if (dist > 0.0 && dist < PARTICLE_NEIGHBOR_THRESHOLD)
-					{
-						steering += Separation(Position, otherPos, steeringSpeed.x) * separationFlee.x;
-					}
-				}
+				uint tmp;
+				AtomicAdd(AvgPos[i], uint((Position[i] - particleSet.Position[i] + particleSet.Size[i]) * PARTICLE_BOIDS_PACKING_SCALE), tmp);
+				AtomicAdd(AvgVel[i], uint((Velocity[i] + steeringSpeed.y) * PARTICLE_BOIDS_PACKING_SCALE), tmp);
+				AtomicAdd(ValidAmount, 1, tmp);
 			}
-			validAmount = max(validAmount, uint(1));
 
+			OtherPos[groupIdx] = Position;
+
+			for (uint i=0; i<PARTICLES_BATCH_X; i++)
+			{
+				if (i == groupIdx || length(OtherPos[i]) < 0.001 || length(OtherPos[i] - Position) > PARTICLE_NEIGHBOR_THRESHOLD)
+					continue;
+				steering += Separation(Position, OtherPos[i], steeringSpeed.x) * separationFlee.x;
+			}
+			
 			// Add a small bias to avoid NaNs when normalizing
 			float nanBias = 0.001;
-			avgPosition = avgPosition / validAmount + nanBias;
-			avgVelocity = avgVelocity / validAmount + nanBias;
+
+			validAmount = max(ValidAmount, uint(1));
+			
+			float3 avgPosition = (float3(AvgPos[0], AvgPos[1], AvgPos[2]) / (PARTICLES_BATCH_X*PARTICLES_BATCH_Y)) / PARTICLE_BOIDS_PACKING_SCALE + particleSet.Position - particleSet.Size.xyz + nanBias;
+			float3 avgVelocity = (float3(AvgVel[0], AvgVel[1], AvgVel[2]) / (PARTICLES_BATCH_X*PARTICLES_BATCH_Y)) / PARTICLE_BOIDS_PACKING_SCALE - float3(steeringSpeed.y,steeringSpeed.y,steeringSpeed.y) + nanBias;
 
 			steering += Seek(Position, Velocity.xyz, setIndex == 0 ? ParticleConstantBuffer.SeekPosition.xyz : particleSet.Position, steeringSpeed.y) * avoidSeek.y;
 			steering += Cohesion(Position, avgPosition, steeringSpeed.x) * cohesionAlignment.x;
@@ -590,25 +597,25 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		RETURN();
 	}
 
-	int minX = max(0, int(round(bbMin.x)));
-	int minY = max(0, int(round(bbMin.y)));
-	int maxX = min(int(ParticleConstantBuffer.ScreenSize.x)-1, int(round(bbMax.x)));
-	int maxY = min(int(ParticleConstantBuffer.ScreenSize.y)-1, int(round(bbMax.y)));
+	int minX = max(0, int(floor(bbMin.x)));
+	int minY = max(0, int(floor(bbMin.y)));
+	int maxX = min(int(ParticleConstantBuffer.ScreenSize.x)-1, int(floor(bbMax.x)));
+	int maxY = min(int(ParticleConstantBuffer.ScreenSize.y)-1, int(floor(bbMax.y)));
 
 	if (maxY - minY == 1 || maxX - minX == 1)
 	{
-		float att = clamp(sin((float(ParticleConstantBuffer.Time) + particleIdx) * 1.0), 0.0, 1.0);
 		float depthBufferSample = LoadTex2D(DepthBuffer, NO_SAMPLER, int2(maxX, maxY), 0).x;
 		if (vertexPos.z < depthBufferSample)
 		{
 			RETURN();
 		}
 
-		if (TransparencyListHeads[minY * ParticleConstantBuffer.ScreenSize.x + minX] < MAX_TRANSPARENCY_LAYERS)
-		{
-			SaveTransparencyEntry(ParticleConstantBuffer.ScreenSize, uint2(maxX, maxY), float4(particleSet.Color, att), vertexPos.z);
-		}
+		float4 texColor;
+		BeginNonUniformResourceIndex(setIndex, MAX_PARTICLE_SET_COUNT);
+			texColor = SampleLvlTex2D(ParticleTextures[setIndex], LinearClampSampler, float2(0.5, 0.5), 0);
+		EndNonUniformResourceIndex();
 
+		SaveTransparencyEntry(ParticleConstantBuffer.ScreenSize, uint2(maxX, maxY), float4(texColor.xyz * particleSet.Color, texColor.w), vertexPos.z);
 		RETURN();
 	}
 
@@ -616,7 +623,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	{
 		for (int x = minX; x < maxX; x++)
 		{
-			float depthBufferSample = LoadTex2D(DepthBuffer, NO_SAMPLER, int2(vertexPos.xy), 0).x;
+			float depthBufferSample = LoadTex2D(DepthBuffer, NO_SAMPLER, int2(x, y), 0).x;
 			if (vertexPos.z < depthBufferSample)
 				continue;
 
@@ -624,17 +631,11 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 			float4 texColor;
 			BeginNonUniformResourceIndex(setIndex, MAX_PARTICLE_SET_COUNT);
-				texColor = SampleLvlTex2D(ParticleTextures[setIndex], NearestClampSampler, uv, 0);
+				texColor = SampleLvlTex2D(ParticleTextures[setIndex], LinearClampSampler, uv, 0);
 			EndNonUniformResourceIndex();
 
-			if (texColor.w <= TRANSPARENCY_CONTRIBUTION_THRESHOLD)
-				continue;
-
-			texColor = float4(texColor.xyz * particleSet.Color, texColor.w * blinkFactor);
-			if (TransparencyListHeads[y * ParticleConstantBuffer.ScreenSize.x + x] < MAX_TRANSPARENCY_LAYERS)
-			{
-				SaveTransparencyEntry(ParticleConstantBuffer.ScreenSize, uint2(x, y), texColor, vertexPos.z);
-			}
+			texColor = float4(texColor.xyz * particleSet.Color, texColor.w);
+			SaveTransparencyEntry(ParticleConstantBuffer.ScreenSize, uint2(x, y), texColor, vertexPos.z);
 		}
 	}
 

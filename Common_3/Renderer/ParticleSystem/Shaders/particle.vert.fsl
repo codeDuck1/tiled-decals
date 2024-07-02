@@ -25,7 +25,7 @@
 #include "../../../Graphics/ShaderUtilities.h.fsl"
 #include "particle_shared.h.fsl"
 #include "particle_sets.h.fsl"
-#include "particle_utils.h.fsl"
+#include "particle_packing.h.fsl"
 
 STRUCT(VSOutput)
 {
