@@ -36,14 +36,7 @@
 #define PARTICLES_BATCH_X		32
 #define PARTICLES_BATCH_Y		1
 #define MAX_PARTICLE_SET_COUNT	8
-#define BOIDS_SAMPLE_COUNT		32
-
-// ORBIS goes out of memory at 4K with 24 layers
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS				16
-#else
-#define MAX_TRANSPARENCY_LAYERS				24
-#endif
+#define BOIDS_SAMPLE_COUNT		24
 
 #define TRANSPARENCY_CONTRIBUTION_THRESHOLD	0.05
 
@@ -63,9 +56,10 @@
 #define PARTICLE_HW_RASTERIZATION_THRESHOLD	2048
 // Max particle set size, used to clamp position values between 0 and 1
 #define PARTICLE_PACKING_SCALE	64.0
-// Distance in units under which 2 particles are considered neighbors
-#define	PARTICLE_NEIGHBOR_THRESHOLD	0.5
-
+// Scale factor used to keep precision for AI behaviour
+#define PARTICLE_BOIDS_PACKING_SCALE	100000
+// Max distance between particles to be considered neighbors
+#define PARTICLE_NEIGHBOR_THRESHOLD	0.5
 
 // Used to access previous/current values
 #define PREV_VALUE	0

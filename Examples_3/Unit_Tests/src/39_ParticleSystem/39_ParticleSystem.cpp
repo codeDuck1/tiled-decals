@@ -58,6 +58,13 @@
 
 #define RETINA_SCALING 1.0f
 #define SHADOWMAP_SIZE 1024
+#if defined(ORBIS)
+#define MAX_TRANSPARENCY_LAYERS	16
+#elif (defined(PROSPERO) || defined(WINDOWS)) && defined(AUTOMATED_TESTING)
+#define MAX_TRANSPARENCY_LAYERS 64
+#else
+#define MAX_TRANSPARENCY_LAYERS	24
+#endif
 
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
@@ -148,8 +155,11 @@ uint32_t gShadowFilteringPushConstsIndex = 0;
 UIComponent* pGuiWindow = NULL;
 float4       gTextColor = { 1, 1, 1, 1 };
 
+// True on the first frame
 bool gJustLoaded = true;
 bool gAsyncComputeEnabled = DEFAULT_ASYNC_COMPUTE;
+// True after 10 seconds since the start of the app
+bool gParticlesLoaded = false;
 
 /************************************************************************/
 // Per frame staging data
@@ -321,7 +331,7 @@ uint32_t     gMeshCount = 0;
 uint32_t     gMaterialCount = 0;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
-float        gCurrTime = 0;
+float        gCurrTime = 0.0f;
 
 /************************************************************************/
 ICameraController* pCameraController = NULL;
@@ -442,6 +452,12 @@ public:
         UIComponentDesc guiDesc = {};
         guiDesc.mStartPosition = vec2(((float)mSettings.mWidth / 100) * 80, mSettings.mHeight * 0.05f);
         uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
+
+        // Setup scripts
+        LuaScriptDesc scriptDesc = {};
+        scriptDesc.pScriptFileName = "Test_AllSets.lua";
+        scriptDesc.pWaitCondition = &gParticlesLoaded;
+        luaDefineScripts(&scriptDesc, 1);
 
         InputSystemDesc inputDesc = {};
         inputDesc.pRenderer = pRenderer;
@@ -665,8 +681,8 @@ public:
         /************************************************************************/
         // Setup the fps camera for navigating through the scene
         /************************************************************************/
-        vec3                   startPosition(10.0f, 10.0f, 2.0f);
-        vec3                   startLookAt = vec3(9.0f, 9.0, 2.0f);
+        vec3                   startPosition(8.765f, 4.544f, 12.593f);
+        vec3                   startLookAt = vec3(0.0f, 4.0f, 1.0f);
         CameraMotionParameters camParams;
         camParams.acceleration = 100;
         camParams.braking = 800;
@@ -746,8 +762,6 @@ public:
         GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
         setGlobalInputAction(&globalInputActionDesc);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -826,8 +840,6 @@ public:
 
         exitUserInterface();
         exitFontSystem();
-
-        exitScreenshotInterface();
 
         /************************************************************************/
         // Remove loaded scene
@@ -1016,7 +1028,20 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
+
         gJustLoaded = true;
+        gParticlesLoaded = false;
+
+        gCurrTime = 0.0f;
+        gFirefliesWhirlAngle = 0.5;
+        gFirefliesElevationT = 0.5;
+
+        LuaScriptDesc runDesc = {};
+        runDesc.pScriptFileName = "Test_AllSets.lua";
+        runDesc.pWaitCondition = &gParticlesLoaded;
+        luaQueueScriptToRun(&runDesc);
+
         return true;
     }
 
@@ -1035,8 +1060,6 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
-            ESRAM_RESET_ALLOCS(pRenderer);
-
             removeRenderTargets();
             removeResource(pShadowCollector);
             removeResource(pFilteredShadowCollector);
@@ -1047,6 +1070,7 @@ public:
             removeResource(pTransparencyListHeadBuffer);
 
             removeSwapChain(pRenderer, pSwapChain);
+
             particleSystemExit();
         }
 
@@ -1056,14 +1080,19 @@ public:
             removeRootSignatures();
             removeShaders();
         }
+
+        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)
     {
-        // Make screenshot testing deterministic and simulate at a stable 30 FPS
+        // Make screenshot testing deterministic and simulate at a stable 60 FPS
 #if defined(AUTOMATED_TESTING)
-        deltaTime = 0.033f;
+        deltaTime = 0.016f;
 #endif
+        if (gCurrTime >= 10.0f)
+            gParticlesLoaded = true;
+
         updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
         if (gCameraWalking)
         {
@@ -1775,7 +1804,6 @@ public:
         depthRT.mHeight = height;
         depthRT.mSampleCount = SAMPLE_COUNT_1;
         depthRT.mSampleQuality = 0;
-        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         depthRT.mWidth = width;
         depthRT.pName = "Depth Buffer RT";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
@@ -1793,7 +1821,6 @@ public:
         shadowRTDesc.mWidth = SHADOWMAP_SIZE;
         shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
         shadowRTDesc.mSampleQuality = 0;
-        shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         shadowRTDesc.mHeight = SHADOWMAP_SIZE;
         shadowRTDesc.pName = "Shadow Map RT";
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
@@ -1826,7 +1853,6 @@ public:
         vbRTDesc.mHeight = height;
         vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
         vbRTDesc.mSampleQuality = 0;
-        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         vbRTDesc.mWidth = width;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
@@ -2036,7 +2062,11 @@ public:
 
         // Present shader
         present.mStages[0].pFileName = "fsq.vert";
+#if defined(AUTOMATED_TESTING)
+        present.mStages[1].pFileName = "fsq_hq.frag";
+#else
         present.mStages[1].pFileName = "fsq.frag";
+#endif
 
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
         addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
@@ -2436,11 +2466,11 @@ public:
 
         float firefliesX = cos(gFirefliesWhirlAngle) * gFirefliesFlockRadius;
         float firefliesZ = 6.0f + sin(gFirefliesWhirlAngle) * gFirefliesFlockRadius;
-        gFirefliesWhirlAngle += deltaTime * gFirefliesWhirlSpeed;
 
         static int elevationDirection = 1;
         float      firefliesY = lerp(gFirefliesMinHeight, gFirefliesMaxHeight, ((float)sin(gFirefliesElevationT) + 1.0f) / 2.0f);
 
+        gFirefliesWhirlAngle += deltaTime * gFirefliesWhirlSpeed;
         gFirefliesElevationT += deltaTime * gFirefliesElevationSpeed * elevationDirection;
         if ((gFirefliesElevationT >= 1.0f && elevationDirection == 1) || (gFirefliesElevationT <= 0.0f && elevationDirection == -1))
             elevationDirection *= -1;
@@ -2451,7 +2481,7 @@ public:
         pParticleSystemConstantData[currentFrameIdx].SeekPosition = float4(firefliesX, firefliesY, firefliesZ, 1.0f);
 #if defined(AUTOMATED_TESTING)
         pParticleSystemConstantData[currentFrameIdx].Seed = INT_MAX / 2;
-        pParticleSystemConstantData[currentFrameIdx].TimeDelta = 1.0f / 30.0f;
+        pParticleSystemConstantData[currentFrameIdx].TimeDelta = 1.0f / 60.0f;
 #else
         pParticleSystemConstantData[currentFrameIdx].TimeDelta = deltaTime;
         pParticleSystemConstantData[currentFrameIdx].Seed = randomInt(0, INT_MAX);
