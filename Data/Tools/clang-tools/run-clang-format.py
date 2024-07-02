@@ -29,7 +29,7 @@ import subprocess
 import sys
 
 scriptDirPath = os.path.dirname(os.path.abspath(__file__))
-theForgePath = os.path.dirname(os.path.dirname(scriptDirPath))
+theForgePath = os.path.dirname(os.path.dirname(os.path.dirname(scriptDirPath)))
 customMiddlewarePath = os.path.join(os.path.dirname(theForgePath), "Custom-Middleware")
 gitmodulesPath = os.path.join(theForgePath, ".gitmodules")
 filesToFormatFilePath = os.path.join(scriptDirPath, "clang-format-files.txt")
@@ -40,7 +40,7 @@ clangFormatExe = os.path.join(scriptDirPath, systemName, "clang-format") + (".ex
 assert(os.path.isfile(clangFormatExe))
 clangFormatArgs = "-i --style=file --fallback-style=none"
 
-dirExcludeRegex = re.compile("\.(git|vs|cache|codelite)|^(Art|Documents|Jenkins|Scripts|Tools|Libraries)|(ForgeShadingLanguage|Shaders|ThirdParty|Debug|Release)$")
+dirExcludeRegex = re.compile("\.(git|vs|cache|codelite)|^(Art|Data|Documents|Jenkins|Scripts|Tools|Libraries)|(ForgeShadingLanguage|Shaders|ThirdParty|Debug|Release|WebGpu)$")
 fileExtensions = (".h", ".hpp", ".hxx", ".c", ".cpp", ".cxx", ".inc", ".m", ".mm", ".java")
 filesToFormat = []
 

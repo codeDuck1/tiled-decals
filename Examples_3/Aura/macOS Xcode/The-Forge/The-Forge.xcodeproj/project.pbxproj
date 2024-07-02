@@ -85,8 +85,6 @@
 		81FF8E2D2237A9D30009402D /* InputSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 81FF8E292237A9D30009402D /* InputSystem.cpp */; };
 		9950218F2824EB2A009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */; };
 		995021902824EB34009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */; };
-		AC8AAB452B63FFA600F1E484 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC8AAB442B63FFA600F1E484 /* RemoteControl.cpp */; };
-		AC8AAB462B63FFA600F1E484 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AC8AAB442B63FFA600F1E484 /* RemoteControl.cpp */; };
 		B20012082877103E00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20012072877103E00193A34 /* imgui_tables.cpp */; };
 		B20012092877103E00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20012072877103E00193A34 /* imgui_tables.cpp */; };
 		B210D42C299D831A002C1112 /* UnixFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B210D42B299D831A002C1112 /* UnixFileSystem.c */; };
@@ -393,7 +391,6 @@
 		65F9793621EDFA44008EC741 /* IRay.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IRay.h; path = Interfaces/IRay.h; sourceTree = "<group>"; };
 		81FF8E292237A9D30009402D /* InputSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = InputSystem.cpp; sourceTree = "<group>"; };
 		9950218E2824EB2A009266F5 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_aarch64_iOS.c; path = OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_iOS.c; sourceTree = "<group>"; };
-		AC8AAB442B63FFA600F1E484 /* RemoteControl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = RemoteControl.cpp; path = ../Application/RemoteControl.cpp; sourceTree = "<group>"; };
 		B20012072877103E00193A34 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
 		B210D42B299D831A002C1112 /* UnixFileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = UnixFileSystem.c; sourceTree = "<group>"; };
 		B2244DDE27B853DC00F19A33 /* impl_x86_macos.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_x86_macos.c; path = OS/ThirdParty/OpenSource/cpu_features/src/impl_x86_macos.c; sourceTree = "<group>"; };
@@ -664,14 +661,6 @@
 			);
 			name = Input;
 			path = ../Application;
-			sourceTree = "<group>";
-		};
-		AC8AAB432B63FF9900F1E484 /* RemoteControl */ = {
-			isa = PBXGroup;
-			children = (
-				AC8AAB442B63FFA600F1E484 /* RemoteControl.cpp */,
-			);
-			name = RemoteControl;
 			sourceTree = "<group>";
 		};
 		B2244DDD27B853BE00F19A33 /* cpu_features */ = {
@@ -1099,7 +1088,6 @@
 		EA463CDC1EF81FC5005AC8C7 /* OS */ = {
 			isa = PBXGroup;
 			children = (
-				AC8AAB432B63FF9900F1E484 /* RemoteControl */,
 				EA463CE81EF81FC5005AC8C7 /* Logging */,
 				B2D8BF76269639FA009EE13D /* Scripting */,
 				B2D8BF75269639F5009EE13D /* UI */,
@@ -1441,7 +1429,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B2D8BF1326963987009EE13D /* ldblib.c in Sources */,
-				AC8AAB462B63FFA600F1E484 /* RemoteControl.cpp in Sources */,
 				B2D8BF0A26963987009EE13D /* ldump.c in Sources */,
 				B2D8BF6D269639DA009EE13D /* imgui_draw.cpp in Sources */,
 				B2D8BF2C26963987009EE13D /* lbitlib.c in Sources */,
@@ -1624,7 +1611,6 @@
 				5C32AEDF246453F40066E921 /* ParallelPrimitives.cpp in Sources */,
 				B2D8BF3426963988009EE13D /* lapi.c in Sources */,
 				5C55830B21413D550019960B /* Log.c in Sources */,
-				AC8AAB452B63FFA600F1E484 /* RemoteControl.cpp in Sources */,
 				B2B33B17297FD6E600A5D377 /* fse_decompress.c in Sources */,
 				B2244DE327B854A000F19A33 /* CPUConfig.cpp in Sources */,
 				B2D8BF4A26963988009EE13D /* lctype.c in Sources */,

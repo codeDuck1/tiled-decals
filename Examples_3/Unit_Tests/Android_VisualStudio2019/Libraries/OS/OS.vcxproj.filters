@@ -171,9 +171,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\ProfilerBase.cpp">
       <Filter>Common_3\Application\Profiler</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\RemoteControl.cpp">
-      <Filter>Common_3\Application</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot.cpp">
       <Filter>Common_3\Application</Filter>
     </ClCompile>

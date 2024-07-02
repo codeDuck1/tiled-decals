@@ -256,7 +256,6 @@ bool d3d11dll_init();
 
 static bool apiIsUnsupported(const RendererApi api)
 {
-
 #if defined(DIRECT3D11)
     if (api == RENDERER_API_D3D11 && (gD3D11Unsupported || !d3d11dll_init()))
         return true;

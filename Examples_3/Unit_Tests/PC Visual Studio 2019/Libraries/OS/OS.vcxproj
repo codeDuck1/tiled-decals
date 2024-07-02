@@ -15,7 +15,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\InputSystem.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\GpuProfiler.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\ProfilerBase.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\RemoteControl.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_demo.cpp" />

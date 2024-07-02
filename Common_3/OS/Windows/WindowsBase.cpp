@@ -50,9 +50,6 @@
 #include "../../Utilities/Interfaces/IThread.h"
 #include "../../Utilities/Interfaces/ITime.h"
 
-#if defined(ENABLE_FORGE_REMOTE_UI)
-#include "../../Tools/Network/Network.h"
-#endif
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 #include "../../Tools/ReloadServer/ReloadClient.h"
 #endif
@@ -198,10 +195,6 @@ bool initBaseSubsystems()
 #endif
 #endif
 
-#if defined(ENABLE_FORGE_REMOTE_UI)
-    initNetwork();
-#endif
-
     return true;
 }
 
@@ -243,10 +236,6 @@ void exitBaseSubsystems()
 
 #ifdef ENABLE_FORGE_SCRIPTING
     platformExitLuaScriptingSystem();
-#endif
-
-#if defined(ENABLE_FORGE_REMOTE_UI)
-    exitNetwork();
 #endif
 }
 
