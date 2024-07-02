@@ -85,8 +85,6 @@
 		995021942824EB5F009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
 		995021952824EB64009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
 		997C838128A217B60080C097 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */; };
-		ACA65F142B63FF50001C0602 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ACA65F132B63FF50001C0602 /* RemoteControl.cpp */; };
-		ACA65F152B63FF50001C0602 /* RemoteControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ACA65F132B63FF50001C0602 /* RemoteControl.cpp */; };
 		B20011FC28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
 		B20011FD28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
 		B21B9D4523F561A9003EBFAC /* ProfilerBase.h in Headers */ = {isa = PBXBuildFile; fileRef = B21B9D3D23F561A9003EBFAC /* ProfilerBase.h */; };
@@ -374,7 +372,6 @@
 		65F9793621EDFA44008EC741 /* IRay.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IRay.h; path = Interfaces/IRay.h; sourceTree = "<group>"; };
 		81FF8E292237A9D30009402D /* InputSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = InputSystem.cpp; path = ../Application/InputSystem.cpp; sourceTree = "<group>"; };
 		995021932824EB5F009266F5 /* impl_aarch64_iOS.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = impl_aarch64_iOS.c; path = ../OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_iOS.c; sourceTree = "<group>"; };
-		ACA65F132B63FF50001C0602 /* RemoteControl.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = RemoteControl.cpp; path = ../Application/RemoteControl.cpp; sourceTree = "<group>"; };
 		B20011FB28770F7F00193A34 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = ../Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
 		B21B9D3D23F561A9003EBFAC /* ProfilerBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProfilerBase.h; sourceTree = "<group>"; };
 		B21B9D3F23F561A9003EBFAC /* GpuProfiler.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = GpuProfiler.cpp; sourceTree = "<group>"; };
@@ -638,14 +635,6 @@
 				81FF8E292237A9D30009402D /* InputSystem.cpp */,
 			);
 			name = Input;
-			sourceTree = "<group>";
-		};
-		ACA65F122B63FF1F001C0602 /* RemoteControl */ = {
-			isa = PBXGroup;
-			children = (
-				ACA65F132B63FF50001C0602 /* RemoteControl.cpp */,
-			);
-			name = RemoteControl;
 			sourceTree = "<group>";
 		};
 		B21B9D3C23F561A9003EBFAC /* Profiler */ = {
@@ -1074,7 +1063,6 @@
 		EA463CDC1EF81FC5005AC8C7 /* OS */ = {
 			isa = PBXGroup;
 			children = (
-				ACA65F122B63FF1F001C0602 /* RemoteControl */,
 				EA463CE81EF81FC5005AC8C7 /* Logging */,
 				B26D6FB426962F3A00E24E41 /* UI */,
 				B26D6FB326962F3500E24E41 /* Scripting */,
@@ -1454,7 +1442,6 @@
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
 				B280ED4E2902962300E29778 /* Screenshot.cpp in Sources */,
 				B2B33B6E297FD7D400A5D377 /* debug.c in Sources */,
-				ACA65F152B63FF50001C0602 /* RemoteControl.cpp in Sources */,
 				B26D70482696322D00E24E41 /* lparser.c in Sources */,
 				654D97BC21E92F9100113964 /* Rig.cpp in Sources */,
 				5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */,
@@ -1566,7 +1553,6 @@
 				B280ED4D2902962300E29778 /* Screenshot.cpp in Sources */,
 				B26D6FFD2696320400E24E41 /* LuaSystem.cpp in Sources */,
 				B21B9D4B23F561A9003EBFAC /* ProfilerBase.cpp in Sources */,
-				ACA65F142B63FF50001C0602 /* RemoteControl.cpp in Sources */,
 				B20011FC28770F7F00193A34 /* imgui_tables.cpp in Sources */,
 				B2B33B6D297FD7D400A5D377 /* debug.c in Sources */,
 				E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */,

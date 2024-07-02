@@ -41,8 +41,6 @@
 
 #include "../../Utilities/Math/MathTypes.h"
 
-struct UserInterfaceDrawData;
-
 typedef struct Renderer      Renderer;
 typedef struct Cmd           Cmd;
 typedef struct RenderTarget  RenderTarget;
@@ -487,31 +485,6 @@ typedef struct UserInterfaceLoadDesc
     uint32_t       mDisplayHeight;
 } UserInterfaceLoadDesc;
 
-typedef struct UserInterfaceDrawCommand
-{
-    float4   mClipRect;
-    uint64_t mTextureId;
-    uint32_t mVertexOffset;
-    uint32_t mIndexOffset;
-    uint32_t mVertexCount;
-    uint32_t mIndexCount;
-    uint32_t mElemCount;
-} UserInterfaceDrawElement;
-
-typedef struct UserInterfaceDrawData
-{
-    uint32_t                  mVertexCount;
-    uint32_t                  mIndexCount;
-    uint32_t                  mVertexSize;
-    uint32_t                  mIndexSize;
-    float2                    mDisplayPos;
-    float2                    mDisplaySize;
-    uint32_t                  mNumDrawCommands;
-    unsigned char*            mVertexBufferData;
-    unsigned char*            mIndexBufferData;
-    UserInterfaceDrawCommand* mDrawCommands;
-} UserInterfaceDrawData;
-
 /****************************************************************************/
 // MARK: - Application Life Cycle
 /****************************************************************************/
@@ -535,9 +508,9 @@ FORGE_API void unloadUserInterface(uint32_t unloadType);
 
 /// Renders defined ImGUI components and widgets using The Forge's Renderer
 /// This function also handles rendering the Forge Profiler's UI Window.
-/// If pUIDrawData* is NULL, the current ImGUI state will be used, otherwise the passed in draw data will be used.
-/// Due to the nature of ImGUI not being thread safe, this call must be made on the main thread if pUIDrawData* is kept NULL.
-FORGE_API void cmdDrawUserInterface(Cmd* pCmd, UserInterfaceDrawData* pUIDrawData = NULL);
+/// it will use the current ImGUI state, and Due to the nature of ImGUI
+/// not being thread safe, this call must be made on the main thread.
+FORGE_API void cmdDrawUserInterface(Cmd* pCmd);
 
 /****************************************************************************/
 // MARK: - Collapsing Header Widget Public Functions
@@ -659,16 +632,5 @@ FORGE_API void uiToggleRendering(bool enabled);
 
 /// Returns whether or not UI rendering is currently enabled (see uiToggleRendering)
 FORGE_API bool uiIsRenderingEnabled();
-
-/// Creates a UserInterfaceDrawData* which can be passed to cmdDrawUserInterface(Cmd* pCmd, UserInterfaceDrawData* pUIDrawData) explicitly.
-/// It's the caller's responsibility to call removeUIDrawData(...) when done.
-FORGE_API UserInterfaceDrawData* addUIDrawData();
-
-/// Populates a UserInterfaceDrawData* with current frame draw data so that it can be passed to cmdDrawUserInterface(Cmd* pCmd,
-/// UserInterfaceDrawData* pUIDrawData) at a later time.
-FORGE_API void uiPopulateDrawData(UserInterfaceDrawData* pUIDrawData);
-
-/// Removes a UserInterfaceDrawData*.  It should not be reused after this point.
-FORGE_API void removeUIDrawData(UserInterfaceDrawData* pUIDrawData);
 
 #endif // IUI_H

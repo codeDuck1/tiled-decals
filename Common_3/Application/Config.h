@@ -392,12 +392,3 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #error "_DEBUG and NDEBUG are defined at the same time"
 #endif
 #endif
-
-//////////////////////////////////////////////
-//// ImGui Remote Control
-//////////////////////////////////////////////
-#if defined(FORGE_DEBUG)
-#if defined(ANDROID) || defined(_WIN32) || defined(PROSPERO) || defined(XBOX) || defined(__APPLE__) || defined(ORBIS)
-#define ENABLE_FORGE_REMOTE_UI
-#endif
-#endif
