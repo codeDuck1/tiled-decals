@@ -3203,7 +3203,7 @@ void cmdDrawUserInterface(Cmd* pCmd)
     if (pImDrawData->TotalVtxCount > FORGE_UI_MAX_VERTEXES || pImDrawData->TotalIdxCount > FORGE_UI_MAX_INDEXES)
     {
         LOGF(eWARNING, "UI exceeds amount of verts/inds.  Consider updating FORGE_UI_MAX_VERTEXES/FORGE_UI_MAX_INDEXES defines.");
-        LOGF(eWARNING, "Num verts: %d (max %d) | Num inds: %u (max %d)", pImDrawData->TotalVtxCount, FORGE_UI_MAX_VERTEXES,
+        LOGF(eWARNING, "Num verts: %d (max %d) | Num inds: %d (max %d)", pImDrawData->TotalVtxCount, FORGE_UI_MAX_VERTEXES,
              pImDrawData->TotalIdxCount, FORGE_UI_MAX_INDEXES);
         pImDrawData->TotalVtxCount =
             pImDrawData->TotalVtxCount > FORGE_UI_MAX_VERTEXES ? FORGE_UI_MAX_VERTEXES : pImDrawData->TotalVtxCount;
