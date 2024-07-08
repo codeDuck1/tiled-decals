@@ -396,10 +396,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
     SetEnvironmentVariableA("VK_LAYER_PATH", pSystemFileIO->GetResourceMount(RM_DEBUG));
 #endif
 
-#ifdef ENABLE_MTUNER
-    rmemInit(0);
-#endif
-
     initLog(app->GetName(), DEFAULT_LOG_LEVEL);
 
     ULONG majorVersion = 0;
@@ -748,11 +744,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
     exitBaseSubsystems();
 
     exitFileSystem();
-
-#ifdef ENABLE_MTUNER
-    rmemUnload();
-    rmemShutDown();
-#endif
 
     exitMemAlloc();
 
