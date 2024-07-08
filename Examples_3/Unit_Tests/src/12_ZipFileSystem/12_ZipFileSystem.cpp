@@ -157,7 +157,6 @@ bstring gText = bempty();
 Geometry*    pMesh;
 VertexLayout gVertexLayoutDefault = {};
 
-const char* pMTunerOut = "testout.txt";
 IFileSystem gArchiveFileSystem = { 0 };
 
 // numbers stored in a file they way each 8 byte value is an index (0,1,2,3,4,5,...).

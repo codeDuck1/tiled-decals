@@ -447,10 +447,6 @@ char     benchmarkOutput[1024] = { "\0" };
         initCpuInfo(&gCpu);
         initHiresTimer(&deltaTimer);
 
-        // #if TF_USE_MTUNER
-        //	rmemInit(0);
-        // #endif
-
         FileSystemInitDesc fsDesc = {};
         fsDesc.pAppName = pApp->GetName();
         if (!initFileSystem(&fsDesc))
@@ -720,11 +716,6 @@ char     benchmarkOutput[1024] = { "\0" };
 
     exitLog();
     exitFileSystem();
-
-    // #if TF_USE_MTUNER
-    //	rmemUnload();
-    //	rmemShutDown();
-    // #endif
 
     exitMemAlloc();
 }

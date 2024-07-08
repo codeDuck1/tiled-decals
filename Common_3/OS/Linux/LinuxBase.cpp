@@ -344,10 +344,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
     tf_free(buffer);
 #endif
 
-#if TF_USE_MTUNER
-    rmemInit(0);
-#endif
-
     initLog(app->GetName(), DEFAULT_LOG_LEVEL);
 
     gtk_init(&argc, &argv);
@@ -582,11 +578,6 @@ int LinuxMain(int argc, char** argv, IApp* app)
     exitLog();
 
     exitBaseSubsystems();
-
-#if TF_USE_MTUNER
-    rmemUnload();
-    rmemShutDown();
-#endif
 
     exitMemAlloc();
 
