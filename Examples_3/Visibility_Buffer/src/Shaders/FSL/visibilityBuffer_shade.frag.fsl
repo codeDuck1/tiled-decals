@@ -74,6 +74,8 @@ RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t101, binding = 16);
 	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t0, binding = 17 + MAX_TEXTURE_UNITS * 2);
 #endif
 
+RES(Tex2D(float4), godrayTexture, UPDATE_FREQ_NONE, t102, binding = 17 + MAX_TEXTURE_UNITS * 3);
+
 RES(ByteBuffer, vertexPos,           UPDATE_FREQ_NONE, t10, binding=0);
 RES(ByteBuffer, vertexTexCoord,      UPDATE_FREQ_NONE, t11, binding=1);
 RES(ByteBuffer, vertexNormal,        UPDATE_FREQ_NONE, t12, binding=3);
@@ -222,6 +224,11 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
+#if defined(ENABLED_GODRAY)
+	// Sample Godray
+	float3 godrayColor = SampleLvlTex2D(godrayTexture, textureSampler, In.screenPos.xy * float2(0.5, -0.5) + 0.5, 0).rgb;
+#endif
+
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.0f - 1.0f;
 	reconstructedNormalMap.z = sqrt(saturate(1.0f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
@@ -361,6 +368,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 ambient = diffuseColor.rgb * ambientIntencity;
 
 	float3 FinalColor = shadedColor + ambient;
+#if defined(ENABLED_GODRAY)
+	FinalColor += godrayColor;
+#endif
 
 	RETURN(float4(FinalColor, 1.0));
 }
