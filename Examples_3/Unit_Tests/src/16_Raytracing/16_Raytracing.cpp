@@ -58,6 +58,8 @@
 #define USE_DENOISER  0
 #define USE_RAY_QUERY 1
 
+#define SCENE_SCALE   10.0f
+
 bool gUseUavRwFallback = false;
 
 ICameraController* pCameraController = NULL;
@@ -382,7 +384,7 @@ public:
             addAccelerationStructure(pRaytracing, &asDesc, &pSanMiguelBottomAS);
 
             // The transformation matrices for the instances
-            SanMiguelProp.mWorldMatrix = mat4::scale({ 10, 10, 10 }) * mat4::identity();
+            SanMiguelProp.mWorldMatrix = mat4::scale(vec3(SCENE_SCALE));
 
             // Construct descriptions for Acceleration Structures Instances
             AccelerationStructureInstanceDesc instanceDesc = {};
@@ -462,7 +464,6 @@ public:
         vec3                   lookAt{ 1.0f, 0.5f, 0.0f };
 
         pCameraController = initFpsCameraController(camPos, lookAt);
-
         pCameraController->setMotionParameters(cmp);
 
         // App Actions
@@ -790,7 +791,7 @@ public:
         const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float horizontalFOV = PI / 2.0f;
         const float nearPlane = 0.1f;
-        const float farPlane = 6000.f;
+        const float farPlane = 1000.f;
         mat4        projMat = mat4::perspectiveLH_ReverseZ(horizontalFOV, aspectInverse, nearPlane, farPlane);
         mat4        projectView = projMat * viewMat;
 

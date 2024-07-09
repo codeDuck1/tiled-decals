@@ -80,7 +80,7 @@ struct ConfigSettings
     FOREACH_SETTING(GENERATE_STRUCT)
 } gGpuSettings;
 
-#define SCENE_SCALE 50.0f
+#define SCENE_SCALE 10.0f
 
 typedef enum OutputMode
 {
@@ -319,8 +319,8 @@ typedef struct AppSettings
 
     bool mEnableVRS = true;
 
-    float nearPlane = 10.0f;
-    float farPlane = 30000.0f;
+    float nearPlane = 0.1f;
+    float farPlane = 1000.0f;
 
     // adjust directional sunlight angle
     float2 mSunControl = { -2.1f, 0.164f };
@@ -1739,12 +1739,12 @@ public:
         /************************************************************************/
         // Setup the fps camera for navigating through the scene
         /************************************************************************/
-        vec3                   startPosition(664, 194, 114);
-        vec3                   startLookAt = startPosition + vec3(-1.0f, 0.2f, 0.0f);
+        vec3                   startPosition(116.9f, 38.8f, 22.8f);
+        vec3                   startLookAt = startPosition + vec3(-0.2f, 0.04f, 0.0f);
         CameraMotionParameters camParams;
         camParams.acceleration = 1300 * 2.5f;
         camParams.braking = 1300 * 2.5f;
-        camParams.maxSpeed = 200 * 2.5f;
+        camParams.maxSpeed = 200 * .25f;
         pCameraController = initFpsCameraController(startPosition, startLookAt);
         pCameraController->setMotionParameters(camParams);
 
@@ -2106,7 +2106,7 @@ public:
 #endif
 
         // Camera Walking Update
-
+        // @TODO: Update walkthrough data to be relative to scene scale being 10, currently it is relative to 50.0f....
         if (gAppSettings.cameraWalking)
         {
             if (gTotalElpasedTime - (0.033333f * gAppSettings.cameraWalkingSpeed) <= gCameraWalkingTime)
@@ -4180,9 +4180,9 @@ public:
         // Setup lights uniform buffer
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-1000.f, 1000.0f));
-            gLightData[i].position.setY(100);
-            gLightData[i].position.setZ(randomFloat(-1000.f, 1000.0f));
+            gLightData[i].position.setX(randomFloat(-200.0f, 200.0f));
+            gLightData[i].position.setY(20.0f);
+            gLightData[i].position.setZ(randomFloat(-200.0f, 200.0f));
             gLightData[i].color.setX(randomFloat01());
             gLightData[i].color.setY(randomFloat01());
             gLightData[i].color.setZ(randomFloat01());
@@ -4316,23 +4316,22 @@ public:
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
         mat4         cameraModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
-        // mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         mat4         cameraView = pCameraController->getViewMatrix();
         CameraMatrix cameraProj =
             CameraMatrix::perspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         // Compute light matrices
-        vec3 lightSourcePos(50.0f, 000.0f, 450.0f);
+        vec3 lightSourcePos(5.0f, 000.0f, 90.0f);
 
         // directional light rotation & translation
         mat4 rotation = mat4::rotationXY(gAppSettings.mSunControl.x, gAppSettings.mSunControl.y);
         vec4 lightDir = (inverse(rotation) * vec4(0, 0, 1, 0));
-        lightSourcePos += -800.0f * normalize(lightDir.getXYZ());
+        lightSourcePos += -160.0f * normalize(lightDir.getXYZ());
         mat4 translation = mat4::translation(-lightSourcePos);
 
         mat4         lightModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation * translation;
-        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-600, 600, -950, 350, -300, 1300);
+        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
 
         float2 twoOverRes;
         twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));

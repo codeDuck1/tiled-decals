@@ -35,7 +35,7 @@
 #endif
 
 #define LIGHT_COUNT 128
-#define LIGHT_SIZE 150.0f
+#define LIGHT_SIZE 30.0f
 
 #define LIGHT_CLUSTER_WIDTH 8
 #define LIGHT_CLUSTER_HEIGHT 8
