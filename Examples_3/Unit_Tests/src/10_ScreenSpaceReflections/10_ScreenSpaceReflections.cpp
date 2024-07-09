@@ -1220,7 +1220,7 @@ public:
         GeometryLoadDesc sceneLoadDesc = {};
         pScene = initSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
 
-        gSanMiguelModelMat = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();
+        gSanMiguelModelMat = mat4::scale(vec3(SCENE_SCALE));
         gMeshCount = pScene->geom->mDrawArgCount;
         gMaterialCount = pScene->geom->mDrawArgCount;
         pSanMiguelModel = pScene->geom;
@@ -1310,9 +1310,9 @@ public:
         /************************************************************************/
         ////////////////////////////////////////////////
 
-        CameraMotionParameters camParameters{ 100.0f, 150.0f, 300.0f };
-        vec3                   camPos{ 98.2f, 47.2f, 70.75f };
-        vec3                   lookAt{ 1.0f, 20.5f, 30.0f };
+        CameraMotionParameters camParameters{ 200.0f, 150.0f, 300.0f };
+        vec3                   camPos{ 95.5f, 47.2f, 70.75f };
+        vec3                   lookAt{ -1.67f, 9.58f, 23.75f };
 
         pCameraController = initFpsCameraController(camPos, lookAt);
         pCameraController->setMotionParameters(camParameters);
@@ -1901,7 +1901,7 @@ public:
         mat4         viewMat = pCameraController->getViewMatrix();
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontalFov = PI / 2.0f;
-        const float  nearPlane = 10.0f;
+        const float  nearPlane = 0.1f;
         const float  farPlane = 1000.f;
         CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
         CameraMatrix ViewProjMat = projMat * viewMat;

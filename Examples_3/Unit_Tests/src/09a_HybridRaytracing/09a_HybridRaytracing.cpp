@@ -68,6 +68,7 @@
 
 #define MESH_COUNT  1
 #define TOTAL_IMGS  84
+// Cause precision issues when scaled higher...
 #define SCENE_SCALE 10.0f
 
 Timer gAccumTimer;
@@ -326,7 +327,6 @@ struct PropData
     GeometryData*    pGeomData = NULL;
     uint32_t         mMeshCount = 0;
     uint32_t         mMaterialCount = 0;
-    Buffer*          pConstantBuffer = NULL;
     Texture**        pTextureStorage = NULL;
     VBMeshInstance*  pVBMeshInstances = NULL;
     VBPreFilterStats mVBPreFilterStats[gDataBufferCount] = {};
@@ -986,7 +986,7 @@ public:
         SanMiguelProp.mMaterialCount = pScene->geom->mDrawArgCount;
         SanMiguelProp.pGeom = pScene->geom;
         SanMiguelProp.pGeomData = pScene->geomData;
-        SanMiguelProp.mWorldMatrix = mat4::scale({ SCENE_SCALE, SCENE_SCALE, SCENE_SCALE }) * mat4::identity();
+        SanMiguelProp.mWorldMatrix = mat4::scale(vec3(SCENE_SCALE));
         SanMiguelProp.pTextureStorage = (Texture**)tf_malloc(sizeof(Texture*) * SanMiguelProp.mMaterialCount);
 
         for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
@@ -996,21 +996,6 @@ public:
             desc.ppTexture = &SanMiguelProp.pTextureStorage[i];
             // Textures representing color should be stored in SRGB or HDR format
             desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-            addResource(&desc, NULL);
-        }
-
-        // set constant buffer for San Miguel
-        {
-            static UniformObjData data = {};
-            data.mWorldMat = SanMiguelProp.mWorldMatrix;
-
-            BufferLoadDesc desc = {};
-            desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-            desc.mDesc.mSize = sizeof(UniformObjData);
-            desc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-            desc.pData = &data;
-            desc.ppBuffer = &SanMiguelProp.pConstantBuffer;
             addResource(&desc, NULL);
         }
 
@@ -1130,7 +1115,7 @@ public:
             addAccelerationStructure(pRaytracing, &asDesc, &pSanMiguelBottomAS);
 
             // The transformation matrices for the instances
-            SanMiguelProp.mWorldMatrix = mat4::scale({ 10, 10, 10 }) * mat4::identity();
+            // SanMiguelProp.mWorldMatrix = mat4::scale({ 10, 10, 10 }) * mat4::identity();
 
             // Construct descriptions for Acceleration Structures Instances
             AccelerationStructureInstanceDesc instanceDesc = {};
@@ -1179,8 +1164,11 @@ public:
 
         const CameraMotionParameters cmp{ 200.0f, 250.0f, 300.0f };
         // make the camera point towards the centre of the scene;
-        vec3                         camPos{ 80.0f, 60.0f, 50.0f };
-        vec3                         lookAt{ 1.0f, 0.5f, 0.0f };
+        vec3                         camPos{ 8.0f, 6.0f, 5.0f };
+        vec3                         lookAt{ 0.10f, 0.05f, 0.0f };
+
+        lookAt *= SCENE_SCALE;
+        camPos *= SCENE_SCALE;
 
         pCameraController = initFpsCameraController(camPos, lookAt);
 
@@ -1385,7 +1373,6 @@ public:
         // Delete San Miguel resources
         removeResource(SanMiguelProp.pGeom);
         removeResource(SanMiguelProp.pGeomData);
-        removeResource(SanMiguelProp.pConstantBuffer);
         removeResource(SanMiguelProp.pIndexBufferOffsetStream);
 
         for (uint i = 0; i < SanMiguelProp.mMaterialCount; ++i)
@@ -1653,7 +1640,7 @@ public:
         float        aspectInverse = (float)height / (float)width;
         const float  horizontalFov = PI / 2.0f;
         const float  nearPlane = 0.1f;
-        const float  farPlane = 6000.f;
+        const float  farPlane = 1000.f;
         CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
 
         gCameraUniformData.mView = viewMat;
@@ -1682,6 +1669,9 @@ public:
         }
 
         gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject * SanMiguelProp.mWorldMatrix;
+        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].projection = gCameraUniformData.mProject;
+        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].vp = gCameraUniformData.mViewProject;
+        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].invVP = gCameraUniformData.mInvViewProject;
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 
@@ -2150,14 +2140,16 @@ public:
             updateDescriptorSet(pRenderer, Texture_RaytracedShadows, pDescriptorSetCompNonFreq, 9, params);
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData paramsObj[3] = {};
+                DescriptorData paramsObj[4] = {};
                 paramsObj[0].pName = "cbPerPass";
                 paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
                 paramsObj[1].pName = "cameraUniformBlock";
                 paramsObj[1].ppBuffers = &pBufferCameraUniform[i];
                 paramsObj[2].pName = "filteredIndexBuffer";
                 paramsObj[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, Texture_RaytracedShadows * gDataBufferCount + i, pDescriptorSetCompFreq, 3, paramsObj);
+                paramsObj[3].pName = "objectUniformBlock";
+                paramsObj[3].ppBuffers = &pBufferMeshTransforms[0][i];
+                updateDescriptorSet(pRenderer, Texture_RaytracedShadows * gDataBufferCount + i, pDescriptorSetCompFreq, 4, paramsObj);
             }
         }
 
@@ -2193,14 +2185,16 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData paramsObj[3] = {};
+                DescriptorData paramsObj[4] = {};
                 paramsObj[0].pName = "cbPerPass";
                 paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
                 paramsObj[1].pName = "cameraUniformBlock";
                 paramsObj[1].ppBuffers = &pBufferCameraUniform[i];
                 paramsObj[2].pName = "filteredIndexBuffer";
                 paramsObj[2].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, i, pRayqueryDescriptorSetCompFreq, 3, paramsObj);
+                paramsObj[3].pName = "objectUniformBlock";
+                paramsObj[3].ppBuffers = &pBufferMeshTransforms[0][i];
+                updateDescriptorSet(pRenderer, i, pRayqueryDescriptorSetCompFreq, 4, paramsObj);
             }
         }
 #endif
@@ -2233,7 +2227,7 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData paramsObj[4] = {};
+                DescriptorData paramsObj[5] = {};
                 paramsObj[0].pName = "cbPerPass";
                 paramsObj[0].ppBuffers = &pCommonUniformBuffer[i];
                 paramsObj[1].pName = "cameraUniformBlock";
@@ -2242,7 +2236,9 @@ public:
                 paramsObj[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
                 paramsObj[3].pName = "filteredIndexBuffer";
                 paramsObj[3].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                updateDescriptorSet(pRenderer, Texture_Composite * gDataBufferCount + i, pDescriptorSetCompFreq, 4, paramsObj);
+                paramsObj[4].pName = "objectUniformBlock";
+                paramsObj[4].ppBuffers = &pBufferMeshTransforms[0][i];
+                updateDescriptorSet(pRenderer, Texture_Composite * gDataBufferCount + i, pDescriptorSetCompFreq, 5, paramsObj);
             }
         }
 

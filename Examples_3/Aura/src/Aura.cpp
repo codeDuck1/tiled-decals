@@ -67,8 +67,8 @@ struct ConfigSettings
 #define NO_FSL_DEFINITIONS
 #include "Shaders/FSL/wind.h.fsl"
 
-#define SCENE_SCALE 50.0f
-#define CLOTH_SCALE 0.6f
+#define SCENE_SCALE 10.0f
+#define CLOTH_SCALE 0.12f
 
 #define TEST_RSM    0
 
@@ -116,8 +116,8 @@ typedef struct AppSettings
 
     float mEsmControl = 80.0f;
 
-    float nearPlane = 10.0f;
-    float farPlane = 3000.0f;
+    float nearPlane = 0.1f;
+    float farPlane = 1000.0f;
 
     float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
 
@@ -193,7 +193,7 @@ const uint32_t gNumGeomSets = NUM_GEOMETRY_SETS;
 const char*    gProfileNames[gNumGeomSets] = { "Opaque", "Alpha" };
 const uint32_t gRSMCascadeCount = NUM_RSM_CASCADES;
 
-const float gLPVCascadeSpans[gRSMCascadeCount] = { 500.0f, 1000.0f, 2000.0f };
+const float gLPVCascadeSpans[gRSMCascadeCount] = { 100.0f, 200.0f, 400.0f };
 
 const char* const NSTEPS_STRINGS[] = { "0",
                                        "2",
@@ -643,9 +643,9 @@ public:
         fillAuraParams(&params, &cpuParams);
 
         aura::LightPropagationCascadeDesc cascades[gRSMCascadeCount] = {
-            { gLPVCascadeSpans[0], 0.1f, 0 },
-            { gLPVCascadeSpans[1], 1.0f, 0 },
-            { gLPVCascadeSpans[2], 10.0f, 0 },
+            { gLPVCascadeSpans[0], 0.02f, 0 },
+            { gLPVCascadeSpans[1], 0.2f, 0 },
+            { gLPVCascadeSpans[2], 2.0f, 0 },
         };
         initAura(pRenderer, 1024, 1024, params, gDataBufferCount, gRSMCascadeCount, cascades, &pAura);
 
@@ -679,9 +679,9 @@ public:
         gAppSettings.useSpecular = true;
         gAppSettings.useColorMaps = true;
 
-        gAppSettings.lightScale0 = 1.0f;
-        gAppSettings.lightScale1 = 1.0f;
-        gAppSettings.lightScale2 = 1.0f;
+        gAppSettings.lightScale0 = 0.20f;
+        gAppSettings.lightScale1 = 0.20f;
+        gAppSettings.lightScale2 = 0.20f;
         gAppSettings.specPow = 5.f;
         gAppSettings.specScale = 0.25f;
         gAppSettings.specFresnel = 1.f;
@@ -905,7 +905,7 @@ public:
         /************************************************************************/
         gDirectionalLight.mRotationXY = float2(-2.026f, 1.557f);
 
-        vec3 startPosition(596.0f, 534.0f, -112.0f);
+        vec3 startPosition(119.25f, 107.0f, -22.4f);
         vec3 startLookAt = startPosition + vec3(-2.5, -1.0f, 1.5f);
 
         PerspectiveProjection projection;
@@ -921,7 +921,7 @@ public:
         CameraMotionParameters camParams;
         camParams.acceleration = 2600 * 2.5f;
         camParams.braking = 2600 * 2.5f;
-        camParams.maxSpeed = 500 * 2.5f;
+        camParams.maxSpeed = 500 * 0.25f;
         pCameraController->setMotionParameters(camParams);
 
         // Setup debug camera
@@ -1249,7 +1249,7 @@ public:
 #endif
 
         // Camera Walking Update
-
+        // @TODO: Update walkthrough data to be relative to scene scale being 10, currently it is relative to 50.0f....
         if (gAppSettings.cameraWalking)
         {
             if (gTotalElpasedTime - (0.033333f * gAppSettings.cameraWalkingSpeed) <= gCameraWalkingTime)
@@ -2488,9 +2488,9 @@ public:
         // Setup lights uniform buffer
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-1000.f, 1000.0f));
-            gLightData[i].position.setY(100);
-            gLightData[i].position.setZ(randomFloat(-1000.f, 1000.0f));
+            gLightData[i].position.setX(randomFloat(-200.f, 200.0f));
+            gLightData[i].position.setY(20);
+            gLightData[i].position.setZ(randomFloat(-200.f, 200.0f));
             gLightData[i].color.setX(randomFloat01());
             gLightData[i].color.setY(randomFloat01());
             gLightData[i].color.setZ(randomFloat01());
@@ -2619,7 +2619,7 @@ public:
 
         mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation;
-        CameraMatrix lightProj = CameraMatrix::orthographic(-600, 600, -950, 350, -1100, 500);
+        CameraMatrix lightProj = CameraMatrix::orthographic(-120.0f, 120.0f, -190.0f, 70.0f, -1100, 500);
 
         float2 twoOverRes;
         twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
@@ -2711,7 +2711,7 @@ public:
         currentFrame->gPerFrameUniformData.windData.gFabricRandPeriodFactor = gWindRandomFactor;
         currentFrame->gPerFrameUniformData.windData.gFabricAnchorHeight = gFlagAnchorHeight;
         currentFrame->gPerFrameUniformData.windData.gFabricFreeHeight = 0.0f;
-        currentFrame->gPerFrameUniformData.windData.gFabricAmplitude = float3(50.0f, 50.f, 0.0f) / SCENE_SCALE;
+        currentFrame->gPerFrameUniformData.windData.gFabricAmplitude = float3(1.0f, 1.f, 0.0f);
         currentFrame->gPerFrameUniformData.windData.g_Time = gAccumTime;
     }
 
@@ -3527,7 +3527,7 @@ public:
             mat4 worldToCascade = lightView * translation;
 
             float halfSize = size * 0.5f;
-            cascadeProjections[i] = CameraMatrix::orthographic(-halfSize, halfSize, -halfSize, halfSize, -5000.0f, 5000.0f);
+            cascadeProjections[i] = CameraMatrix::orthographic(-halfSize, halfSize, -halfSize, halfSize, -1000.0f, 1000.0f);
             cascadeTransforms[i] = worldToCascade;
             viewSize[i] = size;
         }

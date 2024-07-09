@@ -58,9 +58,7 @@ uint3 GetVertexIndicesFromVB(uint2 pos, out(uint) primitiveID, out(uint) geomSet
 float4 GetVertexClipPosFromIndex(uint index)
 {
 	float3 vpos = asfloat(LoadByte4(vertexPos, index * 12)).xyz;
-
-	// TODO: add world matrix, remove the hardcoded scale transform
-	float4 pos = mul(cameraUniformBlock.ViewProject, float4(vpos * 10.f, 1.0f));
+	float4 pos = mul(objectUniformBlock.worldViewProjMat, float4(vpos, 1.0f));
 
 	return pos;
 }

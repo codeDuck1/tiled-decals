@@ -72,7 +72,13 @@ STRUCT(cbPerPassData)
 	DATA(float4, rtSize, None);
 	DATA(float4, lightDir, None);
 };
-RES(CBUFFER(cbPerPassData), cbPerPass, UPDATE_FREQ_PER_FRAME, b1, binding = 14);
+RES(CBUFFER(cbPerPassData), cbPerPass, UPDATE_FREQ_PER_FRAME, b2, binding = 14);
+
+STRUCT(objectUniformBlockData)
+{
+	 DATA(float4x4, worldViewProjMat, None);
+};
+RES(CBUFFER(objectUniformBlockData), objectUniformBlock, UPDATE_FREQ_PER_FRAME, b3, binding = 26);
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t25, binding = 25);
