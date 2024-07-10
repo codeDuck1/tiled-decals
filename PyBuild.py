@@ -891,6 +891,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 			'09a_HybridRaytracing',
 			'10_ScreenSpaceReflections',
 			'15a_VisibilityBufferOIT',
+			'39_ParticleSystem'
 		]
 
 	#version specific disables

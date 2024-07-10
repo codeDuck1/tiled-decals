@@ -71,7 +71,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 			AtomicStore(HelpIndices[i], PARTICLE_COUNT);
 	}
 
-	OtherPos[groupIdx] = uint3(0,0,0);
+	OtherPos[groupIdx] = float3(0,0,0);
 	GroupMemoryBarrier();
 
 	if (particleIdx >= PARTICLE_COUNT)

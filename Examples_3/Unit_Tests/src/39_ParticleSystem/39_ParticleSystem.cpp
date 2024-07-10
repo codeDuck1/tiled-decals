@@ -401,6 +401,19 @@ public:
         if (pRenderer == NULL)
             return false;
 
+        if (!gGpuSettings.mBindlessSupported)
+        {
+            ShowUnsupportedMessage("Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
+            return false;
+        }
+
+        if (!gGpuSettings.mOITSupported)
+        {
+            ShowUnsupportedMessage(
+                "Order Independent Transparency does not work on this device. Adreno doesn't support big enough storage buffers.");
+            return false;
+        }
+
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_COMPUTE;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -517,22 +530,6 @@ public:
         elevationSpeedSlider.mMax = 1.0f;
         elevationSpeedSlider.mStep = 0.01f;
         uiCreateComponentWidget(pGuiWindow, "Fireflies elevation speed", &elevationSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT);
-
-        /************************************************************************/
-        /************************************************************************/
-
-        if (!gGpuSettings.mBindlessSupported)
-        {
-            ShowUnsupportedMessage("Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
-            return false;
-        }
-
-        if (!gGpuSettings.mOITSupported)
-        {
-            ShowUnsupportedMessage(
-                "Order Independent Transparency does not work on this device. Adreno doesn't support big enough storage buffers.");
-            return false;
-        }
 
         gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
         gComputeProfileToken = addGpuProfiler(pRenderer, pComputeQueue, "Compute");
@@ -1028,8 +1025,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         gJustLoaded = true;
         gParticlesLoaded = false;
 
@@ -1041,6 +1036,8 @@ public:
         runDesc.pScriptFileName = "Test_AllSets.lua";
         runDesc.pWaitCondition = &gParticlesLoaded;
         luaQueueScriptToRun(&runDesc);
+
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
 
         return true;
     }
@@ -1090,9 +1087,17 @@ public:
 #if defined(AUTOMATED_TESTING)
         deltaTime = 0.016f;
 #endif
+        // On Apple platforms, Screenshots.cpp currently has to wait one frame after the capture is requested in order to take a
+        // screenshot. Since the app is closed after 240 frames have passed and all scripts have been launched, if a script finishes
+        // after 240 frames, then no screenshot is taken. For this reason we only wait 210 frames on Apple platforms.
+#if defined(__APPLE__)
+        if (gCurrTime >= 3.5f)
+#else
         if (gCurrTime >= 10.0f)
+#endif
+        {
             gParticlesLoaded = true;
-
+        }
         updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
         if (gCameraWalking)
         {
