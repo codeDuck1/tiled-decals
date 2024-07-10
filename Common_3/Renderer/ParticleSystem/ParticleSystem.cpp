@@ -216,7 +216,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
             RootSignatureDesc spriteRootDesc = { shaders, sizeof(shaders) / sizeof(*shaders) };
             spriteRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
             spriteRootDesc.ppStaticSamplers = pStaticSamplers;
-            spriteRootDesc.mStaticSamplerCount = 1;
+            spriteRootDesc.mStaticSamplerCount = 2;
             addRootSignature(gPSSettings.pRenderer, &spriteRootDesc, &gPSSettings.pParticleSimulateRootSignature);
         }
     }
