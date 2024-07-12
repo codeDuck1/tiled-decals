@@ -26,12 +26,11 @@
 #include <android/log.h>
 #include <android/looper.h>
 #include <android/native_activity.h>
+#include <android/native_window_jni.h>
 #include <ctime>
 #include <memory_advice/memory_advice.h>
 #include <sys/system_properties.h>
 #include <unistd.h>
-
-#include "../../Graphics/GraphicsConfig.h"
 
 #include "../../Application/Interfaces/IApp.h"
 #include "../../Application/Interfaces/IFont.h"
@@ -85,6 +84,12 @@ static UIComponent* pReloadShaderComponent = NULL;
 
 uint32_t    gSelectedApiIndex = 0;
 RendererApi gRendererApis[RENDERER_API_COUNT] = {};
+
+static const uint32_t MAX_REFRESH_RATE_COUNT = 32;
+bool                  gRefreshRateChanged = false;
+uint32_t              gSelectedRefreshRateIndex = 0;
+uint32_t              gSupportedRefreshRatesCount;
+float                 gSupportedRefreshRates[MAX_REFRESH_RATE_COUNT] = {};
 
 // PickRenderingAPI.cpp
 extern PlatformParameters gPlatformParameters;
@@ -398,6 +403,23 @@ void setupPlatformUI(int32_t width, int32_t height)
     UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
     REGISTER_LUA_WIDGET(pCheckbox);
 
+    static const char* refreshRatesNamesPtr[MAX_REFRESH_RATE_COUNT] = {};
+    static char        refreshRatesNames[MAX_REFRESH_RATE_COUNT][10] = {};
+    for (uint32_t i = 0; i < gSupportedRefreshRatesCount; ++i)
+    {
+        snprintf(refreshRatesNames[i], TF_ARRAY_COUNT(refreshRatesNames[0]), "%f", gSupportedRefreshRates[i]);
+        refreshRatesNamesPtr[i] = refreshRatesNames[i];
+    }
+
+    DropdownWidget selectRefreshRateWidget;
+    selectRefreshRateWidget.pData = &gSelectedRefreshRateIndex;
+    selectRefreshRateWidget.pNames = refreshRatesNamesPtr;
+    selectRefreshRateWidget.mCount = gSupportedRefreshRatesCount;
+    UIWidget* pRefreshRateSwitchingWidget =
+        uiCreateComponentWidget(pToggleVSyncWindow, "Refresh Rate", &selectRefreshRateWidget, WIDGET_TYPE_DROPDOWN);
+    pRefreshRateSwitchingWidget->pOnEdited = [](void* pUserData) { gRefreshRateChanged = true; };
+    REGISTER_LUA_WIDGET(pRefreshRateSwitchingWidget);
+
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
     UIComponentDesc = {};
@@ -473,6 +495,52 @@ void processAllEvents(android_app* app, bool* windowReady, int* cancelationToken
                 source->process(app, source);
         }
     }
+}
+
+void queryAndSetRefreshRates(JNIEnv* pJNI, android_app* android_app)
+{
+    ASSERT(pJNI != NULL);
+
+    ANativeActivity* activity = android_app->activity;
+
+    jclass      cls = pJNI->GetObjectClass(activity->clazz);
+    jmethodID   methodID = pJNI->GetMethodID(cls, "getSupportedRefreshRates", "()[F");
+    jfloatArray refreshRates = (jfloatArray)pJNI->CallObjectMethod(activity->clazz, methodID);
+
+    if (refreshRates != NULL)
+    {
+        int32_t rrLength = (int32_t)pJNI->GetArrayLength(refreshRates);
+        jfloat* pRefreshRates = pJNI->GetFloatArrayElements(refreshRates, NULL);
+        rrLength = min((int32_t)MAX_REFRESH_RATE_COUNT, rrLength);
+
+        for (int32_t i = 0; i < rrLength; ++i)
+        {
+            gSupportedRefreshRates[gSupportedRefreshRatesCount++] = (float)pRefreshRates[i];
+        }
+        pJNI->ReleaseFloatArrayElements(refreshRates, pRefreshRates, 0);
+    }
+
+    pJNI->DeleteLocalRef(refreshRates);
+}
+
+void getSupportedRefreshRates(float** pOutRefreshRates, int32_t* outCount)
+{
+    *pOutRefreshRates = gSupportedRefreshRates;
+    *outCount = gSupportedRefreshRatesCount;
+}
+
+void setRefreshRate(JNIEnv* pJNI, android_app* android_app, float refreshRateInMs)
+{
+    ASSERT(pJNI != NULL);
+
+    ANativeActivity* activity = android_app->activity;
+    jobject          surfaceHandle = ANativeWindow_toSurface(pJNI, android_app->window);
+
+    jclass    cls = pJNI->GetObjectClass(activity->clazz);
+    jmethodID methodID = pJNI->GetMethodID(cls, "setRefreshRate", "(Landroid/view/Surface;F)V");
+    pJNI->CallVoidMethod(activity->clazz, methodID, surfaceHandle, refreshRateInMs);
+
+    pJNI->DeleteLocalRef(surfaceHandle);
 }
 
 //------------------------------------------------------------------------
@@ -625,6 +693,9 @@ int AndroidMain(void* param, IApp* app)
         }
         abort();
     }
+
+    // Query supported refresh rates
+    queryAndSetRefreshRates(pJavaEnv, android_app);
 
     setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
     pSettings->mInitialized = true;
@@ -801,8 +872,12 @@ int AndroidMain(void* param, IApp* app)
 
         // UPDATE APP
         pApp->Update(deltaTime);
-        pApp->Draw();
-        baseSubsystemAppDrawn = true;
+        // Skip the fram we are changing refresh rate...
+        if (!gRefreshRateChanged)
+        {
+            pApp->Draw();
+            baseSubsystemAppDrawn = true;
+        }
 
         if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
         {
@@ -827,6 +902,14 @@ int AndroidMain(void* param, IApp* app)
         }
         testingFrameCount++;
 #endif
+
+        if (gRefreshRateChanged)
+        {
+            gRefreshRateChanged = false;
+
+            // Set fixed refresh rate..
+            setRefreshRate(pJavaEnv, android_app, gSupportedRefreshRates[gSelectedRefreshRateIndex]);
+        }
     }
 
 #ifdef AUTOMATED_TESTING
