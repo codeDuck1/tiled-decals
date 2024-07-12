@@ -53,9 +53,6 @@
 #include "../../Utilities/ThirdParty/OpenSource/murmurhash3/MurmurHash3_32.h"
 #endif
 
-#define CGLTF_IMPLEMENTATION
-#include "ThirdParty/OpenSource/cgltf/cgltf.h"
-
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 #include "../../Tools/ReloadServer/ReloadClient.h"
 #endif
