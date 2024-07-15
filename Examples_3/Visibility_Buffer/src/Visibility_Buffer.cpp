@@ -246,7 +246,7 @@ typedef struct AppSettings
     bool             mEnableGodray = true;
     uint32_t         mFilterRadius = 3;
 
-    float mEsmControl = 80.0f;
+    float mEsmControl = 120.0f;
 
     float mRetinaScaling = 1.5f;
 
@@ -1078,6 +1078,12 @@ public:
         lightColorUI.mStep = float4(0.01f);
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Light Color & Intensity", &lightColorUI, WIDGET_TYPE_SLIDER_FLOAT4));
 
+        SliderFloatWidget esmControl;
+        esmControl.pData = &gAppSettings.mEsmControl;
+        esmControl.mMin = 0.0f;
+        esmControl.mMax = 400.0f;
+        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "ESM Control", &esmControl, WIDGET_TYPE_SLIDER_FLOAT));
+
         checkbox.pData = &gAppSettings.mEnableGodray;
         UIWidget* pGRSelector = uiCreateComponentWidget(pGuiWindow, "Enable Godray", &checkbox, WIDGET_TYPE_CHECKBOX);
         uiSetWidgetOnEditedCallback(pGRSelector, nullptr,
@@ -1116,9 +1122,6 @@ public:
 
         if (gAppSettings.mEnableGodray)
             uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-
-        // SliderFloatWidget esm("Shadow Control", &gAppSettings.mEsmControl, 0, 200.0f);
-        // pGuiWindow->AddWidget(esm);
 
         checkbox.pData = &gAppSettings.mRenderLocalLights;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable Random Point Lights", &checkbox, WIDGET_TYPE_CHECKBOX));
@@ -2235,8 +2238,6 @@ public:
         /************************************************************************/
         /************************************************************************/
         const ClearValue depthStencilClear = { { 0.0f, 0 } };
-        // Used for ESM render target shadow
-        const ClearValue lessEqualDepthStencilClear = { { 1.f, 0 } };
 
         ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         ClearValue optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
@@ -2271,7 +2272,7 @@ public:
         /************************************************************************/
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = lessEqualDepthStencilClear;
+        shadowRTDesc.mClearValue = depthStencilClear;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -2679,12 +2680,6 @@ public:
         depthStateDesc.mDepthFunc = CMP_GEQUAL;
         DepthStateDesc depthStateDisableDesc = {};
 
-        // Shadow mapping...
-        DepthStateDesc depthStateLEQUALEnabledDesc = {};
-        depthStateLEQUALEnabledDesc.mDepthFunc = CMP_LEQUAL;
-        depthStateLEQUALEnabledDesc.mDepthWrite = true;
-        depthStateLEQUALEnabledDesc.mDepthTest = true;
-
         RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
         RasterizerStateDesc rasterizerStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
         rasterizerStateCullNoneMsDesc.mMultiSample = true;
@@ -2713,7 +2708,7 @@ public:
         GraphicsPipelineDesc& shadowPipelineSettings = pipelineDesc.mGraphicsDesc;
         shadowPipelineSettings = { 0 };
         shadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        shadowPipelineSettings.pDepthState = &depthStateLEQUALEnabledDesc;
+        shadowPipelineSettings.pDepthState = &depthStateDesc;
         shadowPipelineSettings.mDepthStencilFormat = pRenderTargetShadow->mFormat;
         shadowPipelineSettings.mSampleCount = pRenderTargetShadow->mSampleCount;
         shadowPipelineSettings.mSampleQuality = pRenderTargetShadow->mSampleQuality;
@@ -3144,7 +3139,7 @@ public:
 
         mat4         lightModel = mat4::translation(vec3(-20, 0, 0)) * mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation * translation;
-        CameraMatrix lightProj = CameraMatrix::orthographic(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
+        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
 
         float2 twoOverRes;
         twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));

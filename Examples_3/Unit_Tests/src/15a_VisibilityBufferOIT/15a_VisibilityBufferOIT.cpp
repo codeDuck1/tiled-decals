@@ -333,7 +333,7 @@ typedef struct AppSettings
     bool     mEnableGodray = true;
     uint32_t mFilterRadius = 3;
 
-    float mEsmControl = 80.0f;
+    float mEsmControl = 120.0f;
 
     float mRetinaScaling = 1.5f;
 
@@ -1575,6 +1575,12 @@ public:
         lightColorUI.mStep = float4(0.01f);
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Light Color & Intensity", &lightColorUI, WIDGET_TYPE_SLIDER_FLOAT4));
 
+        SliderFloatWidget esmControl;
+        esmControl.pData = &gAppSettings.mEsmControl;
+        esmControl.mMin = 0.0f;
+        esmControl.mMax = 400.0f;
+        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "ESM Control", &esmControl, WIDGET_TYPE_SLIDER_FLOAT));
+
         checkbox.pData = &gAppSettings.mEnableGodray;
         UIWidget* pGRSelector = uiCreateComponentWidget(pGuiWindow, "Enable Godray", &checkbox, WIDGET_TYPE_CHECKBOX);
         uiSetWidgetOnEditedCallback(pGRSelector, nullptr,
@@ -1608,9 +1614,6 @@ public:
 
         if (gAppSettings.mEnableGodray)
             uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-
-        // SliderFloatWidget esm("Shadow Control", &gAppSettings.mEsmControl, 0, 200.0f);
-        // pGuiWindow->AddWidget(esm);
 
         checkbox.pData = &gAppSettings.mRenderLocalLights;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Enable Random Point Lights", &checkbox, WIDGET_TYPE_CHECKBOX));

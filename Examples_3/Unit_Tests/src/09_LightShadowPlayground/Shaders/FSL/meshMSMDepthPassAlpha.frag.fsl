@@ -42,7 +42,7 @@ PsOut PS_MAIN( PsInAlphaTested In )
 	EndNonUniformResourceIndex();
 
 	clip(texColor.a < 0.5f ? -1 : 1);
-	float d = In.position.z;
+	float d = 1.0 - In.position.z;
 	PsOut Out = {f4(0)};
 	Out.moments = PackMoments(float4(d, d*d, d*d*d, d*d*d*d));
 	RETURN(Out);

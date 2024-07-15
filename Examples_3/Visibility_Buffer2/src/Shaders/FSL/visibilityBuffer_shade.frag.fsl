@@ -254,7 +254,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
-	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 	shadedColor = calculateIllumination(
@@ -276,8 +275,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			Metallic,
 			depthSampler,
 			isBackFace,
-			fLightingMode,
-			shadowFactor);
+			fLightingMode);
 	
 	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
 	if (PerFrameConstants.visualizeAo > 0)

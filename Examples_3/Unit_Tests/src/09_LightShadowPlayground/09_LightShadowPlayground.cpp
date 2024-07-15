@@ -998,7 +998,7 @@ Texture** gSpecularMapsStorage = NULL;
 struct
 {
     uint32_t mFilterWidth = 2U;
-    float    mEsmControl = 100.f;
+    float    mEsmControl = 120.f;
 } gEsmCpuSettings;
 
 SSSInputConstants gSSSUniformData;
@@ -6880,7 +6880,7 @@ public:
         mat4 translation = mat4::translation(-vec3(lightSourcePos));
 
         vec3         newLightDir = vec4(inverse(rotation) * vec4(0, 0, 1, 0)).getXYZ();
-        CameraMatrix lightProjMat = CameraMatrix::orthographic(-140, 140, -210, 90, -220, 100);
+        CameraMatrix lightProjMat = CameraMatrix::orthographicReverseZ(-140, 140, -210, 90, -220, 100);
         mat4         lightView = rotation * translation;
 
         gLightUniformData.mLightPosition = vec4(0.f);
@@ -7438,7 +7438,7 @@ public:
         /************************************************************************/
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
+        shadowRTDesc.mClearValue.depth = depthStencilClear.depth;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         shadowRTDesc.mFormat = pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_D32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
@@ -8796,11 +8796,6 @@ public:
         depthStateEnabledDesc.mDepthWrite = true;
         depthStateEnabledDesc.mDepthTest = true;
 
-        DepthStateDesc depthStateLEQUALEnabledDesc = {};
-        depthStateLEQUALEnabledDesc.mDepthFunc = CMP_LEQUAL;
-        depthStateLEQUALEnabledDesc.mDepthWrite = true;
-        depthStateLEQUALEnabledDesc.mDepthTest = true;
-
         RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
         RasterizerStateDesc rasterStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
         rasterStateCullNoneMsDesc.mMultiSample = true;
@@ -9023,7 +9018,7 @@ public:
         GraphicsPipelineDesc& indirectESMDepthPassPipelineDesc = desc.mGraphicsDesc;
         indirectESMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         indirectESMDepthPassPipelineDesc.mRenderTargetCount = 0;
-        indirectESMDepthPassPipelineDesc.pDepthState = &depthStateLEQUALEnabledDesc;
+        indirectESMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
         indirectESMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
         indirectESMDepthPassPipelineDesc.mSampleCount = pRenderTargetShadowMap->mSampleCount;
         indirectESMDepthPassPipelineDesc.mSampleQuality = pRenderTargetShadowMap->mSampleQuality;
@@ -9040,7 +9035,7 @@ public:
         GraphicsPipelineDesc& indirectVSMDepthPassPipelineDesc = desc.mGraphicsDesc;
         indirectVSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         indirectVSMDepthPassPipelineDesc.mRenderTargetCount = 1;
-        indirectVSMDepthPassPipelineDesc.pDepthState = &depthStateLEQUALEnabledDesc;
+        indirectVSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
         indirectVSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
         indirectVSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetVSM[0]->mFormat;
         indirectVSMDepthPassPipelineDesc.mSampleCount = pRenderTargetVSM[0]->mSampleCount;
@@ -9058,7 +9053,7 @@ public:
         GraphicsPipelineDesc& indirectMSMDepthPassPipelineDesc = desc.mGraphicsDesc;
         indirectMSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         indirectMSMDepthPassPipelineDesc.mRenderTargetCount = 1;
-        indirectMSMDepthPassPipelineDesc.pDepthState = &depthStateLEQUALEnabledDesc;
+        indirectMSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
         indirectMSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
         indirectMSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetMSM[0]->mFormat;
         indirectMSMDepthPassPipelineDesc.mSampleCount = pRenderTargetMSM[0]->mSampleCount;
@@ -9276,7 +9271,7 @@ void GuiController::addGui()
     SliderFloatWidget esmControlUI;
     esmControlUI.pData = &gEsmCpuSettings.mEsmControl;
     esmControlUI.mMin = 1.f;
-    esmControlUI.mMax = 300.0f;
+    esmControlUI.mMax = 400.0f;
 
     SliderUintWidget BlurKernelSizeControlUI;
     BlurKernelSizeControlUI.pData = &gBlurConstantsData.mFilterRadius;

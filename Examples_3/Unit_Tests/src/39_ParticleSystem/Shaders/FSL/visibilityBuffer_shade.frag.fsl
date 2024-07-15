@@ -242,7 +242,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	float3 F0 = specularColor.xyz * 0.8;
 	float3 DiffuseColor = diffuseColor.xyz;
-	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 	shadedColor = calculateIllumination(
@@ -264,8 +263,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			Metallic,			
 			depthSampler,
 			isBackFace,
-			fLightingMode,
-			shadowFactor);
+			fLightingMode);
 			
 	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL * ao * 0.2;
 
