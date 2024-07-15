@@ -233,10 +233,11 @@ float calcVSMShadowFactor(float3 worldPos)
 	
 	float2 moments = calcVsmMoments(depth);
 
-	float lit = float(posLS.z <= moments.x);
+	float lit = float(1.0 - posLS.z <= moments.x);
 
-	float shadingFactor =  moments.y / (moments.y + (posLS.z - moments.x)*(posLS.z - moments.x));
+	float shadingFactor =  moments.y / (moments.y + (1.0 - posLS.z - moments.x) * (1.0 - posLS.z - moments.x));
 	shadingFactor = smoothstep(VSMInputConstants.mBleedingReduction.x, VSMInputConstants.mBleedingReduction.y, shadingFactor);
+
 	return max(lit, shadingFactor);
 }
 
@@ -306,7 +307,7 @@ float calcMSMShadowFactor(float3 worldPos)
 	float4 depthSample = SampleLvlTex2D(MSMShadowTexture, clampMiplessLinearSampler, posLS.xy, 0);
 	float4 moments = UnpackMoments(depthSample);
 
-	float depth = posLS.z;
+	float depth = 1.0 - posLS.z;
 	float shadingFactor = ComputeMSMShadowIntensity(moments, depth);
 	return 1.0f - saturate(shadingFactor / MSMInputConstants.mBleedingReductionMultiplier);
 }

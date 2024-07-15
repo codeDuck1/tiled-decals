@@ -237,7 +237,6 @@ float4 PS_MAIN(PsIn In)
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
-	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 #if ENABLE_SUN
@@ -260,8 +259,7 @@ float4 PS_MAIN(PsIn In)
                                         Metallic,			
                                         depthSampler,
                                         isBackFace,
-                                        fLightingMode,
-                                        shadowFactor);
+                                        fLightingMode);
 		
 	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
 #endif

@@ -289,7 +289,6 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
 	float alpha = diffuseColor.a;
-	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 	shadedColor = calculateIllumination(
@@ -311,8 +310,7 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 			Metallic,			
 			depthSampler,
 			isBackFace,
-			fLightingMode,
-			shadowFactor);
+			fLightingMode);
 			
 	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
 	

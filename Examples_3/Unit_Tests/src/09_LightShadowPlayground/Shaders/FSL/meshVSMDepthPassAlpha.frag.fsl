@@ -46,7 +46,7 @@ PsOut PS_MAIN( PsInAlphaTested In )
 
 	clip(texColor.a < 0.5f ? -1 : 1);
 
-	float d = In.position.z;
+	float d = 1.0 - In.position.z;
 	PsOut Out;
 	Out.moments.x = d;
 	Out.moments.y = d * d;

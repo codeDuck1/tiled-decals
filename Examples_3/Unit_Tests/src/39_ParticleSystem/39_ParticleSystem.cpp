@@ -148,6 +148,7 @@ float3 gLightPosition = { 2.0f, 8.1f, -2.4f };
 uint32_t gCurrParticlesAmount = 0;
 uint32_t gCurrLightAmount = 0;
 uint32_t gCurrShadowsAmount = 0;
+float    gESMControl = 120.0f;
 
 uint32_t gShadowPushConstsIndex = 0;
 uint32_t gShadowFilteringPushConstsIndex = 0;
@@ -2517,7 +2518,7 @@ public:
         currentFrame->gPerFrameUniformData.camPos = v4ToF4(vec4(pCameraController->getViewPosition()));
         currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
-        currentFrame->gPerFrameUniformData.esmControl = 80.0f;
+        currentFrame->gPerFrameUniformData.esmControl = gESMControl;
         /************************************************************************/
         // Matrix data
         /************************************************************************/

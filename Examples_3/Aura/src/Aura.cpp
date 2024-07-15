@@ -114,7 +114,7 @@ typedef struct AppSettings
     bool mDrawRSMTargets = false;
 #endif
 
-    float mEsmControl = 80.0f;
+    float mEsmControl = 300.0f;
 
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
@@ -1866,7 +1866,7 @@ public:
         /************************************************************************/
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = lessEqualDepthStencilClear;
+        shadowRTDesc.mClearValue = depthStencilClear;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
@@ -2227,7 +2227,7 @@ public:
         GraphicsPipelineDesc& shadowPipelineSettings = pipelineDesc.mGraphicsDesc;
         shadowPipelineSettings = { 0 };
         shadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        shadowPipelineSettings.pDepthState = &depthStateLEQUALEnabledDesc;
+        shadowPipelineSettings.pDepthState = &depthStateDesc;
         shadowPipelineSettings.mDepthStencilFormat = pRenderTargetShadow->mFormat;
         shadowPipelineSettings.mSampleCount = pRenderTargetShadow->mSampleCount;
         shadowPipelineSettings.mSampleQuality = pRenderTargetShadow->mSampleQuality;
@@ -2619,7 +2619,7 @@ public:
 
         mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation;
-        CameraMatrix lightProj = CameraMatrix::orthographic(-120.0f, 120.0f, -190.0f, 70.0f, -1100, 500);
+        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, -1100, 500);
 
         float2 twoOverRes;
         twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));

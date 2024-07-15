@@ -88,9 +88,7 @@ float GetShadowFactor(
 	if( all(GreaterThan(posLS.xy, 0)) && all(LessThan(posLS.xy, 1)))
 	{
 		float CShadow = SampleLvlTex2D(shadowMap, uSampler0, posLS.xy, 0).r;
-
-		float esm = exp((posLS.z - CShadow) * PerFrameConstants.esmControl);
-		
+		float esm = exp((CShadow - posLS.z) * PerFrameConstants.esmControl);
 		shadowFactor = saturate(2.0 - esm);
 	}
 
