@@ -45,6 +45,7 @@
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../Graphics/Interfaces/IGraphics.h"
 #include "../../OS/Interfaces/IOperatingSystem.h"
+#include "../../OS/Interfaces/IInput.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"
@@ -100,6 +101,8 @@ extern uint32_t     gMonitorCount;
 
 // WindowsLog.c
 extern "C" HWND* gLogWindowHandle;
+
+bool gCaptureCursorOnMouseDown = true;
 
 //------------------------------------------------------------------------
 // STATIC HELPER FUNCTIONS
@@ -165,9 +168,12 @@ bool initBaseSubsystems()
     extern bool platformInitUserInterface();
     extern void platformInitLuaScriptingSystem();
     extern void platformInitWindowSystem(WindowDesc*);
+    extern void platformInitInput(WindowDesc*);
 
     platformInitWindowSystem(gWindowDesc);
     pApp->pWindow = gWindowDesc;
+
+    platformInitInput(gWindowDesc);
 
 #ifdef ENABLE_FORGE_FONTS
     if (!platformInitFontSystem())
@@ -204,6 +210,9 @@ void updateBaseSubsystems(float deltaTime, bool appDrawn)
     extern void platformUpdateLuaScriptingSystem(bool appDrawn);
     extern void platformUpdateUserInterface(float deltaTime);
     extern void platformUpdateWindowSystem();
+    extern void platformUpdateInput(float deltaTime);
+
+    platformUpdateInput(deltaTime);
 
     platformUpdateWindowSystem();
 
@@ -223,6 +232,9 @@ void exitBaseSubsystems()
     extern void platformExitUserInterface();
     extern void platformExitLuaScriptingSystem();
     extern void platformExitWindowSystem();
+    extern void platformExitInput();
+
+    platformExitInput();
 
     platformExitWindowSystem();
 
@@ -603,6 +615,9 @@ int WindowsMain(int argc, char** argv, IApp* app)
 #endif
 
         bool lastMinimized = gWindow->minimized;
+
+        extern void platformUpdateLastInputState();
+        platformUpdateLastInputState();
 
         extern bool handleMessages();
         quit = handleMessages() || pSettings->mQuit;

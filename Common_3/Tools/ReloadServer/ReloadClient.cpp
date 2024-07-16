@@ -50,8 +50,8 @@ If an error occurs on the host:
 
 #include <string.h>
 
-#include "../../Application/Interfaces/IInput.h"
 #include "../../Application/Interfaces/IUI.h"
+#include "../../OS/Interfaces/IInput.h"
 #include "../../Game/Interfaces/IScripting.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
@@ -151,6 +151,8 @@ typedef struct ReloadClient
 } ReloadClient;
 
 static ReloadClient gClient{};
+
+static InputEnum gReloadKey;
 
 #if defined(AUTOMATED_TESTING)
 uint32_t gReloadServerRequestRecompileAfter = 0;
@@ -634,6 +636,8 @@ bool platformInitReloadClient(void)
     platformStartStopReloadServerOnHost(RELOAD_SERVER_ACTION_START);
 #endif
 
+    gReloadKey = inputGetCustomBindingEnum("reload_shaders");
+
     return true;
 }
 
@@ -740,6 +744,12 @@ bool platformReloadClientShouldQuit(void)
         requestReload(&desc);
 #endif
     }
+
+    if (inputGetValue(0, gReloadKey))
+    {
+        platformReloadClientRequestShaderRecompile();
+    }
+
     return false;
 }
 
@@ -761,12 +771,4 @@ void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderCompon
     REGISTER_LUA_WIDGET(pShaderReload);
 
     gClient.pReloadShaderComponent = pReloadShaderComponent;
-
-    InputActionDesc actionDesc = { DefaultInputActions::RELOAD_SHADERS, [](InputActionContext* ctx)
-                                   {
-                                       UNREF_PARAM(ctx);
-                                       platformReloadClientRequestShaderRecompile();
-                                       return true;
-                                   } };
-    addInputAction(&actionDesc);
 }

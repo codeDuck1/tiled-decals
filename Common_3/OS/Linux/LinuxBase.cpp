@@ -45,6 +45,7 @@
 #include "../../Utilities/Interfaces/IThread.h"
 #include "../../Utilities/Interfaces/ITime.h"
 #include "../Interfaces/IOperatingSystem.h"
+#include "../Interfaces/IInput.h"
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 #include "../../Tools/ReloadServer/ReloadClient.h"
@@ -87,6 +88,8 @@ static UIComponent* pToggleVSyncWindow = NULL;
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 static UIComponent* pReloadShaderComponent = NULL;
 #endif
+
+bool gCaptureCursorOnMouseDown = true;
 
 //------------------------------------------------------------------------
 // OPERATING SYSTEM INTERFACE FUNCTIONS
@@ -135,9 +138,12 @@ bool initBaseSubsystems()
     extern bool platformInitUserInterface();
     extern void platformInitLuaScriptingSystem();
     extern void platformInitWindowSystem(WindowDesc*);
+    extern void platformInitInput(WindowDesc*);
 
     platformInitWindowSystem(gWindowDesc);
     pApp->pWindow = gWindowDesc;
+
+    platformInitInput(gWindowDesc);
 
 #ifdef ENABLE_FORGE_FONTS
     if (!platformInitFontSystem())
@@ -174,8 +180,11 @@ void updateBaseSubsystems(float deltaTime, bool appDrawn)
     extern void platformUpdateLuaScriptingSystem(bool appDrawn);
     extern void platformUpdateUserInterface(float deltaTime);
     extern void platformUpdateWindowSystem();
+    extern void platformUpdateInput(float deltaTime);
 
     platformUpdateWindowSystem();
+
+    platformUpdateInput(deltaTime);
 
 #ifdef ENABLE_FORGE_SCRIPTING
     platformUpdateLuaScriptingSystem(appDrawn);
@@ -193,6 +202,9 @@ void exitBaseSubsystems()
     extern void platformExitUserInterface();
     extern void platformExitLuaScriptingSystem();
     extern void platformExitWindowSystem();
+    extern void platformExitInput();
+
+    platformExitInput();
 
     platformExitWindowSystem();
 
@@ -496,6 +508,9 @@ int LinuxMain(int argc, char** argv, IApp* app)
 #endif
 
         bool lastMinimized = gWindow.minimized;
+
+        extern void platformUpdateLastInputState();
+        platformUpdateLastInputState();
 
         gQuit = handleMessages(gWindowDesc);
 

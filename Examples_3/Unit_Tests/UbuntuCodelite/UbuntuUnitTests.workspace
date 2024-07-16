@@ -18,12 +18,11 @@
   <Project Name="19a_CodeHotReload_Game" Path="19_CodeHotReload/19a_CodeHotReload_Game.project" Active="No"/>
   <Project Name="21_Animations" Path="21_Animations/21_Animations.project" Active="No"/>
   <Project Name="28_Skinning" Path="28_Skinning/28_Skinning.project" Active="No"/>
-  <Project Name="gainput" Path="../../../Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.project" Active="No"/>
   <Project Name="ozz_base" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_base.project" Active="No"/>
   <Project Name="ozz_animation" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_animation.project" Active="No"/>
   <Project Name="ozz_animation_offline" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_animation_offline.project" Active="No"/>
   <Project Name="15a_VisibilityBufferOIT" Path="15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.project" Active="No"/>
-  <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
+  <Project Name="34_Input" Path="34_Input/34_Input.project" Active="Yes"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="39_ParticleSystem" Path="39_ParticleSystem/39_ParticleSystem.project" Active="Yes"/>
   <BuildMatrix>
@@ -31,7 +30,6 @@
       <Environment/>
       <Project Name="SpirVTools" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
-      <Project Name="gainput" ConfigName="Debug"/>
       <Project Name="OS" ConfigName="Debug"/>
       <Project Name="01_Transformations" ConfigName="Debug"/>
       <Project Name="03_MultiThread" ConfigName="Debug"/>
@@ -73,7 +71,6 @@
       <Project Name="ozz_animation_offline" ConfigName="Release"/>
       <Project Name="ozz_animation" ConfigName="Release"/>
       <Project Name="OS" ConfigName="Release"/>
-      <Project Name="gainput" ConfigName="Release"/>
       <Project Name="28_Skinning" ConfigName="Release"/>
       <Project Name="27_MultiThread" ConfigName="Release"/>
       <Project Name="26_BakedPhysics" ConfigName="Release"/>

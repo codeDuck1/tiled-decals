@@ -29,7 +29,7 @@
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/Application/Interfaces/IInput.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
@@ -814,97 +814,10 @@ public:
 
         gDrawSpriteCount = SpriteEntityCount + AvoidCount;
 
-        InputSystemDesc inputDesc = {};
-        inputDesc.pRenderer = pRenderer;
-        inputDesc.pWindow = pWindow;
-        inputDesc.pJoystickTexture = NULL; // Disable Virtual Joystick
-        if (!initInputSystem(&inputDesc))
-            return false;
-
         // App Actions
-        InputActionDesc actionDesc = { DefaultInputActions::DUMP_PROFILE_DATA,
-                                       [](InputActionContext* ctx)
-                                       {
-                                           dumpProfileData(((Renderer*)ctx->pUserData)->pName);
-                                           return true;
-                                       },
-                                       pRenderer };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN,
-                       [](InputActionContext* ctx)
-                       {
-                           WindowDesc* winDesc = ((IApp*)ctx->pUserData)->pWindow;
-                           if (winDesc->fullScreen)
-                               winDesc->borderlessWindow
-                                   ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect))
-                                   : setWindowed(winDesc, getRectWidth(&winDesc->clientRect), getRectHeight(&winDesc->clientRect));
-                           else
-                               setFullscreen(winDesc);
-                           return true;
-                       },
-                       this };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
-                       {
-                           UNREF_PARAM(ctx);
-                           requestShutdown();
-                           return true;
-                       } };
-        addInputAction(&actionDesc);
-        InputActionCallback onUIInput = [](InputActionContext* ctx)
-        {
-            if (ctx->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
-            {
-                uiOnInput(ctx->mActionId, ctx->mBool, ctx->pPosition, &ctx->mFloat2);
-            }
-            return true;
-        };
-
-        actionDesc = { DefaultInputActions::CAPTURE_INPUT,
-                       [](InputActionContext* ctx)
-                       {
-                           setEnableCaptureInput(!uiIsFocused() && INPUT_ACTION_PHASE_CANCELED != ctx->mPhase);
-                           return true;
-                       },
-                       NULL };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::TRANSLATE_CAMERA,
-                       [](InputActionContext* ctx)
-                       {
-                           gGamePlugin.mAppData->cameraMovementDir = f2Tov2(ctx->mFloat2);
-                           return true;
-                       },
-                       this };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::UI_MOUSE_SCROLL_UP,
-                       [](InputActionContext* ctx)
-                       {
-                           if (!uiIsFocused())
-                               gGamePlugin.mAppData->cameraZoom = -ctx->mFloat;
-                           return true;
-                       },
-                       this };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::UI_MOUSE_SCROLL_DOWN,
-                       [](InputActionContext* ctx)
-                       {
-                           if (!uiIsFocused())
-                               gGamePlugin.mAppData->cameraZoom = ctx->mFloat;
-                           return true;
-                       },
-                       this };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::ROTATE_CAMERA,
-                       [](InputActionContext* ctx)
-                       {
-                           if (*ctx->pCaptured && !uiIsFocused())
-                               gGamePlugin.mAppData->cameraZoom = -ctx->mFloat2[1];
-                           return true;
-                       },
-                       this };
-        addInputAction(&actionDesc);
-        GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
-        setGlobalInputAction(&globalInputActionDesc);
+        extern bool gVirtualJoystickEnable;
+        gVirtualJoystickEnable = false;
+        AddCustomInputBindings();
 
         gFrameIndex = 0;
         waitForAllResourceLoads();
@@ -947,7 +860,6 @@ public:
 
         tf_free(gSpriteData);
 
-        exitInputSystem();
         gSpriteData = NULL;
 
         exitResourceLoaderInterface(pRenderer);
@@ -1035,9 +947,31 @@ public:
         tfMainCodeReload(&gCrGamePlugin, CR_STEP);
 #endif
 
-        updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
+        if (!uiIsFocused())
+        {
+            gGamePlugin.mAppData->cameraMovementDir = { inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) };
+            gGamePlugin.mAppData->cameraZoom = -inputGetValue(0, CUSTOM_LOOK_Y);
+            if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
+            {
+                toggleFullscreen(pWindow);
+            }
+            if (inputGetValue(0, CUSTOM_TOGGLE_UI))
+            {
+                uiToggleActive();
+            }
+            if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
+            {
+                dumpProfileData(GetName());
+            }
+            if (inputGetValue(0, CUSTOM_EXIT))
+            {
+                requestShutdown();
+            }
+        }
 
         gGamePlugin.mGame->UpdateCamera(&gGamePlugin, deltaTime);
+        gGamePlugin.mAppData->cameraMovementDir = {};
+        gGamePlugin.mAppData->cameraZoom = {};
 
         WorldBoundsComponent* bounds = ecs_singleton_get_mut(gECSWorld, WorldBoundsComponent);
         gGamePlugin.mGame->UpdateWorldBounds(bounds, deltaTime);

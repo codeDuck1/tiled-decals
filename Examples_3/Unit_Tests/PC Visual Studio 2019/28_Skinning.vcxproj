@@ -66,7 +66,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         ozz_base.lib;
         ozz_animation.lib;
         Renderer.lib;
@@ -125,7 +124,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         ozz_base.lib;
         ozz_animation.lib;
         Renderer.lib;

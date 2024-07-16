@@ -121,7 +121,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies);
@@ -193,7 +192,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies)

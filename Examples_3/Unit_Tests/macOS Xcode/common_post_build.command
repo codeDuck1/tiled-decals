@@ -11,6 +11,7 @@ rsync -u -r "${srcroot}/../The-Forge/CompiledShaders/" "${dst}/CompiledShaders"
 
 #GPU config
 rsync -u -r "${src}/GPUCfg/" "${dst}/GPUCfg"
+mkdir -p "${dst}/InputActions/"
 rsync -r "${srcroot}/../../../../Common_3/OS/Darwin/apple_gpu.data" "${dst}/GPUCfg/gpu.data"
 
 #Fonts

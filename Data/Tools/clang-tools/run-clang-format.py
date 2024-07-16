@@ -203,6 +203,6 @@ if __name__ == "__main__":
 
                 proc = subprocess.run(f'{command} "{fileToFormat}"', shell=True)
                 if proc.returncode != 0:
-                    exitCode = proc.returnCode
+                    exitCode = proc.returncode
 
     exit(exitCode)

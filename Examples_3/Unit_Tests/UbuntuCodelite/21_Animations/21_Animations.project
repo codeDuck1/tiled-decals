@@ -21,7 +21,6 @@
     <Project Name="OS"/>
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
-    <Project Name="gainput"/>
     <Project Name="ozz_base"/>
     <Project Name="ozz_animation"/>
   </Dependencies>
@@ -31,7 +30,6 @@
     <Project Name="OS"/>
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
-    <Project Name="gainput"/>
   </Dependencies>
   <Settings Type="Executable">
     <GlobalSettings>
@@ -47,7 +45,6 @@
         <IncludePath Value="$(ProjectPath)/../.."/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../gainput/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation_offline/Debug/"/>
@@ -59,7 +56,6 @@
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
-        <Library Value="libgainput.a"/>
         <Library Value="libozz_animation.a"/>
         <Library Value="libozz_base.a"/>
       </Linker>
@@ -126,7 +122,6 @@ shaders:&#xD;
         <IncludePath Value="$(ProjectPath)/../.."/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../gainput/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation_offline/Release/"/>
@@ -141,7 +136,6 @@ shaders:&#xD;
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
-        <Library Value="libgainput.a"/>
       </Linker>
       <ResourceCompiler Options="" Required="no"/>
       <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Release" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>

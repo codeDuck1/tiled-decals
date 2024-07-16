@@ -225,6 +225,10 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[QueuePriority::M
 
 #if defined(RENDERER_IMPLEMENTATION)
 
+#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+#pragma comment(lib, "dxguid.lib")
+#endif
+
 #if !defined(XBOX) && !defined(FORGE_D3D12_DYNAMIC_LOADING)
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")

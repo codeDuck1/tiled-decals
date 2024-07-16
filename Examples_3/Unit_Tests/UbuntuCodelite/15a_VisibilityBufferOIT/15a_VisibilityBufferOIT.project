@@ -52,7 +52,6 @@
     <Project Name="OS"/>
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
-    <Project Name="gainput"/>
     <Project Name="ozz_base"/>
     <Project Name="ozz_animation"/>
   </Dependencies>
@@ -60,7 +59,6 @@
     <Project Name="OS"/>
     <Project Name="Renderer"/>
     <Project Name="SpirVTools"/>
-    <Project Name="gainput"/>
     <Project Name="ozz_base"/>
     <Project Name="ozz_animation"/>
   </Dependencies>
@@ -79,7 +77,6 @@
         <IncludePath Value="$(ProjectPath)/../../../.."/>
       </Compiler>
       <Linker Options="-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../gainput/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Debug/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Debug/"/>
@@ -90,7 +87,6 @@
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
-        <Library Value="libgainput.a"/>
         <Library Value="libudev.so"/>
         <Library Value="libozz_animation.a"/>
         <Library Value="libozz_base.a"/>
@@ -172,7 +168,6 @@ shaders:&#xD;
         <IncludePath Value="$(ProjectPath)/../../../.."/>
       </Compiler>
       <Linker Options="-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../gainput/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_base/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../ozz_animation/Release/"/>
         <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
@@ -183,7 +178,6 @@ shaders:&#xD;
         <Library Value="libX11.a"/>
         <Library Value="libSpirVTools.a"/>
         <Library Value="libvulkan.so"/>
-        <Library Value="libgainput.a"/>
         <Library Value="libozz_animation.a"/>
         <Library Value="libozz_base.a"/>
         <Library Value="libudev.so"/>

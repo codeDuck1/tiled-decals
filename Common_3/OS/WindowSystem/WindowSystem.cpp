@@ -25,7 +25,6 @@
 #include "../../Application/Config.h"
 
 #include "../../Application/Interfaces/IApp.h"
-#include "../../Application/Interfaces/IInput.h"
 #include "../../Application/Interfaces/IScreenshot.h"
 #include "../../Application/Interfaces/IUI.h"
 #include "../../Game/Interfaces/IScripting.h"
@@ -193,7 +192,7 @@ void wndUpdateCaptureCursor(void* pUserData)
 {
     UNREF_PARAM(pUserData);
 #ifdef ENABLE_FORGE_INPUT
-    setEnableCaptureInput(pWindowRef->mCursorCaptured);
+    captureCursor(pWindowRef, pWindowRef->mCursorCaptured);
 #endif
 }
 

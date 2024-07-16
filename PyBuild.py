@@ -1349,7 +1349,7 @@ def BuildLinuxProjects(args):
 		os.chdir(rootPath)
 		configurations = ["Debug", "Release"]
 		listOfDependenciesToSkip = [ "OSBase", "OS", "Renderer","SpirVTools","PaniniProjection",
-									 "gainput","LuaManager","AssetPipeline", "astc-encoder", "ozz_base",
+									 "LuaManager","AssetPipeline", "astc-encoder", "ozz_base",
 									 "ozz_animation","ozz_animation_offline" ]
 
 		for conf in configurations:
@@ -1574,7 +1574,7 @@ def TestLinuxProjects(benchmarkFrames):
 			xmlRoot = xmlTree.getroot()
 
 			projsToIgnore = [ "OSBase", "OS", "Renderer", "SpirVTools", "PaniniProjection", 
-			"gainput", "ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", 
+			"ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", 
 			"AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game" ]
 
 			ubuntuProjects = []
@@ -3088,7 +3088,6 @@ def FilterSolutionProjects(UT_solution):
 
 	dependencies_filter = {
 		"OS",
-		"gainputstatic",
 		"LuaManager",
 		"ozz_animation",
 		"ozz_animation_offline",

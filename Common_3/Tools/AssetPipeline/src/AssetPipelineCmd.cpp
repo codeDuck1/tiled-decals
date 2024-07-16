@@ -32,6 +32,7 @@ const AssetPipelineProcessCommand gAssetPipelineCommands[] = {
     { "-pa", PROCESS_ANIMATIONS }, { "-ptfx", PROCESS_TFX },      { "-pgltf", PROCESS_GLTF },
     { "-pt", PROCESS_TEXTURES },   { "-pwz", PROCESS_WRITE_ZIP }, { "-pwza", PROCESS_WRITE_ZIP_ALL },
 };
+COMPILE_ASSERT(TF_ARRAY_COUNT(gAssetPipelineCommands) == PROCESS_COUNT);
 
 void PrintHelp()
 {

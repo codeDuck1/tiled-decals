@@ -114,9 +114,6 @@
     <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\Renderer\Renderer.vcxproj">
       <Project>{db6193e0-3c12-450f-b344-dc4daed8c421}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\Tools\gainputstatic\gainputstatic.vcxproj">
-      <Project>{a4c073ab-608b-4e1c-b24a-9e3919235f0c}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\Tools\SpirvTools\SpirvTools.vcxproj">
       <Project>{5e22ffea-7871-4e40-96b0-269809340c5f}</Project>
     </ProjectReference>
@@ -190,6 +187,7 @@
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
         :: Copy Shaders
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
@@ -259,6 +257,7 @@
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\ktx\*.tex" "%ASSETS%Textures\Terrain\"
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\Terrain\resources\Textures\*.r32" "%ASSETS%Textures\Terrain\"
         xcopy /Y /S /D "$(TheForgeRoot)..\Custom-Middleware\Ephemeris\VolumetricClouds\resources\Textures\ktx\*.tex" "%ASSETS%Textures\VolumetricClouds\"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
         :: Copy Shaders
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"

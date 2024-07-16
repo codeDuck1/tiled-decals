@@ -11,9 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\Common_3\Application\ThirdParty\OpenSource\gainput\Win64\lib\gainputstatic.vcxproj">
-      <Project>{c5d0e437-7c52-3132-80e6-3cbe834313ef}</Project>
-    </ProjectReference>
+
     <ProjectReference Include="Libraries\OS\OS.vcxproj">
       <Project>{30dd3d57-0026-48c8-bfd1-6392f319e23a}</Project>
     </ProjectReference>
@@ -87,7 +85,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies)
@@ -153,7 +150,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies);
