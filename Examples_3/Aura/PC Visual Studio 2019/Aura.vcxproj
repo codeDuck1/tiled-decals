@@ -155,7 +155,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies);
@@ -204,7 +203,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies);
@@ -254,7 +252,6 @@
       <OptimizeReferences>true</OptimizeReferences>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;gainputstatic.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
     </Link>
     <FxCompile>
@@ -307,7 +304,6 @@
       <AdditionalDependencies>
         Xinput9_1_0.lib;
         ws2_32.lib;
-        gainputstatic.lib;
         Renderer.lib;
         OS.lib;
         %(AdditionalDependencies);

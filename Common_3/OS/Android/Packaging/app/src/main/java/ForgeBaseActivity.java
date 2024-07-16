@@ -134,6 +134,8 @@ public class ForgeBaseActivity extends NativeActivity
         setImmersiveSticky();
     }
 
+    public void onBackKeyPressed() { runOnUiThread(() -> this.onBackPressed()); }
+
     void setImmersiveSticky()
     {
         View decorView = getWindow().getDecorView();

@@ -217,7 +217,6 @@ char* stringToLower(char* str);
 bool  stringToInteger(char* str, uint32_t* pOutResult, uint32_t base);
 bool  stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base);
 bool  contains(char* str, const char* sub_str);
-void  tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens);
 void  parseGPUDataFile();
 void  parseGPUConfigFile(ExtendedSettings* pExtendedSettings);
 void  parseDefaultDataConfigurationLine(char* currentLine);
@@ -229,9 +228,6 @@ void  parseConfigurationSettingLine(char* currentLine);
 void  parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtendedSettings);
 void  parseConfigurationRules(ConfigurationRule** ppConfigurationRules, uint32_t* pRulesCount, char* ruleStr);
 void  printConfigureRules(ConfigurationRule* pRules, uint32_t rulesCount, char* result);
-
-// -------- Buffered file reader ------- //
-bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, const char* bufferEnd);
 
 ///////////////////////////////////////////////////////////
 // CONFIG INTERFACE
@@ -615,7 +611,7 @@ void parseDefaultDataConfigurationLine(char* currentLine)
     char        ruleName[MAX_GPU_VENDOR_STRING_LENGTH] = {};
     char        assignmentValue[MAX_GPU_VENDOR_STRING_LENGTH] = {};
     char*       tokens[] = { ruleName, assignmentValue };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
 
     if (strcmp(ruleName, "DefaultPresetLevel") == 0)
     {
@@ -645,7 +641,7 @@ void parseGPUVendorLine(char* currentLine)
     GPUVendorDefinition* currentVendor = &gGPUVendorDefinitions[gGPUVendorCount];
     *currentVendor = {};
     char* tokens[] = { currentVendor->vendorName, gpuIdentifierList };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
 
     char* currentIdentifier = gpuIdentifierList;
     char* identifierEnd = gpuIdentifierList + strlen(gpuIdentifierList);
@@ -694,7 +690,7 @@ void parseGPUModelLine(char* pCurrentLine, const char* pLineEnd)
     char  vendorNameStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
     char  modelNameStr[MAX_GPU_VENDOR_STRING_LENGTH] = {};
     char* tokens[] = { vendorIdStr, modelIdStr, presetStr, vendorNameStr, modelNameStr };
-    tokenizeLine(pCurrentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(pCurrentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
     GPUModelDefinition model = {};
     model.mVendorId = (uint32_t)strtoul(vendorIdStr + 2, NULL, 16);
     model.mDeviceId = (uint32_t)strtoul(modelIdStr + 2, NULL, 16);
@@ -718,7 +714,7 @@ void parseGPUSelectionLine(char* currentLine)
     GPUComparisonChoice* currentChoice = &gGPUComparisonChoices[gGPUComparisonChoiceCount];
     *currentChoice = {};
     char* tokens[] = { ruleParameters };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
 
     // parse comparison rules separated by ","
     parseConfigurationRules(&currentChoice->pGpuComparisonRules, &currentChoice->comparisonRulesCount, ruleParameters);
@@ -742,7 +738,7 @@ void parseDriverRejectionLine(char* currentLine)
     size_t      ruleLength = strcspn(currentLine, "#");
     const char* pLineEnd = currentLine + ruleLength;
     char*       tokens[] = { vendorStr, ruleParameters, reasonStr };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
     uint32_t vendorId;
     stringToInteger(vendorStr, &vendorId, 16);
     if (isValidGPUVendorId(vendorId))
@@ -799,7 +795,7 @@ void parseConfigurationSettingLine(char* currentLine)
     ConfigurationSetting* currentSettings = &gConfigurationSettings[gConfigurationSettingsCount];
     *currentSettings = {};
     char* tokens[] = { propertyName, ruleParameters, assignmentValue };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
     char* rulesBegin = ruleParameters;
     currentSettings->pUpdateProperty = propertyNameToGpuProperty(stringToLower(propertyName));
     if (currentSettings->pUpdateProperty)
@@ -845,7 +841,7 @@ void parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtended
     size_t      ruleLength = strcspn(currentLine, "#");
     const char* pLineEnd = currentLine + ruleLength;
     char*       tokens[] = { settingName, ruleParameters, assignmentValue };
-    tokenizeLine(currentLine, pLineEnd, TF_ARRAY_COUNT(tokens), tokens);
+    tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
 
     uint32_t settingIndex = getSettingIndex(settingName, pExtendedSettings->mNumSettings, pExtendedSettings->ppSettingNames);
     if (settingIndex != INVALID_OPTION)
@@ -1471,65 +1467,3 @@ bool stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base)
 }
 
 bool contains(char* str, const char* substr) { return strstr(str, substr) != nullptr; }
-
-bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, const char* bufferEnd)
-{
-    if (*bufferCursorInOut < bufferEnd)
-    {
-        size_t lineIndex = 0;
-        // copy current line, memcpy seems to make it slower
-        while (*(*bufferCursorInOut) != '\n' && *(*bufferCursorInOut) != '\r' && *bufferCursorInOut != bufferEnd)
-        {
-            lineStrOut[lineIndex] = *(*bufferCursorInOut);
-            lineIndex++;
-            (*bufferCursorInOut)++;
-        }
-        lineStrOut[lineIndex] = '\0';
-        // skip /r/n
-        if (*(*bufferCursorInOut) == '\r' && *bufferCursorInOut != bufferEnd && *((*bufferCursorInOut) + 1) == '\n')
-        {
-            (*bufferCursorInOut)++;
-        }
-        (*bufferCursorInOut)++;
-        return true;
-    }
-    else
-    {
-        return false;
-    }
-}
-
-void tokenizeLine(const char* pLine, const char* pLineEnd, uint32_t numTokens, char** pTokens)
-{
-    //  initialize all tokens to empty string
-    for (uint32_t i = 0; i < numTokens; ++i)
-        pTokens[i][0] = '\0';
-
-    for (uint32_t i = 0; pLine < pLineEnd && i < numTokens; ++i)
-    {
-        const char* begin = pLine;
-        const char* end = pLine + strcspn(pLine, ";");
-
-        if (end > pLineEnd)
-            end = pLineEnd;
-
-        pLine = end + 1;
-
-        //  Remove whitespace from the front and end
-        while (begin != end && isspace(*begin))
-            ++begin;
-        while (begin != end && isspace(end[-1]))
-            --end;
-
-        ptrdiff_t length = end - begin;
-        //  NOTE: the last character must be NULL, this assert makes sure the string isn't a
-        //  full 256 characters, as that would leave no room for a null-terminator
-        ASSERT(length < MAX_GPU_VENDOR_STRING_LENGTH - 1);
-
-        strncpy(pTokens[i], begin, TF_MIN(length, MAX_GPU_VENDOR_STRING_LENGTH));
-        //  set token to be NUL-terminated
-        pTokens[i][length] = '\0';
-    }
-}
-
-///////////////////////////////////////////////////////////

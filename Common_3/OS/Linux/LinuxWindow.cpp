@@ -108,7 +108,6 @@ Atom wmStateFocused;
 Atom wmStateMaximized;
 
 // LinuxMain.cpp
-extern CustomMessageProcessor sCustomProc;
 
 //------------------------------------------------------------------------
 // STATIC HELPER FUNCTIONS
@@ -945,10 +944,8 @@ bool handleMessages(WindowDesc* winDesc)
     {
         XNextEvent(winDesc->handle.display, &event);
 
-        if (sCustomProc != nullptr)
-        {
-            sCustomProc(winDesc, &event);
-        }
+        extern void platformInputEvent(const XEvent* event);
+        platformInputEvent(&event);
 
         switch (event.type)
         {

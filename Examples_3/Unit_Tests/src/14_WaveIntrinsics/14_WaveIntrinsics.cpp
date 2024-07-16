@@ -28,7 +28,7 @@
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/Application/Interfaces/IInput.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
@@ -90,8 +90,7 @@ Buffer* pVertexBufferQuad = NULL;
 uint32_t gFrameIndex = 0;
 
 SceneConstantBuffer gSceneData;
-float2*             pMovePosition = NULL;
-float2              gMoveDelta = {};
+float2              gMovePosition = {};
 
 ProfileToken gGpuProfileToken;
 
@@ -333,62 +332,8 @@ public:
         ddRenderMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]);
         luaRegisterWidget(uiCreateComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
 #endif
-        InputSystemDesc inputDesc = {};
-        inputDesc.pRenderer = pRenderer;
-        inputDesc.pWindow = pWindow;
-        inputDesc.pJoystickTexture = "circlepad.tex";
-        if (!initInputSystem(&inputDesc))
-            return false;
 
-        // App Actions
-        InputActionDesc actionDesc = { DefaultInputActions::TOGGLE_FULLSCREEN,
-                                       [](InputActionContext* ctx)
-                                       {
-                                           WindowDesc*winDesc = ((IApp*)ctx->pUserData)->pWindow;
-                                           if (winDesc->fullScreen)
-                                               winDesc->borderlessWindow ? setBorderless(winDesc, getRectWidth(&winDesc->clientRect),
-                                                                                         getRectHeight(&winDesc->clientRect))
-                                                                         : setWindowed(winDesc, getRectWidth(&winDesc->clientRect),
-                                                                                       getRectHeight(&winDesc->clientRect));
-                                           else
-                                               setFullscreen(winDesc);
-                                           return true;
-                                       },
-                                       this };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::EXIT, [](InputActionContext* ctx)
-                       {
-                           UNREF_PARAM(ctx);
-                           requestShutdown();
-                           return true;
-                       } };
-        addInputAction(&actionDesc);
-        InputActionCallback onUIInput = [](InputActionContext* ctx)
-        {
-            if (ctx->mActionId > UISystemInputActions::UI_ACTION_START_ID_)
-            {
-                uiOnInput(ctx->mActionId, ctx->mBool, ctx->pPosition, &ctx->mFloat2);
-            }
-            return true;
-        };
-        actionDesc = { DefaultInputActions::TRANSLATE_CAMERA, [](InputActionContext* ctx)
-                       {
-                           pMovePosition = NULL;
-                           gMoveDelta = ctx->mFloat2;
-                           return true;
-                       } };
-        addInputAction(&actionDesc);
-        actionDesc = { DefaultInputActions::CAPTURE_INPUT, [](InputActionContext* ctx)
-                       {
-                           if (ctx->mBool && !uiIsFocused())
-                               pMovePosition = ctx->pPosition;
-                           else
-                               pMovePosition = NULL;
-                           return true;
-                       } };
-        addInputAction(&actionDesc);
-        GlobalInputActionDesc globalInputActionDesc = { GlobalInputActionDesc::ANY_BUTTON_ACTION, onUIInput, this };
-        setGlobalInputAction(&globalInputActionDesc);
+        AddCustomInputBindings();
 
         gFrameIndex = 0;
         waitForAllResourceLoads();
@@ -398,8 +343,6 @@ public:
 
     void Exit()
     {
-        exitInputSystem();
-
         exitProfiler();
 
         exitUserInterface();
@@ -471,6 +414,8 @@ public:
 
         initScreenshotInterface(pRenderer, pGraphicsQueue);
 
+        gMovePosition = float2(mSettings.mWidth * 0.5f, mSettings.mHeight * 0.5f);
+
         return true;
     }
 
@@ -504,8 +449,30 @@ public:
 
     void Update(float deltaTime)
     {
-        updateInputSystem(deltaTime, mSettings.mWidth, mSettings.mHeight);
-
+        if (!uiIsFocused())
+        {
+            if (inputGetValue(0, CUSTOM_PT_DOWN))
+            {
+                gMovePosition = { inputGetValue(0, CUSTOM_PT_X), inputGetValue(0, CUSTOM_PT_Y) };
+            }
+            if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
+            {
+                toggleFullscreen(pWindow);
+            }
+            if (inputGetValue(0, CUSTOM_TOGGLE_UI))
+            {
+                uiToggleActive();
+            }
+            if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
+            {
+                dumpProfileData(GetName());
+            }
+            if (inputGetValue(0, CUSTOM_EXIT))
+            {
+                requestShutdown();
+            }
+            gMovePosition += float2{ inputGetValue(0, CUSTOM_MOVE_X), -inputGetValue(0, CUSTOM_MOVE_Y) } * 0.25f;
+        }
         /************************************************************************/
         // Uniforms
         /************************************************************************/
@@ -519,12 +486,7 @@ public:
         gSceneData.resolution.x = (float)(mSettings.mWidth);
         gSceneData.resolution.y = (float)(mSettings.mHeight);
         gSceneData.renderMode = (gRenderModeToggles + 1);
-
-        if (pMovePosition)
-            gSceneData.mousePosition = *pMovePosition;
-
-        if (!uiIsFocused())
-            gSceneData.mousePosition += float2(gMoveDelta.x, -gMoveDelta.y);
+        gSceneData.mousePosition = gMovePosition;
     }
 
     void Draw()

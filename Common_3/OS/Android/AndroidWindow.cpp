@@ -195,6 +195,11 @@ void setBorderless(WindowDesc* winDesc, unsigned width, unsigned height)
     // No-op
 }
 
+void toggleFullscreen(WindowDesc* pWindow)
+{
+    // No-op
+}
+
 void setFullscreen(WindowDesc* pWindow)
 {
     // No-op
@@ -433,21 +438,4 @@ void handle_cmd(android_app* app, int32_t cmd)
     {
     }
     }
-}
-
-int32_t handle_input(struct android_app* app, AInputEvent* event)
-{
-    if (AKeyEvent_getKeyCode(event) == AKEYCODE_BACK)
-    {
-        app->destroyRequested = 1;
-        isActive = false;
-        return 1;
-    }
-
-    if (sCustomProc != nullptr)
-    {
-        sCustomProc(&gWindow, event);
-    }
-
-    return 0;
 }

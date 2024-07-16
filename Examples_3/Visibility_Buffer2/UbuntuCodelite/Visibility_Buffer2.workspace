@@ -4,7 +4,6 @@
   <Project Name="SpirVTools" Path="../../Unit_Tests/UbuntuCodelite/SpirVTools/SpirVTools.project" Active="No"/>
   <Project Name="Renderer" Path="Renderer/Renderer.project" Active="No"/>
   <Project Name="OSBase" Path="../../Unit_Tests/UbuntuCodelite/OSBase/OSBase.project" Active="No"/>
-  <Project Name="gainput" Path="../../../Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>
@@ -12,7 +11,6 @@
       <Project Name="SpirVTools" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
       <Project Name="OS" ConfigName="Debug"/>
-      <Project Name="gainput" ConfigName="Debug"/>
     </WorkspaceConfiguration>
     <WorkspaceConfiguration Name="Release">
       <Environment/>
@@ -20,7 +18,6 @@
       <Project Name="SpirVTools" ConfigName="Release"/>
       <Project Name="Renderer" ConfigName="Release"/>
       <Project Name="OS" ConfigName="Release"/>
-      <Project Name="gainput" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

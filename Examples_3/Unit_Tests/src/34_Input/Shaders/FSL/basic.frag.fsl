@@ -332,11 +332,7 @@ float4 PS_MAIN(VSOutput In)
     float2 uv = In.TexCoords;
 
     uint dt = uInputData.deviceType;
-    if (dt == 0)
-    {
-        discard;
-    }
-    else if (dt == 1)
+    if (dt == INPUT_DEVICE_GAMEPAD)
     {
         float2 adjustment = float2(min((uInputData.wndSize.y / uInputData.wndSize.x) * (GamepadTexRes.x / GamepadTexRes.y), 1.0f),
                                    min((uInputData.wndSize.x / uInputData.wndSize.y) * (GamepadTexRes.y / GamepadTexRes.x), 1.0f));
@@ -348,11 +344,11 @@ float4 PS_MAIN(VSOutput In)
         uv /= float2(GamepadTexRes.y / GamepadTexRes.x, 1.0f);
         Out = Gamepad(In, Out, uv);
     }
-    else if (dt == 2)
+    else if (dt == INPUT_DEVICE_TOUCH)
     {
         Out = Touch(In, Out, uv);
     }
-    else if (dt == 3 || dt == 4)
+    else if (dt == INPUT_DEVICE_KBM)
     {
         float2 adjustment =
             float2(min((uInputData.wndSize.y / uInputData.wndSize.x) * (KeyboardMouseTexRes.x / KeyboardMouseTexRes.y), 1.0f),

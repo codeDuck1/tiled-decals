@@ -187,6 +187,12 @@ void FpsCameraController::update(float deltaTime)
         const vec3& v{ m.getCol2().getXYZ() };
         viewPosition -= v * (zoom * k_scrollSpeed);
     }
+
+    drx = 0.0f;
+    dry = 0.0f;
+    dx = 0.0f;
+    dy = 0.0f;
+    dz = 0.0f;
 }
 
 mat4 FpsCameraController::getViewMatrix() const

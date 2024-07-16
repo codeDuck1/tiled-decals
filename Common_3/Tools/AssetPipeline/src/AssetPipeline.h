@@ -73,6 +73,7 @@ enum AssetPipelineProcess
     PROCESS_TEXTURES,
     PROCESS_WRITE_ZIP,
     PROCESS_WRITE_ZIP_ALL,
+    PROCESS_COUNT
 };
 
 struct AssetPipelineProcessCommand

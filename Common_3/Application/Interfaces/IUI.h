@@ -617,15 +617,15 @@ FORGE_API void uiSetSameLine(UIWidget* pGuiComponent, bool sameLine);
 /// Returns whether or not the UI is currently "focused" by the cursor
 FORGE_API bool uiIsFocused();
 
-/// Callback function to share any type of input data w/ ImGUI.
-FORGE_API void uiOnInput(uint32_t actionId, bool buttonPress, const float2* pMousePos, const float2* pStick);
-
 /// Callback function to share text entry data w/ ImGUI
 FORGE_API void uiOnText(const wchar_t* pText);
 
 /// Returns value associated with UI preparedness to accept text entry data
 /// 0 -> Not pressed, 1 -> Digits Only keyboard, 2 -> Full Keyboard (Chars + Digits)
 FORGE_API uint8_t uiWantTextInput();
+
+// Toggle UI
+FORGE_API void uiToggleActive();
 
 /// Toggle UI rendering, input processing still works (used to hide UI components while taking screenshots)
 FORGE_API void uiToggleRendering(bool enabled);

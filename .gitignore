@@ -130,6 +130,7 @@ Examples_3/Unit_Tests/macOS Xcode/The-Forge/CompiledShaders/
 /**/bin/
 /**/macOS\ Xcode/**/Bin/
 /**/macOS\ Xcode/**/build/
+**/Xcode_Cache/
 
 # Nuget packages
 Tools/ShaderBuildCommand/packages/
@@ -159,7 +160,6 @@ Tools/ShaderBuildCommand/packages/
 /**/Linux/Makefile
 Examples_3/Visibility_Buffer/UbuntuCodeLite/SpirVTools/*/*.txt
 Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/*/*.txt
-Common_3/Application/ThirdParty/OpenSource/gainput/Ubuntu/lib/gainput.txt
 Common_3/Tools/BunyArchive/codelite/*.mk
 Common_3/Tools/BunyArchive/codelite/.*
 Common_3/Tools/BunyArchive/codelite/Debug/*

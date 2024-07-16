@@ -101,6 +101,8 @@ extern bool  windowReady;
 extern bool  isActive;
 extern bool  isLoaded;
 
+static bool gBackKeyPressed = false;
+
 //------------------------------------------------------------------------
 // STATIC HELPER FUNCTIONS
 //------------------------------------------------------------------------
@@ -289,9 +291,12 @@ bool initBaseSubsystems(IApp* app)
     extern bool platformInitUserInterface();
     extern void platformInitLuaScriptingSystem();
     extern void platformInitWindowSystem(WindowDesc*);
+    extern void platformInitInput();
 
     platformInitWindowSystem(gWindowDesc);
     pApp->pWindow = gWindowDesc;
+
+    platformInitInput();
 
 #ifdef ENABLE_FORGE_FONTS
     if (!platformInitFontSystem())
@@ -322,12 +327,15 @@ bool initBaseSubsystems(IApp* app)
     return true;
 }
 
-void updateBaseSubsystems(float deltaTime, bool appDrawn)
+static void updateBaseSubsystems(android_app* app, float deltaTime, bool appDrawn)
 {
     // Not exposed in the interface files / app layer
     extern void platformUpdateLuaScriptingSystem(bool appDrawn);
     extern void platformUpdateUserInterface(float deltaTime);
     extern void platformUpdateWindowSystem();
+    extern void platformUpdateInput(struct android_app*, uint32_t width, uint32_t height, float dt);
+
+    platformUpdateInput(app, pApp->mSettings.mWidth, pApp->mSettings.mHeight, deltaTime);
 
     platformUpdateWindowSystem();
 
@@ -347,6 +355,9 @@ void exitBaseSubsystems()
     extern void platformExitUserInterface();
     extern void platformExitLuaScriptingSystem();
     extern void platformExitWindowSystem();
+    extern void platformExitInput();
+
+    platformExitInput();
 
     platformExitWindowSystem();
 
@@ -548,10 +559,47 @@ void setRefreshRate(JNIEnv* pJNI, android_app* android_app, float refreshRateInM
 //------------------------------------------------------------------------
 
 // AndroidWindow.cpp
-extern void    handleMessages(WindowDesc*);
-extern void    getDisplayMetrics(android_app*, JNIEnv*);
-extern void    handle_cmd(android_app*, int32_t);
-extern int32_t handle_input(struct android_app*, AInputEvent*);
+extern void handleMessages(WindowDesc*);
+extern void getDisplayMetrics(android_app*, JNIEnv*);
+extern void handle_cmd(android_app*, int32_t);
+
+static void OnBackKeyPressed(android_app* app)
+{
+    JNIEnv* jni = 0;
+    app->activity->vm->AttachCurrentThread(&jni, NULL);
+    if (!jni)
+    {
+        app->activity->vm->DetachCurrentThread();
+        return;
+    }
+
+    jclass    clazz = jni->GetObjectClass(app->activity->clazz);
+    jmethodID methodID = jni->GetMethodID(clazz, "onBackKeyPressed", "()V");
+    if (!methodID)
+    {
+        LOGF(LogLevel::eERROR, "Could not find method \'onBackKeyPressed\' in activity class");
+        return;
+    }
+    jni->CallVoidMethod(app->activity->clazz, methodID);
+    app->activity->vm->DetachCurrentThread();
+}
+
+static int32_t HandleInputEvent(struct android_app* app, AInputEvent* event)
+{
+    int32_t keyCode = AKeyEvent_getKeyCode(event);
+    int32_t action = AKeyEvent_getAction(event);
+
+    if (AKEYCODE_BACK == keyCode && AKEY_EVENT_ACTION_UP == action)
+    {
+        gBackKeyPressed = true;
+        return 0;
+    }
+
+    extern void platformInputEvent(struct android_app*, AInputEvent*);
+    platformInputEvent(app, event);
+
+    return 0;
+}
 
 int          IApp::argc;
 const char** IApp::argv;
@@ -653,7 +701,7 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
     // Set the callback to process input events
-    android_app->onInputEvent = handle_input;
+    android_app->onInputEvent = HandleInputEvent;
 
     if (!initBaseSubsystems(pApp))
     {
@@ -712,6 +760,9 @@ int AndroidMain(void* param, IApp* app)
 
     while (!quit)
     {
+        extern void platformUpdateLastInputState(struct android_app*);
+        platformUpdateLastInputState(android_app);
+
         // Used to poll the events in the main loop
         int                  events;
         android_poll_source* source;
@@ -746,6 +797,12 @@ int AndroidMain(void* param, IApp* app)
 
         handleMessages(&gWindow);
 
+        if (gBackKeyPressed)
+        {
+            OnBackKeyPressed(android_app);
+            gBackKeyPressed = false;
+        }
+
         if (gShutdownRequested && !android_app->destroyRequested)
         {
             ANativeActivity_finish(android_app->activity);
@@ -754,7 +811,7 @@ int AndroidMain(void* param, IApp* app)
         }
 
         // UPDATE BASE INTERFACES
-        updateBaseSubsystems(deltaTime, baseSubsystemAppDrawn);
+        updateBaseSubsystems(android_app, deltaTime, baseSubsystemAppDrawn);
         baseSubsystemAppDrawn = false;
 
         if (isActive && isLoaded && gResetDescriptor.mType != RESET_TYPE_NONE)
