@@ -32,7 +32,11 @@ RES(ROOT_CONSTANT(ShadowRootConstantsData), ShadowRootConstants, UPDATE_FREQ_NON
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
 
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_shared.h.fsl"
+#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_defs.h.fsl"
+
+RES(Buffer(ParticleData), ParticlesDataBuffer, UPDATE_FREQ_NONE, t0, binding = 11);
+RES(Buffer(uint), BitfieldBuffer, UPDATE_FREQ_NONE, t1, binding = 10);
+
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_packing.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_sets.h.fsl"
 

@@ -35,7 +35,7 @@ STRUCT(VSOutput)
 	DATA(FLAT(uint), ParticleSetIndex, TEXCOORD2);
 };
 
-VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
+VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 {
 	INIT_MAIN;
 
@@ -45,18 +45,9 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
 	result.InstanceId = 0;
 	result.ParticleSetIndex = 0;
 
-	// Each quad has 6 vertices
-	uint instanceId = vertexId / 6;
-	uint instanceVertexId = vertexId % 6;
-
 	uint particleIdx = ParticlesToRasterize[instanceId];
 
 	uint Bitfield = BitfieldBuffer[particleIdx];
-	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0)
-	{
-		RETURN(result);
-	}
-
 	ParticleData particleData = ParticlesDataBuffer[particleIdx];
 
 	float4 VelocityAge;
@@ -101,7 +92,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
 		vertexTexCache_indexed[0],
 	};
 
-	float4 offset = float4(vertexPosCache[instanceVertexId], 1.0f);
+	float4 offset = float4(vertexPosCache[vertexId], 1.0f);
 	uint billboardMode = Bitfield & PARTICLE_BITFIELD_BILLBOARD_MODE_BITS_MASK;
 
 	float3 right = getCol(ParticleConstantBuffer.ViewTransform, 0).xyz;
@@ -113,7 +104,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
 		case PARTICLE_BITFIELD_BILLBOARD_MODE_SCREEN_ALIGNED:
 		{
 			result.Position = mul(ParticleConstantBuffer.ViewTransform, float4(position, 1.0f));
-			result.Position.xyz += vertexPosCache[instanceVertexId].xyz;
+			result.Position.xyz += vertexPosCache[vertexId].xyz;
 		} break;
 		case PARTICLE_BITFIELD_BILLBOARD_MODE_VELOCITY_ORIENTED:
 		{
@@ -139,7 +130,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
 	}
 
 	result.Position = mul(ParticleConstantBuffer.ProjTransform, result.Position);
-	result.TexCoord = vertexTexCache[instanceVertexId];
+	result.TexCoord = vertexTexCache[vertexId];
 	result.InstanceId = instanceId;
 	result.ParticleSetIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
 

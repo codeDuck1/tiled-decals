@@ -116,7 +116,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 		// For each lighting type
 		UNROLL_N(3)
-		for (uint i=0; i<3; i++)
+		for (uint i=0; i<PARTICLE_TYPES_COUNT; i++)
 		{
 			// Find the beginning of the current buffer section
 			particleBufferOffset = startIndices[i];
@@ -137,7 +137,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 					{
 						// Set the allocation flag, the lighting mode, the particle set to which 
 						// the particle belongs and the type of particle (firefly, rain...)
-						Bitfield |= PARTICLE_BITFIELD_IS_ALLOCATED | j | bitfields[i] | particleSet.ParticleType;
+						Bitfield |= j | bitfields[i] | particleSet.ParticleType;
 						// Light isn't visible at the beginning
 						Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED;
 						
@@ -155,7 +155,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		}
 	}
 	
-	for (uint i=0; i<3; i++)
+	for (uint i=0; i<PARTICLE_TYPES_COUNT; i++)
 		totParticleCount += ParticleCountsBuffer[0][i];
 
 	// Check if a set changed state
@@ -197,11 +197,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 	Bitfield = BitfieldBuffer[particleIdx];
 	setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
-
-	if ((Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
-	{
-		RETURN();
-	}
 	
 	// If we are in the inactive area, check if the current particle is visible. If so, swap it with the beginning of the previous
 	// inactive start index.
@@ -316,7 +311,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		}
 	}
 
-	bool isAllocated = (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) > 0;
 	setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
 
 	// Particle set attributes
@@ -356,7 +350,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 					LightRadius = particleSet.LightRadius;
 
 					Position = (particleSet.Position + (randFloat3_negOneToPlusOne(rngSeed) * particleSet.Size.xyz));
-					Bitfield |= PARTICLE_BITFIELD_IS_MOVING;
 					Velocity.xyz = normalize(randFloat3_negOneToPlusOne(rngSeed)) * steeringSpeed.y;
 					Age = InitialAge;
 					break;
@@ -365,7 +358,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 					InitialAge = particleSet.InitialAge;
 					LightRadius = particleSet.LightRadius;
 
-					Bitfield |= PARTICLE_BITFIELD_IS_MOVING;
 					Velocity.xyz = randFloat3_negOneToPlusOne(rngSeed) * 0.01;
 					Age = InitialAge;
 					Position = ((setIndex == 0 ? ParticleConstantBuffer.SeekPosition.xyz : particleSet.Position) + randFloat3_negOneToPlusOne(rngSeed) * 0.01);
@@ -379,8 +371,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 						particleSet.Position.y,
 						particleSet.Position.z + 30.0f * randFloat_negOneToPlusOne(rngSeed)
 					);
-					Bitfield |= PARTICLE_BITFIELD_IS_MOVING
-						| PARTICLE_BITFIELD_IS_ACCELERATING
+					Bitfield |= PARTICLE_BITFIELD_IS_ACCELERATING
 						| PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER
 						| PARTICLE_BITFIELD_BILLBOARD_MODE_VELOCITY_ORIENTED;
 					Velocity.xyz = float3(5.0f, -10.0f, 0.0f);
@@ -416,8 +407,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	uint particleType = Bitfield & PARTICLE_BITFIELD_TYPE_BITS_MASK;
 
 	Velocity.xyz += ((Bitfield & PARTICLE_BITFIELD_IS_ACCELERATING) > 0) ? float3(0.0f, -9.8f * deltaTime, 0.0f) : float3(0,0,0);
-	if ((Bitfield & PARTICLE_BITFIELD_IS_MOVING) > 0)
-		Position += Velocity * deltaTime;
+	Position += Velocity * deltaTime;
 	
 	bool collideWithDepthBuffer = (Bitfield & PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER) > 0;
 	bool isCollided = false;
@@ -437,9 +427,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 			if (isCollided)
 			{
-				Bitfield = (Bitfield & ~(
-					PARTICLE_BITFIELD_IS_MOVING
-					| PARTICLE_BITFIELD_IS_ACCELERATING
+				Bitfield = (Bitfield & ~(PARTICLE_BITFIELD_IS_ACCELERATING
 					| PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER
 					| PARTICLE_BITFIELD_BILLBOARD_MODE_BITS_MASK
 				)) | PARTICLE_BITFIELD_BILLBOARD_MODE_HORIZONTAL;
@@ -448,6 +436,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 				Age = 2.0f;
 				// Perhaps particle position should be derived by reprojecting depth.
 				Position -= deltaTime * Velocity.xyz;
+				Velocity = float3(0,0,0);
 			}
 		}
 		break;
@@ -517,7 +506,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	}
 
 	// Cull lights
-	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0 || (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0)
+	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0 && (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) == 0)
 	{
 		float4 clipSpacePos = mul(ParticleConstantBuffer.ViewProjTransform, float4(Position, 1.0));
 		float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
@@ -536,9 +525,8 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	/*********************************/
 	// RASTERIZATION
 	/*********************************/
-
 	float scale = particleSet.Size.w;
-	
+
 	// bounding box
 	float4 bbMin = float4(-scale,  scale, 0.0f, 0.0f);
 	float4 bbMax = float4( scale, -scale, 0.0f, 0.0f);
@@ -592,7 +580,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	if ((bbMax.x - bbMin.x) * (bbMax.y - bbMin.y) > PARTICLE_HW_RASTERIZATION_THRESHOLD)
 	{
 		uint hwRasterizerIdx;
-		AtomicAdd(ParticlesToRasterizeCount[0], 1, hwRasterizerIdx);
+		AtomicAdd(ParticleRenderIndirectData[1], 1, hwRasterizerIdx);
 		ParticlesToRasterize[hwRasterizerIdx] = particleIdx;
 		RETURN();
 	}

@@ -139,8 +139,12 @@ void CS_MAIN()
 	}
 
 	ParticleCountsBuffer[0] = uint4(amountsPerMode, 0);
-	// Hardware rasterized particles index write
-	ParticlesToRasterizeCount[0] = 0;
+
+	// Hardware rasterized particles indirect data
+	ParticleRenderIndirectData[0] = 6;	// Vertex count
+	ParticleRenderIndirectData[1] = 0;	// Instance count
+	ParticleRenderIndirectData[2] = 0;	// Start vertex
+	ParticleRenderIndirectData[3] = 0;	// Start instance
 	
 	RETURN();
 }
