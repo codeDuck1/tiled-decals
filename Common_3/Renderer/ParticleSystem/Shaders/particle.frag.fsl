@@ -41,7 +41,7 @@ void PS_MAIN( VSOutput In )
 	INIT_MAIN;
 
 	uint bufferIdx = ParticleConstantBuffer.ScreenSize.x * uint(In.Position.y) + uint(In.Position.x);
-	if (TransparencyListHeads[bufferIdx] > MAX_TRANSPARENCY_LAYERS)
+	if (TransparencyListHeads[bufferIdx] >= MAX_TRANSPARENCY_LAYERS)
 	{
 		clip(-1);
 	}

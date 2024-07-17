@@ -25,9 +25,6 @@
 #include "shading.h.fsl"
 #include "light_cull_resources.h.fsl"
 
-// This compute shader determines if a light of index groupId overlaps
-// the cluster (thread.x,thread.y). Then the light is added to the cluster.
-
 NUM_THREADS(DEPTH_BOUNDS_GROUP_AMOUNT_X, DEPTH_BOUNDS_GROUP_AMOUNT_Y, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) threadInDispatch )
 {

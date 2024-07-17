@@ -51,16 +51,16 @@ STRUCT(VSOutput)
 #endif
 
 #if defined(METAL) || defined(ORBIS) || defined(PROSPERO)
-	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t0, binding = 24);
-	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t1, binding = 24 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t2, binding = 24 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  UPDATE_FREQ_NONE, t0, binding = 27);
+	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   UPDATE_FREQ_NONE, t1, binding = 27 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], UPDATE_FREQ_NONE, t2, binding = 27 + MAX_TEXTURE_UNITS * 2);
 #else
-	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  space4, t0, binding = 24);
-	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   space5, t0, binding = 24 + MAX_TEXTURE_UNITS);
-	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t0, binding = 24 + MAX_TEXTURE_UNITS * 2);
+	RES(Tex2D(float4), diffuseMaps[MAX_TEXTURE_UNITS],  space4, t0, binding = 27);
+	RES(Tex2D(float4), normalMaps[MAX_TEXTURE_UNITS],   space5, t0, binding = 27 + MAX_TEXTURE_UNITS);
+	RES(Tex2D(float4), specularMaps[MAX_TEXTURE_UNITS], space6, t0, binding = 27 + MAX_TEXTURE_UNITS * 2);
 #endif
 
-RES(TexCubeArray(float), depthCube, UPDATE_FREQ_PER_FRAME, t22, binding = 24 + MAX_TEXTURE_UNITS * 3);
+RES(TexCubeArray(float), depthCube, UPDATE_FREQ_PER_FRAME, t22, binding = 27 + MAX_TEXTURE_UNITS * 3);
 
 RES(ByteBuffer, vertexPos,           UPDATE_FREQ_NONE, t10, binding=0);
 RES(ByteBuffer, vertexTexCoord,      UPDATE_FREQ_NONE, t11, binding=1);
@@ -69,13 +69,13 @@ RES(ByteBuffer, filteredIndexBuffer, UPDATE_FREQ_PER_FRAME, t14, binding=4);
 RES(Buffer(uint), indirectDataBuffer, UPDATE_FREQ_PER_FRAME, t8, binding = 15);
 RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t16, binding=6);
 
-RES(Buffer(uint), lightClustersCount, UPDATE_FREQ_PER_FRAME, t20, binding=20);
-RES(Buffer(uint), lightClusters,      UPDATE_FREQ_PER_FRAME, t21, binding=21);
+RES(Buffer(uint), lightClustersCount, UPDATE_FREQ_NONE, t20, binding=20);
+RES(Buffer(uint), lightClusters,      UPDATE_FREQ_NONE, t21, binding=21);
 RES(Tex2D(float), shadowMap, UPDATE_FREQ_NONE, t22, binding = 16);
 RES(WTex2D(float), shadowCollector, UPDATE_FREQ_NONE, u2, binding = 23);
 
-RES(Buffer(ParticleData), ParticlesDataBuffer, UPDATE_FREQ_PER_FRAME, t52, binding = 24);
-RES(Buffer(uint), BitfieldBuffer, UPDATE_FREQ_PER_FRAME, t53, binding = 10);
+RES(Buffer(ParticleData), ParticlesDataBuffer, UPDATE_FREQ_NONE, t52, binding = 24);
+RES(Buffer(uint), BitfieldBuffer, UPDATE_FREQ_NONE, t53, binding = 10);
 
 RES(SamplerState, textureSampler, UPDATE_FREQ_NONE, s0, binding = 7);
 RES(SamplerState, depthSampler, UPDATE_FREQ_NONE, s1, binding = 8);
@@ -240,8 +240,10 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	float3 shadedColor = f3(0.0f);
 
-	float3 F0 = specularColor.xyz * 0.8;
-	float3 DiffuseColor = diffuseColor.xyz;
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
+	float shadowFactor = 1.0f;
 	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
 	shadedColor = calculateIllumination(
@@ -315,25 +317,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			float myDepth = exp(-esmAmount*2 * lightDistanceNorm);
 			cubeDepth = exp(esmAmount*2 * cubeDepth);
 			currShadow *= saturate(myDepth * cubeDepth);
-
-			/* TODO: SOFT SHADOWS
-			float4 shadowValue = float4(saturate(currShadow), 0, 0, 0);
-			float coarseDepth = (1.0 - SampleLvlTexCube(coarseMaps[k], pointSampler, sampleDir, 0).x) * (CAMERA_FAR - CAMERA_NEAR) + CAMERA_NEAR;
-			float occluderDistance = abs(length(fragToLight) - coarseDepth);
-
-			float dReceiverBlocker = occluderDistance;
-			float dBlockerObserver = coarseDepth;
-			float wLight = lightRadius * 2;
-			float cameraDistanceFactor = length(camPos - wsPosition);
-			float cameraFactorBias = 0.0001;
-			cameraDistanceFactor = sqrt(1.0 / (cameraDistanceFactor * cameraDistanceFactor * cameraFactorBias));
-
-			float penumbraWidth = (dReceiverBlocker * wLight) / dBlockerObserver;
-			float anisoSize = saturate(sqrt(dot(ViewVec, normal))) * penumbraWidth * cameraDistanceFactor;
-
-			shadowValue.x = currShadow;
-			shadowValue.y = anisoSize;
-			*/
 		}
 
 		shadedColor += pointLightShade(
@@ -358,7 +341,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		lightRadius) * saturate(NoL);
 	}
 
-	// TODO: Mask pixels that aren't affected by shadows
 	// Save shadow data
 	if (currShadow < 1.0)
 		Write2D(shadowCollector, uint2(In.position.xy), saturate(currShadow));
