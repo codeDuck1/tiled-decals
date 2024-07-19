@@ -983,9 +983,9 @@ int AndroidMain(void* param, IApp* app)
 
     pApp->Exit();
 
-    exitLog();
-
     exitBaseSubsystems();
+
+    exitLog();
 
 #if defined(QUEST_VR)
     exitVrApi();
