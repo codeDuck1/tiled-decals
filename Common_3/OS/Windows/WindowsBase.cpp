@@ -754,9 +754,9 @@ int WindowsMain(int argc, char** argv, IApp* app)
     WindowsStackTrace::Exit();
 #endif
 
-    exitLog();
-
     exitBaseSubsystems();
+
+    exitLog();
 
     exitFileSystem();
 

@@ -590,9 +590,9 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
     pApp->Exit();
 
-    exitLog();
-
     exitBaseSubsystems();
+
+    exitLog();
 
     exitMemAlloc();
 
