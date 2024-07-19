@@ -461,7 +461,7 @@ typedef enum VkTrackedSystemAllocationScope
     VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
 } VkTrackedSystemAllocationScope;
 
-bool gEnableDriverMemoryTracking = true;
+bool gEnableDriverMemoryTracking = false;
 
 struct DriverMemoryStats
 {
@@ -516,34 +516,11 @@ void  gVkFree(void* pUserData, void* pMemory);
 VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
 {
     UNREF_PARAM(type);
-    // clang-format off
-    static VkAllocationCallbacks defaultCallbacks = {
-        NULL,
-        [](void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
-        {
-            UNREF_PARAM(pUserData); 
-            UNREF_PARAM(allocationScope); 
-            return tf_memalign(alignment, size);
-        },
-        [](void* pUserData, void* pOriginal, size_t size, size_t alignment, VkSystemAllocationScope allocationScope) -> void*
-        {
-            UNREF_PARAM(pUserData); 
-            UNREF_PARAM(alignment); 
-            UNREF_PARAM(allocationScope); 
-            return tf_realloc(pOriginal, size);
-        },
-        [](void* pUserData, void* pMemory)
-        {
-            UNREF_PARAM(pUserData); 
-            SAFE_FREE(pMemory);
-        }
-    };
-    // clang-format on
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
     if (!gEnableDriverMemoryTracking)
     {
-        return &defaultCallbacks;
+        return NULL;
     }
 
     static VkAllocationCallbacks trackingCallbacks = {
@@ -570,7 +547,7 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
     uint32_t typeIndex = GetTrackedObjectType(type);
     return &objectCallbacks[typeIndex];
 #else
-    return &defaultCallbacks;
+    return NULL;
 #endif
 }
 
@@ -641,6 +618,9 @@ void gVkFree(void* pUserData, void* pMemory)
 
     tf_free(header);
 }
+#endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
 
 typedef struct VkObjectMemoryNode
 {
