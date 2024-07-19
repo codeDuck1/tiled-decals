@@ -333,9 +333,7 @@ typedef struct AppSettings
     bool     mEnableGodray = true;
     uint32_t mFilterRadius = 3;
 
-    float mEsmControl = 120.0f;
-
-    float mRetinaScaling = 1.5f;
+    float mEsmControl = 225.0f;
 
     DynamicUIWidgets mSCurve;
     float            SCurveScaleFactor = 2.6f;
@@ -4265,9 +4263,8 @@ public:
         mat4         lightView = rotation * translation;
         CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
 
-        float2 twoOverRes;
-        twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
-        twoOverRes.setY(gAppSettings.mRetinaScaling / float(height));
+        float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
+
         /************************************************************************/
         // Order independent transparency data
         /************************************************************************/

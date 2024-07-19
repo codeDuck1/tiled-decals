@@ -2528,9 +2528,7 @@ public:
         mat4         lightView = mat4::lookAtLH(Point3(lightSourcePos), Point3(0.0f, 0.0f, 0.0f), vec3(0.0f, 1.0f, 0.0f));
         CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-30, 30, -55, 55, 0.1f, 200.0f);
 
-        float2 twoOverRes;
-        twoOverRes.setX(2.0f / float(width));
-        twoOverRes.setY(2.0f / float(height));
+        float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
         /************************************************************************/
         // Lighting data
         /************************************************************************/
