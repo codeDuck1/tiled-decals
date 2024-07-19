@@ -249,9 +249,7 @@ typedef struct AppSettings
     bool             mEnableGodray = true;
     uint32_t         mFilterRadius = 3;
 
-    float mEsmControl = 80.0f;
-
-    float mRetinaScaling = 1.5f;
+    float mEsmControl = 200.0f;
 
     bool mVisualizeBinOccupancy = false;
 
@@ -3035,9 +3033,8 @@ public:
         mat4 lightView = rotation * translation;
         mat4 lightProj = mat4::orthographicLH(-600, 600, -950, 350, 1300, -300);
 
-        float2 twoOverRes;
-        twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
-        twoOverRes.setY(gAppSettings.mRetinaScaling / float(height));
+        float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
+
         /************************************************************************/
         // Lighting data
         /************************************************************************/

@@ -123,8 +123,6 @@ typedef struct AppSettings
 
     DynamicUIWidgets mDynamicUIWidgetsGR;
 
-    float mRetinaScaling = 1.5f;
-
     DynamicUIWidgets mLinearScale;
     float            LinearScale = 140.0f;
 
@@ -2548,9 +2546,8 @@ public:
         mat4         lightView = rotation;
         CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, -1100, 500);
 
-        float2 twoOverRes;
-        twoOverRes.setX(gAppSettings.mRetinaScaling / float(width));
-        twoOverRes.setY(gAppSettings.mRetinaScaling / float(height));
+        float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
+
         /************************************************************************/
         // Lighting data
         /************************************************************************/

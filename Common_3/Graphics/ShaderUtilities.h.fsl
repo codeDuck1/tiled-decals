@@ -356,6 +356,7 @@ float calcESMShadowFactor(float4 posLS, Tex2D(float) pShadowMap, SamplerState sh
 
 	float avgShadowDepthSample = 0.0;
 
+	// 9-tap Gaussian filtering produces softer appearance than averaging
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1, -1)).r * GaussianKernel[0][0];
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1,  0)).r * GaussianKernel[0][1];
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1,  1)).r * GaussianKernel[0][2];
@@ -365,6 +366,7 @@ float calcESMShadowFactor(float4 posLS, Tex2D(float) pShadowMap, SamplerState sh
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1, -1)).r * GaussianKernel[2][0];
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1,  0)).r * GaussianKernel[2][1];
 	avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1,  1)).r * GaussianKernel[2][2];
+	// Divide by the sum of Gaussian kernel weights (16.0)
 	avgShadowDepthSample /= 16.0;
 
 	shadowFactor = saturate(exp((posLS.z - avgShadowDepthSample) * pEsmControl));

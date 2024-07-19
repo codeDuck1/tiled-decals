@@ -998,7 +998,7 @@ Texture** gSpecularMapsStorage = NULL;
 struct
 {
     uint32_t mFilterWidth = 2U;
-    float    mEsmControl = 120.f;
+    float    mEsmControl = 225.f;
 } gEsmCpuSettings;
 
 SSSInputConstants gSSSUniformData;
@@ -6772,7 +6772,7 @@ public:
         gCameraUniformData.mFarNear = nearValue * farValue;
         gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
 
-        gCameraUniformData.mTwoOverRes = vec2(1.5f / width, 1.5f / height);
+        gCameraUniformData.mTwoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
         float depthMul = projMat.mCamera[2][2];
         float depthAdd = projMat.mCamera[3][2];
